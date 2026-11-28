@@ -8,8 +8,9 @@ definition). Words keep their command substitutions, parsed in turn (to `SHELL_N
 
 A script with errors still yields all it can: each error is reported in `Script.errors`, with where it is, and the
 parser goes on past it. An unclosed quote (or `$'…'`, `${…}`) ends with the line it opened on; an unclosed substitution
-is text; a substitution nested past `SHELL_NESTING` is kept as written, not parsed; a compound command that is never
-closed ends with the script; and a closing word that closes nothing is skipped.
+is text; a substitution nested past `SHELL_NESTING` is kept as written, not parsed; a quote or `${` nested past
+`SHELL_QUOTING` is text; a compound command that is never closed ends with the script; and a closing word that closes
+nothing is skipped.
 
 How a script is read is its shell's `Dialect`. A POSIX shell's (`POSIX`) is the structure above. PowerShell's
 (`POWERSHELL`) has the backquote as its escape character and none of the POSIX shell's compound commands: its lines are
@@ -26,7 +27,7 @@ from bisect import bisect_right
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 
-from project_validator.limits import SHELL_COMPOUNDS, SHELL_NESTING
+from project_validator.limits import SHELL_COMPOUNDS, SHELL_NESTING, SHELL_QUOTING
 from project_validator.parsing import ParseError, Span
 
 
@@ -347,6 +348,9 @@ class _Source:
         self.text, self.dialect, self.escape = text, dialect, dialect.escape
         self.newlines = [index for index, character in enumerate(text) if character == "\n"]
         self.opaque = {match.start(): match.end() for match in opaque.finditer(text)} if opaque else {}
+        # The quoted parts being read, one inside the other, through every substitution (see `SHELL_QUOTING`), and
+        # whether passing the limit has been said (once).
+        self.quoting, self.too_deep = 0, False
 
     def position(self, offset: int) -> tuple[int, int]:
         line = bisect_right(self.newlines, offset - 1)
@@ -397,6 +401,9 @@ class _Lexer:
         self.heredocs: list[tuple[str, _Token]] = []  # delimiters waiting for the next newline, with their token
         self.bodies: dict[int, str] = {}  # a here-document's body by its delimiter word's offset
         self.errors: list[ShellSyntaxError] = []
+        # Where a quoted part was read to an end without being closed, by (where it starts, that end, the quoting it
+        # is in): why, so that it is not read to that end again (see `_WordReader.bounded`).
+        self.unclosed: dict[tuple[int, int, str], _Unclosed] = {}
 
     def at_continuation(self, position: int) -> int:
         """The length of the line continuation at `position` (escape, newline), or 0."""
@@ -547,7 +554,7 @@ class _WordReader:
         elif character == self.source.escape and (not quote or self.source.dialect.escapes_in_quotes):
             self.escaped(position, quote)
         elif (reader := self.quoting(character, position, quote)) is not None:
-            self.bounded(reader, position)
+            self.bounded(reader, position, quote)
         else:
             self.literal.append(character)
             lexer.position += 1
@@ -564,26 +571,51 @@ class _WordReader:
             return self.ansi_c_quoted
         return self.double_quoted if character == '"' else None
 
-    def bounded(self, reader: Callable[[int], None], position: int) -> None:
-        """Read a quoted part with `reader`; when it is never closed, report it, and read it again to the end of the
-        line it opened on, where it is taken to close. Read already to that end (inside another such part), it is not
-        read again: that would read the same, and each level of nesting would double the work."""
+    def bounded(self, reader: Callable[[int], None], position: int, quote: str) -> None:
+        """Read a quoted part with `reader`, inside `quote`; when it is never closed, report it, and read it again to
+        the end of the line it opened on, where it is taken to close. Read already to that end (inside another such
+        part), it is not read again: that would read the same, and each level of nesting would double the work. Nor
+        is one found unclosed before, read to the same end from an earlier line: it is unclosed again, and each line
+        of them would double the work."""
+        source = self.source
+        if not SHELL_QUOTING.allows(source.quoting + 1):
+            self.too_deep(position)
+            return
+        source.quoting += 1
+        try:
+            self.read_bounded(reader, position, quote)
+        finally:
+            source.quoting -= 1
+
+    def too_deep(self, position: int) -> None:
+        """A quoted part nested past `SHELL_QUOTING`: its opening is text of the word (the limit says so once)."""
+        if not self.source.too_deep:
+            self.source.too_deep = True
+            self.lexer.errors.append(self.source.error(SHELL_QUOTING.reason, position))
+        opening = 2 if self.text.startswith(("${", "$'"), position) else 1
+        self.literal.append(self.text[position : position + opening])
+        self.lexer.position = position + opening
+
+    def read_bounded(self, reader: Callable[[int], None], position: int, quote: str) -> None:
         lexer, kept = self.lexer, (len(self.parts), list(self.literal), len(self.lexer.errors), self.quoted)
         newline = self.text.find("\n", position, lexer.end)
         line_end = lexer.end if newline < 0 else newline
-        try:
-            reader(position)
-            return
-        except _Unclosed as error:
-            inner = lexer.errors[kept[2] :]
-            del lexer.errors[kept[2] :]
-            lexer.errors.append(error)
-            if line_end == lexer.end:
-                lexer.errors.extend(inner)
-                lexer.position = lexer.end
+        key = (position, lexer.end, quote)
+        if line_end == lexer.end or (error := lexer.unclosed.get(key)) is None:
+            try:
+                reader(position)
                 return
-            del self.parts[kept[0] :]
-            self.literal, self.quoted = kept[1], kept[3]
+            except _Unclosed as unclosed:
+                error = lexer.unclosed[key] = unclosed
+                inner = lexer.errors[kept[2] :]
+                del lexer.errors[kept[2] :]
+                if line_end == lexer.end:
+                    lexer.errors.extend([error, *inner])
+                    lexer.position = lexer.end
+                    return
+                del self.parts[kept[0] :]
+                self.literal, self.quoted = kept[1], kept[3]
+        lexer.errors.append(error)
         whole, lexer.end = lexer.end, line_end
         try:
             reader(position)
@@ -666,7 +698,7 @@ class _WordReader:
         ):
             self.add(Verbatim(text[position:end]))
         elif text.startswith("${", position):
-            self.bounded(lambda start: self.parameter(start, quote), position)
+            self.bounded(lambda start: self.parameter(start, quote), position, quote)
             return True
         elif self.opens_substitution(position):
             if (end := _closing(text, position, lexer.end, self.source.escape)) is None:

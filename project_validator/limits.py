@@ -49,6 +49,9 @@ SHELL_NESTING = Limit("its command substitutions", 50)
 # Compound commands ({ }, ( ), if, while, until, for, case, functions) inside each other in one script, read past this
 # without nesting further. With the substitutions, it holds the reader's recursion well inside Python's stack.
 SHELL_COMPOUNDS = Limit("its compound commands", 30)
+# Quotes and parameter expansions (`"${a"${b…`) inside each other, through every substitution they are in; past this
+# one opens nothing and is text of the word. It too holds the reader's recursion well inside Python's stack.
+SHELL_QUOTING = Limit("its quotes and parameter expansions", 50)
 # Deeper than this, JSON is read without recursion: how deep Python's own decoder goes depends on the interpreter, and
 # a report must not (JSONTestSuite's 100000-deep arrays).
 JSON_NESTING = Limit("its arrays and objects", 500)
