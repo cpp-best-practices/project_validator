@@ -252,10 +252,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci-lint.yml:ci-lint",
       "kind": "Command",
       "line": "pipx run zizmor .github",
       "origin": ".github/workflows/ci-lint.yml:7:9 (jobs.ci-lint.steps[1].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -268,10 +270,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci-lint.yml:ci-lint",
       "kind": "Command",
       "line": "pipx run zizmor .github",
       "origin": ".github/workflows/ci-lint.yml:7:9 (jobs.ci-lint.steps[1].run)",
+      "piped": [],
       "requires": "",
       "via": [
         ".github/workflows/ci-lint.yml:7:9 (jobs.ci-lint.steps[1].run)"
@@ -296,10 +300,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci-lint.yml:ci-lint",
       "kind": "Command",
       "line": "uses: rhysd/actionlint@914e7df21a07ef503a81201c76d2b11c789d3fca",
       "origin": ".github/workflows/ci-lint.yml:8:9 (jobs.ci-lint.steps[2])",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -314,10 +320,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci-lint.yml:ci-lint",
       "kind": "Command",
       "line": "gitleaks git --redact .",
       "origin": ".github/workflows/ci-lint.yml:9:9 (jobs.ci-lint.steps[3].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -391,10 +399,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[0]",
       "kind": "Command",
       "line": "kcov --include-path=src coverage bats tests",
       "origin": ".github/workflows/ci.yml:11:9 (jobs.test.steps[2].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -407,10 +417,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[0]",
       "kind": "Command",
       "line": "kcov --include-path=src coverage bats tests",
       "origin": ".github/workflows/ci.yml:11:9 (jobs.test.steps[2].run)",
+      "piped": [],
       "requires": "",
       "via": [
         ".github/workflows/ci.yml:11:9 (jobs.test.steps[2].run)"
@@ -467,10 +479,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[1]",
       "kind": "Command",
       "line": "kcov --include-path=src coverage bats tests",
       "origin": ".github/workflows/ci.yml:11:9 (jobs.test.steps[2].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -483,10 +497,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[1]",
       "kind": "Command",
       "line": "kcov --include-path=src coverage bats tests",
       "origin": ".github/workflows/ci.yml:11:9 (jobs.test.steps[2].run)",
+      "piped": [],
       "requires": "",
       "via": [
         ".github/workflows/ci.yml:11:9 (jobs.test.steps[2].run)"
@@ -537,10 +553,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:lint",
       "kind": "Command",
       "line": "uses: ludeeus/action-shellcheck@00cae500b08a931fb5698e11e79bfbd38e612a38",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.lint.steps[1])",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -567,10 +585,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:lint",
       "kind": "Command",
       "line": "shfmt -d src bin tests",
       "origin": ".github/workflows/ci.yml:18:9 (jobs.lint.steps[3].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -615,10 +635,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:powershell[0]",
       "kind": "Command",
       "line": "Install-Module Pester, PSScriptAnalyzer -Force -Scope CurrentUser",
       "origin": ".github/workflows/ci.yml:27:9 (jobs.powershell.steps[1].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -636,10 +658,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:powershell[0]",
       "kind": "Command",
       "line": "Invoke-ScriptAnalyzer -Path . -Recurse -Settings PSScriptAnalyzerSettings.psd1 -EnableExit",
       "origin": ".github/workflows/ci.yml:27:9 (jobs.powershell.steps[1].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -657,10 +681,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:powershell[0]",
       "kind": "Command",
       "line": "Invoke-Pester -Path tests -CodeCoverage src/Shop.psm1 -Output Detailed",
       "origin": ".github/workflows/ci.yml:27:9 (jobs.powershell.steps[1].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -705,10 +731,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:powershell[1]",
       "kind": "Command",
       "line": "Install-Module Pester, PSScriptAnalyzer -Force -Scope CurrentUser",
       "origin": ".github/workflows/ci.yml:27:9 (jobs.powershell.steps[1].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -726,10 +754,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:powershell[1]",
       "kind": "Command",
       "line": "Invoke-ScriptAnalyzer -Path . -Recurse -Settings PSScriptAnalyzerSettings.psd1 -EnableExit",
       "origin": ".github/workflows/ci.yml:27:9 (jobs.powershell.steps[1].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -747,10 +777,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:powershell[1]",
       "kind": "Command",
       "line": "Invoke-Pester -Path tests -CodeCoverage src/Shop.psm1 -Output Detailed",
       "origin": ".github/workflows/ci.yml:27:9 (jobs.powershell.steps[1].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -813,10 +845,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/copy-paste-detection.yml:copy-paste-detection",
       "kind": "Command",
       "line": "npx --yes jscpd@4 --threshold 0 .",
       "origin": ".github/workflows/copy-paste-detection.yml:6:9 (jobs.copy-paste-detection.steps[1].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -831,10 +865,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/copy-paste-detection.yml:copy-paste-detection",
       "kind": "Command",
       "line": "npx --yes jscpd@4 --threshold 0 .",
       "origin": ".github/workflows/copy-paste-detection.yml:6:9 (jobs.copy-paste-detection.steps[1].run)",
+      "piped": [],
       "requires": "",
       "via": [
         ".github/workflows/copy-paste-detection.yml:6:9 (jobs.copy-paste-detection.steps[1].run)"
@@ -1054,6 +1090,7 @@
         "."
       ],
       "tool": "kcov",
+      "unread": "",
       "via": []
     },
     {
@@ -1080,6 +1117,7 @@
         "."
       ],
       "tool": "bats",
+      "unread": "",
       "via": [
         ".github/workflows/ci.yml:11:9 (jobs.test.steps[2].run)"
       ]
@@ -1109,6 +1147,7 @@
         "."
       ],
       "tool": "kcov",
+      "unread": "",
       "via": []
     },
     {
@@ -1135,6 +1174,7 @@
         "."
       ],
       "tool": "bats",
+      "unread": "",
       "via": [
         ".github/workflows/ci.yml:11:9 (jobs.test.steps[2].run)"
       ]
@@ -1161,6 +1201,7 @@
         "."
       ],
       "tool": "shellcheck",
+      "unread": "",
       "via": []
     },
     {
@@ -1188,6 +1229,7 @@
         "."
       ],
       "tool": "shfmt",
+      "unread": "",
       "via": []
     },
     {
@@ -1212,6 +1254,7 @@
         "."
       ],
       "tool": "PSScriptAnalyzer",
+      "unread": "",
       "via": []
     },
     {
@@ -1243,6 +1286,7 @@
         "."
       ],
       "tool": "Pester",
+      "unread": "",
       "via": []
     },
     {
@@ -1267,6 +1311,7 @@
         "."
       ],
       "tool": "PSScriptAnalyzer",
+      "unread": "",
       "via": []
     },
     {
@@ -1298,6 +1343,7 @@
         "."
       ],
       "tool": "Pester",
+      "unread": "",
       "via": []
     },
     {

@@ -241,13 +241,20 @@ one tool with several aspects (`combined`); each tool handles only its own langu
 `Tool.required` marks an analyzer that must run alongside the others.
 
 A run also records the project paths its command names (`ToolRun.paths`, upstream #333): the folders and files of its
-languages it is given, and the globs that match some; none, when it names none, or a path is still a variable, or it
-names a file of another language (sblint's `shop.asd` names the system it lints); a subcommand (`deno fmt`) is no path.
+languages it is given, and the globs that match some; none, when it names none, or it names a file of another language
+(sblint's `shop.asd` names the system it lints); a subcommand (`deno fmt`) is no path. Files a listing command gives it
+are read as the globs it lists (`facts/file_lists.py`): `git ls-files` and `find` (its `-name` tests, and the paths
+`-not -path` leaves out), through xargs (`Command.fed`, the command piped into it), `find -exec` (a launcher, so the
+command it runs is a run too) or a command substitution (`$(git ls-files '*.sh')`). When a path is still a variable
+(`$CHANGED_FILES`), or a listing is not followed (`git diff --name-only`, `find -newer`), what the run reaches is not
+known (`ToolRun.unread`); a variable right after an option (`--config $FILE`) is taken as the option's value.
 For the aspects a run provides for the paths it is given (formatting, analysis, type checking), a passing answer says
 how much of its unit's product lines of the language the runs reach (`questions/reach.py`): auxiliary code, build files
 written in the language (`Package.swift`) and tools' configuration (`vitest.config.ts`) take nothing off. A result that
-passes on part of the code is filled by that share in the score, and names the folders no run reaches. Source files
-record their lines for this (`SourceFile.lines`).
+passes on part of the code is filled by that share in the score, and names the folders no run reaches. Code that only
+runs of unknown reach could reach is neither reached nor missed: the result is an error unless `--allow-unknown`, which
+takes it as reached and names the folders whose reach is not known. Source files record their lines for this
+(`SourceFile.lines`).
 
 A tool's own settings scope its runs too (`Scoping`, beside each settings reader): the keys that exclude paths (ruff's
 `exclude` and `extend-exclude`, mypy's `exclude` regular expressions, tsconfig's `exclude`) and those that name the only

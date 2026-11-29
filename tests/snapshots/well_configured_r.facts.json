@@ -237,10 +237,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci-lint.yml:ci-lint",
       "kind": "Command",
       "line": "pipx run zizmor .github",
       "origin": ".github/workflows/ci-lint.yml:7:9 (jobs.ci-lint.steps[1].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -253,10 +255,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci-lint.yml:ci-lint",
       "kind": "Command",
       "line": "pipx run zizmor .github",
       "origin": ".github/workflows/ci-lint.yml:7:9 (jobs.ci-lint.steps[1].run)",
+      "piped": [],
       "requires": "",
       "via": [
         ".github/workflows/ci-lint.yml:7:9 (jobs.ci-lint.steps[1].run)"
@@ -281,10 +285,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci-lint.yml:ci-lint",
       "kind": "Command",
       "line": "uses: rhysd/actionlint@914e7df21a07ef503a81201c76d2b11c789d3fca",
       "origin": ".github/workflows/ci-lint.yml:8:9 (jobs.ci-lint.steps[2])",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -299,10 +305,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci-lint.yml:ci-lint",
       "kind": "Command",
       "line": "gitleaks git --redact .",
       "origin": ".github/workflows/ci-lint.yml:9:9 (jobs.ci-lint.steps[3].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -404,10 +412,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:R-CMD-check[0]",
       "kind": "Command",
       "line": "uses: r-lib/actions/check-r-package@bd49c52ffe281809afa6f0fecbf37483c5dd0b93",
       "origin": ".github/workflows/ci.yml:23:9 (jobs.R-CMD-check.steps[3])",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -490,10 +500,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:R-CMD-check[1]",
       "kind": "Command",
       "line": "uses: r-lib/actions/check-r-package@bd49c52ffe281809afa6f0fecbf37483c5dd0b93",
       "origin": ".github/workflows/ci.yml:23:9 (jobs.R-CMD-check.steps[3])",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -576,10 +588,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:R-CMD-check[2]",
       "kind": "Command",
       "line": "uses: r-lib/actions/check-r-package@bd49c52ffe281809afa6f0fecbf37483c5dd0b93",
       "origin": ".github/workflows/ci.yml:23:9 (jobs.R-CMD-check.steps[3])",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -662,10 +676,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:R-CMD-check[3]",
       "kind": "Command",
       "line": "uses: r-lib/actions/check-r-package@bd49c52ffe281809afa6f0fecbf37483c5dd0b93",
       "origin": ".github/workflows/ci.yml:23:9 (jobs.R-CMD-check.steps[3])",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -748,10 +764,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:R-CMD-check[4]",
       "kind": "Command",
       "line": "uses: r-lib/actions/check-r-package@bd49c52ffe281809afa6f0fecbf37483c5dd0b93",
       "origin": ".github/workflows/ci.yml:23:9 (jobs.R-CMD-check.steps[3])",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -817,10 +835,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:coverage",
       "kind": "Command",
       "line": "cov <- covr::package_coverage(quiet = FALSE)\nprint(cov)\ncovr::codecov(coverage = cov)\n",
       "origin": ".github/workflows/ci.yml:37:9 (jobs.coverage.steps[3].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -888,10 +908,12 @@
       "env": {
         "LINTR_ERROR_ON_LINT": "true"
       },
+      "fed": null,
       "job": ".github/workflows/ci.yml:lint",
       "kind": "Command",
       "line": "lintr::lint_package()",
       "origin": ".github/workflows/ci.yml:53:9 (jobs.lint.steps[3].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -917,10 +939,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:lint",
       "kind": "Command",
       "line": "air format --check .",
       "origin": ".github/workflows/ci.yml:58:9 (jobs.lint.steps[5].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -988,10 +1012,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/copy-paste-detection.yml:copy-paste-detection",
       "kind": "Command",
       "line": "npx --yes jscpd@4 --threshold 0 .",
       "origin": ".github/workflows/copy-paste-detection.yml:6:9 (jobs.copy-paste-detection.steps[1].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -1006,10 +1032,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/copy-paste-detection.yml:copy-paste-detection",
       "kind": "Command",
       "line": "npx --yes jscpd@4 --threshold 0 .",
       "origin": ".github/workflows/copy-paste-detection.yml:6:9 (jobs.copy-paste-detection.steps[1].run)",
+      "piped": [],
       "requires": "",
       "via": [
         ".github/workflows/copy-paste-detection.yml:6:9 (jobs.copy-paste-detection.steps[1].run)"
@@ -1058,10 +1086,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/function-limits.yml:function-limits",
       "kind": "Command",
       "line": "python -m pip install lizard",
       "origin": ".github/workflows/function-limits.yml:6:9 (jobs.function-limits.steps[1].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -1075,10 +1105,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/function-limits.yml:function-limits",
       "kind": "Command",
       "line": "python -m pip install lizard",
       "origin": ".github/workflows/function-limits.yml:6:9 (jobs.function-limits.steps[1].run)",
+      "piped": [],
       "requires": "",
       "via": [
         ".github/workflows/function-limits.yml:6:9 (jobs.function-limits.steps[1].run)"
@@ -1096,10 +1128,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/function-limits.yml:function-limits",
       "kind": "Command",
       "line": "lizard --length 30 --warnings_only .",
       "origin": ".github/workflows/function-limits.yml:7:9 (jobs.function-limits.steps[2].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -1393,6 +1427,7 @@
         "."
       ],
       "tool": "R CMD check",
+      "unread": "",
       "via": []
     },
     {
@@ -1417,6 +1452,7 @@
         "."
       ],
       "tool": "R CMD check",
+      "unread": "",
       "via": []
     },
     {
@@ -1441,6 +1477,7 @@
         "."
       ],
       "tool": "R CMD check",
+      "unread": "",
       "via": []
     },
     {
@@ -1465,6 +1502,7 @@
         "."
       ],
       "tool": "R CMD check",
+      "unread": "",
       "via": []
     },
     {
@@ -1489,6 +1527,7 @@
         "."
       ],
       "tool": "R CMD check",
+      "unread": "",
       "via": []
     },
     {
@@ -1514,6 +1553,7 @@
         "."
       ],
       "tool": "covr",
+      "unread": "",
       "via": []
     },
     {
@@ -1538,6 +1578,7 @@
         "."
       ],
       "tool": "lintr",
+      "unread": "",
       "via": []
     },
     {
@@ -1564,6 +1605,7 @@
         "."
       ],
       "tool": "air",
+      "unread": "",
       "via": []
     },
     {
@@ -1591,6 +1633,7 @@
         "."
       ],
       "tool": "lizard",
+      "unread": "",
       "via": []
     },
     {

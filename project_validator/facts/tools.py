@@ -19,6 +19,7 @@ from pathlib import PurePosixPath
 from project_validator.components import component_cache, known
 from project_validator.facts import NOTHING, Command, ConfigurationFile, Fact, Facts, Origin, Setting, Unknown, resolved
 from project_validator.facts.arguments import has_option, program, starts_with
+from project_validator.facts.file_lists import Listed, listed, substituted
 from project_validator.facts.shell import ShellSyntaxError
 
 type Levels = frozenset[str]
@@ -131,6 +132,9 @@ class ToolRun(Fact):
     advisory: str = ""
     # The project paths (folders, files, globs) its command names, which it alone reaches; none: all of its scope.
     paths: tuple[str, ...] = ()
+    # Why what it reaches is not known, when it is not (its files are a variable, or a listing that is not followed):
+    # see `questions.reach`.
+    unread: str = ""
     # What the tool's own settings exclude, and include alone (see `Scoping`): (the settings file's directory, the
     # pattern, how it matches: `GLOB`, `ANCHORED` or `REGEX`).
     excluded: tuple[tuple[str, str, str], ...] = ()
@@ -346,6 +350,54 @@ _GLOB = re.compile(r"[*?\[]")
 _WRITES = re.compile(r"(?:>>?|\btee\s+(?:-a\s+)?|\btouch\s+)\s*([^\s;&|<>]+)")
 
 
+# A launcher's input that is not known (xargs reading from a file, or from no command on its line).
+_UNFED = Listed(unread="what its input lists")
+
+
+# A variable, an expression or a command substitution still in a word once CI's own values are substituted (`$FILES`,
+# `${FILES}`, `${{ inputs.files }}`, `$(git ls-files)`), not a `$` that is text (the end of a regular expression).
+_VARIABLE = re.compile(r"\$[\w{(]|^`")
+
+
+def _first_word(argv: tuple[str, ...]) -> int:
+    """Where the words that may name paths start: after the program, and its subcommand for a program that has one
+    (`ruff --config ruff.toml check`: after `check`)."""
+    if program(argv) not in _SUBCOMMANDS:
+        return 1
+    options = 1
+    while options < len(argv) and argv[options].startswith("-"):
+        options += 1 if "=" in argv[options] else 2
+    return min(options + 1, len(argv))
+
+
+def _variable(word: str) -> bool:
+    """Whether a word is still a variable (see `_VARIABLE`)."""
+    return _VARIABLE.search(word) is not None
+
+
+def _listing(before: str, word: str, directory: str) -> tuple[Listed, ...]:
+    """What a word that is still a variable gives a command (see `_variable`): what its command substitution lists,
+    or files that are not known; nothing when it is an option (`--ignore=$WARNINGS`), or the value of the option
+    before it (`--config $FILE`)."""
+    if word.startswith("-") or (before.startswith("-") and "=" not in before):
+        return ()
+    return (substituted(word, directory) or Listed(unread=f"`{word}`"),)
+
+
+def _with_listings(found: list[str], listings: list[Listed]) -> Listed:
+    """The paths a command names, `found`, with what its `listings` give it: unknown when one is, all of its scope
+    when one lists every file."""
+    excluded: list[str] = []
+    for listing in listings:
+        if listing.unread:
+            return Listed(unread=listing.unread)
+        if not listing.paths:
+            return Listed(excluded=listing.excluded)
+        found = [*found, *listing.paths]
+        excluded.extend(listing.excluded)
+    return Listed(paths=tuple(dict.fromkeys(found)), excluded=tuple(excluded))
+
+
 class _Sources:
     """The project's source files, the suffixes of each language's, and the files each job's commands write."""
 
@@ -361,24 +413,28 @@ class _Sources:
         for command in facts.of(Command):
             self.written.setdefault(command.job, set()).update(_WRITES.findall(command.line))
 
-    def named(self, command: Command, languages: frozenset[str]) -> tuple[str, ...]:
-        """The project paths a command names, from where it runs: the folders and files of `languages` it is given
-        that the project's sources are in, and the globs that match some (upstream #333). None when one is still a
-        variable: what it reaches is not known, so it is taken to reach all of its scope; nor when one is its own
-        folder (`.`), nor a file of another language (sblint's `shop.asd` names the system it lints)."""
+    def named(self, command: Command, languages: frozenset[str]) -> Listed:
+        """The project paths a command names, from where it runs (upstream #333): the folders and files of `languages`
+        it is given that the project's sources are in, the globs that match some, and what a listing command gives it
+        (`facts.file_lists`: xargs's input, `find -exec`'s files, `$(git ls-files '*.sh')`). None, so all of its scope,
+        when one is its own folder (`.`), or a file of another language (sblint's `shop.asd` names the system it
+        lints). What it reaches is not known (`unread`) when a path is still a variable, or a listing is not followed.
+        A variable right after an option (`--config $FILE`) is taken as the option's value."""
         directory = command.directory or "."
         found: list[str] = []
         argv = resolved(command)
-        words = argv[2:] if program(argv) in _SUBCOMMANDS else argv[1:]
-        for word in words:
-            if "$" in word:
-                return ()
+        start = _first_word(argv)
+        listings = [] if command.fed is None else [listed(command.fed, directory) if command.fed else _UNFED]
+        for before, word in zip(argv[start - 1 :], argv[start:], strict=False):
+            if _variable(word):
+                listings.extend(_listing(before, word, directory))
+                continue
             path = _joined(directory, word.rstrip("/"))
             if path in self.paths and self.of_path.get(path) not in languages:
-                return ()
+                return Listed()
             if path in self.paths or path in self.directories or (_GLOB.search(path) and self.matches(path)):
                 found.append(path)
-        return tuple(found)
+        return _with_listings(found, listings)
 
     def matches(self, pattern: str) -> bool:
         return any(fnmatchcase(path, pattern) for path in self.paths)
@@ -434,21 +490,31 @@ def tool_runs(facts: Facts, tools: Iterable[Tool]) -> Iterator[ToolRun | Unknown
             elif run is not None and any(run.provides.values()) and command.requires:
                 yield _required(tool, command)
             elif run is not None and any(run.provides.values()):
-                yield ToolRun(
-                    origin=command.origin,
-                    job=command.job,
-                    tool=tool.name,
-                    languages=tool.languages,
-                    provides={aspect: levels for aspect, levels in run.provides.items() if levels},
-                    scope=() if sources.foreign(command, tool.languages) else _scope(command),
-                    read=run.read,
-                    via=command.via,
-                    heuristic=run.heuristic or (command.directory or "").startswith("$"),
-                    advisory=command.advisory or run.advisory,
-                    paths=sources.named(command, tool.languages),
-                    excluded=scopes(tool.name)[0],
-                    included=scopes(tool.name)[1],
-                )
+                yield _tool_run(tool, command, run, sources, scopes(tool.name))
+
+
+def _tool_run(
+    tool: Tool, command: Command, run: Run, sources: _Sources, scoped: tuple[_Patterns, _Patterns]
+) -> ToolRun:
+    """The run of `tool` that `command` is: what it provides, where, and what it reaches there."""
+    named = sources.named(command, tool.languages)
+    excluded, included = scoped
+    return ToolRun(
+        origin=command.origin,
+        job=command.job,
+        tool=tool.name,
+        languages=tool.languages,
+        provides={aspect: levels for aspect, levels in run.provides.items() if levels},
+        scope=() if sources.foreign(command, tool.languages) else _scope(command),
+        read=run.read,
+        via=command.via,
+        heuristic=run.heuristic or (command.directory or "").startswith("$"),
+        advisory=command.advisory or run.advisory,
+        paths=named.paths,
+        unread=named.unread,
+        excluded=(*excluded, *((".", pattern, ANCHORED) for pattern in named.excluded)),
+        included=included,
+    )
 
 
 def provided(aspect: str, *levels: str | None, read: Iterable[Setting | str] = (), heuristic: bool = False) -> Run:

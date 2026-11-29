@@ -59,6 +59,9 @@ class ShellCommand:
     checked: bool = False
     # Whether it runs in a command substitution, whose status is the business of the command around it.
     nested: bool = False
+    # The commands piped into it, first to last (`find … | sort | xargs shellcheck`: the find, then the sort); a
+    # compound command in the pipeline is `()`.
+    piped: tuple[tuple[str, ...], ...] = ()
     # Where it is in the script; it does not change what the command is.
     span: Span | None = field(default=None, compare=False)
 
@@ -120,6 +123,7 @@ class _Found:
     # After `||`: the pipelines that run when it fails, to the end of its and-or list.
     rest: tuple[Pipeline, ...] = ()
     checked: bool = False
+    piped: tuple[tuple[str, ...], ...] = ()
 
 
 @dataclass(slots=True)
@@ -154,16 +158,27 @@ class _Level:
             self.pipeline(pipeline, after, rest, condition)
 
     def pipeline(self, pipeline: Pipeline, after: str, rest: tuple[Pipeline, ...], condition: str) -> None:
+        piped: list[tuple[str, ...]] = []
         for index, command in enumerate(pipeline.commands):
             last = index == len(pipeline.commands) - 1
             operator = after if last else pipeline.operators[index]
             negated = "!" if pipeline.negated and index == 0 else ""
             if isinstance(command, Simple):
-                self.simple(command, operator, condition or negated, rest if last else ())
+                found = len(self.found)
+                self.simple(command, operator, condition or negated, rest if last else (), tuple(piped))
+                piped.append(self.found[-1].argv if len(self.found) > found else ())
             else:
                 self.compound(command, operator, condition or negated, rest if last else ())
+                piped.append(())
 
-    def simple(self, command: Simple, operator: str, condition: str, rest: tuple[Pipeline, ...]) -> None:
+    def simple(
+        self,
+        command: Simple,
+        operator: str,
+        condition: str,
+        rest: tuple[Pipeline, ...],
+        piped: tuple[tuple[str, ...], ...] = (),
+    ) -> None:
         self.substitutions.extend(_words_of(command))
         argv = tuple(word.value for word in command.words)
         if self.dialect is POWERSHELL:
@@ -172,7 +187,7 @@ class _Level:
             argv = _cmd_words(argv)
         env = tuple((assignment.name, _assigned(assignment)) for assignment in command.assignments)
         if argv:
-            self.found.append(_Found(command, argv, env, operator, condition, rest))
+            self.found.append(_Found(command, argv, env, operator, condition, rest, piped=piped))
 
     def powershell_words(self, command: Simple, argv: tuple[str, ...], condition: str) -> tuple[tuple[str, ...], str]:
         """PowerShell's words as the line splitter always read them: leading keywords dropped (a condition's keyword
@@ -316,6 +331,7 @@ class _Level:
             condition=found.condition,
             fallback=self.fallback(found),
             checked=found.checked,
+            piped=found.piped,
             span=found.command.span,
         )
 

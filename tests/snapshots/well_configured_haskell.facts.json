@@ -230,10 +230,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci-lint.yml:ci-lint",
       "kind": "Command",
       "line": "pipx run zizmor .github",
       "origin": ".github/workflows/ci-lint.yml:7:9 (jobs.ci-lint.steps[1].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -246,10 +248,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci-lint.yml:ci-lint",
       "kind": "Command",
       "line": "pipx run zizmor .github",
       "origin": ".github/workflows/ci-lint.yml:7:9 (jobs.ci-lint.steps[1].run)",
+      "piped": [],
       "requires": "",
       "via": [
         ".github/workflows/ci-lint.yml:7:9 (jobs.ci-lint.steps[1].run)"
@@ -274,10 +278,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci-lint.yml:ci-lint",
       "kind": "Command",
       "line": "uses: rhysd/actionlint@914e7df21a07ef503a81201c76d2b11c789d3fca",
       "origin": ".github/workflows/ci-lint.yml:8:9 (jobs.ci-lint.steps[2])",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -292,10 +298,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci-lint.yml:ci-lint",
       "kind": "Command",
       "line": "gitleaks git --redact .",
       "origin": ".github/workflows/ci-lint.yml:9:9 (jobs.ci-lint.steps[3].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -371,10 +379,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[0]",
       "kind": "Command",
       "line": "cabal test --enable-coverage --flags=pedantic",
       "origin": ".github/workflows/ci.yml:14:9 (jobs.test.steps[2].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -388,10 +398,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[0]",
       "kind": "Command",
       "line": "cabal install hpc-codecov && hpc-codecov cabal:spec",
       "origin": ".github/workflows/ci.yml:15:9 (jobs.test.steps[3].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -404,10 +416,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[0]",
       "kind": "Command",
       "line": "cabal install hpc-codecov && hpc-codecov cabal:spec",
       "origin": ".github/workflows/ci.yml:15:9 (jobs.test.steps[3].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -421,10 +435,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[0]",
       "kind": "Command",
       "line": "cabal install cabal-audit && cabal-audit",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[4].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -436,10 +452,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[0]",
       "kind": "Command",
       "line": "cabal install cabal-audit && cabal-audit",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[4].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -496,10 +514,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[1]",
       "kind": "Command",
       "line": "cabal test --enable-coverage --flags=pedantic",
       "origin": ".github/workflows/ci.yml:14:9 (jobs.test.steps[2].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -513,10 +533,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[1]",
       "kind": "Command",
       "line": "cabal install hpc-codecov && hpc-codecov cabal:spec",
       "origin": ".github/workflows/ci.yml:15:9 (jobs.test.steps[3].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -529,10 +551,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[1]",
       "kind": "Command",
       "line": "cabal install hpc-codecov && hpc-codecov cabal:spec",
       "origin": ".github/workflows/ci.yml:15:9 (jobs.test.steps[3].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -546,10 +570,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[1]",
       "kind": "Command",
       "line": "cabal install cabal-audit && cabal-audit",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[4].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -561,10 +587,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[1]",
       "kind": "Command",
       "line": "cabal install cabal-audit && cabal-audit",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[4].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -621,10 +649,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[2]",
       "kind": "Command",
       "line": "cabal test --enable-coverage --flags=pedantic",
       "origin": ".github/workflows/ci.yml:14:9 (jobs.test.steps[2].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -638,10 +668,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[2]",
       "kind": "Command",
       "line": "cabal install hpc-codecov && hpc-codecov cabal:spec",
       "origin": ".github/workflows/ci.yml:15:9 (jobs.test.steps[3].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -654,10 +686,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[2]",
       "kind": "Command",
       "line": "cabal install hpc-codecov && hpc-codecov cabal:spec",
       "origin": ".github/workflows/ci.yml:15:9 (jobs.test.steps[3].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -671,10 +705,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[2]",
       "kind": "Command",
       "line": "cabal install cabal-audit && cabal-audit",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[4].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -686,10 +722,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[2]",
       "kind": "Command",
       "line": "cabal install cabal-audit && cabal-audit",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[4].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -746,10 +784,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[3]",
       "kind": "Command",
       "line": "cabal test --enable-coverage --flags=pedantic",
       "origin": ".github/workflows/ci.yml:14:9 (jobs.test.steps[2].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -763,10 +803,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[3]",
       "kind": "Command",
       "line": "cabal install hpc-codecov && hpc-codecov cabal:spec",
       "origin": ".github/workflows/ci.yml:15:9 (jobs.test.steps[3].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -779,10 +821,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[3]",
       "kind": "Command",
       "line": "cabal install hpc-codecov && hpc-codecov cabal:spec",
       "origin": ".github/workflows/ci.yml:15:9 (jobs.test.steps[3].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -796,10 +840,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[3]",
       "kind": "Command",
       "line": "cabal install cabal-audit && cabal-audit",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[4].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -811,10 +857,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[3]",
       "kind": "Command",
       "line": "cabal install cabal-audit && cabal-audit",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[4].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -871,10 +919,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[4]",
       "kind": "Command",
       "line": "cabal test --enable-coverage --flags=pedantic",
       "origin": ".github/workflows/ci.yml:14:9 (jobs.test.steps[2].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -888,10 +938,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[4]",
       "kind": "Command",
       "line": "cabal install hpc-codecov && hpc-codecov cabal:spec",
       "origin": ".github/workflows/ci.yml:15:9 (jobs.test.steps[3].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -904,10 +956,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[4]",
       "kind": "Command",
       "line": "cabal install hpc-codecov && hpc-codecov cabal:spec",
       "origin": ".github/workflows/ci.yml:15:9 (jobs.test.steps[3].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -921,10 +975,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[4]",
       "kind": "Command",
       "line": "cabal install cabal-audit && cabal-audit",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[4].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -936,10 +992,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[4]",
       "kind": "Command",
       "line": "cabal install cabal-audit && cabal-audit",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[4].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -996,10 +1054,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[5]",
       "kind": "Command",
       "line": "cabal test --enable-coverage --flags=pedantic",
       "origin": ".github/workflows/ci.yml:14:9 (jobs.test.steps[2].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -1013,10 +1073,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[5]",
       "kind": "Command",
       "line": "cabal install hpc-codecov && hpc-codecov cabal:spec",
       "origin": ".github/workflows/ci.yml:15:9 (jobs.test.steps[3].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -1029,10 +1091,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[5]",
       "kind": "Command",
       "line": "cabal install hpc-codecov && hpc-codecov cabal:spec",
       "origin": ".github/workflows/ci.yml:15:9 (jobs.test.steps[3].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -1046,10 +1110,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[5]",
       "kind": "Command",
       "line": "cabal install cabal-audit && cabal-audit",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[4].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -1061,10 +1127,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[5]",
       "kind": "Command",
       "line": "cabal install cabal-audit && cabal-audit",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[4].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -1115,10 +1183,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:lint",
       "kind": "Command",
       "line": "uses: haskell-actions/run-ormolu@f15613427428a49a241fa0331881dcf4cc118121",
       "origin": ".github/workflows/ci.yml:21:9 (jobs.lint.steps[1])",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -1158,10 +1228,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:lint",
       "kind": "Command",
       "line": "uses: haskell-actions/hlint-run@eaca4cfbf4a69f4eb875df38b6bc3e1657020378",
       "origin": ".github/workflows/ci.yml:23:9 (jobs.lint.steps[3])",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -1229,10 +1301,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/copy-paste-detection.yml:copy-paste-detection",
       "kind": "Command",
       "line": "npx --yes jscpd@4 --threshold 0 .",
       "origin": ".github/workflows/copy-paste-detection.yml:6:9 (jobs.copy-paste-detection.steps[1].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -1247,10 +1321,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/copy-paste-detection.yml:copy-paste-detection",
       "kind": "Command",
       "line": "npx --yes jscpd@4 --threshold 0 .",
       "origin": ".github/workflows/copy-paste-detection.yml:6:9 (jobs.copy-paste-detection.steps[1].run)",
+      "piped": [],
       "requires": "",
       "via": [
         ".github/workflows/copy-paste-detection.yml:6:9 (jobs.copy-paste-detection.steps[1].run)"
@@ -1834,6 +1910,7 @@
         "."
       ],
       "tool": "cabal test",
+      "unread": "",
       "via": []
     },
     {
@@ -1863,6 +1940,7 @@
         "."
       ],
       "tool": "HPC",
+      "unread": "",
       "via": []
     },
     {
@@ -1890,6 +1968,7 @@
         "."
       ],
       "tool": "HPC",
+      "unread": "",
       "via": []
     },
     {
@@ -1914,6 +1993,7 @@
         "."
       ],
       "tool": "cabal-audit",
+      "unread": "",
       "via": []
     },
     {
@@ -1940,6 +2020,7 @@
         "."
       ],
       "tool": "cabal test",
+      "unread": "",
       "via": []
     },
     {
@@ -1969,6 +2050,7 @@
         "."
       ],
       "tool": "HPC",
+      "unread": "",
       "via": []
     },
     {
@@ -1996,6 +2078,7 @@
         "."
       ],
       "tool": "HPC",
+      "unread": "",
       "via": []
     },
     {
@@ -2020,6 +2103,7 @@
         "."
       ],
       "tool": "cabal-audit",
+      "unread": "",
       "via": []
     },
     {
@@ -2046,6 +2130,7 @@
         "."
       ],
       "tool": "cabal test",
+      "unread": "",
       "via": []
     },
     {
@@ -2075,6 +2160,7 @@
         "."
       ],
       "tool": "HPC",
+      "unread": "",
       "via": []
     },
     {
@@ -2102,6 +2188,7 @@
         "."
       ],
       "tool": "HPC",
+      "unread": "",
       "via": []
     },
     {
@@ -2126,6 +2213,7 @@
         "."
       ],
       "tool": "cabal-audit",
+      "unread": "",
       "via": []
     },
     {
@@ -2152,6 +2240,7 @@
         "."
       ],
       "tool": "cabal test",
+      "unread": "",
       "via": []
     },
     {
@@ -2181,6 +2270,7 @@
         "."
       ],
       "tool": "HPC",
+      "unread": "",
       "via": []
     },
     {
@@ -2208,6 +2298,7 @@
         "."
       ],
       "tool": "HPC",
+      "unread": "",
       "via": []
     },
     {
@@ -2232,6 +2323,7 @@
         "."
       ],
       "tool": "cabal-audit",
+      "unread": "",
       "via": []
     },
     {
@@ -2258,6 +2350,7 @@
         "."
       ],
       "tool": "cabal test",
+      "unread": "",
       "via": []
     },
     {
@@ -2287,6 +2380,7 @@
         "."
       ],
       "tool": "HPC",
+      "unread": "",
       "via": []
     },
     {
@@ -2314,6 +2408,7 @@
         "."
       ],
       "tool": "HPC",
+      "unread": "",
       "via": []
     },
     {
@@ -2338,6 +2433,7 @@
         "."
       ],
       "tool": "cabal-audit",
+      "unread": "",
       "via": []
     },
     {
@@ -2364,6 +2460,7 @@
         "."
       ],
       "tool": "cabal test",
+      "unread": "",
       "via": []
     },
     {
@@ -2393,6 +2490,7 @@
         "."
       ],
       "tool": "HPC",
+      "unread": "",
       "via": []
     },
     {
@@ -2420,6 +2518,7 @@
         "."
       ],
       "tool": "HPC",
+      "unread": "",
       "via": []
     },
     {
@@ -2444,6 +2543,7 @@
         "."
       ],
       "tool": "cabal-audit",
+      "unread": "",
       "via": []
     },
     {
@@ -2468,6 +2568,7 @@
         "."
       ],
       "tool": "ormolu",
+      "unread": "",
       "via": []
     },
     {
@@ -2496,6 +2597,7 @@
         "."
       ],
       "tool": "hlint",
+      "unread": "",
       "via": []
     },
     {

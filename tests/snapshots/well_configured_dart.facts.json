@@ -272,10 +272,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci-lint.yml:ci-lint",
       "kind": "Command",
       "line": "pipx run zizmor .github",
       "origin": ".github/workflows/ci-lint.yml:7:9 (jobs.ci-lint.steps[1].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -288,10 +290,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci-lint.yml:ci-lint",
       "kind": "Command",
       "line": "pipx run zizmor .github",
       "origin": ".github/workflows/ci-lint.yml:7:9 (jobs.ci-lint.steps[1].run)",
+      "piped": [],
       "requires": "",
       "via": [
         ".github/workflows/ci-lint.yml:7:9 (jobs.ci-lint.steps[1].run)"
@@ -316,10 +320,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci-lint.yml:ci-lint",
       "kind": "Command",
       "line": "uses: rhysd/actionlint@914e7df21a07ef503a81201c76d2b11c789d3fca",
       "origin": ".github/workflows/ci-lint.yml:8:9 (jobs.ci-lint.steps[2])",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -334,10 +340,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci-lint.yml:ci-lint",
       "kind": "Command",
       "line": "gitleaks git --redact .",
       "origin": ".github/workflows/ci-lint.yml:9:9 (jobs.ci-lint.steps[3].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -413,10 +421,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[0]",
       "kind": "Command",
       "line": "dart pub get --enforce-lockfile",
       "origin": ".github/workflows/ci.yml:14:9 (jobs.test.steps[2].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -432,10 +442,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[0]",
       "kind": "Command",
       "line": "dart format --output=none --set-exit-if-changed .",
       "origin": ".github/workflows/ci.yml:15:9 (jobs.test.steps[3].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -449,10 +461,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[0]",
       "kind": "Command",
       "line": "dart analyze --fatal-infos",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[4].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -467,10 +481,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[0]",
       "kind": "Command",
       "line": "dart test --coverage=coverage --branch-coverage",
       "origin": ".github/workflows/ci.yml:17:9 (jobs.test.steps[5].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -527,10 +543,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[1]",
       "kind": "Command",
       "line": "dart pub get --enforce-lockfile",
       "origin": ".github/workflows/ci.yml:14:9 (jobs.test.steps[2].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -546,10 +564,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[1]",
       "kind": "Command",
       "line": "dart format --output=none --set-exit-if-changed .",
       "origin": ".github/workflows/ci.yml:15:9 (jobs.test.steps[3].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -563,10 +583,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[1]",
       "kind": "Command",
       "line": "dart analyze --fatal-infos",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[4].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -581,10 +603,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[1]",
       "kind": "Command",
       "line": "dart test --coverage=coverage --branch-coverage",
       "origin": ".github/workflows/ci.yml:17:9 (jobs.test.steps[5].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -641,10 +665,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[2]",
       "kind": "Command",
       "line": "dart pub get --enforce-lockfile",
       "origin": ".github/workflows/ci.yml:14:9 (jobs.test.steps[2].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -660,10 +686,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[2]",
       "kind": "Command",
       "line": "dart format --output=none --set-exit-if-changed .",
       "origin": ".github/workflows/ci.yml:15:9 (jobs.test.steps[3].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -677,10 +705,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[2]",
       "kind": "Command",
       "line": "dart analyze --fatal-infos",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[4].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -695,10 +725,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[2]",
       "kind": "Command",
       "line": "dart test --coverage=coverage --branch-coverage",
       "origin": ".github/workflows/ci.yml:17:9 (jobs.test.steps[5].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -755,10 +787,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[3]",
       "kind": "Command",
       "line": "dart pub get --enforce-lockfile",
       "origin": ".github/workflows/ci.yml:14:9 (jobs.test.steps[2].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -774,10 +808,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[3]",
       "kind": "Command",
       "line": "dart format --output=none --set-exit-if-changed .",
       "origin": ".github/workflows/ci.yml:15:9 (jobs.test.steps[3].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -791,10 +827,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[3]",
       "kind": "Command",
       "line": "dart analyze --fatal-infos",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[4].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -809,10 +847,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[3]",
       "kind": "Command",
       "line": "dart test --coverage=coverage --branch-coverage",
       "origin": ".github/workflows/ci.yml:17:9 (jobs.test.steps[5].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -869,10 +909,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[4]",
       "kind": "Command",
       "line": "dart pub get --enforce-lockfile",
       "origin": ".github/workflows/ci.yml:14:9 (jobs.test.steps[2].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -888,10 +930,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[4]",
       "kind": "Command",
       "line": "dart format --output=none --set-exit-if-changed .",
       "origin": ".github/workflows/ci.yml:15:9 (jobs.test.steps[3].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -905,10 +949,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[4]",
       "kind": "Command",
       "line": "dart analyze --fatal-infos",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[4].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -923,10 +969,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[4]",
       "kind": "Command",
       "line": "dart test --coverage=coverage --branch-coverage",
       "origin": ".github/workflows/ci.yml:17:9 (jobs.test.steps[5].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -983,10 +1031,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[5]",
       "kind": "Command",
       "line": "dart pub get --enforce-lockfile",
       "origin": ".github/workflows/ci.yml:14:9 (jobs.test.steps[2].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -1002,10 +1052,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[5]",
       "kind": "Command",
       "line": "dart format --output=none --set-exit-if-changed .",
       "origin": ".github/workflows/ci.yml:15:9 (jobs.test.steps[3].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -1019,10 +1071,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[5]",
       "kind": "Command",
       "line": "dart analyze --fatal-infos",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[4].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -1037,10 +1091,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[5]",
       "kind": "Command",
       "line": "dart test --coverage=coverage --branch-coverage",
       "origin": ".github/workflows/ci.yml:17:9 (jobs.test.steps[5].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -1093,10 +1149,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:audit",
       "kind": "Command",
       "line": "uses: google/osv-scanner-action/osv-scanner-action@b1d267aea5211fa648d9d442fa64b90dbdcbdd36",
       "origin": ".github/workflows/ci.yml:22:9 (jobs.audit.steps[1])",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -1115,10 +1173,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:audit",
       "kind": "Command",
       "line": "pipx run semgrep scan --config p/dart --error .",
       "origin": ".github/workflows/ci.yml:25:9 (jobs.audit.steps[2].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -1135,10 +1195,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:audit",
       "kind": "Command",
       "line": "pipx run semgrep scan --config p/dart --error .",
       "origin": ".github/workflows/ci.yml:25:9 (jobs.audit.steps[2].run)",
+      "piped": [],
       "requires": "",
       "via": [
         ".github/workflows/ci.yml:25:9 (jobs.audit.steps[2].run)"
@@ -1198,10 +1260,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/copy-paste-detection.yml:copy-paste-detection",
       "kind": "Command",
       "line": "npx --yes jscpd@4 --threshold 0 .",
       "origin": ".github/workflows/copy-paste-detection.yml:6:9 (jobs.copy-paste-detection.steps[1].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -1216,10 +1280,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/copy-paste-detection.yml:copy-paste-detection",
       "kind": "Command",
       "line": "npx --yes jscpd@4 --threshold 0 .",
       "origin": ".github/workflows/copy-paste-detection.yml:6:9 (jobs.copy-paste-detection.steps[1].run)",
+      "piped": [],
       "requires": "",
       "via": [
         ".github/workflows/copy-paste-detection.yml:6:9 (jobs.copy-paste-detection.steps[1].run)"
@@ -1268,10 +1334,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/function-limits.yml:function-limits",
       "kind": "Command",
       "line": "python -m pip install lizard",
       "origin": ".github/workflows/function-limits.yml:6:9 (jobs.function-limits.steps[1].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -1285,10 +1353,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/function-limits.yml:function-limits",
       "kind": "Command",
       "line": "python -m pip install lizard",
       "origin": ".github/workflows/function-limits.yml:6:9 (jobs.function-limits.steps[1].run)",
+      "piped": [],
       "requires": "",
       "via": [
         ".github/workflows/function-limits.yml:6:9 (jobs.function-limits.steps[1].run)"
@@ -1306,10 +1376,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/function-limits.yml:function-limits",
       "kind": "Command",
       "line": "lizard --length 30 --warnings_only .",
       "origin": ".github/workflows/function-limits.yml:7:9 (jobs.function-limits.steps[2].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -1616,6 +1688,7 @@
         "."
       ],
       "tool": "dart format",
+      "unread": "",
       "via": []
     },
     {
@@ -1640,6 +1713,7 @@
         "."
       ],
       "tool": "dart analyze",
+      "unread": "",
       "via": []
     },
     {
@@ -1666,6 +1740,7 @@
         "."
       ],
       "tool": "dart test",
+      "unread": "",
       "via": []
     },
     {
@@ -1693,6 +1768,7 @@
         "."
       ],
       "tool": "dart test --coverage",
+      "unread": "",
       "via": []
     },
     {
@@ -1719,6 +1795,7 @@
         "."
       ],
       "tool": "dart format",
+      "unread": "",
       "via": []
     },
     {
@@ -1743,6 +1820,7 @@
         "."
       ],
       "tool": "dart analyze",
+      "unread": "",
       "via": []
     },
     {
@@ -1769,6 +1847,7 @@
         "."
       ],
       "tool": "dart test",
+      "unread": "",
       "via": []
     },
     {
@@ -1796,6 +1875,7 @@
         "."
       ],
       "tool": "dart test --coverage",
+      "unread": "",
       "via": []
     },
     {
@@ -1822,6 +1902,7 @@
         "."
       ],
       "tool": "dart format",
+      "unread": "",
       "via": []
     },
     {
@@ -1846,6 +1927,7 @@
         "."
       ],
       "tool": "dart analyze",
+      "unread": "",
       "via": []
     },
     {
@@ -1872,6 +1954,7 @@
         "."
       ],
       "tool": "dart test",
+      "unread": "",
       "via": []
     },
     {
@@ -1899,6 +1982,7 @@
         "."
       ],
       "tool": "dart test --coverage",
+      "unread": "",
       "via": []
     },
     {
@@ -1925,6 +2009,7 @@
         "."
       ],
       "tool": "dart format",
+      "unread": "",
       "via": []
     },
     {
@@ -1949,6 +2034,7 @@
         "."
       ],
       "tool": "dart analyze",
+      "unread": "",
       "via": []
     },
     {
@@ -1975,6 +2061,7 @@
         "."
       ],
       "tool": "dart test",
+      "unread": "",
       "via": []
     },
     {
@@ -2002,6 +2089,7 @@
         "."
       ],
       "tool": "dart test --coverage",
+      "unread": "",
       "via": []
     },
     {
@@ -2028,6 +2116,7 @@
         "."
       ],
       "tool": "dart format",
+      "unread": "",
       "via": []
     },
     {
@@ -2052,6 +2141,7 @@
         "."
       ],
       "tool": "dart analyze",
+      "unread": "",
       "via": []
     },
     {
@@ -2078,6 +2168,7 @@
         "."
       ],
       "tool": "dart test",
+      "unread": "",
       "via": []
     },
     {
@@ -2105,6 +2196,7 @@
         "."
       ],
       "tool": "dart test --coverage",
+      "unread": "",
       "via": []
     },
     {
@@ -2131,6 +2223,7 @@
         "."
       ],
       "tool": "dart format",
+      "unread": "",
       "via": []
     },
     {
@@ -2155,6 +2248,7 @@
         "."
       ],
       "tool": "dart analyze",
+      "unread": "",
       "via": []
     },
     {
@@ -2181,6 +2275,7 @@
         "."
       ],
       "tool": "dart test",
+      "unread": "",
       "via": []
     },
     {
@@ -2208,6 +2303,7 @@
         "."
       ],
       "tool": "dart test --coverage",
+      "unread": "",
       "via": []
     },
     {
@@ -2234,6 +2330,7 @@
         "."
       ],
       "tool": "osv-scanner",
+      "unread": "",
       "via": []
     },
     {
@@ -2260,6 +2357,7 @@
         "."
       ],
       "tool": "semgrep",
+      "unread": "",
       "via": [
         ".github/workflows/ci.yml:25:9 (jobs.audit.steps[2].run)"
       ]
@@ -2289,6 +2387,7 @@
         "."
       ],
       "tool": "lizard",
+      "unread": "",
       "via": []
     },
     {

@@ -10,7 +10,7 @@ from project_validator.checks.code_formatting import code_formatting
 from project_validator.checks.static_analysis import static_analysis
 from project_validator.checks.tests_run import tests_run
 from project_validator.checks.type_checking import type_checking
-from project_validator.core import Check, Result, Status
+from project_validator.core import Check, Options, Result, Status
 from project_validator.facts.structure import SourceFile
 from project_validator.facts.tools import ToolRun
 from project_validator.judging import labelled
@@ -26,9 +26,17 @@ PYTHON = {
 }
 
 
-def _run(*steps: str, files: dict[str, str] | None = None, check: Check = static_analysis) -> Result:
+def _run(
+    *steps: str, files: dict[str, str] | None = None, check: Check = static_analysis, allow_unknown: bool = False
+) -> Result:
     with temp_project({**(files or PYTHON), **github_job("ubuntu-latest", *steps)}) as root:
-        return check.run(make_context(root))
+        return check.run(make_context(root, Options(allow_unknown=allow_unknown)))
+
+
+def _paths(line: str, tool: str = "ruff check", files: dict[str, str] | None = None) -> tuple[str, ...]:
+    with temp_project({**(files or PYTHON), **github_job("ubuntu-latest", line)}) as root:
+        [run] = make_context(root).facts.where(ToolRun, tool=tool)
+    return run.paths
 
 
 class LinesTests(unittest.TestCase):
@@ -60,6 +68,85 @@ class PathTests(unittest.TestCase):
                 self.assertEqual(run.paths, expected)
 
 
+class FileListTests(unittest.TestCase):
+    """The files a run is given by a command that lists them (upstream #333): `find` and `git ls-files`, through xargs,
+    `find -exec` or a command substitution, reach what they list."""
+
+    def test_a_listing_command_names_the_paths_it_lists(self) -> None:
+        for line, expected in (
+            ("git ls-files '*.py' | xargs ruff check", ("*.py",)),
+            ("git ls-files -z -- 'app/*.py' | xargs -0 ruff check", ("app/*.py",)),
+            ("ruff check $(git ls-files '*.py')", ("*.py",)),
+            ("find app plugins -name '*.py' | xargs ruff check", ("app/*.py", "plugins/*.py")),
+            ("find . -type f -name '*.py' -print0 | xargs -0 -n 50 ruff check", ("*.py",)),
+            ("find . \\( -name '*.py' -o -name '*.pyi' \\) | xargs ruff check", ("*.py", "*.pyi")),
+            ("find app -name '*.py' -exec ruff check {} +", ("app/*.py",)),
+            ("ruff check $(find plugins -name '*.py')", ("plugins/*.py",)),
+            (
+                "ruff check $(find app plugins -name '*.py' -type f ! -path './x/*' | sort)",
+                ("app/*.py", "plugins/*.py"),
+            ),
+            ("git ls-files | xargs ruff check", ()),  # every file: all of its scope
+        ):
+            with self.subTest(line=line):
+                self.assertEqual(_paths(line), expected)
+
+    def test_find_exec_runs_its_command(self) -> None:
+        files = {**PYTHON, "scripts/build.sh": "#!/bin/sh\necho\n"}
+        self.assertEqual(
+            _paths("find scripts -name '*.sh' -exec shellcheck {} \\;", "shellcheck", files), ("scripts/*.sh",)
+        )
+
+    def test_what_find_leaves_out_is_not_reached(self) -> None:
+        result = _run("find . -name '*.py' -not -path './plugins/*' | xargs ruff check")
+        self.assertEqual(result.share, 0.75, result)
+        self.assertEqual(_run("find . -name '*.py' ! -path '*/plugins/*' -print0 | xargs -0 ruff check").share, 0.75)
+
+    def test_a_listing_it_cannot_follow_is_not_known(self) -> None:
+        for line in ("find . -newer stamp -name '*.py' | xargs ruff check", "git ls-files -m | xargs ruff check"):
+            with self.subTest(line=line):
+                self.assertEqual(_run(line).status, Status.ERROR)
+
+    def test_a_variable_after_an_option_is_its_value_not_a_file_list(self) -> None:
+        self.assertEqual(_paths("ruff check --config $CONFIG app"), ("app",))
+        self.assertEqual(_run("ruff check --output-format=$FORMAT $FILES").status, Status.ERROR)
+
+    def test_what_the_corpus_showed_is_no_file_list(self) -> None:
+        """Options that carry a variable (`--ignore=$warnings`, `-DCMAKE_CXX_CLANG_TIDY=$tidy`), and a `$` that is no
+        variable (the end of a regular expression), say nothing of the files a run is given."""
+        for line in (
+            "ruff check --ignore=$WARNINGS app plugins",
+            "ruff check -DX=${{ github.repository == 'a/b' }} .",
+            "ruff check app plugins '[.]py$'",
+        ):
+            with self.subTest(line=line):
+                self.assertEqual(_run(line).status, Status.PASS)
+
+    def test_an_option_before_the_subcommand_keeps_its_value(self) -> None:
+        """nushell's `cargo --config "${{ github.workspace }}/.cargo/ci.toml" clippy`: the variable is the option's."""
+        files = {"Cargo.toml": "[package]\nname = 'app'\nversion = '0.1.0'\n", "src/lib.rs": "pub fn a() {}\n" * 10}
+        line = 'cargo --config "${{ github.workspace }}/ci.toml" clippy -- -D warnings'
+        self.assertEqual(_run(line, files=files).status, Status.PASS)
+
+    def test_a_listing_piped_over_lines_and_through_sort_is_followed(self) -> None:
+        self.assertEqual(
+            _paths("find app plugins \\\n  -name '*.py' -print0 |\n  xargs -0 ruff check"), ("app/*.py", "plugins/*.py")
+        )
+        self.assertEqual(_paths("find app -name '*.py' | sort | uniq | xargs ruff check"), ("app/*.py",))
+
+    def test_input_xargs_reads_from_a_file_is_not_known(self) -> None:
+        result = _run("xargs -a files.txt ruff check")
+        self.assertIn("not read: what ruff check reaches: its files are what its input lists", result.details)
+
+    def test_find_without_names_lists_its_folders(self) -> None:
+        self.assertEqual(_paths("find app plugins -type f | xargs ruff check"), ("app", "plugins"))
+        self.assertEqual(_paths("git ls-files . | xargs ruff check"), ())
+
+    def test_a_listed_file_list_reaches_what_it_lists(self) -> None:
+        self.assertEqual(_run("find app -name '*.py' | xargs ruff check").share, 0.75)
+        self.assertEqual(_run("git ls-files '*.py' | xargs ruff check").share, 1.0)
+
+
 class ShareTests(unittest.TestCase):
     def test_a_gate_whose_runs_miss_product_code_is_filled_by_the_share_they_reach(self) -> None:
         result = _run("ruff check app/")
@@ -77,9 +164,28 @@ class ShareTests(unittest.TestCase):
         """tests/ is test code and scripts/ tooling: a run that skips them misses none of the product's."""
         self.assertEqual(_run("ruff check app plugins").share, 1.0)
 
-    def test_paths_that_are_not_known_take_nothing_off(self) -> None:
-        result = _run("ruff check $CHANGED_FILES")
-        self.assertEqual(result.share, 1.0)
+    def test_paths_that_are_not_known_are_an_error_unless_unknowns_are_allowed(self) -> None:
+        """What a run given a variable reaches is not known: never taken as all of the code, nor as none of it."""
+        for line, why in (
+            ("ruff check $CHANGED_FILES", "`$CHANGED_FILES`"),
+            ("git diff --name-only HEAD~1 | xargs ruff check", "the files `git diff --name-only HEAD~1` lists"),
+            ("ruff check $(git diff --name-only HEAD~1)", "the files `git diff --name-only HEAD~1` lists"),
+        ):
+            with self.subTest(line=line):
+                result = _run(line)
+                self.assertEqual(result.status, Status.ERROR, result)
+                self.assertIn(f"not read: what ruff check reaches: its files are {why}", result.details)
+                allowed = _run(line, allow_unknown=True)
+                self.assertEqual((allowed.status, allowed.share), (Status.PASS, 1.0))
+
+    def test_a_run_of_unknown_reach_beside_one_that_reaches_everything_is_no_error(self) -> None:
+        self.assertEqual(_run("ruff check .", "ruff check $CHANGED_FILES").status, Status.PASS)
+
+    def test_code_a_run_of_unknown_reach_could_not_reach_is_missed(self) -> None:
+        """mypy's settings exclude plugins/: whatever files it is given, it does not check those."""
+        files = {**PYTHON, "mypy.ini": "[mypy]\nexclude = ^plugins/\n"}
+        result = _run("mypy $FILES", files=files, check=type_checking, allow_unknown=True)
+        self.assertEqual(result.share, 0.75)
 
     def test_a_build_file_in_the_language_takes_nothing_off(self) -> None:
         """setup.py is the build's, not the product's code a linter is pointed at."""
