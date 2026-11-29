@@ -14,7 +14,7 @@ from project_validator.analysis import Analysis, Git, RoleSummary
 from project_validator.core import Placed, Status
 from project_validator.ecosystems import registered
 from project_validator.explanations import CATEGORIES, category
-from project_validator.facts import PartlyRead
+from project_validator.facts import Facts, PartlyRead
 from project_validator.facts.roles import ROLE_NAMES
 from project_validator.facts.structure import SourceFile, Unit
 from project_validator.facts.tools import ToolRun
@@ -355,17 +355,21 @@ def reach_lines(analysis: Analysis) -> list[tuple[str, str]]:
     languages = dict.fromkeys(
         source.language for source in facts.of(SourceFile) if source.role == "product" and source.language
     )
-    rows = []
-    for unit in units:
-        for language in languages:
-            chosen = {id(run) for aspect in PATHED for run in runs_of(aspect, language, unit, facts)}
-            runs = [run for run in facts.of(ToolRun) if id(run) in chosen]
-            if not runs or not (found := folders(language, unit, facts, runs)):
-                continue
-            shown, rest = found[:PLACES_SHOWN], found[PLACES_SHOWN:]
-            more = f"; and {counted(len(rest), 'more folder')}" if rest else ""
-            rows.append((where(language, unit), "; ".join(_folder_reach(each) for each in shown) + more))
-    return rows
+    found = (
+        (where(language, unit), _language_reach(language, unit, facts)) for unit in units for language in languages
+    )
+    return [(place, reached) for place, reached in found if reached]
+
+
+def _language_reach(language: str, unit: str, facts: Facts) -> str:
+    """The folders of `language`'s product code in `unit` and the tools that reach each; "" when no tool formats or
+    analyses it there."""
+    chosen = {id(run) for aspect in PATHED for run in runs_of(aspect, language, unit, facts)}
+    runs = [run for run in facts.of(ToolRun) if id(run) in chosen]
+    found = folders(language, unit, facts, runs) if runs else ()
+    shown, rest = found[:PLACES_SHOWN], found[PLACES_SHOWN:]
+    more = f"; and {counted(len(rest), 'more folder')}" if rest else ""
+    return "; ".join(_folder_reach(each) for each in shown) + more if shown else ""
 
 
 def unrecognised(analysis: Analysis) -> str:
