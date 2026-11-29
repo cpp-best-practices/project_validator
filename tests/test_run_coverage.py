@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import unittest
 
+from project_validator.analysis import Analysis, analyse
 from project_validator.checks.code_formatting import code_formatting
 from project_validator.checks.static_analysis import static_analysis
 from project_validator.checks.tests_run import tests_run
@@ -14,6 +15,7 @@ from project_validator.core import Check, Options, Result, Status
 from project_validator.facts.structure import SourceFile
 from project_validator.facts.tools import ToolRun
 from project_validator.judging import labelled
+from project_validator.views import html, text, tui
 from tests.support import github_job, make_context, temp_project
 
 LINES = "x = 1\n"
@@ -358,3 +360,36 @@ class ToolSettingsTests(unittest.TestCase):
     def test_an_eslintrc_that_does_not_parse_leaves_out_nothing(self) -> None:
         config = {".eslintrc.yml": "ignorePatterns: [legacy\n"}
         self.assertEqual(_run("npx eslint .", files={**JAVASCRIPT, **config}).share, 1.0)
+
+
+class DetectedTests(unittest.TestCase):
+    """The Detected view says, folder by folder, which tools reach a language's product code (upstream #333)."""
+
+    @staticmethod
+    def _analysis(*steps: str, files: dict[str, str] | None = None) -> Analysis:
+        with temp_project({**(files or PYTHON), **github_job("ubuntu-latest", *steps)}) as root:
+            return analyse(make_context(root), ())
+
+    def test_each_folder_names_the_tools_that_reach_it(self) -> None:
+        analysis = self._analysis("ruff check .", "mypy app")
+        self.assertIn(
+            "  Reached: Python: app/ (30 lines): ruff check, mypy; plugins/ (10 lines): ruff check, not mypy",
+            text.detected_lines(analysis),
+        )
+
+    def test_a_tool_that_reaches_part_of_a_folder_or_what_is_not_known(self) -> None:
+        files = {**PYTHON, "plugins/more.py": LINES * 5}
+        analysis = self._analysis("mypy plugins/extra.py", "ruff check $CHANGED", files=files)
+        self.assertIn(
+            "  Reached: Python: app/ (30 lines): ruff check (not known), not mypy; "
+            "plugins/ (15 lines): mypy (part), ruff check (not known)",
+            text.detected_lines(analysis),
+        )
+
+    def test_a_language_no_tool_runs_on_is_not_listed(self) -> None:
+        self.assertFalse([line for line in text.detected_lines(self._analysis("echo hi")) if "Reached" in line])
+
+    def test_every_view_shows_it(self) -> None:
+        analysis = self._analysis("ruff check app")
+        self.assertIn("plugins/ (10 lines): not ruff check", html.render(analysis))
+        self.assertIn("plugins/ (10 lines): not ruff check", tui.detected(analysis))

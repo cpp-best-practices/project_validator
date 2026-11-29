@@ -33,6 +33,7 @@ from project_validator.views.common import (
     is_skipped,
     judged_places,
     place_label,
+    reach_lines,
     reading,
     role_judgement,
     role_line,
@@ -148,6 +149,11 @@ class _Renderer:
         for name, count, where in files_by_language(analysis):
             files.add_row(self.text(name, style=f"bold {ACCENT}"), count, where)
         self.print(files)
+        if reached := reach_lines(analysis):
+            table = self.table("Language or format", "What the tools reach")
+            for where, folders in reached:
+                table.add_row(self.text(where, style=f"bold {ACCENT}"), folders)
+            self.print(table)
         found = self.table("Unit", "Role", "Built with", "Languages and formats")
         for directory, role, systems, names in units(analysis):
             found.add_row(directory if directory != "." else ". (the root)", role, systems, names)

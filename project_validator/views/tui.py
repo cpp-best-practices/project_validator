@@ -31,6 +31,7 @@ from project_validator.views.common import (
     language_views,
     place_count,
     place_label,
+    reach_lines,
     reading,
     role_judgement,
     role_line,
@@ -96,6 +97,9 @@ def detected(analysis: Analysis) -> str:
         f"  [cyan]{markup(name)}[/]: {markup(count)} in {markup(where)}"
         for name, count, where in files_by_language(analysis)
     ]
+    if reached := reach_lines(analysis):
+        lines += ["", "[bold]What the tools reach[/]"]
+        lines += [f"  [cyan]{markup(where)}[/]: {markup(folders)}" for where, folders in reached]
     lines += ["", "[bold]Units[/]"]
     lines += [
         f"  [cyan]{markup(directory)}[/] ({markup(role)}): built with {markup(systems)}; {markup(names)}"

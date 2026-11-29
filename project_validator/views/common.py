@@ -16,10 +16,14 @@ from project_validator.ecosystems import registered
 from project_validator.explanations import CATEGORIES, category
 from project_validator.facts import PartlyRead
 from project_validator.facts.roles import ROLE_NAMES
+from project_validator.facts.structure import SourceFile, Unit
+from project_validator.facts.tools import ToolRun
 from project_validator.hosting import HostAccess, HostSettings
 from project_validator.project_map import LanguageFiles, Place
+from project_validator.questions import runs_of
+from project_validator.questions.reach import PATHED, FolderReach, folders
 from project_validator.runner import Report
-from project_validator.score import Score
+from project_validator.score import Score, where
 from project_validator.words import counted, folder
 
 # How each status is shown, in words and as a symbol, worst first.
@@ -332,6 +336,38 @@ def language_views(analysis: Analysis) -> list[LanguageView]:
     return views
 
 
+def _folder_reach(found: FolderReach) -> str:
+    """`plugins/ (10 lines): ruff check, mypy (part), not pylint`: which tools reach a folder, and how far."""
+    parts = [
+        *found.all,
+        *(f"{tool} (part)" for tool in found.part),
+        *(f"{tool} (not known)" for tool in found.unknown),
+        *(f"not {tool}" for tool in found.none),
+    ]
+    return f"{found.place} ({counted(found.lines, 'line')}): {', '.join(parts)}"
+
+
+def reach_lines(analysis: Analysis) -> list[tuple[str, str]]:
+    """(language and unit, folders) for each language a tool formats or analyses in each unit: each folder of its
+    product code, most lines first, and the tools that reach it (upstream #333)."""
+    facts = analysis.facts
+    units = [found.directory for found in facts.of(Unit)] or ["."]
+    languages = dict.fromkeys(
+        source.language for source in facts.of(SourceFile) if source.role == "product" and source.language
+    )
+    rows = []
+    for unit in units:
+        for language in languages:
+            chosen = {id(run) for aspect in PATHED for run in runs_of(aspect, language, unit, facts)}
+            runs = [run for run in facts.of(ToolRun) if id(run) in chosen]
+            if not runs or not (found := folders(language, unit, facts, runs)):
+                continue
+            shown, rest = found[:PLACES_SHOWN], found[PLACES_SHOWN:]
+            more = f"; and {counted(len(rest), 'more folder')}" if rest else ""
+            rows.append((where(language, unit), "; ".join(_folder_reach(each) for each in shown) + more))
+    return rows
+
+
 def unrecognised(analysis: Analysis) -> str:
     """The suffixes no ecosystem recognised, most common first: languages the validator does not know yet."""
     if analysis.structure is None or not analysis.structure.unrecognised_suffixes:
@@ -371,6 +407,7 @@ __all__ = [
     "language_views",
     "place_count",
     "place_label",
+    "reach_lines",
     "reading",
     "role_directories",
     "role_judgement",
