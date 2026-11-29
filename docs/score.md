@@ -208,6 +208,29 @@ project_validator: score below its floor: Level 1 Foundations is below --min-lev
 A run narrowed by `--only` or `--skip` reaches no level past the checks it left out, so a level floor fails it. The
 floors need the analysis: they cannot be given with `--facts`, `--map`, `--answers` or `--tui`.
 
+## Since an earlier score
+
+`--compare BEFORE.json` says what changed since the score an earlier run wrote with `--format json --score`, slot by
+slot, in points of the score now: what each gate loses first, then what it gains. This is what a pull request's
+comment should lead with:
+
+```text
+Since before.json: 87% → 84% (-3 points), Level 3 Hardening → Level 2 Analysis
+Regressions:
+  - sanitizers (C++): pass → fail, -4.6 points; no longer runs ASan
+Gains:
+  - static-analysis (C++): warn → pass, +1.6 points; now runs cppcheck
+```
+
+A slot regresses when it fills less (it stops passing, its tools reach less of the code, or what is turned off
+weakens them), when its answer is no longer known, when it no longer runs a tool it ran (even one that only earned
+extra credit), and when it is new and not filled: new code with no gate. A slot that is gone is neither, since the code
+it judged is gone with it. Extra credit is not in a change's points, as it is held until every gate is in place.
+
+`--no-regression` fails the run (exit 1) when any gate lost ground, and says which on stderr, so an optimiser that
+raises the score in one place cannot lower it in another. The earlier score must be of the same score version: numbers
+of different versions are not compared, and the run stops with a usage error instead.
+
 ## JSON
 
 With `--format json --score`, the output is `{"format": "results", "version": "1", "results": [...], "score": {...}}`.
@@ -220,6 +243,10 @@ With `--format json --score`, the output is `{"format": "results", "version": "1
 - `cells`: each slot's check, level, language, unit, tier, status, tools, weight, filled share and extra credit;
 - `next_steps`: each step's check, language, unit, tier, status, level, points, `needed_for`, `completes`, the
   message found and the hint.
+
+With `--compare`, the output holds `compared` beside `score`: the earlier `before` percent and level,
+`percent_delta`, `level_delta`, and the `regressions` and `gains`, each a slot's check, language, unit, tier, status
+`before` (null for a new slot) and `after`, `points`, `tools_lost` and `tools_gained`.
 
 ## What the score is not
 
