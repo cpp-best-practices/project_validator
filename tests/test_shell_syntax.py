@@ -25,7 +25,7 @@ from project_validator.facts.shell_syntax import (
     Verbatim,
     parse,
 )
-from project_validator.limits import SHELL_COMPOUNDS, SHELL_NESTING
+from project_validator.limits import SHELL_COMPOUNDS, SHELL_NESTING, SHELL_QUOTING
 from project_validator.parsing import Span
 
 
@@ -292,6 +292,18 @@ class RecoveryTests(unittest.TestCase):
         compounds = "{ " * SHELL_COMPOUNDS.most + "make" + "; }" * SHELL_COMPOUNDS.most
         self.assertIn(("make",), _all_argvs("echo " + "$(" * SHELL_NESTING.most + compounds + ")" * SHELL_NESTING.most))
 
+    def test_no_nesting_of_quotes_and_parameter_expansions_exhausts_the_stack(self) -> None:
+        """`${` and quotes nested far past the limit, closed or not, on one line or a line each, and as deep as the
+        limit allows inside the deepest substitutions: read, never a RecursionError (found by fuzzing)."""
+        far = 2000
+        for text in ("${a" * far + "}" * far, '"${' * far, "${a\n" * far, '"$(' * far):
+            with self.subTest(text=text[:6]):
+                self.assertIn(("make",), _all_argvs(text + "\nmake"))
+        quotes = '"${a' * SHELL_QUOTING.most + '}"' * SHELL_QUOTING.most
+        deepest = "echo " + "$(" * SHELL_NESTING.most + "echo " + quotes + ")" * SHELL_NESTING.most
+        self.assertIn(("make",), _all_argvs(deepest + "\nmake"))
+        self.assertIn(SHELL_QUOTING.reason, [message for message, _, _ in _errors("${a" * far)])
+
     def test_unclosed_compound_commands_say_so(self) -> None:
         for text, error in (
             ("if a; then\n  b", ("the if is never closed with fi", 1, 1)),
@@ -329,6 +341,18 @@ class RecoveryTests(unittest.TestCase):
                 script = parse(unit * 30 + "\nmake")
                 self.assertLess(time.perf_counter() - started, 1.0)
                 self.assertEqual(len(script.errors), errors)
+                self.assertEqual(_argvs(unit * 30 + "\nmake")[-1], ("make",))
+
+    def test_unclosed_expansions_on_lines_of_their_own_are_each_read_to_the_end_once(self) -> None:
+        # An unclosed `${` is first read to the end of the script, through each one on a later line; each of those,
+        # once it is found unclosed there, must not be read to that end again, which doubled the work at each line
+        # (found by fuzzing, in the 30-second runs on a pull request).
+        for unit, errors in (("${a\n", 1), ('"\n${a', 2)):  # an unclosed quote, then the `${` after it
+            with self.subTest(unit=unit):
+                started = time.perf_counter()
+                script = parse(unit * 30 + "\nmake")
+                self.assertLess(time.perf_counter() - started, 1.0)
+                self.assertEqual(len(script.errors), errors * 30)
                 self.assertEqual(_argvs(unit * 30 + "\nmake")[-1], ("make",))
 
     def test_what_closes_nothing_says_so(self) -> None:
