@@ -24,9 +24,18 @@ from corpus import (
     observed,
     projects,
     review,
+    shard,
     shortfalls,
     unexplained,
 )
+
+
+def _shard(text: str) -> tuple[int, int]:
+    """`K/N`: shard K of N, counted from 1."""
+    part, _, parts = text.partition("/")
+    if not (part.isdigit() and parts.isdigit() and 1 <= int(part) <= int(parts)):
+        raise argparse.ArgumentTypeError(f"{text!r} is not K/N with 1 <= K <= N")
+    return int(part), int(parts)
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -40,6 +49,9 @@ def _parser() -> argparse.ArgumentParser:
         command.add_argument("names", nargs="*", help="only these projects (owner/repo); default: every project")
         command.add_argument("--cache", type=Path, default=cache_directory(), help="where the checkouts are kept")
         command.add_argument("--jobs", type=int, default=4, help="projects validated at once (default: 4)")
+        command.add_argument(
+            "--shard", type=_shard, default=(1, 1), metavar="K/N", help="only shard K of N of the projects (CI's jobs)"
+        )
     diff = commands.add_parser("diff", help="what changed between two recordings")
     diff.add_argument("base", type=Path, metavar="BASE")
     diff.add_argument("head", type=Path, metavar="HEAD")
@@ -117,7 +129,7 @@ def main(argv: list[str] | None = None) -> int:
         print(review.summary(arguments.out))
         return 0
     listed = projects(arguments.manifest)
-    selected = by_name(arguments.names, listed) if arguments.names else listed
+    selected = shard(by_name(arguments.names, listed) if arguments.names else listed, *arguments.shard)
     cache: Path = arguments.cache
     with ThreadPoolExecutor(max_workers=8) as fetching:
         list(fetching.map(lambda project: fetch(project, cache), selected))

@@ -26,6 +26,7 @@ python -m corpus record out/head fmtlib/fmt   # one project
 python -m corpus diff out/base out/head       # what changed: per project, the checks whose status changed
 python -m corpus diff out/base out/head --full
 python -m corpus fetch                        # fill the cache and stop
+python -m corpus record out/head --shard 2/4  # only shard 2 of 4, as one CI job records it
 ```
 
 `record` exits 1 when a project crashes the extraction or an ecosystem it stands for is not detected, unless the
@@ -36,10 +37,12 @@ leaves out what `.gitattributes` export-ignores, often the CI configuration itse
 at once (default 4). `--manifest FILE` reads another manifest, which is how CI runs the base branch's validator over
 the pull request's project list.
 
-CI (the `corpus` job) records the pull request's head and, in a worktree, its base, over the same checkouts, and
-puts `python -m corpus diff` in the job summary; the head recording is an artifact. The job fails only when the head
-recording falls short (a crash, an ecosystem not detected) on a project with no issue to account for it: what changed
-is for the review to judge, since a change in what is recognised is meant to show there.
+CI (the `corpus` jobs, one per shard) records the pull request's head and, in a worktree, its base, over the same
+checkouts, and puts `python -m corpus diff` in the job summary; each shard's head recording is an artifact. A
+project's shard (`--shard K/N`) follows from its name alone, so adding a project moves no other, and each job fetches
+and records about a quarter of the corpus. A job fails only when its head recording falls short (a crash, an
+ecosystem not detected) on a project with no issue to account for it: what changed is for the review to judge, since
+a change in what is recognised is meant to show there.
 
 ## Adding a project
 
