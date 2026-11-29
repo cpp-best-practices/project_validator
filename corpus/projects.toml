@@ -28,6 +28,42 @@ ecosystems = ["Ansible", "Kubernetes"]
 issues = [182, 261, 262]
 
 [[project]]
+name = "ansible-collections/community.docker"
+commit = "daf48a88d6de33276fdf51f99e4a208ec61c36d1"
+ecosystems = ["Ansible"]
+issues = []
+
+[[project]]
+name = "robertdebock/ansible-role-java"
+commit = "428ab5fa432881d43c78b81d7ee2c56cf74a68d8"
+ecosystems = ["Ansible"]
+issues = []
+
+[[project]]
+name = "trailofbits/algo"
+commit = "216fab3c4fe7a8e8180e3f495b25caa9ceb3e27f"
+ecosystems = ["Ansible"]
+issues = [473]
+
+[[project]]
+name = "bazel-contrib/rules_foreign_cc"
+commit = "aa554e6002e686a95ef08d93f2f205c4d299c8e0"
+ecosystems = ["Bazel"]
+issues = []
+
+[[project]]
+name = "bazelbuild/bazel-skylib"
+commit = "a920cdfe02154b916b493b4ffdd08087f0498fc7"
+ecosystems = ["Bazel"]
+issues = []
+
+[[project]]
+name = "bazelbuild/rules_cc"
+commit = "9a290d2aa6c05f12c798918635f34f0f988abb8c"
+ecosystems = ["Bazel"]
+issues = []
+
+[[project]]
 name = "elixir-ecto/ecto"
 commit = "0e31befcada8660dc622884199f4418494d73bac"
 ecosystems = ["BEAM"]
@@ -40,16 +76,88 @@ ecosystems = ["BEAM"]
 issues = [198, 264]
 
 [[project]]
+name = "cpm-cmake/CPM.cmake"
+commit = "01678cfe175eab53143640429fdaa57c3c621cc6"
+ecosystems = ["CMake"]
+issues = []
+
+[[project]]
+name = "rpavlik/cmake-modules"
+commit = "76c1eb4fbb2e5988a3bc0fdc1ff4c326b737a10c"
+ecosystems = ["CMake"]
+issues = []
+
+[[project]]
+name = "StableCoder/cmake-scripts"
+commit = "c012a75c255e57523c9e2faacd86356439318542"
+ecosystems = ["CMake"]
+issues = []
+
+[[project]]
 name = "gleam-lang/stdlib"
 commit = "9816c72d28ac1fad9433e1ae851d1a3d4a17c64d"
 ecosystems = ["Gleam"]
 issues = [264]
 
 [[project]]
+name = "CrowdHailer/eyg-lang"
+commit = "484135f781233425f0ba5bb77f9454dc54028ef5"
+ecosystems = ["Gleam"]
+issues = []
+
+[[project]]
+name = "drewolson/clip"
+commit = "86fbb576556245d7c6c578b83a07cbf01a2af28b"
+ecosystems = ["Gleam"]
+issues = []
+
+[[project]]
+name = "ghivert/gloogle"
+commit = "55d099811a49ed62bf00b0e3a2076e9d8d1cbbfd"
+ecosystems = ["Gleam"]
+issues = []
+
+[[project]]
+name = "lustre-labs/lustre"
+commit = "43d50c6b75a71b04622b3e944a33d720e55b472e"
+ecosystems = ["Gleam"]
+issues = []
+
+[[project]]
+name = "TanklesXL/gladvent"
+commit = "b5ab010c64ff29787403b6b79ea0c0ed5228df42"
+ecosystems = ["Gleam"]
+issues = []
+
+[[project]]
 name = "phoenixframework/phoenix"
 commit = "789f851c3cda02f56702a16700ebba48d270cbd3"
 ecosystems = ["BEAM"]
 issues = [182, 188]
+
+[[project]]
+name = "fredwu/crawler"
+commit = "f526b52be96aa7e9a4248dc60084a7ae888e79e6"
+ecosystems = ["BEAM"]
+issues = []
+
+[[project]]
+name = "ostinelli/syn"
+commit = "4144f70e8099dce0a1f7e2fb4607f3ec95e76760"
+ecosystems = ["BEAM"]
+issues = []
+
+[[project]]
+name = "swoosh/swoosh"
+commit = "c1f7af0f1953a2efc25a46cce7fb7c5e9988b693"
+ecosystems = ["BEAM"]
+issues = []
+
+[[project]]
+name = "vernemq/vernemq"
+commit = "527dc02a52c65a44157febd372f6ec37be86c8c7"
+ecosystems = ["BEAM"]
+issues = []
 
 [[project]]
 name = "fmtlib/fmt"
@@ -94,6 +202,186 @@ ecosystems = ["C++", "Bazel"]
 issues = [182, 207]
 
 [[project]]
+name = "abseil/abseil-cpp"
+commit = "476c5e0d491c80cd7d58dd62d6c7bb76b230e679"
+ecosystems = ["C++", "CMake", "Bazel"]
+issues = []
+
+[[project]]
+name = "AMReX-Codes/amrex"
+commit = "1dfb2b721f048acea54ee4693fb534d69a0aaa29"
+ecosystems = ["C++", "CMake"]
+issues = []
+
+[[project]]
+name = "ArthurSonzogni/FTXUI"
+commit = "51cb501b1b755e8d29e82507d6758542dae7142c"
+ecosystems = ["C++", "CMake", "Bazel"]
+issues = []
+
+[[project]]
+name = "aurora-opensource/au"
+commit = "dc5c0002dd9f6ab2b73100be09ce7e0451833df0"
+ecosystems = ["C++", "Bazel", "CMake"]
+issues = []
+
+[[project]]
+name = "CLIUtils/CLI11"
+commit = "e0081476ab5ce61a4efc2d8e7f3196a9cb3f137f"
+ecosystems = ["C++", "CMake"]
+issues = []
+
+[[project]]
+name = "doctest/doctest"
+commit = "d44d4f6e66232d716af82f00a063759e9d0e50d6"
+ecosystems = ["C++", "CMake"]
+issues = []
+
+[[project]]
+name = "envoyproxy/envoy"
+commit = "d5904b3aad19b52128e19a3b71eb5ed89193dec6"
+ecosystems = ["C++", "Bazel"]
+issues = []
+
+[[project]]
+name = "ETLCPP/etl"
+commit = "831a9a28699838cef7a5e262779dcfca4bee871c"
+ecosystems = ["C++", "CMake"]
+issues = []
+
+[[project]]
+name = "gabime/spdlog"
+commit = "71ab85cdcde1de4c4ab824305ec8cbde8f30c483"
+ecosystems = ["C++", "CMake"]
+issues = []
+
+[[project]]
+name = "google/benchmark"
+commit = "48ece68f18fff770e873d398d58bd27afe15ea7e"
+ecosystems = ["C++", "CMake", "Bazel"]
+issues = []
+
+[[project]]
+name = "jarro2783/cxxopts"
+commit = "f81e75772c5819be02326665728536c0d96fcd70"
+ecosystems = ["C++", "CMake"]
+issues = []
+
+[[project]]
+name = "jbeder/yaml-cpp"
+commit = "f473f3bdfed25271ebd3d268caedc1b0b7f5ff50"
+ecosystems = ["C++", "CMake"]
+issues = []
+
+[[project]]
+name = "jgaa/logfault"
+commit = "900b6f0227b52974b225cb476212fab72587d31e"
+ecosystems = ["C++", "CMake"]
+issues = []
+
+[[project]]
+name = "luanti-org/luanti"
+commit = "1c47b895996417140f9edba5f6fb090f91c4b1d8"
+ecosystems = ["C++", "CMake"]
+issues = []
+
+[[project]]
+name = "nfrechette/rtm"
+commit = "443e89455108935982128128ec01bab43edfef5b"
+ecosystems = ["C++", "CMake"]
+issues = []
+
+[[project]]
+name = "official-stockfish/Stockfish"
+commit = "cc5e425ce9a2ef7b19b7a57d5394b4f5779c5a72"
+ecosystems = ["C++"]
+issues = [470]
+
+[[project]]
+name = "OpenChemistry/avogadrolibs"
+commit = "3ffe8df0c954ed94456e7457ca71c7c2d7b0f06a"
+ecosystems = ["C++", "CMake"]
+issues = []
+
+[[project]]
+name = "opendocument-app/OpenDocument.core"
+commit = "8db0527cd583ce47257d73c7ca9d24eb830d7534"
+ecosystems = ["C++", "CMake"]
+issues = []
+
+[[project]]
+name = "p-ranav/argparse"
+commit = "7d093f8e1201db2dded2eee94de77665698ee9dc"
+ecosystems = ["C++", "CMake"]
+issues = []
+
+[[project]]
+name = "philips-software/amp-embedded-infra-lib"
+commit = "d82e5e353b2e53f3f3b980a901f41ebfaa4e5061"
+ecosystems = ["C++", "CMake"]
+issues = []
+
+[[project]]
+name = "pistacheio/pistache"
+commit = "ddf06c2fab8d8efeb7b33561117b9de8e5e55f5c"
+ecosystems = ["C++"]
+issues = []
+
+[[project]]
+name = "pybind/pybind11"
+commit = "6b61f1f0a57b0bfe6fd2c665ba0ef4a74b826dec"
+ecosystems = ["C++", "CMake", "Python"]
+issues = []
+
+[[project]]
+name = "rhalbersma/xstd-bits"
+commit = "32bf9ed1e41d6bacdc471960a244c2ce5395cfe9"
+ecosystems = ["C++", "CMake"]
+issues = []
+
+[[project]]
+name = "SFML/SFML"
+commit = "f5887b46307bdacb451ee6fd79349bbb8a79eaeb"
+ecosystems = ["C++", "CMake"]
+issues = []
+
+[[project]]
+name = "TartanLlama/expected"
+commit = "1770e3559f2f6ea4a5fb4f577ad22aeb30fbd8e4"
+ecosystems = ["C++", "CMake"]
+issues = []
+
+[[project]]
+name = "uxlfoundation/oneTBB"
+commit = "4c5d4d78ca1e4ac150d6753dc2687bc63554f835"
+ecosystems = ["C++", "CMake", "Bazel"]
+issues = []
+
+[[project]]
+name = "viig99/SymSpellCppPy"
+commit = "533614d95b942345395ed2cd7ee1ca70eeb6aaab"
+ecosystems = ["C++", "Python"]
+issues = []
+
+[[project]]
+name = "WayfireWM/wayfire"
+commit = "669bbe3647e798898982a2ff2cb172b6f626c12b"
+ecosystems = ["C++"]
+issues = []
+
+[[project]]
+name = "xtensor-stack/xtensor"
+commit = "eb899eab6b11cffb8bd3fd1efa4873ec3b4137c3"
+ecosystems = ["C++", "CMake"]
+issues = []
+
+[[project]]
+name = "zeromq/libzmq"
+commit = "46493370217ac135246617fa2f6ac819d8b61bfc"
+ecosystems = ["C++", "CMake"]
+issues = []
+
+[[project]]
 name = "uber/h3"
 commit = "15920096d4a165729c01f749e2bd97334b009519"
 ecosystems = ["C"]
@@ -124,6 +412,72 @@ ecosystems = ["C"]
 issues = [223, 282]
 
 [[project]]
+name = "antirez/kilo"
+commit = "323d93b29bd89a2cb446de90c4ed4fea1764176e"
+ecosystems = ["C"]
+issues = [470]
+
+[[project]]
+name = "DaveGamble/cJSON"
+commit = "6d9f2443ab071f86e5d9b43025a40929ec41c46c"
+ecosystems = ["C", "CMake"]
+issues = []
+
+[[project]]
+name = "FreeRTOS/FreeRTOS-Kernel"
+commit = "54c60e7cbab79a50c293a26e74f7c4f1bb3bbc51"
+ecosystems = ["C", "CMake"]
+issues = []
+
+[[project]]
+name = "jqlang/jq"
+commit = "5c001b18d7237cce1fdba63608732163f978dd23"
+ecosystems = ["C"]
+issues = [470]
+
+[[project]]
+name = "libbpf/libbpf"
+commit = "4f05fb027a08a8a66d03916cf6a68a91e2c720ea"
+ecosystems = ["C"]
+issues = [470]
+
+[[project]]
+name = "libgit2/libgit2"
+commit = "99576f791eeb4c73a4fc940f07f5ce0ff67b726a"
+ecosystems = ["C", "CMake"]
+issues = []
+
+[[project]]
+name = "lz4/lz4"
+commit = "ede62c5866fee03d9a73169b77a6de8c907b992c"
+ecosystems = ["C", "CMake"]
+issues = []
+
+[[project]]
+name = "micropython/micropython"
+commit = "cbe3d6ae2c8c90a0860d271d1f2eb5a8caf2e958"
+ecosystems = ["C", "Python"]
+issues = []
+
+[[project]]
+name = "redis/redis"
+commit = "15d19442c4cd02add8763c858b19d549684eada9"
+ecosystems = ["C"]
+issues = [470]
+
+[[project]]
+name = "swaywm/sway"
+commit = "0d44a3358f97da81101d296145504875dd50f3b5"
+ecosystems = ["C"]
+issues = [472]
+
+[[project]]
+name = "tmux/tmux"
+commit = "a228d95d7031543ed277e9cf9b3d0453056aca85"
+ecosystems = ["C"]
+issues = [470]
+
+[[project]]
 name = "clj-kondo/clj-kondo"
 commit = "a38978c2fe24b3790b2b7a6d3007594c087dd863"
 ecosystems = ["Clojure"]
@@ -140,6 +494,24 @@ name = "weavejester/compojure"
 commit = "8a4758d28e8fcd28fa7610dca6e2908d039e6a4f"
 ecosystems = ["Clojure"]
 issues = [265]
+
+[[project]]
+name = "clojars/clojars-web"
+commit = "7f0138a07a3345737d90997349ad36e622ae5505"
+ecosystems = ["Clojure"]
+issues = []
+
+[[project]]
+name = "replikativ/konserve"
+commit = "9b50871f631e39394748075933f0bd7f58d0eb78"
+ecosystems = ["Clojure"]
+issues = []
+
+[[project]]
+name = "taoensso/encore"
+commit = "0c348c32e56ae4c21d11abb53bc56de8b91957b0"
+ecosystems = ["Clojure"]
+issues = []
 
 [[project]]
 name = "fukamachi/dexador"
@@ -159,6 +531,24 @@ ecosystems = ["Common Lisp"]
 issues = [182, 265]
 
 [[project]]
+name = "coalton-lang/coalton"
+commit = "730f844635d897c9b08a924f4dbc4a2a6313b85d"
+ecosystems = ["Common Lisp"]
+issues = []
+
+[[project]]
+name = "fukamachi/woo"
+commit = "51b8cb2653116cd05f6a8d0029719ce6ce106711"
+ecosystems = ["Common Lisp"]
+issues = []
+
+[[project]]
+name = "stumpwm/stumpwm"
+commit = "fc0632e83f4b63b93f47cdd81d5b0bb230fbfc97"
+ecosystems = ["Common Lisp"]
+issues = []
+
+[[project]]
 name = "dart-lang/http"
 commit = "2bac218a1115a58addd140d7a7eaabf803d57631"
 ecosystems = ["Dart"]
@@ -176,6 +566,30 @@ ecosystems = ["Dart"]
 issues = [182, 188]
 
 [[project]]
+name = "AmanSikarwar/freedium_mobile"
+commit = "de13799827271c301d2f91e38f51a52d3a4e6e16"
+ecosystems = ["Dart"]
+issues = []
+
+[[project]]
+name = "dart-lang/shelf"
+commit = "2856b69e67726aa646dc786fa3d6d6dbf42877f4"
+ecosystems = ["Dart"]
+issues = []
+
+[[project]]
+name = "rickypid/flutter_expandable_table"
+commit = "202d0288a45db73dfd74ea8b22f49f751e9c06c5"
+ecosystems = ["Dart"]
+issues = []
+
+[[project]]
+name = "rrousselGit/riverpod"
+commit = "a16873f97a1eefd07e14506cb96fcd350c9e62e8"
+ecosystems = ["Dart"]
+issues = []
+
+[[project]]
 name = "mledoze/countries"
 commit = "fa4f62182d19ff4f8b325cde6387c9cd9d80955a"
 ecosystems = ["Data"]
@@ -190,6 +604,24 @@ name = "toml-lang/toml-test"
 commit = "96fd088448ec0f4d9f061c730ed7854399c46faf"
 ecosystems = ["Data"]
 issues = [182, 248]
+
+[[project]]
+name = "samayo/country-json"
+commit = "eeb9241cc9854cb1195d43d2af7e62412f1a69fd"
+ecosystems = ["Data"]
+issues = []
+
+[[project]]
+name = "stefangabos/world_countries"
+commit = "7edbb1e30ddc9b616ee07f76a3cad3af2416b618"
+ecosystems = ["Data"]
+issues = []
+
+[[project]]
+name = "vega/vega-datasets"
+commit = "192178cf90a83fedccbab80c1f067c29cac6a697"
+ecosystems = ["Data"]
+issues = []
 
 [[project]]
 name = "docker-library/postgres"
@@ -214,6 +646,24 @@ commit = "d68168d15c7b60f9057cdf78dfa2f4557c58c376"
 ecosystems = ["Docker"]
 
 [[project]]
+name = "docker/awesome-compose"
+commit = "503c0dcef31b07fb77b2d4c5556bfafdf86f4f1a"
+ecosystems = ["Docker"]
+issues = []
+
+[[project]]
+name = "linuxserver/docker-baseimage-alpine"
+commit = "790263d68952e67a1a3a4d6fdac667e5b24091b3"
+ecosystems = ["Docker"]
+issues = []
+
+[[project]]
+name = "redis/docker-library-redis"
+commit = "30e7d6b51c8e9e99cd28b6665a3fa363fdc5a45a"
+ecosystems = ["Docker"]
+issues = [473]
+
+[[project]]
 name = "rust-lang/book"
 commit = "2771df165f092a4fbb9f46b5b2e7450f19010adb"
 ecosystems = ["Documentation site"]
@@ -236,6 +686,24 @@ name = "cpp-best-practices/cppbestpractices"
 commit = "d57b14ec6d7f13f0af65f9bde62aa3ebd5fb588a"
 ecosystems = ["Documentation site"]
 issues = [280]
+
+[[project]]
+name = "docsy/docsy-example"
+commit = "41531fcc6bae4d88ab1628499e545ddb780c8510"
+ecosystems = ["Documentation site"]
+issues = []
+
+[[project]]
+name = "python/peps"
+commit = "a88d63cf80f759b752b12edbf7e65c062832b891"
+ecosystems = ["Documentation site"]
+issues = []
+
+[[project]]
+name = "squidfunk/mkdocs-material"
+commit = "bcc3f28764178139b4cee96b9fb0c2ccd9bf2bd2"
+ecosystems = ["Documentation site"]
+issues = []
 
 [[project]]
 name = "serilog/serilog"
@@ -268,6 +736,54 @@ ecosystems = [".NET"]
 issues = [223, 224]
 
 [[project]]
+name = "App-vNext/Polly"
+commit = "b00fab782b8021b944034cb2f199dd2c0a20b7eb"
+ecosystems = [".NET"]
+issues = []
+
+[[project]]
+name = "dotnet/BenchmarkDotNet"
+commit = "9c8632c6eaf0d8914225fe5202c0ce794dd49ece"
+ecosystems = [".NET"]
+issues = []
+
+[[project]]
+name = "exercism/fsharp"
+commit = "f3d7c846188b2058146eddcce0ef5d3d4c46b0a0"
+ecosystems = [".NET"]
+issues = []
+
+[[project]]
+name = "giraffe-fsharp/Giraffe"
+commit = "41d056027cba1b889732fa1e3ccd84a0b9dd6313"
+ecosystems = [".NET"]
+issues = []
+
+[[project]]
+name = "jasontaylordev/CleanArchitecture"
+commit = "f7f977156ccfbea21f5789863acb74bb79c01273"
+ecosystems = [".NET"]
+issues = []
+
+[[project]]
+name = "mmanela/diffplex"
+commit = "4ae5a4e53849f39e2c0c6aadc9965c3d57a808cb"
+ecosystems = [".NET"]
+issues = []
+
+[[project]]
+name = "nunit/nunit"
+commit = "7d4a5cdbf2be510dbe3e2e47e84aaed5bf5c1431"
+ecosystems = [".NET"]
+issues = []
+
+[[project]]
+name = "satrapu/aspnet-core-logging"
+commit = "4ae4d6e5ef5ab6f011e5588b109f3d5008ea7b54"
+ecosystems = [".NET"]
+issues = []
+
+[[project]]
 name = "magit/magit"
 commit = "4402e972bb2b6df2dad25118d8a638fa5a9b3e5b"
 ecosystems = ["Emacs Lisp"]
@@ -288,6 +804,24 @@ commit = "7b267e29cd47b2036eafbc212683a721bd2b7dd0"
 ecosystems = ["Emacs Lisp"]
 
 [[project]]
+name = "bbatsov/projectile"
+commit = "ae9d936d1a249a60723e25d13a5d8902780472f3"
+ecosystems = ["Emacs Lisp"]
+issues = []
+
+[[project]]
+name = "bbatsov/zenburn-emacs"
+commit = "12f5d45417f67c855f960640126a4c592db729a3"
+ecosystems = ["Emacs Lisp"]
+issues = []
+
+[[project]]
+name = "seagle0128/.emacs.d"
+commit = "3300a364089346ed0029f8d974328be9ca103f3e"
+ecosystems = ["Emacs Lisp"]
+issues = []
+
+[[project]]
 name = "fortran-lang/stdlib"
 commit = "2d9c377865727a8771e30dac1745d413744a3384"
 ecosystems = ["Fortran"]
@@ -303,6 +837,24 @@ name = "jacobwilliams/json-fortran"
 commit = "b7d03d0c800d24cfed81594bb6bc5bc0e9bad882"
 ecosystems = ["Fortran"]
 issues = [186, 188]
+
+[[project]]
+name = "modern-fortran/neural-fortran"
+commit = "17d01b55582e5df19557d2d70e03211f9b1820d9"
+ecosystems = ["Fortran"]
+issues = []
+
+[[project]]
+name = "toml-f/toml-f"
+commit = "f9ff54793b2d1a3edca7d6890548d18d48c98e36"
+ecosystems = ["Fortran"]
+issues = []
+
+[[project]]
+name = "wavebitscientific/datetime-fortran"
+commit = "c49fcfcc54364db8235130149c4480b2bd0a72a0"
+ecosystems = ["Fortran"]
+issues = []
 
 [[project]]
 name = "actions/checkout"
@@ -335,6 +887,24 @@ name = "docker/build-push-action"
 commit = "562e51947939164e4fe808a6eab5101977e509e0"
 ecosystems = ["GitHub Action"]
 issues = [182, 195]
+
+[[project]]
+name = "actions/setup-node"
+commit = "66f83c8206e0997178c8fd7bf1da9efccf5dd388"
+ecosystems = ["GitHub Action"]
+issues = []
+
+[[project]]
+name = "ad-m/github-push-action"
+commit = "7fba72704ad2db819788db8f2d9e7d1dfbebe089"
+ecosystems = ["GitHub Action"]
+issues = []
+
+[[project]]
+name = "dorny/paths-filter"
+commit = "f3360c560367c9daf72b88c0e6164162034c5721"
+ecosystems = ["GitHub Action"]
+issues = []
 
 [[project]]
 name = "cli/cli"
@@ -370,6 +940,78 @@ ecosystems = ["Go"]
 issues = [182]
 
 [[project]]
+name = "bufbuild/buf"
+commit = "3cf1c6abc53006f1ef3856198aa05462c2f05ca8"
+ecosystems = ["Go", "Protobuf"]
+issues = []
+
+[[project]]
+name = "charmbracelet/bubbletea"
+commit = "f510168f189558d57c36ea990c4509c7ba9778f1"
+ecosystems = ["Go"]
+issues = []
+
+[[project]]
+name = "go-task/task"
+commit = "ea020256975b0315f43049c93daa157f744fbbc2"
+ecosystems = ["Go"]
+issues = []
+
+[[project]]
+name = "google/go-github"
+commit = "f72f29229a19b697319041ef451b4c2587f8e10e"
+ecosystems = ["Go"]
+issues = []
+
+[[project]]
+name = "grpc-ecosystem/grpc-gateway"
+commit = "ccbd7fb7bc86af79e49f04b351542fb40a28dbfe"
+ecosystems = ["Go", "Protobuf"]
+issues = []
+
+[[project]]
+name = "grpc/grpc-go"
+commit = "b78156ea35afe68ada1ef1600e8cd813ac23a45d"
+ecosystems = ["Go"]
+issues = []
+
+[[project]]
+name = "jesseduffield/lazygit"
+commit = "af952a453229b4c240e4026cd343b0f78707157a"
+ecosystems = ["Go"]
+issues = []
+
+[[project]]
+name = "knadh/listmonk"
+commit = "1d60548e6b62d1d2f775432a7cce135ddab8f05d"
+ecosystems = ["Go", "JavaScript"]
+issues = []
+
+[[project]]
+name = "mvdan/sh"
+commit = "9780540a62e186b4bf02b61752daebbe797afb63"
+ecosystems = ["Go"]
+issues = []
+
+[[project]]
+name = "rakyll/hey"
+commit = "5626f79b8698df6daf9b25799c9805c6acc96740"
+ecosystems = ["Go"]
+issues = []
+
+[[project]]
+name = "tomnomnom/gron"
+commit = "88a6234ea2d0c487090988182ad9a7cdf6def924"
+ecosystems = ["Go"]
+issues = []
+
+[[project]]
+name = "wagoodman/dive"
+commit = "75dea9077a4f0c0328cf0084d9b1e32f2f22df87"
+ecosystems = ["Go"]
+issues = []
+
+[[project]]
 name = "graphql-hive/graphql-inspector"
 commit = "502aa589fa70fefbd3ff3ff0f09489cad3e4fee5"
 ecosystems = ["GraphQL"]
@@ -385,6 +1027,24 @@ name = "dimaMachina/graphql-eslint"
 commit = "4a876a66689e4bb9aa67a9d17ae90a1643658261"
 ecosystems = ["GraphQL"]
 issues = [188, 248]
+
+[[project]]
+name = "apollographql/spotify-showcase"
+commit = "5a9afc5c96ef5a60f07d438dab5088bf0f6d661e"
+ecosystems = ["GraphQL", "TypeScript"]
+issues = []
+
+[[project]]
+name = "fabsrc/graphql-schema-diff"
+commit = "7e4d620e0190469678431a0c8f297c78a520b60d"
+ecosystems = ["GraphQL"]
+issues = []
+
+[[project]]
+name = "graphql-markdown/graphql-markdown"
+commit = "fbf6d75f32c6deb8d26ea566714f5605aa76e478"
+ecosystems = ["GraphQL", "TypeScript"]
+issues = []
 
 [[project]]
 name = "jgm/pandoc"
@@ -414,6 +1074,24 @@ issues = [182, 223, 266, 283]
 name = "haskell/cabal"
 commit = "585e22c2be4baa024dffdc6ec38d822e17366a62"
 ecosystems = ["Haskell"]
+
+[[project]]
+name = "commercialhaskell/stack"
+commit = "4bb6291108d9bd70fa4e1a38904c9145fe42b365"
+ecosystems = ["Haskell"]
+issues = []
+
+[[project]]
+name = "jaspervdj/hakyll"
+commit = "0bdf83cb3cc83091871fd286c76220b25e50124a"
+ecosystems = ["Haskell"]
+issues = []
+
+[[project]]
+name = "kowainik/summoner"
+commit = "0c8c643b7313bae6c4ec6206dd83bbac05b7a06a"
+ecosystems = ["Haskell"]
+issues = []
 
 [[project]]
 name = "fastify/fastify"
@@ -461,6 +1139,78 @@ ecosystems = ["JavaScript", "TypeScript"]
 issues = [182]
 
 [[project]]
+name = "gorhill/uBlock"
+commit = "f8827a4e1e1d8663680582847f5c4808bc6d3a45"
+ecosystems = ["JavaScript"]
+issues = []
+
+[[project]]
+name = "gulpjs/gulp"
+commit = "61f22dc11bb14234b555253095fa1d224ce0eab1"
+ecosystems = ["JavaScript"]
+issues = []
+
+[[project]]
+name = "hapijs/hapi"
+commit = "849671300603c6899882cd12143a84555f5250e7"
+ecosystems = ["JavaScript"]
+issues = []
+
+[[project]]
+name = "jashkenas/underscore"
+commit = "5c1e5f686f8500af9c9d15614ed60289d6d35d6b"
+ecosystems = ["JavaScript"]
+issues = []
+
+[[project]]
+name = "jc3213/download_with_aria2"
+commit = "67d5eaf30b554e0e7e0a4572a54ad33afdfcd93d"
+ecosystems = ["JavaScript"]
+issues = []
+
+[[project]]
+name = "koajs/koa"
+commit = "86b9b9dbe8ebcfa11ffb3693f68062f917a53508"
+ecosystems = ["JavaScript"]
+issues = []
+
+[[project]]
+name = "Leaflet/Leaflet"
+commit = "a33f82a895382d8e69fb1647f3a2c22f9cd5cbd0"
+ecosystems = ["JavaScript"]
+issues = []
+
+[[project]]
+name = "mochajs/mocha"
+commit = "04eb516fe73eb3da0ac2a057dd9349d210c19b5f"
+ecosystems = ["JavaScript"]
+issues = []
+
+[[project]]
+name = "mozilla/web-ext"
+commit = "29fd37d44f256cb0880060e9fdeecd218c48a21b"
+ecosystems = ["JavaScript"]
+issues = []
+
+[[project]]
+name = "sveltejs/svelte"
+commit = "0f61bdd1b0a70eedeaca46b05858c6a00e747b31"
+ecosystems = ["JavaScript", "TypeScript"]
+issues = []
+
+[[project]]
+name = "Unitech/pm2"
+commit = "7a7fb4e22e9a26ec79c870ce8daafd2f78b648d1"
+ecosystems = ["JavaScript"]
+issues = []
+
+[[project]]
+name = "yargs/yargs"
+commit = "9588a764365c0fd9a6b5dd2f76f2e1be805c5426"
+ecosystems = ["JavaScript"]
+issues = []
+
+[[project]]
 name = "SchemaStore/schemastore"
 commit = "e2606e03284e60792672dc9e7e930f3c496c5c3d"
 ecosystems = ["JSON Schema"]
@@ -494,6 +1244,18 @@ commit = "1742a253eb654bf8a4ed7c60eaef7412b2c23553"
 ecosystems = ["JSON Schema"]
 
 [[project]]
+name = "cloudevents/spec"
+commit = "5391e18c64aafafddcf7ba078e40e07d48352fb1"
+ecosystems = ["JSON Schema"]
+issues = []
+
+[[project]]
+name = "json-schema-org/json-schema-spec"
+commit = "6c537d36f4781f48c27015e7f2bddaf7bcac0308"
+ecosystems = ["JSON Schema"]
+issues = []
+
+[[project]]
 name = "JuliaData/DataFrames.jl"
 commit = "62b1c93dd2f45edac469c7f71756debae4108435"
 ecosystems = ["Julia"]
@@ -515,6 +1277,24 @@ name = "JuliaDocs/Documenter.jl"
 commit = "785d219105849224911315767d9a0e91550e73d1"
 ecosystems = ["Julia"]
 issues = [182]
+
+[[project]]
+name = "FluxML/Flux.jl"
+commit = "94d1986e8ac25bf41a920643469c3081850f058c"
+ecosystems = ["Julia"]
+issues = []
+
+[[project]]
+name = "JuliaMath/SpecialFunctions.jl"
+commit = "7321c22cf6ab33a558e6f37a52a0d0fecd9eaeff"
+ecosystems = ["Julia"]
+issues = []
+
+[[project]]
+name = "JuliaStats/Distances.jl"
+commit = "c93b809e15080d7e6df1dde6cfe8f0a7f2a1582a"
+ecosystems = ["Julia"]
+issues = []
 
 [[project]]
 name = "ageron/handson-ml3"
@@ -594,6 +1374,18 @@ ecosystems = ["Kubernetes"]
 issues = [224]
 
 [[project]]
+name = "argoproj/argocd-example-apps"
+commit = "8088f4c0d970abb09e250248cc97e35623447cb5"
+ecosystems = ["Kubernetes"]
+issues = [474]
+
+[[project]]
+name = "GoogleCloudPlatform/microservices-demo"
+commit = "c7cb6d5bfd6ea3aed768634ebbcb98cb7a523712"
+ecosystems = ["Kubernetes"]
+issues = []
+
+[[project]]
 name = "posquit0/Awesome-CV"
 commit = "dfe863541ccc6ea624c48338a7ce550494530b31"
 ecosystems = ["LaTeX"]
@@ -610,6 +1402,24 @@ name = "latex3/l3build"
 commit = "f5224147f530aa66dc40ba6c4c1a27a45e21cfb6"
 ecosystems = ["LaTeX"]
 issues = [227, 268]
+
+[[project]]
+name = "AndreyAkinshin/Russian-Phd-LaTeX-Dissertation-Template"
+commit = "b1e82d9a5666f63efb457990514094d906d0e053"
+ecosystems = ["LaTeX"]
+issues = []
+
+[[project]]
+name = "plk/biblatex"
+commit = "cd6f118e289715d45a3e0b0d24d54a45441c7c5c"
+ecosystems = ["LaTeX"]
+issues = []
+
+[[project]]
+name = "ustctug/ustcthesis"
+commit = "6e442dca24e755aee15d6daa13c10d2ff5067276"
+ecosystems = ["LaTeX"]
+issues = []
 
 [[project]]
 name = "folke/lazy.nvim"
@@ -645,6 +1455,18 @@ name = "koreader/koreader"
 commit = "4184b73a737b5dcc77b29e2eaf69c31a06501ab9"
 ecosystems = ["Lua"]
 issues = [182, 227]
+
+[[project]]
+name = "numToStr/Comment.nvim"
+commit = "e30b7f2008e52442154b66f7c519bfd2f1e32acb"
+ecosystems = ["Lua"]
+issues = []
+
+[[project]]
+name = "nvim-lualine/lualine.nvim"
+commit = "221ce6b2d999187044529f49da6554a92f740a96"
+ecosystems = ["Lua"]
+issues = []
 
 [[project]]
 name = "nix-community/disko"
@@ -683,6 +1505,18 @@ ecosystems = ["Nix"]
 issues = [182, 285]
 
 [[project]]
+name = "hercules-ci/flake-parts"
+commit = "ea2630b7470978622c7689a1ff75d2b389175399"
+ecosystems = ["Nix"]
+issues = []
+
+[[project]]
+name = "numtide/flake-utils"
+commit = "cd489559845d81f673a12885576016c65cbe9363"
+ecosystems = ["Nix"]
+issues = []
+
+[[project]]
 name = "ocaml/dune"
 commit = "9c38baf8d74391e6acbe743304f35e449dabb16e"
 ecosystems = ["OCaml"]
@@ -712,6 +1546,24 @@ ecosystems = ["OCaml"]
 issues = [186]
 
 [[project]]
+name = "inhabitedtype/angstrom"
+commit = "76c5ef5b0d0430eb71aa8dccad1fe23f50b96277"
+ecosystems = ["OCaml"]
+issues = []
+
+[[project]]
+name = "janestreet/base"
+commit = "49a861eb32041978d72e369f85f89a4547a50f1f"
+ecosystems = ["OCaml"]
+issues = []
+
+[[project]]
+name = "mirage/mirage"
+commit = "e68e74f6ed088a376f8a1963a7d8237b196fc478"
+ecosystems = ["OCaml"]
+issues = []
+
+[[project]]
 name = "digitalocean/openapi"
 commit = "998192821fe95ee79e41f577933601d009179dcf"
 ecosystems = ["OpenAPI/AsyncAPI"]
@@ -733,6 +1585,24 @@ name = "Redocly/openapi-starter"
 commit = "9cf62a576cac37ac90c875337fdebb3f09a072c6"
 ecosystems = ["OpenAPI/AsyncAPI"]
 issues = [182]
+
+[[project]]
+name = "oazapfts/oazapfts"
+commit = "7bfa49f27b4d4d64919f11311620e4050d1562a7"
+ecosystems = ["OpenAPI/AsyncAPI", "TypeScript"]
+issues = []
+
+[[project]]
+name = "Redocly/museum-openapi-example"
+commit = "2770b2b2e59832d245c7b0eb0badf6568d7efb53"
+ecosystems = ["OpenAPI/AsyncAPI"]
+issues = []
+
+[[project]]
+name = "swagger-api/swagger-petstore"
+commit = "5cb909fc7780bc708151bce0014939acba8b212a"
+ecosystems = ["OpenAPI/AsyncAPI", "JVM"]
+issues = []
 
 [[project]]
 name = "mojolicious/mojo"
@@ -757,6 +1627,24 @@ name = "rjbs/Dist-Zilla"
 commit = "ca73e612fe4b53fd77ca37c961df8706e0317055"
 ecosystems = ["Perl"]
 issues = [182, 227, 248]
+
+[[project]]
+name = "beyondgrep/ack3"
+commit = "369f60785a80110cf857ba6f155597285bad87b4"
+ecosystems = ["Perl"]
+issues = []
+
+[[project]]
+name = "exiftool/exiftool"
+commit = "3d7a0538324e9b04aa8930201b007009491321d2"
+ecosystems = ["Perl"]
+issues = []
+
+[[project]]
+name = "PerlDancer/Dancer2"
+commit = "64218bec2793c737ea621fe7893f1c2f8639435b"
+ecosystems = ["Perl"]
+issues = []
 
 [[project]]
 name = "Seldaek/monolog"
@@ -788,6 +1676,36 @@ ecosystems = ["PHP"]
 issues = [182, 188]
 
 [[project]]
+name = "filp/whoops"
+commit = "d5480d53f10069dc4620a39f87e38e8945d47322"
+ecosystems = ["PHP"]
+issues = []
+
+[[project]]
+name = "koel/koel"
+commit = "b0d8055221e2e054fcb334cdfaffcde5ecd44c41"
+ecosystems = ["PHP", "JavaScript"]
+issues = []
+
+[[project]]
+name = "nikic/PHP-Parser"
+commit = "377f3b96a04cfd9fc0a787daf34be7eddda0fdc0"
+ecosystems = ["PHP"]
+issues = []
+
+[[project]]
+name = "symfony/demo"
+commit = "f42980c690b4bf335fa41bbafdb075bb67b719c2"
+ecosystems = ["PHP"]
+issues = []
+
+[[project]]
+name = "thephpleague/commonmark"
+commit = "58f68921554eff9ad5564f755941836009ef99f5"
+ecosystems = ["PHP"]
+issues = []
+
+[[project]]
 name = "open-telemetry/opentelemetry-proto"
 commit = "94f2f2d5f39c5139141dc7e564daa84aa2826531"
 ecosystems = ["Protobuf"]
@@ -810,6 +1728,12 @@ name = "envoyproxy/data-plane-api"
 commit = "9e1dea4c03c200eec7c5121310465f59dbb405d5"
 ecosystems = ["Protobuf"]
 issues = [223]
+
+[[project]]
+name = "temporalio/api"
+commit = "2778e5a4709a1fc706f85e135b9f4871e6d8d26b"
+ecosystems = ["Protobuf"]
+issues = []
 
 [[project]]
 name = "pydantic/pydantic"
@@ -876,6 +1800,126 @@ ecosystems = ["Python"]
 issues = [182]
 
 [[project]]
+name = "celery/celery"
+commit = "ce68a202adb14a230298b90e62b9dc2aa48426a4"
+ecosystems = ["Python"]
+issues = []
+
+[[project]]
+name = "davidvujic/python-polylith"
+commit = "b8ba64413faf55570fb8c1c92d2645a879e7bad0"
+ecosystems = ["Python"]
+issues = []
+
+[[project]]
+name = "django/djangoproject.com"
+commit = "2e42ee2b0580a72c1bd87c8e44131005fe6bb11c"
+ecosystems = ["Python"]
+issues = []
+
+[[project]]
+name = "geekcomputers/python"
+commit = "be476aae2ad288553d33dd2f545bb98f4cc32f52"
+ecosystems = ["Python"]
+issues = []
+
+[[project]]
+name = "httpie/cli"
+commit = "5b604c37c6c67e18e7c3e9aee6c88a8c22b98345"
+ecosystems = ["Python"]
+issues = []
+
+[[project]]
+name = "johnthagen/python-blueprint"
+commit = "d725af1a280d4e79de96d936e37205a7eb7a65a9"
+ecosystems = ["Python"]
+issues = []
+
+[[project]]
+name = "miguelgrinberg/microblog"
+commit = "a975ef64864354867c88e0ed3a17ba7d17dca752"
+ecosystems = ["Python"]
+issues = []
+
+[[project]]
+name = "mwaskom/seaborn"
+commit = "c1cb287835852406691aed60ea0c62710f2c6b18"
+ecosystems = ["Python"]
+issues = []
+
+[[project]]
+name = "pallets/click"
+commit = "08b803cf32ceb2ae6a772c62d5da42757a897d44"
+ecosystems = ["Python"]
+issues = []
+
+[[project]]
+name = "pdm-project/pdm"
+commit = "61753d62749043bdc6bbd6b110e80d31c4a429cd"
+ecosystems = ["Python"]
+issues = []
+
+[[project]]
+name = "pexpect/pexpect"
+commit = "fc8f062518b40bd0862aae870cdedf5d9c0c7fc3"
+ecosystems = ["Python"]
+issues = []
+
+[[project]]
+name = "pylint-dev/pylint"
+commit = "971e9daa5541a6cbf82ef1e12d4cb0fa5826c549"
+ecosystems = ["Python"]
+issues = []
+
+[[project]]
+name = "pypa/flit"
+commit = "98db9ce28f770ba0d1beece09de3381d5004cb64"
+ecosystems = ["Python"]
+issues = []
+
+[[project]]
+name = "pypa/hatch"
+commit = "893fa13ccd6129550194a4964c22c1cc6b63bc0d"
+ecosystems = ["Python"]
+issues = []
+
+[[project]]
+name = "pypa/sampleproject"
+commit = "621e4974ca25ce531773def586ba3ed8e736b3fc"
+ecosystems = ["Python"]
+issues = []
+
+[[project]]
+name = "python-pillow/pillow"
+commit = "b9a029ae1cfdc4ebddafdbf92ed501a8219f995f"
+ecosystems = ["Python", "C"]
+issues = []
+
+[[project]]
+name = "sqlalchemy/sqlalchemy"
+commit = "9c88919beb770ff0b14deab7e914ff7aaa5c4bd2"
+ecosystems = ["Python"]
+issues = []
+
+[[project]]
+name = "tox-dev/tox"
+commit = "6aa26c8acf9df2885db95ad3a645eac1c326ee21"
+ecosystems = ["Python"]
+issues = []
+
+[[project]]
+name = "ultrajson/ultrajson"
+commit = "831e28cabf5d540e19dac908bc1d68658e2de566"
+ecosystems = ["Python", "C"]
+issues = []
+
+[[project]]
+name = "wntrblm/nox"
+commit = "5d779cad6587928171d5d762fc5750aa1c1fa93a"
+ecosystems = ["Python"]
+issues = []
+
+[[project]]
 name = "tidyverse/dplyr"
 commit = "819c99f7284b3a413b391c60bea49ae7bfb8bafc"
 ecosystems = ["R"]
@@ -910,6 +1954,24 @@ ecosystems = ["R"]
 issues = [182]
 
 [[project]]
+name = "briatte/ida"
+commit = "92c14265d021e7b52250e01addca5dc365a95e39"
+ecosystems = ["R"]
+issues = []
+
+[[project]]
+name = "r-lib/usethis"
+commit = "772fad9fb399ab887787b07063a5f72e7884436d"
+ecosystems = ["R"]
+issues = []
+
+[[project]]
+name = "ropensci/skimr"
+commit = "004d4068e4097dbff6c5dad1b8e01c1d36bd7337"
+ecosystems = ["R"]
+issues = []
+
+[[project]]
 name = "racket/typed-racket"
 commit = "7fe7e11fae2b04e04525d63b01b33efe5ffad075"
 ecosystems = ["Racket"]
@@ -938,6 +2000,18 @@ name = "jackfirth/rebellion"
 commit = "8f3fc46740918205c0a293ad58dd9a8094ef3f51"
 ecosystems = ["Racket"]
 issues = [224]
+
+[[project]]
+name = "alex-hhh/data-frame"
+commit = "57d6226704500f3e767d533f34394d9fb1799b0d"
+ecosystems = ["Racket"]
+issues = []
+
+[[project]]
+name = "greghendershott/racket-mode"
+commit = "e129a55709d5a00dbb13af72ba296061920c93aa"
+ecosystems = ["Racket", "Emacs Lisp"]
+issues = []
 
 [[project]]
 name = "rubocop/rubocop"
@@ -978,6 +2052,24 @@ name = "fluent/fluentd"
 commit = "d2c7287afb3a00a9c6d3fec1578fece3335bea10"
 ecosystems = ["Ruby"]
 issues = [182, 257]
+
+[[project]]
+name = "ankane/blazer"
+commit = "cadfc00ffcae9c80e8128a4b924addb3acd4f068"
+ecosystems = ["Ruby"]
+issues = []
+
+[[project]]
+name = "heartcombo/devise"
+commit = "05811fb8366edd08874111d0f6fb44543e1c91ef"
+ecosystems = ["Ruby"]
+issues = []
+
+[[project]]
+name = "joemasilotti/railsdevs.com"
+commit = "4d0c9dfd5ddb15870b188e47892b17e911859cd0"
+ecosystems = ["Ruby", "JavaScript"]
+issues = []
 
 [[project]]
 name = "BurntSushi/ripgrep"
@@ -1038,6 +2130,78 @@ commit = "382ecb8707b82592bb7176ba62b07590c29dee35"
 ecosystems = ["Rust"]
 
 [[project]]
+name = "1Password/typeshare"
+commit = "7d3189c9cbca0003ee69b0ef22dd08a7b1f0deb5"
+ecosystems = ["Rust"]
+issues = []
+
+[[project]]
+name = "AeroRust/nmea"
+commit = "06b5cf16c458d974953d75092669842c5519e918"
+ecosystems = ["Rust"]
+issues = []
+
+[[project]]
+name = "ast-grep/ast-grep"
+commit = "57c4bef6ade910580e43caf04979def503bb4dde"
+ecosystems = ["Rust", "TypeScript", "Python"]
+issues = []
+
+[[project]]
+name = "embassy-rs/embassy"
+commit = "a880786fa336e1dd0b02daff3f13f67956573698"
+ecosystems = ["Rust"]
+issues = []
+
+[[project]]
+name = "google/OpenSK"
+commit = "94b464f12d27429b7b788f222b99c14474e825ea"
+ecosystems = ["Rust"]
+issues = []
+
+[[project]]
+name = "nickbabcock/collectd-rust-plugin"
+commit = "2130344dbfd00f1acfa529bb9991b2311c019e0d"
+ecosystems = ["Rust"]
+issues = []
+
+[[project]]
+name = "PyO3/pyo3"
+commit = "4cde8530840e2a1301fc331c03a6b99a87f4ab73"
+ecosystems = ["Rust", "Python"]
+issues = []
+
+[[project]]
+name = "rhaiscript/rhai"
+commit = "d878eb46b9f2256256fb2c575aef2082c3b5f42e"
+ecosystems = ["Rust"]
+issues = []
+
+[[project]]
+name = "rmk-rs/rmk"
+commit = "faf25c5035e6bdb1619a0fde3001b3243ce9a495"
+ecosystems = ["Rust"]
+issues = []
+
+[[project]]
+name = "rust-nvml/nvml-wrapper"
+commit = "2ae841e894b785f97c72a444b15542c6b53de698"
+ecosystems = ["Rust"]
+issues = []
+
+[[project]]
+name = "rvben/rumdl"
+commit = "77222b8817202baa27de547c45cc8bc4b3dd0518"
+ecosystems = ["Rust", "Python"]
+issues = []
+
+[[project]]
+name = "taiki-e/portable-atomic"
+commit = "5ea63b43c097614db069f89f3738a7ff8d7a139e"
+ecosystems = ["Rust"]
+issues = []
+
+[[project]]
 name = "typelevel/cats"
 commit = "e28985fe2a0d7123a8fb84cbb70c72b5e3d935ca"
 ecosystems = ["Scala"]
@@ -1063,6 +2227,24 @@ issues = [245]
 name = "scalameta/scalafmt"
 commit = "e1f0c2dcdcc5649c424264ca5b88b6b0322ae30a"
 ecosystems = ["Scala"]
+
+[[project]]
+name = "com-lihaoyi/upickle"
+commit = "87e0b24b8c811e174ebd680839e4edf1e62abe71"
+ecosystems = ["Scala", "JVM"]
+issues = []
+
+[[project]]
+name = "scala/scala3-example-project"
+commit = "959f68d79cfa0f4b8cd0e29cb80ba8ec87e01915"
+ecosystems = ["Scala"]
+issues = []
+
+[[project]]
+name = "scalacenter/scalafix"
+commit = "ff117b831b9efca86cb3de13e77e709e1b512ea4"
+ecosystems = ["Scala", "JVM"]
+issues = []
 
 [[project]]
 name = "bats-core/bats-core"
@@ -1105,6 +2287,30 @@ ecosystems = ["Shell"]
 issues = [224]
 
 [[project]]
+name = "mathiasbynens/dotfiles"
+commit = "b7c7894e7bb2de5d60bfb9a2f5e46d01a61300ea"
+ecosystems = ["Shell"]
+issues = []
+
+[[project]]
+name = "pi-hole/pi-hole"
+commit = "f7c0220e63e753c664a1ec08d42d6b647b86005d"
+ecosystems = ["Shell"]
+issues = []
+
+[[project]]
+name = "sdkman/sdkman-cli"
+commit = "5dbdea513a043658ab185ddf6de27a508a3486dc"
+ecosystems = ["Shell"]
+issues = []
+
+[[project]]
+name = "thoughtbot/laptop"
+commit = "6723ed10d3be551004b8abd95815ef3fd844c56c"
+ecosystems = ["Shell"]
+issues = []
+
+[[project]]
 name = "dbt-labs/dbt-utils"
 commit = "2a8f07bcbd02fb7a8c011298a1bdaf3e92759c14"
 ecosystems = ["SQL"]
@@ -1144,6 +2350,24 @@ name = "flyway/flyway"
 commit = "15b6298cc9a19d489bf9d45b87de4ddb68c90e9a"
 ecosystems = ["SQL", "JVM"]
 issues = [182]
+
+[[project]]
+name = "dbt-labs/dbt-project-evaluator"
+commit = "5104628df10b710dd3845c9f19155b94fccb940a"
+ecosystems = ["SQL"]
+issues = []
+
+[[project]]
+name = "metaplane/dbt-expectations"
+commit = "991651f0afa725e32834d0ee51bb0c08f385e418"
+ecosystems = ["SQL"]
+issues = []
+
+[[project]]
+name = "theory/pgtap"
+commit = "21ceed193bf370892d530c5115680839ee322851"
+ecosystems = ["SQL"]
+issues = []
 
 [[project]]
 name = "liquibase/liquibase"
@@ -1194,6 +2418,30 @@ ecosystems = ["Swift"]
 issues = [188, 195]
 
 [[project]]
+name = "adamayoung/TMDb"
+commit = "1fa91a6cb67d6be2649b10ca345a4760085158f2"
+ecosystems = ["Swift"]
+issues = []
+
+[[project]]
+name = "apple/swift-log"
+commit = "b8b0487e6f78f9dfb6f486472926a03ffe0c5660"
+ecosystems = ["Swift"]
+issues = []
+
+[[project]]
+name = "onevcat/Kingfisher"
+commit = "cb3cd5a0ac00538752333e3bd286f46904451571"
+ecosystems = ["Swift"]
+issues = []
+
+[[project]]
+name = "SnapKit/SnapKit"
+commit = "250529bec615066185ff328984855101820fcbee"
+ecosystems = ["Swift"]
+issues = []
+
+[[project]]
 name = "datasets/country-codes"
 commit = "2d84034a0cae19ea5444b78c2131304a5c7f4bb9"
 ecosystems = ["Tabular data"]
@@ -1214,10 +2462,46 @@ commit = "05c998c3e714b8dc9b621239bbdef92bccefc376"
 ecosystems = ["Tabular data"]
 
 [[project]]
+name = "datasets/airport-codes"
+commit = "6f0366a2fd7b814f2b5a2da7e7c62a2d17ceada4"
+ecosystems = ["Tabular data"]
+issues = []
+
+[[project]]
+name = "datasets/currency-codes"
+commit = "31cfa1380316ecc8a213fd6e17ec46cea49a3991"
+ecosystems = ["Tabular data"]
+issues = []
+
+[[project]]
+name = "datasets/language-codes"
+commit = "4901a18248555011516d38e771f467f802161e3a"
+ecosystems = ["Tabular data"]
+issues = []
+
+[[project]]
 name = "fivethirtyeight/data"
 commit = "4c1ff5e3aef1816ae04af63218015066e186c147"
 ecosystems = ["Jupyter", "R", "Python"]
 notes = "CSV data without a Data Package descriptor; tabular data is detected from datapackage.json by design"
+
+[[project]]
+name = "fastai/fastbook"
+commit = "971f0289c3d0bda81868d3c028a832c6ee380b58"
+ecosystems = ["Jupyter"]
+issues = []
+
+[[project]]
+name = "jrjohansson/scientific-python-lectures"
+commit = "cbbf81112a88a635a680a5319a1116b4f04c9f94"
+ecosystems = ["Jupyter"]
+issues = []
+
+[[project]]
+name = "karpathy/nn-zero-to-hero"
+commit = "73c3fcc741f0ec104ca850b1fb0df90e7e8d4cde"
+ecosystems = ["Jupyter"]
+issues = []
 
 [[project]]
 name = "terraform-aws-modules/terraform-aws-vpc"
@@ -1247,6 +2531,102 @@ issues = [182]
 name = "cloudposse/terraform-null-label"
 commit = "38364d79c1082de13373666252e1276975919543"
 ecosystems = ["Terraform"]
+
+[[project]]
+name = "aws-ia/terraform-aws-eks-blueprints"
+commit = "fc40e64615785b3dc4db88e57c45a6687ca026b5"
+ecosystems = ["Terraform"]
+issues = []
+
+[[project]]
+name = "bridgecrewio/terragoat"
+commit = "729f8da62c6a85ce4af5ad3d123de97776d954c4"
+ecosystems = ["Terraform"]
+issues = []
+
+[[project]]
+name = "hashicorp-education/learn-terraform-provision-eks-cluster"
+commit = "20816e4bcc757a242ba9be7544401a22b45b055e"
+ecosystems = ["Terraform"]
+issues = []
+
+[[project]]
+name = "bewcloud/bewcloud"
+commit = "62575a77f431dcbeac874250ca0d8987b1c17d18"
+ecosystems = ["TypeScript"]
+issues = []
+
+[[project]]
+name = "biomejs/biome-vscode"
+commit = "24d59ad037a80ebbd1a735dcb587ec18e19b069f"
+ecosystems = ["TypeScript"]
+issues = []
+
+[[project]]
+name = "bvaughn/react-window"
+commit = "095d872c99ba6dac13e9fd79e4db664802b3c940"
+ecosystems = ["TypeScript"]
+issues = []
+
+[[project]]
+name = "c4spar/cliffy"
+commit = "43722ad65b928ee49f1f714de96f8fe87a6355e4"
+ecosystems = ["TypeScript"]
+issues = []
+
+[[project]]
+name = "honojs/hono"
+commit = "717dc17cb80bff270ddc557614fe3c3e1b916a1f"
+ecosystems = ["TypeScript", "JavaScript"]
+issues = []
+
+[[project]]
+name = "kvnxiao/tauri-nextjs-template"
+commit = "6b17d6272bc7530916f301eb2a1c15247b1ce721"
+ecosystems = ["TypeScript", "Rust"]
+issues = []
+
+[[project]]
+name = "lerna/lerna"
+commit = "bf288f73e78b66f458cf6d02a137a592bd1542ad"
+ecosystems = ["TypeScript", "JavaScript"]
+issues = []
+
+[[project]]
+name = "pmndrs/zustand"
+commit = "5d66d53be80363b94491868b41325ea058fd16bb"
+ecosystems = ["TypeScript"]
+issues = []
+
+[[project]]
+name = "sindresorhus/ky"
+commit = "3541888878c4d303a8bc2ad61815f4e048f55a5d"
+ecosystems = ["TypeScript"]
+issues = []
+
+[[project]]
+name = "ttttonyhe/ouorz-mono"
+commit = "9b802830fe40402c94473276a5088ffea152419c"
+ecosystems = ["TypeScript"]
+issues = []
+
+[[project]]
+name = "uuidjs/uuid"
+commit = "766d0d29c1646f37cb2261bbee723f0daf94e44a"
+ecosystems = ["TypeScript"]
+issues = []
+
+[[project]]
+name = "vuejs/pinia"
+commit = "855b71be1a9a9ffad3630fb84a69545faf6c563a"
+ecosystems = ["TypeScript", "JavaScript"]
+issues = []
+
+[[project]]
+name = "vuejs/vitepress"
+commit = "40b2e090772ac11eac358d25ec92ee435fc2adbd"
+ecosystems = ["TypeScript"]
+issues = []
 
 [[project]]
 name = "touying-typ/touying"
@@ -1288,6 +2668,18 @@ ecosystems = ["Typst", "Rust"]
 issues = [224]
 
 [[project]]
+name = "lilaq-project/lilaq"
+commit = "18a62955f51d2329b0a2a3044ae6a31329af5ec0"
+ecosystems = ["Typst"]
+issues = []
+
+[[project]]
+name = "talal/ilm"
+commit = "1132ea505692220d5dbe7c6fcb06b850217a8c98"
+ecosystems = ["Typst"]
+issues = []
+
+[[project]]
 name = "NIEM/NIEM-Releases"
 commit = "56c0c8e7ccd42e407e2587e553f83297d56730fd"
 ecosystems = ["XML schemas"]
@@ -1316,11 +2708,95 @@ ecosystems = ["XML schemas"]
 issues = [182]
 
 [[project]]
+name = "docbook/xslt10-stylesheets"
+commit = "efd62655c11cc8773708df7a843613fa1e932bf8"
+ecosystems = ["XML schemas"]
+issues = []
+
+[[project]]
+name = "w3c-cg/musicxml"
+commit = "e058b6271740fa948b9c97bd2580fcab9ad850fe"
+ecosystems = ["XML schemas"]
+issues = []
+
+[[project]]
 name = "xmlunit/xmlunit"
 commit = "b04c6ea08c4a0b8dff9a35765650efb9cca4406a"
 ecosystems = ["JVM"]
 notes = "its .xsd files are test fixtures, so it stands for the JVM, not XML schemas"
 issues = [182, 223]
+
+[[project]]
+name = "android/nowinandroid"
+commit = "2982e63cb691ad49cd009aab43dc206fee6699c2"
+ecosystems = ["JVM"]
+issues = []
+
+[[project]]
+name = "apache/maven-dependency-plugin"
+commit = "9a93f07d048737514b41613c388ffdc1e9f92b65"
+ecosystems = ["JVM"]
+issues = []
+
+[[project]]
+name = "ben-manes/caffeine"
+commit = "212864f9a45a6521653dc16165d1c0d016d10e04"
+ecosystems = ["JVM"]
+issues = []
+
+[[project]]
+name = "google/gson"
+commit = "2bc8b5ea5b4a229e07f7823325434c91219633ac"
+ecosystems = ["JVM"]
+issues = []
+
+[[project]]
+name = "JetBrains/Exposed"
+commit = "2162b44828a862c78a6c9db722fb174b5f0c232d"
+ecosystems = ["JVM"]
+issues = [471]
+
+[[project]]
+name = "jhy/jsoup"
+commit = "d90d57521d931db7bf7ee464a4c0a1a9293db088"
+ecosystems = ["JVM"]
+issues = []
+
+[[project]]
+name = "ktlint/ktlint"
+commit = "ca1de370e032afc144b87883aa0f01bf5ce23137"
+ecosystems = ["JVM"]
+issues = []
+
+[[project]]
+name = "mvysny/karibu-helloworld-application"
+commit = "a242cd6e4a02164e97eb4ee46c5b2e30ea4a6aec"
+ecosystems = ["JVM"]
+issues = []
+
+[[project]]
+name = "ralscha/springsecuritytotp"
+commit = "6bd8edcbdf2778d884146cd5a37e5f94b1004faa"
+ecosystems = ["JVM"]
+issues = []
+
+[[project]]
+name = "rodrigorodrigues/microservices-design-patterns"
+commit = "0e0179d07dc7e6684bbcc3b2d574fe24b07cd49f"
+ecosystems = ["JVM"]
+issues = []
+
+[[project]]
+name = "spring-petclinic/spring-petclinic-kotlin"
+commit = "9823b3aa97988854668e608750db88502775caa7"
+ecosystems = ["JVM"]
+issues = []
+
+[[project]]
+name = "square/moshi"
+commit = "889013ec2edb8d8034902662a1dc8c4f3b3f8111"
+ecosystems = ["JVM"]
+issues = []
 
 [[project]]
 name = "zigtools/zls"
@@ -1356,6 +2832,48 @@ ecosystems = ["Zig"]
 issues = [227]
 
 [[project]]
+name = "kristoff-it/zine"
+commit = "6cacc90b1dfdc414859683e85e05c93602a4afd1"
+ecosystems = ["Zig"]
+issues = []
+
+[[project]]
+name = "marler8997/zigup"
+commit = "659aa0024ad2139c5d45ad1f4663834f14972c67"
+ecosystems = ["Zig"]
+issues = []
+
+[[project]]
+name = "zigzap/zap"
+commit = "b12c07dd8cbbbacb2aa52790fb87fb2af185023f"
+ecosystems = ["Zig"]
+issues = []
+
+[[project]]
 name = "twbs/icons"
 commit = "8ead55224786ab489ad7e5db78b3ab23b2045934"
 ecosystems = ["File formats"]
+
+[[project]]
+name = "feathericons/feather"
+commit = "3dc050d97405062eba78aa57115c0a15c63abdaa"
+ecosystems = ["File formats"]
+issues = []
+
+[[project]]
+name = "ianare/exif-samples"
+commit = "5332a9cf0220e9c6c93f88a187daa90808051e10"
+ecosystems = ["File formats"]
+issues = []
+
+[[project]]
+name = "lerocha/chinook-database"
+commit = "7f67772503d71ba90f19283c38e93923addb43fa"
+ecosystems = ["File formats"]
+issues = []
+
+[[project]]
+name = "mathiasbynens/small"
+commit = "267b39f682598eebb0dafe7590b1504be79b5cad"
+ecosystems = ["File formats"]
+issues = []
