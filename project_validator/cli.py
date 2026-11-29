@@ -8,11 +8,12 @@ import json
 import os
 import sys
 import traceback
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path, PurePosixPath
 
 from project_validator import __version__, gitignore, yaml_support
 from project_validator.analysis import Analysis, analyse
+from project_validator.comparison import Comparison, ComparisonError, check_version, compare, earlier
 from project_validator.core import DEFAULT_MAX_FILE_SIZE, Check, Context, ExtractionError, Observer, Options, Project
 from project_validator.ecosystems import applies_to
 from project_validator.explanations import explain
@@ -188,6 +189,19 @@ def _add_score_options(parser: argparse.ArgumentParser) -> None:
         metavar="PERCENT",
         help="fail unless at least this share of the quality gates that apply is in place (0 to 100)",
     )
+    parser.add_argument(
+        "--compare",
+        type=Path,
+        metavar="BEFORE.json",
+        help="say what changed since the score an earlier run wrote (--format json --score): what each gate loses "
+        "first, then what it gains",
+    )
+    parser.add_argument(
+        "--no-regression",
+        action="store_true",
+        help="with --compare, fail when any gate lost ground: it fills less, is no longer known, no longer runs a "
+        "tool, or is new and not in place",
+    )
 
 
 def _add_network_options(parser: argparse.ArgumentParser) -> None:
@@ -333,11 +347,14 @@ def _usage_error(parser: argparse.ArgumentParser, message: str) -> int:
     return EXIT_USAGE
 
 
-def _results_json(analysis: Analysis, *, scored: bool) -> dict[str, object]:
-    """`--format json`: each result, what is shown without being judged (`about`), and the score when asked for."""
+def _results_json(analysis: Analysis, *, scored: bool, compared: Comparison | None = None) -> dict[str, object]:
+    """`--format json`: each result, what is shown without being judged (`about`), the score when asked for, and what
+    changed since an earlier one (`--compare`)."""
     beside: dict[str, object] = {"about": [detail.as_dict() for detail in analysis.about]}
     if scored and analysis.score is not None:
         beside["score"] = analysis.score.as_dict()
+    if compared is not None:
+        beside["compared"] = compared.as_dict()
     return versioned("results", report_dicts(list(analysis.reports)), **beside)
 
 
@@ -353,13 +370,15 @@ def _markdown(analysis: Analysis, *, scored: bool) -> str:
     return shown
 
 
-def _print_analysis(analysis: Analysis, arguments: argparse.Namespace) -> None:
-    """Print the analysis in the format asked for, and write the HTML report when `--html` asks for one."""
+def _print_analysis(analysis: Analysis, arguments: argparse.Namespace, compared: Comparison | None = None) -> None:
+    """Print the analysis in the format asked for, and write the HTML report when `--html` asks for one; what changed
+    since an earlier score (`--compare`) follows the report, but in JSON, which holds it."""
     if arguments.html is not None:
         arguments.html.write_text(html_view.render(analysis), encoding="utf-8")
     if arguments.format == "json":
-        print(json.dumps(_results_json(analysis, scored=arguments.score), indent=2))
-    elif arguments.format == "html":
+        print(json.dumps(_results_json(analysis, scored=arguments.score, compared=compared), indent=2))
+        return
+    if arguments.format == "html":
         print(html_view.render(analysis), end="")
     elif arguments.format == "markdown":
         print(_markdown(analysis, scored=arguments.score), end="")
@@ -369,6 +388,8 @@ def _print_analysis(analysis: Analysis, arguments: argparse.Namespace) -> None:
         if _use_color(arguments.color):
             print("note: install rich for colored output (pip install project_validator[pretty])", file=sys.stderr)
         print(text_view.render(analysis, scored=arguments.score))
+    if compared is not None and arguments.format != "html":
+        print("\n" + "\n".join(compared.lines(str(arguments.compare), markdown=arguments.format == "markdown")))
 
 
 def _progress(arguments: argparse.Namespace) -> contextlib.AbstractContextManager[Observer | None]:
@@ -460,6 +481,9 @@ def _run(
     for the score."""
     if (dump := _unscored(arguments)) and (arguments.min_level is not None or arguments.min_completeness is not None):
         return _usage_error(parser, f"--min-level and --min-completeness need the analysis, not {dump}")
+    before = _earlier_score(arguments, dump)
+    if isinstance(before, str):
+        return _usage_error(parser, before)
     if arguments.facts or arguments.map or arguments.answers:
         try:
             print(json.dumps(_dump(context, arguments), indent=2))
@@ -470,11 +494,39 @@ def _run(
         return tui_view.run(context, selected, every_check)
     with _progress(arguments) as progress:
         analysis = analyse(context, selected, every_check=every_check, progress=progress)
-    _print_analysis(analysis, arguments)
+    compared = None if before is None or analysis.score is None else compare(before, analysis.score)
+    _print_analysis(analysis, arguments, compared)
     if (cause := analysis.error) is not None:
         return _extraction_failed(parser, cause)
     passed = succeeded(list(analysis.reports), strict=arguments.strict)
-    return EXIT_SUCCESS if _meets_floors(parser, arguments, analysis) and passed else EXIT_FAILURE
+    floors = _meets_floors(parser, arguments, analysis) and _holds_ground(parser, arguments, compared)
+    return EXIT_SUCCESS if floors and passed else EXIT_FAILURE
+
+
+def _earlier_score(arguments: argparse.Namespace, dump: str) -> Mapping[str, object] | str | None:
+    """The score `--compare` names, checked before the analysis; what is wrong with the options, when something is."""
+    if arguments.no_regression and arguments.compare is None:
+        return "--no-regression needs --compare BEFORE.json"
+    if arguments.compare is None:
+        return None
+    if dump:
+        return f"--compare and --no-regression need the analysis, not {dump}"
+    try:
+        found = earlier(arguments.compare)
+        check_version(found)
+    except ComparisonError as error:
+        return str(error)
+    return found
+
+
+def _holds_ground(parser: argparse.ArgumentParser, arguments: argparse.Namespace, compared: Comparison | None) -> bool:
+    """Whether `--no-regression`, when given, is met: no gate lost ground since the earlier score; each that did is
+    said on stderr."""
+    if not arguments.no_regression or compared is None:
+        return True
+    for change in compared.regressions:
+        print(f"{parser.prog}: regressed since the earlier score: {change.describe()}", file=sys.stderr)
+    return not compared.regressions
 
 
 def _unscored(arguments: argparse.Namespace) -> str:
