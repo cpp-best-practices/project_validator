@@ -157,8 +157,9 @@ class ToolRun(Fact):
 
 # How a tool's settings pattern matches a path (see `Scoping`): a glob that matches the path, a folder above it, or,
 # alone, any one of their names (ruff's `exclude = ["build"]` excludes every build/); a glob anchored where the settings
-# file is (tsconfig's `"exclude": ["types/"]` excludes ./types alone); a regular expression (mypy's `exclude`).
-GLOB, ANCHORED, REGEX = "glob", "anchored", "regex"
+# file is (tsconfig's `"exclude": ["types/"]` excludes ./types alone); a regular expression (mypy's `exclude`); a
+# regular expression of a folder above the path (golangci-lint's `issues.exclude-dirs = ["^legacy$"]`).
+GLOB, ANCHORED, REGEX, FOLDER_REGEX = "glob", "anchored", "regex", "folder regex"
 
 
 def _matches(path: str, base: str, pattern: str, how: str) -> bool:
@@ -168,9 +169,11 @@ def _matches(path: str, base: str, pattern: str, how: str) -> bool:
     relative = str(PurePosixPath(path).relative_to(base)) if base not in (".", "") else path
     if how == REGEX:
         return re.search(pattern, relative) is not None
-    pattern = pattern.removeprefix("./").rstrip("/")
     parts = PurePosixPath(relative).parts
     prefixes = ["/".join(parts[: end + 1]) for end in range(len(parts))]
+    if how == FOLDER_REGEX:
+        return any(re.search(pattern, folder) for folder in prefixes[:-1])
+    pattern = pattern.removeprefix("./").rstrip("/")
     names = parts if how == GLOB else ()
     return any(fnmatchcase(found, pattern) for found in (*prefixes, *names))
 
@@ -512,8 +515,10 @@ def _tool_run(
         advisory=command.advisory or run.advisory,
         paths=named.paths,
         unread=named.unread,
-        excluded=(*excluded, *((".", pattern, ANCHORED) for pattern in named.excluded)),
-        included=included,
+        excluded=(*excluded, *command.excluded, *((".", pattern, ANCHORED) for pattern in named.excluded)),
+        # Files what runs it gives it alone (a pre-commit hook's `files:`) are named on its command line, which tools
+        # take over the files their own settings name.
+        included=command.included or included,
     )
 
 

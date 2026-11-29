@@ -17,6 +17,7 @@ from project_validator.views.common import (
     files_by_language,
     host_summary,
     partly_read,
+    reach_lines,
     reading,
     role_judgement,
     role_line,
@@ -38,6 +39,7 @@ def detected_lines(analysis: Analysis) -> list[str]:
     lines = ["Detected:"]
     lines += [f"  {label}: {signals}" for label, signals in ecosystems(analysis)] or ["  no recognised language"]
     lines += [f"  Where: {name}: {count} in {where}" for name, count, where in files_by_language(analysis)]
+    lines += [f"  Reached: {where}: {reached}" for where, reached in reach_lines(analysis)]
     for directory, role, systems, names in units(analysis):
         lines.append(f"  Unit {folder(directory, slash=False)} ({role}): built with {systems}; {names}")
     lines += [f"  Code of {role_line(summary_)}: {role_judgement(summary_)}" for summary_ in analysis.roles]

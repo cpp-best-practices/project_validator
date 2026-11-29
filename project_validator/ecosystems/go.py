@@ -35,7 +35,19 @@ from project_validator.facts.settings import SettingsReader, file_reader, json_s
 from project_validator.facts.shell import split_words
 from project_validator.facts.suppressions import Marker
 from project_validator.facts.testing import TestFiles, test_runner, tested, tests_of
-from project_validator.facts.tools import Definition, Run, all_of, defined_by, either, starts, when, with_option
+from project_validator.facts.tools import (
+    FOLDER_REGEX,
+    REGEX,
+    Definition,
+    Run,
+    Scoping,
+    all_of,
+    defined_by,
+    either,
+    starts,
+    when,
+    with_option,
+)
 from project_validator.facts.versions import declared_version_reader
 from project_validator.text import pattern
 from project_validator.tools.audits import multi_ecosystem_audits
@@ -102,6 +114,21 @@ def _read_golangci(path: str, text: str) -> Iterator[Fact]:
 
 
 GOLANGCI_SETTINGS = SettingsReader(name="golangci-lint", files=GOLANGCI_CONFIG_FILES, read=_read_golangci)
+# The paths golangci-lint drops all findings in, as regular expressions: of files, v2's `linters.exclusions.paths`
+# and v1's `issues.exclude-files` (`run.skip-files` before it); of folders, v1's `issues.exclude-dirs` (before it,
+# `run.skip-dirs`).
+GOLANGCI_SCOPE = Scoping(
+    tools=("golangci-lint",),
+    settings="golangci-lint",
+    excludes=("linters.exclusions.paths", "issues.exclude-files", "run.skip-files"),
+    how=REGEX,
+)
+GOLANGCI_FOLDERS = Scoping(
+    tools=("golangci-lint",),
+    settings="golangci-lint",
+    excludes=("issues.exclude-dirs", "run.skip-dirs"),
+    how=FOLDER_REGEX,
+)
 
 
 def _golangci_formatters(command: Command, facts: Facts) -> Run | None:

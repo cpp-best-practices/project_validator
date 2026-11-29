@@ -318,7 +318,9 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci-lint.yml:ci-lint",
       "kind": "Command",
       "line": "pipx run zizmor .github",
@@ -336,7 +338,9 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci-lint.yml:ci-lint",
       "kind": "Command",
       "line": "pipx run zizmor .github",
@@ -366,7 +370,9 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci-lint.yml:ci-lint",
       "kind": "Command",
       "line": "uses: rhysd/actionlint@914e7df21a07ef503a81201c76d2b11c789d3fca",
@@ -386,7 +392,9 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci-lint.yml:ci-lint",
       "kind": "Command",
       "line": "gitleaks git --redact .",
@@ -466,7 +474,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings "
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[0]",
       "kind": "Command",
       "line": "cargo fmt --check",
@@ -487,7 +497,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings "
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[0]",
       "kind": "Command",
       "line": "cargo clippy --all-targets",
@@ -507,7 +519,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings "
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[0]",
       "kind": "Command",
       "line": "cargo test",
@@ -527,7 +541,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings "
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[0]",
       "kind": "Command",
       "line": "cargo audit",
@@ -548,7 +564,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings "
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[0]",
       "kind": "Command",
       "line": "cargo test --release",
@@ -570,7 +588,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings "
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[0]",
       "kind": "Command",
       "line": "cargo llvm-cov --branch --mcdc",
@@ -591,7 +611,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings "
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[0]",
       "kind": "Command",
       "line": "git diff origin/main...HEAD > changes.diff",
@@ -613,7 +635,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings "
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[0]",
       "kind": "Command",
       "line": "cargo mutants --in-diff changes.diff",
@@ -683,7 +707,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings -Zsanitizer=address"
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[1]",
       "kind": "Command",
       "line": "cargo fmt --check",
@@ -704,7 +730,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings -Zsanitizer=address"
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[1]",
       "kind": "Command",
       "line": "cargo clippy --all-targets",
@@ -724,7 +752,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings -Zsanitizer=address"
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[1]",
       "kind": "Command",
       "line": "cargo test",
@@ -744,7 +774,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings -Zsanitizer=address"
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[1]",
       "kind": "Command",
       "line": "cargo audit",
@@ -765,7 +797,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings -Zsanitizer=address"
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[1]",
       "kind": "Command",
       "line": "cargo test --release",
@@ -787,7 +821,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings -Zsanitizer=address"
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[1]",
       "kind": "Command",
       "line": "cargo llvm-cov --branch --mcdc",
@@ -808,7 +844,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings -Zsanitizer=address"
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[1]",
       "kind": "Command",
       "line": "git diff origin/main...HEAD > changes.diff",
@@ -830,7 +868,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings -Zsanitizer=address"
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[1]",
       "kind": "Command",
       "line": "cargo mutants --in-diff changes.diff",
@@ -900,7 +940,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings "
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[2]",
       "kind": "Command",
       "line": "cargo fmt --check",
@@ -921,7 +963,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings "
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[2]",
       "kind": "Command",
       "line": "cargo clippy --all-targets",
@@ -941,7 +985,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings "
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[2]",
       "kind": "Command",
       "line": "cargo test",
@@ -961,7 +1007,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings "
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[2]",
       "kind": "Command",
       "line": "cargo audit",
@@ -982,7 +1030,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings "
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[2]",
       "kind": "Command",
       "line": "cargo test --release",
@@ -1004,7 +1054,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings "
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[2]",
       "kind": "Command",
       "line": "cargo llvm-cov --branch --mcdc",
@@ -1025,7 +1077,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings "
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[2]",
       "kind": "Command",
       "line": "git diff origin/main...HEAD > changes.diff",
@@ -1047,7 +1101,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings "
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[2]",
       "kind": "Command",
       "line": "cargo mutants --in-diff changes.diff",
@@ -1071,7 +1127,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings "
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[2]",
       "kind": "Command",
       "line": "cargo fuzz run parse -- -max_total_time=30",
@@ -1141,7 +1199,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings -Zsanitizer=address"
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[3]",
       "kind": "Command",
       "line": "cargo fmt --check",
@@ -1162,7 +1222,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings -Zsanitizer=address"
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[3]",
       "kind": "Command",
       "line": "cargo clippy --all-targets",
@@ -1182,7 +1244,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings -Zsanitizer=address"
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[3]",
       "kind": "Command",
       "line": "cargo test",
@@ -1202,7 +1266,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings -Zsanitizer=address"
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[3]",
       "kind": "Command",
       "line": "cargo audit",
@@ -1223,7 +1289,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings -Zsanitizer=address"
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[3]",
       "kind": "Command",
       "line": "cargo test --release",
@@ -1245,7 +1313,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings -Zsanitizer=address"
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[3]",
       "kind": "Command",
       "line": "cargo llvm-cov --branch --mcdc",
@@ -1266,7 +1336,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings -Zsanitizer=address"
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[3]",
       "kind": "Command",
       "line": "git diff origin/main...HEAD > changes.diff",
@@ -1288,7 +1360,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings -Zsanitizer=address"
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[3]",
       "kind": "Command",
       "line": "cargo mutants --in-diff changes.diff",
@@ -1312,7 +1386,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings -Zsanitizer=address"
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[3]",
       "kind": "Command",
       "line": "cargo fuzz run parse -- -max_total_time=30",
@@ -1382,7 +1458,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings "
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[4]",
       "kind": "Command",
       "line": "cargo fmt --check",
@@ -1403,7 +1481,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings "
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[4]",
       "kind": "Command",
       "line": "cargo clippy --all-targets",
@@ -1423,7 +1503,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings "
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[4]",
       "kind": "Command",
       "line": "cargo test",
@@ -1443,7 +1525,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings "
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[4]",
       "kind": "Command",
       "line": "cargo audit",
@@ -1464,7 +1548,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings "
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[4]",
       "kind": "Command",
       "line": "cargo test --release",
@@ -1486,7 +1572,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings "
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[4]",
       "kind": "Command",
       "line": "cargo llvm-cov --branch --mcdc",
@@ -1507,7 +1595,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings "
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[4]",
       "kind": "Command",
       "line": "git diff origin/main...HEAD > changes.diff",
@@ -1529,7 +1619,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings "
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[4]",
       "kind": "Command",
       "line": "cargo mutants --in-diff changes.diff",
@@ -1599,7 +1691,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings -Zsanitizer=address"
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[5]",
       "kind": "Command",
       "line": "cargo fmt --check",
@@ -1620,7 +1714,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings -Zsanitizer=address"
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[5]",
       "kind": "Command",
       "line": "cargo clippy --all-targets",
@@ -1640,7 +1736,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings -Zsanitizer=address"
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[5]",
       "kind": "Command",
       "line": "cargo test",
@@ -1660,7 +1758,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings -Zsanitizer=address"
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[5]",
       "kind": "Command",
       "line": "cargo audit",
@@ -1681,7 +1781,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings -Zsanitizer=address"
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[5]",
       "kind": "Command",
       "line": "cargo test --release",
@@ -1703,7 +1805,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings -Zsanitizer=address"
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[5]",
       "kind": "Command",
       "line": "cargo llvm-cov --branch --mcdc",
@@ -1724,7 +1828,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings -Zsanitizer=address"
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[5]",
       "kind": "Command",
       "line": "git diff origin/main...HEAD > changes.diff",
@@ -1746,7 +1852,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings -Zsanitizer=address"
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[5]",
       "kind": "Command",
       "line": "cargo mutants --in-diff changes.diff",
@@ -1816,7 +1924,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings "
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[6]",
       "kind": "Command",
       "line": "cargo fmt --check",
@@ -1837,7 +1947,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings "
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[6]",
       "kind": "Command",
       "line": "cargo clippy --all-targets",
@@ -1857,7 +1969,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings "
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[6]",
       "kind": "Command",
       "line": "cargo test",
@@ -1877,7 +1991,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings "
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[6]",
       "kind": "Command",
       "line": "cargo audit",
@@ -1898,7 +2014,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings "
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[6]",
       "kind": "Command",
       "line": "cargo test --release",
@@ -1920,7 +2038,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings "
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[6]",
       "kind": "Command",
       "line": "cargo llvm-cov --branch --mcdc",
@@ -1941,7 +2061,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings "
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[6]",
       "kind": "Command",
       "line": "git diff origin/main...HEAD > changes.diff",
@@ -1963,7 +2085,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings "
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[6]",
       "kind": "Command",
       "line": "cargo mutants --in-diff changes.diff",
@@ -1987,7 +2111,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings "
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[6]",
       "kind": "Command",
       "line": "cargo fuzz run parse -- -max_total_time=30",
@@ -2057,7 +2183,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings -Zsanitizer=address"
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[7]",
       "kind": "Command",
       "line": "cargo fmt --check",
@@ -2078,7 +2206,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings -Zsanitizer=address"
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[7]",
       "kind": "Command",
       "line": "cargo clippy --all-targets",
@@ -2098,7 +2228,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings -Zsanitizer=address"
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[7]",
       "kind": "Command",
       "line": "cargo test",
@@ -2118,7 +2250,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings -Zsanitizer=address"
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[7]",
       "kind": "Command",
       "line": "cargo audit",
@@ -2139,7 +2273,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings -Zsanitizer=address"
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[7]",
       "kind": "Command",
       "line": "cargo test --release",
@@ -2161,7 +2297,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings -Zsanitizer=address"
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[7]",
       "kind": "Command",
       "line": "cargo llvm-cov --branch --mcdc",
@@ -2182,7 +2320,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings -Zsanitizer=address"
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[7]",
       "kind": "Command",
       "line": "git diff origin/main...HEAD > changes.diff",
@@ -2204,7 +2344,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings -Zsanitizer=address"
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[7]",
       "kind": "Command",
       "line": "cargo mutants --in-diff changes.diff",
@@ -2228,7 +2370,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings -Zsanitizer=address"
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[7]",
       "kind": "Command",
       "line": "cargo fuzz run parse -- -max_total_time=30",
@@ -2298,7 +2442,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings "
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[8]",
       "kind": "Command",
       "line": "cargo fmt --check",
@@ -2319,7 +2465,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings "
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[8]",
       "kind": "Command",
       "line": "cargo clippy --all-targets",
@@ -2339,7 +2487,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings "
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[8]",
       "kind": "Command",
       "line": "cargo test",
@@ -2359,7 +2509,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings "
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[8]",
       "kind": "Command",
       "line": "cargo audit",
@@ -2380,7 +2532,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings "
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[8]",
       "kind": "Command",
       "line": "cargo test --release",
@@ -2402,7 +2556,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings "
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[8]",
       "kind": "Command",
       "line": "cargo llvm-cov --branch --mcdc",
@@ -2423,7 +2579,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings "
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[8]",
       "kind": "Command",
       "line": "git diff origin/main...HEAD > changes.diff",
@@ -2445,7 +2603,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings "
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[8]",
       "kind": "Command",
       "line": "cargo mutants --in-diff changes.diff",
@@ -2515,7 +2675,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings -Zsanitizer=address"
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[9]",
       "kind": "Command",
       "line": "cargo fmt --check",
@@ -2536,7 +2698,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings -Zsanitizer=address"
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[9]",
       "kind": "Command",
       "line": "cargo clippy --all-targets",
@@ -2556,7 +2720,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings -Zsanitizer=address"
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[9]",
       "kind": "Command",
       "line": "cargo test",
@@ -2576,7 +2742,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings -Zsanitizer=address"
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[9]",
       "kind": "Command",
       "line": "cargo audit",
@@ -2597,7 +2765,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings -Zsanitizer=address"
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[9]",
       "kind": "Command",
       "line": "cargo test --release",
@@ -2619,7 +2789,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings -Zsanitizer=address"
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[9]",
       "kind": "Command",
       "line": "cargo llvm-cov --branch --mcdc",
@@ -2640,7 +2812,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings -Zsanitizer=address"
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[9]",
       "kind": "Command",
       "line": "git diff origin/main...HEAD > changes.diff",
@@ -2662,7 +2836,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings -Zsanitizer=address"
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[9]",
       "kind": "Command",
       "line": "cargo mutants --in-diff changes.diff",
@@ -2732,7 +2908,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings "
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[10]",
       "kind": "Command",
       "line": "cargo fmt --check",
@@ -2753,7 +2931,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings "
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[10]",
       "kind": "Command",
       "line": "cargo clippy --all-targets",
@@ -2773,7 +2953,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings "
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[10]",
       "kind": "Command",
       "line": "cargo test",
@@ -2793,7 +2975,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings "
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[10]",
       "kind": "Command",
       "line": "cargo audit",
@@ -2814,7 +2998,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings "
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[10]",
       "kind": "Command",
       "line": "cargo test --release",
@@ -2836,7 +3022,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings "
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[10]",
       "kind": "Command",
       "line": "cargo llvm-cov --branch --mcdc",
@@ -2857,7 +3045,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings "
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[10]",
       "kind": "Command",
       "line": "git diff origin/main...HEAD > changes.diff",
@@ -2879,7 +3069,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings "
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[10]",
       "kind": "Command",
       "line": "cargo mutants --in-diff changes.diff",
@@ -2903,7 +3095,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings "
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[10]",
       "kind": "Command",
       "line": "cargo fuzz run parse -- -max_total_time=30",
@@ -2973,7 +3167,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings -Zsanitizer=address"
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[11]",
       "kind": "Command",
       "line": "cargo fmt --check",
@@ -2994,7 +3190,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings -Zsanitizer=address"
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[11]",
       "kind": "Command",
       "line": "cargo clippy --all-targets",
@@ -3014,7 +3212,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings -Zsanitizer=address"
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[11]",
       "kind": "Command",
       "line": "cargo test",
@@ -3034,7 +3234,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings -Zsanitizer=address"
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[11]",
       "kind": "Command",
       "line": "cargo audit",
@@ -3055,7 +3257,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings -Zsanitizer=address"
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[11]",
       "kind": "Command",
       "line": "cargo test --release",
@@ -3077,7 +3281,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings -Zsanitizer=address"
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[11]",
       "kind": "Command",
       "line": "cargo llvm-cov --branch --mcdc",
@@ -3098,7 +3304,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings -Zsanitizer=address"
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[11]",
       "kind": "Command",
       "line": "git diff origin/main...HEAD > changes.diff",
@@ -3120,7 +3328,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings -Zsanitizer=address"
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[11]",
       "kind": "Command",
       "line": "cargo mutants --in-diff changes.diff",
@@ -3144,7 +3354,9 @@
       "env": {
         "RUSTFLAGS": "-D warnings -Zsanitizer=address"
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[11]",
       "kind": "Command",
       "line": "cargo fuzz run parse -- -max_total_time=30",
@@ -3223,7 +3435,9 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/codeql.yml:analyze",
       "kind": "Command",
       "line": "uses: github/codeql-action/analyze@9418214df1f2c4b8128c770156c409013b07d6b9",
@@ -3286,7 +3500,9 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/copy-paste-detection.yml:copy-paste-detection",
       "kind": "Command",
       "line": "npx --yes jscpd@4 --threshold 0 .",
@@ -3306,7 +3522,9 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/copy-paste-detection.yml:copy-paste-detection",
       "kind": "Command",
       "line": "npx --yes jscpd@4 --threshold 0 .",
@@ -3360,7 +3578,9 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/function-limits.yml:function-limits",
       "kind": "Command",
       "line": "python -m pip install lizard",
@@ -3379,7 +3599,9 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/function-limits.yml:function-limits",
       "kind": "Command",
       "line": "python -m pip install lizard",
@@ -3402,7 +3624,9 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/function-limits.yml:function-limits",
       "kind": "Command",
       "line": "lizard --length 30 --warnings_only .",

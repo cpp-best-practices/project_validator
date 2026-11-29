@@ -103,4 +103,47 @@ def reach(language: str, unit: str, facts: Facts, runs: Iterable[ToolRun]) -> Re
     )
 
 
-__all__ = ["PATHED", "Reach", "reach"]
+@dataclass(frozen=True, slots=True, kw_only=True)
+class FolderReach:
+    """Which tools reach one folder (or file) of a language's product code in a unit, for the Detected view: each of
+    them reaches all of its files (`all`), some (`part`), none (`none`), or what is not known (`unknown`)."""
+
+    place: str
+    lines: int
+    all: tuple[str, ...] = ()
+    part: tuple[str, ...] = ()
+    unknown: tuple[str, ...] = ()
+    none: tuple[str, ...] = ()
+
+
+def folders(language: str, unit: str, facts: Facts, runs: Iterable[ToolRun]) -> tuple[FolderReach, ...]:
+    """Each folder of `language`'s product code in `unit`, most lines first, with which tools of `runs` reach it."""
+    runs = tuple(runs)
+    tools = tuple(dict.fromkeys(run.tool for run in runs))
+    placed: dict[str, list[SourceFile]] = {}
+    for source in _product_files(language, unit, facts):
+        placed.setdefault(_place(source.path, unit), []).append(source)
+    found = []
+    for place, sources in placed.items():
+        kinds: dict[str, list[str]] = {"all": [], "part": [], "unknown": [], "none": []}
+        for tool in tools:
+            kinds[_how_far(tool, sources, runs)].append(tool)
+        lines = sum(source.lines for source in sources)
+        found.append(FolderReach(place=place, lines=lines, **{kind: tuple(names) for kind, names in kinds.items()}))
+    return tuple(sorted(found, key=lambda folder: (-folder.lines, folder.place)))
+
+
+def _how_far(tool: str, sources: list[SourceFile], runs: tuple[ToolRun, ...]) -> str:
+    """How far the runs of `tool` reach `sources`: "all", "part", "unknown" (only its runs of unknown reach may), or
+    "none"."""
+    own = [run for run in runs if run.tool == tool]
+    reached = [any(run.reaches(source.path) for run in own if not run.unread) for source in sources]
+    if all(reached):
+        return "all"
+    if any(reached):
+        return "part"
+    unread = any(run.unread and run.reaches(source.path) for run in own for source in sources)
+    return "unknown" if unread else "none"
+
+
+__all__ = ["PATHED", "FolderReach", "Reach", "folders", "reach"]

@@ -13,16 +13,18 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterator, Mapping
+from dataclasses import replace
 
 from project_validator import yaml_support
 from project_validator.core import Context
 from project_validator.evidence import DEVENV, DEVENV_HOOKS, PRE_COMMIT_CONFIGURATION
-from project_validator.facts import Command, Fact, Origin, Setting, Unknown
+from project_validator.facts import Command, Fact, Origin, Selection, Setting, Unknown
 from project_validator.facts.arguments import positional
 from project_validator.facts.expansion import Action, CommandExpander, Expansion, Invocation, Script, found_at
 from project_validator.facts.nix_syntax import attributes
 from project_validator.facts.settings import SettingsReader
 from project_validator.facts.shell import split_words
+from project_validator.facts.tools import REGEX
 
 _PROGRAMS = frozenset({"pre-commit", "prek"})
 # The stages `pre-commit run` runs when no --hook-stage is given; hooks without `stages` run in every stage.
@@ -46,13 +48,34 @@ def _runs_in(hook: Mapping[str, object], stage: str | None) -> bool:
     return bool({str(found) for found in stages} & ({stage} if stage else _DEFAULT_STAGES))
 
 
-def _expansion(path: str, at: tuple[str | int, ...], repo: str, hook: Mapping[str, object]) -> Expansion:
+def _expansion(
+    path: str, at: tuple[str | int, ...], repo: str, hook: Mapping[str, object], document: Mapping[str, object]
+) -> Expansion:
     origin = Origin(path=path, at=at)
     args = hook.get("args")
     words = tuple(str(arg) for arg in args) if isinstance(args, list) else ()
+    excluded, included = _selection(document, hook)
     if repo == "local" and isinstance(entry := hook.get("entry"), str):
-        return Script(text=" ".join((entry, *(f"'{word}'" for word in words))), origin=origin)
-    return _invocation(str(hook["id"]), words, repo, origin)
+        text = " ".join((entry, *(f"'{word}'" for word in words)))
+        return Script(text=text, origin=origin, excluded=excluded, included=included)
+    return replace(_invocation(str(hook["id"]), words, repo, origin), excluded=excluded, included=included)
+
+
+def _selection(document: Mapping[str, object], hook: Mapping[str, object]) -> tuple[Selection, Selection]:
+    """The files a hook is not given, and is given alone: the regular expressions of its own and the configuration's
+    `exclude:` and `files:`, matched against paths from the repository's root. A file must match both `files:`."""
+    excluded = tuple(
+        (".", str(found), REGEX) for found in (document.get("exclude"), hook.get("exclude")) if _set(found)
+    )
+    files = [str(found) for found in (document.get("files"), hook.get("files")) if _set(found)]
+    if len(files) > 1:
+        files = ["".join(f"(?=.*?(?:{found}))" for found in files)]
+    return excluded, tuple((".", found, REGEX) for found in files)
+
+
+def _set(pattern: object) -> bool:
+    """Whether a `files:` or `exclude:` selects anything: pre-commit's defaults, `''` and `^$`, do not."""
+    return isinstance(pattern, str) and pattern not in ("", "^$")
 
 
 def _invocation(hook: str, words: tuple[str, ...], repo: str, origin: Origin) -> Invocation:
@@ -133,7 +156,13 @@ def _pre_commit_hooks(command: Command, context: Context) -> Iterator[Expansion]
     if path.endswith(DEVENV) and isinstance(document, dict):
         return _devenv_run(path, document, words, skipped)
     return (
-        _expansion(path, ("repos", repo_index, "hooks", hook_index), repo, hook)
+        _expansion(
+            path,
+            ("repos", repo_index, "hooks", hook_index),
+            repo,
+            hook,
+            document if isinstance(document, Mapping) else {},
+        )
         for repo_index, hook_index, repo, hook in _hooks(document)
         if (not words or hook["id"] in words) and _runs_in(hook, stage) and hook["id"] not in skipped
     )

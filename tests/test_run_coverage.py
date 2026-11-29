@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import unittest
 
+from project_validator.analysis import Analysis, analyse
 from project_validator.checks.code_formatting import code_formatting
 from project_validator.checks.static_analysis import static_analysis
 from project_validator.checks.tests_run import tests_run
@@ -14,6 +15,7 @@ from project_validator.core import Check, Options, Result, Status
 from project_validator.facts.structure import SourceFile
 from project_validator.facts.tools import ToolRun
 from project_validator.judging import labelled
+from project_validator.views import html, text, tui
 from tests.support import github_job, make_context, temp_project
 
 LINES = "x = 1\n"
@@ -292,3 +294,102 @@ class ExcludeTests(unittest.TestCase):
         }
         result = _run("npx tsc --noEmit", files=files, check=type_checking)
         self.assertEqual(result.share, 0.8, result)
+
+    def test_golangci_lints_exclusions_by_path(self) -> None:
+        """v2's `linters.exclusions.paths`, v1's `issues.exclude-dirs` and `issues.exclude-files`, and the older
+        `run.skip-dirs`: regular expressions of the paths whose findings it drops."""
+        files = {
+            "go.mod": "module example.com/app\n\ngo 1.22\n",
+            "main.go": "package main\n" + "var a = 1\n" * 29,
+            "legacy/old.go": "package legacy\n" + "var b = 1\n" * 9,
+        }
+        for config in (
+            "version: '2'\nlinters:\n  exclusions:\n    paths:\n      - legacy/\n",
+            "issues:\n  exclude-dirs:\n    - ^legacy$\n",
+            "issues:\n  exclude-files:\n    - old\\.go$\n",
+            "run:\n  skip-dirs:\n    - legacy\n",
+        ):
+            with self.subTest(config=config):
+                result = _run("golangci-lint run ./...", files={**files, ".golangci.yml": config})
+                self.assertEqual(result.share, 0.75, result)
+
+
+JAVASCRIPT = {
+    "package.json": '{"name": "app", "main": "src/index.js"}',
+    "src/index.js": "export const a = 1;\n" * 30,
+    "legacy/old.js": "export const b = 1;\n" * 10,
+}
+
+
+class ToolSettingsTests(unittest.TestCase):
+    """More tools' own settings scope their runs (upstream #333): ESLint's ignores and pre-commit's `files` and
+    `exclude` patterns."""
+
+    def test_eslints_ignores(self) -> None:
+        for config in (
+            {".eslintignore": "# old code\nlegacy/\n"},
+            {".eslintignore": "**/legacy\n!legacy/keep.js\n"},
+            {".eslintrc.yml": "ignorePatterns:\n  - /legacy/\n"},
+            {"package.json": '{"name": "app", "main": "src/index.js", "eslintConfig": {"ignorePatterns": "legacy"}}'},
+            {".eslintrc.json": '{"ignorePatterns": ["legacy/**"], "rules": {}}'},
+            {"eslint.config.js": 'export default [{ ignores: ["legacy/**"] }, { rules: {} }];\n'},
+            {"eslint.config.mjs": 'export default defineConfig([globalIgnores(["legacy/"]), js.configs.base]);\n'},
+        ):
+            with self.subTest(config=config):
+                result = _run("npx eslint .", files={**JAVASCRIPT, **config})
+                self.assertEqual(result.share, 0.75, result)
+
+    def test_an_eslint_ignores_beside_other_keys_scopes_only_that_object(self) -> None:
+        """`{ files: [...], ignores: [...] }` keeps that object's rules off those files, not ESLint off them."""
+        config = {"eslint.config.js": 'export default [{ files: ["**/*.js"], ignores: ["legacy/**"], rules: {} }];\n'}
+        self.assertEqual(_run("npx eslint .", files={**JAVASCRIPT, **config}).share, 1.0)
+
+    def test_pre_commit_hooks_files_and_exclude(self) -> None:
+        repo = "https://github.com/astral-sh/ruff-pre-commit"
+        hook = f"repos:\n  - repo: {repo}\n    rev: v0.6.0\n    hooks:\n      - id: ruff\n"
+        for config in (
+            hook + "        exclude: ^plugins/\n",
+            hook + "        files: ^(app|scripts|tests)/\n",
+            "exclude: '^plugins/'\n" + hook,
+            "files: ^(app|plugins|scripts)/\n" + hook + "        files: ^(app|scripts|tests)/\n",
+        ):
+            with self.subTest(config=config):
+                result = _configured({".pre-commit-config.yaml": config}, "pre-commit run --all-files")
+                self.assertEqual(result.share, 0.75, result)
+
+    def test_an_eslintrc_that_does_not_parse_leaves_out_nothing(self) -> None:
+        config = {".eslintrc.yml": "ignorePatterns: [legacy\n"}
+        self.assertEqual(_run("npx eslint .", files={**JAVASCRIPT, **config}).share, 1.0)
+
+
+class DetectedTests(unittest.TestCase):
+    """The Detected view says, folder by folder, which tools reach a language's product code (upstream #333)."""
+
+    @staticmethod
+    def _analysis(*steps: str, files: dict[str, str] | None = None) -> Analysis:
+        with temp_project({**(files or PYTHON), **github_job("ubuntu-latest", *steps)}) as root:
+            return analyse(make_context(root), ())
+
+    def test_each_folder_names_the_tools_that_reach_it(self) -> None:
+        analysis = self._analysis("ruff check .", "mypy app")
+        self.assertIn(
+            "  Reached: Python: app/ (30 lines): ruff check, mypy; plugins/ (10 lines): ruff check, not mypy",
+            text.detected_lines(analysis),
+        )
+
+    def test_a_tool_that_reaches_part_of_a_folder_or_what_is_not_known(self) -> None:
+        files = {**PYTHON, "plugins/more.py": LINES * 5}
+        analysis = self._analysis("mypy plugins/extra.py", "ruff check $CHANGED", files=files)
+        self.assertIn(
+            "  Reached: Python: app/ (30 lines): ruff check (not known), not mypy; "
+            "plugins/ (15 lines): mypy (part), ruff check (not known)",
+            text.detected_lines(analysis),
+        )
+
+    def test_a_language_no_tool_runs_on_is_not_listed(self) -> None:
+        self.assertFalse([line for line in text.detected_lines(self._analysis("echo hi")) if "Reached" in line])
+
+    def test_every_view_shows_it(self) -> None:
+        analysis = self._analysis("ruff check app")
+        self.assertIn("plugins/ (10 lines): not ruff check", html.render(analysis))
+        self.assertIn("plugins/ (10 lines): not ruff check", tui.detected(analysis))

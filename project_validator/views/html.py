@@ -56,6 +56,7 @@ from project_validator.views.common import (
     language_views,
     place_count,
     place_label,
+    reach_lines,
     reading,
     role_directories,
     role_judgement,
@@ -256,6 +257,14 @@ def _files_card(analysis: Analysis) -> str:
     return f'<div class="card" style="margin-top:1rem"><h3>Where the files are</h3>{listed}</div>'
 
 
+def _reach_card(analysis: Analysis) -> str:
+    """Which tools reach each folder of each language's product code (upstream #333); nothing when no tool runs."""
+    if not (reached := reach_lines(analysis)):
+        return ""
+    listed = table(("Language or format", "What the tools reach"), ((e(where), e(found)) for where, found in reached))
+    return f'<div class="card" style="margin-top:1rem"><h3>What the tools reach</h3>{listed}</div>'
+
+
 def _units_card(analysis: Analysis) -> str:
     rows = (
         (f"<code>{e(directory)}</code>", e(role), e(systems), e(names))
@@ -367,7 +376,8 @@ def _detected(analysis: Analysis) -> str:
         )
     return (
         '<section class="wrap" id="detected"><h2>What was detected</h2>'
-        f'<div class="grid two">{_languages_card(analysis)}{_units_card(analysis)}</div>{_files_card(analysis)}'
+        f'<div class="grid two">{_languages_card(analysis)}{_units_card(analysis)}</div>'
+        f"{_files_card(analysis)}{_reach_card(analysis)}"
         f"{_language_views(analysis)}{_roles_card(analysis, structure.vendored)}{_ci_card(analysis, structure.ci_jobs)}"
         f"{_host_card(analysis)}{_about_card(analysis)}"
         "</section>"

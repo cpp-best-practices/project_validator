@@ -86,6 +86,11 @@ class CiJob(Fact):
     builds: bool = True
 
 
+# Paths patterns that select a run's files: (the directory they are relative to, the pattern, how it matches), as
+# `facts.tools.GLOB` says.
+type Selection = tuple[tuple[str, str, str], ...]
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Command(Fact):
     """A command a CI job runs: its arguments as the shell splits them, after matrix values are substituted.
@@ -115,6 +120,10 @@ class Command(Fact):
     # The command whose output gives it more arguments, when one does (`find . -name '*.sh' | xargs shellcheck`: the
     # find; `()` when what feeds it is not known): see `facts.file_lists`.
     fed: tuple[str, ...] | None = None
+    # The files what runs it keeps from it, and gives it alone (pre-commit's `exclude:` and `files:`), as a tool's own
+    # settings do (see `ToolRun.excluded`); a command it runs in turn keeps them.
+    excluded: Selection = ()
+    included: Selection = ()
     # The arguments as run (see `resolved`), derived from `argv` and `env` once the command is made.
     words: tuple[str, ...] = field(init=False, repr=False, compare=False, metadata=DERIVED)
 
