@@ -86,6 +86,7 @@ class FileListTests(unittest.TestCase):
                 "ruff check $(find app plugins -name '*.py' -type f ! -path './x/*' | sort)",
                 ("app/*.py", "plugins/*.py"),
             ),
+            ("ruff check `git ls-files 'plugins/*.py'`", ("plugins/*.py",)),  # backquotes
             ("git ls-files | xargs ruff check", ()),  # every file: all of its scope
         ):
             with self.subTest(line=line):
@@ -103,7 +104,11 @@ class FileListTests(unittest.TestCase):
         self.assertEqual(_run("find . -name '*.py' ! -path '*/plugins/*' -print0 | xargs -0 ruff check").share, 0.75)
 
     def test_a_listing_it_cannot_follow_is_not_known(self) -> None:
-        for line in ("find . -newer stamp -name '*.py' | xargs ruff check", "git ls-files -m | xargs ruff check"):
+        for line in (
+            "find . -newer stamp -name '*.py' | xargs ruff check",
+            "git ls-files -m | xargs ruff check",
+            "ruff check $(cd app; ls)",  # not one pipeline: what it prints is not followed
+        ):
             with self.subTest(line=line):
                 self.assertEqual(_run(line).status, Status.ERROR)
 
