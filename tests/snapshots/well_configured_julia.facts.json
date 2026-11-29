@@ -238,10 +238,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci-lint.yml:ci-lint",
       "kind": "Command",
       "line": "pipx run zizmor .github",
       "origin": ".github/workflows/ci-lint.yml:7:9 (jobs.ci-lint.steps[1].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -254,10 +256,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci-lint.yml:ci-lint",
       "kind": "Command",
       "line": "pipx run zizmor .github",
       "origin": ".github/workflows/ci-lint.yml:7:9 (jobs.ci-lint.steps[1].run)",
+      "piped": [],
       "requires": "",
       "via": [
         ".github/workflows/ci-lint.yml:7:9 (jobs.ci-lint.steps[1].run)"
@@ -282,10 +286,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci-lint.yml:ci-lint",
       "kind": "Command",
       "line": "uses: rhysd/actionlint@914e7df21a07ef503a81201c76d2b11c789d3fca",
       "origin": ".github/workflows/ci-lint.yml:8:9 (jobs.ci-lint.steps[2])",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -300,10 +306,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci-lint.yml:ci-lint",
       "kind": "Command",
       "line": "gitleaks git --redact .",
       "origin": ".github/workflows/ci-lint.yml:9:9 (jobs.ci-lint.steps[3].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -416,10 +424,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[0]",
       "kind": "Command",
       "line": "uses: julia-actions/julia-runtest@e89ac6c957d7c4d7e0cb3162f12d8290a008f9d1",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[4])",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -444,10 +454,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[0]",
       "kind": "Command",
       "line": "uses: julia-actions/julia-processcoverage@03114f09f119417c3242a9fb6e0b722676aedf38",
       "origin": ".github/workflows/ci.yml:19:9 (jobs.test.steps[5])",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -554,10 +566,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[1]",
       "kind": "Command",
       "line": "uses: julia-actions/julia-runtest@e89ac6c957d7c4d7e0cb3162f12d8290a008f9d1",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[4])",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -582,10 +596,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[1]",
       "kind": "Command",
       "line": "uses: julia-actions/julia-processcoverage@03114f09f119417c3242a9fb6e0b722676aedf38",
       "origin": ".github/workflows/ci.yml:19:9 (jobs.test.steps[5])",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -692,10 +708,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[2]",
       "kind": "Command",
       "line": "uses: julia-actions/julia-runtest@e89ac6c957d7c4d7e0cb3162f12d8290a008f9d1",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[4])",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -720,10 +738,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[2]",
       "kind": "Command",
       "line": "uses: julia-actions/julia-processcoverage@03114f09f119417c3242a9fb6e0b722676aedf38",
       "origin": ".github/workflows/ci.yml:19:9 (jobs.test.steps[5])",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -830,10 +850,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[3]",
       "kind": "Command",
       "line": "uses: julia-actions/julia-runtest@e89ac6c957d7c4d7e0cb3162f12d8290a008f9d1",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[4])",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -858,10 +880,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[3]",
       "kind": "Command",
       "line": "uses: julia-actions/julia-processcoverage@03114f09f119417c3242a9fb6e0b722676aedf38",
       "origin": ".github/workflows/ci.yml:19:9 (jobs.test.steps[5])",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -968,10 +992,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[4]",
       "kind": "Command",
       "line": "uses: julia-actions/julia-runtest@e89ac6c957d7c4d7e0cb3162f12d8290a008f9d1",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[4])",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -996,10 +1022,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[4]",
       "kind": "Command",
       "line": "uses: julia-actions/julia-processcoverage@03114f09f119417c3242a9fb6e0b722676aedf38",
       "origin": ".github/workflows/ci.yml:19:9 (jobs.test.steps[5])",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -1106,10 +1134,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[5]",
       "kind": "Command",
       "line": "uses: julia-actions/julia-runtest@e89ac6c957d7c4d7e0cb3162f12d8290a008f9d1",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[4])",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -1134,10 +1164,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[5]",
       "kind": "Command",
       "line": "uses: julia-actions/julia-processcoverage@03114f09f119417c3242a9fb6e0b722676aedf38",
       "origin": ".github/workflows/ci.yml:19:9 (jobs.test.steps[5])",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -1244,10 +1276,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[6]",
       "kind": "Command",
       "line": "uses: julia-actions/julia-runtest@e89ac6c957d7c4d7e0cb3162f12d8290a008f9d1",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[4])",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -1272,10 +1306,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[6]",
       "kind": "Command",
       "line": "uses: julia-actions/julia-processcoverage@03114f09f119417c3242a9fb6e0b722676aedf38",
       "origin": ".github/workflows/ci.yml:19:9 (jobs.test.steps[5])",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -1382,10 +1418,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[7]",
       "kind": "Command",
       "line": "uses: julia-actions/julia-runtest@e89ac6c957d7c4d7e0cb3162f12d8290a008f9d1",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[4])",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -1410,10 +1448,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[7]",
       "kind": "Command",
       "line": "uses: julia-actions/julia-processcoverage@03114f09f119417c3242a9fb6e0b722676aedf38",
       "origin": ".github/workflows/ci.yml:19:9 (jobs.test.steps[5])",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -1520,10 +1560,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[8]",
       "kind": "Command",
       "line": "uses: julia-actions/julia-runtest@e89ac6c957d7c4d7e0cb3162f12d8290a008f9d1",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[4])",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -1548,10 +1590,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[8]",
       "kind": "Command",
       "line": "uses: julia-actions/julia-processcoverage@03114f09f119417c3242a9fb6e0b722676aedf38",
       "origin": ".github/workflows/ci.yml:19:9 (jobs.test.steps[5])",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -1628,10 +1672,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:format",
       "kind": "Command",
       "line": "uses: julia-actions/julia-format@cde9661e440a6a214c9c0c2c63a3dbdaa5fabd2f",
       "origin": ".github/workflows/ci.yml:30:9 (jobs.format.steps[2])",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -1650,10 +1696,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:format",
       "kind": "Command",
       "line": "pipx run semgrep scan --config auto --error .",
       "origin": ".github/workflows/ci.yml:31:9 (jobs.format.steps[3].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -1670,10 +1718,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:format",
       "kind": "Command",
       "line": "pipx run semgrep scan --config auto --error .",
       "origin": ".github/workflows/ci.yml:31:9 (jobs.format.steps[3].run)",
+      "piped": [],
       "requires": "",
       "via": [
         ".github/workflows/ci.yml:31:9 (jobs.format.steps[3].run)"
@@ -1758,10 +1808,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/copy-paste-detection.yml:copy-paste-detection",
       "kind": "Command",
       "line": "npx --yes jscpd@4 --threshold 0 .",
       "origin": ".github/workflows/copy-paste-detection.yml:6:9 (jobs.copy-paste-detection.steps[1].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -1776,10 +1828,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/copy-paste-detection.yml:copy-paste-detection",
       "kind": "Command",
       "line": "npx --yes jscpd@4 --threshold 0 .",
       "origin": ".github/workflows/copy-paste-detection.yml:6:9 (jobs.copy-paste-detection.steps[1].run)",
+      "piped": [],
       "requires": "",
       "via": [
         ".github/workflows/copy-paste-detection.yml:6:9 (jobs.copy-paste-detection.steps[1].run)"
@@ -2136,6 +2190,7 @@
         "."
       ],
       "tool": "Pkg.test",
+      "unread": "",
       "via": []
     },
     {
@@ -2160,6 +2215,7 @@
         "."
       ],
       "tool": "julia --code-coverage",
+      "unread": "",
       "via": []
     },
     {
@@ -2186,6 +2242,7 @@
         "."
       ],
       "tool": "JET.jl",
+      "unread": "",
       "via": []
     },
     {
@@ -2210,6 +2267,7 @@
         "."
       ],
       "tool": "julia --code-coverage",
+      "unread": "",
       "via": []
     },
     {
@@ -2234,6 +2292,7 @@
         "."
       ],
       "tool": "Pkg.test",
+      "unread": "",
       "via": []
     },
     {
@@ -2258,6 +2317,7 @@
         "."
       ],
       "tool": "julia --code-coverage",
+      "unread": "",
       "via": []
     },
     {
@@ -2284,6 +2344,7 @@
         "."
       ],
       "tool": "JET.jl",
+      "unread": "",
       "via": []
     },
     {
@@ -2308,6 +2369,7 @@
         "."
       ],
       "tool": "julia --code-coverage",
+      "unread": "",
       "via": []
     },
     {
@@ -2332,6 +2394,7 @@
         "."
       ],
       "tool": "Pkg.test",
+      "unread": "",
       "via": []
     },
     {
@@ -2356,6 +2419,7 @@
         "."
       ],
       "tool": "julia --code-coverage",
+      "unread": "",
       "via": []
     },
     {
@@ -2382,6 +2446,7 @@
         "."
       ],
       "tool": "JET.jl",
+      "unread": "",
       "via": []
     },
     {
@@ -2406,6 +2471,7 @@
         "."
       ],
       "tool": "julia --code-coverage",
+      "unread": "",
       "via": []
     },
     {
@@ -2430,6 +2496,7 @@
         "."
       ],
       "tool": "Pkg.test",
+      "unread": "",
       "via": []
     },
     {
@@ -2454,6 +2521,7 @@
         "."
       ],
       "tool": "julia --code-coverage",
+      "unread": "",
       "via": []
     },
     {
@@ -2480,6 +2548,7 @@
         "."
       ],
       "tool": "JET.jl",
+      "unread": "",
       "via": []
     },
     {
@@ -2504,6 +2573,7 @@
         "."
       ],
       "tool": "julia --code-coverage",
+      "unread": "",
       "via": []
     },
     {
@@ -2528,6 +2598,7 @@
         "."
       ],
       "tool": "Pkg.test",
+      "unread": "",
       "via": []
     },
     {
@@ -2552,6 +2623,7 @@
         "."
       ],
       "tool": "julia --code-coverage",
+      "unread": "",
       "via": []
     },
     {
@@ -2578,6 +2650,7 @@
         "."
       ],
       "tool": "JET.jl",
+      "unread": "",
       "via": []
     },
     {
@@ -2602,6 +2675,7 @@
         "."
       ],
       "tool": "julia --code-coverage",
+      "unread": "",
       "via": []
     },
     {
@@ -2626,6 +2700,7 @@
         "."
       ],
       "tool": "Pkg.test",
+      "unread": "",
       "via": []
     },
     {
@@ -2650,6 +2725,7 @@
         "."
       ],
       "tool": "julia --code-coverage",
+      "unread": "",
       "via": []
     },
     {
@@ -2676,6 +2752,7 @@
         "."
       ],
       "tool": "JET.jl",
+      "unread": "",
       "via": []
     },
     {
@@ -2700,6 +2777,7 @@
         "."
       ],
       "tool": "julia --code-coverage",
+      "unread": "",
       "via": []
     },
     {
@@ -2724,6 +2802,7 @@
         "."
       ],
       "tool": "Pkg.test",
+      "unread": "",
       "via": []
     },
     {
@@ -2748,6 +2827,7 @@
         "."
       ],
       "tool": "julia --code-coverage",
+      "unread": "",
       "via": []
     },
     {
@@ -2774,6 +2854,7 @@
         "."
       ],
       "tool": "JET.jl",
+      "unread": "",
       "via": []
     },
     {
@@ -2798,6 +2879,7 @@
         "."
       ],
       "tool": "julia --code-coverage",
+      "unread": "",
       "via": []
     },
     {
@@ -2822,6 +2904,7 @@
         "."
       ],
       "tool": "Pkg.test",
+      "unread": "",
       "via": []
     },
     {
@@ -2846,6 +2929,7 @@
         "."
       ],
       "tool": "julia --code-coverage",
+      "unread": "",
       "via": []
     },
     {
@@ -2872,6 +2956,7 @@
         "."
       ],
       "tool": "JET.jl",
+      "unread": "",
       "via": []
     },
     {
@@ -2896,6 +2981,7 @@
         "."
       ],
       "tool": "julia --code-coverage",
+      "unread": "",
       "via": []
     },
     {
@@ -2920,6 +3006,7 @@
         "."
       ],
       "tool": "Pkg.test",
+      "unread": "",
       "via": []
     },
     {
@@ -2944,6 +3031,7 @@
         "."
       ],
       "tool": "julia --code-coverage",
+      "unread": "",
       "via": []
     },
     {
@@ -2970,6 +3058,7 @@
         "."
       ],
       "tool": "JET.jl",
+      "unread": "",
       "via": []
     },
     {
@@ -2994,6 +3083,7 @@
         "."
       ],
       "tool": "julia --code-coverage",
+      "unread": "",
       "via": []
     },
     {
@@ -3018,6 +3108,7 @@
         "."
       ],
       "tool": "JuliaFormatter",
+      "unread": "",
       "via": []
     },
     {
@@ -3044,6 +3135,7 @@
         "."
       ],
       "tool": "semgrep",
+      "unread": "",
       "via": [
         ".github/workflows/ci.yml:31:9 (jobs.format.steps[3].run)"
       ]

@@ -18,7 +18,7 @@ from project_validator.facts.auxiliary import as_given
 from project_validator.facts.roles import AUXILIARY_UNITS
 from project_validator.facts.structure import SourceFile, Unit, host_built
 from project_validator.facts.tools import handling
-from project_validator.policy import Judge
+from project_validator.policy import Judge, unknown
 from project_validator.questions import AdvisedTools, LanguageAnswers, RanTools, UnitAnswer
 from project_validator.questions.reach import Reach
 from project_validator.words import folder
@@ -205,21 +205,27 @@ def _advised(result: Result, answer: object) -> Result:
 _ADVISED = "{tool} runs in CI but cannot fail it ({why})"
 
 
-def _reached(result: Result, answer: object) -> Result:
+def _reached(result: Result, answer: object, *, allow_unknown: bool) -> Result:
     """A result that passes while its tools reach only part of the product's code is filled by the share they reach,
-    and says which folders they miss (upstream #333)."""
+    and says which folders they miss (upstream #333). Where what they reach is not known (`Reach.unread`), it is an
+    error unless `allow_unknown`, which takes it as reached."""
     found = getattr(answer, "reach", None)
     if result.status is not Status.PASS or not isinstance(found, Reach):
         return result
     language = getattr(answer, "language", "")
-    missed = (
-        _MISSED.format(place=place, lines=lines, percent=round(100 * lines / found.lines), language=language)
-        for place, lines in found.missed
-    )
-    return replace(result.with_details(*missed), share=found.share)
+    missed = tuple(_lines(_MISSED, place, lines, found.lines, language) for place, lines in found.missed)
+    unread = tuple(_lines(_UNREAD, place, lines, found.lines, language) for place, lines in found.unread)
+    if unread and not allow_unknown:
+        return unknown(f"what its runs reach of the {language} code", found.reasons, *unread, *missed)
+    return replace(result.with_details(*missed, *unread), share=found.share)
+
+
+def _lines(template: str, place: str, lines: int, total: int, language: str) -> str:
+    return template.format(place=place, lines=lines, percent=round(100 * lines / total), language=language)
 
 
 _MISSED = "no run reaches {place} ({lines} lines, {percent}% of the {language} lines)"
+_UNREAD = "whether a run reaches {place} is not known ({lines} lines, {percent}% of the {language} lines)"
 
 
 def _found[A: UnitAnswer](
@@ -248,7 +254,10 @@ def judged[A: UnitAnswer](
     results: dict[_Place, Result] = {}
     roles = auxiliary_unit_roles(context.facts)
     for answer, named in found:
-        result = _reached(_advised(judge(answer, allow_unknown=context.options.allow_unknown), answer), answer)
+        allow_unknown = context.options.allow_unknown
+        result = _reached(
+            _advised(judge(answer, allow_unknown=allow_unknown), answer), answer, allow_unknown=allow_unknown
+        )
         if (role := roles.get(answer.unit)) and not named:
             result = _warned(result, _AUXILIARY_UNIT.format(unit=answer.unit, role=role))
         results[(answer.language, answer.unit)] = _advisory(result, answer.language, named) if named else result

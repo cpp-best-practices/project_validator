@@ -5,9 +5,16 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from dataclasses import replace
+from typing import TYPE_CHECKING
 
-from project_validator.facts.expansion import Action, launcher
+from project_validator.facts import Command
+from project_validator.facts.expansion import Action, CommandExpander, Expansion, Launched, launcher
+from project_validator.facts.file_lists import source
 from project_validator.facts.shell import ShellCommand, split_script
+
+if TYPE_CHECKING:
+    from project_validator.core import Context
 
 WRAPPERS = launcher(
     "wrappers",
@@ -17,14 +24,43 @@ WRAPPERS = launcher(
     ),
     with_values=frozenset({"-u", "--user", "-g", "--group", "-n", "--adjustment"}),
 )
-# xargs runs its command with the arguments it reads appended; they are not known.
-XARGS = launcher(
+# The plain launcher's expansion (only the function: an expander here would be found and run as well).
+_XARGS = launcher(
     "xargs",
     (("xargs",),),
     with_values=frozenset(
         {"-n", "-P", "-I", "-L", "-d", "-E", "-s", "-a", "--max-args", "--max-procs", "--delimiter", "--arg-file"}
     ),
-)
+).expand
+
+
+def _xargs(command: Command, context: Context) -> list[Expansion] | None:
+    expansions = _XARGS(command, context)
+    if expansions is None:
+        return None
+    fed = source(command.piped)
+    return [replace(found, fed=fed) if isinstance(found, Launched) else found for found in expansions]
+
+
+# xargs runs its command with the arguments it reads appended: the files the command piped into it lists.
+XARGS = CommandExpander(name="xargs", expand=_xargs)
+
+_EXEC = frozenset({"-exec", "-execdir"})
+
+
+def _find_exec(command: Command, _: Context) -> list[Expansion] | None:
+    """`find … -exec shellcheck {} +` runs shellcheck on the files the find before `-exec` lists."""
+    argv = command.argv
+    if argv[:1] != ("find",) or not (_EXEC & set(argv)):
+        return None
+    at = next(index for index, word in enumerate(argv) if word in _EXEC)
+    end = next((index for index in range(at + 1, len(argv)) if argv[index] in (";", "+")), len(argv))
+    launched = tuple(word for word in argv[at + 1 : end] if word != "{}")
+    return [Launched(argv=launched, fed=argv[:at])] if launched else []
+
+
+# find runs the command after `-exec` (or `-execdir`) on each file it lists.
+FIND_EXEC = CommandExpander(name="find -exec", expand=_find_exec)
 # timeout runs its command after a duration and its options (`timeout --signal=INT -k 2m 30m mutmut run`).
 TIMEOUT = launcher(
     "timeout", (("timeout",),), with_values=frozenset({"-s", "--signal", "-k", "--kill-after"}), positionals=1

@@ -73,6 +73,9 @@ class Launched:
 
     argv: tuple[str, ...]
     env: Mapping[str, str] = NOTHING
+    # The command whose output the launcher appends to the arguments (xargs's input, `find -exec`'s files), when it
+    # appends some (see `Command.fed`).
+    fed: tuple[str, ...] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -176,15 +179,18 @@ def script_facts(
     yield from _unread(split := list(split_script(script, opaque, dialect=dialect)), origin)
     for found, advisory in _judged(split, shell, followed):
         if isinstance(found, ShellCommand):
-            made = command(
-                origin=replace(origin, span=found.span) if whole else origin,
-                argv=found.argv,
-                line=found.line,
+            made = replace(
+                _split(command, found, replace(origin, span=found.span) if whole else origin),
                 env={**env, **constants.before(found.line), **dict(found.env)},
                 directory=(directory := _changed(directory, found.argv)),
                 advisory=advisory,
             )
             yield from _with_program(made, assigned)
+
+
+def _split(command: Callable[..., Command], found: ShellCommand, origin: Origin) -> Command:
+    """The command the shell splitter found, at `origin`: its words, its line and the commands piped into it."""
+    return command(origin=origin, argv=found.argv, line=found.line, piped=found.piped)
 
 
 def _unread(split: list[ShellCommand | Unsplittable], origin: Origin) -> Iterator[Fact]:
@@ -372,6 +378,7 @@ def _children(
             requires=requires,
             advisory=command.advisory,
             via=via,
+            fed=expansion.fed if isinstance(expansion, Launched) else None,
         )
     else:
         yield from _script_children(command, expansion, via, requires)

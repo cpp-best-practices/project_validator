@@ -110,6 +110,11 @@ class Command(Fact):
     advisory: str = ""
     # The commands that ran this one in turn, outermost first (CI's `npm test`, then the package's test script).
     via: tuple[Origin, ...] = ()
+    # The commands piped into it, first to last (see `ShellCommand.piped`).
+    piped: tuple[tuple[str, ...], ...] = ()
+    # The command whose output gives it more arguments, when one does (`find . -name '*.sh' | xargs shellcheck`: the
+    # find; `()` when what feeds it is not known): see `facts.file_lists`.
+    fed: tuple[str, ...] | None = None
     # The arguments as run (see `resolved`), derived from `argv` and `env` once the command is made.
     words: tuple[str, ...] = field(init=False, repr=False, compare=False, metadata=DERIVED)
 

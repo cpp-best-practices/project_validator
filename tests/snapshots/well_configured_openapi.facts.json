@@ -222,10 +222,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci-lint.yml:ci-lint",
       "kind": "Command",
       "line": "pipx run zizmor .github",
       "origin": ".github/workflows/ci-lint.yml:7:9 (jobs.ci-lint.steps[1].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -238,10 +240,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci-lint.yml:ci-lint",
       "kind": "Command",
       "line": "pipx run zizmor .github",
       "origin": ".github/workflows/ci-lint.yml:7:9 (jobs.ci-lint.steps[1].run)",
+      "piped": [],
       "requires": "",
       "via": [
         ".github/workflows/ci-lint.yml:7:9 (jobs.ci-lint.steps[1].run)"
@@ -266,10 +270,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci-lint.yml:ci-lint",
       "kind": "Command",
       "line": "uses: rhysd/actionlint@914e7df21a07ef503a81201c76d2b11c789d3fca",
       "origin": ".github/workflows/ci-lint.yml:8:9 (jobs.ci-lint.steps[2])",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -284,10 +290,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci-lint.yml:ci-lint",
       "kind": "Command",
       "line": "gitleaks git --redact .",
       "origin": ".github/workflows/ci-lint.yml:9:9 (jobs.ci-lint.steps[3].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -359,10 +367,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:lint",
       "kind": "Command",
       "line": "uses: stoplightio/spectral-action@6416fd018ae38e60136775066eb3e98172143141",
       "origin": ".github/workflows/ci.yml:7:9 (jobs.lint.steps[1])",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -378,10 +388,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:lint",
       "kind": "Command",
       "line": "npx --yes @redocly/cli lint openapi.yaml",
       "origin": ".github/workflows/ci.yml:10:9 (jobs.lint.steps[2].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -395,10 +407,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:lint",
       "kind": "Command",
       "line": "npx --yes @redocly/cli lint openapi.yaml",
       "origin": ".github/workflows/ci.yml:10:9 (jobs.lint.steps[2].run)",
+      "piped": [],
       "requires": "",
       "via": [
         ".github/workflows/ci.yml:10:9 (jobs.lint.steps[2].run)"
@@ -458,10 +472,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:breaking",
       "kind": "Command",
       "line": "uses: oasdiff/oasdiff-action/breaking@8a211b41745fcecdfa4a86531ffbf08934fb14f6",
       "origin": ".github/workflows/ci.yml:17:9 (jobs.breaking.steps[1])",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -519,10 +535,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/copy-paste-detection.yml:copy-paste-detection",
       "kind": "Command",
       "line": "npx --yes jscpd@4 --threshold 0 .",
       "origin": ".github/workflows/copy-paste-detection.yml:6:9 (jobs.copy-paste-detection.steps[1].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -537,10 +555,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/copy-paste-detection.yml:copy-paste-detection",
       "kind": "Command",
       "line": "npx --yes jscpd@4 --threshold 0 .",
       "origin": ".github/workflows/copy-paste-detection.yml:6:9 (jobs.copy-paste-detection.steps[1].run)",
+      "piped": [],
       "requires": "",
       "via": [
         ".github/workflows/copy-paste-detection.yml:6:9 (jobs.copy-paste-detection.steps[1].run)"
@@ -668,6 +688,7 @@
         "."
       ],
       "tool": "spectral",
+      "unread": "",
       "via": []
     },
     {
@@ -698,6 +719,7 @@
         "."
       ],
       "tool": "redocly",
+      "unread": "",
       "via": [
         ".github/workflows/ci.yml:10:9 (jobs.lint.steps[2].run)"
       ]
@@ -724,6 +746,7 @@
         "."
       ],
       "tool": "oasdiff",
+      "unread": "",
       "via": []
     },
     {

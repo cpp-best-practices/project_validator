@@ -218,10 +218,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci-lint.yml:ci-lint",
       "kind": "Command",
       "line": "pipx run zizmor .github",
       "origin": ".github/workflows/ci-lint.yml:7:9 (jobs.ci-lint.steps[1].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -234,10 +236,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci-lint.yml:ci-lint",
       "kind": "Command",
       "line": "pipx run zizmor .github",
       "origin": ".github/workflows/ci-lint.yml:7:9 (jobs.ci-lint.steps[1].run)",
+      "piped": [],
       "requires": "",
       "via": [
         ".github/workflows/ci-lint.yml:7:9 (jobs.ci-lint.steps[1].run)"
@@ -262,10 +266,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci-lint.yml:ci-lint",
       "kind": "Command",
       "line": "uses: rhysd/actionlint@914e7df21a07ef503a81201c76d2b11c789d3fca",
       "origin": ".github/workflows/ci-lint.yml:8:9 (jobs.ci-lint.steps[2])",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -280,10 +286,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci-lint.yml:ci-lint",
       "kind": "Command",
       "line": "gitleaks git --redact .",
       "origin": ".github/workflows/ci-lint.yml:9:9 (jobs.ci-lint.steps[3].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -358,10 +366,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test",
       "kind": "Command",
       "line": "gleam format --check src test",
       "origin": ".github/workflows/ci.yml:11:9 (jobs.test.steps[2].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -374,10 +384,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test",
       "kind": "Command",
       "line": "gleam test",
       "origin": ".github/workflows/ci.yml:12:9 (jobs.test.steps[3].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -430,10 +442,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/copy-paste-detection.yml:copy-paste-detection",
       "kind": "Command",
       "line": "npx --yes jscpd@4 --threshold 0 .",
       "origin": ".github/workflows/copy-paste-detection.yml:6:9 (jobs.copy-paste-detection.steps[1].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -448,10 +462,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/copy-paste-detection.yml:copy-paste-detection",
       "kind": "Command",
       "line": "npx --yes jscpd@4 --threshold 0 .",
       "origin": ".github/workflows/copy-paste-detection.yml:6:9 (jobs.copy-paste-detection.steps[1].run)",
+      "piped": [],
       "requires": "",
       "via": [
         ".github/workflows/copy-paste-detection.yml:6:9 (jobs.copy-paste-detection.steps[1].run)"
@@ -572,6 +588,7 @@
         "."
       ],
       "tool": "gleam format",
+      "unread": "",
       "via": []
     },
     {
@@ -598,6 +615,7 @@
         "."
       ],
       "tool": "gleam test",
+      "unread": "",
       "via": []
     },
     {

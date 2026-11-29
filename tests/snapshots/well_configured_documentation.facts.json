@@ -235,10 +235,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci-lint.yml:ci-lint",
       "kind": "Command",
       "line": "pipx run zizmor .github",
       "origin": ".github/workflows/ci-lint.yml:7:9 (jobs.ci-lint.steps[1].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -251,10 +253,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci-lint.yml:ci-lint",
       "kind": "Command",
       "line": "pipx run zizmor .github",
       "origin": ".github/workflows/ci-lint.yml:7:9 (jobs.ci-lint.steps[1].run)",
+      "piped": [],
       "requires": "",
       "via": [
         ".github/workflows/ci-lint.yml:7:9 (jobs.ci-lint.steps[1].run)"
@@ -279,10 +283,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci-lint.yml:ci-lint",
       "kind": "Command",
       "line": "uses: rhysd/actionlint@914e7df21a07ef503a81201c76d2b11c789d3fca",
       "origin": ".github/workflows/ci-lint.yml:8:9 (jobs.ci-lint.steps[2])",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -297,10 +303,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci-lint.yml:ci-lint",
       "kind": "Command",
       "line": "gitleaks git --redact .",
       "origin": ".github/workflows/ci-lint.yml:9:9 (jobs.ci-lint.steps[3].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -373,10 +381,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:build",
       "kind": "Command",
       "line": "pip install mkdocs-material",
       "origin": ".github/workflows/ci.yml:14:9 (jobs.build.steps[2].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -390,10 +400,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:build",
       "kind": "Command",
       "line": "mkdocs build --strict",
       "origin": ".github/workflows/ci.yml:15:9 (jobs.build.steps[3].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -445,10 +457,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:prose",
       "kind": "Command",
       "line": "uses: DavidAnson/markdownlint-cli2-action@696eb3f2509270d7b882d2aa68347bc676e7af34",
       "origin": ".github/workflows/ci.yml:20:9 (jobs.prose.steps[1])",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -474,10 +488,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:prose",
       "kind": "Command",
       "line": "uses: errata-ai/vale-action@518a9136acc6e6668ce7c00d367051e0941e87ff",
       "origin": ".github/workflows/ci.yml:23:9 (jobs.prose.steps[2])",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -530,10 +546,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:links",
       "kind": "Command",
       "line": "uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8",
       "origin": ".github/workflows/ci.yml:30:9 (jobs.links.steps[1])",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -601,10 +619,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/copy-paste-detection.yml:copy-paste-detection",
       "kind": "Command",
       "line": "npx --yes jscpd@4 --threshold 0 .",
       "origin": ".github/workflows/copy-paste-detection.yml:6:9 (jobs.copy-paste-detection.steps[1].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -619,10 +639,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/copy-paste-detection.yml:copy-paste-detection",
       "kind": "Command",
       "line": "npx --yes jscpd@4 --threshold 0 .",
       "origin": ".github/workflows/copy-paste-detection.yml:6:9 (jobs.copy-paste-detection.steps[1].run)",
+      "piped": [],
       "requires": "",
       "via": [
         ".github/workflows/copy-paste-detection.yml:6:9 (jobs.copy-paste-detection.steps[1].run)"
@@ -787,6 +809,7 @@
         "."
       ],
       "tool": "MkDocs build",
+      "unread": "",
       "via": []
     },
     {
@@ -818,6 +841,7 @@
         "."
       ],
       "tool": "markdownlint",
+      "unread": "",
       "via": []
     },
     {
@@ -849,6 +873,7 @@
         "."
       ],
       "tool": "vale",
+      "unread": "",
       "via": []
     },
     {
@@ -880,6 +905,7 @@
         "."
       ],
       "tool": "lychee",
+      "unread": "",
       "via": []
     },
     {

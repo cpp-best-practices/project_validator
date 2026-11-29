@@ -197,10 +197,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci-lint.yml:ci-lint",
       "kind": "Command",
       "line": "pipx run zizmor .github",
       "origin": ".github/workflows/ci-lint.yml:7:9 (jobs.ci-lint.steps[1].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -213,10 +215,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci-lint.yml:ci-lint",
       "kind": "Command",
       "line": "pipx run zizmor .github",
       "origin": ".github/workflows/ci-lint.yml:7:9 (jobs.ci-lint.steps[1].run)",
+      "piped": [],
       "requires": "",
       "via": [
         ".github/workflows/ci-lint.yml:7:9 (jobs.ci-lint.steps[1].run)"
@@ -241,10 +245,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci-lint.yml:ci-lint",
       "kind": "Command",
       "line": "uses: rhysd/actionlint@914e7df21a07ef503a81201c76d2b11c789d3fca",
       "origin": ".github/workflows/ci-lint.yml:8:9 (jobs.ci-lint.steps[2])",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -259,10 +265,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci-lint.yml:ci-lint",
       "kind": "Command",
       "line": "gitleaks git --redact .",
       "origin": ".github/workflows/ci-lint.yml:9:9 (jobs.ci-lint.steps[3].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -342,10 +350,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[0]",
       "kind": "Command",
       "line": "raco pkg install --auto --batch --skip-installed",
       "origin": ".github/workflows/ci.yml:20:9 (jobs.test.steps[2].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -361,10 +371,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[0]",
       "kind": "Command",
       "line": "raco test -x -p shop",
       "origin": ".github/workflows/ci.yml:21:9 (jobs.test.steps[3].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -425,10 +437,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[1]",
       "kind": "Command",
       "line": "raco pkg install --auto --batch --skip-installed",
       "origin": ".github/workflows/ci.yml:20:9 (jobs.test.steps[2].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -444,10 +458,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[1]",
       "kind": "Command",
       "line": "raco test -x -p shop",
       "origin": ".github/workflows/ci.yml:21:9 (jobs.test.steps[3].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -508,10 +524,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[2]",
       "kind": "Command",
       "line": "raco pkg install --auto --batch --skip-installed",
       "origin": ".github/workflows/ci.yml:20:9 (jobs.test.steps[2].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -527,10 +545,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[2]",
       "kind": "Command",
       "line": "raco test -x -p shop",
       "origin": ".github/workflows/ci.yml:21:9 (jobs.test.steps[3].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -591,10 +611,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[3]",
       "kind": "Command",
       "line": "raco pkg install --auto --batch --skip-installed",
       "origin": ".github/workflows/ci.yml:20:9 (jobs.test.steps[2].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -610,10 +632,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[3]",
       "kind": "Command",
       "line": "raco test -x -p shop",
       "origin": ".github/workflows/ci.yml:21:9 (jobs.test.steps[3].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -674,10 +698,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[4]",
       "kind": "Command",
       "line": "raco pkg install --auto --batch --skip-installed",
       "origin": ".github/workflows/ci.yml:20:9 (jobs.test.steps[2].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -693,10 +719,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[4]",
       "kind": "Command",
       "line": "raco test -x -p shop",
       "origin": ".github/workflows/ci.yml:21:9 (jobs.test.steps[3].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -757,10 +785,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[5]",
       "kind": "Command",
       "line": "raco pkg install --auto --batch --skip-installed",
       "origin": ".github/workflows/ci.yml:20:9 (jobs.test.steps[2].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -776,10 +806,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[5]",
       "kind": "Command",
       "line": "raco test -x -p shop",
       "origin": ".github/workflows/ci.yml:21:9 (jobs.test.steps[3].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -840,10 +872,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[6]",
       "kind": "Command",
       "line": "raco pkg install --auto --batch --skip-installed",
       "origin": ".github/workflows/ci.yml:20:9 (jobs.test.steps[2].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -859,10 +893,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:test[6]",
       "kind": "Command",
       "line": "raco test -x -p shop",
       "origin": ".github/workflows/ci.yml:21:9 (jobs.test.steps[3].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -919,10 +955,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:coverage",
       "kind": "Command",
       "line": "raco pkg install --auto --batch --skip-installed",
       "origin": ".github/workflows/ci.yml:30:9 (jobs.coverage.steps[2].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -940,10 +978,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:coverage",
       "kind": "Command",
       "line": "raco cover -f codecov -d coverage .",
       "origin": ".github/workflows/ci.yml:31:9 (jobs.coverage.steps[3].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -957,10 +997,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:coverage",
       "kind": "Command",
       "line": "git ls-files '*.rkt'",
       "origin": ".github/workflows/ci.yml:32:9 (jobs.coverage.steps[4].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -975,10 +1017,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:coverage",
       "kind": "Command",
       "line": "raco fmt -i $(git ls-files '*.rkt')",
       "origin": ".github/workflows/ci.yml:32:9 (jobs.coverage.steps[4].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -992,10 +1036,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:coverage",
       "kind": "Command",
       "line": "git diff --exit-code",
       "origin": ".github/workflows/ci.yml:33:9 (jobs.coverage.steps[5].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -1012,10 +1058,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/ci.yml:coverage",
       "kind": "Command",
       "line": "racket -l- resyntax/cli analyze --directory .",
       "origin": ".github/workflows/ci.yml:34:9 (jobs.coverage.steps[6].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -1068,10 +1116,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/copy-paste-detection.yml:copy-paste-detection",
       "kind": "Command",
       "line": "npx --yes jscpd@4 --threshold 0 .",
       "origin": ".github/workflows/copy-paste-detection.yml:6:9 (jobs.copy-paste-detection.steps[1].run)",
+      "piped": [],
       "requires": "",
       "via": []
     },
@@ -1086,10 +1136,12 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "fed": null,
       "job": ".github/workflows/copy-paste-detection.yml:copy-paste-detection",
       "kind": "Command",
       "line": "npx --yes jscpd@4 --threshold 0 .",
       "origin": ".github/workflows/copy-paste-detection.yml:6:9 (jobs.copy-paste-detection.steps[1].run)",
+      "piped": [],
       "requires": "",
       "via": [
         ".github/workflows/copy-paste-detection.yml:6:9 (jobs.copy-paste-detection.steps[1].run)"
@@ -1390,6 +1442,7 @@
         "."
       ],
       "tool": "raco test",
+      "unread": "",
       "via": []
     },
     {
@@ -1414,6 +1467,7 @@
         "."
       ],
       "tool": "raco test",
+      "unread": "",
       "via": []
     },
     {
@@ -1438,6 +1492,7 @@
         "."
       ],
       "tool": "raco test",
+      "unread": "",
       "via": []
     },
     {
@@ -1462,6 +1517,7 @@
         "."
       ],
       "tool": "raco test",
+      "unread": "",
       "via": []
     },
     {
@@ -1486,6 +1542,7 @@
         "."
       ],
       "tool": "raco test",
+      "unread": "",
       "via": []
     },
     {
@@ -1510,6 +1567,7 @@
         "."
       ],
       "tool": "raco test",
+      "unread": "",
       "via": []
     },
     {
@@ -1534,6 +1592,7 @@
         "."
       ],
       "tool": "raco test",
+      "unread": "",
       "via": []
     },
     {
@@ -1560,6 +1619,7 @@
         "."
       ],
       "tool": "raco test",
+      "unread": "",
       "via": []
     },
     {
@@ -1587,6 +1647,7 @@
         "."
       ],
       "tool": "raco cover",
+      "unread": "",
       "via": []
     },
     {
@@ -1611,6 +1672,7 @@
         "."
       ],
       "tool": "raco fmt",
+      "unread": "",
       "via": []
     },
     {
@@ -1637,6 +1699,7 @@
         "."
       ],
       "tool": "Resyntax",
+      "unread": "",
       "via": []
     },
     {

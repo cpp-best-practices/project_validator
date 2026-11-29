@@ -2,7 +2,8 @@
 names, or all of its scope when it names none. Only the product's code counts: a run that skips tests, tooling or
 examples misses none of it, nor one that skips a build file written in a language (Package.swift, project.clj) or a
 tool's configuration (vitest.config.ts), nor what an outside generator wrote (protoc's, SWIG's).
-Weighed by lines."""
+Weighed by lines. Code that only runs whose files are not known (`ruff check $CHANGED_FILES`) could reach is neither
+reached nor missed: its reach is unknown."""
 
 from __future__ import annotations
 
@@ -25,11 +26,14 @@ PATHED = frozenset({FORMAT, ANALYSIS, TYPE_CHECK})
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Reach:
     """The share of a unit's product lines of a language its runs reach, and the folders (or files) they miss, each
-    with its lines."""
+    with its lines; those only runs whose files are not known could reach (`unread`), and why each is not known
+    (`reasons`). The share counts what is unread as reached."""
 
     share: float
     lines: int
     missed: tuple[tuple[str, int], ...]
+    unread: tuple[tuple[str, int], ...] = ()
+    reasons: tuple[str, ...] = ()
 
 
 # Tools' own configuration written in the language (vitest.config.ts, eslint.config.js, .prettierrc.cjs): not the
@@ -73,17 +77,30 @@ def _product_files(language: str, unit: str, facts: Facts) -> list[SourceFile]:
 def reach(language: str, unit: str, facts: Facts, runs: Iterable[ToolRun]) -> Reach | None:
     """What `runs` reach of `language`'s product code in `unit`; None when they reach all of it (or it has no lines)."""
     runs = tuple(runs)
+    known = [run for run in runs if not run.unread]
     files = _product_files(language, unit, facts)
     total = sum(source.lines for source in files)
     missed: dict[str, int] = {}
+    unread: dict[str, int] = {}
+    reasons: dict[str, None] = {}
     for source in files:
-        if not any(run.reaches(source.path) for run in runs):
-            place = _place(source.path, unit)
-            missed[place] = missed.get(place, 0) + source.lines
+        if any(run.reaches(source.path) for run in known):
+            continue
+        guessed = [run for run in runs if run.unread and run.reaches(source.path)]
+        place = _place(source.path, unit)
+        found = unread if guessed else missed
+        found[place] = found.get(place, 0) + source.lines
+        reasons.update(dict.fromkeys(f"what {run.tool} reaches: its files are {run.unread}" for run in guessed))
     lost = sum(missed.values())
-    if not lost:
+    if not lost and not unread:
         return None
-    return Reach(share=(total - lost) / total, lines=total, missed=tuple(sorted(missed.items())))
+    return Reach(
+        share=(total - lost) / total,
+        lines=total,
+        missed=tuple(sorted(missed.items())),
+        unread=tuple(sorted(unread.items())),
+        reasons=tuple(reasons),
+    )
 
 
 __all__ = ["PATHED", "Reach", "reach"]
