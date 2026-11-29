@@ -264,12 +264,12 @@ alone matches at any depth for ruff and in an ignore file, as they read it, and 
 tsconfig and mypy's `files`) (`ToolRun.excluded`, `ToolRun.included`, `ToolRun.reaches`). What runs a command can
 select its files as well: a pre-commit hook's `exclude:` and `files:` (and the configuration's) travel with the
 commands it runs (`Command.excluded`, `Command.included`), and the files a hook is given replace those the tool's own
-settings name, as files on a command line do. The Detected view shows the same reach folder by folder: for each language a tool formats or
-analyses in a unit, each folder of its product code and the tools that reach all of it, part of it, none of it, or
-what is not known (`questions.reach.folders`, `views.common.reach_lines`). Excluding auxiliary code takes nothing off, as above; nor
-does excluding what an outside generator wrote, which its first lines say (`SourceFile.generator`: protoc, gRPC, SWIG,
-bison, flex, re2c, moc, uic, Cython, Thrift, FlatBuffers, Cap'n Proto, gperf). Code a generator of the project's own
-wrote is product code: excluding it lowers the share.
+settings name, as files on a command line do. Excluding auxiliary code takes nothing off, as above; nor does excluding
+what an outside generator wrote, which its first lines say (`SourceFile.generator`: protoc, gRPC, SWIG, bison, flex,
+re2c, moc, uic, Cython, Thrift, FlatBuffers, Cap'n Proto, gperf). Code a generator of the project's own wrote is
+product code: excluding it lowers the share. The Detected view shows the same reach folder by folder: for each language
+a tool formats or analyses in a unit, each folder of its product code and the tools that reach all of it, part of it,
+none of it, or what is not known (`questions.reach.folders`, `views.common.reach_lines`).
 
 What a project turns off in its tools is recorded too (`facts/suppressions.py`, upstream #295), for the score to weigh
 a tool's strength by: each diagnostic a tool's configuration disables (`Disabled`, read by a `Disabler` beside each
