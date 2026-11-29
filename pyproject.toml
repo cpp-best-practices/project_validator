@@ -78,7 +78,7 @@ required-imports = ["from __future__ import annotations"]
 [tool.mypy]
 strict = true
 python_version = "3.12"
-files = ["project_validator", "tests", "corpus", "leaderboard"]
+files = ["project_validator", "tests", "corpus", "project_reports"]
 
 [[tool.mypy.overrides]]
 module = "atheris"
@@ -86,7 +86,7 @@ ignore_missing_imports = true
 
 [tool.coverage.run]
 branch = true
-source = ["project_validator", "leaderboard"]
+source = ["project_validator", "project_reports"]
 relative_files = true
 
 [tool.coverage.report]
@@ -137,6 +137,6 @@ also_copy = [
     "SECURITY.md",
     "corpus/",
     "docs/",
-    "leaderboard/",
+    "project_reports/",
     "web/",
 ]

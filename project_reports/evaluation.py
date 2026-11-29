@@ -1,10 +1,10 @@
-"""Scoring a leaderboard project: fetch its branch as it is now (shallowly), run every check on it, and keep the score
-and what each check said.
+"""Scoring a project of the project reports: fetch its branch as it is now (shallowly), run every check on it, and
+keep the score and what each check said.
 
 The validator parses build files and never runs the project's code, so evaluating an untrusted repository is safe;
 `--build` stays off. The results are judged with `--allow-unknown`, so a construct the validator can not read yet does
 not cost the project points; how many checks only that saved is recorded as `unknowns`, a validator gap to fix (as
-the corpus records it). A crash is recorded, not raised: the board shows it, and it is a validator bug to file.
+the corpus records it). A crash is recorded, not raised: its report shows it, and it is a validator bug to file.
 """
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ import subprocess
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 
-from leaderboard import Entry
+from project_reports import Entry
 from project_validator.analysis import from_reports
 from project_validator.core import Context, Options, Project, Status
 from project_validator.facts.structure import SourceFile
@@ -32,7 +32,7 @@ REPORT = "report"
 def _git(directory: Path, *arguments: str) -> subprocess.CompletedProcess[str]:
     git = shutil.which("git")
     if git is None:  # pragma: no cover - git is installed wherever this runs
-        raise RuntimeError("git is needed to fetch the leaderboard projects")
+        raise RuntimeError("git is needed to fetch the projects reported on")
     return subprocess.run(  # noqa: S603 - argv list, no shell
         [git, "-C", str(directory), *arguments], capture_output=True, text=True, check=False
     )
@@ -133,7 +133,7 @@ def evaluate(
 
 
 def failed(entry: Entry, error: str, *, validator: str, now: datetime | None = None) -> dict[str, object]:
-    """The result of a project that could not be fetched: on the board, unscored, with why."""
+    """The result of a project that could not be fetched: listed, unscored, with why."""
     return _stamp(entry, validator, now) | {"error": error}
 
 

@@ -14,9 +14,9 @@ from html.parser import HTMLParser
 from pathlib import Path
 from unittest import mock
 
-from leaderboard import entries
-from leaderboard.evaluation import write
-from leaderboard.history import record
+from project_reports import entries
+from project_reports.evaluation import write
+from project_reports.history import record
 from project_validator.ecosystems import PROFILES
 from project_validator.score import SCORE_VERSION
 from tests import build_site
@@ -107,8 +107,8 @@ class RenderPageTests(unittest.TestCase):
         self.assertIn('<a href="../../index.html">Overview</a>', page)
         self.assertIn('<a href="../../docs/support-matrix.html">Support matrix</a>', page)
         self.assertIn('<a href="../../docs/ecosystems/index.html" class="active">Ecosystems</a>', page)
-        board = render_page("# P\n", "leaderboard/projects/o--r.html", SITE, "2026-11-10")
-        self.assertIn('<a href="../../leaderboard/index.html" class="active">Leaderboard</a>', board)
+        board = render_page("# P\n", "project-reports/projects/o--r.html", SITE, "2026-11-10")
+        self.assertIn('<a href="../../project-reports/index.html" class="active">Project reports</a>', board)
         self.assertIn('class="page wrap wide"', board)
         self.assertIn('<link rel="stylesheet" href="../../style.css">', page)
 
@@ -142,7 +142,7 @@ class PagesTests(unittest.TestCase):
 
 
 def _nightly(name: str, language: str) -> dict[str, object]:
-    """A night's result for a project, as `leaderboard evaluate` writes it."""
+    """A night's result for a project, as `project_reports evaluate` writes it."""
     return {
         "name": name,
         "language": language,
@@ -169,10 +169,10 @@ class BuildTests(unittest.TestCase):
             output = Path(tmp)
             written = build(ROOT, output, SITE)
             self.assert_links_resolve(output, written)
-            self.assertIn("leaderboard/index.html", written)
+            self.assertIn("project-reports/index.html", written)
 
-    def test_the_leaderboard_is_built_from_the_nightly_results(self) -> None:
-        listed = entries(ROOT / "leaderboard" / "projects.toml")
+    def test_the_project_reports_are_built_from_the_nightly_results(self) -> None:
+        listed = entries(ROOT / "project_reports" / "projects.toml")
         result = _nightly(listed[0].name, listed[0].language)
         with tempfile.TemporaryDirectory() as tmp:
             results, data, output = Path(tmp) / "results", Path(tmp) / "data", Path(tmp) / "site"
@@ -181,10 +181,10 @@ class BuildTests(unittest.TestCase):
             written = build(ROOT, output, SITE, data)
             self.assert_links_resolve(output, written)
             slug = listed[0].slug
-            self.assertIn(f"leaderboard/projects/{slug}.html", written)
-            self.assertIn(f"leaderboard/badges/{slug}.json", written)
-            page = (output / "leaderboard" / "projects" / f"{slug}.html").read_text(encoding="utf-8")
-        self.assertIn(f"https://owner.github.io/name/leaderboard/badges/{slug}.json", page)
+            self.assertIn(f"project-reports/projects/{slug}.html", written)
+            self.assertIn(f"project-reports/badges/{slug}.json", written)
+            page = (output / "project-reports" / "projects" / f"{slug}.html").read_text(encoding="utf-8")
+        self.assertIn(f"https://owner.github.io/name/project-reports/badges/{slug}.json", page)
         self.assertEqual(Site(repository="Owner/Name", ref="", revision="").pages_url, "https://owner.github.io/Name/")
 
     def assert_links_resolve(self, output: Path, written: list[str]) -> None:
@@ -218,7 +218,7 @@ class MainTests(unittest.TestCase):
             )
             self.assertEqual(done.returncode, 0, done.stderr)
             self.assertIn("docs/support-matrix.html\n", done.stdout)
-            self.assertIn("leaderboard/index.html\n", done.stdout)
+            self.assertIn("project-reports/index.html\n", done.stdout)
             self.assertIn("Built from <code>main</code> at ", (Path(tmp) / "index.html").read_text(encoding="utf-8"))
 
     def test_defaults_to_the_checked_out_branch_and_commit(self) -> None:

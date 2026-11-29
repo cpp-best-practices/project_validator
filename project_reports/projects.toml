@@ -1,7 +1,7 @@
-# The leaderboard: open-source projects scored every night with `--score` and published to GitHub Pages, one board
-# per language (see leaderboard/README.md). Each entry names its GitHub `owner/repo`, the board it appears on
-# (`language`: an ecosystem label of the support matrix), its `kind` (library, application or tool: projects are
-# ranked against their kind and their size too) and its maintainers' `consent`: a link to their approval,
+# The project reports: open-source projects scored every night with `--score`, each with its own report published to
+# GitHub Pages (see project_reports/README.md). Each entry names its GitHub `owner/repo`, its `language` (an ecosystem
+# label of the support matrix), its `kind` (library, application or tool: the index filters by kind and by size) and
+# its maintainers' `consent`: a link to their approval,
 # or "seed" for the seed list until a maintainer confirms. Optional: `branch` (else the default branch),
 # `auxiliary` and `exclude` (as the CLI takes them), and `license` when GitHub can not tell which it is.
 #
@@ -9,7 +9,7 @@
 # ecosystem alone and has the fewest open validator issues against it. Sorted by language.
 #
 # Beside the seeds, at their maintainer's request: this project and the most-starred repositories of Jason Turner
-# (lefticus) and of cpp-best-practices with code, an OSI-approved licence and a board (30 stars or more;
+# (lefticus) and of cpp-best-practices with code, an OSI-approved licence and a known language (30 stars or more;
 # cppbestpractices, presentations and travels have no such licence, game_jam no code), each after its language's
 # seed, by stars.
 

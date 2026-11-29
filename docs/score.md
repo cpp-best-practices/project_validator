@@ -255,7 +255,8 @@ but can not fail CI (`|| true`, a pipe without `pipefail`, `continue-on-error`) 
 verified points from CI artefacts are for a later version. The score's version is printed with it, so numbers from
 different versions are never compared.
 
-## The leaderboard
+## Project reports
 
-[The leaderboard](https://cpp-best-practices.github.io/project_validator/leaderboard/) scores an opt-in list of
-open-source projects every night, ranked by this score. See [leaderboard/README.md](../leaderboard/README.md).
+[The project reports](https://cpp-best-practices.github.io/project_validator/project-reports/) score an opt-in list of
+open-source projects every night: each project gets its own report, history and next steps. They are not a ranking.
+See [project_reports/README.md](../project_reports/README.md).

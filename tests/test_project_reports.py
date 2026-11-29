@@ -1,6 +1,6 @@
-"""The leaderboard (`leaderboard/`, upstream #295): the manifest is complete and consistent, entries are checked
-before they join, and the nightly results become boards, project pages, history and badges. Nothing here fetches:
-evaluation runs on projects made on the spot, and GitHub's answers are passed in."""
+"""The project reports (`project_reports/`, upstream #295 and #455): the manifest is complete and consistent, entries
+are checked before they join, and the nightly results become the index of reports, project pages, history and badges.
+Nothing here fetches: evaluation runs on projects made on the spot, and GitHub's answers are passed in."""
 
 from __future__ import annotations
 
@@ -22,12 +22,12 @@ from unittest import mock
 
 import yaml
 
-from leaderboard import SEED, Entry, ManifestError, by_name, entries, parse
-from leaderboard.__main__ import PREVIEW_MARKER, check, main
-from leaderboard.evaluation import REPORT, evaluate, failed, fetch, remote_head, write
-from leaderboard.history import changed_since, movement, ranked, read_history, record
-from leaderboard.rules import BOARDS, MOST_KB, Repository, changed, duplicates, problems
-from leaderboard.site import badge, build, size, sparkline
+from project_reports import SEED, Entry, ManifestError, by_name, entries, parse
+from project_reports.__main__ import PREVIEW_MARKER, check, main
+from project_reports.evaluation import REPORT, evaluate, failed, fetch, remote_head, write
+from project_reports.history import changed_since, movement, points_since, read_history, record
+from project_reports.rules import LANGUAGES, MOST_KB, Repository, changed, duplicates, problems
+from project_reports.site import badge, build, size, sparkline
 from project_validator.core import Context, ExtractionError
 from project_validator.score import LEVEL_NAMES, SCORE_VERSION
 from tests.support import FIXTURES
@@ -49,7 +49,7 @@ class ManifestTests(unittest.TestCase):
         self.assertEqual(len(seeds), 28)
         languages = [entry.language for entry in seeds]
         self.assertEqual(sorted(set(languages)), sorted(languages))
-        self.assertLessEqual(set(languages), BOARDS)
+        self.assertLessEqual(set(languages), LANGUAGES)
 
     def test_compiler_explorer_is_the_typescript_seed(self) -> None:
         (entry,) = by_name(["compiler-explorer/compiler-explorer"], self.entries)
@@ -67,7 +67,9 @@ class ManifestTests(unittest.TestCase):
                 self.assertTrue(entry.seed or entry.consent.startswith("https://github.com/"), entry.consent)
 
     def test_every_entry_declares_its_kind(self) -> None:
-        text = (Path(__file__).resolve().parent.parent / "leaderboard" / "projects.toml").read_text(encoding="utf-8")
+        text = (Path(__file__).resolve().parent.parent / "project_reports" / "projects.toml").read_text(
+            encoding="utf-8"
+        )
         self.assertEqual(text.count("\nkind = "), len(self.entries))
 
     def test_entries_are_sorted_by_language(self) -> None:
@@ -123,7 +125,7 @@ class ParseTests(unittest.TestCase):
             parse('[[project]]\nname = "o/r"\nkind = "tool"\nconsent = "seed"\n', lenient=True)
 
     def test_by_name_needs_every_name_listed(self) -> None:
-        with self.assertRaisesRegex(KeyError, "not on the leaderboard: x/y"):
+        with self.assertRaisesRegex(KeyError, "not in the project reports: x/y"):
             by_name(["x/y"], [ENTRY])
 
 
@@ -134,7 +136,7 @@ class EntryRuleTests(unittest.TestCase):
     def test_each_rule(self) -> None:
         cases = [
             (Entry(name="not a name", language="Rust", consent=SEED), PUBLIC, "is not a GitHub owner/repo"),
-            (Entry(name="o/r", language="Klingon", consent=SEED), PUBLIC, "`Klingon` is not a board"),
+            (Entry(name="o/r", language="Klingon", consent=SEED), PUBLIC, "`Klingon` is not a known language"),
             (Entry(name="o/r", language="Rust", consent="yes please"), PUBLIC, "`consent` must link"),
             (
                 Entry(name="o/r", language="Rust", kind="gadget", consent=SEED),
@@ -445,44 +447,39 @@ class MovementTests(unittest.TestCase):
 
     def test_no_change_and_a_first_night(self) -> None:
         self.assertEqual(movement(_result("o/r", 1, 50), _result("o/r", 1, 50)), [])
-        self.assertEqual(movement(None, _result("o/r", 1, 50)), ["new on the board"])
+        self.assertEqual(movement(None, _result("o/r", 1, 50)), ["first report"])
         self.assertEqual(movement(failed(EvaluationTests.ENTRY, "x", validator="v"), _result("o/r", 1, 50)), [])
 
 
-class RankingTests(unittest.TestCase):
-    def test_the_score_then_the_level_then_the_name_and_the_unscored_last(self) -> None:
-        results = [
-            failed(EvaluationTests.ENTRY, "x", validator="v"),
-            _result("a/tie", 1, 90),
-            _result("b/high", 2, 40),
-            _result("c/extra", 4, 104),
-            _result("d/tie", 2, 90),
-            _result("e/tie", 1, 90),
-        ]
-        self.assertEqual(
-            [result["name"] for result in ranked(results)], ["c/extra", "d/tie", "a/tie", "e/tie", "b/high", "o/well"]
-        )
+class PointsSinceTests(unittest.TestCase):
+    """What the index sorts its "since the last report" column by: the project's own change, in points."""
+
+    def test_the_change_of_the_percent_and_none_without_two_scores(self) -> None:
+        self.assertEqual(points_since(_result("o/r", 1, 50), _result("o/r", 2, 62.5)), 12.5)
+        self.assertEqual(points_since(_result("o/r", 1, 50), _result("o/r", 1, 40)), -10.0)
+        self.assertIsNone(points_since(None, _result("o/r", 1, 50)))
+        self.assertIsNone(points_since(failed(EvaluationTests.ENTRY, "x", validator="v"), _result("o/r", 1, 50)))
 
 
 class EarlierScoreVersionTests(unittest.TestCase):
     """A night scored by an earlier version of the score (the data branch before the score changed) holds other
-    numbers: it is not compared, ranked or shown as this version's."""
+    numbers: it is not compared or shown as this version's."""
 
     OLD = _result("o/old", 0, 0) | {"score": {"version": "0", "completeness": 0.47, "depth": 50, "level": 0}}
 
-    def test_it_ranks_with_the_unscored_and_moves_nothing(self) -> None:
-        self.assertEqual([result["name"] for result in ranked([self.OLD, _result("o/new", 1, 10)])], ["o/new", "o/old"])
+    def test_it_moves_nothing(self) -> None:
         self.assertEqual(movement(self.OLD, _result("o/old", 1, 50)), [])
+        self.assertIsNone(points_since(self.OLD, _result("o/old", 1, 50)))
 
-    def test_the_board_and_its_page_say_it_awaits_tonight(self) -> None:
+    def test_the_index_and_its_page_say_it_awaits_tonight(self) -> None:
         with _directory() as data:
             with _directory() as results:
                 write(self.OLD, results)
                 record(results, data, "2026-11-18")
             pages, files = build((Entry(name="o/old", language="Rust", consent=SEED),), data, "https://o.github.io/p/")
-        self.assertIn("Not scored tonight: scored by score version 0", pages["leaderboard/projects/o--old.html"])
-        self.assertIn('<span class="muted">-</span>', pages["leaderboard/index.html"])
-        self.assertEqual(json.loads(files["leaderboard/badges/o--old.json"])["message"], "error")
+        self.assertIn("Not scored tonight: scored by score version 0", pages["project-reports/projects/o--old.html"])
+        self.assertIn('<span class="muted">-</span>', pages["project-reports/index.html"])
+        self.assertEqual(json.loads(files["project-reports/badges/o--old.json"])["message"], "error")
 
     def test_its_night_is_left_out_of_the_history_drawn(self) -> None:
         entry = Entry(name="o/old", language="Rust", consent=SEED)
@@ -495,7 +492,7 @@ class EarlierScoreVersionTests(unittest.TestCase):
                     write(result, results)
                     record(results, data, date)
             pages, _ = build((entry,), data, "https://o.github.io/p/")
-        self.assertIn("The history starts after a second night.", pages["leaderboard/projects/o--old.html"])
+        self.assertIn("The history starts after a second night.", pages["project-reports/projects/o--old.html"])
 
 
 class SiteTests(unittest.TestCase):
@@ -533,59 +530,100 @@ class SiteTests(unittest.TestCase):
             write(_result("gone/away", 4, 100), results)  # recorded once, since removed from the list
             record(results, data, "2026-11-18")
 
-    def test_before_the_first_night_the_board_lists_the_projects(self) -> None:
+    def test_before_the_first_night_the_index_lists_the_projects(self) -> None:
         pages, files = build(self.LISTED, None, "https://o.github.io/p/")
-        self.assertEqual(set(pages), {"leaderboard/index.html"})
-        self.assertIn("No nightly results yet", pages["leaderboard/index.html"])
+        self.assertEqual(set(pages), {"project-reports/index.html"})
+        self.assertIn("No nightly results yet", pages["project-reports/index.html"])
         self.assertIn(
-            '<a href="https://github.com/o/first"><strong>o/first</strong></a>', pages["leaderboard/index.html"]
+            '<a href="https://github.com/o/first"><strong>o/first</strong></a>', pages["project-reports/index.html"]
         )
-        self.assertIn("[how the score works](../docs/score.md)", pages["leaderboard/index.html"])
-        self.assertEqual(files, {"leaderboard/data/latest.json": "[]\n"})
+        self.assertIn("[how the score works](../docs/score.md)", pages["project-reports/index.html"])
+        self.assertIn("(../project_reports/README.md)", pages["project-reports/index.html"])
+        self.assertEqual(files, {"project-reports/data/latest.json": "[]\n"})
 
-    def test_the_boards_rank_every_listed_project(self) -> None:
+    def test_the_index_lists_every_listed_project_by_name(self) -> None:
+        """A directory of reports, not a ranking (upstream #455): sorted by name, with no position column."""
         with _directory() as data:
             self._data(data)
             pages, _ = build(self.LISTED, data, "https://o.github.io/p/")
-        board = pages["leaderboard/index.html"]
-        rows = re.findall(r"<tr data-language=.*?</tr>", board)
+        listing = pages["project-reports/index.html"]
+        self.assertTrue(listing.startswith("# Project reports\n"))
+        rows = re.findall(r"<tr data-language=.*?</tr>", listing)
         self.assertEqual(
             [re.search(r"<strong>(.*?)</strong>", row).group(1) for row in rows],  # type: ignore[union-attr]
-            ["o/first", "o/second", "o/broken"],
+            ["o/broken", "o/first", "o/second"],
         )
-        first, second, broken = rows
-        self.assertIn('<td class="rank">1</td>', first)
+        broken, first, second = rows
+        self.assertNotIn('class="rank"', listing)
         self.assertIn('href="projects/o--first.html"', first)
         self.assertIn('<span class="chip">seed</span>', first)
         self.assertIn("<strong>75%</strong>", first)
         self.assertIn("Level 2 · Analysis", first)
         self.assertIn("+clippy | lint (static-analysis), Level 1 → 2, +25.0 points", first)
+        self.assertIn('<td data-sort="25.0">', first)
         self.assertIn('data-language="Go"', second)
         self.assertIn('error</span> <span class="muted">git fetch failed', broken)
-        self.assertNotIn("gone/away", board)
+        self.assertNotIn("gone/away", listing)
         self.assertIn(
-            '<button class="tab" data-filter="language" data-value="Go">Go <span class="n">2</span></button>', board
+            '<button class="tab" data-filter="language" data-value="Go">Go <span class="n">2</span></button>', listing
         )
 
-    def test_the_boards_divide_by_kind_and_size(self) -> None:
-        """Projects are ranked against their own kind and size too (upstream #295, decision 8): a tab per kind and per
-        size, and each row says which it is."""
+    def test_every_column_sorts_and_the_name_first(self) -> None:
+        """Every column can be sorted (upstream #455): the numbers by their values, the rest by their text."""
+        with _directory() as data:
+            self._data(data)
+            pages, _ = build(self.LISTED, data, "https://o.github.io/p/")
+        listing = pages["project-reports/index.html"]
+        headers = re.findall(
+            r'<th data-type="(\w+)"( aria-sort="ascending")?><button type="button">(.*?)</button>', listing
+        )
+        self.assertEqual(
+            [(kind, label) for kind, _, label in headers],
+            [
+                ("text", "Project"),
+                ("text", "Language"),
+                ("text", "Kind"),
+                ("number", "Size"),
+                ("number", "Score"),
+                ("number", "Level"),
+                ("number", "Since the last report"),
+            ],
+        )
+        self.assertEqual([label for _, sorted_by, label in headers if sorted_by], ["Project"])
+        rows = re.findall(r"<tr data-language=.*?</tr>", listing)
+        self.assertIn('<td data-sort="1200">small', rows[1])
+        self.assertIn('<td data-sort="75.0"><div class="scorebar">', rows[1])
+        self.assertIn('<td data-sort="2"><span class="chip level">', rows[1])
+        self.assertIn('<td data-sort="-1">', rows[0])  # never scored: below every score
+
+    def test_no_page_ranks_the_projects(self) -> None:
+        """The pages are each project's own report: none says "board" (in any word) or "rank" (upstream #455)."""
+        with _directory() as data:
+            self._data(data)
+            pages, _ = build(self.LISTED, data, "https://o.github.io/p/")
+        for path, page in pages.items():
+            text = re.sub(r"<[^>]+>", " ", page)  # what a reader sees, not class names
+            with self.subTest(path=path):
+                self.assertIsNone(re.search(r"(?i)board|\brank", text))
+
+    def test_the_index_filters_by_kind_and_size(self) -> None:
+        """A tab per kind and per size filters the index (upstream #295, decision 8), and each row says which it is."""
         with _directory() as data:
             self._data(data)
             pages, files = build(self.LISTED, data, "https://o.github.io/p/")
-        board = pages["leaderboard/index.html"]
-        rows = re.findall(r"<tr data-language=.*?</tr>", board)
-        self.assertIn('data-kind="library" data-size="small"', rows[0])
-        self.assertIn('<td>library</td><td>small <span class="muted">1,200 lines</span></td>', rows[0])
-        self.assertIn('data-kind="tool" data-size="large"', rows[1])
-        self.assertIn('large <span class="muted">250,000 lines</span>', rows[1])
-        self.assertIn('data-kind="library" data-size=""', rows[2])  # never scored: no size
+        listing = pages["project-reports/index.html"]
+        rows = re.findall(r"<tr data-language=.*?</tr>", listing)
+        self.assertIn('data-kind="library" data-size="small"', rows[1])
+        self.assertIn('<td>library</td><td data-sort="1200">small <span class="muted">1,200 lines</span></td>', rows[1])
+        self.assertIn('data-kind="tool" data-size="large"', rows[2])
+        self.assertIn('large <span class="muted">250,000 lines</span>', rows[2])
+        self.assertIn('data-kind="library" data-size=""', rows[0])  # never scored: no size
         for tab in (
             '<button class="tab" data-filter="kind" data-value="tool">tool <span class="n">1</span></button>',
             '<button class="tab" data-filter="size" data-value="large">large <span class="n">1</span></button>',
         ):
-            self.assertIn(tab, board)
-        latest = json.loads(files["leaderboard/data/latest.json"])
+            self.assertIn(tab, listing)
+        latest = json.loads(files["project-reports/data/latest.json"])
         self.assertEqual({row["name"]: (row["kind"], row["size"]) for row in latest}["o/second"], ("tool", "large"))
 
     def test_sizes(self) -> None:
@@ -597,7 +635,7 @@ class SiteTests(unittest.TestCase):
         with _directory() as data:
             self._data(data)
             pages, files = build(self.LISTED, data, "https://o.github.io/p/")
-        page = pages["leaderboard/projects/o--first.html"]
+        page = pages["project-reports/projects/o--first.html"]
         self.assertTrue(page.startswith("# o/first\n"))
         for expected in (
             "a seed, awaiting a maintainer's confirmation",
@@ -610,19 +648,29 @@ class SiteTests(unittest.TestCase):
             "+6.2</strong>",
             '<span class="tool">clippy | lint</span>',
             "1.0 of 1.0",
-            "https://img.shields.io/endpoint?url=https://o.github.io/p/leaderboard/badges/o--first.json",
+            "https://img.shields.io/endpoint?url=https://o.github.io/p/project-reports/badges/o--first.json",
         ):
             with self.subTest(expected=expected):
                 self.assertIn(expected, page)
         self.assertNotIn("the full report", page)
-        self.assertIn("Not scored tonight: git fetch failed", pages["leaderboard/projects/o--broken.html"])
-        self.assertIn("Every quality gate that applies is in place.", pages["leaderboard/projects/o--second.html"])
+        self.assertIn("Not scored tonight: git fetch failed", pages["project-reports/projects/o--broken.html"])
+        self.assertIn("Every quality gate that applies is in place.", pages["project-reports/projects/o--second.html"])
         self.assertEqual(
-            json.loads(files["leaderboard/badges/o--first.json"]),
+            json.loads(files["project-reports/badges/o--first.json"]),
             {"schemaVersion": 1, "label": "project_validator", "message": "75% · Level 2", "color": "yellow"},
         )
-        latest = json.loads(files["leaderboard/data/latest.json"])
-        self.assertEqual([entry["name"] for entry in latest], ["o/first", "o/second", "o/broken"])
+        latest = json.loads(files["project-reports/data/latest.json"])
+        self.assertEqual([entry["name"] for entry in latest], ["o/broken", "o/first", "o/second"])
+
+    def test_a_project_page_leads_with_what_to_do(self) -> None:
+        """Where the points are lost and the next steps come before the history (upstream #455)."""
+        with _directory() as data:
+            self._data(data)
+            pages, _ = build(self.LISTED, data, "https://o.github.io/p/")
+        page = pages["project-reports/projects/o--first.html"]
+        self.assertIn('<a href="https://github.com/o/first">o/first</a>, a Rust project', page)
+        order = [page.index(heading) for heading in ("<h2>Next steps</h2>", "The score, night by night", "Every gate")]
+        self.assertEqual(order, sorted(order))
 
     def test_a_project_s_full_report_is_published_and_linked(self) -> None:
         with _directory() as data:
@@ -630,8 +678,8 @@ class SiteTests(unittest.TestCase):
                 write({**_result("o/first", 1, 50), REPORT: "<!DOCTYPE html>report"}, results)
                 record(results, data, "2026-11-18")
             pages, files = build(self.LISTED, data, "https://o.github.io/p/")
-        self.assertEqual(files["leaderboard/reports/o--first.html"], "<!DOCTYPE html>report")
-        self.assertIn('<a href="../reports/o--first.html">', pages["leaderboard/projects/o--first.html"])
+        self.assertEqual(files["project-reports/reports/o--first.html"], "<!DOCTYPE html>report")
+        self.assertIn('<a href="../reports/o--first.html">', pages["project-reports/projects/o--first.html"])
 
     def test_a_long_list_of_next_steps_is_cut(self) -> None:
         step = _step()
@@ -640,7 +688,7 @@ class SiteTests(unittest.TestCase):
                 write(_result("o/first", 1, 50, next_steps=[step] * 12), results)
                 record(results, data, "2026-11-18")
             pages, _ = build(self.LISTED, data, "https://o.github.io/p/")
-        page = pages["leaderboard/projects/o--first.html"]
+        page = pages["project-reports/projects/o--first.html"]
         self.assertIn("<td><code>coverage</code></td><td>the project</td>", page)
         self.assertIn("And 2 more.", page)
 
@@ -669,8 +717,9 @@ class PreviewTests(unittest.TestCase):
     def test_a_new_entry_is_previewed_with_its_score_and_next_steps(self) -> None:
         ok, preview = check([ENTRY], [ENTRY, self.NEW], lambda _: PUBLIC, self._scored)
         self.assertTrue(ok)
-        self.assertTrue(preview.startswith(PREVIEW_MARKER + "\n## Leaderboard preview\n"))
-        self.assertIn("### [new/one](https://github.com/new/one) on the Rust board", preview)
+        self.assertTrue(preview.startswith(PREVIEW_MARKER + "\n## Project report preview\n"))
+        self.assertIn("### [new/one](https://github.com/new/one), a Rust project", preview)
+        self.assertNotIn("board", preview)
         self.assertIn("**50% · Level 1 Foundations**", preview)
         self.assertIn("- `coverage` (Rust): +25.0 points\n- `license`: +12.5 points\n", preview)
         self.assertNotIn("owner/repo", preview)
@@ -777,7 +826,7 @@ class CommandTests(unittest.TestCase):
             (root / "projects.toml").write_text("[[project]]\nname = 1\n")
             code, _, errors = self._run("--manifest", str(root / "projects.toml"), "matrix")
         self.assertEqual(code, 1)
-        self.assertIn("leaderboard: ", errors)
+        self.assertIn("project_reports: ", errors)
 
     def _manifest(self, root: Path, origin: Path) -> Path:
         """A one-entry manifest whose checkout in `root / "cache"` fetches from `origin`."""
@@ -810,7 +859,7 @@ class CommandTests(unittest.TestCase):
             (root / "projects.toml").write_text(
                 '[[project]]\nname = "o/r"\nlanguage = "Python"\nkind = "library"\nconsent = "no"\n'
             )
-            with mock.patch("leaderboard.__main__.github_repository", return_value=PUBLIC) as asked:
+            with mock.patch("project_reports.__main__.github_repository", return_value=PUBLIC) as asked:
                 code, output, _ = self._run(
                     *("--manifest", str(root / "projects.toml"), "check"),
                     *("--base", str(root / "missing.toml"), "--out", str(root / "out" / "preview.md")),
@@ -828,7 +877,7 @@ class CommandTests(unittest.TestCase):
             entry = '[[project]]\nname = "o/r"\nlanguage = "Python"\nconsent = "seed"\n'
             (root / "base.toml").write_text(entry)
             (root / "projects.toml").write_text(entry.replace("consent", 'kind = "library"\nconsent'))
-            with mock.patch("leaderboard.__main__.github_repository", return_value=PUBLIC):
+            with mock.patch("project_reports.__main__.github_repository", return_value=PUBLIC):
                 code, output, _ = self._run(
                     *("--manifest", str(root / "projects.toml"), "check"),
                     *("--base", str(root / "base.toml"), "--out", str(root / "out" / "preview.md")),
@@ -862,7 +911,7 @@ def _triggers(name: str) -> set[str]:
 
 class WorkflowTests(unittest.TestCase):
     def test_only_recording_writes_and_only_publishing_deploys(self) -> None:
-        workflow = _workflow("leaderboard.yml")
+        workflow = _workflow("project-reports.yml")
         self.assertEqual(workflow["permissions"], {"contents": "read"})
         self.assertEqual(
             {name: job.get("permissions") for name, job in workflow["jobs"].items()},
@@ -876,21 +925,21 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(workflow["jobs"]["publish"]["uses"], "./.github/workflows/pages.yml")
 
     def test_it_runs_nightly_and_on_demand(self) -> None:
-        self.assertEqual(_triggers("leaderboard.yml"), {"schedule", "workflow_dispatch"})
+        self.assertEqual(_triggers("project-reports.yml"), {"schedule", "workflow_dispatch"})
 
     def test_nights_score_what_changed_and_the_week_scores_everything(self) -> None:
-        workflow = _workflow("leaderboard.yml")
+        workflow = _workflow("project-reports.yml")
         crons = [entry["cron"] for entry in workflow.get("on", workflow.get(True))["schedule"]]
         self.assertEqual(crons, ["17 3 * * 1-6", "17 3 * * 0"])
-        text = (WORKFLOWS / "leaderboard.yml").read_text(encoding="utf-8")
-        self.assertIn("python -m leaderboard matrix --changed", text)
+        text = (WORKFLOWS / "project-reports.yml").read_text(encoding="utf-8")
+        self.assertIn("python -m project_reports matrix --changed", text)
         self.assertIn("github.event.schedule == '17 3 * * 0'", text)
         jobs = workflow["jobs"]
         for name in ("evaluate", "record"):
             self.assertIn("needs.list.outputs.projects != '[]'", jobs[name].get("if", ""))
 
     def test_no_checkout_keeps_its_credentials(self) -> None:
-        for name in ("leaderboard.yml", "leaderboard-check.yml", "pages.yml"):
+        for name in ("project-reports.yml", "project-reports-check.yml", "pages.yml"):
             for job_name, job in _workflow(name)["jobs"].items():
                 for step in job.get("steps", []):
                     if str(step.get("uses", "")).startswith("actions/checkout@"):
@@ -898,15 +947,15 @@ class WorkflowTests(unittest.TestCase):
                             self.assertIs(step["with"]["persist-credentials"], False)
 
     def test_the_check_runs_the_pull_request_s_code_read_only_and_never_comments(self) -> None:
-        self.assertEqual(_workflow("leaderboard-check.yml")["permissions"], {"contents": "read"})
-        self.assertEqual(_triggers("leaderboard-check.yml"), {"pull_request"})
-        (job,) = _workflow("leaderboard-check.yml")["jobs"].values()
+        self.assertEqual(_workflow("project-reports-check.yml")["permissions"], {"contents": "read"})
+        self.assertEqual(_triggers("project-reports-check.yml"), {"pull_request"})
+        (job,) = _workflow("project-reports-check.yml")["jobs"].values()
         self.assertNotIn("permissions", job)
         script = "\n".join(str(step.get("run", "")) for step in job["steps"])
         self.assertNotRegex(script, r"\bgh (api|pr)\b")
 
     def test_the_comment_never_checks_out_or_runs_the_pull_request(self) -> None:
-        workflow = _workflow("leaderboard-comment.yml")
+        workflow = _workflow("project-reports-comment.yml")
         self.assertEqual(workflow["permissions"], {})
         (job,) = workflow["jobs"].values()
         self.assertEqual(job["permissions"], {"actions": "read", "pull-requests": "write"})
@@ -917,9 +966,9 @@ class WorkflowTests(unittest.TestCase):
         self.assertNotIn("GITHUB_ENV", script)
         self.assertIn(PREVIEW_MARKER, script)
 
-    def test_the_site_is_built_with_the_leaderboard_data(self) -> None:
+    def test_the_site_is_built_with_the_reports_data(self) -> None:
         self.assertIn("workflow_call", _triggers("pages.yml"))
-        self.assertIn("--leaderboard", (WORKFLOWS / "pages.yml").read_text(encoding="utf-8"))
+        self.assertIn("--project-reports", (WORKFLOWS / "pages.yml").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

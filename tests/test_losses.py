@@ -158,20 +158,20 @@ class LossViewTests(unittest.TestCase):
         self.assertLess(output.index("Where points are lost"), output.index("Next steps"))
 
 
-class LeaderboardLossTests(unittest.TestCase):
-    """The leaderboard's pages and its preview comment say where a project loses points; a night recorded before
+class ProjectReportLossTests(unittest.TestCase):
+    """The project reports' pages and their preview comment say where a project loses points; a night recorded before
     there were losses in the score still renders."""
 
     SCORED: ClassVar[dict[str, object]] = score([report("static-analysis", FAIL, place(FAIL))]).as_dict()
 
     def test_a_project_page_lists_the_losses(self) -> None:
-        from leaderboard import site
+        from project_reports import site
 
         self.assertIn("Gates that fail", site.losses_card(self.SCORED))
         self.assertEqual(site.losses_card({"percent": 100}), "")
 
     def test_the_preview_says_where_points_are_lost(self) -> None:
-        from leaderboard.__main__ import loss_lines
+        from project_reports.__main__ import loss_lines
 
         self.assertEqual(
             loss_lines(self.SCORED),

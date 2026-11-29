@@ -42,7 +42,7 @@ jobs:
           import pathlib, sys, zipfile
           [wheel] = pathlib.Path("dist").glob("*.whl")
           names = zipfile.ZipFile(wheel).namelist()
-          stray = [name for name in names if name.startswith(("tests/", "corpus/", "leaderboard/"))]
+          stray = [name for name in names if name.startswith(("tests/", "corpus/", "project_reports/"))]
           assets = [name for name in names if name.startswith("project_validator/views/assets/")]
           if stray or not assets:
               sys.exit(f"the wheel holds {stray[:5]} and {len(assets)} report assets")

@@ -1,0 +1,26 @@
+name: Remove your project's report
+description: Take your project's report off the site (seed or not); no reason needed.
+title: "Project reports: remove "
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        Removing the report also removes its page, history and badge with the next nightly run. Only want to fix a
+        badge? Badges are served from
+        `https://cpp-best-practices.github.io/project_validator/project-reports/badges/OWNER--REPO.json`;
+        the earlier address has no redirect.
+  - type: input
+    id: project
+    attributes:
+      label: Project
+      description: The GitHub owner/repo, as project_reports/projects.toml lists it.
+      placeholder: owner/repo
+    validations:
+      required: true
+  - type: checkboxes
+    id: maintainer
+    attributes:
+      label: Maintainer
+      options:
+        - label: I am one of the project's maintainers.
+          required: true

@@ -2,8 +2,8 @@ name: pages
 
 # The documentation site: the README, docs/ and the generated support matrix, as HTML, built from main on every push
 # and published to GitHub Pages, with the browser page (app/: the validator under Pyodide, on a folder the visitor
-# picks, upstream #127) and the leaderboard from its nightly results (the `leaderboard-data` branch; the
-# leaderboard workflow calls this one after each night). Each page says which commit it was built from.
+# picks, upstream #127) and the project reports from their nightly results (the `project-reports-data` branch; the
+# project-reports workflow calls this one after each night). Each page says which commit it was built from.
 on:
   push:
     branches: [main]
@@ -12,7 +12,7 @@ on:
       - .github/workflows/pages.yml
       - .github/requirements/pages.txt
       - tests/build_site.py
-      - leaderboard/**
+      - project_reports/**
       - web/**
   workflow_call:
   workflow_dispatch:
@@ -41,13 +41,13 @@ jobs:
       - name: Install the site's dependencies
         run: python -m pip install --require-hashes -r .github/requirements/pages.txt
 
-      # Before the first night there is no data branch: the leaderboard then lists its projects.
-      - name: Fetch the leaderboard's results
+      # Before the first night there is no data branch: the index then lists the projects.
+      - name: Fetch the project reports' results
         env:
           REPOSITORY: ${{ github.repository }}
         run: |
-          git clone --quiet --depth 1 --branch leaderboard-data "https://github.com/${REPOSITORY}.git" \
-            "${RUNNER_TEMP}/leaderboard" || mkdir -p "${RUNNER_TEMP}/leaderboard"
+          git clone --quiet --depth 1 --branch project-reports-data "https://github.com/${REPOSITORY}.git" \
+            "${RUNNER_TEMP}/project-reports" || mkdir -p "${RUNNER_TEMP}/project-reports"
 
       - name: Build the site
         env:
@@ -57,7 +57,7 @@ jobs:
           REVISION: ${{ github.sha }}
         run: |
           python tests/build_site.py _site --repository "$REPOSITORY" --ref "$REF" --revision "$REVISION" \
-            --leaderboard "${RUNNER_TEMP}/leaderboard"
+            --project-reports "${RUNNER_TEMP}/project-reports"
 
       # The browser page and the validator's wheel, which it installs into Pyodide; built without isolation from the
       # hash-locked setuptools, as a release is.
