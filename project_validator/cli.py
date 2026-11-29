@@ -84,6 +84,7 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--skip", action="append", default=[], metavar="CHECKS", help="do not run these checks")
     _add_output_options(parser)
     _add_score_options(parser)
+    _add_comparison_options(parser)
     _add_scope_options(parser)
     parser.add_argument("--strict", action="store_true", help="treat warnings as failures")
     parser.add_argument(
@@ -189,6 +190,10 @@ def _add_score_options(parser: argparse.ArgumentParser) -> None:
         metavar="PERCENT",
         help="fail unless at least this share of the quality gates that apply is in place (0 to 100)",
     )
+
+
+def _add_comparison_options(parser: argparse.ArgumentParser) -> None:
+    """The options that compare the score with an earlier one (upstream #295)."""
     parser.add_argument(
         "--compare",
         type=Path,
@@ -492,8 +497,25 @@ def _run(
         return EXIT_SUCCESS
     if arguments.tui:
         return tui_view.run(context, selected, every_check)
+    return _judge(parser, arguments, _analyse_with(context, selected, every_check, arguments), before)
+
+
+def _analyse_with(
+    context: Context, selected: list[Check], every_check: Sequence[str], arguments: argparse.Namespace
+) -> Analysis:
+    """The analysis of the `selected` checks, with progress on stderr when it is a terminal."""
     with _progress(arguments) as progress:
-        analysis = analyse(context, selected, every_check=every_check, progress=progress)
+        return analyse(context, selected, every_check=every_check, progress=progress)
+
+
+def _judge(
+    parser: argparse.ArgumentParser,
+    arguments: argparse.Namespace,
+    analysis: Analysis,
+    before: Mapping[str, object] | None,
+) -> int:
+    """Print the analysis, what changed since the score `before` (when `--compare` gave one), and say how it went: the
+    checks, the score's floors and `--no-regression`."""
     compared = None if before is None or analysis.score is None else compare(before, analysis.score)
     _print_analysis(analysis, arguments, compared)
     if (cause := analysis.error) is not None:
