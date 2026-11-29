@@ -20,7 +20,18 @@ from typing import TYPE_CHECKING
 
 from project_validator.components import component_cache, known
 from project_validator.evidence import DEVENV, DEVENV_HOOKS, PRE_COMMIT_CONFIGURATION
-from project_validator.facts import NOTHING, ActionStep, CiJob, Command, Fact, Origin, PartlyRead, Unknown, resolved
+from project_validator.facts import (
+    NOTHING,
+    ActionStep,
+    CiJob,
+    Command,
+    Fact,
+    Origin,
+    PartlyRead,
+    Selection,
+    Unknown,
+    resolved,
+)
 from project_validator.facts.arguments import starts_with
 from project_validator.facts.build import disjuncts
 from project_validator.facts.conditions import ALWAYS, DIMENSIONS, Condition, both, only
@@ -55,6 +66,9 @@ class Script:
     # Whether the text is an argument of the command itself (`bash -c '…'`) rather than a definition elsewhere: it is
     # where the command is, but runs no definition again (a string within it is shorter, so following ends).
     inline: bool = False
+    # The files what runs its commands keeps from them, and gives them alone (see `Command.excluded`).
+    excluded: Selection = ()
+    included: Selection = ()
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -64,6 +78,9 @@ class Invocation:
     argv: tuple[str, ...]
     line: str
     origin: Origin
+    # The files what runs it keeps from it, and gives it alone (see `Command.excluded`).
+    excluded: Selection = ()
+    included: Selection = ()
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -379,6 +396,8 @@ def _children(
             advisory=command.advisory,
             via=via,
             fed=expansion.fed if isinstance(expansion, Launched) else None,
+            excluded=(selected := _selected(command, expansion))[0],
+            included=selected[1],
         )
     else:
         yield from _script_children(command, expansion, via, requires)
@@ -398,7 +417,20 @@ def _script_children(command: Command, script: Script, via: tuple[Origin, ...], 
         shell=script.shell,
         dialect=script.dialect,
     )
+    excluded, included = _selected(command, script)
+    commands = (
+        replace(fact, excluded=excluded, included=included) if isinstance(fact, Command) else fact for fact in commands
+    )
     yield from required(advised(commands, command.advisory or script.advisory), requires)
+
+
+def _selected(command: Command, expansion: Script | Invocation | Launched) -> tuple[Selection, Selection]:
+    """The files the commands `command` runs keep from them and are given alone: its own, and the expansion's (a
+    pre-commit hook's `exclude:` and `files:`). Files given alone replace those given before, as a hook's files on the
+    command line do."""
+    if isinstance(expansion, Launched):
+        return command.excluded, command.included
+    return (*command.excluded, *expansion.excluded), expansion.included or command.included
 
 
 def inside(context: Context, directory: str | None) -> bool:

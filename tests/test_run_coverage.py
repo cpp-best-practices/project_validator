@@ -292,3 +292,69 @@ class ExcludeTests(unittest.TestCase):
         }
         result = _run("npx tsc --noEmit", files=files, check=type_checking)
         self.assertEqual(result.share, 0.8, result)
+
+    def test_golangci_lints_exclusions_by_path(self) -> None:
+        """v2's `linters.exclusions.paths`, v1's `issues.exclude-dirs` and `issues.exclude-files`, and the older
+        `run.skip-dirs`: regular expressions of the paths whose findings it drops."""
+        files = {
+            "go.mod": "module example.com/app\n\ngo 1.22\n",
+            "main.go": "package main\n" + "var a = 1\n" * 29,
+            "legacy/old.go": "package legacy\n" + "var b = 1\n" * 9,
+        }
+        for config in (
+            "version: '2'\nlinters:\n  exclusions:\n    paths:\n      - legacy/\n",
+            "issues:\n  exclude-dirs:\n    - ^legacy$\n",
+            "issues:\n  exclude-files:\n    - old\\.go$\n",
+            "run:\n  skip-dirs:\n    - legacy\n",
+        ):
+            with self.subTest(config=config):
+                result = _run("golangci-lint run ./...", files={**files, ".golangci.yml": config})
+                self.assertEqual(result.share, 0.75, result)
+
+
+JAVASCRIPT = {
+    "package.json": '{"name": "app", "main": "src/index.js"}',
+    "src/index.js": "export const a = 1;\n" * 30,
+    "legacy/old.js": "export const b = 1;\n" * 10,
+}
+
+
+class ToolSettingsTests(unittest.TestCase):
+    """More tools' own settings scope their runs (upstream #333): ESLint's ignores and pre-commit's `files` and
+    `exclude` patterns."""
+
+    def test_eslints_ignores(self) -> None:
+        for config in (
+            {".eslintignore": "# old code\nlegacy/\n"},
+            {".eslintignore": "**/legacy\n!legacy/keep.js\n"},
+            {".eslintrc.yml": "ignorePatterns:\n  - /legacy/\n"},
+            {"package.json": '{"name": "app", "main": "src/index.js", "eslintConfig": {"ignorePatterns": "legacy"}}'},
+            {".eslintrc.json": '{"ignorePatterns": ["legacy/**"], "rules": {}}'},
+            {"eslint.config.js": 'export default [{ ignores: ["legacy/**"] }, { rules: {} }];\n'},
+            {"eslint.config.mjs": 'export default defineConfig([globalIgnores(["legacy/"]), js.configs.base]);\n'},
+        ):
+            with self.subTest(config=config):
+                result = _run("npx eslint .", files={**JAVASCRIPT, **config})
+                self.assertEqual(result.share, 0.75, result)
+
+    def test_an_eslint_ignores_beside_other_keys_scopes_only_that_object(self) -> None:
+        """`{ files: [...], ignores: [...] }` keeps that object's rules off those files, not ESLint off them."""
+        config = {"eslint.config.js": 'export default [{ files: ["**/*.js"], ignores: ["legacy/**"], rules: {} }];\n'}
+        self.assertEqual(_run("npx eslint .", files={**JAVASCRIPT, **config}).share, 1.0)
+
+    def test_pre_commit_hooks_files_and_exclude(self) -> None:
+        repo = "https://github.com/astral-sh/ruff-pre-commit"
+        hook = f"repos:\n  - repo: {repo}\n    rev: v0.6.0\n    hooks:\n      - id: ruff\n"
+        for config in (
+            hook + "        exclude: ^plugins/\n",
+            hook + "        files: ^(app|scripts|tests)/\n",
+            "exclude: '^plugins/'\n" + hook,
+            "files: ^(app|plugins|scripts)/\n" + hook + "        files: ^(app|scripts|tests)/\n",
+        ):
+            with self.subTest(config=config):
+                result = _configured({".pre-commit-config.yaml": config}, "pre-commit run --all-files")
+                self.assertEqual(result.share, 0.75, result)
+
+    def test_an_eslintrc_that_does_not_parse_leaves_out_nothing(self) -> None:
+        config = {".eslintrc.yml": "ignorePatterns: [legacy\n"}
+        self.assertEqual(_run("npx eslint .", files={**JAVASCRIPT, **config}).share, 1.0)

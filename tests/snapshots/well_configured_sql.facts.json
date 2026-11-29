@@ -315,7 +315,9 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci-lint.yml:ci-lint",
       "kind": "Command",
       "line": "pipx run zizmor .github",
@@ -333,7 +335,9 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci-lint.yml:ci-lint",
       "kind": "Command",
       "line": "pipx run zizmor .github",
@@ -363,7 +367,9 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci-lint.yml:ci-lint",
       "kind": "Command",
       "line": "uses: rhysd/actionlint@914e7df21a07ef503a81201c76d2b11c789d3fca",
@@ -383,7 +389,9 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci-lint.yml:ci-lint",
       "kind": "Command",
       "line": "gitleaks git --redact .",
@@ -467,7 +475,9 @@
       "env": {
         "PGPASSWORD": "postgres"
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[0]",
       "kind": "Command",
       "line": "python -m pip install dbt-postgres sqlfluff sqlfluff-templater-dbt",
@@ -490,7 +500,9 @@
       "env": {
         "PGPASSWORD": "postgres"
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[0]",
       "kind": "Command",
       "line": "python -m pip install dbt-postgres sqlfluff sqlfluff-templater-dbt",
@@ -512,7 +524,9 @@
       "env": {
         "PGPASSWORD": "postgres"
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[0]",
       "kind": "Command",
       "line": "dbt deps",
@@ -534,7 +548,9 @@
       "env": {
         "PGPASSWORD": "postgres"
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[0]",
       "kind": "Command",
       "line": "sqlfluff lint models tests",
@@ -556,7 +572,9 @@
       "env": {
         "PGPASSWORD": "postgres"
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[0]",
       "kind": "Command",
       "line": "npx --yes squawk-cli migrations/*.sql",
@@ -576,7 +594,9 @@
       "env": {
         "PGPASSWORD": "postgres"
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[0]",
       "kind": "Command",
       "line": "npx --yes squawk-cli migrations/*.sql",
@@ -598,7 +618,9 @@
       "env": {
         "PGPASSWORD": "postgres"
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[0]",
       "kind": "Command",
       "line": "dbt parse",
@@ -620,7 +642,9 @@
       "env": {
         "PGPASSWORD": "postgres"
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[0]",
       "kind": "Command",
       "line": "dbt build --profiles-dir .",
@@ -694,7 +718,9 @@
       "env": {
         "PGPASSWORD": "postgres"
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[1]",
       "kind": "Command",
       "line": "python -m pip install dbt-postgres sqlfluff sqlfluff-templater-dbt",
@@ -717,7 +743,9 @@
       "env": {
         "PGPASSWORD": "postgres"
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[1]",
       "kind": "Command",
       "line": "python -m pip install dbt-postgres sqlfluff sqlfluff-templater-dbt",
@@ -739,7 +767,9 @@
       "env": {
         "PGPASSWORD": "postgres"
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[1]",
       "kind": "Command",
       "line": "dbt deps",
@@ -761,7 +791,9 @@
       "env": {
         "PGPASSWORD": "postgres"
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[1]",
       "kind": "Command",
       "line": "sqlfluff lint models tests",
@@ -783,7 +815,9 @@
       "env": {
         "PGPASSWORD": "postgres"
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[1]",
       "kind": "Command",
       "line": "npx --yes squawk-cli migrations/*.sql",
@@ -803,7 +837,9 @@
       "env": {
         "PGPASSWORD": "postgres"
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[1]",
       "kind": "Command",
       "line": "npx --yes squawk-cli migrations/*.sql",
@@ -825,7 +861,9 @@
       "env": {
         "PGPASSWORD": "postgres"
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[1]",
       "kind": "Command",
       "line": "dbt parse",
@@ -847,7 +885,9 @@
       "env": {
         "PGPASSWORD": "postgres"
       },
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/ci.yml:test[1]",
       "kind": "Command",
       "line": "dbt build --profiles-dir .",
@@ -905,7 +945,9 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/copy-paste-detection.yml:copy-paste-detection",
       "kind": "Command",
       "line": "npx --yes jscpd@4 --threshold 0 .",
@@ -925,7 +967,9 @@
       "condition": null,
       "directory": null,
       "env": {},
+      "excluded": [],
       "fed": null,
+      "included": [],
       "job": ".github/workflows/copy-paste-detection.yml:copy-paste-detection",
       "kind": "Command",
       "line": "npx --yes jscpd@4 --threshold 0 .",

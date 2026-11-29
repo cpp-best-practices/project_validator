@@ -257,10 +257,14 @@ takes it as reached and names the folders whose reach is not known. Source files
 (`SourceFile.lines`).
 
 A tool's own settings scope its runs too (`Scoping`, beside each settings reader): the keys that exclude paths (ruff's
-`exclude` and `extend-exclude`, mypy's `exclude` regular expressions, tsconfig's `exclude`) and those that name the only
-paths it checks (mypy's `files`, tsconfig's `include` and `files`), relative to the settings file (a name alone matches
-at any depth for ruff, as ruff reads it, and only where the settings file is for tsconfig and mypy's `files`)
-(`ToolRun.excluded`, `ToolRun.included`, `ToolRun.reaches`). Excluding auxiliary code takes nothing off, as above; nor
+`exclude` and `extend-exclude`, mypy's `exclude` regular expressions, tsconfig's `exclude`, golangci-lint's path and
+folder exclusions, ESLint's `.eslintignore`, `ignorePatterns` and a flat config's global ignores) and those that name
+the only paths it checks (mypy's `files`, tsconfig's `include` and `files`), relative to the settings file (a name
+alone matches at any depth for ruff and in an ignore file, as they read it, and only where the settings file is for
+tsconfig and mypy's `files`) (`ToolRun.excluded`, `ToolRun.included`, `ToolRun.reaches`). What runs a command can
+select its files as well: a pre-commit hook's `exclude:` and `files:` (and the configuration's) travel with the
+commands it runs (`Command.excluded`, `Command.included`), and the files a hook is given replace those the tool's own
+settings name, as files on a command line do. Excluding auxiliary code takes nothing off, as above; nor
 does excluding what an outside generator wrote, which its first lines say (`SourceFile.generator`: protoc, gRPC, SWIG,
 bison, flex, re2c, moc, uic, Cython, Thrift, FlatBuffers, Cap'n Proto, gperf). Code a generator of the project's own
 wrote is product code: excluding it lowers the share.
