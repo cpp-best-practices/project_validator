@@ -31,6 +31,11 @@ EUNIT = {
 }
 SUITE = {"test/shop_SUITE.erl": "-module(shop_SUITE).\n-export([all/0]).\n\nall() -> [adds].\n"}
 MIX_DEPS = {"mix.exs": 'defmodule Shop.MixProject do\n  use Mix.Project\n  defp deps, do: [{:jason, "~> 1.4"}]\nend\n'}
+# The packages whose Mix tasks the tools are: a task of a package mix.exs doesn't list isn't there (upstream #476).
+TOOL_DEPS = {
+    "mix.exs": "defmodule Shop.MixProject do\n  use Mix.Project\n  defp deps, do: ["
+    '{:credo, "~> 1.7"}, {:sobelow, "~> 0.13"}, {:mix_audit, "~> 2.1"}, {:excoveralls, "~> 0.18"}]\nend\n'
+}
 REBAR_DEPS = {"rebar.config": '{deps, [{jsx, "3.1.0"}]}.\n'}
 ELIXIR_OTP_MATRIX = """\
     jobs:
@@ -164,7 +169,7 @@ class ElixirTests(unittest.TestCase):
         )
         for task in ("mix coveralls", "mix coveralls.json", "mix coveralls.github"):
             with self.subTest(task=task):
-                self.assertEqual(self._run(coverage, _ci(task)).status, Status.PASS)
+                self.assertEqual(self._run(coverage, {**TOOL_DEPS, **_ci(task)}).status, Status.PASS)
 
     def test_credo_strict_is_the_warning_set(self) -> None:
         result = self._run(compiler_warnings, _ci("mix credo --strict"))
@@ -185,8 +190,8 @@ class ElixirTests(unittest.TestCase):
         self.assertEqual(self._run(warnings_as_errors, _ci("mix compile")).status, Status.FAIL)
 
     def test_credo_is_static_analysis_with_or_without_its_configuration(self) -> None:
-        self.assertEqual(self._run(static_analysis, _ci("mix credo")), Result.passed("Credo runs"))
-        configured = {".credo.exs": "%{configs: []}\n", **_ci("mix do compile, credo --strict")}
+        self.assertEqual(self._run(static_analysis, {**TOOL_DEPS, **_ci("mix credo")}), Result.passed("Credo runs"))
+        configured = {".credo.exs": "%{configs: []}\n", **TOOL_DEPS, **_ci("mix do compile, credo --strict")}
         self.assertEqual(self._run(static_analysis, configured), Result.passed("Credo (.credo.exs) runs"))
         self.assertEqual(self._run(static_analysis, _ci("mix compile")).status, Status.FAIL)
 
@@ -201,7 +206,7 @@ class ElixirTests(unittest.TestCase):
         self.assertEqual(self._run(type_checking, _ci("mix test")).status, Status.FAIL)
 
     def test_sobelow_scans_phoenix_applications(self) -> None:
-        self.assertEqual(self._run(security_scanning, _ci("mix sobelow --exit")).status, Status.PASS)
+        self.assertEqual(self._run(security_scanning, {**TOOL_DEPS, **_ci("mix sobelow --exit")}).status, Status.PASS)
         self.assertEqual(self._run(security_scanning, github_steps("uses: sobelow/action@v1")).status, Status.PASS)
         self.assertEqual(
             self._run(security_scanning, github_steps("uses: github/codeql-action/analyze@v3")).status, Status.WARN
@@ -210,7 +215,7 @@ class ElixirTests(unittest.TestCase):
     def test_mix_audit_audits_the_hex_packages(self) -> None:
         for command in ("mix deps.audit", "mix hex.audit"):
             with self.subTest(command=command):
-                self.assertEqual(self._run(dependency_audit, _ci(command)).status, Status.PASS)
+                self.assertEqual(self._run(dependency_audit, {**TOOL_DEPS, **_ci(command)}).status, Status.PASS)
         self.assertEqual(self._run(dependency_audit, _ci("mix deps.get")).status, Status.WARN)
 
     def test_mix_dependencies_are_locked_by_mix_lock(self) -> None:

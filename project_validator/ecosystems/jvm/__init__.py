@@ -19,7 +19,7 @@ from project_validator.facts.axes import versions_axis
 from project_validator.facts.dependencies import PackageManager, lockfile_reader, manifest_reader
 from project_validator.facts.expansion import CommandExpander, Expansion, Invocation, joined
 from project_validator.facts.outputs import BuildOutput, directory_output, ignored_at_top_level
-from project_validator.facts.tools import Definition
+from project_validator.facts.tools import Claim, Definition, Run
 
 JAVA = "Java"
 
@@ -181,6 +181,13 @@ class Wiring:
     maven_plugin: str
     bound_goal: re.Pattern[str] | None
     gradle_plugin: str | None = None
+    # Whether Maven finds the plugin by its prefix without the POM declaring it: Apache's own (`maven-*-plugin`) are;
+    # this says so for another of its default groups' (codehaus mojo's).
+    found_by_prefix: bool = False
+
+    @property
+    def maven_s_own(self) -> bool:
+        return self.found_by_prefix or self.maven_plugin.startswith("maven-")
 
 
 def _wired(wiring: Wiring, kind: str, facts: Facts) -> list[Setting]:
@@ -209,6 +216,36 @@ def wired_run(wiring: Wiring, command: Command, facts: Facts) -> tuple[Setting, 
     if _verifies(kind, steps) and (read := _wired(wiring, kind, facts)):
         return tuple(read)
     return None
+
+
+def undeclared(wiring: Wiring, command: Command, facts: Facts) -> str:
+    """Why a Maven command's goal of the wiring's plugin, given by the plugin's prefix (`jacoco:report`), fails: no POM
+    declares the plugin, so Maven can't find it (upstream #476); "" when it runs, or may. A full name
+    (`org.jacoco:jacoco-maven-plugin:0.8.12:report`) needs no declaration, nor does a plugin Maven finds by itself
+    (see `Wiring.maven_s_own`); a parent POM from outside the repository may declare it."""
+    found = build_steps(command)
+    if found is None or found[0] != "maven" or wiring.maven_s_own:
+        return ""
+    goals = [step for step in found[1] if wiring.report.fullmatch(step) and step.count(":") == 1]
+    if not goals or facts.where(Setting, tool="Maven", key=f"plugin.{wiring.maven_plugin}"):
+        return ""
+    artifacts = {str(setting.value) for setting in facts.where(Setting, tool="Maven", key="artifact")}
+    if any(str(setting.value) not in artifacts for setting in facts.where(Setting, tool="Maven", key="parent")):
+        return ""
+    return f"no POM declares {wiring.maven_plugin}, so Maven finds no plugin for {goals[0]}"
+
+
+def plugin_run(wiring: Wiring, made: Callable[[tuple[Setting, ...]], Run]) -> Claim:
+    """The claim of a Maven or Gradle command that runs the wiring's tool (see `wired_run`): what `made` makes of the
+    settings it read; inert when it can't run (see `undeclared`)."""
+
+    def claims(command: Command, facts: Facts) -> Run | None:
+        read = wired_run(wiring, command, facts)
+        if read is None:
+            return None
+        return replace(made(read), inert=undeclared(wiring, command, facts))
+
+    return claims
 
 
 def plugin_definition(maven_plugin: str, gradle_plugin: str | None = None) -> Definition:

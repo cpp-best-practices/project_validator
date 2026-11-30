@@ -141,7 +141,8 @@ class LuaTests(unittest.TestCase):
 
     def test_emmylua_check_type_checks_annotations(self) -> None:
         """neovim checks its Lua with emmylua_check, configured in `.emmyrc.json` (upstream #282)."""
-        configured = {".emmyrc.json": '{"runtime": {"version": "LuaJIT"}}\n', **_ci("emmylua_check runtime/lua")}
+        # Given every layout's files: a folder that isn't there is checked by no run (upstream #476).
+        configured = {".emmyrc.json": '{"runtime": {"version": "LuaJIT"}}\n', **_ci("emmylua_check .")}
         self.assertEqual(self._run(type_checking, configured).message, "emmylua_check (.emmyrc.json) runs")
         self.assertEqual(self._run(type_checking, _ci("luacheck .")).status, Status.FAIL)
 

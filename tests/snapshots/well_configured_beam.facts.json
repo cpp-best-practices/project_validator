@@ -1769,7 +1769,13 @@
     },
     {
       "development": [],
-      "direct": null,
+      "direct": [
+        "credo",
+        "dialyxir",
+        "jason",
+        "mix_audit",
+        "sobelow"
+      ],
       "kind": "Declared",
       "manager": "Mix",
       "origin": "mix.exs"
@@ -2523,7 +2529,9 @@
         "Erlang"
       ],
       "origin": ".github/workflows/ci.yml:33:9 (jobs.erlang.steps[3].run)",
-      "paths": [],
+      "paths": [
+        "src/**/*.erl"
+      ],
       "provides": {
         "format": [
           "check"

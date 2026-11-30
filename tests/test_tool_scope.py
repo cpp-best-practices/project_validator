@@ -20,9 +20,12 @@ class ToolScopeTests(unittest.TestCase):
     def test_a_run_on_files_ci_wrote_covers_none_of_the_project(self) -> None:
         self.assertEqual(self._scopes("echo 'x = 1' > scratch.py && ruff format --check scratch.py"), {()})
 
+    def test_a_run_on_a_file_that_is_not_there_is_no_run(self) -> None:
+        """Neither the project's nor one the job writes (upstream #476)."""
+        self.assertEqual(self._scopes("ruff format --check scratch.py"), set())
+
     def test_a_run_on_the_projects_files_or_directories_covers_them(self) -> None:
         commands = (
-            "ruff format --check scratch.py",
             "touch scratch.py && ruff format --check src/app.py scratch.py",
             "ruff format --check src",
             "ruff format --check",

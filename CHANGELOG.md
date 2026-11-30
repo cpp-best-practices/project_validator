@@ -11,8 +11,14 @@ The first release.
   project's languages, formats, build systems and units, reads its CI (GitHub Actions, GitLab CI, Azure Pipelines,
   CircleCI, Cirrus CI and more) and what each job runs, and judges each language by its own ecosystem's tools. Each
   check reports PASS, WARN, FAIL, ERROR or SKIP; unknown answers are errors unless `--allow-unknown` is given. A
-  command that only prints a tool's version or help (`bats --version`, `mypy --help`) is no
-  run of it: it earns nothing, and the check says the tool runs in CI but checks nothing.
+  command that names a tool but checks no code with it is no run of it: it earns nothing, and the check says the tool
+  runs in CI but checks nothing, and why. That is a command that only prints the tool's version or help, or lists
+  what it would do (`bats --version`, `pytest --collect-only`: `policy/inert_commands.toml`); a formatter, analyser
+  or type checker given only paths that hold none of its languages' files (`shellcheck /dev/null`, `ruff check
+  nothing/`, `prettier --check LICENSE.md`); and a Maven goal of a plugin no POM declares (`mvn jacoco:report`), or a
+  Mix task of a package mix.exs doesn't list (`mix sobelow`). A tool a command only prints (`echo gitleaks`) is not
+  run, and a setting in a comment or in dead code (`;; (setq byte-compile-error-on-warn t)`, Julia's `if false`) is
+  not set.
 - **What it prints:** a console report, plain text, Markdown, HTML and JSON, a terminal UI (`--tui`), and the tooling
   score (`--score`, score version 11). "About the project" shows what is learned without being judged: the versions
   each language declares (`requires-python`, `rust-version`, the `go` directive, `engines`, the C and C++ standard,

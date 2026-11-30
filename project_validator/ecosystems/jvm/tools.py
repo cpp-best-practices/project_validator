@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterator
+from dataclasses import replace
 
 from project_validator.ecosystems.jvm import (
     GRADLE_PLUGIN,
@@ -16,6 +17,8 @@ from project_validator.ecosystems.jvm import (
     Wiring,
     build_steps,
     plugin_definition,
+    plugin_run,
+    undeclared,
     wired_run,
 )
 from project_validator.facts import Command, Fact, Facts, Origin, Setting, Unknown
@@ -91,6 +94,10 @@ def _read_maven_plugins(path: str, text: str) -> Iterator[Setting]:
         artifact = (plugin.findtext("artifactId") or "").strip()
         goals = tuple((goal.text or "").strip() for goal in plugin.iter("goal"))
         yield from settings("Maven", path, ((f"plugin.{artifact}", goals),))
+    # The POM's own artifact and its parent's, by which a parent from outside the repository is told (it may declare
+    # plugins: see `jvm.undeclared`).
+    ids = (("artifact", root.findtext("artifactId")), ("parent", root.findtext("parent/artifactId")))
+    yield from settings("Maven", path, ((key, value.strip()) for key, value in ids if value and value.strip()))
 
 
 MAVEN_PLUGINS = SettingsReader(name="Maven", files=(POM,), read=_read_maven_plugins)
@@ -114,11 +121,7 @@ GRADLE_SETTINGS = SettingsReader(name="Gradle", files=("*.gradle", "*.gradle.kts
 
 
 def _jvm_coverage(wiring: Wiring) -> Claim:
-    def measures(command: Command, facts: Facts) -> Run | None:
-        read = wired_run(wiring, command, facts)
-        return None if read is None else reported(Granularity.LINE, Granularity.BRANCH, read=read)
-
-    return measures
+    return plugin_run(wiring, lambda read: reported(Granularity.LINE, Granularity.BRANCH, read=read))
 
 
 # JaCoCo and Kover count branches; neither reports path coverage.
@@ -165,7 +168,8 @@ def _build_formatter(check: Wiring, apply: re.Pattern[str]) -> Claim:
     def formats(command: Command, facts: Facts) -> Run | None:
         read = wired_run(check, command, facts)
         if read is not None:
-            return formatted(command, facts, checks=True, read=read)
+            run = formatted(command, facts, checks=True, read=read)
+            return None if run is None else replace(run, inert=undeclared(check, command, facts))
         found = build_steps(command)
         applies = found is not None and any(map(apply.fullmatch, found[1]))
         return formatted(command, facts, checks=False) if applies else None
@@ -287,8 +291,7 @@ def _dependency_check(command: Command, facts: Facts) -> Run | None:
         maven_plugin="dependency-check-maven",
         bound_goal=re.compile("check|aggregate"),
     )  # the Gradle plugin adds no task to check, so applying it runs nothing
-    read = wired_run(wiring, command, facts)
-    return None if read is None else audited(read=read)
+    return plugin_run(wiring, lambda read: audited(read=read))(command, facts)
 
 
 AUDITORS = (

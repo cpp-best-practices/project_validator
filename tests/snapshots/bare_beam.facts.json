@@ -107,7 +107,9 @@
     },
     {
       "development": [],
-      "direct": null,
+      "direct": [
+        "jason"
+      ],
       "kind": "Declared",
       "manager": "Mix",
       "origin": "mix.exs"

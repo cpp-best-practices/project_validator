@@ -202,9 +202,10 @@ class RacketTests(unittest.TestCase):
     def test_raco_fmt_rewrites_and_the_diff_enforces(self) -> None:
         enforced = _ci("raco fmt -i $(git ls-files '*.rkt')", "git diff --exit-code")
         self.assertEqual(self._run(code_formatting, enforced), Result.passed("CI enforces the raco fmt style"))
-        self.assertEqual(self._run(code_formatting, _ci("raco fmt -i main.rkt")).status, Status.FAIL)
+        main = {"main.rkt": "#lang racket\n"}  # what it formats is there (upstream #476)
+        self.assertEqual(self._run(code_formatting, {**main, **_ci("raco fmt -i main.rkt")}).status, Status.FAIL)
         # Without -i, raco fmt only prints.
-        self.assertEqual(self._run(code_formatting, _ci("raco fmt main.rkt")).status, Status.FAIL)
+        self.assertEqual(self._run(code_formatting, {**main, **_ci("raco fmt main.rkt")}).status, Status.FAIL)
 
     def test_compiled_directories_must_be_ignored(self) -> None:
         for ignored in ("compiled/\n", "**/compiled/\n", "compiled\n"):

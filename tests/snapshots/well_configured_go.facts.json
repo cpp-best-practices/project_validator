@@ -3372,7 +3372,9 @@
         "Go"
       ],
       "origin": ".github/workflows/ci.yml:14:9 (jobs.test.steps[3].run)",
-      "paths": [],
+      "paths": [
+        "."
+      ],
       "provides": {
         "analysis": [
           "checks"
@@ -3397,7 +3399,9 @@
         "Go"
       ],
       "origin": ".github/workflows/ci.yml:15:9 (jobs.test.steps[4].run)",
-      "paths": [],
+      "paths": [
+        "."
+      ],
       "provides": {
         "analysis": [
           "checks"
@@ -3424,7 +3428,9 @@
         "Go"
       ],
       "origin": ".github/workflows/ci.yml:17:9 (jobs.test.steps[6].run)",
-      "paths": [],
+      "paths": [
+        "."
+      ],
       "provides": {
         "coverage": [
           "line reported",
@@ -3452,7 +3458,9 @@
         "Go"
       ],
       "origin": ".github/workflows/ci.yml:17:9 (jobs.test.steps[6].run)",
-      "paths": [],
+      "paths": [
+        "."
+      ],
       "provides": {
         "test": [
           "runs"
@@ -3477,7 +3485,9 @@
         "Go"
       ],
       "origin": ".github/workflows/ci.yml:18:9 (jobs.test.steps[7].run)",
-      "paths": [],
+      "paths": [
+        "."
+      ],
       "provides": {
         "audit": [
           "runs"
@@ -3504,7 +3514,9 @@
         "Go"
       ],
       "origin": ".github/workflows/ci.yml:19:9 (jobs.test.steps[8].run)",
-      "paths": [],
+      "paths": [
+        "."
+      ],
       "provides": {
         "security": [
           "scans"
@@ -3531,7 +3543,9 @@
         "Go"
       ],
       "origin": ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)",
-      "paths": [],
+      "paths": [
+        "."
+      ],
       "provides": {
         "analysis": [
           "checks"
@@ -3558,7 +3572,9 @@
         "Go"
       ],
       "origin": ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)",
-      "paths": [],
+      "paths": [
+        "."
+      ],
       "provides": {
         "function-length": [
           "measures"
@@ -3694,7 +3710,9 @@
         "Go"
       ],
       "origin": ".github/workflows/ci.yml:14:9 (jobs.test.steps[3].run)",
-      "paths": [],
+      "paths": [
+        "."
+      ],
       "provides": {
         "analysis": [
           "checks"
@@ -3719,7 +3737,9 @@
         "Go"
       ],
       "origin": ".github/workflows/ci.yml:15:9 (jobs.test.steps[4].run)",
-      "paths": [],
+      "paths": [
+        "."
+      ],
       "provides": {
         "analysis": [
           "checks"
@@ -3746,7 +3766,9 @@
         "Go"
       ],
       "origin": ".github/workflows/ci.yml:17:9 (jobs.test.steps[6].run)",
-      "paths": [],
+      "paths": [
+        "."
+      ],
       "provides": {
         "coverage": [
           "line reported",
@@ -3774,7 +3796,9 @@
         "Go"
       ],
       "origin": ".github/workflows/ci.yml:17:9 (jobs.test.steps[6].run)",
-      "paths": [],
+      "paths": [
+        "."
+      ],
       "provides": {
         "test": [
           "runs"
@@ -3799,7 +3823,9 @@
         "Go"
       ],
       "origin": ".github/workflows/ci.yml:18:9 (jobs.test.steps[7].run)",
-      "paths": [],
+      "paths": [
+        "."
+      ],
       "provides": {
         "audit": [
           "runs"
@@ -3826,7 +3852,9 @@
         "Go"
       ],
       "origin": ".github/workflows/ci.yml:19:9 (jobs.test.steps[8].run)",
-      "paths": [],
+      "paths": [
+        "."
+      ],
       "provides": {
         "security": [
           "scans"
@@ -3853,7 +3881,9 @@
         "Go"
       ],
       "origin": ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)",
-      "paths": [],
+      "paths": [
+        "."
+      ],
       "provides": {
         "analysis": [
           "checks"
@@ -3880,7 +3910,9 @@
         "Go"
       ],
       "origin": ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)",
-      "paths": [],
+      "paths": [
+        "."
+      ],
       "provides": {
         "function-length": [
           "measures"
@@ -4016,7 +4048,9 @@
         "Go"
       ],
       "origin": ".github/workflows/ci.yml:14:9 (jobs.test.steps[3].run)",
-      "paths": [],
+      "paths": [
+        "."
+      ],
       "provides": {
         "analysis": [
           "checks"
@@ -4041,7 +4075,9 @@
         "Go"
       ],
       "origin": ".github/workflows/ci.yml:15:9 (jobs.test.steps[4].run)",
-      "paths": [],
+      "paths": [
+        "."
+      ],
       "provides": {
         "analysis": [
           "checks"
@@ -4068,7 +4104,9 @@
         "Go"
       ],
       "origin": ".github/workflows/ci.yml:17:9 (jobs.test.steps[6].run)",
-      "paths": [],
+      "paths": [
+        "."
+      ],
       "provides": {
         "coverage": [
           "line reported",
@@ -4096,7 +4134,9 @@
         "Go"
       ],
       "origin": ".github/workflows/ci.yml:17:9 (jobs.test.steps[6].run)",
-      "paths": [],
+      "paths": [
+        "."
+      ],
       "provides": {
         "test": [
           "runs"
@@ -4121,7 +4161,9 @@
         "Go"
       ],
       "origin": ".github/workflows/ci.yml:18:9 (jobs.test.steps[7].run)",
-      "paths": [],
+      "paths": [
+        "."
+      ],
       "provides": {
         "audit": [
           "runs"
@@ -4148,7 +4190,9 @@
         "Go"
       ],
       "origin": ".github/workflows/ci.yml:19:9 (jobs.test.steps[8].run)",
-      "paths": [],
+      "paths": [
+        "."
+      ],
       "provides": {
         "security": [
           "scans"
@@ -4175,7 +4219,9 @@
         "Go"
       ],
       "origin": ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)",
-      "paths": [],
+      "paths": [
+        "."
+      ],
       "provides": {
         "analysis": [
           "checks"
@@ -4202,7 +4248,9 @@
         "Go"
       ],
       "origin": ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)",
-      "paths": [],
+      "paths": [
+        "."
+      ],
       "provides": {
         "function-length": [
           "measures"
@@ -4338,7 +4386,9 @@
         "Go"
       ],
       "origin": ".github/workflows/ci.yml:14:9 (jobs.test.steps[3].run)",
-      "paths": [],
+      "paths": [
+        "."
+      ],
       "provides": {
         "analysis": [
           "checks"
@@ -4363,7 +4413,9 @@
         "Go"
       ],
       "origin": ".github/workflows/ci.yml:15:9 (jobs.test.steps[4].run)",
-      "paths": [],
+      "paths": [
+        "."
+      ],
       "provides": {
         "analysis": [
           "checks"
@@ -4390,7 +4442,9 @@
         "Go"
       ],
       "origin": ".github/workflows/ci.yml:17:9 (jobs.test.steps[6].run)",
-      "paths": [],
+      "paths": [
+        "."
+      ],
       "provides": {
         "coverage": [
           "line reported",
@@ -4418,7 +4472,9 @@
         "Go"
       ],
       "origin": ".github/workflows/ci.yml:17:9 (jobs.test.steps[6].run)",
-      "paths": [],
+      "paths": [
+        "."
+      ],
       "provides": {
         "test": [
           "runs"
@@ -4443,7 +4499,9 @@
         "Go"
       ],
       "origin": ".github/workflows/ci.yml:18:9 (jobs.test.steps[7].run)",
-      "paths": [],
+      "paths": [
+        "."
+      ],
       "provides": {
         "audit": [
           "runs"
@@ -4470,7 +4528,9 @@
         "Go"
       ],
       "origin": ".github/workflows/ci.yml:19:9 (jobs.test.steps[8].run)",
-      "paths": [],
+      "paths": [
+        "."
+      ],
       "provides": {
         "security": [
           "scans"
@@ -4497,7 +4557,9 @@
         "Go"
       ],
       "origin": ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)",
-      "paths": [],
+      "paths": [
+        "."
+      ],
       "provides": {
         "analysis": [
           "checks"
@@ -4524,7 +4586,9 @@
         "Go"
       ],
       "origin": ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)",
-      "paths": [],
+      "paths": [
+        "."
+      ],
       "provides": {
         "function-length": [
           "measures"
@@ -4660,7 +4724,9 @@
         "Go"
       ],
       "origin": ".github/workflows/ci.yml:14:9 (jobs.test.steps[3].run)",
-      "paths": [],
+      "paths": [
+        "."
+      ],
       "provides": {
         "analysis": [
           "checks"
@@ -4685,7 +4751,9 @@
         "Go"
       ],
       "origin": ".github/workflows/ci.yml:15:9 (jobs.test.steps[4].run)",
-      "paths": [],
+      "paths": [
+        "."
+      ],
       "provides": {
         "analysis": [
           "checks"
@@ -4712,7 +4780,9 @@
         "Go"
       ],
       "origin": ".github/workflows/ci.yml:17:9 (jobs.test.steps[6].run)",
-      "paths": [],
+      "paths": [
+        "."
+      ],
       "provides": {
         "coverage": [
           "line reported",
@@ -4740,7 +4810,9 @@
         "Go"
       ],
       "origin": ".github/workflows/ci.yml:17:9 (jobs.test.steps[6].run)",
-      "paths": [],
+      "paths": [
+        "."
+      ],
       "provides": {
         "test": [
           "runs"
@@ -4765,7 +4837,9 @@
         "Go"
       ],
       "origin": ".github/workflows/ci.yml:18:9 (jobs.test.steps[7].run)",
-      "paths": [],
+      "paths": [
+        "."
+      ],
       "provides": {
         "audit": [
           "runs"
@@ -4792,7 +4866,9 @@
         "Go"
       ],
       "origin": ".github/workflows/ci.yml:19:9 (jobs.test.steps[8].run)",
-      "paths": [],
+      "paths": [
+        "."
+      ],
       "provides": {
         "security": [
           "scans"
@@ -4819,7 +4895,9 @@
         "Go"
       ],
       "origin": ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)",
-      "paths": [],
+      "paths": [
+        "."
+      ],
       "provides": {
         "analysis": [
           "checks"
@@ -4846,7 +4924,9 @@
         "Go"
       ],
       "origin": ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)",
-      "paths": [],
+      "paths": [
+        "."
+      ],
       "provides": {
         "function-length": [
           "measures"
@@ -4982,7 +5062,9 @@
         "Go"
       ],
       "origin": ".github/workflows/ci.yml:14:9 (jobs.test.steps[3].run)",
-      "paths": [],
+      "paths": [
+        "."
+      ],
       "provides": {
         "analysis": [
           "checks"
@@ -5007,7 +5089,9 @@
         "Go"
       ],
       "origin": ".github/workflows/ci.yml:15:9 (jobs.test.steps[4].run)",
-      "paths": [],
+      "paths": [
+        "."
+      ],
       "provides": {
         "analysis": [
           "checks"
@@ -5034,7 +5118,9 @@
         "Go"
       ],
       "origin": ".github/workflows/ci.yml:17:9 (jobs.test.steps[6].run)",
-      "paths": [],
+      "paths": [
+        "."
+      ],
       "provides": {
         "coverage": [
           "line reported",
@@ -5062,7 +5148,9 @@
         "Go"
       ],
       "origin": ".github/workflows/ci.yml:17:9 (jobs.test.steps[6].run)",
-      "paths": [],
+      "paths": [
+        "."
+      ],
       "provides": {
         "test": [
           "runs"
@@ -5087,7 +5175,9 @@
         "Go"
       ],
       "origin": ".github/workflows/ci.yml:18:9 (jobs.test.steps[7].run)",
-      "paths": [],
+      "paths": [
+        "."
+      ],
       "provides": {
         "audit": [
           "runs"
@@ -5114,7 +5204,9 @@
         "Go"
       ],
       "origin": ".github/workflows/ci.yml:19:9 (jobs.test.steps[8].run)",
-      "paths": [],
+      "paths": [
+        "."
+      ],
       "provides": {
         "security": [
           "scans"
@@ -5141,7 +5233,9 @@
         "Go"
       ],
       "origin": ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)",
-      "paths": [],
+      "paths": [
+        "."
+      ],
       "provides": {
         "analysis": [
           "checks"
@@ -5168,7 +5262,9 @@
         "Go"
       ],
       "origin": ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)",
-      "paths": [],
+      "paths": [
+        "."
+      ],
       "provides": {
         "function-length": [
           "measures"

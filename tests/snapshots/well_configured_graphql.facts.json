@@ -731,6 +731,7 @@
       ],
       "origin": ".github/workflows/ci.yml:7:9 (jobs.validate.steps[1].run)",
       "paths": [
+        "operations/**/*.graphql",
         "schema/schema.graphql"
       ],
       "provides": {

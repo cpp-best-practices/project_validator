@@ -1279,7 +1279,9 @@
         "PowerShell"
       ],
       "origin": ".github/workflows/ci.yml:27:9 (jobs.powershell.steps[1].run)",
-      "paths": [],
+      "paths": [
+        "."
+      ],
       "provides": {
         "analysis": [
           "checks"
@@ -1336,7 +1338,9 @@
         "PowerShell"
       ],
       "origin": ".github/workflows/ci.yml:27:9 (jobs.powershell.steps[1].run)",
-      "paths": [],
+      "paths": [
+        "."
+      ],
       "provides": {
         "analysis": [
           "checks"

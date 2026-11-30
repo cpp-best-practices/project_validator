@@ -147,10 +147,51 @@ CODE_COVERAGE = coverage_tool(
     measures=_coverage,
 )
 
+# A string (whose words are no code), or a comment (`#=` to `=#`, or `#` to the end of the line).
+_JULIA_TOKENS = re.compile(r'(?P<string>"""(?:\\.|.)*?"""|"(?:\\.|[^"\\])*")|(?P<comment>#=.*?=#|#[^\n]*)', re.DOTALL)
+# The words that open a block `end` closes, `end`, the brackets (inside which `end` is an index and `for` a
+# comprehension), and the block that never runs.
+_BLOCKS = re.compile(
+    r"\b(?P<dead>if\s+false)\b|\b(?:abstract|primitive)\s+type\b|\b(?P<open>if|for|while|function|begin|let|do|try"
+    r"|module|baremodule|struct|quote|macro)\b|\b(?P<end>end)\b|(?P<bracket>[\[\](){}])"
+)
+
+
+def _dead_blocks(masked: str) -> list[tuple[int, int]]:
+    """Where the blocks under `if false` are in code whose strings are masked: from the `if` to its `end`."""
+    dead: list[tuple[int, int]] = []
+    depth, brackets, start = 0, 0, None
+    for match in _BLOCKS.finditer(masked):
+        if match["bracket"]:
+            brackets += 1 if match["bracket"] in "[({" else -1
+        elif brackets > 0:
+            continue  # `end` indexes, `for` makes a comprehension
+        elif match["end"]:
+            depth -= 1
+            if start is not None and depth == start[1]:
+                dead.append((start[0], match.end()))
+                start = None
+        else:
+            if match["dead"] and start is None:
+                start = (match.start(), depth)
+            depth += 1
+    return dead
+
+
+def _julia_code(_path: str, text: str) -> str:
+    """Julia code as it runs: without its comments, nor the blocks under `if false` (upstream #476), so that a check
+    a comment or dead code names is not taken for one the tests call."""
+    code = _JULIA_TOKENS.sub(lambda match: "" if match.lastgroup == "comment" else match[0], text)
+    masked = _JULIA_TOKENS.sub(lambda match: "_" * len(match[0]), code)
+    for begin, end in reversed(_dead_blocks(masked)):
+        code = code[:begin] + code[end:]
+    return code
+
+
 # Aqua.jl's checks of the package (ambiguities, stale dependencies, piracy) stand in for compiler warnings; JET.jl
 # checks the types. Both run inside the tests.
 AQUA = pattern("Aqua.test_all", r"\bAqua\.test_(?:all|\w+)\s*\(")
-JULIA_TEST_SETTINGS = requirement_reader("Julia tests", TEST_FILES, (required(AQUA),))
+JULIA_TEST_SETTINGS = requirement_reader("Julia tests", TEST_FILES, (required(AQUA),), code=_julia_code)
 
 WARNINGS = Practice(
     name=PracticeName.WARNINGS,
@@ -180,7 +221,7 @@ _JET = re.compile(r"\bJET\.(?:test_package|report_package|test_call|report_call)
 
 
 def _read_jet(path: str, text: str) -> Iterator[Setting]:
-    return matched_settings("JET", path, text, {"test_package": (_JET, True)})
+    return matched_settings("JET", path, _julia_code(path, text), {"test_package": (_JET, True)})
 
 
 JET_SETTINGS = SettingsReader(name="JET", files=TEST_FILES, read=_read_jet)

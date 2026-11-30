@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 from project_validator.components import known
 from project_validator.facts import ActionStep, Command, Fact, Facts, Origin, Setting, resolved
 from project_validator.facts.settings import SettingsReader
-from project_validator.facts.tools import ToolRun
+from project_validator.facts.tools import ToolRun, runs_nothing
 from project_validator.text import Pattern
 
 
@@ -206,11 +206,11 @@ class Texts:
 
 
 def ci_texts(facts: Facts) -> Texts:
-    """The texts requirements are matched in: every command (see `command_text`) and reusable step; made once for
-    the facts."""
+    """The texts requirements are matched in: every command (see `command_text`) but those that run nothing with
+    their words (`echo jscpd`: see `runs_nothing`), and every reusable step; made once for the facts."""
+    commands = (command for command in facts.of(Command) if not runs_nothing(command))
     return facts.shared(
-        "ci texts",
-        lambda: Texts((*((command, command_text(command)) for command in facts.of(Command)), *_steps(facts))),
+        "ci texts", lambda: Texts((*((command, command_text(command)) for command in commands), *_steps(facts)))
     )
 
 

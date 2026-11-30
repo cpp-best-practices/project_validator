@@ -7,8 +7,9 @@ import json
 import unittest
 from collections.abc import Mapping
 
+from project_validator.checks.copy_paste_detection import copy_paste_detection
 from project_validator.checks.static_analysis import static_analysis
-from project_validator.core import Status
+from project_validator.core import Check, Result, Status
 from project_validator.facts.tools import InertRun, ToolRun
 from tests.support import GITHUB_WORKFLOW, make_context, temp_project
 
@@ -30,6 +31,18 @@ class InertRunTests(unittest.TestCase):
         self.assertIn(("ruff check", "it only prints its version"), inert)
         self.assertIn(("mypy", "it only prints its help"), inert)
 
+    def test_an_option_that_only_lists_is_inert_for_the_program_it_lists_for(self) -> None:
+        with temp_project({**PYTHON, **_workflow("pytest --cov --cov-branch --collect-only")}) as root:
+            facts = make_context(root).facts
+        self.assertEqual(facts.of(ToolRun), ())
+        self.assertIn(("pytest", "it only lists the tests"), {(run.tool, run.reason) for run in facts.of(InertRun)})
+
+    def test_an_option_that_lists_for_one_program_is_read_as_the_others_read_it(self) -> None:
+        """`lcov --list` reads a coverage report, and can fail CI on it."""
+        files = {**PYTHON, **_workflow("lcov --list cov.info --fail-under-branches 80")}
+        with temp_project(files) as root:
+            self.assertEqual(make_context(root).facts.of(InertRun), ())
+
     def test_an_info_flag_after_the_separator_is_the_program_s_own_argument(self) -> None:
         with temp_project({**PYTHON, **_workflow("ruff check . -- --version")}) as root:
             self.assertEqual([run.tool for run in make_context(root).facts.of(ToolRun)], ["ruff check"])
@@ -39,6 +52,166 @@ class InertRunTests(unittest.TestCase):
             result = static_analysis.run(make_context(root))
         self.assertEqual(result.status, Status.FAIL, result)
         self.assertIn("ruff check runs in CI but checks nothing (it only prints its version)", result.details, result)
+
+
+class PathsThatHoldNothingTests(unittest.TestCase):
+    """A formatter, analyser or type checker given only paths that hold none of its languages' files (a folder that
+    isn't there, `/dev/null`, a licence) checks nothing (upstream #476)."""
+
+    def _runs(self, *lines: str) -> tuple[tuple[str, ...], tuple[tuple[str, str], ...]]:
+        files = {**PYTHON, "scripts/run.sh": "echo hi\n", "LICENSE.md": "MIT\n", **_workflow(*lines)}
+        with temp_project(files) as root:
+            facts = make_context(root).facts
+        return tuple(run.tool for run in facts.of(ToolRun)), tuple((run.tool, run.reason) for run in facts.of(InertRun))
+
+    def test_paths_that_are_not_there_or_hold_no_file_of_its_languages_are_no_run(self) -> None:
+        for line, tool, named in (
+            ("ruff check nothing/", "ruff check", "nothing/"),
+            ("shellcheck /dev/null", "shellcheck", "/dev/null"),
+            ("ruff format --check missing.py", "ruff format", "missing.py"),
+            ("ruff check LICENSE.md", "ruff check", "LICENSE.md"),
+        ):
+            with self.subTest(line=line):
+                runs, inert = self._runs(line)
+                self.assertEqual(runs, ())
+                self.assertEqual(
+                    inert, ((tool, f"no file of the project's code is among the paths it names: {named}"),)
+                )
+
+    def test_a_path_that_holds_its_files_beside_one_that_doesnt_is_a_run(self) -> None:
+        self.assertEqual(self._runs("ruff check src nothing/")[0], ("ruff check",))
+
+    def test_a_globstar_and_a_go_package_pattern_name_what_they_match(self) -> None:
+        """`**/` matches no folder too (`src/**/*.py` matches `src/app.py`); Go's `./...` is the folder and below."""
+        self.assertEqual(self._runs("ruff check 'src/**/*.py'")[0], ("ruff check",))
+        files = {
+            "go.mod": "module shop\n",
+            "main.go": "package main\n",
+            **_workflow("go vet ./...", "go vet ./cmd/..."),
+        }
+        files["cmd/shop/main.go"] = "package main\n"
+        with temp_project(files) as root:
+            self.assertEqual([run.tool for run in make_context(root).facts.of(ToolRun)], ["go vet", "go vet"])
+
+    def test_paths_of_a_language_no_source_file_records_are_not_judged(self) -> None:
+        """Markdown docs are found by the docs site's probe, not as source files: what holds them is not known."""
+        files = {
+            "mkdocs.yml": "site_name: Shop\n",
+            "docs/index.md": "# Shop\n",
+            **_workflow("markdownlint 'docs/**/*.md'"),
+        }
+        with temp_project(files) as root:
+            self.assertEqual(make_context(root).facts.of(InertRun), ())
+
+    def test_an_option_s_value_and_a_bare_word_are_not_taken_for_paths(self) -> None:
+        self.assertEqual(self._runs("ruff check --output-file reports/out.txt")[0], ("ruff check",))
+        self.assertEqual(self._runs("ruff check app")[0], ("ruff check",))
+
+    def test_a_test_run_s_paths_are_not_judged(self) -> None:
+        """A test or coverage run is given folders CI makes (`kcov out/`), so what it names is not judged here."""
+        self.assertEqual(self._runs("pytest build/tests")[0], ("pytest",))
+
+
+class WordsThatRunNothingTests(unittest.TestCase):
+    """A command that only prints (`echo gitleaks actionlint jscpd`) names tools without running them: the checks that
+    look for a tool's name in what CI runs don't find it there (upstream #476)."""
+
+    def _check(self, check: Check, line: str) -> Result:
+        with temp_project({**PYTHON, **_workflow(line)}) as root:
+            return check.run(make_context(root))
+
+    def test_a_tool_named_in_what_a_command_prints_is_not_run(self) -> None:
+        for line in ("echo gitleaks actionlint jscpd", "printf 'npx jscpd .'", ": jscpd", "true jscpd"):
+            with self.subTest(line=line):
+                self.assertEqual(self._check(copy_paste_detection, line).status, Status.WARN)
+
+    def test_a_tool_claimed_by_the_text_of_a_command_that_prints_is_not_run(self) -> None:
+        """Emacs Lisp's lints are claimed by what a command says (`eask lint package`), so an echo said it too."""
+        files = {"foo.el": ";;; foo.el --- x\n(provide 'foo)\n", "Eask": '(package "foo" "0.1" "x")\n'}
+        with temp_project({**files, **_workflow('echo "eask lint package; eask lint checkdoc"')}) as root:
+            self.assertEqual(make_context(root).facts.of(ToolRun), ())
+
+    def test_a_tool_a_command_runs_is_found(self) -> None:
+        self.assertEqual(self._check(copy_paste_detection, "npx jscpd .").status, Status.PASS)
+
+
+_POM = "<project><modelVersion>4.0.0</modelVersion><artifactId>shop</artifactId>{parent}{build}</project>\n"
+_JAVA = {"src/main/java/shop/Shop.java": "package shop; class Shop {}\n"}
+
+
+def _pom(*plugins: str, parent: str = "") -> dict[str, str]:
+    declared = "".join(f"<plugin><artifactId>{plugin}</artifactId></plugin>" for plugin in plugins)
+    build = f"<build><plugins>{declared}</plugins></build>" if plugins else ""
+    return {"pom.xml": _POM.format(parent=parent, build=build), **_JAVA}
+
+
+class UndeclaredPluginTests(unittest.TestCase):
+    """Maven finds a goal given by its plugin's prefix (`jacoco:report`) only when the POM declares the plugin, or it
+    is one of Maven's own; a goal of a plugin declared nowhere fails (upstream #476: gson's review)."""
+
+    _GOALS = "mvn -B verify jacoco:report pitest:mutationCoverage dependency-check:check spotbugs:check"
+
+    def _facts(self, files: dict[str, str], line: str = _GOALS) -> tuple[set[str], set[tuple[str, str]]]:
+        with temp_project({**files, **_workflow(line)}) as root:
+            facts = make_context(root).facts
+        return {run.tool for run in facts.of(ToolRun)}, {(run.tool, run.reason) for run in facts.of(InertRun)}
+
+    def test_a_goal_of_a_plugin_no_pom_declares_is_no_run(self) -> None:
+        runs, inert = self._facts(_pom())
+        self.assertEqual(runs & {"JaCoCo", "PIT", "OWASP dependency-check", "SpotBugs"}, set())
+        why = "no POM declares jacoco-maven-plugin, so Maven finds no plugin for jacoco:report"
+        self.assertIn(("JaCoCo", why), inert)
+
+    def test_a_declared_plugin_a_full_name_or_one_of_maven_s_own_is_run(self) -> None:
+        declared = _pom("jacoco-maven-plugin", "pitest-maven", "dependency-check-maven", "spotbugs-maven-plugin")
+        self.assertLessEqual({"JaCoCo", "PIT", "OWASP dependency-check", "SpotBugs"}, self._facts(declared)[0])
+        full = "mvn verify org.jacoco:jacoco-maven-plugin:0.8.12:report"
+        self.assertIn("JaCoCo", self._facts(_pom(), full)[0])
+        self.assertIn("PMD", self._facts(_pom(), "mvn verify pmd:check")[0])
+
+    def test_a_parent_from_outside_the_repository_may_declare_it(self) -> None:
+        parent = "<parent><groupId>org.example</groupId><artifactId>corp-parent</artifactId></parent>"
+        self.assertIn("JaCoCo", self._facts(_pom(parent=parent))[0])
+
+
+_MIX = (
+    "defmodule Shop.MixProject do\n  use Mix.Project\n  def project, do: [app: :shop, deps: deps()]\n"
+    "  defp deps do\n    [{deps}]\n  end\nend\n"
+)
+_ELIXIR = {"lib/shop.ex": "defmodule Shop do\nend\n"}
+
+
+class UndeclaredMixPackageTests(unittest.TestCase):
+    """A Mix task of a package mix.exs doesn't depend on, and CI doesn't install as an archive, isn't there: `mix
+    sobelow` fails with no task to run (upstream #476: crawler's review)."""
+
+    _TASKS = "mix sobelow --exit && mix deps.audit && mix credo --strict && mix coveralls"
+    _TOOLS = frozenset({"Sobelow", "mix_audit", "Credo", "excoveralls"})
+
+    def _runs(self, deps: str, *lines: str, files: Mapping[str, str] | None = None) -> set[str]:
+        project = {"mix.exs": _MIX.replace("{deps}", deps), **_ELIXIR, **(files or _workflow(*lines))}
+        with temp_project(project) as root:
+            return {run.tool for run in make_context(root).facts.of(ToolRun)}
+
+    def test_a_task_of_a_package_mix_exs_doesn_t_list_is_no_run(self) -> None:
+        self.assertEqual(self._runs("", self._TASKS) & self._TOOLS, set())
+
+    def test_a_listed_package_or_an_installed_archive_runs(self) -> None:
+        deps = (
+            '{:credo, "~> 1.7", only: [:dev, :test], runtime: false}, {:sobelow, "~> 0.13"}, '
+            '{:mix_audit, "~> 2.1"}, {:excoveralls, "~> 0.18"}'
+        )
+        self.assertEqual(self._runs(deps, self._TASKS) & self._TOOLS, self._TOOLS)
+        self.assertIn("Sobelow", self._runs("", "mix archive.install hex sobelow --force", "mix sobelow --exit"))
+
+    def test_hex_audit_and_the_sobelow_action_need_nothing_listed(self) -> None:
+        self.assertIn("mix_audit", self._runs("", "mix hex.audit"))
+        action = {
+            GITHUB_WORKFLOW: json.dumps(
+                {"jobs": {"s": {"runs-on": "ubuntu-latest", "steps": [{"uses": "sobelow/action@v1"}]}}}
+            )
+        }
+        self.assertIn("Sobelow", self._runs("", files=action))
 
 
 if __name__ == "__main__":

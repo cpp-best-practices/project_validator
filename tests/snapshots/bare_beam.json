@@ -27,11 +27,15 @@
         "declared": [
           "mix.exs"
         ],
+        "development": [],
+        "direct": [
+          "jason"
+        ],
         "locked": []
       },
       "group": "Dependencies",
       "subject": "Mix",
-      "text": "declared in mix.exs; no lockfile"
+      "text": "1 direct dependency, declared in mix.exs; no lockfile"
     }
   ],
   "answers": {

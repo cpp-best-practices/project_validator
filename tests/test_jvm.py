@@ -123,7 +123,11 @@ class BuildLifecycleTests(unittest.TestCase):
         cases = {
             "maven": (_maven, {**maven, **_ci(MAVEN_VERIFY)}, Status.PASS),
             "gradle": (_gradle_java, {**gradle, **_ci("./gradlew build")}, Status.PASS),
-            "directly": (_maven, _ci("mvn spring-javaformat:validate"), Status.PASS),
+            "directly": (
+                _maven,
+                {**_pom(_plugin("spring-javaformat-maven-plugin")), **_ci("mvn spring-javaformat:validate")},
+                Status.PASS,
+            ),
             "gradle test": (_gradle_java, {**gradle, **_ci("./gradlew test")}, Status.WARN),
             "apply": (_maven, {**maven, **_ci("mvn spring-javaformat:apply")}, Status.FAIL),
         }
@@ -143,9 +147,13 @@ class BuildLifecycleTests(unittest.TestCase):
         )
 
     def test_formatters_run_directly(self) -> None:
-        for command in ("mvn spotless:check", "./gradlew spotlessCheck"):
+        # A goal by its plugin's prefix runs where the POM declares the plugin (upstream #476).
+        for command, files in (
+            ("mvn spotless:check", _pom(_plugin("spotless-maven-plugin"))),
+            ("./gradlew spotlessCheck", {}),
+        ):
             with self.subTest(command=command):
-                self.assertEqual(self._run(CODE_FORMATTING, _ci(command)).status, Status.PASS)
+                self.assertEqual(self._run(CODE_FORMATTING, {**files, **_ci(command)}).status, Status.PASS)
         # Each formatter formats its own language: ktlint and ktfmt Kotlin, google-java-format Java.
         for command in ("ktlint", "ktfmt --set-exit-if-changed src", "./gradlew ktlintCheck"):
             with self.subTest(command=command):
@@ -236,7 +244,8 @@ class SecurityTests(unittest.TestCase):
         self.assertEqual(_maven(self, STATIC_ANALYSIS, bound), Result.passed("PMD (pom.xml) runs"))
 
     def test_any_analyzer_of_the_language_counts_as_static_analysis(self) -> None:
-        self.assertEqual(run_as(self, STATIC_ANALYSIS, _ci("mvn spotbugs:check"), JVM).status, Status.PASS)
+        spotbugs = {**_pom(_plugin("spotbugs-maven-plugin")), **_ci("mvn spotbugs:check")}
+        self.assertEqual(run_as(self, STATIC_ANALYSIS, spotbugs, JVM).status, Status.PASS)
         # Error Prone, PMD and Checkstyle analyse Java; detekt analyses Kotlin.
         error_prone = {**_gradle('plugins { id("net.ltgt.errorprone") }\n'), **_ci(GRADLE_CHECK)}
         self.assertEqual(_maven(self, STATIC_ANALYSIS, error_prone).status, Status.PASS)

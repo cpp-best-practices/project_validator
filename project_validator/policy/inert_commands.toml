@@ -1,0 +1,28 @@
+# The options that make a command name a tool but check no code with it (upstream #476): the tool prints something
+# about itself, or lists what it would do, and stops. Such a command is no run of the tool: it earns nothing, and a
+# check the tool could meet says it runs in CI but checks nothing, and why.
+#
+# An option counts anywhere before `--` (after which the words are the program's own arguments). Each says, as the
+# check prints it, why the command checks nothing.
+
+# Programs that only print their words, or do nothing with them (`echo gitleaks actionlint`): a tool named in such a
+# command is not run, so the checks that look for a tool's name in what CI runs don't look there.
+programs_that_run_nothing = ["echo", "printf", ":", "true", "false"]
+
+# Options that stop any tool. Short options mean other things to other tools (ctest's `-V` is verbose, `sort -h`
+# sorts sizes), so they are not here.
+[options]
+"--version" = "it only prints its version"
+"-version" = "it only prints its version"
+"--help" = "it only prints its help"
+"-help" = "it only prints its help"
+
+# Options that stop one program alone, by the program and its subcommands as run: another reads them otherwise
+# (`lcov --list` reads a coverage report, and can fail CI on it).
+[[programs]]
+program = ["cargo", "mutants"]
+options = { "--list" = "it only lists the mutants", "--list-files" = "it only lists the files it would mutate" }
+
+[[programs]]
+program = ["pytest"]
+options = { "--collect-only" = "it only lists the tests", "--co" = "it only lists the tests" }
