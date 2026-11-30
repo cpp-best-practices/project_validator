@@ -14,3 +14,16 @@ actions = ["actions/checkout"]
 commands = [":", "echo", "true"]
 # `cmake -E` modes.
 cmake_modes = ["echo", "echo_append", "true"]
+
+# security-policy: GitHub's default SECURITY.md template (Insights > Community standards > Security policy). A policy
+# that still holds its instructions on reporting, or its sample versions table, leaves a section as GitHub wrote it: it
+# is the template, not a policy, whatever contact it adds. The template's sentence on supported versions is left out:
+# kept above a project's own table (pdm), it introduces a section that is filled in.
+[security_policy]
+# Its sentences, matched however a file wraps them and in any case; the first a file holds is quoted.
+instructions = [
+  "Use this section to tell people how to report a vulnerability",
+  "Tell them where to go, how often they can expect to get an update on a reported vulnerability",
+]
+# Its table's versions, each a table cell; a table holding all of them is the sample.
+sample_versions = ["5.1.x", "5.0.x", "4.0.x", "< 4.0"]

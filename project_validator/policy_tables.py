@@ -11,7 +11,7 @@ changed apart from the code, which only loads and applies them.
 - `inert_commands.toml`: the options that make a command name a tool but check no code with it (see
   `facts.tools.InertRun`).
 - `placeholders.toml`: what a placeholder holds, so that it earns no credit for being there (see `checks.ci_present`,
-  `build_systems.cmake.commands`).
+  `checks.security_policy`, `build_systems.cmake.commands`).
 - `online.toml`: the windows the host's activity is counted in, and the outside services asked, for the "About the
   project" section (see `host_details`, `services`).
 

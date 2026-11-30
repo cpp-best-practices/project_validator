@@ -25,7 +25,8 @@ The first release.
   test, and is skipped. A placeholder earns nothing either
   ([#480](https://github.com/cpp-best-practices/project_validator/issues/480)): a Dependabot file with no `updates`, a
   license file that only names its license, a pin to a made-up SHA (`0000…`), a `.gitignore` of only comments, CI that
-  only echoes and checks out, and a CTest test that runs `true` count as none, and say why.
+  only echoes and checks out, a CTest test that runs `true`, and GitHub's SECURITY.md template (its instructions on
+  reporting, or its sample versions, left in) count as none, and say why.
 - **What it prints:** a console report, plain text, Markdown, HTML and JSON, a terminal UI (`--tui`), and the tooling
   score (`--score`, score version 11). "About the project" shows what is learned without being judged: the versions
   each language declares (`requires-python`, `rust-version`, the `go` directive, `engines`, the C and C++ standard,
