@@ -12,7 +12,7 @@ The first release.
   CircleCI, Cirrus CI and more) and what each job runs, and judges each language by its own ecosystem's tools. Each
   check reports PASS, WARN, FAIL, ERROR or SKIP; unknown answers are errors unless `--allow-unknown` is given.
 - **What it prints:** a console report, plain text, Markdown, HTML and JSON, a terminal UI (`--tui`), and the tooling
-  score (`--score`, score version 9). "About the project" shows what is learned without being judged: the versions
+  score (`--score`, score version 10). "About the project" shows what is learned without being judged: the versions
   each language declares (`requires-python`, `rust-version`, the `go` directive, `engines`, the C and C++ standard,
   and the pins of `.python-version`, `rust-toolchain.toml` and `.nvmrc`) beside the versions CI tests; each
   language's lines by role and how much is generated; each package manager's direct dependencies, manifests and
@@ -57,6 +57,9 @@ The first release.
   weight rescales a group. A language with none of its unit's product lines (test data, vendored code) weighs the 10%
   floor, not a full slot: pandas' XML test fixtures outweighed all its Python. An auxiliary slot never weighs more
   than its language's slot would as the product.
+  Score version 10 fills an unknown gate with what the facts that were read earn: an action or workflow the
+  validator can't read no longer zeroes the gates its readable runs half meet, so deleting it never raises the score
+  ([#478](https://github.com/cpp-best-practices/project_validator/issues/478)).
 - **The JSON formats,** each at version 1: `results`, `map`, `facts`, `answers`, `checks` and `support-matrix`.
 - **The command** is `project_validator`; `project-validator`, its old name, still runs for this release and says it
   is deprecated.

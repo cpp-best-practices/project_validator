@@ -8,6 +8,7 @@ import contextlib
 import io
 import json
 import unittest
+from typing import Any
 
 from project_validator.cli import EXIT_FAILURE, EXIT_SUCCESS, EXIT_USAGE, main
 from project_validator.core import Check, Placed, Result, Status
@@ -357,8 +358,8 @@ class SummaryTests(unittest.TestCase):
         self.assertEqual(data["version"], SCORE_VERSION)
         # 2: by size (#331); 3: findings only take away; 4: strength; 5: no style; 6: ruff and flake8 one family;
         # 7: comments by rule; 8: no levels, priority weights (#492); 9: the gates that find defects weigh most, and
-        # a language with no product lines the floor
-        self.assertEqual(SCORE_VERSION, "9")
+        # a language with no product lines the floor; 10: an unknown gate fills what was read (#478)
+        self.assertEqual(SCORE_VERSION, "10")
         self.assertEqual(data["percent"], 100)
         self.assertFalse({"level", "level_name"} & set(data))
         self.assertEqual((data["filled"], data["slots"], data["extra"], data["held"]), (12, 12, 0, 0))
@@ -598,3 +599,50 @@ class SizeTests(unittest.TestCase):
         weights = {cell["ecosystem"]: cell["weight"] / priority_of(cell["check"]) for cell in cells}
         self.assertEqual(weights["Shell"], FLOOR)  # 1 of 100 lines
         self.assertGreater(weights["C++"], 0.9)
+
+
+_LINT = """on: [push, pull_request]
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: ruff check .
+        continue-on-error: true
+"""
+_LABELLER = """on:
+  pull_request_target:
+    types: [labeled]
+jobs:
+  label:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: someone/labeller@v1
+"""
+
+
+class UnknownFloorTests(unittest.TestCase):
+    """An unknown gate fills what the known facts alone earn (upstream #478): what was not read can hide a run, so the
+    gate is not known, but it is at least what was read. Deleting the unreadable workflow never raises the score."""
+
+    def _scored(self, files: dict[str, str]) -> dict[str, Any]:
+        with temp_project(files) as root:
+            _, output, _ = run_cli("--offline", "--score", "--format", "json", str(root))
+        found: dict[str, Any] = json.loads(output)["score"]
+        return found
+
+    def test_deleting_an_unreadable_workflow_never_raises_the_score(self) -> None:
+        files = {"pyproject.toml": "[project]\nname = 'app'\n", "src/app/__init__.py": "x = 1\n"}
+        files[".github/workflows/ci.yml"] = _LINT
+        without = self._scored(files)
+        with_labeller = self._scored({**files, ".github/workflows/label.yml": _LABELLER})
+        cells = {cell["check"]: cell for cell in with_labeller["cells"]}
+        self.assertEqual(cells["static-analysis"]["status"], "ERROR")  # what the labeller runs is not known
+        self.assertGreater(cells["static-analysis"]["filled"], 0)  # but the advisory ruff run is: half the slot
+        self.assertGreaterEqual(with_labeller["percent"], without["percent"])
+
+    def test_an_unknown_slot_fills_its_floor_and_lacks_the_rest_as_unknown(self) -> None:
+        unknown = Result(status=ERROR, message="not known", floor=0.5)
+        [cell] = scored(report("tests-run", ERROR, Placed(ecosystem="C++", unit=".", result=unknown))).cells
+        self.assertEqual(cell.filled, 1.0)  # half of its 2 slots
+        self.assertEqual({cause: lost for cause, lost in cell.lacks() if lost}, {"unknown": 1.0})

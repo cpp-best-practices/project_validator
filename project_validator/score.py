@@ -4,8 +4,10 @@
 check's result there is a *slot*); the gates of the whole project (a licence, CI) are one slot each.
 
 - **Fill.** A passing slot is filled, a warning half filled, anything else empty. A skip is not a slot (the gate does
-  not apply), and an error stays one: hiding something never helps. A slot whose tools reach only part of the
-  product's code (`Result.share`, upstream #333) is filled by the share of its lines they reach.
+  not apply), and an error stays one: hiding something never helps. An error fills what the facts that were read
+  earn (`Result.floor`, upstream #478), so deleting what could not be read never raises the score. A slot whose tools
+  reach only part of the product's code (`Result.share`, upstream #333) is filled by the share of its lines they
+  reach.
 - **Weight.** A check's priority (`PRIORITY`, upstream #492) multiplies its slots' weight: the gates that find
   defects most directly weigh most, the ones that find none least. A language's core slots weigh its share of its
   unit's product lines (`sizes`), at least `FLOOR` (upstream #331); every language is still asked for every gate.
@@ -32,7 +34,7 @@ from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
 
 from project_validator import policy_tables
-from project_validator.core import Result, Status
+from project_validator.core import FILLS, Result, Status, filled_by
 from project_validator.facts import Facts
 from project_validator.judging import NOT_FOR_AUXILIARY
 from project_validator.runner import Report
@@ -48,7 +50,8 @@ if TYPE_CHECKING:
 # rule off, and a slot is filled as far as its strongest tool is strong (upstream #295).
 # 8: levels are gone; a check's priority weighs its slots (upstream #492).
 # 9: the gates that find defects outweigh formatting, and a language with no product lines weighs the floor.
-SCORE_VERSION = "9"
+# 10: an unknown gate fills what the facts that were read earn (upstream #478).
+SCORE_VERSION = "10"
 # The digest of the scored policy files (`policy_tables.SCORED`) this version stands for: a test fails when they change
 # without a new SCORE_VERSION, and gives the new digest to put here.
 POLICY_DIGEST = "e1cd8e9df4a76f47"
@@ -81,7 +84,6 @@ FLOOR: float = _TABLE["weights"]["floor"]
 
 # Each language's (an ecosystem's, by its label) share of its unit's product lines: (label, unit) -> share.
 type Sizes = Mapping[tuple[str, str], float]
-_FILLS = {Status.PASS: 1.0, Status.WARN: 0.5}
 
 
 def weight_of(tier: str) -> float:
@@ -115,6 +117,8 @@ class Cell:
     hint: str = ""
     # The share of the gate's code its tools reach (see `Result.share`), which fills a passing slot that far.
     share: float = 1.0
+    # For an unknown slot, what the known facts alone fill (see `Result.floor`).
+    floor: float = 0.0
     # The language's share of its unit's product lines (see `sizes`), which a core slot weighs, at least `FLOOR`.
     size: float = 1.0
     # Each of its tools' strength (see `project_validator.strength`), in the order of `tools`: none when nothing weakens
@@ -155,7 +159,7 @@ class Cell:
         found a defect, never; nor one whose strongest tool is turned off more than half (see `COVERED`)."""
         if self.check in FINDINGS or self.strength < COVERED:
             return 0.0
-        return _FILLS.get(self.status, 0.0) * self.share
+        return filled_by(self.status, self.share, self.floor)
 
     @property
     def fill(self) -> float:
@@ -170,11 +174,14 @@ class Cell:
     def lacks(self) -> Iterator[tuple[str, float]]:
         """What the slot lacks, in slots, by cause (see `project_validator.losses`): together, its weight less what it
         fills."""
-        found = _FILLS.get(self.status, 0.0)
+        found = FILLS.get(self.status, 0.0)
         if self.check in FINDINGS:
             yield "found", self.weight
+        elif self.status is Status.ERROR:
+            yield "unknown", self.weight * (1.0 - self.reach)
+            yield "turned-off", self.weight * self.reach * (1.0 - self.strength)
         elif not found:
-            yield ("unknown" if self.status is Status.ERROR else "failing"), self.weight
+            yield "failing", self.weight
         elif self.strength < COVERED:
             yield "turned-off", self.weight
         else:
@@ -437,6 +444,7 @@ def _cell(check: str, ecosystem: str, unit: str, tier: str, result: Result, tool
         message=result.message,
         hint=_hint(result.details),
         share=result.share,
+        floor=result.floor,
     )
 
 
