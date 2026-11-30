@@ -19,6 +19,9 @@ class Listed:
     paths: tuple[str, ...] = ()
     excluded: tuple[str, ...] = ()
     unread: str = ""
+    # The paths a command names that hold none of the files it is about (a folder that isn't there, `/dev/null`, a
+    # licence): see `facts.tools._Sources.named`.
+    missed: tuple[str, ...] = ()
 
 
 # The options of `git ls-files` that list the tracked files as they are, and how many values each takes.

@@ -46,13 +46,21 @@
         "declared": [
           "mix.exs"
         ],
+        "development": [],
+        "direct": [
+          "credo",
+          "dialyxir",
+          "jason",
+          "mix_audit",
+          "sobelow"
+        ],
         "locked": [
           "mix.lock"
         ]
       },
       "group": "Dependencies",
       "subject": "Mix",
-      "text": "declared in mix.exs; locked by mix.lock"
+      "text": "5 direct dependencies, declared in mix.exs; locked by mix.lock"
     },
     {
       "data": {

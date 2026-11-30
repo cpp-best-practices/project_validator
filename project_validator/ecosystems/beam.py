@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable, Iterator
+from dataclasses import replace
 
 from project_validator.build_systems.model import standalone_package
 from project_validator.core import Context
@@ -20,7 +21,7 @@ from project_validator.facts.arguments import program
 from project_validator.facts.audit import audited, auditor
 from project_validator.facts.axes import ToolchainAxis, toolchain_versions
 from project_validator.facts.coverage import Granularity, coverage_tool, reported
-from project_validator.facts.dependencies import PackageManager, lockfile_reader, manifest_reader
+from project_validator.facts.dependencies import Declared, PackageManager, lockfile_reader, manifest_reader
 from project_validator.facts.expansion import Action, CommandExpander, Expansion, Script, joined
 from project_validator.facts.formatting import Enforcement, flagged, format_tool, formatted
 from project_validator.facts.jobs import Job
@@ -29,7 +30,7 @@ from project_validator.facts.practices import Practice, PracticeName, Wording, a
 from project_validator.facts.security import scanned, scanner
 from project_validator.facts.settings import SettingsReader, file_reader, matched_settings
 from project_validator.facts.testing import TestFiles, test_runner, tested, tests_of
-from project_validator.facts.tools import Condition, Run, any_of, defined_by, either, starts, when
+from project_validator.facts.tools import Claim, Condition, Run, any_of, defined_by, either, starts, when
 from project_validator.text import Pattern
 from project_validator.tools.audits import multi_ecosystem_audits
 from project_validator.tools.limits import function_length_limiters
@@ -124,6 +125,37 @@ def mix(*names: str, options: tuple[str, ...] = ()) -> Condition:
 
 def rebar3(*names: str, options: tuple[str, ...] = ()) -> Condition:
     return _runs(rebar3_tasks, *names, options=options)
+
+
+def _available(package: str, command: Command, facts: Facts) -> bool:
+    """Whether a Mix task of `package` is there for `command` to run: mix.exs depends on it (or its dependencies
+    can't be listed), CI installs it as an archive or escript in the job, or an action that brings it runs it."""
+    if command.line.startswith("uses: "):
+        return True
+    declared = facts.where(Declared, manager="Mix")
+    if any(found.direct is None or package in (*found.direct, *found.development) for found in declared):
+        return True
+    installs = (resolved(found) for found in facts.of(Command) if found.job == command.job)
+    return any(
+        argv[:2] == ("mix", "archive.install") or argv[:2] == ("mix", "escript.install")
+        for argv in installs
+        if package in argv
+    )
+
+
+def needs_package(package: str, task: str, claim: Claim) -> Claim:
+    """`claim`, but inert when the task's `package` isn't there to run (see `_available`): mix finds no such task
+    (upstream #476)."""
+
+    def claims(command: Command, facts: Facts) -> Run | None:
+        run = claim(command, facts)
+        if run is None or _available(package, command, facts):
+            return run
+        return replace(
+            run, inert=f"mix.exs doesn't depend on {package}, nor does CI install it, so mix has no {task} task"
+        )
+
+    return claims
 
 
 # --- Mix aliases --------------------------------------------------------------------------------------------------
@@ -266,7 +298,9 @@ EXCOVERALLS = coverage_tool(
     name="excoveralls",
     languages=BEAM_LANGUAGES,
     can={Granularity.LINE: "mix coveralls (excoveralls)"},
-    measures=when(mix(*_COVERALLS_TASKS), lambda: reported(Granularity.LINE)),
+    measures=needs_package(
+        "excoveralls", "coveralls", when(mix(*_COVERALLS_TASKS), lambda: reported(Granularity.LINE))
+    ),
 )
 REBAR3_COVER = coverage_tool(
     name="rebar3 cover",
@@ -360,7 +394,7 @@ CREDO = analyzer(
     name="Credo",
     languages=ELIXIR_ONLY,
     how="mix credo",
-    analyses=when(mix("credo"), analysed),
+    analyses=needs_package("credo", "credo", when(mix("credo"), analysed)),
     rules=defined_by(files=(CREDO_CONFIGURATION.name,)),
 )
 ELVIS_ANALYZER = analyzer(
@@ -417,7 +451,12 @@ EQWALIZER = type_checker(
 )
 
 # Sobelow finds the security issues of Phoenix applications; nothing scans Erlang, and CodeQL reads neither language.
-SOBELOW = scanner(name="Sobelow", languages=ELIXIR_ONLY, how="mix sobelow --exit", scans=when(mix("sobelow"), scanned))
+SOBELOW = scanner(
+    name="Sobelow",
+    languages=ELIXIR_ONLY,
+    how="mix sobelow --exit",
+    scans=needs_package("sobelow", "sobelow", when(mix("sobelow"), scanned)),
+)
 SECURITY_SCANNERS = (
     SOBELOW,
     *multi_language_scanners(BEAM_LANGUAGES),
@@ -430,7 +469,10 @@ MIX_AUDIT = auditor(
     name="mix_audit",
     languages=ELIXIR_ONLY,
     how="mix deps.audit (mix_audit)",
-    audits=when(mix("deps.audit", "hex.audit"), audited),
+    # hex.audit is Hex's own; deps.audit is mix_audit's.
+    audits=either(
+        when(mix("hex.audit"), audited), needs_package("mix_audit", "deps.audit", when(mix("deps.audit"), audited))
+    ),
 )
 AUDITORS = (MIX_AUDIT, *multi_ecosystem_audits(BEAM_LANGUAGES))
 
@@ -439,7 +481,14 @@ FUNCTION_LENGTH_LIMITERS = function_length_limiters(ERLANG_ONLY)
 
 # --- Dependencies and outputs -------------------------------------------------------------------------------------
 
-_MIX_DEPENDENCY = re.compile(r"\{:\w+,\s*(?:\"|git:|github:|path:|hex:)")
+_MIX_DEPENDENCY = re.compile(r"\{:(\w+),\s*(?:\"|git:|github:|path:|hex:)")
+
+
+def _mix_dependencies(_path: str, text: str) -> tuple[list[str], list[str]]:
+    """The packages a mix.exs depends on, by name (`{:credo, "~> 1.7", only: [:dev, :test]}`)."""
+    return _MIX_DEPENDENCY.findall(text), []
+
+
 _REBAR_DEPENDENCY = re.compile(r"\{deps,\s*\[\s*[\{\w'\"]")
 
 MIX_DEPENDENCIES = manifest_reader(
@@ -447,6 +496,7 @@ MIX_DEPENDENCIES = manifest_reader(
     manager="Mix",
     files=(MIX_FILE,),
     declares=lambda _path, text: bool(_MIX_DEPENDENCY.search(text)),
+    lists=_mix_dependencies,
 )
 MIX_LOCK = lockfile_reader(manager="Mix", files=("mix.lock",))
 MIX_PACKAGES = PackageManager(

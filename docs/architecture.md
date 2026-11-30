@@ -239,8 +239,13 @@ directory); only the tools of the project's own languages and formats are asked,
 the project, not for every language the tool serves. A tool that serves several practices (ruff formats and lints) is
 one tool with several aspects (`combined`); each tool handles only its own languages (ktlint formats Kotlin, not Java).
 `Tool.required` marks an analyzer that must run alongside the others. A command that names a tool but checks no code
-with it (`bats --version`, `mypy --help`: an info option before `--`) is no run but an
-`InertRun` (upstream #476): it provides nothing, and a check the tool could meet says it runs and checks nothing.
+with it is no run but an `InertRun` (upstream #476): it provides nothing, and a check the tool could meet says it runs
+and checks nothing, and why. That is a command with an option that only prints about the tool or lists what it would do
+(`policy/inert_commands.toml`); a run of an aspect of the files it is given (`facts.tools.pathed`) whose named paths
+all hold none of its languages' files (`Listed.missed`); and a run its claim says can't happen (`Run.inert`: a Maven
+goal of a plugin no POM declares, `jvm.undeclared`; a Mix task of a package mix.exs doesn't list,
+`beam.needs_package`). A command that only prints its words (`echo`, `printf`: `runs_nothing`) is claimed by no tool,
+and is left out of the texts practices match (`ci_texts`).
 
 A run also records the project paths its command names (`ToolRun.paths`, upstream #333): the folders and files of its
 languages it is given, and the globs that match some; none, when it names none, or it names a file of another language

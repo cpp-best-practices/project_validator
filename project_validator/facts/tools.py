@@ -12,10 +12,11 @@ from __future__ import annotations
 import functools
 import re
 from collections.abc import Callable, Iterable, Iterator, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from fnmatch import fnmatchcase
 from pathlib import PurePosixPath
 
+from project_validator import policy_tables
 from project_validator.components import component_cache, known
 from project_validator.facts import NOTHING, Command, ConfigurationFile, Fact, Facts, Origin, Setting, Unknown, resolved
 from project_validator.facts.arguments import has_option, program, starts_with
@@ -37,6 +38,9 @@ class Run:
     # Why the run cannot fail the pipeline whatever it finds, when the tool only reports (scan-build without
     # --status-bugs, Coverity Scan): an advisory analyser (upstream #282; see `ToolRun.advisory`).
     advisory: str = ""
+    # Why the command checks nothing with the tool, when it can't (a Maven goal of a plugin no POM declares): no run,
+    # but an `InertRun` (upstream #476).
+    inert: str = ""
 
 
 type Claim = Callable[[Command, Facts], Run | None]
@@ -142,7 +146,7 @@ class ToolRun(Fact):
 
     def reaches(self, path: str) -> bool:
         """Whether the run reaches the project file `path`, by the paths its command names and its settings."""
-        named = not self.paths or any(within(path, found) or fnmatchcase(path, found) for found in self.paths)
+        named = not self.paths or any(within(path, found) or globbed(path, found) for found in self.paths)
         if not named or any(_matches(path, *found) for found in self.excluded):
             return False
         return not self.included or any(_matches(path, *found) for found in self.included)
@@ -167,23 +171,52 @@ class InertRun(Fact):
     reason: str
 
 
-# The options that make a tool print something about itself and stop, checking nothing, by what it prints. Short
-# options mean other things to other tools (ctest's `-V` is verbose, `sort -h` sorts sizes), and so does `--list`
-# (`lcov --list` reads a report it can gate), so only these count.
-_INFO_OPTIONS = {
-    "--version": "it only prints its version",
-    "-version": "it only prints its version",
-    "--help": "it only prints its help",
-    "-help": "it only prints its help",
-}
+@functools.cache
+def pathed() -> frozenset[str]:
+    """The aspects a run provides for the files it is given: formatting and analysing them, so that the paths it names
+    are the code it checks."""
+    from project_validator.facts.analysis import ANALYSIS, TYPE_CHECK
+    from project_validator.facts.formatting import FORMAT
+
+    return frozenset({FORMAT, ANALYSIS, TYPE_CHECK})
+
+
+def _missed(tool: Tool, command: Command, run: Run, named: Listed) -> str:
+    """Why a run of an aspect of the files it is given (see `pathed`) checks nothing: every path it names holds none
+    of its languages' files; else "". Only a tool run as its own program (`ruff check`, `shellcheck`) is given paths:
+    what a build tool or a launcher is given (`sbt Test/scalafmtCheck`, `dune build @lib/fmt`) are its tasks."""
+    if named.paths or named.unread or not named.missed or not set(run.provides) <= pathed():
+        return ""
+    if program(resolved(command)).lower() != tool.name.split()[0].lower():
+        return ""
+    return f"no file of the project's code is among the paths it names: {', '.join(named.missed)}"
+
+
+@functools.cache
+def _inert_options() -> tuple[Mapping[str, str], tuple[tuple[tuple[str, ...], Mapping[str, str]], ...]]:
+    """The options that stop any tool, and those that stop one program, each with why (policy/inert_commands.toml)."""
+    table = policy_tables.load("inert_commands")
+    return table["options"], tuple((tuple(found["program"]), found["options"]) for found in table["programs"])
+
+
+def runs_nothing(command: Command) -> bool:
+    """Whether `command` only prints its words, or does nothing with them (`echo jscpd`: see
+    policy/inert_commands.toml), so that a tool it names is not run."""
+    return program(resolved(command)) in policy_tables.load("inert_commands")["programs_that_run_nothing"]
 
 
 def _inert(command: Command) -> str:
-    """Why `command` checks no code (see `_INFO_OPTIONS`), else "": one of its options before `--` (after which the
-    words are the program's own arguments) only prints something about the tool."""
+    """Why `command` checks no code (see policy/inert_commands.toml), else "": one of its options before `--` (after
+    which the words are the program's own arguments) only prints something about the tool, or lists what it would
+    do."""
     words = command.words
     before = words[: words.index("--")] if "--" in words else words
-    return next((_INFO_OPTIONS[word] for word in before if word in _INFO_OPTIONS), "")
+    every, programs = _inert_options()
+    found = dict(every)
+    for program_, options in programs:
+        if starts_with(resolved(command), program_) is not None:
+            found.update(options)
+    return next((found[word] for word in before if word in found), "")
 
 
 # How a tool's settings pattern matches a path (see `Scoping`): a glob that matches the path, a folder above it, or,
@@ -191,6 +224,12 @@ def _inert(command: Command) -> str:
 # file is (tsconfig's `"exclude": ["types/"]` excludes ./types alone); a regular expression (mypy's `exclude`); a
 # regular expression of a folder above the path (golangci-lint's `issues.exclude-dirs = ["^legacy$"]`).
 GLOB, ANCHORED, REGEX, FOLDER_REGEX = "glob", "anchored", "regex", "folder regex"
+
+
+def globbed(path: str, pattern: str) -> bool:
+    """Whether a glob matches `path`, as a shell's globstar does: `**/` matches no folder as well as any number
+    (`src/**/*.py` matches `src/app.py`), which `fnmatch` alone does not."""
+    return fnmatchcase(path, pattern) or ("**/" in pattern and fnmatchcase(path, pattern.replace("**/", "")))
 
 
 def _matches(path: str, base: str, pattern: str, how: str) -> bool:
@@ -206,7 +245,7 @@ def _matches(path: str, base: str, pattern: str, how: str) -> bool:
         return any(re.search(pattern, folder) for folder in prefixes[:-1])
     pattern = pattern.removeprefix("./").rstrip("/")
     names = parts if how == GLOB else ()
-    return any(fnmatchcase(found, pattern) for found in (*prefixes, *names))
+    return any(globbed(found, pattern) for found in (*prefixes, *names))
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -436,9 +475,10 @@ class _Sources:
     """The project's source files, the suffixes of each language's, and the files each job's commands write."""
 
     def __init__(self, facts: Facts) -> None:
-        from project_validator.facts.structure import SourceFile
+        from project_validator.facts.structure import BuildFile, SourceFile
 
         found = facts.of(SourceFile)
+        self.builds = frozenset(build.origin.path for build in facts.of(BuildFile))
         self.paths = frozenset(source.path for source in found)
         self.of_path = {source.path: source.language for source in found}
         self.directories = frozenset(str(parent) for path in self.paths for parent in PurePosixPath(path).parents)
@@ -453,9 +493,11 @@ class _Sources:
         (`facts.file_lists`: xargs's input, `find -exec`'s files, `$(git ls-files '*.sh')`). None, so all of its scope,
         when one is its own folder (`.`), or a file of another language (sblint's `shop.asd` names the system it
         lints). What it reaches is not known (`unread`) when a path is still a variable, or a listing is not followed.
-        A variable right after an option (`--config $FILE`) is taken as the option's value."""
+        A variable right after an option (`--config $FILE`) is taken as the option's value. The paths it names that
+        hold none of `languages`' files are `missed` (see `_missing`)."""
         directory = command.directory or "."
         found: list[str] = []
+        missed: list[str] = []
         argv = resolved(command)
         start = _first_word(argv)
         listings = [] if command.fed is None else [listed(command.fed, directory) if command.fed else _UNFED]
@@ -463,15 +505,38 @@ class _Sources:
             if _variable(word):
                 listings.extend(_listing(before, word, directory))
                 continue
-            path = _joined(directory, word.rstrip("/"))
-            if path in self.paths and self.of_path.get(path) not in languages:
+            # Go's `./...` (and `./cmd/...`) is a folder and everything below it.
+            path = _joined(directory, word.removesuffix("/...").rstrip("/") or ".")
+            if path in self.builds and self.of_path.get(path) not in languages:
                 return Listed()
-            if path in self.paths or path in self.directories or (_GLOB.search(path) and self.matches(path)):
+            if self._holds(path, languages):
                 found.append(path)
-        return _with_listings(found, listings)
+            elif word not in self.written.get(command.job, ()) and self._missing(before, word, path, languages):
+                missed.append(word)  # a file the job writes is there when it runs (see `foreign`)
+        return replace(_with_listings(found, listings), missed=tuple(missed))
+
+    def _holds(self, path: str, languages: frozenset[str]) -> bool:
+        """Whether `path` is a file of `languages`', a folder of the project's sources, or a glob that matches some."""
+        if path in self.paths:
+            return self.of_path.get(path) in languages
+        return path in self.directories or bool(_GLOB.search(path) and self.matches(path))
+
+    def _missing(self, before: str, word: str, path: str, languages: frozenset[str]) -> bool:
+        """Whether a word a command is given, that is no file or folder of `languages`' (see `named`), is a path that
+        holds none of their files: a file of the project's in another language, or what looks like a path (a `/` in
+        it, or a file's suffix: `LICENSE.md`) and isn't one of theirs. Not an option, nor what may be the value of
+        the option before it, unless it has a suffix of theirs (`--output-file reports/out.txt` is a value; `--check
+        missing.py` is not); a word without either (`app`) may be a module or a target, so it says nothing."""
+        if languages.isdisjoint(self.languages.values()):
+            return False  # no source file of theirs is recorded (a docs site's Markdown): what holds them is not known
+        suffix = PurePosixPath(word).suffix
+        ours = bool(suffix) and self.languages.get(suffix) in languages
+        if word.startswith("-") or "://" in word or (before.startswith("-") and "=" not in before and not ours):
+            return False
+        return path in self.paths or "/" in word or bool(suffix)
 
     def matches(self, pattern: str) -> bool:
-        return any(fnmatchcase(path, pattern) for path in self.paths)
+        return any(globbed(path, pattern) for path in self.paths)
 
     def foreign(self, command: Command, languages: frozenset[str]) -> bool:
         """Whether the command names source files of `languages`, all of them written by the job and none the
@@ -517,14 +582,20 @@ def tool_runs(facts: Facts, tools: Iterable[Tool]) -> Iterator[ToolRun | InertRu
     sources = _Sources(facts)
     scopes = functools.cache(lambda name: _scoped(name, facts))
     for command in facts.of(Command):
+        if runs_nothing(command):
+            continue  # a tool it names is not run, whatever claims the words it prints
         inert = _inert(command)
         for tool in tools:
             run = _claimed(tool, command, facts)
             if isinstance(run, Unknown):
                 yield run
-            elif run is not None and any(run.provides.values()) and inert:
+            elif (
+                run is not None
+                and any(run.provides.values())
+                and (why := inert or run.inert or _missed(tool, command, run, sources.named(command, tool.languages)))
+            ):
                 yield InertRun(
-                    origin=command.origin, job=command.job, tool=tool.name, languages=tool.languages, reason=inert
+                    origin=command.origin, job=command.job, tool=tool.name, languages=tool.languages, reason=why
                 )
             elif run is not None and any(run.provides.values()) and command.requires:
                 yield _required(tool, command)
@@ -593,6 +664,7 @@ __all__ = [
     "known_tools",
     "owner",
     "provided",
+    "runs_nothing",
     "starts",
     "tool_runs",
     "tools_for",

@@ -1449,6 +1449,14 @@
       ]
     },
     {
+      "heuristic": false,
+      "key": "artifact",
+      "kind": "Setting",
+      "origin": "pom.xml:artifact",
+      "tool": "Maven",
+      "value": "app"
+    },
+    {
       "advisory": "",
       "excluded": [],
       "heuristic": false,

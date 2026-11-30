@@ -130,6 +130,17 @@ class EmacsLispTests(unittest.TestCase):
         self.assertEqual(self._run(warnings_as_errors, makefile).status, Status.PASS)
         self.assertEqual(self._run(warnings_as_errors, _ci("eask compile")).status, Status.FAIL)
 
+    def test_a_setting_in_a_comment_is_not_set(self) -> None:
+        """A comment naming the setting sets nothing (upstream #476); a string that holds a `;` is no comment."""
+        for commented in (
+            {"shop.el": ";; (setq byte-compile-error-on-warn t)\n(provide 'shop)\n"},
+            {"Makefile": "# emacs --eval '(setq byte-compile-error-on-warn t)'\ncompile:\n\temacs -batch\n"},
+        ):
+            with self.subTest(file=next(iter(commented))):
+                self.assertEqual(self._run(warnings_as_errors, commented).status, Status.FAIL)
+        set_ = {"shop.el": '(message "a; b")\n(setq byte-compile-error-on-warn t) ; strict\n'}
+        self.assertEqual(self._run(warnings_as_errors, set_).status, Status.PASS)
+
     def test_the_outputs_of_the_package_and_its_tool_must_be_ignored(self) -> None:
         eask = {".gitignore": "*.elc\n*-autoloads.el\n.eask/\n"}
         self.assertEqual(run_in_layout(self, "Eask package", vcs_ignore, eask).status, Status.PASS)

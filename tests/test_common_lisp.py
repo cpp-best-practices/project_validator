@@ -110,7 +110,8 @@ class CommonLispTests(unittest.TestCase):
             self._run(compiler_warnings, _ci("qlot exec sblint shop.asd")),
             Result.passed("strict Lisp compiler lints are enabled: sblint"),
         )
-        self.assertEqual(self._run(static_analysis, _ci("sblint shop.asd")), Result.passed("sblint runs"))
+        system = {"shop.asd": '(defsystem "shop")\n'}  # the system it lints is there (upstream #476)
+        self.assertEqual(self._run(static_analysis, {**system, **_ci("sblint shop.asd")}), Result.passed("sblint runs"))
         self.assertEqual(self._run(compiler_warnings, _ci("ros install cxxxr/sblint")).status, Status.FAIL)
         self.assertEqual(self._run(static_analysis, _ci(TEST_SYSTEM)).status, Status.FAIL)
 

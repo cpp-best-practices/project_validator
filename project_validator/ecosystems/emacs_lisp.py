@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterator
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from project_validator.ecosystems.model import BuildSystem, Ecosystem, toolchain_patterns
 from project_validator.facts import Command, Facts, Setting, resolved
@@ -138,10 +138,25 @@ WARNINGS = Practice(
 # `compile --strict`.
 ERROR_ON_WARN = pattern("byte-compile-error-on-warn", r"\bbyte-compile-error-on-warn\b")
 EASK_STRICT = pattern("eask compile --strict", r"\beask\s+compile\b[^\n]*\s--strict\b")
+# A string or a character (`?;`, `?\;`), which may hold what starts a comment, or a comment: `;` to the end of the line
+# in Lisp, `#` in a makefile.
+_LISP_TOKENS = re.compile(r'(?P<string>"(?:\\.|[^"\\])*"|\?\\?.)|(?P<comment>;[^\n]*)')
+_MAKE_COMMENT = re.compile(r"(?<!\\)#[^\n]*")
+_MAKEFILES = frozenset({"Makefile", "makefile", "GNUmakefile"})
+
+
+def _elisp_code(path: str, text: str) -> str:
+    """A file without its comments, so that a setting a comment names is not taken for one set (upstream #476)."""
+    if PurePosixPath(path).name in _MAKEFILES:
+        return _MAKE_COMMENT.sub("", text)
+    return _LISP_TOKENS.sub(lambda match: "" if match.lastgroup == "comment" else match[0], text)
+
+
 ELISP_BUILD_SETTINGS = requirement_reader(
     "Emacs Lisp build settings",
-    ("Eask", "Cask", "Makefile", "makefile", "GNUmakefile", "*.el"),
+    ("Eask", "Cask", *sorted(_MAKEFILES), "*.el"),
     (required(ERROR_ON_WARN),),
+    code=_elisp_code,
 )
 WARNINGS_AS_ERRORS = Practice(
     name=PracticeName.WARNINGS_AS_ERRORS,

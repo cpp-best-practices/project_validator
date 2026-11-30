@@ -955,7 +955,9 @@
         "Kubernetes"
       ],
       "origin": ".github/workflows/ci.yml:12:9 (jobs.lint.steps[6])",
-      "paths": [],
+      "paths": [
+        "charts/shop"
+      ],
       "provides": {
         "analysis": [
           "checks"

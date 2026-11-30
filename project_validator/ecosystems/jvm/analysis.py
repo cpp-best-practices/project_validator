@@ -15,7 +15,7 @@ from project_validator.ecosystems.jvm import (
     Wiring,
     build_steps,
     plugin_definition,
-    wired_run,
+    plugin_run,
 )
 from project_validator.facts import Command, Fact, Facts, Setting, Unknown
 from project_validator.facts.analysis import analysed, analyzer
@@ -35,11 +35,7 @@ from project_validator.tools.scanners import multi_language_scanners
 
 
 def _wired(wiring: Wiring) -> Claim:
-    def analyses(command: Command, facts: Facts) -> Run | None:
-        read = wired_run(wiring, command, facts)
-        return None if read is None else analysed(read=read)
-
-    return analyses
+    return plugin_run(wiring, lambda read: analysed(read=read))
 
 
 def _goal(plugin: str, goal: str = "check") -> re.Pattern[str]:

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 
-from project_validator.ecosystems.jvm import JVM_LANGUAGES, Wiring, build_steps, plugin_definition, wired_run
+from project_validator.ecosystems.jvm import JVM_LANGUAGES, Wiring, build_steps, plugin_definition, plugin_run
 from project_validator.facts import Command, Facts, resolved
 from project_validator.facts.arguments import has_option
 from project_validator.facts.mutation import mutated, mutation_tool
@@ -29,8 +29,7 @@ def _incremental(command: Command) -> bool:
 
 
 def _pit(command: Command, facts: Facts) -> Run | None:
-    read = wired_run(_WIRING, command, facts)
-    return None if read is None else mutated(incremental=_incremental(command), read=read)
+    return plugin_run(_WIRING, lambda read: mutated(incremental=_incremental(command), read=read))(command, facts)
 
 
 PIT = mutation_tool(

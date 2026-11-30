@@ -876,7 +876,9 @@
         "XML Schema"
       ],
       "origin": ".github/workflows/ci.yml:9:9 (jobs.validate.steps[3].run)",
-      "paths": [],
+      "paths": [
+        "examples/valid/*.xml"
+      ],
       "provides": {
         "examples": [
           "checked"

@@ -440,10 +440,13 @@ class NixTests(unittest.TestCase):
         """`nix fmt one-file.nix` followed by `if git diff --quiet ...; then ...; else git commit ...; fi` commits what
         changed: as decided in upstream #285, committing the formatted files back enforces the style
         (nix-community/home-manager), while a job that only shows the diff does not."""
-        result = _run(code_formatting, NIX, github_job(CI, "nix fmt all-maintainers.nix", BOT_COMMIT))
+        maintainers = {"all-maintainers.nix": "{ }\n"}  # the file it formats is there (upstream #476)
+        result = _run(
+            code_formatting, NIX, {**maintainers, **github_job(CI, "nix fmt all-maintainers.nix", BOT_COMMIT)}
+        )
         self.assertEqual(result.status, Status.PASS, result)
         shown = "if git diff --quiet all-maintainers.nix; then echo same; else echo changed; fi"
-        result = _run(code_formatting, NIX, github_job(CI, "nix fmt all-maintainers.nix", shown))
+        result = _run(code_formatting, NIX, {**maintainers, **github_job(CI, "nix fmt all-maintainers.nix", shown)})
         self.assertNotEqual(result.status, Status.PASS, result)
 
     def test_treefmt_toml_says_which_lints_nix_fmt_runs(self) -> None:

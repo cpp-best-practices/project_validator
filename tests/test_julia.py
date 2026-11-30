@@ -134,6 +134,20 @@ class JuliaTests(unittest.TestCase):
         self.assertEqual(self._run(type_checking, jet).status, Status.FAIL)
         self.assertEqual(self._run(type_checking, {**TESTS, **_ci(PKG_TEST)}).status, Status.FAIL)
 
+    def test_a_check_in_dead_code_or_a_comment_is_not_called(self) -> None:
+        """Code under `if false` never runs, and a comment is no code (upstream #476: Distances.jl's review)."""
+        dead = (
+            "using Test\nif false\n    for x in 1:2\n        Aqua.test_all(Shop)\n    end\n"
+            "    JET.test_package(Shop)\nend\n@test true\n"
+        )
+        for text in (dead, "# Aqua.test_all(Shop)\n#= JET.test_package(Shop) =#\n"):
+            with self.subTest(text=text):
+                files = {"test/runtests.jl": text, **_ci(PKG_TEST)}
+                self.assertEqual(self._run(compiler_warnings, files).status, Status.FAIL)
+                self.assertEqual(self._run(type_checking, files).status, Status.FAIL)
+        live = {"test/runtests.jl": 'if false\n    x = "end"\nend\nAqua.test_all(Shop)  # all of it\n'}
+        self.assertEqual(self._run(compiler_warnings, live).status, Status.PASS)
+
     def test_juliaformatter_checks_when_the_script_fails_on_changes(self) -> None:
         checking = "julia -e 'using JuliaFormatter; format(\".\") || exit(1)'"
         self.assertEqual(

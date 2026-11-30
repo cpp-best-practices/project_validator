@@ -109,8 +109,11 @@ class GraphQLTests(unittest.TestCase):
         self.assertEqual(self._run(schema_compatibility, annotating).status, Status.WARN)
 
     def test_the_schema_is_linted(self) -> None:
+        # It reads the schema, not the operations beside it: the gate is in place for part of the code (#333); `**/`
+        # matches the files directly in schema/ too.
+        reaches = ("no run reaches operations/ (7 lines, 32% of the GraphQL lines)",)
         linted = self._run(static_analysis, _ci("graphql-schema-linter 'schema/**/*.graphql'"))
-        self.assertEqual(linted, Result.passed("graphql-schema-linter runs"))
+        self.assertEqual((linted.message, linted.details), ("graphql-schema-linter runs", reaches))
         with_rules = {
             ".graphql-schema-linterrc": '{ "rules": ["types-have-descriptions"] }',
             **_ci("graphql-schema-linter schema"),

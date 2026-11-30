@@ -1132,7 +1132,9 @@
         "JSON Schema"
       ],
       "origin": ".github/workflows/ci.yml:9:9 (jobs.validate.steps[3].run)",
-      "paths": [],
+      "paths": [
+        "examples/valid/*.json"
+      ],
       "provides": {
         "examples": [
           "checked"
@@ -1162,7 +1164,9 @@
         "JSON Schema"
       ],
       "origin": ".github/workflows/ci.yml:10:9 (jobs.validate.steps[4].run)",
-      "paths": [],
+      "paths": [
+        "examples/invalid/*.json"
+      ],
       "provides": {
         "examples": [
           "checked"
@@ -1244,7 +1248,9 @@
         "XML Schema"
       ],
       "origin": ".github/workflows/ci.yml:14:9 (jobs.validate.steps[8].run)",
-      "paths": [],
+      "paths": [
+        "examples/valid/*.xml"
+      ],
       "provides": {
         "examples": [
           "checked"

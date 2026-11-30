@@ -80,14 +80,14 @@ class CodeFormattingTests(unittest.TestCase):
             ),
             "uncrustify.cfg is defined and CI runs uncrustify": (
                 {"uncrustify.cfg": "indent_columns = 4\n"},
-                ("uncrustify -c uncrustify.cfg -q --check src/a.cpp",),
+                ("uncrustify -c uncrustify.cfg -q --check src/*",),
             ),
         }
         for message, (files, commands) in cases.items():
             with self.subTest(message=message):
                 result = self._run({**files, **github_job("ubuntu-latest", *commands)})
                 self.assertEqual(result, Result.passed(message))
-        rewrites = self._run({"uncrustify.cfg": "", **github_job("ubuntu-latest", "uncrustify --replace src/a.cpp")})
+        rewrites = self._run({"uncrustify.cfg": "", **github_job("ubuntu-latest", "uncrustify --replace src/*")})
         self.assertEqual(rewrites.message, REWRITES.format("uncrustify"))
         # Defined but not run: the message names it beside clang-format, which alone is suggested.
         idle = self._run({"uncrustify.cfg": "", **github_job("ubuntu-latest", "echo build")})
@@ -98,7 +98,7 @@ class CodeFormattingTests(unittest.TestCase):
     def test_checking_commands_in_any_ci_pass(self) -> None:
         commands = (
             "git clang-format --diff origin/main",
-            "clang-format-18 -n --Werror src/a.cpp",
+            "clang-format-18 -n --Werror src/*",
             "run-clang-format.py -r src",
         )
         for provider in CI_FILES:
@@ -108,7 +108,7 @@ class CodeFormattingTests(unittest.TestCase):
                     self.assertEqual(result.status, Status.PASS)
 
     def test_rewriting_files_enforces_nothing_unless_a_change_fails_or_is_committed(self) -> None:
-        rewrite = "clang-format -i src/a.cpp"
+        rewrite = "clang-format -i src/*"
         result = self._run({**CLANG_FORMAT, **github_job("ubuntu-latest", rewrite)})
         self.assertEqual(result, Result.failed(REWRITES.format("clang-format"), self.HINT))
         for files in (
@@ -155,13 +155,13 @@ class CodeFormattingTests(unittest.TestCase):
         files = {
             **CLANG_FORMAT,
             ".pre-commit-config.yaml": hooks,
-            "Makefile": "lint:\n\tclang-format -n -Werror src/a.c\n",
+            "Makefile": "lint:\n\tclang-format -n -Werror src/*\n",
             **_uses({"uses": "pre-commit/action@v3.0.1"}),
         }
         self.assertEqual(self._run(files), Result.passed(".clang-format is defined and CI runs clang-format"))
 
     def test_printing_the_formatted_code_is_not_a_formatter_run(self) -> None:
-        result = self._run({**CLANG_FORMAT, **github_job("ubuntu-latest", "clang-format --dry-run src/a.cpp")})
+        result = self._run({**CLANG_FORMAT, **github_job("ubuntu-latest", "clang-format --dry-run src/*")})
         self.assertEqual(result.status, Status.WARN)
 
     def test_warns_when_ci_does_not_run_clang_format(self) -> None:
@@ -195,7 +195,7 @@ class CodeFormattingTests(unittest.TestCase):
                 allowed = self._run({**CLANG_FORMAT, **ci_running(provider, "cmake --build build")}, ALLOW_UNKNOWN)
                 self.assertEqual(allowed.status, Status.WARN)
                 # What is read counts, unknowns or not.
-                checked = self._run({**CLANG_FORMAT, **ci_running(provider, "clang-format -n -Werror a.cpp")})
+                checked = self._run({**CLANG_FORMAT, **ci_running(provider, "clang-format -n -Werror src/*")})
                 self.assertEqual(checked.status, Status.PASS)
 
 
@@ -303,7 +303,7 @@ class RustCodeFormattingTests(unittest.TestCase):
         return run_as(self, code_formatting, files, RUST)
 
     def test_rustfmt_in_any_ci_passes_with_its_default_style(self) -> None:
-        commands = ("cargo fmt --all -- --check", "cargo +nightly fmt --check", "rustfmt --check src/lib.rs")
+        commands = ("cargo fmt --all -- --check", "cargo +nightly fmt --check", "rustfmt --check src/*.rs")
         for provider in CI_FILES:
             for command in commands:
                 with self.subTest(ci=provider, command=command):
