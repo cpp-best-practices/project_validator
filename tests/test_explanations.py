@@ -29,13 +29,13 @@ class ExplanationTests(unittest.TestCase):
         found = explain(next(c for c in checks if c.name == "static-analysis"), checks)
         self.assertIn("clang-tidy", found.tools["C++"])
         self.assertIn("clang-tidy", found.tools["C"])
-        self.assertEqual(found.level, 2)
+        self.assertEqual(found.priority, 1.5)
         self.assertEqual(found.category, "Analysis")
 
     def test_an_unscored_check_says_so(self) -> None:
         checks = discover().checks
         lines = explain(next(c for c in checks if c.name == "status-badges"), checks).lines()
-        self.assertIn("reported but not scored", "\n".join(lines))
+        self.assertIn("Category: Repository; reported but not scored.", lines)
         self.assertIn("Applies to: every project.", lines)
 
     def test_a_finding_says_it_only_takes_points_away(self) -> None:
@@ -46,11 +46,11 @@ class ExplanationTests(unittest.TestCase):
 
     def test_a_check_without_a_rationale_says_what_it_looks_for_only(self) -> None:
         found = Explanation(
-            name="x", description="looks", why="", category="Other", level=4, scored=True, applies_to=(), tools={}
+            name="x", description="looks", why="", category="Other", priority=1.0, scored=True, applies_to=(), tools={}
         )
         self.assertEqual(found.lines()[:3], ["x", "", "What it looks for: looks"])
         self.assertNotIn("Why it matters", "\n".join(found.lines()))
-        self.assertIn("Category: Other. Needed for Level 4 (Complete).", found.lines())
+        self.assertIn("Category: Other. Priority: each slot weighs 1.", found.lines())
 
 
 class ExplainOptionTests(unittest.TestCase):

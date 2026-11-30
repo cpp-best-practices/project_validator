@@ -31,7 +31,8 @@ class LossesTests(unittest.TestCase):
                 report("tests-run", WARN, place(WARN, "ctest")),
             ]
         )
-        self.assertEqual(_by_cause(scored), {"failing": 25.0, "unknown": 25.0, "warning": 12.5})
+        # Of 7 slots by their priorities: 1.5 failing, 1.5 unknown and half of tests-run's 2 not enforced.
+        self.assertEqual(_by_cause(scored), {"failing": 21.428571, "unknown": 21.428571, "warning": 14.285714})
 
     def test_the_causes_add_up_to_what_the_score_lacks(self) -> None:
         partial = Placed(ecosystem="C++", unit=".", result=Result(status=PASS, message="", share=0.5), tools=("gcovr",))
@@ -44,7 +45,7 @@ class LossesTests(unittest.TestCase):
             strengths={"clang-tidy": 0.8},
         )
         self.assertAlmostEqual(sum(found.points for found in losses(scored)), 100.0 - scored.base)
-        self.assertEqual(_by_cause(scored), {"failing": 33.333333, "reach": 16.666667, "turned-off": 6.666667})
+        self.assertEqual(_by_cause(scored), {"failing": 40.0, "reach": 15.0, "turned-off": 6.0})  # of 5 slots
 
     def test_a_tool_turned_off_below_half_loses_its_whole_slot_to_what_is_turned_off(self) -> None:
         scored = score([report("static-analysis", PASS, place(PASS, "clang-tidy"))], strengths={"clang-tidy": 0.4})

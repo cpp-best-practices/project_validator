@@ -111,12 +111,12 @@ class CommonTests(unittest.TestCase):
         self.assertEqual(
             rounded,
             {
-                "language": [("the whole project", 100, 1, 1), ("C++", 50, 1, 2)],
-                "unit": [("the whole project", 100, 1, 1), ("app", 0, 0, 1), ("lib", 100, 1, 1)],
+                "language": [("the whole project", 100, 2, 2), ("C++", 50, 2, 4)],  # each slot weighs 2: `PRIORITY`
+                "unit": [("the whole project", 100, 2, 2), ("app", 0, 0, 2), ("lib", 100, 2, 2)],
             },
         )
         root = _units_score(**{".": Status.PASS, "lib": Status.PASS})
-        self.assertIn((". (the root)", 100.0, 1.0, 1.0), dict(common.score_parts(root))["unit"])
+        self.assertIn((". (the root)", 100.0, 2.0, 2.0), dict(common.score_parts(root))["unit"])
         self.assertEqual([heading for heading, _ in common.score_parts(score([]))], ["language"])
 
     def test_a_place_is_named_by_language_unit_and_what_named_it_auxiliary(self) -> None:
@@ -296,8 +296,8 @@ class TextTests(unittest.TestCase):
     def test_several_units_are_scored_each(self) -> None:
         lines = text.render(_units_analysis(), scored=True).splitlines()
         self.assertIn("By unit:", lines)
-        self.assertIn("  - app: 0% (0 of 1 slots)", lines)
-        self.assertIn("  - lib: 100% (1 of 1 slots)", lines)
+        self.assertIn("  - app: 0% (0 of 2 slots)", lines)
+        self.assertIn("  - lib: 100% (2 of 2 slots)", lines)
         self.assertNotIn("By unit:", text.render(_analysis(), scored=True))
 
     def test_repeated_details_are_said_once(self) -> None:
@@ -330,12 +330,13 @@ class ConsoleTests(unittest.TestCase):
         for expected in ("project_validator", "What was detected", "Recognised by", "Code: tests", "Build", "Score"):
             with self.subTest(expected=expected):
                 self.assertIn(expected, output)
-        self.assertRegex(output, r"\d+% +Level \d")
+        self.assertRegex(output, r"\d+% +\S+ +\d+ of \d+ gates in place")
+        self.assertNotIn("Level", output)
 
     def test_several_units_are_scored_each(self) -> None:
         output = self._render(_units_analysis())
-        self.assertRegex(output, r"By unit\n.*\napp +\S+ +0% +0 of 1 slots")
-        self.assertRegex(output, r"lib +\S+ +100% +1 of 1 slots")
+        self.assertRegex(output, r"By unit\n.*\napp +\S+ +0% +0 of 2 slots")
+        self.assertRegex(output, r"lib +\S+ +100% +2 of 2 slots")
         self.assertNotIn("By unit", self._render(_analysis()))
 
     def test_the_host_is_shown_with_what_was_detected(self) -> None:
@@ -560,7 +561,7 @@ class TuiPageTests(unittest.TestCase):
 async def _analysed_tui() -> AsyncIterator[tuple[Any, Any]]:
     """The TUI on MIXED, and its pilot, once the analysis is read."""
     with temp_project(MIXED) as root:
-        app = tui.build_app(make_context(root), discover().checks, [c.name for c in discover().checks])
+        app = tui.build_app(make_context(root), discover().checks)
         async with app.run_test() as pilot:
             for _ in range(100):
                 await pilot.pause(0.05)
@@ -668,7 +669,7 @@ class TuiAppTests(unittest.TestCase):
 
     def test_it_reads_the_project_then_browses_it(self) -> None:
         title, facts, detected, kind, steps, report, language = asyncio.run(_drive_tui())
-        self.assertRegex(title, r"\d+% · Level")
+        self.assertRegex(title, r"\d+% · \d+ of \d+ gates in place")
         self.assertIn("release", facts)
         self.assertIn("Languages and formats", detected)
         self.assertIn("SourceFile", kind)
@@ -680,7 +681,7 @@ class TuiAppTests(unittest.TestCase):
         app = mock.Mock()
         app.run.return_value = None
         with mock.patch.object(tui, "build_app", return_value=app):
-            self.assertEqual(tui.run(make_context(FIXTURES / "bare_python"), (), ()), 0)
+            self.assertEqual(tui.run(make_context(FIXTURES / "bare_python"), ()), 0)
 
 
 class CliTests(unittest.TestCase):
@@ -694,7 +695,7 @@ class CliTests(unittest.TestCase):
 
     def test_markdown_ends_with_the_score_when_asked(self) -> None:
         _, output, _ = run_cli("--format", "markdown", "--score", str(FIXTURES / "bare_python"))
-        self.assertRegex(output, r"\*\*Score:\*\* \d+% · Level \d")
+        self.assertRegex(output, r"\*\*Score:\*\* \d+% · \d+ of \d+ gates in place")
 
     def test_format_html_prints_the_report(self) -> None:
         _, output, _ = run_cli("--format", "html", str(FIXTURES / "bare_python"))

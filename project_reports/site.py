@@ -5,7 +5,7 @@ are.
     project-reports/index.html                     every project's report, by name, with tabs to filter
     project-reports/projects/<owner>--<repo>.html  a project: its score, history, what changed, next steps, every gate
     project-reports/reports/<owner>--<repo>.html   its full HTML report, from the night it was scored
-    project-reports/badges/<owner>--<repo>.json    a shields.io endpoint: `project_validator | 91% · Level 3`
+    project-reports/badges/<owner>--<repo>.json    a shields.io endpoint: `project_validator | 91%`
     project-reports/data/latest.json               every project's numbers, for anyone to use
 
 The index is a directory of reports, not a ranking (upstream #455): sorted by name, sortable by any column, with no
@@ -24,7 +24,7 @@ from project_reports import Entry
 from project_reports.history import latest, movement, points_since, previous, read_history, scored
 from project_validator.core import Status
 from project_validator.losses import in_points
-from project_validator.score import SCORE_VERSION, where
+from project_validator.score import SCORE_VERSION, floor_percent, where
 from project_validator.views.html import bar, e, pill, ring, table
 
 # Where the pages are on the site.
@@ -34,7 +34,9 @@ NEXT_STEPS = 10
 SIZES = ((10_000, "small"), (100_000, "medium"))
 LARGE = "large"
 SPARKLINE_NIGHTS = 60
+# A badge's color, by the quarter of the gates in place: the last, bright green, is every gate in place.
 _BADGE_COLORS = ("red", "orange", "yellow", "yellowgreen", "brightgreen")
+_BADGE_BAND = 25
 
 
 def size(lines: object) -> str:
@@ -69,10 +71,6 @@ def _number(value: object) -> float:
     return float(value) if isinstance(value, int | float) else 0.0
 
 
-def _level(scored: Mapping[str, object]) -> str:
-    return f'<span class="chip level">Level {e(scored["level"])} · {e(scored["level_name"])}</span>'
-
-
 def _score_cell(scored: Mapping[str, object] | None) -> str:
     if scored is None:
         return '<span class="muted">-</span>'
@@ -90,13 +88,11 @@ def _row(result: Mapping[str, object], before: Mapping[str, object] | None, chan
     lines, sized = result.get("lines"), size(result.get("lines"))
     measured = f'{e(sized)} <span class="muted">{lines:,} lines</span>' if isinstance(lines, int) else ""
     percent_sort = _number(scored["percent"]) if scored else -1
-    level_sort = scored["level"] if scored else -1
     return (
         f'<tr data-language="{e(language)}" data-kind="{e(kind)}" data-size="{e(sized)}">'
         f'<td><a href="projects/{e(_slug(name))}.html"><strong>{e(name)}</strong></a>{seed}</td>'
         f'<td>{e(language)}</td><td>{e(kind)}</td><td data-sort="{lines if isinstance(lines, int) else -1}">'
         f'{measured}</td><td data-sort="{percent_sort}">{_score_cell(scored)}</td>'
-        f'<td data-sort="{e(level_sort)}">{_level(scored) if scored else ""}</td>'
         f'<td data-sort="{points_since(before, result) or 0.0}">{status}</td></tr>'
     )
 
@@ -151,7 +147,6 @@ COLUMNS = (
     ("Kind", "text"),
     ("Size", "number"),
     ("Score", "number"),
-    ("Level", "number"),
     ("Since the last report", "number"),
 )
 
@@ -245,12 +240,9 @@ def _facts(entry: Entry | None, result: Mapping[str, object], report: bool) -> s
 
 def _step_row(step: Mapping[str, object]) -> tuple[str, ...]:
     where = " in ".join(str(part) for part in (step["ecosystem"], step["unit"]) if part and part != ".")
-    needed = step.get("needed_for")
-    verb = "completes" if step.get("completes") else "for"
-    level = f' <span class="chip level">{verb} Level {e(needed)}</span>' if needed else ""
     return (
         f'<strong class="plus">+{_number(step["points"]):.1f}</strong>',
-        f"<code>{e(step['check'])}</code>{level}",
+        f"<code>{e(step['check'])}</code>",
         e(where or "the project"),
         pill(Status(str(step["status"]))),
         e(step.get("hint") or step.get("message") or ""),
@@ -294,7 +286,6 @@ def _cell_row(cell: Mapping[str, object]) -> tuple[str, ...]:
     extra = f" +{e(cell['extra'])}" if cell.get("extra") else ""
     return (
         f"<code>{e(cell['check'])}</code>",
-        e(cell["level"]),
         e(cell["ecosystem"] or "the project"),
         e(cell["unit"] or "-"),
         e(cell["tier"]),
@@ -307,8 +298,8 @@ def _cell_row(cell: Mapping[str, object]) -> tuple[str, ...]:
 def _cells(scored: Mapping[str, object]) -> str:
     found = scored.get("cells")
     cells = found if isinstance(found, list) else []
-    ordered = sorted(cells, key=lambda cell: (cell["level"], cell["check"], cell["unit"], cell["ecosystem"]))
-    headers = ("Gate", "Level", "Language", "Unit", "Code", "Status", "Tools", "Filled")
+    ordered = sorted(cells, key=lambda cell: (cell["check"], cell["unit"], cell["ecosystem"]))
+    headers = ("Gate", "Language", "Unit", "Code", "Status", "Tools", "Filled")
     return table(headers, [_cell_row(cell) for cell in ordered])
 
 
@@ -350,7 +341,7 @@ def project_page(
     since = "".join(f"<li>{e(change)}</li>" for change in changes) or "<li>No change.</li>"
     return title + (
         f'<div class="card project-hero">{ring(value, f"score {value:.0f} percent")}<div>'
-        f'<div class="chips">{_level(scored)}<span class="chip">{e(_gates(scored))}</span></div>{facts}</div></div>'
+        f'<div class="chips"><span class="chip">{e(_gates(scored))}</span></div>{facts}</div></div>'
         f"{losses_card(scored)}"
         f'<h2>Next steps</h2><div class="card">{_next_steps(scored)}</div>'
         f'<div class="grid two" style="margin-top:1rem"><div class="card"><h3>The score, night by night</h3>'
@@ -360,8 +351,8 @@ def project_page(
 
 
 def _gates(scored: Mapping[str, object]) -> str:
-    """The score's summary without the percent and level the page shows already: `31 of 51 gates in place`."""
-    return " · ".join(str(scored["summary"]).split(" · ")[2:])
+    """The score's summary without the percent the page shows already: `31 of 51 gates in place`."""
+    return " · ".join(str(scored["summary"]).split(" · ")[1:])
 
 
 def badge(result: Mapping[str, object]) -> dict[str, object]:
@@ -369,9 +360,13 @@ def badge(result: Mapping[str, object]) -> dict[str, object]:
     scored = _score(result)
     if scored is None:
         return {"schemaVersion": 1, "label": "project_validator", "message": "error", "color": "lightgrey"}
-    level = int(str(scored["level"]))
-    message = f"{percent(scored['percent'])} · Level {level}"
-    return {"schemaVersion": 1, "label": "project_validator", "message": message, "color": _BADGE_COLORS[level]}
+    band = min(floor_percent(_number(scored["percent"])) // _BADGE_BAND, len(_BADGE_COLORS) - 1)
+    return {
+        "schemaVersion": 1,
+        "label": "project_validator",
+        "message": percent(scored["percent"]),
+        "color": _BADGE_COLORS[band],
+    }
 
 
 def _summary(result: Mapping[str, object], kind: str) -> dict[str, object]:
@@ -384,7 +379,7 @@ def _summary(result: Mapping[str, object], kind: str) -> dict[str, object]:
         "size": size(result.get("lines")),
         "commit": result.get("commit"),
         "evaluated": result.get("evaluated"),
-        **{key: scored.get(key) for key in ("version", "percent", "level", "level_name", "filled", "slots")},
+        **{key: scored.get(key) for key in ("version", "percent", "filled", "slots")},
     }
 
 

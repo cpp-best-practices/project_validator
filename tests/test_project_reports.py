@@ -29,7 +29,7 @@ from project_reports.history import changed_since, movement, points_since, read_
 from project_reports.rules import LANGUAGES, MOST_KB, Repository, changed, duplicates, problems
 from project_reports.site import badge, build, size, sparkline
 from project_validator.core import Context, ExtractionError
-from project_validator.score import LEVEL_NAMES, SCORE_VERSION
+from project_validator.score import SCORE_VERSION
 from tests.support import FIXTURES
 
 WORKFLOWS = Path(__file__).resolve().parent.parent / ".github" / "workflows"
@@ -190,8 +190,8 @@ def _git(directory: Path, *arguments: str) -> str:
     ).stdout.strip()
 
 
-def _result(name: str, level: int, percent: float, **extra: object) -> dict[str, object]:
-    """A night's result, scored `percent` at `level`, as `evaluate` writes it."""
+def _result(name: str, percent: float, **extra: object) -> dict[str, object]:
+    """A night's result, scored `percent`, as `evaluate` writes it."""
     cells = extra.pop("cells", [])
     return {
         "name": name,
@@ -203,11 +203,9 @@ def _result(name: str, level: int, percent: float, **extra: object) -> dict[str,
         "score": {
             "version": SCORE_VERSION,
             "percent": percent,
-            "level": level,
-            "level_name": LEVEL_NAMES[level],
             "filled": 3,
             "slots": 4,
-            "summary": extra.pop("summary", f"{math.floor(percent)}% · Level {level} {LEVEL_NAMES[level]}"),
+            "summary": extra.pop("summary", f"{math.floor(percent)}% · 3 of 4 gates in place"),
             "cells": cells,
             "next_steps": extra.pop("next_steps", []),
         },
@@ -226,23 +224,22 @@ def _product_lines(root: Path) -> int:
     return sum(source.lines for source in found if source.role == "product" and source.language in languages)
 
 
-def _line(date: str, commit: str, level: int, percent: float) -> dict[str, object]:
+def _line(date: str, commit: str, percent: float) -> dict[str, object]:
     """A night's history line."""
-    numbers = {"version": SCORE_VERSION, "percent": percent, "level": level, "filled": 3, "slots": 4}
+    numbers = {"version": SCORE_VERSION, "percent": percent, "filled": 3, "slots": 4}
     return {"date": date, "commit": commit, "validator": "v" * 40, **numbers}
 
 
 def _step(**overrides: object) -> dict[str, object]:
     """A next step as the score's JSON has it: the project's own coverage slot, unless overridden."""
     defaults: dict[str, object] = {"check": "coverage", "ecosystem": "", "unit": "", "tier": "project"}
-    defaults |= {"status": "FAIL", "level": 2, "points": 1.0, "needed_for": None, "completes": False}
+    defaults |= {"status": "FAIL", "points": 1.0}
     return defaults | overrides
 
 
 def _cell(check: str, *tools: str) -> dict[str, object]:
     return {
         "check": check,
-        "level": 2,
         "ecosystem": "Rust",
         "unit": ".",
         "tier": "core",
@@ -277,7 +274,8 @@ class EvaluationTests(unittest.TestCase):
         if not isinstance(scored, dict) or not isinstance(checks, list):
             self.fail(result)
         self.assertEqual(scored["version"], SCORE_VERSION)
-        self.assertGreaterEqual(scored["level"], 1)
+        self.assertGreater(scored["percent"], 0)
+        self.assertNotIn("level", scored)
         self.assertIn({"check": "license", "status": "PASS", "message": "the project is licensed under MIT"}, checks)
         self.assertNotIn("error", result)
         self.assertEqual(result["kind"], "library")
@@ -393,20 +391,20 @@ class HistoryTests(unittest.TestCase):
 
     def test_each_night_is_one_history_line_and_the_last_becomes_previous(self) -> None:
         with _directory() as data:
-            self.assertEqual(self._night(data, "2026-11-17", _result("o/r", 1, 50)), ["o/r"])
+            self.assertEqual(self._night(data, "2026-11-17", _result("o/r", 50)), ["o/r"])
             self.assertFalse((data / "previous" / "o--r.json").exists())
-            self._night(data, "2026-11-18", _result("o/r", 2, 75, commit="b" * 40))
+            self._night(data, "2026-11-18", _result("o/r", 75, commit="b" * 40))
             history = read_history(data / "history" / "o--r.jsonl")
-            self.assertEqual(history, [_line("2026-11-17", "a" * 40, 1, 50), _line("2026-11-18", "b" * 40, 2, 75)])
+            self.assertEqual(history, [_line("2026-11-17", "a" * 40, 50), _line("2026-11-18", "b" * 40, 75)])
             previous = json.loads((data / "previous" / "o--r.json").read_text())
-            self.assertEqual(previous["score"]["level"], 1)
-            self.assertEqual(json.loads((data / "latest" / "o--r.json").read_text())["score"]["level"], 2)
+            self.assertEqual(previous["score"]["percent"], 50)
+            self.assertEqual(json.loads((data / "latest" / "o--r.json").read_text())["score"]["percent"], 75)
 
     def test_a_rerun_of_a_night_replaces_it(self) -> None:
         with _directory() as data:
-            self._night(data, "2026-11-17", _result("o/r", 1, 50))
-            self._night(data, "2026-11-18", _result("o/r", 1, 60))
-            self._night(data, "2026-11-18", _result("o/r", 1, 70))
+            self._night(data, "2026-11-17", _result("o/r", 50))
+            self._night(data, "2026-11-18", _result("o/r", 60))
+            self._night(data, "2026-11-18", _result("o/r", 70))
             history = read_history(data / "history" / "o--r.jsonl")
             self.assertEqual([line["percent"] for line in history], [50, 70])
             self.assertEqual(json.loads((data / "previous" / "o--r.json").read_text())["score"]["percent"], 50)
@@ -414,17 +412,18 @@ class HistoryTests(unittest.TestCase):
     def test_the_latest_report_alone_is_kept(self) -> None:
         with _directory() as data:
             with _directory() as results:
-                write({**_result("o/r", 1, 50), REPORT: "<!DOCTYPE html>night one"}, results)
+                write({**_result("o/r", 50), REPORT: "<!DOCTYPE html>night one"}, results)
                 record(results, data, "2026-11-17")
             self.assertEqual((data / "reports" / "o--r.html").read_text(), "<!DOCTYPE html>night one")
-            self._night(data, "2026-11-18", _result("o/r", 1, 50))
+            self._night(data, "2026-11-18", _result("o/r", 50))
             self.assertFalse((data / "reports" / "o--r.html").exists())
 
     def test_an_unscored_night_is_kept(self) -> None:
         with _directory() as data:
             self._night(data, "2026-11-18", failed(EvaluationTests.ENTRY, "gone", validator="v"))
             (line,) = read_history(data / "history" / "o--well.jsonl")
-            self.assertIsNone(line["level"])
+            self.assertIsNone(line["percent"])
+            self.assertNotIn("level", line)
 
     def test_a_missing_history_is_empty(self) -> None:
         self.assertEqual(read_history(Path("/nonexistent/history.jsonl")), [])
@@ -432,44 +431,44 @@ class HistoryTests(unittest.TestCase):
 
 class MovementTests(unittest.TestCase):
     def test_tools_that_arrived_or_left_and_the_numbers(self) -> None:
-        before = _result("o/r", 1, 50, cells=[_cell("static-analysis", "clippy"), _cell("coverage", "grcov")])
-        after = _result("o/r", 2, 62.5, commit="b" * 40, cells=[_cell("static-analysis", "clippy", "cargo-deny")])
+        before = _result("o/r", 50, cells=[_cell("static-analysis", "clippy"), _cell("coverage", "grcov")])
+        after = _result("o/r", 62.5, commit="b" * 40, cells=[_cell("static-analysis", "clippy", "cargo-deny")])
         self.assertEqual(
             movement(before, after),
-            ["+cargo-deny (static-analysis)", "-grcov (coverage)", "Level 1 → 2", "+12.5 points"],
+            ["+cargo-deny (static-analysis)", "-grcov (coverage)", "+12.5 points"],
         )
 
     def test_a_change_without_a_new_commit_is_the_validator_s(self) -> None:
         self.assertEqual(
-            movement(_result("o/r", 1, 50), _result("o/r", 1, 40)),
+            movement(_result("o/r", 50), _result("o/r", 40)),
             ["-10.0 points", "same commit: the validator changed"],
         )
 
     def test_no_change_and_a_first_night(self) -> None:
-        self.assertEqual(movement(_result("o/r", 1, 50), _result("o/r", 1, 50)), [])
-        self.assertEqual(movement(None, _result("o/r", 1, 50)), ["first report"])
-        self.assertEqual(movement(failed(EvaluationTests.ENTRY, "x", validator="v"), _result("o/r", 1, 50)), [])
+        self.assertEqual(movement(_result("o/r", 50), _result("o/r", 50)), [])
+        self.assertEqual(movement(None, _result("o/r", 50)), ["first report"])
+        self.assertEqual(movement(failed(EvaluationTests.ENTRY, "x", validator="v"), _result("o/r", 50)), [])
 
 
 class PointsSinceTests(unittest.TestCase):
     """What the index sorts its "since the last report" column by: the project's own change, in points."""
 
     def test_the_change_of_the_percent_and_none_without_two_scores(self) -> None:
-        self.assertEqual(points_since(_result("o/r", 1, 50), _result("o/r", 2, 62.5)), 12.5)
-        self.assertEqual(points_since(_result("o/r", 1, 50), _result("o/r", 1, 40)), -10.0)
-        self.assertIsNone(points_since(None, _result("o/r", 1, 50)))
-        self.assertIsNone(points_since(failed(EvaluationTests.ENTRY, "x", validator="v"), _result("o/r", 1, 50)))
+        self.assertEqual(points_since(_result("o/r", 50), _result("o/r", 62.5)), 12.5)
+        self.assertEqual(points_since(_result("o/r", 50), _result("o/r", 40)), -10.0)
+        self.assertIsNone(points_since(None, _result("o/r", 50)))
+        self.assertIsNone(points_since(failed(EvaluationTests.ENTRY, "x", validator="v"), _result("o/r", 50)))
 
 
 class EarlierScoreVersionTests(unittest.TestCase):
     """A night scored by an earlier version of the score (the data branch before the score changed) holds other
     numbers: it is not compared or shown as this version's."""
 
-    OLD = _result("o/old", 0, 0) | {"score": {"version": "0", "completeness": 0.47, "depth": 50, "level": 0}}
+    OLD = _result("o/old", 0) | {"score": {"version": "0", "completeness": 0.47, "depth": 50, "level": 0}}
 
     def test_it_moves_nothing(self) -> None:
-        self.assertEqual(movement(self.OLD, _result("o/old", 1, 50)), [])
-        self.assertIsNone(points_since(self.OLD, _result("o/old", 1, 50)))
+        self.assertEqual(movement(self.OLD, _result("o/old", 50)), [])
+        self.assertIsNone(points_since(self.OLD, _result("o/old", 50)))
 
     def test_the_index_and_its_page_say_it_awaits_tonight(self) -> None:
         with _directory() as data:
@@ -486,7 +485,7 @@ class EarlierScoreVersionTests(unittest.TestCase):
         with _directory() as data:
             for date, result in (
                 ("2026-11-17", self.OLD | {"score": {"version": "0", "percent": 5}}),
-                ("2026-11-18", _result("o/old", 1, 50)),
+                ("2026-11-18", _result("o/old", 50)),
             ):
                 with _directory() as results:
                     write(result, results)
@@ -502,32 +501,28 @@ class SiteTests(unittest.TestCase):
         Entry(name="o/broken", language="Go", consent=SEED),
     )
 
-    # The second night's result for o/first: up a level, a new commit, two checks judged with --allow-unknown.
+    # The second night's result for o/first: up 25 points, a new commit, two checks judged with --allow-unknown.
     FIRST = _result(
         "o/first",
-        2,
         75,
         commit="b" * 40,
         seed=True,
         unknowns=2,
         cells=[_cell("static-analysis", "clippy | lint")],
-        next_steps=[
-            _step(check="fuzz-testing", ecosystem="Rust", unit=".", tier="core", status="WARN", level=3)
-            | {"points": 6.25, "needed_for": 3, "completes": True}
-        ],
+        next_steps=[_step(check="fuzz-testing", ecosystem="Rust", unit=".", tier="core", status="WARN", points=6.25)],
     )
 
     def _data(self, data: Path) -> None:
-        second = _result("o/second", 1, 50, language="Go", lines=250_000)
+        second = _result("o/second", 50, language="Go", lines=250_000)
         with _directory() as results:
-            write(_result("o/first", 1, 50), results)
+            write(_result("o/first", 50), results)
             write(second, results)
             record(results, data, "2026-11-17")
         with _directory() as results:
             write(self.FIRST, results)
             write(second, results)
             write(failed(self.LISTED[2], "git fetch failed", validator="v"), results)
-            write(_result("gone/away", 4, 100), results)  # recorded once, since removed from the list
+            write(_result("gone/away", 100), results)  # recorded once, since removed from the list
             record(results, data, "2026-11-18")
 
     def test_before_the_first_night_the_index_lists_the_projects(self) -> None:
@@ -558,8 +553,8 @@ class SiteTests(unittest.TestCase):
         self.assertIn('href="projects/o--first.html"', first)
         self.assertIn('<span class="chip">seed</span>', first)
         self.assertIn("<strong>75%</strong>", first)
-        self.assertIn("Level 2 · Analysis", first)
-        self.assertIn("+clippy | lint (static-analysis), Level 1 → 2, +25.0 points", first)
+        self.assertNotIn("Level", first)
+        self.assertIn("+clippy | lint (static-analysis), +25.0 points", first)
         self.assertIn('<td data-sort="25.0">', first)
         self.assertIn('data-language="Go"', second)
         self.assertIn('error</span> <span class="muted">git fetch failed', broken)
@@ -585,7 +580,6 @@ class SiteTests(unittest.TestCase):
                 ("text", "Kind"),
                 ("number", "Size"),
                 ("number", "Score"),
-                ("number", "Level"),
                 ("number", "Since the last report"),
             ],
         )
@@ -593,7 +587,7 @@ class SiteTests(unittest.TestCase):
         rows = re.findall(r"<tr data-language=.*?</tr>", listing)
         self.assertIn('<td data-sort="1200">small', rows[1])
         self.assertIn('<td data-sort="75.0"><div class="scorebar">', rows[1])
-        self.assertIn('<td data-sort="2"><span class="chip level">', rows[1])
+        self.assertIn('<td data-sort="25.0">', rows[1])
         self.assertIn('<td data-sort="-1">', rows[0])  # never scored: below every score
 
     def test_no_page_ranks_the_projects(self) -> None:
@@ -642,9 +636,9 @@ class SiteTests(unittest.TestCase):
             f'commit <a href="https://github.com/o/first/commit/{"b" * 40}"><code>bbbbbbbbbbbb</code></a>',
             f"score version {SCORE_VERSION}",
             "2 check(s) judged by what could be read",
-            "Level 2 · Analysis",
+            '<span class="chip">3 of 4 gates in place</span>',
             "<svg ",
-            '<td><code>fuzz-testing</code> <span class="chip level">completes Level 3</span></td>',
+            "<td><code>fuzz-testing</code></td>",
             "+6.2</strong>",
             '<span class="tool">clippy | lint</span>',
             "1.0 of 1.0",
@@ -657,7 +651,7 @@ class SiteTests(unittest.TestCase):
         self.assertIn("Every quality gate that applies is in place.", pages["project-reports/projects/o--second.html"])
         self.assertEqual(
             json.loads(files["project-reports/badges/o--first.json"]),
-            {"schemaVersion": 1, "label": "project_validator", "message": "75% · Level 2", "color": "yellow"},
+            {"schemaVersion": 1, "label": "project_validator", "message": "75%", "color": "yellowgreen"},
         )
         latest = json.loads(files["project-reports/data/latest.json"])
         self.assertEqual([entry["name"] for entry in latest], ["o/broken", "o/first", "o/second"])
@@ -675,7 +669,7 @@ class SiteTests(unittest.TestCase):
     def test_a_project_s_full_report_is_published_and_linked(self) -> None:
         with _directory() as data:
             with _directory() as results:
-                write({**_result("o/first", 1, 50), REPORT: "<!DOCTYPE html>report"}, results)
+                write({**_result("o/first", 50), REPORT: "<!DOCTYPE html>report"}, results)
                 record(results, data, "2026-11-18")
             pages, files = build(self.LISTED, data, "https://o.github.io/p/")
         self.assertEqual(files["project-reports/reports/o--first.html"], "<!DOCTYPE html>report")
@@ -685,7 +679,7 @@ class SiteTests(unittest.TestCase):
         step = _step()
         with _directory() as data:
             with _directory() as results:
-                write(_result("o/first", 1, 50, next_steps=[step] * 12), results)
+                write(_result("o/first", 50, next_steps=[step] * 12), results)
                 record(results, data, "2026-11-18")
             pages, _ = build(self.LISTED, data, "https://o.github.io/p/")
         page = pages["project-reports/projects/o--first.html"]
@@ -693,8 +687,11 @@ class SiteTests(unittest.TestCase):
         self.assertIn("And 2 more.", page)
 
     def test_badges(self) -> None:
-        self.assertEqual(badge(_result("o/r", 4, 100))["color"], "brightgreen")
-        self.assertEqual(badge(_result("o/r", 0, 12.3))["message"], "12% · Level 0")
+        self.assertEqual(badge(_result("o/r", 100))["color"], "brightgreen")
+        self.assertEqual(badge(_result("o/r", 99.6))["color"], "yellowgreen")  # every gate in place, or not green
+        self.assertEqual(badge(_result("o/r", 49.9))["color"], "orange")
+        self.assertEqual(badge(_result("o/r", 12.3))["color"], "red")
+        self.assertEqual(badge(_result("o/r", 12.3))["message"], "12%")
         self.assertEqual(badge(failed(EvaluationTests.ENTRY, "x", validator="v"))["message"], "error")
 
     def test_sparkline(self) -> None:
@@ -709,7 +706,6 @@ class PreviewTests(unittest.TestCase):
     def _scored(self, entry: Entry) -> dict[str, object]:
         return _result(
             entry.name,
-            1,
             50,
             next_steps=[_step(ecosystem="Rust", unit=".", tier="core", points=25), _step(check="license", points=12.5)],
         )
@@ -720,7 +716,7 @@ class PreviewTests(unittest.TestCase):
         self.assertTrue(preview.startswith(PREVIEW_MARKER + "\n## Project report preview\n"))
         self.assertIn("### [new/one](https://github.com/new/one), a Rust project", preview)
         self.assertNotIn("board", preview)
-        self.assertIn("**50% · Level 1 Foundations**", preview)
+        self.assertIn("**50% · 3 of 4 gates in place**", preview)
         self.assertIn("- `coverage` (Rust): +25.0 points\n- `license`: +12.5 points\n", preview)
         self.assertNotIn("owner/repo", preview)
 
@@ -741,10 +737,10 @@ class PreviewTests(unittest.TestCase):
 
     def test_an_entry_without_next_steps_and_one_rounded_down(self) -> None:
         def complete(entry: Entry) -> dict[str, object]:
-            return _result(entry.name, 3, 99.6)
+            return _result(entry.name, 99.6)
 
         _, preview = check([], [self.NEW], lambda _: PUBLIC, complete)
-        self.assertIn("**99% · Level 3 Hardening**\n\nScored by", preview)
+        self.assertIn("**99% · 3 of 4 gates in place**\n\nScored by", preview)
 
     def test_only_the_seed_list_is_seeded(self) -> None:
         """Entries others add need the maintainers' consent (upstream #295, decision 6): a new entry, or one that
@@ -785,13 +781,13 @@ class CommandTests(unittest.TestCase):
             Entry(name="o/old-score", language="Go", consent=SEED),
             Entry(name="o/unread", language="Go", consent=SEED),
         ]
-        older = _result("o/old-score", 1, 50, commit="a" * 40)
+        older = _result("o/old-score", 50, commit="a" * 40)
         older["score"] = {**older["score"], "version": "0"}  # type: ignore[dict-item]
         heads = {"o/same": "a" * 40, "o/moved": "b" * 40, "o/new": "c" * 40, "o/old-score": "a" * 40, "o/unread": None}
         with _directory() as data:
             with _directory() as results:
                 for name in ("o/same", "o/moved", "o/unread"):
-                    write(_result(name, 1, 50, commit="a" * 40), results)
+                    write(_result(name, 50, commit="a" * 40), results)
                 write(older, results)
                 record(results, data, "2026-11-17")
             self.assertEqual(changed_since(listed, data, heads.get), ["o/moved", "o/new", "o/old-score", "o/unread"])
@@ -816,7 +812,7 @@ class CommandTests(unittest.TestCase):
 
     def test_record_adds_the_results(self) -> None:
         with _directory() as root:
-            write(_result("o/r", 1, 50), root / "results")
+            write(_result("o/r", 50), root / "results")
             code, output, _ = self._run("record", str(root / "results"), str(root / "data"), "--date", "2026-11-18")
             self.assertEqual((code, output), (0, "o/r\n"))
             self.assertTrue((root / "data" / "history" / "o--r.jsonl").is_file())
@@ -852,7 +848,7 @@ class CommandTests(unittest.TestCase):
             result = json.loads((root / "out" / "o--r.json").read_text())
             self.assertEqual(result["commit"], _git(origin, "rev-parse", "HEAD"))
         self.assertEqual(code, 0)
-        self.assertGreaterEqual(result["score"]["level"], 1)
+        self.assertGreater(result["score"]["percent"], 0)
 
     def test_check_writes_the_preview_and_fails_on_a_problem(self) -> None:
         with _directory() as root:

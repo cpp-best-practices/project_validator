@@ -363,7 +363,7 @@ come from the tools (`can`), not from profiles.
 The judgement calls that are tables rather than logic are TOML files in `project_validator/policy/` (upstream #440),
 loaded by `project_validator/policy_tables.py`: what a turned-off diagnostic costs a tool's strength
 (`strength.toml`), each tool's diagnostics that turn everything off or find bugs (`diagnostics.toml`), the score's
-levels, weights and extra credit (`score.toml`), and the actions known to run none of the project's code
+weights, priorities and extra credit (`score.toml`), and the actions known to run none of the project's code
 (`inert_actions.toml`). Their comments say why each entry is there, and a test checks each file against the code that
 uses it. A project can't override them: that would let it change its own score. The scored files' digest is recorded
 beside `SCORE_VERSION`, so changing one without a new score version fails the tests.

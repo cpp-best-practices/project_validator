@@ -80,15 +80,15 @@ def _lines(context: Context) -> int:
     return sum(source.lines for source in found if source.role == "product" and source.language in languages)
 
 
-def _judged(entry: Entry, directory: Path) -> tuple[list[Report], list[Report], Context, list[str]]:
+def _judged(entry: Entry, directory: Path) -> tuple[list[Report], list[Report], Context]:
     """Every check's report on the checkout, judged strictly and with `--allow-unknown` (the facts are extracted
-    once), the context, and the name of every check."""
+    once), and the context."""
     plugins = discover()
     project = Project(directory.resolve(), frozenset(PurePosixPath(path) for path in entry.exclude), entry.auxiliary)
     context = Context(project, plugins.providers, Options())
     strict = run_checks(plugins.checks, context)
     context.options = Options(allow_unknown=True)
-    return strict, run_checks(plugins.checks, context), context, [found.name for found in plugins.checks]
+    return strict, run_checks(plugins.checks, context), context
 
 
 def _stamp(entry: Entry, validator: str, now: datetime | None) -> dict[str, object]:
@@ -107,7 +107,7 @@ def evaluate(
 ) -> dict[str, object]:
     """The project's result: its score (judged with `--allow-unknown`), each check's status and message, and how many
     checks erred only for want of `--allow-unknown`."""
-    strict, judged, context, every_check = _judged(entry, directory)
+    strict, judged, context = _judged(entry, directory)
     result = _stamp(entry, validator, now) | {
         "commit": commit,
         "unknowns": sum(
@@ -127,8 +127,8 @@ def evaluate(
     off = turned_off(context.facts) if context.extraction_error is None else ()
     if context.extraction_error is None:
         result["lines"] = _lines(context)
-    result["score"] = score(judged, every_check, shares, strong, off).as_dict()
-    result[REPORT] = html_report(from_reports(context, judged, every_check))
+    result["score"] = score(judged, shares, strong, off).as_dict()
+    result[REPORT] = html_report(from_reports(context, judged))
     return result
 
 

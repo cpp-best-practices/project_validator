@@ -16,7 +16,7 @@ from pathlib import Path
 
 from project_validator.core import Status
 from project_validator.losses import in_points
-from project_validator.score import LEVEL_NAMES, SCORE_VERSION, Cell, Score, floor_percent, where
+from project_validator.score import SCORE_VERSION, Cell, Score, floor_percent, where
 
 
 def _signed(points: float) -> str:
@@ -88,7 +88,6 @@ class Comparison:
     """The score now against an earlier one: what regressed and what gained, each heaviest first."""
 
     before_percent: float
-    before_level: int
     after: Score
     regressions: tuple[Change, ...]
     gains: tuple[Change, ...]
@@ -97,17 +96,11 @@ class Comparison:
     def percent_delta(self) -> float:
         return round(self.after.percent - self.before_percent, 4)
 
-    @property
-    def level_delta(self) -> int:
-        return self.after.level - self.before_level
-
     def lines(self, name: str, *, markdown: bool = False) -> list[str]:
         """The comparison as the text or markdown report shows it: the change of the score, then the regressions."""
         head = (
             f"{floor_percent(self.before_percent)}% → {floor_percent(self.after.percent)}% "
-            f"({_signed(self.percent_delta)} points), "
-            f"Level {self.before_level} {LEVEL_NAMES[self.before_level]} → "
-            f"Level {self.after.level} {self.after.level_name}"
+            f"({_signed(self.percent_delta)} points)"
         )
         lines = [f"**Since `{name}`:** {head}" if markdown else f"Since {name}: {head}"]
         for title, changes in (("Regressions", self.regressions), ("Gains", self.gains)):
@@ -118,9 +111,8 @@ class Comparison:
 
     def as_dict(self) -> dict[str, object]:
         return {
-            "before": {"percent": round(self.before_percent, 2), "level": self.before_level},
+            "before": {"percent": round(self.before_percent, 2)},
             "percent_delta": self.percent_delta,
-            "level_delta": self.level_delta,
             "regressions": [change.as_dict() for change in self.regressions],
             "gains": [change.as_dict() for change in self.gains],
         }
@@ -156,7 +148,6 @@ def compare(before: Mapping[str, object], after: Score) -> Comparison:
     gains = [change for change in changes if change not in regressions]
     return Comparison(
         before_percent=_float(before.get("percent")),
-        before_level=int(_float(before.get("level"))),
         after=after,
         regressions=tuple(sorted(regressions, key=lambda change: change.points)),
         gains=tuple(sorted(gains, key=lambda change: -change.points)),

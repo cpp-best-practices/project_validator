@@ -21,12 +21,10 @@ from project_validator.score import (
     FAMILIES,
     FINDINGS,
     FLOOR,
-    LEVEL_NAMES,
-    LEVELS,
     POLICY_DIGEST,
+    PRIORITY,
     SCORE_VERSION,
     SMALLEST_STEP,
-    TOP_LEVEL,
     weight_of,
 )
 from project_validator.strength import BELOW, COVERED, DENSITY, JUSTIFIED_DENSITY, MOST_DENSITY, WEIGHTS
@@ -43,7 +41,7 @@ class LoadingTests(unittest.TestCase):
 
     def test_a_table_is_read_once_and_is_a_mapping(self) -> None:
         self.assertIs(policy_tables.load("score"), policy_tables.load("score"))
-        self.assertIn("levels", policy_tables.load("score"))
+        self.assertIn("priority", policy_tables.load("score"))
 
     def test_an_unknown_table_is_an_error(self) -> None:
         with self.assertRaises(KeyError):
@@ -122,18 +120,17 @@ class DiagnosticsTableTests(unittest.TestCase):
 
 
 class ScoreTableTests(unittest.TestCase):
-    def test_the_levels_name_known_checks_once_each(self) -> None:
+    def test_the_priorities_name_known_checks_once_each(self) -> None:
         checks = {check.name for check in discover().checks}
-        listed = [check for level in LEVELS.values() for check in level]
+        listed = [check for entry in policy_tables.load("score")["priority"] for check in entry["checks"]]
         self.assertEqual(sorted(set(listed) - checks), [])
         self.assertEqual(len(listed), len(set(listed)))
+        self.assertEqual(sorted(set(listed) - set(PRIORITY)), [])
         unscored = sorted((COSMETIC | FINDINGS | EXTRA_CREDIT) - checks)
         self.assertEqual(unscored, [])
 
-    def test_every_level_has_a_name_and_the_top_is_complete(self) -> None:
-        self.assertEqual(sorted(LEVEL_NAMES), list(range(TOP_LEVEL + 1)))
-        self.assertEqual(sorted(LEVELS), list(range(1, TOP_LEVEL)))
-        self.assertEqual(LEVEL_NAMES[TOP_LEVEL], "Complete")
+    def test_a_priority_only_ever_adds_weight(self) -> None:
+        self.assertEqual([check for check, weight in PRIORITY.items() if weight <= 1], [])
 
     def test_the_families_group_known_tools(self) -> None:
         """A tool is named as the validator names it (`ruff check`, not `ruff`), or it is never grouped; a family is
@@ -145,11 +142,14 @@ class ScoreTableTests(unittest.TestCase):
         self.assertEqual((EXTRA, FLOOR, SMALLEST_STEP), ((0.25, 0.10), 0.1, 0.05))
         self.assertEqual((weight_of("core"), weight_of("auxiliary"), weight_of("project")), (1.0, 0.5, 1.0))
 
-    def test_the_docs_list_each_level_s_checks(self) -> None:
-        documented = re.findall(r"^\| (\d), [A-Za-z]+ \| (.*) \|$", _DOCS.read_text(encoding="utf-8"), re.MULTILINE)
-        found = {int(level): tuple(re.findall(r"`([a-z-]+)`", checks)) for level, checks in documented}
-        found = {level: checks for level, checks in found.items() if checks}  # the top level lists no checks
-        self.assertEqual(found, dict(LEVELS))
+    def test_the_docs_list_each_priority_s_checks(self) -> None:
+        documented = re.findall(r"^\| ([\d.]+) \| (.*) \|$", _DOCS.read_text(encoding="utf-8"), re.MULTILINE)
+        found = {float(weight): set(re.findall(r"`([a-z-]+)`", checks)) for weight, checks in documented}
+        found = {weight: checks for weight, checks in found.items() if checks}  # every other check weighs 1
+        expected: dict[float, set[str]] = {}
+        for check, weight in PRIORITY.items():
+            expected.setdefault(weight, set()).add(check)
+        self.assertEqual(found, expected)
 
 
 if __name__ == "__main__":

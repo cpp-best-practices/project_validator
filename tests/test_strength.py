@@ -138,8 +138,9 @@ class StrengthTests(unittest.TestCase):
 
 
 def _scored(strength: Mapping[str, float]) -> tuple[float, float, list[str]]:
+    """The share of the slot filled, its extra credit in slots of its weight, and its next steps."""
     found = score([report("static-analysis", PASS, place(PASS, "clang-tidy", "cppcheck"))], strengths=strength)
-    return found.filled, found.extra_slots, [step.check for step in found.next_steps]
+    return found.filled / found.slots, found.extra_slots / found.slots, [step.check for step in found.next_steps]
 
 
 class ScoreTests(unittest.TestCase):
@@ -166,7 +167,7 @@ class ScoreTests(unittest.TestCase):
 
     def test_a_place_with_no_tools_is_as_strong_as_it_is(self) -> None:
         found = score([report("license", PASS)], strengths={"clang-tidy": 0.0})
-        self.assertEqual(found.filled, 1)
+        self.assertEqual(found.filled, found.slots)
 
 
 if __name__ == "__main__":
@@ -198,12 +199,13 @@ class ReenableTests(unittest.TestCase):
         self.assertEqual(step.hint, "re-enable bugprone-a in .clang-tidy and fix what clang-tidy finds")
         self.assertEqual(
             step.describe(),
-            "static-analysis (C++): +32.5 points; re-enable bugprone-a in .clang-tidy and fix what clang-tidy finds",
+            "static-analysis (C++): +27.9 points; re-enable bugprone-a in .clang-tidy and fix what clang-tidy finds",
         )
-        self.assertAlmostEqual(step.points, 32.5)  # the slot fills again, to 0.65 of it: of two slots, 32.5 points
+        # The slot fills again, to 0.65 of it: of its 1.5 slots of 3.5 (see `PRIORITY`), 27.9 points.
+        self.assertAlmostEqual(step.points, 100 * 0.65 * 1.5 / 3.5)
         unblocked = score(reports, strengths={"clang-tidy": 0.75}, turned_off=(off,))
         [step] = [step for step in unblocked.next_steps if step.message.startswith("re-enable")]
-        self.assertAlmostEqual(step.points, 12.5)  # a gate in place still gains what turning it back on restores
+        self.assertAlmostEqual(step.points, 100 * 0.25 * 1.5 / 3.5)  # a gate in place still gains what it restores
 
     def test_a_step_says_why_its_diagnostic_matters_where_it_is_known(self) -> None:
         why = "it guards against undefined behaviour: reads and writes out of bounds"

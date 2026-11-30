@@ -15,13 +15,13 @@ from project_validator.runner import Report
 from project_validator.score import (
     FINDINGS,
     FLOOR,
-    LEVEL_NAMES,
-    LEVELS,
     NOT_FOR_AUXILIARY,
+    PRIORITY,
     SCORE_VERSION,
     UNSCORED,
     Score,
     family,
+    priority_of,
     score,
     shortfalls,
     sizes,
@@ -62,43 +62,55 @@ def project_wide(name: str, status: Status, message: str = "") -> Report:
     return Report(check=_check(name), result=Result(status=status, message=message or f"{name} {status}"))
 
 
-def foundations(status: Status = PASS) -> list[Report]:
-    """Every level 1 check, each with one core place (or project-wide, for checks of every project)."""
+# The gates every project needs first, which weigh the most (`PRIORITY`).
+FIRST = (
+    "ci-present",
+    "compiler-warnings",
+    "warnings-as-errors",
+    "code-formatting",
+    "tests-run",
+    "license",
+    "vcs-ignore",
+)
+
+
+def first_gates(status: Status = PASS) -> list[Report]:
+    """Every check of the highest priority, each with one core place (or project-wide, for checks of every project)."""
     return [
         project_wide(name, status) if name in ("ci-present", "license") else report(name, status, place(status))
-        for name in LEVELS[1]
+        for name in FIRST
     ]
 
 
-def scored(*reports: Report | list[Report], every_check: tuple[str, ...] = ()) -> Score:
+def scored(*reports: Report | list[Report]) -> Score:
     flat: list[Report] = []
     for item in reports:
         flat.extend(item if isinstance(item, list) else [item])
-    return score(flat, every_check)
+    return score(flat)
 
 
 class PercentTests(unittest.TestCase):
     """Base: the share of the applicable slots that are filled, pooled across the project."""
 
     def test_every_gate_in_place_is_100_percent(self) -> None:
-        self.assertEqual(scored(foundations()).percent, 100)
+        self.assertEqual(scored(first_gates()).percent, 100)
 
     def test_a_missing_gate_costs_its_share_of_the_slots(self) -> None:
         reports = [report("tests-run", PASS, place(PASS)), report("coverage", FAIL, place(FAIL))]
-        self.assertEqual(scored(reports).percent, 50)
+        self.assertAlmostEqual(scored(reports).percent, 100 * 2 / 3.5)  # by their priorities (see `PRIORITY`)
 
     def test_a_warning_fills_half_a_slot(self) -> None:
         reports = [report("tests-run", PASS, place(PASS)), report("coverage", WARN, place(WARN))]
-        self.assertEqual(scored(reports).percent, 75)
+        self.assertAlmostEqual(scored(reports).percent, 100 * (2 + 1.5 / 2) / 3.5)
 
     def test_a_gate_whose_tools_reach_part_of_the_code_fills_that_share(self) -> None:
         partial = Placed(ecosystem="Python", unit=".", result=Result(status=PASS, message="", share=0.5))
         reports = [report("tests-run", PASS, place(PASS)), report("static-analysis", PASS, partial)]
-        self.assertEqual(scored(reports).percent, 75)
+        self.assertAlmostEqual(scored(reports).percent, 100 * (2 + 1.5 / 2) / 3.5)
 
     def test_an_error_stays_in_the_slots_and_fills_nothing(self) -> None:
         reports = [report("tests-run", PASS, place(PASS)), report("coverage", ERROR, place(ERROR))]
-        self.assertEqual(scored(reports).percent, 50)
+        self.assertAlmostEqual(scored(reports).percent, 100 * 2 / 3.5)
 
     def test_a_skip_is_not_a_slot(self) -> None:
         reports = [report("tests-run", PASS, place(PASS)), report("coverage", SKIP, place(SKIP))]
@@ -111,7 +123,7 @@ class PercentTests(unittest.TestCase):
             report("coverage", PASS, place(PASS)),
             report("static-analysis", PASS, place(PASS)),
         ]
-        self.assertEqual(scored(reports).percent, 75)
+        self.assertAlmostEqual(scored(reports).percent, 100 * 5 / 7)  # tests-run weighs 2 a slot, the others 1.5
 
     def test_auxiliary_slots_weigh_half(self) -> None:
         reports = [report("static-analysis", FAIL, place(PASS), place(FAIL, ecosystem="Python", auxiliary=("test",)))]
@@ -139,19 +151,19 @@ class PercentTests(unittest.TestCase):
         for name in FINDINGS:
             with self.subTest(check=name):
                 passing = scored(report("tests-run", FAIL, place(FAIL)), report(name, PASS, place(PASS)))
-                self.assertEqual((passing.filled, passing.slots), (0, 1))
+                self.assertEqual((passing.filled, passing.slots), (0, 2))  # tests-run's slot weighs 2
                 for status in (WARN, FAIL):
                     found = scored(report("tests-run", PASS, place(PASS)), report(name, status, place(status)))
-                    self.assertEqual((found.filled, found.slots), (1, 2))
+                    self.assertEqual((found.filled, found.slots), (2, 3))
                     self.assertEqual([step.check for step in found.next_steps], [name])
                 low = scored(report("tests-run", FAIL, place(FAIL)), report(name, WARN, place(WARN)))
                 self.assertEqual(low.filled, 0)  # a warning never adds, even to a low score
         project = scored(report("tests-run", PASS, place(PASS)), project_wide("ci-current", FAIL))
-        self.assertEqual((project.filled, project.slots), (1, 2))
-        self.assertEqual(scored(report("tests-run", PASS, place(PASS)), project_wide("ci-current", PASS)).slots, 1)
+        self.assertEqual((project.filled, project.slots), (2, 3))
+        self.assertEqual(scored(report("tests-run", PASS, place(PASS)), project_wide("ci-current", PASS)).slots, 2)
 
     def test_project_wide_checks_are_one_slot_each(self) -> None:
-        reports = [report("tests-run", PASS, place(PASS)), project_wide("license", FAIL)]
+        reports = [report("mutation-testing", PASS, place(PASS)), project_wide("security-policy", FAIL)]
         result = scored(reports)
         self.assertEqual((result.filled, result.slots), (1, 2))
 
@@ -209,49 +221,30 @@ class ExtraCreditTests(unittest.TestCase):
         self.assertAlmostEqual(scored(reports).percent, 100 + 100 * 0.25 * 0.5 / 1.5)
 
 
-class LevelTests(unittest.TestCase):
-    def test_a_project_missing_a_foundation_is_level_0(self) -> None:
-        reports = foundations()
-        reports[0] = report(reports[0].check.name, FAIL, place(FAIL))
-        self.assertEqual(scored(reports).level, 0)
+class PriorityTests(unittest.TestCase):
+    """A check's priority weighs its slots (upstream #492): the gates every project needs first count most."""
 
-    def test_every_foundation_passing_in_core_code_is_level_1(self) -> None:
-        self.assertEqual(scored(foundations()).level, 1)
+    def test_the_gates_every_project_needs_first_weigh_most(self) -> None:
+        self.assertEqual({PRIORITY[name] for name in FIRST}, {2.0})
+        self.assertEqual(PRIORITY["coverage"], 1.5)
+        self.assertNotIn("fuzz-testing", PRIORITY)
 
-    def test_a_warning_does_not_complete_a_level(self) -> None:
-        reports = foundations()
-        reports[-1] = report(reports[-1].check.name, WARN, place(WARN))
-        self.assertEqual(scored(reports).level, 0)
+    def test_a_checks_priority_multiplies_its_slots_weight(self) -> None:
+        reports = [
+            report("tests-run", PASS, place(PASS)),
+            report("coverage", FAIL, place(FAIL)),
+            report("fuzz-testing", FAIL, place(FAIL)),
+        ]
+        found = scored(reports)
+        self.assertEqual([cell.weight for cell in found.cells], [2.0, 1.5, 1.0])
+        self.assertAlmostEqual(found.percent, 100 * 2 / 4.5)
 
-    def test_auxiliary_code_does_not_hold_a_level_back(self) -> None:
-        reports = foundations()
-        reports[-1] = report(
-            reports[-1].check.name, FAIL, place(PASS), place(FAIL, ecosystem="Python", auxiliary=("scripts",))
-        )
-        self.assertEqual(scored(reports).level, 1)
-
-    def test_levels_are_gated_in_order(self) -> None:
-        analysis = [report(name, PASS, place(PASS, "tool")) for name in LEVELS[2]]
-        hardening = [report(name, PASS, place(PASS, "tool")) for name in LEVELS[3]]
-        self.assertEqual(scored(analysis).level, 0)
-        self.assertEqual(scored(foundations(), analysis).level, 2)
-        self.assertEqual(scored(foundations(), analysis, hardening, every_check=("security-policy",)).level, 3)
-
-    def test_the_top_level_is_100_percent_with_every_check_run(self) -> None:
-        analysis = [report(name, PASS, place(PASS, "tool")) for name in LEVELS[2]]
-        hardening = [report(name, PASS, place(PASS, "tool")) for name in LEVELS[3]]
-        every = (*(name for level in LEVELS.values() for name in level), "secret-scanning")
-        complete = project_wide("secret-scanning", PASS)
-        self.assertEqual(scored(foundations(), analysis, hardening, complete, every_check=every).level, 4)
-        incomplete = project_wide("secret-scanning", WARN)
-        self.assertEqual(scored(foundations(), analysis, hardening, incomplete, every_check=every).level, 3)
-
-    def test_a_level_needs_its_checks_to_have_run(self) -> None:
-        self.assertEqual(scored(foundations()[1:]).level, 0)
-
-    def test_every_level_has_a_name(self) -> None:
-        self.assertEqual(set(LEVEL_NAMES), {0, 1, 2, 3, 4})
-        self.assertEqual(LEVEL_NAMES[4], "Complete")
+    def test_the_priority_weighs_auxiliary_and_project_slots_too(self) -> None:
+        reports = [
+            report("tests-run", PASS, place(PASS), place(FAIL, ecosystem="Python", auxiliary=("test",))),
+            project_wide("license", PASS),
+        ]
+        self.assertEqual([cell.weight for cell in scored(reports).cells], [2.0, 1.0, 2.0])
 
 
 class NextStepTests(unittest.TestCase):
@@ -263,16 +256,46 @@ class NextStepTests(unittest.TestCase):
         ]
         steps = {step.check: step for step in scored(reports).next_steps}
         self.assertEqual(set(steps), {"coverage", "fuzz-testing"})
-        self.assertAlmostEqual(steps["coverage"].points, 100 / 3)
-        self.assertAlmostEqual(steps["fuzz-testing"].points, 100 / 6)
+        self.assertAlmostEqual(steps["coverage"].points, 100 * 1.5 / 4.5)
+        self.assertAlmostEqual(steps["fuzz-testing"].points, 100 * 0.5 / 4.5)
         self.assertEqual(steps["coverage"].message, "no coverage")
         self.assertEqual(steps["coverage"].hint, "run gcovr in CI")
 
-    def test_the_next_levels_blockers_come_first(self) -> None:
-        reports = [*foundations(), report("fuzz-testing", FAIL, place(FAIL))]
-        reports[0] = report(reports[0].check.name, FAIL, place(FAIL))
-        first = scored(reports).next_steps[0]
-        self.assertEqual((first.check, first.needed_for), (reports[0].check.name, 1))
+    def test_the_steps_worth_most_come_first(self) -> None:
+        reports = [
+            report("fuzz-testing", FAIL, place(FAIL)),
+            report("static-analysis", FAIL, place(PASS), place(FAIL, ecosystem="Python", auxiliary=("test",))),
+            report("tests-run", FAIL, place(FAIL)),
+            report("mutation-testing", WARN, place(WARN)),
+        ]
+        steps = [(step.check, step.tier) for step in scored(reports).next_steps]
+        self.assertEqual(
+            steps,
+            [
+                ("tests-run", "core"),
+                ("fuzz-testing", "core"),
+                ("static-analysis", "auxiliary"),
+                ("mutation-testing", "core"),
+            ],
+        )
+
+    def test_steps_worth_as_much_are_ordered_by_check_language_and_unit(self) -> None:
+        reports = [
+            report(
+                "static-analysis", FAIL, place(FAIL, ecosystem="Python"), place(FAIL, unit="b"), place(FAIL, unit="a")
+            ),
+            report("coverage", FAIL, place(FAIL)),
+        ]
+        steps = [(step.check, step.ecosystem, step.unit) for step in scored(reports).next_steps]
+        self.assertEqual(
+            steps,
+            [
+                ("coverage", "C++", "."),
+                ("static-analysis", "C++", "a"),
+                ("static-analysis", "C++", "b"),
+                ("static-analysis", "Python", "."),
+            ],
+        )
 
     def test_a_next_step_says_what_to_do_where_and_what_it_is_worth(self) -> None:
         reports = [
@@ -280,27 +303,21 @@ class NextStepTests(unittest.TestCase):
             report("coverage", FAIL, place(FAIL, unit="lib", details=("run gcovr in CI",))),
         ]
         (step,) = scored(reports).next_steps
-        self.assertEqual(step.describe(), "coverage (C++ in lib): +50 points; run gcovr in CI")
+        self.assertEqual(step.describe(), "coverage (C++ in lib): +42.9 points; run gcovr in CI")
 
     def test_a_project_wide_step_names_no_place(self) -> None:
         (step,) = scored([report("tests-run", PASS, place(PASS)), project_wide("license", FAIL)]).next_steps
         self.assertTrue(step.describe().startswith("license: +50 points"))
 
-    def test_the_step_that_completes_a_level_says_so(self) -> None:
-        reports = foundations()
-        reports[0] = report(reports[0].check.name, FAIL, place(FAIL))
-        (step,) = scored(reports).next_steps
-        self.assertIn("completes Level 1 (Foundations)", step.describe())
-
 
 class SummaryTests(unittest.TestCase):
-    def test_the_summary_is_the_percent_the_level_and_the_gates(self) -> None:
-        reports = [*foundations(), report("coverage", FAIL, place(FAIL))]
-        self.assertEqual(scored(reports).summary(), "87% · Level 1 Foundations · 7 of 8 gates in place")
+    def test_the_summary_is_the_percent_and_the_gates(self) -> None:
+        reports = [*first_gates(), report("coverage", FAIL, place(FAIL))]
+        self.assertEqual(scored(reports).summary(), "90% · 7 of 8 gates in place")
 
     def test_past_100_the_summary_shows_the_extra_credit(self) -> None:
-        reports = [*foundations(), report("static-analysis", PASS, place(PASS, "clang-tidy", "cppcheck"))]
-        expected = "103% · Level 1 Foundations · all 8 gates in place, +3 extra credit"
+        reports = [*first_gates(), report("static-analysis", PASS, place(PASS, "clang-tidy", "cppcheck"))]
+        expected = "102% · all 8 gates in place, +2 extra credit"
         self.assertEqual(scored(reports).summary(), expected)
 
     def test_held_extra_credit_is_mentioned(self) -> None:
@@ -315,7 +332,7 @@ class SummaryTests(unittest.TestCase):
             report("tests-run", PASS, place(PASS), place(FAIL, ecosystem="Python")),
             project_wide("license", PASS),
         ]
-        self.assertEqual(scored(reports).breakdown(), {"C++": (1, 1), "Python": (0, 1), "": (1, 1)})
+        self.assertEqual(scored(reports).breakdown(), {"C++": (2, 2), "Python": (0, 2), "": (2, 2)})
 
     def test_the_units_breakdown_is_by_unit(self) -> None:
         reports = [
@@ -323,25 +340,43 @@ class SummaryTests(unittest.TestCase):
             project_wide("license", PASS),
         ]
         found = scored(reports)
-        self.assertEqual(found.units(), {"lib": (1, 1), "app": (1, 2), "": (1, 1)})
+        self.assertEqual(found.units(), {"lib": (2, 2), "app": (2, 4), "": (2, 2)})
         self.assertTrue(found.several_units)
-        self.assertEqual(found.as_dict()["units"], {"lib": [1, 1], "app": [1, 2], "": [1, 1]})
+        self.assertEqual(found.as_dict()["units"], {"lib": [2, 2], "app": [2, 4], "": [2, 2]})
 
     def test_one_unit_is_not_several(self) -> None:
-        self.assertFalse(scored(foundations()).several_units)
+        self.assertFalse(scored(first_gates()).several_units)
 
     def test_as_json(self) -> None:
-        data = scored(foundations()).as_dict()
+        data = scored(first_gates()).as_dict()
         self.assertEqual(data["version"], SCORE_VERSION)
-        # 2: by size (#331); 3: findings only take away; 4: strength; 5: no style; 6: ruff and flake8 one family
-        self.assertEqual(SCORE_VERSION, "7")
+        # 2: by size (#331); 3: findings only take away; 4: strength; 5: no style; 6: ruff and flake8 one family;
+        # 7: comments by rule; 8: no levels, priority weights (#492)
+        self.assertEqual(SCORE_VERSION, "8")
         self.assertEqual(data["percent"], 100)
-        self.assertEqual((data["level"], data["level_name"]), (1, "Foundations"))
-        self.assertEqual((data["filled"], data["slots"], data["extra"], data["held"]), (7, 7, 0, 0))
+        self.assertFalse({"level", "level_name"} & set(data))
+        self.assertEqual((data["filled"], data["slots"], data["extra"], data["held"]), (14, 14, 0, 0))
         cells = data["cells"]
         self.assertIsInstance(cells, list)
         self.assertEqual(len(cells) if isinstance(cells, list) else 0, 7)
+        self.assertNotIn("level", cells[0] if isinstance(cells, list) else {})
         json.dumps(data)
+
+    def test_a_next_step_as_json(self) -> None:
+        (step,) = scored(report("coverage", FAIL, place(FAIL, details=("run gcovr in CI",)))).next_steps
+        self.assertEqual(
+            step.as_dict(),
+            {
+                "check": "coverage",
+                "ecosystem": "C++",
+                "unit": ".",
+                "tier": "core",
+                "status": "FAIL",
+                "points": 100.0,
+                "message": "",
+                "hint": "run gcovr in CI",
+            },
+        )
 
 
 class CliTests(unittest.TestCase):
@@ -354,7 +389,7 @@ class CliTests(unittest.TestCase):
     def test_the_score_is_appended_to_the_text_report(self) -> None:
         code, output = self._run("--score", "--color", "never", str(FIXTURES / "well_configured_python"))
         self.assertEqual(code, EXIT_SUCCESS)
-        self.assertRegex(output, r"Score: 1\d\d% · Level 4 Complete · all \d+ gates in place")
+        self.assertRegex(output, r"Score: 1\d\d% · all \d+ gates in place")
 
     def test_json_holds_the_results_and_the_score(self) -> None:
         code, output = self._run("--score", "--format", "json", str(FIXTURES / "bare_python"))
@@ -369,31 +404,48 @@ class CliTests(unittest.TestCase):
 
 
 class GateTests(unittest.TestCase):
-    """`--min-level` and `--min-completeness` (upstream #295): opt-in floors that fail the run when the score is below
-    them; without them the exit code is the statuses' alone."""
+    """`--require` and `--min-completeness` (upstream #295, #492): opt-in floors that fail the run when the score is
+    below them; without them the exit code is the statuses' alone."""
 
     def test_a_score_at_or_above_the_floors_falls_short_of_nothing(self) -> None:
-        level_1 = scored(foundations())
-        self.assertEqual(shortfalls(level_1, min_level=1, min_completeness=100), [])
-        self.assertEqual(shortfalls(level_1), [])
+        in_place = scored(first_gates())
+        self.assertEqual(shortfalls(in_place, require=FIRST, min_completeness=100), [])
+        self.assertEqual(shortfalls(in_place), [])
 
-    def test_a_lower_level_falls_short(self) -> None:
-        level_1 = scored(foundations())
-        self.assertEqual(shortfalls(level_1, min_level=2), ["Level 1 Foundations is below --min-level 2"])
+    def test_a_required_check_needs_every_slot_in_place(self) -> None:
+        tests = report(
+            "tests-run",
+            FAIL,
+            place(PASS),
+            place(FAIL, unit="lib"),
+            place(WARN, unit="app"),
+            place(PASS, ecosystem="Python"),
+            place(PASS, ecosystem="Python", auxiliary=("test",)),
+        )
+        found = scored(tests, report("coverage", FAIL, place(FAIL)))
+        self.assertEqual(shortfalls(found, require=("tests-run",)), ["tests-run: 2 of 5 slots not in place"])
+        self.assertEqual(
+            shortfalls(found, require=("coverage", "tests-run")),
+            ["coverage: 1 of 1 slots not in place", "tests-run: 2 of 5 slots not in place"],
+        )
+
+    def test_a_required_check_with_no_slots_is_met(self) -> None:
+        found = scored(first_gates(), report("fuzz-testing", SKIP, place(SKIP)))
+        self.assertEqual(shortfalls(found, require=("fuzz-testing", "sanitizers")), [])
 
     def test_the_share_of_the_gates_in_place_is_the_completeness(self) -> None:
-        missing = scored(foundations(), report("static-analysis", FAIL, place(FAIL)))
-        self.assertEqual(shortfalls(missing, min_completeness=87.5), [])
+        missing = scored(first_gates(), report("static-analysis", FAIL, place(FAIL)))
+        self.assertEqual(shortfalls(missing, min_completeness=90.3), [])
         self.assertEqual(
-            shortfalls(missing, min_completeness=88, min_level=2),
+            shortfalls(missing, min_completeness=91, require=("static-analysis",)),
             [
-                "Level 1 Foundations is below --min-level 2",
-                "87.5% of the gates in place is below --min-completeness 88",
+                "static-analysis: 1 of 1 slots not in place",
+                "90.32% of the gates in place is below --min-completeness 91",
             ],
         )
 
     def test_extra_credit_is_no_completeness(self) -> None:
-        extra = scored(foundations(), report("static-analysis", PASS, place(PASS, "clang-tidy", "cppcheck")))
+        extra = scored(first_gates(), report("static-analysis", PASS, place(PASS, "clang-tidy", "cppcheck")))
         self.assertGreater(extra.percent, 100)
         self.assertEqual(shortfalls(extra, min_completeness=100), [])
 
@@ -406,25 +458,36 @@ class GateCliTests(unittest.TestCase):
         return code, errors.getvalue()
 
     def test_a_score_below_a_floor_fails_a_run_that_passes(self) -> None:
-        project = str(FIXTURES / "well_configured_python")
-        self.assertEqual(self._run("--only", "license", project)[0], EXIT_SUCCESS)
-        self.assertEqual(self._run("--only", "license", "--min-completeness", "100", project)[0], EXIT_SUCCESS)
-        code, errors = self._run("--only", "license", "--min-level", "1", project)
+        project = str(FIXTURES / "bare_python")
+        only = ("--only", "dependency-management")
+        self.assertEqual(self._run(*only, project)[0], EXIT_SUCCESS)
+        self.assertEqual(self._run(*only, "--min-completeness", "50", project)[0], EXIT_SUCCESS)
+        code, errors = self._run(*only, "--require", "dependency-management", project)
         self.assertEqual(code, EXIT_FAILURE)
-        self.assertIn("score below its floor: Level 0 Getting started is below --min-level 1", errors)
+        self.assertIn("score below its floor: dependency-management: 1 of 1 slots not in place", errors)
 
     def test_a_complete_project_meets_every_floor(self) -> None:
         project = str(FIXTURES / "well_configured_python")
-        code, errors = self._run("--min-level", "4", "--min-completeness", "100", project)
+        code, errors = self._run(
+            "--require", "tests-run,coverage", "--require", "license", "--min-completeness", "100", project
+        )
         self.assertEqual((code, errors), (EXIT_SUCCESS, ""))
 
+    def test_a_required_check_that_does_not_apply_is_met(self) -> None:
+        code, errors = self._run("--require", "sanitizers", str(FIXTURES / "well_configured_python"))
+        self.assertEqual((code, errors), (EXIT_SUCCESS, ""))
+
+    def test_a_required_check_must_be_known_and_run(self) -> None:
+        project = str(FIXTURES / "well_configured_python")
+        code, errors = self._run("--require", "tests-run,no-such-check", project)
+        self.assertEqual(code, EXIT_USAGE)
+        self.assertIn("unknown check(s): no-such-check", errors)
+        code, errors = self._run("--only", "license", "--require", "tests-run,coverage", project)
+        self.assertEqual(code, EXIT_USAGE)
+        self.assertIn("--require names checks that do not run: coverage, tests-run", errors)
+
     def test_the_floors_are_checked_against_their_range(self) -> None:
-        for arguments in (
-            ("--min-level", "5"),
-            ("--min-level", "-1"),
-            ("--min-completeness", "101"),
-            ("--min-completeness", "most"),
-        ):
+        for arguments in (("--min-completeness", "101"), ("--min-completeness", "most")):
             with self.subTest(arguments=arguments), self.assertRaises(SystemExit) as raised:
                 self._run(*arguments, str(FIXTURES / "bare_python"))
             self.assertEqual(raised.exception.code, EXIT_USAGE)
@@ -432,9 +495,9 @@ class GateCliTests(unittest.TestCase):
     def test_a_floor_needs_a_score(self) -> None:
         for dump in ("--facts", "--map", "--answers", "--tui"):
             with self.subTest(dump=dump):
-                code, errors = self._run(dump, "--min-level", "1", str(FIXTURES / "bare_python"))
+                code, errors = self._run(dump, "--require", "license", str(FIXTURES / "bare_python"))
                 self.assertEqual(code, EXIT_USAGE)
-                self.assertIn(f"--min-level and --min-completeness need the analysis, not {dump}", errors)
+                self.assertIn(f"--require and --min-completeness need the analysis, not {dump}", errors)
 
 
 if __name__ == "__main__":
@@ -446,7 +509,7 @@ SIZES = {("Rust", "."): 0.95, ("Shell", "."): 0.05}
 
 class SizeTests(unittest.TestCase):
     """Each language's slots weigh its share of its unit's product lines, at least 10% (upstream #331): a few helper
-    scripts don't count as much as the main language. Levels, auxiliary and project slots are unchanged."""
+    scripts don't count as much as the main language. Auxiliary and project slots are unchanged."""
 
     def test_a_small_languages_gap_costs_less_than_the_main_ones(self) -> None:
         rust_gap = [report("static-analysis", FAIL, place(FAIL, ecosystem="Rust"), place(PASS, ecosystem="Shell"))]
@@ -459,12 +522,12 @@ class SizeTests(unittest.TestCase):
 
     def test_a_tiny_share_still_weighs_the_floor(self) -> None:
         cells = score([report("tests-run", PASS, place(PASS, ecosystem="Shell"))], sizes={("Shell", "."): 0.001}).cells
-        self.assertEqual(cells[0].weight, 0.1)
+        self.assertEqual(cells[0].weight, FLOOR * PRIORITY["tests-run"])
 
     def test_project_and_auxiliary_slots_and_a_single_language_score_as_before(self) -> None:
         reports = [project_wide("license", PASS), report("tests-run", FAIL, place(FAIL, auxiliary=("tooling",)))]
         weights = [cell.weight for cell in score(reports, sizes={("C++", "."): 0.2}).cells]
-        self.assertEqual(weights, [1.0, 0.5])
+        self.assertEqual(weights, [2.0, 1.0])
         alone = [report("tests-run", PASS, place(PASS)), report("coverage", FAIL, place(FAIL))]
         self.assertEqual(scored(alone).percent, score(alone, sizes={("C++", "."): 1.0}).percent)
 
@@ -494,6 +557,7 @@ class SizeTests(unittest.TestCase):
         files = {"CMakeLists.txt": "project(app CXX)\n", "src/main.cpp": "int x;\n" * 98, "src/build.sh": "echo hi\n"}
         with temp_project(files) as root:
             _, output, _ = run_cli("--score", "--format", "json", str(root))
-        weights = {cell["ecosystem"]: cell["weight"] for cell in json.loads(output)["score"]["cells"]}
+        cells = json.loads(output)["score"]["cells"]
+        weights = {cell["ecosystem"]: cell["weight"] / priority_of(cell["check"]) for cell in cells}
         self.assertEqual(weights["Shell"], FLOOR)  # 1 of 100 lines
         self.assertGreater(weights["C++"], 0.9)

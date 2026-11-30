@@ -47,7 +47,7 @@ DEFAULTS = {
     "allow_official_tags": False,
     "allow_unknown": False,
     "score": False,
-    "min_level": None,
+    "require": [],
     "min_completeness": None,
     "html": None,
     "verbose": False,

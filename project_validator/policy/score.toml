@@ -1,27 +1,25 @@
-# The tooling score (upstream #295, docs/score.md): its levels, what a slot weighs, the extra credit, and the checks
-# that never earn points.
+# The tooling score (upstream #295, docs/score.md): what a slot weighs, the extra credit, and the checks that never earn
+# points.
 #
 # Changing anything here changes the score: bump SCORE_VERSION in project_validator/score.py, say why in the
-# changelog, and update docs/score.md (a test checks its table of levels).
+# changelog, and update docs/score.md (a test checks its table of priorities).
 
-# The checks each level's core and project slots must pass, in order. Every other check belongs to the level after the
-# last, which a project reaches with every check run and every slot filled: 100%.
-[levels]
-1 = ["ci-present", "compiler-warnings", "warnings-as-errors", "code-formatting", "tests-run", "license", "vcs-ignore"]
-2 = ["static-analysis", "type-checking", "coverage", "dependency-management", "dependency-audit"]
-3 = ["sanitizers", "fuzz-testing", "mutation-testing", "security-scanning", "action-pinning"]
+# A check's slots weigh this much, so the gates every project needs first count most, and its next steps come first:
+# CI, warnings, formatting, tests, a licence; then the analysis that finds bugs (upstream #492). Every other check: 1.
+# A weight, not a milestone: no one slot is a cliff, so a gap the validator gets wrong costs its points and no more.
+[[priority]]
+weight = 2.0
+checks = [
+    "ci-present", "compiler-warnings", "warnings-as-errors", "code-formatting", "tests-run", "license", "vcs-ignore",
+]
 
-# Each level's name, from 0 (no level reached) to the top.
-[level_names]
-0 = "Getting started"
-1 = "Foundations"
-2 = "Analysis"
-3 = "Hardening"
-4 = "Complete"
+[[priority]]
+weight = 1.5
+checks = ["static-analysis", "type-checking", "coverage", "dependency-management", "dependency-audit"]
 
 # What a slot weighs by its tier: a language's core code, its auxiliary code (tests, examples, scripts: what
-# --auxiliary names), and the whole project's own gates (a licence, CI). Every slot of a tier weighs the same; the
-# levels already give the foundations precedence.
+# --auxiliary names), and the whole project's own gates (a licence, CI). Every slot of a tier weighs the same; a
+# check's priority (above) multiplies it.
 [tiers]
 core = 1.0
 auxiliary = 0.5

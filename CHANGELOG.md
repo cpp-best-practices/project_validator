@@ -12,7 +12,7 @@ The first release.
   CircleCI, Cirrus CI and more) and what each job runs, and judges each language by its own ecosystem's tools. Each
   check reports PASS, WARN, FAIL, ERROR or SKIP; unknown answers are errors unless `--allow-unknown` is given.
 - **What it prints:** a console report, plain text, Markdown, HTML and JSON, a terminal UI (`--tui`), and the tooling
-  score (`--score`, score version 7). "About the project" shows what is learned without being judged: the versions
+  score (`--score`, score version 8). "About the project" shows what is learned without being judged: the versions
   each language declares (`requires-python`, `rust-version`, the `go` directive, `engines`, the C and C++ standard,
   and the pins of `.python-version`, `rust-toolchain.toml` and `.nvmrc`) beside the versions CI tests; each
   language's lines by role and how much is generated; each package manager's direct dependencies, manifests and
@@ -31,7 +31,7 @@ The first release.
   services say: the OpenSSF Scorecard score, and the latest version PyPI, crates.io and npm publish beside the
   manifest's.
 - **The policy tables** behind the score and the unknowns are TOML files in `project_validator/policy/`: strength
-  weights, each tool's key and blanket diagnostics with their reasons, the score's levels and weights, and the
+  weights, each tool's key and blanket diagnostics with their reasons, the score's weights and priorities, and the
   actions known to run none of the project's code. Score version 6 counts ruff's linter and flake8 as one family for
   the extra credit, as the families table always meant; it had named ruff by a name no tool has. Score version 7
   weighs the comments in the code that turn rules off by the rules they name: a comment that turns off only lint
@@ -43,7 +43,16 @@ The first release.
   shortfall split by cause (gates that fail, answers not known, gates not enforced, tools that reach part of the code,
   tools weakened by what is turned off, and defects found), with what corrects each, and `score.losses` in the
   JSON. eslint, golangci-lint and RuboCop say which of
-  their rules find bugs; a tool the diagnostics table doesn't name finds bugs with every rule.
+  their rules find bugs; a tool the diagnostics table doesn't name finds bugs with every rule. Score version 8 drops
+  the levels ([#492](https://github.com/cpp-best-practices/project_validator/issues/492)): one slot that failed held a
+  project back a whole level, so nearly every project was at level 0, and a gap the validator got wrong was a cliff.
+  The score is the percent, the points each step is worth and the gates in place (`87% · 41 of 47 gates in place`). A
+  check's priority weighs its slots instead: CI, warnings, warnings as errors, formatting, tests, a licence and VCS
+  ignores weigh 2 a slot; static analysis, type checking, coverage and dependency management and audit 1.5; every
+  other check 1. Next steps come by their points alone. `--require CHECK[,CHECK...]` replaces `--min-level`: it fails
+  the run unless every slot of those checks is in place. The score's JSON drops `level`, `level_name`, each cell's
+  and next step's `level`, and `needed_for` and `completes`; `--compare` drops `level_delta`; the project reports drop
+  the level column, chip and history.
 - **The JSON formats,** each at version 1: `results`, `map`, `facts`, `answers`, `checks` and `support-matrix`.
 - **The command** is `project_validator`; `project-validator`, its old name, still runs for this release and says it
   is deprecated.
