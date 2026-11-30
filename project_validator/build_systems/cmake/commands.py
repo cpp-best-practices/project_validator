@@ -94,7 +94,7 @@ def _no_op(command: tuple[str, ...]) -> bool:
     program = PurePosixPath(command[0]).name if command else ""
     if program == "cmake" and command[1:2] == ("-E",):
         return command[2:3] != () and command[2] in _NO_OP["cmake_modes"]
-    return program in _NO_OP["commands"]
+    return program in policy_tables.load("inert_commands")["programs_that_do_nothing"]
 
 
 @dataclass(slots=True)

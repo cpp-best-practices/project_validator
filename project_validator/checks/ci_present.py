@@ -10,7 +10,8 @@ from project_validator.facts import ActionStep, Command, Unknown
 
 _PLACEHOLDER = policy_tables.load("placeholders")["ci"]
 # The steps that build, test and check nothing: CI of only these is a placeholder (upstream #480).
-NOTHING = frozenset(_PLACEHOLDER["commands"]) | frozenset(_PLACEHOLDER["actions"])
+_DO_NOTHING = policy_tables.load("inert_commands")["programs_that_do_nothing"]
+NOTHING = frozenset(_DO_NOTHING) | frozenset(_PLACEHOLDER["actions"])
 
 
 def _steps(context: Context, live: tuple[CiFile, ...]) -> list[str] | None:

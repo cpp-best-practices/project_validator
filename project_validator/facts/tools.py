@@ -205,7 +205,8 @@ def _inert_options() -> tuple[Mapping[str, str], tuple[tuple[tuple[str, ...], Ma
 def runs_nothing(command: Command) -> bool:
     """Whether `command` only prints its words, or does nothing with them (`echo jscpd`: see
     policy/inert_commands.toml), so that a tool it names is not run."""
-    return program(resolved(command)) in policy_tables.load("inert_commands")["programs_that_run_nothing"]
+    table = policy_tables.load("inert_commands")
+    return program(resolved(command)) in {*table["programs_that_do_nothing"], *table["programs_that_only_fail"]}
 
 
 def _inert(command: Command) -> str:

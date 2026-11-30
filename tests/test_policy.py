@@ -165,8 +165,8 @@ class PlaceholdersTableTests(unittest.TestCase):
         """What a placeholder runs (upstream #480): the lists are read as sets, so order is only for review."""
         table = policy_tables.load("placeholders")
         self.assertEqual(sorted(table), ["ci", "security_policy", "tests"])
-        self.assertEqual(sorted(table["ci"]), ["actions", "commands"])
-        self.assertEqual(sorted(table["tests"]), ["cmake_modes", "commands"])
+        self.assertEqual(sorted(table["ci"]), ["actions"])
+        self.assertEqual(sorted(table["tests"]), ["cmake_modes"])
         for section in (table["ci"], table["tests"]):
             for name, entries in section.items():
                 with self.subTest(name=name):

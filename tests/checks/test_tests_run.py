@@ -79,6 +79,8 @@ class CtestRunsTests(unittest.TestCase):
             "true": "true",
             "/bin/true": "/bin/true",
             "echo ok": "echo ok",
+            "printf ok": "printf ok",
+            ":": ":",
             "${CMAKE_COMMAND} -E echo ok": "cmake -E echo ok",
             "${CMAKE_COMMAND} -E true": "cmake -E true",
         }

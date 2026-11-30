@@ -1,18 +1,15 @@
 # What a placeholder holds (upstream #480): a file that is there, but does nothing, earns no credit for being there.
 
 # ci-present: the steps that build, test and check nothing. CI whose every step is one of these (or that has no step)
-# is a placeholder, not CI. A step that runs anything else, or that the validator cannot read, is work.
+# is a placeholder, not CI. A step that runs anything else, or that the validator cannot read, is work. Its commands are
+# inert_commands.toml's `programs_that_do_nothing`.
 [ci]
-# Commands, by the program they run.
-commands = [":", "echo", "printf", "true"]
 # Actions, by what `uses:` names before its `@ref` (`owner/repo`, lower case).
 actions = ["actions/checkout"]
 
-# tests-run: the test commands that test nothing, since they cannot fail. A CTest test that runs one of these is no test.
+# tests-run: the test commands that test nothing, since they cannot fail. A CTest test that runs one of these is no test:
+# a program of inert_commands.toml's `programs_that_do_nothing` (`/bin/true` is `true`), or one of these `cmake -E` modes.
 [tests]
-# Programs, by name (`/bin/true` is `true`).
-commands = [":", "echo", "true"]
-# `cmake -E` modes.
 cmake_modes = ["echo", "echo_append", "true"]
 
 # security-policy: GitHub's default SECURITY.md template (Insights > Community standards > Security policy). A policy
