@@ -33,6 +33,15 @@ class Status(enum.StrEnum):
 
 
 _SEVERITY = (Status.SKIP, Status.PASS, Status.WARN, Status.FAIL, Status.ERROR)
+# How much of its slot a result fills, by its status (see `project_validator.score`): a warning half, anything else that
+# does not pass nothing.
+FILLS = {Status.PASS: 1.0, Status.WARN: 0.5}
+
+
+def filled_by(status: Status, share: float, floor: float) -> float:
+    """How much of its slot a result fills, before its tools' strength: by its `status` and `share`; an unknown one
+    (ERROR) its `floor` (see `Result.floor`)."""
+    return floor if status is Status.ERROR else FILLS.get(status, 0.0) * share
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -45,6 +54,15 @@ class Result:
     # How much of what the gate asks about it covers, for a result that passes on part of it (its tools reach only
     # some of a language's code, upstream #333): what the score fills it by.
     share: float = 1.0
+    # For an unknown result (ERROR), what the known facts alone fill (see `fill`): what was not read may hide a run,
+    # but the runs that were read are there, so it fills at least that, and deleting what could not be read never
+    # raises the score (upstream #478).
+    floor: float = 0.0
+
+    @property
+    def fill(self) -> float:
+        """How much of its slot it fills, before its tools' strength (see `filled_by`)."""
+        return filled_by(self.status, self.share, self.floor)
 
     @classmethod
     def passed(cls, message: str, *details: str) -> Result:
@@ -70,6 +88,7 @@ class Result:
             details=self.details + details,
             places=self.places,
             share=self.share,
+            floor=self.floor,
         )
 
 
@@ -447,6 +466,24 @@ class Context:
     def extraction_error(self) -> ExtractionError | None:
         """Why the facts could not be extracted, once that was tried; None before, and when they could."""
         return self._extracted if isinstance(self._extracted, ExtractionError) else None
+
+    @cached_property
+    def known_only(self) -> Context | None:
+        """The project as if what was not read hid no run: its facts without the unknowns that may hide a job or a
+        command (see `Unknown.hides`), by which an unknown result's floor is found (see `Result.floor`); None when
+        there are none, or no facts. The unknowns that may hide settings stay: a setting that was not read may turn a
+        tool off."""
+        from project_validator.facts import Facts, Unknown
+
+        if self.extraction_error is not None:
+            return None
+        facts = tuple(self.facts)
+        kept = tuple(fact for fact in facts if not (isinstance(fact, Unknown) and fact.hides in ("jobs", "commands")))
+        if len(kept) == len(facts):
+            return None
+        known = Context(self.project, self.providers, self.options)
+        known._extracted = Facts(kept)
+        return known
 
     @cached_property
     def structure(self) -> ProjectStructure:

@@ -6,7 +6,7 @@ from typing import NoReturn, cast
 from unittest.mock import patch
 
 from project_validator.core import Check, CheckFunction, Context, ExtractionError, Result, Status
-from project_validator.facts import Fact
+from project_validator.facts import Fact, Facts, Origin, Unknown
 from project_validator.plugins import discover
 from project_validator.runner import Report, SelectionError, run_checks, select, succeeded
 from tests.support import PROJECT_LAYOUTS, layout_project, make_context, temp_project
@@ -50,6 +50,27 @@ class RunChecksTests(unittest.TestCase):
                 self.assertEqual([r.result.status for r in reports], [Status.ERROR, Status.ERROR, Status.PASS])
                 self.assertEqual(reports[0].result.message, "check raised ValueError: boom")
                 self.assertEqual(reports[1].result.message, "check returned str instead of a Result")
+
+
+class KnownFloorTests(unittest.TestCase):
+    """An unknown result carries what the known facts alone earn: the check run again without what may hide a run
+    (upstream #478)."""
+
+    def _hiding(self, context: Context) -> Result:
+        hidden = any(isinstance(fact, Unknown) and fact.hides == "commands" for fact in context.facts)
+        return Result(status=Status.ERROR, message="not known") if hidden else Result.warned("advisory")
+
+    def test_an_unknown_result_s_floor_is_its_known_fill(self) -> None:
+        with temp_project({"README.md": "x\n"}) as root:
+            context = make_context(root)
+            context._extracted = Facts((*context.facts, Unknown(origin=Origin(path="ci.yml"), subject="s", reason="r")))
+            [report] = run_checks([_check("hidden", self._hiding)], context)
+        self.assertEqual((report.result.status, report.result.floor), (Status.ERROR, 0.5))
+
+    def test_a_known_result_is_not_run_again(self) -> None:
+        with temp_project({"README.md": "x\n"}) as root:
+            [report] = run_checks([_check("known", self._hiding)], make_context(root))
+        self.assertEqual((report.result.status, report.result.floor), (Status.WARN, 0.0))
 
 
 class ExtractionFailureTests(unittest.TestCase):

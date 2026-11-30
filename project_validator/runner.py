@@ -7,7 +7,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass, replace
 
 from project_validator.ci.local_checks import ENTRY_LEVEL
-from project_validator.core import Check, Context, ExtractionError, Progress, Result, Status
+from project_validator.core import Check, Context, ExtractionError, Placed, Progress, Result, Status
 
 
 class SelectionError(Exception):
@@ -69,6 +69,27 @@ def run_check(selected: Check, context: Context) -> Result:
     return _entry_level(result) if selected.ci_only and context.local_pipeline else result
 
 
+def _unknown(result: Result) -> bool:
+    return result.status is Status.ERROR or any(place.result.status is Status.ERROR for place in result.places)
+
+
+def _where(place: Placed) -> tuple[str, str, tuple[str, ...]]:
+    return place.ecosystem, place.unit, place.auxiliary
+
+
+def _floored(result: Result, known: Result) -> Result:
+    """`result` with each unknown place's floor (see `Result.floor`): what the same place fills in `known`, the
+    check's result when what may hide a run is left out (see `Context.known_only`)."""
+    fills = {_where(place): place.result.fill for place in known.places}
+    places = tuple(
+        replace(place, result=replace(place.result, floor=fills.get(_where(place), 0.0)))
+        if place.result.status is Status.ERROR
+        else place
+        for place in result.places
+    )
+    return replace(result, places=places, floor=known.fill if result.status is Status.ERROR else 0.0)
+
+
 def run_checks(selected: Iterable[Check], context: Context) -> list[Report]:
     """Each check's report, in order; each check's start and end are told to the context's observers."""
     selected = list(selected)
@@ -76,7 +97,10 @@ def run_checks(selected: Iterable[Check], context: Context) -> list[Report]:
     for index, chosen in enumerate(selected, 1):
         context.notify(Progress(kind="check", name=chosen.name, done=False, index=index, total=len(selected)))
         started = time.perf_counter()
-        reports.append(Report(check=chosen, result=run_check(chosen, context)))
+        result = run_check(chosen, context)
+        if _unknown(result) and (known := context.known_only) is not None:
+            result = _floored(result, run_check(chosen, known))
+        reports.append(Report(check=chosen, result=result))
         seconds = time.perf_counter() - started
         context.notify(
             Progress(kind="check", name=chosen.name, done=True, seconds=seconds, index=index, total=len(selected))

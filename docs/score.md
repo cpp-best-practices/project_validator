@@ -2,7 +2,7 @@
 
 The console and HTML reports always show the score; `python -m project_validator --score path/to/project` adds it to
 the plain text, markdown and JSON outputs too. The statuses and the exit code do not change. The design is upstream
-issue #295; this is **version 9**.
+issue #295; this is **version 10**.
 
 > **87% · 41 of 47 gates in place**
 
@@ -45,8 +45,16 @@ percent = 100 * filled / slots
 | --- | --- |
 | pass | the whole slot |
 | warning (configured but not enforced, or partly in place) | half |
-| fail, or error | nothing, but the slot counts: hiding something never helps |
+| fail | nothing, but the slot counts: hiding something never helps |
+| error (not known) | what the facts that were read earn, and no more |
 | skip (the gate does not apply) | not a slot |
+
+An **error** is a gate the validator can't tell, most often because something CI runs could not be read (an action it
+doesn't know, a reusable workflow in another repository). What was not read may hide a run, so the gate stays an error:
+it is no gate in place, and `--require` and 100% still need it known. But the runs that were read are there, so the slot
+fills what they alone earn: an advisory linter's half, say. Deleting the workflow that could not be read never raises
+the score (score version 10, [#478](https://github.com/cpp-best-practices/project_validator/issues/478)). Only what
+may hide a run counts for this: a tool's settings that could not be read may turn it off, so they earn nothing.
 
 - **Weighed by priority** (score version 8; by how directly a gate finds defects since version 9). The gates that
   find defects weigh more, and the ones that find none less: see [Priority](#priority).
