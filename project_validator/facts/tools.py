@@ -155,6 +155,37 @@ class ToolRun(Fact):
         return any(within(unit, scope) or unit == owner(scope, units) for scope in self.scope)
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class InertRun(Fact):
+    """A command that names a tool CI runs but checks no code with it (`bats --version`, `mypy --help`): no
+    run of the tool, so it provides nothing; a check the tool could meet says it runs and why it checks nothing
+    (upstream #476)."""
+
+    job: str
+    tool: str
+    languages: frozenset[str]
+    reason: str
+
+
+# The options that make a tool print something about itself and stop, checking nothing, by what it prints. Short
+# options mean other things to other tools (ctest's `-V` is verbose, `sort -h` sorts sizes), and so does `--list`
+# (`lcov --list` reads a report it can gate), so only these count.
+_INFO_OPTIONS = {
+    "--version": "it only prints its version",
+    "-version": "it only prints its version",
+    "--help": "it only prints its help",
+    "-help": "it only prints its help",
+}
+
+
+def _inert(command: Command) -> str:
+    """Why `command` checks no code (see `_INFO_OPTIONS`), else "": one of its options before `--` (after which the
+    words are the program's own arguments) only prints something about the tool."""
+    words = command.words
+    before = words[: words.index("--")] if "--" in words else words
+    return next((_INFO_OPTIONS[word] for word in before if word in _INFO_OPTIONS), "")
+
+
 # How a tool's settings pattern matches a path (see `Scoping`): a glob that matches the path, a folder above it, or,
 # alone, any one of their names (ruff's `exclude = ["build"]` excludes every build/); a glob anchored where the settings
 # file is (tsconfig's `"exclude": ["types/"]` excludes ./types alone); a regular expression (mypy's `exclude`); a
@@ -479,17 +510,22 @@ def _required(tool: Tool, command: Command) -> Unknown:
     )
 
 
-def tool_runs(facts: Facts, tools: Iterable[Tool]) -> Iterator[ToolRun | Unknown]:
+def tool_runs(facts: Facts, tools: Iterable[Tool]) -> Iterator[ToolRun | InertRun | Unknown]:
     """The run of each tool among `tools` that each command of `facts` is; unknown when a command line the tool reads
-    (in its settings) does not split into words."""
+    (in its settings) does not split into words; inert when the command checks no code (see `InertRun`)."""
     tools = tuple(tools)
     sources = _Sources(facts)
     scopes = functools.cache(lambda name: _scoped(name, facts))
     for command in facts.of(Command):
+        inert = _inert(command)
         for tool in tools:
             run = _claimed(tool, command, facts)
             if isinstance(run, Unknown):
                 yield run
+            elif run is not None and any(run.provides.values()) and inert:
+                yield InertRun(
+                    origin=command.origin, job=command.job, tool=tool.name, languages=tool.languages, reason=inert
+                )
             elif run is not None and any(run.provides.values()) and command.requires:
                 yield _required(tool, command)
             elif run is not None and any(run.provides.values()):
@@ -542,6 +578,7 @@ __all__ = [
     "Claim",
     "Condition",
     "Definition",
+    "InertRun",
     "Levels",
     "Run",
     "Scoping",

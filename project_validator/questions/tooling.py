@@ -18,7 +18,7 @@ from project_validator.facts.auxiliary import selectors
 from project_validator.facts.roles import role
 from project_validator.facts.structure import Unit, tests_unit
 from project_validator.facts.testing import TEST
-from project_validator.facts.tools import Tool, known_tools, owner, within
+from project_validator.facts.tools import InertRun, Tool, known_tools, owner, within
 from project_validator.questions import Answer, LanguageAnswers, answer_dict, per_unit, runs_of, unknowns_for
 from project_validator.questions.reach import PATHED, Reach, reach
 
@@ -70,6 +70,8 @@ class ToolAnswer:
     unknown_definitions: tuple[str, ...] = ()
     # The tools CI runs for the aspect only where they cannot fail the pipeline, each with why (see `advised`).
     advisory: tuple[tuple[str, str], ...] = ()
+    # The tools CI names for the aspect only in commands that check no code, each with why (see `inert_tools`).
+    inert: tuple[tuple[str, str], ...] = ()
     # When every file that defines the aspect here is a unit of tests' (tokio's benches have no test of their own;
     # tests-integration's count for them), those units.
     lent_by: tuple[str, ...] = ()
@@ -88,6 +90,10 @@ class ToolAnswer:
     def advised(self) -> tuple[tuple[str, str], ...]:
         """The tools CI runs for the aspect only where they cannot fail the pipeline, each with why."""
         return self.advisory
+
+    def inert_tools(self) -> tuple[tuple[str, str], ...]:
+        """The tools CI names for the aspect only in commands that check no code, each with why."""
+        return self.inert
 
     def others(self) -> tuple[str, ...]:
         """The tools CI runs that do not provide the answer's level (a formatter that only rewrites files)."""
@@ -141,6 +147,8 @@ class ToolAnswer:
             unknowns=list(self.unknowns),
             unknown_definitions=list(self.unknown_definitions),
             advisory=dict(self.advisory),
+            # Only where some tool is named in a command that checks nothing (upstream #476).
+            **({"inert": dict(self.inert)} if self.inert else {}),
         )
 
 
@@ -179,6 +187,19 @@ def _advisory(
     gating = {found.name for found in ran}
     found = runs_of(aspect, language, unit, facts, auxiliary=auxiliary, advisory=True)
     return tuple(dict.fromkeys((run.tool, run.advisory) for run in found if run.tool not in gating))
+
+
+def _inert(known: tuple[Tool, ...], language: str, facts: Facts, ran: Iterable[Ran]) -> tuple[tuple[str, str], ...]:
+    """The `known` tools CI names for `language` only in commands that check no code (see `InertRun`), with why."""
+    names, running = {tool.name for tool in known}, {found.name for found in ran}
+    found = facts.of(InertRun)
+    return tuple(
+        dict.fromkeys(
+            (run.tool, run.reason)
+            for run in found
+            if run.tool in names and run.tool not in running and language in run.languages
+        )
+    )
 
 
 def _known(tool: Tool, aspect: str) -> KnownTool:
@@ -235,11 +256,10 @@ def tool_answer(
     auxiliary: tuple[str, ...] = (),
 ) -> ToolAnswer:
     """Whether CI provides `aspect` at `level` for `language` in `unit` (or its `auxiliary` code); what `tools` can."""
-    known = tuple(tool for tool in tools if aspect in tool.can and language in tool.languages)
     answer = ToolAnswer(
         aspect=aspect, language=language, unit=unit, level=level, answer=Answer.IMPOSSIBLE, auxiliary=auxiliary
     )
-    if not known:
+    if not (known := tuple(tool for tool in tools if aspect in tool.can and language in tool.languages)):
         return answer
     runs = _runs(aspect, language, unit, facts, auxiliary)
     return replace(
@@ -253,6 +273,7 @@ def tool_answer(
         unknowns=unknowns,
         unknown_definitions=unknowns_for(known, facts, hiding=("settings",), language=language),
         advisory=_advisory(aspect, language, unit, facts, auxiliary, runs),
+        inert=_inert(known, language, facts, runs),
     )
 
 

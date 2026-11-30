@@ -19,7 +19,7 @@ from project_validator.facts.roles import AUXILIARY_UNITS
 from project_validator.facts.structure import SourceFile, Unit, host_built
 from project_validator.facts.tools import handling
 from project_validator.policy import Judge, unknown
-from project_validator.questions import AdvisedTools, LanguageAnswers, RanTools, UnitAnswer
+from project_validator.questions import AdvisedTools, InertTools, LanguageAnswers, RanTools, UnitAnswer
 from project_validator.questions.reach import Reach
 from project_validator.words import folder
 
@@ -194,8 +194,13 @@ def auxiliary_unit_roles(facts: Facts) -> dict[str, str]:
 def _advised(result: Result, answer: object) -> Result:
     """A result that did not pass says which tools CI runs for the practice where they cannot fail the pipeline: they
     run, but enforce nothing (`continue-on-error`, `allow_failure`, a tool that only reports). A failure where such a
-    tool runs is a warning: an advisory tool is half the gate (upstream #282)."""
-    if result.status is Status.PASS or not isinstance(answer, AdvisedTools) or not (advised := answer.advised()):
+    tool runs is a warning: an advisory tool is half the gate (upstream #282). It also says which tools CI names only
+    in commands that check no code (`ruff check --version`, upstream #476): they earn nothing."""
+    if result.status is Status.PASS:
+        return result
+    if isinstance(answer, InertTools) and (inert := answer.inert_tools()):
+        result = result.with_details(*(_INERT.format(tool=tool, why=why) for tool, why in inert))
+    if not isinstance(answer, AdvisedTools) or not (advised := answer.advised()):
         return result
     if result.status is Status.FAIL:
         result = replace(result, status=Status.WARN)
@@ -203,6 +208,8 @@ def _advised(result: Result, answer: object) -> Result:
 
 
 _ADVISED = "{tool} runs in CI but cannot fail it ({why})"
+# A command that names the tool but checks no code (upstream #476): said, so that it is not taken for a gate.
+_INERT = "{tool} runs in CI but checks nothing ({why})"
 
 
 def _reached(result: Result, answer: object, *, allow_unknown: bool) -> Result:
