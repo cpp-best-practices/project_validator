@@ -199,13 +199,13 @@ class ReenableTests(unittest.TestCase):
         self.assertEqual(step.hint, "re-enable bugprone-a in .clang-tidy and fix what clang-tidy finds")
         self.assertEqual(
             step.describe(),
-            "static-analysis (C++): +27.9 points; re-enable bugprone-a in .clang-tidy and fix what clang-tidy finds",
+            "static-analysis (C++): +32.5 points; re-enable bugprone-a in .clang-tidy and fix what clang-tidy finds",
         )
-        # The slot fills again, to 0.65 of it: of its 1.5 slots of 3.5 (see `PRIORITY`), 27.9 points.
-        self.assertAlmostEqual(step.points, 100 * 0.65 * 1.5 / 3.5)
+        # The slot fills again, to 0.65 of it: of its 2 slots of 4 (see `PRIORITY`), 32.5 points.
+        self.assertAlmostEqual(step.points, 100 * 0.65 * 2 / 4)
         unblocked = score(reports, strengths={"clang-tidy": 0.75}, turned_off=(off,))
         [step] = [step for step in unblocked.next_steps if step.message.startswith("re-enable")]
-        self.assertAlmostEqual(step.points, 100 * 0.25 * 1.5 / 3.5)  # a gate in place still gains what it restores
+        self.assertAlmostEqual(step.points, 100 * 0.25 * 2 / 4)  # a gate in place still gains what it restores
 
     def test_a_step_says_why_its_diagnostic_matters_where_it_is_known(self) -> None:
         why = "it guards against undefined behaviour: reads and writes out of bounds"

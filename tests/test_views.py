@@ -54,7 +54,7 @@ def _units_score(**units: Status) -> Score:
         Placed(ecosystem="C++", unit=unit, result=Result(status=status, message="")) for unit, status in units.items()
     )
     tests_run = Report(check=TESTS_RUN, result=Result(status=Status.FAIL, message="", places=places))
-    return score([tests_run, Report(check=dataclasses.replace(TESTS_RUN, name="license"), result=Result.passed(""))])
+    return score([tests_run, Report(check=dataclasses.replace(TESTS_RUN, name="ci-present"), result=Result.passed(""))])
 
 
 def _units_analysis() -> Analysis:

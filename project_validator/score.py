@@ -6,10 +6,11 @@ check's result there is a *slot*); the gates of the whole project (a licence, CI
 - **Fill.** A passing slot is filled, a warning half filled, anything else empty. A skip is not a slot (the gate does
   not apply), and an error stays one: hiding something never helps. A slot whose tools reach only part of the
   product's code (`Result.share`, upstream #333) is filled by the share of its lines they reach.
-- **Weight.** A check's priority (`PRIORITY`, upstream #492) multiplies its slots' weight: the gates every project
-  needs first weigh most. A language's core slots weigh its share of its unit's product lines (`sizes`), at least
-  `FLOOR` (upstream #331); every language is still asked for every gate. Auxiliary code (`--auxiliary`) weighs half,
-  and is not asked for the gates of the product alone
+- **Weight.** A check's priority (`PRIORITY`, upstream #492) multiplies its slots' weight: the gates that find
+  defects most directly weigh most, the ones that find none least. A language's core slots weigh its share of its
+  unit's product lines (`sizes`), at least `FLOOR` (upstream #331); every language is still asked for every gate.
+  Auxiliary code (`--auxiliary`) weighs half, never more than its language's core slots, and is not asked for the
+  gates of the product alone
   (`NOT_FOR_AUXILIARY`: fuzzing tests, measuring their coverage, ...). Cosmetic checks (`COSMETIC`) are reported, not
   scored. The defects the validator finds itself (`FINDINGS`) only take points away: only the processes a project
   puts in place earn them.
@@ -46,16 +47,20 @@ if TYPE_CHECKING:
 # 7: a comment turning off lint rules that find no bugs costs nothing, each rule's comments are held below turning the
 # rule off, and a slot is filled as far as its strongest tool is strong (upstream #295).
 # 8: levels are gone; a check's priority weighs its slots (upstream #492).
-SCORE_VERSION = "8"
+# 9: the gates that find defects outweigh formatting, and a language with no product lines weighs the floor.
+SCORE_VERSION = "9"
 # The digest of the scored policy files (`policy_tables.SCORED`) this version stands for: a test fails when they change
 # without a new SCORE_VERSION, and gives the new digest to put here.
-POLICY_DIGEST = "8fcbcbf15c63dda7"
+POLICY_DIGEST = "e1cd8e9df4a76f47"
 
 # The tables are policy, with the comments that say why: policy/score.toml (upstream #440).
 _TABLE = policy_tables.load("score")
-# What each listed check's slots are multiplied by: the gates every project needs first weigh most. Every other check's
-# weigh as they are.
-PRIORITY: Mapping[str, float] = {check: entry["weight"] for entry in _TABLE["priority"] for check in entry["checks"]}
+# What each check in a priority group has its slots multiplied by: its group's weight. Every other check's weigh
+# `DEFAULT_PRIORITY`.
+PRIORITY: Mapping[str, float] = {
+    check: group["weight"] for group in _TABLE["priority"]["groups"].values() for check in group["checks"]
+}
+DEFAULT_PRIORITY: float = _TABLE["priority"]["default"]
 
 # Reported, never scored.
 COSMETIC = frozenset(_TABLE["unscored"]["cosmetic"])
@@ -86,7 +91,7 @@ def weight_of(tier: str) -> float:
 
 def priority_of(check: str) -> float:
     """What `check`'s slots are multiplied by (see `PRIORITY`)."""
-    return PRIORITY.get(check, 1.0)
+    return PRIORITY.get(check, DEFAULT_PRIORITY)
 
 
 def family(tool: str) -> str:
@@ -133,8 +138,16 @@ class Cell:
 
     @property
     def weight(self) -> float:
-        size = max(FLOOR, self.size) if self.tier == CORE else 1.0
-        return weight_of(self.tier) * size * priority_of(self.check)
+        """Its tier's weight by its priority; a core slot's by its language's size too, and an auxiliary slot's never
+        more than the same language's core slot would weigh, so naming code auxiliary never makes its gaps cost more."""
+        size = max(FLOOR, self.size)
+        if self.tier == CORE:
+            tier = weight_of(CORE) * size
+        elif self.tier == AUXILIARY:
+            tier = min(weight_of(AUXILIARY), weight_of(CORE) * size)
+        else:
+            tier = weight_of(self.tier)
+        return tier * priority_of(self.check)
 
     @property
     def reach(self) -> float:
@@ -365,9 +378,12 @@ def _hint(details: Sequence[str]) -> str:
 
 def sizes(facts: Facts) -> dict[tuple[str, str], float]:
     """Each ecosystem's share of the product lines of each unit it is in (its languages' and formats' together), by
-    the source files' lines; test, tooling, example and vendored code count for none."""
+    the source files' lines; test, tooling, example and vendored code count for none, so a language of only those
+    (pandas' XSLT test data, which its probe finds) has a share of 0 and weighs the floor. A unit with no product
+    lines has no shares."""
     from project_validator.ecosystems import registered
-    from project_validator.facts.structure import SourceFile, Unit
+    from project_validator.facts.roles import role
+    from project_validator.facts.structure import ContentLanguages, SourceFile, Unit
     from project_validator.facts.tools import owner
 
     units = tuple(found.directory for found in facts.of(Unit)) or (".",)
@@ -375,13 +391,18 @@ def sizes(facts: Facts) -> dict[tuple[str, str], float]:
     lines: dict[tuple[str, str], int] = {}
     totals: dict[str, int] = {}
     for source in facts.of(SourceFile):
-        if source.role != "product" or source.language not in labels:
+        if source.language not in labels:
             continue
         unit = owner(str(PurePosixPath(source.path).parent), units)
         key = (labels[source.language], unit)
-        lines[key] = lines.get(key, 0) + source.lines
-        totals[unit] = totals.get(unit, 0) + source.lines
-    return {key: count / totals[key[1]] for key, count in lines.items() if totals[key[1]]}
+        counted = source.lines if source.role == "product" else 0
+        lines[key] = lines.get(key, 0) + counted
+        totals[unit] = totals.get(unit, 0) + counted
+    # What an ecosystem's probe finds outside the product's folders (XSLT among test data) is no product line of its.
+    for content in facts.of(ContentLanguages):
+        if role(content.origin.path, directory=True) != "product":
+            lines.setdefault((content.ecosystem, owner(content.origin.path, units)), 0)
+    return {key: count / totals[key[1]] for key, count in lines.items() if totals.get(key[1])}
 
 
 def _report_cells(report: Report, sizes_: Sizes) -> Iterator[Cell]:
@@ -538,6 +559,7 @@ def shortfalls(found: Score, *, require: Iterable[str] = (), min_completeness: f
 
 __all__ = [
     "COSMETIC",
+    "DEFAULT_PRIORITY",
     "EXTRA",
     "EXTRA_CREDIT",
     "FAMILIES",

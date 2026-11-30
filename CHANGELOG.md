@@ -12,7 +12,7 @@ The first release.
   CircleCI, Cirrus CI and more) and what each job runs, and judges each language by its own ecosystem's tools. Each
   check reports PASS, WARN, FAIL, ERROR or SKIP; unknown answers are errors unless `--allow-unknown` is given.
 - **What it prints:** a console report, plain text, Markdown, HTML and JSON, a terminal UI (`--tui`), and the tooling
-  score (`--score`, score version 8). "About the project" shows what is learned without being judged: the versions
+  score (`--score`, score version 9). "About the project" shows what is learned without being judged: the versions
   each language declares (`requires-python`, `rust-version`, the `go` directive, `engines`, the C and C++ standard,
   and the pins of `.python-version`, `rust-toolchain.toml` and `.nvmrc`) beside the versions CI tests; each
   language's lines by role and how much is generated; each package manager's direct dependencies, manifests and
@@ -47,12 +47,16 @@ The first release.
   the levels ([#492](https://github.com/cpp-best-practices/project_validator/issues/492)): one slot that failed held a
   project back a whole level, so nearly every project was at level 0, and a gap the validator got wrong was a cliff.
   The score is the percent, the points each step is worth and the gates in place (`87% · 41 of 47 gates in place`). A
-  check's priority weighs its slots instead: CI, warnings, warnings as errors, formatting, tests, a licence and VCS
-  ignores weigh 2 a slot; static analysis, type checking, coverage and dependency management and audit 1.5; every
-  other check 1. Next steps come by their points alone. `--require CHECK[,CHECK...]` replaces `--min-level`: it fails
-  the run unless every slot of those checks is in place. The score's JSON drops `level`, `level_name`, each cell's
-  and next step's `level`, and `needed_for` and `completes`; `--compare` drops `level_delta`; the project reports drop
-  the level column, chip and history.
+  check's priority weighs its slots instead. Next steps come by their points alone. `--require CHECK[,CHECK...]`
+  replaces `--min-level`: it fails the run unless every slot of those checks is in place. The score's JSON drops
+  `level`, `level_name`, each cell's and next step's `level`, and `needed_for` and `completes`; `--compare` drops
+  `level_delta`; the project reports drop the level column, chip and history. Score version 9 weighs the gates by how
+  directly they find defects: CI, tests, static analysis, compiler warnings, warnings as errors and coverage weigh 2
+  a slot; type checking, sanitizers, fuzzing, dependency audit and security scanning 1.5; formatting, VCS ignores
+  and a licence, which find no defects, 0.5; every other check 1. The groups are named in `policy/score.toml`, so one
+  weight rescales a group. A language with none of its unit's product lines (test data, vendored code) weighs the 10%
+  floor, not a full slot: pandas' XML test fixtures outweighed all its Python. An auxiliary slot never weighs more
+  than its language's slot would as the product.
 - **The JSON formats,** each at version 1: `results`, `map`, `facts`, `answers`, `checks` and `support-matrix`.
 - **The command** is `project_validator`; `project-validator`, its old name, still runs for this release and says it
   is deprecated.

@@ -2,7 +2,7 @@
 
 The console and HTML reports always show the score; `python -m project_validator --score path/to/project` adds it to
 the plain text, markdown and JSON outputs too. The statuses and the exit code do not change. The design is upstream
-issue #295; this is **version 8**.
+issue #295; this is **version 9**.
 
 > **87% · 41 of 47 gates in place**
 
@@ -48,17 +48,19 @@ percent = 100 * filled / slots
 | fail, or error | nothing, but the slot counts: hiding something never helps |
 | skip (the gate does not apply) | not a slot |
 
-- **Weighed by priority** (score version 8). The gates every project needs first weigh more: see
-  [Priority](#priority).
+- **Weighed by priority** (score version 8; by how directly a gate finds defects since version 9). The gates that
+  find defects weigh more, and the ones that find none less: see [Priority](#priority).
 - **Weighed by size** (score version 2). A language's slots weigh its share of its unit's product lines, but at least
   10%: in a Rust crate with a one-line helper script, a Shell gap costs a tenth of a Rust one, and still costs
   something. Test, tooling, example and vendored code count for no language's size, and a format's lines (YAML,
-  JSON, TOML) count as a language's do. The whole project's own gates (a licence, CI) weigh one slot each.
+  JSON, TOML) count as a language's do. A language with none of the product's lines (pandas' XML test data) weighs
+  the 10% (score version 9). The whole project's own gates (a licence, CI) weigh one slot each.
 - **Pooled.** The slots are pooled, so a folder of data files with one gate weighs its slot, not as much as the code
   with twenty.
-- **Auxiliary code** (what `--auxiliary` names: tests, examples, scripts) weighs half, and is not asked for the gates
-  of the product alone: coverage, fuzzing, mutation testing, sanitizers, hardening, dependency audit, the platform
-  matrix, build types and security scanning.
+- **Auxiliary code** (what `--auxiliary` names: tests, examples, scripts) weighs half, but never more than its
+  language's slots would as the product (score version 9: naming test data auxiliary never makes its gaps cost more),
+  and is not asked for the gates of the product alone: coverage, fuzzing, mutation testing, sanitizers, hardening,
+  dependency audit, the platform matrix, build types and security scanning.
 - **Not scored:** `status-badges` is reported, but a README badge is not a quality gate.
 - **Defects the validator finds itself only take points away** (score version 3). `data-wellformed`,
   `repository-hygiene`, `committed-artifacts`, `large-files` and `ci-current` pass because no defect was found, not
@@ -73,18 +75,24 @@ and priority weigh only the percent: every language is still asked for every gat
 
 ## Priority
 
-A check's priority multiplies the weight of each of its slots, so the gates every project needs first count most, and
-their next steps come first. Every check not listed weighs 1.
+A check's priority multiplies the weight of each of its slots. The gates that find defects most directly count most,
+and their next steps come first; the ones that find none count least (score version 9). Every check in no group weighs
+1.
 
-| Weight | Checks |
-| --- | --- |
-| 2 | `ci-present`, `compiler-warnings`, `warnings-as-errors`, `code-formatting`, `tests-run`, `license`, `vcs-ignore` |
-| 1.5 | `static-analysis`, `type-checking`, `coverage`, `dependency-management`, `dependency-audit` |
+| Group | Weight | Checks |
+| --- | --- | --- |
+| finds defects | 2 | `ci-present`, `tests-run`, `static-analysis`, `compiler-warnings`, `warnings-as-errors`, `coverage` |
+| hardens | 1.5 | `type-checking`, `sanitizers`, `fuzz-testing`, `dependency-audit`, `security-scanning` |
+| no defects | 0.5 | `code-formatting`, `vcs-ignore`, `license` |
+
+CI is in the first group because every other gate runs there. Formatting, an ignore file and a licence are worth
+having, but none of them finds a defect in the code.
 
 A priority is a weight, not a milestone (score version 8 replaced the levels,
 [#492](https://github.com/cpp-best-practices/project_validator/issues/492)): no one slot is a cliff, so a gap the
 validator gets wrong costs its points and no more, and the only way to gain them is to put the gate in place. The
-weights are in `project_validator/policy/score.toml`.
+groups are in `project_validator/policy/score.toml`: to rescale a group, change its one weight; to move a check, move
+its name.
 
 ## By language and by unit
 
