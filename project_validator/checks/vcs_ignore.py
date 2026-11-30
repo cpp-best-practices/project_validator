@@ -8,23 +8,27 @@ from project_validator.checks.committed_artifacts import output_languages
 from project_validator.core import Check, Context, Result
 from project_validator.judging import answered_check
 from project_validator.policy.outputs import judge_ignored
-from project_validator.questions.outputs import ignore_files, ignored_outputs
+from project_validator.questions.outputs import empty_ignore_files, ignore_files, ignored_outputs
 from project_validator.tools.version_control import IGNORE_FILES
 
 IGNORE_FILE_NAMES = ", ".join(IGNORE_FILES)
 
 
 def _needing_an_ignore_file(ignored: Check) -> Check:
-    """`ignored`, failing first when the project has no ignore file at all."""
+    """`ignored`, failing first when the project has no ignore file at all; one with no patterns is none."""
 
     def run(context: Context) -> Result:
-        if not ignore_files(context.facts):
-            return Result.failed(
-                f"no version control ignore file found ({IGNORE_FILE_NAMES}); build outputs can be committed by "
-                "accident",
-                "consider adding a .gitignore (or your version control system's equivalent) that ignores build outputs",
-            )
-        return ignored.run(context)
+        if ignore_files(context.facts):
+            return ignored.run(context)
+        if empty := empty_ignore_files(context.facts):
+            holds = "holds" if len(empty) == 1 else "hold"
+            missing = f"{', '.join(empty)} {holds} no patterns, only comments and blank lines, so it ignores nothing"
+        else:
+            missing = f"no version control ignore file found ({IGNORE_FILE_NAMES})"
+        return Result.failed(
+            f"{missing}; build outputs can be committed by accident",
+            "consider adding a .gitignore (or your version control system's equivalent) that ignores build outputs",
+        )
 
     return replace(ignored, run=run)
 

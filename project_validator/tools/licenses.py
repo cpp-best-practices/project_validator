@@ -67,6 +67,11 @@ _WITH = "WITH"
 _OPERATORS = frozenset({"AND", "OR", _WITH})
 
 
+def base_identifier(spdx: str) -> str:
+    """A license text says nothing of `-only` or `-or-later`: the identifier of the license itself."""
+    return re.sub(r"(?:-only|-or-later|\+)$", "", spdx)
+
+
 def identifiers_in(expression: str) -> frozenset[str]:
     """The licenses an SPDX expression names (`MIT OR Apache-2.0`), without exceptions (`WITH LLVM-exception`)."""
     tokens = re.findall(r"[\w.+-]+", expression)
@@ -123,13 +128,54 @@ def _named(text: str) -> frozenset[str]:
     return frozenset(spdx for spdx, name in _NAMES if name.search(head))
 
 
+# The licenses known by identifier, as a license's name alone may be written (`GPL-3.0-or-later`, `LPPL-1.3c`).
+_IDENTIFIERS = frozenset(
+    base_identifier(spdx)
+    for spdx in itertools.chain.from_iterable(identifiers_in(expression) for expression, _ in KNOWN_LICENSES)
+) | frozenset(spdx for spdx, _ in _NAMES)
+# Lines a declaration holds beside the license's name: REUSE's headers (`SPDX-FileCopyrightText:`) and a copyright.
+_DECLARATION_LINE = re.compile(r"\s*(?:SPDX-[\w-]+:|copyright\b|\(c\)|©)", re.IGNORECASE)
+# What a license's name is written with besides its identifier: `The MIT License`, a Markdown heading, `MIT OR ...`.
+_NAME_FILLER = frozenset({"the", "license", "licence", "or", "and"})
+# A license's name alone is this short at most.
+_NAME_SIZE = 80
+
+
+def declared_only(text: str) -> frozenset[str]:
+    """The licenses a license file names when it holds only their names, not their text (upstream #480): SPDX lines,
+    or one line that is a license's name (`MIT`, `Apache License 2.0`), beside at most a copyright notice. None when it
+    holds more: a license's text, or a note pointing to the texts (`See LICENSES/`)."""
+    lines = [line for line in text[:HEAD_SIZE].splitlines() if line.strip()]
+    names = [line for line in lines if not _DECLARATION_LINE.match(line)]
+    if not names:
+        return frozenset(spdx for expression in SPDX_IDENTIFIER.findall(text) for spdx in identifiers_in(expression))
+    return _names_in(names[0]) if len(names) == 1 and len(names[0]) <= _NAME_SIZE else frozenset()
+
+
+def _names_in(line: str) -> frozenset[str]:
+    """The licenses `line` names when it is nothing but their names (`The MIT License`, `GPL-3.0-or-later`)."""
+    found = set()
+    for spdx, name in _NAMES:
+        line, count = name.subn(" ", line)
+        found |= {spdx} if count else set()
+    tokens = [token for token in re.sub(r"[^\w.+-]+", " ", line).split() if token.lower() not in _NAME_FILLER]
+    return frozenset(found | set(tokens)) if all(base_identifier(t) in _IDENTIFIERS for t in tokens) else frozenset()
+
+
 def _read(path: str, text: str) -> Iterator[Fact]:
     file = PurePosixPath(path)
     reuse = file.parent.name == REUSE_DIRECTORY
     if reuse or (LICENSE_FILE.fullmatch(file.name) and file.suffix not in _code_suffixes()):
-        found = recognised(path, text)
+        declared = declared_only(text)
+        found = recognised(path, text) or declared
         named = frozenset() if found else _named(text)
-        yield LicenseFile(origin=Origin(path=path), licenses=found, note=not found and _note(text), named=named)
+        yield LicenseFile(
+            origin=Origin(path=path),
+            licenses=found,
+            note=not found and _note(text),
+            named=named,
+            declaration=bool(declared),
+        )
 
 
 # A Markdown link (`[text](frog/LICENSE)`) or an HTML one (`href="frog/LICENSE"`) to a file in the repository.

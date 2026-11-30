@@ -69,6 +69,9 @@ class Definition:
     kinds: tuple[str, ...] = ()
     # Whether what a unit of tests (a separate test project, `tests/App.Tests`) defines counts for every unit.
     from_test_units: bool = False
+    # What looks like a definition but defines nothing (a CTest test that runs `true`), as (file, what it is): it
+    # does not count, and the finding says why (upstream #480).
+    placeholders: Callable[[Facts], Iterable[tuple[str, str]]] = lambda _facts: ()
 
 
 def defined_by(

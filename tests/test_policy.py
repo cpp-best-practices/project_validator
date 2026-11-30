@@ -160,5 +160,18 @@ class ScoreTableTests(unittest.TestCase):
         self.assertEqual(found, expected)
 
 
+class PlaceholdersTableTests(unittest.TestCase):
+    def test_each_list_is_sorted_lower_case_and_without_repeats(self) -> None:
+        """What a placeholder runs (upstream #480): the lists are read as sets, so order is only for review."""
+        table = policy_tables.load("placeholders")
+        self.assertEqual(sorted(table), ["ci", "tests"])
+        self.assertEqual(sorted(table["ci"]), ["actions", "commands"])
+        self.assertEqual(sorted(table["tests"]), ["cmake_modes", "commands"])
+        for section in table.values():
+            for name, entries in section.items():
+                with self.subTest(name=name):
+                    self.assertEqual(entries, sorted({entry.lower() for entry in entries}))
+
+
 if __name__ == "__main__":
     unittest.main()

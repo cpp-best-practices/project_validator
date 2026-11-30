@@ -9,6 +9,8 @@ from tests.support import (
     CI_FILES,
     PROJECT_LAYOUTS,
     WELL_CONFIGURED,
+    ci_running,
+    github_steps,
     make_context,
     run_in_every_layout,
     temp_project,
@@ -40,10 +42,33 @@ class CiPresentTests(unittest.TestCase):
     def test_passes_with_every_ci_provider(self) -> None:
         for provider, path in CI_FILES.items():
             with self.subTest(ci=provider):
-                result = self._run({path: "jobs: {}\n"})
+                result = self._run(ci_running(provider, "make test"))
                 self.assertEqual(result.status, Status.PASS)
                 self.assertEqual(result.message, f"CI configuration found for {provider}")
                 self.assertEqual(result.details, (path,))
+
+    def test_ci_that_runs_no_build_test_or_check_step_is_none(self) -> None:
+        """A placeholder workflow, which checks out and echoes, is no CI (upstream #480: springsecuritytotp's earned
+        ci-present)."""
+        placeholder = github_steps("uses: actions/checkout@v4", "run: echo building", "run: true", "run: :")
+        self.assertEqual(
+            self._run(placeholder),
+            Result.failed(
+                "the CI (GitHub Actions) runs no build, test or check step, only :, actions/checkout, echo, true: "
+                "a placeholder is no CI",
+                ".github/workflows/ci.yml",
+            ),
+        )
+        self.assertEqual(
+            self._run({".github/workflows/ci.yml": "on: push\njobs: {}\n"}).message,
+            "the CI (GitHub Actions) runs no build, test or check step: a placeholder is no CI",
+        )
+
+    def test_one_step_that_does_work_is_ci(self) -> None:
+        for step in ("run: make test", "uses: github/codeql-action/analyze@v3", "uses: ./.github/actions/build"):
+            with self.subTest(step=step):
+                result = self._run(github_steps("uses: actions/checkout@v4", "run: echo building", step))
+                self.assertEqual(result.status, Status.PASS)
 
     def test_fails_without_ci_and_lists_what_was_searched(self) -> None:
         result = self._run(BARE_PROJECT)

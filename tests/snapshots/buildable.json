@@ -792,11 +792,7 @@
           {
             "advisory": {},
             "answer": "no",
-            "defined": {
-              "ctest": [
-                "CMakeLists.txt"
-              ]
-            },
+            "defined": {},
             "known": {
               "PostgreSQL TAP tests": {
                 "can": {
@@ -1213,8 +1209,8 @@
     },
     "tests-run": {
       "details": [],
-      "message": "tests registered with CTest (enable_testing(), then add_test or a *_discover_tests call): 1 file(s), but no CI configuration runs bazel test, ctest or meson test",
-      "status": "WARN"
+      "message": "no tests found (tests defined by Bazel test rules (cc_test, swift_test, sh_test, \u2026) in BUILD files, tests registered with CTest (enable_testing(), then add_test or a *_discover_tests call) or tests registered with Meson's test() in meson.build); not counted: CMakeLists.txt:4:1 (add_test): the CTest test always_passes runs `cmake -E true`, which tests nothing",
+      "status": "FAIL"
     },
     "top-level-guard": {
       "details": [

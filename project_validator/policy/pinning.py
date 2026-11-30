@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from project_validator.core import Result
 from project_validator.questions import Answer
-from project_validator.questions.pinning import BRANCH, TAG, UNPINNED, PinningAnswer, Reference
+from project_validator.questions.pinning import BRANCH, MADE_UP, TAG, UNPINNED, PinningAnswer, Reference
 
 HINT = (
     "pin each action to the full commit of its release, e.g. actions/checkout@<40-character SHA> # v4.2.2; "
@@ -14,7 +14,7 @@ HINT = (
 
 
 def judge_pinning(answer: PinningAnswer, *, allow_unknown: bool, allow_official_tags: bool = False) -> Result:
-    """Unpinned or branch-following references fail; tags warn (unless allowed for official actions); none loose
+    """Unpinned, branch-following or made-up pins fail; tags warn (unless allowed for official actions); none loose
     passes. Nothing here is ever unknown: a reference is read from the file as written."""
     del allow_unknown
     if answer.answer is Answer.IMPOSSIBLE:
@@ -22,7 +22,7 @@ def judge_pinning(answer: PinningAnswer, *, allow_unknown: bool, allow_official_
     loose = [found for found in answer.loose() if not (allow_official_tags and found.how == TAG and found.official)]
     listed = [f"{found.path}: {found.reference} ({found.how})" for found in loose]
     count, steps = len(answer.references), _steps(answer.references)
-    if any(found.how in (UNPINNED, BRANCH) for found in loose):
+    if any(found.how in (UNPINNED, BRANCH, MADE_UP) for found in loose):
         return Result.failed(f"{len(loose)} of {count} {steps} are not pinned to a commit", *listed, HINT)
     if loose:
         return Result.warned(f"{len(loose)} of {count} {steps} are pinned to a tag rather than a commit", *listed, HINT)

@@ -9,7 +9,7 @@ import re
 from collections.abc import Callable, Iterator
 
 from project_validator.facts import Fact, Origin
-from project_validator.facts.outputs import IgnoreEntry, Syntax
+from project_validator.facts.outputs import EmptyIgnoreFile, IgnoreEntry, Syntax
 from project_validator.facts.settings import SettingsReader
 
 type Parsed = tuple[str, str, Syntax]
@@ -103,7 +103,10 @@ def _fossil_entries(text: str) -> Iterator[Parsed]:
 def _reader(path: str, entries: Callable[[str], Iterator[Parsed]]) -> SettingsReader:
     def read(found: str, text: str) -> Iterator[Fact]:
         origin = Origin(path=found)
-        for written, pattern, syntax in entries(text):
+        parsed = list(entries(text))
+        if not parsed and not any(_rule_lines(text)):
+            yield EmptyIgnoreFile(origin=origin)
+        for written, pattern, syntax in parsed:
             yield IgnoreEntry(origin=origin, written=written, pattern=pattern, syntax=syntax)
 
     return SettingsReader(name=f"{path} entries", files=(path,), read=read)

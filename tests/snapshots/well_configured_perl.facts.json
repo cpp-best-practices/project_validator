@@ -1415,6 +1415,7 @@
       "reader": "license files"
     },
     {
+      "declaration": false,
       "kind": "LicenseFile",
       "licenses": [
         "MIT"

@@ -91,7 +91,8 @@ class LicenseTests(unittest.TestCase):
     def test_an_spdx_identifier_names_the_license(self) -> None:
         files = {"LICENSE": "/* SPDX-License-Identifier: GPL-2.0-only WITH Linux-syscall-note */\nCustom text\n"}
         self.assert_licensed(files, "GPL-2.0-only", "LICENSE")
-        self.assert_licensed({"COPYING": "SPDX-License-Identifier: MIT OR Apache-2.0\n"}, "Apache-2.0, MIT", "COPYING")
+        dual = {"COPYING": f"SPDX-License-Identifier: MIT OR Apache-2.0\n\n{MIT}"}
+        self.assert_licensed(dual, "Apache-2.0, MIT", "COPYING")
 
     def test_reuse_names_each_license_file_by_its_identifier(self) -> None:
         files = {"LICENSES/MIT.txt": "any text", "LICENSES/CC-BY-4.0.txt": "any text", "src/main.c": ""}
@@ -119,6 +120,38 @@ class LicenseTests(unittest.TestCase):
     def test_a_note_alone_is_not_recognised(self) -> None:
         result = _run({"LICENSE": "YEAR: 2026\nCOPYRIGHT HOLDER: dplyr authors\n"})
         self.assertEqual(result.message, "the license in LICENSE is not recognised")
+
+    def test_a_license_file_that_only_declares_the_license_warns_that_the_text_is_missing(self) -> None:
+        """An SPDX line, or a license's name, declares the license without its text (upstream #480: biblatex's
+        and skimr's one-line LICENSE was credited as the license, crawler's `MIT` half credited)."""
+        declarations = {
+            "SPDX-License-Identifier: LPPL-1.3c\n": "LPPL-1.3c",
+            "SPDX-License-Identifier: GPL-3.0-only\n": "GPL-3.0-only",
+            "Copyright (c) 2026 Ann\nSPDX-License-Identifier: MIT OR Apache-2.0\n": "Apache-2.0, MIT",
+            "MIT\n": "MIT",
+            "MIT License\n": "MIT",
+            "# MIT License\n": "MIT",
+            "Apache License 2.0\n": "Apache-2.0",
+            "GPL-3.0-or-later\n": "GPL-3.0-or-later",
+        }
+        for text, licenses in declarations.items():
+            with self.subTest(text=text):
+                result = _run({"LICENSE": text})
+                self.assertEqual(result.status, Status.WARN)
+                self.assertEqual(
+                    result.message, f"LICENSE only names the license ({licenses}); the license text is missing"
+                )
+
+    def test_a_declaration_beside_the_text_of_its_license_is_licensed(self) -> None:
+        """REUSE keeps the texts in `LICENSES/`, and a LICENSE at the root may only declare which apply."""
+        files = {"LICENSE": "SPDX-License-Identifier: MIT\n", "LICENSES/MIT.txt": MIT}
+        self.assert_licensed(files, "MIT", "LICENSE", "LICENSES/MIT.txt")
+        pointer = {"LICENSE": "See LICENSES/ for the license texts.\n", "LICENSES/MIT.txt": MIT}
+        self.assert_licensed(pointer, "MIT", "LICENSES/MIT.txt")
+        missing = _run({"LICENSE": "SPDX-License-Identifier: MIT OR Apache-2.0\n", "LICENSES/MIT.txt": MIT})
+        self.assertEqual(
+            missing.message, "LICENSE only names the license (Apache-2.0, MIT); the license text is missing"
+        )
 
 
 class DeclaredLicenseTests(unittest.TestCase):

@@ -82,6 +82,8 @@ class ToolAnswer:
     # all its code from elsewhere: see `project_validator.facts.structure.CodeElsewhere`).
     fixtures: tuple[str, ...] = ()
     holds_code: bool = True
+    # What looks like a definition here but defines nothing, each said with where it is (see `Definition`).
+    placeholders: tuple[str, ...] = ()
 
     def providing(self, level: str | None = None) -> tuple[str, ...]:
         """The tools CI runs that provide `level` (by default, the answer's)."""
@@ -225,9 +227,9 @@ def _known(tool: Tool, aspect: str) -> KnownTool:
 type _Defined = tuple[tuple[str, tuple[str, ...]], ...]
 
 
-def _defined(aspect: str, known: tuple[Tool, ...], facts: Facts, unit: str, auxiliary: tuple[str, ...]) -> _Defined:
-    """Each known tool whose definition a file that applies to `unit` (or to the auxiliary code the answer is about)
-    holds, with those files."""
+def _applies(aspect: str, facts: Facts, unit: str, auxiliary: tuple[str, ...]) -> Callable[[Tool, str], bool]:
+    """Whether a file defining how a tool provides `aspect` applies to `unit` (or to the auxiliary code the answer is
+    about)."""
     in_test_unit = tests_unit(facts)
 
     def applies(tool: Tool, path: str) -> bool:
@@ -235,8 +237,30 @@ def _defined(aspect: str, known: tuple[Tool, ...], facts: Facts, unit: str, auxi
         relevant = _relevant(path, unit, facts, auxiliary, configuration=aspect != TEST)
         return relevant or (definition is not None and definition.from_test_units and in_test_unit(path, unit))
 
+    return applies
+
+
+def _defined(aspect: str, known: tuple[Tool, ...], facts: Facts, unit: str, auxiliary: tuple[str, ...]) -> _Defined:
+    """Each known tool whose definition a file that applies to `unit` (or to the auxiliary code the answer is about)
+    holds, with those files."""
+    applies = _applies(aspect, facts, unit, auxiliary)
     found = ((tool.name, tuple(path for path in tool.defined(aspect, facts) if applies(tool, path))) for tool in known)
     return tuple((name, paths) for name, paths in found if paths)
+
+
+def _placeholders(
+    aspect: str, known: tuple[Tool, ...], facts: Facts, unit: str, auxiliary: tuple[str, ...]
+) -> tuple[str, ...]:
+    """What looks like a definition of the known tools here but defines nothing (see `Definition.placeholders`)."""
+    applies = _applies(aspect, facts, unit, auxiliary)
+    definitions = ((tool, tool.definitions.get(aspect)) for tool in known)
+    return tuple(
+        what
+        for tool, definition in definitions
+        if definition is not None
+        for path, what in definition.placeholders(facts)
+        if applies(tool, path)
+    )
 
 
 def lending_units(defined: _Defined, facts: Facts, unit: str) -> tuple[str, ...]:
@@ -269,14 +293,14 @@ def tool_answer(
     )
     if not (known := tuple(tool for tool in tools if aspect in tool.can and language in tool.languages)):
         return answer
-    runs = _runs(aspect, language, unit, facts, auxiliary)
     return replace(
         answer,
+        runs=(runs := _runs(aspect, language, unit, facts, auxiliary)),
         answer=_verdict(level, runs, unknowns := unknowns_for(known, facts, language=language)),
         reach=_reach(aspect, level, language, unit, facts),
-        runs=runs,
         defined=(defined := _defined(aspect, known, facts, unit, auxiliary)),
         lent_by=lending_units(defined, facts, unit),
+        placeholders=_placeholders(aspect, known, facts, unit, auxiliary),
         known=tuple(_known(tool, aspect) for tool in known),
         unknowns=unknowns,
         unknown_definitions=unknowns_for(known, facts, hiding=("settings",), language=language),

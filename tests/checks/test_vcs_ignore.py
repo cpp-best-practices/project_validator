@@ -46,6 +46,21 @@ class VcsIgnoreTests(unittest.TestCase):
         )
         self.assertEqual(result, expected)
 
+    def test_an_ignore_file_with_no_patterns_is_none(self) -> None:
+        """Only comments and blank lines ignore nothing (upstream #480: FreeRTOS-Kernel's `# nothing` .gitignore
+        moved FAIL to WARN); a negation is a pattern, and is judged as the file's entries are. Fossil's globs have
+        no comments, so its `# nothing` is two globs."""
+        for ignore_file in (".gitignore", ".hgignore", ".bzrignore"):
+            with self.subTest(ignore_file=ignore_file):
+                result = _run_with(self, ignore_file, "# nothing\n\n")
+                self.assertEqual(result.status, Status.FAIL)
+                self.assertEqual(
+                    result.message,
+                    f"{ignore_file} holds no patterns, only comments and blank lines, so it ignores nothing; build "
+                    "outputs can be committed by accident",
+                )
+        self.assertEqual(_run_with(self, ".gitignore", "!keep.o\n").status, Status.WARN)
+
     def test_an_ignore_file_of_any_version_control_system_is_enough(self) -> None:
         for ignore_file in (".gitignore", ".hgignore", ".bzrignore", ".fossil-settings/ignore-glob"):
             with self.subTest(ignore_file=ignore_file):
@@ -112,7 +127,8 @@ class GitignoreTests(unittest.TestCase):
         self.assertEqual(self._run("*.o\n.vscode/\n"), expected)
 
     def test_comments_and_negations_do_not_count(self) -> None:
-        for text in ("# build/\n", "!build/\n", "\\#build/\n"):
+        # Beside another pattern: a file of comments alone is no ignore file (upstream #480).
+        for text in ("# build/\n*.o\n", "!build/\n", "\\#build/\n"):
             with self.subTest(text=text):
                 self.assertEqual(self._run(text).status, Status.WARN)
 
@@ -173,9 +189,10 @@ class BzrignoreTests(unittest.TestCase):
                 self.assertEqual(self._run(f"# build outputs\n{entry}\n"), Result.passed(f".bzrignore ignores {entry}"))
 
     def test_exceptions_comments_and_other_paths_do_not_count(self) -> None:
+        # Beside another pattern: a file of comments alone is no ignore file (upstream #480).
         for entry in ("!build", "# build", "./src/build", "RE:^src/build"):
             with self.subTest(entry=entry):
-                self.assertEqual(self._run(f"{entry}\n").status, Status.WARN)
+                self.assertEqual(self._run(f"{entry}\n*.o\n").status, Status.WARN)
 
 
 class FossilIgnoreGlobTests(unittest.TestCase):

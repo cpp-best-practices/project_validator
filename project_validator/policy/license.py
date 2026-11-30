@@ -17,9 +17,34 @@ def _unrecognised(answer: LicenseAnswer) -> Result:
     )
 
 
+def _mismatched(answer: LicenseAnswer) -> Result:
+    return Result.warned(
+        "the manifest declares another license than the license files",
+        *(
+            f"{found.manifest} declares {found.declared}, but the license files are {', '.join(sorted(found.licenses))}"
+            for found in answer.mismatches
+        ),
+    )
+
+
+def _names_only(answer: LicenseAnswer) -> Result:
+    """A license file that only names its license (an SPDX line, `MIT`) declares it, but grants nothing without the
+    text the name stands for (upstream #480)."""
+    paths = [path for path, _ in answer.names_only]
+    names = sorted(frozenset().union(*(licenses for _, licenses in answer.names_only)))
+    return Result.warned(
+        f"{', '.join(paths)} only {'names' if len(paths) == 1 else 'name'} the license ({', '.join(names)}); the "
+        "license text is missing",
+        "put the license's full text in the file (https://choosealicense.com has each), or in REUSE's "
+        "LICENSES/<identifier>.txt",
+        *paths,
+    )
+
+
 def judge_license(answer: LicenseAnswer, *, allow_unknown: bool) -> Result:
     """No license file fails, unless the project's packages each have one (a monorepo), which warns; one not
-    recognised, or a manifest that declares another license, warns. Nothing here is unknown: license files are
+    recognised, one that only names a license whose text no other holds, or a manifest that declares another
+    license, warns. Nothing here is unknown: license files are
     read as written."""
     del allow_unknown
     if not answer.files and answer.packages:
@@ -35,15 +60,10 @@ def judge_license(answer: LicenseAnswer, *, allow_unknown: bool) -> Result:
         return Result.failed("no license file", HINT)
     if answer.unrecognised():
         return _unrecognised(answer)
+    if answer.names_only:
+        return _names_only(answer)
     if answer.mismatches:
-        return Result.warned(
-            "the manifest declares another license than the license files",
-            *(
-                f"{found.manifest} declares {found.declared}, but the license files are "
-                f"{', '.join(sorted(found.licenses))}"
-                for found in answer.mismatches
-            ),
-        )
+        return _mismatched(answer)
     return Result.passed(
         f"the project is licensed under {', '.join(sorted(answer.licenses()))}", *(path for path, _ in answer.files)
     )

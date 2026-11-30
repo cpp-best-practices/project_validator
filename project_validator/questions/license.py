@@ -9,7 +9,6 @@ declares the fixture's license, not the project's).
 
 from __future__ import annotations
 
-import re
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import PurePosixPath
@@ -20,7 +19,12 @@ from project_validator.facts.licenses import DeclaredLicense, LicenseFile, Licen
 from project_validator.facts.roles import role
 from project_validator.facts.structure import Unit
 from project_validator.questions import Answer, LanguageAnswers, Question, answer_dict
-from project_validator.tools.licenses import DECLARED_IN_PLACE_OF_A_FILE, REUSE_DIRECTORY, identifiers_in
+from project_validator.tools.licenses import (
+    DECLARED_IN_PLACE_OF_A_FILE,
+    REUSE_DIRECTORY,
+    base_identifier,
+    identifiers_in,
+)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -35,13 +39,16 @@ class Mismatch:
 @dataclass(frozen=True, slots=True, kw_only=True)
 class LicenseAnswer:
     """The project's license files with the licenses each holds (none when unrecognised), and the manifests whose
-    declared license does not match theirs. Yes when there are license files, all recognised and matched."""
+    declared license does not match theirs. Yes when there are license files, all recognised and matched, and each
+    license one only names (`names_only`) has its text in another."""
 
     language: str
     unit: str = "."
     answer: Answer
     files: tuple[tuple[str, frozenset[str]], ...] = ()
     mismatches: tuple[Mismatch, ...] = ()
+    # The license files that only name licenses whose text no other license file holds (upstream #480).
+    names_only: tuple[tuple[str, frozenset[str]], ...] = ()
     # Where there is no license file at the root: those of the project's units (the packages of a monorepo).
     packages: tuple[tuple[str, frozenset[str]], ...] = ()
     # The licenses the project's manifests declare (`GPL-2.0-or-later`, a text only saying GPL-2.0).
@@ -78,7 +85,7 @@ class LicenseAnswer:
 
 def _comparable(identifiers: frozenset[str]) -> frozenset[str]:
     """A license text says nothing of `-only` or `-or-later`, so those are compared as the license itself."""
-    return frozenset(re.sub(r"(?:-only|-or-later|\+)$", "", spdx) for spdx in identifiers)
+    return frozenset(base_identifier(spdx) for spdx in identifiers)
 
 
 def _directory(file: LicenseFile) -> str:
@@ -116,21 +123,31 @@ def _held(file: LicenseFile, declarations: tuple[frozenset[str], ...]) -> frozen
     return named or frozenset()
 
 
+def _names_only(own: tuple[LicenseFile, ...]) -> tuple[tuple[str, frozenset[str]], ...]:
+    """The license files of `own` that only name licenses, where another does not hold the text of each (REUSE's
+    `LICENSES/MIT.txt` beside a LICENSE that says `SPDX-License-Identifier: MIT`)."""
+    texts = _comparable(frozenset().union(*(file.licenses for file in own if not file.declaration)))
+    return tuple(
+        (file.origin.path, file.licenses)
+        for file in own
+        if file.declaration and not _comparable(file.licenses) <= texts
+    )
+
+
 def license_answer(facts: Facts, language: str | None = None) -> LicenseAnswer:
     """The answer for the project, comparing the manifests of `language` (every language's, by default)."""
     files = tuple(facts.of(LicenseFile))
     declarations = tuple(identifiers_in(fact.expression) for fact in facts.of(DeclaredLicense))
-    own = tuple(
-        (file.origin.path, _held(file, declarations))
-        for file in _own(files, frozenset(link.target for link in facts.of(LicenseLink)))
-    )
+    own_files = _own(files, frozenset(link.target for link in facts.of(LicenseLink)))
+    own = tuple((file.origin.path, _held(file, declarations)) for file in own_files)
     mismatches = tuple(
         Mismatch(manifest=fact.origin.path, declared=fact.expression, licenses=licenses)
         for fact in _compared(facts, language)
         if (licenses := _nearest(fact.origin.path, files))
         and _comparable(identifiers_in(fact.expression)) != _comparable(licenses)
     )
-    licensed = bool(own) and all(licenses for _, licenses in own) and not mismatches
+    names_only = _names_only(own_files)
+    licensed = bool(own) and all(licenses for _, licenses in own) and not mismatches and not names_only
     declared = _declared(facts, lambda path: True)
     in_place = _declared(facts, lambda path: PurePosixPath(path).name in DECLARED_IN_PLACE_OF_A_FILE)
     return LicenseAnswer(
@@ -138,6 +155,7 @@ def license_answer(facts: Facts, language: str | None = None) -> LicenseAnswer:
         answer=Answer.YES if licensed else Answer.NO,
         files=own,
         mismatches=mismatches,
+        names_only=names_only,
         packages=_packages(facts, files, own),
         declared=declared,
         in_place=in_place,
