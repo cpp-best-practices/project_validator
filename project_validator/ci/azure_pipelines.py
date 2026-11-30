@@ -12,7 +12,8 @@ the job. A template of the repository's own (`template: eng/build.yml`, relative
 the root after `/`) is read where it is named: its parameters take the values passed, over their defaults, and its
 template expressions are evaluated (`project_validator.ci.azure_expressions`); one of another repository, or whose
 expressions cannot be evaluated, is unknown, as is a matrix an expression computes. Deployment jobs, which deploy
-rather than build, are not jobs of the project's.
+rather than build, are not jobs of the project's. Where no pipeline is at the paths Azure DevOps looks at, a YAML file
+elsewhere that is clearly one is read (`Build/ci-pipeline.yml`, upstream #486).
 """
 
 from __future__ import annotations
@@ -22,6 +23,7 @@ import re
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, replace
 
+from project_validator import yaml_support
 from project_validator.ci import CiProvider, Load, strings
 from project_validator.ci.azure_expressions import Unevaluated, expand
 from project_validator.facts import CiJob, Fact, Origin, Unknown
@@ -394,6 +396,28 @@ def _document_facts(outer: _Context, document: Mapping[str, object]) -> Iterator
         yield from _job_facts(context, {"job": "job", **document}, ())
 
 
+# The top-level keys only a pipeline has (a template has none), and those that hold its work.
+_PIPELINE_KEYS = ("trigger", "pr", "pool", "resources", "schedules")
+_PIPELINE_KEY = re.compile(rf"^(?:{'|'.join(_PIPELINE_KEYS)}):", re.MULTILINE)
+_WORK_KEYS = ("stages", "jobs", "steps")
+
+
+def _clearly_a_pipeline(text: str) -> bool:
+    """Whether a YAML file away from where Azure DevOps looks is clearly a pipeline (upstream #486): a trigger, a pool
+    or resources, and a list of stages, jobs or steps, each a mapping. Not a template (parameters and jobs), nor a
+    GitLab file (a job named `pr`, its stages a list of names)."""
+    if not _PIPELINE_KEY.search(text):
+        return False
+    try:
+        document = yaml_support.load(text)
+    except yaml_support.YamlError:
+        return False
+    if not isinstance(document, Mapping) or not any(key in document for key in _PIPELINE_KEYS):
+        return False
+    work = (document[key] for key in _WORK_KEYS if key in document)
+    return any(isinstance(items, list) and items and all(isinstance(item, Mapping) for item in items) for items in work)
+
+
 AZURE_PIPELINES = CiProvider(
     name="Azure Pipelines",
     files=(
@@ -409,4 +433,5 @@ AZURE_PIPELINES = CiProvider(
     ),
     configured_elsewhere=True,
     facts=pipeline_facts,
+    anywhere=_clearly_a_pipeline,
 )

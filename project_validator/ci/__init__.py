@@ -80,15 +80,27 @@ class CiProvider:
     # package of an ecosystem): its badge shows the project's CI though the project holds no configuration of it. Any
     # other provider's badge is stale without its configuration (a CircleCI badge and no .circleci/).
     configured_elsewhere: bool = False
+    # Whether a file of `suffixes` elsewhere in the project is clearly one of the provider's configurations, for a
+    # provider that runs one at any path its settings name (Azure Pipelines, upstream #486). Looked for only where
+    # none is at the provider's own paths: beside one, such a file is more often a shared one (Arcade's eng/common).
+    anywhere: Callable[[str], bool] | None = None
 
     def config_files(self, project: Project) -> list[str]:
         found = [path for path in self.files if project.exists(path)]
         for directory in self.directories:
             found.extend(project.files_in(directory, self.suffixes))
+        if not found:
+            found = self._elsewhere(project)
         recognises = self.recognises
         if recognises is None or (found and self._badged(project)):
             return found
         return [path for path in found if recognises(project.read_text(path))]
+
+    def _elsewhere(self, project: Project) -> list[str]:
+        """The files of `suffixes` anywhere in the project that are clearly the provider's (see `anywhere`)."""
+        if (anywhere := self.anywhere) is None:
+            return []
+        return [path for path in project.files() if path.endswith(self.suffixes) and anywhere(project.read_text(path))]
 
     def _badged(self, project: Project) -> bool:
         """Whether a README at the root shows one of the provider's badges."""

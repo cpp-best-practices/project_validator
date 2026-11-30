@@ -58,7 +58,7 @@ language, a build system, a tool or a CI provider means adding extractors, and n
 | Kind | Reads | Examples |
 | --- | --- | --- |
 | CI provider | CI configuration | GitHub Actions, GitLab CI, CircleCI, pre-commit.ci: jobs, their OS, toolchains and environment, and the commands each step runs |
-| Command expansion | what a command runs in turn | npm, Deno and Composer scripts, Rake tasks, Make recipes, just recipes, pixi tasks, CMake targets, Cake targets, tox environments, pre-commit hooks, the project's own shell scripts, the string `sh -c` runs |
+| Command expansion | what a command runs in turn | npm, Deno and Composer scripts, Rake tasks, Make recipes, just recipes, pixi and mise tasks, CMake targets, Cake targets, tox environments, nox sessions, pre-commit hooks, the project's own shell scripts, the string `sh -c` runs |
 | Build system | build files | CMake, Meson, Bazel, Cargo, Gradle, Maven, MSBuild, SwiftPM, Xcode: the languages built, settings and their scope, build types, build trees and outputs, the test runner |
 | Toolchain | compiler and interpreter settings | GCC, Clang, MSVC, gfortran, rustc, swiftc, CPython: warning, hardening, sanitizer and coverage instrumentation flags |
 | Tool | a tool's invocation and configuration | gcovr, coverage.py, eslint, clang-tidy, lizard, osv-scanner, SwiftLint: what it measures or enforces, and for which files |
@@ -196,7 +196,10 @@ tools only ever claim commands. A job whose only work is an action of another re
 models nor reads (without `--fetch-remote`) may run any tool, so what it runs is unknown (upstream #273), unless the
 action is known to run none of the project's code: GitHub's own, or one in the curated list of
 `project_validator/policy/inert_actions.toml`, grouped by what the actions do (label, merge, release, notify, harden the
-runner...). pre-commit.ci is a provider whose job never builds; GitLab's known security
+runner...). A provider finds its configuration at its own paths; Azure Pipelines, which runs a pipeline at any path
+its settings name, also reads a YAML file elsewhere that is clearly a pipeline (`CiProvider.anywhere`: a trigger, a pool
+or resources, and a list of stages, jobs or steps), when none is at its own paths (upstream #486).
+pre-commit.ci is a provider whose job never builds; GitLab's known security
 templates are jobs that run the template as a marker command.
 
 **Conditional commands** (upstream #361): a command records what it needs, to run, that the checkout does not settle
@@ -218,8 +221,11 @@ what the conditionals it is read under still require. A tool run by a command th
 
 **Command expansion** (`project_validator/facts/expansion.py`): a `CommandExpander` says what a command runs in turn
 (package.json scripts and Deno tasks, Composer scripts, Rake tasks, Make, CMake and Cake targets, just recipes, pixi
-tasks, tox environments, pre-commit hooks, the project's own shell scripts, the string `sh -c '…'` runs, workspace-wide
-script runs), and the commands found are expanded again, each with `via`, the chain that led to it. Launchers and wrappers
+and mise tasks, tox environments, nox sessions (noxfile.py read with Python's own parser, never run), pre-commit hooks,
+the project's own shell scripts, the string `sh -c '…'` runs, workspace-wide script runs, and the tools Vite+'s `vp`
+runs), and the commands found are expanded again, each with `via`, the chain that led to it. `bun run file.ts` runs a
+file, not a script (upstream #486). A recipe whose program is named in a directory a variable holds
+(`$(HOME)/go/bin/stuffbin`) still names its program, as in a shell script. Launchers and wrappers
 (`bundle exec`, `npx`, `python -m`, `uv run`, `go tool`, `sudo`, `env`, `xvfb-run` and the `coactions/setup-xvfb`
 action, vmactions' BSD virtual machines, `timeout`; `project_validator/tools/wrappers.py`) yield the command they run as
 a `Launched` command of its own. `cd` changes where the rest of a script runs; commands in a directory the project does

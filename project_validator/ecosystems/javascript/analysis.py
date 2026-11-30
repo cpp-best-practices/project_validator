@@ -1,5 +1,5 @@
-"""JavaScript and TypeScript's static analyzers (eslint, biome, oxlint, deno lint) and type checkers (tsc, deno
-check), with the configuration that defines their rules and strictness."""
+"""JavaScript and TypeScript's static analyzers (eslint, xo, standard, biome, oxlint, deno lint) and type checkers
+(tsc, deno check), with the configuration that defines their rules and strictness."""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ from pathlib import PurePosixPath
 from project_validator.ecosystems.javascript import (
     DENO_CONFIG_FILES,
     ESLINT_CONFIG_FILES,
+    JAVASCRIPT,
     JS_LANGUAGES,
     PACKAGE_JSON,
     TYPESCRIPT,
@@ -72,6 +73,25 @@ XO = analyzer(
     how="xo",
     analyses=_analyses(starts(("xo",))),
     rules=defined_by(),
+)
+# standard runs ESLint with its own rules, formatting rules among them, and no configuration (koa, upstream #486): it
+# fails on what it finds, and `--fix` rewrites the code instead. It reads JavaScript only (ts-standard is another tool).
+_JAVASCRIPT_ONLY = frozenset({JAVASCRIPT})
+STANDARD = combined(
+    format_tool(
+        name="standard",
+        languages=_JAVASCRIPT_ONLY,
+        can={Enforcement.CHECK: "standard", Enforcement.APPLY: "standard --fix"},
+        formats=flagged(("standard",), applies=("--fix",)),
+        style=defined_by(),
+    ),
+    analyzer(
+        name="standard",
+        languages=_JAVASCRIPT_ONLY,
+        how="standard",
+        analyses=_analyses(starts(("standard",))),
+        rules=defined_by(),
+    ),
 )
 OXLINT = analyzer(
     name="oxlint",

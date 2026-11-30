@@ -535,6 +535,18 @@ class MakeExpansionTests(unittest.TestCase):
             ],
         )
 
+    def test_a_variable_in_the_programs_directory_alone_still_names_it(self) -> None:
+        # listmonk's `GOPATH ?= $(HOME)/go`, then `$(GOPATH)/bin/stuffbin` (upstream #486).
+        makefile = "GOPATH ?= $(HOME)/go\nt:\n\t$(GOPATH)/bin/stuffbin -a stuff\n\t$(DIR)/$(TOOL) x\n"
+        found = _make({"Makefile": makefile}, "make t")
+        self.assertEqual(
+            [(type(each).__name__, getattr(each, "text", None) or getattr(each, "reason", None)) for each in found],
+            [
+                ("Script", "$(HOME)/go/bin/stuffbin -a stuff"),
+                ("Unknown", "its program is the variable TOOL, which neither the makefile nor the command line sets"),
+            ],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

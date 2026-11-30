@@ -656,6 +656,13 @@
                 },
                 "needs_definition": false,
                 "required": false
+              },
+              "relint": {
+                "can": {
+                  "checks": "relint"
+                },
+                "needs_definition": false,
+                "required": false
               }
             },
             "language": "Emacs Lisp",
@@ -787,7 +794,8 @@
                   ]
                 },
                 "missing": [
-                  "byte-compile-error-on-warn"
+                  "byte-compile-error-on-warn",
+                  "eldev compile --warnings-as-errors"
                 ]
               }
             ],

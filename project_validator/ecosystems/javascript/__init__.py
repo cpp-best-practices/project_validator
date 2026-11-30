@@ -264,6 +264,8 @@ def _package_scripts(command: Command, context: Context) -> Iterator[Expansion] 
     path = joined(run.directory or command.directory, PACKAGE_JSON)
     scripts = _json_strings(json_value(context, path, "scripts"))
     if run.name not in scripts:
+        if command.argv[0] == "bun" and run.name.endswith(SOURCE_SUFFIXES):
+            return None  # `bun run benchmark.ts` runs the file (upstream #486)
         if not run.explicit:
             return _binary(command, run)
         return iter((Unknown(origin=command.origin, subject=f"the script {run.name}", reason=f"{path} has none"),))
@@ -651,12 +653,16 @@ RUNS_ESLINT = r"(?<![\w-])eslint(?![\w-])(?!\.config)"
 RUNS_BIOME_LINT = r"\bbiome\s+(?:lint|check|ci)\b"
 RUNS_DENO_LINT = r"\bdeno\s+lint\b"
 RUNS_OXLINT = r"(?<![\w-])oxlint(?![\w-])"
+# standard is a word too: only the program, after the variables a command is given (upstream #486). The practice is
+# JavaScript's and TypeScript's alike, though standard reads JavaScript alone.
+RUNS_STANDARD = r"^(?:\S+=\S*\s+)*(?:\S*/)?standard(?![\w-])"
 
 LINTERS = (
     pattern("eslint", RUNS_ESLINT),
     pattern("biome lint", RUNS_BIOME_LINT),
     pattern("deno lint", RUNS_DENO_LINT),
     pattern("oxlint", RUNS_OXLINT),
+    pattern("standard", RUNS_STANDARD),
 )
 
 
@@ -670,7 +676,7 @@ def _linters_required(facts: Facts, _compiler: str | None) -> tuple[Requirement,
 
 
 # The tools that run each of LINTERS.
-_LINTER_TOOLS = ("eslint", "biome", "deno lint", "oxlint")
+_LINTER_TOOLS = ("eslint", "biome", "deno lint", "oxlint", "standard")
 
 
 # JavaScript has no compiler warnings; its linters report what other compilers warn about.

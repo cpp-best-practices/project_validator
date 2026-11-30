@@ -1,6 +1,7 @@
 """Emacs Lisp: packages built with Eask, Cask or package.el's `<name>-pkg.el`, judged by the Emacs versions CI runs and
 by what it runs on the code: ERT or Buttercup tests, undercover.el, package-lint and checkdoc, and byte-compilation
-with warnings as errors."""
+with warnings as errors, run directly or by Eask, Cask or Eldev (`eldev -dtT test`, `eldev lint doc package`,
+`eldev compile --warnings-as-errors`; its options come before its command, upstream #486)."""
 
 from __future__ import annotations
 
@@ -50,12 +51,20 @@ ELISP_TEST_FILES = TestFiles(
 _ERT_BATCH = re.compile(r"\bert-run-tests-batch(?:-and-exit)?\b")
 
 
+# Eldev and its options, before its command (projectile's `eldev -p -dtT -C test`).
+_ELDEV = r"\beldev(?:\s+-\S+)*\s+"
+
+
+def _eldev_command(argv: tuple[str, ...]) -> str | None:
+    return next((word for word in argv[1:] if not word.startswith("-")), None) if program(argv) == "eldev" else None
+
+
 def _runs_tests(command: Command) -> bool:
     """`eask test ert|buttercup|ert-runner`, `cask exec ert-runner|buttercup`, the runners themselves, or Emacs in
     batch mode running ERT."""
     argv = resolved(command)
     runners = (("eask", "test"), ("cask", "exec", "ert-runner"), ("cask", "exec", "buttercup"), ("ert-runner",))
-    if starts_with(argv, *runners, ("buttercup",), ("makem.sh", "test")) is not None:
+    if starts_with(argv, *runners, ("buttercup",), ("makem.sh", "test")) is not None or _eldev_command(argv) == "test":
         return True
     return program(argv) == "emacs" and _ERT_BATCH.search(_text(command)) is not None
 
@@ -122,8 +131,15 @@ UNDERCOVER_TOOL = coverage_tool(
 # --- Lints and warnings ---------------------------------------------------------------------------------------------
 
 # package-lint checks the package headers and conventions, checkdoc the docstrings; melpazoid runs both (and more).
-PACKAGE_LINT = pattern("package-lint", r"\beask\s+lint\s+package\b|(?<![\w-])package-lint\b|\bmelpazoid\b")
-CHECKDOC = pattern("checkdoc", r"\beask\s+lint\s+checkdoc\b|(?<![\w-])checkdoc(?:-batch)?\b|\bmelpazoid\b")
+# Eldev names its linters (`eldev lint doc package`): doc is checkdoc, package is package-lint.
+_ELDEV_LINT = rf"{_ELDEV}lint(?:\s+[\w-]+)*?\s+"
+PACKAGE_LINT = pattern(
+    "package-lint",
+    rf"\beask\s+lint\s+package\b|(?<![\w-])package-lint\b|\bmelpazoid\b|{_ELDEV_LINT}package\b",
+)
+CHECKDOC = pattern(
+    "checkdoc", rf"\beask\s+lint\s+checkdoc\b|(?<![\w-])checkdoc(?:-batch)?\b|\bmelpazoid\b|{_ELDEV_LINT}doc\b"
+)
 WARNINGS = Practice(
     name=PracticeName.WARNINGS,
     languages=ELISP,
@@ -138,6 +154,9 @@ WARNINGS = Practice(
 # `compile --strict`.
 ERROR_ON_WARN = pattern("byte-compile-error-on-warn", r"\bbyte-compile-error-on-warn\b")
 EASK_STRICT = pattern("eask compile --strict", r"\beask\s+compile\b[^\n]*\s--strict\b")
+ELDEV_STRICT = pattern(
+    "eldev compile --warnings-as-errors", rf"{_ELDEV}compile\b[^\n]*\s(?:--warnings-as-errors|-W)(?!\S)"
+)
 # A string or a character (`?;`, `?\;`), which may hold what starts a comment, or a comment: `;` to the end of the line
 # in Lisp, `#` in a makefile.
 _LISP_TOKENS = re.compile(r'(?P<string>"(?:\\.|[^"\\])*"|\?\\?.)|(?P<comment>;[^\n]*)')
@@ -161,7 +180,9 @@ ELISP_BUILD_SETTINGS = requirement_reader(
 WARNINGS_AS_ERRORS = Practice(
     name=PracticeName.WARNINGS_AS_ERRORS,
     languages=ELISP,
-    requirements=always(required(ERROR_ON_WARN), required(EASK_STRICT, in_files=False)),
+    requirements=always(
+        required(ERROR_ON_WARN), required(EASK_STRICT, in_files=False), required(ELDEV_STRICT, in_files=False)
+    ),
     any_one=True,
     reads=(ELISP_BUILD_SETTINGS.name,),
     words=Wording(
@@ -183,6 +204,15 @@ CHECKDOC_ANALYZER = analyzer(
     languages=ELISP,
     how="eask lint checkdoc",
     analyses=when(lambda command: CHECKDOC.regex.search(_text(command)) is not None, analysed),
+)
+
+# relint finds regular expressions that do not match what they mean (Eldev's `lint re`), upstream #486.
+RELINT = re.compile(rf"(?<![\w-])relint\b|{_ELDEV_LINT}re\b")
+RELINT_ANALYZER = analyzer(
+    name="relint",
+    languages=ELISP,
+    how="relint",
+    analyses=when(lambda command: RELINT.search(_text(command)) is not None, analysed),
 )
 
 
@@ -266,7 +296,7 @@ ELISP_ECOSYSTEM = Ecosystem(
             rf"\buses: [\w-]+/setup-emacs@[^\n]*\n(?:(?!uses:)[^\n]*\n)*?version:\s*[\"']?{_EMACS_VERSION}\b",
             rf"\"emacs(?:-version)?\":\s*\"{_EMACS_VERSION}\"",
         ),
-        programs=("emacs", "eask", "cask", "makem.sh", "ert-runner", "buttercup", "melpazoid"),
+        programs=("emacs", "eask", "cask", "eldev", "makem.sh", "ert-runner", "buttercup", "melpazoid"),
         setup=("emacs",),
     ),
 )

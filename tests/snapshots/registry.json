@@ -1261,6 +1261,23 @@
     {
       "can": {
         "analysis": {
+          "checks": "mago lint"
+        },
+        "format": {
+          "apply": "mago format",
+          "check": "mago format --check"
+        }
+      },
+      "languages": [
+        "PHP"
+      ],
+      "name": "Mago",
+      "reads": [],
+      "required": []
+    },
+    {
+      "can": {
+        "analysis": {
           "checks": "Meziantou.Analyzer"
         }
       },
@@ -3435,6 +3452,152 @@
         "TypeScript"
       ],
       "name": "deno test",
+      "reads": [],
+      "required": []
+    },
+    {
+      "can": {
+        "audit": {
+          "runs": "actions/dependency-review-action"
+        }
+      },
+      "languages": [
+        "C#",
+        "F#"
+      ],
+      "name": "dependency review",
+      "reads": [],
+      "required": []
+    },
+    {
+      "can": {
+        "audit": {
+          "runs": "actions/dependency-review-action"
+        }
+      },
+      "languages": [
+        "Dart"
+      ],
+      "name": "dependency review",
+      "reads": [],
+      "required": []
+    },
+    {
+      "can": {
+        "audit": {
+          "runs": "actions/dependency-review-action"
+        }
+      },
+      "languages": [
+        "Go"
+      ],
+      "name": "dependency review",
+      "reads": [],
+      "required": []
+    },
+    {
+      "can": {
+        "audit": {
+          "runs": "actions/dependency-review-action"
+        }
+      },
+      "languages": [
+        "Java",
+        "Kotlin"
+      ],
+      "name": "dependency review",
+      "reads": [],
+      "required": []
+    },
+    {
+      "can": {
+        "audit": {
+          "runs": "actions/dependency-review-action"
+        }
+      },
+      "languages": [
+        "JavaScript",
+        "TypeScript"
+      ],
+      "name": "dependency review",
+      "reads": [],
+      "required": []
+    },
+    {
+      "can": {
+        "audit": {
+          "runs": "actions/dependency-review-action"
+        }
+      },
+      "languages": [
+        "PHP"
+      ],
+      "name": "dependency review",
+      "reads": [],
+      "required": []
+    },
+    {
+      "can": {
+        "audit": {
+          "runs": "actions/dependency-review-action"
+        }
+      },
+      "languages": [
+        "Python"
+      ],
+      "name": "dependency review",
+      "reads": [],
+      "required": []
+    },
+    {
+      "can": {
+        "audit": {
+          "runs": "actions/dependency-review-action"
+        }
+      },
+      "languages": [
+        "Ruby"
+      ],
+      "name": "dependency review",
+      "reads": [],
+      "required": []
+    },
+    {
+      "can": {
+        "audit": {
+          "runs": "actions/dependency-review-action"
+        }
+      },
+      "languages": [
+        "Rust"
+      ],
+      "name": "dependency review",
+      "reads": [],
+      "required": []
+    },
+    {
+      "can": {
+        "audit": {
+          "runs": "actions/dependency-review-action"
+        }
+      },
+      "languages": [
+        "Scala"
+      ],
+      "name": "dependency review",
+      "reads": [],
+      "required": []
+    },
+    {
+      "can": {
+        "audit": {
+          "runs": "actions/dependency-review-action"
+        }
+      },
+      "languages": [
+        "Swift"
+      ],
+      "name": "dependency review",
       "reads": [],
       "required": []
     },
@@ -6077,6 +6240,19 @@
     },
     {
       "can": {
+        "analysis": {
+          "checks": "relint"
+        }
+      },
+      "languages": [
+        "Emacs Lisp"
+      ],
+      "name": "relint",
+      "reads": [],
+      "required": []
+    },
+    {
+      "can": {
         "audit": {
           "runs": "requiring roave/security-advisories"
         }
@@ -6953,6 +7129,23 @@
         "Haskell"
       ],
       "name": "stan",
+      "reads": [],
+      "required": []
+    },
+    {
+      "can": {
+        "analysis": {
+          "checks": "standard"
+        },
+        "format": {
+          "apply": "standard --fix",
+          "check": "standard"
+        }
+      },
+      "languages": [
+        "JavaScript"
+      ],
+      "name": "standard",
       "reads": [],
       "required": []
     },

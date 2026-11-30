@@ -331,6 +331,13 @@
                 "needs_definition": false,
                 "required": false
               },
+              "dependency review": {
+                "can": {
+                  "runs": "actions/dependency-review-action"
+                },
+                "needs_definition": false,
+                "required": false
+              },
               "dotnet list package --vulnerable": {
                 "can": {
                   "runs": "dotnet list package --vulnerable --include-transitive"

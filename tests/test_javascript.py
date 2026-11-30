@@ -227,6 +227,30 @@ class JavaScriptTests(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertEqual(self._run(warnings_as_errors, _ci(command)).status, Status.FAIL)
 
+    def test_standard_lints_and_checks_the_formatting(self) -> None:
+        # koa's `npm run lint` runs standard (upstream #486): ESLint with its own rules, formatting rules among them.
+        files = {**_scripts(lint="standard"), **_ci("npm run lint")}
+        self.assertEqual(self._run(code_formatting, files).status, Status.PASS)
+        linted = Result.passed("strict JavaScript linters are enabled: standard")
+        self.assertEqual(self._run(compiler_warnings, files), linted)
+        self.assertEqual(self._run(static_analysis, files), Result.passed("standard runs"))
+        fixed = {**_scripts(lint="standard --fix"), **_ci("npm run lint")}
+        self.assertEqual(self._run(code_formatting, fixed).status, Status.FAIL)
+        self.assertEqual(self._run(compiler_warnings, _ci("echo standard")).status, Status.FAIL)
+
+    def test_vite_plus_runs_oxfmt_and_oxlint(self) -> None:
+        # hono's and koel's `vp check`, `vp lint` and `vp fmt --check` (upstream #486).
+        for command in ("vp check", "vp fmt --check src", "pnpm exec vp check"):
+            with self.subTest(command=command):
+                self.assertEqual(self._run(code_formatting, _ci(command)).status, Status.PASS)
+        for command in ("vp fmt src", "vp check --fix"):
+            with self.subTest(command=command):
+                self.assertEqual(self._run(code_formatting, _ci(command)).status, Status.FAIL)
+        for command in ("vp check", "vp lint src"):
+            with self.subTest(command=command):
+                linted = Result.passed("strict JavaScript linters are enabled: oxlint")
+                self.assertEqual(self._run(compiler_warnings, _ci(command)), linted)
+
     def test_package_manager_audits_count_but_not_signature_checks(self) -> None:
         for command in ("npm audit --omit=dev", "pnpm audit", "yarn npm audit", "bun audit", "osv-scanner ."):
             with self.subTest(command=command):
@@ -479,3 +503,27 @@ class ScriptExpansionTests(unittest.TestCase):
             [(fact.subject, fact.reason) for fact in unknown],
             [("the script build", "package.json has none"), ("the task nope", "no deno.json defines it")],
         )
+
+    def test_vite_plus_runs_vitest_oxlint_and_oxfmt(self) -> None:
+        # hono's `vp test --run` (upstream #486); `vp check` formats in check mode and lints the paths it is given
+        # (koel's `vp check resources/assets`).
+        self.assertEqual(
+            self._expanded("vp test --run", "vp lint src", "vp fmt --check", "vp check", "vp check --fix assets"),
+            [
+                ("vitest", "--run"),
+                ("oxlint", "src"),
+                ("oxfmt", "--check"),
+                ("oxfmt", "--check"),
+                ("oxlint",),
+                ("oxfmt", "assets"),
+                ("oxlint", "--fix", "assets"),
+            ],
+        )
+
+    def test_bun_runs_a_file_that_is_no_script(self) -> None:
+        # hono's `bun run benchmark.ts` (upstream #486): the file runs, not a script; a script of its name would.
+        steps = ("bun run benchmark.ts", "bun bench/run.mjs", "bun run test")
+        with temp_project({**PACKAGES, **github_job("ubuntu-latest", *steps)}) as root:
+            facts = make_context(root).facts
+        self.assertEqual(facts.of(Unknown), ())
+        self.assertEqual([command.argv for command in facts.of(Command) if command.via], [("vitest", "run")])

@@ -244,6 +244,15 @@ class AnalysisTests(unittest.TestCase):
         self.assertEqual(run_as(self, STATIC_ANALYSIS, _ci("vendor/bin/phan"), PHP), Result.passed("Phan runs"))
         self.assertEqual(run_as(self, STATIC_ANALYSIS, _ci("composer install"), PHP).status, Status.FAIL)
 
+    def test_mago_formats_and_lints(self) -> None:
+        # koel's `composer cs` and `composer lint` (upstream #486): `mago format --check`, `mago lint`, `mago analyze`.
+        files = {**_scripts(cs="mago format --check", lint="mago lint"), **_ci("composer cs", "composer lint")}
+        self.assertEqual(run_as(self, CODE_FORMATTING, files, PHP).status, Status.PASS)
+        self.assertEqual(run_as(self, STATIC_ANALYSIS, files, PHP), Result.passed("Mago runs"))
+        self.assertEqual(run_as(self, STATIC_ANALYSIS, _ci("vendor/bin/mago analyze"), PHP), Result.passed("Mago runs"))
+        self.assertEqual(run_as(self, CODE_FORMATTING, _ci("mago format"), PHP).status, Status.FAIL)
+        self.assertEqual(run_as(self, STATIC_ANALYSIS, _ci("mago format --check"), PHP).status, Status.FAIL)
+
 
 class DependencyTests(unittest.TestCase):
     def _run(self, files: dict[str, str]) -> Result:

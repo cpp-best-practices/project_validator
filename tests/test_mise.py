@@ -1,0 +1,72 @@
+"""mise: the tasks `mise run <task>` runs, dependencies first (upstream #486)."""
+
+from __future__ import annotations
+
+import unittest
+
+from tests.support import run_through
+
+# CPM.cmake's mise.toml, shortened, with the other forms a task takes: a list of commands, a directory, a file task.
+MISE = """\
+[tools]
+cmake = "3.30"
+
+[tasks]
+"init:cmake" = { description = "Configure CMake", run = "cmake -Stest -Bbuild/test" }
+"test" = { run = "mise run test:unit && mise run lint" }
+
+[tasks."check:format"]
+depends = ["init:cmake"]
+run = "cmake --build build/test --target check-format"
+
+[tasks."test:unit"]
+depends = "init:cmake"
+run = ["ctest --test-dir build/test", "ruby test/runner.rb"]
+
+[tasks.docs]
+dir = "docs"
+run = "mkdocs build --strict"
+"""
+
+
+def _run(line: str, files: dict[str, str] | None = None) -> tuple[list[tuple[str, ...]], list[str]]:
+    """What `line` runs through mise (each command's words, and the directory of each that moves), and the subjects
+    of what is unknown."""
+    commands, unknowns = run_through({"mise.toml": MISE, **(files or {})}, line)
+    return [argv for argv in commands if argv[0] != "mise"], unknowns
+
+
+class MiseTests(unittest.TestCase):
+    def test_a_task_runs_its_dependencies_then_its_commands(self) -> None:
+        self.assertEqual(
+            _run("mise run check:format"),
+            ([("cmake", "-Stest", "-Bbuild/test"), ("cmake", "--build", "build/test", "--target", "check-format")], []),
+        )
+        self.assertEqual(
+            _run("mise r test:unit"),
+            (
+                [
+                    ("cmake", "-Stest", "-Bbuild/test"),
+                    ("ctest", "--test-dir", "build/test"),
+                    ("ruby", "test/runner.rb"),
+                ],
+                [],
+            ),
+        )
+        self.assertEqual(_run("mise run docs"), ([("mkdocs", "build", "--strict", "@docs")], []))
+
+    def test_a_file_task_is_the_projects_script(self) -> None:
+        files = {"mise-tasks/lint": "#!/bin/sh\nshellcheck *.sh\n", ".mise/tasks/fmt/check": "#!/bin/sh\nshfmt -d .\n"}
+        self.assertEqual(_run("mise run lint", files)[0], [("mise-tasks/lint",), ("shellcheck", "*.sh")])
+        self.assertEqual(_run("mise run fmt:check", files)[0], [(".mise/tasks/fmt/check",), ("shfmt", "-d", ".")])
+
+    def test_a_task_no_configuration_defines_is_unknown(self) -> None:
+        self.assertEqual(_run("mise run test")[1], ["the mise task lint"])
+        self.assertEqual(_run("mise run nope")[1], ["the mise task nope"])
+        self.assertEqual(_run("mise run nope", {"mise.toml": "[tasks\n"})[1], ["the mise task nope"])
+        # Other subcommands run no task.
+        self.assertEqual(_run("mise install"), ([], []))
+
+
+if __name__ == "__main__":
+    unittest.main()

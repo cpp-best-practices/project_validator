@@ -76,6 +76,17 @@ class DependencyAuditTests(unittest.TestCase):
         image = _steps({"uses": "aquasecurity/trivy-action@0.30.0", "with": {"image-ref": "app:latest"}})
         self.assertEqual(self._run(PYTHON, image).status, Status.WARN)
 
+    def test_dependency_review_fails_a_pull_request_that_adds_a_vulnerable_dependency(self) -> None:
+        # swagger-petstore's `fail-on-severity: high` (upstream #486); it fails on any severity by default, and only
+        # warns with `warn-only`.
+        review = "actions/dependency-review-action@v5"
+        for step in ({"uses": review, "with": {"fail-on-severity": "high"}}, {"uses": review}):
+            for ecosystem in ECOSYSTEMS:
+                with self.subTest(step=step, ecosystem=ecosystem.label):
+                    self.assertEqual(self._run(ecosystem, _steps(step)).status, Status.PASS)
+        warned = self._run(PYTHON, _steps({"uses": review, "with": {"warn-only": "true"}}))
+        self.assertEqual(warned.status, Status.WARN)
+
     def test_auditing_in_any_ci_counts(self) -> None:
         for provider in CI_FILES:
             with self.subTest(ci=provider):

@@ -202,6 +202,13 @@
                 "needs_definition": false,
                 "required": false
               },
+              "dependency review": {
+                "can": {
+                  "runs": "actions/dependency-review-action"
+                },
+                "needs_definition": false,
+                "required": false
+              },
               "npm audit": {
                 "can": {
                   "runs": "npm audit"
@@ -330,6 +337,14 @@
                 "can": {
                   "apply": "prettier --write .",
                   "check": "prettier --check ."
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "standard": {
+                "can": {
+                  "apply": "standard --fix",
+                  "check": "standard"
                 },
                 "needs_definition": false,
                 "required": false
@@ -706,6 +721,13 @@
                 "needs_definition": false,
                 "required": false
               },
+              "standard": {
+                "can": {
+                  "checks": "standard"
+                },
+                "needs_definition": false,
+                "required": false
+              },
               "xo": {
                 "can": {
                   "checks": "xo"
@@ -871,9 +893,9 @@
     },
     "code-formatting": {
       "details": [
-        "consider a CI job that runs prettier --check . (or deno fmt --check, oxfmt --check, dprint check or biome ci)"
+        "consider a CI job that runs prettier --check . (or deno fmt --check, oxfmt --check, dprint check, standard or biome ci)"
       ],
-      "message": "CI never runs prettier, deno fmt, oxfmt, dprint or biome; its formatting is not enforced",
+      "message": "CI never runs prettier, deno fmt, oxfmt, dprint, standard or biome; its formatting is not enforced",
       "status": "FAIL"
     },
     "committed-artifacts": {
@@ -920,7 +942,7 @@
     },
     "dependency-audit": {
       "details": [
-        "consider running in CI: npm audit, pnpm audit, yarn npm audit, bun audit, yarn audit, GitLab Dependency Scanning (Security/Dependency-Scanning.gitlab-ci.yml), osv-scanner, trivy fs or snyk test"
+        "consider running in CI: npm audit, pnpm audit, yarn npm audit, bun audit, yarn audit, GitLab Dependency Scanning (Security/Dependency-Scanning.gitlab-ci.yml), osv-scanner, trivy fs, snyk test or actions/dependency-review-action"
       ],
       "message": "no dependency vulnerability audit found in CI configuration",
       "status": "WARN"
@@ -1055,7 +1077,7 @@
     },
     "static-analysis": {
       "details": [
-        "consider running eslint, xo, oxlint, deno lint or biome lint in CI"
+        "consider running eslint, xo, standard, oxlint, deno lint or biome lint in CI"
       ],
       "message": "no static analyzer runs",
       "status": "FAIL"

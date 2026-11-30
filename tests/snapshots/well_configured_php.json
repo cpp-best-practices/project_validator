@@ -344,6 +344,13 @@
                 "needs_definition": false,
                 "required": false
               },
+              "dependency review": {
+                "can": {
+                  "runs": "actions/dependency-review-action"
+                },
+                "needs_definition": false,
+                "required": false
+              },
               "osv-scanner": {
                 "can": {
                   "runs": "osv-scanner"
@@ -424,6 +431,14 @@
             "answer": "yes",
             "defined": {},
             "known": {
+              "Mago": {
+                "can": {
+                  "apply": "mago format",
+                  "check": "mago format --check"
+                },
+                "needs_definition": false,
+                "required": false
+              },
               "PHP-CS-Fixer": {
                 "can": {
                   "apply": "php-cs-fixer fix",
@@ -859,6 +874,13 @@
               ]
             },
             "known": {
+              "Mago": {
+                "can": {
+                  "checks": "mago lint"
+                },
+                "needs_definition": false,
+                "required": false
+              },
               "PHPMD": {
                 "can": {
                   "checks": "phpmd"

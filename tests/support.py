@@ -17,7 +17,7 @@ from project_validator.ecosystems import BUILT_IN, C_FAMILY, Ecosystem, ecosyste
 from project_validator.ecosystems.c import C
 from project_validator.ecosystems.cpp import CXX
 from project_validator.ecosystems.file_formats import BINARY
-from project_validator.facts import Command, Facts, Origin, resolved
+from project_validator.facts import Command, Facts, Origin, Unknown, resolved
 from project_validator.facts.expansion import script_facts
 from project_validator.facts.jobs import Job
 from project_validator.judging import by_ecosystem
@@ -280,6 +280,19 @@ def config_facts(path: str, document: object, **files: str) -> Facts:
     `files`."""
     with temp_project({path: json.dumps(document), **files}) as root:
         return make_context(root).facts
+
+
+def run_through(files: Mapping[str, str], line: str) -> tuple[list[tuple[str, ...]], list[str]]:
+    """What CI's `line` runs in turn in a project of `files` (each command's words, and `@directory` for one that
+    moves), and the subjects of what is unknown: a task runner's tasks."""
+    with temp_project({**files, **github_job("ubuntu-latest", line)}) as root:
+        facts = make_context(root).facts
+    commands = [
+        (*command.argv, *((f"@{command.directory}",) if command.directory not in (None, ".") else ()))
+        for command in facts.of(Command)
+        if command.via
+    ]
+    return commands, [unknown.subject for unknown in facts.of(Unknown)]
 
 
 def argvs(facts: Facts) -> list[tuple[str, ...]]:

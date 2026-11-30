@@ -698,6 +698,78 @@ class ToxTests(unittest.TestCase):
         self.assertEqual(_tox({"tox.toml": "[env.a]\ndescription = 'x'\n"}, "tox -e a"), [])
 
 
+# pypa/sampleproject's noxfile.py, shortened (upstream #486).
+NOXFILE = """\
+import nox
+from nox import session as nox_session
+
+nox.options.sessions = ["lint"]
+
+
+@nox.session
+def lint(session):
+    session.install("flake8")
+    session.run("flake8", "--exclude", ".nox,*.egg", "--select", "E,W,F", ".")
+
+
+def _build(session):
+    session.run("python", "-m", "build")
+
+
+@nox.session(python=["3.12", "3.13"])
+def tests(session):
+    _build(session)
+    session.run("pytest", "tests/", *session.posargs)
+
+
+@nox_session(name="type-check")
+def mypy(session):
+    session.run("mypy", SOURCES)
+    session.run(*COMMAND)
+"""
+
+
+def _nox(files: dict[str, str], line: str) -> list[tuple[str, ...]]:
+    return [argv for argv in _tox(files, line) if argv[0] not in ("nox", "python")]
+
+
+class NoxTests(unittest.TestCase):
+    def test_sessions_run_their_commands_and_the_functions_they_call(self) -> None:
+        files = {"noxfile.py": NOXFILE}
+        cases = {
+            "nox -s lint": [("flake8", "--exclude", ".nox,*.egg", "--select", "E,W,F", ".")],
+            "python -m nox --session tests-3.12": [("build",), ("pytest", "tests/")],
+            "nox": [("flake8", "--exclude", ".nox,*.egg", "--select", "E,W,F", ".")],
+            "nox -s type-check": [("mypy", "$SOURCES")],
+            "nox --list": [],
+        }
+        for line, expected in cases.items():
+            with self.subTest(line=line):
+                self.assertEqual(_nox(files, line), expected)
+
+    def test_what_cannot_be_read_is_unknown(self) -> None:
+        def unknowns(files: dict[str, str], line: str) -> list[tuple[str, str]]:
+            found = _facts({**files, **github_job("ubuntu-latest", line)}).of(Unknown)
+            return [(unknown.subject, unknown.reason) for unknown in found]
+
+        self.assertEqual(
+            unknowns({"noxfile.py": NOXFILE}, "nox -s type-check"),
+            [("the nox session type-check's command", "its program is not a string the noxfile.py writes")],
+        )
+        self.assertEqual(
+            unknowns({"noxfile.py": NOXFILE}, "nox -s docs"), [("the nox session docs", "noxfile.py defines none")]
+        )
+        self.assertEqual(
+            unknowns({"noxfile.py": "def broken(:\n"}, "nox"),
+            [("the nox sessions", "noxfile.py does not parse: invalid syntax (line 1)")],
+        )
+        self.assertEqual(
+            unknowns({"noxfile.py": NOXFILE}, "nox -k lint"),
+            [("the nox sessions", "the sessions -k or -t chooses are not read")],
+        )
+        self.assertEqual(unknowns({}, "nox -s lint"), [("the nox sessions", "no noxfile.py is found")])
+
+
 class ShellScriptTests(unittest.TestCase):
     SCRIPT: ClassVar[dict[str, str]] = {"ci/lint.sh": "#!/usr/bin/env bash\nset -e\nruff check .\n"}
 

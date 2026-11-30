@@ -193,6 +193,13 @@
                 "needs_definition": false,
                 "required": false
               },
+              "dependency review": {
+                "can": {
+                  "runs": "actions/dependency-review-action"
+                },
+                "needs_definition": false,
+                "required": false
+              },
               "osv-scanner": {
                 "can": {
                   "runs": "osv-scanner"
@@ -264,6 +271,14 @@
             "answer": "no",
             "defined": {},
             "known": {
+              "Mago": {
+                "can": {
+                  "apply": "mago format",
+                  "check": "mago format --check"
+                },
+                "needs_definition": false,
+                "required": false
+              },
               "PHP-CS-Fixer": {
                 "can": {
                   "apply": "php-cs-fixer fix",
@@ -624,6 +639,13 @@
             "answer": "no",
             "defined": {},
             "known": {
+              "Mago": {
+                "can": {
+                  "checks": "mago lint"
+                },
+                "needs_definition": false,
+                "required": false
+              },
               "PHPMD": {
                 "can": {
                   "checks": "phpmd"
@@ -825,9 +847,9 @@
     },
     "code-formatting": {
       "details": [
-        "consider a CI job that runs php-cs-fixer check (or phpcs or pint --test)"
+        "consider a CI job that runs php-cs-fixer check (or phpcs, pint --test or mago format --check)"
       ],
-      "message": "CI never runs PHP-CS-Fixer, PHP_CodeSniffer or Pint; its formatting is not enforced",
+      "message": "CI never runs PHP-CS-Fixer, PHP_CodeSniffer, Pint or Mago; its formatting is not enforced",
       "status": "FAIL"
     },
     "committed-artifacts": {
@@ -874,7 +896,7 @@
     },
     "dependency-audit": {
       "details": [
-        "consider running in CI: composer audit, requiring roave/security-advisories, GitLab Dependency Scanning (Security/Dependency-Scanning.gitlab-ci.yml), osv-scanner, trivy fs or snyk test"
+        "consider running in CI: composer audit, requiring roave/security-advisories, GitLab Dependency Scanning (Security/Dependency-Scanning.gitlab-ci.yml), osv-scanner, trivy fs, snyk test or actions/dependency-review-action"
       ],
       "message": "no dependency vulnerability audit found in CI configuration",
       "status": "WARN"
@@ -1007,7 +1029,7 @@
     },
     "static-analysis": {
       "details": [
-        "consider running phpstan analyse, psalm, phpmd or phan in CI"
+        "consider running phpstan analyse, psalm, mago lint, phpmd or phan in CI"
       ],
       "message": "no static analyzer runs",
       "status": "FAIL"
