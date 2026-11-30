@@ -224,13 +224,11 @@ def analyse(
     context: Context,
     checks: Sequence[Check],
     *,
-    every_check: Iterable[str] | None = None,
     scored: bool = True,
     progress: Observer | None = None,
 ) -> Analysis:
     """Extract the facts about the project `context` reads and run `checks` on it, telling `progress` (and the
-    context's other observers) what it does. The score counts `every_check` (the names of every check there is,
-    `checks` by default) for the top level."""
+    context's other observers) what it does, and score it unless `scored` is false."""
     stages: list[Stage] = []
     context.observe(lambda event: _record(event, stages))
     if progress is not None:
@@ -239,8 +237,7 @@ def analyse(
     with contextlib.suppress(ExtractionError):
         _ = context.facts  # first, so that the stages are told before the checks; a failure is kept for the checks
     reports = tuple(run_checks(checks, context))
-    names = [check.name for check in checks] if every_check is None else list(every_check)
-    return _finished(context, reports, tuple(stages), score_of=names if scored else None, started=started)
+    return _finished(context, reports, tuple(stages), scored=scored, started=started)
 
 
 def _finished(
@@ -248,10 +245,10 @@ def _finished(
     reports: tuple[Report, ...],
     stages: tuple[Stage, ...],
     *,
-    score_of: list[str] | None,
+    scored: bool,
     started: float,
 ) -> Analysis:
-    """The analysis of a run: scored against `score_of` (every check's name), unless it is None."""
+    """The analysis of a run: scored, unless `scored` is false."""
     error = context.extraction_error
     facts = Facts(()) if error is not None else context.facts
     return Analysis(
@@ -261,8 +258,8 @@ def _finished(
         structure=None if error is not None else context.structure,
         facts=facts,
         reports=reports,
-        score=score(reports, score_of, sizes(facts), strengths(facts), turned_off(facts), causes(facts))
-        if score_of is not None and error is None
+        score=score(reports, sizes(facts), strengths(facts), turned_off(facts), causes(facts))
+        if scored and error is None
         else None,
         stages=stages,
         roles=roles(facts, selectors(facts).roles if error is None else ()),
@@ -274,9 +271,9 @@ def _finished(
     )
 
 
-def from_reports(context: Context, reports: Sequence[Report], every_check: Iterable[str]) -> Analysis:
+def from_reports(context: Context, reports: Sequence[Report]) -> Analysis:
     """The analysis of reports already run on `context` (the stages are not known then)."""
-    return _finished(context, tuple(reports), (), score_of=list(every_check), started=time.perf_counter())
+    return _finished(context, tuple(reports), (), scored=True, started=time.perf_counter())
 
 
 def _record(event: Progress, stages: list[Stage]) -> None:

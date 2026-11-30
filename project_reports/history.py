@@ -4,7 +4,7 @@ and what changed since the night before.
     latest/<owner>--<repo>.json    tonight's full result (score, cells, next steps, each check's status)
     previous/<owner>--<repo>.json  the night before's, for what changed
     reports/<owner>--<repo>.html   tonight's full HTML report (the latest only)
-    history/<owner>--<repo>.jsonl  one line per night: the date, commit, validator, score version, percent and level
+    history/<owner>--<repo>.jsonl  one line per night: the date, commit, validator, score version and percent
 
 A project whose numbers change while its commit does not was changed by the validator, not by its maintainers: the
 movement says so, and the change is for the validator's developers to look at.
@@ -19,7 +19,7 @@ from pathlib import Path
 from project_reports import Entry
 from project_validator.score import SCORE_VERSION
 
-SCORED = ("version", "percent", "level", "filled", "slots")
+SCORED = ("version", "percent", "filled", "slots")
 HISTORY_FIELDS = ("date", "commit", "validator", *SCORED)
 
 
@@ -99,28 +99,22 @@ def _tools(result: Mapping[str, object] | None) -> set[tuple[str, str]]:
     return {(str(cell["check"]), str(tool)) for cell in cells for tool in cell["tools"]}
 
 
-def _numbers(result: Mapping[str, object] | None) -> tuple[float, float] | None:
-    """The result's level and percent; None when it was not scored."""
+def _percent(result: Mapping[str, object] | None) -> float | None:
+    """The result's percent; None when it was not scored."""
     numbers = scored(result)
     if numbers is None:
         return None
-    level, percent = numbers.get("level"), numbers.get("percent")
-    return (
-        float(level) if isinstance(level, int | float) else 0.0,
-        float(percent) if isinstance(percent, int | float) else 0.0,
-    )
+    percent = numbers.get("percent")
+    return float(percent) if isinstance(percent, int | float) else 0.0
 
 
 def movement(before: Mapping[str, object] | None, after: Mapping[str, object]) -> list[str]:
-    """What changed between two nights' results, in words: the tools that arrived or left (by check), the level and
-    the percent; and, when the commit is the same, that the validator changed it."""
+    """What changed between two nights' results, in words: the tools that arrived or left (by check) and the percent;
+    and, when the commit is the same, that the validator changed it."""
     if before is None:
         return ["first report"]
     changes = [f"+{tool} ({check})" for check, tool in sorted(_tools(after) - _tools(before))]
     changes += [f"-{tool} ({check})" for check, tool in sorted(_tools(before) - _tools(after))]
-    old, new = _numbers(before), _numbers(after)
-    if old and new and old[0] != new[0]:
-        changes.append(f"Level {old[0]:g} → {new[0]:g}")
     if moved := points_since(before, after):
         changes.append(f"{moved:+.1f} points")
     if changes and before.get("commit") == after.get("commit"):
@@ -145,5 +139,5 @@ def changed_since(listed: Sequence[Entry], data: Path, head: Callable[[str], str
 
 def points_since(before: Mapping[str, object] | None, after: Mapping[str, object]) -> float | None:
     """How many points the project's score moved since its last report; None without two scores of this version."""
-    old, new = _numbers(before), _numbers(after)
-    return round(new[1] - old[1], 1) if old and new else None
+    old, new = _percent(before), _percent(after)
+    return round(new - old, 1) if old is not None and new is not None else None

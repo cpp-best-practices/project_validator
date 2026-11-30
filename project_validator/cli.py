@@ -22,7 +22,7 @@ from project_validator.grid import render_grid
 from project_validator.plugins import PluginError, discover
 from project_validator.questions.answers import answers
 from project_validator.runner import Report, SelectionError, select, succeeded
-from project_validator.score import TOP_LEVEL, shortfalls
+from project_validator.score import shortfalls
 from project_validator.support_matrix import as_dict, render, support_matrix
 from project_validator.views import console as console_view
 from project_validator.views import html as html_view
@@ -174,15 +174,15 @@ def _add_score_options(parser: argparse.ArgumentParser) -> None:
         "--score",
         action="store_true",
         help="also score the project's tooling: the share of the quality gates that apply to it that are in place "
-        "(100%%: all of them; extra credit above for complementary tools), its level, and the next steps (the "
-        "statuses and exit code do not change)",
+        "(100%%: all of them; extra credit above for complementary tools), and the next steps (the statuses and exit "
+        "code do not change)",
     )
     parser.add_argument(
-        "--min-level",
-        type=int,
-        choices=range(TOP_LEVEL + 1),
-        metavar="LEVEL",
-        help=f"fail unless the score reaches this level (0 to {TOP_LEVEL})",
+        "--require",
+        action="append",
+        default=[],
+        metavar="CHECKS",
+        help="fail unless every slot of these checks is in place (a check that applies nowhere is met)",
     )
     parser.add_argument(
         "--min-completeness",
@@ -450,6 +450,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         plugins = discover(arguments.plugin_dir)
         selected = select(plugins.checks, _names(arguments.only), _names(arguments.skip))
+        arguments.require = _required(plugins.checks, selected, _names(arguments.require))
         _check_scope(arguments)
     except (PluginError, SelectionError, ValueError) as error:
         parser.print_usage(sys.stderr)
@@ -472,20 +473,26 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _usage_error(parser, problem)
 
     context = Context(_project(arguments), plugins.providers, _options(arguments))
-    return _run(parser, arguments, context, selected, [found.name for found in plugins.checks])
+    return _run(parser, arguments, context, selected)
+
+
+def _required(available: Sequence[Check], selected: Sequence[Check], names: list[str]) -> list[str]:
+    """The checks `--require` names, by their names now (a former name counts too); a check that is not known, or that
+    `--only` or `--skip` leaves out, is a usage error: its slots could not be told."""
+    if not names:
+        return []
+    required = [found.name for found in select(available, names)]
+    if left_out := sorted(set(required) - {found.name for found in selected}):
+        raise SelectionError(f"--require names checks that do not run: {', '.join(left_out)}")
+    return required
 
 
 def _run(
-    parser: argparse.ArgumentParser,
-    arguments: argparse.Namespace,
-    context: Context,
-    selected: list[Check],
-    every_check: Sequence[str],
+    parser: argparse.ArgumentParser, arguments: argparse.Namespace, context: Context, selected: list[Check]
 ) -> int:
-    """Print what was asked (a dump, or the analysis) and say how it went; `every_check` names every check there is,
-    for the score."""
-    if (dump := _unscored(arguments)) and (arguments.min_level is not None or arguments.min_completeness is not None):
-        return _usage_error(parser, f"--min-level and --min-completeness need the analysis, not {dump}")
+    """Print what was asked (a dump, or the analysis) and say how it went."""
+    if (dump := _unscored(arguments)) and (arguments.require or arguments.min_completeness is not None):
+        return _usage_error(parser, f"--require and --min-completeness need the analysis, not {dump}")
     before = _earlier_score(arguments, dump)
     if isinstance(before, str):
         return _usage_error(parser, before)
@@ -496,16 +503,14 @@ def _run(
             return _extraction_failed(parser, failed)
         return EXIT_SUCCESS
     if arguments.tui:
-        return tui_view.run(context, selected, every_check)
-    return _judge(parser, arguments, _analyse_with(context, selected, every_check, arguments), before)
+        return tui_view.run(context, selected)
+    return _judge(parser, arguments, _analyse_with(context, selected, arguments), before)
 
 
-def _analyse_with(
-    context: Context, selected: list[Check], every_check: Sequence[str], arguments: argparse.Namespace
-) -> Analysis:
+def _analyse_with(context: Context, selected: list[Check], arguments: argparse.Namespace) -> Analysis:
     """The analysis of the `selected` checks, with progress on stderr when it is a terminal."""
     with _progress(arguments) as progress:
-        return analyse(context, selected, every_check=every_check, progress=progress)
+        return analyse(context, selected, progress=progress)
 
 
 def _judge(
@@ -557,9 +562,9 @@ def _unscored(arguments: argparse.Namespace) -> str:
 
 
 def _meets_floors(parser: argparse.ArgumentParser, arguments: argparse.Namespace, analysis: Analysis) -> bool:
-    """Whether the score meets the floors `--min-level` and `--min-completeness` set; when not, says why on stderr."""
+    """Whether the score meets the floors `--require` and `--min-completeness` set; when not, says why on stderr."""
     assert analysis.score is not None  # noqa: S101 - a run that raised nothing is scored
-    short = shortfalls(analysis.score, min_level=arguments.min_level, min_completeness=arguments.min_completeness)
+    short = shortfalls(analysis.score, require=arguments.require, min_completeness=arguments.min_completeness)
     for reason in short:
         print(f"{parser.prog}: score below its floor: {reason}", file=sys.stderr)
     return not short

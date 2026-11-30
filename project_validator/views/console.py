@@ -15,7 +15,7 @@ from typing import Any, TextIO
 from project_validator.analysis import Analysis
 from project_validator.core import Status
 from project_validator.runner import Report
-from project_validator.score import LEVEL_NAMES, Score, floor_percent
+from project_validator.score import Score, floor_percent
 from project_validator.views.common import (
     ABOUT_NOTE,
     ABOUT_TITLE,
@@ -119,11 +119,7 @@ class _Renderer:
 
     def _score_line(self, scored: Score) -> Any:
         table = self.rich["table"].Table.grid(padding=(0, 2))
-        line = self.text.assemble(
-            (f"{floor_percent(scored.percent)}%", score_style(scored.percent) + " bold"),
-            "  ",
-            (f"Level {scored.level} {LEVEL_NAMES[scored.level]}", "bold"),
-        )
+        line = self.text.assemble((f"{floor_percent(scored.percent)}%", score_style(scored.percent) + " bold"))
         gates = f"{scored.gates} of {len(scored.cells)} gates in place"
         if scored.extra:
             gates += f", +{credit(scored.extra)} extra credit"
@@ -296,9 +292,6 @@ class _Renderer:
             head = self.text.assemble((step.check, "bold"))
             if step.where:
                 head.append(f"  {step.where}", style=ACCENT)
-            if step.needed_for:
-                verb = "completes" if step.completes else "needed for"
-                head.append(f"  {verb} Level {step.needed_for} {LEVEL_NAMES[step.needed_for]}", style="bold yellow")
             head.append("\n" + (step.hint or step.message), style="dim")
             steps.add_row(self.text(f"+{step.points:.1f}", style="bold green"), head)
         self.print(steps)

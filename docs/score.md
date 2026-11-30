@@ -2,9 +2,9 @@
 
 The console and HTML reports always show the score; `python -m project_validator --score path/to/project` adds it to
 the plain text, markdown and JSON outputs too. The statuses and the exit code do not change. The design is upstream
-issue #295; this is **version 7**.
+issue #295; this is **version 8**.
 
-> **87% · Level 2 Analysis · 41 of 47 gates in place**
+> **87% · 41 of 47 gates in place**
 
 ## What the score is for
 
@@ -48,6 +48,8 @@ percent = 100 * filled / slots
 | fail, or error | nothing, but the slot counts: hiding something never helps |
 | skip (the gate does not apply) | not a slot |
 
+- **Weighed by priority** (score version 8). The gates every project needs first weigh more: see
+  [Priority](#priority).
 - **Weighed by size** (score version 2). A language's slots weigh its share of its unit's product lines, but at least
   10%: in a Rust crate with a one-line helper script, a Shell gap costs a tenth of a Rust one, and still costs
   something. Test, tooling, example and vendored code count for no language's size, and a format's lines (YAML,
@@ -67,7 +69,22 @@ percent = 100 * filled / slots
   (`vcs-ignore`), a check of CI itself (`ci-lint`).
 
 So 100% is reachable, and means exactly that: every gate that applies to each part of the project is in place. Size
-weights only the percent: the levels still ask every language for every gate of theirs.
+and priority weigh only the percent: every language is still asked for every gate of theirs.
+
+## Priority
+
+A check's priority multiplies the weight of each of its slots, so the gates every project needs first count most, and
+their next steps come first. Every check not listed weighs 1.
+
+| Weight | Checks |
+| --- | --- |
+| 2 | `ci-present`, `compiler-warnings`, `warnings-as-errors`, `code-formatting`, `tests-run`, `license`, `vcs-ignore` |
+| 1.5 | `static-analysis`, `type-checking`, `coverage`, `dependency-management`, `dependency-audit` |
+
+A priority is a weight, not a milestone (score version 8 replaced the levels,
+[#492](https://github.com/cpp-best-practices/project_validator/issues/492)): no one slot is a cliff, so a gap the
+validator gets wrong costs its points and no more, and the only way to gain them is to put the gate in place. The
+weights are in `project_validator/policy/score.toml`.
 
 ## By language and by unit
 
@@ -129,8 +146,8 @@ finds bugs with every rule, until its table says otherwise.
 
 **A slot is filled as far as its strongest tool is strong** (score version 7): a gate whose clang-tidy is at 0.9
 fills 0.9 of its slot, so whatever turns a tool off shows in the score, a comment as much as a configuration. **A gate
-counts only when its strongest tool is at least half strong.** Below that, its slot is not filled at all, it holds its
-level back, and it is a next step: turn back on what is turned off, and fix what the tool finds. A gate's extra credit
+counts only when its strongest tool is at least half strong.** Below that, its slot is not filled at all, and it is a
+next step: turn back on what is turned off, and fix what the tool finds. A gate's extra credit
 is scaled by its tools' mean strength (once: not again by how far its slot is filled). Each slot's `strength` is in
 `--format json --score`.
 
@@ -150,18 +167,6 @@ project stronger.
 
 **Extra credit is held until every slot is filled.** Below 100% it is shown but not added, so passing 100% always
 means every gate is in place: `100% + extra`.
-
-## Levels
-
-Levels are milestones: a project reaches level N when every core and project slot of the checks of levels 1 to N
-passes, and each of those checks ran. A warning does not complete a level, and auxiliary code never holds one back.
-
-| Level | Checks |
-| --- | --- |
-| 1, Foundations | `ci-present`, `compiler-warnings`, `warnings-as-errors`, `code-formatting`, `tests-run`, `license`, `vcs-ignore` |
-| 2, Analysis | `static-analysis`, `type-checking`, `coverage`, `dependency-management`, `dependency-audit` |
-| 3, Hardening | `sanitizers`, `fuzz-testing`, `mutation-testing`, `security-scanning`, `action-pinning` |
-| 4, Complete | every check ran, and every slot is filled: 100% |
 
 ## Where points are lost
 
@@ -184,12 +189,12 @@ and `slots`.
 
 ## Next steps
 
-Every slot not filled is a next step, with the points filling it is worth and, when it stands in the way of the next
-level, which level. The next level's gates come first (the one that completes it first), then the lower levels, core
-before auxiliary code, then the most points. Each says what was found and, when a detail says what to do, that:
+Every slot not filled is a next step, with the points filling it is worth. The steps worth the most come first, so
+the gates every project needs first lead by their weight; steps worth as much come by check, then language, then unit.
+Each says what was found and, when a detail says what to do, that:
 
 ```text
-coverage (C++ in lib): +4.2 points, needed for Level 2 (Analysis); consider running gcovr in CI
+coverage (C++ in lib): +4.2 points; consider running gcovr in CI
 ```
 
 `python -m project_validator --explain CHECK` says what a gate looks for, why it matters, and the tools it recognises
@@ -197,16 +202,19 @@ for each language.
 
 ## Gates
 
-The score never changes the exit code by itself. Two opt-in floors make it: `--min-level LEVEL` (0 to 4) fails the
-run unless the project reaches that level, and `--min-completeness PERCENT` (0 to 100) fails it unless at least that
-share of the gates is in place. Extra credit is not completeness. A run below a floor exits 1 and says why on stderr:
+The score never changes the exit code by itself. Two opt-in floors make it: `--require CHECK[,CHECK...]` (repeatable)
+fails the run unless every slot of each of those checks is in place, and `--min-completeness PERCENT` (0 to 100) fails
+it unless at least that share of the gates is in place. A slot is in place when it passes with its strongest tool at
+least half strong: a warning is not. A required check that applies nowhere (it skips everywhere) has no slot, and is
+met. Extra credit is not completeness. A run below a floor exits 1 and says why on stderr:
 
 ```text
-project_validator: score below its floor: Level 1 Foundations is below --min-level 2
+project_validator: score below its floor: tests-run: 2 of 5 slots not in place
 ```
 
-A run narrowed by `--only` or `--skip` reaches no level past the checks it left out, so a level floor fails it. The
-floors need the analysis: they cannot be given with `--facts`, `--map`, `--answers` or `--tui`.
+A required check must be one the validator knows, and one the run runs: `--require` with a check `--only` or `--skip`
+leaves out is a usage error, since its slots can't be told. The floors need the analysis: they cannot be given with
+`--facts`, `--map`, `--answers` or `--tui`.
 
 ## Since an earlier score
 
@@ -215,7 +223,7 @@ slot, in points of the score now: what each gate loses first, then what it gains
 comment should lead with:
 
 ```text
-Since before.json: 87% → 84% (-3 points), Level 3 Hardening → Level 2 Analysis
+Since before.json: 87% → 84% (-3 points)
 Regressions:
   - sanitizers (C++): pass → fail, -4.6 points; no longer runs ASan
 Gains:
@@ -237,15 +245,15 @@ With `--format json --score`, the output is `{"format": "results", "version": "1
 `results` is exactly what `--format json` prints without `--score`. `score` holds:
 
 - `version`, `percent` (with any extra credit), `base` (the share of slots filled), `extra` and `held`;
-- `level` and `level_name`, `filled` and `slots`, and the `summary` line;
+- `filled` and `slots`, and the `summary` line;
 - `breakdown`: each language's filled slots and slots (`""` for the whole project's own gates);
 - `units`: each unit's filled slots and slots, the same way;
-- `cells`: each slot's check, level, language, unit, tier, status, tools, weight, filled share and extra credit;
-- `next_steps`: each step's check, language, unit, tier, status, level, points, `needed_for`, `completes`, the
-  message found and the hint.
+- `cells`: each slot's check, language, unit, tier, status, tools, weight (its priority, size and tier together),
+  filled share, extra credit and strength;
+- `next_steps`: each step's check, language, unit, tier, status, points, the message found and the hint.
 
-With `--compare`, the output holds `compared` beside `score`: the earlier `before` percent and level,
-`percent_delta`, `level_delta`, and the `regressions` and `gains`, each a slot's check, language, unit, tier, status
+With `--compare`, the output holds `compared` beside `score`: the earlier `before` percent, `percent_delta`, and the
+`regressions` and `gains`, each a slot's check, language, unit, tier, status
 `before` (null for a new slot) and `after`, `points`, `tools_lost` and `tools_gained`.
 
 ## What the score is not

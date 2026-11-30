@@ -152,11 +152,9 @@ def _nightly(name: str, language: str) -> dict[str, object]:
         "score": {
             "version": SCORE_VERSION,
             "percent": 50.0,
-            "level": 1,
-            "level_name": "Foundations",
             "filled": 1,
             "slots": 2,
-            "summary": "50% · Level 1 Foundations · 1 of 2 gates in place",
+            "summary": "50% · 1 of 2 gates in place",
             "cells": [],
             "next_steps": [],
         },

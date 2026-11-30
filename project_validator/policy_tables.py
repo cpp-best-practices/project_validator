@@ -5,7 +5,8 @@ changed apart from the code, which only loads and applies them.
 - `strength.toml`: what a turned-off diagnostic and a suppression cost a tool's strength (see `strength`).
 - `diagnostics.toml`: each tool's diagnostics that turn everything off, and those that find bugs, with what some of
   them guard against (see `facts.suppressions.Disabler`).
-- `score.toml`: the levels, the slots' weights, the extra credit and the checks that are never scored (see `score`).
+- `score.toml`: the slots' weights and each check's priority, the extra credit and the checks that are never scored
+  (see `score`).
 - `inert_actions.toml`: the GitHub Actions known to run none of the project's code (see `ci.inert_actions`).
 - `online.toml`: the windows the host's activity is counted in, and the outside services asked, for the "About the
   project" section (see `host_details`, `services`).

@@ -14,8 +14,8 @@ The design is upstream issues
 
 The reports are for each project to see where it stands and what to do next. They are not a competition: the index
 has no rank or position, and each row's change is the project's own since its last report.
-- **The index** is sorted by name, and can be sorted by any column: name, language, kind, size, score, level and the
-  change since the last report.
+- **The index** is sorted by name, and can be sorted by any column: name, language, kind, size, score and the change
+  since the last report.
 - **Tabs filter it** by language, by kind and by size, to find projects:
   - **kind** is what the entry declares: a `library`, an `application` or a `tool`;
   - **size** is the product's lines of code, as the validator counts them (tests, tooling, vendored code and data
@@ -80,7 +80,7 @@ The `project-reports-check` workflow checks each entry the pull request adds or 
 - it is not already listed.
 
 It then scores the project. The `project-reports-comment` workflow posts the preview on the pull request: the score,
-the level, and the top next steps, so the submitter sees the project's report before it joins.
+the gates in place, and the top next steps, so the submitter sees the project's report before it joins.
 
 ## Every night
 

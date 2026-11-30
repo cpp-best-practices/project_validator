@@ -109,6 +109,9 @@ The design proposed on #295 after the preview:
 - `status-badges` is reported but not scored.
 - **Levels stay, as milestones**: 1 Foundations, 2 Analysis, 3 Hardening, 4 Complete (= 100%). Same gating rule as
   v0, auxiliary slots excluded from levels 1 to 3.
+  *Since superseded: score version 8 dropped the levels, the milestones in the views below with them, and weighs
+  each check's slots by its priority instead
+  ([#492](https://github.com/cpp-best-practices/project_validator/issues/492), [docs/score.md](../score.md)).*
 - **Next steps in plain words**: "Run fuzz tests in CI (C++, root): +4 points, needed for Analysis".
 
 ### One analysis, many views

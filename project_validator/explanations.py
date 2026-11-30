@@ -11,7 +11,7 @@ from dataclasses import dataclass
 
 from project_validator.core import Check
 from project_validator.ecosystems import applies_to
-from project_validator.score import COSMETIC, FINDINGS, LEVEL_NAMES, level_of
+from project_validator.score import COSMETIC, FINDINGS, priority_of
 from project_validator.support_matrix import support_matrix
 
 # The categories the reports group the checks by, in order.
@@ -264,22 +264,21 @@ class Explanation:
     description: str
     why: str
     category: str
-    level: int
+    priority: float  # what its slots are multiplied by (see `project_validator.score.PRIORITY`)
     scored: bool
     applies_to: tuple[str, ...]
     tools: Mapping[str, tuple[str, ...]]  # ecosystem -> the tools recognised for it
 
     def lines(self) -> list[str]:
         """The explanation as `--explain` prints it."""
-        level = f"Level {self.level} ({LEVEL_NAMES[self.level]})" if self.level < 4 else "Level 4 (Complete)"
         lines = [self.name, "", f"What it looks for: {self.description}"]
         if self.why:
             lines.append(f"Why it matters: {self.why}")
-        scored = "" if self.scored else "; reported but not scored"
+        scored = f". Priority: each slot weighs {self.priority:g}" if self.scored else "; reported but not scored"
         if self.name in FINDINGS:
             scored = f"; {FINDING_NOTE}"
         lines += [
-            f"Category: {self.category}. Needed for {level}{scored}.",
+            f"Category: {self.category}{scored}.",
             f"Applies to: {', '.join(self.applies_to) or 'every project'}.",
         ]
         if self.tools:
@@ -306,7 +305,7 @@ def explain(found: Check, every_check: tuple[Check, ...]) -> Explanation:
         description=found.description,
         why=reason.why if reason else "",
         category=reason.category if reason else "Other",
-        level=level_of(found.name),
+        priority=priority_of(found.name),
         scored=found.name not in COSMETIC,
         applies_to=applies_to(found),
         tools=tools,

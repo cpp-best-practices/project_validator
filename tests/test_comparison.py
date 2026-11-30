@@ -38,10 +38,11 @@ class CompareTests(unittest.TestCase):
         after = score([report("static-analysis", FAIL, place(FAIL)), project_wide("license", PASS)])
         compared = compare(before, after)
         [lost] = compared.regressions
-        self.assertEqual((lost.check, lost.before, lost.after, lost.points), ("static-analysis", PASS, FAIL, -50.0))
+        self.assertEqual((lost.check, lost.before, lost.after), ("static-analysis", PASS, FAIL))
+        self.assertAlmostEqual(lost.points, -100 * 1.5 / 3.5)  # its 1.5 slots of the 3.5 (see `PRIORITY`)
         self.assertEqual(lost.tools_lost, ("clang-tidy",))
-        self.assertEqual(compared.percent_delta, -50.0)
-        self.assertEqual(lost.describe(), "static-analysis (C++): pass → fail, -50 points; no longer runs clang-tidy")
+        self.assertEqual(compared.percent_delta, -42.8571)
+        self.assertEqual(lost.describe(), "static-analysis (C++): pass → fail, -43 points; no longer runs clang-tidy")
 
     def test_a_tool_the_slot_stops_running_is_a_regression_even_when_another_fills_it(self) -> None:
         before = _before(report("sanitizers", PASS, place(PASS, "ASan", "UBSan")))
@@ -93,10 +94,10 @@ class CompareTests(unittest.TestCase):
         [lost] = compare(before, score([report("coverage", PASS, partial)])).regressions
         self.assertEqual((lost.before, lost.after, lost.points), (PASS, PASS, -50.0))
 
-    def test_the_level_and_percent_deltas(self) -> None:
+    def test_the_percent_delta(self) -> None:
         before = _before(report("static-analysis", FAIL, place(FAIL)))
         compared = compare(before, score([report("static-analysis", PASS, place(PASS, "clang-tidy"))]))
-        self.assertEqual((compared.before_percent, compared.percent_delta, compared.level_delta), (0.0, 100.0, 0))
+        self.assertEqual((compared.before_percent, compared.percent_delta), (0.0, 100.0))
 
     def test_another_score_version_is_not_compared(self) -> None:
         before = {**_before(report("license", PASS, place(PASS, ecosystem=""))), "version": "6"}
@@ -113,11 +114,11 @@ class OutputTests(unittest.TestCase):
         self.assertEqual(
             lines,
             [
-                "Since before.json: 50% → 50% (+0 points), Level 0 Getting started → Level 0 Getting started",
+                "Since before.json: 42% → 57% (+14 points)",
                 "Regressions:",
-                "  - static-analysis (C++): pass → fail, -50 points; no longer runs clang-tidy",
+                "  - static-analysis (C++): pass → fail, -43 points; no longer runs clang-tidy",
                 "Gains:",
-                "  - license: fail → pass, +50 points",
+                "  - license: fail → pass, +57 points",
             ],
         )
 
@@ -125,13 +126,14 @@ class OutputTests(unittest.TestCase):
         lines = compare(self.BEFORE, self.AFTER).lines("before.json", markdown=True)
         self.assertEqual(
             lines[0],
-            "**Since `before.json`:** 50% → 50% (+0 points), Level 0 Getting started → Level 0 Getting started",
+            "**Since `before.json`:** 42% → 57% (+14 points)",
         )
-        self.assertIn("- static-analysis (C++): pass → fail, -50 points; no longer runs clang-tidy", lines)
+        self.assertIn("- static-analysis (C++): pass → fail, -43 points; no longer runs clang-tidy", lines)
 
     def test_the_json(self) -> None:
         data = json.loads(json.dumps(compare(self.BEFORE, self.AFTER).as_dict()))
-        self.assertEqual((data["before"]["percent"], data["percent_delta"], data["level_delta"]), (50.0, 0.0, 0))
+        self.assertEqual((data["before"], data["percent_delta"]), ({"percent": 42.86}, 14.2829))
+        self.assertNotIn("level_delta", data)
         [lost] = data["regressions"]
         self.assertEqual(
             {key: lost[key] for key in ("check", "before", "after", "points", "tools_lost")},
@@ -139,7 +141,7 @@ class OutputTests(unittest.TestCase):
                 "check": "static-analysis",
                 "before": "PASS",
                 "after": "FAIL",
-                "points": -50.0,
+                "points": -42.8571,
                 "tools_lost": ["clang-tidy"],
             },
         )

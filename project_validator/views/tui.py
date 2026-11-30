@@ -16,7 +16,7 @@ from project_validator.core import Check, Context, Status
 from project_validator.explanations import why
 from project_validator.facts import as_dict
 from project_validator.runner import Report
-from project_validator.score import LEVEL_NAMES, floor_percent
+from project_validator.score import floor_percent
 from project_validator.views.common import (
     ABOUT_NOTE,
     ABOUT_TITLE,
@@ -69,11 +69,7 @@ def overview(analysis: Analysis) -> str:
     lines = [f"[bold]{markup(analysis.name)}[/]  [dim]{markup(analysis.project)}[/]", ""]
     if analysis.score is not None:
         scored = analysis.score
-        lines += [
-            f"[bold]{floor_percent(scored.percent)}%[/]  Level {scored.level} {LEVEL_NAMES[scored.level]}",
-            f"[dim]{markup(scored.summary())}[/]",
-            "",
-        ]
+        lines += [f"[bold]{markup(scored.summary())}[/]", ""]
         parts = score_parts(scored)
         for heading, rows in parts:
             lines += [f"[bold]By {heading}[/]"] if len(parts) > 1 else []
@@ -219,21 +215,21 @@ def facts_page(analysis: Analysis, kind: str | None, search: str = "") -> str:
     return "\n".join([head, "", *lines, *more])
 
 
-def build_app(context: Context, checks: Sequence[Check], every_check: Sequence[str]) -> App[int]:
+def build_app(context: Context, checks: Sequence[Check]) -> App[int]:
     """The TUI's app: it analyses the project in a worker, then shows the analysis. Its return code is the CLI's."""
     from project_validator.views.tui_app import Validator
 
-    return Validator(context, checks, every_check)
+    return Validator(context, checks)
 
 
-def run(context: Context, checks: Sequence[Check], every_check: Sequence[str]) -> int:
+def run(context: Context, checks: Sequence[Check]) -> int:
     """Run the TUI; its exit code is 0, or 2 when textual is missing."""
     if not available():
         import sys
 
         print("project_validator: error: --tui needs textual: pip install project_validator[tui]", file=sys.stderr)
         return 2
-    return build_app(context, checks, every_check).run() or 0
+    return build_app(context, checks).run() or 0
 
 
 __all__ = [

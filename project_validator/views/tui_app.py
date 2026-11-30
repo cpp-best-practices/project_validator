@@ -89,9 +89,9 @@ class Validator(App[int]):
     ]
     TITLE = "project_validator"
 
-    def __init__(self, context: Context, checks: Sequence[Check], every_check: Sequence[str]) -> None:
+    def __init__(self, context: Context, checks: Sequence[Check]) -> None:
         super().__init__()
-        self.context, self.checks, self.every_check = context, checks, every_check
+        self.context, self.checks = context, checks
         self.analysis: Analysis | None = None
         self.kind: str | None = None
 
@@ -115,7 +115,7 @@ class Validator(App[int]):
         def progress(event: Progress) -> None:
             self.call_from_thread(self._progress, event)
 
-        found = analyse(self.context, self.checks, every_check=self.every_check, progress=progress)
+        found = analyse(self.context, self.checks, progress=progress)
         self.call_from_thread(self._show, found)
 
     def _progress(self, event: Progress) -> None:

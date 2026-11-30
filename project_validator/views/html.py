@@ -1,6 +1,7 @@
 """The HTML report: one self-contained file (no network, nothing to install) with everything the analysis knows.
 
-- **Overview**: the score ring, the level, the status counts, each language's share of its gates, the next steps.
+- **Overview**: the score ring, the gates in place, the status counts, each language's share of its gates, the next
+  steps.
 - **Detected**: the languages and formats and what recognised each, the units, the code in each role (and the
   option that would judge it as auxiliary), the CI jobs with what each runs on, and how the project was read.
 - **Results**: every check, grouped by category and filterable by status or text, each with why it matters and
@@ -31,7 +32,7 @@ from project_validator.facts import as_dict
 from project_validator.facts.jobs import Job
 from project_validator.project_map import LanguageFiles
 from project_validator.runner import Report
-from project_validator.score import LEVEL_NAMES, Score, floor_percent
+from project_validator.score import Score, floor_percent
 from project_validator.views.common import (
     ABOUT_NOTE,
     ABOUT_TITLE,
@@ -130,7 +131,6 @@ def _status_chips(analysis: Analysis) -> str:
 
 def _score_chips(scored: Score) -> str:
     chips = [
-        f'<span class="chip level">Level {scored.level} · {e(LEVEL_NAMES[scored.level])}</span>',
         f'<span class="chip">{scored.gates} of {len(scored.cells)} gates in place</span>',
     ]
     if scored.extra:
@@ -536,13 +536,7 @@ def _next_steps(scored: Score | None) -> str:
     rows = (
         (
             f'<strong style="color:var(--pass)">+{step.points:.1f}</strong>',
-            f'<a href="#{_anchor(step.check)}"><code>{e(step.check)}</code></a>'
-            + (
-                f'<br><span class="chip level">{"completes" if step.completes else "for"} '
-                f"Level {step.needed_for}</span>"
-                if step.needed_for
-                else ""
-            ),
+            f'<a href="#{_anchor(step.check)}"><code>{e(step.check)}</code></a>',
             e(step.where or "the whole project"),
             pill(step.status),
             e(step.message) + (f'<br><span class="muted">{e(step.hint)}</span>' if step.hint else ""),
@@ -552,7 +546,7 @@ def _next_steps(scored: Score | None) -> str:
     return (
         '<section class="wrap" id="next"><h2>Next steps</h2><div class="card">'
         '<p class="muted" style="margin-top:0">Each gate not yet in place, with the points filling it is worth; the '
-        "next level's gates first.</p>"
+        "most first.</p>"
         f"{table(('Points', 'Gate', 'Where', 'Now', 'What was found'), rows)}</div></section>"
     )
 
