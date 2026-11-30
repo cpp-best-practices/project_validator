@@ -73,6 +73,9 @@ The first release.
   weight rescales a group. A language with none of its unit's product lines (test data, vendored code) weighs the 10%
   floor, not a full slot: pandas' XML test fixtures outweighed all its Python. An auxiliary slot never weighs more
   than its language's slot would as the product.
+  What is the project's own code is read more closely too: a binary file is no source whatever its suffix (a `.mts`
+  video is no TypeScript), a build tool's generated wrapper (`mvnw`, `gradlew`) is no Shell of the project's, and a
+  package of a native addon alone (one per platform) holds no JavaScript.
   Score version 10 fills an unknown gate with what the facts that were read earn: an action or workflow the
   validator can't read no longer zeroes the gates its readable runs half meet, so deleting it never raises the score
   ([#478](https://github.com/cpp-best-practices/project_validator/issues/478)).

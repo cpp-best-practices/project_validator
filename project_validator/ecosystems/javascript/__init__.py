@@ -88,10 +88,25 @@ def _manifest(text: str) -> dict[str, object]:
     return manifest if isinstance(manifest, dict) else {}
 
 
+def _strings(value: object) -> Iterator[str]:
+    """The strings in a package.json value (an entry point: a path, or a map of conditions to paths)."""
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict):
+        for found in value.values():
+            yield from _strings(found)
+
+
 def _declared_by_package(_path: str, text: str) -> frozenset[str]:
     """package.json is everywhere, as the tooling of projects in other languages; only a package's entry points (or
-    JavaScript sources, recognised by their suffixes) make a project a JavaScript one."""
-    is_package = any(key in _manifest(text) for key in ENTRY_POINTS)
+    JavaScript sources, recognised by their suffixes) make a project a JavaScript one. A package whose entry points
+    are all a native addon (`ast-grep-napi.darwin-arm64.node`, one per platform) holds no JavaScript (upstream
+    #483)."""
+    manifest = _manifest(text)
+    entries = [found for key in ENTRY_POINTS if key in manifest for found in _strings(manifest[key])]
+    is_package = any(key in manifest for key in ENTRY_POINTS) and not (
+        entries and all(e.endswith(".node") for e in entries)
+    )
     return frozenset({JAVASCRIPT}) if is_package else frozenset()
 
 

@@ -442,11 +442,25 @@ def _sources(project: Project, generated: frozenset[str]) -> Iterator[SourceFile
         found = known.get(PurePosixPath(path).suffix)
         if found is None and (named := _by_name(path)) is not None:
             found = named[1:]
-        if found is not None and (found[1] == "format" or not _configuration(path)):
+        if (
+            found is not None
+            and (found[1] == "format" or not _configuration(path))
+            and not _binary(project, path, found[0])
+        ):
             purpose, lines = _role_and_lines(project, path, found[0])
             yield SourceFile(
                 origin=Origin(path=path), language=found[0], role=purpose, lines=lines, **_head(project, path, lines)
             )
+
+
+def _binary(project: Project, path: str, language: str | None) -> bool:
+    """Whether a file of a language that is text holds bytes no text does (a NUL in its first kilobyte): exiftool's
+    `MPEG.mts`, a video, is no TypeScript module (upstream #483). A format of no lines (an image) is binary anyway; a
+    UTF-16 file (its byte order mark, which no UTF-8 text starts with, read as two replacement characters) is text."""
+    if language is None or any(language in ecosystem.unlined for ecosystem in registered()):
+        return False
+    head = project.read_head(path, 1024)
+    return "\x00" in head and not head.startswith("\ufffd\ufffd")
 
 
 def _role_and_lines(project: Project, path: str, language: str | None) -> tuple[str, int]:
