@@ -2,7 +2,7 @@
 
 The console and HTML reports always show the score; `python -m project_validator --score path/to/project` adds it to
 the plain text, markdown and JSON outputs too. The statuses and the exit code do not change. The design is upstream
-issue #295; this is **version 10**.
+issue #295; this is **version 11**.
 
 > **87% · 41 of 47 gates in place**
 
@@ -90,7 +90,7 @@ and their next steps come first; the ones that find none count least (score vers
 | Group | Weight | Checks |
 | --- | --- | --- |
 | finds defects | 2 | `ci-present`, `tests-run`, `static-analysis`, `compiler-warnings`, `warnings-as-errors`, `coverage` |
-| hardens | 1.5 | `type-checking`, `sanitizers`, `fuzz-testing`, `dependency-audit`, `security-scanning` |
+| hardens | 1.5 | `type-checking`, `sanitizers`, `fuzz-testing`, `mutation-testing`, `dependency-audit`, `security-scanning` |
 | no defects | 0.5 | `code-formatting`, `vcs-ignore`, `license` |
 
 CI is in the first group because every other gate runs there. Formatting, an ignore file and a licence are worth
