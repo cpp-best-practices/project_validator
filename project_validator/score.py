@@ -51,10 +51,11 @@ if TYPE_CHECKING:
 # 8: levels are gone; a check's priority weighs its slots (upstream #492).
 # 9: the gates that find defects outweigh formatting, and a language with no product lines weighs the floor.
 # 10: an unknown gate fills what the facts that were read earn (upstream #478).
-SCORE_VERSION = "10"
+# 11: mutation testing weighs as the other gates that find what the tests miss.
+SCORE_VERSION = "11"
 # The digest of the scored policy files (`policy_tables.SCORED`) this version stands for: a test fails when they change
 # without a new SCORE_VERSION, and gives the new digest to put here.
-POLICY_DIGEST = "e1cd8e9df4a76f47"
+POLICY_DIGEST = "2e7f2d860b48b561"
 
 # The tables are policy, with the comments that say why: policy/score.toml (upstream #440).
 _TABLE = policy_tables.load("score")

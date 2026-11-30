@@ -19,10 +19,11 @@ default = 1.0
 weight = 2.0
 checks = ["ci-present", "tests-run", "static-analysis", "compiler-warnings", "warnings-as-errors", "coverage"]
 
-# Finding the defects the first group misses, and the known ones in dependencies.
+# Finding the defects the first group misses, and the known ones in dependencies; mutation testing finds what the tests
+# miss.
 [priority.groups.hardens]
 weight = 1.5
-checks = ["type-checking", "sanitizers", "fuzz-testing", "dependency-audit", "security-scanning"]
+checks = ["type-checking", "sanitizers", "fuzz-testing", "mutation-testing", "dependency-audit", "security-scanning"]
 
 # Worth having, but they find no defects in the code.
 [priority.groups.no-defects]

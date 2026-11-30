@@ -162,7 +162,7 @@ class PercentTests(unittest.TestCase):
         self.assertEqual(scored(report("tests-run", PASS, place(PASS)), project_wide("ci-current", PASS)).slots, 2)
 
     def test_project_wide_checks_are_one_slot_each(self) -> None:
-        reports = [report("mutation-testing", PASS, place(PASS)), project_wide("security-policy", FAIL)]
+        reports = [report("function-limits", PASS, place(PASS)), project_wide("security-policy", FAIL)]
         result = scored(reports)
         self.assertEqual((result.filled, result.slots), (1, 2))
 
@@ -226,9 +226,10 @@ class PriorityTests(unittest.TestCase):
 
     def test_the_gates_that_find_defects_weigh_most(self) -> None:
         self.assertEqual({PRIORITY[name] for name in FIRST}, {2.0})
-        self.assertEqual({PRIORITY[name] for name in ("type-checking", "sanitizers", "fuzz-testing")}, {1.5})
-        self.assertNotIn("mutation-testing", PRIORITY)
-        self.assertEqual(priority_of("mutation-testing"), 1.0)
+        hardening = ("type-checking", "sanitizers", "fuzz-testing", "mutation-testing")
+        self.assertEqual({PRIORITY[name] for name in hardening}, {1.5})  # mutants that survive are defects tests miss
+        self.assertNotIn("function-limits", PRIORITY)
+        self.assertEqual(priority_of("function-limits"), 1.0)
 
     def test_the_gates_that_find_no_defects_weigh_least(self) -> None:
         self.assertEqual({PRIORITY[name] for name in ("code-formatting", "vcs-ignore", "license")}, {0.5})
@@ -238,7 +239,7 @@ class PriorityTests(unittest.TestCase):
         reports = [
             report("tests-run", PASS, place(PASS)),
             report("type-checking", FAIL, place(FAIL)),
-            report("mutation-testing", FAIL, place(FAIL)),
+            report("function-limits", FAIL, place(FAIL)),
             report("code-formatting", FAIL, place(FAIL)),
         ]
         found = scored(reports)
@@ -358,8 +359,9 @@ class SummaryTests(unittest.TestCase):
         self.assertEqual(data["version"], SCORE_VERSION)
         # 2: by size (#331); 3: findings only take away; 4: strength; 5: no style; 6: ruff and flake8 one family;
         # 7: comments by rule; 8: no levels, priority weights (#492); 9: the gates that find defects weigh most, and
-        # a language with no product lines the floor; 10: an unknown gate fills what was read (#478)
-        self.assertEqual(SCORE_VERSION, "10")
+        # a language with no product lines the floor; 10: an unknown gate fills what was read (#478); 11: mutation
+        # testing weighs 1.5
+        self.assertEqual(SCORE_VERSION, "11")
         self.assertEqual(data["percent"], 100)
         self.assertFalse({"level", "level_name"} & set(data))
         self.assertEqual((data["filled"], data["slots"], data["extra"], data["held"]), (12, 12, 0, 0))

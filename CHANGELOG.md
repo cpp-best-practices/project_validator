@@ -14,7 +14,7 @@ The first release.
   command that only prints a tool's version or help (`bats --version`, `mypy --help`) is no
   run of it: it earns nothing, and the check says the tool runs in CI but checks nothing.
 - **What it prints:** a console report, plain text, Markdown, HTML and JSON, a terminal UI (`--tui`), and the tooling
-  score (`--score`, score version 10). "About the project" shows what is learned without being judged: the versions
+  score (`--score`, score version 11). "About the project" shows what is learned without being judged: the versions
   each language declares (`requires-python`, `rust-version`, the `go` directive, `engines`, the C and C++ standard,
   and the pins of `.python-version`, `rust-toolchain.toml` and `.nvmrc`) beside the versions CI tests; each
   language's lines by role and how much is generated; each package manager's direct dependencies, manifests and
@@ -62,6 +62,7 @@ The first release.
   Score version 10 fills an unknown gate with what the facts that were read earn: an action or workflow the
   validator can't read no longer zeroes the gates its readable runs half meet, so deleting it never raises the score
   ([#478](https://github.com/cpp-best-practices/project_validator/issues/478)).
+  Score version 11 weighs mutation testing 1.5 a slot, with the other gates that find what the tests miss.
 - **The JSON formats,** each at version 1: `results`, `map`, `facts`, `answers`, `checks` and `support-matrix`.
 - **The command** is `project_validator`; `project-validator`, its old name, still runs for this release and says it
   is deprecated.
