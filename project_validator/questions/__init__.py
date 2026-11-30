@@ -45,6 +45,14 @@ class RanTools(Protocol):
 
 
 @runtime_checkable
+class InertTools(Protocol):
+    def inert_tools(self) -> tuple[tuple[str, str], ...]:
+        """The tools CI names for the practice in this unit in commands that check no code, each with why
+        (`("ruff check", "it only prints its version")`: see `facts.tools.InertRun`)."""
+        ...
+
+
+@runtime_checkable
 class AdvisedTools(Protocol):
     def advised(self) -> tuple[tuple[str, str], ...]:
         """The tools CI runs for the practice in this unit only where they cannot fail the pipeline, each with why
@@ -219,6 +227,7 @@ __all__ = [
     "AdvisedTools",
     "Answer",
     "Answered",
+    "InertTools",
     "LanguageAnswers",
     "Question",
     "RanTools",

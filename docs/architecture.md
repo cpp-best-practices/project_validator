@@ -238,7 +238,9 @@ tool, languages, the aspects and levels that run provides, the settings files it
 directory); only the tools of the project's own languages and formats are asked, so a shared tool's run is recorded for
 the project, not for every language the tool serves. A tool that serves several practices (ruff formats and lints) is
 one tool with several aspects (`combined`); each tool handles only its own languages (ktlint formats Kotlin, not Java).
-`Tool.required` marks an analyzer that must run alongside the others.
+`Tool.required` marks an analyzer that must run alongside the others. A command that names a tool but checks no code
+with it (`bats --version`, `mypy --help`: an info option before `--`) is no run but an
+`InertRun` (upstream #476): it provides nothing, and a check the tool could meet says it runs and checks nothing.
 
 A run also records the project paths its command names (`ToolRun.paths`, upstream #333): the folders and files of its
 languages it is given, and the globs that match some; none, when it names none, or it names a file of another language

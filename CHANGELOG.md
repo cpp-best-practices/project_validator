@@ -10,7 +10,9 @@ The first release.
 - **What it does:** it validates a project's build, CI and tooling against best practices. It recognises the
   project's languages, formats, build systems and units, reads its CI (GitHub Actions, GitLab CI, Azure Pipelines,
   CircleCI, Cirrus CI and more) and what each job runs, and judges each language by its own ecosystem's tools. Each
-  check reports PASS, WARN, FAIL, ERROR or SKIP; unknown answers are errors unless `--allow-unknown` is given.
+  check reports PASS, WARN, FAIL, ERROR or SKIP; unknown answers are errors unless `--allow-unknown` is given. A
+  command that only prints a tool's version or help (`bats --version`, `mypy --help`) is no
+  run of it: it earns nothing, and the check says the tool runs in CI but checks nothing.
 - **What it prints:** a console report, plain text, Markdown, HTML and JSON, a terminal UI (`--tui`), and the tooling
   score (`--score`, score version 8). "About the project" shows what is learned without being judged: the versions
   each language declares (`requires-python`, `rust-version`, the `go` directive, `engines`, the C and C++ standard,
