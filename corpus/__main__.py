@@ -2,7 +2,8 @@
 `DIR/<owner>--<repo>.json`; a crash, or an ecosystem a project stands for that is not detected, fails the run unless
 the manifest names open issues against the project.
 `python -m corpus diff BASE HEAD`: what changed between two recordings, per project and per check. `fetch` fills the
-cache and stops."""
+cache and stops.
+`python -m corpus review OUT`: the counts from the per-project review reports in OUT (see corpus/review/README.md)."""
 
 from __future__ import annotations
 
@@ -14,7 +15,18 @@ from collections import Counter
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from pathlib import Path
 
-from corpus import MANIFEST, CorpusProject, by_name, cache_directory, fetch, observed, projects, shortfalls, unexplained
+from corpus import (
+    MANIFEST,
+    CorpusProject,
+    by_name,
+    cache_directory,
+    fetch,
+    observed,
+    projects,
+    review,
+    shortfalls,
+    unexplained,
+)
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -32,6 +44,8 @@ def _parser() -> argparse.ArgumentParser:
     diff.add_argument("base", type=Path, metavar="BASE")
     diff.add_argument("head", type=Path, metavar="HEAD")
     diff.add_argument("--full", action="store_true", help="print each project's unified diff, not just the summary")
+    reviewed = commands.add_parser("review", help="the counts from the per-project review reports in OUT")
+    reviewed.add_argument("out", type=Path, metavar="OUT")
     return parser
 
 
@@ -99,6 +113,9 @@ def main(argv: list[str] | None = None) -> int:
     arguments = _parser().parse_args(argv)
     if arguments.command == "diff":
         return _diff(arguments.base, arguments.head, full=arguments.full)
+    if arguments.command == "review":
+        print(review.summary(arguments.out))
+        return 0
     listed = projects(arguments.manifest)
     selected = by_name(arguments.names, listed) if arguments.names else listed
     cache: Path = arguments.cache

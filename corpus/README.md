@@ -47,3 +47,10 @@ Pick a repository that uses the ecosystem's usual tooling, pin it to its current
 (`git ls-remote https://github.com/owner/repo HEAD`), add it to `projects.toml`, run
 `python -m corpus record out/new owner/repo`, and read the recording against the repository: every result the
 validator gets wrong is an upstream issue, listed in `issues`. `tests/test_corpus.py` checks the manifest offline.
+
+## Reviewing the results
+
+The recording says what the validator reports; a review says whether that is right. One agent per project judges
+the results and advice as a maintainer of that project would, with evidence and measured gaming moves, and
+`python -m corpus review OUT` counts what the agents found. The process, the prompt and each round's results are in
+[review/](review/README.md).
