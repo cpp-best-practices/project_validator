@@ -28,7 +28,7 @@ The first release.
   only echoes and checks out, a CTest test that runs `true`, and GitHub's SECURITY.md template (its instructions on
   reporting, or its sample versions, left in) count as none, and say why.
 - **What it prints:** a console report, plain text, Markdown, HTML and JSON, a terminal UI (`--tui`), and the tooling
-  score (`--score`, score version 11). "About the project" shows what is learned without being judged: the versions
+  score (`--score`, score version 12). "About the project" shows what is learned without being judged: the versions
   each language declares (`requires-python`, `rust-version`, the `go` directive, `engines`, the C and C++ standard,
   and the pins of `.python-version`, `rust-toolchain.toml` and `.nvmrc`) beside the versions CI tests; each
   language's lines by role and how much is generated; each package manager's direct dependencies, manifests and
@@ -82,7 +82,8 @@ The first release.
   Score version 11 weighs mutation testing 1.5 a slot, with the other gates that find what the tests miss.
   Score version 12 weighs each unit by its share of the project's product lines, at least the same 10% floor: a
   6-line helper script, a docs site or a folder of examples no longer weighs as much as the product, nor tops the next
-  steps ([#483](https://github.com/cpp-best-practices/project_validator/issues/483)).
+  steps ([#483](https://github.com/cpp-best-practices/project_validator/issues/483)). A Jekyll `_config.yml` with no
+  page beside it (a theme alone, for GitHub's README rendering) is no documentation site.
 - **More tools, task runners and CI services**
   ([#486](https://github.com/cpp-best-practices/project_validator/issues/486)): standard, Vite+ (`vp check`,
   `vp lint`, `vp fmt`, `vp test`), Mago, Eldev and relint, `actions/dependency-review-action`, nox sessions, mise
