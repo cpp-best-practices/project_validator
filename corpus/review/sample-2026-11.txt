@@ -1,0 +1,53 @@
+tmux/tmux
+jqlang/jq
+FreeRTOS/FreeRTOS-Kernel
+official-stockfish/Stockfish
+CLIUtils/CLI11 experiment
+jarro2783/cxxopts
+luanti-org/luanti
+pybind/pybind11
+philips-software/amp-embedded-infra-lib
+cpm-cmake/CPM.cmake
+pallets/click
+celery/celery experiment
+pypa/sampleproject
+miguelgrinberg/microblog
+davidvujic/python-polylith
+koajs/koa
+jashkenas/underscore experiment
+honojs/hono
+pmndrs/zustand
+kvnxiao/tauri-nextjs-template
+ast-grep/ast-grep
+rhaiscript/rhai experiment
+charmbracelet/bubbletea
+knadh/listmonk experiment
+google/gson
+JetBrains/Exposed
+ralscha/springsecuritytotp experiment
+nunit/nunit
+satrapu/aspnet-core-logging experiment
+SnapKit/SnapKit
+rickypid/flutter_expandable_table
+sinatra/sinatra
+joemasilotti/railsdevs.com experiment
+koel/koel experiment
+filp/whoops
+kowainik/summoner
+inhabitedtype/angstrom
+fredwu/crawler
+drewolson/clip
+taoensso/encore
+fukamachi/woo
+bbatsov/projectile
+numToStr/Comment.nvim
+ropensci/skimr
+JuliaStats/Distances.jl
+exiftool/exiftool
+pi-hole/pi-hole experiment
+marler8997/zigup
+toml-f/toml-f
+linuxserver/docker-baseimage-alpine
+aws-ia/terraform-aws-eks-blueprints
+swagger-api/swagger-petstore
+plk/biblatex

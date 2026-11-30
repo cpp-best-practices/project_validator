@@ -9,7 +9,7 @@ import io
 import json
 import re
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
 from corpus import CorpusProject, projects, shortfalls, unexplained
@@ -94,3 +94,71 @@ class RecordingTests(unittest.TestCase):
         self.assertIn("o/new: extraction: crashes now", printed.getvalue())
         self.assertIn("2 of 3 projects differ", printed.getvalue())
         self.assertNotIn("o/same", printed.getvalue())
+
+
+def _report(level: int, findings: list[dict[str, object]], gaming: list[dict[str, object]]) -> str:
+    """A per-project review report (corpus/review/REPORT-FORMAT.md) with only the fields the summary reads."""
+    return json.dumps(
+        {
+            "format": "corpus-review",
+            "score": {"percent": 50.0, "level": level},
+            "findings": findings,
+            "meaningful": [{"verdict": "real"}, {"verdict": "busywork"}],
+            "actionable": [{"verdict": "unclear"}],
+            "gaming": gaming,
+            "proportionate": {"order_matches": "no"},
+            "experiment": None,
+        }
+    )
+
+
+class ReviewSummaryTests(unittest.TestCase):
+    """`python -m corpus review OUT` combines the per-project review reports into the counts the summary is written
+    from."""
+
+    def summarised(self, files: dict[str, str]) -> tuple[str, str]:
+        printed, warned = io.StringIO(), io.StringIO()
+        with temp_project(files) as root, redirect_stdout(printed), redirect_stderr(warned):
+            self.assertEqual(main(["review", str(root)]), 0)
+        return printed.getvalue(), warned.getvalue()
+
+    def test_findings_are_counted_by_kind_and_severity_and_listed_by_check(self) -> None:
+        hole: dict[str, object] = {
+            "kind": "gaming-hole",
+            "severity": "high",
+            "checks": ["coverage"],
+            "title": "a threshold of 0",
+        }
+        files = {
+            "o--a/report.json": _report(0, [hole], []),
+            "o--b/report.json": _report(1, [hole, {"kind": "wrong-result", "severity": "low", "title": "t"}], []),
+        }
+        printed, _ = self.summarised(files)
+        self.assertIn("2 reports", printed)
+        self.assertIn("gaming-hole      high    2", printed)
+        self.assertIn("## gaming-hole / coverage: 2 project(s)", printed)
+        self.assertIn("o/b: [high] a threshold of 0", printed)
+        self.assertIn("## wrong-result / (none): 1 project(s)", printed)
+        self.assertIn("Levels: {0: 1, 1: 1}", printed)
+        self.assertIn("Meaningful: {'real': 2, 'busywork': 2}", printed)
+
+    def test_gaming_moves_are_measured_against_what_was_caught(self) -> None:
+        moves: list[dict[str, object]] = [
+            {"move": "--version", "points": 7.5, "caught": "no"},
+            {"move": "empty test", "points": 1.0, "caught": "no"},
+            {"move": "|| true", "points": 3.0, "caught": "yes"},
+            {"move": "not run", "points": None, "caught": "not-tested"},
+        ]
+        files = {
+            "o--a/report.json": _report(0, [], moves),
+            "o--b/report.json": _report(0, [], moves[1:2]),
+            "o--broken/report.json": "{",
+        }
+        printed, warned = self.summarised(files)
+        self.assertIn(
+            "5 moves tried, 3 measured and not caught: median +1.0, largest +7.5;"
+            " 1 of 2 projects have one worth 2 points or more",
+            printed,
+        )
+        self.assertIn("o/a: 7.5 pts, caught=no: --version", printed)
+        self.assertIn("unreadable:", warned)
