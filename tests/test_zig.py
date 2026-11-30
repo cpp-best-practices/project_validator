@@ -40,6 +40,20 @@ PREFERRED = (
     "    b.installArtifact(exe);"
 )
 LIBRARY = 'pub fn build(b: *std.Build) void {\n    _ = b.addModule("shop", .{});\n}\n'
+ZIGUP_BUILD = """\
+pub fn build(b: *std.Build) void {
+    const run_step = b.step("run", "Run the app");
+    const test_step = b.step("test", "test the executable");
+    const run = std.Build.Step.Run.create(b, "run test-usage");
+    run.addCheck(.{ .expect_stderr_match = "Usage" });
+    test_step.dependOn(&run.step);
+    const ci_step = b.step("ci", "The build/test step to run on the CI");
+    ci_step.dependOn(b.getInstallStep());
+    ci_step.dependOn(test_step);
+    const release = b.step("release", "");
+    release.dependOn(ci_step);
+}
+"""
 ZIG_MATRIX = """\
     jobs:
       test:
@@ -108,6 +122,17 @@ class ZigTests(unittest.TestCase):
                 self.assertEqual(self._run(tests_run, {**TESTS, **_ci(line)}).status, Status.PASS)
         self.assertEqual(self._run(tests_run, {**TESTS, **_ci("zig build")}).status, Status.WARN)
         self.assertEqual(self._run(tests_run, _ci("zig build test")).status, Status.FAIL)
+
+    def test_a_step_that_depends_on_the_test_step_runs_the_tests(self) -> None:
+        """zigup's CI runs `zig build ci`, whose step depends on the `test` step that runs 30+ integration cases: run
+        steps with checks, defined in build.zig itself (upstream #482). A step that does not lead to `test` runs
+        none."""
+        build = {"build.zig": ZIGUP_BUILD}
+        for line in ("zig build ci --summary all", "zig build release", "zig build test"):
+            with self.subTest(line=line):
+                self.assertEqual(self._run(tests_run, {**build, **_ci(line)}).status, Status.PASS)
+        self.assertEqual(self._run(tests_run, {**build, **_ci("zig build run")}).status, Status.WARN)
+        self.assertEqual(self._run(tests_run, {**TESTS, **_ci("zig build ci")}).status, Status.WARN)
 
     def test_kcov_counts_lines(self) -> None:
         passed = Result.passed(

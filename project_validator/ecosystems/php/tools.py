@@ -146,11 +146,18 @@ PHP_TEST_FILES = TestFiles(
 _PHPUNIT_PROGRAMS = frozenset({"phpunit", "pest", "paratest", "simple-phpunit"})
 
 
+def _runs_phpunit(command: Command) -> bool:
+    """PHPUnit or a runner of its tests, or Laravel's `artisan test`, which runs PHPUnit or Pest (koel's `@php artisan
+    test`, upstream #482)."""
+    argv = resolved(command)
+    return program(argv) in _PHPUNIT_PROGRAMS or starts_with(argv, ("artisan", "test")) is not None
+
+
 PHP_TESTS = test_runner(
     name="phpunit, pest or composer test",
     languages=PHP_ONLY,
     how="phpunit, pest or composer test",
-    runs=lambda command, _facts: tested() if program(resolved(command)) in _PHPUNIT_PROGRAMS else None,
+    runs=lambda command, _facts: tested() if _runs_phpunit(command) else None,
     tests=tests_of(PHP_TEST_FILES.name),
 )
 

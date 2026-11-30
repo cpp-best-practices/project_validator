@@ -8,7 +8,9 @@ Recognised by `.py` sources, `pyproject.toml` or `setup.py`.
 
 `test_*.py` / `*_test.py` files (and `*_tests.py` under a tests directory) run by pytest or unittest (directly, as
 `python -m` or `coverage run -m`, or in the tox environments CI runs, named by `-e` or `TOX_ENV`, or the hatch scripts
-it runs, `hatch run <env>:<script>`), or by nox, whose sessions are not read.
+it runs, `hatch run <env>:<script>`), or by nox, whose sessions are not read. A module of another name whose classes
+are `unittest.TestCase`s (microblog's `tests.py`) holds tests too, and the interpreter running a test file as a script
+(`python tests.py`) runs them.
 
 ## `fuzz-testing`
 

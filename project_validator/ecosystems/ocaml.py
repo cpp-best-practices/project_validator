@@ -118,17 +118,23 @@ def _without(text: str, name: str) -> str:
 
 _NAMES = re.compile(r"\(names?\s+([^()]*)\)")
 DUNE_TESTS = "dune tests"
+# What `dune runtest` runs besides the test stanzas: an old-style `(alias (name runtest) (action …))` (angstrom's
+# lib_test/dune), or dune 2's `(rule (alias runtest) …)` (upstream #482).
+_RUNTEST = {"alias": re.compile(r"\(name\s+runtest\s*\)"), "rule": re.compile(r"\(alias\s+runtest\s*\)")}
 
 
 def _read_tests(path: str, text: str) -> Iterator[Setting]:
     """The tests a dune file declares: `test` and `tests` stanzas (by name), a library's `inline_tests` (ppx_expect,
-    ppx_inline_test) and `cram` tests."""
+    ppx_inline_test), `cram` tests, and the rules of the `runtest` alias."""
     for kind in ("test", "tests"):
         for found in forms(text, kind):
             names = [name for match in _NAMES.finditer(found) for name in match[1].split()]
             yield from settings(DUNE_TESTS, path, ((kind, name) for name in names or ["?"]), heuristic=True)
     for kind in ("inline_tests", "cram"):
         yield from settings(DUNE_TESTS, path, ((kind, True) for _ in forms(text, kind)), heuristic=True)
+    for stanza, attached in _RUNTEST.items():
+        rules = (("runtest", True) for form in forms(text, stanza) if attached.search(form))
+        yield from settings(DUNE_TESTS, path, rules, heuristic=True)
 
 
 DUNE_TEST_STANZAS = SettingsReader(name=DUNE_TESTS, files=("dune",), read=_read_tests)
@@ -141,7 +147,7 @@ DUNE_TEST = test_runner(
     tests=Definition(
         found=lambda facts: (setting.path for setting in facts.settings(DUNE_TESTS)),
         default=False,
-        describe="test stanzas, inline_tests or cram tests in dune files",
+        describe="test stanzas, inline_tests, cram tests or runtest rules in dune files",
         from_test_units=True,
     ),
     reads=(DUNE_TESTS,),

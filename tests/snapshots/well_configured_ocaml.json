@@ -1014,7 +1014,7 @@
     },
     "tests-run": {
       "details": [],
-      "message": "test stanzas, inline_tests or cram tests in dune files: 1 file(s), run by dune test",
+      "message": "test stanzas, inline_tests, cram tests or runtest rules in dune files: 1 file(s), run by dune test",
       "status": "PASS"
     },
     "top-level-guard": {

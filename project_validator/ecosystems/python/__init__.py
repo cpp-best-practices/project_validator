@@ -34,7 +34,7 @@ from project_validator.facts.practices import Practice, PracticeName, Wording, a
 from project_validator.facts.security import scanned, scanner
 from project_validator.facts.settings import SettingsReader, ini_settings, toml_settings
 from project_validator.facts.shell import split_words
-from project_validator.facts.testing import TestFiles, test_runner, tested, tests_of
+from project_validator.facts.testing import TestFile, TestFiles, test_runner, tested, tests_of
 from project_validator.facts.tools import Claim, Run, Scoping, defined_by, either, starts, when
 from project_validator.facts.versions import declared_version_reader, pinned_file, toml_version
 from project_validator.text import Pattern
@@ -252,21 +252,27 @@ _PYTHON = re.compile(r"python(?:\d+(?:\.\d+)?)?|pypy\d*|py")
 _INTERPRETER_VALUES = frozenset({"-W", "-X", "--check-hash-based-pycs"})
 
 
+def _after_options(argv: tuple[str, ...]) -> tuple[str, ...]:
+    """What a Python interpreter runs, after its own options: `-m module …`, a script and its arguments, or `-c`'s
+    code; nothing for a command that runs no interpreter."""
+    if not _PYTHON.fullmatch(program(argv)):
+        return ()
+    index = 1
+    while index < len(argv):
+        word = argv[index]
+        if word.startswith("-m") or word in ("-", "-c") or not word.startswith("-"):
+            return argv[index:]
+        index += 2 if word in _INTERPRETER_VALUES else 1
+    return ()
+
+
 def _python_module(command: Command, _: Context) -> list[Expansion] | None:
     """`python -m module`: the module runs as its command does (`python -m pytest` as `pytest`)."""
-    argv = resolved(command)
-    if not _PYTHON.fullmatch(program(argv)):
+    run = _after_options(resolved(command))
+    if not run[:1] or not run[0].startswith("-m"):
         return None
-    words = iter(argv[1:])
-    for word in words:
-        if word == "-m" or (word.startswith("-m") and len(word) > 2):
-            module = word[2:] or next(words, "")
-            return [Launched(argv=(module, *words))] if module else []
-        if word in _INTERPRETER_VALUES:
-            next(words, None)
-        elif not word.startswith("-") or word in ("-", "-c"):
-            return None
-    return None
+    module, words = (run[0][2:], run[1:]) if len(run[0]) > 2 else (run[1] if len(run) > 1 else "", run[2:])
+    return [Launched(argv=(module, *words))] if module else []
 
 
 PYTHON_MODULES = CommandExpander(name="python -m", expand=_python_module)
@@ -326,10 +332,28 @@ PYTHON_TEST_FILES = TestFiles(
     path=re.compile(r"(?:^|/)(?:test_[^/]*|[^/]*_test)\.py$|(?:^|/)tests?/(?:[^/]+/)*[^/]*_tests\.py$"),
 )
 _PYTHON_TESTS = tests_of(PYTHON_TEST_FILES.name)
+# A module of another name whose classes are unittest's test cases (microblog's `tests.py`, which `python tests.py`
+# runs through `unittest.main()`, and unittest's default `test*.py` discovery finds; upstream #482). The file names
+# above are left out: they are tests already.
+UNITTEST_CASES = TestFiles(
+    name="unittest.TestCase classes in other .py files",
+    languages=PYTHON_ONLY,
+    path=re.compile(rf"^(?!.*(?:{PYTHON_TEST_FILES.path.pattern}))(?:.*/)?[^/]+\.py$"),
+    contains=re.compile(r"^\s*class\s+\w+\s*\(\s*(?:unittest\.)?(?:IsolatedAsyncio)?TestCase\s*[,)]", re.MULTILINE),
+)
+_TEST_KINDS = frozenset({PYTHON_TEST_FILES.name, UNITTEST_CASES.name})
 
 
 def _runs_tests(*programs: str, heuristic: bool = False) -> Claim:
     return lambda command, _facts: tested(heuristic=heuristic) if program(resolved(command)) in programs else None
+
+
+def _runs_test_file(command: Command, facts: Facts) -> Run | None:
+    """The interpreter running a test file as a script (`python tests.py`), which runs its tests."""
+    script = _after_options(resolved(command))[:1]
+    path = joined(command.directory, script[0]) if script and not script[0].startswith("-") else None
+    found = any(test.origin.path == path for test in facts.of(TestFile) if test.kind in _TEST_KINDS)
+    return tested() if found else None
 
 
 PYTEST = test_runner(
@@ -337,7 +361,20 @@ PYTEST = test_runner(
 )
 # `python -m unittest` runs as `unittest` (see PYTHON_MODULES).
 UNITTEST = test_runner(
-    name="unittest", languages=PYTHON_ONLY, how="unittest", runs=_runs_tests("unittest"), tests=_PYTHON_TESTS
+    name="unittest",
+    languages=PYTHON_ONLY,
+    how="unittest",
+    runs=either(_runs_tests("unittest"), _runs_test_file),
+    tests=_PYTHON_TESTS,
+)
+# What defines the tests of the modules of other names, which unittest runs (a tool never suggested: the names above
+# are what to give tests).
+UNITTEST_MODULES = test_runner(
+    name="unittest's test cases",
+    languages=PYTHON_ONLY,
+    how="",
+    runs=lambda _command, _facts: None,
+    tests=tests_of(UNITTEST_CASES.name),
 )
 # nox's sessions are Python code, which is not read: a nox run is taken to run the tests.
 NOX = test_runner(

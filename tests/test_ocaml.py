@@ -94,6 +94,18 @@ class RecognitionTests(unittest.TestCase):
         inline = "(library\n (name shop)\n (inline_tests))\n(cram\n (deps %{bin:shop}))\n(test)\n"
         self.assertEqual(_stanzas(inline), [("test", "?"), ("inline_tests", True), ("cram", True)])
 
+    def test_rules_attached_to_the_runtest_alias_are_tests(self) -> None:
+        """angstrom's `lib_test/dune` runs its test executable from an old-style `(alias (name runtest) …)`; dune 2
+        spells it `(rule (alias runtest) …)` (upstream #482). Another alias, or `runtest` named as a dependency, is
+        none."""
+        old = "(alias\n (name runtest)\n (deps (:< test_angstrom.exe))\n (action (run %{<})))\n"
+        new = "(rule\n (alias runtest)\n (action (run ./test_shop.exe)))\n"
+        self.assertEqual(_stanzas(old), [("runtest", True)])
+        self.assertEqual(_stanzas(new), [("runtest", True)])
+        self.assertEqual(
+            _stanzas("(alias\n (name fmt)\n (deps (alias runtest)))\n(rule (alias doc) (action (progn)))\n"), []
+        )
+
 
 class OCamlTests(unittest.TestCase):
     def _run(self, selected: Check, files: dict[str, str]) -> Result:

@@ -171,7 +171,7 @@
       "unread": null
     },
     {
-      "kind": "Test::More or Test2 tests in t/*.t",
+      "kind": "Test::More, Test2 or plain TAP tests in t/*.t",
       "language": "Perl",
       "origin": "t/shop.t"
     },

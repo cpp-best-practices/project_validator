@@ -14,9 +14,9 @@ package.json's `main` names the JavaScript a TypeScript package publishes, which
 
 ## `tests-run`
 
-`*.test.*`, `*.spec.*`, `*_test.*`, `__tests__/` or top-level `test/` files run by jest, vitest, mocha, ava, borp,
-`node --test` (or node running a runner's entry point, or the test directory), `deno test`, `bun test`, playwright
-or a package script (`npm test`, `nub run test`).
+`*.test.*`, `*.spec.*`, `*_test.*`, `__tests__/` or top-level `test/` files run by jest, vitest (or Vite+'s
+`vp test`), mocha, ava, borp, qunit, `node --test` (or node running a runner's entry point, or the test directory),
+`deno test`, `bun test`, playwright or a package script (`npm test`, `nub run test`).
 
 ## `fuzz-testing`
 

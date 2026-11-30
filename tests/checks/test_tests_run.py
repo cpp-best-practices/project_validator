@@ -43,6 +43,7 @@ NO_C_TESTS = (
 
 CTEST_TESTS = "tests registered with CTest (enable_testing(), then add_test or a *_discover_tests call)"
 PYTHON_TESTS = "test_*.py, *_test.py or tests/*_tests.py files"
+UNITTEST_CASES = "unittest.TestCase classes in other .py files"
 
 
 class CtestRunsTests(unittest.TestCase):
@@ -180,6 +181,23 @@ class PythonTestsRunTests(unittest.TestCase):
     def test_tox_runs_the_commands_of_its_environments(self) -> None:
         tox = {"tox.ini": "[testenv]\ncommands = pytest\n", "tests/test_app.py": ""}
         self.assertEqual(self._run({**tox, **github_job("x", "tox -e py314")}).status, Status.PASS)
+
+    def test_unittest_test_cases_in_files_of_other_names_are_tests(self) -> None:
+        """microblog's tests are `tests.py`, a `unittest.TestCase` module run as a script (upstream #482)."""
+        case = "import unittest\n\nclass UserModelCase(unittest.TestCase):\n    def test_x(self): ...\n"
+        for runner in ("python tests.py", "python3 -W error tests.py", "python -m unittest"):
+            with self.subTest(runner=runner):
+                result = self._run({"tests.py": case, **github_job("x", runner)})
+                self.assertEqual(result, Result.passed(f"{UNITTEST_CASES}: 1 file(s), run by unittest"))
+        self.assertEqual(
+            self._run({"tests.py": case, **github_job("x", "python tests/helpers.py")}),
+            Result.warned(f"{UNITTEST_CASES}: 1 file(s), but no CI configuration runs pytest, unittest or nox"),
+        )
+        self.assertEqual(self._run({"app.py": "class App(Base):\n    pass\n"}).status, Status.FAIL)
+        both = {"tests/test_app.py": case, "tests/base.py": case, **github_job("x", "pytest")}
+        self.assertEqual(
+            self._run(both), Result.passed(f"{PYTHON_TESTS} and {UNITTEST_CASES}: 2 file(s), run by pytest")
+        )
 
     def test_fails_without_tests(self) -> None:
         result = self._run({"tests/helpers.py": "", "tests/conftest.py": "", **github_job("x", "pytest")})

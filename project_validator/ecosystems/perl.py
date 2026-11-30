@@ -82,12 +82,15 @@ BUILD_SYSTEMS = DISTRIBUTIONS | {CPANFILE.name}
 
 # --- Tests and coverage ---------------------------------------------------------------------------------------------
 
+# A test module's tests, or a script that prints TAP itself, its plan or a result (exiftool's `print "1..54\n"`,
+# upstream #482).
 PERL_TEST_FILES = TestFiles(
-    name="Test::More or Test2 tests in t/*.t",
+    name="Test::More, Test2 or plain TAP tests in t/*.t",
     languages=PERL,
     path=re.compile(r"(?:^|/)x?t/.+\.t$"),
     contains=re.compile(
-        r"^\s*use\s+Test(?:2|::More|::Most|::Simple)\b|\b(?:ok|is|is_deeply|like|cmp_ok|subtest|done_testing)\s*\(",
+        r"^\s*use\s+Test(?:2|::More|::Most|::Simple)\b|\b(?:ok|is|is_deeply|like|cmp_ok|subtest|done_testing)\s*\("
+        r"|\bprint\s+(?:STDOUT\s+)?[\"'](?:1\.\.\d|(?:not\s+)?ok\b)",
         re.MULTILINE,
     ),
 )

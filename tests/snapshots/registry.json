@@ -7553,6 +7553,19 @@
     },
     {
       "can": {
+        "test": {
+          "runs": ""
+        }
+      },
+      "languages": [
+        "Python"
+      ],
+      "name": "unittest's test cases",
+      "reads": [],
+      "required": []
+    },
+    {
+      "can": {
         "security": {
           "scans": "unsafe_code = \"forbid\" in [lints.rust]"
         }
@@ -7726,7 +7739,9 @@
         "Zig"
       ],
       "name": "zig build test",
-      "reads": [],
+      "reads": [
+        "Zig test steps"
+      ],
       "required": []
     },
     {
