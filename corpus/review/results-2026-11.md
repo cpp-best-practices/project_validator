@@ -28,7 +28,7 @@ and the order of the next steps rarely matches what a maintainer would do first.
     read);
   - drewolson/clip fills 18 of 18 gates, and is held by a license WARN.
 
-  See "For the maintainer" below.
+  Levels are dropped ([#492](https://github.com/cpp-best-practices/project_validator/issues/492)).
 - **Advice.** The reviewers judged the top next steps and the top loss causes for each project:
 
   | Verdict | Items |
@@ -89,8 +89,8 @@ Already open issues covered these findings:
 
 - **Levels are all-or-nothing.** One failing core slot blocks a level, and so does a WARN. With today's false
   negatives and unknowns, almost nothing reaches Level 1. A gaming move that clears the last slot jumps a level, as in
-  sinatra (+19 points, Level 0 to 1) and microblog. Should a level allow a small number of WARN slots, or count only
-  slots the validator can read? That is a scoring decision; no issue is filed for it.
+  sinatra (+19 points, Level 0 to 1) and microblog. Decided: levels go, and their priority moves into the checks'
+  weights ([#492](https://github.com/cpp-best-practices/project_validator/issues/492)).
 - **Review the rest?** The prompt and format held up over 53 projects. Several causes ([#478](https://github.com/cpp-best-practices/project_validator/issues/478),
   [#476](https://github.com/cpp-best-practices/project_validator/issues/476),
   [#483](https://github.com/cpp-best-practices/project_validator/issues/483)) dominate so many reports that a full
