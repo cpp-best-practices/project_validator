@@ -1,6 +1,6 @@
-"""The design shared by the HTML report, the documentation site and the leaderboard: one stylesheet, light and dark
-(following the system, or chosen with the toggle), with the status colours every view uses (`assets/theme.css`), and
-the script that switches the theme and remembers the choice (`assets/theme.js`).
+"""The design shared by the HTML report, the documentation site and the project reports: one stylesheet, light and
+dark (following the system, or chosen with the toggle), with the status colours every view uses (`assets/theme.css`),
+and the script that switches the theme and remembers the choice (`assets/theme.js`).
 
 They are files of the package, read once, so that the HTML report stays one self-contained file and needs nothing
 installed.

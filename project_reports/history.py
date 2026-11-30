@@ -1,5 +1,5 @@
-"""The leaderboard's memory: each night's results added to the data directory (the `leaderboard-data` branch), and what
-changed since the night before.
+"""The project reports' memory: each night's results added to the data directory (the `project-reports-data` branch),
+and what changed since the night before.
 
     latest/<owner>--<repo>.json    tonight's full result (score, cells, next steps, each check's status)
     previous/<owner>--<repo>.json  the night before's, for what changed
@@ -16,7 +16,7 @@ import json
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 
-from leaderboard import Entry
+from project_reports import Entry
 from project_validator.score import SCORE_VERSION
 
 SCORED = ("version", "percent", "level", "filled", "slots")
@@ -115,15 +115,14 @@ def movement(before: Mapping[str, object] | None, after: Mapping[str, object]) -
     """What changed between two nights' results, in words: the tools that arrived or left (by check), the level and
     the percent; and, when the commit is the same, that the validator changed it."""
     if before is None:
-        return ["new on the board"]
+        return ["first report"]
     changes = [f"+{tool} ({check})" for check, tool in sorted(_tools(after) - _tools(before))]
     changes += [f"-{tool} ({check})" for check, tool in sorted(_tools(before) - _tools(after))]
     old, new = _numbers(before), _numbers(after)
-    if old and new:
-        if old[0] != new[0]:
-            changes.append(f"Level {old[0]:g} → {new[0]:g}")
-        if round(new[1] - old[1], 1):
-            changes.append(f"{new[1] - old[1]:+.1f} points")
+    if old and new and old[0] != new[0]:
+        changes.append(f"Level {old[0]:g} → {new[0]:g}")
+    if moved := points_since(before, after):
+        changes.append(f"{moved:+.1f} points")
     if changes and before.get("commit") == after.get("commit"):
         changes.append("same commit: the validator changed")
     return changes
@@ -144,14 +143,7 @@ def changed_since(listed: Sequence[Entry], data: Path, head: Callable[[str], str
     ]
 
 
-def ranked(results: Sequence[Mapping[str, object]]) -> list[Mapping[str, object]]:
-    """The results in board order: by percent (extra credit included), then level; the unscored come last."""
-
-    def key(result: Mapping[str, object]) -> tuple[int, float, float, str]:
-        numbers = _numbers(result)
-        if numbers is None:
-            return (1, 0.0, 0.0, str(result["name"]).lower())
-        level, percent = numbers
-        return (0, -percent, -level, str(result["name"]).lower())
-
-    return sorted(results, key=key)
+def points_since(before: Mapping[str, object] | None, after: Mapping[str, object]) -> float | None:
+    """How many points the project's score moved since its last report; None without two scores of this version."""
+    old, new = _numbers(before), _numbers(after)
+    return round(new[1] - old[1], 1) if old and new else None

@@ -51,8 +51,8 @@ Measured on `cpp-best-practices/cmake_template` (a well-tooled C++ template) and
 
 ### The site
 
-The docs site and the leaderboard are rendered Markdown with a dozen lines of CSS: no dark mode, plain tables, the
-support matrix a 44-column wall, the leaderboard a bare table.
+The docs site and the project reports are rendered Markdown with a dozen lines of CSS: no dark mode, plain tables,
+the support matrix a 44-column wall, the reports' index a bare table.
 
 ### Languages
 
@@ -76,7 +76,7 @@ support matrix a 44-column wall, the leaderboard a bare table.
 - Flags are attributed per language: `CMAKE_C_FLAGS` and `$<COMPILE_LANGUAGE:C>` to C, the `CXX` forms to C++, and
   unqualified flags (`add_compile_options`, `target_compile_options`, Meson's `warning_level`) to both.
 - `cxx-extensions` applies to C++ only. Every other C/C++ check applies to both, judged separately.
-- Docs: `docs/ecosystems/c.md` and `cpp.md`. The leaderboard's C/C++ seed moves to its language, and the other
+- Docs: `docs/ecosystems/c.md` and `cpp.md`. The project reports' C/C++ seed moves to its language, and the other
   language gets a seed.
 
 ### JavaScript and TypeScript are separate ecosystems
@@ -89,7 +89,7 @@ Different concerns, so yes:
 - Both share package.json reading, package managers, test runners, ESLint, Prettier, Biome and dependency audit.
 - A TypeScript project's JavaScript tooling configuration (`*.config.js`, `.eslintrc.js`, `gulpfile.js`) doesn't
   make it a JavaScript project. Those files are configuration, not sources.
-- The leaderboard's seed (Compiler Explorer) is TypeScript; JavaScript gets a seed.
+- The project reports' seed (Compiler Explorer) is TypeScript; JavaScript gets a seed.
 
 ### Score v1: 100% means every applicable gate is in place
 
@@ -167,11 +167,11 @@ the right, `/` to search, `q` to quit. It shows extraction progress while it loa
 
 ### The site's design
 
-One design system, shared by the HTML report, the docs site and the leaderboard: a stylesheet in the package, with
+One design system, shared by the HTML report, the docs site and the project reports: a stylesheet in the package, with
 light and dark themes and a header with navigation.
 
 - **Docs site**: styled pages; the support matrix with sticky headers, coloured cells and a language filter.
-- **Leaderboard**: score bars, milestone chips, per-language tabs and sparklines. Each project page links its full
+- **Project reports**: score bars, milestone chips, per-language tabs and sparklines. Each project page links its full
   nightly HTML report, which the nightly job now writes.
 
 ### Optional dependencies
@@ -188,6 +188,6 @@ requirements install both, so their code is tested and covered; the tests withou
 5. The console report (rich) and plain text improvements.
 6. The HTML report.
 7. The TUI.
-8. The site and leaderboard redesign, with nightly HTML reports.
+8. The site and project reports redesign, with nightly HTML reports.
 
 Each step is test-first, with every gate green, committed separately.

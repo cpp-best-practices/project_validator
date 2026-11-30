@@ -1,10 +1,10 @@
-"""The leaderboard's commands, as the workflows run them (see leaderboard/README.md).
+"""The project reports' commands, as the workflows run them (see project_reports/README.md).
 
-python -m leaderboard matrix [--changed DATA]        the names, as JSON, for a job matrix (with --changed, only
+python -m project_reports matrix [--changed DATA]        the names, as JSON, for a job matrix (with --changed, only
                                                      those with something new to score since DATA's results)
-python -m leaderboard evaluate OUT [NAME...]         fetch and score projects (default: all) into OUT/<slug>.json
-python -m leaderboard record RESULTS DATA --date D   add a night's results to the data directory
-python -m leaderboard check --base BASE.toml --out PREVIEW.md
+python -m project_reports evaluate OUT [NAME...]         fetch and score projects (default: all) into OUT/<slug>.json
+python -m project_reports record RESULTS DATA --date D   add a night's results to the data directory
+python -m project_reports check --base BASE.toml --out PREVIEW.md
                                                      check the entries a pull request adds, and preview them
 """
 
@@ -18,20 +18,20 @@ from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 
-from leaderboard import MANIFEST, Entry, ManifestError, by_name, entries, parse
-from leaderboard.evaluation import evaluate, failed, fetch, remote_head, write
-from leaderboard.history import changed_since, record
-from leaderboard.rules import Repository, changed, duplicates, github_repository, problems, token
+from project_reports import MANIFEST, Entry, ManifestError, by_name, entries, parse
+from project_reports.evaluation import evaluate, failed, fetch, remote_head, write
+from project_reports.history import changed_since, record
+from project_reports.rules import Repository, changed, duplicates, github_repository, problems, token
 from project_validator.losses import in_points
 from project_validator.score import SCORE_VERSION, where
 
-PREVIEW_MARKER = "<!-- leaderboard-preview -->"
+PREVIEW_MARKER = "<!-- project-reports-preview -->"
 PREVIEW_STEPS = 5
-DEFAULT_CACHE = Path(tempfile.gettempdir()) / "project_validator-leaderboard"
+DEFAULT_CACHE = Path(tempfile.gettempdir()) / "project_validator-project-reports"
 
 
 def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="python -m leaderboard", description="Score the leaderboard's projects.")
+    parser = argparse.ArgumentParser(prog="python -m project_reports", description="Score the projects reported on.")
     parser.add_argument("--manifest", type=Path, default=MANIFEST, help="the project list (default: projects.toml)")
     commands = parser.add_subparsers(dest="command", required=True)
     listing = commands.add_parser("matrix", help="print the projects' names as JSON")
@@ -85,7 +85,7 @@ def loss_lines(scored: Mapping[str, object]) -> list[str]:
 
 
 def _preview_lines(entry: Entry, found: list[str], result: dict[str, object] | None) -> list[str]:
-    lines = [f"### [{entry.name}]({entry.url}) on the {entry.language} board", ""]
+    lines = [f"### [{entry.name}]({entry.url}), a {entry.language} project", ""]
     if found:
         return [*lines, "Can not join yet:", "", *(f"- {problem}" for problem in found), ""]
     scored = result.get("score") if result else None
@@ -110,7 +110,7 @@ def check(
 ) -> tuple[bool, str]:
     """Whether the entries `head` adds or changes may join, and the preview to comment: each entry's problems, or its
     score and top next steps."""
-    lines = [PREVIEW_MARKER, "## Leaderboard preview", ""]
+    lines = [PREVIEW_MARKER, "## Project report preview", ""]
     ok = True
     if twice := duplicates(head):
         ok = False
@@ -125,10 +125,7 @@ def check(
             found.insert(0, 'only the seed list may say `consent = "seed"`: link to the maintainers\' approval')
         ok = ok and not found
         lines += _preview_lines(entry, found, None if found else evaluated(entry))
-    lines.append(
-        f"Scored by score version {SCORE_VERSION}. The board ranks by the score: 100% is every quality gate that "
-        "applies in place."
-    )
+    lines.append(f"Scored by score version {SCORE_VERSION}. 100% is every quality gate that applies in place.")
     return ok, "\n".join(lines) + "\n"
 
 
@@ -144,7 +141,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         listed = entries(arguments.manifest)
     except ManifestError as error:
-        print(f"leaderboard: {error}", file=sys.stderr)
+        print(f"project_reports: {error}", file=sys.stderr)
         return 1
     if arguments.command == "matrix":
         print(json.dumps(_matrix(listed, arguments.changed)))

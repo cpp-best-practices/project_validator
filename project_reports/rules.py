@@ -1,7 +1,7 @@
-"""Whether an entry may join the leaderboard: what a pull request that adds one is checked for before its preview.
+"""Whether an entry may join the project reports: what a pull request that adds one is checked for before its preview.
 
 An entry names a public, unarchived GitHub repository under an OSI-approved licence, no larger than `MOST_KB`, on a
-board the validator knows (an ecosystem label), with its maintainers' consent, and is not listed twice. What GitHub
+language the validator knows (an ecosystem label), with its maintainers' consent, and is not listed twice. What GitHub
 says about the repository is passed in (`Repository`), so the rules are checked offline in the tests and against
 the GitHub API in CI.
 """
@@ -15,7 +15,7 @@ import urllib.request
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
-from leaderboard import _NAME, KINDS, Entry
+from project_reports import _NAME, KINDS, Entry
 from project_validator.ecosystems import BUILT_IN
 
 MOST_KB = 2_000_000  # GitHub's `size`, in KiB: the whole history; a shallow clone is much smaller
@@ -28,7 +28,7 @@ OSI_APPROVED = frozenset(
         *("MS-RL", "MulanPSL-2.0", "NCSA", "OFL-1.1", "OSL-3.0", "PostgreSQL", "UPL-1.0", "Unlicense", "Zlib"),
     }
 )
-BOARDS = frozenset(ecosystem.label for ecosystem in BUILT_IN)
+LANGUAGES = frozenset(ecosystem.label for ecosystem in BUILT_IN)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -43,12 +43,13 @@ class Repository:
 
 
 def problems(entry: Entry, repository: Repository) -> list[str]:
-    """What keeps `entry` off the leaderboard, given what GitHub says about its repository; none when it may join."""
+    """What keeps `entry` out of the project reports, given what GitHub says about its repository; none when it may
+    join."""
     found: list[str] = []
     if not _NAME.match(entry.name):
         found.append(f"`{entry.name}` is not a GitHub owner/repo")
-    if entry.language not in BOARDS:
-        found.append(f"`{entry.language}` is not a board: use an ecosystem label of the support matrix")
+    if entry.language not in LANGUAGES:
+        found.append(f"`{entry.language}` is not a known language: use an ecosystem label of the support matrix")
     if entry.kind not in KINDS:
         found.append(f"`{entry.kind}` is not a kind: {', '.join(KINDS[:-1])} or {KINDS[-1]}")
     if not (entry.seed or entry.consent.startswith("https://")):
@@ -87,7 +88,7 @@ def github_repository(name: str, token: str | None = None) -> Repository:  # pra
     """What the GitHub API says about `name`."""
     request = urllib.request.Request(
         f"https://api.github.com/repos/{name}",
-        headers={"Accept": "application/vnd.github+json", "User-Agent": "project_validator-leaderboard"}
+        headers={"Accept": "application/vnd.github+json", "User-Agent": "project_validator-project-reports"}
         | ({"Authorization": f"Bearer {token}"} if token else {}),
     )
     try:

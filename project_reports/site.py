@@ -1,15 +1,16 @@
-"""The leaderboard's pages, for the documentation site (`tests/build_site.py --leaderboard DATA`) to render with its
-navigation and style: each page's source by site path (a title heading, then HTML), and the files served as they are.
+"""The project reports' pages, for the documentation site (`tests/build_site.py --project-reports DATA`) to render with
+its navigation and style: each page's source by site path (a title heading, then HTML), and the files served as they
+are.
 
-    leaderboard/index.html                     every project ranked, with a tab per language
-    leaderboard/projects/<owner>--<repo>.html  a project: its score, history, what changed, next steps, every gate
-    leaderboard/reports/<owner>--<repo>.html   its full HTML report, from the night it was scored
-    leaderboard/badges/<owner>--<repo>.json    a shields.io endpoint: `project_validator | 91% · Level 3`
-    leaderboard/data/latest.json               every project's numbers, for anyone to use
+    project-reports/index.html                     every project's report, by name, with tabs to filter
+    project-reports/projects/<owner>--<repo>.html  a project: its score, history, what changed, next steps, every gate
+    project-reports/reports/<owner>--<repo>.html   its full HTML report, from the night it was scored
+    project-reports/badges/<owner>--<repo>.json    a shields.io endpoint: `project_validator | 91% · Level 3`
+    project-reports/data/latest.json               every project's numbers, for anyone to use
 
-Boards rank by the score's percent (100%: every quality gate that applies is in place; extra credit above), then
-level, and divide by language, by kind (the entry's) and by size (`SIZES`, by the product's lines of code): the tabs
-filter the board, and the ranks count within what they show. Everything the projects supply is escaped.
+The index is a directory of reports, not a ranking (upstream #455): sorted by name, sortable by any column, with no
+position, and each row's change is the project's own since its last report. Tabs filter it by language, by kind (the
+entry's) and by size (`SIZES`, by the product's lines of code). Everything the projects supply is escaped.
 """
 
 from __future__ import annotations
@@ -19,15 +20,17 @@ import math
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-from leaderboard import Entry
-from leaderboard.history import latest, movement, previous, ranked, read_history, scored
+from project_reports import Entry
+from project_reports.history import latest, movement, points_since, previous, read_history, scored
 from project_validator.core import Status
 from project_validator.losses import in_points
 from project_validator.score import SCORE_VERSION, where
 from project_validator.views.html import bar, e, pill, ring, table
 
+# Where the pages are on the site.
+SITE = "project-reports"
 NEXT_STEPS = 10
-# The sizes a project's product code is ranked within, by its lines: under each bound, that size; past the last, large.
+# The sizes a project's product code is filtered by, by its lines: under each bound, that size; past the last, large.
 SIZES = ((10_000, "small"), (100_000, "medium"))
 LARGE = "large"
 SPARKLINE_NIGHTS = 60
@@ -35,14 +38,14 @@ _BADGE_COLORS = ("red", "orange", "yellow", "yellowgreen", "brightgreen")
 
 
 def size(lines: object) -> str:
-    """The size a project of `lines` lines of product code is ranked within; "" when it was never measured."""
+    """The size a project of `lines` lines of product code is filtered by; "" when it was never measured."""
     if not isinstance(lines, int):
         return ""
     return next((name for bound, name in SIZES if lines < bound), LARGE)
 
 
 def percent(value: object) -> str:
-    """A score's percent as the boards show it: floored, so 99.9% is never shown as 100%."""
+    """A score's percent as the pages show it: floored, so 99.9% is never shown as 100%."""
     return f"{math.floor(round(float(value), 6))}%" if isinstance(value, int | float) else "-"
 
 
@@ -76,7 +79,8 @@ def _score_cell(scored: Mapping[str, object] | None) -> str:
     return f'<div class="scorebar">{bar(_number(scored["percent"]))}<strong>{percent(scored["percent"])}</strong></div>'
 
 
-def _row(position: int, result: Mapping[str, object], changes: Sequence[str], kind: str) -> str:
+def _row(result: Mapping[str, object], before: Mapping[str, object] | None, changes: Sequence[str], kind: str) -> str:
+    """A project's row: what a column is sorted by, when it is not its text, is the cell's `data-sort`."""
     name, language, scored = str(result["name"]), str(result["language"]), _score(result)
     seed = ' <span class="chip">seed</span>' if result.get("seed") else ""
     if scored is None:
@@ -85,17 +89,20 @@ def _row(position: int, result: Mapping[str, object], changes: Sequence[str], ki
         status = f'<span class="muted">{e(", ".join(changes) or "-")}</span>'
     lines, sized = result.get("lines"), size(result.get("lines"))
     measured = f'{e(sized)} <span class="muted">{lines:,} lines</span>' if isinstance(lines, int) else ""
+    percent_sort = _number(scored["percent"]) if scored else -1
+    level_sort = scored["level"] if scored else -1
     return (
         f'<tr data-language="{e(language)}" data-kind="{e(kind)}" data-size="{e(sized)}">'
-        f'<td class="rank">{position}</td>'
         f'<td><a href="projects/{e(_slug(name))}.html"><strong>{e(name)}</strong></a>{seed}</td>'
-        f"<td>{e(language)}</td><td>{e(kind)}</td><td>{measured}</td><td>{_score_cell(scored)}</td>"
-        f"<td>{_level(scored) if scored else ''}</td><td>{status}</td></tr>"
+        f'<td>{e(language)}</td><td>{e(kind)}</td><td data-sort="{lines if isinstance(lines, int) else -1}">'
+        f'{measured}</td><td data-sort="{percent_sort}">{_score_cell(scored)}</td>'
+        f'<td data-sort="{e(level_sort)}">{_level(scored) if scored else ""}</td>'
+        f'<td data-sort="{points_since(before, result) or 0.0}">{status}</td></tr>'
     )
 
 
 def _tab_group(name: str, everything: str, values: Sequence[str]) -> str:
-    """A row of tabs that filters the board by `name` (language, kind, size): one for every project, one per value."""
+    """A row of tabs that filters the index by `name` (language, kind, size): one for every project, one per value."""
     buttons = [
         f'<button class="tab active" data-filter="{name}" data-value="">{everything} <span class="n">{len(values)}'
         "</span></button>"
@@ -117,28 +124,68 @@ def _tabs(results: Sequence[Mapping[str, object]], kinds: Mapping[str, str]) -> 
     )
 
 
-# The tabs filter the rows by every group at once, and the ranks count what is shown.
-BOARD_SCRIPT = (
+# The tabs filter the rows by every group at once.
+FILTER_SCRIPT = (
     "<script>var f={};document.querySelectorAll('.tabs .tab').forEach(function(t){t.addEventListener('click',"
-    "function(){var g=t.dataset.filter,n=0;f[g]=t.dataset.value;document.querySelectorAll('.tabs .tab').forEach("
+    "function(){var g=t.dataset.filter;f[g]=t.dataset.value;document.querySelectorAll('.tabs .tab').forEach("
     "function(b){if(b.dataset.filter===g)b.classList.toggle('active',b===t)});"
-    "document.querySelectorAll('.ranking tbody tr').forEach(function(r){var ok=Object.keys(f).every(function(k){"
-    "return !f[k]||r.dataset[k]===f[k]});r.style.display=ok?'':'none';if(ok){n+=1;"
-    "r.querySelector('.rank').textContent=n}})})});</script>"
+    "document.querySelectorAll('.reports tbody tr').forEach(function(r){var ok=Object.keys(f).every(function(k){"
+    "return !f[k]||r.dataset[k]===f[k]});r.style.display=ok?'':'none'})})});</script>"
+)
+# A column's button sorts the rows by it, ascending, then descending when clicked again: a number column by its cells'
+# `data-sort`, the rest by their text.
+SORT_SCRIPT = (
+    "<script>document.querySelectorAll('.reports th button').forEach(function(b){b.addEventListener('click',"
+    "function(){var th=b.parentNode,i=Array.prototype.indexOf.call(th.parentNode.children,th),"
+    "up=th.getAttribute('aria-sort')!=='ascending',n=th.dataset.type==='number',body=th.closest('table').tBodies[0];"
+    "th.parentNode.querySelectorAll('th').forEach(function(o){o.removeAttribute('aria-sort')});"
+    "th.setAttribute('aria-sort',up?'ascending':'descending');"
+    "function v(r){var c=r.children[i];return n?parseFloat(c.dataset.sort):c.textContent.trim().toLowerCase()}"
+    "Array.prototype.slice.call(body.rows).sort(function(x,y){var a=v(x),z=v(y),d=n?a-z:a.localeCompare(z);"
+    "return up?d:-d}).forEach(function(r){body.appendChild(r)})})});</script>"
+)
+# The index's columns, and whether each sorts by number or by text.
+COLUMNS = (
+    ("Project", "text"),
+    ("Language", "text"),
+    ("Kind", "text"),
+    ("Size", "number"),
+    ("Score", "number"),
+    ("Level", "number"),
+    ("Since the last report", "number"),
 )
 
 
 INTRO = (
-    "Open-source projects that opted in, scored every night by the latest validator. **100% means every quality "
-    "gate that applies to the project is in place**; complementary tools earn extra credit above it "
-    "([how the score works](../docs/score.md)). The score measures tooling, not code quality: the board is a "
-    "showcase, not a wall of shame. Seeds await a maintainer's confirmation. [How to join](README.md)."
+    "Reports on open-source projects that opted in, refreshed every night by the latest validator. Each project's "
+    "page says where it loses points and what to do next. **100% means every quality gate that applies to the "
+    "project is in place**; complementary tools earn extra credit above it ([how the score works](../docs/score.md)). "
+    "The score measures tooling, not code quality. Seeds await a maintainer's confirmation. "
+    "[How to add your project's report](../project_reports/README.md)."
 )
 
 
+def _alphabetical(results: Sequence[Mapping[str, object]]) -> list[Mapping[str, object]]:
+    return sorted(results, key=lambda result: str(result["name"]).lower())
+
+
+def _head() -> str:
+    """The index's column headings, each a button that sorts by it; the projects come by name first."""
+    return "".join(
+        f'<th data-type="{kind}"{' aria-sort="ascending"' if label == COLUMNS[0][0] else ""}>'
+        f'<button type="button">{label}</button></th>'
+        for label, kind in COLUMNS
+    )
+
+
 def index(
-    listed: Sequence[Entry], results: Mapping[str, Mapping[str, object]], changes: Mapping[str, list[str]]
+    listed: Sequence[Entry],
+    results: Mapping[str, Mapping[str, object]],
+    changes: Mapping[str, list[str]],
+    before: Mapping[str, Mapping[str, object] | None] | None = None,
 ) -> str:
+    """Every listed project's report, by name; each row's change is against its report `before` (by name)."""
+    earlier = before or {}
     shown = [results[entry.name] for entry in listed if entry.name in results]
     if not shown:
         cards = "".join(
@@ -147,20 +194,16 @@ def index(
             for entry in listed
         )
         return (
-            f'# Leaderboard\n\n{INTRO}\n\n<div class="board"><h2>No nightly results yet</h2>'
+            f'# Project reports\n\n{INTRO}\n\n<div class="report-index"><h2>No nightly results yet</h2>'
             f'<div class="grid three">{cards}</div></div>\n'
         )
     kinds = {entry.name: entry.kind for entry in listed}
-    rows = "".join(
-        _row(position, result, changes[str(result["name"])], kinds[str(result["name"])])
-        for position, result in enumerate(ranked(shown), 1)
-    )
-    columns = ("#", "Project", "Language", "Kind", "Size", "Score", "Level", "Last change")
-    head = "".join(f"<th>{name}</th>" for name in columns)
+    names = [str(result["name"]) for result in _alphabetical(shown)]
+    rows = "".join(_row(results[name], earlier.get(name), changes[name], kinds[name]) for name in names)
     return (
-        f'# Leaderboard\n\n{INTRO}\n\n<div class="board">{_tabs(shown, kinds)}'
-        f'<div class="card table-wrap"><table class="ranking"><thead><tr>{head}</tr></thead><tbody>{rows}</tbody>'
-        f"</table></div>{BOARD_SCRIPT}</div>\n"
+        f'# Project reports\n\n{INTRO}\n\n<div class="report-index">{_tabs(shown, kinds)}'
+        f'<div class="card table-wrap"><table class="reports"><thead><tr>{_head()}</tr></thead><tbody>{rows}</tbody>'
+        f"</table></div>{FILTER_SCRIPT}{SORT_SCRIPT}</div>\n"
     )
 
 
@@ -182,7 +225,7 @@ def sparkline(values: Sequence[float], width: int = 240, height: int = 40) -> st
 def _facts(entry: Entry | None, result: Mapping[str, object], report: bool) -> str:
     name = str(result["name"])
     url = entry.url if entry else f"https://github.com/{name}"
-    facts = [f'<a href="{e(url)}">{e(name)}</a> on the {e(result["language"])} board']
+    facts = [f'<a href="{e(url)}">{e(name)}</a>, a {e(result["language"])} project']
     if result.get("seed"):
         facts.append("a seed, awaiting a maintainer's confirmation")
     if commit := result.get("commit"):
@@ -296,7 +339,8 @@ def project_page(
     *,
     report: bool = False,
 ) -> str:
-    """A project's page: its score, the facts of its night, its history, what changed, next steps and every gate."""
+    """A project's page: its score and the facts of its night, then where it loses points and its next steps, then
+    its history and what changed, and every gate."""
     title = f"# {e(result['name'])}\n\n"
     scored = _score(result)
     facts = f'<ul class="facts-list">{_facts(entry, result, report)}</ul>'
@@ -307,10 +351,10 @@ def project_page(
     return title + (
         f'<div class="card project-hero">{ring(value, f"score {value:.0f} percent")}<div>'
         f'<div class="chips">{_level(scored)}<span class="chip">{e(_gates(scored))}</span></div>{facts}</div></div>'
-        f'<div class="grid two" style="margin-top:1rem"><div class="card"><h3>The score, night by night</h3>'
-        f'{_history(history)}</div><div class="card"><h3>Since it was last scored</h3><ul>{since}</ul></div></div>'
         f"{losses_card(scored)}"
         f'<h2>Next steps</h2><div class="card">{_next_steps(scored)}</div>'
+        f'<div class="grid two" style="margin-top:1rem"><div class="card"><h3>The score, night by night</h3>'
+        f'{_history(history)}</div><div class="card"><h3>Since the last report</h3><ul>{since}</ul></div></div>'
         f'<h2>Every gate</h2><div class="card">{_cells(scored)}</div>{_badge_section(badge_url)}\n'
     )
 
@@ -344,30 +388,34 @@ def _summary(result: Mapping[str, object], kind: str) -> dict[str, object]:
     }
 
 
+def _kept_report(data: Path | None, slug: str) -> str | None:
+    """The project's full HTML report from its last night, when one was kept."""
+    report = data / "reports" / f"{slug}.html" if data else None
+    return report.read_text(encoding="utf-8") if report is not None and report.is_file() else None
+
+
 def build(listed: Sequence[Entry], data: Path | None, pages_url: str) -> tuple[dict[str, str], dict[str, str]]:
-    """The leaderboard's pages (by site path) and its other files (text by site path), from the results in `data`
+    """The project reports' pages (by site path) and their other files (text by site path), from the results in `data`
     (none yet when it is None or empty). `pages_url` is where the site is published, for the badges."""
     results = latest(data) if data is not None else {}
     by_name = {entry.name: entry for entry in listed}
     current = {name: result for name, result in results.items() if name in by_name}
-    changes = {
-        name: movement(previous(data, _slug(name)) if data else None, result) for name, result in current.items()
-    }
-    pages = {"leaderboard/index.html": index(listed, current, changes)}
+    before = {name: previous(data, _slug(name)) if data else None for name in current}
+    changes = {name: movement(before[name], result) for name, result in current.items()}
+    pages = {f"{SITE}/index.html": index(listed, current, changes, before)}
     files: dict[str, str] = {}
     for name, result in current.items():
         slug = _slug(name)
         history = read_history(data / "history" / f"{slug}.jsonl") if data else []
-        report = data / "reports" / f"{slug}.html" if data else None
-        if report is not None and report.is_file():
-            files[f"leaderboard/reports/{slug}.html"] = report.read_text(encoding="utf-8")
-        badge_url = f"{pages_url.rstrip('/')}/leaderboard/badges/{slug}.json"
-        pages[f"leaderboard/projects/{slug}.html"] = project_page(
-            by_name[name], result, history, changes[name], badge_url, report=f"leaderboard/reports/{slug}.html" in files
+        if (kept := _kept_report(data, slug)) is not None:
+            files[f"{SITE}/reports/{slug}.html"] = kept
+        badge_url = f"{pages_url.rstrip('/')}/{SITE}/badges/{slug}.json"
+        pages[f"{SITE}/projects/{slug}.html"] = project_page(
+            by_name[name], result, history, changes[name], badge_url, report=kept is not None
         )
-        files[f"leaderboard/badges/{slug}.json"] = json.dumps(badge(result), sort_keys=True) + "\n"
-    summaries = [_summary(result, by_name[str(result["name"])].kind) for result in ranked(list(current.values()))]
-    files["leaderboard/data/latest.json"] = json.dumps(summaries, indent=2, sort_keys=True) + "\n"
+        files[f"{SITE}/badges/{slug}.json"] = json.dumps(badge(result), sort_keys=True) + "\n"
+    summaries = [_summary(result, by_name[str(result["name"])].kind) for result in _alphabetical([*current.values()])]
+    files[f"{SITE}/data/latest.json"] = json.dumps(summaries, indent=2, sort_keys=True) + "\n"
     return pages, files
 
 

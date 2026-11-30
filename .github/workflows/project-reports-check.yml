@@ -1,13 +1,13 @@
-name: leaderboard-check
+name: project-reports-check
 
-# A pull request that adds or changes a leaderboard entry: each entry is checked (a public repository under an
-# OSI-approved licence, not too large, on a known board, with its maintainers' consent, not listed twice) and scored,
-# and the preview is uploaded for leaderboard-comment to post on the pull request. This workflow runs the pull
+# A pull request that adds or changes an entry of the project reports: each entry is checked (a public repository
+# under an OSI-approved licence, not too large, in a known language, with its maintainers' consent, not listed twice) and scored,
+# and the preview is uploaded for project-reports-comment to post on the pull request. This workflow runs the pull
 # request's code, so it holds a read-only token and no secrets, and it never comments itself.
 on:
   pull_request:
     paths:
-      - leaderboard/projects.toml
+      - project_reports/projects.toml
 
 permissions:
   contents: read
@@ -39,9 +39,9 @@ jobs:
           mkdir -p preview
           echo "$NUMBER" > preview/number
           git fetch --quiet --depth 1 origin "$BASE_REF"
-          git show "FETCH_HEAD:leaderboard/projects.toml" > "${RUNNER_TEMP}/base.toml" 2> /dev/null || true
+          git show "FETCH_HEAD:project_reports/projects.toml" > "${RUNNER_TEMP}/base.toml" 2> /dev/null || true
           status=0
-          python -m leaderboard check --base "${RUNNER_TEMP}/base.toml" --out preview/preview.md \
+          python -m project_reports check --base "${RUNNER_TEMP}/base.toml" --out preview/preview.md \
             --cache "${RUNNER_TEMP}/checkouts" --validator "$VALIDATOR" || status=$?
           cat preview/preview.md >> "$GITHUB_STEP_SUMMARY"
           exit "$status"
@@ -50,6 +50,6 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: leaderboard-preview
+          name: project-reports-preview
           path: preview/
           retention-days: 7

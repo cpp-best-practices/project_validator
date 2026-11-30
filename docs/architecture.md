@@ -400,7 +400,7 @@ and the git checkout the project is in. `analyse` extracts the facts first, then
 context's observers what it does (`Progress`: a stage or a check, starting or done), so the console and the TUI can
 show it while it works. The views are in `project_validator/views`: plain text, the console (rich), the HTML report
 (one self-contained file, its stylesheet and scripts in `views/assets`, shared with the documentation site and the
-leaderboard) and the TUI (textual, imported only when installed). What they share, how a place is named, how the
+project reports) and the TUI (textual, imported only when installed). What they share, how a place is named, how the
 checks are grouped by category, what was detected in words, is in `views/common.py`, so that every view says the same
 thing. Why each check matters, and its category, is in `project_validator/explanations.py`, which `--explain` prints.
 

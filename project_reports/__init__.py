@@ -1,17 +1,17 @@
-"""The leaderboard: an opt-in list of open-source projects, scored every night (upstream #295) and published to GitHub
-Pages, one board per language.
+"""The project reports: an opt-in list of open-source projects, scored every night (upstream #295), each with its own
+report, history and next steps published to GitHub Pages (upstream #455).
 
-`projects.toml` lists each project: its GitHub `owner/repo`, the board it appears on (`language`, an ecosystem label
-of the support matrix), its `kind` (a library, an application or a tool: projects are ranked against their kind and
-their size too), and its maintainers' `consent` (a link to their approval, or `"seed"` for the seed list until
-a maintainer confirms). It may name a `branch` (else the default branch), `auxiliary` and `exclude` (as the CLI
-takes them) and a `license` when GitHub can not tell which it is. Unlike the corpus, entries are not pinned: each
-night evaluates the branch as it is, so the board follows the projects.
+`projects.toml` lists each project: its GitHub `owner/repo`, its `language` (an ecosystem label of the support
+matrix), its `kind` (a library, an application or a tool: the index filters by kind and by size), and its
+maintainers' `consent` (a link to their approval, or `"seed"` for the seed list until a maintainer confirms). It may
+name a `branch` (else the default branch), `auxiliary` and `exclude` (as the CLI takes them) and a `license` when
+GitHub can not tell which it is. Unlike the corpus, entries are not pinned: each
+night evaluates the branch as it is, so the reports follow the projects.
 
-- `leaderboard.evaluation` fetches a project and scores it;
-- `leaderboard.history` keeps the nightly results and says what changed;
-- `leaderboard.site` renders the boards, the project pages and the badges;
-- `leaderboard.rules` checks a new entry (the pull request preview).
+- `project_reports.evaluation` fetches a project and scores it;
+- `project_reports.history` keeps the nightly results and says what changed;
+- `project_reports.site` renders the index, the project pages and the badges;
+- `project_reports.rules` checks a new entry (the pull request preview).
 """
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ from pathlib import Path
 ROOT = Path(__file__).parent
 MANIFEST = ROOT / "projects.toml"
 SEED = "seed"
-# What a project is, as its entry declares: projects are ranked against those of their kind.
+# What a project is, as its entry declares: the index filters by it.
 KINDS = ("library", "application", "tool")
 LIBRARY = KINDS[0]
 _NAME = re.compile(r"^[\w.-]+/[\w.-]+$")
@@ -33,7 +33,7 @@ _NAME = re.compile(r"^[\w.-]+/[\w.-]+$")
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Entry:
-    """A project on the leaderboard."""
+    """A project in the project reports."""
 
     name: str
     language: str
@@ -100,7 +100,7 @@ def parse(text: str, *, lenient: bool = False) -> list[Entry]:
 
 
 def entries(manifest: Path = MANIFEST) -> list[Entry]:
-    """The leaderboard, as `projects.toml` lists it."""
+    """The projects reported on, as `projects.toml` lists them."""
     return parse(manifest.read_text(encoding="utf-8"))
 
 
@@ -109,5 +109,5 @@ def by_name(names: Iterable[str], listed: Iterable[Entry]) -> list[Entry]:
     wanted = set(names)
     selected = [entry for entry in listed if entry.name in wanted]
     if missing := wanted - {entry.name for entry in selected}:
-        raise KeyError(f"not on the leaderboard: {', '.join(sorted(missing))}")
+        raise KeyError(f"not in the project reports: {', '.join(sorted(missing))}")
     return selected

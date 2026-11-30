@@ -39,7 +39,7 @@ The first release.
   or names none, costs, less with a reason but never nothing, and each rule's comments cost less than turning that
   rule off for their file, and less than turning it off everywhere. A slot is now filled as far as its strongest tool
   is strong, so these costs, and what a configuration turns off, show in the score rather than only below half
-  strength. Every report, and the leaderboard's pages and preview, says where the points are lost: each slot's
+  strength. Every report, and the project reports' pages and preview, says where the points are lost: each slot's
   shortfall split by cause (gates that fail, answers not known, gates not enforced, tools that reach part of the code,
   tools weakened by what is turned off, and defects found), with what corrects each, and `score.losses` in the
   JSON. eslint, golangci-lint and RuboCop say which of

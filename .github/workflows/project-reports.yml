@@ -1,8 +1,8 @@
-name: leaderboard
+name: project-reports
 
-# The leaderboard (leaderboard/README.md): every night, each project on leaderboard/projects.toml with a new commit
-# (or never scored by this version of the score) is fetched at the head of its branch and scored by this validator,
-# the results are added to the `leaderboard-data` branch, and the site is published with the boards. Every Sunday,
+# The project reports (project_reports/README.md): every night, each project on project_reports/projects.toml with a
+# new commit (or never scored by this version of the score) is fetched at the head of its branch and scored by this
+# validator, the results are added to the `project-reports-data` branch, and the site is published with the reports. Every Sunday,
 # and on demand, every project is scored, so that the validator's own changes reach them all. Evaluating runs no project code (the validator only parses), with read-only
 # permissions and no secrets; only the job that records the results writes, and only to the data branch.
 on:
@@ -13,7 +13,7 @@ on:
 
 # One night at a time; a run is never cancelled halfway through recording.
 concurrency:
-  group: leaderboard
+  group: project-reports
   cancel-in-progress: false
 
 permissions:
@@ -45,11 +45,11 @@ jobs:
           REPOSITORY: ${{ github.repository }}
         run: |
           if [ "$WEEKLY" = true ]; then
-            echo "projects=$(python -m leaderboard matrix)" >> "$GITHUB_OUTPUT"
+            echo "projects=$(python -m project_reports matrix)" >> "$GITHUB_OUTPUT"
           else
-            git clone --quiet --depth 1 --branch leaderboard-data "https://github.com/${REPOSITORY}.git" \
+            git clone --quiet --depth 1 --branch project-reports-data "https://github.com/${REPOSITORY}.git" \
               "${RUNNER_TEMP}/data" || mkdir -p "${RUNNER_TEMP}/data"
-            echo "projects=$(python -m leaderboard matrix --changed "${RUNNER_TEMP}/data")" >> "$GITHUB_OUTPUT"
+            echo "projects=$(python -m project_reports matrix --changed "${RUNNER_TEMP}/data")" >> "$GITHUB_OUTPUT"
           fi
 
   evaluate:
@@ -82,12 +82,12 @@ jobs:
           PROJECT: ${{ matrix.project }}
           VALIDATOR: ${{ github.sha }}
         run: |
-          python -m leaderboard evaluate results "$PROJECT" --cache "${RUNNER_TEMP}/checkouts" --validator "$VALIDATOR"
+          python -m project_reports evaluate results "$PROJECT" --cache "${RUNNER_TEMP}/checkouts" --validator "$VALIDATOR"
           echo "slug=${PROJECT//\//--}" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: leaderboard-${{ steps.score.outputs.slug }}
+          name: project-reports-${{ steps.score.outputs.slug }}
           path: results/
           retention-days: 7
 
@@ -113,32 +113,32 @@ jobs:
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: leaderboard-*
+          pattern: project-reports-*
           path: ${{ runner.temp }}/results
           merge-multiple: true
 
       # The data branch holds only the results, as one commit: each night replaces it, so that the projects' full
       # HTML reports (the latest only) never grow its history; history/ keeps every night's numbers. The token is
       # used for this push alone, not kept in the checkout.
-      - name: Record the night as the leaderboard-data branch
+      - name: Record the night as the project-reports-data branch
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
         run: |
           data="${RUNNER_TEMP}/data"
           remote="https://x-access-token:${GH_TOKEN}@github.com/${REPOSITORY}.git"
-          if git ls-remote --exit-code --heads "$remote" leaderboard-data > /dev/null; then
-            git clone --quiet --depth 1 --branch leaderboard-data "$remote" "$data"
+          if git ls-remote --exit-code --heads "$remote" project-reports-data > /dev/null; then
+            git clone --quiet --depth 1 --branch project-reports-data "$remote" "$data"
           else
-            git init --quiet -b leaderboard-data "$data"
+            git init --quiet -b project-reports-data "$data"
           fi
-          python -m leaderboard record "${RUNNER_TEMP}/results" "$data" --date "$(date -u +%F)"
+          python -m project_reports record "${RUNNER_TEMP}/results" "$data" --date "$(date -u +%F)"
           cd "$data"
           git checkout --quiet --orphan night
           git add --all
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-            commit --quiet --allow-empty -m "Leaderboard for $(date -u +%F)"
-          git push --quiet --force "$remote" HEAD:leaderboard-data
+            commit --quiet --allow-empty -m "Project reports for $(date -u +%F)"
+          git push --quiet --force "$remote" HEAD:project-reports-data
 
   publish:
     name: publish the site
