@@ -6,7 +6,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from project_validator.facts import ConfigurationFile, Facts
-from project_validator.facts.practices import named
+from project_validator.facts.practices import advised_names, named
 from project_validator.questions import Answer, LanguageAnswers, Question, answer_dict
 from project_validator.tools.secret_scanners import CONFIGURED_SCANNERS, SECRET_SCANNERS
 
@@ -20,6 +20,11 @@ class SecretScanningAnswer:
     answer: Answer
     scanners: tuple[str, ...] = ()
     configured: tuple[str, ...] = ()
+    # The scanners CI runs only where they can't fail it, each with why (upstream #479).
+    advisory: tuple[tuple[str, str], ...] = ()
+
+    def advised(self) -> tuple[tuple[str, str], ...]:
+        return self.advisory
 
     def as_dict(self) -> dict[str, object]:
         return answer_dict(self, self.answer, scanners=list(self.scanners), configured=list(self.configured))
@@ -34,6 +39,7 @@ def secret_scanning_answer(facts: Facts, language: str = "") -> SecretScanningAn
         answer=Answer.YES if scanners else Answer.NO,
         scanners=scanners,
         configured=configured,
+        advisory=tuple(found for found in advised_names(facts, SECRET_SCANNERS) if found[0] not in scanners),
     )
 
 

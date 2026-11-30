@@ -71,6 +71,10 @@ def masked(commands: Sequence[ShellCommand], shell: Shell, *, followed: bool = F
     for index, command in enumerate(commands):
         reasons.append("" if command.nested or command.argv[0] == "set" else _reason(commands, index, shell, last))
         shell = after((command,), shell)
+    # A substitution's commands come before the command they are part of, whose status is theirs (upstream #479).
+    for index in reversed(range(len(commands) - 1)):
+        if commands[index].nested:
+            reasons[index] = reasons[index + 1]
     return reasons
 
 

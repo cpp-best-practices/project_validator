@@ -11,6 +11,7 @@ from project_validator.facts.practices import (
     Practice,
     PracticeName,
     Texts,
+    advised,
     ci_texts,
     met,
     practices_of,
@@ -58,6 +59,12 @@ class PracticeAnswer:
     # meet one that are configured but never run (tool -> the files that configure it), upstream #248.
     lacking: tuple[tuple[str, tuple[str, ...]], ...] = ()
     idle: tuple[tuple[str, tuple[str, ...]], ...] = ()
+    # When it is not met, the missing requirements met where CI can't fail, each with why (see `advised`).
+    advisory: tuple[tuple[str, str], ...] = ()
+
+    def advised(self) -> tuple[tuple[str, str], ...]:
+        """What meets the practice in this unit only where CI can't fail, each with why (upstream #479)."""
+        return self.advisory
 
     def found(self) -> tuple[str, ...]:
         """Every requirement met for some compiler, in order."""
@@ -146,7 +153,18 @@ def _short_of(answer: PracticeAnswer, facts: Facts, texts: Texts) -> PracticeAns
     found = tuple(part.name for part in practice.parts if met(practice, part, facts, None, texts))
     missing = tuple(part.name for part in practice.parts if found and part.name not in found)
     lacking, idle = ((), ()) if practice.forbids else _lacking(practice, facts, answer.compiled)
-    return replace(answer, parts_found=found, parts_missing=missing, lacking=lacking, idle=idle)
+    absent = {name for compiled in answer.compiled for name in compiled.missing}
+    requirements = (
+        requirement for compiled in answer.compiled for requirement in practice.requirements(facts, compiled.compiler)
+    )
+    advisory = (
+        ()
+        if practice.forbids
+        else tuple(
+            dict.fromkeys((r.name, why) for r in requirements if r.name in absent and (why := advised(r, facts)))
+        )
+    )
+    return replace(answer, parts_found=found, parts_missing=missing, lacking=lacking, idle=idle, advisory=advisory)
 
 
 def practice_answer(name: str, language: str, facts: Facts) -> PracticeAnswer | None:

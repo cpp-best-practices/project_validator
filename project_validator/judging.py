@@ -8,7 +8,7 @@ said once when all agree, and otherwise each is labelled and the worst status wi
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
-from dataclasses import replace
+from dataclasses import dataclass, replace
 
 from project_validator.components import component_cache
 from project_validator.core import Check, Context, Placed, Result, Status
@@ -191,7 +191,17 @@ def auxiliary_unit_roles(facts: Facts) -> dict[str, str]:
     return {unit.directory: unit.role for unit in units if unit.role in AUXILIARY_UNITS}
 
 
-def _advised(result: Result, answer: object) -> Result:
+@dataclass(frozen=True, slots=True)
+class Advised:
+    """The tools a check that answers no question runs where CI can't fail, each with why (see `not_enforced`)."""
+
+    tools: tuple[tuple[str, str], ...]
+
+    def advised(self) -> tuple[tuple[str, str], ...]:
+        return self.tools
+
+
+def not_enforced(result: Result, answer: object) -> Result:
     """A result that did not pass says which tools CI runs for the practice where they cannot fail the pipeline: they
     run, but enforce nothing (`continue-on-error`, `allow_failure`, a tool that only reports). A failure where such a
     tool runs is a warning: an advisory tool is half the gate (upstream #282). It also says which tools CI names only
@@ -263,7 +273,7 @@ def judged[A: UnitAnswer](
     for answer, named in found:
         allow_unknown = context.options.allow_unknown
         result = _reached(
-            _advised(judge(answer, allow_unknown=allow_unknown), answer), answer, allow_unknown=allow_unknown
+            not_enforced(judge(answer, allow_unknown=allow_unknown), answer), answer, allow_unknown=allow_unknown
         )
         if (role := roles.get(answer.unit)) and not named:
             result = _warned(result, _AUXILIARY_UNIT.format(unit=answer.unit, role=role))
@@ -383,6 +393,7 @@ def answered_check[A: UnitAnswer](
 __all__ = [
     "NOT_FOR_AUXILIARY",
     "OF_A_NATIVE_BUILD",
+    "Advised",
     "answered_check",
     "auxiliary_unit_roles",
     "by_ecosystem",
@@ -390,4 +401,5 @@ __all__ = [
     "combined",
     "judged",
     "labelled",
+    "not_enforced",
 ]
