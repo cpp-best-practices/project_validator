@@ -80,6 +80,9 @@ The first release.
   validator can't read no longer zeroes the gates its readable runs half meet, so deleting it never raises the score
   ([#478](https://github.com/cpp-best-practices/project_validator/issues/478)).
   Score version 11 weighs mutation testing 1.5 a slot, with the other gates that find what the tests miss.
+  Score version 12 weighs each unit by its share of the project's product lines, at least the same 10% floor: a
+  6-line helper script, a docs site or a folder of examples no longer weighs as much as the product, nor tops the next
+  steps ([#483](https://github.com/cpp-best-practices/project_validator/issues/483)).
 - **More tools, task runners and CI services**
   ([#486](https://github.com/cpp-best-practices/project_validator/issues/486)): standard, Vite+ (`vp check`,
   `vp lint`, `vp fmt`, `vp test`), Mago, Eldev and relint, `actions/dependency-review-action`, nox sessions, mise

@@ -285,7 +285,9 @@ written in the language (`Package.swift`) and tools' configuration (`vitest.conf
 passes on part of the code is filled by that share in the score, and names the folders no run reaches. Code that only
 runs of unknown reach could reach is neither reached nor missed: the result is an error unless `--allow-unknown`, which
 takes it as reached and names the folders whose reach is not known. Source files record their lines for this
-(`SourceFile.lines`).
+(`SourceFile.lines`). The score weighs by the same product lines: each language's slots by its share of its unit's
+(`score.sizes`), and each unit's slots by its share of the whole project's (`score.unit_sizes`), each share at least
+the floor in `score.toml`.
 
 A tool's own settings scope its runs too (`Scoping`, beside each settings reader): the keys that exclude paths (ruff's
 `exclude` and `extend-exclude`, mypy's `exclude` regular expressions, tsconfig's `exclude`, golangci-lint's path and
