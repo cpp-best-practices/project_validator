@@ -4,6 +4,7 @@ Flutter SDK count wherever their Dart counterparts do."""
 
 from __future__ import annotations
 
+import posixpath
 import re
 from collections.abc import Mapping
 from pathlib import Path, PurePosixPath
@@ -322,9 +323,14 @@ DART_VERSIONS = versions_axis("Dart or Flutter SDK version", "Dart", DART)
 
 
 def _emulator_script(inputs: Mapping[str, str]) -> tuple[tuple[str, ...], ...]:
-    """reactivecircus/android-emulator-runner runs its `script` input, line by line, in the emulator."""
-    commands = (part for line in inputs.get("script", "").splitlines() for part in line.split("&&"))
-    return tuple(argv for part in commands if (argv := split_words(part, comments=True)))
+    """reactivecircus/android-emulator-runner runs its `script` input, line by line, in the emulator: each line in a
+    shell of its own, so a `cd` holds to the line's end, and the next line is back in the step's directory."""
+    back = ("cd", posixpath.join("$GITHUB_WORKSPACE", inputs.get("working-directory") or "."))
+    found: list[tuple[str, ...]] = []
+    for line in inputs.get("script", "").splitlines():
+        argvs = [argv for part in line.split("&&") if (argv := split_words(part, comments=True))]
+        found += [*argvs, back] if any(argv[:1] == ("cd",) for argv in argvs) else argvs
+    return tuple(found)
 
 
 ANDROID_EMULATOR = Action(name="reactivecircus/android-emulator-runner", runs=_emulator_script)

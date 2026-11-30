@@ -134,6 +134,20 @@ class Unit(Fact):
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class CodeElsewhere(Fact):
+    """A unit whose own directory holds no source of a language, while its build files take all their code from
+    elsewhere in the project (a Polylith project's bricks, in components/ and bases/: see `Ecosystem.code_elsewhere`).
+    Its code is tested where it is, so the unit has no code to test of its own."""
+
+    # The directories its code is taken from.
+    taken_from: tuple[str, ...]
+
+    @property
+    def directory(self) -> str:
+        return self.origin.path
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class UnrecognisedSuffix(Fact):
     """A suffix of source-like files no ecosystem accounts for, and how many files have it."""
 
@@ -394,6 +408,23 @@ def _test_units(project: Project) -> frozenset[str]:
         if ecosystem.test_units is not None
         for directory in ecosystem.test_units(project)
     )
+
+
+def _with_code_elsewhere(project: Project, facts: Facts, units: tuple[Unit, ...]) -> Iterator[Fact]:
+    """The `units`, and which of them hold no source of a language of their own while an ecosystem's build files
+    take all their code from elsewhere (see `CodeElsewhere`)."""
+    yield from units
+    directories, known = tuple(unit.directory for unit in units), formats()
+    holding = {
+        owner(source.path, directories)
+        for source in facts.of(SourceFile)
+        if source.language is not None and source.language not in known and not source.vendored
+    }
+    for ecosystem in registered():
+        found = ecosystem.code_elsewhere(project) if ecosystem.code_elsewhere is not None else {}
+        for directory, taken in found.items():
+            if directory in directories and directory not in holding:
+                yield CodeElsewhere(origin=Origin(path=directory), taken_from=taken)
 
 
 def _outside(paths: Iterable[str], directories: frozenset[str]) -> list[str]:
@@ -791,7 +822,7 @@ def structure_facts(project: Project) -> Iterator[Fact]:
         primary=tuple(project.primary),
         stray=tuple(sorted(named.stray)),
     )
-    yield from _units(project, every, named)
+    yield from _with_code_elsewhere(project, every, tuple(_units(project, every, named)))
 
 
 def host_built(facts: Facts) -> dict[tuple[str, str], str]:
@@ -816,6 +847,7 @@ __all__ = [
     "CONFIGURATION_DIRECTORIES",
     "NOT_SOURCE_SUFFIXES",
     "BuildFile",
+    "CodeElsewhere",
     "ContentLanguages",
     "SourceFile",
     "Unit",

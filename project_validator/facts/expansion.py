@@ -147,7 +147,7 @@ def _repository(uses: str) -> str:
 
 def action_commands(step: ActionStep, actions: Iterable[Action]) -> Iterator[Command | Unknown]:
     """The commands the `step` runs, as the actions that know it say, where the step is (in its `working-directory`
-    input, for actions that have one)."""
+    input, for actions that have one); a `cd` among them changes where the rest run."""
     repository = _repository(step.uses)
     for action in actions:
         if action.name.lower() == repository:
@@ -162,17 +162,19 @@ def action_commands(step: ActionStep, actions: Iterable[Action]) -> Iterator[Com
                 reason = f"its inputs do not split into words: {error}"
                 yield Unknown(origin=step.origin, subject=f"the action {step.uses}", reason=reason, hides="commands")
                 continue
+            directory = step.inputs.get("working-directory") or None
             for argv in runs:
                 yield Command(
                     origin=step.origin,
                     job=step.job,
                     argv=argv,
                     line=f"uses: {step.uses}",
-                    directory=step.inputs.get("working-directory") or None,
+                    directory=directory,
                     condition=step.condition,
                     requires=step.requires,
                     advisory=advisory,
                 )
+                directory = _changed(directory, argv)
 
 
 def script_facts(

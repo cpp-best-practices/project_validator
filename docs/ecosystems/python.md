@@ -12,6 +12,11 @@ it runs, `hatch run <env>:<script>`), or by nox, whose sessions are not read. A 
 are `unittest.TestCase`s (microblog's `tests.py`) holds tests too, and the interpreter running a test file as a script
 (`python tests.py`) runs them.
 
+A `pyproject.toml` whose packages' code is all outside its directory (Poetry's `packages` with a `from` that leaves it,
+or Polylith's `[tool.polylith.bricks]`), in a unit that holds no Python source of its own, holds no code to test: a
+Polylith workspace's `projects/*` package the bricks of `components/` and `bases/`, whose tests live with them
+(python-polylith). `tests-run` skips such a unit, with no credit and no failure.
+
 ## `fuzz-testing`
 
 atheris fuzz targets (files that call `atheris.Setup` or `atheris.Fuzz`), run by a CI step `python <target>.py ...`.

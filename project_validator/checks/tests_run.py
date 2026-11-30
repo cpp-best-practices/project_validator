@@ -12,6 +12,7 @@ tests_run = answered_check(
     answers=tests,
     judge=judge_tests,
     aliases=("ctest-runs",),
-    # A unit the map names auxiliary is asked for tests it has: a cargo-fuzz crate need hold none (upstream #230).
-    auxiliary_unit=lambda answer: bool(answer.definitions() or answer.unknown_definitions),
+    # A unit the map names auxiliary is asked for tests it has: a cargo-fuzz crate need hold none (upstream #230). One
+    # whose test files are fixtures is asked too, to say so (upstream #482).
+    auxiliary_unit=lambda answer: bool(answer.definitions() or answer.unknown_definitions or answer.fixtures),
 )

@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 from project_validator.core import Result
+from project_validator.facts.roles import fixture_directory
 from project_validator.facts.testing import RUNS
 from project_validator.policy import both, either, unknown
+from project_validator.policy import files as listed
 from project_validator.questions import Answer
 from project_validator.questions.tooling import ToolAnswer
 
@@ -19,15 +21,30 @@ def _suggested_kinds(answer: ToolAnswer) -> list[str]:
 
 def judge_tests(answer: ToolAnswer, *, allow_unknown: bool) -> Result:
     """Tests must exist (as each language's runners define them) and CI must run them; tests CI never runs warn. An
-    unknown answer is an error unless `allow_unknown`."""
+    unknown answer is an error unless `allow_unknown`. Fixtures (examples' and test data's files no CI test run runs)
+    are said, never counted."""
     if answer.answer is Answer.IMPOSSIBLE:
         return Result.skipped(f"no known test runner runs {answer.language}")
     files = answer.definitions()
     if not files and answer.unknown_definitions and not allow_unknown:
         return unknown("whether there are tests", answer.unknown_definitions)
-    if not files:
-        kinds = _suggested_kinds(answer)
-        return Result.failed(f"no tests found ({either(kinds)})" if kinds else "no tests found")
+    result = _found(answer, files, allow_unknown=allow_unknown) if files else _none_found(answer)
+    said = f"fixtures, not tests (no CI test run runs them): {listed(answer.fixtures)}"
+    return result.with_details(said) if answer.fixtures else result
+
+
+def _none_found(answer: ToolAnswer) -> Result:
+    """No file defines tests: a unit that holds no code of its own, or that is itself an example or test data with
+    only fixtures, has none to run; any other fails."""
+    if not answer.holds_code:
+        return Result.skipped("holds no code to test")
+    if answer.fixtures and fixture_directory(answer.unit, directory=True) is not None:
+        return Result.skipped("its tests are fixtures, which no CI test run runs")
+    kinds = _suggested_kinds(answer)
+    return Result.failed(f"no tests found ({either(kinds)})" if kinds else "no tests found")
+
+
+def _found(answer: ToolAnswer, files: tuple[str, ...], *, allow_unknown: bool) -> Result:
     found = f"{_kinds(answer) or 'tests'}: {len(files)} file(s){_lent(answer)}"
     if answer.answer is Answer.YES:
         return Result.passed(f"{found}, run by {both(answer.providing())}")

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import posixpath
 import re
 import tomllib
 from collections.abc import Callable, Iterable, Iterator
@@ -10,7 +11,7 @@ from pathlib import PurePosixPath
 
 from project_validator import yaml_support
 from project_validator.build_systems.model import standalone_package
-from project_validator.core import Context
+from project_validator.core import Context, Project
 from project_validator.ecosystems.model import BuildSystem, Ecosystem, toml_members, toolchain_patterns
 from project_validator.facts import Command, Fact, Facts, Origin, Setting, resolved
 from project_validator.facts.arguments import has_option, option_values, program, starts_with
@@ -35,7 +36,7 @@ from project_validator.facts.security import scanned, scanner
 from project_validator.facts.settings import SettingsReader, ini_settings, toml_settings
 from project_validator.facts.shell import split_words
 from project_validator.facts.testing import TestFile, TestFiles, test_runner, tested, tests_of
-from project_validator.facts.tools import Claim, Run, Scoping, defined_by, either, starts, when
+from project_validator.facts.tools import Claim, Run, Scoping, defined_by, either, starts, when, within
 from project_validator.facts.versions import declared_version_reader, pinned_file, toml_version
 from project_validator.text import Pattern
 from project_validator.tools.audits import multi_ecosystem_audits
@@ -567,6 +568,35 @@ def _pyproject_dependencies(_path: str, text: str) -> Dependencies:
     return direct, development
 
 
+def _taken_from(directory: str, manifest: object) -> tuple[str, ...]:
+    """The project directories a pyproject.toml at `directory` takes its packages' code from: those of Poetry's
+    `packages` (by `from`, else its own) and the keys of Polylith's `[tool.polylith.bricks]` (Hatch, PDM and uv
+    projects); none when it names none."""
+    poetry = _table(manifest, "tool", "poetry", "packages")
+    entries = poetry if isinstance(poetry, list) else []
+    found = [str(entry.get("from", ".")) if isinstance(entry, dict) else "." for entry in entries]
+    bricks = _table(manifest, "tool", "polylith", "bricks")
+    found += [str(key) for key in bricks] if isinstance(bricks, dict) else []
+    return tuple(dict.fromkeys(posixpath.normpath(posixpath.join(directory, path)) for path in found))
+
+
+def _code_elsewhere(project: Project) -> dict[str, tuple[str, ...]]:
+    """The directories of the pyproject.toml files that take all their packages' code from outside their directory (a
+    Polylith project's bricks), with where; a pyproject.toml that does not parse says nothing."""
+    found: dict[str, tuple[str, ...]] = {}
+    for path in project.files():
+        if PurePosixPath(path).name != "pyproject.toml":
+            continue
+        directory = str(PurePosixPath(path).parent)
+        try:
+            taken = _taken_from(directory, tomllib.loads(project.read_text(path)))
+        except tomllib.TOMLDecodeError:
+            continue
+        if taken and not any(within(source, directory) for source in taken):
+            found[directory] = taken
+    return found
+
+
 def _requirements_dependencies(path: str, text: str) -> Dependencies:
     """A requirements file's packages, but its options (`-r base.txt`, `-e .`) and URLs; a file named for development
     (`requirements-dev.txt`, `requirements/test.txt`) lists its development's."""
@@ -643,6 +673,7 @@ PYTHON = Ecosystem(
     links={"Python": "https://www.python.org/"},
     languages=PYTHON_ONLY,
     build_systems=(PYTHON_PACKAGING,),
+    code_elsewhere=_code_elsewhere,
     source_suffixes={".py": "Python", ".pyi": "Python"},
     toolchain=toolchain_patterns(
         "Python",

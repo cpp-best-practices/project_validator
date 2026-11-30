@@ -20,7 +20,9 @@ The first release.
   run, and a setting in a comment or in dead code (`;; (setq byte-compile-error-on-warn t)`, Julia's `if false`) is
   not set. Tests are found in more of the ways projects run them: unittest modules of any name, QUnit, `bin/rails
   test`, `php artisan test`, `vp test`, dune's `runtest` rules, plain TAP scripts, `zig build` steps that run the
-  tests, and Cake targets.
+  tests, and Cake targets. The test files of examples and test data are fixtures: they count for no unit, unless CI
+  runs a test runner where they are. A unit that takes all its code from elsewhere (a Polylith project's bricks) holds
+  no code to test, and is skipped.
 - **What it prints:** a console report, plain text, Markdown, HTML and JSON, a terminal UI (`--tui`), and the tooling
   score (`--score`, score version 11). "About the project" shows what is learned without being judged: the versions
   each language declares (`requires-python`, `rust-version`, the `go` directive, `engines`, the C and C++ standard,

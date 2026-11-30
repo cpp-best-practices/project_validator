@@ -164,7 +164,15 @@ directory anywhere, or a minified bundle). A unit's build files can say it is a 
 Racket `-test` package), and so can what CI does with it, once its commands are read (`Ecosystem.ci_test_units`, a stage
 after the CI jobs): a private npm workspace package that no other package depends on and that CI runs only by its test
 scripts (`test`, `test:*`, `test-*`) exists to test the others (zod's `packages/integration`). A `--filter` or
-`--workspace` that names packages exactly runs only their scripts; a pattern runs every package's. A role names code; it
+`--workspace` that names packages exactly runs only their scripts; a pattern runs every package's. A unit's build
+files can also take all its code from elsewhere in the project (`Ecosystem.code_elsewhere`: a Polylith project's
+`pyproject.toml` packages the workspace's bricks, in `components/` and `bases/`); when the unit's own directory holds no
+source of a language, a `CodeElsewhere` fact says so, and `tests-run` skips it: it holds no code to test, and its code's
+tests are where that code is. The tests question (`project_validator/questions/testing.py`) keeps fixtures out of the
+files that define tests, and out of what a unit of tests lends: a test file below a directory of examples or test data
+(`examples/`, `tests/fixtures/`: `fixture_directory`) counts for no unit unless a CI test run is in that directory and
+reaches the file (`cd examples/app && cabal test`). The policy names the fixtures, and skips an example unit whose
+only tests are fixtures. A role names code; it
 judges none: every source outside vendored directories is the product's, whatever its role, and adds its language to its
 unit. `--auxiliary` dials that back (`project_validator/facts/auxiliary.py`): what it names, by role (`tooling`), by
 language or ecosystem (`python`, `c++`) or by directory (`scripts/`), is recorded as a fact (`AuxiliaryCode`) and

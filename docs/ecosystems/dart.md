@@ -15,7 +15,9 @@ apply, and nor do type checking (Dart is statically typed, with sound null safet
 
 `test()`, `testWidgets()` or `group()` calls in `test/**/*_test.dart` (or `integration_test/`), run by `dart test`,
 `flutter test`, `dart run test` or `very_good test` (also in the `script` of
-reactivecircus/android-emulator-runner).
+reactivecircus/android-emulator-runner, which runs each line in a shell of its own: a `cd` holds to the line's end).
+An example's tests (`example/integration_test/`) count only where CI runs them in the example's directory
+(`cd example && flutter test integration_test/`).
 
 ## `coverage`
 
