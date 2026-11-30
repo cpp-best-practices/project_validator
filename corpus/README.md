@@ -32,7 +32,7 @@ python -m corpus record out/head --shard 2/4  # only shard 2 of 4, as one CI job
 `record` exits 1 when a project crashes the extraction or an ecosystem it stands for is not detected, unless the
 manifest names open issues against the project (then the shortfall is known, reported and not fatal). Checkouts are
 fetched shallowly (one commit, no history) into `$PROJECT_VALIDATOR_CORPUS`, else `~/.cache/project_validator/corpus`
-(`--cache DIR` overrides both); about 5 GB for the whole corpus. They are git checkouts, not archives: an archive
+(`--cache DIR` overrides both); about 9 GB for the whole corpus. They are git checkouts, not archives: an archive
 leaves out what `.gitattributes` export-ignores, often the CI configuration itself. `--jobs N` validates N projects
 at once (default 4). `--manifest FILE` reads another manifest, which is how CI runs the base branch's validator over
 the pull request's project list.
