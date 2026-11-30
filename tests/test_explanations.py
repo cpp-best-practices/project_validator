@@ -29,7 +29,7 @@ class ExplanationTests(unittest.TestCase):
         found = explain(next(c for c in checks if c.name == "static-analysis"), checks)
         self.assertIn("clang-tidy", found.tools["C++"])
         self.assertIn("clang-tidy", found.tools["C"])
-        self.assertEqual(found.priority, 1.5)
+        self.assertEqual(found.priority, 2.0)
         self.assertEqual(found.category, "Analysis")
 
     def test_an_unscored_check_says_so(self) -> None:

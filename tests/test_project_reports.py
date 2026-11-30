@@ -298,6 +298,10 @@ class EvaluationTests(unittest.TestCase):
             # are written in is auxiliary already).
             shutil.copytree(FIXTURES / "bare_python", root / "p" / "examples" / "py")
             (root / "p" / "examples" / "py" / "broken.json").write_text("{\n")
+            # The product's own Python, which the fixture (only tests) lacks: a language of no product lines weighs
+            # the floor, and the examples would outweigh it.
+            (root / "p" / "src" / "app").mkdir(parents=True)
+            (root / "p" / "src" / "app" / "core.py").write_text("x = 1\n" * 200)
             percents = {}
             for label, entry in (
                 ("plain", self.ENTRY),

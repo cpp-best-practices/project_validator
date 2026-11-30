@@ -62,23 +62,21 @@ def project_wide(name: str, status: Status, message: str = "") -> Report:
     return Report(check=_check(name), result=Result(status=status, message=message or f"{name} {status}"))
 
 
-# The gates every project needs first, which weigh the most (`PRIORITY`).
+# The gates that find defects most directly, which weigh the most (`PRIORITY`).
 FIRST = (
     "ci-present",
     "compiler-warnings",
     "warnings-as-errors",
-    "code-formatting",
     "tests-run",
-    "license",
-    "vcs-ignore",
+    "static-analysis",
+    "coverage",
 )
 
 
 def first_gates(status: Status = PASS) -> list[Report]:
     """Every check of the highest priority, each with one core place (or project-wide, for checks of every project)."""
     return [
-        project_wide(name, status) if name in ("ci-present", "license") else report(name, status, place(status))
-        for name in FIRST
+        project_wide(name, status) if name == "ci-present" else report(name, status, place(status)) for name in FIRST
     ]
 
 
@@ -96,32 +94,32 @@ class PercentTests(unittest.TestCase):
         self.assertEqual(scored(first_gates()).percent, 100)
 
     def test_a_missing_gate_costs_its_share_of_the_slots(self) -> None:
-        reports = [report("tests-run", PASS, place(PASS)), report("coverage", FAIL, place(FAIL))]
+        reports = [report("tests-run", PASS, place(PASS)), report("type-checking", FAIL, place(FAIL))]
         self.assertAlmostEqual(scored(reports).percent, 100 * 2 / 3.5)  # by their priorities (see `PRIORITY`)
 
     def test_a_warning_fills_half_a_slot(self) -> None:
-        reports = [report("tests-run", PASS, place(PASS)), report("coverage", WARN, place(WARN))]
+        reports = [report("tests-run", PASS, place(PASS)), report("type-checking", WARN, place(WARN))]
         self.assertAlmostEqual(scored(reports).percent, 100 * (2 + 1.5 / 2) / 3.5)
 
     def test_a_gate_whose_tools_reach_part_of_the_code_fills_that_share(self) -> None:
         partial = Placed(ecosystem="Python", unit=".", result=Result(status=PASS, message="", share=0.5))
-        reports = [report("tests-run", PASS, place(PASS)), report("static-analysis", PASS, partial)]
+        reports = [report("tests-run", PASS, place(PASS)), report("type-checking", PASS, partial)]
         self.assertAlmostEqual(scored(reports).percent, 100 * (2 + 1.5 / 2) / 3.5)
 
     def test_an_error_stays_in_the_slots_and_fills_nothing(self) -> None:
-        reports = [report("tests-run", PASS, place(PASS)), report("coverage", ERROR, place(ERROR))]
+        reports = [report("tests-run", PASS, place(PASS)), report("type-checking", ERROR, place(ERROR))]
         self.assertAlmostEqual(scored(reports).percent, 100 * 2 / 3.5)
 
     def test_a_skip_is_not_a_slot(self) -> None:
-        reports = [report("tests-run", PASS, place(PASS)), report("coverage", SKIP, place(SKIP))]
+        reports = [report("tests-run", PASS, place(PASS)), report("type-checking", SKIP, place(SKIP))]
         self.assertEqual(scored(reports).percent, 100)
 
     def test_slots_are_pooled_so_a_small_part_weighs_its_size(self) -> None:
         """A one-gate data folder weighs one slot, not as much as the code with three."""
         reports = [
             report("tests-run", PASS, place(PASS), place(FAIL, ecosystem="Data")),
-            report("coverage", PASS, place(PASS)),
-            report("static-analysis", PASS, place(PASS)),
+            report("type-checking", PASS, place(PASS)),
+            report("sanitizers", PASS, place(PASS)),
         ]
         self.assertAlmostEqual(scored(reports).percent, 100 * 5 / 7)  # tests-run weighs 2 a slot, the others 1.5
 
@@ -222,29 +220,36 @@ class ExtraCreditTests(unittest.TestCase):
 
 
 class PriorityTests(unittest.TestCase):
-    """A check's priority weighs its slots (upstream #492): the gates every project needs first count most."""
+    """A check's priority weighs its slots (upstream #492): the gates that find defects most directly count most, and
+    the ones that find none (formatting, ignore files, a licence) least."""
 
-    def test_the_gates_every_project_needs_first_weigh_most(self) -> None:
+    def test_the_gates_that_find_defects_weigh_most(self) -> None:
         self.assertEqual({PRIORITY[name] for name in FIRST}, {2.0})
-        self.assertEqual(PRIORITY["coverage"], 1.5)
-        self.assertNotIn("fuzz-testing", PRIORITY)
+        self.assertEqual({PRIORITY[name] for name in ("type-checking", "sanitizers", "fuzz-testing")}, {1.5})
+        self.assertNotIn("mutation-testing", PRIORITY)
+        self.assertEqual(priority_of("mutation-testing"), 1.0)
+
+    def test_the_gates_that_find_no_defects_weigh_least(self) -> None:
+        self.assertEqual({PRIORITY[name] for name in ("code-formatting", "vcs-ignore", "license")}, {0.5})
+        self.assertLess(priority_of("code-formatting"), priority_of("static-analysis"))
 
     def test_a_checks_priority_multiplies_its_slots_weight(self) -> None:
         reports = [
             report("tests-run", PASS, place(PASS)),
-            report("coverage", FAIL, place(FAIL)),
-            report("fuzz-testing", FAIL, place(FAIL)),
+            report("type-checking", FAIL, place(FAIL)),
+            report("mutation-testing", FAIL, place(FAIL)),
+            report("code-formatting", FAIL, place(FAIL)),
         ]
         found = scored(reports)
-        self.assertEqual([cell.weight for cell in found.cells], [2.0, 1.5, 1.0])
-        self.assertAlmostEqual(found.percent, 100 * 2 / 4.5)
+        self.assertEqual([cell.weight for cell in found.cells], [2.0, 1.5, 1.0, 0.5])
+        self.assertAlmostEqual(found.percent, 100 * 2 / 5)
 
     def test_the_priority_weighs_auxiliary_and_project_slots_too(self) -> None:
         reports = [
             report("tests-run", PASS, place(PASS), place(FAIL, ecosystem="Python", auxiliary=("test",))),
             project_wide("license", PASS),
         ]
-        self.assertEqual([cell.weight for cell in scored(reports).cells], [2.0, 1.0, 2.0])
+        self.assertEqual([cell.weight for cell in scored(reports).cells], [2.0, 1.0, 0.5])
 
 
 class NextStepTests(unittest.TestCase):
@@ -256,8 +261,8 @@ class NextStepTests(unittest.TestCase):
         ]
         steps = {step.check: step for step in scored(reports).next_steps}
         self.assertEqual(set(steps), {"coverage", "fuzz-testing"})
-        self.assertAlmostEqual(steps["coverage"].points, 100 * 1.5 / 4.5)
-        self.assertAlmostEqual(steps["fuzz-testing"].points, 100 * 0.5 / 4.5)
+        self.assertAlmostEqual(steps["coverage"].points, 100 * 2 / 5.5)
+        self.assertAlmostEqual(steps["fuzz-testing"].points, 100 * 1.5 / 2 / 5.5)
         self.assertEqual(steps["coverage"].message, "no coverage")
         self.assertEqual(steps["coverage"].hint, "run gcovr in CI")
 
@@ -303,21 +308,21 @@ class NextStepTests(unittest.TestCase):
             report("coverage", FAIL, place(FAIL, unit="lib", details=("run gcovr in CI",))),
         ]
         (step,) = scored(reports).next_steps
-        self.assertEqual(step.describe(), "coverage (C++ in lib): +42.9 points; run gcovr in CI")
+        self.assertEqual(step.describe(), "coverage (C++ in lib): +50 points; run gcovr in CI")
 
     def test_a_project_wide_step_names_no_place(self) -> None:
         (step,) = scored([report("tests-run", PASS, place(PASS)), project_wide("license", FAIL)]).next_steps
-        self.assertTrue(step.describe().startswith("license: +50 points"))
+        self.assertTrue(step.describe().startswith("license: +20 points"))
 
 
 class SummaryTests(unittest.TestCase):
     def test_the_summary_is_the_percent_and_the_gates(self) -> None:
-        reports = [*first_gates(), report("coverage", FAIL, place(FAIL))]
-        self.assertEqual(scored(reports).summary(), "90% · 7 of 8 gates in place")
+        reports = [*first_gates(), report("type-checking", FAIL, place(FAIL))]
+        self.assertEqual(scored(reports).summary(), "88% · 6 of 7 gates in place")
 
     def test_past_100_the_summary_shows_the_extra_credit(self) -> None:
-        reports = [*first_gates(), report("static-analysis", PASS, place(PASS, "clang-tidy", "cppcheck"))]
-        expected = "102% · all 8 gates in place, +2 extra credit"
+        reports = [*first_gates(), report("type-checking", PASS, place(PASS, "mypy", "pyright"))]
+        expected = "102% · all 7 gates in place, +2 extra credit"
         self.assertEqual(scored(reports).summary(), expected)
 
     def test_held_extra_credit_is_mentioned(self) -> None:
@@ -330,14 +335,14 @@ class SummaryTests(unittest.TestCase):
     def test_the_breakdown_is_by_language(self) -> None:
         reports = [
             report("tests-run", PASS, place(PASS), place(FAIL, ecosystem="Python")),
-            project_wide("license", PASS),
+            project_wide("ci-present", PASS),
         ]
         self.assertEqual(scored(reports).breakdown(), {"C++": (2, 2), "Python": (0, 2), "": (2, 2)})
 
     def test_the_units_breakdown_is_by_unit(self) -> None:
         reports = [
             report("tests-run", PASS, place(PASS, unit="lib"), place(FAIL, unit="app"), place(PASS, unit="app")),
-            project_wide("license", PASS),
+            project_wide("ci-present", PASS),
         ]
         found = scored(reports)
         self.assertEqual(found.units(), {"lib": (2, 2), "app": (2, 4), "": (2, 2)})
@@ -351,14 +356,15 @@ class SummaryTests(unittest.TestCase):
         data = scored(first_gates()).as_dict()
         self.assertEqual(data["version"], SCORE_VERSION)
         # 2: by size (#331); 3: findings only take away; 4: strength; 5: no style; 6: ruff and flake8 one family;
-        # 7: comments by rule; 8: no levels, priority weights (#492)
-        self.assertEqual(SCORE_VERSION, "8")
+        # 7: comments by rule; 8: no levels, priority weights (#492); 9: the gates that find defects weigh most, and
+        # a language with no product lines the floor
+        self.assertEqual(SCORE_VERSION, "9")
         self.assertEqual(data["percent"], 100)
         self.assertFalse({"level", "level_name"} & set(data))
-        self.assertEqual((data["filled"], data["slots"], data["extra"], data["held"]), (14, 14, 0, 0))
+        self.assertEqual((data["filled"], data["slots"], data["extra"], data["held"]), (12, 12, 0, 0))
         cells = data["cells"]
         self.assertIsInstance(cells, list)
-        self.assertEqual(len(cells) if isinstance(cells, list) else 0, 7)
+        self.assertEqual(len(cells) if isinstance(cells, list) else 0, 6)
         self.assertNotIn("level", cells[0] if isinstance(cells, list) else {})
         json.dumps(data)
 
@@ -434,18 +440,18 @@ class GateTests(unittest.TestCase):
         self.assertEqual(shortfalls(found, require=("fuzz-testing", "sanitizers")), [])
 
     def test_the_share_of_the_gates_in_place_is_the_completeness(self) -> None:
-        missing = scored(first_gates(), report("static-analysis", FAIL, place(FAIL)))
-        self.assertEqual(shortfalls(missing, min_completeness=90.3), [])
+        missing = scored(first_gates(), report("type-checking", FAIL, place(FAIL)))
+        self.assertEqual(shortfalls(missing, min_completeness=88.8), [])
         self.assertEqual(
-            shortfalls(missing, min_completeness=91, require=("static-analysis",)),
+            shortfalls(missing, min_completeness=89, require=("type-checking",)),
             [
-                "static-analysis: 1 of 1 slots not in place",
-                "90.32% of the gates in place is below --min-completeness 91",
+                "type-checking: 1 of 1 slots not in place",
+                "88.89% of the gates in place is below --min-completeness 89",
             ],
         )
 
     def test_extra_credit_is_no_completeness(self) -> None:
-        extra = scored(first_gates(), report("static-analysis", PASS, place(PASS, "clang-tidy", "cppcheck")))
+        extra = scored(first_gates(), report("type-checking", PASS, place(PASS, "mypy", "pyright")))
         self.assertGreater(extra.percent, 100)
         self.assertEqual(shortfalls(extra, min_completeness=100), [])
 
@@ -509,7 +515,8 @@ SIZES = {("Rust", "."): 0.95, ("Shell", "."): 0.05}
 
 class SizeTests(unittest.TestCase):
     """Each language's slots weigh its share of its unit's product lines, at least 10% (upstream #331): a few helper
-    scripts don't count as much as the main language. Auxiliary and project slots are unchanged."""
+    scripts don't count as much as the main language. Project slots are unchanged, and auxiliary ones weigh half, but
+    never more than the language's core slots."""
 
     def test_a_small_languages_gap_costs_less_than_the_main_ones(self) -> None:
         rust_gap = [report("static-analysis", FAIL, place(FAIL, ecosystem="Rust"), place(PASS, ecosystem="Shell"))]
@@ -525,8 +532,8 @@ class SizeTests(unittest.TestCase):
         self.assertEqual(cells[0].weight, FLOOR * PRIORITY["tests-run"])
 
     def test_project_and_auxiliary_slots_and_a_single_language_score_as_before(self) -> None:
-        reports = [project_wide("license", PASS), report("tests-run", FAIL, place(FAIL, auxiliary=("tooling",)))]
-        weights = [cell.weight for cell in score(reports, sizes={("C++", "."): 0.2}).cells]
+        reports = [project_wide("ci-present", PASS), report("tests-run", FAIL, place(FAIL, auxiliary=("tooling",)))]
+        weights = [cell.weight for cell in score(reports, sizes={("C++", "."): 0.6}).cells]
         self.assertEqual(weights, [2.0, 1.0])
         alone = [report("tests-run", PASS, place(PASS)), report("coverage", FAIL, place(FAIL))]
         self.assertEqual(scored(alone).percent, score(alone, sizes={("C++", "."): 1.0}).percent)
@@ -547,6 +554,36 @@ class SizeTests(unittest.TestCase):
         # 18 lines of Rust, 1 of Shell and Cargo.toml's 2 of TOML (the Data format): a format's lines count too.
         found = {key: round(share, 3) for key, share in shares.items()}
         self.assertEqual(found, {("Rust", "."): 0.857, ("Shell", "."): 0.048, ("Data", "."): 0.095})
+
+    def test_a_language_with_no_product_lines_has_no_share(self) -> None:
+        """Test data in a format the product doesn't use (pandas' XML fixtures) weighs the floor, not a full slot."""
+        files = {"Cargo.toml": "[package]\nname = 'app'\n", "src/main.rs": "fn main() {}\n" * 18}
+        files["tests/check.sh"] = "echo test\n" * 100
+        with temp_project(files) as root:
+            shares = sizes(make_context(root).facts)
+        self.assertEqual(shares[("Shell", ".")], 0.0)
+        cells = score([report("tests-run", FAIL, place(FAIL, ecosystem="Shell"))], sizes=shares).cells
+        self.assertEqual(cells[0].weight, FLOOR * PRIORITY["tests-run"])
+
+    def test_a_format_its_probe_finds_only_in_tests_has_no_share(self) -> None:
+        """pandas' XSLT test fixtures: the XML schemas ecosystem finds them by its own probe, not by a language's
+        suffix, so their lines count for no language of its own."""
+        files = {"Cargo.toml": "[package]\nname = 'app'\n", "src/main.rs": "fn main() {}\n" * 18}
+        files["tests/data/flatten.xsl"] = '<xsl:stylesheet version="1.0"/>\n'
+        with temp_project(files) as root:
+            shares = sizes(make_context(root).facts)
+        self.assertEqual(shares[("XML schemas", ".")], 0.0)
+        files["src/style.xsl"] = files.pop("tests/data/flatten.xsl")
+        with temp_project(files) as root:
+            self.assertNotIn(("XML schemas", "."), sizes(make_context(root).facts))  # the product's: in full, as before
+
+    def test_an_auxiliary_slot_never_weighs_more_than_the_product_s_would(self) -> None:
+        """Naming test data auxiliary must not make its gaps cost more than leaving it as the product."""
+        aux = place(FAIL, ecosystem="Shell", auxiliary=("test",))
+        reports = [report("tests-run", FAIL, place(FAIL, ecosystem="Rust"), place(FAIL, ecosystem="Shell"), aux)]
+        weights = [cell.weight for cell in score(reports, sizes={("Rust", "."): 1.0, ("Shell", "."): 0.0}).cells]
+        self.assertEqual(weights, [2.0, FLOOR * 2, FLOOR * 2])
+        self.assertEqual(score(reports, sizes={("Rust", "."): 0.4, ("Shell", "."): 0.6}).cells[2].weight, 1.0)
 
     def test_a_unit_whose_files_hold_no_lines_has_no_sizes(self) -> None:
         with temp_project({"src/main.rs": "", "Cargo.toml": ""}) as root:

@@ -25,6 +25,7 @@ from project_validator.score import (
     PRIORITY,
     SCORE_VERSION,
     SMALLEST_STEP,
+    priority_of,
     weight_of,
 )
 from project_validator.strength import BELOW, COVERED, DENSITY, JUSTIFIED_DENSITY, MOST_DENSITY, WEIGHTS
@@ -122,15 +123,22 @@ class DiagnosticsTableTests(unittest.TestCase):
 class ScoreTableTests(unittest.TestCase):
     def test_the_priorities_name_known_checks_once_each(self) -> None:
         checks = {check.name for check in discover().checks}
-        listed = [check for entry in policy_tables.load("score")["priority"] for check in entry["checks"]]
+        groups = policy_tables.load("score")["priority"]["groups"].values()
+        listed = [check for group in groups for check in group["checks"]]
         self.assertEqual(sorted(set(listed) - checks), [])
         self.assertEqual(len(listed), len(set(listed)))
         self.assertEqual(sorted(set(listed) - set(PRIORITY)), [])
         unscored = sorted((COSMETIC | FINDINGS | EXTRA_CREDIT) - checks)
         self.assertEqual(unscored, [])
 
-    def test_a_priority_only_ever_adds_weight(self) -> None:
-        self.assertEqual([check for check, weight in PRIORITY.items() if weight <= 1], [])
+    def test_a_group_weighs_its_checks_and_every_other_check_the_default(self) -> None:
+        """To rescale a group of gates, change its one weight; to move a gate, move its name (upstream #492)."""
+        table = policy_tables.load("score")["priority"]
+        self.assertEqual(table["default"], 1.0)
+        self.assertEqual(priority_of("no-such-check"), table["default"])
+        for group in table["groups"].values():
+            self.assertEqual({PRIORITY[check] for check in group["checks"]}, {group["weight"]})
+        self.assertEqual([check for check, weight in PRIORITY.items() if weight == table["default"]], [])
 
     def test_the_families_group_known_tools(self) -> None:
         """A tool is named as the validator names it (`ruff check`, not `ruff`), or it is never grouped; a family is
@@ -143,7 +151,7 @@ class ScoreTableTests(unittest.TestCase):
         self.assertEqual((weight_of("core"), weight_of("auxiliary"), weight_of("project")), (1.0, 0.5, 1.0))
 
     def test_the_docs_list_each_priority_s_checks(self) -> None:
-        documented = re.findall(r"^\| ([\d.]+) \| (.*) \|$", _DOCS.read_text(encoding="utf-8"), re.MULTILINE)
+        documented = re.findall(r"^\| [a-z ]+ \| ([\d.]+) \| (.*) \|$", _DOCS.read_text(encoding="utf-8"), re.M)
         found = {float(weight): set(re.findall(r"`([a-z-]+)`", checks)) for weight, checks in documented}
         found = {weight: checks for weight, checks in found.items() if checks}  # every other check weighs 1
         expected: dict[float, set[str]] = {}

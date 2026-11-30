@@ -39,10 +39,10 @@ class CompareTests(unittest.TestCase):
         compared = compare(before, after)
         [lost] = compared.regressions
         self.assertEqual((lost.check, lost.before, lost.after), ("static-analysis", PASS, FAIL))
-        self.assertAlmostEqual(lost.points, -100 * 1.5 / 3.5)  # its 1.5 slots of the 3.5 (see `PRIORITY`)
+        self.assertAlmostEqual(lost.points, -100 * 2 / 2.5)  # its 2 slots of the 2.5 (see `PRIORITY`)
         self.assertEqual(lost.tools_lost, ("clang-tidy",))
-        self.assertEqual(compared.percent_delta, -42.8571)
-        self.assertEqual(lost.describe(), "static-analysis (C++): pass → fail, -43 points; no longer runs clang-tidy")
+        self.assertEqual(compared.percent_delta, -80.0)
+        self.assertEqual(lost.describe(), "static-analysis (C++): pass → fail, -80 points; no longer runs clang-tidy")
 
     def test_a_tool_the_slot_stops_running_is_a_regression_even_when_another_fills_it(self) -> None:
         before = _before(report("sanitizers", PASS, place(PASS, "ASan", "UBSan")))
@@ -114,11 +114,11 @@ class OutputTests(unittest.TestCase):
         self.assertEqual(
             lines,
             [
-                "Since before.json: 42% → 57% (+14 points)",
+                "Since before.json: 80% → 20% (-60 points)",
                 "Regressions:",
-                "  - static-analysis (C++): pass → fail, -43 points; no longer runs clang-tidy",
+                "  - static-analysis (C++): pass → fail, -80 points; no longer runs clang-tidy",
                 "Gains:",
-                "  - license: fail → pass, +57 points",
+                "  - license: fail → pass, +20 points",
             ],
         )
 
@@ -126,13 +126,13 @@ class OutputTests(unittest.TestCase):
         lines = compare(self.BEFORE, self.AFTER).lines("before.json", markdown=True)
         self.assertEqual(
             lines[0],
-            "**Since `before.json`:** 42% → 57% (+14 points)",
+            "**Since `before.json`:** 80% → 20% (-60 points)",
         )
-        self.assertIn("- static-analysis (C++): pass → fail, -43 points; no longer runs clang-tidy", lines)
+        self.assertIn("- static-analysis (C++): pass → fail, -80 points; no longer runs clang-tidy", lines)
 
     def test_the_json(self) -> None:
         data = json.loads(json.dumps(compare(self.BEFORE, self.AFTER).as_dict()))
-        self.assertEqual((data["before"], data["percent_delta"]), ({"percent": 42.86}, 14.2829))
+        self.assertEqual((data["before"], data["percent_delta"]), ({"percent": 80.0}, -60.0))
         self.assertNotIn("level_delta", data)
         [lost] = data["regressions"]
         self.assertEqual(
@@ -141,7 +141,7 @@ class OutputTests(unittest.TestCase):
                 "check": "static-analysis",
                 "before": "PASS",
                 "after": "FAIL",
-                "points": -42.8571,
+                "points": -80.0,
                 "tools_lost": ["clang-tidy"],
             },
         )

@@ -4,18 +4,30 @@
 # Changing anything here changes the score: bump SCORE_VERSION in project_validator/score.py, say why in the
 # changelog, and update docs/score.md (a test checks its table of priorities).
 
-# A check's slots weigh this much, so the gates every project needs first count most, and its next steps come first:
-# CI, warnings, formatting, tests, a licence; then the analysis that finds bugs (upstream #492). Every other check: 1.
+# A check's slots weigh its group's weight: the gates that find or keep out defects most directly count most, and their
+# next steps come first; the ones that find none (formatting, ignore files, a licence) count least (upstream #492).
 # A weight, not a milestone: no one slot is a cliff, so a gap the validator gets wrong costs its points and no more.
-[[priority]]
-weight = 2.0
-checks = [
-    "ci-present", "compiler-warnings", "warnings-as-errors", "code-formatting", "tests-run", "license", "vcs-ignore",
-]
+#
+# To rescale a group, change its one weight; to move a check, move its name. Only the weights' ratios change the
+# percent; every weight changes the points a next step is worth.
+[priority]
+# What a check in no group weighs.
+default = 1.0
 
-[[priority]]
+# Finding defects: the tests, the analysers and the warnings that report them, and CI, where all of them run.
+[priority.groups.finds-defects]
+weight = 2.0
+checks = ["ci-present", "tests-run", "static-analysis", "compiler-warnings", "warnings-as-errors", "coverage"]
+
+# Finding the defects the first group misses, and the known ones in dependencies.
+[priority.groups.hardens]
 weight = 1.5
-checks = ["static-analysis", "type-checking", "coverage", "dependency-management", "dependency-audit"]
+checks = ["type-checking", "sanitizers", "fuzz-testing", "dependency-audit", "security-scanning"]
+
+# Worth having, but they find no defects in the code.
+[priority.groups.no-defects]
+weight = 0.5
+checks = ["code-formatting", "vcs-ignore", "license"]
 
 # What a slot weighs by its tier: a language's core code, its auxiliary code (tests, examples, scripts: what
 # --auxiliary names), and the whole project's own gates (a licence, CI). Every slot of a tier weighs the same; a
