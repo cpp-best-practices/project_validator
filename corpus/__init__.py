@@ -21,6 +21,7 @@ import re
 import shutil
 import subprocess
 import tomllib
+import zlib
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
@@ -87,6 +88,12 @@ def by_name(names: Iterable[str], listed: Iterable[CorpusProject]) -> list[Corpu
     if missing:
         raise KeyError(f"not in the corpus: {', '.join(sorted(missing))}")
     return selected
+
+
+def shard(listed: Iterable[CorpusProject], part: int, parts: int) -> list[CorpusProject]:
+    """The listed projects in shard `part` of `parts` (counted from 1): a project's shard follows from its name alone,
+    so adding or removing a project moves no other."""
+    return [project for project in listed if zlib.crc32(project.name.lower().encode()) % parts == part - 1]
 
 
 def cache_directory() -> Path:

@@ -11,8 +11,9 @@ import re
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from unittest import mock
 
-from corpus import CorpusProject, projects, shortfalls, unexplained
+from corpus import CorpusProject, projects, shard, shortfalls, unexplained
 from corpus.__main__ import main
 from project_validator.ecosystems import BUILT_IN
 from tests.support import temp_project
@@ -55,6 +56,38 @@ class CorpusManifestTests(unittest.TestCase):
 
     def test_the_manifest_is_what_the_runner_reads(self) -> None:
         self.assertEqual(projects(MANIFEST), self.projects)
+
+
+class ShardTests(unittest.TestCase):
+    """CI records the corpus in shards (`--shard K/N`), one job each, so that a doubled corpus fits a job's time and
+    disk: each project is in exactly one shard, by its name alone, so adding a project moves no other."""
+
+    def setUp(self) -> None:
+        self.projects = projects()
+
+    def test_the_shards_divide_the_corpus_evenly(self) -> None:
+        parts = [shard(self.projects, part, 4) for part in range(1, 5)]
+        self.assertEqual(sorted(p.name for part in parts for p in part), sorted(p.name for p in self.projects))
+        for part in parts:
+            self.assertGreater(len(part), len(self.projects) * 0.15)
+
+    def test_a_project_s_shard_is_its_own(self) -> None:
+        first = shard(self.projects, 2, 4)
+        self.assertEqual(shard(self.projects[::2], 2, 4), [p for p in first if p in self.projects[::2]])
+
+    def test_one_shard_is_the_whole_corpus(self) -> None:
+        self.assertEqual(shard(self.projects, 1, 1), self.projects)
+
+    def test_the_option_selects_a_shard_and_refuses_a_wrong_one(self) -> None:
+        fetched: list[str] = []
+        fetching = mock.patch("corpus.__main__.fetch", side_effect=lambda project, _: fetched.append(project.name))
+        with fetching, redirect_stdout(io.StringIO()):
+            self.assertEqual(main(["fetch", "--shard", "3/4", "--cache", "unused"]), 0)
+        self.assertEqual(sorted(fetched), sorted(p.name for p in shard(self.projects, 3, 4)))  # fetched in threads
+        for wrong in ("0/4", "5/4", "1", "a/b", "1/0"):
+            with self.subTest(wrong=wrong), redirect_stderr(io.StringIO()) as said, self.assertRaises(SystemExit):
+                main(["fetch", "--shard", wrong])
+            self.assertIn("--shard", said.getvalue())
 
 
 class RecordingTests(unittest.TestCase):

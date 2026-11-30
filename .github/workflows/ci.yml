@@ -262,9 +262,17 @@ jobs:
           version: 3.99.8@sha256:674b2f187620a19df77f44cf9a7d77efcc581a5662accef2f2739cbb46ba4a3a
           extra_args: --results=verified,unknown
 
+  # The corpus in shards, one job each (`--shard K/N`: a project's shard follows from its name alone), so that each
+  # job's checkouts and both recordings fit its time and disk.
   corpus:
-    name: corpus
+    name: corpus (${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    env:
+      SHARD: ${{ matrix.shard }}/4
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -281,7 +289,7 @@ jobs:
       # this version says about each is recorded. A crash, or a project not detected as the ecosystem it stands for,
       # fails the job; what changed against the base branch is for the review (the next step).
       - name: Record what this version says about the corpus projects
-        run: python -m corpus record "${RUNNER_TEMP}/head" --cache "${RUNNER_TEMP}/corpus" --jobs 4
+        run: python -m corpus record "${RUNNER_TEMP}/head" --cache "${RUNNER_TEMP}/corpus" --jobs 4 --shard "$SHARD"
 
       # The base branch's validator, over the pull request's project list and the same checkouts, then the diff into
       # the job summary. A base without the corpus (the pull request that adds it) has nothing to compare with.
@@ -292,9 +300,9 @@ jobs:
           git worktree add --detach "${RUNNER_TEMP}/base-tree" FETCH_HEAD
           if [ -f "${RUNNER_TEMP}/base-tree/corpus/__main__.py" ]; then
             (cd "${RUNNER_TEMP}/base-tree" && python -m corpus --manifest "${GITHUB_WORKSPACE}/corpus/projects.toml" \
-              record "${RUNNER_TEMP}/base" --cache "${RUNNER_TEMP}/corpus" --jobs 4) || true
+              record "${RUNNER_TEMP}/base" --cache "${RUNNER_TEMP}/corpus" --jobs 4 --shard "$SHARD") || true
             {
-              echo "## Corpus: what changed against ${GITHUB_BASE_REF}"
+              echo "## Corpus, shard ${SHARD}: what changed against ${GITHUB_BASE_REF}"
               echo
               echo '```'
               python -m corpus diff "${RUNNER_TEMP}/base" "${RUNNER_TEMP}/head" | head -c 900000
@@ -308,7 +316,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: corpus-recording
+          name: corpus-recording-${{ matrix.shard }}
           path: ${{ runner.temp }}/head
 
   self-validation:
