@@ -33,7 +33,7 @@ NATIVE_BUILD_FLAGS = requirement_reader(
     ),
 )
 # The readers of the build files whose options the compiler flags are found among.
-BUILD_FILES = ("CMake", "Meson", NATIVE_BUILD_FLAGS.name)
+BUILD_FILES = ("CMake", "Meson", "Autotools", NATIVE_BUILD_FLAGS.name)
 PRESET_FILES = ("CMakePresets.json", "CMakeUserPresets.json")
 
 

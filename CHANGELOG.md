@@ -114,6 +114,9 @@ The first release.
   CMake evaluation no longer exhausts memory on curl: a value a loop sets again on each pass is one item, and one
   command's conditions are followed up to a bound, past which they are kept as not known and the file noted as read in
   part ([#469](https://github.com/cpp-best-practices/project_validator/issues/469)).
+  Autotools is a C and C++ build system: the warning flags and `-Werror` configure.ac and Makefile.am set count, per
+  compiler where they say so, and `make check` runs the tests a Makefile.am names; make where only a Makefile.am is
+  reads its rules instead of being unknown ([#470](https://github.com/cpp-best-practices/project_validator/issues/470)).
 - **The JSON formats,** each at version 1: `results`, `map`, `facts`, `answers`, `checks` and `support-matrix`.
 - **Smaller fixes**: detekt run as `detekt-cli` counts as detekt running, and what its `--input` gives it is what it
   reaches; an assignment alone, `X=$(detekt-cli …)`, has detekt's exit status rather than the next line's

@@ -5130,6 +5130,22 @@
     },
     {
       "can": {
+        "test": {
+          "runs": "make check"
+        }
+      },
+      "languages": [
+        "C",
+        "C++"
+      ],
+      "name": "make check",
+      "reads": [
+        "Autotools"
+      ],
+      "required": []
+    },
+    {
+      "can": {
         "links": {
           "checked": "markdown-link-check docs/*.md (or gaurav-nelson/github-action-markdown-link-check)"
         }

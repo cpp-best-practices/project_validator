@@ -2,11 +2,11 @@
 
 Learn more: [C](https://en.wikipedia.org/wiki/C_(programming_language)).
 
-Recognised by `.c` sources, and by CMake (`CMakeLists.txt`), Meson (`meson.build`) or Bazel. A project is judged by
-the rules of the build system it uses; one using none is judged as a CMake project. The CMake code itself is judged as
-[CMake](cmake.md), a format: it is formatted and linted.
-A CMake project's conditions are followed as far as a bound per command: past it, a value or `if()` holds in builds
-noted as not known (`the builds at CMakeLists.txt:2197 (too complex to follow)`), and the file as read in part.
+Recognised by `.c` sources, and by CMake (`CMakeLists.txt`), Meson (`meson.build`), Bazel or Autotools. A project is
+judged by the rules of the build system it uses; one using none is judged as a CMake project. The CMake code itself is
+judged as [CMake](cmake.md), a format: it is formatted and linted. A CMake project's conditions are followed as far as a
+bound per command: past it, a value or `if()` holds in builds noted as not known (`the builds at CMakeLists.txt:2197
+(too complex to follow)`), and the file as read in part.
 
 Code another ecosystem's build compiles (upstream #186) belongs to that build: an R package's `src/`, a gem's
 `ext/` (mkmf), a SwiftPM C target, OCaml stubs, cgo, in a unit with none of CMake, Meson or Bazel. The checks of a C
@@ -31,12 +31,22 @@ sources are C; a project of headers alone is C unless its build says C++ (`proje
 enables C and C++ unless told otherwise, which says nothing about the code: once there are C sources, a CMake file
 does not make the project a C++ one too.
 
+With Autotools (`configure.ac`, `Makefile.am`), read without running autoconf, automake or configure: the flags
+configure.ac leaves in `CFLAGS`, `CXXFLAGS` and `CPPFLAGS` (assignments, `AX_CHECK_COMPILE_FLAG`,
+`AX_APPEND_COMPILE_FLAGS`, `AX_APPEND_FLAG`, `gl_WARN_ADD`, each where the compiler accepts the flag; a probe that
+restores `CFLAGS` leaves nothing), and those a Makefile.am sets for every target (`AM_CFLAGS`, `AM_CXXFLAGS`,
+`AM_CPPFLAGS`) or for one it builds (`jq_CFLAGS`), with the variables configure.ac substitutes into them
+(`$(WARN_CFLAGS)`). A flag inside `if test "x$GCC" = xyes` or an Automake conditional whose `AM_CONDITIONAL` tests
+that is set for the GCC-like compilers; one behind another test is set behind it, as an option.
+
 ## `tests-run`
 
 With CMake: `enable_testing()` or `include(CTest)` is called, tests are registered (`add_test`, `*_discover_tests`,
 ...) and CI runs `ctest` (or `cmake --build … --target test`, or `cmake --workflow`); with `--build`, the project is
 really configured and built, and `ctest` must list at least one test (a build that cannot run is unknown). With Meson:
 `test()` is called in a `meson.build` and CI runs `meson test` (or ninja's `test` target).
+With Autotools: a `Makefile.am` names tests (`TESTS`, `check_PROGRAMS`) and CI runs `make check` (or `distcheck`,
+`recheck`) where a Makefile.am is, or in a build tree outside the checkout (`cd build && ../configure && make check`).
 
 ## `fuzz-testing`
 
