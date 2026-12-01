@@ -96,7 +96,11 @@ The first release.
   platform-matrix; one that nothing settles either way is unknown
   ([#488](https://github.com/cpp-best-practices/project_validator/issues/488)). sourcehut builds (`.build.yml`,
   `.builds/*.yml`) are read as CI: each manifest a job on its image, with its packages and tasks
-  ([#472](https://github.com/cpp-best-practices/project_validator/issues/472)).
+  ([#472](https://github.com/cpp-best-practices/project_validator/issues/472)). A job that only uses actions that run
+  none of the project's code (`dessant/lock-threads`) is no platform; action-pinning counts the actions local composite
+  actions use; a .NET `appsettings*.json` may hold comments; a `#!/usr/bin/with-contenv bash` script is shell; and
+  Perl's compiler-warnings names the pragma each module lacks
+  ([#489](https://github.com/cpp-best-practices/project_validator/issues/489)).
 - **More tools, task runners and CI services**
   ([#486](https://github.com/cpp-best-practices/project_validator/issues/486)): standard, Vite+ (`vp check`,
   `vp lint`, `vp fmt`, `vp test`), Mago, Eldev and relint, `actions/dependency-review-action`, nox sessions, mise
