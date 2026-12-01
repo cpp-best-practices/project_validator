@@ -61,17 +61,6 @@ def judge_warnings(answer: PracticeAnswer, *, allow_unknown: bool) -> Result:
     return Result.warned(f"missing {words.kind}: {missing}", found, f"enable {missing}", *_why(answer))
 
 
-def _settings_hint(answer: PracticeAnswer) -> str:
-    """How to meet a settings practice: the profile's words, else the settings to enable (or, for a practice that
-    forbids them, to remove)."""
-    words = answer.practice.words
-    if words.hint:
-        return words.hint
-    if answer.practice.forbids:
-        return f"remove {words.separator.join(answer.found())}"
-    return f"enable {words.separator.join(_required(answer))}"
-
-
 def judge_settings(answer: PracticeAnswer, *, allow_unknown: bool) -> Result:
     """Every setting on passes (any one, for a practice met by any; or, for a practice that forbids settings, none
     found); some on warns; none fails. A language the practice skips (one whose project builds no binary) is skipped.
@@ -85,7 +74,7 @@ def judge_settings(answer: PracticeAnswer, *, allow_unknown: bool) -> Result:
     if answer.answer is Answer.YES or nothing_forbidden:
         found = _described(answer.compiled, _found, joined)
         return Result.passed(words.passed.format(found=found) if words.passed else f"{words.kind} are enabled: {found}")
-    hint = _settings_hint(answer)
+    hint = words.hint
     if answer.answer is Answer.UNKNOWN and not allow_unknown:
         asked = f"whether {words.kind} are kept" if practice.forbids else f"whether the {words.kind} are enabled"
         return unknown(asked, answer.unknowns, hint)

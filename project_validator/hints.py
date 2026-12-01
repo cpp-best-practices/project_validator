@@ -11,7 +11,7 @@ names an invented file, or a build system or tool the project does not have.
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from fnmatch import fnmatchcase
 from pathlib import PurePosixPath
@@ -120,9 +120,4 @@ def fitted(result: Result, context: Context) -> Result:
     return _refitted(result, fit)
 
 
-def placeholders() -> Iterable[str]:
-    """The placeholders a hint may name a file the project chooses by."""
-    return tuple(_TABLE["placeholders"])
-
-
-__all__ = ["ADVICE", "fitted", "hint", "placeholders", "says_what_to_do"]
+__all__ = ["ADVICE", "fitted", "hint", "says_what_to_do"]
