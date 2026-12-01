@@ -313,6 +313,13 @@
                 "needs_definition": false,
                 "required": false
               },
+              "dependency review": {
+                "can": {
+                  "runs": "actions/dependency-review-action"
+                },
+                "needs_definition": false,
+                "required": false
+              },
               "sbt-dependency-check": {
                 "can": {
                   "runs": "sbt dependencyCheck (OWASP dependency-check)"

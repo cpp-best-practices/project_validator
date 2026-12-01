@@ -264,5 +264,25 @@ class AzurePipelinesTests(unittest.TestCase):
                 self.assertEqual([fact.provider for fact in facts.of(CiConfiguration)], ["Azure Pipelines"])
                 self.assertEqual([job.os for job in facts.of(CiJob)], ["windows"])
 
+    def test_a_pipeline_elsewhere_is_found_when_it_is_clearly_one(self) -> None:
+        """aspnet-core-logging's `Build/ci-pipeline.yml` (upstream #486): Azure DevOps runs a pipeline at any path its
+        settings name. A file there is one only with a trigger, a pool or resources, and a list of stages, jobs or
+        steps: a template (parameters and jobs), a GitLab file (`pr:` a job, stages a list of names) and other YAML
+        are not."""
+        job = "jobs:\n- job: Linux\n  pool: {vmImage: ubuntu-latest}\n  steps:\n  - script: dotnet test\n"
+        files = {
+            "Build/ci-pipeline.yml": f"trigger:\n  branches: {{include: ['*']}}\n{job}",
+            "Build/ci-pipeline.job-template.yml": f"parameters:\n- name: os\n{job}",
+            "ci/steps.yml": "pool:\n  vmImage: windows-latest\nsteps:\n- script: build.cmd\n",
+            "gitlab/jobs.yml": "stages: [test]\npr:\n  script: [make test]\n",
+            "docs/data.yml": "trigger: manual\nsteps: [one, two]\n",
+            "App.csproj": '<Project Sdk="Microsoft.NET.Sdk" />',
+        }
+        jobs = ci_jobs(files)
+        self.assertEqual(sorted(job.job for job in jobs), ["Build/ci-pipeline.yml:Linux", "ci/steps.yml:job"])
+        # Beside a pipeline where Azure DevOps looks, one elsewhere is more often shared (Arcade's eng/common).
+        jobs = ci_jobs({**files, "azure-pipelines.yml": files["ci/steps.yml"]})
+        self.assertEqual([job.job for job in jobs], ["azure-pipelines.yml:job"])
+
     def test_a_document_that_is_not_a_mapping_has_no_jobs(self) -> None:
         self.assertEqual(_facts(["a"]).of(CiJob), ())

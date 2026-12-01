@@ -174,6 +174,13 @@
                 "needs_definition": false,
                 "required": false
               },
+              "dependency review": {
+                "can": {
+                  "runs": "actions/dependency-review-action"
+                },
+                "needs_definition": false,
+                "required": false
+              },
               "sbt-dependency-check": {
                 "can": {
                   "runs": "sbt dependencyCheck (OWASP dependency-check)"
@@ -741,7 +748,7 @@
     },
     "dependency-audit": {
       "details": [
-        "consider running in CI: sbt dependencyCheck (OWASP dependency-check), GitLab Dependency Scanning (Security/Dependency-Scanning.gitlab-ci.yml) or snyk test"
+        "consider running in CI: sbt dependencyCheck (OWASP dependency-check), GitLab Dependency Scanning (Security/Dependency-Scanning.gitlab-ci.yml), snyk test or actions/dependency-review-action"
       ],
       "message": "no dependency vulnerability audit found in CI configuration",
       "status": "WARN"

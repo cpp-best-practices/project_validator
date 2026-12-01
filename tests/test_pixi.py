@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import unittest
 
-from project_validator.facts import Command, Facts, Unknown
-from tests.support import github_job, make_context, temp_project
+from project_validator.facts import Command
+from tests.support import github_job, make_context, run_through, temp_project
 
 # typst-fletcher's pixi.toml, with the other forms a task takes: a table with dependencies and a directory, a list,
 # arguments with defaults, a feature's and a platform's tasks.
@@ -34,14 +34,7 @@ bench = "hyperfine 'tt run'"
 def _run(line: str, files: dict[str, str] | None = None) -> tuple[list[tuple[str, ...]], list[str]]:
     """What `line` runs through pixi (each command's words, and the directory of each that moves), and the subjects
     of what is unknown."""
-    with temp_project({"pixi.toml": PIXI, **(files or {}), **github_job("ubuntu-latest", line)}) as root:
-        facts: Facts = make_context(root).facts
-    commands = [
-        (*command.argv, *((f"@{command.directory}",) if command.directory not in (None, ".") else ()))
-        for command in facts.of(Command)
-        if command.via
-    ]
-    return commands, [unknown.subject for unknown in facts.of(Unknown)]
+    return run_through({"pixi.toml": PIXI, **(files or {})}, line)
 
 
 class PixiTests(unittest.TestCase):

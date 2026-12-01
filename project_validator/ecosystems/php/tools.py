@@ -10,7 +10,7 @@ from project_validator.core import Context
 from project_validator.ecosystems.php import COMPOSER_JSON, PHP_ONLY, PHPUNIT_CONFIG_FILES, runs_analyzer
 from project_validator.evidence import json_value
 from project_validator.facts import Command, Fact, Facts, Origin, Setting, Unknown, resolved
-from project_validator.facts.analysis import analyzer
+from project_validator.facts.analysis import analysed, analyzer
 from project_validator.facts.arguments import has_option, option_values, positional, program, starts_with
 from project_validator.facts.audit import audited, auditor
 from project_validator.facts.coverage import Granularity, coverage_tool, reported
@@ -28,7 +28,7 @@ from project_validator.facts.settings import (
 )
 from project_validator.facts.suppressions import Marker
 from project_validator.facts.testing import TestFiles, test_runner, tested, tests_of
-from project_validator.facts.tools import Run, defined_by, either, starts, when
+from project_validator.facts.tools import Run, combined, defined_by, either, starts, when
 from project_validator.tools.audits import multi_ecosystem_audits
 from project_validator.tools.limits import function_length_limiters
 from project_validator.tools.scanners import multi_language_scanners
@@ -106,6 +106,9 @@ PHPCS_FILES = file_reader("PHP_CodeSniffer", PHPCS_CONFIG_FILES)
 PINT_FILES = file_reader("Pint", ("pint.json",))
 
 
+MAGO_FILES = file_reader("Mago", ("mago.toml",))
+
+
 # Each of them has a default style: PHP-CS-Fixer and PHP_CodeSniffer a PSR one, Pint Laravel's.
 PHP_CS_FIXER = format_tool(
     name="PHP-CS-Fixer",
@@ -131,6 +134,26 @@ PINT = format_tool(
     can={Enforcement.CHECK: "pint --test", Enforcement.APPLY: "pint"},
     formats=flagged(("pint",), checks=("--test",)),
     style=defined_by(files=("Pint",)),
+)
+
+
+# Mago formats (`mago format`, checking with `--check` or `--dry-run`), lints (`mago lint`) and analyses
+# (`mago analyze`): koel's composer scripts (upstream #486).
+MAGO = combined(
+    format_tool(
+        name="Mago",
+        languages=PHP_ONLY,
+        can={Enforcement.CHECK: "mago format --check", Enforcement.APPLY: "mago format"},
+        formats=flagged(("mago", "format"), ("mago", "fmt"), checks=("--check", "--dry-run")),
+        style=defined_by(files=("Mago",)),
+    ),
+    analyzer(
+        name="Mago",
+        languages=PHP_ONLY,
+        how="mago lint",
+        analyses=when(starts(("mago", "lint"), ("mago", "analyze"), ("mago", "analyse")), analysed),
+        rules=defined_by(files=("Mago",)),
+    ),
 )
 
 

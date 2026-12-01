@@ -335,6 +335,13 @@
                 "needs_definition": false,
                 "required": false
               },
+              "dependency review": {
+                "can": {
+                  "runs": "actions/dependency-review-action"
+                },
+                "needs_definition": false,
+                "required": false
+              },
               "osv-scanner": {
                 "can": {
                   "runs": "osv-scanner"

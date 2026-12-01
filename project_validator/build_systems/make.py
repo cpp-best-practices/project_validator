@@ -540,11 +540,13 @@ def _only(expansion: Script | Unknown, when: Condition) -> Expansion:
 
 def _recipe(expanded: str, origin: Origin) -> Script | Unknown:
     """A recipe line, expanded: the shell script it runs, or, when its program is still a variable, that what it runs
-    is unknown."""
+    is unknown. A variable in its directory alone (`$(HOME)/go/bin/stuffbin`, upstream #486) still names the program,
+    as in a shell script."""
     unprefixed = expanded.lstrip("@-+ ")
     text = unprefixed.replace(_ESCAPED_DOLLAR, "$")
     ignored = _IGNORED if "-" in expanded[: len(expanded) - len(unprefixed)] else ""
-    if (program := _REFERENCE.parse(text).leading) is not None:
+    name = (text.split(maxsplit=1) or [""])[0].rsplit("/", 1)[-1]
+    if (program := _REFERENCE.parse(name).leading) is not None:
         return Unknown(
             origin=origin,
             subject=f"the recipe {text!r}",

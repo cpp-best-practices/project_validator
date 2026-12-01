@@ -141,6 +141,23 @@ class EmacsLispTests(unittest.TestCase):
         set_ = {"shop.el": '(message "a; b")\n(setq byte-compile-error-on-warn t) ; strict\n'}
         self.assertEqual(self._run(warnings_as_errors, set_).status, Status.PASS)
 
+    def test_eldev_tests_lints_and_compiles_strictly(self) -> None:
+        # projectile's CI (upstream #486): Eldev's options come before its command.
+        self.assertEqual(
+            self._run(tests_run, {**TESTS, **_ci("eldev -p -dtT -C test --expect 680")}).status, Status.PASS
+        )
+        passed = Result.passed("strict Emacs Lisp lints are enabled: package-lint, checkdoc")
+        self.assertEqual(self._run(compiler_warnings, _ci("eldev -dtT lint re", "eldev -dtT lint doc package")), passed)
+        self.assertEqual(self._run(static_analysis, _ci("eldev lint doc")), Result.passed("checkdoc runs"))
+        self.assertEqual(self._run(static_analysis, _ci("eldev -dtT lint re")), Result.passed("relint runs"))
+        strict = self._run(warnings_as_errors, _ci("eldev -dtT -C compile --warnings-as-errors"))
+        self.assertEqual(
+            strict, Result.passed("warnings are treated as errors with eldev compile --warnings-as-errors")
+        )
+        self.assertEqual(self._run(warnings_as_errors, _ci("eldev compile")).status, Status.FAIL)
+        self.assertEqual(self._run(compiler_warnings, _ci("eldev lint re")).status, Status.FAIL)
+        self.assertTrue(uses(ELISP_ECOSYSTEM, "eldev test"))
+
     def test_the_outputs_of_the_package_and_its_tool_must_be_ignored(self) -> None:
         eask = {".gitignore": "*.elc\n*-autoloads.el\n.eask/\n"}
         self.assertEqual(run_in_layout(self, "Eask package", vcs_ignore, eask).status, Status.PASS)

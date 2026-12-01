@@ -351,6 +351,13 @@
                 "needs_definition": false,
                 "required": false
               },
+              "dependency review": {
+                "can": {
+                  "runs": "actions/dependency-review-action"
+                },
+                "needs_definition": false,
+                "required": false
+              },
               "npm audit": {
                 "can": {
                   "runs": "npm audit"

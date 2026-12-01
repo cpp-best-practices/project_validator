@@ -209,6 +209,13 @@
                 "needs_definition": false,
                 "required": false
               },
+              "dependency review": {
+                "can": {
+                  "runs": "actions/dependency-review-action"
+                },
+                "needs_definition": false,
+                "required": false
+              },
               "osv-scanner": {
                 "can": {
                   "runs": "osv-scanner"
@@ -864,7 +871,7 @@
     },
     "dependency-audit": {
       "details": [
-        "consider running in CI: cargo audit, cargo deny check advisories, GitLab Dependency Scanning (Security/Dependency-Scanning.gitlab-ci.yml), osv-scanner, trivy fs or snyk test"
+        "consider running in CI: cargo audit, cargo deny check advisories, GitLab Dependency Scanning (Security/Dependency-Scanning.gitlab-ci.yml), osv-scanner, trivy fs, snyk test or actions/dependency-review-action"
       ],
       "message": "no dependency vulnerability audit found in CI configuration",
       "status": "WARN"

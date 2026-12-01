@@ -347,6 +347,13 @@
                 "needs_definition": false,
                 "required": false
               },
+              "dependency review": {
+                "can": {
+                  "runs": "actions/dependency-review-action"
+                },
+                "needs_definition": false,
+                "required": false
+              },
               "npm audit": {
                 "can": {
                   "runs": "npm audit"
@@ -484,6 +491,14 @@
                 "can": {
                   "apply": "prettier --write .",
                   "check": "prettier --check ."
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "standard": {
+                "can": {
+                  "apply": "standard --fix",
+                  "check": "standard"
                 },
                 "needs_definition": false,
                 "required": false
@@ -951,6 +966,13 @@
               "oxlint": {
                 "can": {
                   "checks": "oxlint"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "standard": {
+                "can": {
+                  "checks": "standard"
                 },
                 "needs_definition": false,
                 "required": false
