@@ -8,7 +8,7 @@ from collections.abc import Mapping
 
 from project_validator.checks.ci_present import ci_present
 from project_validator.core import Status
-from project_validator.facts import CiJob, Command, Facts, Unknown
+from project_validator.facts import CiJob, Command, Facts, PartlyRead, Unknown
 from project_validator.facts.expansion import OUTSIDE
 from tests.support import argvs, make_context, temp_project
 
@@ -135,6 +135,27 @@ class SourcehutTests(unittest.TestCase):
         facts = _facts({".build.yml": "image: archlinux\ntasks:\n  - test: make check\n"})
         self.assertEqual([(job.id, job.name, job.os) for job in facts.of(CiJob)], [(".build.yml", "build", "linux")])
         self.assertEqual(argvs(facts), [("make", "check")])
+
+    def test_a_task_read_in_part_is_noted_where_it_is_and_what_was_read_still_runs(self) -> None:
+        """A task's script with a quote it never closes: the parser notes the task it could not follow, at its place
+        in `tasks`, and keeps the command it read."""
+        manifest = 'image: alpine/edge\ntasks:\n  - test: |\n      echo "unterminated\n'
+        facts = _facts({".build.yml": manifest})
+        self.assertEqual(argvs(facts), [("echo", "unterminated")])
+        self.assertEqual([note.origin.at for note in facts.of(PartlyRead)], [("tasks", 0, "test")])
+
+    def test_only_the_tasks_that_name_a_script_run(self) -> None:
+        """builds.sr.ht runs each task as `name: script`: a bare command in `tasks`, or a name with no script, is no
+        task, and the tasks beside it still run."""
+        manifest = "image: alpine/edge\ntasks:\n  - make lint\n  - docs:\n  - test: |\n      make check\n"
+        self.assertEqual(argvs(_facts({".build.yml": manifest})), [("make", "check")])
+
+    def test_a_manifest_that_is_no_mapping_is_no_job(self) -> None:
+        """An empty `.build.yml`, or one whose top level is a list, has no image and no tasks: nothing to run."""
+        for manifest in ("", "- image: alpine/edge\n"):
+            with self.subTest(manifest=manifest):
+                facts = _facts({".build.yml": manifest})
+                self.assertEqual((list(facts.of(CiJob)), argvs(facts)), ([], []))
 
     def test_sourcehut_builds_are_ci(self) -> None:
         """sway's: no GitHub Actions workflow, only .builds/; every CI-based check saw no CI."""
