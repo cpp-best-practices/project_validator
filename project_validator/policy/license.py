@@ -42,6 +42,15 @@ def _names_only(answer: LicenseAnswer) -> Result:
     )
 
 
+def _declared_alone(answer: LicenseAnswer) -> Result:
+    """A license a manifest declares, with no license file (upstream #487: R's `License: GPL-3` in DESCRIPTION, a
+    package.json's `license`): the project says which license it means, but not its text, which grants it."""
+    declared = "; ".join(f"{path} declares {expression}" for path, expression in answer.declarations)
+    return Result.warned(
+        f"no license file; {declared}, without its text", HINT, *dict.fromkeys(path for path, _ in answer.declarations)
+    )
+
+
 def judge_license(answer: LicenseAnswer, *, allow_unknown: bool) -> Result:
     """No license file fails, unless the project's packages each have one (a monorepo), which warns; one not
     recognised, one that only names a license whose text no other holds, or a manifest that declares another
@@ -57,6 +66,8 @@ def judge_license(answer: LicenseAnswer, *, allow_unknown: bool) -> Result:
         )
     if not answer.files and answer.in_place:
         return Result.warned(f"no license file; the manifest declares {', '.join(sorted(answer.in_place))}", HINT)
+    if not answer.files and answer.declarations:
+        return _declared_alone(answer)
     if not answer.files:
         return Result.failed("no license file", HINT)
     if answer.unrecognised():

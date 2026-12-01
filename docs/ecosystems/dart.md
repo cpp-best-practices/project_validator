@@ -42,7 +42,7 @@ The analyzer reports what other compilers warn about, so two things are asked fo
 ## `warnings-as-errors`
 
 `dart analyze` fails on errors and warnings already; `dart analyze --fatal-infos` makes the infos, the lints' level,
-fatal too.
+fatal too. `flutter analyze` makes both fatal by default, unless given `--no-fatal-infos` or `--no-fatal-warnings`.
 
 ## `code-formatting`
 

@@ -805,10 +805,11 @@
     },
     "license": {
       "details": [
-        "add a LICENSE file with the text of a license (see https://choosealicense.com)"
+        "add a LICENSE file with the text of a license (see https://choosealicense.com)",
+        "app.cabal"
       ],
-      "message": "no license file",
-      "status": "FAIL"
+      "message": "no license file; app.cabal declares MIT, without its text",
+      "status": "WARN"
     },
     "link-check": {
       "details": [],

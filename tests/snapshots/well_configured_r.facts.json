@@ -1422,6 +1422,19 @@
     },
     {
       "kind": "ConfigurationFile",
+      "origin": "DESCRIPTION",
+      "reader": "DESCRIPTION license"
+    },
+    {
+      "expression": "MIT",
+      "kind": "DeclaredLicense",
+      "languages": [
+        "R"
+      ],
+      "origin": "DESCRIPTION"
+    },
+    {
+      "kind": "ConfigurationFile",
       "origin": "LICENSE",
       "reader": "license files"
     },

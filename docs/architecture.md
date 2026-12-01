@@ -472,9 +472,10 @@ new score version fails the tests.
 An **unknown** answer is a gap in the validator's tooling (configuration it cannot read, such as a CI provider it
 only scans heuristically, or a matrix computed by an expression), not a finding about the project. So it is an
 `ERROR`, which fails the run and names what was not read, unless the user passes `--allow-unknown`; then the answer
-is judged by what could be read, as a no. What settles an answer before a policy judges it (no known tool, or an
-unknown that is not allowed) is said once (`skipped_or_unknown`), as is a policy that only advises
-(`policy/tooling.advised`).
+is judged by what could be read, as a no. Where what was not read is a remote workflow or action, its first advice is
+to read it (`--fetch-remote`), which may already do what the policy would have the project add (upstream #487). What
+settles an answer before a policy judges it (no known tool, or an unknown that is not allowed) is said once
+(`skipped_or_unknown`), as is a policy that only advises (`policy/tooling.advised`).
 
 ### Judging and results
 

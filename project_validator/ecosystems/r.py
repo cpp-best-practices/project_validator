@@ -20,6 +20,7 @@ from project_validator.facts.coverage import Granularity, coverage_tool, reporte
 from project_validator.facts.dependencies import Application, Lock, PackageManager, lockfile_reader, manifest_reader
 from project_validator.facts.expansion import Action
 from project_validator.facts.formatting import Enforcement, flagged, format_tool, formatted
+from project_validator.facts.licenses import declared_license_reader
 from project_validator.facts.outputs import BuildOutput, directories, ignored_at_top_level
 from project_validator.facts.practices import Practice, PracticeName, Wording, always, required
 from project_validator.facts.settings import SettingsReader, file_reader
@@ -291,6 +292,44 @@ R_DEPENDENCIES = manifest_reader(
     library=lambda _path, text: re.search(r"^Package:", text, re.MULTILINE) is not None,
 )
 RENV_LOCK = lockfile_reader(manager="R packages", files=("renv.lock",))
+
+
+# --- License: a DESCRIPTION's `License:`, in R's names (`GPL-3`, `MIT + file LICENSE`), as SPDX expressions
+# (upstream #487: ropensci/skimr declares GPL-3 there, as R packages do, and holds no license file).
+_LICENSE_FIELD = re.compile(r"^License:(?P<value>.*(?:\n[ \t].*)*)", re.MULTILINE)
+_R_LICENSES = {
+    "GPL-2": "GPL-2.0-only",
+    "GPL-3": "GPL-3.0-only",
+    "GPL (>= 2)": "GPL-2.0-or-later",
+    "GPL (>= 3)": "GPL-3.0-or-later",
+    "LGPL-2.1": "LGPL-2.1-only",
+    "LGPL-3": "LGPL-3.0-only",
+    "LGPL (>= 2.1)": "LGPL-2.1-or-later",
+    "LGPL (>= 3)": "LGPL-3.0-or-later",
+    "AGPL-3": "AGPL-3.0-only",
+    "BSD_2_clause": "BSD-2-Clause",
+    "BSD_3_clause": "BSD-3-Clause",
+    "Apache License 2.0": "Apache-2.0",
+    "Apache License (== 2.0)": "Apache-2.0",
+    "Apache License (>= 2)": "Apache-2.0",
+    "CC0": "CC0-1.0",
+}
+
+
+def _r_license(text: str) -> str | None:
+    """The SPDX expression of a DESCRIPTION's `License:` (its alternatives, `|`, each without `+ file LICENSE`);
+    None when it names a license R's names do not map (`file LICENSE` alone)."""
+    field = _LICENSE_FIELD.search(text)
+    if field is None:
+        return None
+    names = (" ".join(re.sub(r"\+?\s*file\s+LICEN[CS]E", "", part).split()) for part in field["value"].split("|"))
+    found = [_R_LICENSES.get(name, name) for name in names if name]
+    return " OR ".join(found) if found and all(re.fullmatch(r"[\w.+-]+", name) for name in found) else None
+
+
+DESCRIPTION_LICENSE = declared_license_reader(
+    name="DESCRIPTION license", files=(DESCRIPTION,), languages=R, declared=_r_license
+)
 
 
 def _renv_project(path: str, text: str) -> Iterator[Fact]:

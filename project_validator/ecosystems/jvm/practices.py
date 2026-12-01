@@ -23,8 +23,13 @@ KOTLIN_WARNINGS = _setting(
 )
 
 
+# maven-compiler-plugin's own `failOnWarning` (google/gson, upstream #487); maven-dependency-plugin's is about
+# dependencies, not javac's warnings.
+_FAIL_ON_WARNING = r"<artifactId>maven-compiler-plugin</artifactId>(?:(?!</plugin>).)*?<failOnWarning>\s*true\s*<"
+
 _JVM_WARNINGS_AS_ERRORS = (
     required(_setting("-Werror", r"-Werror\b")),
+    required(_setting("failOnWarning", _FAIL_ON_WARNING)),
     required(_setting("allWarningsAsErrors", r"\ballWarningsAsErrors\b(?:\s*(?:=|\.set\s*\()\s*|>\s*)true\b")),
 )
 
@@ -72,6 +77,7 @@ WARNINGS_AS_ERRORS = Practice(
     words=Wording(
         kind="warnings as errors",
         searched="the Maven or Gradle build, or CI configuration",
-        hint="add -Werror to javac's compilerArgs (Kotlin: allWarningsAsErrors = true)",
+        hint="set maven-compiler-plugin's <failOnWarning>true</failOnWarning>, or add -Werror to javac's compilerArgs "
+        "(Kotlin: allWarningsAsErrors = true)",
     ),
 )

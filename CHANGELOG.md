@@ -57,7 +57,11 @@ The first release.
   ([#484](https://github.com/cpp-best-practices/project_validator/issues/484)): every result that does not pass gives
   its advice, a file a hint names is the project's own or a plain placeholder (`<your .asd file>`), a setting for a
   build system the project does not use is left out, an Eldev project is advised in Eldev, and the local rocks tree is
-  asked for only in a rock.
+  asked for only in a rock. Gates a project already has are read in more of their forms
+  ([#487](https://github.com/cpp-best-practices/project_validator/issues/487)): maven-compiler-plugin's
+  `failOnWarning`, `flutter analyze`'s fatal infos and warnings, and a licence declared in `DESCRIPTION` or `mix.exs`
+  (with no license file, any root manifest's declaration warns, naming it); where CI calls remote workflows the
+  validator did not read, the advice is to read them with `--fetch-remote` before adding anything.
 - **The policy tables** behind the score and the unknowns are TOML files in `project_validator/policy/`: strength
   weights, each tool's key and blanket diagnostics with their reasons, the score's weights and priorities, and the
   actions known to run none of the project's code. Score version 6 counts ruff's linter and flake8 as one family for

@@ -25,6 +25,7 @@ from project_validator.facts.dependencies import Declared, PackageManager, lockf
 from project_validator.facts.expansion import Action, CommandExpander, Expansion, Script, joined
 from project_validator.facts.formatting import Enforcement, flagged, format_tool, formatted
 from project_validator.facts.jobs import Job
+from project_validator.facts.licenses import declared_license_reader
 from project_validator.facts.outputs import BuildOutput, directories, ignored_at_top_level
 from project_validator.facts.practices import Practice, PracticeName, Wording, always, required, requirement_reader
 from project_validator.facts.security import scanned, scanner
@@ -202,6 +203,21 @@ def _mix_alias_tasks(command: Command, context: Context) -> Iterator[Expansion] 
 
 
 MIX_ALIASES = CommandExpander(name="mix.exs aliases", expand=_mix_alias_tasks)
+
+
+# The licenses a package/0 declares for Hex (`licenses: ["MIT"]`), upstream #487.
+_MIX_LICENSES = re.compile(r"\blicenses:\s*\[(?P<names>[^\]]*)\]")
+
+
+def _mix_licenses(text: str) -> str | None:
+    found = _MIX_LICENSES.search(text)
+    names = re.findall(r'"([^"]+)"', found["names"]) if found else []
+    return " OR ".join(names) or None
+
+
+MIX_LICENSE = declared_license_reader(
+    name="mix.exs licenses", files=(MIX_FILE,), languages=ELIXIR_ONLY, declared=_mix_licenses
+)
 
 
 # --- Formatting ---------------------------------------------------------------------------------------------------
