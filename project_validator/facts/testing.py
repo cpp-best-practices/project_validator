@@ -10,12 +10,17 @@ them.
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, replace
+from functools import cache
+from typing import Any
 
+from project_validator import policy_tables
 from project_validator.components import known
 from project_validator.core import Project
-from project_validator.facts import Fact, Facts, Setting
+from project_validator.facts import Command, Fact, Facts, Setting
+from project_validator.facts.arguments import given_options, option_values, positional, starts_with
+from project_validator.facts.coverage import COVERAGE
 from project_validator.facts.roles import role
 from project_validator.facts.tools import Claim, Definition, Run, Tool, provided
 
@@ -104,6 +109,83 @@ def of_the_compiled_code(runner: Tool, languages: frozenset[str]) -> Tool:
     return replace(runner, languages=languages, can={TEST: {RUNS: ""}})
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class NoTestSelected(Fact):
+    """A command CI runs that selects no test (upstream #477): a skip flag (`mvn test -DskipTests`), or a filter no
+    test's name matches (`phpunit --filter NoSuchTest`). A run of a tool's `aspects` that it is (its tests, and the
+    coverage they measure) is no run but an inert one, which says `reason` (see `facts.tools.tool_runs`)."""
+
+    job: str
+    words: tuple[str, ...]
+    reason: str
+    aspects: frozenset[str] = frozenset({TEST, COVERAGE})
+
+
+def unselected(project: Project, facts: Facts) -> Iterator[NoTestSelected]:
+    """The commands of `facts` that select no test (see `NoTestSelected` and policy/inert_commands.toml)."""
+    text = cache(lambda: _source_text(project, facts))
+    for command in facts.of(Command):
+        if why := _skipped(command.words) or _filtered_out(command.words, text):
+            yield NoTestSelected(origin=command.origin, job=command.job, words=command.words, reason=why)
+
+
+def _from(words: tuple[str, ...], prefix: Iterable[str]) -> tuple[str, ...] | None:
+    """The words from where `prefix` (a program and its subcommands) starts in `words`, also after what launches it
+    (`coverage run -m pytest -k x`); None when it does not."""
+    prefix = tuple(prefix)
+    return next((words[at:] for at in range(len(words)) if starts_with(words[at:], prefix) is not None), None)
+
+
+def _skipped(words: tuple[str, ...]) -> str:
+    """Why a command skips every test, by an option of its program's (`-DskipTests`), else ""."""
+    for found in policy_tables.load("inert_commands")["selects_no_test"]:
+        if (argv := _from(words, found["program"])) is not None:
+            given = set(given_options(argv))
+            if option := next((str(option) for option in found["options"] if option in given), None):
+                return f"{found['why']} ({option})"
+    return ""
+
+
+def _filtered_out(words: tuple[str, ...], text: Callable[[], str]) -> str:
+    """Why a command's test filter selects no test: it is one word, which no source file holds, else "" (see
+    policy/inert_commands.toml's `test_filters`)."""
+    for found in policy_tables.load("inert_commands")["test_filters"]:
+        if (argv := _from(words, found["program"])) is None:
+            continue
+        given, value = _filter(argv, found)
+        word = re.fullmatch(found["pattern"], value) if value else None
+        if word is not None and word[1].lower() not in text():
+            return f"no test's name matches {given}"
+    return ""
+
+
+def _filter(argv: tuple[str, ...], found: Mapping[str, Any]) -> tuple[str, str]:
+    """A test runner's filter in `argv`, as given (`--filter NoSuchTest`) and its value, by its option or as its first
+    positional argument before `--`; ("", "") when there is none."""
+    if option := found.get("option"):
+        values = option_values(argv, option)
+        return (f"{option} {values[-1]}", values[-1]) if values else ("", "")
+    before = argv[: argv.index("--")] if "--" in argv else argv
+    words, _ = positional(before[len(found["program"]) - 1 :], frozenset(found.get("with_values", ())))
+    return (words[0], words[0]) if words else ("", "")
+
+
+def _source_text(project: Project, facts: Facts) -> str:
+    """The paths and text of the project's source files outside vendored code, in lower case: a test's name is
+    written there (its function, class or file's name, a data set's). Not its data files: CI's configuration names
+    the filter."""
+    from project_validator.ecosystems import formats
+    from project_validator.facts.structure import SourceFile
+
+    data = formats()
+    sources = [
+        source.path
+        for source in facts.of(SourceFile)
+        if source.language and source.language not in data and role(source.path) != "vendored"
+    ]
+    return "\n".join(part.lower() for path in sources for part in (path, project.read_text(path)))
+
+
 def tested(*, read: Iterable[Setting | str] = (), heuristic: bool = False) -> Run:
     return provided(TEST, RUNS, read=read, heuristic=heuristic)
 
@@ -111,6 +193,7 @@ def tested(*, read: Iterable[Setting | str] = (), heuristic: bool = False) -> Ru
 __all__ = [
     "RUNS",
     "TEST",
+    "NoTestSelected",
     "Probe",
     "TestFile",
     "TestFiles",
@@ -121,4 +204,5 @@ __all__ = [
     "test_runner",
     "tested",
     "tests_of",
+    "unselected",
 ]

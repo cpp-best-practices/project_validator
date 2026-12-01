@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+
 
 def program(argv: tuple[str, ...]) -> str:
     """The name of the program `argv` runs, without its directory or a Windows suffix (`./vendor/bin/phpunit`). An npm
@@ -29,6 +31,17 @@ def starts_with(argv: tuple[str, ...], *prefixes: tuple[str, ...]) -> tuple[str,
 def has_option(argv: tuple[str, ...], *names: str) -> bool:
     """Whether `argv` gives one of the options `names`, alone or with a value (`--name=value`)."""
     return any(word in names or word.partition("=")[0] in names for word in argv[1:])
+
+
+def given_options(argv: tuple[str, ...]) -> Iterator[str]:
+    """A command's options, a value given apart joined to its option (`--exit-code 0` as `--exit-code=0`) as well as
+    alone, up to `--`."""
+    words = argv[: argv.index("--")] if "--" in argv else argv
+    for word, after in zip(words, (*words[1:], ""), strict=True):
+        if word.startswith("-"):
+            yield word
+            if "=" not in word and after and not after.startswith("-"):
+                yield f"{word}={after}"
 
 
 def short_flags(argv: tuple[str, ...]) -> frozenset[str]:
@@ -76,4 +89,4 @@ def positional(argv: tuple[str, ...], with_values: frozenset[str] = frozenset())
     return words, options
 
 
-__all__ = ["has_option", "option_values", "positional", "program", "short_flags", "starts_with"]
+__all__ = ["given_options", "has_option", "option_values", "positional", "program", "short_flags", "starts_with"]

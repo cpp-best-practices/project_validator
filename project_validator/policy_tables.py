@@ -8,8 +8,8 @@ changed apart from the code, which only loads and applies them.
 - `score.toml`: the slots' weights and each check's priority, the extra credit and the checks that are never scored
   (see `score`).
 - `inert_actions.toml`: the GitHub Actions known to run none of the project's code (see `ci.inert_actions`).
-- `inert_commands.toml`: the options that make a command name a tool but check no code with it (see
-  `facts.tools.InertRun`).
+- `inert_commands.toml`: the options that make a command name a tool but check no code with it, or run no test (see
+  `facts.tools.InertRun`, `facts.testing.NoTestSelected`).
 - `placeholders.toml`: what a placeholder holds, so that it earns no credit for being there (see `checks.ci_present`,
   `checks.security_policy`, `build_systems.cmake.commands`).
 - `retired_ci.toml`: what a CI service no longer runs, so that a configuration asking for it is defunct (see

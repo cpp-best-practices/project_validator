@@ -19,7 +19,7 @@ from pathlib import PurePosixPath
 from project_validator import policy_tables
 from project_validator.components import component_cache, known
 from project_validator.facts import NOTHING, Command, ConfigurationFile, Fact, Facts, Origin, Setting, Unknown, resolved
-from project_validator.facts.arguments import has_option, program, starts_with
+from project_validator.facts.arguments import given_options, has_option, program, starts_with
 from project_validator.facts.file_lists import Listed, listed, substituted
 from project_validator.facts.shell import ShellSyntaxError
 
@@ -202,17 +202,6 @@ def _inert_options() -> tuple[Mapping[str, str], tuple[tuple[tuple[str, ...], Ma
     return table["options"], tuple((tuple(found["program"]), found["options"]) for found in table["programs"])
 
 
-def _flags(argv: tuple[str, ...]) -> Iterator[str]:
-    """A command's options, a value given apart joined to its option (`--exit-code 0` as `--exit-code=0`) as well as
-    alone, up to `--`."""
-    words = argv[: argv.index("--")] if "--" in argv else argv
-    for word, after in zip(words, (*words[1:], ""), strict=True):
-        if word.startswith("-"):
-            yield word
-            if "=" not in word and after and not after.startswith("-"):
-                yield f"{word}={after}"
-
-
 def advisory_of(command: Command) -> str:
     """Why `command` can't fail CI, whatever it finds (its exit status thrown away: `Command.advisory`; or a flag of its
     program's that never fails, `--exit-zero`: policy/inert_commands.toml), else "": it runs, but enforces nothing
@@ -222,7 +211,7 @@ def advisory_of(command: Command) -> str:
     argv = resolved(command)
     for found in policy_tables.load("inert_commands")["never_fails"]:
         if starts_with(argv, tuple(found["program"])) is not None:
-            flags = set(_flags(argv))
+            flags = set(given_options(argv))
             if never := next((str(option) for option in found["options"] if option in flags), None):
                 return never
     return ""
@@ -608,29 +597,36 @@ def _required(tool: Tool, command: Command) -> Unknown:
 def tool_runs(facts: Facts, tools: Iterable[Tool]) -> Iterator[ToolRun | InertRun | Unknown]:
     """The run of each tool among `tools` that each command of `facts` is; unknown when a command line the tool reads
     (in its settings) does not split into words; inert when the command checks no code (see `InertRun`)."""
+    from project_validator.facts.testing import NoTestSelected
+
     tools = tuple(tools)
     sources = _Sources(facts)
     scopes = functools.cache(lambda name: _scoped(name, facts))
+    selects = {(found.origin, found.job, found.words): found for found in facts.of(NoTestSelected)}
     for command in facts.of(Command):
         if runs_nothing(command):
             continue  # a tool it names is not run, whatever claims the words it prints
         inert = _inert(command)
+        nothing = selects.get((command.origin, command.job, command.words))
         for tool in tools:
             run = _claimed(tool, command, facts)
             if isinstance(run, Unknown):
                 yield run
-            elif (
-                run is not None
-                and any(run.provides.values())
-                and (why := inert or run.inert or _missed(tool, command, run, sources.named(command, tool.languages)))
-            ):
-                yield InertRun(
-                    origin=command.origin, job=command.job, tool=tool.name, languages=tool.languages, reason=why
-                )
-            elif run is not None and any(run.provides.values()) and command.requires:
-                yield _required(tool, command)
             elif run is not None and any(run.provides.values()):
-                yield _tool_run(tool, command, run, sources, scopes(tool.name))
+                why = inert or (nothing.reason if nothing and set(run.provides) <= nothing.aspects else "")
+                yield _judged(tool, command, run, why, sources, scopes(tool.name))
+
+
+def _judged(
+    tool: Tool, command: Command, run: Run, inert: str, sources: _Sources, scoped: tuple[_Patterns, _Patterns]
+) -> ToolRun | InertRun | Unknown:
+    """The run of `tool` that `command` is; inert when the command checks no code (`inert` says why when its options
+    do: see `InertRun`); unknown when it runs only under a requirement the checkout does not settle."""
+    if why := inert or run.inert or _missed(tool, command, run, sources.named(command, tool.languages)):
+        return InertRun(origin=command.origin, job=command.job, tool=tool.name, languages=tool.languages, reason=why)
+    if command.requires:
+        return _required(tool, command)
+    return _tool_run(tool, command, run, sources, scoped)
 
 
 def _tool_run(

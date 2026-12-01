@@ -77,3 +77,75 @@ options = ["--exit-code=0"]
 [[never_fails]]
 program = ["golangci-lint"]
 options = ["--issues-exit-code=0"]
+
+# Options that make a test run select no test (upstream #477): no test runs, so the command is no run of the test
+# runner, and the coverage it measures is of nothing (see `facts.testing.NoTestSelected`). Each says why, and the
+# finding names the option as written here. An option with a value is written `--flag=value`, and matches `--flag
+# value` too, as for `never_fails`.
+[[selects_no_test]]
+program = ["mvn"]
+options = ["-DskipTests", "-DskipTests=true", "-Dmaven.test.skip", "-Dmaven.test.skip=true"]
+why = "it skips the tests"
+
+[[selects_no_test]]
+program = ["mvnw"]
+options = ["-DskipTests", "-DskipTests=true", "-Dmaven.test.skip", "-Dmaven.test.skip=true"]
+why = "it skips the tests"
+
+[[selects_no_test]]
+program = ["gradle"]
+options = ["-x=test", "--exclude-task=test"]
+why = "it skips the tests"
+
+[[selects_no_test]]
+program = ["gradlew"]
+options = ["-x=test", "--exclude-task=test"]
+why = "it skips the tests"
+
+# `^$` matches only the empty name, which no test has.
+[[selects_no_test]]
+program = ["go", "test"]
+options = ["-run=^$"]
+why = "it selects no test"
+
+# A test runner's filter selects the tests whose names it matches. A filter `pattern` reads (one word, its group 1:
+# `phpunit --filter NoSuchTest`) matches only names that hold the word, and a test's name is written in the project's
+# files: when no source file holds the word, in any case, no test runs. A filter the pattern does not read (`-k 'not
+# slow'`, a regular expression) may match any test, so the run is taken as it is, and is no unknown. The filter is
+# the value of `option`, or, with none, the first positional argument before `--` (`cargo test NAME`), the options
+# `with_values` taking a value.
+[[test_filters]]
+program = ["phpunit"]
+option = "--filter"
+pattern = '^(\w+)$'
+
+[[test_filters]]
+program = ["pest"]
+option = "--filter"
+pattern = '^(\w+)$'
+
+[[test_filters]]
+program = ["pytest"]
+option = "-k"
+pattern = '^(\w+)$'
+
+# `-run` is a regular expression; a word, anchored or not, is read.
+[[test_filters]]
+program = ["go", "test"]
+option = "-run"
+pattern = '^\^?(\w+)\$?$'
+
+# A bare word is `FullyQualifiedName~word`; one condition on one property (`Name=word`, `Category~word`) is read too,
+# but not a negation (`Name!=word`) or several (`A|B`).
+[[test_filters]]
+program = ["dotnet", "test"]
+option = "--filter"
+pattern = '^(?:\w+[~=])?(\w+)$'
+
+[[test_filters]]
+program = ["cargo", "test"]
+with_values = [
+    "-F", "-j", "-p", "-Z", "--bench", "--bin", "--color", "--config", "--example", "--exclude", "--features",
+    "--jobs", "--manifest-path", "--message-format", "--package", "--profile", "--target", "--target-dir", "--test",
+]
+pattern = '^(\w+)$'

@@ -120,6 +120,7 @@ def extract_facts(context: Context) -> Facts:
     # nothing a question asks, and would only grow the facts with every profile that shares the tool.
     names = structure.project_languages(found) | structure.project_formats(found)
     used = tuple(tool for tool in tools.known_tools() if tool.languages & names)
+    found = _stage(context, "the tests CI selects", lambda: found + testing.unselected(project, found), before=found)
     found = _stage(context, "the tool runs", lambda: found + tools.tool_runs(found, used), before=found)
     found = _stage(context, "what the tools turn off", lambda: found + suppressions(project, found), before=found)
     return _online_facts(context, found)

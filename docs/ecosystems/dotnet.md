@@ -11,7 +11,9 @@ C# and F#, recognised by `.cs` and `.fs` sources and MSBuild project and solutio
 A test project referencing `Microsoft.NET.Test.Sdk` (or `MSTest.Sdk`) with `[Fact]`, `[Test]` or `[TestMethod]`
 tests, run by `dotnet test`, in CI or in the Cake tasks it runs: `dotnet cake` (or `dotnet-cake`, or `dotnet tool
 run dotnet-cake`) with `--target`, or the script's default target, runs that task's dependencies and then its own
-code, whose `DotNetTest` runs `dotnet test`.
+code, whose `DotNetTest` runs `dotnet test`. A `--filter` that no test's name matches (`--filter NoSuchTest`, or one
+condition such as `Name=NoSuchTest`) selects no test: the run is no test run, and the coverage it measures is of
+nothing.
 
 ## `fuzz-testing`
 

@@ -10,7 +10,8 @@ Recognised by `.py` sources, `pyproject.toml` or `setup.py`.
 `python -m` or `coverage run -m`, or in the tox environments CI runs, named by `-e` or `TOX_ENV`, or the hatch scripts
 it runs, `hatch run <env>:<script>`), or by nox, whose sessions are not read. A module of another name whose classes
 are `unittest.TestCase`s (microblog's `tests.py`) holds tests too, and the interpreter running a test file as a script
-(`python tests.py`) runs them.
+(`python tests.py`) runs them. A pytest `-k` word that no test's name holds (`-k no_such_test`) selects no test: the run
+is no test run, and the coverage it measures is of nothing.
 
 A `pyproject.toml` whose packages' code is all outside its directory (Poetry's `packages` with a `from` that leaves it,
 or Polylith's `[tool.polylith.bricks]`), in a unit that holds no Python source of its own, holds no code to test: a
