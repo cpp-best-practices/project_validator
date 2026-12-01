@@ -10,9 +10,10 @@ from project_validator.evidence import documents
 
 # SECURITY.md, and the Kubernetes organisation's SECURITY_CONTACTS (whose header links its reporting process).
 SECURITY_POLICY = re.compile(r"SECURITY(?:\.(?:md|markdown|rst|txt|adoc)|_CONTACTS)?", re.IGNORECASE)
-# GitHub's SECURITY.md template (upstream #480): its instructions, and its sample versions as table cells; and how an
-# email address is written out (see `_written_addresses`).
+# GitHub's SECURITY.md template (upstream #480): its instructions, and its sample versions as table cells.
 _TEMPLATE = policy_tables.load("placeholders")["security_policy"]
+# How an email address is written out (policy/security_contacts.toml, see `_written_addresses`).
+_WRITTEN = policy_tables.load("security_contacts")["written_addresses"]
 
 
 def _spelled(spellings: list[str]) -> tuple[str, str]:
@@ -25,7 +26,7 @@ def _spelled(spellings: list[str]) -> tuple[str, str]:
 
 
 def _written_addresses(table: dict[str, list[str]]) -> str:
-    """An email address written out (policy/placeholders.toml): `name [at] host [dot] com` or `name [at] host.com`,
+    """An email address written out (policy/security_contacts.toml): `name [at] host [dot] com` or `name [at] host.com`,
     whose bracketed `@` is no prose; `name at host dot com`, whose `.` is spelled out too, and `name @ host com`, each
     ending in a known top-level domain. Each part may be quoted as code (`` `name` at `host` dot `cc` ``)."""
     at_bracketed, at_word = _spelled(table["at"])
@@ -46,7 +47,7 @@ def _written_addresses(table: dict[str, list[str]]) -> str:
 # vulnerability reporting.
 REPORTING = re.compile(
     r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+|https?://\S+|private vulnerability report|security advisor(?:y|ies)"
-    rf"|{_written_addresses(_TEMPLATE['written_addresses'])}",
+    rf"|{_written_addresses(_WRITTEN)}",
     re.IGNORECASE,
 )
 _SAMPLE_VERSIONS = [re.compile(rf"\|\s*{re.escape(version)}\s*\|") for version in _TEMPLATE["sample_versions"]]

@@ -290,8 +290,8 @@ comments (`EmptyIgnoreFile`), a license file that only names its license (`Licen
 `MIT`, without the text another license file may hold), a pin whose SHA repeats a pattern (`0000…`), CI whose every
 step is a no-op (`echo`, `true`, `actions/checkout`, or none, with nothing unread) and a CTest test that cannot fail
 (`add_test(… COMMAND true)`, a `Definition`'s `placeholders`) count as none. The no-op steps and test commands are a
-policy table, `placeholders.toml`, which also says how a security policy's email address is written out
-(`security [at] example [dot] com`).
+policy table, `placeholders.toml`; how a security policy's email address is written out
+(`security [at] example [dot] com`) is another, `security_contacts.toml`.
 
 A run also records the project paths its command names (`ToolRun.paths`, upstream #333): the folders and files of its
 languages it is given, and the globs that match some; none, when it names none, or it names a file of another language

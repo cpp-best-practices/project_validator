@@ -176,17 +176,20 @@ class PlaceholdersTableTests(unittest.TestCase):
         """GitHub's SECURITY.md template (upstream #480): its sentences as written, each on one line, so that they
         are matched however a file wraps them; and its sample versions in its table's order."""
         table = policy_tables.load("placeholders")["security_policy"]
-        self.assertEqual(sorted(table), ["instructions", "sample_versions", "written_addresses"])
+        self.assertEqual(sorted(table), ["instructions", "sample_versions"])
         self.assertEqual(table["sample_versions"], ["5.1.x", "5.0.x", "4.0.x", "< 4.0"])
         for instruction in table["instructions"]:
             with self.subTest(instruction=instruction):
                 self.assertEqual(instruction, " ".join(instruction.split()))
                 self.assertFalse(instruction.endswith("."))
 
+
+class SecurityContactsTableTests(unittest.TestCase):
     def test_the_written_out_addresses_are_sorted_lower_case_and_without_repeats(self) -> None:
-        """How `@` and `.` are written out, a word or a word in brackets, and the top-level domains that end an
-        address whose `@` is a bare word; read as sets, so order is only for review."""
-        table = policy_tables.load("placeholders")["security_policy"]["written_addresses"]
+        """How a security policy's email address is written out (upstream #454): how `@` and `.` are spelled, a word or
+        a word in brackets, and the top-level domains that end an address whose `@` is a bare word; read as sets, so
+        order is only for review."""
+        table = policy_tables.load("security_contacts")["written_addresses"]
         self.assertEqual(sorted(table), ["at", "dot", "top_level_domains"])
         for name, entries in table.items():
             with self.subTest(name=name):
