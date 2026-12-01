@@ -184,6 +184,20 @@ class PlaceholdersTableTests(unittest.TestCase):
                 self.assertFalse(instruction.endswith("."))
 
 
+class CommandLinesTableTests(unittest.TestCase):
+    def test_each_table_says_how_a_command_line_is_read(self) -> None:
+        """How a tool's command line names what it checks (upstream #471): the programs whose first word is a
+        subcommand, read as a set, so sorted and lower case only for review; and each program's path options."""
+        table = policy_tables.load("command_lines")
+        self.assertEqual(sorted(table), ["path_options", "programs_with_subcommands"])
+        programs = table["programs_with_subcommands"]
+        self.assertEqual(programs, sorted({program.lower() for program in programs}))
+        for entry in table["path_options"]:
+            with self.subTest(program=entry["program"]):
+                self.assertEqual(sorted(entry), ["options", "program"])
+                self.assertTrue(all(option.startswith("-") for option in entry["options"]))
+
+
 class RetiredCiTableTests(unittest.TestCase):
     def test_each_provider_names_what_it_no_longer_runs_and_why(self) -> None:
         """What a CI service has retired (upstream #488): each list a set of the values its key takes, lower case,

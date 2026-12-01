@@ -406,34 +406,8 @@ def _scope(command: Command) -> tuple[str, ...]:
     return (str(PurePosixPath(directory.removeprefix("./") or ".")),)
 
 
-# Programs whose first word is a subcommand, never a path (`deno fmt` in deno's std, which has a fmt/ folder).
-_SUBCOMMANDS = frozenset(
-    {
-        "bazel",
-        "biome",
-        "buf",
-        "bun",
-        "cargo",
-        "deno",
-        "dotnet",
-        "dprint",
-        "dune",
-        "go",
-        "golangci-lint",
-        "gradle",
-        "hatch",
-        "mix",
-        "npm",
-        "nox",
-        "pdm",
-        "pnpm",
-        "poetry",
-        "ruff",
-        "swift",
-        "uv",
-        "yarn",
-    }
-)
+# Programs whose first word is a subcommand, never a path (policy/command_lines.toml).
+_SUBCOMMANDS = frozenset(policy_tables.load("command_lines")["programs_with_subcommands"])
 
 # The characters that make a path a glob.
 _GLOB = re.compile(r"[*?\[]")

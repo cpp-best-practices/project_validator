@@ -420,8 +420,9 @@ The judgement calls that are tables rather than logic are TOML files in `project
 loaded by `project_validator/policy_tables.py`: what a turned-off diagnostic costs a tool's strength
 (`strength.toml`), each tool's diagnostics that turn everything off or find bugs (`diagnostics.toml`), the score's
 weights, priorities and extra credit (`score.toml`), the actions known to run none of the project's code
-(`inert_actions.toml`), what a placeholder runs (`placeholders.toml`), and the options that give a tool its files
-(`command_lines.toml`). Their comments say why each entry is there,
+(`inert_actions.toml`), what a placeholder runs (`placeholders.toml`), and how a command line names a tool's files:
+the programs whose first word is a subcommand, and the options that give a tool its files (`command_lines.toml`).
+Their comments say why each entry is there,
 and a test checks each file against the code that uses it. A project can't override them: that would let it change its
 own score. The scored files' digest is recorded beside `SCORE_VERSION`, so changing one without a new score version
 fails the tests.
