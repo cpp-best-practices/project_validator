@@ -11,7 +11,7 @@ from importlib.resources import files
 from pathlib import Path
 
 from project_validator import core, limits, policy_tables, yaml_support
-from project_validator.build_systems.autotools import configure
+from project_validator.build_systems.autotools import automake, configure
 from project_validator.build_systems.cmake import evaluation as cmake_evaluation
 from project_validator.build_systems.cmake import values as cmake_values
 from project_validator.build_systems.meson import evaluation as meson_evaluation
@@ -293,6 +293,7 @@ _LIMITS_USED = {
     },
     "yaml": {"deepest_place": yaml_support._DEEPEST_PLACE, "most_places": yaml_support._MOST_PLACES},
     "autoconf": {"most_defined_calls": configure.MOST_DEFINED_CALLS},
+    "automake": {"most_references": automake._MOST_REFERENCES},
 }
 
 

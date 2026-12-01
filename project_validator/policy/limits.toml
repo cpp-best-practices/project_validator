@@ -84,3 +84,7 @@ most_places = 100_000
 # call, at most this deep; deeper, the call is noted and not followed.
 [autoconf]
 most_defined_calls = 8
+
+# How deep a Makefile.am's reference to a variable (`$(WARN_CFLAGS)`) is followed through the references in its value.
+[automake]
+most_references = 8

@@ -14,6 +14,7 @@ import re
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 
+from project_validator import policy_tables
 from project_validator.build_systems.autotools.configure import Configure
 from project_validator.build_systems.cmake.evaluation import Scope
 from project_validator.build_systems.cmake.values import Item
@@ -29,7 +30,7 @@ _REFERENCE = re.compile(r"^(?:\$\((?P<parenthesised>[\w.-]+)\)|\$\{(?P<braced>[\
 # The primaries whose values are what the makefile builds: programs and libraries.
 _BUILT = re.compile(r"_(?:PROGRAMS|LIBRARIES|LTLIBRARIES)$")
 # How deep a reference to a variable is followed through the references in its value.
-_MOST_REFERENCES = 8
+_MOST_REFERENCES: int = policy_tables.load("limits")["automake"]["most_references"]
 # The variables configure always substitutes, AC_SUBST or not.
 _ALWAYS_SUBSTITUTED = frozenset({"CFLAGS", "CXXFLAGS", "CPPFLAGS", "LDFLAGS"})
 
