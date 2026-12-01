@@ -29,7 +29,7 @@ from project_validator.facts.settings import (
     yaml_settings,
 )
 from project_validator.facts.suppressions import Marker
-from project_validator.facts.tools import Claim, Definition, Run, Tool, defined_by, either
+from project_validator.facts.tools import Claim, Definition, Run, Tool, defined_by, either, starts, when
 from project_validator.tools.limits import function_length_limiters
 from project_validator.tools.scanners import multi_language_scanners
 
@@ -155,7 +155,8 @@ DETEKT = analyzer(
                 gradle_plugin="io.gitlab.arturbosch.detekt",
             )
         ),
-        lambda command, _facts: analysed() if command.argv[:1] == ("detekt",) else None,
+        # detekt's command-line runner, as its release and setup actions install it (`detekt-cli`, upstream #471).
+        when(starts(("detekt",), ("detekt-cli",)), analysed),
     ),
     rules=defined_by(files=("detekt",)),
     reads=("Maven", "Gradle"),

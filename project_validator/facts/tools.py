@@ -406,34 +406,8 @@ def _scope(command: Command) -> tuple[str, ...]:
     return (str(PurePosixPath(directory.removeprefix("./") or ".")),)
 
 
-# Programs whose first word is a subcommand, never a path (`deno fmt` in deno's std, which has a fmt/ folder).
-_SUBCOMMANDS = frozenset(
-    {
-        "bazel",
-        "biome",
-        "buf",
-        "bun",
-        "cargo",
-        "deno",
-        "dotnet",
-        "dprint",
-        "dune",
-        "go",
-        "golangci-lint",
-        "gradle",
-        "hatch",
-        "mix",
-        "npm",
-        "nox",
-        "pdm",
-        "pnpm",
-        "poetry",
-        "ruff",
-        "swift",
-        "uv",
-        "yarn",
-    }
-)
+# Programs whose first word is a subcommand, never a path (policy/command_lines.toml).
+_SUBCOMMANDS = frozenset(policy_tables.load("command_lines")["programs_with_subcommands"])
 
 # The characters that make a path a glob.
 _GLOB = re.compile(r"[*?\[]")
@@ -465,6 +439,26 @@ def _first_word(argv: tuple[str, ...]) -> int:
 def _variable(word: str) -> bool:
     """Whether a word is still a variable (see `_VARIABLE`)."""
     return _VARIABLE.search(word) is not None
+
+
+@functools.cache
+def _path_options() -> Mapping[str, frozenset[str]]:
+    """The options that give each program the files it checks (policy/command_lines.toml)."""
+    table = policy_tables.load("command_lines")["path_options"]
+    return {found["program"]: frozenset(found["options"]) for found in table}
+
+
+def _given(argv: tuple[str, ...], start: int) -> Iterator[tuple[str, str]]:
+    """The words of `argv` from `start` that may name paths, each with the word before it; the value of an option that
+    gives a program the files it checks (policy/command_lines.toml) is its paths, split at commas, and no option's
+    value."""
+    options = _path_options().get(program(argv), frozenset())
+    for before, word in zip(argv[start - 1 :], argv[start:], strict=False):
+        name, equals, value = word.partition("=")
+        if before in options or (equals and name in options):
+            yield from (("", part) for part in (value if equals else word).split(",") if part)
+        else:
+            yield before, word
 
 
 def _listing(before: str, word: str, directory: str) -> tuple[Listed, ...]:
@@ -520,7 +514,7 @@ class _Sources:
         argv = resolved(command)
         start = _first_word(argv)
         listings = [] if command.fed is None else [listed(command.fed, directory) if command.fed else _UNFED]
-        for before, word in zip(argv[start - 1 :], argv[start:], strict=False):
+        for before, word in _given(argv, start):
             if _variable(word):
                 listings.extend(_listing(before, word, directory))
                 continue

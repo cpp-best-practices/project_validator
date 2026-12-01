@@ -151,6 +151,17 @@ class NestedTests(unittest.TestCase):
     def test_a_command_substitution_s_commands_are_not_judged(self) -> None:
         self.assertEqual(_reasons("echo $(pytest)", STRICT), [("pytest", ""), ("echo", "")])
 
+    def test_an_assignment_s_substitution_has_the_assignment_s_status(self) -> None:
+        """JetBrains/Exposed's `DETEKT_ISSUES=$(detekt-cli …)`, then `if [ -n "$DETEKT_ISSUES" ]`: the assignment has
+        detekt's status, which errexit fails the step on; it is no part of the `if` on the next line (upstream #471)."""
+        script = 'DETEKT_ISSUES=$(detekt-cli --input "$FILES")\nif [ -n "$DETEKT_ISSUES" ]; then\n  exit 1\nfi\n'
+        self.assertEqual(_reasons(script, ERREXIT), [("detekt-cli", ""), ("[", "an if condition"), ("exit", "")])
+        self.assertEqual(
+            _reason(f"{script}echo done", POSIX, "detekt-cli"), "followed by other commands without set -e"
+        )
+        self.assertEqual(_reason("X=$(pytest) || true", STRICT), "|| true")
+        self.assertEqual(_reason("if X=$(pytest); then :; fi", STRICT), "an if condition")
+
 
 class ShellOfTests(unittest.TestCase):
     def test_a_shell_command_line_s_options(self) -> None:

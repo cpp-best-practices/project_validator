@@ -43,6 +43,10 @@ options = { "--set-baseline" = "it only writes a baseline of what it finds" }
 program = ["detekt"]
 options = { "--create-baseline" = "it only writes a baseline of what it finds" }
 
+[[programs]]
+program = ["detekt-cli"]
+options = { "--create-baseline" = "it only writes a baseline of what it finds" }
+
 # Flags that make one program never fail, whatever it finds (upstream #477): it runs, but enforces nothing, as a step
 # whose exit status is thrown away (`|| true`) does; the check says so. A flag with a value is written `--flag=value`,
 # and matches `--flag value` too.

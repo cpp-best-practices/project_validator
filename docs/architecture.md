@@ -277,7 +277,8 @@ source file of the project's languages holds, in any case (`phpunit --filter NoS
 and no unknown is made of it. A command that only prints its words (`echo`, `printf`: `runs_nothing`) is claimed by no tool,
 and is left out of the texts practices match (`ci_texts`). Whether a command can fail CI is one fact read the same way by
 every check that credits it (`advisory_of`, upstream #479): its exit status thrown away (`Command.advisory`: `|| true`,
-a pipe without pipefail; a substitution's commands share the reason of the command they are part of), or a flag of its
+a pipe without pipefail; a substitution's commands share the reason of the command they are part of, and an assignment
+alone, `X=$(detekt-cli …)`, has its substitution's status, upstream #471), or a flag of its
 program's that never fails (`--exit-zero`, `--soft-fail`: `policy/inert_commands.toml`'s `never_fails`). Tool runs keep
 it as `ToolRun.advisory`; practices match the commands that can fail (`ci_texts`) and say what only the others meet
 (`advisory_texts`, `advised`), as the name-based checks do (`advised_names`); each is "in place but not enforced"
@@ -298,7 +299,9 @@ are read as the globs it lists (`facts/file_lists.py`): `git ls-files` and `find
 `-not -path` leaves out), through xargs (`Command.fed`, the command piped into it), `find -exec` (a launcher, so the
 command it runs is a run too) or a command substitution (`$(git ls-files '*.sh')`). When a path is still a variable
 (`$CHANGED_FILES`), or a listing is not followed (`git diff --name-only`, `find -newer`), what the run reaches is not
-known (`ToolRun.unread`); a variable right after an option (`--config $FILE`) is taken as the option's value.
+known (`ToolRun.unread`); a variable right after an option (`--config $FILE`) is taken as the option's value, unless
+the option is the one that gives the program its files (detekt's `--input a,b`, whose value is its comma-separated
+paths: `policy/command_lines.toml`, upstream #471).
 For the aspects a run provides for the paths it is given (formatting, analysis, type checking), a passing answer says
 how much of its unit's product lines of the language the runs reach (`questions/reach.py`): auxiliary code, build files
 written in the language (`Package.swift`) and tools' configuration (`vitest.config.ts`) take nothing off. A result that
@@ -417,7 +420,9 @@ The judgement calls that are tables rather than logic are TOML files in `project
 loaded by `project_validator/policy_tables.py`: what a turned-off diagnostic costs a tool's strength
 (`strength.toml`), each tool's diagnostics that turn everything off or find bugs (`diagnostics.toml`), the score's
 weights, priorities and extra credit (`score.toml`), the actions known to run none of the project's code
-(`inert_actions.toml`), and what a placeholder runs (`placeholders.toml`). Their comments say why each entry is there,
+(`inert_actions.toml`), what a placeholder runs (`placeholders.toml`), and how a command line names a tool's files:
+the programs whose first word is a subcommand, and the options that give a tool its files (`command_lines.toml`).
+Their comments say why each entry is there,
 and a test checks each file against the code that uses it. A project can't override them: that would let it change its
 own score. The scored files' digest is recorded beside `SCORE_VERSION`, so changing one without a new score version
 fails the tests.

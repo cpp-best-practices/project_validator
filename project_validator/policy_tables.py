@@ -8,6 +8,7 @@ changed apart from the code, which only loads and applies them.
 - `score.toml`: the slots' weights and each check's priority, the extra credit and the checks that are never scored
   (see `score`).
 - `inert_actions.toml`: the GitHub Actions known to run none of the project's code (see `ci.inert_actions`).
+- `command_lines.toml`: how a tool's command line names the files it checks (see `facts.tools`).
 - `inert_commands.toml`: the options that make a command name a tool but check no code with it, or run no test (see
   `facts.tools.InertRun`, `facts.testing.NoTestSelected`).
 - `placeholders.toml`: what a placeholder holds, so that it earns no credit for being there (see `checks.ci_present`,
@@ -30,7 +31,17 @@ from functools import cache
 from importlib.resources import files
 from typing import Any
 
-TABLES = ("diagnostics", "inert_actions", "inert_commands", "online", "placeholders", "retired_ci", "score", "strength")
+TABLES = (
+    "command_lines",
+    "diagnostics",
+    "inert_actions",
+    "inert_commands",
+    "online",
+    "placeholders",
+    "retired_ci",
+    "score",
+    "strength",
+)
 # The tables whose numbers decide the score.
 SCORED = ("diagnostics", "score", "strength")
 

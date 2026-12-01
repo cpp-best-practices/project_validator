@@ -103,5 +103,8 @@ The first release.
 - **Build files read**: YAML reads a tab as white space everywhere but in indentation, as YAML 1.2 does, so a tab
   after a value is no longer a parse error ([#474](https://github.com/cpp-best-practices/project_validator/issues/474)).
 - **The JSON formats,** each at version 1: `results`, `map`, `facts`, `answers`, `checks` and `support-matrix`.
+- **Smaller fixes**: detekt run as `detekt-cli` counts as detekt running, and what its `--input` gives it is what it
+  reaches; an assignment alone, `X=$(detekt-cli …)`, has detekt's exit status rather than the next line's
+  ([#471](https://github.com/cpp-best-practices/project_validator/issues/471)).
 - **The command** is `project_validator`; `project-validator`, its old name, still runs for this release and says it
   is deprecated.
