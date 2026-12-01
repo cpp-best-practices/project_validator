@@ -41,7 +41,8 @@ def _none_found(answer: ToolAnswer) -> Result:
     if answer.fixtures and fixture_directory(answer.unit, directory=True) is not None:
         return Result.skipped("its tests are fixtures, which no CI test run runs")
     kinds = _suggested_kinds(answer)
-    return Result.failed(f"no tests found ({either(kinds)})" if kinds else "no tests found")
+    refused = f"; not counted: {'; '.join(answer.placeholders)}" if answer.placeholders else ""
+    return Result.failed(f"no tests found ({either(kinds)}){refused}" if kinds else f"no tests found{refused}")
 
 
 def _found(answer: ToolAnswer, files: tuple[str, ...], *, allow_unknown: bool) -> Result:

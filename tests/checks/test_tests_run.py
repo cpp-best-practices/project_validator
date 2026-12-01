@@ -72,6 +72,30 @@ class CtestRunsTests(unittest.TestCase):
             with self.subTest(files=files):
                 self.assertEqual(self._run(files), Result.failed(NO_C_TESTS))
 
+    def test_a_ctest_test_that_runs_nothing_is_no_test(self) -> None:
+        """A test whose command is a no-op tests nothing (upstream #480: pybind11's `add_test(… COMMAND
+        ${CMAKE_COMMAND} -E echo ok)` passed tests-run)."""
+        commands = {
+            "true": "true",
+            "/bin/true": "/bin/true",
+            "echo ok": "echo ok",
+            "printf ok": "printf ok",
+            ":": ":",
+            "${CMAKE_COMMAND} -E echo ok": "cmake -E echo ok",
+            "${CMAKE_COMMAND} -E true": "cmake -E true",
+        }
+        for command, shown in commands.items():
+            with self.subTest(command=command):
+                cmake = {"CMakeLists.txt": f"enable_testing()\nadd_test(NAME fake COMMAND {command})\n"}
+                result = self._run({**cmake, **github_job("ubuntu-latest", "ctest")})
+                self.assertEqual(
+                    result.message,
+                    f"{NO_C_TESTS}; not counted: CMakeLists.txt:2:1 (add_test): the CTest test fake runs `{shown}`, "
+                    "which tests nothing",
+                )
+        real = {"CMakeLists.txt": "enable_testing()\nadd_test(NAME t COMMAND ${CMAKE_COMMAND} -E env X=1 t)\n"}
+        self.assertEqual(self._run({**real, **github_job("ubuntu-latest", "ctest")}).status, Status.PASS)
+
     def test_warns_when_ci_never_runs_ctest(self) -> None:
         cmake = {"CMakeLists.txt": "include(CTest)\ncatch_discover_tests(tests)\n"}
         result = self._run({**cmake, **github_job("ubuntu-latest", "cmake --build build")})

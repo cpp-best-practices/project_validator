@@ -37,6 +37,12 @@ class IgnoreEntry(Fact):
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class EmptyIgnoreFile(Fact):
+    """An ignore file (its origin) with no patterns, only comments and blank lines: it ignores nothing, so it is no
+    ignore file (upstream #480)."""
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class CommittedOutput(Fact):
     """A tracked file, or the outermost tracked directory (its path ends in "/"), that is a build output, as the
     build output of `languages` called `output` names it."""
@@ -186,6 +192,7 @@ def outputs_of(language: str, build_systems: frozenset[str], outputs: Iterable[B
 __all__ = [
     "BuildOutput",
     "CommittedOutput",
+    "EmptyIgnoreFile",
     "IgnoreEntry",
     "Syntax",
     "directories",

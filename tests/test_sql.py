@@ -181,7 +181,9 @@ class SqlTests(unittest.TestCase):
 
     def test_migrations_have_no_outputs(self) -> None:
         self.assertEqual(run_in_layout(self, "SQL migrations", committed_artifacts, {}).status, Status.SKIP)
-        self.assertEqual(run_in_layout(self, "SQL migrations", vcs_ignore, {".gitignore": ""}).status, Status.SKIP)
+        self.assertEqual(
+            run_in_layout(self, "SQL migrations", vcs_ignore, {".gitignore": "*.log\n"}).status, Status.SKIP
+        )
 
     def test_ci_usage(self) -> None:
         for text in ("dbt build --profiles-dir .", "sqlfluff lint models", "pg_prove tests/*.sql", "flyway migrate"):

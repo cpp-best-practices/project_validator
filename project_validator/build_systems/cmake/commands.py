@@ -7,7 +7,9 @@ import re
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, field, replace
 from itertools import groupby, takewhile
+from pathlib import PurePosixPath
 
+from project_validator import policy_tables
 from project_validator.build_systems.cmake.conditions import CONFIGURATION, LANGUAGE, constant
 from project_validator.build_systems.cmake.evaluation import Frame
 from project_validator.build_systems.cmake.generator_expressions import generated
@@ -34,6 +36,7 @@ _TEST_REGISTRATIONS = frozenset(
     | {"boost_discover_tests"}
 )
 _ADD_TEST_KEYWORDS = frozenset({"CONFIGURATIONS", "WORKING_DIRECTORY", "COMMAND_EXPAND_LISTS"})
+_NO_OP = policy_tables.load("placeholders")["tests"]
 _DEPENDENCY_MANAGERS = {
     **dict.fromkeys(("cpmaddpackage", "cpmfindpackage", "cpmdeclarepackage"), "CPM"),
     **dict.fromkeys(("fetchcontent_declare", "fetchcontent_makeavailable", "fetchcontent_populate"), "FetchContent"),
@@ -86,6 +89,14 @@ def _registered_test(words: list[str]) -> tuple[str, ...]:
     return tuple(words)
 
 
+def _no_op(command: tuple[str, ...]) -> bool:
+    """Whether a test's command cannot fail, so tests nothing: `true`, `echo`, `cmake -E echo` (upstream #480)."""
+    program = PurePosixPath(command[0]).name if command else ""
+    if program == "cmake" and command[1:2] == ("-E",):
+        return command[2:3] != () and command[2] in _NO_OP["cmake_modes"]
+    return program in policy_tables.load("inert_commands")["programs_that_do_nothing"]
+
+
 @dataclass(slots=True)
 class Collector:
     """An `Observer` that records what each command sets."""
@@ -103,9 +114,14 @@ class Collector:
         if (handler := _COMMANDS.get(invocation.name)) is not None:
             handler(self, frame, invocation, words)
         elif invocation.name in _TEST_REGISTRATIONS:
-            self.ctest(frame, invocation, "registers", invocation.name)
             registered = _registered_test([word.text for word in words])
-            if invocation.name == "add_test" and registered[:1] not in ((), ("",)):
+            named = invocation.name == "add_test" and registered[:1] not in ((), ("",))
+            # A test that cannot fail registers no test; it is told apart so that the finding says why.
+            placeholder = named and _no_op(registered[1:])
+            self.ctest(
+                frame, invocation, *(("placeholder", registered) if placeholder else ("registers", invocation.name))
+            )
+            if named:
                 self.ctest(frame, invocation, "test", registered)
         elif invocation.name in _DEPENDENCY_MANAGERS:
             manager = _DEPENDENCY_MANAGERS[invocation.name]

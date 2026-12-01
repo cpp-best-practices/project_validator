@@ -83,6 +83,16 @@ def _registered(facts: Facts) -> Iterator[str]:
         yield from (found.path for found in facts.where(Setting, tool="CTest", key="registers"))
 
 
+def _placeholders(facts: Facts) -> Iterator[tuple[str, str]]:
+    """The CTest tests that cannot fail (`add_test(NAME t COMMAND true)`), once a CMake file enables CTest; with
+    `--build`, ctest's count is taken as it is."""
+    if facts.of(BuiltTests) or not facts.where(Setting, tool="CTest", key="enables"):
+        return
+    for found in facts.where(Setting, tool="CTest", key="placeholder"):
+        name, *command = (str(word) for word in found.value) if isinstance(found.value, tuple) else ("",)
+        yield found.path, f"{found.origin}: the CTest test {name} runs `{' '.join(command)}`, which tests nothing"
+
+
 def _ctest(command: Command, _facts: Facts) -> Run | None:
     """ctest, `cmake --build … --target test` (or RUN_TESTS), and `cmake --workflow`, whose presets run the tests."""
     argv = resolved(command)
@@ -107,6 +117,7 @@ CTEST = test_runner(
         default=False,
         from_test_units=True,
         describe="tests registered with CTest (enable_testing(), then add_test or a *_discover_tests call)",
+        placeholders=_placeholders,
     ),
     reads=("CMake",),
 )

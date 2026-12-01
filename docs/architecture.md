@@ -261,6 +261,14 @@ goal of a plugin no POM declares, `jvm.undeclared`; a Mix task of a package mix.
 `beam.needs_package`). A command that only prints its words (`echo`, `printf`: `runs_nothing`) is claimed by no tool,
 and is left out of the texts practices match (`ci_texts`).
 
+A placeholder earns nothing either (upstream #480): a file that is there but does nothing is told from one that works,
+and the finding says why it does not count. A Dependabot file with no `updates` entries, an ignore file of only
+comments (`EmptyIgnoreFile`), a license file that only names its license (`LicenseFile.declaration`: an SPDX line or
+`MIT`, without the text another license file may hold), a pin whose SHA repeats a pattern (`0000…`), CI whose every
+step is a no-op (`echo`, `true`, `actions/checkout`, or none, with nothing unread) and a CTest test that cannot fail
+(`add_test(… COMMAND true)`, a `Definition`'s `placeholders`) count as none. The no-op steps and test commands are a
+policy table, `placeholders.toml`.
+
 A run also records the project paths its command names (`ToolRun.paths`, upstream #333): the folders and files of its
 languages it is given, and the globs that match some; none, when it names none, or it names a file of another language
 (sblint's `shop.asd` names the system it lints); a subcommand (`deno fmt`) is no path. Files a listing command gives it
@@ -384,10 +392,11 @@ come from the tools (`can`), not from profiles.
 The judgement calls that are tables rather than logic are TOML files in `project_validator/policy/` (upstream #440),
 loaded by `project_validator/policy_tables.py`: what a turned-off diagnostic costs a tool's strength
 (`strength.toml`), each tool's diagnostics that turn everything off or find bugs (`diagnostics.toml`), the score's
-weights, priorities and extra credit (`score.toml`), and the actions known to run none of the project's code
-(`inert_actions.toml`). Their comments say why each entry is there, and a test checks each file against the code that
-uses it. A project can't override them: that would let it change its own score. The scored files' digest is recorded
-beside `SCORE_VERSION`, so changing one without a new score version fails the tests.
+weights, priorities and extra credit (`score.toml`), the actions known to run none of the project's code
+(`inert_actions.toml`), and what a placeholder runs (`placeholders.toml`). Their comments say why each entry is there,
+and a test checks each file against the code that uses it. A project can't override them: that would let it change its
+own score. The scored files' digest is recorded beside `SCORE_VERSION`, so changing one without a new score version
+fails the tests.
 
 An **unknown** answer is a gap in the validator's tooling (configuration it cannot read, such as a CI provider it
 only scans heuristically, or a matrix computed by an expression), not a finding about the project. So it is an

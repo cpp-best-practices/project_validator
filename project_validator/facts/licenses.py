@@ -23,11 +23,13 @@ class LicenseFile(Fact):
     """A license file, and the SPDX identifiers of the licenses it holds: none when it is not recognised. A `note`
     holds no license but says something of the license files beside it (CRAN's `YEAR:`/`COPYRIGHT HOLDER:` stub, a
     short file saying which of them apply). An unrecognised text `named` licenses by name ("distributed under the
-    Apache 2.0 and MIT licenses", pointing to their texts elsewhere)."""
+    Apache 2.0 and MIT licenses", pointing to their texts elsewhere). A `declaration` names its licenses (an SPDX
+    line, `MIT License`) without holding their text (upstream #480)."""
 
     licenses: frozenset[str]
     note: bool = False
     named: frozenset[str] = frozenset()
+    declaration: bool = False
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

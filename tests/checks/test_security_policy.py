@@ -9,6 +9,31 @@ from project_validator.core import Result, Status
 from project_validator.evidence import documents
 from tests.support import FIXTURES, make_context, temp_project
 
+# GitHub's default SECURITY.md (Insights > Community standards > Security policy), as it is proposed.
+GITHUB_TEMPLATE = """# Security Policy
+
+## Supported Versions
+
+Use this section to tell people about which versions of your project are
+currently being supported with security updates.
+
+| Version | Supported          |
+| ------- | ------------------ |
+| 5.1.x   | :white_check_mark: |
+| 5.0.x   | :x:                |
+| 4.0.x   | :white_check_mark: |
+| < 4.0   | :x:                |
+
+## Reporting a Vulnerability
+
+Use this section to tell people how to report a vulnerability.
+
+Tell them where to go, how often they can expect to get an update on a
+reported vulnerability, what to expect if the vulnerability is accepted or
+declined, etc.
+"""
+TABLE = GITHUB_TEMPLATE.partition("| Version")[2].partition("\n\n")[0]
+
 
 def _run(files: Mapping[str, str]) -> Result:
     with temp_project(files) as root:
@@ -49,6 +74,49 @@ class SecurityPolicyTests(unittest.TestCase):
         result = _run({"SECURITY.md": "We take security seriously.\n"})
         self.assertEqual(result, Result.warned("SECURITY.md does not say how to report a vulnerability", HINT))
         result = _run({"SECURITY.md": "Nothing here.", ".github/SECURITY.md": "security@example.com"})
+        self.assertEqual(result.message, ".github/SECURITY.md says how to report a vulnerability")
+
+    def test_githubs_template_is_no_policy(self) -> None:
+        """The stock template, committed as GitHub proposes it, says nothing (upstream #480)."""
+        result = _run({"SECURITY.md": GITHUB_TEMPLATE})
+        self.assertEqual(
+            result,
+            Result.warned(
+                "SECURITY.md is GitHub's template, not a policy: it still says \"Use this section to tell people how "
+                'to report a vulnerability"',
+                HINT,
+            ),
+        )
+
+    def test_a_template_section_left_unfilled_is_no_policy(self) -> None:
+        """A contact added beside the template's instructions, or below its sample versions, leaves a section as
+        GitHub wrote it; the instructions are matched across line breaks and case."""
+        texts = {
+            "Tell them where to go, how often they can expect to get an update on a\nreported vulnerability. "
+            "security@example.org": 'it still says "Tell them where to go, how often they can expect to get an '
+            'update on a reported vulnerability"',
+            f"| Version{TABLE}\n\nMail security@example.org.": "it still lists the template's sample versions "
+            "(5.1.x, 5.0.x, 4.0.x, < 4.0)",
+        }
+        for text, why in texts.items():
+            with self.subTest(why):
+                result = _run({"SECURITY.md": text})
+                self.assertEqual(result, Result.warned(f"SECURITY.md is GitHub's template, not a policy: {why}", HINT))
+
+    def test_a_filled_in_template_is_a_policy(self) -> None:
+        """pdm keeps the template's sentence on supported versions above its own table, and its own reporting
+        section: both sections are filled in. Celery's table holds 5.1.x among its own versions."""
+        pdm = GITHUB_TEMPLATE.replace(TABLE, "\n| Latest minor version | :white_check_mark: |").replace(
+            GITHUB_TEMPLATE.partition("## Reporting a Vulnerability")[2], "\nMail me@frostming.com.\n"
+        )
+        celery = (
+            "| Version | Supported |\n| --- | --- |\n| 5.4.x | yes |\n| 5.1.x | no |\n| < 5.0 | no |\n\nMail a@b.org"
+        )
+        for name, text in {"pdm": pdm, "celery": celery}.items():
+            with self.subTest(name):
+                self.assertEqual(_run({"SECURITY.md": text}).status, Status.PASS)
+        # A filled-in policy elsewhere is the one that counts.
+        result = _run({"SECURITY.md": GITHUB_TEMPLATE, ".github/SECURITY.md": "security@example.com"})
         self.assertEqual(result.message, ".github/SECURITY.md says how to report a vulnerability")
 
 

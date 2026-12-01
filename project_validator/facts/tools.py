@@ -69,6 +69,9 @@ class Definition:
     kinds: tuple[str, ...] = ()
     # Whether what a unit of tests (a separate test project, `tests/App.Tests`) defines counts for every unit.
     from_test_units: bool = False
+    # What looks like a definition but defines nothing (a CTest test that runs `true`), as (file, what it is): it
+    # does not count, and the finding says why (upstream #480).
+    placeholders: Callable[[Facts], Iterable[tuple[str, str]]] = lambda _facts: ()
 
 
 def defined_by(
@@ -202,7 +205,8 @@ def _inert_options() -> tuple[Mapping[str, str], tuple[tuple[tuple[str, ...], Ma
 def runs_nothing(command: Command) -> bool:
     """Whether `command` only prints its words, or does nothing with them (`echo jscpd`: see
     policy/inert_commands.toml), so that a tool it names is not run."""
-    return program(resolved(command)) in policy_tables.load("inert_commands")["programs_that_run_nothing"]
+    table = policy_tables.load("inert_commands")
+    return program(resolved(command)) in {*table["programs_that_do_nothing"], *table["programs_that_only_fail"]}
 
 
 def _inert(command: Command) -> str:

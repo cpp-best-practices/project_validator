@@ -6,7 +6,7 @@ from collections.abc import Mapping
 from project_validator.checks.action_pinning import action_pinning
 from project_validator.core import Context, Options, Project, Result, Status
 from project_validator.policy.pinning import HINT
-from project_validator.questions.pinning import BRANCH, SHORT, TAG, UNPINNED, pinning
+from project_validator.questions.pinning import BRANCH, MADE_UP, SHORT, TAG, UNPINNED, pinning
 from tests.support import CI_FILES, FIXTURES, GITHUB_WORKFLOW, make_context, temp_project
 
 COMMIT = "11d5960a326750d5838078e36cf38b85af677262"
@@ -40,6 +40,12 @@ class PinningTests(unittest.TestCase):
             "owner/action@release/v1": BRANCH,
             "owner/action": UNPINNED,
             "owner/action@": UNPINNED,
+            # A SHA that repeats a pattern is made up (upstream #480): underscore's, sampleproject's and
+            # terraform-aws-eks-blueprints' were credited.
+            f"actions/checkout@{'0' * 40}": MADE_UP,
+            f"actions/checkout@{'a' * 40}": MADE_UP,
+            f"actions/checkout@{'0123456789abcdef' * 2}01234567": MADE_UP,
+            f"actions/checkout@{'0123456789' * 4}": MADE_UP,
         }
         for reference, expected in cases.items():
             with self.subTest(reference):
@@ -109,6 +115,15 @@ class ActionPinningTests(unittest.TestCase):
                 f"{GITHUB_WORKFLOW}: dtolnay/rust-toolchain@stable (pinned to a branch)",
                 ".github/workflows/release.yml: o/r/.github/workflows/r.yml (not pinned)",
             ),
+        )
+
+    def test_fails_when_an_action_is_pinned_to_a_made_up_commit(self) -> None:
+        result = _run({GITHUB_WORKFLOW: _workflow(f"actions/checkout@{'0' * 40}", f"o/r@{COMMIT}")})
+        self.assertEqual(result.status, Status.FAIL)
+        self.assertEqual(result.message, "1 of 2 actions are not pinned to a commit")
+        self.assertIn(
+            f"{GITHUB_WORKFLOW}: actions/checkout@{'0' * 40} (pinned to a made-up commit: its SHA repeats a pattern)",
+            result.details,
         )
 
     def test_a_workflow_that_does_not_parse_is_left_to_data_wellformed(self) -> None:

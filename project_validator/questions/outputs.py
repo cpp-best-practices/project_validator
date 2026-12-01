@@ -12,7 +12,14 @@ import posixpath
 from dataclasses import dataclass
 
 from project_validator.facts import ConfigurationFile, Facts
-from project_validator.facts.outputs import BuildOutput, CommittedOutput, IgnoreEntry, known_build_outputs, outputs_of
+from project_validator.facts.outputs import (
+    BuildOutput,
+    CommittedOutput,
+    EmptyIgnoreFile,
+    IgnoreEntry,
+    known_build_outputs,
+    outputs_of,
+)
 from project_validator.facts.structure import BuildFile, SourceFile, Unit
 from project_validator.facts.testing import TestFile
 from project_validator.facts.tools import owner, within
@@ -59,9 +66,15 @@ class CommittedAnswer:
 
 
 def ignore_files(facts: Facts) -> tuple[str, ...]:
-    """The ignore files at the root of the project."""
-    read = {fact.path for fact in facts.of(ConfigurationFile)}
+    """The ignore files at the root of the project, but those with no patterns (see `empty_ignore_files`)."""
+    read = {fact.path for fact in facts.of(ConfigurationFile)} - set(empty_ignore_files(facts))
     return tuple(path for path in IGNORE_FILES if path in read)
+
+
+def empty_ignore_files(facts: Facts) -> tuple[str, ...]:
+    """The ignore files at the root of the project that hold only comments and blank lines (upstream #480)."""
+    empty = {fact.origin.path for fact in facts.of(EmptyIgnoreFile)}
+    return tuple(path for path in IGNORE_FILES if path in empty)
 
 
 def _outputs(language: str, facts: Facts) -> tuple[BuildOutput, ...]:
@@ -199,6 +212,7 @@ __all__ = [
     "IgnoreAnswer",
     "OutputIgnored",
     "committed_outputs",
+    "empty_ignore_files",
     "ignore_files",
     "ignored_outputs",
 ]

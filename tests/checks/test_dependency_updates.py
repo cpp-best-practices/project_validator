@@ -13,6 +13,11 @@ from tests.support import (
     run_in_every_layout,
 )
 
+DEPENDABOT = (
+    'version: 2\nupdates:\n  - package-ecosystem: "github-actions"\n    directory: "/"\n'
+    '    schedule:\n      interval: "weekly"\n'
+)
+
 
 class DependencyUpdatesTests(unittest.TestCase):
     def _run(self, files: dict[str, str]) -> Result:
@@ -44,10 +49,25 @@ class DependencyUpdatesTests(unittest.TestCase):
         }
         for path, tool in tools.items():
             with self.subTest(path=path):
-                result = self._run({path: "{}\n"})
+                result = self._run({path: DEPENDABOT if tool == "Dependabot" else "{}\n"})
                 self.assertEqual(result.status, Status.PASS)
                 self.assertEqual(result.message, f"automated dependency updates are configured with {tool}")
                 self.assertEqual(result.details, (path,))
+
+    def test_a_dependabot_file_that_updates_nothing_is_no_configuration(self) -> None:
+        """`updates: []` updates nothing (upstream #480: clip, underscore and click earned the check with it)."""
+        for text in ("version: 2\nupdates: []\n", "version: 2\n", "{}\n"):
+            with self.subTest(text=text):
+                result = self._run({".github/dependabot.yml": text})
+                self.assertEqual(result.status, Status.WARN)
+                self.assertEqual(
+                    result.message,
+                    "no automated dependency updates configured: .github/dependabot.yml has no `updates` entries, "
+                    "so it updates nothing",
+                )
+        # Renovate's defaults update every dependency it finds, so its `{}` is a configuration.
+        both = self._run({".github/dependabot.yml": "version: 2\nupdates: []\n", "renovate.json": "{}\n"})
+        self.assertEqual(both.message, "automated dependency updates are configured with Renovate")
 
     def test_passes_with_a_scala_steward_configuration(self) -> None:
         """Scala Steward is the Scala ecosystem's update bot; cats and http4s configure it (upstream #245)."""

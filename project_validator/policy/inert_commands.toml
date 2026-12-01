@@ -6,8 +6,11 @@
 # check prints it, why the command checks nothing.
 
 # Programs that only print their words, or do nothing with them (`echo gitleaks actionlint`): a tool named in such a
-# command is not run, so the checks that look for a tool's name in what CI runs don't look there.
-programs_that_run_nothing = ["echo", "printf", ":", "true", "false"]
+# command is not run, so the checks that look for a tool's name in what CI runs don't look there. These succeed: CI
+# whose every step is one of them is a placeholder, and so is a test that runs one (placeholders.toml, upstream #480).
+programs_that_do_nothing = [":", "echo", "printf", "true"]
+# Programs that do nothing but fail: they run no tool either, but a step or test that runs one is no placeholder.
+programs_that_only_fail = ["false"]
 
 # Options that stop any tool. Short options mean other things to other tools (ctest's `-V` is verbose, `sort -h`
 # sorts sizes), so they are not here.

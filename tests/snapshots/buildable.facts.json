@@ -61,11 +61,16 @@
     },
     {
       "heuristic": false,
-      "key": "registers",
+      "key": "placeholder",
       "kind": "Setting",
       "origin": "CMakeLists.txt:4:1 (add_test)",
       "tool": "CTest",
-      "value": "add_test"
+      "value": [
+        "always_passes",
+        "cmake",
+        "-E",
+        "true"
+      ]
     },
     {
       "heuristic": false,

@@ -160,5 +160,29 @@ class ScoreTableTests(unittest.TestCase):
         self.assertEqual(found, expected)
 
 
+class PlaceholdersTableTests(unittest.TestCase):
+    def test_each_list_is_sorted_lower_case_and_without_repeats(self) -> None:
+        """What a placeholder runs (upstream #480): the lists are read as sets, so order is only for review."""
+        table = policy_tables.load("placeholders")
+        self.assertEqual(sorted(table), ["ci", "security_policy", "tests"])
+        self.assertEqual(sorted(table["ci"]), ["actions"])
+        self.assertEqual(sorted(table["tests"]), ["cmake_modes"])
+        for section in (table["ci"], table["tests"]):
+            for name, entries in section.items():
+                with self.subTest(name=name):
+                    self.assertEqual(entries, sorted({entry.lower() for entry in entries}))
+
+    def test_the_security_policy_template_is_githubs_wording(self) -> None:
+        """GitHub's SECURITY.md template (upstream #480): its sentences as written, each on one line, so that they
+        are matched however a file wraps them; and its sample versions in its table's order."""
+        table = policy_tables.load("placeholders")["security_policy"]
+        self.assertEqual(sorted(table), ["instructions", "sample_versions"])
+        self.assertEqual(table["sample_versions"], ["5.1.x", "5.0.x", "4.0.x", "< 4.0"])
+        for instruction in table["instructions"]:
+            with self.subTest(instruction=instruction):
+                self.assertEqual(instruction, " ".join(instruction.split()))
+                self.assertFalse(instruction.endswith("."))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -25,6 +25,9 @@ UNPINNED = "not pinned"
 BRANCH = "pinned to a branch"
 TAG = "pinned to a tag"
 SHORT = "pinned to an abbreviated commit"
+MADE_UP = "pinned to a made-up commit: its SHA repeats a pattern"
+# A commit's SHA repeats no pattern this short (one digit, `0123456789` again): the odds are 16**-20 for a real one.
+_LONGEST_PATTERN = 20
 
 
 # An action or reusable workflow of the same repository (`./.github/actions/x`, `$/.github/workflows/w.yml`) runs at
@@ -42,10 +45,16 @@ def pinning(reference: str) -> str | None:
     if not ref:
         return UNPINNED
     if FULL_COMMIT.fullmatch(ref):
-        return None
+        return MADE_UP if _repeats(ref) else None
     if SHORT_COMMIT.fullmatch(ref):
         return SHORT
     return TAG if VERSION_TAG.fullmatch(ref) else BRANCH
+
+
+def _repeats(sha: str) -> bool:
+    """Whether `sha` repeats a pattern of at most `_LONGEST_PATTERN` characters (upstream #480: `0000…`, `0123…`);
+    whether a SHA is a commit of the action's repository needs the network."""
+    return any(sha[period:] == sha[:-period] for period in range(1, _LONGEST_PATTERN + 1))
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -118,6 +127,7 @@ PINNING_QUESTION = Question(
 
 __all__ = [
     "BRANCH",
+    "MADE_UP",
     "PINNING_QUESTION",
     "SHORT",
     "TAG",
