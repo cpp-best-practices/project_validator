@@ -18,7 +18,7 @@
     {
       "data": {
         "compatibility": [
-          "json-schema-diff"
+          "json-schema-diff (Rust) 0.1.8"
         ],
         "examples": [
           "ajv"
@@ -33,7 +33,7 @@
       },
       "group": "Tools",
       "subject": "CI",
-      "text": "format: prettier; compatibility: json-schema-diff; examples: ajv; schema: ajv, check-jsonschema"
+      "text": "format: prettier; compatibility: json-schema-diff (Rust) 0.1.8; examples: ajv; schema: ajv, check-jsonschema"
     },
     {
       "data": {
@@ -135,7 +135,14 @@
             "known": {
               "json-schema-diff": {
                 "can": {
-                  "breaking": "json-schema-diff <main branch's schema> <schema>"
+                  "breaking": "npx json-schema-diff <main branch's schema> <schema> (draft-07 and before)"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "json-schema-diff (Rust)": {
+                "can": {
+                  "breaking": "json-schema-diff <main branch's schema> <schema> (Sentry's crate: cargo install json-schema-diff)"
                 },
                 "needs_definition": false,
                 "required": false
@@ -144,7 +151,7 @@
             "language": "JSON Schema",
             "level": "breaking",
             "runs": {
-              "json-schema-diff": {
+              "json-schema-diff (Rust)": {
                 "levels": [
                   "breaking"
                 ],
@@ -521,7 +528,7 @@
     },
     "schema-compatibility": {
       "details": [],
-      "message": "CI checks the schemas for breaking changes with json-schema-diff",
+      "message": "CI checks the schemas for breaking changes with json-schema-diff (Rust)",
       "status": "PASS"
     },
     "schema-declared": {

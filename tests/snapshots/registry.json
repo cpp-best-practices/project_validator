@@ -4477,13 +4477,26 @@
     {
       "can": {
         "compatibility": {
-          "breaking": "json-schema-diff <main branch's schema> <schema>"
+          "breaking": "npx json-schema-diff <main branch's schema> <schema> (draft-07 and before)"
         }
       },
       "languages": [
         "JSON Schema"
       ],
       "name": "json-schema-diff",
+      "reads": [],
+      "required": []
+    },
+    {
+      "can": {
+        "compatibility": {
+          "breaking": "json-schema-diff <main branch's schema> <schema> (Sentry's crate: cargo install json-schema-diff)"
+        }
+      },
+      "languages": [
+        "JSON Schema"
+      ],
+      "name": "json-schema-diff (Rust)",
       "reads": [],
       "required": []
     },

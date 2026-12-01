@@ -69,7 +69,14 @@
             "known": {
               "json-schema-diff": {
                 "can": {
-                  "breaking": "json-schema-diff <main branch's schema> <schema>"
+                  "breaking": "npx json-schema-diff <main branch's schema> <schema> (draft-07 and before)"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "json-schema-diff (Rust)": {
+                "can": {
+                  "breaking": "json-schema-diff <main branch's schema> <schema> (Sentry's crate: cargo install json-schema-diff)"
                 },
                 "needs_definition": false,
                 "required": false
@@ -408,7 +415,7 @@
     },
     "schema-compatibility": {
       "details": [
-        "consider running in CI: json-schema-diff <main branch's schema> <schema>"
+        "consider running in CI: json-schema-diff <main branch's schema> <schema> (Sentry's crate: cargo install json-schema-diff) or npx json-schema-diff <main branch's schema> <schema> (draft-07 and before)"
       ],
       "message": "no check for breaking schema changes found in CI configuration",
       "status": "WARN"

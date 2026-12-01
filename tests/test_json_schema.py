@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import unittest
 
 from project_validator.checks.code_formatting import code_formatting
@@ -10,7 +11,7 @@ from project_validator.checks.schema_validation import schema_validation
 from project_validator.core import Check, Result, Status
 from project_validator.ecosystems.json_schema import JSON_SCHEMA_ECOSYSTEM
 from tests.layouts.json_schema import CATALOG, SCHEMA
-from tests.support import github_job, make_context, run_in_layout, temp_project, uses
+from tests.support import GITHUB_WORKFLOW, github_job, make_context, run_in_layout, temp_project, uses
 
 LAYOUT = "JSON Schema"
 DIALECT_ONLY = '{\n  "$schema": "https://json-schema.org/draft/2020-12/schema",\n  "type": "object"\n}\n'
@@ -19,6 +20,19 @@ NESTED = {
     "report.json": '{\n  "facts": [\n    {\n      "$schema": "https://json-schema.org/draft/2020-12/schema"\n'
     "    }\n  ]\n}\n"
 }
+
+
+BASE = '"$RUNNER_TEMP/base.json"'
+DIFF = f'json-schema-diff {BASE} schema/catalog.schema.json > "$RUNNER_TEMP/diff.jsonl"'
+# This repository's own CI lines (.github/workflows/ci.yml, the schemas job).
+RUST_INSTALL = "cargo install json-schema-diff --version 0.1.8 --locked --features build-binary"
+RUST_DIFF = """git fetch --depth=1 origin "${GITHUB_BASE_REF:-main}"
+for schema in schema/*.schema.json; do
+  git show "FETCH_HEAD:$schema" > "$RUNNER_TEMP/base.json" 2>/dev/null || continue
+  json-schema-diff "$RUNNER_TEMP/base.json" "$schema" > "$RUNNER_TEMP/diff.jsonl"
+  if grep '"is_breaking":true' "$RUNNER_TEMP/diff.jsonl"; then exit 1; fi
+done
+"""
 
 
 def _ci(*steps: str) -> dict[str, str]:
@@ -89,16 +103,58 @@ class JsonSchemaTests(unittest.TestCase):
     def test_json_schema_diff_checks_the_schemas_for_breaking_changes(self) -> None:
         """Sentry's json-schema-diff (the Rust crate, which reads Draft 2020-12) as this repository's CI runs it: diffed
         against the base branch's schema, failing on a breaking change the format's version does not own up to."""
-        install = "cargo install json-schema-diff --version 0.1.8 --locked --features build-binary"
-        diff = """git fetch --depth=1 origin "${GITHUB_BASE_REF:-main}"
-for schema in schema/*.schema.json; do
-  git show "FETCH_HEAD:$schema" > "$RUNNER_TEMP/base.json" 2>/dev/null || continue
-  json-schema-diff "$RUNNER_TEMP/base.json" "$schema" > "$RUNNER_TEMP/diff.jsonl"
-  if grep '"is_breaking":true' "$RUNNER_TEMP/diff.jsonl"; then exit 1; fi
-done
-"""
         self.assertEqual(
-            self._run(schema_compatibility, _ci(install, diff)),
-            Result.passed("CI checks the schemas for breaking changes with json-schema-diff"),
+            self._run(schema_compatibility, _ci(RUST_INSTALL, RUST_DIFF)),
+            Result.passed("CI checks the schemas for breaking changes with json-schema-diff (Rust)"),
         )
-        self.assertEqual(self._run(schema_compatibility, _ci(install)).status, Status.WARN)
+        self.assertEqual(self._run(schema_compatibility, _ci(RUST_INSTALL)).status, Status.WARN)
+
+    def test_the_rust_crate_is_told_by_how_the_job_installs_it(self) -> None:
+        """cargo install, cargo binstall or a Rust tool-installing action bring Sentry's crate; the job's
+        json-schema-diff is then the crate, which reads the layout's Draft 2020-12 schema."""
+        action = {
+            GITHUB_WORKFLOW: json.dumps(
+                {
+                    "jobs": {
+                        "schemas": {
+                            "runs-on": "ubuntu-latest",
+                            "steps": [
+                                {"uses": "taiki-e/install-action@v2", "with": {"tool": "json-schema-diff"}},
+                                {"run": DIFF},
+                            ],
+                        }
+                    }
+                }
+            )
+        }
+        for files in (
+            _ci(RUST_INSTALL, DIFF),
+            _ci("cargo binstall --no-confirm json-schema-diff@0.1.8", DIFF),
+            _ci("cargo-binstall -y json-schema-diff", DIFF),
+            action,
+        ):
+            with self.subTest(files=files):
+                result = self._run(schema_compatibility, files)
+                self.assertEqual(
+                    result.message, "CI checks the schemas for breaking changes with json-schema-diff (Rust)"
+                )
+
+    def test_the_npm_package_earns_nothing_on_draft_2020_12_schemas(self) -> None:
+        """The npm json-schema-diff reads draft-07 and before: on a Draft 2020-12 schema it stops at the dialect, so
+        it checks nothing there. npx, npm and package.json bring it, and so does nothing said at all."""
+        package = {"package.json": json.dumps({"devDependencies": {"json-schema-diff": "1.0.0"}})}
+        for files in (
+            _ci(f"npx json-schema-diff {BASE} schema/catalog.schema.json"),
+            _ci("npm install -g json-schema-diff", DIFF),
+            {**package, **_ci(DIFF)},
+            _ci(DIFF),
+            _ci(RUST_INSTALL, f"npx json-schema-diff {BASE} schema/catalog.schema.json"),
+        ):
+            with self.subTest(files=files):
+                result = self._run(schema_compatibility, files)
+                self.assertEqual(result.status, Status.WARN)
+                self.assertIn("the npm json-schema-diff cannot read Draft 2020-12", "\n".join(result.details))
+        # On a draft-07 schema, the npm package is the tool it was.
+        draft_07 = {"schema/catalog.schema.json": SCHEMA.replace("2020-12/schema", "draft-07/schema#")}
+        result = self._run(schema_compatibility, {**draft_07, **_ci(f"npx json-schema-diff {BASE} x.schema.json")})
+        self.assertEqual(result, Result.passed("CI checks the schemas for breaking changes with json-schema-diff"))

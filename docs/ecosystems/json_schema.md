@@ -35,7 +35,14 @@ CI checks none.
 ## `schema-compatibility`
 
 CI diffs each schema against the main branch's with json-schema-diff (`git show origin/main:<schema> > base.json`,
-then `json-schema-diff base.json <schema>`), which fails when the schema has come to accept less. Either tool of the
-name counts: the npm package, or Sentry's Rust crate (`cargo install json-schema-diff --features build-binary`),
-which reads Draft 2020-12 and prints each change as a JSON line with `is_breaking`, for CI to fail on. Warns when CI
-checks nothing. The language practices (coverage, platform matrix, …) have no tool for a schema and are skipped.
+then `json-schema-diff base.json <schema>`). Two tools have that name, told apart by how the job brings it:
+
+- Sentry's Rust crate, installed in the job with `cargo install json-schema-diff --features build-binary`, `cargo
+  binstall` or `taiki-e/install-action` (`tool: json-schema-diff`). It reads Draft 2020-12 and prints each change as
+  a JSON line with `is_breaking`, for CI to fail on.
+- The npm package, run with `npx` or installed any other way (npm, package.json). It fails when the schema has come
+  to accept less, but reads draft-07 and before: on a project with a Draft 2019-09 or 2020-12 schema it stops at the
+  dialect, so it earns nothing there.
+
+Warns when CI checks nothing. The language practices (coverage, platform matrix, …) have no tool for a schema and are
+skipped.

@@ -5,18 +5,22 @@ the schemas (`schema-validation`: check-jsonschema, ajv, the `jsonschema` CLI, j
 (`code-formatting`: prettier, biome), that each names its dialect and `$id` (`schema-declared`; a dialect older than
 2019-09 warns) and that CI checks the examples that come with the schemas (`schema-examples`: `ajv test` with
 `--valid` and `--invalid`, or a validator run on an `examples` directory) and the schemas for breaking changes against
-the main branch's (`schema-compatibility`: json-schema-diff)."""
+the main branch's (`schema-compatibility`: json-schema-diff, Sentry's Rust crate or, for draft-07 and before, the npm
+package)."""
 
 from __future__ import annotations
 
 import json
 import re
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
+from dataclasses import replace
 from pathlib import PurePosixPath
 
 from project_validator.core import Project
 from project_validator.ecosystems.model import Ecosystem
-from project_validator.facts.declaration import Declaration, Declares, declaring
+from project_validator.facts import ActionStep, Command, Facts, resolved
+from project_validator.facts.arguments import program, starts_with
+from project_validator.facts.declaration import Declaration, Declares, SchemaDeclaration, declaring
 from project_validator.facts.formatting import Enforcement, flagged, format_tool
 from project_validator.facts.schema import (
     compatibility_checked,
@@ -27,7 +31,7 @@ from project_validator.facts.schema import (
     validated,
     validator,
 )
-from project_validator.facts.tools import Condition, Tool, all_of, any_of, combined, defined_by, starts, when
+from project_validator.facts.tools import Condition, Run, Tool, all_of, any_of, combined, defined_by, starts, when
 from project_validator.tools.prettier import prettier_tool
 
 JSON_SCHEMA = "JSON Schema"
@@ -142,13 +146,72 @@ JV = _validator(
 
 # --- Compatibility --------------------------------------------------------------------------------------------------
 
-# json-schema-diff fails when the destination schema accepts less than the source: run against the main branch's copy
-# of the schema (`git show origin/main:<schema>`).
-JSON_SCHEMA_DIFF = compatibility_checker(
-    name="json-schema-diff",
+# Two tools are called json-schema-diff: the npm package, which reads draft-07 and before and fails when the destination
+# schema accepts less, and Sentry's Rust crate (getsentry/json-schema-diff), which reads Draft 2020-12 and prints each
+# change as a JSON line with `is_breaking`, for CI to fail on. Both are run against the main branch's copy of the
+# schema (`git show origin/main:<schema>`). How the job brings it tells them apart: cargo install, cargo binstall or a
+# Rust tool-installing action bring the crate; anything else (npx, npm, package.json, or nothing said) is the package.
+_DIFF = "json-schema-diff"
+_RUST_INSTALLS = (("cargo", "install"), ("cargo", "binstall"), ("cargo-binstall",))
+_RUST_ACTIONS = ("taiki-e/install-action",)
+# The runners of an npm package's command: what they run is the npm json-schema-diff, whatever else the job installs.
+_NPM_RUNNERS = frozenset({"npx", "pnpx", "bunx"})
+# The dialects the npm package cannot read: it stops at their `$schema`.
+_NPM_UNREADABLE = re.compile(r"json-schema\.org/draft/(2019-09|2020-12)/")
+
+
+def _names_diff(words: Iterable[str]) -> bool:
+    return any(word.split("@")[0] == _DIFF for word in words)
+
+
+def _rust_crate(command: Command, facts: Facts) -> bool:
+    """Whether `command`'s json-schema-diff is Sentry's crate: its job installs it with cargo or a Rust action, and
+    no npm runner runs it."""
+    job = facts.where(Command, job=command.job)
+    if any(other.origin in command.via and program(other.argv) in _NPM_RUNNERS for other in job):
+        return False
+    installed = any(starts_with(resolved(other), *_RUST_INSTALLS) and _names_diff(resolved(other)) for other in job)
+    return installed or any(
+        step.uses.split("@")[0] in _RUST_ACTIONS
+        and _names_diff(str(step.inputs.get("tool", "")).replace(",", " ").split())
+        for step in facts.where(ActionStep, job=command.job)
+    )
+
+
+def _npm_unreadable(facts: Facts) -> list[str]:
+    """The project's JSON Schemas in a dialect the npm json-schema-diff cannot read."""
+    return sorted(
+        found.path
+        for found in facts.where(SchemaDeclaration, format=JSON_SCHEMA)
+        if _NPM_UNREADABLE.search(str(found.declared.get("$schema") or ""))
+    )
+
+
+def _npm_diff(command: Command, facts: Facts) -> Run | None:
+    """The npm json-schema-diff: it checks the schemas it can read; on a Draft 2019-09 or 2020-12 schema it stops at
+    the dialect, so it runs but checks nothing there."""
+    if starts_with(resolved(command), (_DIFF,)) is None or _rust_crate(command, facts):
+        return None
+    run = compatibility_checked()
+    if unreadable := _npm_unreadable(facts):
+        reason = f"the npm json-schema-diff cannot read Draft 2020-12 or 2019-09 schemas ({unreadable[0]})"
+        return replace(run, inert=f"{reason}; Sentry's Rust json-schema-diff (cargo install json-schema-diff) can")
+    return run
+
+
+JSON_SCHEMA_DIFF_RUST = compatibility_checker(
+    name=f"{_DIFF} (Rust)",
     languages=JSON_SCHEMA_ONLY,
-    how="json-schema-diff <main branch's schema> <schema>",
-    checks=when(starts(("json-schema-diff",)), compatibility_checked),
+    how="json-schema-diff <main branch's schema> <schema> (Sentry's crate: cargo install json-schema-diff)",
+    checks=lambda command, facts: (
+        compatibility_checked() if starts_with(resolved(command), (_DIFF,)) and _rust_crate(command, facts) else None
+    ),
+)
+JSON_SCHEMA_DIFF = compatibility_checker(
+    name=_DIFF,
+    languages=JSON_SCHEMA_ONLY,
+    how="npx json-schema-diff <main branch's schema> <schema> (draft-07 and before)",
+    checks=_npm_diff,
 )
 
 
