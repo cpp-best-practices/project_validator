@@ -84,6 +84,9 @@ class ToolAnswer:
     holds_code: bool = True
     # What looks like a definition here but defines nothing, each said with where it is (see `Definition`).
     placeholders: tuple[str, ...] = ()
+    # The tests question's: the native modules whose host language's tests are the unit's (see
+    # `project_validator.facts.testing.TestedThrough`), when it has none in its own language.
+    through: tuple[str, ...] = ()
 
     def providing(self, level: str | None = None) -> tuple[str, ...]:
         """The tools CI runs that provide `level` (by default, the answer's)."""

@@ -126,7 +126,10 @@ The first release.
   run in its test image counts ([#482](https://github.com/cpp-best-practices/project_validator/issues/482)).
   Rust's `#[wasm_bindgen_test]` functions are tests, which `wasm-pack test` runs (ast-grep's crates/wasm), and
   `PyO3/maturin-action` runs `maturin build` rather than hiding what its job runs
-  ([#482](https://github.com/cpp-best-practices/project_validator/issues/482)).
+  ([#482](https://github.com/cpp-best-practices/project_validator/issues/482)). Code tested only through another
+  language's tests counts as tested: a PyO3 crate, or a pybind11 or nanobind module, with no tests of its own is tested
+  by the Python tests that import its module (ast-grep's crates/pyo3)
+  ([#526](https://github.com/cpp-best-practices/project_validator/pull/526)).
 - **The JSON formats,** each at version 1: `results`, `map`, `facts`, `answers`, `checks` and `support-matrix`.
 - **Smaller fixes**: detekt run as `detekt-cli` counts as detekt running, and what its `--input` gives it is what it
   reaches; an assignment alone, `X=$(detekt-cli …)`, has detekt's exit status rather than the next line's

@@ -46,7 +46,8 @@ def _none_found(answer: ToolAnswer) -> Result:
 
 
 def _found(answer: ToolAnswer, files: tuple[str, ...], *, allow_unknown: bool) -> Result:
-    found = f"{_kinds(answer) or 'tests'}: {len(files)} file(s){_lent(answer)}"
+    through = f" through {', '.join(answer.through)}" if answer.through else ""
+    found = f"{_kinds(answer) or 'tests'}{through}: {len(files)} file(s){_lent(answer)}"
     if answer.answer is Answer.YES:
         return Result.passed(f"{found}, run by {both(answer.providing())}")
     if answer.answer is Answer.UNKNOWN and not allow_unknown:

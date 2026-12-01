@@ -186,7 +186,10 @@ skips it: it holds no code to test, and its code's tests are where that code is.
 (`project_validator/questions/testing.py`) keeps fixtures out of the files that define tests, and out of what a unit of
 tests lends: a test file below a directory of examples or test data (`examples/`, `tests/fixtures/`:
 `fixture_directory`) counts for no unit unless a CI test run is in that directory and reaches the file (`cd examples/app
-&& cabal test`). The policy names the fixtures, and skips an example unit whose only tests are fixtures. A role names
+&& cabal test`). The policy names the fixtures, and skips an example unit whose only tests are fixtures. A unit with no
+tests in a language that builds a native module another language imports (a PyO3 crate, a pybind11 module: a
+`NativeModule`, or a `Binder`'s manifest) is tested by that language's tests that import the module (`TestedThrough`),
+run as CI runs them; a module whose name is not read leaves whether it has tests unknown. A role names
 code; it judges none: every source outside vendored directories is the product's, whatever its role, and adds its
 language to its unit. `--auxiliary` dials that back (`project_validator/facts/auxiliary.py`): what it names, by role
 (`tooling`), by language or ecosystem (`python`, `c++`) or by directory (`scripts/`), is recorded as a fact

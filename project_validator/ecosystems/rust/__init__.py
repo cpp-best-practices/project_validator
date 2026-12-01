@@ -16,6 +16,7 @@ from project_validator.facts.expansion import Action, joined
 from project_validator.facts.history import package_version_reader
 from project_validator.facts.licenses import declared_license_reader, toml_license
 from project_validator.facts.outputs import BuildOutput, directories, ignored_at_top_level
+from project_validator.facts.testing import Binder
 from project_validator.facts.versions import declared_version_reader, pinned_file, toml_version
 
 
@@ -246,6 +247,30 @@ CARGO_BINARIES = manifest_reader(
     declares=lambda _path, _text: False,
     application=lambda _path, _text: True,
 )
+
+
+def _pyo3_builds(text: str) -> bool:
+    """Whether a crate (not a workspace's table of shared versions) depends on PyO3: it builds a Python module."""
+    manifest = tomllib.loads(text)
+    names = (
+        name for scope in _scopes(manifest) if isinstance(scope, dict) for name in _named(scope.get("dependencies"))
+    )
+    return isinstance(manifest.get("package"), dict) and "pyo3" in names
+
+
+def _pyo3_module(text: str) -> str | None:
+    """The module a PyO3 crate builds: its library's name, else its package's with `-` as `_`, as Cargo names it."""
+    manifest = tomllib.loads(text)
+    library, package = manifest.get("lib"), manifest.get("package")
+    name = library.get("name") if isinstance(library, dict) else None
+    if name is None and isinstance(package, dict) and isinstance(package.get("name"), str):
+        name = package["name"].replace("-", "_")
+    return name if isinstance(name, str) else None
+
+
+# A crate that depends on PyO3 is a Python module (maturin builds it): the Python tests that import it test its Rust
+# (ast-grep's crates/pyo3, upstream #526).
+PYO3 = Binder(manager="Cargo", language="Rust", host="Python", builds=_pyo3_builds, module=_pyo3_module)
 
 
 CARGO_LOCK = lockfile_reader(manager="Cargo", files=("Cargo.lock",))

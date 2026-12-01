@@ -49,6 +49,9 @@ which CI builds) or by CI running it where the build put it (`./build/tests/unit
 as well runs them only when asked, by an option naming tests (`./bin/luanti --run-unittests`: `policy/tests.toml`).
 With Autotools: a `Makefile.am` names tests (`TESTS`, `check_PROGRAMS`) and CI runs `make check` (or `distcheck`,
 `recheck`) where a Makefile.am is, or in a build tree outside the checkout (`cd build && ../configure && make check`).
+A module Python imports (`pybind11_add_module(example ...)`, `nanobind_add_module`) with no C++ tests of its own is
+tested by the Python tests that import it (`import example`), run as CI runs them; when the module's name is not read
+(`${target}` unknown), whether it has tests is unknown.
 
 ## `fuzz-testing`
 
