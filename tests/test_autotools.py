@@ -4,13 +4,15 @@ compiler flags they set and the tests `make check` runs."""
 from __future__ import annotations
 
 import unittest
+from unittest import mock
 
 from project_validator.build_systems.autotools import configure, configure_syntax
+from project_validator.build_systems.cmake.evaluation import TOO_COMPLEX
 from project_validator.checks.compiler_warnings import compiler_warnings
 from project_validator.checks.tests_run import tests_run
 from project_validator.checks.warnings_as_errors import warnings_as_errors
 from project_validator.core import Status
-from project_validator.facts import Command, PartlyRead, Unknown
+from project_validator.facts import Command, PartlyRead, Unknown, conditions
 from project_validator.facts.build import Applies, CompilerOption
 from project_validator.facts.conditions import ALWAYS, DIMENSIONS, both, negated, only, requiring
 from project_validator.facts.structure import Unit
@@ -230,6 +232,72 @@ LOOP
         self.assertEqual([problem.reason for problem in found.problems], ["a [quote] is never closed"])
 
 
+class ConfigureFormsTests(unittest.TestCase):
+    """The other ways configure.ac writes the same branches and assignments."""
+
+    @staticmethod
+    def _when(text: str, name: str = "CFLAGS") -> dict[str, object]:
+        return {item.text: item.when for item in configure.evaluate("configure.ac", text).variables.get(name) or ()}
+
+    def test_a_shell_test_in_brackets_is_a_requirement_as_written(self) -> None:
+        """At the top level `[ ... ]` is an m4 quote, which m4 strips before the shell sees it: `if [ "x$a" = xyes ]`
+        tests what is inside, a requirement as written."""
+        when = self._when('if [ "x$enable_warnings" = xyes ]; then\n  CFLAGS="$CFLAGS -Wall"\nfi\n')
+        self.assertEqual(when["-Wall"], requiring('"x$enable_warnings" = xyes'))
+
+    def test_several_assignments_on_one_line_each_set_their_variable(self) -> None:
+        text = 'CFLAGS="-O2 -g" LDFLAGS="-Wl,--as-needed"\n'
+        self.assertEqual(
+            (set(self._when(text)), set(self._when(text, "LDFLAGS"))), ({"-O2", "-g"}, {"-Wl,--as-needed"})
+        )
+
+    def test_a_case_pattern_on_a_line_of_its_own(self) -> None:
+        text = 'case "$host_os" in\n  *mingw*)\n    CFLAGS="$CFLAGS -municode"\n    ;;\nesac\n'
+        self.assertEqual(self._when(text)["-municode"], requiring('"$host_os" matches *mingw*'))
+
+    def test_an_assignment_in_builds_that_cannot_be_sets_nothing(self) -> None:
+        """A test that the compiler is not GCC-like, inside one that it is: no build reaches the assignment."""
+        text = 'if test "x$GCC" = xyes; then\n  if test "x$GCC" != xyes; then\n    CFLAGS="$CFLAGS /W4"\n  fi\nfi\n'
+        self.assertEqual(self._when(text), {})
+
+    def test_as_if_and_as_case_without_their_last_branch(self) -> None:
+        """AS_IF with no else, and AS_CASE with no default: the flag holds only where the test or pattern does."""
+        text = (
+            'AS_IF([test "x$enable_werror" = xyes], [CFLAGS="$CFLAGS -Werror"])\n'
+            'AS_CASE([$host_os], [*mingw*], [CFLAGS="$CFLAGS -municode"])\n'
+        )
+        when = self._when(text)
+        self.assertEqual(when["-Werror"], requiring('"x$enable_werror" = xyes'))
+        self.assertEqual(when["-municode"], requiring("$host_os matches *mingw*"))
+
+    def test_ac_subst_with_a_value_sets_the_variable(self) -> None:
+        text = 'AC_SUBST([WARN_CFLAGS], ["-Wall -Wextra"])\n'
+        found = configure.evaluate("configure.ac", text)
+        self.assertEqual(
+            (found.substituted, set(self._when(text, "WARN_CFLAGS"))), ({"WARN_CFLAGS"}, {"-Wall", "-Wextra"})
+        )
+
+    def test_unquoted_arguments_keep_their_parentheses(self) -> None:
+        """An older configure.ac passes AS_IF its arguments unquoted: `$(uname -s)` stays within the first."""
+        text = 'AS_IF(test "x$(uname -s)" = xDarwin, CFLAGS="$CFLAGS -mmacosx-version-min=10.9")\n'
+        self.assertEqual(self._when(text)["-mmacosx-version-min=10.9"], requiring('"x$(uname -s)" = xDarwin'))
+
+    def test_a_definition_without_a_body_and_an_else_or_fi_with_no_if(self) -> None:
+        """`AC_DEFUN([NAME])` defines nothing to run, and an `else` or `fi` left over with no `if` open is passed
+        over: what follows is still read."""
+        text = 'AC_DEFUN([MY_NOTHING])\nMY_NOTHING\nelse\nfi\nCFLAGS="$CFLAGS -Wall"\n'
+        found = configure.evaluate("configure.ac", text)
+        self.assertEqual((self._when(text)["-Wall"], found.problems), (ALWAYS, []))
+
+    def test_a_configure_too_complex_to_follow_is_noted(self) -> None:
+        """Past the bound on the conditions one step may build, the reader notes where it could not follow (the
+        bound lowered so that the branches of each kind configure.ac writes go past it)."""
+        with mock.patch.object(conditions, "MOST_NODES", 5):
+            # Names of its own, so that no condition another test built is reused.
+            found = configure.evaluate("configure.ac", BRANCHES.replace("host", "too_complex_host"))
+        self.assertIn(TOO_COMPLEX, [problem.reason for problem in found.problems])
+
+
 class AutotoolsTests(unittest.TestCase):
     def test_automake_flags_hold_in_the_builds_its_conditionals_say(self) -> None:
         options = _options(_facts(JQ))
@@ -289,6 +357,16 @@ class AutotoolsTests(unittest.TestCase):
         self.assertEqual(options[("-Wshadow", "lib/Makefile.am")], Applies(languages=C))
         notes = [(fact.subject, fact.reason) for fact in found if isinstance(fact, PartlyRead)]
         self.assertIn(("the file src/Makefile.am", "1 conditional(s) never closed with endif"), notes)
+
+    def test_a_variable_set_only_where_it_is_not_used_adds_nothing(self) -> None:
+        """`DEBUG_CFLAGS` is set only `if DEBUG`, and used only `if !DEBUG`: there it expands to nothing."""
+        files = {
+            "configure.ac": "AC_PROG_CC\nAM_CONDITIONAL([DEBUG], [test x$debug = xyes])\n",
+            "Makefile.am": "if DEBUG\nDEBUG_CFLAGS = -O0 -g\nendif\n"
+            "if !DEBUG\nAM_CFLAGS = -O2 $(DEBUG_CFLAGS)\nendif\n",
+            "a.c": "",
+        }
+        self.assertEqual([option for option, *_ in _options(_facts(files))], ["-O2"])
 
     def test_a_makefile_am_without_a_configure(self) -> None:
         options = _options(_facts({"Makefile.am": "AM_CFLAGS = -Wall $(WARN)\n", "a.c": ""}))
