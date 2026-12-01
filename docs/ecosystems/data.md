@@ -23,3 +23,5 @@ trailing commas; YAML tags of any tool (GitLab's `!reference`) are accepted; XML
 nested deeper than Python recurses is read without recursion. Files over 5 MiB are not parsed, and said so. A test
 suite's data files (`tests/`, `spec/`, `fixtures/`, ...) are read but only reported, not judged: a parser's test data
 is malformed on purpose.
+YAML is read as YAML 1.2 has it: a tab is white space everywhere but in indentation, so a tab after a value
+(`kind: Service<TAB>`), between words or before a comment is accepted, and one that indents is an error.

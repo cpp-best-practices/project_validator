@@ -59,11 +59,60 @@ def _escape_safe() -> type:
 
 
 @cache
-def _yaml_1_2() -> type:
-    """The safe loader (see `_escape_safe`), reading a plain scalar that starts with `:` in a flow collection (`[:a,
-    :b]`) as YAML 1.2 does: `:` starts a scalar when what follows it is not a space or a flow indicator."""
+def _tabs_white() -> type:
+    """The safe loader (see `_escape_safe`), where a tab is white space (`s-white`) as YAML 1.2 has it, everywhere but
+    in indentation: between a plain scalar's words here, and between tokens in `_tabs_separate`. PyYAML reads only
+    spaces there."""
 
     class Loader(_escape_safe()):  # type: ignore[misc]
+        def white(self) -> int:
+            """How many spaces and tabs are next."""
+            length = 0
+            while self.peek(length) in " \t":
+                length += 1
+            return length
+
+        def scan_plain_spaces(self, indent: int, start_mark: Any) -> list[str] | None:
+            """The white space after a plain scalar's word: a tab is kept between words like a space."""
+            white = self.prefix(self.white())
+            self.forward(len(white))
+            if not white or self.peek() in _LINE_ENDS[1:]:
+                return super().scan_plain_spaces(indent, start_mark)  # type: ignore[no-any-return]
+            return [white]
+
+    return Loader
+
+
+@cache
+def _tabs_separate() -> type:
+    """The loader of `_tabs_white`, where a tab separates tokens: after a value (`kind: Service<TAB>`), before a
+    comment, and on a line that holds nothing else, but not as indentation."""
+
+    class Loader(_tabs_white()):  # type: ignore[misc]
+        def scan_to_next_token(self) -> None:
+            super().scan_to_next_token()
+            while self.peek() == "\t" and self.tab_separates():
+                self.forward(self.white())
+                super().scan_to_next_token()
+
+        def tab_separates(self) -> bool:
+            """Whether the white space here separates rather than indents: in a flow collection, after something
+            written on the line, or before nothing but a comment or the line's end."""
+            written = self.buffer[self.pointer - self.column : self.pointer].strip(" \t")
+            return bool(self.flow_level or written) or self.peek(self.white()) in _LINE_ENDS + "#"
+
+    return Loader
+
+
+_LINE_ENDS = "\0\r\n\x85\u2028\u2029"
+
+
+@cache
+def _yaml_1_2() -> type:
+    """The safe loader (see `_tabs_separate`), reading a plain scalar that starts with `:` in a flow collection (`[:a,
+    :b]`) as YAML 1.2 does: `:` starts a scalar when what follows it is not a space or a flow indicator."""
+
+    class Loader(_tabs_separate()):  # type: ignore[misc]
         def colon_scalar(self) -> bool:
             """Whether the `:` here starts a plain scalar: in a flow collection, at the start of an entry (after `[`,
             `{` or `,`, so not the value of a JSON-like key, `{"a":1}`), and followed by a safe character."""

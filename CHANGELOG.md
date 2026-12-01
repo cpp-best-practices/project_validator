@@ -94,6 +94,8 @@ The first release.
   `vp lint`, `vp fmt`, `vp test`), Mago, Eldev and relint, `actions/dependency-review-action`, nox sessions, mise
   tasks, and Azure Pipelines away from the root. `bun run file.ts` runs a file, not a script, and a recipe's program
   in a directory a variable names (`$(HOME)/go/bin/x`) is no longer unknown.
+- **Build files read**: YAML reads a tab as white space everywhere but in indentation, as YAML 1.2 does, so a tab
+  after a value is no longer a parse error ([#474](https://github.com/cpp-best-practices/project_validator/issues/474)).
 - **The JSON formats,** each at version 1: `results`, `map`, `facts`, `answers`, `checks` and `support-matrix`.
 - **The command** is `project_validator`; `project-validator`, its old name, still runs for this release and says it
   is deprecated.
