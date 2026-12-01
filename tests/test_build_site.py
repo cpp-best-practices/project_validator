@@ -106,9 +106,13 @@ class RenderPageTests(unittest.TestCase):
         page = render_page("# E\n", "docs/ecosystems/index.html", SITE, "2026-11-10")
         self.assertIn('<a href="../../index.html">Overview</a>', page)
         self.assertIn('<a href="../../docs/support-matrix.html">Support matrix</a>', page)
-        self.assertIn('<a href="../../docs/ecosystems/index.html" class="active">Ecosystems</a>', page)
+        self.assertIn(
+            '<a href="../../docs/ecosystems/index.html" class="active" aria-current="page">Ecosystems</a>', page
+        )
         board = render_page("# P\n", "project-reports/projects/o--r.html", SITE, "2026-11-10")
-        self.assertIn('<a href="../../project-reports/index.html" class="active">Project reports</a>', board)
+        self.assertIn(
+            '<a href="../../project-reports/index.html" class="active" aria-current="page">Project reports</a>', board
+        )
         self.assertIn('class="page wrap wide"', board)
         self.assertIn('<link rel="stylesheet" href="../../style.css">', page)
 

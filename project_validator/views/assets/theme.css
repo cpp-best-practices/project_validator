@@ -38,6 +38,10 @@ h2 { font-size: 1.3rem; margin: 2.2rem 0 .9rem; }
 h3 { font-size: 1.05rem; margin: 1.4rem 0 .6rem; }
 .muted { color: var(--muted); }
 /* read by screen readers, not shown */
+/* the first thing the keyboard reaches: shown when it is */
+.skip-link { position: absolute; left: .75rem; top: -4rem; z-index: 20; padding: .45rem .8rem; border-radius: 8px;
+  background: var(--surface); color: var(--accent); border: 1px solid var(--border); box-shadow: var(--shadow); }
+.skip-link:focus { top: .5rem; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
   clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 /* where the keyboard is */
@@ -64,8 +68,8 @@ summary:focus-visible, .matrix td.cell a:focus-visible { outline-offset: 0; }
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
   box-shadow: var(--shadow); padding: 1.25rem 1.4rem; }
 .grid { display: grid; gap: 1rem; }
-.grid.two { grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); }
-.grid.three { grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }
+.grid.two { grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr)); }
+.grid.three { grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr)); }
 .card h3:first-child, .card h2:first-child { margin-top: 0; }
 
 /* the hero */
@@ -108,7 +112,8 @@ th, td { text-align: left; padding: .5rem .65rem; border-bottom: 1px solid var(-
 th { color: var(--muted); font-weight: 600; font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; }
 tbody tr:hover { background: var(--surface-2); }
 td code, td .pill, td .chip { white-space: nowrap; }
-.table-wrap { overflow-x: auto; }
+/* what is inside (a screen reader's text too) scrolls with the table, never widening the page */
+.table-wrap { overflow-x: auto; position: relative; }
 
 /* results */
 .toolbar { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: .5rem 0 1rem; }
@@ -127,7 +132,7 @@ details.check > summary { list-style: none; cursor: pointer; padding: .7rem 1rem
   grid-template-columns: auto minmax(10rem, 14rem) 1fr; gap: .9rem; align-items: baseline; }
 details.check > summary::-webkit-details-marker { display: none; }
 details.check > summary .name { font-family: var(--mono); font-weight: 600; font-size: .88rem; }
-details.check > summary .message { color: var(--muted); }
+details.check > summary .message { color: var(--muted); overflow-wrap: anywhere; }
 details.check[open] > summary { border-bottom: 1px solid var(--border); }
 details.check .body { padding: .9rem 1.1rem 1rem; }
 .why { background: var(--accent-soft); border-radius: 9px; padding: .6rem .85rem; margin-bottom: .8rem; font-size: .9rem; }
@@ -175,6 +180,8 @@ details.check .body { padding: .9rem 1.1rem 1rem; }
 
 footer { color: var(--muted); font-size: .85rem; padding: 2.5rem 0 3rem; text-align: center; }
 @media (max-width: 760px) {
+  .topbar .wrap { flex-wrap: wrap; height: auto; padding-block: .5rem; gap: .5rem 1.25rem; }
+  .topbar nav { order: 3; flex-basis: 100%; flex-wrap: wrap; overflow-x: visible; }
   .hero .card { grid-template-columns: 1fr; justify-items: center; text-align: center; }
   .facts { grid-template-columns: 1fr; }
   .kinds { position: static; max-height: 14rem; }

@@ -626,6 +626,7 @@ SCRIPT = asset("report.js")
 
 
 TOPBAR = (
+    '<a class="skip-link" href="#results">Skip to results</a>'
     '<header class="topbar"><div class="wrap">'
     '<a class="brand" href="#overview"><span class="logo">pv</span>project_validator</a>'
     '<nav aria-label="Sections">{navigation}</nav>'

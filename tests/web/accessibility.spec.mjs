@@ -3,7 +3,7 @@
 // reports; and the page's folder picker is reached with the keyboard.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { report, site } from "./checkout.mjs";
+import { report, site, wideProject } from "./checkout.mjs";
 
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
@@ -58,4 +58,67 @@ test("the folder picker is reached with the keyboard", async ({ page }) => {
   }
   expect(reached).toBe("folder");
   await expect(page.locator(".choose")).toHaveCSS("outline-style", "solid");
+});
+
+/** How far the page reaches past the window's right edge: nothing, when it never scrolls sideways. */
+async function overflow(page) {
+  return page.evaluate(() => globalThis.document.documentElement.scrollWidth - globalThis.innerWidth);
+}
+
+for (const width of [375, 1440]) {
+  test(`the report never scrolls sideways at ${width} px, its matrix wider than the screen`, async ({ page }) => {
+    const html = report(wideProject());
+    await page.route("**/report.html", (route) => route.fulfill({ contentType: "text/html", body: html }));
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("report.html");
+    expect(await page.locator(".matrix th.col").count()).toBeGreaterThan(30);
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
+  });
+
+  test(`the site never scrolls sideways at ${width} px, and its text keeps off the edges`, async ({ page }) => {
+    const built = site();
+    await page.setViewportSize({ width, height: 900 });
+    for (const shown of ["index.html", "project-reports/index.html"]) {
+      await page.goto(`${built}/${shown}`);
+      expect(await overflow(page)).toBeLessThanOrEqual(0);
+      const left = await page.locator("main h1").evaluate((h) => h.getBoundingClientRect().left);
+      expect(left).toBeGreaterThanOrEqual(16);
+    }
+  });
+}
+
+test("at 375 px the navigation wraps rather than hides its links, and so does the page's form", async ({ page }) => {
+  const html = report();
+  await page.route("**/report.html", (route) => route.fulfill({ contentType: "text/html", body: html }));
+  await page.setViewportSize({ width: 375, height: 800 });
+  await page.goto("report.html");
+  const hidden = await page
+    .locator(".topbar nav a")
+    .evaluateAll((links) => links.filter((a) => a.getBoundingClientRect().right > globalThis.innerWidth).length);
+  expect(hidden).toBe(0);
+  await page.goto("web/index.html");
+  expect(await overflow(page)).toBeLessThanOrEqual(0);
+});
+
+test("the report's first focusable element skips to the results", async ({ page }) => {
+  const html = report();
+  await page.route("**/report.html", (route) => route.fulfill({ contentType: "text/html", body: html }));
+  await page.goto("report.html");
+  await page.keyboard.press("Tab");
+  const first = page.locator(":focus");
+  await expect(first).toHaveText("Skip to results");
+  await expect(first).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/#results$/);
+});
+
+test("the section on screen is the current one, in the report and on the site", async ({ page }) => {
+  const html = report();
+  await page.route("**/report.html", (route) => route.fulfill({ contentType: "text/html", body: html }));
+  await page.goto("report.html");
+  await page.locator("#results").scrollIntoViewIfNeeded();
+  await expect(page.locator('.topbar nav a[aria-current="true"]')).toHaveAttribute("href", "#results");
+  await expect(page.locator(".topbar nav a[aria-current]")).toHaveCount(1);
+  await page.goto(`${site()}/docs/support-matrix.html`);
+  await expect(page.locator('.topbar nav a[aria-current="page"]')).toHaveText("Support matrix");
 });

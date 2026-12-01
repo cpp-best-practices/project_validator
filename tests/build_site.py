@@ -174,7 +174,7 @@ def render_page(source: str, page: str, site: Site, date: str) -> str:
 def _active(target: str, page: str) -> str:
     """The navigation link of `page`, or of the section it is in (`project-reports/` for a project's page), marked."""
     section = target.removesuffix("index.html") if "/" in target and target.endswith("/index.html") else target
-    return ' class="active"' if target == page or page.startswith(section) else ""
+    return ' class="active" aria-current="page"' if target == page or page.startswith(section) else ""
 
 
 _CELL = re.compile(r"<td>(?P<text>[^<]*)</td>")

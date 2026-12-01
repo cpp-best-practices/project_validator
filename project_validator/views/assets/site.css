@@ -1,5 +1,5 @@
 /* The documentation site and the project reports, on top of theme.css. */
-.page { padding: 2rem 0 1rem; }
+.page { padding-block: 2rem 1rem; }
 .prose { max-width: 50rem; }
 .prose h1 { font-size: 2rem; margin: .5rem 0 1rem; }
 .prose h2 { padding-top: .5rem; border-top: 1px solid var(--border); }

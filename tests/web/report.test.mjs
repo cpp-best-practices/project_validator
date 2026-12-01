@@ -115,6 +115,11 @@ test("the navigation follows the section on screen", () => {
     links.map((link) => link.classList.contains("active")),
     links.map((_, n) => n === 1),
   );
+  // A screen reader hears it too: the section on screen is the current one, and only it.
+  assert.deepEqual(
+    links.map((link) => link.getAttribute("aria-current")),
+    links.map((_, n) => (n === 1 ? "true" : null)),
+  );
 });
 
 test("the facts' kinds are buttons, with their count and what each is", () => {

@@ -160,12 +160,13 @@ The first release.
   ([#471](https://github.com/cpp-best-practices/project_validator/issues/471)). A security policy's email address
   written out (`security [at] example [dot] com`, `security at example dot com`, `contact @ example com`) is a way to
   report.
-- **Accessibility** ([#467](https://github.com/cpp-best-practices/project_validator/issues/467)): the HTML report's
-  and the site's light theme reaches 4.5:1 contrast for every text colour (a test checks `theme.css`), the matrix
-  cells say their result to a screen reader, tables have captions and scoped headers, focus shows and motion can be
-  reduced; the browser page's folder picker is reached with the keyboard and its form follows the dark theme; the
-  project reports' filters are toggle buttons in named groups. The console draws its bars with █ and ░ and writes
-  each status's word when colour is off, and the TUI has a help screen (`?`). axe-core checks the page, the report in
-  both themes and the site in every browser engine.
+- **Accessibility** ([#467](https://github.com/cpp-best-practices/project_validator/issues/467)): the HTML report's and
+  the site's light theme reaches 4.5:1 contrast for every text colour (a test checks `theme.css`), the matrix cells say
+  their result to a screen reader, tables have captions and scoped headers, focus shows and motion can be reduced, a
+  skip link leads to the results, the section on screen is `aria-current`, and no page scrolls sideways (the navigation
+  wraps on a narrow screen); the browser page's folder picker is reached with the keyboard and its form follows the dark
+  theme; the project reports' filters are toggle buttons in named groups. The console draws its bars with █ and ░ and
+  writes each status's word when colour is off, and the TUI has a help screen (`?`). axe-core checks the page, the
+  report in both themes and the site in every browser engine.
 - **The command** is `project_validator`; `project-validator`, its old name, still runs for this release and says it
   is deprecated.
