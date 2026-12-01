@@ -58,7 +58,8 @@ running on the changes only.
 `prettier --check` (or `-l`; settings in a `.prettierrc*`, `prettier.config.*` or the `prettier` key of
 package.json), `biome format`, `biome check` or `biome ci` (without `--write`), `deno fmt --check`, `dprint check` or
 `oxfmt --check`, in CI or the package scripts and Deno tasks it runs. They have a default style, so CI enforcement
-alone passes.
+alone passes. `.prettierignore` keeps prettier off the files it matches; one that matches every file (`*`) leaves it
+nothing to check, and the result says prettier checks nothing, naming the pattern.
 
 ## `function-limits`
 

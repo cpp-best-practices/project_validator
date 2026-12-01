@@ -37,7 +37,12 @@ The first release.
   threshold (`policy/thresholds.toml`): a function length limit of 1000 lines or more (`lizard --length 100000`,
   RuboCop's `Max`, SwiftLint's `function_body_length`, detekt's `LongMethod`, golangci-lint's `funlen`, clang-tidy's
   `readability-function-size`) is in place but not enforced, and a coverage floor of 0 (`--fail-under=0`,
-  `--fail-under-lines 0`, Vitest's thresholds turned off) gates nothing, each naming the setting.
+  `--fail-under-lines 0`, Vitest's thresholds turned off) gates nothing, each naming the setting. Settings that leave a
+  tool nothing to check make its run check nothing, and say which: an ignore that covers every file (`.prettierignore`
+  holding `*`, `ruff --exclude '*.py'`, RuboCop's `Exclude: ['**/*']`, JuliaFormatter's `ignore = ["*"]`, a jscpd
+  `ignore` of `**/*`) and a configuration that turns every rule off (`.ocamlformat`'s `disable = true`, golangci-lint's
+  `linters: default: none`, SwiftLint's `only_rules: []`, `cppcheck --suppress='*'`, a `.luarc.json` that turns
+  diagnostics off).
 - **What it prints:** a console report, plain text, Markdown, HTML and JSON, a terminal UI (`--tui`), and the tooling
   score (`--score`, score version 12). "About the project" shows what is learned without being judged: the versions
   each language declares (`requires-python`, `rust-version`, the `go` directive, `engines`, the C and C++ standard,

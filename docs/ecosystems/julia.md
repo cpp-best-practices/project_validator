@@ -45,7 +45,8 @@ the tests.
 JuliaFormatter: `format(".")` rewrites, and checks when the script fails on a file it changed
 (`format(".") || exit(1)`, what `julia-actions/julia-format` does, or a `git diff --exit-code` after it);
 `.JuliaFormatter.toml` picks a style other than the default. Runic: `runic --check .` (or `fredrikekre/runic-action`)
-checks, `runic --inplace .` rewrites.
+checks, `runic --inplace .` rewrites. `.JuliaFormatter.toml`'s `ignore` keeps JuliaFormatter off the files it
+matches; `ignore = ["*"]` leaves it nothing to check, and the result says so.
 
 A command Julia code runs (``run(`npm run test`)``, Pluto's frontend tests) is read as a command of the job, for
 every profile's checks; so is a program a JLL package wraps, run from code that uses the package (`using biome_jll`

@@ -45,7 +45,9 @@ library (`std = "lua54"`).
 ## `type-checking`
 
 The Lua language server checking LuaCATS annotations (`lua-language-server --check .`, with `.luarc.json`), or
-emmylua_check (with `.emmyrc.json`), or luau-analyze for Luau, or `tl check` (or `tl gen --check`) for Teal.
+emmylua_check (with `.emmyrc.json`), or luau-analyze for Luau, or `tl check` (or `tl gen --check`) for Teal. A
+`.luarc.json` that turns diagnostics off (`"diagnostics": {"enable": false}`) leaves the language server nothing to
+report: the run checks nothing.
 
 ## `security-scanning`
 

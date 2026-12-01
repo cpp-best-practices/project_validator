@@ -36,6 +36,7 @@ from project_validator.facts.shell import split_words
 from project_validator.facts.suppressions import Marker
 from project_validator.facts.testing import TestFiles, test_runner, tested, tests_of
 from project_validator.facts.tools import (
+    BY_SETTINGS,
     FOLDER_REGEX,
     REGEX,
     Definition,
@@ -45,6 +46,7 @@ from project_validator.facts.tools import (
     defined_by,
     either,
     starts,
+    unless_off,
     when,
     with_option,
 )
@@ -416,6 +418,26 @@ HARDENING = Practice(
 )
 
 
+def _no_linter(_command: Command, facts: Facts) -> str:
+    """Why golangci-lint runs no linter, when its configuration turns the defaults off (`linters.default: none`,
+    `disable-all: true`) and enables none (upstream #477); else ""."""
+    found = facts.settings("golangci-lint")
+    off = next(
+        (
+            setting
+            for setting in found
+            if (setting.key == "linters.disable-all" and setting.value is True)
+            or (setting.key == "linters.default" and setting.value == "none")
+        ),
+        None,
+    )
+    enables = any(
+        setting.key in ("linters.enable", "linters.enable-all") and setting.value not in ((), False, None)
+        for setting in found
+    )
+    return f"{BY_SETTINGS}enable no linter: {off.path} {off.key}: {off.value}" if off and not enables else ""
+
+
 # golangci-lint enables a few linters by default; a configuration that enables more asks for more.
 def _more_linters(facts: Facts) -> Iterator[str]:
     """The golangci-lint configurations that enable linters beyond its defaults (`linters.enable`, `enable-all`, or
@@ -436,7 +458,7 @@ GOLANGCI_LINT = analyzer(
     name="golangci-lint",
     languages=GO_LANGUAGE,
     how="golangci-lint run (its defaults run go vet and staticcheck; a .golangci.yml may enable more)",
-    analyses=_golangci_lint,
+    analyses=unless_off(_golangci_lint, _no_linter),
     rules=Definition(found=_more_linters, default=True),
     reads=("golangci-lint",),
 )

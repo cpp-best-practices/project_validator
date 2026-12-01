@@ -63,6 +63,7 @@ RUFF_SCOPE = Scoping(
     tools=("ruff check", "ruff format"),
     settings="ruff",
     excludes=("exclude", "extend-exclude", "lint.exclude", "lint.extend-exclude", "format.exclude"),
+    options=("--exclude", "--extend-exclude"),
 )
 BLACK_SETTINGS = SettingsReader(
     name="black",

@@ -47,6 +47,11 @@ options = { "--create-baseline" = "it only writes a baseline of what it finds" }
 program = ["detekt-cli"]
 options = { "--create-baseline" = "it only writes a baseline of what it finds" }
 
+# Suppressing every finding leaves the analyser nothing to report (upstream #477).
+[[programs]]
+program = ["cppcheck"]
+options = { "--suppress=*" = "it suppresses every finding (--suppress=*)" }
+
 # Flags that make one program never fail, whatever it finds (upstream #477): it runs, but enforces nothing, as a step
 # whose exit status is thrown away (`|| true`) does; the check says so. A flag with a value is written `--flag=value`,
 # and matches `--flag value` too.

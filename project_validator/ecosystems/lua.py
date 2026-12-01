@@ -16,10 +16,10 @@ from project_validator.facts.expansion import Action
 from project_validator.facts.formatting import Enforcement, flagged, format_tool
 from project_validator.facts.outputs import BuildOutput, directories, ignored_at_top_level
 from project_validator.facts.practices import Practice, PracticeName, Wording, always, required
-from project_validator.facts.settings import SettingsReader, file_reader, matched_settings
+from project_validator.facts.settings import SettingsReader, file_reader, json_settings, matched_settings
 from project_validator.facts.shell import split_words
 from project_validator.facts.testing import TestFiles, test_runner, tested, tests_of
-from project_validator.facts.tools import Run, defined_by, either, starts, when
+from project_validator.facts.tools import Run, defined_by, either, setting_off, starts, unless_off, when
 from project_validator.text import pattern
 from project_validator.tools.limits import function_length_limiters
 from project_validator.tools.scanners import multi_language_scanners
@@ -149,14 +149,22 @@ LUACHECK_ACTION = Action(
     name="lunarmodules/luacheck", runs=lambda inputs: (("luacheck", *split_words(inputs.get("args", "."))),)
 )
 
-LUALS_SETTINGS = file_reader("lua-language-server", (".luarc.json", ".luarc.jsonc"))
+LUALS_SETTINGS = SettingsReader(
+    name="lua-language-server",
+    files=(".luarc.json", ".luarc.jsonc"),
+    read=lambda path, text: json_settings("lua-language-server", path, text, comments=True),
+)
 
 # The Lua language server checks LuaCATS annotations (`---@param`); luau-analyze checks Luau's own types.
 LUALS = type_checker(
     name="lua-language-server",
     languages=LUA,
     can={Strictness.CHECKS: "lua-language-server --check . (with LuaCATS annotations)"},
-    checks=when(starts(("lua-language-server",)), lambda: type_checked(strict=False)),
+    # `"diagnostics.enable": false` turns every diagnostic off (upstream #477).
+    checks=unless_off(
+        when(starts(("lua-language-server",)), lambda: type_checked(strict=False)),
+        setting_off("lua-language-server", "diagnostics.enable", False),
+    ),
     configuration=defined_by(files=(LUALS_SETTINGS.name,)),
 )
 # EmmyLua's checker reads the same annotations, configured in `.emmyrc.json` (neovim's `emmylua-check` target).

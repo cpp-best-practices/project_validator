@@ -17,7 +17,7 @@ from project_validator.facts import Facts
 from project_validator.facts.auxiliary import as_given
 from project_validator.facts.roles import AUXILIARY_UNITS
 from project_validator.facts.structure import SourceFile, Unit, host_built
-from project_validator.facts.tools import handling
+from project_validator.facts.tools import by_settings, handling
 from project_validator.policy import Judge, unknown
 from project_validator.questions import AdvisedTools, InertTools, LanguageAnswers, RanTools, UnitAnswer
 from project_validator.questions.reach import Reach
@@ -196,9 +196,14 @@ class Advised:
     """The tools a check that answers no question runs where CI can't fail, each with why (see `not_enforced`)."""
 
     tools: tuple[tuple[str, str], ...]
+    # The tools it runs that check nothing, each with why (see `InertTools`).
+    inert: tuple[tuple[str, str], ...] = ()
 
     def advised(self) -> tuple[tuple[str, str], ...]:
         return self.tools
+
+    def inert_tools(self) -> tuple[tuple[str, str], ...]:
+        return self.inert
 
 
 def not_enforced(result: Result, answer: object) -> Result:
@@ -210,6 +215,8 @@ def not_enforced(result: Result, answer: object) -> Result:
         return result
     if isinstance(answer, InertTools) and (inert := answer.inert_tools()):
         result = result.with_details(*(_INERT.format(tool=tool, why=why) for tool, why in inert))
+        if settled := tuple(dict.fromkeys(tool for tool, why in inert if by_settings(why))):
+            result = replace(result, message=_SETTLED.format(tools=" and ".join(settled)))
     if not isinstance(answer, AdvisedTools) or not (advised := answer.advised()):
         return result
     if result.status is Status.FAIL:
@@ -220,6 +227,8 @@ def not_enforced(result: Result, answer: object) -> Result:
 _ADVISED = "{tool} runs in CI but cannot fail it ({why})"
 # A command that names the tool but checks no code (upstream #476): said, so that it is not taken for a gate.
 _INERT = "{tool} runs in CI but checks nothing ({why})"
+# A tool CI runs whose own settings leave it nothing to check (upstream #477): said first, not "CI does not run it".
+_SETTLED = "CI runs {tools}, but its settings leave it nothing to check"
 
 
 def _reached(result: Result, answer: object, *, allow_unknown: bool) -> Result:

@@ -5,14 +5,13 @@ or one a test's name may match, leaves the run as it is, and is no unknown."""
 
 from __future__ import annotations
 
-import json
 import unittest
 
 from project_validator.checks.coverage import coverage
 from project_validator.checks.tests_run import tests_run
 from project_validator.core import Result, Status
 from project_validator.facts.tools import InertRun, ToolRun
-from tests.support import GITHUB_WORKFLOW, make_context, temp_project
+from tests.support import checked_with_steps, facts_with_steps
 
 _POM = "<project><modelVersion>4.0.0</modelVersion><artifactId>shop</artifactId></project>\n"
 JAVA = {
@@ -51,20 +50,13 @@ PYTHON = {
 }
 
 
-def _workflow(line: str) -> dict[str, str]:
-    job = {"runs-on": "ubuntu-latest", "steps": [{"run": line}]}
-    return {GITHUB_WORKFLOW: json.dumps({"on": "push", "jobs": {"test": job}})}
-
-
 def _runs(files: dict[str, str], line: str) -> tuple[set[str], set[tuple[str, str]]]:
-    with temp_project({**files, **_workflow(line)}) as root:
-        facts = make_context(root).facts
+    facts = facts_with_steps(files, line)
     return {run.tool for run in facts.of(ToolRun)}, {(run.tool, run.reason) for run in facts.of(InertRun)}
 
 
 def _tests_run(files: dict[str, str], line: str) -> Result:
-    with temp_project({**files, **_workflow(line)}) as root:
-        return tests_run.run(make_context(root))
+    return checked_with_steps(tests_run, files, line)
 
 
 # (the project, the step that selects no test, the test runner, why)
@@ -149,8 +141,7 @@ class TestsThatSelectNothingTests(unittest.TestCase):
         runs, inert = _runs(PHP, line)
         self.assertEqual(runs, set())
         self.assertIn(("PHPUnit", "no test's name matches --filter NoSuchTest"), inert)
-        with temp_project({**PHP, **_workflow(line)}) as root:
-            self.assertNotEqual(coverage.run(make_context(root)).status, Status.PASS)
+        self.assertNotEqual(checked_with_steps(coverage, PHP, line).status, Status.PASS)
 
     def test_a_filter_through_a_launcher_selects_for_the_coverage_run_too(self) -> None:
         runs, inert = _runs(PYTHON, "coverage run --branch -m pytest -k no_such_test")

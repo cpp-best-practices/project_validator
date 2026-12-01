@@ -63,7 +63,8 @@ golangci-lint (`golangci-lint run`, `go run …/golangci-lint@v… run`, or the 
 action), go vet or staticcheck. The Go compiler has no warnings, and go vet and staticcheck report what other
 compilers warn about, so they count for `compiler-warnings` and for `static-analysis` alike. golangci-lint runs both
 by default, and a `.golangci.yml`, `.toml` or `.json` may enable more (`linters.enable`, `enable-all` or
-`default: all`).
+`default: all`). One that turns the defaults off (`linters: default: none`, `disable-all: true`) and enables no linter
+leaves golangci-lint nothing to run: the run checks nothing, and the result names the setting.
 
 ## `security-scanning`
 

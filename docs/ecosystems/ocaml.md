@@ -42,7 +42,8 @@ command line passes `-warn-error +a`. A project that CI builds only with `--prof
 
 ocamlformat: `dune build @fmt` fails on a file it would change (with `--auto-promote`, or as `dune fmt`, it rewrites
 instead), as does `ocamlformat --check`. A `.ocamlformat` naming the version is required: ocamlformat refuses to run
-without one.
+without one. `disable = true` in the `.ocamlformat` where it runs (or at the root) leaves every file as it is: the run
+checks nothing, and the result says so.
 
 ## `security-scanning`
 

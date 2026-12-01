@@ -71,7 +71,9 @@ enforced.
 
 ## `static-analysis`
 
-SwiftLint (`swiftlint`, not fixing), or its build tool plugin when CI builds the package.
+SwiftLint (`swiftlint`, not fixing), or its build tool plugin when CI builds the package. `only_rules: []` runs no
+rule: the run checks nothing. A `disabled_rules` list that names every rule is not told apart, as the validator does
+not hold SwiftLint's list of rules.
 
 ## `dependency-management`
 

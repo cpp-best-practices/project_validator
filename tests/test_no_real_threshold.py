@@ -6,15 +6,14 @@ policy/thresholds.toml."""
 
 from __future__ import annotations
 
-import json
 import unittest
 
 from project_validator import policy_tables
 from project_validator.checks.coverage import coverage
 from project_validator.checks.function_limits import function_limits
-from project_validator.core import Check, Result, Status
+from project_validator.core import Status
 from project_validator.facts.tools import ToolRun
-from tests.support import GITHUB_WORKFLOW, make_context, temp_project
+from tests.support import checked_with_steps, facts_with_steps, said
 
 PYTHON = {"pyproject.toml": "[project]\nname = 'shop'\n", "src/shop.py": "x = 1\n", "tests/test_shop.py": ""}
 RUBY = {"Gemfile": "source 'https://rubygems.org'\n", "lib/shop.rb": "class Shop; end\n"}
@@ -37,25 +36,10 @@ _TIDY = (
 )
 
 
-def _workflow(*lines: str) -> dict[str, str]:
-    job = {"runs-on": "ubuntu-latest", "steps": [{"run": line} for line in lines]}
-    return {GITHUB_WORKFLOW: json.dumps({"on": "push", "jobs": {"check": job}})}
-
-
-def _result(check: Check, files: dict[str, str], *lines: str) -> Result:
-    with temp_project({**files, **_workflow(*lines)}) as root:
-        return check.run(make_context(root))
-
-
 def _gated(files: dict[str, str], *lines: str) -> bool:
     """Whether some coverage run the steps are gates on a granularity."""
-    with temp_project({**files, **_workflow(*lines)}) as root:
-        runs = make_context(root).facts.of(ToolRun)
+    runs = facts_with_steps(files, *lines).of(ToolRun)
     return any(level.endswith(" gated") for run in runs for level in run.provides.get("coverage", ()))
-
-
-def _details(result: Result) -> str:
-    return "\n".join((result.message, *result.details, *(place.result.message for place in result.places)))
 
 
 # (the project, the step, the limit no function reaches, the same with a real limit, why)
@@ -98,18 +82,18 @@ class FunctionLengthLimitTests(unittest.TestCase):
     def test_a_limit_no_function_reaches_is_in_place_but_not_enforced(self) -> None:
         for files, lines, _, why in LIMITS:
             with self.subTest(why=why):
-                result = _result(function_limits, files, *lines)
+                result = checked_with_steps(function_limits, files, *lines)
                 self.assertEqual(result.status, Status.WARN, result)
-                self.assertIn("cannot fail it", _details(result), result)
-                self.assertIn(why, _details(result), result)
+                self.assertIn("cannot fail it", said(result), result)
+                self.assertIn(why, said(result), result)
 
     def test_a_real_limit_is_enforced(self) -> None:
         for files, lines, real, why in LIMITS:
             with self.subTest(why=why):
                 if isinstance(real, str):
-                    result = _result(function_limits, files, real)
+                    result = checked_with_steps(function_limits, files, real)
                 else:
-                    result = _result(function_limits, real, *lines)
+                    result = checked_with_steps(function_limits, real, *lines)
                 self.assertEqual(result.status, Status.PASS, result)
 
     def test_funlen_limits_while_either_of_its_limits_is_real(self) -> None:
@@ -118,12 +102,12 @@ class FunctionLengthLimitTests(unittest.TestCase):
             **GO,
             ".golangci.yml": "linters:\n  enable: [funlen]\nlinters-settings:\n  funlen:\n    lines: 100000\n",
         }
-        self.assertEqual(_result(function_limits, files, "golangci-lint run").status, Status.PASS)
+        self.assertEqual(checked_with_steps(function_limits, files, "golangci-lint run").status, Status.PASS)
 
     def test_the_limit_is_a_policy_table(self) -> None:
         self.assertEqual(policy_tables.load("thresholds")["function_length"]["no_limit_from"], 1000)
-        self.assertEqual(_result(function_limits, PYTHON, "lizard --length 999 src").status, Status.PASS)
-        self.assertEqual(_result(function_limits, PYTHON, "lizard --length 1000 src").status, Status.WARN)
+        self.assertEqual(checked_with_steps(function_limits, PYTHON, "lizard --length 999 src").status, Status.PASS)
+        self.assertEqual(checked_with_steps(function_limits, PYTHON, "lizard --length 1000 src").status, Status.WARN)
 
 
 # (the project, the steps, why their threshold fails no run)
@@ -154,8 +138,8 @@ class CoverageFloorTests(unittest.TestCase):
         for files, lines, why in FLOORS:
             with self.subTest(why=why):
                 self.assertFalse(_gated(files, *lines))
-                result = _result(coverage, files, *lines)
-                self.assertIn(f"fails no run ({why}", _details(result), result)
+                result = checked_with_steps(coverage, files, *lines)
+                self.assertIn(f"fails no run ({why}", said(result), result)
 
     def test_a_real_floor_gates(self) -> None:
         for files, lines, why in FLOORS:
