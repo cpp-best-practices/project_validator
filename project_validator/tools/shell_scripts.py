@@ -21,8 +21,9 @@ from project_validator.facts.shell import CMD, POSIX, POWERSHELL, Dialect
 SHELLS = frozenset({"sh", "bash", "zsh", "dash", "ksh"})
 # Shell options that take a value (`bash -o pipefail script.sh`).
 _SHELL_VALUES = frozenset({"-o", "+o", "-O", "+O"})
-# `#!/bin/bash`, `#!/usr/bin/env bash`, `#!/usr/bin/env -S bash -e`: the interpreter's name, wherever it is.
-_SHEBANG = re.compile(r"\A#!\s*(?:/usr/bin/env\s+(?:-S\s+)?)?(?:\S*/)?(?P<name>[\w.-]+)")
+# `#!/bin/bash`, `#!/usr/bin/env bash`, `#!/usr/bin/env -S bash -e`: the interpreter's name, wherever it is, past a
+# launcher that runs it (env with its options, and s6's `with-contenv`, which runs it in the container's environment).
+_SHEBANG = re.compile(r"\A#![ \t]*(?:(?:\S*/)?(?:env|with-contenv)[ \t]+(?:-\w+[ \t]+)*)?(?:\S*/)?(?P<name>[\w.-]+)")
 
 
 def interpreter(text: str) -> str | None:

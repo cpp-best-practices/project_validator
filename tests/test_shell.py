@@ -49,6 +49,13 @@ class RecognitionTests(unittest.TestCase):
             ({"bin/shop": "#!/bin/sh\necho hi\n"}, {"Shell"}),
             ({"bin/shop": "#!/usr/bin/env pwsh\nWrite-Host hi\n"}, {"PowerShell"}),
             ({"bin/shop": "#!/usr/bin/env python3\nprint('hi')\n"}, set()),
+            # linuxserver/docker-baseimage-alpine's s6 service scripts run bash through s6's with-contenv (#489).
+            (
+                {"root/etc/s6-overlay/s6-rc.d/svc-cron/run": "#!/usr/bin/with-contenv bash\n# shellcheck shell=bash\n"},
+                {"Shell"},
+            ),
+            ({"bin/shop": "#!/usr/bin/env -S bash -e\necho hi\n"}, {"Shell"}),
+            ({"bin/shop": "#!/usr/bin/env -i bash\necho hi\n"}, {"Shell"}),
             ({"tests/shop.bats": '@test "x" { true; }\n'}, {"Shell"}),
         )
         for files, languages in cases:
