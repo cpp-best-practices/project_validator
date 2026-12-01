@@ -448,6 +448,11 @@ A policy (`project_validator/policy`, one module per practice) maps answers to s
 coverage is required (or the finest granularity possible for the language, when branch coverage is impossible), and
 path or MC/DC coverage is a bonus; a run takes a granularity to one of three rungs (`Rung`: measured, reported where
 the numbers can be seen, gated by a threshold CI fails under), measuring it passes and the next rung is suggested.
+A threshold past any real value is no threshold (upstream #477; the limits are `thresholds.toml`'s): a coverage floor
+of 0 (`--fail-under=0`, Vitest's thresholds turned off) gates nothing, so the run is reported but not gated, and says
+why (`Run.ungated`, `facts.coverage.floors`, `gated_by`); a function length limit of 1000 lines or more (lizard's
+`--length 100000`, a `Rule`'s settings: `facts.limits.unlimited`, which knows a rule's defaults, such as funlen's 40
+statements) lets every function through, so the limiter's run is advisory, "in place but not enforced".
 Checks are thin (`project_validator/checks`): a check names its question and its
 policy (`answered_check`), and `--strict` and `--warnings-as-errors` adjust the policy, not the questions. The policy
 is built in; it is a separate layer so that it can be made configurable later without touching extraction. Hints
@@ -464,10 +469,10 @@ weights, priorities and extra credit (`score.toml`), the actions known to run no
 (`inert_actions.toml`), what a placeholder runs (`placeholders.toml`), how a command line names a tool's files: the
 programs whose first word is a subcommand, and the options that give a tool its files (`command_lines.toml`), how much
 work a reader spends before it notes what it could not follow (`limits.toml`: nesting depths, loop and command counts,
-file sizes), and how a next step's hint is picked and fitted to the project (`hints.toml`). Their comments say why each
-entry is there, and a test checks each file against the code that uses it. A project can't override them: that would
-let it change its own score. The scored files' digest is recorded beside `SCORE_VERSION`, so changing one without a
-new score version fails the tests.
+file sizes), how a next step's hint is picked and fitted to the project (`hints.toml`), and the limits past which a
+threshold is none (`thresholds.toml`). Their comments say why each entry is there, and a test checks each file against
+the code that uses it. A project can't override them: that would let it change its own score. The scored files' digest
+is recorded beside `SCORE_VERSION`, so changing one without a new score version fails the tests.
 
 An **unknown** answer is a gap in the validator's tooling (configuration it cannot read, such as a CI provider it
 only scans heuristically, or a matrix computed by an expression), not a finding about the project. So it is an

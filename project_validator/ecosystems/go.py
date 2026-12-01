@@ -18,7 +18,7 @@ from project_validator.facts.dependencies import Dependencies, PackageManager, l
 from project_validator.facts.expansion import Action, CommandExpander, Expansion, Launched
 from project_validator.facts.formatting import Enforcement, flagged, format_tool, formatted
 from project_validator.facts.fuzzing import FuzzTargets, PropertyTests, fuzzed, fuzzer
-from project_validator.facts.limits import Rule, limiter
+from project_validator.facts.limits import Rule, limiter, unlimited
 from project_validator.facts.mutation import incremental_when, mutated, mutation_tool
 from project_validator.facts.outputs import BuildOutput, directories, ignored_at_top_level
 from project_validator.facts.practices import (
@@ -451,7 +451,12 @@ FUNLEN = limiter(
     languages=GO_LANGUAGE,
     how="golangci-lint with funlen enabled in .golangci.yml",
     runs=_golangci_lint,
-    rule=Rule(describe="funlen enabled in .golangci.yml", enabled=_golangci_enables("funlen")),
+    # funlen fails a function over 60 lines or 40 statements, unless its settings say otherwise.
+    rule=Rule(
+        describe="funlen enabled in .golangci.yml",
+        enabled=_golangci_enables("funlen"),
+        unlimited=unlimited("golangci-lint", {"funlen.lines": 60, "funlen.statements": 40}),
+    ),
     reads=("golangci-lint",),
 )
 FUNCTION_LENGTH_LIMITERS = (FUNLEN, *function_length_limiters(GO_LANGUAGE))

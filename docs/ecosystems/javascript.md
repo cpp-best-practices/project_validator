@@ -29,7 +29,8 @@ tests alone warn: they are property-based tests, not fuzz targets.
 c8, nyc, Jest (`--coverage`, or `collectCoverage: true` in the configuration it reads, or package.json's `jest`), Vitest
 (`--coverage`, or coverage `enabled: true` in the configuration it reads), `deno test --coverage` or
 `node --test --experimental-test-coverage`, run by CI directly, through `npx` and the other package runners, or
-through the package scripts it runs. `bun test --coverage` counts lines only.
+through the package scripts it runs. `bun test --coverage` counts lines only. A threshold of 0 (`c8 --check-coverage
+--lines 0`, Vitest's `thresholds: { lines: 0 }`, or `100: false`) fails no run: the coverage is reported, not gated.
 
 ## `platform-matrix`
 

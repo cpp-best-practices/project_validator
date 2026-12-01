@@ -661,6 +661,7 @@
         "."
       ],
       "tool": "ruff format",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -688,6 +689,7 @@
         "."
       ],
       "tool": "ruff check",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -715,6 +717,7 @@
         "."
       ],
       "tool": "notebook execution",
+      "ungated": "",
       "unread": "",
       "via": []
     },

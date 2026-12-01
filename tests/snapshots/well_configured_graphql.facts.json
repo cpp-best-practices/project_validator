@@ -745,6 +745,7 @@
         "."
       ],
       "tool": "graphql-inspector",
+      "ungated": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:7:9 (jobs.validate.steps[1].run)"
@@ -774,6 +775,7 @@
         "."
       ],
       "tool": "graphql-schema-linter",
+      "ungated": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:8:9 (jobs.validate.steps[2].run)"
@@ -803,6 +805,7 @@
         "."
       ],
       "tool": "prettier",
+      "ungated": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:9:9 (jobs.validate.steps[3].run)"
@@ -833,6 +836,7 @@
         "."
       ],
       "tool": "graphql-inspector",
+      "ungated": "",
       "unread": "",
       "via": []
     },

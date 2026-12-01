@@ -1204,6 +1204,7 @@
         "."
       ],
       "tool": "sqlfluff",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -1234,6 +1235,7 @@
         "."
       ],
       "tool": "squawk",
+      "ungated": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:24:9 (jobs.test.steps[5].run)"
@@ -1261,6 +1263,7 @@
         "."
       ],
       "tool": "dbt parse",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -1288,6 +1291,7 @@
         "."
       ],
       "tool": "dbt test",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -1319,6 +1323,7 @@
         "."
       ],
       "tool": "sqlfluff",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -1349,6 +1354,7 @@
         "."
       ],
       "tool": "squawk",
+      "ungated": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:24:9 (jobs.test.steps[5].run)"
@@ -1376,6 +1382,7 @@
         "."
       ],
       "tool": "dbt parse",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -1403,6 +1410,7 @@
         "."
       ],
       "tool": "dbt test",
+      "ungated": "",
       "unread": "",
       "via": []
     },

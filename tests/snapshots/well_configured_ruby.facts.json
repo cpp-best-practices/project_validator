@@ -2335,6 +2335,7 @@
         "."
       ],
       "tool": "RuboCop",
+      "ungated": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:14:9 (jobs.test.steps[2].run)"
@@ -2364,6 +2365,7 @@
         "."
       ],
       "tool": "rspec, rake test or rails test",
+      "ungated": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:14:9 (jobs.test.steps[2].run)"
@@ -2396,6 +2398,7 @@
         "."
       ],
       "tool": "SimpleCov",
+      "ungated": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:14:9 (jobs.test.steps[2].run)"
@@ -2425,6 +2428,7 @@
         "."
       ],
       "tool": "RuboCop Security cops",
+      "ungated": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:14:9 (jobs.test.steps[2].run)"
@@ -2455,6 +2459,7 @@
         "."
       ],
       "tool": "RuboCop's Metrics/MethodLength",
+      "ungated": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:14:9 (jobs.test.steps[2].run)"
@@ -2485,6 +2490,7 @@
         "."
       ],
       "tool": "Steep",
+      "ungated": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:15:9 (jobs.test.steps[3].run)"
@@ -2512,6 +2518,7 @@
         "."
       ],
       "tool": "bundler-audit",
+      "ungated": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:16:9 (jobs.test.steps[4].run)"
@@ -2540,6 +2547,7 @@
         "."
       ],
       "tool": "mutant",
+      "ungated": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:17:9 (jobs.test.steps[5].run)"
@@ -2572,6 +2580,7 @@
         "."
       ],
       "tool": "RuboCop",
+      "ungated": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:14:9 (jobs.test.steps[2].run)"
@@ -2601,6 +2610,7 @@
         "."
       ],
       "tool": "rspec, rake test or rails test",
+      "ungated": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:14:9 (jobs.test.steps[2].run)"
@@ -2633,6 +2643,7 @@
         "."
       ],
       "tool": "SimpleCov",
+      "ungated": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:14:9 (jobs.test.steps[2].run)"
@@ -2662,6 +2673,7 @@
         "."
       ],
       "tool": "RuboCop Security cops",
+      "ungated": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:14:9 (jobs.test.steps[2].run)"
@@ -2692,6 +2704,7 @@
         "."
       ],
       "tool": "RuboCop's Metrics/MethodLength",
+      "ungated": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:14:9 (jobs.test.steps[2].run)"
@@ -2722,6 +2735,7 @@
         "."
       ],
       "tool": "Steep",
+      "ungated": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:15:9 (jobs.test.steps[3].run)"
@@ -2749,6 +2763,7 @@
         "."
       ],
       "tool": "bundler-audit",
+      "ungated": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:16:9 (jobs.test.steps[4].run)"
@@ -2777,6 +2792,7 @@
         "."
       ],
       "tool": "mutant",
+      "ungated": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:17:9 (jobs.test.steps[5].run)"
@@ -2809,6 +2825,7 @@
         "."
       ],
       "tool": "RuboCop",
+      "ungated": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:14:9 (jobs.test.steps[2].run)"
@@ -2838,6 +2855,7 @@
         "."
       ],
       "tool": "rspec, rake test or rails test",
+      "ungated": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:14:9 (jobs.test.steps[2].run)"
@@ -2870,6 +2888,7 @@
         "."
       ],
       "tool": "SimpleCov",
+      "ungated": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:14:9 (jobs.test.steps[2].run)"
@@ -2899,6 +2918,7 @@
         "."
       ],
       "tool": "RuboCop Security cops",
+      "ungated": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:14:9 (jobs.test.steps[2].run)"
@@ -2929,6 +2949,7 @@
         "."
       ],
       "tool": "RuboCop's Metrics/MethodLength",
+      "ungated": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:14:9 (jobs.test.steps[2].run)"
@@ -2959,6 +2980,7 @@
         "."
       ],
       "tool": "Steep",
+      "ungated": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:15:9 (jobs.test.steps[3].run)"
@@ -2986,6 +3008,7 @@
         "."
       ],
       "tool": "bundler-audit",
+      "ungated": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:16:9 (jobs.test.steps[4].run)"
@@ -3014,6 +3037,7 @@
         "."
       ],
       "tool": "mutant",
+      "ungated": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:17:9 (jobs.test.steps[5].run)"
@@ -3046,6 +3070,7 @@
         "."
       ],
       "tool": "RuboCop",
+      "ungated": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:14:9 (jobs.test.steps[2].run)"
@@ -3075,6 +3100,7 @@
         "."
       ],
       "tool": "rspec, rake test or rails test",
+      "ungated": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:14:9 (jobs.test.steps[2].run)"
@@ -3107,6 +3133,7 @@
         "."
       ],
       "tool": "SimpleCov",
+      "ungated": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:14:9 (jobs.test.steps[2].run)"
@@ -3136,6 +3163,7 @@
         "."
       ],
       "tool": "RuboCop Security cops",
+      "ungated": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:14:9 (jobs.test.steps[2].run)"
@@ -3166,6 +3194,7 @@
         "."
       ],
       "tool": "RuboCop's Metrics/MethodLength",
+      "ungated": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:14:9 (jobs.test.steps[2].run)"
@@ -3196,6 +3225,7 @@
         "."
       ],
       "tool": "Steep",
+      "ungated": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:15:9 (jobs.test.steps[3].run)"
@@ -3223,6 +3253,7 @@
         "."
       ],
       "tool": "bundler-audit",
+      "ungated": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:16:9 (jobs.test.steps[4].run)"
@@ -3251,6 +3282,7 @@
         "."
       ],
       "tool": "mutant",
+      "ungated": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:17:9 (jobs.test.steps[5].run)"
@@ -3283,6 +3315,7 @@
         "."
       ],
       "tool": "RuboCop",
+      "ungated": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:14:9 (jobs.test.steps[2].run)"
@@ -3312,6 +3345,7 @@
         "."
       ],
       "tool": "rspec, rake test or rails test",
+      "ungated": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:14:9 (jobs.test.steps[2].run)"
@@ -3344,6 +3378,7 @@
         "."
       ],
       "tool": "SimpleCov",
+      "ungated": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:14:9 (jobs.test.steps[2].run)"
@@ -3373,6 +3408,7 @@
         "."
       ],
       "tool": "RuboCop Security cops",
+      "ungated": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:14:9 (jobs.test.steps[2].run)"
@@ -3403,6 +3439,7 @@
         "."
       ],
       "tool": "RuboCop's Metrics/MethodLength",
+      "ungated": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:14:9 (jobs.test.steps[2].run)"
@@ -3433,6 +3470,7 @@
         "."
       ],
       "tool": "Steep",
+      "ungated": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:15:9 (jobs.test.steps[3].run)"
@@ -3460,6 +3498,7 @@
         "."
       ],
       "tool": "bundler-audit",
+      "ungated": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:16:9 (jobs.test.steps[4].run)"
@@ -3488,6 +3527,7 @@
         "."
       ],
       "tool": "mutant",
+      "ungated": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:17:9 (jobs.test.steps[5].run)"
@@ -3520,6 +3560,7 @@
         "."
       ],
       "tool": "RuboCop",
+      "ungated": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:14:9 (jobs.test.steps[2].run)"
@@ -3549,6 +3590,7 @@
         "."
       ],
       "tool": "rspec, rake test or rails test",
+      "ungated": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:14:9 (jobs.test.steps[2].run)"
@@ -3581,6 +3623,7 @@
         "."
       ],
       "tool": "SimpleCov",
+      "ungated": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:14:9 (jobs.test.steps[2].run)"
@@ -3610,6 +3653,7 @@
         "."
       ],
       "tool": "RuboCop Security cops",
+      "ungated": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:14:9 (jobs.test.steps[2].run)"
@@ -3640,6 +3684,7 @@
         "."
       ],
       "tool": "RuboCop's Metrics/MethodLength",
+      "ungated": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:14:9 (jobs.test.steps[2].run)"
@@ -3670,6 +3715,7 @@
         "."
       ],
       "tool": "Steep",
+      "ungated": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:15:9 (jobs.test.steps[3].run)"
@@ -3697,6 +3743,7 @@
         "."
       ],
       "tool": "bundler-audit",
+      "ungated": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:16:9 (jobs.test.steps[4].run)"
@@ -3725,6 +3772,7 @@
         "."
       ],
       "tool": "mutant",
+      "ungated": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:17:9 (jobs.test.steps[5].run)"
@@ -3755,6 +3803,7 @@
         "."
       ],
       "tool": "lizard",
+      "ungated": "",
       "unread": "",
       "via": []
     },

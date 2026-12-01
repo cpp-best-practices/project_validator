@@ -66,7 +66,8 @@ build, `spring-javaformat:validate`, or the `io.spring.javaformat` Gradle plugin
 
 Java: lizard runs in CI with a length limit, or Checkstyle runs with a configuration that has the `MethodLength`
 module. Kotlin: lizard, or detekt runs with `LongMethod` active (it is on by default; `active: false` on the rule or
-on the `complexity` rule set turns it off).
+on the `complexity` rule set turns it off). A `LongMethod` `threshold` of 1000 lines or more (`policy/thresholds.toml`)
+lets every function through: the rule is in place but not enforced. Checkstyle's `max` is not read.
 
 ## `static-analysis`
 

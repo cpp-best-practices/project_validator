@@ -1761,6 +1761,7 @@
         "."
       ],
       "tool": "dart format",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -1786,6 +1787,7 @@
         "."
       ],
       "tool": "dart analyze",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -1813,6 +1815,7 @@
         "."
       ],
       "tool": "dart test",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -1841,6 +1844,7 @@
         "."
       ],
       "tool": "dart test --coverage",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -1868,6 +1872,7 @@
         "."
       ],
       "tool": "dart format",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -1893,6 +1898,7 @@
         "."
       ],
       "tool": "dart analyze",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -1920,6 +1926,7 @@
         "."
       ],
       "tool": "dart test",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -1948,6 +1955,7 @@
         "."
       ],
       "tool": "dart test --coverage",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -1975,6 +1983,7 @@
         "."
       ],
       "tool": "dart format",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2000,6 +2009,7 @@
         "."
       ],
       "tool": "dart analyze",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2027,6 +2037,7 @@
         "."
       ],
       "tool": "dart test",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2055,6 +2066,7 @@
         "."
       ],
       "tool": "dart test --coverage",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2082,6 +2094,7 @@
         "."
       ],
       "tool": "dart format",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2107,6 +2120,7 @@
         "."
       ],
       "tool": "dart analyze",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2134,6 +2148,7 @@
         "."
       ],
       "tool": "dart test",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2162,6 +2177,7 @@
         "."
       ],
       "tool": "dart test --coverage",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2189,6 +2205,7 @@
         "."
       ],
       "tool": "dart format",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2214,6 +2231,7 @@
         "."
       ],
       "tool": "dart analyze",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2241,6 +2259,7 @@
         "."
       ],
       "tool": "dart test",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2269,6 +2288,7 @@
         "."
       ],
       "tool": "dart test --coverage",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2296,6 +2316,7 @@
         "."
       ],
       "tool": "dart format",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2321,6 +2342,7 @@
         "."
       ],
       "tool": "dart analyze",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2348,6 +2370,7 @@
         "."
       ],
       "tool": "dart test",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2376,6 +2399,7 @@
         "."
       ],
       "tool": "dart test --coverage",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2403,6 +2427,7 @@
         "."
       ],
       "tool": "osv-scanner",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2430,6 +2455,7 @@
         "."
       ],
       "tool": "semgrep",
+      "ungated": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:25:9 (jobs.audit.steps[2].run)"
@@ -2460,6 +2486,7 @@
         "."
       ],
       "tool": "lizard",
+      "ungated": "",
       "unread": "",
       "via": []
     },

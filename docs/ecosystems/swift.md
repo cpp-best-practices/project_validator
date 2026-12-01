@@ -65,7 +65,9 @@ No security lints of its own here: CodeQL, GitLab SAST or semgrep in CI.
 ## `function-limits`
 
 lizard runs in CI with a length limit, or SwiftLint runs with `function_body_length` on (it is on by default;
-`disabled_rules` naming it, or `only_rules` leaving it out, turns it off).
+`disabled_rules` naming it, or `only_rules` leaving it out, turns it off). A limit of 1000 lines or more
+(`function_body_length: 100000`, `policy/thresholds.toml`) lets every function through: the rule is in place but not
+enforced.
 
 ## `static-analysis`
 

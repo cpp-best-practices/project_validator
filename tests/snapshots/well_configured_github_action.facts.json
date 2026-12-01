@@ -823,6 +823,7 @@
         "."
       ],
       "tool": "zizmor",
+      "ungated": "",
       "unread": "",
       "via": [
         ".github/workflows/ci-lint.yml:7:9 (jobs.ci-lint.steps[1].run)"
@@ -850,6 +851,7 @@
         "."
       ],
       "tool": "actionlint",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -875,6 +877,7 @@
         "."
       ],
       "tool": "the action's own workflow",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -900,6 +903,7 @@
         "."
       ],
       "tool": "the action's own workflow",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -925,6 +929,7 @@
         "."
       ],
       "tool": "the action's own workflow",
+      "ungated": "",
       "unread": "",
       "via": []
     },

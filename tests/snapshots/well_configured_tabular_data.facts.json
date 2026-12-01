@@ -611,6 +611,7 @@
         "."
       ],
       "tool": "frictionless",
+      "ungated": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:10:9 (jobs.validate.steps[2].run)"

@@ -40,6 +40,8 @@ class CoverageAnswer:
     granularities: Mapping[Granularity, GranularityAnswer]
     # What could not be read, for unknown answers: `subject: reason (origin)`.
     unknowns: tuple[str, ...] = ()
+    # The runs given a threshold that gates nothing (`--fail-under=0`): (tool, why), see `ToolRun.ungated`.
+    ungated: tuple[tuple[str, str], ...] = ()
 
     def __getitem__(self, granularity: Granularity) -> GranularityAnswer:
         return self.granularities[granularity]
@@ -67,6 +69,7 @@ class CoverageAnswer:
                 for granularity, found in self.granularities.items()
             },
             unknowns=list(self.unknowns),
+            **({"ungated": [list(found) for found in self.ungated]} if self.ungated else {}),
         )
 
 
@@ -141,6 +144,7 @@ def coverage_answer(
         unit=unit,
         granularities={granularity: _answer(granularity, runs, known, bool(unknowns)) for granularity in Granularity},
         unknowns=unknowns,
+        ungated=tuple(dict.fromkeys((run.tool, run.ungated) for run in runs if run.ungated)),
     )
 
 

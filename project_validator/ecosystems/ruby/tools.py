@@ -16,7 +16,7 @@ from project_validator.facts.audit import audited, auditor
 from project_validator.facts.coverage import Granularity, coverage_tool, reported
 from project_validator.facts.expansion import CommandExpander, Expansion, Launched, joined, launcher
 from project_validator.facts.formatting import Enforcement, flagged, format_tool, formatted
-from project_validator.facts.limits import Rule, limiter
+from project_validator.facts.limits import Rule, limiter, unlimited
 from project_validator.facts.security import scanned, scanner
 from project_validator.facts.settings import SettingsReader, file_reader, matched_settings, settings, yaml_settings
 from project_validator.facts.suppressions import Marker
@@ -368,6 +368,7 @@ METHOD_LENGTH = limiter(
         enabled=lambda facts: _method_length(facts, on=True),
         disabled=lambda facts: _method_length(facts, on=False),
         default=True,
+        unlimited=unlimited("RuboCop", {f"{_METHOD_LENGTH}.Max": None}),
     ),
     reads=("Rake", "RuboCop"),
 )

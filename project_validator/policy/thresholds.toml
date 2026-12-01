@@ -1,0 +1,12 @@
+# Thresholds past any real value are no thresholds (upstream #477): a tool told such a limit runs, but can fail on
+# nothing, so the gate is in place but not enforced, and the finding names the setting.
+
+[function_length]
+# A function length limit of this many lines (or statements) or more lets every function through: a function that
+# long is not written by hand. lizard's own default is 1000, which its documentation gives as the limit when none is
+# set: a limit of 1000 or more is no limit, as lizard without one is none (see `tools.limits`).
+no_limit_from = 1000
+
+[coverage]
+# A coverage floor (a percentage) at or below this fails no run: `--fail-under=0` passes whatever the tests cover.
+no_floor_at_or_below = 0

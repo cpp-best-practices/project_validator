@@ -653,6 +653,7 @@
         "."
       ],
       "tool": "buf build",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -678,6 +679,7 @@
         "."
       ],
       "tool": "buf lint",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -703,6 +705,7 @@
         "."
       ],
       "tool": "buf format",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -728,6 +731,7 @@
         "."
       ],
       "tool": "buf breaking",
+      "ungated": "",
       "unread": "",
       "via": []
     },

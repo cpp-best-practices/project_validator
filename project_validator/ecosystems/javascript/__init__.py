@@ -36,7 +36,7 @@ from project_validator.facts import Command, Fact, Facts, Origin, Unknown, resol
 from project_validator.facts.arguments import has_option, option_values, positional, program, starts_with
 from project_validator.facts.audit import audited, auditor
 from project_validator.facts.axes import versions_axis
-from project_validator.facts.coverage import Granularity, coverage_tool, measured, reported
+from project_validator.facts.coverage import Granularity, coverage_tool, gated_by, measured, reported
 from project_validator.facts.dependencies import Dependencies, PackageManager, lockfile_reader, manifest_reader
 from project_validator.facts.exit_status import POSIX
 from project_validator.facts.expansion import (
@@ -498,10 +498,24 @@ VITEST_CONFIG_FILES = tuple(
 )
 _JEST_COLLECTS = re.compile(r"[\"']?collectCoverage[\"']?\s*:\s*true\b")
 _VITEST_ENABLES = re.compile(r"\bcoverage\s*:\s*\{[^}]*\benabled\s*:\s*true\b")
-# Vitest fails a run under `coverage.thresholds` (`thresholds: { branches: 90 }`, or `100: true` for every one).
+# Vitest fails a run under `coverage.thresholds` (`thresholds: { branches: 90 }`, or `100: true` for every one); a
+# threshold of 0, or `100: false`, fails no run (upstream #477).
+_THRESHOLDS_OFF = "coverage.thresholds off"
+_ZERO = r"0+(?:\.0*)?\s*[,}]"
 _VITEST_THRESHOLDS = {
-    f"coverage.thresholds.{name}": (re.compile(rf"\bthresholds\s*:\s*\{{[^}}]*\b(?:{name}|100)\s*:"), True)
-    for name in ("branches", "lines")
+    **{
+        f"coverage.thresholds.{name}": (
+            re.compile(rf"\bthresholds\s*:\s*\{{[^}}]*\b(?:{name}\s*:(?!\s*{_ZERO})|100\s*:\s*true\b)"),
+            True,
+        )
+        for name in ("branches", "lines")
+    },
+    _THRESHOLDS_OFF: (
+        re.compile(
+            rf"\bthresholds\s*:\s*\{{[^}}]*\b(?:(?:branches|lines|statements|functions)\s*:\s*{_ZERO}|100\s*:\s*false\b)"
+        ),
+        True,
+    ),
 }
 BOTH = (Granularity.LINE, Granularity.BRANCH)
 
@@ -568,7 +582,9 @@ def _test_runner(name: str, tool: str, flags: tuple[str, ...], files: tuple[str,
         if not _asks_for_coverage(argv, *flags) and (setting is None or setting.value is not True):
             return None
         gated = _thresholds(facts, tool, configuration)
-        return reported(*BOTH, gated=gated, read=[setting] if setting is not None else [])
+        off = facts.setting(tool, _THRESHOLDS_OFF, paths=[configuration])
+        ungated = f"coverage.thresholds of 0 or off in {off.path}" if off is not None else ""
+        return reported(*BOTH, gated=gated, read=[setting] if setting is not None else [], ungated=ungated)
 
     return measures
 
@@ -594,9 +610,10 @@ def _instrumenter(name: str) -> Claim:
             return None
         if not has_option(argv, "--check-coverage"):
             return reported(*BOTH)
-        branches = has_option(argv, "--branches")
-        lines = has_option(argv, "--lines") or not branches
-        return reported(*BOTH, gated=(Granularity.LINE if lines else None, Granularity.BRANCH if branches else None))
+        if not has_option(argv, "--lines", "--branches"):
+            return reported(*BOTH, gated=(Granularity.LINE,))
+        gated, ungated = gated_by(argv, {"--lines": Granularity.LINE, "--branches": Granularity.BRANCH})
+        return reported(*BOTH, gated=gated, ungated=ungated)
 
     return measures
 

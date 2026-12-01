@@ -22,7 +22,7 @@ from project_validator.facts.dependencies import Lock, PackageManager, lockfile_
 from project_validator.facts.expansion import Action
 from project_validator.facts.formatting import Enforcement, flagged, format_tool, formatted
 from project_validator.facts.fuzzing import LIBFUZZER_OPTION, FuzzTargets, PropertyTests, fuzzed, fuzzer
-from project_validator.facts.limits import Rule, limiter
+from project_validator.facts.limits import Rule, limiter, unlimited
 from project_validator.facts.mutation import mutated, mutation_tool
 from project_validator.facts.outputs import BuildOutput, directories, ignored_at_top_level
 from project_validator.facts.practices import Practice, PracticeName, Wording, always, required, requirement_reader
@@ -404,6 +404,10 @@ BODY_LENGTH = limiter(
         enabled=lambda facts: _body_length(facts, on=True),
         disabled=lambda facts: _body_length(facts, on=False),
         default=True,
+        # One number is the warning's limit, and sets no error's (as `[warning]` does).
+        unlimited=unlimited(
+            "SwiftLint", dict.fromkeys((_BODY_LENGTH, f"{_BODY_LENGTH}.warning", f"{_BODY_LENGTH}.error"))
+        ),
     ),
     reads=("SwiftLint plugin", "SwiftLint"),
 )

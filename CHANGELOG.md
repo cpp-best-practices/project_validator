@@ -33,7 +33,11 @@ The first release.
   detection and CI linting gave such a step full credit before. Writing a baseline (`phpstan --generate-baseline`)
   checks nothing. A test run that selects no test is no test run, nor is the coverage it measures: a skip flag (`mvn test
   -DskipTests`, `go test -run '^$'`), or a filter no test's name matches (`phpunit --filter NoSuchTest`, `cargo test
-  no_such_test`, `dotnet test --filter NoSuchTest`, `pytest -k no_such_test`).
+  no_such_test`, `dotnet test --filter NoSuchTest`, `pytest -k no_such_test`). A threshold past any real value is no
+  threshold (`policy/thresholds.toml`): a function length limit of 1000 lines or more (`lizard --length 100000`,
+  RuboCop's `Max`, SwiftLint's `function_body_length`, detekt's `LongMethod`, golangci-lint's `funlen`, clang-tidy's
+  `readability-function-size`) is in place but not enforced, and a coverage floor of 0 (`--fail-under=0`,
+  `--fail-under-lines 0`, Vitest's thresholds turned off) gates nothing, each naming the setting.
 - **What it prints:** a console report, plain text, Markdown, HTML and JSON, a terminal UI (`--tui`), and the tooling
   score (`--score`, score version 12). "About the project" shows what is learned without being judged: the versions
   each language declares (`requires-python`, `rust-version`, the `go` directive, `engines`, the C and C++ standard,

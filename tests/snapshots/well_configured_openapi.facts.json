@@ -709,6 +709,7 @@
         "."
       ],
       "tool": "spectral",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -740,6 +741,7 @@
         "."
       ],
       "tool": "redocly",
+      "ungated": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:10:9 (jobs.lint.steps[2].run)"
@@ -767,6 +769,7 @@
         "."
       ],
       "tool": "oasdiff",
+      "ungated": "",
       "unread": "",
       "via": []
     },

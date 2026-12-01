@@ -10,7 +10,7 @@ from fnmatch import fnmatchcase
 from project_validator.c_family.analysis import CLANG_TIDY
 from project_validator.ecosystems.model import C_FAMILY
 from project_validator.facts import Fact, Facts, Setting
-from project_validator.facts.limits import Rule, limiter
+from project_validator.facts.limits import Rule, limiter, unlimited
 from project_validator.facts.settings import SettingsReader, yaml_settings
 from project_validator.facts.suppressions import GLOBAL, Disabler, Marker
 from project_validator.tools.limits import function_length_limiters
@@ -113,6 +113,10 @@ FUNCTION_SIZE = limiter(
     rule=Rule(
         describe=f"{CLANG_TIDY_CHECK} with a LineThreshold or StatementThreshold in .clang-tidy",
         enabled=_function_size,
+        # StatementThreshold is 800 unless set; LineThreshold is none.
+        unlimited=unlimited(
+            "clang-tidy", {f"{CLANG_TIDY_CHECK}.LineThreshold": None, f"{CLANG_TIDY_CHECK}.StatementThreshold": 800}
+        ),
     ),
     reads=("CMake", "clang-tidy"),
 )

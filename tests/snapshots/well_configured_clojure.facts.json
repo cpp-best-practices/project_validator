@@ -1491,6 +1491,7 @@
         "."
       ],
       "tool": "clojure.test",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -1516,6 +1517,7 @@
         "."
       ],
       "tool": "clojure.test",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -1542,6 +1544,7 @@
         "."
       ],
       "tool": "cloverage",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -1567,6 +1570,7 @@
         "."
       ],
       "tool": "clojure.test",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -1592,6 +1596,7 @@
         "."
       ],
       "tool": "clojure.test",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -1618,6 +1623,7 @@
         "."
       ],
       "tool": "cloverage",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -1643,6 +1649,7 @@
         "."
       ],
       "tool": "clojure.test",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -1668,6 +1675,7 @@
         "."
       ],
       "tool": "clojure.test",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -1694,6 +1702,7 @@
         "."
       ],
       "tool": "cloverage",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -1719,6 +1728,7 @@
         "."
       ],
       "tool": "clojure.test",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -1744,6 +1754,7 @@
         "."
       ],
       "tool": "clojure.test",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -1770,6 +1781,7 @@
         "."
       ],
       "tool": "cloverage",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -1795,6 +1807,7 @@
         "."
       ],
       "tool": "clojure.test",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -1820,6 +1833,7 @@
         "."
       ],
       "tool": "clojure.test",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -1846,6 +1860,7 @@
         "."
       ],
       "tool": "cloverage",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -1871,6 +1886,7 @@
         "."
       ],
       "tool": "clojure.test",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -1896,6 +1912,7 @@
         "."
       ],
       "tool": "clojure.test",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -1922,6 +1939,7 @@
         "."
       ],
       "tool": "cloverage",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -1950,6 +1968,7 @@
         "."
       ],
       "tool": "clj-kondo",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -1975,6 +1994,7 @@
         "."
       ],
       "tool": "cljfmt",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2000,6 +2020,7 @@
         "."
       ],
       "tool": "nvd-clojure",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2027,6 +2048,7 @@
         "."
       ],
       "tool": "semgrep",
+      "ungated": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:36:9 (jobs.lint.steps[6].run)"

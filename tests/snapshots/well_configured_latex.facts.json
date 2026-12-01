@@ -649,6 +649,7 @@
         "."
       ],
       "tool": "chktex",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -676,6 +677,7 @@
         "."
       ],
       "tool": "latexindent",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -703,6 +705,7 @@
         "."
       ],
       "tool": "latexmk",
+      "ungated": "",
       "unread": "",
       "via": []
     },

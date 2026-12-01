@@ -605,6 +605,7 @@
         "."
       ],
       "tool": "gleam format",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -632,6 +633,7 @@
         "."
       ],
       "tool": "gleam test",
+      "ungated": "",
       "unread": "",
       "via": []
     },
