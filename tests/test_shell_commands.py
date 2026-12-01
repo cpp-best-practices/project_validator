@@ -61,7 +61,7 @@ class WordTests(unittest.TestCase):
         script = '# Extract the binary\'s paths\nTARGET=$(dirname "$LIB")\n'
         self.assertEqual(
             [(command.argv, command.env, command.nested) for command in _commands(script)],
-            [(("dirname", "$LIB"), (), True)],
+            [(("dirname", "$LIB"), (), False)],
         )
 
     def test_a_quoted_parenthesis_does_not_close_a_substitution(self) -> None:
@@ -83,7 +83,7 @@ class WordTests(unittest.TestCase):
 
     def test_an_ansi_c_quote_inside_a_substitution_does_not_unbalance_it(self) -> None:
         commands = _commands("x=$(rg -o $'[\\'`]' f | sort)\n")
-        self.assertEqual([(command.argv[0], command.nested) for command in commands], [("rg", True), ("sort", True)])
+        self.assertEqual([(command.argv[0], command.nested) for command in commands], [("rg", True), ("sort", False)])
 
     def test_a_number_before_a_spaced_redirection_is_an_argument(self) -> None:
         self.assertEqual(_argvs("report -p 0 >> summary\n"), [("report", "-p", "0")])

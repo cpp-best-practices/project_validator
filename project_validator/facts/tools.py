@@ -435,6 +435,10 @@ _SUBCOMMANDS = frozenset(
     }
 )
 
+# Programs that are given the files they check as an option's value, comma-separated, rather than as their arguments
+# (detekt's `--input src/main/kotlin,src/test/kotlin`, upstream #471).
+_PATH_OPTIONS = {"detekt": frozenset({"--input", "-i"}), "detekt-cli": frozenset({"--input", "-i"})}
+
 # The characters that make a path a glob.
 _GLOB = re.compile(r"[*?\[]")
 
@@ -465,6 +469,18 @@ def _first_word(argv: tuple[str, ...]) -> int:
 def _variable(word: str) -> bool:
     """Whether a word is still a variable (see `_VARIABLE`)."""
     return _VARIABLE.search(word) is not None
+
+
+def _given(argv: tuple[str, ...], start: int) -> Iterator[tuple[str, str]]:
+    """The words of `argv` from `start` that may name paths, each with the word before it; the value of an option that
+    gives a program the files it checks (see `_PATH_OPTIONS`) is its paths, split at commas, and no option's value."""
+    options = _PATH_OPTIONS.get(program(argv), frozenset())
+    for before, word in zip(argv[start - 1 :], argv[start:], strict=False):
+        name, equals, value = word.partition("=")
+        if before in options or (equals and name in options):
+            yield from (("", part) for part in (value if equals else word).split(",") if part)
+        else:
+            yield before, word
 
 
 def _listing(before: str, word: str, directory: str) -> tuple[Listed, ...]:
@@ -520,7 +536,7 @@ class _Sources:
         argv = resolved(command)
         start = _first_word(argv)
         listings = [] if command.fed is None else [listed(command.fed, directory) if command.fed else _UNFED]
-        for before, word in zip(argv[start - 1 :], argv[start:], strict=False):
+        for before, word in _given(argv, start):
             if _variable(word):
                 listings.extend(_listing(before, word, directory))
                 continue

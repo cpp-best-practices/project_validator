@@ -1,6 +1,7 @@
 """The simple commands of the shell scripts CI runs, derived from their syntax tree (`facts.shell_syntax`).
 
-A command substitution's commands (`$(…)`, backquotes) come before the command they are part of, marked `nested`;
+A command substitution's commands (`$(…)`, backquotes) come before the command they are part of, marked `nested`; an
+assignment alone (`X=$(detekt-cli …)`) has its substitution's status, so the last of those stands in for it, unmarked;
 leading `NAME=value` assignments (and arrays, `NAME=(a b)`) are the command's environment; a conditional expression,
 `[[ … ]]`, an arithmetic command and the headers of compound commands run nothing, and the body of a here-document is
 data. Each command keeps what decides whether its failure fails the script (see `exit_status`): the operator after it,
@@ -12,7 +13,7 @@ from __future__ import annotations
 
 import re
 import shlex
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field, replace
 
 from project_validator.facts.shell_syntax import (
@@ -186,7 +187,8 @@ class _Level:
         elif self.dialect is CMD:
             argv = _cmd_words(argv)
         env = tuple((assignment.name, _assigned(assignment)) for assignment in command.assignments)
-        if argv:
+        if argv or (command.assignments and any(next(word.substitutions(), None) for word in _words_of(command))):
+            # An assignment alone (`X=$(detekt-cli …)`) runs nothing itself, but has its substitution's status.
             self.found.append(_Found(command, argv, env, operator, condition, rest, piped=piped))
 
     def powershell_words(self, command: Simple, argv: tuple[str, ...], condition: str) -> tuple[tuple[str, ...], str]:
@@ -281,7 +283,7 @@ class _Level:
         level = _Level(self.text, self.root, self.dialect)
         for pipeline in found.rest:
             level.pipeline(pipeline, "", (), "")
-        commands = level.found
+        commands = [other for other in level.found if other.argv]
         if not commands or any(_fails(other.argv) for other in commands):
             return ""
         text = " ".join(commands[0].argv)
@@ -301,11 +303,13 @@ class _Level:
             text = self.line_text(index)
             if last is not None:
                 yield replace(last, checked=True) if READS_STATUS.search(text) else last
-            yield from self.nested_on(index)
+            found_on = by_line.get(index, [])
+            yield from self.nested_on(index, _outside([found.command for found in found_on if not found.argv]))
             yield from self.errors_on(index, text)
-            commands = [self.shell_command(found, text) for found in by_line.get(index, ())]
-            last = commands.pop() if commands else None
-            yield from commands
+            commands = [command for found in found_on for command in self.commands_of(found, text)]
+            tail = commands[-1] if commands else None
+            last = tail if isinstance(tail, ShellCommand) else None
+            yield from commands[:-1] if last is not None else commands
         if last is not None:
             yield last
 
@@ -315,12 +319,29 @@ class _Level:
             if self.line(error.offset) == line:
                 yield Unsplittable(line=text, reason=error.message, span=error.span)
 
-    def nested_on(self, line: int) -> Iterator[ShellCommand | Unsplittable]:
-        """The commands of the substitutions on a line, in order, marked `nested`."""
-        words = sorted((word for word in self.substitutions if self.line(word.start) == line), key=lambda w: w.start)
+    def nested_on(
+        self, line: int, chosen: Callable[[Word], bool] = lambda _word: True
+    ) -> Iterator[ShellCommand | Unsplittable]:
+        """The commands of the `chosen` substitutions on a line, in order, marked `nested`."""
+        words = sorted(
+            (word for word in self.substitutions if self.line(word.start) == line and chosen(word)),
+            key=lambda w: w.start,
+        )
         for word in words:
             for substitution in word.substitutions():
                 yield from map(_nested, _derived(self.text, substitution.script, self.dialect))
+
+    def commands_of(self, found: _Found, line: str) -> list[ShellCommand | Unsplittable]:
+        """The command `found` is; for an assignment alone, its substitutions' commands, the last of them standing in
+        for the assignment, whose status is its own: with the assignment's operator, condition and fallback."""
+        if found.argv:
+            return [self.shell_command(found, line)]
+        inner = list(self.nested_on(self.line(found.command.start), lambda word: _within(word, found.command)))
+        last = max((index for index, command in enumerate(inner) if isinstance(command, ShellCommand)), default=-1)
+        if last >= 0:
+            stand_in = self.shell_command(found, line)
+            inner[last] = replace(inner[last], **{key: getattr(stand_in, key) for key in _STATUS_FIELDS})
+        return inner
 
     def shell_command(self, found: _Found, line: str) -> ShellCommand:
         return ShellCommand(
@@ -409,6 +430,20 @@ def _assigned(assignment: Assignment) -> str:
     if assignment.elements is not None:
         return " ".join(element.value for element in assignment.elements)
     return assignment.value.value.split("=", 1)[1]
+
+
+# What a command takes from the assignment it stands in for (see `_Level.commands_of`).
+_STATUS_FIELDS = ("operator", "condition", "fallback", "checked", "nested")
+
+
+def _within(word: Word, command: Simple) -> bool:
+    return command.start <= word.start < command.end
+
+
+def _outside(commands: list[Simple]) -> Callable[[Word], bool]:
+    """Whether a word is outside every one of `commands` (the assignments alone on a line, which stand for their
+    substitutions: see `_Level.commands_of`)."""
+    return lambda word: not any(_within(word, command) for command in commands)
 
 
 def _nested(found: ShellCommand | Unsplittable) -> ShellCommand | Unsplittable:

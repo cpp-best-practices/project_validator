@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import unittest
 
-from project_validator.core import Check, Result, Status
+from project_validator.core import Check, Options, Result, Status
 from project_validator.ecosystems.jvm import GRADLE_PACKAGES, JVM, MAVEN_PACKAGES
+from project_validator.facts.tools import ToolRun
 from tests.support import (
     GITHUB_WORKFLOW,
     checks_named,
@@ -254,6 +255,52 @@ class SecurityTests(unittest.TestCase):
         self.assertEqual(_maven(self, STATIC_ANALYSIS, _ci("./gradlew detekt")).status, Status.FAIL)
         # PMD's copy-paste detector is not its static analysis.
         self.assertEqual(_maven(self, STATIC_ANALYSIS, _ci("pmd cpd --minimum-tokens 100")).status, Status.FAIL)
+
+    def test_detekt_cli_runs_detekt(self) -> None:
+        """JetBrains/Exposed installs detekt-cli (peter-murray/setup-detekt) and runs it in a step (upstream #471)."""
+        config = {"detekt/detekt-config.yml": "complexity:\n  active: true\n"}
+        line = "detekt-cli --build-upon-default-config --config detekt/detekt-config.yml --input src/main/kotlin"
+        self.assertEqual(
+            _gradle_kotlin(self, STATIC_ANALYSIS, {**config, **_ci(line)}),
+            Result.passed("detekt (detekt/detekt-config.yml) runs"),
+        )
+        baseline = _gradle_kotlin(self, STATIC_ANALYSIS, {**config, **_ci("detekt-cli --create-baseline")})
+        self.assertIn(
+            "detekt runs in CI but checks nothing (it only writes a baseline of what it finds)", baseline.details
+        )
+
+    def test_detekt_cli_on_the_changed_files_reaches_what_is_not_known(self) -> None:
+        """Exposed gives detekt-cli the changed Kotlin files (`--input "$CHANGED_FILES_INPUT"`): what it reaches is
+        not known, so the answer is unknown unless unknowns are allowed, never "does not run" nor all of the code."""
+        line = (
+            "detekt-cli --build-upon-default-config --config detekt/detekt-config.yml "
+            '--plugins detekt/detekt-formatting-1.23.8.jar --input "$CHANGED_FILES_INPUT"'
+        )
+        files = {
+            "settings.gradle.kts": "",
+            "build.gradle.kts": "",
+            "src/main/kotlin/App.kt": "class App\n",
+            "detekt/detekt-config.yml": "complexity:\n  active: true\n",
+            **_ci(line),
+        }
+        with temp_project(files) as root:
+            result = STATIC_ANALYSIS.run(make_context(root))
+            allowed = STATIC_ANALYSIS.run(make_context(root, Options(allow_unknown=True)))
+        self.assertEqual(result.status, Status.ERROR, result)
+        self.assertIn("not read: what detekt reaches: its files are `$CHANGED_FILES_INPUT`", result.details)
+        self.assertEqual(allowed.status, Status.PASS, allowed)
+
+    def test_detekt_is_given_its_files_by_input(self) -> None:
+        """detekt's `--input` takes the paths it checks, comma-separated."""
+        sources = {"src/main/kotlin/App.kt": "class App\n", "src/test/kotlin/AppTest.kt": "class AppTest\n"}
+        for line, paths in (
+            ("detekt-cli --input src/main/kotlin,src/test/kotlin", ("src/main/kotlin", "src/test/kotlin")),
+            ("detekt --input=src/main/kotlin --config detekt.yml", ("src/main/kotlin",)),
+            ("detekt-cli -i src/test/kotlin/AppTest.kt", ("src/test/kotlin/AppTest.kt",)),
+        ):
+            with self.subTest(line=line), temp_project({"build.gradle.kts": "", **sources, **_ci(line)}) as root:
+                [run] = make_context(root).facts.where(ToolRun, tool="detekt")
+                self.assertEqual(run.paths, paths)
 
     def test_a_checkstyle_configuration_with_a_module_that_analyses_code_configures_it(self) -> None:
         self.assertEqual(
