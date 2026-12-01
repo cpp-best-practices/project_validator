@@ -6,7 +6,7 @@ import json
 import tempfile
 import textwrap
 import unittest
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from pathlib import Path
 from types import MappingProxyType
@@ -331,28 +331,37 @@ def github_steps(*steps: str) -> dict[str, str]:
     return {GITHUB_WORKFLOW: json.dumps({"jobs": {"build": {"runs-on": "ubuntu-latest", "steps": parsed}}})}
 
 
+def _sourcehut_manifest(commands: list[str]) -> object:
+    """A sourcehut manifest whose tasks each enter the project's source first: a task starts where the sources are
+    cloned."""
+    tasks = [{f"task{number}": f"cd project\n{command}"} for number, command in enumerate(commands)]
+    return {"image": "debian/stable", "sources": ["https://git.sr.ht/~o/project"], "tasks": tasks}
+
+
+# Provider name -> the configuration document of a job that runs the commands given.
+_CI_DOCUMENTS: dict[str, Callable[[list[str]], object]] = {
+    "GitLab CI": lambda commands: {"test": {"script": commands}},
+    "Read the Docs": lambda commands: {"version": 2, "build": {"commands": commands}},
+    "Google Cloud Build": lambda commands: {
+        "steps": [{"name": "ubuntu", "args": ["bash", "-c", command]} for command in commands]
+    },
+    "AppVeyor": lambda commands: {"image": "Ubuntu2204", "build": "off", "test_script": commands},
+    "Azure Pipelines": lambda commands: {"steps": [{"script": command} for command in commands]},
+    "CircleCI": lambda commands: {
+        "jobs": {"test": {"docker": [{"image": "x"}], "steps": [{"run": command} for command in commands]}}
+    },
+    "Travis CI": lambda commands: {"script": commands},
+    "Cirrus CI": lambda commands: {"task": {"container": {"image": "x"}, "script": commands}},
+    "sourcehut builds": _sourcehut_manifest,
+}
+
+
 def ci_running(provider: str, *commands: str) -> dict[str, str]:
     """A CI configuration of `provider` (see `CI_FILES`) with a job that runs `commands`."""
     if provider == "GitHub Actions":
         return github_job("ubuntu-latest", *commands)
-    if provider == "GitLab CI":
-        return {CI_FILES[provider]: json.dumps({"test": {"script": list(commands)}})}
-    if provider == "Read the Docs":
-        return {CI_FILES[provider]: json.dumps({"version": 2, "build": {"commands": list(commands)}})}
-    if provider == "Google Cloud Build":
-        steps = [{"name": "ubuntu", "args": ["bash", "-c", command]} for command in commands]
-        return {CI_FILES[provider]: json.dumps({"steps": steps})}
-    if provider == "AppVeyor":
-        return {CI_FILES[provider]: json.dumps({"image": "Ubuntu2204", "build": "off", "test_script": list(commands)})}
-    if provider == "Azure Pipelines":
-        return {CI_FILES[provider]: json.dumps({"steps": [{"script": command} for command in commands]})}
-    if provider == "CircleCI":
-        steps = [{"run": command} for command in commands]
-        return {CI_FILES[provider]: json.dumps({"jobs": {"test": {"docker": [{"image": "x"}], "steps": steps}}})}
-    if provider == "Travis CI":
-        return {CI_FILES[provider]: json.dumps({"script": list(commands)})}
-    if provider == "Cirrus CI":
-        return {CI_FILES[provider]: json.dumps({"task": {"container": {"image": "x"}, "script": list(commands)}})}
+    if (document := _CI_DOCUMENTS.get(provider)) is not None:
+        return {CI_FILES[provider]: json.dumps(document(list(commands)))}
     return {CI_FILES[provider]: "".join(f"script: {command}\n" for command in commands)}
 
 

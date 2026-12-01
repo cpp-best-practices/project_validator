@@ -57,7 +57,7 @@ language, a build system, a tool or a CI provider means adding extractors, and n
 
 | Kind | Reads | Examples |
 | --- | --- | --- |
-| CI provider | CI configuration | GitHub Actions, GitLab CI, CircleCI, pre-commit.ci: jobs, their OS, toolchains and environment, and the commands each step runs |
+| CI provider | CI configuration | GitHub Actions, GitLab CI, CircleCI, sourcehut builds, pre-commit.ci: jobs, their OS, toolchains and environment, and the commands each step runs |
 | Command expansion | what a command runs in turn | npm, Deno and Composer scripts, Rake tasks, Make recipes, just recipes, pixi and mise tasks, CMake targets, Cake targets, tox environments, nox sessions, pre-commit hooks, the project's own shell scripts, the string `sh -c` runs |
 | Build system | build files | CMake, Meson, Bazel, Cargo, Gradle, Maven, MSBuild, SwiftPM, Xcode: the languages built, settings and their scope, build types, build trees and outputs, the test runner |
 | Toolchain | compiler and interpreter settings | GCC, Clang, MSVC, gfortran, rustc, swiftc, CPython: warning, hardening, sanitizer and coverage instrumentation flags |
@@ -203,6 +203,8 @@ its settings name, also reads a YAML file elsewhere that is clearly a pipeline (
 or resources, and a list of stages, jobs or steps), when none is at its own paths (upstream #486).
 pre-commit.ci is a provider whose job never builds; GitLab's known security
 templates are jobs that run the template as a marker command.
+A sourcehut task starts in the home directory its `sources` are cloned into: it runs in the project once it changes
+into the project's source (the one the origin remote names), and outside it in another source (upstream #472).
 
 **Defunct CI** (`project_validator/ci/defunct.py`) is left out before the jobs are read, and counts against the
 project once, in `ci-current`. A configuration is defunct when the README shows its provider's badge only from a host
