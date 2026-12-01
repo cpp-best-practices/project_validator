@@ -81,6 +81,15 @@ class BoundTests(unittest.TestCase):
                 self.assertEqual(self._exponential(4), small)
         self.assertEqual(conditions.approximations(), before)
 
+    def test_a_step_outside_any_bound_sets_none(self) -> None:
+        """A step started while nothing bounds it leaves the operations after it unbounded, as they were: no requirement
+        of its own, nothing counted."""
+        before = conditions.approximations()
+        with mock.patch.object(conditions, "MOST_NODES", 200):
+            conditions.step()
+            self.assertEqual(len(paths(self._exponential(11))), conditions.MOST_DISJUNCTS)
+        self.assertEqual(conditions.approximations(), before)
+
 
 class DisjunctTests(unittest.TestCase):
     def test_a_condition_is_written_out_as_few_disjuncts(self) -> None:
