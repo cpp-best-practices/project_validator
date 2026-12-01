@@ -18,7 +18,7 @@ changed apart from the code, which only loads and applies them.
 - `security_contacts.toml`: how a security policy's email address is written out, so that it is a way to report (see
   `checks.security_policy`).
 - `limits.toml`: how much work a reader spends on one thing before it notes that it could not follow it (see
-  `facts.conditions`).
+  `facts.conditions`, `limits`, the CMake and Meson evaluations, and the readers of files, archives and YAML).
 - `online.toml`: the windows the host's activity is counted in, and the outside services asked, for the "About the
   project" section (see `host_details`, `services`).
 - `templates.toml`: what makes a data file that does not parse a template rather than malformed data (see

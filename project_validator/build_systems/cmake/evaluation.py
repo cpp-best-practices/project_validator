@@ -25,6 +25,7 @@ from pathlib import PurePosixPath
 from types import MappingProxyType
 from typing import Protocol
 
+from project_validator import policy_tables
 from project_validator.build_systems.cmake.conditions import SYMBOLIC, Operand, Variables, condition
 from project_validator.build_systems.cmake.syntax import (
     Argument,
@@ -61,11 +62,12 @@ from project_validator.parsing import Problem
 
 # How many items a loop runs for, and how many commands are evaluated in all (how deep calls and includes nest is
 # `CMAKE_NESTING`).
-MOST_ITERATIONS = 64
-MOST_COMMANDS = 250_000
+_LIMITS = policy_tables.load("limits")["cmake"]
+MOST_ITERATIONS: int = _LIMITS["most_iterations"]
+MOST_COMMANDS: int = _LIMITS["most_commands"]
 # A function or macro called again with the same arguments sets the same things again: it is not followed again. Nor is
 # it after its first calls, which show what it sets (on which targets is not asked).
-MOST_CALLS = 64
+MOST_CALLS: int = _LIMITS["most_calls"]
 LISTS_FILE = "CMakeLists.txt"
 # Why a file is read only in part where a condition grew past what is followed (see `conditions.bounded`).
 TOO_COMPLEX = "the builds a value or condition holds in grew too complex to follow; they are kept as not known"

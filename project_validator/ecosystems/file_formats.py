@@ -31,6 +31,7 @@ import zlib
 from collections.abc import Callable, Iterator, Mapping
 from pathlib import PurePosixPath
 
+from project_validator import policy_tables
 from project_validator.ecosystems.data import parse_xml
 from project_validator.ecosystems.model import Ecosystem
 from project_validator.facts.wellformed import ParseError, Parser, decoded
@@ -42,7 +43,7 @@ INI, CSV, TSV, PEM, PLIST = "INI", "CSV", "TSV", "PEM", "Property list"
 BINARY = frozenset({PNG, JPEG, GIF, BMP, ICO, WEBP, ZIP, TAR, GZIP, BZIP2, XZ, SQLITE, PDF, WAV})
 
 # How much an archive or a compressed stream is decompressed to check it: past this, what was read is taken as sound.
-MAX_DECOMPRESSED = 64 * 1024 * 1024
+MAX_DECOMPRESSED: int = policy_tables.load("limits")["files"]["most_decompressed"]
 _STEP = 1024 * 1024
 
 # What a Git LFS pointer starts with (https://github.com/git-lfs/git-lfs/blob/main/docs/spec.md).

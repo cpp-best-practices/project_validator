@@ -12,6 +12,8 @@ from functools import cached_property
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Literal, cast
 
+from project_validator import policy_tables
+
 if TYPE_CHECKING:
     from project_validator.ci import CiAnalysis, CiFile, CiProvider
     from project_validator.ci.defunct import CiCurrency
@@ -106,7 +108,7 @@ class Placed:
     auxiliary: tuple[str, ...] = ()
 
 
-DEFAULT_MAX_FILE_SIZE = 5 * 1024 * 1024
+DEFAULT_MAX_FILE_SIZE: int = policy_tables.load("limits")["files"]["most_bytes"]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

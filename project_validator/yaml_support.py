@@ -9,6 +9,7 @@ from functools import cache
 from types import ModuleType
 from typing import Any
 
+from project_validator import policy_tables
 from project_validator.parsing import ParseError, Span
 
 MISSING_MESSAGE = "PyYAML >= 6.0 is required (python3 -m pip install PyYAML, or the distro's python3-yaml package)"
@@ -205,8 +206,8 @@ def load_pairs(text: str) -> object:
 
 type Place = tuple[str | int, ...]
 # At most this deep, and this many places, are recorded of one document.
-_DEEPEST_PLACE = 64
-_MOST_PLACES = 100_000
+_DEEPEST_PLACE: int = policy_tables.load("limits")["yaml"]["deepest_place"]
+_MOST_PLACES: int = policy_tables.load("limits")["yaml"]["most_places"]
 
 
 def places(text: str) -> Callable[[Place], Span | None]:

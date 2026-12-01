@@ -58,7 +58,7 @@ class _Dimensions(Mapping[str, tuple[str, ...]]):
 DIMENSIONS: Mapping[str, tuple[str, ...]] = _Dimensions()
 NOT = "NOT "
 # At most this many disjuncts are written out for one condition.
-MOST_DISJUNCTS = 64
+MOST_DISJUNCTS: int = policy_tables.load("limits")["conditions"]["most_disjuncts"]
 
 # While conditions are `bounded`, the operations of one step of a reader (a command of a build file) add at most this
 # many nodes: a diagram can grow exponentially in the requirements it tests, when they are named in a bad order
@@ -252,7 +252,7 @@ def approximations() -> int:
 type Choices[T] = list[tuple[T, Condition]]
 """The values something takes (a variable set in branches), each with the builds it takes it in."""
 # At most this many values of one thing are followed; the rest are left out.
-MOST_CHOICES = 32
+MOST_CHOICES: int = policy_tables.load("limits")["conditions"]["most_choices"]
 
 
 def assigned[T](old: Choices[T] | None, new: Choices[T], when: Condition) -> Choices[T]:

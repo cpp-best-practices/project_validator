@@ -15,6 +15,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import PurePosixPath
 from typing import Protocol
 
+from project_validator import policy_tables
 from project_validator.build_systems.meson import syntax
 from project_validator.build_systems.meson.operations import (
     BUILD_TYPE,
@@ -49,8 +50,9 @@ from project_validator.facts.conditions import ALWAYS, Condition, Dimension, ass
 from project_validator.parsing import Problem, Span
 
 BUILD_FILE = "meson.build"
-MOST_ITERATIONS = 64
-MOST_STATEMENTS = 250_000
+_LIMITS = policy_tables.load("limits")["meson"]
+MOST_ITERATIONS: int = _LIMITS["most_iterations"]
+MOST_STATEMENTS: int = _LIMITS["most_statements"]
 
 LANGUAGES = {"c": "C", "cpp": "C++", "cuda": "CUDA", "objc": "Objective-C", "objcpp": "Objective-C++"}
 LANGUAGES |= {"fortran": "Fortran", "nasm": "Assembly", "masm": "Assembly"}
