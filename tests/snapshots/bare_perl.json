@@ -692,7 +692,7 @@
     },
     "compiler-warnings": {
       "details": [
-        "use strict and use warnings in every module: missing in lib/Shop.pm"
+        "use strict and use warnings in every module: missing in lib/Shop.pm (use strict, use warnings)"
       ],
       "message": "no Perl pragmas and lints found; enable at least use strict and use warnings in every module, perlcritic",
       "status": "FAIL"
