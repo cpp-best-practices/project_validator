@@ -50,6 +50,38 @@ class ConditionTests(unittest.TestCase):
             self.assertEqual(len(paths(many)), 3)
 
 
+class BoundTests(unittest.TestCase):
+    """A condition over requirements named in a bad order grows exponentially (upstream #469: curl's foreach over its
+    optional libraries, each `if(TARGET ...)`): while bounded, an operation that takes the reader's step past
+    `MOST_NODES` makes a requirement of its own, the builds at the reader's place, and is counted."""
+
+    @staticmethod
+    def _exponential(size: int) -> conditions.Condition:
+        """(A0 and B0) or (A1 and B1) or ...: with every A ordered before every B, each set of the As that hold
+        leaves a different condition on the Bs."""
+        firsts = [requiring(f"BOUND_A{index}_{size}") for index in range(size)]
+        seconds = [requiring(f"BOUND_B{index}_{size}") for index in range(size)]
+        return either(*(both(first, second) for first, second in zip(firsts, seconds, strict=True)))
+
+    def test_an_operation_past_the_bound_is_a_requirement_of_its_own(self) -> None:
+        before = conditions.approximations()
+        with mock.patch.object(conditions, "MOST_NODES", 200), conditions.bounded(lambda: "CMakeLists.txt:7"):
+            self.assertEqual(self._exponential(12), requiring("the builds at CMakeLists.txt:7 (too complex to follow)"))
+            self.assertEqual(conditions.approximations(), before + 1)
+            conditions.step()
+            self.assertEqual(both(MSVC, requiring("BOUND_SMALL")), both(requiring("BOUND_SMALL"), MSVC))
+        self.assertEqual(conditions.approximations(), before + 1)
+
+    def test_unbounded_operations_and_those_within_the_bound_are_followed(self) -> None:
+        before = conditions.approximations()
+        with mock.patch.object(conditions, "MOST_NODES", 200):
+            self.assertEqual(len(paths(self._exponential(10))), conditions.MOST_DISJUNCTS)
+            small = self._exponential(4)
+            with conditions.bounded(lambda: "x"):
+                self.assertEqual(self._exponential(4), small)
+        self.assertEqual(conditions.approximations(), before)
+
+
 class DisjunctTests(unittest.TestCase):
     def test_a_condition_is_written_out_as_few_disjuncts(self) -> None:
         self.assertEqual(disjuncts(ALWAYS), (Applies(),))

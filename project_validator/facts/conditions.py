@@ -11,9 +11,11 @@ in the same builds, and negating, joining and intersecting them stays cheap howe
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass
 from itertools import groupby
 
+from project_validator import policy_tables
 from project_validator.build_configurations import BUILD_TYPE_KINDS
 
 # The values each dimension starts with; "other" stands for every value not named. The dimensions are open: a profile
@@ -58,6 +60,11 @@ NOT = "NOT "
 # At most this many disjuncts are written out for one condition.
 MOST_DISJUNCTS = 64
 
+# While conditions are `bounded`, the operations of one step of a reader (a command of a build file) add at most this
+# many nodes: a diagram can grow exponentially in the requirements it tests, when they are named in a bad order
+# (upstream #469).
+MOST_NODES: int = policy_tables.load("limits")["conditions"]["most_nodes"]
+
 _FALSE, _TRUE = 0, 1
 _DIMENSION_NAMES = tuple(_VALUES)
 _BOOLEAN = (False, True)
@@ -72,6 +79,12 @@ class _Diagram:
         self.requirements: dict[str, int] = {}
         self.names: list[str] = []
         self.memo: dict[tuple[str, int, int], int] = {}
+        # While bounded (see `bounded`), where the reader is, how many nodes there may be until its step ends, and
+        # whether an operation is being made; and how many operations have gone past the bound.
+        self.where: list[Callable[[], str]] = []
+        self.limit: int | None = None
+        self.operating = False
+        self.approximations = 0
 
     def values(self, variable: int) -> tuple[object, ...]:
         return DIMENSIONS[_DIMENSION_NAMES[variable]] if variable < len(_DIMENSION_NAMES) else _BOOLEAN
@@ -93,6 +106,8 @@ class _Diagram:
             return children[0]
         key = (variable, children)
         if key not in self.unique:
+            if self.operating and self.limit is not None and len(self.nodes) >= self.limit:
+                raise _TooComplex
             self.unique[key] = len(self.nodes)
             self.nodes.append(key)
         return self.unique[key]
@@ -137,6 +152,25 @@ class _Diagram:
             self.memo[key] = self.node(variable, tuple(self.negate(child) for child in children))
         return self.memo[key]
 
+    def operation(self, run: Callable[[], int]) -> Condition:
+        """The condition `run` makes; while bounded, one that would take its reader's step past `MOST_NODES` new
+        nodes is a requirement of its own instead, the builds at the reader's place, not known."""
+        if self.limit is None or self.operating:
+            return Condition(run())
+        self.operating = True
+        try:
+            return Condition(run())
+        except _TooComplex:
+            pass
+        finally:
+            self.operating = False
+        self.approximations += 1
+        return requiring(f"the builds at {self.where[-1]()} (too complex to follow)")
+
+
+class _TooComplex(Exception):
+    """An operation on conditions, while they are `bounded`, would add more than `MOST_NODES` nodes."""
+
 
 def _terminal(operation: str, first: int, second: int) -> int | None:
     """The result of `operation` when one side decides it alone."""
@@ -165,25 +199,54 @@ ALWAYS = Condition(_TRUE)
 NEVER = Condition(_FALSE)
 
 
+def _applied(operation: str, start: int, conditions: Iterable[Condition]) -> int:
+    node = start
+    for condition in conditions:
+        node = _DIAGRAM.apply(operation, node, condition.node)
+    return node
+
+
 def both(*conditions: Condition) -> Condition:
     """The builds every one of `conditions` holds in."""
-    node = _TRUE
-    for condition in conditions:
-        node = _DIAGRAM.apply("and", node, condition.node)
-    return Condition(node)
+    return _DIAGRAM.operation(lambda: _applied("and", _TRUE, conditions))
 
 
 def either(*conditions: Condition) -> Condition:
     """The builds one of `conditions` holds in."""
-    node = _FALSE
-    for condition in conditions:
-        node = _DIAGRAM.apply("or", node, condition.node)
-    return Condition(node)
+    return _DIAGRAM.operation(lambda: _applied("or", _FALSE, conditions))
 
 
 def negated(condition: Condition) -> Condition:
     """The builds `condition` does not hold in."""
-    return Condition(_DIAGRAM.negate(condition.node))
+    return _DIAGRAM.operation(lambda: _DIAGRAM.negate(condition.node))
+
+
+@contextmanager
+def bounded(where: Callable[[], str]) -> Iterator[None]:
+    """Within, the operations on conditions of one step of the reader (from here, or from its last `step()`) add at
+    most `MOST_NODES` nodes: one that would add more makes a requirement of its own instead, the builds at `where()`
+    (the reader's place: `CMakeLists.txt:2197`), not known, and `approximations` counts it, for the reader to note what
+    it could not follow. A diagram can grow exponentially in the requirements it tests (upstream #469), so a build
+    file's evaluation is bounded."""
+    outer = _DIAGRAM.limit
+    _DIAGRAM.where.append(where)
+    step()
+    try:
+        yield
+    finally:
+        _DIAGRAM.where.pop()
+        _DIAGRAM.limit = outer
+
+
+def step() -> None:
+    """While bounded, start a step of the reader: its operations may add `MOST_NODES` nodes more."""
+    if _DIAGRAM.where:
+        _DIAGRAM.limit = len(_DIAGRAM.nodes) + MOST_NODES
+
+
+def approximations() -> int:
+    """How many operations on conditions have gone past `MOST_NODES` while bounded."""
+    return _DIAGRAM.approximations
 
 
 type Choices[T] = list[tuple[T, Condition]]
@@ -297,6 +360,7 @@ __all__ = [
     "DIMENSIONS",
     "LANGUAGES",
     "MOST_CHOICES",
+    "MOST_NODES",
     "NEVER",
     "NOT",
     "OTHER",
@@ -304,8 +368,10 @@ __all__ = [
     "Choices",
     "Condition",
     "Dimension",
+    "approximations",
     "assigned",
     "both",
+    "bounded",
     "combined",
     "either",
     "extend",
@@ -313,4 +379,5 @@ __all__ = [
     "only",
     "paths",
     "requiring",
+    "step",
 ]

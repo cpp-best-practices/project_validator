@@ -11,6 +11,7 @@ from importlib.resources import files
 from pathlib import Path
 
 from project_validator import policy_tables
+from project_validator.facts import conditions
 from project_validator.facts.suppressions import BLANKET, FILE, GLOBAL, KEY, STYLISTIC, known_disablers, known_markers
 from project_validator.facts.tools import known_tools
 from project_validator.plugins import discover
@@ -242,6 +243,15 @@ class TemplatesTableTests(unittest.TestCase):
         for opener in table["blocks"]["openers"]:
             with self.subTest(opener=opener):
                 self.assertEqual(opener, "".join(opener.split()))
+
+
+class LimitsTableTests(unittest.TestCase):
+    def test_the_condition_bound_is_the_one_the_conditions_use(self) -> None:
+        """How many nodes one command's conditions may add while a build file is evaluated (upstream #469)."""
+        table = policy_tables.load("limits")
+        self.assertEqual(sorted(table), ["conditions"])
+        self.assertEqual(table["conditions"], {"most_nodes": conditions.MOST_NODES})
+        self.assertGreater(conditions.MOST_NODES, 0)
 
 
 if __name__ == "__main__":

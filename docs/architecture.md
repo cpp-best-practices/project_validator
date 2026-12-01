@@ -124,6 +124,12 @@ grammars and evaluated as configuring would evaluate them, every branch followed
 build system turns its own settings into the compiler options they pass (`implied_options`). A set of values open to
 every value not named is written as what it leaves out (`all but msvc`), so a compiler named later changes no other
 project's facts.
+A diagram can grow exponentially in the requirements it tests when they are named in a bad order (curl's loop over its
+optional libraries, each tested with `if(TARGET ...)`, upstream #469), so a build file's evaluation is `bounded`: one
+command's operations on conditions add at most `policy/limits.toml`'s `most_nodes` nodes, and past it a condition is a
+requirement of its own (`the builds at CMakeLists.txt:2197 (too complex to follow)`), the value kept and the file noted
+as read in part (`PartlyRead`). A variable set again on each pass of a loop to the same value is one item, in the builds
+of every pass, so its condition does not grow with each pass.
 
 ### Structure: languages, formats, units and roles
 

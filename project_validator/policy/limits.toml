@@ -1,0 +1,10 @@
+# How much work a reader spends on one thing before it says it could not follow it: past a limit, what it could not
+# follow is noted or unknown, never left out in silence.
+
+# The builds a CMake value or `if()` holds in are kept as decision diagrams (see `facts.conditions`). A diagram can grow
+# exponentially in the requirements it tests (curl's loop over its optional libraries, each tested with
+# `if(TARGET ...)`: upstream #469). The operations of one command of a build file may add at most this many nodes;
+# past it, a condition is a requirement of its own, the builds at that command, not known, and the file is noted as read
+# in part. No other CMake project of the corpus reaches it, and curl's evaluation stays within half a gigabyte.
+[conditions]
+most_nodes = 10000

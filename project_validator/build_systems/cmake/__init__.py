@@ -19,7 +19,7 @@ from project_validator.build_systems.cmake.ctest import BUILT_TESTS, CTEST
 from project_validator.build_systems.cmake.evaluation import Evaluation
 from project_validator.build_systems.cmake.presets import PRESET_FILES, preset_facts
 from project_validator.core import Context, Project
-from project_validator.facts import Command, Fact, Origin, Unknown, resolved
+from project_validator.facts import Command, Fact, Origin, PartlyRead, Unknown, resolved
 from project_validator.facts.arguments import starts_with
 from project_validator.facts.expansion import CommandExpander, Expansion, Script, joined
 from project_validator.facts.roles import role
@@ -44,16 +44,6 @@ def _evaluated(files: Mapping[str, str]) -> CMakeProject:
     collector = Collector()
     evaluation = Evaluation(files=frozenset(files), read=files.__getitem__, observer=collector)
     evaluation.evaluate()
-    problems = (
-        Unknown(
-            origin=Origin(path=path, span=problem.span),
-            subject=f"the CMake file {path}",
-            reason=problem.reason,
-            hides="settings",
-            tools=("CMake",),
-        )
-        for path, problem in evaluation.problems.items()
-    )
     targets = {
         name: tuple(
             CustomTarget(
@@ -67,7 +57,22 @@ def _evaluated(files: Mapping[str, str]) -> CMakeProject:
         )
         for name, found in collector.targets.items()
     }
-    return CMakeProject(facts=tuple(dict.fromkeys((*collector.facts, *problems))), targets=targets)
+    return CMakeProject(facts=tuple(dict.fromkeys((*collector.facts, *_read_in_part(evaluation)))), targets=targets)
+
+
+def _read_in_part(evaluation: Evaluation) -> Iterator[Fact]:
+    """What the evaluation could not follow: a file it could not read on is unknown; one whose conditions grew too
+    complex to follow is noted."""
+    for path, problem in evaluation.problems.items():
+        yield Unknown(
+            origin=Origin(path=path, span=problem.span),
+            subject=f"the CMake file {path}",
+            reason=problem.reason,
+            hides="settings",
+            tools=("CMake",),
+        )
+    for path, note in evaluation.notes.items():
+        yield PartlyRead(origin=Origin(path=path, span=note.span), subject=f"the CMake file {path}", reason=note.reason)
 
 
 def _files(project: Project, patterns: Iterable[str]) -> dict[str, str]:
