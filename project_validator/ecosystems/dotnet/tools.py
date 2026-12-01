@@ -13,6 +13,7 @@ from project_validator.ecosystems.dotnet import (
     DOTNET_LANGUAGES,
     FSHARP,
     SETTINGS_FILES,
+    analyzers_off,
     builds_project,
     msbuild_property,
 )
@@ -26,7 +27,7 @@ from project_validator.facts.formatting import Enforcement, flagged, format_tool
 from project_validator.facts.security import scanned, scanner
 from project_validator.facts.settings import SettingsReader, file_reader, matched_settings, settings, xml_root
 from project_validator.facts.testing import TestFile, TestFiles, test_runner, tested
-from project_validator.facts.tools import Definition, Run, defined_by, starts
+from project_validator.facts.tools import Definition, Run, defined_by, starts, unless_off
 from project_validator.tools.audits import multi_ecosystem_audits
 from project_validator.tools.editorconfig import EDITORCONFIG
 from project_validator.tools.limits import function_length_limiters
@@ -310,7 +311,7 @@ SECURITY_SCANNERS = (
         name=".NET security analyzers",
         languages=DOTNET_LANGUAGES,
         how="<AnalysisModeSecurity>Recommended</AnalysisModeSecurity> (or Security Code Scan)",
-        scans=_security_analysis,
+        scans=unless_off(_security_analysis, analyzers_off),
         reads=("MSBuild", "analyzer configuration"),
     ),
     *multi_language_scanners(DOTNET_LANGUAGES),

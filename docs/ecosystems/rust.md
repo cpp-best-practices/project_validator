@@ -42,12 +42,15 @@ sanitizer (`RUSTFLAGS=-Zsanitizer=address`). Fails when neither runs.
 
 `cargo clippy`, `-D warnings` and `clippy::pedantic`, with any toolchain or global options before clippy
 (`cargo +nightly --config ci.toml clippy`). `-D warnings` in `RUSTDOCFLAGS` denies rustdoc's lints only and does not
-count.
+count. clippy reads the last level a lint is given: a later flag that undoes an earlier one (`-W clippy::pedantic -A
+clippy::pedantic`, `-D warnings -A warnings`) leaves the earlier in place but not enforced, and the result names both;
+`-A clippy::pedantic` alone does not turn pedantic on.
 
 ## `warnings-as-errors`
 
 Warnings are denied somewhere the build or CI reads it: `RUSTFLAGS="-D warnings"`, `cargo clippy -- -D warnings`,
-`[lints.rust] warnings = "deny"` or `#![deny(warnings)]`.
+`[lints.rust] warnings = "deny"` or `#![deny(warnings)]`. `cargo clippy -- -D warnings -A warnings` allows the
+warnings it denied: in place but not enforced.
 
 ## `hardening`
 

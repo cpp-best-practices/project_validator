@@ -25,8 +25,11 @@ RUST_LINTS = (
         r"""^(?:(?!RUSTDOCFLAGS)[^\n])*?(?:-D[\s"',]*warnings\b|--deny[=\s]+warnings\b)"""
         r"""|\bdeny\s*\(\s*warnings\s*\)|^\s*warnings\s*=\s*["']deny["']""",
     ),
-    # `-D clippy::pedantic` and `-Dclippy::pedantic` alike.
-    _setting("clippy::pedantic", r"(?:\b|(?<=-[DWF]))clippy::pedantic\b|^\s*pedantic\s*="),
+    # `-D clippy::pedantic` and `-Dclippy::pedantic` alike; not `-A clippy::pedantic`, which allows them (#477).
+    _setting(
+        "clippy::pedantic",
+        r"(?<!-A )(?<!--allow )(?<!--allow=)(?:\b|(?<=-[DWF]))clippy::pedantic\b|^\s*pedantic\s*=",
+    ),
 )
 
 

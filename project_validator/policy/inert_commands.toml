@@ -158,3 +158,42 @@ with_values = [
     "--jobs", "--manifest-path", "--message-format", "--package", "--profile", "--target", "--target-dir", "--test",
 ]
 pattern = '^(\w+)$'
+
+# Flags a later flag on the same command undoes (upstream #477): the tool reads the last flag for a setting, so an
+# earlier one that a later one undoes is in place but not enforced (`cargo clippy -- -D warnings -A warnings`), and
+# the finding names both. `levels` are options that take a value and set its level (a lint's, for rustc and clippy,
+# also after `--`, and written together, `-Dwarnings`); `flags` set a setting to a state alone, as [setting, state].
+[[later_flag_wins]]
+program = ["cargo", "clippy"]
+levels = { "-A" = "allow", "-W" = "warn", "-D" = "deny", "--allow" = "allow", "--warn" = "warn", "--deny" = "deny" }
+
+[[later_flag_wins]]
+program = ["cargo-clippy"]
+levels = { "-A" = "allow", "-W" = "warn", "-D" = "deny", "--allow" = "allow", "--warn" = "warn", "--deny" = "deny" }
+
+[[later_flag_wins]]
+program = ["dart", "analyze"]
+
+[later_flag_wins.flags]
+"--fatal-infos" = ["infos", "fatal"]
+"--no-fatal-infos" = ["infos", "not fatal"]
+"--fatal-warnings" = ["warnings", "fatal"]
+"--no-fatal-warnings" = ["warnings", "not fatal"]
+
+[[later_flag_wins]]
+program = ["flutter", "analyze"]
+
+[later_flag_wins.flags]
+"--fatal-infos" = ["infos", "fatal"]
+"--no-fatal-infos" = ["infos", "not fatal"]
+"--fatal-warnings" = ["warnings", "fatal"]
+"--no-fatal-warnings" = ["warnings", "not fatal"]
+
+# MSBuild properties that turn every analyzer of a build off (upstream #477, the maintainer's call): a build that would
+# run the analyzers a project references, or the SDK's, runs none. Set in a project file, or in a Directory.Build.props
+# above it; an analyzer runs nowhere when every project has one. Values are compared without case. A NoWarn list
+# turns off the rules it names, one by one, and is not here.
+[msbuild_analyzers_off]
+RunAnalyzers = "false"
+EnableNETAnalyzers = "false"
+AnalysisMode = "none"

@@ -259,6 +259,49 @@ def advisory_of(command: Command) -> str:
     return ""
 
 
+# A setting a word of a command gives: the positions of its words, as written, the setting, and its state.
+type _Given = tuple[tuple[int, ...], str, str, str]
+
+
+def undone(command: Command) -> tuple[frozenset[int], str]:
+    """The positions of the words of `command` (as run) that set what a later word sets otherwise (`-D warnings`
+    before `-A warnings`: policy/inert_commands.toml's `later_flag_wins`), and why; the tool reads the later one, so
+    the earlier is in place but not enforced (upstream #477). None, and "", when nothing is undone."""
+    argv = resolved(command)
+    for found in policy_tables.load("inert_commands")["later_flag_wins"]:
+        if starts_with(argv, tuple(found["program"])) is not None:
+            return _undoing(tuple(_settings_given(argv, found.get("levels", {}), found.get("flags", {}))))
+    return frozenset(), ""
+
+
+def _undoing(given: tuple[_Given, ...]) -> tuple[frozenset[int], str]:
+    """The positions of the settings in `given` that a later one sets otherwise, and why (see `undone`)."""
+    positions: set[int] = set()
+    why: list[str] = []
+    for index, (at, written, setting, state) in enumerate(given):
+        later = next((found for found in given[index + 1 :] if found[2] == setting and found[3] != state), None)
+        if later is not None:
+            positions.update(at)
+            why.append(f"{later[1]}, later on its line, undoes {written}")
+    return frozenset(positions), "; ".join(why)
+
+
+def _settings_given(
+    argv: tuple[str, ...], levels: Mapping[str, str], flags: Mapping[str, list[str]]
+) -> Iterator[_Given]:
+    """Each setting a word of `argv` (with its value, for a level) sets (see `undone`)."""
+    for at, word in enumerate(argv):
+        name, equals, value = word.partition("=")
+        if word in flags:
+            yield (at,), word, flags[word][0], flags[word][1]
+        elif word in levels and at + 1 < len(argv):
+            yield (at, at + 1), f"{word} {argv[at + 1]}", argv[at + 1], levels[word]
+        elif equals and name in levels:
+            yield (at,), word, value, levels[name]
+        elif not word.startswith("--") and word[:2] in levels and len(word) > 2:
+            yield (at,), word, word[2:], levels[word[:2]]
+
+
 def runs_nothing(command: Command) -> bool:
     """Whether `command` only prints its words, or does nothing with them (`echo jscpd`: see
     policy/inert_commands.toml), so that a tool it names is not run."""
@@ -787,6 +830,7 @@ __all__ = [
     "starts",
     "tool_runs",
     "tools_for",
+    "undone",
     "unless_off",
     "when",
     "with_option",

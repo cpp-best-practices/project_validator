@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 from project_validator.components import known
 from project_validator.facts import ActionStep, Command, Fact, Facts, Origin, Setting, resolved
 from project_validator.facts.settings import SettingsReader
-from project_validator.facts.tools import ToolRun, advisory_of, runs_nothing
+from project_validator.facts.tools import ToolRun, advisory_of, runs_nothing, undone
 from project_validator.text import Pattern
 
 
@@ -96,10 +96,12 @@ def always(*requirements: Requirement) -> Callable[[Facts, str | None], tuple[Re
 _ASSIGNMENT = re.compile(r"^(?:-D)?[\w:]+=(?P<value>.+)$")
 
 
-def command_text(command: Command) -> str:
+def command_text(command: Command, without: frozenset[int] = frozenset()) -> str:
     """A command as run, with the variables it is given (`RUSTFLAGS=-D warnings cargo build`), and the values it
-    assigns standing on their own (`-DCMAKE_CXX_FLAGS=-Werror` sets `-Werror`)."""
-    words = (*(f"{name}={value}" for name, value in command.env.items()), *resolved(command))
+    assigns standing on their own (`-DCMAKE_CXX_FLAGS=-Werror` sets `-Werror`); but the words at the positions
+    `without` (those a later word undoes: see `undone`)."""
+    argv = (word for at, word in enumerate(resolved(command)) if at not in without)
+    words = (*(f"{name}={value}" for name, value in command.env.items()), *argv)
     values = (match["value"] for word in words if (match := _ASSIGNMENT.match(word)))
     return " ".join((*words, *values))
 
@@ -210,14 +212,24 @@ def ci_texts(facts: Facts) -> Texts:
     nothing with their words (`echo jscpd`: see `runs_nothing`), and every reusable step; made once for the facts."""
     commands = (found for found in facts.of(Command) if not runs_nothing(found) and not advisory_of(found))
     return facts.shared(
-        "ci texts", lambda: Texts((*((command, command_text(command)) for command in commands), *_steps(facts)))
+        "ci texts",
+        lambda: Texts(
+            (*((command, command_text(command, undone(command)[0])) for command in commands), *_steps(facts))
+        ),
     )
 
 
+def not_enforced(command: Command) -> str:
+    """Why what `command` meets is in place but not enforced: it can't fail CI whatever it finds (see `advisory_of`), or
+    a later flag undoes one it gives (see `undone`: what the earlier flag meets is not enforced); else ""."""
+    return advisory_of(command) or undone(command)[1]
+
+
 def advisory_texts(facts: Facts) -> Texts:
-    """The commands that can't fail CI whatever they find (see `advisory_of`), as `ci_texts` holds the others: what
-    they meet is in place but not enforced (upstream #479)."""
-    commands = (found for found in facts.of(Command) if not runs_nothing(found) and advisory_of(found))
+    """The commands that can't fail CI whatever they find (see `advisory_of`), or whose later flags undo earlier ones
+    (see `undone`), whole, as `ci_texts` holds the others: what only they meet is in place but not enforced (upstream
+    #479, #477)."""
+    commands = (found for found in facts.of(Command) if not runs_nothing(found) and not_enforced(found))
     return facts.shared(
         "advisory ci texts", lambda: Texts(tuple((command, command_text(command)) for command in commands))
     )
@@ -249,7 +261,7 @@ def advised(requirement: Requirement, facts: Facts) -> str:
     if requirement.runs is not None:
         matched = advisory_texts(facts).matching(requirement.runs, requirement.hints)
         if found := next((fact for fact in matched if isinstance(fact, Command)), None):
-            return advisory_of(found)
+            return not_enforced(found)
     return next((run.advisory for run in facts.of(ToolRun) if run.tool in requirement.tools and run.advisory), "")
 
 
@@ -259,7 +271,7 @@ def advised_names(facts: Facts, patterns: Iterable[Pattern]) -> tuple[tuple[str,
     found = advisory_texts(facts).found
     return tuple(
         dict.fromkeys(
-            (pattern.name, advisory_of(fact))
+            (pattern.name, not_enforced(fact))
             for pattern in patterns
             for fact, text in found
             if isinstance(fact, Command) and pattern.regex.search(text)

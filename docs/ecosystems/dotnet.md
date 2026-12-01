@@ -62,7 +62,11 @@ functions, so F# is skipped.
 
 For C#, an analyzer package beyond the SDK's own (Roslynator, SonarAnalyzer, StyleCop.Analyzers or
 Meziantou.Analyzer) referenced by a project or `Directory.*.props`, which runs when CI builds (`dotnet build`, `test`,
-`pack`, `publish`, `msbuild`); for F#, FSharpLint (`dotnet fsharplint lint`).
+`pack`, `publish`, `msbuild`); for F#, FSharpLint (`dotnet fsharplint lint`). `<RunAnalyzers>false</RunAnalyzers>`,
+`<EnableNETAnalyzers>false</EnableNETAnalyzers>` or `<AnalysisMode>None</AnalysisMode>`, in every C# project or a
+`Directory.Build.props` above it, turns every analyzer off: the build runs none, and the result says CI runs the
+analyzer, but its settings leave it nothing to check. The same goes for the .NET security analyzers. A `NoWarn` list
+turns off the rules it names, one by one.
 
 ## `security-scanning`
 
