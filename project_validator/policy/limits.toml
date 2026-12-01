@@ -93,3 +93,7 @@ most_references = 8
 # of a variable, or combinations of them in one command, what it holds is not known.
 [shell]
 most_values = 8
+# How many times a loop's body is followed before what still changes is unknown.
+loop_passes = 4
+# How many sets of values a function's body is followed with; past them, what it sets is not known.
+function_calls = 4

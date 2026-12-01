@@ -41,15 +41,16 @@ from project_validator.facts.shell_syntax import (
 )
 from project_validator.parsing import Span
 
-MOST_VALUES: int = policy_tables.load("limits")["shell"]["most_values"]
+_LIMITS = policy_tables.load("limits")["shell"]
+MOST_VALUES: int = _LIMITS["most_values"]
 # The arguments the script was run with (`"$@"`), as one value, joined by `ARGUMENT_SEPARATOR`; `shift` and `set`
 # change them, and a function has its own.
 ARGUMENTS = "@"
 ARGUMENT_SEPARATOR = "\x1f"
 # How many times a loop's body is followed before what still changes is unknown.
-_PASSES = 4
+_PASSES: int = _LIMITS["loop_passes"]
 # How many sets of values a function's body is followed with; past them, what it sets is not known.
-_CALLS = 4
+_CALLS: int = _LIMITS["function_calls"]
 
 type Values = frozenset[str] | None
 """What a variable may hold: each value, or None when not all are known."""

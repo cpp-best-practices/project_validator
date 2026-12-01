@@ -304,7 +304,11 @@ _LIMITS_USED = {
     "yaml": {"deepest_place": yaml_support._DEEPEST_PLACE, "most_places": yaml_support._MOST_PLACES},
     "autoconf": {"most_defined_calls": configure.MOST_DEFINED_CALLS},
     "automake": {"most_references": automake._MOST_REFERENCES},
-    "shell": {"most_values": shell_values.MOST_VALUES},
+    "shell": {
+        "most_values": shell_values.MOST_VALUES,
+        "loop_passes": shell_values._PASSES,
+        "function_calls": shell_values._CALLS,
+    },
 }
 
 
