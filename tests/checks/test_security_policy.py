@@ -64,6 +64,40 @@ class SecurityPolicyTests(unittest.TestCase):
             with self.subTest(way):
                 self.assertEqual(_run({"SECURITY.md": text}).status, Status.PASS)
 
+    def test_an_email_address_written_out_says_how_to_report(self) -> None:
+        """An address written out to keep it from harvesters is an address: vernemq's and filp/whoops's SECURITY.md
+        (upstream #454's corpus review), and the usual spellings of `@` and `.` as words, in brackets or not."""
+        vernemq = "For any reports and/or questions, contact us at:\ncontact @ octavolabs com.\n"
+        whoops = "Please report vulnerabilities over email, by sending an email to `denis` at `sokolov` dot `cc`."
+        for text in (
+            vernemq,
+            whoops,
+            "security [at] example [dot] com",
+            "security at example dot com",
+            "security AT example DOT org",
+            "security (at) example.com",
+            "security <at> mail.example.org",
+            "security [ at ] example [ dot ] co [ dot ] uk",
+            "contact @ example.org",
+        ):
+            with self.subTest(text):
+                self.assertEqual(
+                    _run({"SECURITY.md": text}), Result.passed("SECURITY.md says how to report a vulnerability")
+                )
+
+    def test_prose_is_no_written_out_address(self) -> None:
+        """Ordinary sentences hold `at`, `dot` and the names of domains too: they say nothing of how to report."""
+        for text in (
+            "Please look at the issue tracker before reporting.",
+            "We publish at most one dot release a year.",
+            "Find the documentation at docs.example.com.",
+            "Mention @ maintainers in the issue.",
+            "We meet at noon. Org members are notified.",
+            "Reports are answered at our discretion dot by dot.",
+        ):
+            with self.subTest(text):
+                self.assertEqual(_run({"SECURITY.md": text}).status, Status.WARN)
+
     def test_a_policy_is_found_where_forges_look_for_it(self) -> None:
         for path in ("SECURITY.md", "security.rst", ".github/SECURITY.md", "docs/SECURITY.txt", "SECURITY"):
             with self.subTest(path):

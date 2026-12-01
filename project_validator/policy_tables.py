@@ -15,6 +15,8 @@ changed apart from the code, which only loads and applies them.
   `checks.security_policy`, `build_systems.cmake.commands`).
 - `retired_ci.toml`: what a CI service no longer runs, so that a configuration asking for it is defunct (see
   `ci.defunct`).
+- `security_contacts.toml`: how a security policy's email address is written out, so that it is a way to report (see
+  `checks.security_policy`).
 - `online.toml`: the windows the host's activity is counted in, and the outside services asked, for the "About the
   project" section (see `host_details`, `services`).
 
@@ -40,6 +42,7 @@ TABLES = (
     "placeholders",
     "retired_ci",
     "score",
+    "security_contacts",
     "strength",
 )
 # The tables whose numbers decide the score.

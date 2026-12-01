@@ -184,6 +184,22 @@ class PlaceholdersTableTests(unittest.TestCase):
                 self.assertFalse(instruction.endswith("."))
 
 
+class SecurityContactsTableTests(unittest.TestCase):
+    def test_the_written_out_addresses_are_sorted_lower_case_and_without_repeats(self) -> None:
+        """How a security policy's email address is written out (upstream #454): how `@` and `.` are spelled, a word or
+        a word in brackets, and the top-level domains that end an address whose `@` is a bare word; read as sets, so
+        order is only for review."""
+        table = policy_tables.load("security_contacts")["written_addresses"]
+        self.assertEqual(sorted(table), ["at", "dot", "top_level_domains"])
+        for name, entries in table.items():
+            with self.subTest(name=name):
+                self.assertEqual(entries, sorted({entry.lower() for entry in entries}))
+        for name in ("at", "dot"):
+            for spelling in table[name]:
+                with self.subTest(spelling=spelling):
+                    self.assertTrue(spelling.isalpha() or (spelling[1:-1].isalpha() and not spelling[0].isalnum()))
+
+
 class CommandLinesTableTests(unittest.TestCase):
     def test_each_table_says_how_a_command_line_is_read(self) -> None:
         """How a tool's command line names what it checks (upstream #471): the programs whose first word is a
