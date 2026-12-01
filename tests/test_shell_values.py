@@ -102,5 +102,36 @@ class ShellValuesTests(unittest.TestCase):
         self.assertIsNone(_at(f"case $1 in {arms} esac\nrun $X", "X"))
 
 
+class ShellValuesPathTests(unittest.TestCase):
+    """What ends a path, and what a function leaves where it was called."""
+
+    def test_values_put_together_past_the_most_are_not_known(self) -> None:
+        """Three systems by three architectures make nine targets, more than `most_values`."""
+        script = (
+            "case $(uname -s) in Linux) OS=linux;; Darwin) OS=darwin;; *) OS=windows;; esac\n"
+            "case $(uname -m) in x86_64) ARCH=amd64;; aarch64) ARCH=arm64;; *) ARCH=386;; esac\n"
+            "TARGET=$OS-$ARCH\nrun $TARGET\n"
+        )
+        self.assertGreater(9, shell_values.MOST_VALUES)
+        self.assertIsNone(_at(script, "TARGET"))
+
+    def test_nothing_after_exit_is_reached(self) -> None:
+        found = values_at("run a\nexit 0\nrun b && run c\n", {})
+        self.assertEqual(sorted(span.line for span in found), [1, 2])
+
+    def test_an_array_declared_without_a_value_is_not_known(self) -> None:
+        self.assertIsNone(_at("IMAGES=alpine\ndeclare -a IMAGES\nrun $IMAGES", "IMAGES"))
+
+    def test_a_function_called_again_with_the_same_values_leaves_the_same(self) -> None:
+        self.assertEqual(_at("X=1\nlog() {\n  :\n}\nlog\nlog\nlog\nrun $X\n", "X"), frozenset({"1"}))
+
+    def test_a_function_that_always_exits_ends_the_path_it_is_called_on(self) -> None:
+        script = 'die() {\n  echo "$1" >&2\n  exit 1\n}\nX=1\nif a; then X=2; die oops; fi\nrun $X\n'
+        self.assertEqual(_at(script, "X"), frozenset({"1"}))
+
+    def test_a_local_variable_leaves_the_callers_value_as_it_was(self) -> None:
+        self.assertEqual(_at("X=outer\nf() {\n  local X=inner\n}\nf\nrun $X\n", "X"), frozenset({"outer"}))
+
+
 if __name__ == "__main__":
     unittest.main()

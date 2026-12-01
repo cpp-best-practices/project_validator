@@ -97,8 +97,12 @@ class _Analysis:
         return frozenset({self.given[name]})
 
     def join(self, first: _State | None, second: _State | None) -> _State | None:
-        if first is None or second is None:
-            return second if first is None else first
+        return second if first is None else self.extended(first, second)
+
+    def extended(self, first: _State, second: _State | None) -> _State:
+        """What holds after `first` or `second` (None, a path that ended, adds nothing)."""
+        if second is None:
+            return first
         joined = _State(opened=first.opened or second.opened)
         for name in first.variables.keys() | second.variables.keys():
             joined.variables[name] = _joined_values(self.initial(first, name), self.initial(second, name))
@@ -109,11 +113,6 @@ class _Analysis:
         for state in states:
             result = self.join(result, state)
         return result
-
-    def value(self, word: Word, state: _State, text: str) -> Values:
-        """The values `word` takes: its text with each variable's values put in place; None when it holds anything
-        else that is expanded (a command substitution, `$1`, `${X:-y}`, `$((…))`) or a single quote."""
-        return self.substituted(word.value, state) if _plain(word, text) else None
 
     def substituted(self, written: str, state: _State) -> Values:
         pieces = _REFERENCE.split(written)
@@ -192,19 +191,17 @@ class _Analysis:
     def loop(self, command: Loop | For, state: _State, text: str) -> _State | None:
         """A loop's body may run any number of times: what it sets is joined with what held before, until nothing
         changes, or what still changes after `_PASSES` is unknown."""
-        current: _State | None = state
+        current = state
         for _ in range(_PASSES):
-            entry = current.copy() if current else None
-            if isinstance(command, For) and entry is not None:
-                entry.variables[command.variable] = None
-            if isinstance(command, Loop):
-                entry = self.script(command.condition, entry, text)
-            after = self.join(current, self.script(command.body, entry, text))
+            start = current.copy()
+            if isinstance(command, For):
+                start.variables[command.variable] = None
+            entry = self.script(command.condition, start, text) if isinstance(command, Loop) else start
+            after = self.extended(current, self.script(command.body, entry, text))
             if after == current:
                 return after
             current = after
-        if current is not None:
-            _unknown(current, list(current.variables))
+        _unknown(current, list(current.variables))
         return current
 
     def simple(self, command: Simple, state: _State, text: str) -> _State | None:
