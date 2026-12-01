@@ -10,15 +10,45 @@ from project_validator.evidence import documents
 
 # SECURITY.md, and the Kubernetes organisation's SECURITY_CONTACTS (whose header links its reporting process).
 SECURITY_POLICY = re.compile(r"SECURITY(?:\.(?:md|markdown|rst|txt|adoc)|_CONTACTS)?", re.IGNORECASE)
-# A way to report: an email address (also written out, `name <at> host <dot> com`), a link, or a forge's private
+# GitHub's SECURITY.md template (upstream #480): its instructions, and its sample versions as table cells; and how an
+# email address is written out (see `_written_addresses`).
+_TEMPLATE = policy_tables.load("placeholders")["security_policy"]
+
+
+def _spelled(spellings: list[str]) -> tuple[str, str]:
+    """`@` or `.` as `spellings` write it out: in brackets (`[at]`, `( dot )`), and as a word set apart by spaces."""
+    bracketed = [
+        rf"\s*{re.escape(s[0])}\s*{re.escape(s[1:-1])}\s*{re.escape(s[-1])}\s*" for s in spellings if not s.isalpha()
+    ]
+    words = [rf"\s+{re.escape(s)}\s+" for s in spellings if s.isalpha()]
+    return "|".join(bracketed), "|".join(words)
+
+
+def _written_addresses(table: dict[str, list[str]]) -> str:
+    """An email address written out (policy/placeholders.toml): `name [at] host [dot] com` or `name [at] host.com`,
+    whose bracketed `@` is no prose; `name at host dot com`, whose `.` is spelled out too, and `name @ host com`, each
+    ending in a known top-level domain. Each part may be quoted as code (`` `name` at `host` dot `cc` ``)."""
+    at_bracketed, at_word = _spelled(table["at"])
+    dot_bracketed, dot_word = _spelled(table["dot"])
+    # The name starts a word (so that a run of dotted words is tried once, not from each of its words).
+    local, label = r"(?<![\w.+`-])`?[\w.+-]+`?", r"`?[\w-]+`?"
+    domain = rf"`?(?:{'|'.join(map(re.escape, table['top_level_domains']))})\b`?"
+    spelled_dot, any_dot = f"(?:{dot_bracketed}|{dot_word})", rf"(?:{dot_bracketed}|{dot_word}|\.)"
+    hosts = (
+        rf"(?:{at_bracketed}){label}(?:{any_dot}{label})+",
+        rf"(?:{at_word}){label}(?:{spelled_dot}{label})*{spelled_dot}{domain}",
+        rf"\s+@\s+{label}(?:{any_dot}{label})*(?:{any_dot}|\s+){domain}",
+    )
+    return rf"{local}(?:{'|'.join(hosts)})"
+
+
+# A way to report: an email address (also written out, see `_written_addresses`), a link, or a forge's private
 # vulnerability reporting.
 REPORTING = re.compile(
     r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+|https?://\S+|private vulnerability report|security advisor(?:y|ies)"
-    r"|\w+\s*[<\[({]\s*at\s*[>\])}]\s*\w+\s*[<\[({]\s*dot\s*[>\])}]\s*\w+",
+    rf"|{_written_addresses(_TEMPLATE['written_addresses'])}",
     re.IGNORECASE,
 )
-# GitHub's SECURITY.md template (upstream #480): its instructions, and its sample versions as table cells.
-_TEMPLATE = policy_tables.load("placeholders")["security_policy"]
 _SAMPLE_VERSIONS = [re.compile(rf"\|\s*{re.escape(version)}\s*\|") for version in _TEMPLATE["sample_versions"]]
 HINT = (
     "add a SECURITY.md that says how to report a vulnerability privately: an email address, or GitHub's private "

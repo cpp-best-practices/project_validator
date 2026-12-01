@@ -105,6 +105,8 @@ The first release.
 - **The JSON formats,** each at version 1: `results`, `map`, `facts`, `answers`, `checks` and `support-matrix`.
 - **Smaller fixes**: detekt run as `detekt-cli` counts as detekt running, and what its `--input` gives it is what it
   reaches; an assignment alone, `X=$(detekt-cli …)`, has detekt's exit status rather than the next line's
-  ([#471](https://github.com/cpp-best-practices/project_validator/issues/471)).
+  ([#471](https://github.com/cpp-best-practices/project_validator/issues/471)). A security policy's email address
+  written out (`security [at] example [dot] com`, `security at example dot com`, `contact @ example com`) is a way to
+  report.
 - **The command** is `project_validator`; `project-validator`, its old name, still runs for this release and says it
   is deprecated.

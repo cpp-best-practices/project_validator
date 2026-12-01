@@ -24,3 +24,16 @@ instructions = [
 ]
 # Its table's versions, each a table cell; a table holding all of them is the sample.
 sample_versions = ["5.1.x", "5.0.x", "4.0.x", "< 4.0"]
+
+# security-policy: an email address written out to keep it from address harvesters is a way to report (vernemq's
+# `contact @ octavolabs com`, filp/whoops's `denis` at `sokolov` dot `cc`). These are the spellings of `@` and `.`: a
+# word, set apart by spaces, or a word in brackets (spaces allowed inside); `@` and `.` themselves are always read.
+# An address whose `@` is a bare word (`at`), or a spaced `@`, must end in one of `top_level_domains`, so that a
+# sentence (`look at the docs`) is no address; English words are left out of them (`in`, `is`, `it`, `me`, `no`).
+[security_policy.written_addresses]
+at = ["(at)", "<at>", "[at]", "at", "{at}"]
+dot = ["(dot)", "<dot>", "[dot]", "dot", "{dot}"]
+top_level_domains = [
+  "ai", "app", "au", "br", "ca", "cc", "ch", "cn", "co", "com", "cz", "de", "dev", "dk", "edu", "email", "es", "eu",
+  "fi", "fr", "gov", "info", "io", "jp", "li", "net", "nl", "org", "pl", "pt", "ru", "se", "sh", "tech", "uk", "xyz",
+]
