@@ -144,7 +144,11 @@ The validator is at 0.x: what it judges improves with every release, so results 
   and says it is deprecated (as `project-validator`, the command's old name, does now). The exit codes stay `0`, `1`
   and `2`.
 - **The JSON outputs:** a format may change, but when it does its `version` is bumped and the change is in
-  [CHANGELOG.md](CHANGELOG.md), so a consumer can tell.
+  [CHANGELOG.md](CHANGELOG.md), so a consumer can tell. Each format has a JSON Schema (Draft 2020-12) in
+  [`project_validator/schemas`](project_validator/schemas), named after it (`results.schema.json`) and shipped with
+  the package, with enums for the statuses, tiers and loss causes. The tests validate every output against its
+  schema and pin each schema beside its format's version, and CI fails a breaking change to a schema whose version
+  did not move.
 - **The score:** `score.version` is bumped whenever the same results would score differently (as weighting each
   language by its size, #331, will).
 

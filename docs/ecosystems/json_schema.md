@@ -35,5 +35,7 @@ CI checks none.
 ## `schema-compatibility`
 
 CI diffs each schema against the main branch's with json-schema-diff (`git show origin/main:<schema> > base.json`,
-then `json-schema-diff base.json <schema>`), which fails when the schema has come to accept less. Warns when CI
+then `json-schema-diff base.json <schema>`), which fails when the schema has come to accept less. Either tool of the
+name counts: the npm package, or Sentry's Rust crate (`cargo install json-schema-diff --features build-binary`),
+which reads Draft 2020-12 and prints each change as a JSON line with `is_breaking`, for CI to fail on. Warns when CI
 checks nothing. The language practices (coverage, platform matrix, …) have no tool for a schema and are skipped.

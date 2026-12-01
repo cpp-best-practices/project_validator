@@ -6,7 +6,8 @@ are.
     project-reports/projects/<owner>--<repo>.html  a project: its score, history, what changed, next steps, every gate
     project-reports/reports/<owner>--<repo>.html   its full HTML report, from the night it was scored
     project-reports/badges/<owner>--<repo>.json    a shields.io endpoint: `project_validator | 91%`
-    project-reports/data/latest.json               every project's numbers, for anyone to use
+    project-reports/data/latest.json               every project's numbers, for anyone to use (the `project-reports`
+                                                   JSON format: project_validator/schemas)
 
 The index is a directory of reports, not a ranking (upstream #455): sorted by name, sortable by any column, with no
 position, and each row's change is the project's own since its last report. Tabs filter it by language, by kind (the
@@ -22,6 +23,7 @@ from pathlib import Path
 
 from project_reports import Entry
 from project_reports.history import latest, movement, points_since, previous, read_history, scored
+from project_validator.cli import versioned
 from project_validator.core import Status
 from project_validator.losses import in_points
 from project_validator.score import SCORE_VERSION, floor_percent, where
@@ -379,7 +381,8 @@ def _summary(result: Mapping[str, object], kind: str) -> dict[str, object]:
         "size": size(result.get("lines")),
         "commit": result.get("commit"),
         "evaluated": result.get("evaluated"),
-        **{key: scored.get(key) for key in ("version", "percent", "filled", "slots")},
+        "score_version": scored.get("version"),
+        **{key: scored.get(key) for key in ("percent", "filled", "slots")},
     }
 
 
@@ -410,7 +413,8 @@ def build(listed: Sequence[Entry], data: Path | None, pages_url: str) -> tuple[d
         )
         files[f"{SITE}/badges/{slug}.json"] = json.dumps(badge(result), sort_keys=True) + "\n"
     summaries = [_summary(result, by_name[str(result["name"])].kind) for result in _alphabetical([*current.values()])]
-    files[f"{SITE}/data/latest.json"] = json.dumps(summaries, indent=2, sort_keys=True) + "\n"
+    latest_json = versioned("project-reports", summaries)
+    files[f"{SITE}/data/latest.json"] = json.dumps(latest_json, indent=2, sort_keys=True) + "\n"
     return pages, files
 
 

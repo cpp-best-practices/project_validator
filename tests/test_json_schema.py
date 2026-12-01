@@ -5,6 +5,7 @@ from __future__ import annotations
 import unittest
 
 from project_validator.checks.code_formatting import code_formatting
+from project_validator.checks.schema_compatibility import schema_compatibility
 from project_validator.checks.schema_validation import schema_validation
 from project_validator.core import Check, Result, Status
 from project_validator.ecosystems.json_schema import JSON_SCHEMA_ECOSYSTEM
@@ -84,3 +85,20 @@ class JsonSchemaTests(unittest.TestCase):
         for line in ("prettier --write .", "biome format --write .", "biome check --fix ."):
             with self.subTest(line=line):
                 self.assertEqual(self._run(code_formatting, _ci(line)).status, Status.FAIL)
+
+    def test_json_schema_diff_checks_the_schemas_for_breaking_changes(self) -> None:
+        """Sentry's json-schema-diff (the Rust crate, which reads Draft 2020-12) as this repository's CI runs it: diffed
+        against the base branch's schema, failing on a breaking change the format's version does not own up to."""
+        install = "cargo install json-schema-diff --version 0.1.8 --locked --features build-binary"
+        diff = """git fetch --depth=1 origin "${GITHUB_BASE_REF:-main}"
+for schema in schema/*.schema.json; do
+  git show "FETCH_HEAD:$schema" > "$RUNNER_TEMP/base.json" 2>/dev/null || continue
+  json-schema-diff "$RUNNER_TEMP/base.json" "$schema" > "$RUNNER_TEMP/diff.jsonl"
+  if grep '"is_breaking":true' "$RUNNER_TEMP/diff.jsonl"; then exit 1; fi
+done
+"""
+        self.assertEqual(
+            self._run(schema_compatibility, _ci(install, diff)),
+            Result.passed("CI checks the schemas for breaking changes with json-schema-diff"),
+        )
+        self.assertEqual(self._run(schema_compatibility, _ci(install)).status, Status.WARN)

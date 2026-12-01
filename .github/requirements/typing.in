@@ -9,3 +9,6 @@ types-Markdown==3.11.3.20261122
 Markdown==3.11.3
 # tests/conftest.py is a pytest plugin.
 pytest==9.2.0
+# tests/test_output_schemas.py validates against the JSON outputs' schemas.
+jsonschema==4.26.0
+types-jsonschema==4.26.0.20261006

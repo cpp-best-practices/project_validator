@@ -28,9 +28,11 @@ from project_reports.evaluation import REPORT, evaluate, failed, fetch, remote_h
 from project_reports.history import changed_since, movement, points_since, read_history, record
 from project_reports.rules import LANGUAGES, MOST_KB, Repository, changed, duplicates, problems
 from project_reports.site import badge, build, size, sparkline
+from project_validator.cli import JSON_FORMATS
 from project_validator.core import Context, ExtractionError
 from project_validator.score import SCORE_VERSION
 from tests.support import FIXTURES
+from tests.test_output_schemas import assert_conforms
 
 WORKFLOWS = Path(__file__).resolve().parent.parent / ".github" / "workflows"
 
@@ -538,7 +540,11 @@ class SiteTests(unittest.TestCase):
         )
         self.assertIn("[how the score works](../docs/score.md)", pages["project-reports/index.html"])
         self.assertIn("(../project_reports/README.md)", pages["project-reports/index.html"])
-        self.assertEqual(files, {"project-reports/data/latest.json": "[]\n"})
+        self.assertEqual(set(files), {"project-reports/data/latest.json"})
+        self.assertEqual(
+            json.loads(files["project-reports/data/latest.json"]),
+            {"format": "project-reports", "version": JSON_FORMATS["project-reports"], "project-reports": []},
+        )
 
     def test_the_index_lists_every_listed_project_by_name(self) -> None:
         """A directory of reports, not a ranking (upstream #455): sorted by name, with no position column."""
@@ -621,7 +627,7 @@ class SiteTests(unittest.TestCase):
             '<button class="tab" data-filter="size" data-value="large">large <span class="n">1</span></button>',
         ):
             self.assertIn(tab, listing)
-        latest = json.loads(files["project-reports/data/latest.json"])
+        latest = json.loads(files["project-reports/data/latest.json"])["project-reports"]
         self.assertEqual({row["name"]: (row["kind"], row["size"]) for row in latest}["o/second"], ("tool", "large"))
 
     def test_sizes(self) -> None:
@@ -658,7 +664,20 @@ class SiteTests(unittest.TestCase):
             {"schemaVersion": 1, "label": "project_validator", "message": "75%", "color": "yellowgreen"},
         )
         latest = json.loads(files["project-reports/data/latest.json"])
-        self.assertEqual([entry["name"] for entry in latest], ["o/broken", "o/first", "o/second"])
+        self.assertEqual([entry["name"] for entry in latest["project-reports"]], ["o/broken", "o/first", "o/second"])
+
+    def test_latest_json_is_a_versioned_format_with_its_schema(self) -> None:
+        """`data/latest.json` is in the envelope every JSON output has (upstream #467), and its score's version is
+        `score_version`, apart from the format's `version`."""
+        with _directory() as data:
+            self._data(data)
+            _, files = build(self.LISTED, data, "https://o.github.io/p/")
+        latest = json.loads(files["project-reports/data/latest.json"])
+        self.assertEqual((latest["format"], latest["version"]), ("project-reports", JSON_FORMATS["project-reports"]))
+        rows = {row["name"]: row for row in latest["project-reports"]}
+        self.assertEqual((rows["o/first"]["score_version"], rows["o/broken"]["score_version"]), (SCORE_VERSION, None))
+        self.assertNotIn("version", rows["o/first"])
+        assert_conforms(self, latest, "project-reports")
 
     def test_a_project_page_leads_with_what_to_do(self) -> None:
         """Where the points are lost and the next steps come before the history (upstream #455)."""

@@ -298,9 +298,18 @@ def report_dicts(reports: list[Report]) -> list[dict[str, object]]:
     ]
 
 
-# The JSON outputs, each with the version of its format (upstream #337). A 0.x release may change a format, but bumps
-# its version and says so in the changelog.
-JSON_FORMATS = {"results": "1", "facts": "1", "answers": "1", "map": "1", "checks": "1", "support-matrix": "1"}
+# The JSON outputs, each with the version of its format (upstream #337), and the project reports' `data/latest.json`.
+# A 0.x release may change a format, but bumps its version and says so in the changelog; each format's schema is in
+# `project_validator/schemas` (upstream #467).
+JSON_FORMATS = {
+    "results": "1",
+    "facts": "1",
+    "answers": "1",
+    "map": "1",
+    "checks": "1",
+    "support-matrix": "1",
+    "project-reports": "1",
+}
 
 
 def versioned(kind: str, payload: object, **beside: object) -> dict[str, object]:

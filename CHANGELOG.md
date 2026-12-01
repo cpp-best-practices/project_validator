@@ -152,6 +152,9 @@ The first release.
   by the Python tests that import its module (ast-grep's crates/pyo3)
   ([#526](https://github.com/cpp-best-practices/project_validator/pull/526)).
 - **The JSON formats,** each at version 1: `results`, `map`, `facts`, `answers`, `checks` and `support-matrix`.
+  Each has a JSON Schema (Draft 2020-12) in `project_validator/schemas`, as does the project reports'
+  `data/latest.json`, now in the same envelope (`project-reports`, version 1) with its score's version as
+  `score_version`.
 - **Smaller fixes**: detekt run as `detekt-cli` counts as detekt running, and what its `--input` gives it is what it
   reaches; an assignment alone, `X=$(detekt-cli …)`, has detekt's exit status rather than the next line's
   ([#471](https://github.com/cpp-best-practices/project_validator/issues/471)). A security policy's email address
