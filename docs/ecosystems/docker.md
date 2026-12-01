@@ -13,6 +13,8 @@ the ecosystem when it builds an image (`docker build`, `docker buildx build`, `p
 Every Dockerfile parses: it has instructions, each a known one (`FROM`, `RUN`, `COPY`, `ARG`, …) with arguments, and
 the first instruction that is not an `ARG` is a `FROM`. Comments, line continuations (with the character the
 `# escape=` directive sets), and heredocs (`RUN <<EOF … EOF`) are read as BuildKit reads them.
+A template the Dockerfiles are generated from (`Dockerfile.template`, or a file whose instructions are template
+blocks, `{{ if ... }}`) is noted, not failed.
 
 ## `static-analysis`
 

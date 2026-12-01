@@ -68,3 +68,56 @@ class DataFileTests(unittest.TestCase):
             [found] = make_context(root).facts.of(DataFile)
         self.assertEqual((found.path, found.problem), ("a.wdata", "bad data"))
         self.assertNotIn("WDATA", parsed_formats())
+
+
+# redis/docker-library-redis's Dockerfile.template, a jq template the variants' Dockerfiles are generated from.
+REDIS_DOCKERFILE_TEMPLATE = (
+    '{{ if env.variant == "alpine" then ( -}}\nFROM alpine:{{ .alpine.version }}\n{{ ) else ( -}}\n'
+    "FROM debian:{{ .debian.version }}-slim\n{{ ) end -}}\n"
+)
+# trailofbits/algo's files/cloud-init/base.yml, a Jinja2 template Ansible's `lookup('template', ...)` renders.
+ALGO_CLOUD_INIT = (
+    "#cloud-config\npackage_update: true\npackages:\n  - sudo\n"
+    "{% if performance_preinstall_packages | default(false) %}\n  - git\n{% endif %}\n"
+)
+
+
+def _real_data_files(files: Mapping[str, str]) -> dict[str, DataFile]:
+    with temp_project(files) as root:
+        return {found.path: found for found in make_context(root).facts.of(DataFile)}
+
+
+class TemplateTests(unittest.TestCase):
+    """A file rendered before it is read (upstream #473) is a template, not malformed data, when it does not parse
+    and its name or a template block opening one of its lines says so."""
+
+    def test_a_file_whose_name_says_template_is_not_malformed(self) -> None:
+        found = _real_data_files({"Dockerfile.template": REDIS_DOCKERFILE_TEMPLATE, "config.tmpl.yaml": "a: [\n"})
+        self.assertEqual(
+            {path: (data.problem, data.unread) for path, data in found.items()},
+            {
+                "Dockerfile.template": (None, "a template (its name says so), rendered before it is read"),
+                "config.tmpl.yaml": (None, "a template (its name says so), rendered before it is read"),
+            },
+        )
+
+    def test_a_file_a_template_block_opens_a_line_of_is_not_malformed(self) -> None:
+        indented = "steps:\n  {%- for step in steps %}\n  - run: {{ step }}\n  {%- endfor %}\n"
+        found = _real_data_files({"files/cloud-init/base.yml": ALGO_CLOUD_INIT, "ci.yml": indented})
+        expected = "a template (a line opens a template block, `{%`), rendered before it is read"
+        self.assertEqual(found["files/cloud-init/base.yml"].unread, expected)
+        self.assertEqual((found["ci.yml"].problem, found["ci.yml"].unread), (None, expected))
+
+    def test_a_template_that_parses_is_parsed_and_broken_data_is_still_broken(self) -> None:
+        """CloudFormation's `*.template.json` is data that parses; a `{{` inside a line opens no block."""
+        files = {
+            "stack.template.json": '{"Resources": {}}\n',
+            "broken.yaml": "a: [\nb: x {{ y }}\n",
+            "Dockerfile": "FROM alpine\nNOPE {{ x }}\n",
+        }
+        found = _real_data_files(files)
+        self.assertEqual((found["stack.template.json"].problem, found["stack.template.json"].unread), (None, None))
+        for path in ("broken.yaml", "Dockerfile"):
+            with self.subTest(path=path):
+                self.assertIsNotNone(found[path].problem)
+                self.assertIsNone(found[path].unread)

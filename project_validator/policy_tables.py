@@ -19,6 +19,8 @@ changed apart from the code, which only loads and applies them.
   `checks.security_policy`).
 - `online.toml`: the windows the host's activity is counted in, and the outside services asked, for the "About the
   project" section (see `host_details`, `services`).
+- `templates.toml`: what makes a data file that does not parse a template rather than malformed data (see
+  `facts.wellformed`).
 
 The tables are the validator's, not a project's: a project cannot override them, since that would let it change its
 own score. Changing a number in a scored table (`SCORED`) changes the score, so it bumps `score.SCORE_VERSION`; a test
@@ -44,6 +46,7 @@ TABLES = (
     "score",
     "security_contacts",
     "strength",
+    "templates",
 )
 # The tables whose numbers decide the score.
 SCORED = ("diagnostics", "score", "strength")

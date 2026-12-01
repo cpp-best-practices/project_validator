@@ -228,5 +228,21 @@ class RetiredCiTableTests(unittest.TestCase):
                 self.assertTrue(travis[f"{key}_why"])
 
 
+class TemplatesTableTests(unittest.TestCase):
+    def test_the_words_and_openers_are_sorted_and_without_repeats(self) -> None:
+        """What makes a file that does not parse a template (upstream #473): the name's words are matched in lower
+        case, and each opener is matched at the start of a line, so it holds no white space."""
+        table = policy_tables.load("templates")
+        self.assertEqual(
+            (sorted(table), sorted(table["names"]), sorted(table["blocks"])),
+            (["blocks", "names"], ["words"], ["openers"]),
+        )
+        self.assertEqual(table["names"]["words"], sorted({word.lower() for word in table["names"]["words"]}))
+        self.assertEqual(table["blocks"]["openers"], sorted(set(table["blocks"]["openers"])))
+        for opener in table["blocks"]["openers"]:
+            with self.subTest(opener=opener):
+                self.assertEqual(opener, "".join(opener.split()))
+
+
 if __name__ == "__main__":
     unittest.main()

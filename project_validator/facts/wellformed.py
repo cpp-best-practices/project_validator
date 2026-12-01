@@ -7,7 +7,9 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, replace
+from pathlib import PurePosixPath
 
+from project_validator import policy_tables
 from project_validator.components import known
 from project_validator.core import Project
 from project_validator.facts import Fact, Facts
@@ -64,6 +66,13 @@ class DataFile(Fact):
 # A placeholder a build substitutes before the file is read (Gradle's and autoconf's `@GIT_BRANCH@`): a file that
 # holds one and does not parse is a template, not malformed.
 _PLACEHOLDER = re.compile(rb"@[A-Z][A-Z0-9_]*@")
+# What else makes a file that does not parse a template (upstream #473): a word of its name, or a template block
+# opening one of its lines.
+_TEMPLATES = policy_tables.load("templates")
+_TEMPLATE_WORDS = frozenset(_TEMPLATES["names"]["words"])
+_TEMPLATE_BLOCK = re.compile(
+    rb"^[ \t]*(" + b"|".join(re.escape(opener.encode()) for opener in _TEMPLATES["blocks"]["openers"]) + rb")", re.M
+)
 
 
 def known_parsers() -> tuple[Parser, ...]:
@@ -87,12 +96,23 @@ def _parsed(project: Project, parser: Parser, found: DataFile) -> DataFile:
     try:
         parser.parse(found.path, data)
     except ParseError as error:
-        if not parser.binary and _PLACEHOLDER.search(data):
-            return replace(found, unread="a template (its @NAME@ placeholders are substituted before it is read)")
+        if not parser.binary and (template := _template(found.path, data)):
+            return replace(found, unread=template)
         return replace(found, problem=error.message, line=error.line, column=error.column)
     except RecursionError:
         return replace(found, problem=NESTED_MESSAGE)
     return found
+
+
+def _template(path: str, data: bytes) -> str | None:
+    """Why the text `data` of the file at `path`, which does not parse, is a template, if it is one."""
+    if _PLACEHOLDER.search(data):
+        return "a template (its @NAME@ placeholders are substituted before it is read)"
+    if not _TEMPLATE_WORDS.isdisjoint(PurePosixPath(path).name.lower().split(".")[1:]):
+        return "a template (its name says so), rendered before it is read"
+    if block := _TEMPLATE_BLOCK.search(data):
+        return f"a template (a line opens a template block, `{block[1].decode()}`), rendered before it is read"
+    return None
 
 
 def data_file_facts(project: Project, facts: Facts, parsers: Iterable[Parser]) -> Iterator[DataFile]:

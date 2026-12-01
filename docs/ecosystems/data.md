@@ -25,3 +25,7 @@ suite's data files (`tests/`, `spec/`, `fixtures/`, ...) are read but only repor
 is malformed on purpose.
 YAML is read as YAML 1.2 has it: a tab is white space everywhere but in indentation, so a tab after a value
 (`kind: Service<TAB>`), between words or before a comment is accepted, and one that indents is an error.
+A file that does not parse is reported as a template, not failed, when it holds `@NAME@` placeholders a build
+substitutes, when a word of its name after the first says so (`Dockerfile.template`, `config.tmpl.yaml`, `*.j2`), or
+when a line opens a template block (`{%` or `{{` after its indentation: Jinja2, Go and jq templates). A file that
+parses is data, whatever its name (CloudFormation's `*.template.json`).

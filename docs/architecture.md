@@ -145,7 +145,10 @@ to the format, and a question answers for a format in the units whose files are 
 never makes a C++ project a "YAML project", and skip messages name languages only. A format's files are recognised in
 the hidden configuration directories too (`.github`, `.vscode`), where a language's are not: configuration is data. The
 first format ecosystem is `data` (`project_validator/ecosystems/data.py`), whose parsers make a `DataFile` fact of every
-data file at extraction (`project_validator/facts/wellformed.py`); `data-wellformed` is its question and policy. A
+data file at extraction (`project_validator/facts/wellformed.py`); `data-wellformed` is its question and policy.
+A file that does not parse is a template, noted rather than failed, when it holds a build's `@NAME@` placeholders,
+when a word of its name after the first says so (`Dockerfile.template`, `values.tpl.yaml`), or when a template block
+opens one of its lines (`{% if %}`, `{{ ... }}`): the words and openers are `policy/templates.toml`. A
 format whose files are schemas defines a `Declares` (`project_validator/facts/declaration.py`): which files are its
 schemas and what each declares (a dialect, an identifier), read once at extraction into `SchemaDeclaration` facts;
 `schema-declared` is their question and policy.
