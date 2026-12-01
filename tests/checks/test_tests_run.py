@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import subprocess
@@ -12,7 +13,7 @@ from project_validator.ecosystems import C_FAMILY
 from project_validator.ecosystems.cpp import CXX
 from project_validator.ecosystems.python import PYTHON
 from project_validator.ecosystems.rust import RUST
-from project_validator.facts import Facts
+from project_validator.facts import Command, Facts, Unknown
 from project_validator.facts.testing import RUNS, TEST
 from project_validator.policy.testing import judge_tests
 from project_validator.questions.tooling import tool_answer
@@ -270,6 +271,63 @@ class RustTestsRunTests(unittest.TestCase):
     def test_warns_when_ci_never_runs_the_tests(self) -> None:
         result = self._run({"src/lib.rs": "#[test]\nfn unit() {}\n", **github_job("x", "cargo build")})
         self.assertEqual(result, Result.warned("#[test] functions: 1 file(s), but no CI configuration runs cargo test"))
+
+    def test_wasm_bindgen_tests_run_by_wasm_pack(self) -> None:
+        """ast-grep's crates/wasm: `#[wasm_bindgen_test]` functions in tests/web.rs, which CI runs with `wasm-pack test
+        --node` through `yarn test` (#482)."""
+        web = '#![cfg(target_arch = "wasm32")]\nuse wasm_bindgen_test::*;\n\n#[wasm_bindgen_test]\nfn find() {}\n'
+        result = self._run(
+            {"src/lib.rs": "pub fn find() {}\n", "tests/web.rs": web, **github_job("x", "wasm-pack test --node")}
+        )
+        self.assertEqual(result, Result.passed("#[test] functions: 1 file(s), run by cargo test"))
+
+    def test_maturins_action_builds_a_wheel_and_runs_no_tests(self) -> None:
+        """ast-grep's pyo3.yml builds with PyO3/maturin-action: it runs `maturin build`, so no unread action hides
+        whether the tests run (#482)."""
+        files = {"src/lib.rs": "#[test]\nfn unit() {}\n", **github_job("x", "cargo test")}
+        files.update(
+            {
+                ".github/workflows/wheels.yml": json.dumps(
+                    {
+                        "jobs": {
+                            "linux": {
+                                "runs-on": "ubuntu-latest",
+                                "steps": [
+                                    {
+                                        "uses": "PyO3/maturin-action@v1",
+                                        "with": {"target": "x86_64", "args": "--release --out dist"},
+                                    }
+                                ],
+                            }
+                        }
+                    }
+                )
+            }
+        )
+        with temp_project(files) as root:
+            facts = make_context(root).facts
+        self.assertIn(
+            ("maturin", "build", "--release", "--out", "dist"), [command.argv for command in facts.of(Command)]
+        )
+        self.assertEqual(facts.of(Unknown), ())
+
+    def test_the_release_actions_build_the_crate_or_run_nothing(self) -> None:
+        """ast-grep's release.yml: each job's only work is an action, and none hides whether the tests run (#482)."""
+        jobs = {
+            name: {"runs-on": "ubuntu-latest", "steps": [{"uses": uses}]}
+            for name, uses in (
+                ("crates", "katyo/publish-crates@v2"),
+                ("release", "taiki-e/create-gh-release-action@v1"),
+                ("assets", "taiki-e/upload-rust-binary-action@v1"),
+                ("changelog", "heinrichreimer/action-github-changelog-generator@v2.4"),
+            )
+        }
+        files = {"src/lib.rs": "#[test]\nfn unit() {}\n", ".github/workflows/release.yml": json.dumps({"jobs": jobs})}
+        with temp_project(files) as root:
+            facts = make_context(root).facts
+        argvs = [command.argv for command in facts.of(Command)]
+        self.assertEqual(argvs, [("cargo", "publish"), ("cargo", "build", "--release")])
+        self.assertEqual(facts.of(Unknown), ())
 
 
 class AnswerTests(unittest.TestCase):

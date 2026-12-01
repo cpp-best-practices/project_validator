@@ -124,6 +124,9 @@ The first release.
   path through the script, each value a command of its own (pi-hole's container runtime, docker or podman); `docker
   run` and `podman run` run their command in a container, whose directories may hold the project, so pi-hole's bats
   run in its test image counts ([#482](https://github.com/cpp-best-practices/project_validator/issues/482)).
+  Rust's `#[wasm_bindgen_test]` functions are tests, which `wasm-pack test` runs (ast-grep's crates/wasm), and
+  `PyO3/maturin-action` runs `maturin build` rather than hiding what its job runs
+  ([#482](https://github.com/cpp-best-practices/project_validator/issues/482)).
 - **The JSON formats,** each at version 1: `results`, `map`, `facts`, `answers`, `checks` and `support-matrix`.
 - **Smaller fixes**: detekt run as `detekt-cli` counts as detekt running, and what its `--input` gives it is what it
   reaches; an assignment alone, `X=$(detekt-cli …)`, has detekt's exit status rather than the next line's

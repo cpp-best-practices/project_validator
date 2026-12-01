@@ -120,6 +120,7 @@ actions = [
     "christian-korneck/update-container-description-action",
     "endbug/latest-tag",
     "googleapis/release-please-action",
+    "heinrichreimer/action-github-changelog-generator",
     "homebrew/actions/bump-packages",
     "juliaregistries/tagbot",
     "mislav/bump-homebrew-formula-action",
@@ -129,6 +130,7 @@ actions = [
     "release-drafter/release-drafter",
     "scientific-python/upload-nightly-action",
     "signpath/github-action-submit-signing-request",
+    "taiki-e/create-gh-release-action",
     "vedantmgoyal2009/winget-releaser",
     "vedantmgoyal9/winget-releaser",
 ]

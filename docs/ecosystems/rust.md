@@ -6,8 +6,9 @@ Recognised by `.rs` sources and Cargo (`Cargo.toml`).
 
 ## `tests-run`
 
-`#[test]` functions run by `cargo test`, nextest, llvm-cov or tarpaulin. A `cargo test` filter that no test's name
-holds (`cargo test no_such_test`) selects no test: the run is no test run.
+`#[test]` functions (and `#[tokio::test]`, `#[wasm_bindgen_test]`) run by `cargo test`, nextest, llvm-cov, tarpaulin
+or `wasm-pack test`. A `cargo test` filter that no test's name holds (`cargo test no_such_test`) selects no test: the
+run is no test run. `PyO3/maturin-action` builds wheels with `maturin build`: it runs no tests, and is no unread action.
 
 ## `fuzz-testing`
 
