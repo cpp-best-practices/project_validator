@@ -102,6 +102,15 @@ class TestAndCoverageTests(unittest.TestCase):
             Status.FAIL,
         )
 
+    def test_laravels_artisan_test_runs_the_tests(self) -> None:
+        """koel's `composer test` runs `@php artisan test --parallel`, Laravel's PHPUnit and Pest runner (upstream
+        #482); `artisan serve` runs none."""
+        scripts = _scripts(test="@php artisan test --parallel")
+        result = run_as(self, TESTS_RUN, {**PHPUNIT_TEST, **scripts, **_ci("composer test")}, PHP)
+        self.assertEqual(result.status, Status.PASS, result)
+        result = run_as(self, TESTS_RUN, {**PHPUNIT_TEST, **_ci("php artisan serve")}, PHP)
+        self.assertEqual(result.status, Status.WARN, result)
+
     def test_branch_coverage_needs_path_coverage_which_is_also_the_bonus(self) -> None:
         expected = Result.passed(
             "branch coverage is reported with PHPUnit; path coverage bonus: reported with PHPUnit",

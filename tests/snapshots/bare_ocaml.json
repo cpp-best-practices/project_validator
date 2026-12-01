@@ -812,7 +812,7 @@
     },
     "tests-run": {
       "details": [],
-      "message": "no tests found (test stanzas, inline_tests or cram tests in dune files)",
+      "message": "no tests found (test stanzas, inline_tests, cram tests or runtest rules in dune files)",
       "status": "FAIL"
     },
     "top-level-guard": {

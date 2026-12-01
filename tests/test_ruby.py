@@ -248,6 +248,13 @@ class RubyTestRunnerClaimTests(unittest.TestCase):
                 self.assertIsNotNone(run)
                 self.assertFalse(run and run.heuristic)
 
+    def test_the_apps_rails_binstub_runs_the_tests(self) -> None:
+        """railsdevs.com's CI runs `bin/rails test` and `bin/rails test:system` (upstream #482)."""
+        for line in ("bin/rails test --fail-fast", "./bin/rails test:system", "rails test:all"):
+            with self.subTest(line=line):
+                self.assertIsNotNone(RUBY_TESTS.claims(shell_command(line), Facts()))
+        self.assertIsNone(RUBY_TESTS.claims(shell_command("bin/rails test:prepare"), Facts()))
+
     def test_cucumber_runs_the_features(self) -> None:
         self.assertIsNotNone(CUCUMBER.claims(shell_command("cucumber --format progress"), Facts()))
         self.assertIsNone(CUCUMBER.claims(shell_command("rspec"), Facts()))

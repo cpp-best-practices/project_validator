@@ -14,8 +14,9 @@ dune commands CI runs and from the `(flags …)` fields of the dune files (outsi
 
 ## `tests-run`
 
-The `test` and `tests` stanzas, a library's `inline_tests` (ppx_expect, ppx_inline_test) and `cram` tests the dune
-files declare, run by `dune test`, `dune runtest` or `dune build @runtest` (an alias of a directory too).
+The `test` and `tests` stanzas, a library's `inline_tests` (ppx_expect, ppx_inline_test), `cram` tests and the rules
+of the `runtest` alias (`(alias (name runtest) …)`, `(rule (alias runtest) …)`) the dune files declare, run by
+`dune test`, `dune runtest` or `dune build @runtest` (an alias of a directory too).
 
 ## `coverage`
 

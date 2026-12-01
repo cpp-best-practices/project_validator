@@ -860,7 +860,7 @@
     },
     "tests-run": {
       "details": [],
-      "message": "no tests found (Test::More or Test2 tests in t/*.t)",
+      "message": "no tests found (Test::More, Test2 or plain TAP tests in t/*.t)",
       "status": "FAIL"
     },
     "top-level-guard": {

@@ -7,8 +7,8 @@ CI configuration.
 
 ## `tests-run`
 
-`*Test.php` files with PHPUnit test cases or Pest tests, run by phpunit, pest, paratest or `composer test`, in CI or
-the Composer scripts it runs.
+`*Test.php` files with PHPUnit test cases or Pest tests, run by phpunit, pest, paratest, Laravel's `php artisan
+test` or `composer test`, in CI or the Composer scripts it runs.
 
 ## `coverage`
 

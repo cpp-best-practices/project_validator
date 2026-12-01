@@ -221,6 +221,11 @@ class Ecosystem:
     # The units of tests, by what their build files say rather than their directories' names (Racket's X-test
     # package, in the `tests` collection): a unit of tests (see `project_validator.facts.roles`).
     test_units: Callable[[Project], frozenset[str]] | None = None
+    # The units whose build files take all their code from elsewhere in the project, by what they say (a Polylith
+    # project's pyproject.toml packages the workspace's bricks, in components/ and bases/): directory -> the directories
+    # the code is taken from. Such a unit that holds no source of its own has no code to test (see
+    # `project_validator.facts.structure.CodeElsewhere`).
+    code_elsewhere: Callable[[Project], Mapping[str, tuple[str, ...]]] | None = None
     # The units of tests by what CI does with them, once its commands are read (a private workspace package that no
     # other depends on and that CI runs only by its test scripts): a unit of tests too, with the units it tests (the
     # packages it depends on; none: every unit).

@@ -101,6 +101,14 @@ class PerlTests(unittest.TestCase):
         self.assertEqual(self._run(tests_run, {**TEST, **_ci("perl Makefile.PL")}).status, Status.WARN)
         self.assertEqual(self._run(tests_run, _ci("prove -l t")).status, Status.FAIL)
 
+    def test_tests_that_print_tap_themselves_are_tests(self) -> None:
+        """exiftool's 115 `t/*.t` scripts print their plan and results (`print "1..54\\n"`, `print "ok 1\\n"`) with no
+        test module, as `make test` and prove read them (upstream #482)."""
+        plain = {"t/XMP.t": 'BEGIN { $| = 1; print "1..2\\n"; }\nprint "ok 1\\n";\nprint "not ok 2\\n";\n'}
+        self.assertEqual(self._run(tests_run, {**plain, **_ci("make test")}).status, Status.PASS)
+        script = {"t/helper.t": 'print "loading\\n";\n', **_ci("make test")}
+        self.assertEqual(self._run(tests_run, script).status, Status.FAIL)
+
     def test_dist_ini_declares_the_license_dzil_writes(self) -> None:
         """Dist::Zilla writes LICENSE at build time from dist.ini's `license = Perl_5` (rjbs/Dist-Zilla, #238): the
         declaration stands in for the file, as a Data Package descriptor's does; beside a license file, it is compared

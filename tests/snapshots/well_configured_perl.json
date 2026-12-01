@@ -1085,7 +1085,7 @@
     },
     "tests-run": {
       "details": [],
-      "message": "Test::More or Test2 tests in t/*.t: 1 file(s), run by prove",
+      "message": "Test::More, Test2 or plain TAP tests in t/*.t: 1 file(s), run by prove",
       "status": "PASS"
     },
     "top-level-guard": {

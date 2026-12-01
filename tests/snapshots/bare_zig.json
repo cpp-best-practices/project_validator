@@ -807,7 +807,7 @@
     },
     "tests-run": {
       "details": [],
-      "message": "no tests found (test blocks in .zig files)",
+      "message": "no tests found (test blocks in .zig files or run steps with checks in build.zig)",
       "status": "FAIL"
     },
     "top-level-guard": {

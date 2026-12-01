@@ -20,7 +20,7 @@ from project_validator.facts.fuzzing import FuzzTargets, fuzzed, fuzzer
 from project_validator.facts.outputs import BuildOutput, directories, ignored_at_top_level
 from project_validator.facts.practices import Practice, PracticeName, Wording, always, required, requirement_reader
 from project_validator.facts.roles import role
-from project_validator.facts.settings import SettingsReader
+from project_validator.facts.settings import SettingsReader, settings
 from project_validator.facts.testing import TestFiles, test_runner, tested, tests_of
 from project_validator.facts.tools import Run, defined_by
 from project_validator.text import pattern
@@ -72,6 +72,33 @@ ZIG_TEST_FILES = TestFiles(
 )
 
 
+# Integration tests the build defines: run steps that check what the program does (zigup's 30+ cases, upstream #482).
+ZIG_BUILD_TESTS = TestFiles(
+    name="run steps with checks in build.zig",
+    languages=ZIG,
+    path=re.compile(r"(?:^|/)build\.zig$"),
+    contains=re.compile(r"\.(?:addCheck|expectExitCode|expectStdOutEqual|expectStdErrEqual)\s*\("),
+)
+TEST_STEPS = "Zig test steps"
+_STEP = re.compile(r"\b(\w+)\s*=\s*b\.step\(\s*\"([^\"]+)\"")
+_DEPENDS = re.compile(r"\b(\w+)\.dependOn\(\s*&?(\w+)(?:\.step)?\s*\)")
+
+
+def _read_test_steps(path: str, text: str) -> Iterator[Setting]:
+    """The steps of a build that run its `test` step (or a `test-*` one), by depending on it, at any remove (zigup's
+    `ci`); the test steps themselves are what `zig build test` names."""
+    steps = dict(_STEP.findall(text))
+    edges = _DEPENDS.findall(text)
+    running = {variable for variable, name in steps.items() if re.fullmatch(r"test(?:[-_].*)?", name)}
+    while grown := {step for step, needed in edges if needed in running} - running:
+        running |= grown
+    found = sorted({steps[variable] for variable in running if variable in steps} - {"test"})
+    return settings(TEST_STEPS, path, ((name, True) for name in found), heuristic=True)
+
+
+ZIG_TEST_STEPS = SettingsReader(name=TEST_STEPS, files=(BUILD_FILE,), read=_read_test_steps)
+
+
 def _runs_tests(command: Command) -> bool:
     """`zig build test` (the `test` step) or `zig test <file>`."""
     argv = resolved(command)
@@ -80,12 +107,23 @@ def _runs_tests(command: Command) -> bool:
     return starts_with(argv, ("zig", "build")) is not None and "test" in argv[2:]
 
 
+def _zig_tests(command: Command, facts: Facts) -> Run | None:
+    """What `_runs_tests` says runs the tests, or `zig build` of a step that runs the `test` step."""
+    if _runs_tests(command):
+        return tested()
+    argv = resolved(command)
+    built = argv[2:] if starts_with(argv, ("zig", "build")) is not None else ()
+    read = [setting for setting in facts.settings(TEST_STEPS) if setting.key in built]
+    return tested(read=read) if read else None
+
+
 ZIG_TEST = test_runner(
     name="zig build test",
     languages=ZIG,
     how="zig build test (or zig test src/main.zig)",
-    runs=lambda command, _facts: tested() if _runs_tests(command) else None,
-    tests=tests_of(ZIG_TEST_FILES.name),
+    runs=_zig_tests,
+    tests=tests_of(ZIG_TEST_FILES.name, ZIG_BUILD_TESTS.name),
+    reads=(TEST_STEPS,),
 )
 
 

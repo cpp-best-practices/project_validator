@@ -4245,6 +4245,11 @@
     {
       "kind": "ConfigurationFile",
       "origin": "build.zig",
+      "reader": "Zig test steps"
+    },
+    {
+      "kind": "ConfigurationFile",
+      "origin": "build.zig",
       "reader": "Zig build settings"
     },
     {

@@ -99,6 +99,18 @@ def fixture_data(path: str) -> bool:
     return any(part.lower() in _FIXTURE_DIRECTORIES for part in PurePosixPath(path).parts)
 
 
+def fixture_directory(path: str, *, directory: bool = False) -> str | None:
+    """The outermost directory of examples or of test data (`examples/`, `tests/fixtures/`) that holds `path` (a
+    `directory`, or a file), when one does: a test there is an example's or the test data's, not the project's."""
+    parts = PurePosixPath(path).parts if directory else PurePosixPath(path).parts[:-1]
+    example = role(path, directory=directory) == "example"
+    for end in range(1, len(parts) + 1):
+        found = "/".join(parts[:end])
+        if parts[end - 1].lower() in _FIXTURE_DIRECTORIES or (example and role(found, directory=True) == "example"):
+            return found
+    return None
+
+
 def loose_example(path: str, unit: str) -> bool:
     """Whether `path` is an example's file in `unit`, a unit that is not the example's own (Perl-Critic's
     examples/perlcriticrc): not an example unit's own files, nor the tests an example keeps (a Flutter plugin's
@@ -178,6 +190,7 @@ __all__ = [
     "ROLE_NAMES",
     "VENDOR_DIRECTORIES",
     "fixture_data",
+    "fixture_directory",
     "in_source_root",
     "loose_example",
     "role",

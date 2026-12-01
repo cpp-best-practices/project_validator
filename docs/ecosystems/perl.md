@@ -9,9 +9,9 @@ distribution without being Perl.
 
 ## `tests-run`
 
-Test::More or Test2 tests in `t/*.t` (or `xt/`), run by `prove`, `make test`, `./Build test`, `dzil test`,
-`minil test`, `yath test`, a Module::Build action that `depends_on('test')` (`./Build authortest`), or Devel::Cover's
-`cover -test`, which runs them instrumented.
+Test::More or Test2 tests, or scripts that print TAP themselves (`print "1..54\n"`, exiftool's), in `t/*.t` (or
+`xt/`), run by `prove`, `make test`, `./Build test`, `dzil test`, `minil test`, `yath test`, a Module::Build action
+that `depends_on('test')` (`./Build authortest`), or Devel::Cover's `cover -test`, which runs them instrumented.
 
 ## `coverage`
 

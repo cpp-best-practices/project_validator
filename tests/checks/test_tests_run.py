@@ -43,6 +43,7 @@ NO_C_TESTS = (
 
 CTEST_TESTS = "tests registered with CTest (enable_testing(), then add_test or a *_discover_tests call)"
 PYTHON_TESTS = "test_*.py, *_test.py or tests/*_tests.py files"
+UNITTEST_CASES = "unittest.TestCase classes in other .py files"
 
 
 class CtestRunsTests(unittest.TestCase):
@@ -181,6 +182,23 @@ class PythonTestsRunTests(unittest.TestCase):
         tox = {"tox.ini": "[testenv]\ncommands = pytest\n", "tests/test_app.py": ""}
         self.assertEqual(self._run({**tox, **github_job("x", "tox -e py314")}).status, Status.PASS)
 
+    def test_unittest_test_cases_in_files_of_other_names_are_tests(self) -> None:
+        """microblog's tests are `tests.py`, a `unittest.TestCase` module run as a script (upstream #482)."""
+        case = "import unittest\n\nclass UserModelCase(unittest.TestCase):\n    def test_x(self): ...\n"
+        for runner in ("python tests.py", "python3 -W error tests.py", "python -m unittest"):
+            with self.subTest(runner=runner):
+                result = self._run({"tests.py": case, **github_job("x", runner)})
+                self.assertEqual(result, Result.passed(f"{UNITTEST_CASES}: 1 file(s), run by unittest"))
+        self.assertEqual(
+            self._run({"tests.py": case, **github_job("x", "python tests/helpers.py")}),
+            Result.warned(f"{UNITTEST_CASES}: 1 file(s), but no CI configuration runs pytest, unittest or nox"),
+        )
+        self.assertEqual(self._run({"app.py": "class App(Base):\n    pass\n"}).status, Status.FAIL)
+        both = {"tests/test_app.py": case, "tests/base.py": case, **github_job("x", "pytest")}
+        self.assertEqual(
+            self._run(both), Result.passed(f"{PYTHON_TESTS} and {UNITTEST_CASES}: 2 file(s), run by pytest")
+        )
+
     def test_fails_without_tests(self) -> None:
         result = self._run({"tests/helpers.py": "", "tests/conftest.py": "", **github_job("x", "pytest")})
         self.assertEqual(result, Result.failed("no tests found (test_*.py, *_test.py or tests/*_tests.py files)"))
@@ -255,3 +273,139 @@ class TestKindsTests(unittest.TestCase):
         self.assertEqual(result.message.count("EUnit tests (*_test() functions)"), 1)
         self.assertEqual(result.message.count("Common Test suites (*_SUITE.erl)"), 1)
         self.assertIn(" or ", result.message)
+
+
+def _places(files: dict[str, str]) -> dict[str, Result]:
+    """Each unit's tests-run result in a throw-away project of `files`."""
+    with temp_project(files) as root:
+        return {place.unit: place.result for place in tests_run.run(make_context(root)).places}
+
+
+# A Polylith workspace (python-polylith): the bricks are components and bases, with their tests in test/; a project
+# under projects/ lists the bricks it packages, and holds no code of its own.
+POLYLITH = {
+    "workspace.toml": "[tool.polylith]\nnamespace = 'shop'\n",
+    "pyproject.toml": "[tool.poetry]\nname = 'shop'\npackages = [\n"
+    "  { include = 'shop/cart', from = 'components' },\n  { include = 'shop/cli', from = 'bases' },\n]\n",
+    "components/shop/cart/core.py": "def total(xs):\n    return sum(xs)\n",
+    "bases/shop/cli/core.py": "from shop.cart import core\n",
+    "test/components/shop/cart/test_core.py": "def test_total():\n    assert True\n",
+    **github_job("x", "pytest"),
+}
+POETRY_PROJECT = (
+    "[tool.poetry]\nname = 'shop-cli'\npackages = [\n"
+    "  { include = 'shop/cart', from = '../../components' },\n  { include = 'shop/cli', from = '../../bases' },\n]\n"
+)
+HATCH_PROJECT = (
+    "[project]\nname = 'shop-api'\n\n[tool.polylith.bricks]\n"
+    "'../../components/shop/cart' = 'shop/cart'\n'../../bases/shop/cli' = 'shop/cli'\n"
+)
+
+
+class CodeElsewhereTests(unittest.TestCase):
+    """A unit whose own directory holds no code, only references to code elsewhere (a Polylith project's bricks), has
+    no tests of its own to run: tests-run skips it (upstream #482)."""
+
+    def test_a_polylith_project_holds_no_code_to_test(self) -> None:
+        files = {
+            **POLYLITH,
+            "projects/cli/pyproject.toml": POETRY_PROJECT,
+            "projects/api/pyproject.toml": HATCH_PROJECT,
+        }
+        places = _places(files)
+        self.assertEqual(places["."].status, Status.PASS)
+        for project in ("projects/cli", "projects/api"):
+            with self.subTest(project=project):
+                self.assertEqual(places[project], Result.skipped("holds no code to test"))
+
+    def test_a_unit_with_code_of_its_own_still_needs_tests(self) -> None:
+        own = "[tool.poetry]\nname = 'app'\npackages = [{ include = 'app' }, { include = 'x', from = '../../bases' }]\n"
+        files = {
+            **POLYLITH,
+            "projects/cli/pyproject.toml": POETRY_PROJECT,
+            "projects/cli/extra.py": "VALUE = 1\n",
+            "projects/app/pyproject.toml": own,
+        }
+        places = _places(files)
+        self.assertEqual(places["projects/cli"].status, Status.FAIL)
+        self.assertEqual(places["projects/app"].status, Status.FAIL)
+
+
+# kowainik/summoner: the golden outputs of its generator are example projects, each with its test suite; CI only
+# builds them, and runs the tests of summoner itself.
+SUMMONER = {
+    "cabal.project": "packages: summoner-cli/\n",
+    "summoner-cli/summoner.cabal": "cabal-version: 2.4\nname: summoner\nversion: 0.1\nlibrary\n  exposed-modules: S\n"
+    "test-suite summoner-test\n  type: exitcode-stdio-1.0\n  main-is: Spec.hs\n",
+    "summoner-cli/src/S.hs": "module S where\n",
+    "summoner-cli/test/Spec.hs": "main = pure ()\n",
+    "summoner-cli/examples/full/full.cabal": "cabal-version: 2.4\nname: full\nversion: 0.1\n"
+    "library\n  exposed-modules: Full\ntest-suite full-test\n  type: exitcode-stdio-1.0\n  main-is: Spec.hs\n",
+    "summoner-cli/examples/full/src/Full.hs": "module Full where\n",
+    "summoner-cli/examples/full/test/Spec.hs": "main = pure ()\n",
+}
+
+
+CABAL_TESTS = "test-suite sections in .cabal files (or tests: in package.yaml)"
+FIXTURES_FOUND = "fixtures, not tests (no CI test run runs them): "
+EXAMPLE_SUITE = "summoner-cli/examples/full/full.cabal"
+
+
+class FixtureTestFilesTests(unittest.TestCase):
+    """Test files of examples and test data are fixtures: they count for no unit's tests, unless CI runs a test runner
+    in their directory (upstream #482)."""
+
+    def test_an_examples_test_suite_is_a_fixture(self) -> None:
+        """The example's own test suite is a fixture; summoner's own, in the package the example is in, still counts
+        for it."""
+        ci = github_job("x", "cabal test all", "cd summoner-cli/examples/full && cabal build all")
+        places = _places({**SUMMONER, **ci})
+        self.assertEqual(places["summoner-cli"], Result.passed(f"{CABAL_TESTS}: 1 file(s), run by cabal test"))
+        self.assertEqual(
+            places["summoner-cli/examples/full"],
+            Result.passed(f"{CABAL_TESTS}: 1 file(s), run by cabal test", f"{FIXTURES_FOUND}{EXAMPLE_SUITE}"),
+        )
+
+    def test_an_example_with_only_fixtures_is_skipped(self) -> None:
+        untested = SUMMONER["summoner-cli/summoner.cabal"].split("test-suite")[0]
+        ci = github_job("x", "cabal test all", "cd summoner-cli/examples/full && cabal build all")
+        places = _places({**SUMMONER, "summoner-cli/summoner.cabal": untested, **ci})
+        self.assertEqual(places["summoner-cli"].status, Status.FAIL)
+        self.assertEqual(
+            places["summoner-cli/examples/full"],
+            Result.skipped("its tests are fixtures, which no CI test run runs", f"{FIXTURES_FOUND}{EXAMPLE_SUITE}"),
+        )
+
+    def test_an_example_whose_tests_ci_runs_in_its_directory_has_tests(self) -> None:
+        ci = github_job("x", "cabal test all", "cd summoner-cli/examples/full && cabal test")
+        self.assertEqual(_places({**SUMMONER, **ci})["summoner-cli/examples/full"].status, Status.PASS)
+
+    def test_an_examples_test_files_are_no_tests_of_the_unit_they_are_in(self) -> None:
+        files = {
+            "pyproject.toml": "[project]\nname = 'x'\n",
+            "x/core.py": "",
+            "examples/demo/test_demo.py": "def test_x():\n    assert True\n",
+            **github_job("x", "pytest"),
+        }
+        self.assertEqual(
+            _places(files)["."],
+            Result.failed(
+                f"no tests found ({PYTHON_TESTS})",
+                f"{FIXTURES_FOUND}examples/demo/test_demo.py",
+            ),
+        )
+        ran = {**files, **github_job("x", "pytest", "cd examples/demo && pytest")}
+        self.assertEqual(_places(ran)["."].status, Status.PASS)
+
+    def test_fixtures_lend_no_tests(self) -> None:
+        """A unit of tests lends its tests to the units it tests, but not the fixtures it holds (upstream #230)."""
+        lib = "[package]\nname = '{}'\nversion = '0.1.0'\n"
+        files = {
+            "Cargo.toml": "[workspace]\nmembers = ['shop', 'test_suite']\n",
+            "shop/Cargo.toml": lib.format("shop"),
+            "shop/src/lib.rs": "",
+            "test_suite/Cargo.toml": lib.format("test_suite"),
+            "test_suite/fixtures/golden/a.rs": "#[test]\nfn a() {}\n",
+            **github_job("x", "cargo test --workspace"),
+        }
+        self.assertEqual(_places(files)["shop"].status, Status.FAIL)

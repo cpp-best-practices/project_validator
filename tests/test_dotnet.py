@@ -53,6 +53,23 @@ TEST_PROJECT = {
     "tests/App.Tests/App.Tests.csproj": '<PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />',
     "tests/App.Tests/AddTests.cs": "public class AddTests { [Fact] public void Adds() {} }\n",
 }
+CAKE_SCRIPT = """\
+var target = Argument("target", "Build");
+Task("Build")
+    .Does(() => DotNetBuild(SOLUTION_FILE));
+Task("Test")
+    .IsDependentOn("Build")
+    .Does(() =>
+    {
+        DotNetTest(SOLUTION_FILE, new DotNetTestSettings { NoBuild = true });
+    });
+Task("TestAll")
+    .IsDependentOn("Test");
+Task("Package")
+    .IsDependentOn("Build");
+Task("Ci").IsDependentOn("Package").IsDependentOn("TestAll");
+RunTarget(target);
+"""
 PACKAGES = _props(items='<ItemGroup><PackageReference Include="Newtonsoft.Json" Version="13.0.3" /></ItemGroup>')
 
 
@@ -126,6 +143,22 @@ class TestAndCoverageTests(unittest.TestCase):
         self.assertIn("no tests found", run_in_layout(self, CSHARP, TESTS_RUN, no_sdk).message)
         no_tests = {"tests/App.Tests/App.Tests.csproj": '<Project Sdk="MSTest.Sdk/3.9.3" />'}
         self.assertIn("no tests found", run_in_layout(self, CSHARP, TESTS_RUN, no_tests).message)
+
+    def test_a_cake_target_runs_the_tests_its_tasks_run(self) -> None:
+        """nunit's CI runs `dotnet tool run dotnet-cake --target=Test`, whose task (after `Build`) calls Cake's
+        `DotNetTest` (upstream #482). A target whose tasks run no tests, or the default one, runs none."""
+        cake = {"build.cake": CAKE_SCRIPT, **TEST_PROJECT}
+        for line in (
+            "dotnet tool run dotnet-cake --target=Test --configuration=Release",
+            "dotnet cake --target TestAll",
+            "dotnet cake build.cake -t Test",
+            "dotnet-cake --target=Ci",
+        ):
+            with self.subTest(line=line):
+                self.assertEqual(run_in_layout(self, CSHARP, TESTS_RUN, {**cake, **_ci(line)}).status, Status.PASS)
+        for line in ("dotnet cake --target=Package", "dotnet cake"):
+            with self.subTest(line=line):
+                self.assertEqual(run_in_layout(self, CSHARP, TESTS_RUN, {**cake, **_ci(line)}).status, Status.WARN)
 
     def test_fsharp_tests_have_attributes_too(self) -> None:
         files = {"App.Tests.fsproj": '<Project Sdk="MSTest.Sdk" />', "Tests.fs": "[<Fact>]\nlet adds () = ()\n"}

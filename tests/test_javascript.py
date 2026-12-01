@@ -132,6 +132,18 @@ class JavaScriptTests(unittest.TestCase):
                 files = {"a.test.js": "", **scripts, **_ci(command)}
                 self.assertEqual(self._run(tests_run, files).status, Status.PASS)
 
+    def test_qunit_and_vite_plus_run_the_tests(self) -> None:
+        """underscore's `npm test` runs `qunit test/`, and koel's CI `pnpm exec vp test --run`, Vite+'s vitest
+        (upstream #482); `vp build` runs none."""
+        for scripts, command in (
+            (_scripts(test="qunit test/"), "npm test"),
+            ({}, "pnpm exec vp test --run --shard=1/2"),
+        ):
+            with self.subTest(command=command):
+                files = {"test/arrays.js": "QUnit.test('x', () => {});\n", **scripts, **_ci(command)}
+                self.assertEqual(self._run(tests_run, files).status, Status.PASS)
+        self.assertEqual(self._run(tests_run, {"a.test.js": "", **_ci("vp build")}).status, Status.WARN)
+
     def test_coverage_is_found_in_what_ci_runs_and_the_runner_settings_it_reads(self) -> None:
         jest = {"jest.config.js": "export default { collectCoverage: true };\n"}
         vitest = {"vitest.config.ts": "test: { coverage: { provider: 'v8', enabled: true } }\n"}

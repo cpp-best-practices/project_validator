@@ -9,7 +9,9 @@ C# and F#, recognised by `.cs` and `.fs` sources and MSBuild project and solutio
 ## `tests-run`
 
 A test project referencing `Microsoft.NET.Test.Sdk` (or `MSTest.Sdk`) with `[Fact]`, `[Test]` or `[TestMethod]`
-tests, run by `dotnet test`.
+tests, run by `dotnet test`, in CI or in the Cake tasks it runs: `dotnet cake` (or `dotnet-cake`, or `dotnet tool
+run dotnet-cake`) with `--target`, or the script's default target, runs that task's dependencies and then its own
+code, whose `DotNetTest` runs `dotnet test`.
 
 ## `fuzz-testing`
 

@@ -11,7 +11,9 @@ Zig has no warnings: an unused variable or a missing switch case is an error, so
 
 ## `tests-run`
 
-`test "…" {` blocks in the `.zig` files, run by `zig build test` (the build's `test` step) or `zig test src/main.zig`.
+`test "…" {` blocks in the `.zig` files, or run steps with checks in `build.zig` (`addCheck`, `expectExitCode`: an
+integration suite the build defines), run by `zig build test` (the build's `test` step), `zig build` of a step that
+depends on it (zigup's `ci`) or `zig test src/main.zig`.
 
 ## `coverage`
 

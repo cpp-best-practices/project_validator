@@ -208,6 +208,14 @@ class DartTests(unittest.TestCase):
         }
         _all_pass(self, {**analysed, **tested})
 
+    def test_an_emulator_scripts_cd_holds_to_its_lines_end(self) -> None:
+        """Each line of the emulator's script runs in a shell of its own: a `cd` on one line leaves the next where the
+        step is, so `example/`'s integration tests are only run where the line that runs them changes to it."""
+        script = "cd example && flutter build apk\nflutter test integration_test/"
+        files = {**INTEGRATION_TEST, **github_action("reactivecircus/android-emulator-runner@v2", script=script)}
+        result = run_in_layout(self, FLUTTER_APPLICATION, TESTS_RUN, files)
+        self.assertEqual(result.status, Status.FAIL, result)
+
 
 # --- Go (#259) -------------------------------------------------------------------------------------------------------
 

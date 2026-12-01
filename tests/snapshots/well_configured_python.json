@@ -989,6 +989,13 @@
                 },
                 "needs_definition": true,
                 "required": false
+              },
+              "unittest's test cases": {
+                "can": {
+                  "runs": ""
+                },
+                "needs_definition": true,
+                "required": false
               }
             },
             "language": "Python",

@@ -193,13 +193,20 @@ def _runner_scripts(context: Context) -> Iterator[Setting]:
 RUNNER_SCRIPTS = SettingsReader(name="Ruby test runner scripts", files=(), read_project=_runner_scripts)
 
 
+def _rails_tests(argv: tuple[str, ...]) -> bool:
+    """`rails test` or one of its `test:*` tasks (`test:system`, `test:all`) but `test:prepare`, which runs none;
+    through the app's binstub too (`bin/rails test`, upstream #482)."""
+    task = argv[1] if program(argv) == "rails" and len(argv) > 1 else ""
+    return (task == "test" or task.startswith("test:")) and task != "test:prepare"
+
+
 def _ruby_tests(command: Command, facts: Facts) -> Run | None:
     """rspec and the like, `rails test`, `ruby -Itest` or ruby running a test file (`ruby test/test_x.rb`), `rake
     test` or `rake spec`, the test task of a Rakefile that rake runs, or the project's own runner script."""
     argv = resolved(command)
     name = program(argv)
     ruby_runs_tests = name == "ruby" and ("-Itest" in argv or any(RUBY_TEST_FILES.path.search(word) for word in argv))
-    if name in _RUBY_RUNNERS or argv[:2] == ("rails", "test") or ruby_runs_tests:
+    if name in _RUBY_RUNNERS or _rails_tests(argv) or ruby_runs_tests:
         return tested()
     script = joined(command.directory, argv[0]) if argv else ""
     if runner := [found for found in facts.where(Setting, tool="Ruby", key=_RUNNER_SCRIPT) if found.value == script]:

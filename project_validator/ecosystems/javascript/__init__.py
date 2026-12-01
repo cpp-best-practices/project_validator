@@ -441,7 +441,8 @@ JS_TEST_FILES = TestFiles(
     languages=JS_LANGUAGES,
     path=re.compile(r"(?:^|/)(?:[^/]*(?:[._]test|\.spec)\.[^/]+|__tests__/.+)$|^tests?/[^/]+\.[cm]?[jt]sx?$"),
 )
-_JS_RUNNERS = frozenset({"jest", "vitest", "mocha", "ava", "borp"})
+# QUnit's CLI runs its tests in node (underscore's `qunit test/`, upstream #482).
+_JS_RUNNERS = frozenset({"jest", "vitest", "mocha", "ava", "borp", "qunit"})
 # A runner's entry point that node runs (Jest's documented ESM invocation, `node ./node_modules/jest/bin/jest.js`).
 _RUNNER_ENTRY = re.compile(r"(?:^|/)(?:jest/bin/jest|vitest/vitest|mocha/bin/_?mocha|ava/entrypoints/cli)\.[cm]?js$")
 
@@ -453,12 +454,13 @@ def _node_runs_tests(argv: tuple[str, ...]) -> bool:
 
 
 def _js_tests(command: Command, _facts: Facts) -> Run | None:
-    """jest, vitest, mocha, ava, borp, `playwright test`, `node --test`, `deno test` or `bun test`."""
+    """jest, vitest, mocha, ava, borp, qunit, `playwright test`, `node --test`, `deno test`, `bun test` or Vite+'s `vp
+    test`, its vitest (koel, upstream #482)."""
     argv = resolved(command)
     name = program(argv)
     runs = (
         name in _JS_RUNNERS
-        or starts_with(argv, ("playwright", "test"), ("deno", "test"), ("bun", "test"))
+        or starts_with(argv, ("playwright", "test"), ("deno", "test"), ("bun", "test"), ("vp", "test"))
         or (name == "node" and _node_runs_tests(argv))
     )
     return tested() if runs else None

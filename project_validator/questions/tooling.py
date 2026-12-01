@@ -77,6 +77,11 @@ class ToolAnswer:
     lent_by: tuple[str, ...] = ()
     # How much of the unit's product code of the language the runs that provide the level reach, when not all of it.
     reach: Reach | None = None
+    # The tests question's: the files that would define tests but are examples' or test data's that no CI test run
+    # runs (fixtures, kept out of `defined`), and whether the unit holds code of its own to test (not when it takes
+    # all its code from elsewhere: see `project_validator.facts.structure.CodeElsewhere`).
+    fixtures: tuple[str, ...] = ()
+    holds_code: bool = True
 
     def providing(self, level: str | None = None) -> tuple[str, ...]:
         """The tools CI runs that provide `level` (by default, the answer's)."""
@@ -149,6 +154,9 @@ class ToolAnswer:
             advisory=dict(self.advisory),
             # Only where some tool is named in a command that checks nothing (upstream #476).
             **({"inert": dict(self.inert)} if self.inert else {}),
+            # Only for the tests question's answers that have them (upstream #482).
+            **({"fixtures": list(self.fixtures)} if self.fixtures else {}),
+            **({} if self.holds_code else {"holds_code": False}),
         )
 
 
@@ -231,7 +239,7 @@ def _defined(aspect: str, known: tuple[Tool, ...], facts: Facts, unit: str, auxi
     return tuple((name, paths) for name, paths in found if paths)
 
 
-def _lent_by(defined: _Defined, facts: Facts, unit: str) -> tuple[str, ...]:
+def lending_units(defined: _Defined, facts: Facts, unit: str) -> tuple[str, ...]:
     """The units of tests whose files are every file in `defined`, when none is `unit`'s own; not for the root, which
     such a unit tests as a matter of course (an OCaml project's test/)."""
     units = {found.directory: found.role for found in facts.of(Unit)}
@@ -268,7 +276,7 @@ def tool_answer(
         reach=_reach(aspect, level, language, unit, facts),
         runs=runs,
         defined=(defined := _defined(aspect, known, facts, unit, auxiliary)),
-        lent_by=_lent_by(defined, facts, unit),
+        lent_by=lending_units(defined, facts, unit),
         known=tuple(_known(tool, aspect) for tool in known),
         unknowns=unknowns,
         unknown_definitions=unknowns_for(known, facts, hiding=("settings",), language=language),
@@ -303,4 +311,4 @@ def aspect_answers(aspect: str, level: str) -> Callable[[str, Facts], LanguageTo
     return answer
 
 
-__all__ = ["KnownTool", "LanguageToolAnswers", "Ran", "ToolAnswer", "aspect_answers", "tool_answer"]
+__all__ = ["KnownTool", "LanguageToolAnswers", "Ran", "ToolAnswer", "aspect_answers", "lending_units", "tool_answer"]
