@@ -3,26 +3,38 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <title>project_validator in your browser</title>
 <style>
+  :root { color-scheme: light dark; }
   body { font: 16px/1.5 system-ui, sans-serif; margin: 0; color: #1f2328; background: #f6f8fa; }
+  a { color: #0969da; }
   header { background: #fff; border-bottom: 1px solid #d0d7de; padding: 1.2rem 2rem; }
   header h1 { margin: 0 0 .3rem; font-size: 1.4rem; }
   main { padding: 1.2rem 2rem; }
   .choose { display: inline-block; background: #1f6feb; color: #fff; padding: .55rem 1.1rem; border-radius: 6px;
             cursor: pointer; font-weight: 600; }
-  .choose input { display: none; }
+  /* the input stays in the tab order, hidden but for its label, which shows where the keyboard is */
+  .choose { position: relative; }
+  .choose input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+  .choose:focus-within { outline: 2px solid #0969da; outline-offset: 2px; }
+  :focus-visible { outline: 2px solid #0969da; outline-offset: 2px; }
   #status { margin: .8rem 0; color: #59636e; }
   .or { margin: 0 .8rem; color: #59636e; }
   #github { display: inline-flex; gap: .4rem; }
-  #github input, #github button { font: inherit; padding: .45rem .6rem; border: 1px solid #d0d7de; border-radius: 6px; }
+  #github input, #github button { font: inherit; padding: .45rem .6rem; border: 1px solid #d0d7de; border-radius: 6px;
+                                  color: inherit; background: #fff; }
   #repository { width: 16rem; }
   #download { margin-left: 1rem; }
   #report { width: 100%; height: 80vh; border: 1px solid #d0d7de; border-radius: 6px; background: #fff; }
   @media (prefers-color-scheme: dark) {
     body { color: #e6edf3; background: #0d1117; } header, #report { background: #161b22; border-color: #30363d; }
-    #status { color: #9198a1; }
+    #status, .or { color: #9198a1; }
+    a { color: #4493f8; }
+    #github input, #github button { background: #0d1117; border-color: #3d444d; }
+    .choose:focus-within, :focus-visible { outline-color: #4493f8; }
   }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 </style>
 </head>
 <body>

@@ -118,6 +118,12 @@ class RenderPageTests(unittest.TestCase):
         self.assertIn('<h2 id="adding-an-ecosystem">', page)
         self.assertIn("<td>1</td>", page)
 
+    def test_what_scrolls_is_reached_with_the_keyboard(self) -> None:
+        """A code block or a table wider than the page scrolls; it takes focus, so the keyboard can scroll it."""
+        page = render_page("# T\n\n```\ncode\n```\n\n| a |\n|---|\n| 1 |\n", "index.html", SITE, "d")
+        self.assertIn('<pre tabindex="0">', page)
+        self.assertIn('<table tabindex="0">', page)
+
     def test_a_placeholder_in_code_is_shown_not_parsed_as_a_tag(self) -> None:
         page = render_page("# T\n\n`docs/ecosystems/<name>.md`\n", "index.html", SITE, "d")
         self.assertIn("&lt;name&gt;", page)

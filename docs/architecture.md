@@ -534,6 +534,13 @@ project reports) and the TUI (textual, imported only when installed). What they 
 checks are grouped by category, what was detected in words, is in `views/common.py`, so that every view says the same
 thing. Why each check matters, and its category, is in `project_validator/explanations.py`, which `--explain` prints.
 
+No view tells anything by colour alone
+([#467](https://github.com/cpp-best-practices/project_validator/issues/467)): a status is its symbol and its word, a
+console bar without colour is drawn in █ and ░, and an HTML matrix cell carries its result as its label. The themes'
+text colours reach 4.5:1 on their backgrounds (`tests/test_contrast.py`, WCAG's formulas, no dependency), and the
+browser tests run axe-core (`tests/web/accessibility.spec.mjs`) on the browser page, the report in both themes and the
+documentation site.
+
 What is shown without being judged ([#412](https://github.com/cpp-best-practices/project_validator/issues/412)) is in
 `project_validator/about`: each group is a function of the facts that yields `Detail`s (a group, a subject, the text,
 the same as data), so the "About the project" section is reproducible offline and never counts towards a result or the

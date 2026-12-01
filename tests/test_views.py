@@ -351,8 +351,8 @@ class ConsoleTests(unittest.TestCase):
 
     def test_a_result_of_several_places_has_a_line_for_each(self) -> None:
         output = self._render(_analysis())
-        self.assertRegex(output, r"✘ +C\+\+ +no static analyzer runs")
-        self.assertRegex(output, r"▲ +Python \(auxiliary: only in tooling code\) +no static analyzer runs")
+        self.assertRegex(output, r"✘ FAIL +C\+\+ +no static analyzer runs")
+        self.assertRegex(output, r"▲ WARN +Python \(auxiliary: only in tooling code\) +no static analyzer runs")
 
     def test_long_details_are_cut_unless_verbose(self) -> None:
         analysis = _analysis(fixture="well_configured_cpp")
@@ -468,6 +468,34 @@ class HtmlTests(unittest.TestCase):
     def test_many_ci_jobs_are_folded(self) -> None:
         document = html.render(_analysis(fixture="well_configured_cpp"))
         self.assertIn("more jobs</summary>", document)
+
+    def test_every_matrix_cell_says_its_result_in_words(self) -> None:
+        """A cell is a symbol and a colour; a screen reader reads its label (upstream #467)."""
+        matrix = self.document.split('<section class="wrap" id="matrix">', 1)[1].split("</section>", 1)[0]
+        cells = re.findall(r'<td class="cell s-(\w+)"><a [^>]*aria-label="([^"]*)"', matrix)
+        self.assertTrue(cells)
+        for status, label in cells:
+            self.assertRegex(label, rf"^[\w-]+, .+: {status}: ")
+        self.assertEqual(len(cells), matrix.count('<td class="cell'))
+        self.assertIn(
+            '<td class="none"><span aria-hidden="true">·</span><span class="sr-only">not judged</span>', matrix
+        )
+
+    def test_every_table_has_a_caption_and_scoped_headers(self) -> None:
+        tables = re.findall(r"<table.*?</table>", self.document, re.DOTALL)
+        self.assertTrue(tables)
+        for found in tables:
+            with self.subTest(table=found[:80]):
+                if "<th " in found or "<th>" in found:
+                    self.assertRegex(found, r"^<table[^>]*><caption")
+                self.assertEqual(re.findall(r"<th(?=[ >])(?![^>]*scope=)[^>]*>", found), [])
+        self.assertNotIn("<th></th>", self.document)
+        self.assertIn('<th scope="row" class="row">', self.document)
+
+    def test_keyboard_focus_shows_and_motion_can_be_reduced(self) -> None:
+        self.assertIn(":focus-visible", self.document)
+        self.assertIn("@media (prefers-reduced-motion: reduce)", self.document)
+        self.assertIn(".sr-only", self.document)
 
     def test_a_project_that_could_not_be_read_says_why(self) -> None:
         with temp_project(MIXED) as root:
@@ -589,6 +617,19 @@ async def _drive_tui() -> list[str]:
         return seen
 
 
+async def _help_screen() -> tuple[str, str, str]:
+    """Run the TUI on MIXED, open the help with ?, read it, then close it with escape: the screens on top each time."""
+    async with _analysed_tui() as (app, pilot):
+        await pilot.press("question_mark")
+        await pilot.pause(0.1)
+        shown, text = type(app.screen).__name__, str(app.screen.query_one("#help").render())
+        await pilot.press("escape")
+        await pilot.pause(0.1)
+        after = type(app.screen).__name__
+        await pilot.press("q")
+        return shown, text, after
+
+
 async def _arrow_keys() -> list[bool]:
     """Run the TUI on MIXED and walk its tree with the arrow keys: Left collapses a node, Right expands it, and Right
     again moves to its first child; Left on a leaf moves to its parent."""
@@ -667,6 +708,21 @@ class TuiAppTests(unittest.TestCase):
     def test_arrow_keys_collapse_expand_and_move(self) -> None:
         self.assertEqual(asyncio.run(_arrow_keys()), [True, False, True, True, True, True])
 
+    def test_question_mark_shows_every_key_and_escape_closes_it(self) -> None:
+        """The help screen (upstream #467) lists every key the app and its tree are bound to."""
+        from textual.binding import Binding
+
+        from project_validator.views.tui_app import NavTree, Validator
+
+        shown, text, after = asyncio.run(_help_screen())
+        self.assertEqual((shown, after), ("HelpScreen", "Screen"))
+        for binding in [*Validator.BINDINGS, *NavTree.BINDINGS]:
+            key = binding.key if isinstance(binding, Binding) else binding[0]
+            with self.subTest(key=key):
+                self.assertIn(tui.KEY_NAMES.get(key, key), text)
+        for found in ("up", "down", "enter"):
+            self.assertIn(tui.KEY_NAMES[found], text)
+
     def test_it_reads_the_project_then_browses_it(self) -> None:
         title, facts, detected, kind, steps, report, language = asyncio.run(_drive_tui())
         self.assertRegex(title, r"\d+% · \d+ of \d+ gates in place")
@@ -720,6 +776,46 @@ class CliTests(unittest.TestCase):
             self.assertNotIsInstance(_progress(Namespace(tui=True, color="auto")), ProgressView)
             stderr.isatty.return_value = False
             self.assertNotIsInstance(_progress(shown), ProgressView)
+
+
+# A colour, set in the foreground or the background (rich's bold and dim are not colours).
+COLOUR = re.compile(r"\x1b\[[0-9;]*(?:3[0-9]|4[0-9]|9[0-7]|10[0-7])(?:;[0-9;]*)?m")
+
+
+@requires_rich
+class TerminalTests(unittest.TestCase):
+    """The console report in a narrow terminal and without colour (upstream #467): nothing told by colour alone."""
+
+    def _console(self, **environment: str) -> str:
+        with mock.patch.dict("os.environ", environment):
+            _, output, _ = run_cli("--color", "always", "--score", str(FIXTURES / "bare_python"))
+        return output
+
+    def test_forty_columns_hold_every_line(self) -> None:
+        output = re.sub(r"\x1b\[[0-9;]*m", "", self._console(COLUMNS="40"))
+        self.assertIn("Score", output)
+        self.assertEqual([line for line in output.splitlines() if len(line) > 40], [])
+
+    def test_without_colour_the_bars_and_statuses_say_it_in_shapes_and_words(self) -> None:
+        output = self._console(NO_COLOR="1", COLUMNS="120")
+        self.assertIsNone(COLOUR.search(output))
+        bars = re.findall(r"[█░]{20,}", output)
+        self.assertTrue(bars)
+        self.assertTrue(any("░" in bar for bar in bars))  # what is not filled is drawn too
+        plain = re.sub(r"\x1b\[[0-9;]*m", "", output)
+        self.assertRegex(plain, r"✘ FAIL +\S")
+        self.assertRegex(plain, r"✔ PASS +\S")
+
+    def test_the_statuses_say_their_word_in_colour_too(self) -> None:
+        output = re.sub(r"\x1b\[[0-9;]*m", "", self._console(COLUMNS="120"))
+        self.assertRegex(output, r"✘ FAIL +\S")
+        self.assertNotIn("░", output)  # rich draws its own bars when it has colour
+
+    def test_no_color_alone_gives_the_plain_text(self) -> None:
+        with mock.patch.dict("os.environ", {"NO_COLOR": "1", "COLUMNS": "40"}):
+            _, output, _ = run_cli("--score", str(FIXTURES / "bare_python"), terminal=True)
+        self.assertNotIn("\x1b[", output)
+        self.assertIn("[FAIL]", output)
 
 
 if __name__ == "__main__":

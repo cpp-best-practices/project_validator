@@ -96,9 +96,15 @@ class _Renderer:
         self.console.print(*renderables)
 
     def status(self, status: Status) -> Any:
-        return self.text(SYMBOLS[status], style=f"bold {STYLES[status]}")
+        """A status's symbol and its word (`✘ FAIL`), as the HTML report's pill says it: never colour alone."""
+        return self.text(f"{SYMBOLS[status]} {status}", style=f"bold {STYLES[status]}")
 
     def bar(self, percent: float, width: int = 30) -> Any:
+        """How full `percent` is: rich's bar in colour; without colour, full and empty blocks (█ and ░), which tell
+        what is filled from what is not by their shape."""
+        if self.console.no_color or self.console.color_system is None:
+            filled = round(max(0.0, min(percent, 100.0)) * width / 100)
+            return self.text("█" * filled + "░" * (width - filled))
         return self.rich["progress_bar"].ProgressBar(
             total=100, completed=min(percent, 100.0), width=width, complete_style=score_style(percent)
         )
@@ -196,7 +202,7 @@ class _Renderer:
         self.print(self.rich["rule"].Rule(f"[bold]{found.category}[/]  [dim]{tally}[/]", align="left", style=ACCENT))
         grid = self.rich["table"].Table.grid(padding=(0, 1))
         grid.add_column(width=1)
-        grid.add_column(width=1)
+        grid.add_column(no_wrap=True)
         grid.add_column(no_wrap=True, style="bold")
         grid.add_column(ratio=1)
         for report in found.reports:
@@ -211,7 +217,7 @@ class _Renderer:
             result = places[0].result if places else report.result
             return self.with_details(result.message, result.details)
         grid = self.rich["table"].Table.grid(padding=(0, 1))
-        grid.add_column(width=1)
+        grid.add_column(no_wrap=True)
         grid.add_column(no_wrap=True, style=ACCENT)
         grid.add_column(ratio=1)
         for place in places:
@@ -237,7 +243,11 @@ class _Renderer:
         if self.verbose:
             self.print(self.rich["rule"].Rule("[bold]Not applicable", align="left", style="bright_black"))
             for report in found:
-                self.print(self.text(f"  {SYMBOLS[Status.SKIP]} {report.check.name}: {report.result.message}", "dim"))
+                self.print(
+                    self.text(
+                        f"  {SYMBOLS[Status.SKIP]} {Status.SKIP} {report.check.name}: {report.result.message}", "dim"
+                    )
+                )
         else:
             names = ", ".join(report.check.name for report in found)
             self.print(self.text(f"{len(found)} checks do not apply here: {names} (--verbose says why)", "dim"))

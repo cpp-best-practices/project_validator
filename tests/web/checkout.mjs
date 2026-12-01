@@ -13,3 +13,32 @@ export function report(fixture = "bare_python") {
   if (!done.stdout.startsWith("<!DOCTYPE html>")) throw new Error(`no report from ${python}: ${done.stderr}`);
   return done.stdout;
 }
+
+// Three listed projects' results, recorded as a night's, for the site's project reports (tests/build_site.py).
+const NIGHT = `
+import sys
+from pathlib import Path
+from project_reports import entries
+from project_reports.evaluation import write
+from project_reports.history import record
+from tests.test_project_reports import _result
+out = Path(sys.argv[1])
+for number, entry in enumerate(entries()[:3]):
+    write(_result(entry.name, 40 + 25 * number, language=entry.language, lines=5_000 * 10**number), out / "results")
+record(out / "results", out / "data", "2026-11-18")
+`;
+
+/** The documentation site with its project reports, built by this checkout into test-results/ (where the server
+ * reaches it); the directory it is in, relative to the root. */
+export function site() {
+  const python = process.env.PYTHON || "python3";
+  const out = path.join("test-results", "site-build");
+  const run = (...args) => {
+    const env = { ...process.env, PYTHONPATH: ROOT }; // as the pages workflow runs tests/build_site.py
+    const done = spawnSync(python, args, { cwd: ROOT, encoding: "utf8", env });
+    if (done.status !== 0) throw new Error(`${args.join(" ")} failed: ${done.stderr}`);
+  };
+  run("-c", NIGHT, out);
+  run("tests/build_site.py", path.join(out, "site"), "--project-reports", path.join(out, "data"));
+  return path.join(out, "site");
+}

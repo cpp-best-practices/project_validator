@@ -210,10 +210,14 @@ def _overview(analysis: Analysis) -> str:
     )
 
 
-def table(headers: Sequence[str], rows: Iterable[Sequence[str]]) -> str:
-    head = "".join(f"<th>{e(header)}</th>" for header in headers)
+def table(headers: Sequence[str], rows: Iterable[Sequence[str]], caption: str) -> str:
+    """A table of `rows` under `headers`, which a screen reader announces by its `caption` (a heading shows it)."""
+    head = "".join(f'<th scope="col">{e(header)}</th>' for header in headers)
     body = "".join("<tr>" + "".join(f"<td>{cell}</td>" for cell in row) + "</tr>" for row in rows)
-    return f'<div class="table-wrap"><table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table></div>'
+    return (
+        f'<div class="table-wrap"><table><caption class="sr-only">{e(caption)}</caption><thead><tr>{head}</tr></thead>'
+        f"<tbody>{body}</tbody></table></div>"
+    )
 
 
 def _linked_name(name: str) -> str:
@@ -227,7 +231,7 @@ def _languages_card(analysis: Analysis) -> str:
     rows = ((_linked_name(label), e(signals)) for label, signals in ecosystems(analysis))
     found = unrecognised(analysis)
     extra = f'<p class="muted">Not recognised: {e(found)}</p>' if found else ""
-    listed = table(("Language or format", "Recognised by"), rows)
+    listed = table(("Language or format", "Recognised by"), rows, "Languages and formats")
     return f'<div class="card"><h3>Languages and formats</h3>{listed}{extra}</div>'
 
 
@@ -253,7 +257,7 @@ def _language_link(language: str) -> str:
 def _files_card(analysis: Analysis) -> str:
     files = analysis.structure.files if analysis.structure else ()
     rows = ((_language_link(found.language), e(file_count(found)), _linked_places(analysis, found)) for found in files)
-    listed = table(("Language or format", "Files", "Where"), rows)
+    listed = table(("Language or format", "Files", "Where"), rows, "Where the files are")
     return f'<div class="card" style="margin-top:1rem"><h3>Where the files are</h3>{listed}</div>'
 
 
@@ -261,7 +265,11 @@ def _reach_card(analysis: Analysis) -> str:
     """Which tools reach each folder of each language's product code (upstream #333); nothing when no tool runs."""
     if not (reached := reach_lines(analysis)):
         return ""
-    listed = table(("Language or format", "What the tools reach"), ((e(where), e(found)) for where, found in reached))
+    listed = table(
+        ("Language or format", "What the tools reach"),
+        ((e(where), e(found)) for where, found in reached),
+        "What the tools reach",
+    )
     return f'<div class="card" style="margin-top:1rem"><h3>What the tools reach</h3>{listed}</div>'
 
 
@@ -270,7 +278,7 @@ def _units_card(analysis: Analysis) -> str:
         (f"<code>{e(directory)}</code>", e(role), e(systems), e(names))
         for directory, role, systems, names in units(analysis)
     )
-    return f'<div class="card"><h3>Units</h3>{table(UNIT_HEADERS, rows)}</div>'
+    return f'<div class="card"><h3>Units</h3>{table(UNIT_HEADERS, rows, "Units")}</div>'
 
 
 ROLES_EXPLAINED = (
@@ -296,7 +304,7 @@ def _roles_card(analysis: Analysis, vendored: Sequence[str]) -> str:
     return (
         f'<div class="card" style="margin-top:1rem"><h3>Code by role</h3>'
         f'<p class="muted" style="margin-top:0">{ROLES_EXPLAINED}</p>'
-        f"{table(('Role', 'Where', 'Files', 'Languages', 'Judged'), rows)}{listed}</div>"
+        f"{table(('Role', 'Where', 'Files', 'Languages', 'Judged'), rows, 'Code by role')}{listed}</div>"
     )
 
 
@@ -336,7 +344,7 @@ def _about_card(analysis: Analysis) -> str:
     return (
         f'<div class="card" style="margin-top:1rem" id="about"><h3>{e(ABOUT_TITLE)} '
         f'<span class="muted" style="font-weight:400">{e(ABOUT_NOTE)}</span></h3>'
-        f"{table(('What', 'Shown'), [(e(label), e(text)) for label, text in rows])}</div>"
+        f"{table(('What', 'Shown'), [(e(label), e(text)) for label, text in rows], ABOUT_TITLE)}</div>"
     )
 
 
@@ -359,7 +367,11 @@ def _language_views(analysis: Analysis) -> str:
             (pill(result.status), _check_link(result.check), e(result.message), e(result.place))
             for result in view.results
         )
-        said = table(("", "Check", "What it says", "Where"), rows) if view.results else NO_CHECK
+        said = (
+            table(("Status", "Check", "What it says", "Where"), rows, f"{view.language}: what each check says")
+            if view.results
+            else NO_CHECK
+        )
         views.append(
             f'<div class="card language-view" id="{view.anchor}"><h3>{e(view.language)} '
             f'<span class="muted">{e(view.files)}</span></h3><p>{places}</p>{said}</div>'
@@ -391,10 +403,10 @@ def _jobs(rows: Iterable[Sequence[str]], count: int) -> str:
     rows = list(rows)
     if not rows:
         return ""
-    shown = table(JOB_HEADERS, rows[:JOBS_SHOWN])
+    shown = table(JOB_HEADERS, rows[:JOBS_SHOWN], "CI jobs")
     if count <= JOBS_SHOWN:
         return shown
-    rest = table(JOB_HEADERS, rows[JOBS_SHOWN:])
+    rest = table(JOB_HEADERS, rows[JOBS_SHOWN:], "More CI jobs")
     return f'{shown}<details><summary class="muted">{count - JOBS_SHOWN} more jobs</summary>{rest}</details>'
 
 
@@ -415,7 +427,8 @@ def _places_table(analysis: Analysis, report: Report) -> str:
                 f'<span class="tools">{tools}</span>' if tools else '<span class="muted">-</span>',
             )
         )
-    return f'<div class="places">{table(("Where", "Status", "Result", "Tools"), rows)}</div>'
+    listed = table(("Where", "Status", "Result", "Tools"), rows, f"{report.check.name}, by place")
+    return f'<div class="places">{listed}</div>'
 
 
 def _check(analysis: Analysis, report: Report) -> str:
@@ -474,11 +487,11 @@ def _matrix_columns(reports: Sequence[Report]) -> list[tuple[str, str]]:
 
 def _matrix_cell(report: Report, place: Placed | None) -> str:
     if place is None or place.result.status is Status.SKIP:
-        return '<td class="none">·</td>'
+        return '<td class="none"><span aria-hidden="true">·</span><span class="sr-only">not judged</span></td>'
     status = place.result.status
-    title = e(f"{report.check.name}, {place_label(place)}: {status}: {place.result.message}")
+    label = e(f"{report.check.name}, {place_label(place)}: {status}: {place.result.message}")
     return (
-        f'<td class="cell s-{status}"><a href="#{_anchor(report.check.name)}" title="{title}">'
+        f'<td class="cell s-{status}"><a href="#{_anchor(report.check.name)}" title="{label}" aria-label="{label}">'
         f"{SYMBOLS[status]}</a></td>"
     )
 
@@ -489,17 +502,18 @@ def _matrix(analysis: Analysis) -> str:
         return ""
     several_units = len({unit for _, unit in ordered}) > 1
     names = (f"{label} · {unit}" if several_units and unit not in (".", "") else label for label, unit in ordered)
-    head = "".join(f'<th class="col"><span>{e(name)}</span></th>' for name in names)
+    head = "".join(f'<th scope="col" class="col"><span>{e(name)}</span></th>' for name in names)
     rows = []
     for report in analysis.reports:
         by_place = {(place.ecosystem, place.unit): place for place in report.result.places}
         if all(place.result.status is Status.SKIP for place in by_place.values()):
             continue  # no place, or none that it judged
         cells = "".join(_matrix_cell(report, by_place.get(key)) for key in ordered)
-        rows.append(f'<tr><th class="row">{e(report.check.name)}</th>{cells}</tr>')
+        rows.append(f'<tr><th scope="row" class="row">{e(report.check.name)}</th>{cells}</tr>')
     return (
         '<section class="wrap" id="matrix"><h2>Matrix</h2><div class="card table-wrap">'
-        f'<table class="matrix"><thead><tr><th></th>{head}</tr></thead><tbody>{"".join(rows)}</tbody></table>'
+        '<table class="matrix"><caption class="sr-only">Each check\'s result in each language and unit</caption>'
+        f'<thead><tr><th scope="col">Check</th>{head}</tr></thead><tbody>{"".join(rows)}</tbody></table>'
         "</div></section>"
     )
 
@@ -521,7 +535,7 @@ def _losses(scored: Score | None) -> str:
         '<section class="wrap" id="lost"><h2>Where points are lost</h2><div class="card">'
         '<p class="muted" style="margin-top:0">What costs the score its points, by cause, and what corrects each; '
         "together they are everything the score lacks of 100%.</p>"
-        f"{table(('Points', 'Cause', 'Slots'), rows)}</div></section>"
+        f"{table(('Points', 'Cause', 'Slots'), rows, 'Where points are lost')}</div></section>"
     )
 
 
@@ -547,7 +561,7 @@ def _next_steps(scored: Score | None) -> str:
         '<section class="wrap" id="next"><h2>Next steps</h2><div class="card">'
         '<p class="muted" style="margin-top:0">Each gate not yet in place, with the points filling it is worth; the '
         "most first.</p>"
-        f"{table(('Points', 'Gate', 'Where', 'Now', 'What was found'), rows)}</div></section>"
+        f"{table(('Points', 'Gate', 'Where', 'Now', 'What was found'), rows, 'Next steps')}</div></section>"
     )
 
 
@@ -602,7 +616,7 @@ def _run(analysis: Analysis) -> str:
         '<section class="wrap" id="run"><h2>How it was read</h2><div class="grid two">'
         f'<div class="card"><h3>Extraction stages</h3><div class="stages">{stages}</div>'
         f'<p class="muted" style="margin-bottom:0">{e(reading(analysis))}; facts found by each stage.</p></div>'
-        f'<div class="card"><h3>Run</h3><table><tbody>'
+        f'<div class="card"><h3>Run</h3><table><caption class="sr-only">Run</caption><tbody>'
         f"<tr><td>Validator</td><td>project_validator {e(analysis.validator)}</td></tr>{options}"
         "</tbody></table></div></div></section>"
     )
@@ -615,7 +629,7 @@ TOPBAR = (
     '<header class="topbar"><div class="wrap">'
     '<a class="brand" href="#overview"><span class="logo">pv</span>project_validator</a>'
     '<nav aria-label="Sections">{navigation}</nav>'
-    '<button class="theme-toggle" type="button" aria-label="Switch between light and dark">Theme</button>'
+    '<button class="theme-toggle" type="button" aria-label="Theme: switch between light and dark">Theme</button>'
     "</div></header>"
 )
 

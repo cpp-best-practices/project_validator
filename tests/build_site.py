@@ -59,7 +59,7 @@ TEMPLATE = """\
 <header class="topbar"><div class="wrap">
 <a class="brand" href="{to_root}index.html"><span class="logo">pv</span>project_validator</a>
 <nav aria-label="Site">{navigation}</nav>
-<button class="theme-toggle" type="button" aria-label="Switch between light and dark">Theme</button>
+<button class="theme-toggle" type="button" aria-label="Theme: switch between light and dark">Theme</button>
 </div></header>
 <main class="page wrap{wide}"><div class="prose{kind}">
 {body}
@@ -152,7 +152,9 @@ def render_page(source: str, page: str, site: Site, date: str) -> str:
     navigation = "".join(
         f'<a href="{to_root}{target}"{_active(target, page)}>{label}</a>' for target, label in NAVIGATION
     )
-    body = markdown.markdown(source, extensions=list(EXTENSIONS))
+    # A code block or a table may scroll sideways: it takes focus, so the keyboard can scroll it.
+    body = markdown.markdown(source, extensions=list(EXTENSIONS)).replace("<pre>", '<pre tabindex="0">')
+    body = body.replace("<table>", '<table tabindex="0">')
     support = page == "docs/support-matrix.html"
     return TEMPLATE.format(
         title=html.escape(title_of(source)),

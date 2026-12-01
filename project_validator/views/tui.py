@@ -215,6 +215,36 @@ def facts_page(analysis: Analysis, kind: str | None, search: str = "") -> str:
     return "\n".join([head, "", *lines, *more])
 
 
+# How the help screen names a key textual binds by name.
+KEY_NAMES = {
+    "up": "↑",
+    "down": "↓",
+    "left": "←",
+    "right": "→",
+    "enter": "Enter",
+    "slash": "/",
+    "escape": "Esc",
+    "question_mark": "?",
+}
+# Every key the TUI answers to, and what it does: the help screen (upstream #467).
+KEYS = (
+    (("up", "down"), "move through the pages"),
+    (("right",), "open a branch, or go into it once it is open"),
+    (("left",), "close a branch, or go up to its parent"),
+    (("enter",), "show the page under the cursor"),
+    (("slash",), "search the facts"),
+    (("escape",), "close the search, or this help"),
+    (("question_mark",), "show this help"),
+    (("q",), "quit"),
+)
+
+
+def help_page() -> str:
+    """The help screen: each key, then what it does."""
+    rows = [f"[bold]{' '.join(KEY_NAMES.get(key, key) for key in keys):>5}[/]  {what}" for keys, what in KEYS]
+    return "\n".join(["[bold]Keys[/]", "", *rows])
+
+
 def build_app(context: Context, checks: Sequence[Check]) -> App[int]:
     """The TUI's app: it analyses the project in a worker, then shows the analysis. Its return code is the CLI's."""
     from project_validator.views.tui_app import Validator
@@ -237,6 +267,7 @@ __all__ = [
     "build_app",
     "detected",
     "facts_page",
+    "help_page",
     "losses_page",
     "markup",
     "next_steps",
