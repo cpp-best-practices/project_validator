@@ -224,6 +224,8 @@ CI detection is pluggable too. These configurations are parsed as YAML:
 - AppVeyor: its image, platform, configuration and environment matrix, `for:` sections and `%VARIABLES%`;
 - Google Cloud Build (`cloudbuild.yaml`, and `*.cloudbuild.yaml` at the top or in `build/`): each step's command
   in its builder's image;
+- sourcehut builds (`.build.yml`, `.builds/*.yml`): each manifest a job on its `image`, with the `packages` it
+  installs, its `environment`, and each of its `tasks` a script that starts where its `sources` are cloned;
 - Read the Docs (`.readthedocs.yaml`): the documentation build it runs, which builds nothing of the project's.
 
 A job is judged by what it runs: its commands (and the commands those run in turn), its image, environment and actions.

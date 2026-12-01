@@ -94,7 +94,9 @@ The first release.
 - **CI read**: a `.travis.yml` that asks for a build environment Travis CI has retired (`dist: precise`, `trusty`
   or `xenial`, or macOS) is defunct, which a shallow checkout shows without its history, so its jobs leave
   platform-matrix; one that nothing settles either way is unknown
-  ([#488](https://github.com/cpp-best-practices/project_validator/issues/488)).
+  ([#488](https://github.com/cpp-best-practices/project_validator/issues/488)). sourcehut builds (`.build.yml`,
+  `.builds/*.yml`) are read as CI: each manifest a job on its image, with its packages and tasks
+  ([#472](https://github.com/cpp-best-practices/project_validator/issues/472)).
 - **More tools, task runners and CI services**
   ([#486](https://github.com/cpp-best-practices/project_validator/issues/486)): standard, Vite+ (`vp check`,
   `vp lint`, `vp fmt`, `vp test`), Mago, Eldev and relint, `actions/dependency-review-action`, nox sessions, mise
