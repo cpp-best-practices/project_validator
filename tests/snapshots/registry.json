@@ -2170,6 +2170,27 @@
     },
     {
       "can": {
+        "test": {
+          "runs": "a test executable"
+        }
+      },
+      "languages": [
+        "Assembly",
+        "C",
+        "C++",
+        "CUDA",
+        "Fortran",
+        "Objective-C",
+        "Objective-C++"
+      ],
+      "name": "a test executable",
+      "reads": [
+        "CMake"
+      ],
+      "required": []
+    },
+    {
+      "can": {
         "analysis": {
           "checks": "actionlint (or rhysd/actionlint)"
         }

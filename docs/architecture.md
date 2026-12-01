@@ -363,7 +363,8 @@ files it reads by default and from the configuration files CI commands name; eac
 `ConfigurationFile` fact, each setting a `Setting`, flagged `heuristic` when matched in code. Readers find files by
 name only outside vendored directories; a file a command names is read wherever it is. Where a tool's behaviour is
 defined (`Tool.definitions`, a `Definition` per aspect: the files that define its style or its checks, or what a
-build system registers for a test runner) applies to the units at or below its directory.
+build system registers for a test runner, such as CTest's tests or the executables CMake builds from test sources)
+applies to the units at or below its directory.
 
 Build-wired tools are claims on the build: CMake's `CMAKE_<LANG>_CLANG_TIDY`, JVM analyzers bound to a build's
 verification, .NET analyzer packages, SwiftLint's build tool plugin, a restore with `NuGetAuditMode`. Probes

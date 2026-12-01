@@ -43,6 +43,10 @@ With CMake: `enable_testing()` or `include(CTest)` is called, tests are register
 ...) and CI runs `ctest` (or `cmake --build … --target test`, or `cmake --workflow`); with `--build`, the project is
 really configured and built, and `ctest` must list at least one test (a build that cannot run is unknown). With Meson:
 `test()` is called in a `meson.build` and CI runs `meson test` (or ninja's `test` target).
+An executable CMake builds from test sources (in a test directory, or named so: `test_ban.cpp`, `parser_test.cc`) holds
+tests too, run by a custom target that runs it (`add_custom_target(cpptest COMMAND $<TARGET_FILE:test_with_catch>)`,
+which CI builds) or by CI running it where the build put it (`./build/tests/unit`); one built with the product's sources
+as well runs them only when asked, by an option naming tests (`./bin/luanti --run-unittests`: `policy/tests.toml`).
 With Autotools: a `Makefile.am` names tests (`TESTS`, `check_PROGRAMS`) and CI runs `make check` (or `distcheck`,
 `recheck`) where a Makefile.am is, or in a build tree outside the checkout (`cd build && ../configure && make check`).
 

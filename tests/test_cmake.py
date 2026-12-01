@@ -11,11 +11,14 @@ from project_validator.build_systems import cmake
 from project_validator.build_systems.cmake import evaluation
 from project_validator.build_systems.cmake.presets import preset_facts
 from project_validator.build_systems.cmake.values import Item
+from project_validator.checks.tests_run import tests_run
+from project_validator.core import Result, Status
 from project_validator.facts import Command, Fact, Origin, PartlyRead, Setting, Unknown, conditions
 from project_validator.facts.build import Applies, BuildSetting, CompilerOption
 from project_validator.facts.conditions import DIMENSIONS, either, requiring
 from project_validator.facts.dependencies import Declared
 from project_validator.limits import CMAKE_NESTING
+from project_validator.runner import run_check
 from tests.support import github_job, make_context, temp_project
 
 # Every value of a dimension, as the profiles have extended it.
@@ -1030,3 +1033,127 @@ class ConditionGrowthTests(unittest.TestCase):
         self.assertEqual([fact for fact in found if isinstance(fact, Unknown)], [])
         requires = {requirement for _, _, applies in _options(found) for requirement in applies.requires or ()}
         self.assertTrue(any(requirement.endswith("(too complex to follow)") for requirement in requires), requires)
+
+
+# pybind11 (upstream #482): its C++ tests are executables of tests/ that custom targets run, and CI builds the targets.
+PYBIND11 = {
+    "CMakeLists.txt": _lines("project(pybind11 CXX)", "add_subdirectory(tests)"),
+    "include/pybind11/pybind11.h": "",
+    "tests/CMakeLists.txt": _lines(
+        "add_custom_target(check)",
+        "add_subdirectory(test_with_catch)",
+        "add_subdirectory(pure_cpp)",
+    ),
+    "tests/test_with_catch/CMakeLists.txt": _lines(
+        "add_executable(test_with_catch catch.cpp test_interpreter.cpp)",
+        "add_custom_target(",
+        "  cpptest",
+        '  COMMAND "$<TARGET_FILE:test_with_catch>"',
+        "  DEPENDS test_with_catch",
+        '  WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"',
+        "  USES_TERMINAL)",
+    ),
+    "tests/test_with_catch/catch.cpp": "",
+    "tests/test_with_catch/test_interpreter.cpp": "",
+    "tests/pure_cpp/CMakeLists.txt": _lines(
+        "add_executable(smart_holder_poc_test smart_holder_poc_test.cpp)",
+        "add_custom_target(test_pure_cpp COMMAND smart_holder_poc_test)",
+        "add_dependencies(check test_pure_cpp)",
+    ),
+    "tests/pure_cpp/smart_holder_poc_test.cpp": "",
+}
+# luanti (upstream #482): the engine is built with its unit tests in, and runs them when asked (`--run-unittests`).
+LUANTI = {
+    "CMakeLists.txt": _lines("project(luanti CXX)", "set(BUILD_UNITTESTS TRUE)", "add_subdirectory(src)"),
+    "src/CMakeLists.txt": _lines(
+        "project(luanti)",
+        "if(BUILD_UNITTESTS)",
+        "  add_subdirectory(unittest)",
+        "endif()",
+        "set(common_SRCS server.cpp ${unittest_SRCS})",
+        "list(APPEND client_SRCS ${common_SRCS} main.cpp)",
+        "add_executable(${PROJECT_NAME})",
+        "target_sources(${PROJECT_NAME} PRIVATE ${client_SRCS})",
+    ),
+    "src/unittest/CMakeLists.txt": _lines(
+        "set(unittest_SRCS",
+        "  ${CMAKE_CURRENT_SOURCE_DIR}/test.cpp",
+        "  ${CMAKE_CURRENT_SOURCE_DIR}/test_ban.cpp",
+        "  PARENT_SCOPE)",
+    ),
+    "src/main.cpp": "",
+    "src/server.cpp": "",
+    "src/unittest/test.cpp": "",
+    "src/unittest/test_ban.cpp": "",
+}
+
+
+class TestExecutableTests(unittest.TestCase):
+    def _result(self, files: dict[str, str], *lines: str) -> Result:
+        with temp_project({**files, **github_job("ubuntu-latest", *lines)}) as root:
+            return run_check(tests_run, make_context(root))
+
+    def test_a_custom_target_that_runs_a_test_executable_runs_tests(self) -> None:
+        """pybind11's `cmake --build build --target cpptest`, and `check`, which depends on `test_pure_cpp`."""
+        for target in ("cpptest", "check"):
+            with self.subTest(target=target):
+                result = self._result(PYBIND11, "cmake -S . -B build", f"cmake --build build --target {target}")
+                self.assertEqual(result.status, Status.PASS, result.message)
+                self.assertIn("run by a test executable", result.message)
+
+    def test_test_executables_not_run_by_ci(self) -> None:
+        result = self._result(PYBIND11, "cmake -S . -B build", "cmake --build build")
+        self.assertEqual(result.status, Status.WARN, result.message)
+        self.assertIn(
+            "test executables (add_executable of test sources) that a custom target or CI runs: 2 file(s)",
+            result.message,
+        )
+
+    def test_a_custom_target_that_runs_the_product_runs_no_tests(self) -> None:
+        files = {
+            "CMakeLists.txt": _lines(
+                "project(app CXX)", "add_executable(app main.cpp)", "add_custom_target(run COMMAND app)"
+            ),
+            "main.cpp": "",
+        }
+        result = self._result(files, "cmake --build build --target run")
+        self.assertEqual(result.status, Status.FAIL, result.message)
+
+    def test_ci_runs_the_engines_unit_tests(self) -> None:
+        """luanti: `./bin/luanti --run-unittests`, on Windows `bin\\Release\\luanti.exe --run-unittests`."""
+        for line in ("./bin/luanti --run-unittests", "bin\\\\Release\\\\luanti.exe --run-unittests"):
+            with self.subTest(line=line):
+                result = self._result(LUANTI, "./util/ci/build.sh", line)
+                self.assertEqual(result.status, Status.PASS, result.message)
+
+    def test_running_an_executable_with_tests_in_for_something_else_runs_no_tests(self) -> None:
+        for line in ("./bin/luanti --version", "luanti --run-unittests"):
+            with self.subTest(line=line):
+                result = self._result(LUANTI, line)
+                self.assertEqual(result.status, Status.WARN, result.message)
+
+    def test_which_executables_are_built_from_test_sources(self) -> None:
+        found = _listed(
+            "add_executable(parser_tests parser_test.cc ParserTests.cpp)",
+            "add_executable(app WIN32 main.cpp $<TARGET_OBJECTS:common>)",
+            "target_sources(app PRIVATE tests/app_main.cpp)",
+            "target_sources(missing PRIVATE test.cpp)",
+            "add_executable(tool IMPORTED)",
+            "add_executable(test_alias ALIAS parser_tests)",
+            "add_executable()",
+        )
+        settings = [fact.value for fact in found if isinstance(fact, Setting) and fact.key == "test executable"]
+        self.assertEqual(settings, [("parser_tests", True), ("app", False)])
+
+    def test_an_executable_ctests_tests_run_is_ctests(self) -> None:
+        """cJSON's `add_test(NAME t COMMAND "${CMAKE_CURRENT_BINARY_DIR}/t")`, and a discovered target."""
+        found = _listed(
+            "enable_testing()",
+            "add_executable(parse_tests tests/parse.c)",
+            'add_test(NAME parse COMMAND "${CMAKE_CURRENT_BINARY_DIR}/parse_tests")',
+            "add_executable(unit tests/unit.cpp)",
+            "catch_discover_tests(unit)",
+            "add_executable(other tests/other.cpp)",
+        )
+        settings = [fact.value for fact in found if isinstance(fact, Setting) and fact.key == "test executable"]
+        self.assertEqual(settings, [("other", True)])

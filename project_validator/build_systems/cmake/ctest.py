@@ -1,6 +1,8 @@
 """C and C++ tests: registered with CTest in the CMake files (`enable_testing()`, then `add_test` or a
 `*_discover_tests` call, as `project_validator.build_systems.cmake` reads them), or, with `--build`, listed by ctest
-after a real build. ctest runs them."""
+after a real build; ctest runs them. Or built into an executable of test sources, which a custom target runs (pybind11's
+`cpptest`: `COMMAND $<TARGET_FILE:test_with_catch>`) or CI runs where the build put it (luanti's `./bin/luanti
+--run-unittests`)."""
 
 from __future__ import annotations
 
@@ -9,13 +11,15 @@ import subprocess
 import tempfile
 from collections.abc import Iterator
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
+from project_validator import policy_tables
 from project_validator.build_systems.cmake.build import cmake_configures
+from project_validator.build_systems.cmake.commands import target_of
 from project_validator.build_systems.cmake.conditions import LANGUAGE_NAMES
 from project_validator.core import Options, Project
 from project_validator.facts import Command, Fact, Facts, Origin, Setting, Unknown, resolved
-from project_validator.facts.arguments import option_values, starts_with
+from project_validator.facts.arguments import option_values, program, starts_with
 from project_validator.facts.testing import Probe, test_runner, tested
 from project_validator.facts.tools import Definition, Run
 
@@ -118,6 +122,58 @@ CTEST = test_runner(
         from_test_units=True,
         describe="tests registered with CTest (enable_testing(), then add_test or a *_discover_tests call)",
         placeholders=_placeholders,
+    ),
+    reads=("CMake",),
+)
+
+
+_OPTION_WORDS = tuple(policy_tables.load("tests")["test_executables"]["option_words"])
+
+
+def _executable(command: Command, word: str) -> str | None:
+    """The executable target the program `word` names: in a custom target's command, `$<TARGET_FILE:name>` or the
+    target's name alone, which CMake replaces with the file it builds; in CI, the file named by its path
+    (`./bin/luanti`, `bin\\Release\\luanti.exe`), not a program found on the PATH."""
+    if target_of(word) != word:
+        return target_of(word)
+    path = PurePosixPath(command.origin.path)
+    if path.name == "CMakeLists.txt" or path.suffix == ".cmake":
+        return word
+    return program((word,)) if "/" in word or "\\" in word else None
+
+
+def _test_executable(command: Command, facts: Facts) -> Run | None:
+    """A run of an executable the project builds from test sources: of one built from them alone, whatever it is
+    given; of one built with the product's sources too, with an option that asks for the tests (`policy/tests.toml`)."""
+    argv = resolved(command)
+    name = _executable(command, argv[0]) if argv else None
+    if name is None:
+        return None
+    for found in facts.where(Setting, tool="CMake", key="test executable"):
+        target, dedicated = found.value if isinstance(found.value, tuple) else ("", False)
+        if target != name:
+            continue
+        options = (word.lower() for word in argv[1:] if word.startswith("-"))
+        if dedicated or any(word in option for option in options for word in _OPTION_WORDS):
+            return tested()
+    return None
+
+
+def _test_executables(facts: Facts) -> Iterator[str]:
+    """The CMake files that build executables of test sources."""
+    yield from (found.path for found in facts.where(Setting, tool="CMake", key="test executable"))
+
+
+TEST_EXECUTABLES = test_runner(
+    name="a test executable",
+    languages=frozenset(LANGUAGE_NAMES.values()),
+    how="a test executable",
+    runs=_test_executable,
+    tests=Definition(
+        found=_test_executables,
+        default=False,
+        from_test_units=True,
+        describe="test executables (add_executable of test sources) that a custom target or CI runs",
     ),
     reads=("CMake",),
 )

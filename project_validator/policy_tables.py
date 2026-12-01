@@ -25,6 +25,8 @@ changed apart from the code, which only loads and applies them.
   project" section (see `host_details`, `services`).
 - `templates.toml`: what makes a data file that does not parse a template rather than malformed data (see
   `facts.wellformed`).
+- `tests.toml`: what makes a run of an executable built with the product's sources and its tests' a run of its tests
+  (see `build_systems.cmake.ctest`).
 
 The tables are the validator's, not a project's: a project cannot override them, since that would let it change its
 own score. Changing a number in a scored table (`SCORED`) changes the score, so it bumps `score.SCORE_VERSION`; a test
@@ -53,6 +55,7 @@ TABLES = (
     "security_contacts",
     "strength",
     "templates",
+    "tests",
 )
 # The tables whose numbers decide the score.
 SCORED = ("diagnostics", "score", "strength")

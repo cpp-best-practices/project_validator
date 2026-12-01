@@ -1227,6 +1227,13 @@
                 "needs_definition": true,
                 "required": false
               },
+              "a test executable": {
+                "can": {
+                  "runs": "a test executable"
+                },
+                "needs_definition": true,
+                "required": false
+              },
               "bazel test": {
                 "can": {
                   "runs": "bazel test"

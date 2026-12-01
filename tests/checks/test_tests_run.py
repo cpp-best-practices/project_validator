@@ -37,9 +37,11 @@ from tests.support import (
 NO_C_TESTS = (
     "no tests found (tests Automake's make check runs (TESTS or check_PROGRAMS in Makefile.am), "
     "tests defined by Bazel test rules (cc_test, swift_test, sh_test, …) in BUILD files, "
-    "tests registered with CTest (enable_testing(), then add_test or a *_discover_tests call) or "
+    "tests registered with CTest (enable_testing(), then add_test or a *_discover_tests call), "
+    "test executables (add_executable of test sources) that a custom target or CI runs or "
     "tests registered with Meson's test() in meson.build)"
 )
+NOT_RUN_C = "but no CI configuration runs make check, bazel test, ctest, a test executable or meson test"
 
 
 CTEST_TESTS = "tests registered with CTest (enable_testing(), then add_test or a *_discover_tests call)"
@@ -102,9 +104,7 @@ class CtestRunsTests(unittest.TestCase):
         result = self._run({**cmake, **github_job("ubuntu-latest", "cmake --build build")})
         self.assertEqual(
             result,
-            Result.warned(
-                f"{CTEST_TESTS}: 1 file(s), but no CI configuration runs make check, bazel test, ctest or meson test"
-            ),
+            Result.warned(f"{CTEST_TESTS}: 1 file(s), {NOT_RUN_C}"),
         )
 
     def test_passes_when_any_ci_provider_runs_ctest(self) -> None:
@@ -119,9 +119,7 @@ class CtestRunsTests(unittest.TestCase):
         result = tests_run.run(make_context(FIXTURES / "buildable", Options(build=True)))
         self.assertEqual(
             result,
-            Result.warned(
-                f"{CTEST_TESTS}: 1 file(s), but no CI configuration runs make check, bazel test, ctest or meson test"
-            ),
+            Result.warned(f"{CTEST_TESTS}: 1 file(s), {NOT_RUN_C}"),
         )
 
     @unittest.skipUnless(shutil.which("cmake") and shutil.which("ninja"), "cmake or ninja is not installed")
@@ -173,9 +171,7 @@ class MesonTestsTests(unittest.TestCase):
         meson = "tests registered with Meson's test() in meson.build"
         self.assertEqual(
             result,
-            Result.warned(
-                f"{meson}: 1 file(s), but no CI configuration runs make check, bazel test, ctest or meson test"
-            ),
+            Result.warned(f"{meson}: 1 file(s), {NOT_RUN_C}"),
         )
 
     def test_passes_when_ci_runs_meson_test(self) -> None:
