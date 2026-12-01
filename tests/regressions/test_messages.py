@@ -64,7 +64,7 @@ TESTS_RUN_WORDING = (
         "MkDocs build",
         "tests found",
     ),
-    ("jekyll", {"_config.yml": "theme: jekyll-theme-slate\n", "docs/a.md": "# a\n"}, "", "tests found"),
+    ("jekyll", {"_config.yml": "theme: jekyll-theme-slate\n", "index.md": "# a\n"}, "", "tests found"),
     ("notebook", {"analysis/a.ipynb": NOTEBOOK}, "notebook", "tests found"),
 )
 

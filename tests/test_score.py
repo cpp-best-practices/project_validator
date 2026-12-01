@@ -26,6 +26,7 @@ from project_validator.score import (
     score,
     shortfalls,
     sizes,
+    unit_sizes,
 )
 from tests.support import FIXTURES, make_context, temp_project
 from tests.test_cli import run_cli
@@ -360,8 +361,8 @@ class SummaryTests(unittest.TestCase):
         # 2: by size (#331); 3: findings only take away; 4: strength; 5: no style; 6: ruff and flake8 one family;
         # 7: comments by rule; 8: no levels, priority weights (#492); 9: the gates that find defects weigh most, and
         # a language with no product lines the floor; 10: an unknown gate fills what was read (#478); 11: mutation
-        # testing weighs 1.5
-        self.assertEqual(SCORE_VERSION, "11")
+        # testing weighs 1.5; 12: a unit's slots weigh its share of the project's product lines (#483)
+        self.assertEqual(SCORE_VERSION, "12")
         self.assertEqual(data["percent"], 100)
         self.assertFalse({"level", "level_name"} & set(data))
         self.assertEqual((data["filled"], data["slots"], data["extra"], data["held"]), (12, 12, 0, 0))
@@ -601,6 +602,71 @@ class SizeTests(unittest.TestCase):
         weights = {cell["ecosystem"]: cell["weight"] / priority_of(cell["check"]) for cell in cells}
         self.assertEqual(weights["Shell"], FLOOR)  # 1 of 100 lines
         self.assertGreater(weights["C++"], 0.9)
+
+
+UNITS = {".": 0.95, "web": 0.05}
+# A product of 99 lines (97 of Rust, Cargo.toml's 2) and a JavaScript unit of 2 (#483).
+TWO_UNITS = {
+    "Cargo.toml": "[package]\nname = 'app'\n",
+    "src/main.rs": "fn main() {}\n" * 97,
+    "web/package.json": '{"name": "web"}\n',
+    "web/src/index.js": "x = 1;\n",  # in a source folder: a unit's root file is a stray file, auxiliary (#182)
+}
+
+
+class UnitSizeTests(unittest.TestCase):
+    """Each unit's slots also weigh its share of the whole project's product lines, at least the floor (upstream
+    #483): a 6-line helper unit no longer weighs as much as the product. Project slots are unchanged, and an auxiliary
+    slot still never weighs more than its language's core slot would."""
+
+    def test_a_small_units_gap_costs_less_than_the_products(self) -> None:
+        app_gap = [report("tests-run", FAIL, place(FAIL), place(PASS, unit="web"))]
+        web_gap = [report("tests-run", FAIL, place(PASS), place(FAIL, unit="web"))]
+        self.assertEqual(round(score(app_gap, units=UNITS).percent), 10)  # 0.1 of 1.05
+        self.assertEqual(round(score(web_gap, units=UNITS).percent), 90)
+        [step] = score(web_gap, units=UNITS).next_steps
+        [bigger] = score(app_gap, units=UNITS).next_steps
+        self.assertLess(step.points, bigger.points)
+
+    def test_a_units_share_multiplies_its_languages_and_each_has_the_floor(self) -> None:
+        reports = [report("tests-run", PASS, place(PASS, ecosystem="Shell", unit="web"))]
+        [cell] = score(reports, sizes={("Shell", "web"): 0.5}, units={"web": 0.4}).cells
+        self.assertAlmostEqual(cell.weight, 0.5 * 0.4 * PRIORITY["tests-run"])
+        [tiny] = score(reports, sizes={("Shell", "web"): 0.001}, units={"web": 0.001}).cells
+        self.assertAlmostEqual(tiny.weight, FLOOR * FLOOR * PRIORITY["tests-run"])
+
+    def test_project_slots_and_a_single_unit_score_as_before(self) -> None:
+        reports = [project_wide("ci-present", PASS), report("tests-run", PASS, place(PASS, unit="web"))]
+        self.assertEqual(score(reports, units={"web": 0.3}).cells[0].weight, 2.0)
+        alone = [report("tests-run", PASS, place(PASS)), report("coverage", FAIL, place(FAIL))]
+        self.assertEqual(scored(alone).percent, score(alone, units={".": 1.0}).percent)
+
+    def test_an_auxiliary_slot_never_weighs_more_than_its_languages_core_slot(self) -> None:
+        core = place(FAIL, ecosystem="Shell", unit="web")
+        aux = place(FAIL, ecosystem="Shell", unit="web", auxiliary=("test",))
+        weights = [cell.weight for cell in score([report("tests-run", FAIL, core, aux)], units={"web": 0.2}).cells]
+        self.assertEqual([round(weight, 6) for weight in weights], [0.4, 0.2])
+
+    def test_a_units_share_is_of_the_projects_product_lines(self) -> None:
+        files = {**TWO_UNITS, "tools/package.json": '{"name": "t"}\n', "tools/index.js": "y = 2;\n" * 50}
+        with temp_project(files) as root:
+            shares = unit_sizes(make_context(root).facts)
+        # The tooling unit's 51 lines are not the product's: it weighs the floor.
+        self.assertEqual(
+            {unit: round(share, 3) for unit, share in shares.items()}, {".": 0.98, "web": 0.02, "tools": 0}
+        )
+
+    def test_a_project_with_no_product_lines_has_no_unit_shares(self) -> None:
+        with temp_project({"src/main.rs": "", "Cargo.toml": ""}) as root:
+            self.assertEqual(unit_sizes(make_context(root).facts), {})
+
+    def test_the_run_weighs_each_units_slots_by_its_size(self) -> None:
+        with temp_project(TWO_UNITS) as root:
+            _, output, _ = run_cli("--offline", "--score", "--format", "json", str(root))
+        cells = [cell for cell in json.loads(output)["score"]["cells"] if cell["tier"] == "core"]
+        weights = {(cell["ecosystem"], cell["unit"]): cell["weight"] / priority_of(cell["check"]) for cell in cells}
+        self.assertAlmostEqual(weights[("JavaScript", "web")], 0.5 * FLOOR)  # half of a unit of 2 of 101 lines
+        self.assertGreater(weights[("Rust", ".")], 0.9)
 
 
 _LINT = """on: [push, pull_request]

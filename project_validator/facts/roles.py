@@ -131,8 +131,14 @@ def _named_role(part: str) -> str | None:
     return first or _WORDS.get(words[-1])
 
 
+# The scripts a build tool's wrapper task writes (Maven's and Gradle's), which run that tool: another project's code,
+# as a minified bundle is (upstream #483).
+_WRAPPERS = frozenset({"mvnw", "mvnw.cmd", "gradlew", "gradlew.bat"})
+
+
 def _vendored(posix: PurePosixPath, parts: list[str], directory: bool) -> bool:
-    return _in_vendor_directory(parts) or (not directory and bool(_MINIFIED.search(posix.name)))
+    name = posix.name
+    return _in_vendor_directory(parts) or (not directory and (name in _WRAPPERS or bool(_MINIFIED.search(name))))
 
 
 def _in_vendor_directory(parts: list[str]) -> bool:

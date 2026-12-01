@@ -39,8 +39,9 @@ auxiliary = 0.5
 project = 1.0
 
 [weights]
-# The least a language's core slots weigh, whatever its share of its unit's product lines: a gap in a small language
-# still costs.
+# The least a language's core slots weigh, whatever its share of its unit's product lines, and the least a unit's
+# slots weigh, whatever its share of the project's product lines (upstream #483): a gap in a small language, or in a
+# small unit (a helper script, a docs site), still costs.
 floor = 0.1
 
 [extra_credit]

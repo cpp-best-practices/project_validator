@@ -14,6 +14,7 @@ from pathlib import PurePosixPath
 
 from project_validator.core import Project
 from project_validator.ecosystems.model import Ecosystem, toolchain_patterns
+from project_validator.facts.roles import role
 from project_validator.tools.shell_scripts import SHELLS, interpreter
 
 SHELL = "Shell"
@@ -25,9 +26,9 @@ SHELL_LANGUAGES = SHELL_ONLY | POWERSHELL_ONLY
 
 def shebang_scripts(project: Project) -> Iterator[tuple[str, str]]:
     """Each of the project's scripts without a suffix (`bin/shop`) with its language, told by its shebang: a shell's
-    (`#!/usr/bin/env bash`) or `pwsh`."""
+    (`#!/usr/bin/env bash`) or `pwsh`; not another project's (a build tool's wrapper, `mvnw`)."""
     for path in project.files():
-        if PurePosixPath(path).suffix:
+        if PurePosixPath(path).suffix or role(path) == "vendored":
             continue
         named = interpreter(project.read_head(path, 160))
         if named in SHELLS:

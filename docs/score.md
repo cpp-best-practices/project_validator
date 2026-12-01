@@ -2,7 +2,7 @@
 
 The console and HTML reports always show the score; `python -m project_validator --score path/to/project` adds it to
 the plain text, markdown and JSON outputs too. The statuses and the exit code do not change. The design is upstream
-issue #295; this is **version 11**.
+issue #295; this is **version 12**.
 
 > **87% · 41 of 47 gates in place**
 
@@ -62,13 +62,18 @@ may hide a run counts for this: a tool's settings that could not be read may tur
   10%: in a Rust crate with a one-line helper script, a Shell gap costs a tenth of a Rust one, and still costs
   something. Test, tooling, example and vendored code count for no language's size, and a format's lines (YAML,
   JSON, TOML) count as a language's do. A language with none of the product's lines (pandas' XML test data) weighs
-  the 10% (score version 9). The whole project's own gates (a licence, CI) weigh one slot each.
+  the 10% (score version 9). A unit's slots also weigh the unit's share of the whole project's product lines, again
+  at least 10% (score version 12, [#483](https://github.com/cpp-best-practices/project_validator/issues/483)): a
+  6-line helper unit beside a 2,000-line product weighs a tenth of it, not as much, and a unit of only docs or
+  examples weighs the 10%. So a slot of a language in a unit weighs `max(10%, language's share of the unit) ×
+  max(10%, unit's share of the project)`, by its priority. The whole project's own gates (a licence, CI) weigh one
+  slot each.
 - **Pooled.** The slots are pooled, so a folder of data files with one gate weighs its slot, not as much as the code
   with twenty.
 - **Auxiliary code** (what `--auxiliary` names: tests, examples, scripts) weighs half, but never more than its
-  language's slots would as the product (score version 9: naming test data auxiliary never makes its gaps cost more),
-  and is not asked for the gates of the product alone: coverage, fuzzing, mutation testing, sanitizers, hardening,
-  dependency audit, the platform matrix, build types and security scanning.
+  language's slots would as the product in its unit (score version 9: naming test data auxiliary never makes its gaps
+  cost more), and is not asked for the gates of the product alone: coverage, fuzzing, mutation testing, sanitizers,
+  hardening, dependency audit, the platform matrix, build types and security scanning.
 - **Not scored:** `status-badges` is reported, but a README badge is not a quality gate.
 - **Defects the validator finds itself only take points away** (score version 3). `data-wellformed`,
   `repository-hygiene`, `committed-artifacts`, `large-files` and `ci-current` pass because no defect was found, not

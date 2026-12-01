@@ -160,28 +160,30 @@ Every source file and unit has a **role** (`project_validator/facts/roles.py`), 
 any source root such as `src` or `lib`, so `com/example/App.java` is product code, but for a test directory below one,
 `src/test/resources`): `product`, `test`, `example`, `docs`, `tooling`, `benchmark`, `template` (below a `templates`
 directory: rendered before it is read, so a data file there is noted, not parsed), or `vendored` (below a vendor
-directory anywhere, or a minified bundle). A unit's build files can say it is a unit of tests (`Ecosystem.test_units`: a
-Racket `-test` package), and so can what CI does with it, once its commands are read (`Ecosystem.ci_test_units`, a stage
-after the CI jobs): a private npm workspace package that no other package depends on and that CI runs only by its test
-scripts (`test`, `test:*`, `test-*`) exists to test the others (zod's `packages/integration`). A `--filter` or
-`--workspace` that names packages exactly runs only their scripts; a pattern runs every package's. A unit's build
-files can also take all its code from elsewhere in the project (`Ecosystem.code_elsewhere`: a Polylith project's
-`pyproject.toml` packages the workspace's bricks, in `components/` and `bases/`); when the unit's own directory holds no
-source of a language, a `CodeElsewhere` fact says so, and `tests-run` skips it: it holds no code to test, and its code's
-tests are where that code is. The tests question (`project_validator/questions/testing.py`) keeps fixtures out of the
-files that define tests, and out of what a unit of tests lends: a test file below a directory of examples or test data
-(`examples/`, `tests/fixtures/`: `fixture_directory`) counts for no unit unless a CI test run is in that directory and
-reaches the file (`cd examples/app && cabal test`). The policy names the fixtures, and skips an example unit whose
-only tests are fixtures. A role names code; it
-judges none: every source outside vendored directories is the product's, whatever its role, and adds its language to its
-unit. `--auxiliary` dials that back (`project_validator/facts/auxiliary.py`): what it names, by role (`tooling`), by
-language or ecosystem (`python`, `c++`) or by directory (`scripts/`), is recorded as a fact (`AuxiliaryCode`) and
-resolved once per project (`selectors`). Code it names adds no language to its unit; a language only such code is
-written in is still judged by every practice, in the units that code is in, but the judging layer makes its failures
-warnings that say so and name the dial, and labels them `(auxiliary: tooling)`. The policies know nothing of it.
-Vendored code is never judged, named or not. `--primary` names the product's code instead (its languages, or its
-directories): every other language's code is auxiliary, named `outside --primary ...`, and formats are judged as they
-are.
+directory anywhere, a minified bundle, or a build tool's generated wrapper: `mvnw`, `gradlew`). A file that holds bytes
+no text does (a NUL in its first kilobyte: exiftool's `MPEG.mts` video) is no source, whatever its suffix; a
+package.json whose entry points are all a native addon (`*.node`) declares no JavaScript. A unit's build files can say
+it is a unit of tests (`Ecosystem.test_units`: a Racket `-test` package), and so can what CI does with it, once its
+commands are read (`Ecosystem.ci_test_units`, a stage after the CI jobs): a private npm workspace package that no other
+package depends on and that CI runs only by its test scripts (`test`, `test:*`, `test-*`) exists to test the others
+(zod's `packages/integration`). A `--filter` or `--workspace` that names packages exactly runs only their scripts; a
+pattern runs every package's. A unit's build files can also take all its code from elsewhere in the project
+(`Ecosystem.code_elsewhere`: a Polylith project's `pyproject.toml` packages the workspace's bricks, in `components/` and
+`bases/`); when the unit's own directory holds no source of a language, a `CodeElsewhere` fact says so, and `tests-run`
+skips it: it holds no code to test, and its code's tests are where that code is. The tests question
+(`project_validator/questions/testing.py`) keeps fixtures out of the files that define tests, and out of what a unit of
+tests lends: a test file below a directory of examples or test data (`examples/`, `tests/fixtures/`:
+`fixture_directory`) counts for no unit unless a CI test run is in that directory and reaches the file (`cd examples/app
+&& cabal test`). The policy names the fixtures, and skips an example unit whose only tests are fixtures. A role names
+code; it judges none: every source outside vendored directories is the product's, whatever its role, and adds its
+language to its unit. `--auxiliary` dials that back (`project_validator/facts/auxiliary.py`): what it names, by role
+(`tooling`), by language or ecosystem (`python`, `c++`) or by directory (`scripts/`), is recorded as a fact
+(`AuxiliaryCode`) and resolved once per project (`selectors`). Code it names adds no language to its unit; a language
+only such code is written in is still judged by every practice, in the units that code is in, but the judging layer
+makes its failures warnings that say so and name the dial, and labels them `(auxiliary: tooling)`. The policies know
+nothing of it. Vendored code is never judged, named or not. `--primary` names the product's code instead (its languages,
+or its directories): every other language's code is auxiliary, named `outside --primary ...`, and formats are judged as
+they are.
 
 ### CI: jobs, and what each one runs
 
@@ -283,7 +285,9 @@ written in the language (`Package.swift`) and tools' configuration (`vitest.conf
 passes on part of the code is filled by that share in the score, and names the folders no run reaches. Code that only
 runs of unknown reach could reach is neither reached nor missed: the result is an error unless `--allow-unknown`, which
 takes it as reached and names the folders whose reach is not known. Source files record their lines for this
-(`SourceFile.lines`).
+(`SourceFile.lines`). The score weighs by the same product lines: each language's slots by its share of its unit's
+(`score.sizes`), and each unit's slots by its share of the whole project's (`score.unit_sizes`), each share at least
+the floor in `score.toml`.
 
 A tool's own settings scope its runs too (`Scoping`, beside each settings reader): the keys that exclude paths (ruff's
 `exclude` and `extend-exclude`, mypy's `exclude` regular expressions, tsconfig's `exclude`, golangci-lint's path and

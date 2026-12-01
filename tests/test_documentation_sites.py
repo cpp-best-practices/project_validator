@@ -51,7 +51,7 @@ class RecognitionTests(unittest.TestCase):
             ({"book.toml": BOOK}, "mdBook"),
             (HUGO, "Hugo"),
             (JEKYLL, "Jekyll"),
-            ({"_config.yml": "remote_theme: just-the-docs/just-the-docs\n"}, "Jekyll"),
+            ({"_config.yml": "remote_theme: just-the-docs/just-the-docs\n", "index.md": "# Shop\n"}, "Jekyll"),
             (VITEPRESS, "VitePress"),
         )
         for files, generator in cases:
@@ -69,6 +69,29 @@ class RecognitionTests(unittest.TestCase):
             with self.subTest(files=files), temp_project(files) as root:
                 self.assertFalse(make_context(root).structure.formats & GENERATORS)
         self.assertEqual((DOCUMENTATION.kind, DOCUMENTATION.toolchain), ("format", None))
+
+    def test_a_jekyll_site_needs_a_page_besides_its_configuration(self) -> None:
+        """flutter_expandable_table: a theme-only _config.yml (for GitHub's rendering of the README) with no page is no
+        site, though issue templates have front matter, a layout is there and its example app has a web/index.html. A
+        page is the site's index file, or a Markdown or HTML file with front matter in the site."""
+        theme = {"_config.yml": "theme: jekyll-theme-hacker\n", "README.md": "# Table\n", "docs/notes.md": "# Notes\n"}
+        not_sites = (
+            theme,
+            {**theme, ".github/ISSUE_TEMPLATE/bug.md": "---\nname: Bug\n---\n", "_layouts/a.html": "---\n---\n"},
+            {"docs/_config.yml": "theme: minima\n", "about.md": "---\ntitle: About\n---\n"},  # a page outside it
+            {**theme, "example/web/index.html": "<html></html>\n"},  # Flutter's web runner: no index of the site's
+        )
+        for files in not_sites:
+            with self.subTest(files=files), temp_project(files) as root:
+                self.assertFalse(make_context(root).structure.formats & GENERATORS)
+        sites = (
+            {**theme, "index.md": "# Table\n"},
+            {**theme, "docs/about.md": "---\ntitle: About\n---\n# About\n"},
+            {"docs/_config.yml": "theme: minima\n", "docs/index.html": "<h1>Table</h1>\n"},
+        )
+        for files in sites:
+            with self.subTest(files=files), temp_project(files) as root:
+                self.assertIn("Jekyll", make_context(root).structure.formats)
 
     def test_ci_usage(self) -> None:
         for text in (

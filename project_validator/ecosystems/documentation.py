@@ -56,10 +56,16 @@ _CONFIGURATION = {
     JEKYLL: re.compile(r"(?:^|/)_config\.ya?ml$"),
     VITEPRESS: re.compile(r"(?:^|/)\.vitepress/config\.[cm]?[jt]s$"),
 }
-# A conf.py is Sphinx's when it sets up Sphinx; a _config.yml is Jekyll's when it says so, or the site has its layouts.
+# A conf.py is Sphinx's when it sets up Sphinx; a _config.yml is Jekyll's when it says so, or the site has its layouts,
+# and the site has a page to render (#483: a theme alone, for GitHub's rendering of a README, is no site).
 _SPHINX_SETTINGS = re.compile(r"^\s*(?:extensions|html_theme|master_doc|root_doc|project)\s*=", re.MULTILINE)
 _JEKYLL_SETTINGS = re.compile(r"jekyll|^\s*(?:theme|remote_theme|markdown|permalink|baseurl):", re.MULTILINE | re.I)
 _JEKYLL_DIRECTORIES = ("_posts/", "_layouts/", "_includes/")
+# A Jekyll page: the site's index file, or a Markdown or HTML file that starts with front matter, outside the
+# directories of what pages are made with (layouts, includes, data) and of the built site. An index.html deeper down
+# without front matter is a static file, copied as it is (a Flutter example's web/index.html).
+_JEKYLL_PAGES = (".md", ".markdown", ".html")
+_JEKYLL_NOT_PAGES = frozenset({"_layouts", "_includes", "_sass", "_data", "_site"})
 # What each generator's configuration is written in: the format or language its file is a source of.
 _WRITTEN_IN = {
     MKDOCS: frozenset({"YAML"}),
@@ -76,11 +82,30 @@ def _configures(project: Project, generator: str, path: str, files: list[str]) -
     if generator == SPHINX:
         return _SPHINX_SETTINGS.search(project.read_head(path)) is not None
     if generator == JEKYLL:
-        base = str(PurePosixPath(path).parent)
-        prefix = "" if base == "." else f"{base}/"
-        in_site = any(other.startswith(f"{prefix}{name}") for other in files for name in _JEKYLL_DIRECTORIES)
-        return in_site or _JEKYLL_SETTINGS.search(project.read_head(path)) is not None
+        return _jekyll_site(project, path, files)
     return True
+
+
+def _jekyll_site(project: Project, path: str, files: list[str]) -> bool:
+    """Whether the _config.yml at `path` configures a Jekyll site: it says so, or the site has its layouts, and the
+    site has a page."""
+    base = str(PurePosixPath(path).parent)
+    prefix = "" if base == "." else f"{base}/"
+    site = [other[len(prefix) :] for other in files if other.startswith(prefix)]
+    in_site = any(other.startswith(name) for other in site for name in _JEKYLL_DIRECTORIES)
+    if not in_site and _JEKYLL_SETTINGS.search(project.read_head(path)) is None:
+        return False
+    return any(_jekyll_page(project, prefix, other) for other in site)
+
+
+def _jekyll_page(project: Project, prefix: str, path: str) -> bool:
+    """Whether `path`, in the site at `prefix`, is a page Jekyll renders (see `_JEKYLL_PAGES`)."""
+    relative = PurePosixPath(path)
+    if not relative.name.endswith(_JEKYLL_PAGES) or _JEKYLL_NOT_PAGES.intersection(relative.parts):
+        return False
+    if len(relative.parts) == 1 and relative.name.startswith("index."):
+        return True
+    return project.read_head(f"{prefix}{path}", 64).partition("\n")[0].rstrip() == "---"
 
 
 # VitePress keeps its configuration in a hidden directory of the site (`docs/.vitepress/config.ts`).

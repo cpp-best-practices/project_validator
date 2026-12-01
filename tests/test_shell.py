@@ -58,12 +58,12 @@ class RecognitionTests(unittest.TestCase):
                 self.assertEqual(structure.unrecognised_suffixes, ())
 
     def test_a_script_without_a_suffix_is_its_directorys_unit(self) -> None:
-        """docbook moved its Gradle build under `MovedToCodeberg/`; its `gradlew` is that unit's Shell, and the root
-        (only README.md) has no language (#283)."""
+        """docbook moved its Gradle build under `MovedToCodeberg/`; a script of its there is that unit's Shell, and the
+        root (only README.md) has no language (#283). Not its `gradlew`: a generated wrapper is vendored (#483)."""
         files = {
             "README.md": "# Moved\n",
             "MovedToCodeberg/build.gradle": "plugins { id 'java' }\n",
-            "MovedToCodeberg/gradlew": "#!/bin/sh\nexec java -jar gradle/wrapper/gradle-wrapper.jar\n",
+            "MovedToCodeberg/release": "#!/bin/sh\nexec java -jar build/libs/docbook.jar\n",
             "MovedToCodeberg/src/main/java/A.java": "class A {}\n",
         }
         with temp_project(files) as root:

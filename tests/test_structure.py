@@ -94,6 +94,36 @@ class ProjectStructureTests(unittest.TestCase):
         with temp_project(files) as root:
             self.assertEqual(make_context(root).structure.languages, {"Rust", "Python", "C", "C++"})
 
+    def test_a_binary_file_is_no_source_whatever_its_suffix(self) -> None:
+        """exiftool's `t/images/MPEG.mts` is an MPEG transport stream, not a TypeScript module (upstream #483)."""
+        files: dict[str, str | bytes] = {"src/main.rs": "", "t/images/MPEG.mts": b"G@\x00\x10\x00\x00\xb0\r\x00"}
+        with temp_project(files) as root:
+            self.assertEqual(make_context(root).structure.languages, {"Rust"})
+        # A UTF-16 source (Windows tools write PowerShell so) holds NULs too, after its byte order mark.
+        utf16: dict[str, str | bytes] = {"src/main.rs": "", "build.ps1": "Write-Host 'hi'\n".encode("utf-16")}
+        with temp_project(utf16) as root:
+            self.assertEqual(make_context(root).structure.languages, {"Rust", "PowerShell"})
+
+    def test_a_build_tool_s_generated_wrapper_is_not_the_project_s_shell(self) -> None:
+        """`mvnw` and `gradlew` are what Maven's and Gradle's wrapper tasks write (upstream #483)."""
+        files = {"pom.xml": "<project/>", "src/main/java/A.java": "class A {}\n", "mvnw": "#!/bin/sh\necho x\n"}
+        files |= {"gradlew": "#!/usr/bin/env sh\nx\n", "gradlew.bat": "@echo off\n", "mvnw.cmd": "@echo off\n"}
+        with temp_project(files) as root:
+            self.assertEqual(make_context(root).structure.languages, {"Java"})
+        with temp_project({**files, "bin/shop": "#!/bin/sh\necho shop\n"}) as root:
+            self.assertEqual(make_context(root).structure.languages, {"Java", "Shell"})
+
+    def test_a_package_of_a_native_binary_alone_is_no_javascript(self) -> None:
+        """ast-grep's per-platform packages hold a prebuilt `.node` addon and its package.json (upstream #483)."""
+        stub = '{"name": "@shop/napi-darwin-arm64", "os": ["darwin"], "cpu": ["arm64"], '
+        stub += '"main": "shop.darwin-arm64.node"}'
+        files = {"Cargo.toml": "[package]\nname = 'shop'\n", "src/lib.rs": "", "npm/darwin-arm64/package.json": stub}
+        with temp_project(files) as root:
+            self.assertNotIn("JavaScript", make_context(root).structure.languages)
+        javascript = '{"name": "@shop/js", "main": "index.js"}'
+        with temp_project({**files, "npm/darwin-arm64/package.json": javascript}) as root:
+            self.assertIn("JavaScript", make_context(root).structure.languages)
+
     def test_hidden_and_vendored_directories_are_not_mapped(self) -> None:
         files = {"Cargo.toml": "", ".venv/x.py": "", "node_modules/y.cpp": "", "target/CMakeCache.txt": ""}
         with temp_project(files) as root:
