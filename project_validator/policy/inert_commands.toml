@@ -29,3 +29,51 @@ options = { "--list" = "it only lists the mutants", "--list-files" = "it only li
 [[programs]]
 program = ["pytest"]
 options = { "--collect-only" = "it only lists the tests", "--co" = "it only lists the tests" }
+
+# A baseline accepts every finding it records: writing one is not running the gate (upstream #477).
+[[programs]]
+program = ["phpstan"]
+options = { "--generate-baseline" = "it only writes a baseline of what it finds" }
+
+[[programs]]
+program = ["psalm"]
+options = { "--set-baseline" = "it only writes a baseline of what it finds" }
+
+[[programs]]
+program = ["detekt"]
+options = { "--create-baseline" = "it only writes a baseline of what it finds" }
+
+# Flags that make one program never fail, whatever it finds (upstream #477): it runs, but enforces nothing, as a step
+# whose exit status is thrown away (`|| true`) does; the check says so. A flag with a value is written `--flag=value`,
+# and matches `--flag value` too.
+[[never_fails]]
+program = ["pylint"]
+options = ["--exit-zero"]
+
+[[never_fails]]
+program = ["flake8"]
+options = ["--exit-zero"]
+
+[[never_fails]]
+program = ["ruff"]
+options = ["--exit-zero"]
+
+[[never_fails]]
+program = ["tfsec"]
+options = ["--soft-fail"]
+
+[[never_fails]]
+program = ["checkov"]
+options = ["--soft-fail"]
+
+[[never_fails]]
+program = ["hadolint"]
+options = ["--no-fail"]
+
+[[never_fails]]
+program = ["trivy"]
+options = ["--exit-code=0"]
+
+[[never_fails]]
+program = ["golangci-lint"]
+options = ["--issues-exit-code=0"]

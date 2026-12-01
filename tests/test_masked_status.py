@@ -37,6 +37,11 @@ class FallbackTests(unittest.TestCase):
         self.assertEqual(_reason("pytest || exit 0", STRICT), "|| exit 0")
         self.assertEqual(_reason('pytest || echo "tests failed"', STRICT), "|| echo tests failed")
 
+    def test_a_substitution_s_command_shares_the_reason_of_the_command_it_is_part_of(self) -> None:
+        """`test -z "$(gofmt -l .)" || true`: gofmt's listing fails the step only through `test`, which can't (#479)."""
+        self.assertEqual(_reason('test -z "$(gofmt -l .)" || true', STRICT, "gofmt"), "|| true")
+        self.assertEqual(_reason('test -z "$(gofmt -l .)"', STRICT, "gofmt"), "")
+
     def test_a_long_fallback_is_named_by_its_program(self) -> None:
         self.assertEqual(_reason('pytest || echo "::warning::the tests failed, see the report"', STRICT), "|| echo …")
 

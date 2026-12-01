@@ -261,7 +261,13 @@ and checks nothing, and why. That is a command with an option that only prints a
 all hold none of its languages' files (`Listed.missed`); and a run its claim says can't happen (`Run.inert`: a Maven
 goal of a plugin no POM declares, `jvm.undeclared`; a Mix task of a package mix.exs doesn't list,
 `beam.needs_package`). A command that only prints its words (`echo`, `printf`: `runs_nothing`) is claimed by no tool,
-and is left out of the texts practices match (`ci_texts`).
+and is left out of the texts practices match (`ci_texts`). Whether a command can fail CI is one fact read the same way by
+every check that credits it (`advisory_of`, upstream #479): its exit status thrown away (`Command.advisory`: `|| true`,
+a pipe without pipefail; a substitution's commands share the reason of the command they are part of), or a flag of its
+program's that never fails (`--exit-zero`, `--soft-fail`: `policy/inert_commands.toml`'s `never_fails`). Tool runs keep
+it as `ToolRun.advisory`; practices match the commands that can fail (`ci_texts`) and say what only the others meet
+(`advisory_texts`, `advised`), as the name-based checks do (`advised_names`); each is "in place but not enforced"
+through `judging.not_enforced`.
 
 A placeholder earns nothing either (upstream #480): a file that is there but does nothing is told from one that works,
 and the finding says why it does not count. A Dependabot file with no `updates` entries, an ignore file of only

@@ -202,6 +202,32 @@ def _inert_options() -> tuple[Mapping[str, str], tuple[tuple[tuple[str, ...], Ma
     return table["options"], tuple((tuple(found["program"]), found["options"]) for found in table["programs"])
 
 
+def _flags(argv: tuple[str, ...]) -> Iterator[str]:
+    """A command's options, a value given apart joined to its option (`--exit-code 0` as `--exit-code=0`) as well as
+    alone, up to `--`."""
+    words = argv[: argv.index("--")] if "--" in argv else argv
+    for word, after in zip(words, (*words[1:], ""), strict=True):
+        if word.startswith("-"):
+            yield word
+            if "=" not in word and after and not after.startswith("-"):
+                yield f"{word}={after}"
+
+
+def advisory_of(command: Command) -> str:
+    """Why `command` can't fail CI, whatever it finds (its exit status thrown away: `Command.advisory`; or a flag of its
+    program's that never fails, `--exit-zero`: policy/inert_commands.toml), else "": it runs, but enforces nothing
+    (upstream #477, #479). Every check that credits a command reads it so."""
+    if command.advisory:
+        return command.advisory
+    argv = resolved(command)
+    for found in policy_tables.load("inert_commands")["never_fails"]:
+        if starts_with(argv, tuple(found["program"])) is not None:
+            flags = set(_flags(argv))
+            if never := next((str(option) for option in found["options"] if option in flags), None):
+                return never
+    return ""
+
+
 def runs_nothing(command: Command) -> bool:
     """Whether `command` only prints its words, or does nothing with them (`echo jscpd`: see
     policy/inert_commands.toml), so that a tool it names is not run."""
@@ -623,7 +649,7 @@ def _tool_run(
         read=run.read,
         via=command.via,
         heuristic=run.heuristic or (command.directory or "").startswith("$"),
-        advisory=command.advisory or run.advisory,
+        advisory=advisory_of(command) or run.advisory,
         paths=named.paths,
         unread=named.unread,
         excluded=(*excluded, *command.excluded, *((".", pattern, ANCHORED) for pattern in named.excluded)),
@@ -659,6 +685,7 @@ __all__ = [
     "Scoping",
     "Tool",
     "ToolRun",
+    "advisory_of",
     "all_of",
     "any_of",
     "combined",

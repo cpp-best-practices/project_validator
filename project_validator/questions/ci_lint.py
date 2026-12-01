@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from project_validator.ci import CiProvider
 from project_validator.components import known
 from project_validator.facts import CiConfiguration, Facts
-from project_validator.facts.practices import named
+from project_validator.facts.practices import advised_names, named
 from project_validator.questions import Answer, LanguageAnswers, Question, answer_dict, unknowns_for
 
 
@@ -35,6 +35,11 @@ class CiLintAnswer:
     answer: Answer
     providers: tuple[ProviderLinting, ...] = ()
     unknowns: tuple[str, ...] = ()
+    # The linters CI runs only where they can't fail it, each with why (upstream #479).
+    advisory: tuple[tuple[str, str], ...] = ()
+
+    def advised(self) -> tuple[tuple[str, str], ...]:
+        return self.advisory
 
     def lintable(self) -> tuple[ProviderLinting, ...]:
         return tuple(found for found in self.providers if found.lintable)
@@ -73,7 +78,20 @@ def ci_lint_answer(facts: Facts, language: str = "") -> CiLintAnswer:
         return CiLintAnswer(language=language, answer=Answer.YES, providers=found)
     unknowns = _hidden(facts)
     answer = Answer.UNKNOWN if unknowns else Answer.NO
-    return CiLintAnswer(language=language, answer=answer, providers=found, unknowns=unknowns)
+    advisory = _advised(lintable, providers, facts)
+    return CiLintAnswer(language=language, answer=answer, providers=found, unknowns=unknowns, advisory=advisory)
+
+
+def _advised(
+    lintable: list[ProviderLinting], providers: dict[str, CiProvider], facts: Facts
+) -> tuple[tuple[str, str], ...]:
+    """The linters of the providers not linted that CI runs only where they can't fail it, each with why (#479)."""
+    return tuple(
+        linter
+        for provider in lintable
+        if not provider.linters and (known_ := providers.get(provider.provider)) is not None
+        for linter in advised_names(facts, known_.linters)
+    )
 
 
 def _hidden(facts: Facts) -> tuple[str, ...]:

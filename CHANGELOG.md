@@ -26,7 +26,12 @@ The first release.
   ([#480](https://github.com/cpp-best-practices/project_validator/issues/480)): a Dependabot file with no `updates`, a
   license file that only names its license, a pin to a made-up SHA (`0000…`), a `.gitignore` of only comments, CI that
   only echoes and checks out, a CTest test that runs `true`, and GitHub's SECURITY.md template (its instructions on
-  reporting, or its sample versions, left in) count as none, and say why.
+  reporting, or its sample versions, left in) count as none, and say why. A step that can't fail CI is read the same way
+  by every check that credits it: in place but not enforced, half the gate, naming why. That is a step whose exit status
+  is thrown away (`|| true`, `|| echo ok`) or a tool's flag that never fails (`pylint --exit-zero`, `tfsec --soft-fail`,
+  `hadolint --no-fail`, `trivy --exit-code 0`); compiler warnings, warnings as errors, secret scanning, copy-paste
+  detection and CI linting gave such a step full credit before. Writing a baseline (`phpstan --generate-baseline`)
+  checks nothing.
 - **What it prints:** a console report, plain text, Markdown, HTML and JSON, a terminal UI (`--tui`), and the tooling
   score (`--score`, score version 12). "About the project" shows what is learned without being judged: the versions
   each language declares (`requires-python`, `rust-version`, the `go` directive, `engines`, the C and C++ standard,

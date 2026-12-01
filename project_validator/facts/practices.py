@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 from project_validator.components import known
 from project_validator.facts import ActionStep, Command, Fact, Facts, Origin, Setting, resolved
 from project_validator.facts.settings import SettingsReader
-from project_validator.facts.tools import ToolRun, runs_nothing
+from project_validator.facts.tools import ToolRun, advisory_of, runs_nothing
 from project_validator.text import Pattern
 
 
@@ -206,11 +206,20 @@ class Texts:
 
 
 def ci_texts(facts: Facts) -> Texts:
-    """The texts requirements are matched in: every command (see `command_text`) but those that run nothing with
-    their words (`echo jscpd`: see `runs_nothing`), and every reusable step; made once for the facts."""
-    commands = (command for command in facts.of(Command) if not runs_nothing(command))
+    """The texts requirements are matched in: every command (see `command_text`) that can fail CI, but those that run
+    nothing with their words (`echo jscpd`: see `runs_nothing`), and every reusable step; made once for the facts."""
+    commands = (found for found in facts.of(Command) if not runs_nothing(found) and not advisory_of(found))
     return facts.shared(
         "ci texts", lambda: Texts((*((command, command_text(command)) for command in commands), *_steps(facts)))
+    )
+
+
+def advisory_texts(facts: Facts) -> Texts:
+    """The commands that can't fail CI whatever they find (see `advisory_of`), as `ci_texts` holds the others: what
+    they meet is in place but not enforced (upstream #479)."""
+    commands = (found for found in facts.of(Command) if not runs_nothing(found) and advisory_of(found))
+    return facts.shared(
+        "advisory ci texts", lambda: Texts(tuple((command, command_text(command)) for command in commands))
     )
 
 
@@ -222,13 +231,40 @@ def met(
     searched = ci_texts(facts) if texts is None else texts
     matched = searched.matching(requirement.runs, requirement.hints) if requirement.runs is not None else ()
     commands = (Evidence(f"CI ({fact.origin.path})") for fact in matched)
-    runs = (Evidence(f"CI ({run.origin.path})") for run in facts.of(ToolRun) if run.tool in requirement.tools)
+    runs = (
+        Evidence(f"CI ({run.origin.path})")
+        for run in facts.of(ToolRun)
+        if run.tool in requirement.tools and not run.advisory
+    )
     settings = (
         Evidence(setting.path)
         for setting in facts.of(Setting)
         if setting.tool in practice.reads and setting.key == requirement.name
     )
     return tuple(dict.fromkeys((*commands, *runs, *settings, *requirement.found(facts, compiler))))
+
+
+def advised(requirement: Requirement, facts: Facts) -> str:
+    """Why a requirement is met only where CI can't fail (`|| true`, `--exit-zero`: see `advisory_of`), else ""."""
+    if requirement.runs is not None:
+        matched = advisory_texts(facts).matching(requirement.runs, requirement.hints)
+        if found := next((fact for fact in matched if isinstance(fact, Command)), None):
+            return advisory_of(found)
+    return next((run.advisory for run in facts.of(ToolRun) if run.tool in requirement.tools and run.advisory), "")
+
+
+def advised_names(facts: Facts, patterns: Iterable[Pattern]) -> tuple[tuple[str, str], ...]:
+    """The names of the `patterns` a CI command matches only where it can't fail CI (see `advisory_of`), each with why,
+    as `named` gives those that can (upstream #479)."""
+    found = advisory_texts(facts).found
+    return tuple(
+        dict.fromkeys(
+            (pattern.name, advisory_of(fact))
+            for pattern in patterns
+            for fact, text in found
+            if isinstance(fact, Command) and pattern.regex.search(text)
+        )
+    )
 
 
 def named(facts: Facts, patterns: Iterable[Pattern]) -> list[str]:
@@ -256,6 +292,8 @@ __all__ = [
     "PracticeName",
     "Requirement",
     "Wording",
+    "advised_names",
+    "advisory_texts",
     "always",
     "ci_texts",
     "command_text",
