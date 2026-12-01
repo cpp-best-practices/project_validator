@@ -88,3 +88,8 @@ most_defined_calls = 8
 # How deep a Makefile.am's reference to a variable (`$(WARN_CFLAGS)`) is followed through the references in its value.
 [automake]
 most_references = 8
+# A shell script's variable may hold several values at a command, one for each assignment that reaches it (pi-hole's
+# container runtime, docker or podman: upstream #482); each is followed as a command of its own. Past this many values
+# of a variable, or combinations of them in one command, what it holds is not known.
+[shell]
+most_values = 8

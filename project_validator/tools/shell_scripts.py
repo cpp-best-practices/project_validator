@@ -107,8 +107,19 @@ def _shell_script(command: Command, context: Context) -> list[Expansion] | None:
     if not _is_shell_script(text := context.project.read_text(found), found, dialect):
         return None
     origin = Origin(path=str(PurePosixPath(found)))
-    shell = _shell(resolved(command), text) if dialect is POSIX else None
-    return [Script(text=text, origin=origin, whole=True, shell=shell, dialect=dialect)]
+    argv = resolved(command)
+    shell = _shell(argv, text) if dialect is POSIX else None
+    arguments = _arguments(argv, path) if dialect is POSIX else None
+    return [Script(text=text, origin=origin, whole=True, shell=shell, dialect=dialect, arguments=arguments)]
+
+
+def _arguments(argv: tuple[str, ...], path: str) -> tuple[str, ...] | None:
+    """The arguments a script is run with (`./format.sh --lint`, `bash ci/test.sh unit`); None for one sourced into
+    a shell (`. ci/env.sh`), which sees the shell's own."""
+    if argv[:1] in ((".",), ("source",)):
+        return None
+    at = next((index for index, word in enumerate(argv) if word == path or word.replace("\\", "/") == path), None)
+    return None if at is None else argv[at + 1 :]
 
 
 def _shell(argv: tuple[str, ...], text: str) -> Shell | None:
@@ -140,8 +151,8 @@ def _command_string(command: Command, _context: Context) -> list[Expansion] | No
         return None
     words = iter(enumerate(argv[1:], start=1))
     for index, word in words:
-        if word in _SHELL_VALUES:
-            next(words, None)
+        if word in _SHELL_VALUES or (word[:1] in "-+" and word[1:2] != "-" and word[-1:] in "oO" and "c" not in word):
+            next(words, None)  # `-o pipefail`, and a cluster that ends with it (`-euo pipefail`)
         elif word.startswith("-") and not word.startswith("--") and "c" in word[1:]:
             if index + 1 >= len(argv):
                 return None
@@ -152,4 +163,4 @@ def _command_string(command: Command, _context: Context) -> list[Expansion] | No
     return None
 
 
-SHELL_COMMAND_STRINGS = CommandExpander(name="shell command strings", expand=_command_string)
+SHELL_COMMAND_STRINGS = CommandExpander(name="shell command strings", expand=_command_string, anywhere=True)

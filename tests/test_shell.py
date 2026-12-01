@@ -13,8 +13,9 @@ from project_validator.checks.warnings_as_errors import warnings_as_errors
 from project_validator.core import Check, Result, Status
 from project_validator.ecosystems.shell import SHELL_ECOSYSTEM
 from project_validator.ecosystems.shell.tools import PESTER_SETTINGS
-from project_validator.facts import Setting
+from project_validator.facts import Command, Facts, Setting, resolved
 from project_validator.facts.structure import Unit
+from project_validator.runner import run_check
 from tests.support import github_job, github_steps, make_context, run_in_layout, temp_project, uses
 
 SCRIPTS, MODULE = "Shell scripts", "PowerShell module"
@@ -208,3 +209,83 @@ class PowerShellTests(unittest.TestCase):
         for selected in (compiler_warnings, static_analysis):
             with self.subTest(check=selected.name):
                 self.assertEqual(self._run(selected, _windows("Invoke-Pester")).status, Status.FAIL)
+
+
+# pi-hole's test/run.sh (upstream #482), cut down: CI runs `DISTRO=debian_12 bash test/run.sh`, which picks docker or
+# podman, builds the test image from the checkout, and runs bats in a container of it.
+PI_HOLE = {
+    "test/run.sh": """#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "${SCRIPT_DIR}"
+
+if command -v docker &>/dev/null && docker info &>/dev/null; then
+    RUNTIME="docker"
+elif command -v podman &>/dev/null && podman info &>/dev/null; then
+    RUNTIME="podman"
+else
+    echo "Error: Neither Docker nor Podman is installed and functional."
+    exit 1
+fi
+
+SUITE_1=(
+    test_utils.bats
+)
+IMAGE_TAG="pihole_test:${DISTRO}"
+
+"${RUNTIME}" buildx build --load -f "_${DISTRO}.Dockerfile" -t "${IMAGE_TAG}" ../
+
+BATS_FLAGS=("--formatter" "tap")
+
+run_suite() {
+    local label="$1"; shift
+    local files=("$@")
+
+    printf '\\n=== Suite: %s ===\\n' "${label}"
+
+    "${RUNTIME}" run --rm -t "${IMAGE_TAG}" \\
+        bash -euo pipefail -c '
+            cd /etc/.pihole/test
+            exec libs/bats/bin/bats "$@"
+        ' bash "${BATS_FLAGS[@]}" "${files[@]}"
+}
+
+rc=0
+run_suite "mock and function tests" "${SUITE_1[@]}" || rc=$?
+exit ${rc}
+""",
+    "test/_debian_12.Dockerfile": "FROM buildpack-deps:bookworm-scm\nADD . /etc/.pihole\n",
+    "test/test_utils.bats": '@test "x" {\n  true\n}\n',
+    "gravity.sh": "#!/usr/bin/env bash\necho gravity\n",
+}
+
+
+class PiHoleTests(unittest.TestCase):
+    def _facts(self, *lines: str) -> Facts:
+        with temp_project({**PI_HOLE, **github_job("ubuntu-latest", *lines)}) as root:
+            return make_context(root).facts
+
+    def test_a_variable_set_on_every_path_takes_each_value(self) -> None:
+        """`RUNTIME` is docker or podman wherever it is used, inside the function too; the `else` exits."""
+        programs = {resolved(command)[:2] for command in self._facts("DISTRO=debian_12 bash test/run.sh").of(Command)}
+        for runtime in ("docker", "podman"):
+            with self.subTest(runtime=runtime):
+                self.assertIn((runtime, "buildx"), programs)
+                self.assertIn((runtime, "run"), programs)
+
+    def test_a_variable_one_path_does_not_set_is_not_known(self) -> None:
+        for script in (
+            "if true; then T=ruff; fi; $T check .",
+            "T=ruff; read -r T; $T check .",
+            "T=$(which ruff); $T x",
+        ):
+            with self.subTest(script=script):
+                found = [resolved(command) for command in self._facts(script).of(Command)]
+                self.assertFalse([argv for argv in found if argv[:1] == ("ruff",)], found)
+
+    def test_bats_runs_in_the_container_the_script_starts(self) -> None:
+        with temp_project({**PI_HOLE, **github_job("ubuntu-latest", "DISTRO=debian_12 bash test/run.sh")}) as root:
+            result = run_check(tests_run, make_context(root))
+        self.assertEqual(result.status, Status.PASS, result.message)
+        self.assertIn("run by bats", result.message)

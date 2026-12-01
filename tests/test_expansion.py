@@ -830,6 +830,18 @@ class ShellScriptTests(unittest.TestCase):
         self.assertIn(("cmake", "--build", "build"), _expanded(facts))
         self.assertEqual([fact.subject for fact in facts.of(Unknown) if fact.subject.startswith("the script")], [])
 
+    def test_a_scripts_arguments_are_its_commands_arguments(self) -> None:
+        """SwiftFormat's `./format.sh --lint` runs `"$FORMAT_DIR/$ASSET" . --cache ignore "$@"` with `--lint` (#482)."""
+        script = {
+            "format.sh": '#!/bin/bash\nASSET=swiftformat\n"$ASSET" . --cache ignore "$@"\nf() {\n  echo "$@"\n}\nf\n'
+        }
+        facts = _facts({**script, **github_job("ubuntu-latest", "./format.sh --lint")})
+        found = [resolved(command) for command in facts.of(Command) if command.via]
+        self.assertIn(("swiftformat", ".", "--cache", "ignore", "--lint"), found)
+        self.assertIn(("echo", "$@"), found)
+        sourced = _expanded(_facts({**script, **github_job("ubuntu-latest", ". ./format.sh --lint")}))
+        self.assertIn(("$ASSET", ".", "--cache", "ignore", "$@"), sourced)
+
     def test_other_files_and_inline_scripts_are_not_followed(self) -> None:
         files = {**self.SCRIPT, "tools/run.py": "print('x')\n", "ci/notes": "ruff check .\n"}
         for line in (
@@ -842,6 +854,16 @@ class ShellScriptTests(unittest.TestCase):
         ):
             with self.subTest(line=line):
                 self.assertNotIn(("ruff", "check", "."), _tox(files, line))
+
+
+class AnywhereTests(unittest.TestCase):
+    def test_launchers_run_outside_the_project_but_definitions_are_not_read_there(self) -> None:
+        """pi-hole's script runs in `cd "${SCRIPT_DIR}"`, a directory a variable names: its launchers still run their
+        commands (#482), but a makefile there is not the project's."""
+        files = {"Makefile": "test:\n\tpytest\n", **github_job("ubuntu-latest", "cd $BUILD && sudo make test")}
+        argvs = [command.argv for command in _facts(files).of(Command)]
+        self.assertIn(("make", "test"), argvs)
+        self.assertNotIn(("pytest",), argvs)
 
 
 class CiEnvironmentTests(unittest.TestCase):

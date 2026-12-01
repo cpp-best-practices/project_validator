@@ -253,12 +253,25 @@ file, not a script (upstream #486). A recipe whose program is named in a directo
 (`$(HOME)/go/bin/stuffbin`) still names its program, as in a shell script. Where no makefile is in the checkout but
 a Makefile.am is, make runs the makefile configure writes from it: its rules are read from the Makefile.am, and
 Automake's own targets (`all`, `check`, `install`, `distcheck`: `policy/automake.toml`) are the project's build and
-tests, which the make command stands for. Launchers and wrappers
-(`bundle exec`, `npx`, `python -m`, `uv run`, `go tool`, `sudo`, `env`, `xvfb-run` and the `coactions/setup-xvfb`
-action, vmactions' BSD virtual machines, `timeout`; `project_validator/tools/wrappers.py`) yield the command they run as
-a `Launched` command of its own. `cd` changes where the rest of a script runs; commands in a directory the project does
-not contain are not expanded and cover none of the project's code; a directory a variable names is unknown, and a tool
-run there covers the whole project, heuristically.
+tests, which the make command stands for. Launchers and wrappers (`bundle exec`, `npx`, `python -m`, `uv run`, `go
+tool`, `sudo`, `env`, `xvfb-run` and the `coactions/setup-xvfb` action, vmactions' BSD virtual machines, `timeout`;
+`project_validator/tools/wrappers.py`; and `docker run`/`podman run`, whose command runs in a container:
+`project_validator/tools/unread_runners.py`) yield the command they run as a `Launched` command of its own. `cd` changes
+where the rest of a script runs; in a directory the project does not contain, a command is expanded only by what reads
+none of the project's files (launchers and a shell's command string: `CommandExpander.anywhere`), and covers none of the
+project's code; a directory a variable names is unknown, and a tool run there covers the whole project, heuristically. A
+container's command runs where its launcher does, as if the project were mounted there, but a directory it moves to by
+an absolute path is the container's (`IN_CONTAINER`), whose runs are held so too: what it holds is not known, and may be
+the project, copied into its image (pi-hole's bats runs in `/etc/.pihole/test` of an image built from the checkout,
+upstream #482). A script's variables are put in place where every assignment that reaches the command is known
+(`project_validator/facts/shell_values.py`): its syntax tree is followed along every path (both branches of an `if`,
+each arm of a `case`, a loop's body any number of times, a function's body where it is called, nothing after an `exit`),
+and a variable holds the values of the assignments that reach it: text, other known variables, or what the command that
+runs the script gives it. Anything else that may set it (a command substitution, `read`, `eval`, a sourced file, an
+array) leaves it unknown; `"$@"` is what the script file was run with (SwiftFormat's `./format.sh --lint`), until a
+`shift` or `set`, and outside its functions. A function's body is followed where it is called, once for each set of
+values, a few at most; past them, what it assigns is not known. A command that names a variable of several values
+(pi-hole's `"${RUNTIME}" run`, docker or podman) is a command for each, up to `policy/limits.toml`'s `most_values`.
 
 **What a job builds with** is a fact (`Job`, `project_validator/facts/jobs.py`, from `ci.job_facts`): its OS, its
 compilers (or the runner's default), its toolchains and versions, its build configurations, and the ecosystems it

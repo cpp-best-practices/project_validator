@@ -7,7 +7,7 @@ from __future__ import annotations
 import unittest
 
 from project_validator.facts import Command, Origin, Unknown, resolved
-from project_validator.facts.expansion import Launched
+from project_validator.facts.expansion import CONTAINER, IN_CONTAINER, Launched
 from project_validator.tools.unread_runners import DOCKER_RUN
 from tests.support import github_steps, make_context, temp_project
 
@@ -58,11 +58,23 @@ class DockerRunTests(unittest.TestCase):
             with self.subTest(line=line):
                 self.assertIn(inner, _commands(line))
 
+    def test_the_command_runs_in_the_container_whose_directories_are_not_known(self) -> None:
+        """pi-hole's `cd /etc/.pihole/test` in a container of an image built from the checkout: a run there may cover
+        the project, so it is in a directory that is not known, not outside the project (#482); the container's
+        command runs where `docker run` does, as if the project were mounted there."""
+        line = "run: docker run img bash -euo pipefail -c 'cd /etc/app/test && exec bats unit.bats'"
+        with temp_project(github_steps(line)) as root:
+            facts = make_context(root).facts
+        found = [(command.argv, command.directory) for command in facts.of(Command)]
+        self.assertIn((("bash", "-euo", "pipefail", "-c", "cd /etc/app/test && exec bats unit.bats"), None), found)
+        self.assertIn((("bats", "unit.bats"), f"{IN_CONTAINER}/etc/app/test"), found)
+
     def test_the_variables_it_passes_are_the_commands(self) -> None:
         with temp_project(github_steps("run: docker run -e RUFF_OUTPUT_FORMAT=github img ruff check .")) as root:
             facts = make_context(root).facts
         [command] = [command for command in facts.of(Command) if command.argv[:1] == ("ruff",)]
         self.assertEqual(command.env.get("RUFF_OUTPUT_FORMAT"), "github")
+        self.assertEqual(command.env.get(CONTAINER), "docker")
 
     def test_an_image_named_by_an_expression_split_at_its_spaces_is_one_image(self) -> None:
         """sqlfluff's `docker run ${{ secrets.USER }}/sqlfluff:test lint ...`, where the expression reaches the reader
@@ -71,7 +83,8 @@ class DockerRunTests(unittest.TestCase):
         command = Command(origin=Origin(path="ci.yml"), job="job", argv=argv, line=" ".join(argv))
         with temp_project({}) as root:
             expanded = DOCKER_RUN.expand(command, make_context(root))
-        self.assertEqual(list(expanded or ()), [Launched(argv=("sqlfluff", "lint", "."), env={"CI": "1"})])
+        launched = Launched(argv=("sqlfluff", "lint", "."), env={"CI": "1", CONTAINER: "docker"})
+        self.assertEqual(list(expanded or ()), [launched])
 
     def test_a_container_started_without_a_command_runs_nothing_more(self) -> None:
         for line in (

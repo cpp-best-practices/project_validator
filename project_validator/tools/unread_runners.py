@@ -1,5 +1,7 @@
-"""Runners of other commands: `docker run img make test` runs `make test` in the image, read as a command of the
-job; an Earthly target (`earthly +test`) runs the RUN commands of the target in the Earthfile (upstream #264)."""
+"""Runners of other commands: `docker run img make test` runs `make test` in a container of the image, read as a
+command of the job in the container (`CONTAINER`: a directory it moves to by an absolute path is the container's,
+upstream #482); an Earthly target (`earthly +test`) runs the RUN commands of the target in the
+Earthfile (upstream #264)."""
 
 from __future__ import annotations
 
@@ -9,7 +11,15 @@ from collections.abc import Iterator
 
 from project_validator.core import Context
 from project_validator.facts import Command, Origin, Unknown, resolved
-from project_validator.facts.expansion import CommandExpander, Expansion, Invocation, Launched, Script, joined
+from project_validator.facts.expansion import (
+    CONTAINER,
+    CommandExpander,
+    Expansion,
+    Invocation,
+    Launched,
+    Script,
+    joined,
+)
 from project_validator.facts.shell import command_line, split_words
 
 # `docker run` (and `podman run`) options that take a value, as their own word unless written `--name=value`.
@@ -62,7 +72,8 @@ def _docker_run(command: Command, _context: Context) -> list[Expansion] | None:
         end += 1  # an image an expression names, split at its spaces
     rest = words[end:]
     inner = (entrypoint, *rest) if entrypoint is not None else rest if rest[:1] and not rest[0].startswith("-") else ()
-    return [Launched(argv=inner, env=env)] if inner and index < len(words) else None
+    contained = {**env, CONTAINER: argv[0]}
+    return [Launched(argv=inner, env=contained)] if inner and index < len(words) else None
 
 
 # A target of an Earthfile: its name at the start of a line, then its indented commands.
@@ -129,5 +140,5 @@ def _earthly(command: Command, context: Context) -> list[Expansion] | None:
     return list(_earthfile_expansions(path, target, lines))
 
 
-DOCKER_RUN = CommandExpander(name="docker run", expand=_docker_run)
+DOCKER_RUN = CommandExpander(name="docker run", expand=_docker_run, anywhere=True)
 EARTHLY = CommandExpander(name="earthly", expand=_earthly)

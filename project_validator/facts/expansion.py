@@ -15,6 +15,8 @@ import re
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, replace
 from functools import partial
+from itertools import product
+from math import prod
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
 
@@ -38,6 +40,14 @@ from project_validator.facts.conditions import ALWAYS, DIMENSIONS, Condition, bo
 from project_validator.facts.exit_status import Shell, masked
 from project_validator.facts.placed import Placed
 from project_validator.facts.shell import POSIX, Dialect, ShellCommand, ShellSyntaxError, Unsplittable, split_script
+from project_validator.facts.shell_values import (
+    ARGUMENT_SEPARATOR,
+    ARGUMENTS,
+    MOST_VALUES,
+    Values,
+    assigned,
+    values_at,
+)
 from project_validator.templates import SHELL
 
 if TYPE_CHECKING:
@@ -69,6 +79,8 @@ class Script:
     # The files what runs its commands keeps from them, and gives them alone (see `Command.excluded`).
     excluded: Selection = ()
     included: Selection = ()
+    # The arguments a whole script file is run with (`$@`), when known.
+    arguments: tuple[str, ...] | None = None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -110,10 +122,13 @@ type Expand = Callable[[Command, Context], Iterable[Expansion] | None]
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class CommandExpander:
-    """`expand` returns what a command it recognises runs in turn, or None for a command it does not recognise."""
+    """`expand` returns what a command it recognises runs in turn, or None for a command it does not recognise.
+    One that reads none of the project's files (a launcher, a shell's command string) expands a command `anywhere`,
+    in a directory the project does not hold too, where no definition is the project's."""
 
     name: str
     expand: Expand
+    anywhere: bool = False
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -191,25 +206,79 @@ def script_facts(
     whole: bool = False,
     shell: Shell | None = None,
     followed: bool = False,
+    arguments: tuple[str, ...] | None = None,
 ) -> Iterator[Fact]:
     """The commands of a shell script a job runs (see `split_script`, `Script.whole`, `masked` for the rest)."""
-    assigned, constants = _seen_assigned(script, whole or not via, dialect=dialect), _Constants(script)
+    seen = _seen_assigned(script, whole or not via, dialect=dialect)
+    values = values_at(script, env, opaque=opaque, arguments=arguments) if dialect is POSIX else {}
     command = partial(Command, job=job, condition=condition, via=via)
     yield from _unread(split := list(split_script(script, opaque, dialect=dialect)), origin)
     for found, advisory in _judged(split, shell, followed):
         if isinstance(found, ShellCommand):
+            reached = None if found.nested or found.span is None else values.get(found.span)
             made = replace(
-                _split(command, found, replace(origin, span=found.span) if whole else origin),
-                env={**env, **constants.before(found.line), **dict(found.env)},
-                directory=(directory := _changed(directory, found.argv)),
+                _split(command, found, replace(origin, span=found.span) if whole else origin, reached),
+                directory=(directory := _changed(directory, found.argv, contained=CONTAINER in env)),
                 advisory=advisory,
             )
-            yield from _with_program(made, assigned)
+            yield from _variants(made, env, found, reached, seen)
 
 
-def _split(command: Callable[..., Command], found: ShellCommand, origin: Origin) -> Command:
-    """The command the shell splitter found, at `origin`: its words, its line and the commands piped into it."""
-    return command(origin=origin, argv=found.argv, line=found.line, piped=found.piped)
+def _variants(
+    made: Command, env: Mapping[str, str], found: ShellCommand, reached: Mapping[str, Values] | None, seen: Seen
+) -> Iterator[Fact]:
+    """The command in each environment it may run in (see `_environments`), and what is unknown of its program."""
+    for environment in _environments(env, found, reached):
+        yield from _with_program(replace(made, env=environment), seen)
+
+
+def _with_arguments(argv: tuple[str, ...], reached: Mapping[str, Values] | None) -> tuple[str, ...]:
+    """`argv` with `"$@"` put in place, where the arguments the script was run with are known there (none shifted,
+    not in a function: see `shell_values.ARGUMENTS`)."""
+    known = (reached or {}).get(ARGUMENTS)
+    if not known or len(known) != 1 or not any(word in _ALL_ARGUMENTS for word in argv):
+        return argv
+    given = tuple(word for word in min(known).split(ARGUMENT_SEPARATOR) if word)
+    return tuple(found for word in argv for found in (given if word in _ALL_ARGUMENTS else (word,)))
+
+
+# `"$@"`: the script's arguments, each a word.
+_ALL_ARGUMENTS = frozenset({"$@", "${@}"})
+
+
+def _environments(
+    env: Mapping[str, str], found: ShellCommand, reached: Mapping[str, Values] | None
+) -> Iterator[dict[str, str]]:
+    """The environments a script's command may run in: what the script was given, with the values the script's
+    variables may hold there (see `shell_values`), and the command's own assignments. A variable of several values
+    that the command names makes a command for each (pi-hole's `"${RUNTIME}" run`, docker or podman), up to
+    `MOST_VALUES` of them; one of values not all known, or several the command does not name, is left out."""
+    if reached is None:
+        yield {**env, **dict(found.env)}
+        return
+    reached = {name: value for name, value in reached.items() if name != ARGUMENTS}
+    single = {name: min(value) for name, value in reached.items() if value is not None and len(value) == 1}
+    several, choices = _choices(reached, found.argv)
+    kept = {name: value for name, value in env.items() if name not in reached}
+    for chosen in product(*choices):
+        yield {**kept, **single, **dict(zip(several, chosen, strict=True)), **dict(found.env)}
+
+
+def _choices(reached: Mapping[str, Values], argv: tuple[str, ...]) -> tuple[list[str], list[list[str]]]:
+    """The variables of several values that `argv` names, each with its values; none past `MOST_VALUES` combinations."""
+    named = {name for word in argv for pair in _REFERENCE.findall(word) for name in pair if name}
+    several = sorted(name for name, value in reached.items() if value and len(value) > 1 and name in named)
+    choices = [sorted(reached[name] or ()) for name in several]
+    return ([], []) if prod(map(len, choices)) > MOST_VALUES else (several, choices)
+
+
+def _split(
+    command: Callable[..., Command], found: ShellCommand, origin: Origin, reached: Mapping[str, Values] | None
+) -> Command:
+    """The command the shell splitter found, at `origin`: its words (with the script's arguments, where `reached`
+    knows them), its line and the commands piped into it."""
+    argv = _with_arguments(found.argv, reached)
+    return command(origin=origin, argv=argv, line=found.line, piped=found.piped)
 
 
 def _unread(split: list[ShellCommand | Unsplittable], origin: Origin) -> Iterator[Fact]:
@@ -245,53 +314,17 @@ def advised(facts: Iterable[Fact], advisory: str) -> Iterator[Fact]:
         yield replace(fact, advisory=advisory) if advisory and isinstance(fact, Command) else fact
 
 
-# What sets a shell variable in a script: an assignment (`export NAME=`), a loop (`for NAME in`), `read NAME`.
-_ASSIGNED = re.compile(
-    r"(?:^|[;&|(\s])(?:(?:export|local|readonly|declare|typeset)\s+(?:-\w+\s+)*)?(\w+)\+?="
-    r"|\bfor\s+(\w+)\s+in\b|\bread\s+(?:-\w+\s+)*(\w+)",
-    re.MULTILINE,
-)
+type Seen = frozenset[str] | None
 
 
-def _assigned(script: str) -> frozenset[str]:
-    return frozenset(name for match in _ASSIGNED.finditer(script) for name in match.groups() if name)
-
-
-def _seen_assigned(script: str, whole: bool, *, dialect: Dialect) -> frozenset[str] | None:
+def _seen_assigned(script: str, whole: bool, *, dialect: Dialect) -> Seen:
     """The variables a POSIX shell script sets, when what it sets is all seen: a whole script that sources no other
     file; None otherwise (a script read in part, another shell's, a script that reads another into itself)."""
-    return _assigned(script) if whole and dialect is POSIX and not _SOURCES.search(script) else None
+    return assigned(script) if whole and dialect is POSIX and not _SOURCES.search(script) else None
 
 
 # A script that reads another into itself (`. ./env.sh`, `source ci/vars`) may set what is not seen.
 _SOURCES = re.compile(r"(?:^|[;&|]\s*)\s*(?:\.|source)\s+\S", re.MULTILINE)
-# A line that only sets a variable to plain text, a value the script uses after (`export PREFIX=""`, `TOOL=ruff`).
-_CONSTANT = re.compile(
-    r"^[ \t]*(?:export[ \t]+)?(?P<name>[A-Za-z_]\w*)="
-    r"(?:\"(?P<double>[^\"$`\\]*)\"|'(?P<single>[^']*)'|(?P<bare>[^\s\"'$`;&|()\\]*))[ \t]*$",
-    re.MULTILINE,
-)
-
-
-class _Constants:
-    """The variables a script sets once, and only to plain text, each with where it does and the value; asked, line
-    by line in order, for those set before each line."""
-
-    def __init__(self, script: str) -> None:
-        counts: dict[str, int] = {}
-        for match in _ASSIGNED.finditer(script):
-            for name in filter(None, match.groups()):
-                counts[name] = counts.get(name, 0) + 1
-        self.script, self.position, self.found = script, 0, {}
-        for match in _CONSTANT.finditer(script):
-            if counts.get(match["name"]) == 1:
-                value = next(group for group in (match["double"], match["single"], match["bare"]) if group is not None)
-                self.found[match["name"]] = (match.end(), value)
-
-    def before(self, line: str) -> dict[str, str]:
-        """The constants set before `line`, the next line of the script that runs a command."""
-        self.position = max(self.position, self.script.find(line, self.position))
-        return {name: value for name, (end, value) in self.found.items() if end <= self.position}
 
 
 def _with_program(command: Command, assigned: frozenset[str] | None) -> Iterator[Fact]:
@@ -322,6 +355,8 @@ def _with_program(command: Command, assigned: frozenset[str] | None) -> Iterator
 
 # What names a program wholly by an expression (`${{ matrix.runs.test }}`), not a file named with one in it.
 _EXPRESSION_NAME = re.compile(r"\$\{\{[^{}]*\}\}")
+# `$NAME` and `${NAME}`: the variables a command's words name.
+_REFERENCE = re.compile(r"\$(?:\{([A-Za-z_]\w*)\}|([A-Za-z_]\w*))")
 # Variables the shell sets itself: the script's own name, the last argument, the shell's path.
 _SHELL_SET = frozenset({"0", "_", "BASH", "SHELL"})
 
@@ -334,13 +369,16 @@ _ASSIGNMENT_WORD = re.compile(r"[A-Za-z_]\w*=")
 _WORKSPACES = frozenset({"$GITHUB_WORKSPACE", "${GITHUB_WORKSPACE}", "$CI_PROJECT_DIR", "${CI_PROJECT_DIR}"})
 
 
-def _changed(directory: str | None, argv: tuple[str, ...]) -> str | None:
+def _changed(directory: str | None, argv: tuple[str, ...], *, contained: bool = False) -> str | None:
     """The directory the commands after `argv` run in: `cd` changes it for the rest of the script. A directory a
     variable names (`cd $BUILD_DIR`) is kept as written: it is not known, but most often the project's own build tree.
-    One elsewhere (`cd /tmp`, `cd $HOME`, `cd -`, `..` that leaves the project) is outside the project."""
+    One elsewhere (`cd /tmp`, `cd $HOME`, `cd -`, `..` that leaves the project) is outside the project, but in a
+    container (`contained`), where an absolute one is the container's (see `IN_CONTAINER`)."""
     if argv[:1] != ("cd",) or len(argv) != 2:
         return directory
     target = argv[1].rstrip("/")
+    if (contained or (directory or "").startswith(IN_CONTAINER)) and target.startswith("/"):
+        return f"{IN_CONTAINER}{posixpath.normpath(target)}"
     if target in _WORKSPACES or target.split("/", 1)[0] in _WORKSPACES:
         target = target.split("/", 1)[1] if "/" in target else "."
         return posixpath.normpath(target)
@@ -353,6 +391,14 @@ def _changed(directory: str | None, argv: tuple[str, ...]) -> str | None:
 
 # The directory of a command that runs outside the project (`cd /tmp`, `cd $HOME`).
 OUTSIDE = "/"
+# The variable that says a command runs in a container, and its engine (as podman sets it, `container=podman`): a
+# container launcher (`docker run`) sets it for the command it runs. That command runs where the launcher does, as if
+# the project were mounted there, but a directory it moves to by an absolute path (pi-hole's `cd /etc/.pihole/test`) is
+# the container's (`IN_CONTAINER`, `$(container)/etc/.pihole/test`): what the container holds there is not known, and
+# may be the project (copied into its image, or mounted), so it is a directory a variable names, whose runs cover the
+# whole project, heuristically.
+CONTAINER = "container"
+IN_CONTAINER = "$(container)"
 
 
 def requirements(condition: Condition) -> str:
@@ -418,6 +464,7 @@ def _script_children(command: Command, script: Script, via: tuple[Origin, ...], 
         whole=script.whole,
         shell=script.shell,
         dialect=script.dialect,
+        arguments=script.arguments,
     )
     excluded, included = _selected(command, script)
     commands = (
@@ -454,12 +501,12 @@ def expand_command(
 ) -> Iterator[Fact]:
     """What `command`, run in the builds `where` names, runs in turn, through every expander that recognises it, depth
     first, each command requiring what CI's command `required` and what the builds it is followed in require (a
-    makefile's conditional). A command run outside the project's own directories is not expanded."""
-    if not inside(context, command.directory):
-        return
+    makefile's conditional). A command run outside the project's own directories is expanded only by the expanders
+    that read none of its files (`CommandExpander.anywhere`)."""
+    here = inside(context, command.directory)
     required = command.requires if required is None else required
     expanders = tuple(expanders)
-    for expander in expanders:
+    for expander in (found for found in expanders if here or found.anywhere):
         try:
             expansions = list(expander.expand(command, context) or ())
         except ShellSyntaxError as error:
@@ -621,7 +668,7 @@ def launcher(
             return None
         return _launched(argv[len(prefix) :], with_values, positionals)
 
-    return CommandExpander(name=name, expand=expand)
+    return CommandExpander(name=name, expand=expand, anywhere=True)
 
 
 def _launched(words: tuple[str, ...], with_values: frozenset[str], positionals: int) -> list[Expansion]:
@@ -655,6 +702,8 @@ def joined(directory: str | None, path: str) -> str:
 
 
 __all__ = [
+    "CONTAINER",
+    "IN_CONTAINER",
     "Action",
     "CommandExpander",
     "Expansion",
