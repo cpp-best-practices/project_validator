@@ -81,6 +81,22 @@ class ActionPinningTests(unittest.TestCase):
         result = _run({GITHUB_WORKFLOW: _workflow("./.github/actions/setup"), ".gitlab-ci.yml": "t:\n  script: make\n"})
         self.assertEqual(result, Result.passed("CI uses no actions from other repositories"))
 
+    def test_the_actions_a_local_composite_action_uses_are_counted(self) -> None:
+        """fredwu/crawler's: "1 of 1 actions", though its setup action uses three more (#489). Each is counted once,
+        however many jobs use the composite action."""
+        setup = (
+            "runs:\n  using: composite\n  steps:\n"
+            "    - uses: erlef/setup-beam@v1.24.1\n"
+            "    - uses: actions/cache/restore@v6.1.0\n"
+            "    - run: mix deps.get\n      shell: bash\n"
+            "    - uses: actions/cache/save@v6.1.0\n"
+        )
+        workflow = _workflow("actions/checkout@v7.0.1", "./.github/actions/setup")
+        workflow += workflow.replace("jobs:\n  build:", "  test:")
+        result = _run({GITHUB_WORKFLOW: workflow, ".github/actions/setup/action.yml": setup})
+        self.assertEqual(result.message, "4 of 4 actions are pinned to a tag rather than a commit")
+        self.assertIn(".github/actions/setup/action.yml: erlef/setup-beam@v1.24.1 (pinned to a tag)", result.details)
+
     def test_warns_listing_the_actions_pinned_to_tags(self) -> None:
         result = _run(
             {GITHUB_WORKFLOW: _workflow(f"actions/checkout@{COMMIT}", "actions/setup-python@v5", "x/y@abc1234")}

@@ -101,15 +101,14 @@ def pinning_answer(facts: Facts, language: str = "") -> PinningAnswer:
     """What the CI configuration's reusable steps are pinned to, by the facts."""
     if not _has_reusable_steps(facts):
         return PinningAnswer(language=language, answer=Answer.IMPOSSIBLE)
+    # A local composite action's references are recorded for each job that uses it, but are counted once.
+    written = dict.fromkeys((fact.origin.path, fact.reference) for fact in facts.of(StepReference))
     references = tuple(
         Reference(
-            path=fact.origin.path,
-            reference=fact.reference,
-            how=pinning(fact.reference),
-            official=fact.reference.startswith(OFFICIAL_OWNERS),
+            path=path, reference=reference, how=pinning(reference), official=reference.startswith(OFFICIAL_OWNERS)
         )
-        for fact in facts.of(StepReference)
-        if not fact.reference.startswith(LOCAL_PREFIXES)
+        for path, reference in written
+        if not reference.startswith(LOCAL_PREFIXES)
     )
     loose = any(reference.how for reference in references)
     return PinningAnswer(language=language, answer=Answer.NO if loose else Answer.YES, references=references)
