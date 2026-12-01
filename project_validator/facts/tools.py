@@ -435,10 +435,6 @@ _SUBCOMMANDS = frozenset(
     }
 )
 
-# Programs that are given the files they check as an option's value, comma-separated, rather than as their arguments
-# (detekt's `--input src/main/kotlin,src/test/kotlin`, upstream #471).
-_PATH_OPTIONS = {"detekt": frozenset({"--input", "-i"}), "detekt-cli": frozenset({"--input", "-i"})}
-
 # The characters that make a path a glob.
 _GLOB = re.compile(r"[*?\[]")
 
@@ -471,10 +467,18 @@ def _variable(word: str) -> bool:
     return _VARIABLE.search(word) is not None
 
 
+@functools.cache
+def _path_options() -> Mapping[str, frozenset[str]]:
+    """The options that give each program the files it checks (policy/command_lines.toml)."""
+    table = policy_tables.load("command_lines")["path_options"]
+    return {found["program"]: frozenset(found["options"]) for found in table}
+
+
 def _given(argv: tuple[str, ...], start: int) -> Iterator[tuple[str, str]]:
     """The words of `argv` from `start` that may name paths, each with the word before it; the value of an option that
-    gives a program the files it checks (see `_PATH_OPTIONS`) is its paths, split at commas, and no option's value."""
-    options = _PATH_OPTIONS.get(program(argv), frozenset())
+    gives a program the files it checks (policy/command_lines.toml) is its paths, split at commas, and no option's
+    value."""
+    options = _path_options().get(program(argv), frozenset())
     for before, word in zip(argv[start - 1 :], argv[start:], strict=False):
         name, equals, value = word.partition("=")
         if before in options or (equals and name in options):

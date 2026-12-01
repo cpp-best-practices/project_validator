@@ -1,0 +1,13 @@
+# How a tool's command line names the files it checks (upstream #471), so that what a run reaches (`ToolRun.paths`,
+# upstream #333) is read from it.
+
+# Programs that are given the files they check as an option's value, comma-separated, rather than as their arguments
+# (detekt's `--input src/main/kotlin,src/test/kotlin`). The value is the run's paths; a variable there (the changed
+# files) leaves what the run reaches unknown, where a variable after another option is taken as that option's value.
+[[path_options]]
+program = "detekt"
+options = ["--input", "-i"]
+
+[[path_options]]
+program = "detekt-cli"
+options = ["--input", "-i"]

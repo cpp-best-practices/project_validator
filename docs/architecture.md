@@ -301,7 +301,7 @@ command it runs is a run too) or a command substitution (`$(git ls-files '*.sh')
 (`$CHANGED_FILES`), or a listing is not followed (`git diff --name-only`, `find -newer`), what the run reaches is not
 known (`ToolRun.unread`); a variable right after an option (`--config $FILE`) is taken as the option's value, unless
 the option is the one that gives the program its files (detekt's `--input a,b`, whose value is its comma-separated
-paths: `facts.tools._PATH_OPTIONS`, upstream #471).
+paths: `policy/command_lines.toml`, upstream #471).
 For the aspects a run provides for the paths it is given (formatting, analysis, type checking), a passing answer says
 how much of its unit's product lines of the language the runs reach (`questions/reach.py`): auxiliary code, build files
 written in the language (`Package.swift`) and tools' configuration (`vitest.config.ts`) take nothing off. A result that
@@ -420,7 +420,8 @@ The judgement calls that are tables rather than logic are TOML files in `project
 loaded by `project_validator/policy_tables.py`: what a turned-off diagnostic costs a tool's strength
 (`strength.toml`), each tool's diagnostics that turn everything off or find bugs (`diagnostics.toml`), the score's
 weights, priorities and extra credit (`score.toml`), the actions known to run none of the project's code
-(`inert_actions.toml`), and what a placeholder runs (`placeholders.toml`). Their comments say why each entry is there,
+(`inert_actions.toml`), what a placeholder runs (`placeholders.toml`), and the options that give a tool its files
+(`command_lines.toml`). Their comments say why each entry is there,
 and a test checks each file against the code that uses it. A project can't override them: that would let it change its
 own score. The scored files' digest is recorded beside `SCORE_VERSION`, so changing one without a new score version
 fails the tests.
