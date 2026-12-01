@@ -67,6 +67,12 @@ class CiProvider:
     # Badges of a host of the provider that has shut down, each named for what became of it: a README that shows one
     # and none of `badges` is of a configuration that has not run since (`project_validator.ci.defunct`).
     retired_badges: tuple[Pattern, ...] = ()
+    # What a parsed configuration document asks for that the provider no longer runs (a build environment it has
+    # retired), each said as `key: value` and why: a configuration with any is defunct, whatever its history.
+    retired: Callable[[object], tuple[str, ...]] | None = None
+    # Why a configuration of the provider runs only where something shows it does (a service that ended its free
+    # builds): with nothing either way, whether it runs is unknown (`project_validator.ci.defunct`).
+    unproven: str = ""
     # The reusable steps (`owner/repo@ref`) a parsed configuration document uses, for providers that have them.
     step_references: Callable[[object], list[str]] | None = None
     facts: FactExtractor | None = None

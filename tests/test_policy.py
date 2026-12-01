@@ -184,5 +184,19 @@ class PlaceholdersTableTests(unittest.TestCase):
                 self.assertFalse(instruction.endswith("."))
 
 
+class RetiredCiTableTests(unittest.TestCase):
+    def test_each_provider_names_what_it_no_longer_runs_and_why(self) -> None:
+        """What a CI service has retired (upstream #488): each list a set of the values its key takes, lower case,
+        sorted for review, and each beside the reason the finding gives."""
+        table = policy_tables.load("retired_ci")
+        self.assertEqual(sorted(table), ["travis"])
+        travis = table["travis"]
+        self.assertEqual(sorted(travis), ["dist", "dist_why", "os", "os_why", "unproven"])
+        for key in ("dist", "os"):
+            with self.subTest(key=key):
+                self.assertEqual(travis[key], sorted({value.lower() for value in travis[key]}))
+                self.assertTrue(travis[f"{key}_why"])
+
+
 if __name__ == "__main__":
     unittest.main()

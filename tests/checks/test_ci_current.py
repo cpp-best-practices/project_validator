@@ -9,8 +9,9 @@ from pathlib import Path
 
 from project_validator.analysis import analyse
 from project_validator.checks.ci_current import HISTORY_NOTE, REMOVE_HINT, ci_current
+from project_validator.checks.platform_matrix import platform_matrix
 from project_validator.checks.static_analysis import static_analysis
-from project_validator.core import Result, Status
+from project_validator.core import Options, Result, Status
 from project_validator.facts import CiConfiguration, CiJob, Command
 from project_validator.plugins import discover
 from project_validator.views import text
@@ -21,13 +22,14 @@ WORKFLOW = {
     ".github/workflows/ci.yml": "on: push\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - run: make\n"
 }
 TRAVIS = {".travis.yml": "language: cpp\nscript: make\n"}
+APPVEYOR = {"appveyor.yml": "build_script:\n  - make\n"}
 ORG_BADGE = "[![Build Status](https://travis-ci.org/o/r.png?branch=master)](https://travis-ci.org/o/r)\n"
 COM_BADGE = "[![Build Status](https://app.travis-ci.com/o/r.svg?branch=master)](https://app.travis-ci.com/o/r)\n"
 
 
-def _run(files: Mapping[str, str]) -> Result:
+def _run(files: Mapping[str, str], options: Options | None = None) -> Result:
     with temp_project(files) as root:
-        return ci_current.run(make_context(root))
+        return ci_current.run(make_context(root, options))
 
 
 def _commit(root: Path, paths: list[str], date: str) -> None:
@@ -70,7 +72,7 @@ class CiCurrentTests(unittest.TestCase):
 
     def test_ci_without_git_history_passes_and_says_its_age_was_not_compared(self) -> None:
         self.assertEqual(
-            _run({**WORKFLOW, **TRAVIS}), Result.passed("no CI configuration is known to be defunct", HISTORY_NOTE)
+            _run({**WORKFLOW, **APPVEYOR}), Result.passed("no CI configuration is known to be defunct", HISTORY_NOTE)
         )
 
     def test_one_provider_has_no_other_to_be_compared_with(self) -> None:
@@ -102,8 +104,8 @@ class CiCurrentTests(unittest.TestCase):
         )
 
     def test_file_dates_within_a_day_of_each_other_are_a_fresh_checkout_and_tell_nothing(self) -> None:
-        with temp_project({**WORKFLOW, **TRAVIS}) as root:
-            _date(root / ".travis.yml", "2026-04-14T00:00:00Z")
+        with temp_project({**WORKFLOW, **APPVEYOR}) as root:
+            _date(root / "appveyor.yml", "2026-04-14T00:00:00Z")
             _date(root / ".github/workflows/ci.yml", "2026-04-14T20:00:00Z")
             result = ci_current.run(make_context(root))
         self.assertEqual(result, Result.passed("no CI configuration is known to be defunct", HISTORY_NOTE))
@@ -125,6 +127,12 @@ class CiCurrentTests(unittest.TestCase):
         """The README at the root, not a docs page that keeps an old badge, and its reason once."""
         files = {**WORKFLOW, **TRAVIS, "README.md": f"# app\n{COM_BADGE}", "docs/README.md": f"# docs\n{ORG_BADGE}"}
         self.assertEqual(_run(files), Result.passed("no CI configuration is known to be defunct", HISTORY_NOTE))
+
+    def test_a_readme_in_markdown_by_another_suffix_is_read(self) -> None:
+        """gron's README.mkd shows its travis-ci.org badge (upstream #488)."""
+        badge = "[![Build Status](https://travis-ci.org/tomnomnom/gron.svg?branch=master)](https://travis-ci.org/tomnomnom/gron)\n"
+        result = _run({**WORKFLOW, **TRAVIS, "README.mkd": f"# gron\n{badge}"})
+        self.assertEqual(result.message, "1 CI configuration is defunct: Travis CI")
 
     def test_a_travis_ci_com_badge_shows_the_project_moved(self) -> None:
         result = _run({**WORKFLOW, **TRAVIS, "README.md": f"# app\n{ORG_BADGE}{COM_BADGE}"})
@@ -165,7 +173,7 @@ class HistoryTests(unittest.TestCase):
         self.assertEqual(result, Result.passed("no CI configuration is known to be defunct"))
 
     def test_a_lone_ci_configuration_is_never_unused_by_age(self) -> None:
-        result = _run_with_history(TRAVIS, [([".travis.yml"], "2012-01-01T00:00:00Z")])
+        result = _run_with_history(APPVEYOR, [(["appveyor.yml"], "2012-01-01T00:00:00Z")])
         self.assertEqual(result, Result.passed("no CI configuration is known to be defunct"))
 
     def test_certain_evidence_fails_even_when_the_history_also_shows_it(self) -> None:
@@ -184,9 +192,9 @@ class HistoryTests(unittest.TestCase):
         )
 
     def test_a_shallow_clone_has_no_history_to_compare(self) -> None:
-        with temp_project({**WORKFLOW, **TRAVIS}) as source:
+        with temp_project({**WORKFLOW, **APPVEYOR}) as source:
             git(source, "init", "-q")
-            _commit(source, [".travis.yml"], "2018-01-01T00:00:00Z")
+            _commit(source, ["appveyor.yml"], "2018-01-01T00:00:00Z")
             _commit(source, [".github"], "2026-01-01T00:00:00Z")
             with temp_project({}) as parent:
                 clone = parent / "clone"
@@ -227,6 +235,130 @@ class LeftOutTests(unittest.TestCase):
         with temp_project({**WORKFLOW, **TRAVIS, "README.md": f"# app\n{ORG_BADGE}"}) as root:
             report = text.render(analyse(make_context(root), discover().checks))
         self.assertIn("  CI: GitHub Actions: 1 job in 1 file; left out as defunct: Travis CI (.travis.yml)", report)
+
+
+# cxxopts's .travis.yml (jarro2783/cxxopts, upstream #488), cut to two of its jobs.
+CXXOPTS_TRAVIS = """sudo: required
+dist: trusty
+language: cpp
+os:
+  - linux
+matrix:
+  include:
+    - os: linux
+      env: COMPILER=g++-6
+    - os: linux
+      env: COMPILER=g++-7
+script: >
+  cmake -DCMAKE_CXX_COMPILER=$COMPILER .. && make && make test
+"""
+# woo's .travis.yml (fukamachi/woo), cut to the keys that make its jobs.
+WOO_TRAVIS = """language: common-lisp
+sudo: required
+
+os:
+  - linux
+  - osx
+
+env:
+  matrix:
+    - LISP=sbcl
+
+script:
+  - ros -s woo-test
+  - rove woo-test.asd
+"""
+# SnapKit's .travis.yml (SnapKit/SnapKit): its only CI.
+SNAPKIT_TRAVIS = """language: objective-c
+osx_image: xcode11
+
+env:
+  - ACTION=test  PLATFORM=Mac     DESTINATION='platform=macOS'
+
+script:
+  - set -o pipefail && xcodebuild -scheme SnapKit -destination "$DESTINATION" $ACTION | xcpretty
+"""
+DIST_REASON = ".travis.yml: dist: trusty is a build environment Travis CI has discontinued"
+OSX_REASON = ".travis.yml: os: osx: Travis CI stopped running macOS jobs on March 31st, 2025"
+UNSETTLED = (
+    ".travis.yml: no retired build environment, README badge or history tells whether Travis CI still runs it: "
+    "travis-ci.org shut down in June 2021, and travis-ci.com builds open-source projects only on credits"
+)
+
+
+class RetiredImageTests(unittest.TestCase):
+    """A shallow checkout has no history: the configuration's own build environments say it can't run (#488)."""
+
+    def test_a_dist_travis_has_discontinued_is_defunct(self) -> None:
+        self.assertEqual(
+            _run({**WORKFLOW, ".travis.yml": CXXOPTS_TRAVIS}),
+            Result.failed("1 CI configuration is defunct: Travis CI", DIST_REASON, REMOVE_HINT, HISTORY_NOTE),
+        )
+
+    def test_a_dist_of_one_included_job_is_enough(self) -> None:
+        travis = "language: cpp\nscript: make\njobs:\n  include:\n    - dist: focal\n    - dist: xenial\n"
+        result = _run({**WORKFLOW, ".travis.yml": travis})
+        self.assertEqual(result.status, Status.FAIL)
+        self.assertIn(".travis.yml: dist: xenial is a build environment Travis CI has discontinued", result.details)
+
+    def test_macos_jobs_no_longer_run(self) -> None:
+        self.assertEqual(
+            _run({**WORKFLOW, ".travis.yml": WOO_TRAVIS}),
+            Result.failed("1 CI configuration is defunct: Travis CI", OSX_REASON, REMOVE_HINT, HISTORY_NOTE),
+        )
+
+    def test_an_osx_image_is_a_macos_job(self) -> None:
+        self.assertEqual(
+            _run({".travis.yml": SNAPKIT_TRAVIS}),
+            Result.failed(
+                "1 CI configuration is defunct: Travis CI",
+                ".travis.yml: osx_image: xcode11: Travis CI stopped running macOS jobs on March 31st, 2025",
+                REMOVE_HINT,
+            ),
+        )
+
+    def test_an_excluded_macos_job_is_no_job(self) -> None:
+        travis = "language: c\nscript: make\nos:\n  - linux\n  - osx\njobs:\n  exclude:\n    - os: osx\n"
+        result = _run({**WORKFLOW, ".travis.yml": travis, "README.md": f"# app\n{COM_BADGE}"})
+        self.assertEqual(result, Result.passed("no CI configuration is known to be defunct", HISTORY_NOTE))
+
+    def test_a_current_dist_is_no_evidence_either_way(self) -> None:
+        travis = "language: cpp\ndist: jammy\nscript: make\n"
+        self.assertEqual(_run({**WORKFLOW, ".travis.yml": travis}).status, Status.ERROR)
+
+
+class UnsettledTests(unittest.TestCase):
+    """Travis CI no longer builds open-source projects for free: a configuration of it runs only if something shows
+    it does. Without that, nor anything that shows it doesn't, whether it runs is unknown (#488)."""
+
+    def test_a_travis_configuration_nothing_settles_is_unknown(self) -> None:
+        result = _run({**WORKFLOW, **TRAVIS})
+        self.assertEqual(result.status, Status.ERROR)
+        self.assertEqual(result.message, "whether Travis CI still runs is unknown: nothing offline settles it")
+        self.assertIn(UNSETTLED, result.details)
+        self.assertEqual(result.details[-1], "--allow-unknown judges only what could be read")
+
+    def test_a_lone_travis_configuration_is_unknown_too(self) -> None:
+        self.assertEqual(_run(TRAVIS).status, Status.ERROR)
+
+    def test_allow_unknown_takes_it_as_live_and_says_so(self) -> None:
+        self.assertEqual(
+            _run({**WORKFLOW, **TRAVIS}, Options(allow_unknown=True)),
+            Result.passed("no CI configuration is known to be defunct", UNSETTLED, HISTORY_NOTE),
+        )
+
+    def test_a_travis_ci_com_badge_settles_it(self) -> None:
+        result = _run({**TRAVIS, "README.md": f"# app\n{COM_BADGE}"})
+        self.assertEqual(result, Result.passed("no CI configuration is known to be defunct"))
+
+
+class DefunctPlatformTests(unittest.TestCase):
+    def test_a_macos_job_only_a_defunct_travis_configuration_has_is_no_macos(self) -> None:
+        """woo's: platform-matrix credited its .travis.yml's osx job as macOS."""
+        files = {**WORKFLOW, ".travis.yml": WOO_TRAVIS, "woo.asd": "(defsystem woo)\n", "src/woo.lisp": "(+ 1 2)\n"}
+        with temp_project(files) as root:
+            result = platform_matrix.run(make_context(root))
+        self.assertNotIn("macos", " ".join((result.message, *result.details)).lower())
 
 
 if __name__ == "__main__":

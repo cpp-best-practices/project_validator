@@ -23,11 +23,13 @@ class Judge[A](Protocol):
     def __call__(self, answer: A, /, *, allow_unknown: bool) -> Result: ...
 
 
-def unknown(message: str, unknowns: Iterable[str], *details: str) -> Result:
+def unknown(
+    message: str, unknowns: Iterable[str], *details: str, because: str = "some of what it runs could not be read"
+) -> Result:
     """The error an unknown answer is: what could not be read, then what could."""
     return Result(
         status=Status.ERROR,
-        message=f"{message} is unknown: some of what it runs could not be read",
+        message=f"{message} is unknown: {because}",
         details=(*dict.fromkeys(f"not read: {found}" for found in unknowns), *details, _ALLOW_UNKNOWN),
     )
 
