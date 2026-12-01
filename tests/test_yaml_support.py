@@ -102,3 +102,65 @@ class TaggedTests(unittest.TestCase):
         yaml_support.check_documents(text)
         with self.assertRaises(yaml_support.YamlError):
             yaml_support.check_documents("a: [: x]\n")
+
+
+class TabTests(unittest.TestCase):
+    """YAML 1.2 forbids tabs only in indentation; elsewhere a tab is white space (`s-white`) like a space."""
+
+    def test_a_tab_after_a_value_is_separation(self) -> None:
+        """argocd-example-apps' `kustomize-guestbook/guestbook-ui-svc.yaml`, whose every line ends in a tab (#474)."""
+        text = (
+            "apiVersion: v1\t\nkind: Service\t\nmetadata:\t\n  name: guestbook-ui\t\nspec:\t\n  ports:\t\n"
+            "  - port: 80\t\n    targetPort: 80\t\n  selector:\t\n    app: guestbook-ui\n"
+        )
+        expected = {
+            "apiVersion": "v1",
+            "kind": "Service",
+            "metadata": {"name": "guestbook-ui"},
+            "spec": {"ports": [{"port": 80, "targetPort": 80}], "selector": {"app": "guestbook-ui"}},
+        }
+        self.assertEqual(yaml_support.load(text), expected)
+        yaml_support.check_documents(text)
+
+    def test_a_tab_separates_words_values_and_comments(self) -> None:
+        cases = {
+            "a:\tb\n": {"a": "b"},
+            "a: b\t# note\n": {"a": "b"},
+            "a: two\twords\n": {"a": "two\twords"},
+            "a\t: b\n": {"a": "b"},
+            "-\tx\n": ["x"],
+            "a: [x,\ty]\n": {"a": ["x", "y"]},
+            "a: 1\n\t# note\n\t\nb: 2\n": {"a": 1, "b": 2},
+        }
+        for text, expected in cases.items():
+            with self.subTest(text=text):
+                self.assertEqual(yaml_support.load(text), expected)
+                yaml_support.check_documents(text)
+
+    def test_the_specs_examples_of_tabs_parse(self) -> None:
+        """YAML 1.2.2's example 5.12, "Tabs and Spaces", and 6.1, "Indentation Spaces"."""
+        tabs_and_spaces = 'quoted: "Quoted \t"\nblock:\t|\n  void main() {\n  \tprintf("Hello, world!\\n");\n  }\n'
+        self.assertEqual(
+            yaml_support.load(tabs_and_spaces),
+            {"quoted": "Quoted \t", "block": 'void main() {\n\tprintf("Hello, world!\\n");\n}\n'},
+        )
+        indentation = (
+            "  # Leading comment line spaces are\n   # neither content nor indentation.\n    \nNot indented:\n"
+            " By one space: |\n    By four\n      spaces\n Flow style: [    # Leading spaces\n   By two,        # in"
+            " flow style\n  Also by two,    # are neither\n  \tStill by two   # content nor\n    ]             #"
+            " indentation.\n"
+        )
+        self.assertEqual(
+            yaml_support.load(indentation),
+            {
+                "Not indented": {
+                    "By one space": "By four\n  spaces\n",
+                    "Flow style": ["By two", "Also by two", "Still by two"],
+                }
+            },
+        )
+
+    def test_a_tab_in_indentation_is_still_an_error(self) -> None:
+        for text in ("a:\n\tb: 1\n", "\ta: 1\n"):
+            with self.subTest(text=text), self.assertRaises(yaml_support.YamlError):
+                yaml_support.load(text)
