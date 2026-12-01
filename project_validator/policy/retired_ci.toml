@@ -1,0 +1,17 @@
+# ci-current: what a CI service no longer runs (upstream #488). A configuration that asks for it doesn't run, which its
+# own file shows: a shallow checkout (the corpus's, CI's own `actions/checkout`, a downloaded archive) has no history to
+# tell when it was left behind.
+
+[travis]
+# Linux build environments (`dist:`) Travis CI has discontinued: "Travis CI discontinued support for the Precise
+# (Trusty, Xenial) build environment" (https://docs.travis-ci.com/user/reference/precise/, .../trusty/, .../xenial/).
+# Bionic only has a "deprecation warning" (https://docs.travis-ci.com/user/reference/overview/), so it isn't listed.
+dist = ["precise", "trusty", "xenial"]
+dist_why = "is a build environment Travis CI has discontinued"
+# Operating systems (`os:`) Travis CI no longer runs: "Travis CI will stop support for macOS starting March 31st, 2025"
+# (https://docs.travis-ci.com/user/reference/osx/). An `osx_image:` asks for macOS too, whatever its Xcode.
+os = ["osx"]
+os_why = "Travis CI stopped running macOS jobs on March 31st, 2025"
+# Why a Travis CI configuration runs only where something shows it does (a travis-ci.com badge, or a history that
+# keeps it current beside another provider): with nothing either way, whether it runs is unknown.
+unproven = "travis-ci.org shut down in June 2021, and travis-ci.com builds open-source projects only on credits"

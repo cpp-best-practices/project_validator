@@ -14,7 +14,9 @@ from __future__ import annotations
 import itertools
 import re
 from collections.abc import Iterator, Mapping
+from typing import Any
 
+from project_validator import policy_tables
 from project_validator.ci import CiProvider, Load
 from project_validator.facts import CiJob, Fact, Origin, Unknown
 from project_validator.facts.exit_status import POSIX as POSIX_SHELL
@@ -213,10 +215,32 @@ def travis_facts(path: str, document: object, _load: Load) -> Iterator[Fact]:
         yield from _job_facts(path, root, job, at, own, identity)
 
 
+def _retired_values(job: Mapping[str, object], retired: Mapping[str, Any]) -> Iterator[str]:
+    """What `job` asks for that Travis CI no longer runs, as `key: value` and why (see `policy/retired_ci.toml`)."""
+    if (dist := job.get("dist")) in retired["dist"]:
+        yield f"dist: {dist} {retired['dist_why']}"
+    if (os := job.get("os")) in retired["os"]:
+        yield f"os: {os}: {retired['os_why']}"
+    if job.get("osx_image") is not None:
+        yield f"osx_image: {job['osx_image']}: {retired['os_why']}"
+
+
+def travis_retired(document: object) -> tuple[str, ...]:
+    """What the jobs of `.travis.yml` ask for that Travis CI has retired (upstream #488): a discontinued `dist`, or
+    macOS, by `os` or `osx_image`."""
+    if not isinstance(document, Mapping):
+        return ()
+    retired = policy_tables.load("retired_ci")["travis"]
+    root = {str(key): value for key, value in document.items()}
+    return tuple(dict.fromkeys(why for job, _, _ in _jobs(root) for why in _retired_values(job, retired)))
+
+
 TRAVIS_CI = CiProvider(
     name="Travis CI",
     files=(".travis.yml",),
     badges=(pattern("Travis CI", r"travis-ci\.com/\S+\.svg|img\.shields\.io/travis/"),),
     retired_badges=(pattern("travis-ci.org, which shut down in June 2021", r"(?<![\w.-])(?:api\.)?travis-ci\.org/"),),
     facts=travis_facts,
+    retired=travis_retired,
+    unproven=policy_tables.load("retired_ci")["travis"]["unproven"],
 )

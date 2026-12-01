@@ -204,6 +204,15 @@ or resources, and a list of stages, jobs or steps), when none is at its own path
 pre-commit.ci is a provider whose job never builds; GitLab's known security
 templates are jobs that run the template as a marker command.
 
+**Defunct CI** (`project_validator/ci/defunct.py`) is left out before the jobs are read, and counts against the
+project once, in `ci-current`. A configuration is defunct when the README shows its provider's badge only from a host
+that shut down, when it asks for what its provider no longer runs (`CiProvider.retired`: a Travis CI `dist` the
+service has discontinued, or macOS; the list is `policy/retired_ci.toml`), or when the history shows it left years
+behind another provider's. A shallow checkout has no history, so the file's own evidence is what settles most. A
+provider that ended its free builds (`CiProvider.unproven`: Travis CI) runs a configuration only where something shows
+it does, a live badge or a history that keeps it current; with nothing either way, whether it runs is unknown, an error
+unless `--allow-unknown`, and the configuration is judged as live (upstream #488).
+
 **Conditional commands** (upstream #361): a command records what it needs, to run, that the checkout does not settle
 (`Command.requires`). A GitHub condition left unknown either rests on the run alone (the event, the branch, a dispatch's
 inputs, earlier steps' and jobs' outputs, a computed matrix: `requirement` in `ci/github_expressions.py`), and holds in

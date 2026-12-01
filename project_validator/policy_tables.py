@@ -12,6 +12,8 @@ changed apart from the code, which only loads and applies them.
   `facts.tools.InertRun`).
 - `placeholders.toml`: what a placeholder holds, so that it earns no credit for being there (see `checks.ci_present`,
   `checks.security_policy`, `build_systems.cmake.commands`).
+- `retired_ci.toml`: what a CI service no longer runs, so that a configuration asking for it is defunct (see
+  `ci.defunct`).
 - `online.toml`: the windows the host's activity is counted in, and the outside services asked, for the "About the
   project" section (see `host_details`, `services`).
 
@@ -28,7 +30,7 @@ from functools import cache
 from importlib.resources import files
 from typing import Any
 
-TABLES = ("diagnostics", "inert_actions", "inert_commands", "online", "placeholders", "score", "strength")
+TABLES = ("diagnostics", "inert_actions", "inert_commands", "online", "placeholders", "retired_ci", "score", "strength")
 # The tables whose numbers decide the score.
 SCORED = ("diagnostics", "score", "strength")
 

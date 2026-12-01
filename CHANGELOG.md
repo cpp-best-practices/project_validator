@@ -89,6 +89,10 @@ The first release.
   6-line helper script, a docs site or a folder of examples no longer weighs as much as the product, nor tops the next
   steps ([#483](https://github.com/cpp-best-practices/project_validator/issues/483)). A Jekyll `_config.yml` with no
   page beside it (a theme alone, for GitHub's README rendering) is no documentation site.
+- **CI read**: a `.travis.yml` that asks for a build environment Travis CI has retired (`dist: precise`, `trusty`
+  or `xenial`, or macOS) is defunct, which a shallow checkout shows without its history, so its jobs leave
+  platform-matrix; one that nothing settles either way is unknown
+  ([#488](https://github.com/cpp-best-practices/project_validator/issues/488)).
 - **More tools, task runners and CI services**
   ([#486](https://github.com/cpp-best-practices/project_validator/issues/486)): standard, Vite+ (`vp check`,
   `vp lint`, `vp fmt`, `vp test`), Mago, Eldev and relint, `actions/dependency-review-action`, nox sessions, mise

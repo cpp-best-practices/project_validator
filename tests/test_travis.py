@@ -24,7 +24,7 @@ class TravisJobTests(unittest.TestCase):
     def test_the_matrix_is_every_os_compiler_and_env_combination(self) -> None:
         travis = {
             "language": "cpp",
-            "os": ["linux", "osx"],
+            "os": ["linux", "windows"],
             "compiler": ["gcc", "clang"],
             "env": ["BUILD=Debug", "BUILD=Release"],
             "script": ["cmake -B build -DCMAKE_BUILD_TYPE=$BUILD", "cmake --build build", "ctest --test-dir build"],
@@ -34,7 +34,7 @@ class TravisJobTests(unittest.TestCase):
             sorted((job.os, *job.compilers, *(c.build_type for c in job.configurations)) for job in jobs),
             sorted(
                 (os, compiler, build)
-                for os in ("linux", "macos")
+                for os in ("linux", "windows")
                 for compiler in ("gcc", "clang")
                 for build in ("debug", "release")
             ),

@@ -45,7 +45,7 @@ DOCUMENT_DIRECTORIES = ("", ".github", "docs")
 
 
 # A README, in any documentation markup.
-README = re.compile(r"README(?:\.(?:md|markdown|rst|txt|adoc|asciidoc|org|textile|pod|rdoc))?", re.IGNORECASE)
+README = re.compile(r"README(?:\.(?:md|markdown|mkd|mdown|rst|txt|adoc|asciidoc|org|textile|pod|rdoc))?", re.IGNORECASE)
 
 
 def documents(context: Context, name: re.Pattern[str], directories: Iterable[str] = DOCUMENT_DIRECTORIES) -> list[str]:
