@@ -45,6 +45,9 @@ NO_C_TESTS = (
 NOT_RUN_C = "but no CI configuration runs make check, bazel test, ctest, a test executable or meson test"
 
 
+RUN_C = "run them in CI with make check, bazel test, ctest, a test executable or meson test"
+ADD_C = f"add tests{NO_C_TESTS.removeprefix('no tests found')}, and {RUN_C}"
+RUN_PYTHON = "run them in CI with pytest, unittest or nox"
 CTEST_TESTS = "tests registered with CTest (enable_testing(), then add_test or a *_discover_tests call)"
 PYTHON_TESTS = "test_*.py, *_test.py or tests/*_tests.py files"
 UNITTEST_CASES = "unittest.TestCase classes in other .py files"
@@ -65,7 +68,7 @@ class CtestRunsTests(unittest.TestCase):
     def test_a_project_without_a_build_system_has_no_registered_tests(self) -> None:
         layouts = tuple(layout for layout in NON_CMAKE_C_FAMILY_LAYOUTS if not layout.build_systems)
         result = run_in_every_layout(self, tests_run, {"main.cpp": ""}, layouts)
-        self.assertEqual(result, Result.failed(NO_C_TESTS))
+        self.assertEqual(result, Result.failed(NO_C_TESTS, ADD_C))
 
     def test_fails_when_ctest_is_never_enabled_or_registers_nothing(self) -> None:
         for files in (
@@ -74,7 +77,7 @@ class CtestRunsTests(unittest.TestCase):
             {"CMakeLists.txt": "enable_testing()\n# add_test(NAME t COMMAND t)\n"},
         ):
             with self.subTest(files=files):
-                self.assertEqual(self._run(files), Result.failed(NO_C_TESTS))
+                self.assertEqual(self._run(files), Result.failed(NO_C_TESTS, ADD_C))
 
     def test_a_ctest_test_that_runs_nothing_is_no_test(self) -> None:
         """A test whose command is a no-op tests nothing (upstream #480: pybind11's `add_test(… COMMAND
@@ -105,7 +108,7 @@ class CtestRunsTests(unittest.TestCase):
         result = self._run({**cmake, **github_job("ubuntu-latest", "cmake --build build")})
         self.assertEqual(
             result,
-            Result.warned(f"{CTEST_TESTS}: 1 file(s), {NOT_RUN_C}"),
+            Result.warned(f"{CTEST_TESTS}: 1 file(s), {NOT_RUN_C}", RUN_C),
         )
 
     def test_passes_when_any_ci_provider_runs_ctest(self) -> None:
@@ -120,7 +123,7 @@ class CtestRunsTests(unittest.TestCase):
         result = tests_run.run(make_context(FIXTURES / "buildable", Options(build=True)))
         self.assertEqual(
             result,
-            Result.warned(f"{CTEST_TESTS}: 1 file(s), {NOT_RUN_C}"),
+            Result.warned(f"{CTEST_TESTS}: 1 file(s), {NOT_RUN_C}", RUN_C),
         )
 
     @unittest.skipUnless(shutil.which("cmake") and shutil.which("ninja"), "cmake or ninja is not installed")
@@ -132,7 +135,7 @@ class CtestRunsTests(unittest.TestCase):
     def test_build_mode_counts_what_ctest_lists(self) -> None:
         cmake = {"CMakeLists.txt": "enable_testing()\nadd_test(NAME t COMMAND t)\n", **github_job("x", "ctest")}
         with mock.patch("project_validator.build_systems.cmake.ctest.count_built_tests", return_value=0):
-            self.assertEqual(self._run(cmake, Options(build=True)), Result.failed(NO_C_TESTS))
+            self.assertEqual(self._run(cmake, Options(build=True)), Result.failed(NO_C_TESTS, ADD_C))
         with mock.patch("project_validator.build_systems.cmake.ctest.count_built_tests", return_value=3):
             self.assertEqual(self._run(cmake, Options(build=True)).status, Status.PASS)
 
@@ -161,7 +164,7 @@ class MesonTestsTests(unittest.TestCase):
         return run_in_every_layout(self, tests_run, files, layouts)
 
     def test_fails_when_meson_registers_no_tests(self) -> None:
-        self.assertEqual(self._run({}), Result.failed(NO_C_TESTS))
+        self.assertEqual(self._run({}), Result.failed(NO_C_TESTS, ADD_C))
 
     def test_commented_out_or_other_calls_do_not_count(self) -> None:
         result = self._run({"tests/meson.build": "# test('unit', exe)\nunittest_exe = executable('t', 't.cpp')\n"})
@@ -172,7 +175,7 @@ class MesonTestsTests(unittest.TestCase):
         meson = "tests registered with Meson's test() in meson.build"
         self.assertEqual(
             result,
-            Result.warned(f"{meson}: 1 file(s), {NOT_RUN_C}"),
+            Result.warned(f"{meson}: 1 file(s), {NOT_RUN_C}", RUN_C),
         )
 
     def test_passes_when_ci_runs_meson_test(self) -> None:
@@ -220,7 +223,9 @@ class PythonTestsRunTests(unittest.TestCase):
                 self.assertEqual(result, Result.passed(f"{UNITTEST_CASES}: 1 file(s), run by unittest"))
         self.assertEqual(
             self._run({"tests.py": case, **github_job("x", "python tests/helpers.py")}),
-            Result.warned(f"{UNITTEST_CASES}: 1 file(s), but no CI configuration runs pytest, unittest or nox"),
+            Result.warned(
+                f"{UNITTEST_CASES}: 1 file(s), but no CI configuration runs pytest, unittest or nox", RUN_PYTHON
+            ),
         )
         self.assertEqual(self._run({"app.py": "class App(Base):\n    pass\n"}).status, Status.FAIL)
         both = {"tests/test_app.py": case, "tests/base.py": case, **github_job("x", "pytest")}
@@ -230,12 +235,17 @@ class PythonTestsRunTests(unittest.TestCase):
 
     def test_fails_without_tests(self) -> None:
         result = self._run({"tests/helpers.py": "", "tests/conftest.py": "", **github_job("x", "pytest")})
-        self.assertEqual(result, Result.failed("no tests found (test_*.py, *_test.py or tests/*_tests.py files)"))
+        self.assertEqual(
+            result, Result.failed(f"no tests found ({PYTHON_TESTS})", f"add tests ({PYTHON_TESTS}), and {RUN_PYTHON}")
+        )
 
     def test_warns_when_ci_never_runs_the_tests(self) -> None:
         result = self._run({"tests/test_app.py": "", **github_job("x", "python -m build")})
         self.assertEqual(
-            result, Result.warned(f"{PYTHON_TESTS}: 1 file(s), but no CI configuration runs pytest, unittest or nox")
+            result,
+            Result.warned(
+                f"{PYTHON_TESTS}: 1 file(s), but no CI configuration runs pytest, unittest or nox", RUN_PYTHON
+            ),
         )
 
     def test_unread_ci_makes_whether_tests_run_unknown(self) -> None:
@@ -266,11 +276,15 @@ class RustTestsRunTests(unittest.TestCase):
 
     def test_fails_without_tests(self) -> None:
         result = self._run({"src/lib.rs": "pub fn testing() {}\n", **github_job("x", "cargo test")})
-        self.assertEqual(result, Result.failed("no tests found (#[test] functions)"))
+        hint = "add tests (#[test] functions), and run them in CI with cargo test"
+        self.assertEqual(result, Result.failed("no tests found (#[test] functions)", hint))
 
     def test_warns_when_ci_never_runs_the_tests(self) -> None:
         result = self._run({"src/lib.rs": "#[test]\nfn unit() {}\n", **github_job("x", "cargo build")})
-        self.assertEqual(result, Result.warned("#[test] functions: 1 file(s), but no CI configuration runs cargo test"))
+        warned = Result.warned(
+            "#[test] functions: 1 file(s), but no CI configuration runs cargo test", "run them in CI with cargo test"
+        )
+        self.assertEqual(result, warned)
 
     def test_wasm_bindgen_tests_run_by_wasm_pack(self) -> None:
         """ast-grep's crates/wasm: `#[wasm_bindgen_test]` functions in tests/web.rs, which CI runs with `wasm-pack test
@@ -346,7 +360,8 @@ class MixedLanguageTestsRunTests(unittest.TestCase):
             result,
             Result.failed(
                 f"C++: {CTEST_TESTS}: 2 file(s), run by ctest; "
-                "Python: no tests found (test_*.py, *_test.py or tests/*_tests.py files)"
+                "Python: no tests found (test_*.py, *_test.py or tests/*_tests.py files)",
+                f"Python: add tests ({PYTHON_TESTS}), and {RUN_PYTHON}",
             ),
         )
 
@@ -477,6 +492,7 @@ class FixtureTestFilesTests(unittest.TestCase):
             _places(files)["."],
             Result.failed(
                 f"no tests found ({PYTHON_TESTS})",
+                f"add tests ({PYTHON_TESTS}), and {RUN_PYTHON}",
                 f"{FIXTURES_FOUND}examples/demo/test_demo.py",
             ),
         )

@@ -38,6 +38,7 @@ class SchemaDeclaredResultTests(unittest.TestCase):
                 "a.json: no $schema",
                 "b.json: no $schema",
                 "c.json: draft-04",
+                "declare $schema in a.json, b.json",
                 NOTED,
             ),
         )
@@ -48,7 +49,12 @@ class SchemaDeclaredResultTests(unittest.TestCase):
     def test_a_superseded_dialect_warns_with_each_file_and_the_test_data(self) -> None:
         self.assertEqual(
             self.judge(declared=("a.json", "b.json"), outdated=("b.json: draft-04",)),
-            Result.warned("1 JSON Schema file declares a superseded $schema", "b.json: draft-04", NOTED),
+            Result.warned(
+                "1 JSON Schema file declares a superseded $schema",
+                "b.json: draft-04",
+                "update b.json to a current $schema",
+                NOTED,
+            ),
         )
         self.assertEqual(
             self.judge(declared=("a.json",)), Result.passed("1 JSON Schema file declares its $schema", NOTED)
@@ -94,7 +100,8 @@ class LimitsResultTests(unittest.TestCase):
             judge_limits(answer, allow_unknown=False),
             Result.failed(
                 "CI runs lizard, but without a function length limit; eslint, but its max-lines-per-function rule"
-                " is off or has no limit; set lizard -L or max-lines-per-function"
+                " is off or has no limit; set lizard -L or max-lines-per-function",
+                "set lizard -L or max-lines-per-function",
             ),
         )
 

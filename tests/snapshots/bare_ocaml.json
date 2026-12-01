@@ -619,7 +619,9 @@
       "status": "SKIP"
     },
     "ci-present": {
-      "details": [],
+      "details": [
+        "add a CI configuration that builds the project and runs its tests and checks on every change"
+      ],
       "message": "no CI configuration found (looked for AppVeyor, Azure Pipelines, CircleCI, Cirrus CI, Google Cloud Build, GitHub Actions, GitLab CI, Jenkins, Buildkite, Drone, Bitbucket Pipelines, Woodpecker, pre-commit.ci, Read the Docs, sourcehut builds, Travis CI)",
       "status": "FAIL"
     },
@@ -649,7 +651,9 @@
       "status": "SKIP"
     },
     "compiler-warnings": {
-      "details": [],
+      "details": [
+        "build and test in dune's dev profile in CI (no --profile release or -p), and keep :standard in every (flags \u2026) field"
+      ],
       "message": "no OCaml warning settings found; enable at least dune's dev profile warning set (or -w +a)",
       "status": "FAIL"
     },
@@ -662,7 +666,7 @@
     },
     "coverage": {
       "details": [
-        "known to measure branch coverage: dune test --instrument-with bisect_ppx, then bisect-ppx-report"
+        "consider measuring branch coverage in CI: dune test --instrument-with bisect_ppx, then bisect-ppx-report"
       ],
       "message": "no branch coverage measurement found in what CI runs",
       "status": "FAIL"
@@ -742,7 +746,9 @@
       "status": "SKIP"
     },
     "platform-matrix": {
-      "details": [],
+      "details": [
+        "add a CI configuration that runs on at least 2 operating systems and 2 OCaml versions, 3 combinations in all"
+      ],
       "message": "no CI configuration found",
       "status": "FAIL"
     },
@@ -811,7 +817,9 @@
       "status": "FAIL"
     },
     "tests-run": {
-      "details": [],
+      "details": [
+        "add tests (test stanzas, inline_tests, cram tests or runtest rules in dune files), and run them in CI with dune test (or dune runtest, dune build @runtest)"
+      ],
       "message": "no tests found (test stanzas, inline_tests, cram tests or runtest rules in dune files)",
       "status": "FAIL"
     },

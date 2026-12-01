@@ -24,7 +24,8 @@ def _missing(answer: CoverageAnswer, required: Granularity, *, allow_unknown: bo
         for granularity in answer.possible()
         if granularity.rank < required.rank and answer[granularity].answer is Answer.YES
     )
-    known = f"known to measure {required} coverage: {', '.join(answer[required].known)}"
+    tools = answer[required].known
+    known = f"consider measuring {required} coverage in CI" + (f": {', '.join(tools)}" if tools else "")
     if answer[required].answer is Answer.UNKNOWN and not allow_unknown:
         return unknown(f"whether CI measures {required} coverage", answer.unknowns, *coarser, known)
     return Result.failed(f"no {required} coverage measurement found in what CI runs", *coarser, known)

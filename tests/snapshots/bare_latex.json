@@ -197,8 +197,8 @@
             "known": {
               "latexindent": {
                 "can": {
-                  "apply": "latexindent -w main.tex",
-                  "check": "latexindent --check main.tex"
+                  "apply": "latexindent -w <your .tex document>",
+                  "check": "latexindent --check <your .tex document>"
                 },
                 "needs_definition": false,
                 "required": false
@@ -472,14 +472,14 @@
             "known": {
               "chktex": {
                 "can": {
-                  "checks": "chktex -q main.tex"
+                  "checks": "chktex -q <your .tex document>"
                 },
                 "needs_definition": false,
                 "required": false
               },
               "lacheck": {
                 "can": {
-                  "checks": "lacheck main.tex"
+                  "checks": "lacheck <your .tex document>"
                 },
                 "needs_definition": false,
                 "required": false
@@ -518,7 +518,7 @@
               },
               "latexmk": {
                 "can": {
-                  "runs": "latexmk -pdf main.tex (or pdflatex, xelatex, lualatex, tectonic; xu-cheng/latex-action)"
+                  "runs": "latexmk -pdf <your .tex document> (or pdflatex, xelatex, lualatex, tectonic; xu-cheng/latex-action)"
                 },
                 "needs_definition": true,
                 "required": false
@@ -610,13 +610,15 @@
       "status": "SKIP"
     },
     "ci-present": {
-      "details": [],
+      "details": [
+        "add a CI configuration that builds the project and runs its tests and checks on every change"
+      ],
       "message": "no CI configuration found (looked for AppVeyor, Azure Pipelines, CircleCI, Cirrus CI, Google Cloud Build, GitHub Actions, GitLab CI, Jenkins, Buildkite, Drone, Bitbucket Pipelines, Woodpecker, pre-commit.ci, Read the Docs, sourcehut builds, Travis CI)",
       "status": "FAIL"
     },
     "code-formatting": {
       "details": [
-        "consider a CI job that runs latexindent --check main.tex"
+        "consider a CI job that runs latexindent --check paper.tex"
       ],
       "message": "CI never runs latexindent; its formatting is not enforced",
       "status": "FAIL"
@@ -640,7 +642,9 @@
       "status": "SKIP"
     },
     "compiler-warnings": {
-      "details": [],
+      "details": [
+        "run chktex (or lacheck) over the documents in CI; .chktexrc holds its settings"
+      ],
       "message": "no LaTeX lints found; enable at least chktex",
       "status": "FAIL"
     },
@@ -786,7 +790,7 @@
     },
     "static-analysis": {
       "details": [
-        "consider running chktex -q main.tex or lacheck main.tex in CI"
+        "consider running chktex -q paper.tex or lacheck paper.tex in CI"
       ],
       "message": "no static analyzer runs",
       "status": "FAIL"
@@ -800,8 +804,10 @@
       "status": "FAIL"
     },
     "tests-run": {
-      "details": [],
-      "message": "documents (*.tex with a \\documentclass): 1 file(s), but no CI configuration runs latexmk -pdf main.tex (or pdflatex, xelatex, lualatex, tectonic; xu-cheng/latex-action) or l3build check",
+      "details": [
+        "run them in CI with latexmk -pdf paper.tex (or pdflatex, xelatex, lualatex, tectonic; xu-cheng/latex-action) or l3build check"
+      ],
+      "message": "documents (*.tex with a \\documentclass): 1 file(s), but no CI configuration runs latexmk -pdf <your .tex document> (or pdflatex, xelatex, lualatex, tectonic; xu-cheng/latex-action) or l3build check",
       "status": "WARN"
     },
     "top-level-guard": {

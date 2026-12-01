@@ -168,7 +168,12 @@ class ClojureTests(unittest.TestCase):
             run_in_layout(self, "Leiningen project", compiler_warnings, {**globals_, **_ci("lein clj-kondo")}), passed
         )
         partial = self._run(compiler_warnings, _ci("clojure -M:clj-kondo --lint src"))
-        self.assertEqual(partial, Result.warned("missing Clojure lints: *warn-on-reflection*", "found clj-kondo"))
+        self.assertEqual(
+            partial,
+            Result.warned(
+                "missing Clojure lints: *warn-on-reflection*", "found clj-kondo", "enable *warn-on-reflection*"
+            ),
+        )
         # Installing clj-kondo is not running it.
         installing = github_steps("uses: DeLaGuardo/setup-clojure@13.7", "run: clojure -M:test")
         installing[GITHUB_WORKFLOW] = installing[GITHUB_WORKFLOW].replace(

@@ -27,7 +27,7 @@ def judge_tests(answer: ToolAnswer, *, allow_unknown: bool) -> Result:
         return Result.skipped(f"no known test runner runs {answer.language}")
     files = answer.definitions()
     if not files and answer.unknown_definitions and not allow_unknown:
-        return unknown("whether there are tests", answer.unknown_definitions)
+        return unknown("whether there are tests", answer.unknown_definitions, _add(answer))
     result = _found(answer, files, allow_unknown=allow_unknown) if files else _none_found(answer)
     said = f"fixtures, not tests (no CI test run runs them): {listed(answer.fixtures)}"
     return result.with_details(said) if answer.fixtures else result
@@ -42,7 +42,21 @@ def _none_found(answer: ToolAnswer) -> Result:
         return Result.skipped("its tests are fixtures, which no CI test run runs")
     kinds = _suggested_kinds(answer)
     refused = f"; not counted: {'; '.join(answer.placeholders)}" if answer.placeholders else ""
-    return Result.failed(f"no tests found ({either(kinds)}){refused}" if kinds else f"no tests found{refused}")
+    message = f"no tests found ({either(kinds)}){refused}" if kinds else f"no tests found{refused}"
+    return Result.failed(message, _add(answer))
+
+
+def _add(answer: ToolAnswer) -> str:
+    """How to add tests: the kinds the language's runners run, and CI running them."""
+    kinds = _suggested_kinds(answer)
+    run = _run(answer)
+    return f"add tests ({either(kinds)}), and {run}" if kinds else f"add tests, and {run}"
+
+
+def _run(answer: ToolAnswer) -> str:
+    """How CI runs the tests: one of the language's runners."""
+    ways = answer.how(RUNS)
+    return f"run them in CI with {either(ways)}" if ways else "run them in CI"
 
 
 def _found(answer: ToolAnswer, files: tuple[str, ...], *, allow_unknown: bool) -> Result:
@@ -51,8 +65,8 @@ def _found(answer: ToolAnswer, files: tuple[str, ...], *, allow_unknown: bool) -
     if answer.answer is Answer.YES:
         return Result.passed(f"{found}, run by {both(answer.providing())}")
     if answer.answer is Answer.UNKNOWN and not allow_unknown:
-        return unknown("whether CI runs the tests", answer.unknowns)
-    return Result.warned(f"{found}, but no CI configuration runs {either(answer.how(RUNS))}")
+        return unknown("whether CI runs the tests", answer.unknowns, _run(answer))
+    return Result.warned(f"{found}, but no CI configuration runs {either(answer.how(RUNS))}", _run(answer))
 
 
 def _lent(answer: ToolAnswer) -> str:

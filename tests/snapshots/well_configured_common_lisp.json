@@ -625,7 +625,7 @@
             "known": {
               "sblint": {
                 "can": {
-                  "checks": "sblint shop.asd"
+                  "checks": "sblint <your .asd file>"
                 },
                 "needs_definition": false,
                 "required": false
@@ -664,7 +664,7 @@
             "known": {
               "asdf:test-system": {
                 "can": {
-                  "runs": "sbcl --non-interactive --eval \"(asdf:test-system :shop)\" (or rove shop.asd, 40ants/run-tests)"
+                  "runs": "sbcl --non-interactive --eval \"(asdf:test-system :<your system>)\" (or rove <your .asd file>, 40ants/run-tests)"
                 },
                 "needs_definition": true,
                 "required": false

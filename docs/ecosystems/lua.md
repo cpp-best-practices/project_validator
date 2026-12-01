@@ -57,7 +57,7 @@ The local rocks tree (`lua_modules/`, `.luarocks/`) and luacov's output (`luacov
 
 ## `vcs-ignore`
 
-`lua_modules/` or `.luarocks/`, and `luacov.*.out`.
+`lua_modules/` or `.luarocks/` where the project is a rock (it has a rockspec), and `luacov.*.out`.
 
 ## `function-limits`
 

@@ -200,7 +200,9 @@
       "status": "SKIP"
     },
     "ci-present": {
-      "details": [],
+      "details": [
+        "add a CI configuration that builds the project and runs its tests and checks on every change"
+      ],
       "message": "no CI configuration found (looked for AppVeyor, Azure Pipelines, CircleCI, Cirrus CI, Google Cloud Build, GitHub Actions, GitLab CI, Jenkins, Buildkite, Drone, Bitbucket Pipelines, Woodpecker, pre-commit.ci, Read the Docs, sourcehut builds, Travis CI)",
       "status": "FAIL"
     },
@@ -248,7 +250,8 @@
     },
     "data-wellformed": {
       "details": [
-        "notebooks/prices.ipynb: not a notebook: no cells"
+        "notebooks/prices.ipynb: not a notebook: no cells",
+        "fix notebooks/prices.ipynb so that it parses"
       ],
       "message": "1 Jupyter file does not parse",
       "status": "FAIL"
@@ -392,7 +395,9 @@
       "status": "FAIL"
     },
     "tests-run": {
-      "details": [],
+      "details": [
+        "run them in CI with pytest --nbmake notebooks (or --nbval, jupyter nbconvert --execute, papermill)"
+      ],
       "message": "notebooks (*.ipynb): 1 file(s), but no CI configuration runs pytest --nbmake notebooks (or --nbval, jupyter nbconvert --execute, papermill)",
       "status": "WARN"
     },

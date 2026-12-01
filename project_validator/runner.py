@@ -8,6 +8,7 @@ from dataclasses import dataclass, replace
 
 from project_validator.ci.local_checks import ENTRY_LEVEL
 from project_validator.core import Check, Context, ExtractionError, Placed, Progress, Result, Status
+from project_validator.hints import fitted
 
 
 class SelectionError(Exception):
@@ -60,6 +61,8 @@ def run_check(selected: Check, context: Context) -> Result:
         if skipped := _skipped(selected, context):
             return skipped
         result = selected.run(context)
+        if isinstance(result, Result):
+            result = fitted(result, context)
     except ExtractionError as error:
         return Result(status=Status.ERROR, message=f"not judged: {error}")
     except Exception as error:  # noqa: BLE001 - any failure inside a check is reported, never propagated

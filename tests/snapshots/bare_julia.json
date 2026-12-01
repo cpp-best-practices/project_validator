@@ -670,7 +670,9 @@
       "status": "SKIP"
     },
     "ci-present": {
-      "details": [],
+      "details": [
+        "add a CI configuration that builds the project and runs its tests and checks on every change"
+      ],
       "message": "no CI configuration found (looked for AppVeyor, Azure Pipelines, CircleCI, Cirrus CI, Google Cloud Build, GitHub Actions, GitLab CI, Jenkins, Buildkite, Drone, Bitbucket Pipelines, Woodpecker, pre-commit.ci, Read the Docs, sourcehut builds, Travis CI)",
       "status": "FAIL"
     },
@@ -700,7 +702,9 @@
       "status": "SKIP"
     },
     "compiler-warnings": {
-      "details": [],
+      "details": [
+        "run Aqua.test_all(YourPackage) in test/runtests.jl"
+      ],
       "message": "no Aqua.jl checks found; enable at least Aqua.test_all",
       "status": "FAIL"
     },
@@ -713,7 +717,7 @@
     },
     "coverage": {
       "details": [
-        "known to measure line coverage: julia --code-coverage (julia-actions/julia-runtest, then julia-processcoverage)"
+        "consider measuring line coverage in CI: julia --code-coverage (julia-actions/julia-runtest, then julia-processcoverage)"
       ],
       "message": "no line coverage measurement found in what CI runs",
       "status": "FAIL"
@@ -795,7 +799,9 @@
       "status": "SKIP"
     },
     "platform-matrix": {
-      "details": [],
+      "details": [
+        "add a CI configuration that runs on at least 2 operating systems and 2 Julia versions, 3 combinations in all"
+      ],
       "message": "no CI configuration found",
       "status": "FAIL"
     },
@@ -864,7 +870,9 @@
       "status": "FAIL"
     },
     "tests-run": {
-      "details": [],
+      "details": [
+        "add tests (@test and @testset in test/runtests.jl), and run them in CI with Pkg.test() (julia-actions/julia-runtest)"
+      ],
       "message": "no tests found (@test and @testset in test/runtests.jl)",
       "status": "FAIL"
     },

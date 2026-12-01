@@ -693,7 +693,9 @@
       "status": "SKIP"
     },
     "ci-present": {
-      "details": [],
+      "details": [
+        "add a CI configuration that builds the project and runs its tests and checks on every change"
+      ],
       "message": "no CI configuration found (looked for AppVeyor, Azure Pipelines, CircleCI, Cirrus CI, Google Cloud Build, GitHub Actions, GitLab CI, Jenkins, Buildkite, Drone, Bitbucket Pipelines, Woodpecker, pre-commit.ci, Read the Docs, sourcehut builds, Travis CI)",
       "status": "FAIL"
     },
@@ -723,7 +725,9 @@
       "status": "SKIP"
     },
     "compiler-warnings": {
-      "details": [],
+      "details": [
+        "add -deprecation, -feature and -Xlint (Scala 2) or -Wunused:all (Scala 3) to scalacOptions, or use sbt-tpolecat, which sets them all"
+      ],
       "message": "no scalac warning options found; enable at least -deprecation, -feature, -Xlint or -Wunused",
       "status": "FAIL"
     },
@@ -736,7 +740,7 @@
     },
     "coverage": {
       "details": [
-        "known to measure branch coverage: sbt coverage test coverageReport (or mill __.scoverage.xmlReport), sbt jacoco"
+        "consider measuring branch coverage in CI: sbt coverage test coverageReport (or mill __.scoverage.xmlReport), sbt jacoco"
       ],
       "message": "no branch coverage measurement found in what CI runs",
       "status": "FAIL"
@@ -820,7 +824,9 @@
       "status": "SKIP"
     },
     "platform-matrix": {
-      "details": [],
+      "details": [
+        "add a CI configuration that runs on at least 2 operating systems and 2 JDK or Scala versions, 3 combinations in all"
+      ],
       "message": "no CI configuration found",
       "status": "FAIL"
     },
@@ -891,7 +897,9 @@
       "status": "FAIL"
     },
     "tests-run": {
-      "details": [],
+      "details": [
+        "add tests (munit, ScalaTest, specs2, utest or ZIO Test suites under src/test/scala (or Mill's test/src)), and run them in CI with sbt test, mill __.test or scala-cli test ."
+      ],
       "message": "no tests found (munit, ScalaTest, specs2, utest or ZIO Test suites under src/test/scala (or Mill's test/src))",
       "status": "FAIL"
     },

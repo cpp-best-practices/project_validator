@@ -33,7 +33,10 @@ class DataWellformedTests(unittest.TestCase):
     def assert_fails(self, files: Mapping[str, str], *problems: str, binary: Mapping[str, bytes] | None = None) -> None:
         result = _run(files, binary)
         self.assertEqual(result.status, Status.FAIL, result.message)
-        self.assertEqual(result.details, problems)
+        # Each format's problems, then what to do: fix the files named (upstream #484).
+        fixes = tuple(detail for detail in result.details if detail.startswith("fix ") or ": fix " in detail)
+        self.assertEqual(tuple(detail for detail in result.details if detail not in fixes), problems)
+        self.assertTrue(fixes, result.details)
 
     def test_applies_to_the_formats_with_a_parser(self) -> None:
         built_in = {"Dockerfile", "JSON", "Jupyter", "TOML", "XML", "YAML"}
@@ -67,7 +70,11 @@ class DataWellformedTests(unittest.TestCase):
         self.assertEqual(result.status, Status.FAIL)
         self.assertEqual(result.message, "the root: 1 TOML file parses; crates/a: 1 TOML file does not parse")
         self.assertEqual(
-            result.details, ("crates/a: crates/a/Cargo.toml:1:9: Expected ']' at the end of a table declaration",)
+            result.details,
+            (
+                "crates/a: crates/a/Cargo.toml:1:9: Expected ']' at the end of a table declaration",
+                "crates/a: fix crates/a/Cargo.toml so that it parses",
+            ),
         )
 
     def test_a_test_suites_malformed_data_is_reported_but_not_judged(self) -> None:
@@ -181,7 +188,7 @@ class DeepJsonTests(unittest.TestCase):
                 result = data_wellformed.run(make_context(root))
                 self.assertEqual(result.status, Status.FAIL)
                 # Python's parser may read it (where the C stack is deep enough) or not: either says where it breaks.
-                [detail] = result.details
+                detail, _fix = result.details
                 self.assertTrue(detail.startswith(f"deep.json{where}: "), detail)
         for text in ('{"a":' * 5000 + "[1]:2" + "}" * 5000, '{"a"' * 5000, "[" * 5000 + "}" * 5000):
             with self.subTest(text=text[:12]), temp_project({"deep.json": text}) as root:

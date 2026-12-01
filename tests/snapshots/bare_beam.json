@@ -1274,7 +1274,9 @@
       "status": "SKIP"
     },
     "ci-present": {
-      "details": [],
+      "details": [
+        "add a CI configuration that builds the project and runs its tests and checks on every change"
+      ],
       "message": "no CI configuration found (looked for AppVeyor, Azure Pipelines, CircleCI, Cirrus CI, Google Cloud Build, GitHub Actions, GitLab CI, Jenkins, Buildkite, Drone, Bitbucket Pipelines, Woodpecker, pre-commit.ci, Read the Docs, sourcehut builds, Travis CI)",
       "status": "FAIL"
     },
@@ -1306,7 +1308,10 @@
       "status": "SKIP"
     },
     "compiler-warnings": {
-      "details": [],
+      "details": [
+        "Elixir: run mix credo --strict in CI (or set strict: true in .credo.exs)",
+        "Erlang: turn on the optional warnings in rebar.config (erl_opts: warn_missing_spec, warn_export_vars, ...) and run elvis (rebar3 lint) in CI"
+      ],
       "message": "Elixir: no Elixir linters found; enable at least mix credo --strict; Erlang: no Erlang warnings found; enable at least warn_* erl_opts, elvis",
       "status": "FAIL"
     },
@@ -1319,8 +1324,8 @@
     },
     "coverage": {
       "details": [
-        "Elixir: known to measure line coverage: mix test --cover, mix coveralls (excoveralls)",
-        "Erlang: known to measure line coverage: mix test --cover, mix coveralls (excoveralls), rebar3 cover (after eunit or ct with --cover)"
+        "Elixir: consider measuring line coverage in CI: mix test --cover, mix coveralls (excoveralls)",
+        "Erlang: consider measuring line coverage in CI: mix test --cover, mix coveralls (excoveralls), rebar3 cover (after eunit or ct with --cover)"
       ],
       "message": "Elixir: no line coverage measurement found in what CI runs; Erlang: no line coverage measurement found in what CI runs",
       "status": "FAIL"
@@ -1406,7 +1411,9 @@
       "status": "SKIP"
     },
     "platform-matrix": {
-      "details": [],
+      "details": [
+        "add a CI configuration that runs on at least 2 operating systems and 2 Erlang/OTP or Elixir versions, 3 combinations in all"
+      ],
       "message": "no CI configuration found",
       "status": "FAIL"
     },
@@ -1478,8 +1485,11 @@
       "status": "FAIL"
     },
     "tests-run": {
-      "details": [],
-      "message": "no tests found (ExUnit tests (test/**/*_test.exs), EUnit tests (*_test() functions) or Common Test suites (*_SUITE.erl))",
+      "details": [
+        "Elixir: add tests (ExUnit tests (test/**/*_test.exs), EUnit tests (*_test() functions) or Common Test suites (*_SUITE.erl)), and run them in CI with mix test",
+        "Erlang: add tests (ExUnit tests (test/**/*_test.exs), EUnit tests (*_test() functions) or Common Test suites (*_SUITE.erl)), and run them in CI with mix test or rebar3 eunit (or rebar3 ct)"
+      ],
+      "message": "Elixir: no tests found (ExUnit tests (test/**/*_test.exs), EUnit tests (*_test() functions) or Common Test suites (*_SUITE.erl)); Erlang: no tests found (ExUnit tests (test/**/*_test.exs), EUnit tests (*_test() functions) or Common Test suites (*_SUITE.erl))",
       "status": "FAIL"
     },
     "top-level-guard": {

@@ -708,7 +708,9 @@
       "status": "SKIP"
     },
     "ci-present": {
-      "details": [],
+      "details": [
+        "add a CI configuration that builds the project and runs its tests and checks on every change"
+      ],
       "message": "no CI configuration found (looked for AppVeyor, Azure Pipelines, CircleCI, Cirrus CI, Google Cloud Build, GitHub Actions, GitLab CI, Jenkins, Buildkite, Drone, Bitbucket Pipelines, Woodpecker, pre-commit.ci, Read the Docs, sourcehut builds, Travis CI)",
       "status": "FAIL"
     },
@@ -738,7 +740,9 @@
       "status": "SKIP"
     },
     "compiler-warnings": {
-      "details": [],
+      "details": [
+        "include package:lints/recommended.yaml (or flutter_lints, very_good_analysis) in analysis_options.yaml and run dart analyze in CI"
+      ],
       "message": "no Dart analyzer settings found; enable at least a lint set in analysis_options.yaml, dart analyze",
       "status": "FAIL"
     },
@@ -751,7 +755,7 @@
     },
     "coverage": {
       "details": [
-        "known to measure branch coverage: dart test --coverage=coverage --branch-coverage (or flutter test --coverage --branch-coverage)"
+        "consider measuring branch coverage in CI: dart test --coverage=coverage --branch-coverage (or flutter test --coverage --branch-coverage)"
       ],
       "message": "no branch coverage measurement found in what CI runs",
       "status": "FAIL"
@@ -837,7 +841,9 @@
       "status": "SKIP"
     },
     "platform-matrix": {
-      "details": [],
+      "details": [
+        "add a CI configuration that runs on at least 2 operating systems and 2 Dart or Flutter SDK versions, 3 combinations in all"
+      ],
       "message": "no CI configuration found",
       "status": "FAIL"
     },
@@ -908,7 +914,9 @@
       "status": "FAIL"
     },
     "tests-run": {
-      "details": [],
+      "details": [
+        "add tests (test(), testWidgets() or group() calls in test/**/*_test.dart (or integration_test/)), and run them in CI with dart test (or flutter test)"
+      ],
       "message": "no tests found (test(), testWidgets() or group() calls in test/**/*_test.dart (or integration_test/))",
       "status": "FAIL"
     },

@@ -6,6 +6,7 @@ from __future__ import annotations
 from collections.abc import Iterator, Mapping
 
 from project_validator.core import Result
+from project_validator.policy import files
 from project_validator.questions.wellformed import WellformedAnswer
 
 
@@ -34,7 +35,9 @@ def judge_wellformed(answer: WellformedAnswer, *, allow_unknown: bool) -> Result
     if answer.problems:
         count = len(answer.problems)
         verb = "does" if count == 1 else "do"
-        return Result.failed(f"{_files(count, answer.language)} {verb} not parse", *answer.problems, *noted)
+        broken = dict.fromkeys(problem.split(":")[0] for problem in answer.problems)
+        fix = f"fix {files(broken)} so that {'it parses' if len(broken) == 1 else 'they parse'}"
+        return Result.failed(f"{_files(count, answer.language)} {verb} not parse", *answer.problems, *noted, fix)
     if not answer.parsed and answer.test_data:
         return Result.passed(f"{_files(len(answer.test_data), answer.language)} of test data, not judged", *noted)
     if not answer.parsed and answer.unread:

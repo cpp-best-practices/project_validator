@@ -120,7 +120,7 @@ def _zig_tests(command: Command, facts: Facts) -> Run | None:
 ZIG_TEST = test_runner(
     name="zig build test",
     languages=ZIG,
-    how="zig build test (or zig test src/main.zig)",
+    how="zig build test (or zig test <your root .zig file>)",
     runs=_zig_tests,
     tests=tests_of(ZIG_TEST_FILES.name, ZIG_BUILD_TESTS.name),
     reads=(TEST_STEPS,),
@@ -133,7 +133,7 @@ def _under_kcov(command: Command) -> bool:
 
 
 KCOV = kcov_tool(
-    ZIG, how="zig test src/main.zig --test-cmd kcov --test-cmd kcov-output --test-cmd-bin", wrapped=_under_kcov
+    ZIG, how="zig test <your root .zig file> --test-cmd kcov --test-cmd kcov-output --test-cmd-bin", wrapped=_under_kcov
 )
 
 

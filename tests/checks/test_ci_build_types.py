@@ -26,6 +26,11 @@ def _workflow(matrix: Mapping[str, object], configure: str) -> dict[str, str]:
     return {".github/workflows/ci.yml": json.dumps({"jobs": {"build": job}})}
 
 
+def each_combination(noun: str) -> str:
+    """What a failure says to do: every build, on every combination CI runs."""
+    return f"build Debug and Release, each with and without sanitizers, on each OS and {noun} CI runs on"
+
+
 class CiBuildTypesTests(unittest.TestCase):
     def _run(self, files: dict[str, str]) -> Result:
         return run_in_every_layout(self, ci_build_types, files)
@@ -85,7 +90,10 @@ class CiBuildTypesTests(unittest.TestCase):
         result = self._run(_workflow(matrix, configure))
         self.assertEqual(result.status, Status.FAIL)
         self.assertIn("1 of 2 OS/compiler combination(s)", result.message)
-        self.assertEqual(result.details, ("linux / clang: missing Debug + sanitizers, Release + sanitizers",))
+        self.assertEqual(
+            result.details,
+            ("linux / clang: missing Debug + sanitizers, Release + sanitizers", each_combination("compiler")),
+        )
 
     def test_cmake_template_maintainer_mode_toggles_sanitizers(self) -> None:
         matrix = {"os": ["ubuntu-latest"], "build_type": ["Release", "Debug"], "maintainer": ["ON", "OFF"]}
@@ -117,11 +125,19 @@ class RustCiBuildTypesTests(unittest.TestCase):
         release_only = "cargo +stable build --release && cargo +stable test --release"
         result = self._run(github_job("ubuntu-latest", release_only))
         self.assertEqual(result.status, Status.FAIL)
-        self.assertEqual(result.details, ("linux / stable: missing Debug, Debug + sanitizers, Release + sanitizers",))
+        self.assertEqual(
+            result.details,
+            (
+                "linux / stable: missing Debug, Debug + sanitizers, Release + sanitizers",
+                each_combination("Rust toolchain"),
+            ),
+        )
 
     def test_fails_when_no_cargo_command_builds(self) -> None:
         result = self._run(github_job("ubuntu-latest", "cargo clippy", "cargo test --profile ci"))
-        self.assertEqual(result.details, ("linux / default: no build type specified",))
+        self.assertEqual(
+            result.details, ("linux / default: no build type specified", each_combination("Rust toolchain"))
+        )
 
     def test_python_is_not_judged(self) -> None:
         self.assertEqual(layouts_checked_as(ci_build_types, PYTHON), ())

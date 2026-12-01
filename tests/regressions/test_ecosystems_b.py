@@ -594,7 +594,13 @@ class RustTests(unittest.TestCase):
         """`cargo build --profile fast` with `[profile.fast] inherits = "release"` is a Release build: the job misses
         Debug and the sanitizer builds, not Release (BurntSushi/ripgrep's release-lto)."""
         result = _run(ci_build_types, RUST, {**INHERITED_PROFILE, **github_job(CI, "cargo build --profile fast")})
-        self.assertEqual(result.details, ("linux / default: missing Debug, Debug + sanitizers, Release + sanitizers",))
+        self.assertEqual(
+            result.details,
+            (
+                "linux / default: missing Debug, Debug + sanitizers, Release + sanitizers",
+                "build Debug and Release, each with and without sanitizers, on each OS and Rust toolchain CI runs on",
+            ),
+        )
 
     def test_rust_toolchain_toml_pins_the_toolchain_plain_cargo_uses(self) -> None:
         """With `rust-toolchain.toml` saying `channel = "1.80"`, a job running `cargo test` runs Rust 1.80, not the

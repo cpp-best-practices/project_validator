@@ -178,16 +178,16 @@
             "known": {
               "typstfmt": {
                 "can": {
-                  "apply": "typstfmt main.typ",
-                  "check": "typstfmt --check main.typ"
+                  "apply": "typstfmt <your .typ document>",
+                  "check": "typstfmt --check <your .typ document>"
                 },
                 "needs_definition": false,
                 "required": false
               },
               "typstyle": {
                 "can": {
-                  "apply": "typstyle -i main.typ",
-                  "check": "typstyle --check main.typ"
+                  "apply": "typstyle -i <your .typ document>",
+                  "check": "typstyle --check <your .typ document>"
                 },
                 "needs_definition": false,
                 "required": false
@@ -488,7 +488,7 @@
             "known": {
               "typst compile": {
                 "can": {
-                  "runs": "typst compile main.typ"
+                  "runs": "typst compile <your .typ document>"
                 },
                 "needs_definition": true,
                 "required": false
@@ -583,7 +583,9 @@
       "status": "SKIP"
     },
     "ci-present": {
-      "details": [],
+      "details": [
+        "add a CI configuration that builds the project and runs its tests and checks on every change"
+      ],
       "message": "no CI configuration found (looked for AppVeyor, Azure Pipelines, CircleCI, Cirrus CI, Google Cloud Build, GitHub Actions, GitLab CI, Jenkins, Buildkite, Drone, Bitbucket Pipelines, Woodpecker, pre-commit.ci, Read the Docs, sourcehut builds, Travis CI)",
       "status": "FAIL"
     },
@@ -768,8 +770,10 @@
       "status": "FAIL"
     },
     "tests-run": {
-      "details": [],
-      "message": "documents (*.typ): 1 file(s), but no CI configuration runs typst compile main.typ or tt run (tytanic)",
+      "details": [
+        "run them in CI with typst compile main.typ or tt run (tytanic)"
+      ],
+      "message": "documents (*.typ): 1 file(s), but no CI configuration runs typst compile <your .typ document> or tt run (tytanic)",
       "status": "WARN"
     },
     "top-level-guard": {

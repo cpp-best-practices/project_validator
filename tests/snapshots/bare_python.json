@@ -891,7 +891,9 @@
       "status": "SKIP"
     },
     "ci-present": {
-      "details": [],
+      "details": [
+        "add a CI configuration that builds the project and runs its tests and checks on every change"
+      ],
       "message": "no CI configuration found (looked for AppVeyor, Azure Pipelines, CircleCI, Cirrus CI, Google Cloud Build, GitHub Actions, GitLab CI, Jenkins, Buildkite, Drone, Bitbucket Pipelines, Woodpecker, pre-commit.ci, Read the Docs, sourcehut builds, Travis CI)",
       "status": "FAIL"
     },
@@ -921,7 +923,9 @@
       "status": "SKIP"
     },
     "compiler-warnings": {
-      "details": [],
+      "details": [
+        "run the tests with -W error (or filterwarnings = [\"error\"] in the pytest settings)"
+      ],
       "message": "no Python warning settings found; enable at least warnings as errors",
       "status": "FAIL"
     },
@@ -934,14 +938,15 @@
     },
     "coverage": {
       "details": [
-        "known to measure branch coverage: coverage run --branch, pytest --cov --cov-branch"
+        "consider measuring branch coverage in CI: coverage run --branch, pytest --cov --cov-branch"
       ],
       "message": "no branch coverage measurement found in what CI runs",
       "status": "FAIL"
     },
     "data-wellformed": {
       "details": [
-        "File formats: dist/bare-0.1.tar.gz: empty, not a gzip stream"
+        "File formats: dist/bare-0.1.tar.gz: empty, not a gzip stream",
+        "File formats: fix dist/bare-0.1.tar.gz so that it parses"
       ],
       "message": "Data: 1 TOML file parses; File formats: 1 gzip file does not parse",
       "status": "FAIL"
@@ -1028,7 +1033,9 @@
       "status": "SKIP"
     },
     "platform-matrix": {
-      "details": [],
+      "details": [
+        "add a CI configuration that runs on at least 2 operating systems and 2 Python versions, 3 combinations in all"
+      ],
       "message": "no CI configuration found",
       "status": "FAIL"
     },
@@ -1099,7 +1106,9 @@
       "status": "FAIL"
     },
     "tests-run": {
-      "details": [],
+      "details": [
+        "add tests (test_*.py, *_test.py or tests/*_tests.py files), and run them in CI with pytest, unittest or nox"
+      ],
       "message": "no tests found (test_*.py, *_test.py or tests/*_tests.py files)",
       "status": "FAIL"
     },

@@ -272,7 +272,9 @@
       "status": "SKIP"
     },
     "ci-present": {
-      "details": [],
+      "details": [
+        "add a CI configuration that builds the project and runs its tests and checks on every change"
+      ],
       "message": "no CI configuration found (looked for AppVeyor, Azure Pipelines, CircleCI, Cirrus CI, Google Cloud Build, GitHub Actions, GitLab CI, Jenkins, Buildkite, Drone, Bitbucket Pipelines, Woodpecker, pre-commit.ci, Read the Docs, sourcehut builds, Travis CI)",
       "status": "FAIL"
     },
@@ -414,7 +416,8 @@
     "schema-declared": {
       "details": [
         "schema/catalog.schema.json: no $id",
-        "schema/catalog.schema.json: draft-04 is older than 2019-09"
+        "schema/catalog.schema.json: draft-04 is older than 2019-09",
+        "declare dialect ($schema) and $id in schema/catalog.schema.json"
       ],
       "message": "1 JSON Schema file does not declare its dialect ($schema) and $id",
       "status": "FAIL"

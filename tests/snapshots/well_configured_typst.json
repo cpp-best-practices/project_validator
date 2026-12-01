@@ -259,16 +259,16 @@
             "known": {
               "typstfmt": {
                 "can": {
-                  "apply": "typstfmt main.typ",
-                  "check": "typstfmt --check main.typ"
+                  "apply": "typstfmt <your .typ document>",
+                  "check": "typstfmt --check <your .typ document>"
                 },
                 "needs_definition": false,
                 "required": false
               },
               "typstyle": {
                 "can": {
-                  "apply": "typstyle -i main.typ",
-                  "check": "typstyle --check main.typ"
+                  "apply": "typstyle -i <your .typ document>",
+                  "check": "typstyle --check <your .typ document>"
                 },
                 "needs_definition": false,
                 "required": false
@@ -582,7 +582,7 @@
             "known": {
               "typst compile": {
                 "can": {
-                  "runs": "typst compile main.typ"
+                  "runs": "typst compile <your .typ document>"
                 },
                 "needs_definition": true,
                 "required": false

@@ -167,6 +167,33 @@ class ScoreTableTests(unittest.TestCase):
         self.assertEqual(found, expected)
 
 
+class HintsTableTests(unittest.TestCase):
+    """How a next step's hint is picked and fitted to the project (upstream #484)."""
+
+    @staticmethod
+    def _sources() -> str:
+        package = Path(__file__).resolve().parents[1] / "project_validator"
+        return "".join(path.read_text(encoding="utf-8") for path in sorted(package.rglob("*.py")))
+
+    def test_the_advice_words_are_sorted_lower_case_and_without_repeats(self) -> None:
+        advice = policy_tables.load("hints")["advice"]
+        self.assertEqual(advice, sorted({word.lower() for word in advice}))
+
+    def test_every_placeholder_phrase_and_alternative_is_one_a_hint_names(self) -> None:
+        table, sources = policy_tables.load("hints"), self._sources()
+        for placeholder, rule in table["placeholders"].items():
+            with self.subTest(placeholder=placeholder):
+                self.assertIn(placeholder, sources)
+                self.assertLessEqual(set(rule), {"glob", "contains", "part"})
+        for runner in table["runners"]:
+            for phrase, _own in runner["phrases"]:
+                with self.subTest(phrase=phrase):
+                    self.assertIn(phrase, sources)
+        for system in table["alternatives"]:
+            with self.subTest(system=system):
+                self.assertRegex(sources, rf"[(;] ?{re.escape(system)}: ")
+
+
 class PlaceholdersTableTests(unittest.TestCase):
     def test_each_list_is_sorted_lower_case_and_without_repeats(self) -> None:
         """What a placeholder runs (upstream #480): the lists are read as sets, so order is only for review."""

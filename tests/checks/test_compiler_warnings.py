@@ -111,7 +111,9 @@ class CompilerWarningsTests(unittest.TestCase):
         self.assertEqual(
             result,
             Result.warned(
-                "missing compiler warning flags: /W4, /permissive- for msvc", f"found {self.GCC_FLAGS} for gcc"
+                "missing compiler warning flags: /W4, /permissive- for msvc",
+                f"found {self.GCC_FLAGS} for gcc",
+                "enable /W4, /permissive- for msvc",
             ),
         )
 
@@ -168,6 +170,7 @@ class CompilerWarningsTests(unittest.TestCase):
             Result.warned(
                 "missing compiler warning flags: -Wall, -Wextra, -Wpedantic, -Wshadow, -Wconversion for clang",
                 f"found {self.GCC_FLAGS} for gcc",
+                "enable -Wall, -Wextra, -Wpedantic, -Wshadow, -Wconversion for clang",
             ),
         )
 
@@ -175,7 +178,7 @@ class CompilerWarningsTests(unittest.TestCase):
         layouts = c_family_layouts_built_with(compiler_warnings, "Meson")
         result = run_in_every_layout(self, compiler_warnings, {}, layouts)
         self.assertEqual(result.status, Status.WARN)
-        self.assertEqual(result.details, ("found -Wall",))
+        self.assertEqual(result.details, ("found -Wall", "enable -Wextra, -Wpedantic, -Wshadow, -Wconversion"))
 
     def test_meson_warning_levels_pass_their_flags(self) -> None:
         build = (
@@ -212,7 +215,10 @@ class PythonCompilerWarningsTests(unittest.TestCase):
 
     def test_fails_when_warnings_are_not_errors(self) -> None:
         result = self._run(github_job("ubuntu-latest", "python -W ignore -m pytest && cmake -DCMAKE_CXX_FLAGS=-Werror"))
-        self.assertEqual(result, Result.failed("no Python warning settings found; enable at least warnings as errors"))
+        hint = 'run the tests with -W error (or filterwarnings = ["error"] in the pytest settings)'
+        self.assertEqual(
+            result, Result.failed("no Python warning settings found; enable at least warnings as errors", hint)
+        )
 
     def test_c_and_cxx_flags_do_not_count(self) -> None:
         self.assertEqual(self._run(WELL_CONFIGURED).status, Status.FAIL)
@@ -246,14 +252,23 @@ class RustCompilerWarningsTests(unittest.TestCase):
     def test_warns_and_lists_missing_lints(self) -> None:
         result = self._run(github_job("ubuntu-latest", "cargo clippy -- -Dwarnings"))
         self.assertEqual(
-            result, Result.warned("missing Rust lint settings: clippy::pedantic", "found cargo clippy -D warnings")
+            result,
+            Result.warned(
+                "missing Rust lint settings: clippy::pedantic",
+                "found cargo clippy -D warnings",
+                "enable clippy::pedantic",
+            ),
         )
 
     def test_fails_without_lint_settings(self) -> None:
         result = self._run(github_job("ubuntu-latest", "cargo build -Dwarnings_as_errors"))
         self.assertEqual(
             result,
-            Result.failed("no Rust lint settings found; enable at least cargo clippy -D warnings clippy::pedantic"),
+            Result.failed(
+                "no Rust lint settings found; enable at least cargo clippy -D warnings clippy::pedantic",
+                'run cargo clippy, deny warnings (-D warnings or [lints.rust] warnings = "deny") and enable '
+                "clippy::pedantic",
+            ),
         )
 
 

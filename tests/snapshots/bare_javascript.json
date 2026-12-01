@@ -887,7 +887,9 @@
       "status": "SKIP"
     },
     "ci-present": {
-      "details": [],
+      "details": [
+        "add a CI configuration that builds the project and runs its tests and checks on every change"
+      ],
       "message": "no CI configuration found (looked for AppVeyor, Azure Pipelines, CircleCI, Cirrus CI, Google Cloud Build, GitHub Actions, GitLab CI, Jenkins, Buildkite, Drone, Bitbucket Pipelines, Woodpecker, pre-commit.ci, Read the Docs, sourcehut builds, Travis CI)",
       "status": "FAIL"
     },
@@ -917,7 +919,9 @@
       "status": "SKIP"
     },
     "compiler-warnings": {
-      "details": [],
+      "details": [
+        "run eslint (or biome lint, deno lint or oxlint) in CI"
+      ],
       "message": "no JavaScript linters found; enable at least eslint",
       "status": "FAIL"
     },
@@ -930,7 +934,7 @@
     },
     "coverage": {
       "details": [
-        "known to measure branch coverage: c8, nyc, jest --coverage, vitest --coverage, deno test --coverage, node --test --experimental-test-coverage"
+        "consider measuring branch coverage in CI: c8, nyc, jest --coverage, vitest --coverage, deno test --coverage, node --test --experimental-test-coverage"
       ],
       "message": "no branch coverage measurement found in what CI runs",
       "status": "FAIL"
@@ -1020,7 +1024,9 @@
       "status": "SKIP"
     },
     "platform-matrix": {
-      "details": [],
+      "details": [
+        "add a CI configuration that runs on at least 2 operating systems and 2 runtime versions, 3 combinations in all"
+      ],
       "message": "no CI configuration found",
       "status": "FAIL"
     },
@@ -1091,7 +1097,9 @@
       "status": "FAIL"
     },
     "tests-run": {
-      "details": [],
+      "details": [
+        "add tests (*.test.*, *.spec.*, __tests__/ or test/ files), and run them in CI with jest, vitest, mocha, node --test, deno test, bun test or playwright (or npm test)"
+      ],
       "message": "no tests found (*.test.*, *.spec.*, __tests__/ or test/ files)",
       "status": "FAIL"
     },

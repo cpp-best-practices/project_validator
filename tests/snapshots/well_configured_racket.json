@@ -961,6 +961,7 @@
     },
     "static-analysis": {
       "details": [
+        "consider an analyzer that can fail CI beside Resyntax",
         "Resyntax runs in CI but cannot fail it (it only reports, as a review or a pull request of fixes)"
       ],
       "message": "no static analyzer runs",

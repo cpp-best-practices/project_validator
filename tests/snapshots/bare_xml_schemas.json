@@ -299,7 +299,9 @@
       "status": "SKIP"
     },
     "ci-present": {
-      "details": [],
+      "details": [
+        "add a CI configuration that builds the project and runs its tests and checks on every change"
+      ],
       "message": "no CI configuration found (looked for AppVeyor, Azure Pipelines, CircleCI, Cirrus CI, Google Cloud Build, GitHub Actions, GitLab CI, Jenkins, Buildkite, Drone, Bitbucket Pipelines, Woodpecker, pre-commit.ci, Read the Docs, sourcehut builds, Travis CI)",
       "status": "FAIL"
     },
@@ -438,7 +440,8 @@
     },
     "schema-declared": {
       "details": [
-        "schema/catalog.xsd: no targetNamespace"
+        "schema/catalog.xsd: no targetNamespace",
+        "declare targetNamespace in schema/catalog.xsd"
       ],
       "message": "1 XML Schema file does not declare its targetNamespace",
       "status": "FAIL"
@@ -490,7 +493,9 @@
       "status": "FAIL"
     },
     "tests-run": {
-      "details": [],
+      "details": [
+        "add tests (XSpec suites (*.xspec)), and run them in CI with xspec.sh -t tests/*.xspec (or the XSpec Maven or Ant targets)"
+      ],
       "message": "no tests found (XSpec suites (*.xspec))",
       "status": "FAIL"
     },

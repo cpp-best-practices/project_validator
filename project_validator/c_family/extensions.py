@@ -83,7 +83,8 @@ def _practice(language: str, cmake: str, std: str, standard: str, example: str) 
         skipped=_sources_of(language),
         words=Wording(
             kind=f"{language} standard settings",
-            hint=f"{global_setting} (Meson: default_options: ['{std}={example}'])",
+            hint=f"compile with -std={example}, not its GNU dialect (CMake: {global_setting}; Meson: default_options: "
+            f"['{std}={example}'])",
             passed=f"{language} compiler extensions are disabled with {{found}}",
             failed=f"{language} compiler extensions are never disabled",
             question=f"whether {language} compiler extensions are disabled",

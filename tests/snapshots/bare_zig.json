@@ -97,7 +97,7 @@
               "answer": "no",
               "gated": [],
               "known": [
-                "zig test src/main.zig --test-cmd kcov --test-cmd kcov-output --test-cmd-bin"
+                "zig test <your root .zig file> --test-cmd kcov --test-cmd kcov-output --test-cmd-bin"
               ],
               "reported": [],
               "rung": null,
@@ -519,7 +519,7 @@
             "known": {
               "zig build test": {
                 "can": {
-                  "runs": "zig build test (or zig test src/main.zig)"
+                  "runs": "zig build test (or zig test <your root .zig file>)"
                 },
                 "needs_definition": true,
                 "required": false
@@ -595,7 +595,9 @@
       "status": "SKIP"
     },
     "ci-build-types": {
-      "details": [],
+      "details": [
+        "add a CI configuration that builds Debug and Release, each with and without sanitizers"
+      ],
       "message": "no CI configuration found",
       "status": "FAIL"
     },
@@ -610,7 +612,9 @@
       "status": "SKIP"
     },
     "ci-present": {
-      "details": [],
+      "details": [
+        "add a CI configuration that builds the project and runs its tests and checks on every change"
+      ],
       "message": "no CI configuration found (looked for AppVeyor, Azure Pipelines, CircleCI, Cirrus CI, Google Cloud Build, GitHub Actions, GitLab CI, Jenkins, Buildkite, Drone, Bitbucket Pipelines, Woodpecker, pre-commit.ci, Read the Docs, sourcehut builds, Travis CI)",
       "status": "FAIL"
     },
@@ -653,7 +657,7 @@
     },
     "coverage": {
       "details": [
-        "known to measure line coverage: zig test src/main.zig --test-cmd kcov --test-cmd kcov-output --test-cmd-bin"
+        "consider measuring line coverage in CI: zig test src/main.zig --test-cmd kcov --test-cmd kcov-output --test-cmd-bin"
       ],
       "message": "no line coverage measurement found in what CI runs",
       "status": "FAIL"
@@ -739,7 +743,9 @@
       "status": "SKIP"
     },
     "platform-matrix": {
-      "details": [],
+      "details": [
+        "add a CI configuration that runs on at least 2 operating systems and 2 Zig versions, 3 combinations in all"
+      ],
       "message": "no CI configuration found",
       "status": "FAIL"
     },
@@ -806,7 +812,9 @@
       "status": "FAIL"
     },
     "tests-run": {
-      "details": [],
+      "details": [
+        "add tests (test blocks in .zig files or run steps with checks in build.zig), and run them in CI with zig build test (or zig test src/main.zig)"
+      ],
       "message": "no tests found (test blocks in .zig files or run steps with checks in build.zig)",
       "status": "FAIL"
     },

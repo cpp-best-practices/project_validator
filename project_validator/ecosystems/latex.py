@@ -95,7 +95,7 @@ DOCUMENTS = TestFiles(
 COMPILE = test_runner(
     name="latexmk",
     languages=LATEX_ONLY,
-    how="latexmk -pdf main.tex (or pdflatex, xelatex, lualatex, tectonic; xu-cheng/latex-action)",
+    how="latexmk -pdf <your .tex document> (or pdflatex, xelatex, lualatex, tectonic; xu-cheng/latex-action)",
     runs=when(starts(("latexmk",), ("pdflatex",), ("xelatex",), ("lualatex",), ("tectonic",)), tested),
     tests=tests_of(DOCUMENTS.name),
 )
@@ -152,12 +152,15 @@ CHKTEX_SETTINGS = file_reader("chktex", (".chktexrc", "chktexrc"))
 CHKTEX = analyzer(
     name="chktex",
     languages=LATEX_ONLY,
-    how="chktex -q main.tex",
+    how="chktex -q <your .tex document>",
     analyses=when(starts(("chktex",)), analysed),
     rules=defined_by(files=(CHKTEX_SETTINGS.name,)),
 )
 LACHECK = analyzer(
-    name="lacheck", languages=LATEX_ONLY, how="lacheck main.tex", analyses=when(starts(("lacheck",)), analysed)
+    name="lacheck",
+    languages=LATEX_ONLY,
+    how="lacheck <your .tex document>",
+    analyses=when(starts(("lacheck",)), analysed),
 )
 WARNINGS = Practice(
     name=PracticeName.WARNINGS,
@@ -177,7 +180,10 @@ LATEXINDENT_SETTINGS = file_reader("latexindent", ("latexindent.yaml", ".latexin
 LATEXINDENT = format_tool(
     name="latexindent",
     languages=LATEX_ONLY,
-    can={Enforcement.CHECK: "latexindent --check main.tex", Enforcement.APPLY: "latexindent -w main.tex"},
+    can={
+        Enforcement.CHECK: "latexindent --check <your .tex document>",
+        Enforcement.APPLY: "latexindent -w <your .tex document>",
+    },
     formats=flagged(("latexindent",), checks=("--check", "-k", "--checkv", "-K"), applies=("-w", "--overwrite")),
     style=defined_by(files=(LATEXINDENT_SETTINGS.name,)),
 )

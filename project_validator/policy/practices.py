@@ -7,7 +7,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable
 
 from project_validator.core import Result
-from project_validator.policy import both, configured_idle, files, unknown
+from project_validator.policy import both, configured_idle, either, files, unknown
 from project_validator.questions import Answer
 from project_validator.questions.practices import Compiled, PracticeAnswer
 
@@ -51,13 +51,25 @@ def judge_warnings(answer: PracticeAnswer, *, allow_unknown: bool) -> Result:
     joined = words.separator.join
     if answer.answer is Answer.YES:
         return Result.passed(f"strict {words.kind} are enabled: {_described(answer.compiled, _found, joined)}")
+    hint = words.hint or f"enable {joined(_required(answer))}"
     if answer.answer is Answer.UNKNOWN and not allow_unknown:
-        return unknown(f"whether the strict {words.kind} are enabled", answer.unknowns, words.hint)
+        return unknown(f"whether the strict {words.kind} are enabled", answer.unknowns, hint)
     if not answer.found():
-        return Result.failed(f"no {words.kind} found; enable at least {joined(_required(answer))}", *_why(answer))
+        return Result.failed(f"no {words.kind} found; enable at least {joined(_required(answer))}", hint, *_why(answer))
     missing = _described(answer.compiled, _missing, ", ".join)
     found = f"found {_described(answer.compiled, _found, joined)}"
-    return Result.warned(f"missing {words.kind}: {missing}", found, *_why(answer))
+    return Result.warned(f"missing {words.kind}: {missing}", found, f"enable {missing}", *_why(answer))
+
+
+def _settings_hint(answer: PracticeAnswer) -> str:
+    """How to meet a settings practice: the profile's words, else the settings to enable (or, for a practice that
+    forbids them, to remove)."""
+    words = answer.practice.words
+    if words.hint:
+        return words.hint
+    if answer.practice.forbids:
+        return f"remove {words.separator.join(answer.found())}"
+    return f"enable {words.separator.join(_required(answer))}"
 
 
 def judge_settings(answer: PracticeAnswer, *, allow_unknown: bool) -> Result:
@@ -73,17 +85,18 @@ def judge_settings(answer: PracticeAnswer, *, allow_unknown: bool) -> Result:
     if answer.answer is Answer.YES or nothing_forbidden:
         found = _described(answer.compiled, _found, joined)
         return Result.passed(words.passed.format(found=found) if words.passed else f"{words.kind} are enabled: {found}")
+    hint = _settings_hint(answer)
     if answer.answer is Answer.UNKNOWN and not allow_unknown:
         asked = f"whether {words.kind} are kept" if practice.forbids else f"whether the {words.kind} are enabled"
-        return unknown(asked, answer.unknowns, words.hint)
+        return unknown(asked, answer.unknowns, hint)
     if practice.forbids:
-        return Result.failed(f"{words.failed}: {joined(answer.found())}", words.hint)
+        return Result.failed(f"{words.failed}: {joined(answer.found())}", hint)
     if not answer.found():
         failed = words.failed or f"no {words.kind} found; enable {joined(_required(answer))}"
-        return Result.failed(failed, words.hint, *_why(answer))
+        return Result.failed(failed, hint, *_why(answer))
     missing = _described(answer.compiled, _missing, ", ".join)
     found = f"found {_described(answer.compiled, _found, joined)}"
-    return Result.warned(f"missing {words.kind}: {missing}", found, *_why(answer))
+    return Result.warned(f"missing {words.kind}: {missing}", found, f"enable {missing}", *_why(answer))
 
 
 def judge_any_one(answer: PracticeAnswer, *, allow_unknown: bool) -> Result:
@@ -97,14 +110,15 @@ def judge_any_one(answer: PracticeAnswer, *, allow_unknown: bool) -> Result:
         passed = (words.passed or "warnings are treated as errors with {found}").format(found=found)
         preferred_met = not words.preferred or set(words.preferred) & set(answer.found())
         return Result.passed(passed, *(() if preferred_met else (words.preference,)))
+    hint = words.hint or f"enable {either(_required(answer))}"
     if answer.answer is Answer.UNKNOWN and not allow_unknown:
-        return unknown(words.question or "whether warnings are treated as errors", answer.unknowns, words.hint)
+        return unknown(words.question or "whether warnings are treated as errors", answer.unknowns, hint)
     missed = Result.warned if words.warns else Result.failed
     if answer.parts_found:
         found, missing = both(answer.parts_found), both(answer.parts_missing)
         verb = "is" if len(answer.parts_found) == 1 else "are"
-        return missed(f"warnings are only partly treated as errors: {found} {verb} set, not {missing}", words.hint)
-    return missed(words.failed or f"warnings are not treated as errors in {words.searched}", words.hint)
+        return missed(f"warnings are only partly treated as errors: {found} {verb} set, not {missing}", hint)
+    return missed(words.failed or f"warnings are not treated as errors in {words.searched}", hint)
 
 
 judge_hardening = judge_settings

@@ -628,7 +628,9 @@
       "status": "SKIP"
     },
     "ci-present": {
-      "details": [],
+      "details": [
+        "add a CI configuration that builds the project and runs its tests and checks on every change"
+      ],
       "message": "no CI configuration found (looked for AppVeyor, Azure Pipelines, CircleCI, Cirrus CI, Google Cloud Build, GitHub Actions, GitLab CI, Jenkins, Buildkite, Drone, Bitbucket Pipelines, Woodpecker, pre-commit.ci, Read the Docs, sourcehut builds, Travis CI)",
       "status": "FAIL"
     },
@@ -656,7 +658,9 @@
       "status": "SKIP"
     },
     "compiler-warnings": {
-      "details": [],
+      "details": [
+        "run eask lint package and eask lint checkdoc (or melpazoid) in CI"
+      ],
       "message": "no Emacs Lisp lints found; enable at least package-lint, checkdoc",
       "status": "FAIL"
     },
@@ -669,7 +673,7 @@
     },
     "coverage": {
       "details": [
-        "known to measure line coverage: (undercover \"*.el\") in the test files, run by eask test ert"
+        "consider measuring line coverage in CI: (undercover \"*.el\") in the test files, run by eask test ert"
       ],
       "message": "no line coverage measurement found in what CI runs",
       "status": "FAIL"
@@ -749,7 +753,9 @@
       "status": "SKIP"
     },
     "platform-matrix": {
-      "details": [],
+      "details": [
+        "add a CI configuration that runs on at least 2 operating systems and 2 Emacs versions, 3 combinations in all"
+      ],
       "message": "no CI configuration found",
       "status": "FAIL"
     },
@@ -818,7 +824,9 @@
       "status": "FAIL"
     },
     "tests-run": {
-      "details": [],
+      "details": [
+        "add tests (ERT (ert-deftest) or Buttercup tests in test/*.el), and run them in CI with eask test ert test/*.el (or cask exec ert-runner, emacs -batch -l test/x.el -f ert-run-tests-batch-and-exit)"
+      ],
       "message": "no tests found (ERT (ert-deftest) or Buttercup tests in test/*.el)",
       "status": "FAIL"
     },

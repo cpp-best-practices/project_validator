@@ -660,7 +660,9 @@
       "status": "SKIP"
     },
     "ci-present": {
-      "details": [],
+      "details": [
+        "add a CI configuration that builds the project and runs its tests and checks on every change"
+      ],
       "message": "no CI configuration found (looked for AppVeyor, Azure Pipelines, CircleCI, Cirrus CI, Google Cloud Build, GitHub Actions, GitLab CI, Jenkins, Buildkite, Drone, Bitbucket Pipelines, Woodpecker, pre-commit.ci, Read the Docs, sourcehut builds, Travis CI)",
       "status": "FAIL"
     },
@@ -691,7 +693,9 @@
       "status": "SKIP"
     },
     "compiler-warnings": {
-      "details": [],
+      "details": [
+        "run clj-kondo --lint src test in CI and set *warn-on-reflection* (:global-vars in project.clj, or (set! *warn-on-reflection* true) in the namespaces)"
+      ],
       "message": "no Clojure lints found; enable at least clj-kondo, *warn-on-reflection*",
       "status": "FAIL"
     },
@@ -704,7 +708,7 @@
     },
     "coverage": {
       "details": [
-        "known to measure statement coverage: lein cloverage (or clojure -M:coverage, an alias running cloverage): form coverage"
+        "consider measuring statement coverage in CI: lein cloverage (or clojure -M:coverage, an alias running cloverage): form coverage"
       ],
       "message": "no statement coverage measurement found in what CI runs",
       "status": "FAIL"
@@ -786,7 +790,9 @@
       "status": "SKIP"
     },
     "platform-matrix": {
-      "details": [],
+      "details": [
+        "add a CI configuration that runs on at least 2 operating systems and 2 JDK versions, 3 combinations in all"
+      ],
       "message": "no CI configuration found",
       "status": "FAIL"
     },
@@ -857,7 +863,9 @@
       "status": "FAIL"
     },
     "tests-run": {
-      "details": [],
+      "details": [
+        "add tests (deftest (clojure.test) or describe (speclj) under test/), and run them in CI with clojure -M:test (or -X:test, lein test, kaocha, bb test)"
+      ],
       "message": "no tests found (deftest (clojure.test) or describe (speclj) under test/)",
       "status": "FAIL"
     },

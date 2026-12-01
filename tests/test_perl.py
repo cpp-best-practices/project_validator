@@ -158,6 +158,7 @@ class PerlTests(unittest.TestCase):
             Result.warned(
                 "missing Perl pragmas and lints: use strict and use warnings in every module",
                 "found perlcritic",
+                "enable use strict and use warnings in every module",
                 "use strict and use warnings in every module: missing in lib/Shop/Cart.pm (use warnings)",
             ),
         )
