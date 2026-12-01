@@ -31,7 +31,9 @@ The first release.
   is thrown away (`|| true`, `|| echo ok`) or a tool's flag that never fails (`pylint --exit-zero`, `tfsec --soft-fail`,
   `hadolint --no-fail`, `trivy --exit-code 0`); compiler warnings, warnings as errors, secret scanning, copy-paste
   detection and CI linting gave such a step full credit before. Writing a baseline (`phpstan --generate-baseline`)
-  checks nothing.
+  checks nothing. A test run that selects no test is no test run, nor is the coverage it measures: a skip flag (`mvn test
+  -DskipTests`, `go test -run '^$'`), or a filter no test's name matches (`phpunit --filter NoSuchTest`, `cargo test
+  no_such_test`, `dotnet test --filter NoSuchTest`, `pytest -k no_such_test`).
 - **What it prints:** a console report, plain text, Markdown, HTML and JSON, a terminal UI (`--tui`), and the tooling
   score (`--score`, score version 12). "About the project" shows what is learned without being judged: the versions
   each language declares (`requires-python`, `rust-version`, the `go` directive, `engines`, the C and C++ standard,

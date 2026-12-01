@@ -8,7 +8,8 @@ CI configuration.
 ## `tests-run`
 
 `*Test.php` files with PHPUnit test cases or Pest tests, run by phpunit, pest, paratest, Laravel's `php artisan
-test` or `composer test`, in CI or the Composer scripts it runs.
+test` or `composer test`, in CI or the Composer scripts it runs. A `--filter` word that no test's name holds
+(`--filter NoSuchTest`) selects no test: the run is no test run, and the coverage it measures is of nothing.
 
 ## `coverage`
 

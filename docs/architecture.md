@@ -260,7 +260,12 @@ and checks nothing, and why. That is a command with an option that only prints a
 (`policy/inert_commands.toml`); a run of an aspect of the files it is given (`facts.tools.pathed`) whose named paths
 all hold none of its languages' files (`Listed.missed`); and a run its claim says can't happen (`Run.inert`: a Maven
 goal of a plugin no POM declares, `jvm.undeclared`; a Mix task of a package mix.exs doesn't list,
-`beam.needs_package`). A command that only prints its words (`echo`, `printf`: `runs_nothing`) is claimed by no tool,
+`beam.needs_package`). A command that selects no test (upstream #477) is no run of its test runner, nor of the coverage
+tools that measure it (`NoTestSelected`, a stage before the tool runs, `facts/testing.py`): a skip flag (`mvn test
+-DskipTests`, `go test -run '^$'`: `inert_commands.toml`'s `selects_no_test`), or a test filter of one word that no
+source file of the project's languages holds, in any case (`phpunit --filter NoSuchTest`, `cargo test no_such_test`:
+`test_filters`). A filter it can't read that way (`-k 'not slow'`) may select any test: the run is taken as it is,
+and no unknown is made of it. A command that only prints its words (`echo`, `printf`: `runs_nothing`) is claimed by no tool,
 and is left out of the texts practices match (`ci_texts`). Whether a command can fail CI is one fact read the same way by
 every check that credits it (`advisory_of`, upstream #479): its exit status thrown away (`Command.advisory`: `|| true`,
 a pipe without pipefail; a substitution's commands share the reason of the command they are part of), or a flag of its

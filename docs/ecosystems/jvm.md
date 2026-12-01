@@ -13,7 +13,8 @@ wired in.
 
 `@Test` methods, JUnit 3 `TestCase` classes, Kotest specs or Spock specifications (`extends Specification`) under
 `src/test/java`, `src/test/kotlin` or `src/test/groovy` (or another test source set), run by `mvn test` / `verify` or
-`gradle test` / `check` / `build`.
+`gradle test` / `check` / `build`. A run that skips the tests (`-DskipTests`, `-Dmaven.test.skip=true`, Gradle's `-x
+test`) is no test run, and the coverage it measures is of nothing: the check says it runs but checks nothing, and why.
 
 ## `fuzz-testing`
 

@@ -6,7 +6,8 @@ Recognised by `.rs` sources and Cargo (`Cargo.toml`).
 
 ## `tests-run`
 
-`#[test]` functions run by `cargo test`, nextest, llvm-cov or tarpaulin.
+`#[test]` functions run by `cargo test`, nextest, llvm-cov or tarpaulin. A `cargo test` filter that no test's name
+holds (`cargo test no_such_test`) selects no test: the run is no test run.
 
 ## `fuzz-testing`
 
