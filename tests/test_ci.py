@@ -99,6 +99,31 @@ class CompilerTests(unittest.TestCase):
                 self.assertEqual(set(job.compilers), expected)
 
 
+class BuildingJobsTests(unittest.TestCase):
+    """A job counts as a platform the project is built on only when it may build or test it (#489)."""
+
+    # tmux's lock.yml: it only locks old issues, yet counted as a C linux/gcc build job.
+    LOCK = (
+        "on:\n  schedule:\n    - cron: '0 0 * * *'\njobs:\n  action:\n    runs-on: ubuntu-latest\n    steps:\n"
+        "      - uses: dessant/lock-threads@89ae32b08ed1a541efecbab17912962a5e38981c # v6\n"
+        "        with:\n          issue-inactive-days: '30'\n"
+    )
+
+    def test_a_job_that_only_uses_actions_that_run_none_of_the_project_is_no_build(self) -> None:
+        files = {**github_job("ubuntu-latest", "make"), ".github/workflows/lock.yml": self.LOCK, "tmux.c": "int x;\n"}
+        self.assertEqual([job.name for job in ci_jobs(files)], [".github/workflows/ci.yml: build"])
+
+    def test_a_job_that_runs_a_command_or_an_unread_action_may_build(self) -> None:
+        for step in (
+            "      - run: make\n",
+            "      - uses: someone/builds-it@v1\n",
+            "      - uses: github/codeql-action/autobuild@v3\n",
+        ):
+            with self.subTest(step=step):
+                files = {".github/workflows/lock.yml": self.LOCK + step, "tmux.c": "int x;\n"}
+                self.assertEqual(len(ci_jobs(files)), 1)
+
+
 WORKFLOW = {".github/workflows/ci.yml": "jobs:\n  a:\n    runs-on: ubuntu-latest\n    steps: []\n"}
 
 
