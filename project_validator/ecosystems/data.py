@@ -29,6 +29,8 @@ JSON_WITH_COMMENTS = (
     *("pyrightconfig.json", "turbo.json", ".luarc.json", "asv.conf.json", ".eslintrc.json", "biome.json", "deno.json"),
     # Nerdbank.GitVersioning's version file.
     "version.json",
+    # .NET's configuration files, which its JSON configuration provider reads with comments (upstream #489).
+    "appsettings*.json",
 )
 
 

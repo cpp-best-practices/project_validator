@@ -344,7 +344,6 @@ class JobAttributionTests(unittest.TestCase):
         cases = (
             {**PYTHON, **github_job("ubuntu-latest", "make lint")},
             {**RUST, "flake.nix": DEV_SHELL_FLAKE, **github_job("ubuntu-latest", "devenv shell -- cargo test")},
-            {**PYTHON, **github_steps("uses: actions/checkout@v4")},
             {**JAVA, **github_steps("uses: actions/setup-java@v4", "run: mvn test")},
         )
         for files in cases:
@@ -352,6 +351,8 @@ class JobAttributionTests(unittest.TestCase):
             with self.subTest(workflow=files[GITHUB_WORKFLOW]):
                 self.assertFalse({"C", "C++"} & job.ecosystems)
                 self.assertEqual(job.compilers, frozenset())
+        # A job that only checks the project out builds nothing at all, so it is no job (#489).
+        self.assertEqual(ci_jobs({**PYTHON, **github_steps("uses: actions/checkout@v4")}), ())
 
     def test_a_clang_job_installing_gcc_multilib_is_clang_only(self) -> None:
         """h3's sanitizer jobs set CC=clang and install gcc-multilib for 32-bit libraries: clang builds, gcc does

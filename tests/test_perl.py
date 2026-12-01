@@ -152,14 +152,19 @@ class PerlTests(unittest.TestCase):
         self.assertEqual(self._run(compiler_warnings, critic_test), passed)
         lax = {"lib/Shop/Cart.pm": "package Shop::Cart;\nuse strict;\n1;\n", **_ci("perlcritic lib")}
         result = self._run(compiler_warnings, lax)
-        # The modules that lack them are named (upstream #248).
+        # The modules that lack them are named (upstream #248), each with the pragma it lacks (exiftool's, #489).
         self.assertEqual(
             result,
             Result.warned(
                 "missing Perl pragmas and lints: use strict and use warnings in every module",
                 "found perlcritic",
-                "use strict and use warnings in every module: missing in lib/Shop/Cart.pm",
+                "use strict and use warnings in every module: missing in lib/Shop/Cart.pm (use warnings)",
             ),
+        )
+        neither = {"lib/Shop/Cart.pm": "package Shop::Cart;\n1;\n", **_ci("perlcritic lib")}
+        self.assertIn(
+            "use strict and use warnings in every module: missing in lib/Shop/Cart.pm (use strict, use warnings)",
+            self._run(compiler_warnings, neither).details,
         )
         # Installing Perl::Critic is not running it.
         self.assertEqual(self._run(compiler_warnings, _ci("cpanm Test::Perl::Critic")).status, Status.WARN)

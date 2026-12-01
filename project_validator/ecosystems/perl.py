@@ -229,7 +229,7 @@ PERL_MODULES = SettingsReader(name=MODULES, files=("*.pm", "*.pl", "*.psgi"), re
 
 def _pragmas(facts: Facts) -> tuple[set[str], list[str]]:
     """The modules read, and those that do not use strict and warnings, themselves or through a pragma bundle of the
-    project's."""
+    project's, each with the pragmas it lacks (`lib/X.pm (use warnings)`)."""
     found = facts.where(Setting, tool=MODULES)
     bundles = {setting.value for setting in found if setting.key == BUNDLE}
     bundled = {
@@ -238,8 +238,11 @@ def _pragmas(facts: Facts) -> tuple[set[str], list[str]]:
         if setting.key == USES and bundles & set(cast("tuple[str, ...]", setting.value))
     }
     pragmas = [setting for setting in found if setting.key in ("strict", "warnings")]
-    lax = (setting.path for setting in pragmas if not setting.value and setting.path not in bundled)
-    return {setting.path for setting in pragmas}, sorted(set(lax))
+    lax: dict[str, list[str]] = {}
+    for setting in pragmas:
+        if not setting.value and setting.path not in bundled:
+            lax.setdefault(setting.path, []).append(f"use {setting.key}")
+    return {setting.path for setting in pragmas}, [f"{path} ({', '.join(lax[path])})" for path in sorted(lax)]
 
 
 def _every_module(facts: Facts, _compiler: str | None) -> Iterator[Evidence]:

@@ -247,7 +247,9 @@ run there covers the whole project, heuristically.
 
 **What a job builds with** is a fact (`Job`, `project_validator/facts/jobs.py`, from `ci.job_facts`): its OS, its
 compilers (or the runner's default), its toolchains and versions, its build configurations, and the ecosystems it
-builds with, and the service containers it runs beside itself (a database its tests use). A job's evidence is what
+builds with, and the service containers it runs beside itself (a database its tests use).
+A job that runs no command and only uses placeholder or inert actions (`dessant/lock-threads`) builds nothing, and is
+no such fact (upstream #489). A job's evidence is what
 it runs: commands (with the variables its environment defines), image, environment, and action inputs whose values
 are known; step names and conditions are not evidence. Whether a job
 uses a toolchain, or builds with an ecosystem, is read from the commands it runs, by program and subcommand

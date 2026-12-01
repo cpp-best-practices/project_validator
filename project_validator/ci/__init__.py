@@ -7,8 +7,9 @@ import re
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, replace
 
-from project_validator import remote, yaml_support
+from project_validator import policy_tables, remote, yaml_support
 from project_validator.build_configurations import BuildConfiguration, sanitizers_enabled
+from project_validator.ci.inert_actions import OFFICIAL_OWNERS, inert
 from project_validator.core import Project
 from project_validator.ecosystems import build_systems, registered
 from project_validator.ecosystems.model import (
@@ -51,6 +52,8 @@ type FactExtractor = Callable[[str, object, Load], Iterable[Fact]]
 
 
 _README = re.compile(r"README(?:\.\w+)?", re.IGNORECASE)
+# The actions a placeholder step uses, which build nothing (`placeholders.toml`).
+_PLACEHOLDER_ACTIONS = frozenset(policy_tables.load("placeholders")["ci"]["actions"])
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -284,8 +287,22 @@ def job_facts(facts: Facts, project: Project) -> Iterator[Job]:
     return (
         _within(_job(job, tuple(by_job.get(job.id, ())), project, pinned, compiled=compiled), within)
         for job in facts.of(CiJob)
-        if job.builds
+        if job.builds and not _builds_nothing(by_job.get(job.id, ()))
     )
+
+
+def _builds_nothing(facts: Iterable[Command | ActionStep]) -> bool:
+    """Whether a job runs no command, and each action it uses is a placeholder (`actions/checkout`) or one of the
+    curated actions known to run none of the project's code (`dessant/lock-threads`): it neither builds nor tests the
+    project (upstream #489). GitHub's other actions may build it (CodeQL's autobuild)."""
+    facts = tuple(facts)
+    if not facts or any(isinstance(fact, Command) for fact in facts):
+        return False
+    return all(_runs_none(fact.uses.partition("@")[0].lower()) for fact in facts if isinstance(fact, ActionStep))
+
+
+def _runs_none(repository: str) -> bool:
+    return repository in _PLACEHOLDER_ACTIONS or (inert(repository) and not repository.startswith(OFFICIAL_OWNERS))
 
 
 def _project_families(facts: Facts) -> frozenset[str]:

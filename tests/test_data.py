@@ -43,6 +43,16 @@ class ParserTests(unittest.TestCase):
             data.JSON_PARSER.parse("package.json", jsonc)
         self.assertEqual((raised.exception.line, raised.exception.column), (2, 3))
 
+    def test_dotnet_reads_its_app_settings_with_comments(self) -> None:
+        """satrapu/aspnet-core-logging's appsettings.json: .NET's configuration reads it as JSONC (#489)."""
+        settings = (
+            b'{\n  "Logging": {\n    // @satrapu 2022-03-06: Configure logging.\n    "LogLevel": {"Default": "Debug"}\n'
+            b"  }\n}\n"
+        )
+        for path in ("Sources/Todo.WebApi/appsettings.json", "Sources/Todo.WebApi/appsettings.Development.json"):
+            with self.subTest(path=path):
+                data.JSON_PARSER.parse(path, settings)
+
     def test_the_reader_without_recursion_agrees_with_json(self) -> None:
         good = ("1", "[]", "{}", '{"a":[1,2,{"b":null}]}', ' "x" ', '{"a":{"b":[true,false]},"c":"\\u0041"}')
         bad: tuple[str, ...] = (

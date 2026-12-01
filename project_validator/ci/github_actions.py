@@ -12,7 +12,17 @@ from functools import partial
 from project_validator import remote
 from project_validator.ci import FETCHES_REMOTE, REPOSITORY, CiProvider, Load, strings
 from project_validator.ci.github_expressions import Known, evaluate, rendered, requirement
-from project_validator.facts import NOTHING, ActionStep, CiJob, CiTriggers, Command, Fact, Origin, Unknown
+from project_validator.facts import (
+    NOTHING,
+    ActionStep,
+    CiJob,
+    CiTriggers,
+    Command,
+    Fact,
+    Origin,
+    StepReference,
+    Unknown,
+)
 from project_validator.facts.exit_status import ERREXIT, STRICT, Shell, shell_of
 from project_validator.facts.expansion import advised, known_actions, required, script_facts
 from project_validator.facts.shell import CMD, POSIX, POWERSHELL, Dialect, ShellSyntaxError, split_words
@@ -528,6 +538,8 @@ class _Combination:
         steps = runs.get("steps") if isinstance(runs, Mapping) and runs.get("using") == "composite" else None
         if not isinstance(steps, list):
             return  # a JavaScript or Docker action, whose commands are its own code
+        # The actions it uses are the project's references too, pinned or not, in its action.yml (upstream #489).
+        yield from (StepReference(origin=Origin(path=path), reference=uses) for uses in dict.fromkeys(_uses(steps)))
         # `via` holds the steps that use each action on the way here, the workflow's first.
         reached = follow(Chain(tuple(step.path for step in via)), path, COMPOSITE_ACTIONS, verb="uses")
         if isinstance(reached, Refused):
