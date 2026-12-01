@@ -3,4 +3,4 @@ build==1.6.1
 # The build backend, installed here (hash-locked) because the wheel is built without isolation.
 setuptools==84.2.1
 # Pinned to the version the other requirements files lock: the dependency audit installs them all together.
-packaging==26.3
+packaging==26.4
