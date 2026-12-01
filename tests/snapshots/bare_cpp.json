@@ -1262,7 +1262,7 @@
         "CMake: configure with cmake -Werror=dev (or a preset's \"errors\": {\"dev\": true}), so CMake's warnings fail CI",
         "C++: add -Werror (GCC/Clang), /WX (MSVC) or set CMAKE_COMPILE_WARNING_AS_ERROR (Meson: werror=true), at least as an option"
       ],
-      "message": "CMake: warnings are not treated as errors in CI configuration and CMakePresets.json; C++: warnings are not treated as errors in CI configuration or the build files (CMake files, presets, meson.build)",
+      "message": "CMake: warnings are not treated as errors in CI configuration and CMakePresets.json; C++: warnings are not treated as errors in CI configuration or the build files",
       "status": "FAIL"
     }
   }

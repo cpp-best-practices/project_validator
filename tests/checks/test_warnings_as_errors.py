@@ -16,9 +16,7 @@ from tests.support import (
     run_in_every_layout,
 )
 
-SEARCHED = (
-    "warnings are not treated as errors in CI configuration or the build files (CMake files, presets, meson.build)"
-)
+SEARCHED = "warnings are not treated as errors in CI configuration or the build files"
 MSVC_AND_GCC = {
     ".github/workflows/ci.yml": json.dumps(
         {
