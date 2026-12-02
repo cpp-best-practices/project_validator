@@ -63,6 +63,13 @@
       "what": "dialect ($schema) and $id"
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        "schema/catalog.schema.json"
+      ]
+    },
+    {
       "kind": "HostAccess",
       "origin": ".git/config",
       "reason": "the source-control host is not asked offline (--offline)"

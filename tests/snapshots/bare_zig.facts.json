@@ -50,6 +50,15 @@
       "tests": []
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        "build.zig",
+        "src/main.zig",
+        "zig-out/bin/shop"
+      ]
+    },
+    {
       "kind": "CommittedOutput",
       "languages": [
         "Zig"

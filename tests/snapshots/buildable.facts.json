@@ -42,6 +42,13 @@
       "tests": []
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        "CMakeLists.txt"
+      ]
+    },
+    {
       "kind": "ConfigurationFile",
       "origin": "CMakeLists.txt",
       "reader": "CMake"

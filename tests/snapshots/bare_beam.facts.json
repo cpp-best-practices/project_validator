@@ -73,6 +73,17 @@
       "tests": []
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        "_build/dev/lib/shop/ebin/Elixir.Shop.beam",
+        "erl_crash.dump",
+        "lib/shop.ex",
+        "mix.exs",
+        "src/shop_legacy.erl"
+      ]
+    },
+    {
       "kind": "CommittedOutput",
       "languages": [
         "Elixir",

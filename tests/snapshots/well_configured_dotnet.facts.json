@@ -280,6 +280,33 @@
       "unread": null
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        ".editorconfig",
+        ".github/dependabot.yml",
+        ".github/workflows/ci-lint.yml",
+        ".github/workflows/ci.yml",
+        ".github/workflows/copy-paste-detection.yml",
+        ".github/workflows/function-limits.yml",
+        ".gitignore",
+        "Directory.Build.props",
+        "LICENSE",
+        "README.md",
+        "SECURITY.md",
+        "fuzz/App.Fuzz/App.Fuzz.csproj",
+        "fuzz/App.Fuzz/Program.cs",
+        "fuzz/App.Fuzz/packages.lock.json",
+        "src/App/App.csproj",
+        "src/App/Calculator.cs",
+        "src/App/packages.lock.json",
+        "stryker-config.json",
+        "tests/App.Tests/App.Tests.csproj",
+        "tests/App.Tests/CalculatorTests.cs",
+        "tests/App.Tests/packages.lock.json"
+      ]
+    },
+    {
       "kind": "SharpFuzz fuzz targets (Fuzzer.Run, Fuzzer.LibFuzzer.Run)",
       "language": "C#",
       "origin": "fuzz/App.Fuzz/Program.cs"

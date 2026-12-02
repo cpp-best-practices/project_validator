@@ -44,6 +44,14 @@
       "tests": []
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        "paper.aux",
+        "paper.tex"
+      ]
+    },
+    {
       "kind": "CommittedOutput",
       "languages": [
         "LaTeX"

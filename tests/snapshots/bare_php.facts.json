@@ -68,6 +68,15 @@
       "unread": null
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        ".phpunit.result.cache",
+        "composer.json",
+        "src/Calculator.php"
+      ]
+    },
+    {
       "kind": "CommittedOutput",
       "languages": [
         "PHP"

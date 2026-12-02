@@ -173,6 +173,24 @@
       "unread": null
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        ".JuliaFormatter.toml",
+        ".github/dependabot.yml",
+        ".github/workflows/ci-lint.yml",
+        ".github/workflows/ci.yml",
+        ".github/workflows/copy-paste-detection.yml",
+        ".gitignore",
+        "LICENSE",
+        "Project.toml",
+        "README.md",
+        "SECURITY.md",
+        "src/Shop.jl",
+        "test/runtests.jl"
+      ]
+    },
+    {
       "kind": "@test and @testset in test/runtests.jl",
       "language": "Julia",
       "origin": "test/runtests.jl"

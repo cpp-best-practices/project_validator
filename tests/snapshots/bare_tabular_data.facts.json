@@ -83,6 +83,14 @@
       "what": "profile ($schema) and name"
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        "data/countries.csv",
+        "datapackage.json"
+      ]
+    },
+    {
       "kind": "ConfigurationFile",
       "origin": "datapackage.json",
       "reader": "datapackage.json licenses"

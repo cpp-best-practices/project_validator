@@ -46,6 +46,15 @@
       "tests": []
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        "Gemfile",
+        "app.rb",
+        "pkg/app-0.1.0.gem"
+      ]
+    },
+    {
       "kind": "CommittedOutput",
       "languages": [
         "Ruby"

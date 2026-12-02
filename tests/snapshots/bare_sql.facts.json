@@ -121,6 +121,17 @@
       "unread": null
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        "dbt_project.yml",
+        "migrations/V1__orders.sql",
+        "models/orders.sql",
+        "packages.yml",
+        "target/manifest.json"
+      ]
+    },
+    {
       "kind": "CommittedOutput",
       "languages": [
         "SQL"

@@ -350,6 +350,29 @@
       "what": "schema location"
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        ".github/dependabot.yml",
+        ".github/workflows/ci-lint.yml",
+        ".github/workflows/ci.yml",
+        ".github/workflows/copy-paste-detection.yml",
+        ".gitignore",
+        "LICENSE",
+        "README.md",
+        "SECURITY.md",
+        "config/app.toml",
+        "config/settings.yaml",
+        "data/catalog.json",
+        "data/catalog.xml",
+        "examples/invalid/negative-price.json",
+        "examples/valid/catalog.json",
+        "examples/valid/catalog.xml",
+        "schema/catalog.schema.json",
+        "schema/catalog.xsd"
+      ]
+    },
+    {
       "kind": "CiConfiguration",
       "origin": ".github/workflows/ci-lint.yml",
       "provider": "GitHub Actions"

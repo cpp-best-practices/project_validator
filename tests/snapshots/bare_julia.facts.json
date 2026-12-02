@@ -68,6 +68,15 @@
       "unread": null
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        "Project.toml",
+        "src/Shop.jl",
+        "src/Shop.jl.cov"
+      ]
+    },
+    {
       "kind": "CommittedOutput",
       "languages": [
         "Julia"

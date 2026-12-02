@@ -238,6 +238,28 @@
       "unread": null
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        ".cargo/mutants.toml",
+        ".github/dependabot.yml",
+        ".github/workflows/ci-lint.yml",
+        ".github/workflows/ci.yml",
+        ".github/workflows/codeql.yml",
+        ".github/workflows/copy-paste-detection.yml",
+        ".github/workflows/function-limits.yml",
+        ".gitignore",
+        "Cargo.toml",
+        "LICENSE",
+        "README.md",
+        "SECURITY.md",
+        "fuzz/Cargo.lock",
+        "fuzz/Cargo.toml",
+        "fuzz/fuzz_targets/parse.rs",
+        "src/lib.rs"
+      ]
+    },
+    {
       "kind": "cargo-fuzz or AFL.rs fuzz targets (fuzz_target! or afl::fuzz!)",
       "language": "Rust",
       "origin": "fuzz/fuzz_targets/parse.rs"

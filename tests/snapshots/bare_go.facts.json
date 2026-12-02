@@ -56,6 +56,16 @@
       "tests": []
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        "app.go",
+        "cmd/app/main.go",
+        "coverage.out",
+        "go.mod"
+      ]
+    },
+    {
       "kind": "CommittedOutput",
       "languages": [
         "Go"

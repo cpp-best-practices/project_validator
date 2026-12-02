@@ -202,6 +202,27 @@
       "unread": null
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        ".github/dependabot.yml",
+        ".github/workflows/ci-lint.yml",
+        ".github/workflows/ci.yml",
+        ".github/workflows/copy-paste-detection.yml",
+        ".github/workflows/function-limits.yml",
+        ".gitignore",
+        "LICENSE",
+        "README.md",
+        "SECURITY.md",
+        "analysis_options.yaml",
+        "bin/shop.dart",
+        "lib/shop.dart",
+        "pubspec.lock",
+        "pubspec.yaml",
+        "test/shop_test.dart"
+      ]
+    },
+    {
       "kind": "test(), testWidgets() or group() calls in test/**/*_test.dart (or integration_test/)",
       "language": "Dart",
       "origin": "test/shop_test.dart"

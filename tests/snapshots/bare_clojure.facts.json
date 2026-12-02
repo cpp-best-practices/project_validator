@@ -50,6 +50,16 @@
       "tests": []
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        ".nrepl-port",
+        "project.clj",
+        "src/shop/core.clj",
+        "target/classes/shop.class"
+      ]
+    },
+    {
       "kind": "CommittedOutput",
       "languages": [
         "Clojure"

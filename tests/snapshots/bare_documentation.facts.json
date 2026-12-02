@@ -49,6 +49,15 @@
       "unread": null
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        "docs/index.md",
+        "mkdocs.yml",
+        "site/index.html"
+      ]
+    },
+    {
       "kind": "CommittedOutput",
       "languages": [
         "MkDocs"

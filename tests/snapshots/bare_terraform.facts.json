@@ -36,6 +36,14 @@
       "tests": []
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        "main.tf",
+        "terraform.tfstate"
+      ]
+    },
+    {
       "kind": "CommittedOutput",
       "languages": [
         "Terraform"

@@ -56,6 +56,16 @@
       "tests": []
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        "app.cabal",
+        "app/Main.hs",
+        "src/App.hi",
+        "src/App.hs"
+      ]
+    },
+    {
       "kind": "CommittedOutput",
       "languages": [
         "Haskell"

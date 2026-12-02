@@ -56,6 +56,15 @@
       "tests": []
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        "shop.asd",
+        "src/shop.fasl",
+        "src/shop.lisp"
+      ]
+    },
+    {
       "kind": "CommittedOutput",
       "languages": [
         "Common Lisp"

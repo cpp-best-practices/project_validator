@@ -242,6 +242,30 @@
       "unread": null
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        ".github/dependabot.yml",
+        ".github/workflows/ci-lint.yml",
+        ".github/workflows/ci.yml",
+        ".github/workflows/codeql.yml",
+        ".github/workflows/copy-paste-detection.yml",
+        ".github/workflows/function-limits.yml",
+        ".gitignore",
+        ".swiftlint.yml",
+        "LICENSE",
+        "Package.resolved",
+        "Package.swift",
+        "README.md",
+        "SECURITY.md",
+        "Sources/App/main.swift",
+        "Sources/AppCore/Calculator.swift",
+        "Sources/AppFuzz/main.swift",
+        "Tests/AppCoreTests/CalculatorTests.swift",
+        "muter.conf.yml"
+      ]
+    },
+    {
       "kind": "libFuzzer fuzz targets (@_cdecl(\"LLVMFuzzerTestOneInput\"))",
       "language": "Swift",
       "origin": "Sources/AppFuzz/main.swift"

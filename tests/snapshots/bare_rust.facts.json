@@ -72,6 +72,16 @@
       "unread": null
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        "Cargo.toml",
+        "src/lib.rs",
+        "src/main.rs",
+        "target/debug/bare"
+      ]
+    },
+    {
       "kind": "CommittedOutput",
       "languages": [
         "Rust"

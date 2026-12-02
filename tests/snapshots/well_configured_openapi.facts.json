@@ -162,6 +162,21 @@
       "what": "version (openapi) and info.version"
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        ".github/dependabot.yml",
+        ".github/workflows/ci-lint.yml",
+        ".github/workflows/ci.yml",
+        ".github/workflows/copy-paste-detection.yml",
+        ".spectral.yaml",
+        "LICENSE",
+        "README.md",
+        "SECURITY.md",
+        "openapi.yaml"
+      ]
+    },
+    {
       "kind": "CiConfiguration",
       "origin": ".github/workflows/ci-lint.yml",
       "provider": "GitHub Actions"

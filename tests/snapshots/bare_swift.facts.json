@@ -50,6 +50,15 @@
       "tests": []
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        ".build/debug/App",
+        "Package.swift",
+        "Sources/App/main.swift"
+      ]
+    },
+    {
       "kind": "CommittedOutput",
       "languages": [
         "Swift"

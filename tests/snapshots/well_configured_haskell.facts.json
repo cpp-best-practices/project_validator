@@ -170,6 +170,27 @@
       "unread": null
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        ".github/dependabot.yml",
+        ".github/workflows/ci-lint.yml",
+        ".github/workflows/ci.yml",
+        ".github/workflows/copy-paste-detection.yml",
+        ".gitignore",
+        ".hlint.yaml",
+        "LICENSE",
+        "README.md",
+        "SECURITY.md",
+        "app.cabal",
+        "app/Main.hs",
+        "cabal.project",
+        "cabal.project.freeze",
+        "src/App.hs",
+        "test/Spec.hs"
+      ]
+    },
+    {
       "kind": "CiConfiguration",
       "origin": ".github/workflows/ci-lint.yml",
       "provider": "GitHub Actions"

@@ -47,6 +47,15 @@
       "tests": []
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        "src/App/App.csproj",
+        "src/App/Calculator.cs",
+        "src/App/obj/project.assets.json"
+      ]
+    },
+    {
       "kind": "CommittedOutput",
       "languages": [
         "C#",

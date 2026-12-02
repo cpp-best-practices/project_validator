@@ -60,6 +60,15 @@
       "unread": null
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        "pom.xml",
+        "src/main/java/com/example/App.java",
+        "target/classes/com/example/App.class"
+      ]
+    },
+    {
       "kind": "CommittedOutput",
       "languages": [
         "Groovy",

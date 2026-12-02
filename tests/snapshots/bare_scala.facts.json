@@ -50,6 +50,15 @@
       "tests": []
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        "build.sbt",
+        "src/main/scala/shop/Shop.scala",
+        "target/scala-3.3.5/classes/shop/Shop.class"
+      ]
+    },
+    {
       "kind": "CommittedOutput",
       "languages": [
         "Scala"

@@ -239,6 +239,26 @@
       "unread": null
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        ".github/dependabot.yml",
+        ".github/workflows/ci-lint.yml",
+        ".github/workflows/ci.yml",
+        ".github/workflows/copy-paste-detection.yml",
+        ".kube-linter.yaml",
+        "LICENSE",
+        "README.md",
+        "SECURITY.md",
+        "charts/shop/Chart.yaml",
+        "charts/shop/templates/_helpers.tpl",
+        "charts/shop/templates/deployment.yaml",
+        "charts/shop/templates/tests/test-connection.yaml",
+        "charts/shop/tests/deployment_test.yaml",
+        "charts/shop/values.yaml"
+      ]
+    },
+    {
       "kind": "Helm test hooks (templates/tests/*.yaml)",
       "language": "Kubernetes",
       "origin": "charts/shop/templates/tests/test-connection.yaml"

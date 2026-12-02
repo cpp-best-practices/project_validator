@@ -30,6 +30,13 @@
       "tests": []
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        "main.typ"
+      ]
+    },
+    {
       "kind": "documents (*.typ)",
       "language": "Typst",
       "origin": "main.typ"

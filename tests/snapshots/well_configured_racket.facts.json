@@ -132,6 +132,22 @@
       "unread": null
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        ".github/dependabot.yml",
+        ".github/workflows/ci-lint.yml",
+        ".github/workflows/ci.yml",
+        ".github/workflows/copy-paste-detection.yml",
+        ".gitignore",
+        "LICENSE",
+        "README.md",
+        "SECURITY.md",
+        "info.rkt",
+        "main.rkt"
+      ]
+    },
+    {
       "kind": "rackunit tests (module+ test) in .rkt files",
       "language": "Racket",
       "origin": "main.rkt"

@@ -202,6 +202,27 @@
       "unread": null
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        ".github/dependabot.yml",
+        ".github/workflows/ci-lint.yml",
+        ".github/workflows/ci.yml",
+        ".github/workflows/codeql.yml",
+        ".github/workflows/copy-paste-detection.yml",
+        ".github/workflows/function-limits.yml",
+        ".gitignore",
+        ".golangci.yml",
+        "LICENSE",
+        "README.md",
+        "SECURITY.md",
+        "app.go",
+        "app_test.go",
+        "cmd/app/main.go",
+        "go.mod"
+      ]
+    },
+    {
       "kind": "Test functions in *_test.go files",
       "language": "Go",
       "origin": "app_test.go"

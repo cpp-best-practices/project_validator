@@ -162,6 +162,26 @@
       "unread": null
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        ".github/dependabot.yml",
+        ".github/workflows/ci-lint.yml",
+        ".github/workflows/ci.yml",
+        ".github/workflows/copy-paste-detection.yml",
+        ".gitignore",
+        ".terraform.lock.hcl",
+        ".tflint.hcl",
+        "LICENSE",
+        "README.md",
+        "SECURITY.md",
+        "main.tf",
+        "outputs.tf",
+        "tests/name.tftest.hcl",
+        "variables.tf"
+      ]
+    },
+    {
       "kind": "Terraform test files (*.tftest.hcl, *.tofutest.hcl)",
       "language": "Terraform",
       "origin": "tests/name.tftest.hcl"

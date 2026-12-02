@@ -40,6 +40,14 @@
       "unread": null
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        "notebooks/.ipynb_checkpoints/prices-checkpoint.ipynb",
+        "notebooks/prices.ipynb"
+      ]
+    },
+    {
       "kind": "CommittedOutput",
       "languages": [
         "Jupyter"

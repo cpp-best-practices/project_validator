@@ -46,6 +46,16 @@
       "tests": []
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        "lua_modules/lib/luarocks/rocks-5.4/manifest",
+        "luacov.stats.out",
+        "shop-dev-1.rockspec",
+        "src/shop.lua"
+      ]
+    },
+    {
       "kind": "CommittedOutput",
       "languages": [
         "Lua"

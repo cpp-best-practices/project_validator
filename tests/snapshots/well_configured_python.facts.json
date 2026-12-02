@@ -173,6 +173,25 @@
       "unread": null
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        ".github/dependabot.yml",
+        ".github/workflows/ci-lint.yml",
+        ".github/workflows/ci.yml",
+        ".github/workflows/codeql.yml",
+        ".github/workflows/copy-paste-detection.yml",
+        ".gitignore",
+        "LICENSE",
+        "README.md",
+        "SECURITY.md",
+        "pyproject.toml",
+        "tests/fuzz/fuzz_app.py",
+        "tests/test_app.py",
+        "uv.lock"
+      ]
+    },
+    {
       "kind": "atheris fuzz targets (atheris.Setup or atheris.Fuzz)",
       "language": "Python",
       "origin": "tests/fuzz/fuzz_app.py"

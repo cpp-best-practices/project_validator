@@ -72,6 +72,15 @@
       "unread": null
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        "MYMETA.json",
+        "Makefile.PL",
+        "lib/Shop.pm"
+      ]
+    },
+    {
       "kind": "CommittedOutput",
       "languages": [
         "Perl"

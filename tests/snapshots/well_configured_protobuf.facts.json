@@ -144,6 +144,21 @@
       "what": "syntax (or edition) and package"
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        ".github/dependabot.yml",
+        ".github/workflows/ci-lint.yml",
+        ".github/workflows/ci.yml",
+        ".github/workflows/copy-paste-detection.yml",
+        "LICENSE",
+        "README.md",
+        "SECURITY.md",
+        "buf.yaml",
+        "proto/shop/v1/shop.proto"
+      ]
+    },
+    {
       "kind": "CiConfiguration",
       "origin": ".github/workflows/ci-lint.yml",
       "provider": "GitHub Actions"

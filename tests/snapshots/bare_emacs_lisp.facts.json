@@ -50,6 +50,15 @@
       "tests": []
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        "Eask",
+        "shop.el",
+        "shop.elc"
+      ]
+    },
+    {
       "kind": "CommittedOutput",
       "languages": [
         "Emacs Lisp"
