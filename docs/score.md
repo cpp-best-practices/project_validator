@@ -285,8 +285,8 @@ With `--compare`, the output holds `compared` beside `score`: the earlier `befor
 It measures whether quality gates are in place, not the quality of the code, nor the cost of the CI. A gate that runs
 but can not fail CI (`|| true`, a pipe without `pipefail`, `continue-on-error`, or jscpd with no threshold, which exits
 0 whatever it finds: score version 13, [#477](https://github.com/cpp-best-practices/project_validator/issues/477)) is a
-warning, and fills half its slot; verified points from CI artefacts are for a later version. The score's version is printed with it, so numbers from
-different versions are never compared.
+warning, and fills half its slot; verified points from CI artefacts are for a later version. The score's version is
+printed with it, so numbers from different versions are never compared.
 
 ## Project reports
 

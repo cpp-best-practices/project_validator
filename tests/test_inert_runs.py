@@ -12,7 +12,8 @@ from project_validator.checks.static_analysis import static_analysis
 from project_validator.checks.tests_run import tests_run
 from project_validator.core import Check, Result, Status
 from project_validator.facts import Facts, Unknown
-from project_validator.facts.tools import InertRun, ToolRun
+from project_validator.facts.repository import RepositoryFiles
+from project_validator.facts.tools import InertRun, ToolRun, known_tools, tool_runs
 from tests.support import GITHUB_WORKFLOW, make_context, said, temp_project
 
 PYTHON = {"pyproject.toml": "[project]\nname = 'app'\n", "src/app.py": "x = 1\n"}
@@ -173,6 +174,14 @@ class TestPathsNothingMakesTests(unittest.TestCase):
                 self.assertEqual(self._runs(line), ("pytest",))
         self.assertEqual(self._runs("pytest /usr/share/tests"), ("pytest",))
         self.assertEqual(self._runs("pytest '[],'"), ("pytest",))
+        self.assertEqual(self._runs("pytest ../shared/tests"), ("pytest",))
+
+    def test_without_the_repository_s_files_no_path_is_judged(self) -> None:
+        """Facts made without the repository's files (`facts.repository.RepositoryFiles`) say nothing of a path."""
+        facts = self._facts("pytest build/tests")
+        kept = Facts(fact for fact in facts if not isinstance(fact, RepositoryFiles))
+        runs = [found for found in tool_runs(kept, known_tools()) if isinstance(found, ToolRun)]
+        self.assertEqual([run.tool for run in runs if run.tool == "pytest"], ["pytest"])
 
     def test_a_glob_no_file_of_the_repository_matches_is_unknown(self) -> None:
         facts = self._facts("pytest 'gen/*_test.py'")
