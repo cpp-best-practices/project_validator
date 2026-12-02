@@ -15,7 +15,7 @@ from pathlib import PurePosixPath
 from project_validator.build_systems.cmake.build import CMAKE as CMAKE_BUILD_SYSTEM
 from project_validator.build_systems.cmake.build import CMAKE_PACKAGE_MANAGERS, definitions
 from project_validator.build_systems.cmake.commands import Collector, CustomTarget
-from project_validator.build_systems.cmake.ctest import BUILT_TESTS, CTEST
+from project_validator.build_systems.cmake.ctest import BUILT_TESTS, CTEST, TEST_EXECUTABLES
 from project_validator.build_systems.cmake.evaluation import Evaluation
 from project_validator.build_systems.cmake.presets import PRESET_FILES, preset_facts
 from project_validator.core import Context, Project
@@ -57,7 +57,8 @@ def _evaluated(files: Mapping[str, str]) -> CMakeProject:
         )
         for name, found in collector.targets.items()
     }
-    return CMakeProject(facts=tuple(dict.fromkeys((*collector.facts, *_read_in_part(evaluation)))), targets=targets)
+    facts = (*collector.facts, *collector.test_executables(), *_read_in_part(evaluation))
+    return CMakeProject(facts=tuple(dict.fromkeys(facts)), targets=targets)
 
 
 def _read_in_part(evaluation: Evaluation) -> Iterator[Fact]:
@@ -196,6 +197,7 @@ __all__ = [
     "CUSTOM_TARGETS",
     "PRESET_FILES",
     "SCRIPTS",
+    "TEST_EXECUTABLES",
     "CMakeProject",
     "cmake_project",
 ]

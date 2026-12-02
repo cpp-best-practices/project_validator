@@ -117,6 +117,9 @@ The first release.
   Autotools is a C and C++ build system: the warning flags and `-Werror` configure.ac and Makefile.am set count, per
   compiler where they say so, and `make check` runs the tests a Makefile.am names; make where only a Makefile.am is
   reads its rules instead of being unknown ([#470](https://github.com/cpp-best-practices/project_validator/issues/470)).
+  An executable CMake builds from test sources holds C and C++ tests, run by a custom target that runs it
+  (pybind11's `cpptest`) or by CI running the built file (luanti's `./bin/luanti --run-unittests`)
+  ([#482](https://github.com/cpp-best-practices/project_validator/issues/482)).
 - **The JSON formats,** each at version 1: `results`, `map`, `facts`, `answers`, `checks` and `support-matrix`.
 - **Smaller fixes**: detekt run as `detekt-cli` counts as detekt running, and what its `--input` gives it is what it
   reaches; an assignment alone, `X=$(detekt-cli …)`, has detekt's exit status rather than the next line's

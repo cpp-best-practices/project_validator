@@ -251,6 +251,16 @@ class TemplatesTableTests(unittest.TestCase):
                 self.assertEqual(opener, "".join(opener.split()))
 
 
+class TestsTableTests(unittest.TestCase):
+    def test_the_option_words_are_lower_case_sorted_and_without_repeats(self) -> None:
+        """What an option says to ask an executable built with the product's sources for its tests (upstream #482):
+        it is matched in lower case."""
+        table = policy_tables.load("tests")
+        self.assertEqual((sorted(table), sorted(table["test_executables"])), (["test_executables"], ["option_words"]))
+        words = table["test_executables"]["option_words"]
+        self.assertEqual(words, sorted({word.lower() for word in words}))
+
+
 # Each limit of policy/limits.toml, as the reader that uses it holds it.
 _LIMITS_USED = {
     "conditions": {

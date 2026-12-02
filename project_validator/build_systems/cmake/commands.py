@@ -1,8 +1,10 @@
 """What evaluated CMake commands set, as facts: compiler and linker options, build settings (variables and target
-properties), CTest tests, the dependencies CPM and FetchContent declare, and the commands of custom targets."""
+properties), CTest tests, the executables built from test sources, the dependencies CPM and FetchContent declare, and
+the commands of custom targets."""
 
 from __future__ import annotations
 
+import posixpath
 import re
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, field, replace
@@ -19,6 +21,7 @@ from project_validator.facts import Fact, Origin, Setting
 from project_validator.facts.build import BuildSetting, CompilerOption, disjuncts, implied_options
 from project_validator.facts.conditions import ALWAYS, Condition, both
 from project_validator.facts.dependencies import Declared
+from project_validator.facts.roles import role
 from project_validator.tools.toolchains import WARNINGS_AS_ERRORS_BY_COMPILER
 
 BUILD_SYSTEM = "CMake"
@@ -51,6 +54,15 @@ _EXECUTE_PROCESS_KEYWORDS = frozenset(
     | {"OUTPUT_STRIP_TRAILING_WHITESPACE", "ERROR_STRIP_TRAILING_WHITESPACE", "ENCODING", "ECHO_OUTPUT_VARIABLE"}
     | {"ECHO_ERROR_VARIABLE", "COMMAND_ERROR_IS_FATAL"}
 )
+# The words of `add_executable` and `target_sources` that name no source.
+_SOURCE_KEYWORDS = frozenset(
+    {"WIN32", "MACOSX_BUNDLE", "EXCLUDE_FROM_ALL", "INTERFACE", "PUBLIC", "PRIVATE", "FILE_SET", "TYPE", "BASE_DIRS"}
+    | {"FILES", "HEADERS", "CXX_MODULES"}
+)
+# How a command names the file an executable target builds (`$<TARGET_FILE:test_with_catch>`).
+_TARGET_FILE = re.compile(r"\$<TARGET_FILE:([^<>]+)>")
+# A source file whose name says it holds tests (`test.cpp`, `test_ban.cpp`, `parser_test.cc`, `ParserTests.cpp`).
+_TEST_SOURCE = re.compile(r"(?i:tests?|tests?[_-].*|.*[_-]tests?)|.*[a-z]Tests?")
 _CUSTOM_COMMAND_KEYWORDS = _CUSTOM_TARGET_KEYWORDS | {
     "OUTPUT",
     "MAIN_DEPENDENCY",
@@ -109,6 +121,11 @@ class Collector:
     resolved: dict[str, str] = field(default_factory=dict)
     # The commands `execute_process()` runs (a script run with `cmake -P` runs them).
     processes: list[tuple[tuple[str, ...], Origin]] = field(default_factory=list)
+    # The executables `add_executable()` defines, each with where and whether each of its sources is a test's.
+    executables: dict[str, tuple[Origin, list[bool]]] = field(default_factory=dict)
+    # The executables CTest tests run (`add_test`'s command, by its name without its directory, `${dir}/test_x` as
+    # cJSON writes it; a `*_discover_tests` call's target).
+    registered: set[str] = field(default_factory=set)
 
     def invoked(self, frame: Frame, invocation: Invocation, words: list[Value]) -> None:
         if (handler := _COMMANDS.get(invocation.name)) is not None:
@@ -123,6 +140,8 @@ class Collector:
             )
             if named:
                 self.ctest(frame, invocation, "test", registered)
+            command = registered[1:2] if invocation.name == "add_test" else tuple(word.text for word in words[:1])
+            self.registered.update(PurePosixPath(target_of(word)).name for word in command)
         elif invocation.name in _DEPENDENCY_MANAGERS:
             manager = _DEPENDENCY_MANAGERS[invocation.name]
             self.facts.append(Declared(origin=frame.origin(invocation), manager=manager))
@@ -135,6 +154,16 @@ class Collector:
             for item in items:
                 if item.origin is not None:
                     self._variable(frame, name, item, item.origin)
+
+    def test_executables(self) -> Iterator[Setting]:
+        """The executables built from test sources, as (name, whether every source is a test's); those CTest's tests
+        run are CTest's tests, once a CMake file enables CTest."""
+        enabled = any(
+            isinstance(fact, Setting) and fact.tool == "CTest" and fact.key == "enables" for fact in self.facts
+        )
+        for name, (origin, sources) in self.executables.items():
+            if any(sources) and not (enabled and name in self.registered):
+                yield Setting(origin=origin, tool="CMake", key="test executable", value=(name, all(sources)))
 
     def _variable(self, frame: Frame, name: str, item: Item, origin: Origin) -> None:
         self.facts += variable_facts(origin, name, item.text, both(frame.condition, item.when))
@@ -435,6 +464,38 @@ def _following(texts: list[str], keyword: str) -> tuple[str, ...]:
     return tuple(takewhile(lambda text: text not in _CUSTOM_COMMAND_KEYWORDS, rest))
 
 
+def target_of(program: str) -> str:
+    """The executable target a command's program names: `$<TARGET_FILE:name>`, or the target's name alone, which
+    CMake replaces with the file it builds."""
+    found = _TARGET_FILE.fullmatch(program)
+    return found[1] if found is not None else program
+
+
+def _sources(frame: Frame, words: Iterable[Value]) -> Iterator[bool]:
+    """Whether each source of `words` is a test's: one in a test directory, or whose name says so (`test_ban.cpp`).
+    An object library's objects (`$<TARGET_OBJECTS:...>`) are no source of their own."""
+    for word in words:
+        for text in elements(word.text):
+            if text in _SOURCE_KEYWORDS or text.startswith("$<"):
+                continue
+            path = posixpath.join(frame.directory, text)
+            yield role(path) == "test" or bool(_TEST_SOURCE.fullmatch(PurePosixPath(text).stem))
+
+
+def _add_executable(collector: Collector, frame: Frame, invocation: Invocation, words: list[Value]) -> None:
+    """`add_executable(name [WIN32] sources...)`; an imported executable or an alias builds nothing."""
+    if not words or {"IMPORTED", "ALIAS"} & {word.text for word in words[1:3]}:
+        return
+    _origin, sources = collector.executables.setdefault(words[0].text, (frame.origin(invocation), []))
+    sources += _sources(frame, words[1:])
+
+
+def _target_sources(collector: Collector, frame: Frame, _invocation: Invocation, words: list[Value]) -> None:
+    """`target_sources(name PRIVATE sources...)`: more sources of an executable."""
+    if words and words[0].text in collector.executables:
+        collector.executables[words[0].text][1].extend(_sources(frame, words[1:]))
+
+
 def _execute_process(collector: Collector, frame: Frame, invocation: Invocation, words: list[Value]) -> None:
     collector.processes += _commands(words, frame.origin(invocation), _EXECUTE_PROCESS_KEYWORDS)
 
@@ -470,7 +531,9 @@ _COMMANDS: Mapping[str, Callable[[Collector, Frame, Invocation, list[Value]], No
     "add_custom_command": _add_custom_command,
     "execute_process": _execute_process,
     "add_dependencies": _add_dependencies,
+    "add_executable": _add_executable,
+    "target_sources": _target_sources,
 }
 
 
-__all__ = ["BUILD_SYSTEM", "Collector", "CustomTarget", "variable_facts"]
+__all__ = ["BUILD_SYSTEM", "Collector", "CustomTarget", "target_of", "variable_facts"]

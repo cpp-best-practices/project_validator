@@ -808,6 +808,13 @@
                 "needs_definition": true,
                 "required": false
               },
+              "a test executable": {
+                "can": {
+                  "runs": "a test executable"
+                },
+                "needs_definition": true,
+                "required": false
+              },
               "bazel test": {
                 "can": {
                   "runs": "bazel test"
@@ -1216,7 +1223,7 @@
     },
     "tests-run": {
       "details": [],
-      "message": "no tests found (tests Automake's make check runs (TESTS or check_PROGRAMS in Makefile.am), tests defined by Bazel test rules (cc_test, swift_test, sh_test, \u2026) in BUILD files, tests registered with CTest (enable_testing(), then add_test or a *_discover_tests call) or tests registered with Meson's test() in meson.build); not counted: CMakeLists.txt:4:1 (add_test): the CTest test always_passes runs `cmake -E true`, which tests nothing",
+      "message": "no tests found (tests Automake's make check runs (TESTS or check_PROGRAMS in Makefile.am), tests defined by Bazel test rules (cc_test, swift_test, sh_test, \u2026) in BUILD files, tests registered with CTest (enable_testing(), then add_test or a *_discover_tests call), test executables (add_executable of test sources) that a custom target or CI runs or tests registered with Meson's test() in meson.build); not counted: CMakeLists.txt:4:1 (add_test): the CTest test always_passes runs `cmake -E true`, which tests nothing",
       "status": "FAIL"
     },
     "top-level-guard": {

@@ -1,0 +1,6 @@
+# What makes a run of an executable a run of its tests (upstream #482), when the executable is built from the product's
+# sources and its tests' together (luanti's engine, which runs its unit tests when asked: `luanti --run-unittests`).
+# An executable built from test sources alone runs its tests whatever it is given.
+[test_executables]
+# An option holding one of these words, in lower case, asks for the tests.
+option_words = ["test"]
