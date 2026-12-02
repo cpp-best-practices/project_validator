@@ -42,7 +42,10 @@ The first release.
   holding `*`, `ruff --exclude '*.py'`, RuboCop's `Exclude: ['**/*']`, JuliaFormatter's `ignore = ["*"]`, a jscpd
   `ignore` of `**/*`) and a configuration that turns every rule off (`.ocamlformat`'s `disable = true`, golangci-lint's
   `linters: default: none`, SwiftLint's `only_rules: []`, `cppcheck --suppress='*'`, a `.luarc.json` that turns
-  diagnostics off).
+  diagnostics off). A later flag that undoes an earlier one wins, as the tool reads it: `cargo clippy -- -D warnings -A
+  warnings` and `-W clippy::pedantic -A clippy::pedantic` are in place but not enforced, naming both flags, and `dart
+  analyze --no-fatal-infos --fatal-infos` is fatal. MSBuild's `RunAnalyzers` or `EnableNETAnalyzers` false, or
+  `AnalysisMode` None, in every C# project turns its analyzers off: the build runs none.
 - **What it prints:** a console report, plain text, Markdown, HTML and JSON, a terminal UI (`--tui`), and the tooling
   score (`--score`, score version 12). "About the project" shows what is learned without being judged: the versions
   each language declares (`requires-python`, `rust-version`, the `go` directive, `engines`, the C and C++ standard,

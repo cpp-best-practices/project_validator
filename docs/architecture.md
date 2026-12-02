@@ -317,7 +317,13 @@ alone, `X=$(detekt-cli …)`, has its substitution's status, upstream #471), or 
 program's that never fails (`--exit-zero`, `--soft-fail`: `policy/inert_commands.toml`'s `never_fails`). Tool runs keep
 it as `ToolRun.advisory`; practices match the commands that can fail (`ci_texts`) and say what only the others meet
 (`advisory_texts`, `advised`), as the name-based checks do (`advised_names`); each is "in place but not enforced"
-through `judging.not_enforced`.
+through `judging.not_enforced`. A flag a later flag on the same command undoes is not enforced either (upstream #477):
+the tool reads the last level of a lint, or state of a setting (`undone`: `cargo clippy -- -D warnings -A warnings`,
+`dart analyze --fatal-infos --no-fatal-infos`; the pairs per tool are `inert_commands.toml`'s `later_flag_wins`).
+`ci_texts` leaves the undone words out, and `advisory_texts` holds the whole command, so what only the undone flag
+meets is advised, naming both flags (`practices.not_enforced`). MSBuild properties that turn every analyzer off
+(`inert_commands.toml`'s `msbuild_analyzers_off`: `RunAnalyzers` false), in every C# project or a `Directory.Build.props`
+above it, make the analyzer runs inert by settings (`dotnet.analyzers_off`).
 
 A placeholder earns nothing either (upstream #480): a file that is there but does nothing is told from one that works,
 and the finding says why it does not count. A Dependabot file with no `updates` entries, an ignore file of only

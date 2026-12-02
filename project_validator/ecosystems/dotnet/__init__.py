@@ -8,17 +8,18 @@ from __future__ import annotations
 import re
 from collections.abc import Iterator
 from fnmatch import fnmatchcase
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
+from project_validator import policy_tables
 from project_validator.ecosystems.model import BuildSystem, Ecosystem, input_named, subcommands, toolchain_patterns
-from project_validator.facts import Command, Facts, Setting, resolved
+from project_validator.facts import Command, ConfigurationFile, Facts, Setting, resolved
 from project_validator.facts.analysis import analysed, analyzer
 from project_validator.facts.arguments import program
 from project_validator.facts.axes import versions_axis
 from project_validator.facts.dependencies import PackageManager, lockfile_reader, manifest_reader
 from project_validator.facts.licenses import declared_license_reader
 from project_validator.facts.outputs import BuildOutput, directories, ignored_at_top_level
-from project_validator.facts.tools import Claim, Definition, Run
+from project_validator.facts.tools import BY_SETTINGS, Claim, Definition, Run, unless_off
 
 CSHARP = "C#"
 
@@ -74,6 +75,33 @@ def builds_project(command: Command) -> bool:
     )
 
 
+def analyzers_off(_command: Command, facts: Facts) -> str:
+    """Why a build runs no analyzer: every C# project, or a Directory.Build.props above it, sets a property that turns
+    them all off (policy/inert_commands.toml's `msbuild_analyzers_off`: `RunAnalyzers` false); else ""."""
+    table = policy_tables.load("inert_commands")["msbuild_analyzers_off"]
+    off = [
+        found
+        for found in facts.settings("MSBuild")
+        if found.key in table and str(found.value).strip().lower() == table[found.key]
+    ]
+    projects = {found.path for found in facts.of(ConfigurationFile) if found.path.endswith(".csproj")}
+    if not off or not projects or not all(any(_covers(found.path, project) for found in off) for project in projects):
+        return ""
+    return f"{BY_SETTINGS}turn every analyzer off: " + "; ".join(
+        dict.fromkeys(f"{found.path} {found.key} = {found.value}" for found in off)
+    )
+
+
+def _covers(path: str, project: str) -> bool:
+    """Whether MSBuild settings in `path` apply to `project`: they are its own, or a Directory.Build.props above it."""
+    if path == project:
+        return True
+    folder = PurePosixPath(path).parent
+    return PurePosixPath(path).name == "Directory.Build.props" and (
+        str(folder) == "." or PurePosixPath(project).is_relative_to(folder)
+    )
+
+
 def _analyzer_package(prefix: str) -> Claim:
     """An analyzer a NuGet package adds to the compiler, which runs on every build of a project that references it."""
 
@@ -99,7 +127,7 @@ DOTNET_ANALYZERS = tuple(
         name=name,
         languages=frozenset({CSHARP}),
         how=name,
-        analyses=_analyzer_package(prefix),
+        analyses=unless_off(_analyzer_package(prefix), analyzers_off),
         rules=_analyzer_definition(prefix),
         reads=("MSBuild",),
     )
