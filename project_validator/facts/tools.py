@@ -819,9 +819,10 @@ class _Sources:
             return ""
         if self.tracked.holds(path) or self._made_before(command, path):
             return _THERE
-        if _GLOB.search(path):
-            return _UNKNOWN
-        return _MISSING if "/" in word or PurePosixPath(word).suffix else ""
+        # A word with neither a folder nor a suffix (`app`, `[],`) may be a test's name, or text that is no path.
+        if "/" not in word and not PurePosixPath(word).suffix:
+            return ""
+        return _UNKNOWN if _GLOB.search(path) else _MISSING
 
     def _made_before(self, command: Command, path: str) -> bool:
         """Whether an earlier step of the command's job makes `path`: it names the path, a folder it is in, or a path in

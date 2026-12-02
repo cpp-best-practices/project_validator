@@ -172,6 +172,7 @@ class TestPathsNothingMakesTests(unittest.TestCase):
             with self.subTest(line=line):
                 self.assertEqual(self._runs(line), ("pytest",))
         self.assertEqual(self._runs("pytest /usr/share/tests"), ("pytest",))
+        self.assertEqual(self._runs("pytest '[],'"), ("pytest",))
 
     def test_a_glob_no_file_of_the_repository_matches_is_unknown(self) -> None:
         facts = self._facts("pytest 'gen/*_test.py'")
