@@ -19,7 +19,8 @@ from __future__ import annotations
 import copy
 import importlib
 import sys
-from collections.abc import Iterator
+from dataclasses import dataclass
+from types import ModuleType
 from typing import Any
 
 import pytest
@@ -37,50 +38,58 @@ def pytest_runtest_setup(item: pytest.Item) -> None:
 _MUTATED_RECURSION_LIMIT = 5000
 
 
-# The conditions diagram and its dimensions' values as collection left them (see `fresh_state`).
-_COLLECTED = pytest.StashKey[tuple[dict[str, Any], dict[str, list[str]]]]()
+@dataclass(frozen=True)
+class _Collected:
+    """The package as collection left it, every module imported (see `fresh_state`): the conditions diagram and its
+    dimensions' values, and every `functools.cache` and `lru_cache` at the top level of its modules."""
+
+    diagram: dict[str, Any]
+    values: dict[str, list[str]]
+    caches: tuple[Any, ...]
+
+
+_COLLECTED = pytest.StashKey[_Collected]()
 
 
 def pytest_collection_finish(session: pytest.Session) -> None:
     # Collection imported the project; a mutated module imports mutmut's trampoline.
     if "mutmut.mutation.trampoline" in sys.modules:
         sys.setrecursionlimit(max(sys.getrecursionlimit(), _MUTATED_RECURSION_LIMIT))
-    session.config.stash[_COLLECTED] = _collected_state()
+    session.config.stash[_COLLECTED] = _collected()
 
 
-def _collected_state() -> tuple[dict[str, Any], dict[str, list[str]]]:
-    """The conditions diagram and its dimensions' values once every module of the package is imported: a module adds
-    its compilers and languages when it is imported (`conditions.extend`), and the conditions the test modules build
-    as they are collected are nodes of the diagram. Imported here, outside any test, so that mutmut credits no test
-    with what the modules run when imported."""
+def _collected() -> _Collected:
+    """The package once every module is imported: a module adds its compilers and languages to the dimensions when it
+    is imported (`conditions.extend`), and the conditions the test modules build as they are collected are nodes of
+    the diagram. Imported here, outside any test, so that mutmut credits no test with what the modules run when
+    imported."""
     from project_validator.facts import conditions
     from tests.support import package_modules
 
-    for module in package_modules():
-        importlib.import_module(module)
+    modules = [importlib.import_module(module) for module in package_modules()]
     values = {dimension: list(known) for dimension, known in conditions.DIMENSIONS.items()}
-    return copy.deepcopy(vars(conditions._DIAGRAM)), values
+    return _Collected(copy.deepcopy(vars(conditions._DIAGRAM)), values, _caches(modules))
 
 
-def _module_caches() -> Iterator[Any]:
-    """Every `functools.cache` and `lru_cache` at the top level of a module of the package, found rather than listed,
-    so that a new one is cleared too."""
-    for name, module in list(sys.modules.items()):
-        if name.split(".")[0] == "project_validator":
-            yield from (value for value in vars(module).values() if callable(getattr(value, "cache_clear", None)))
+def _caches(modules: list[ModuleType]) -> tuple[Any, ...]:
+    """The caches at the top level of `modules`, found rather than listed, so that a new one is cleared too; each once,
+    though modules import them from each other."""
+    found = (value for module in modules for value in vars(module).values())
+    return tuple({id(value): value for value in found if callable(getattr(value, "cache_clear", None))}.values())
 
 
 @pytest.fixture(autouse=True)
 def fresh_state(request: pytest.FixtureRequest) -> None:
     """Each test starts from the state collection left, with every cache of the package cleared: what an earlier test
-    computed (a diagram grown past a limit, the tools of an aspect, a policy table) is not there for it to depend on."""
+    computed (a diagram grown past a limit, the tools of an aspect, a policy table) is not there for it to depend on.
+    The component caches made inside functions are cleared too (`components.forget`)."""
     from project_validator import components
     from project_validator.facts import conditions
 
+    collected = request.config.stash[_COLLECTED]
     components.forget()
-    for cached in _module_caches():
+    for cached in collected.caches:
         cached.cache_clear()
-    diagram, values = request.config.stash[_COLLECTED]
-    vars(conditions._DIAGRAM).update(copy.deepcopy(diagram))
-    for dimension, known in values.items():
+    vars(conditions._DIAGRAM).update(copy.deepcopy(collected.diagram))
+    for dimension, known in collected.values.items():
         conditions._VALUES[dimension][:] = known
