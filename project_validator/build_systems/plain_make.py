@@ -87,7 +87,7 @@ def builds_c_or_cxx(_path: str, text: str) -> bool:
     return next(_compiler_lines(makefile), None) is not None
 
 
-MAKE = BuildSystem(name=BUILD_SYSTEM, files=MAKEFILES, recognised=builds_c_or_cxx)
+MAKE = BuildSystem(name=BUILD_SYSTEM, files=MAKEFILES, recognised=builds_c_or_cxx, deferring=True)
 
 # What a hand-written makefile writes: object files beside the sources (by make's own rules), and the libraries and
 # programs it links; no build/ directory (see `project_validator.c_family.build`, upstream #484).

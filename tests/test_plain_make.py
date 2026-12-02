@@ -16,7 +16,7 @@ from project_validator.facts.build import Applies, CompilerOption
 from project_validator.facts.conditions import ALWAYS
 from project_validator.facts.structure import Unit
 from project_validator.runner import run_check
-from tests.support import command, github_job, make_context, temp_project
+from tests.support import command, facts_with_steps, github_job, make_context, temp_project
 
 C = frozenset({"C"})
 CXX = frozenset({"C++"})
@@ -52,8 +52,7 @@ STOCKFISH = {"src/Makefile": STOCKFISH_MAKEFILE, "src/main.cpp": "int main() {}\
 
 
 def _facts(files: dict[str, str]) -> tuple[object, ...]:
-    with temp_project(files) as root:
-        return make_context(root).facts.all
+    return facts_with_steps(files).all
 
 
 def _options(found: tuple[object, ...]) -> dict[tuple[str, str | None], list[Applies]]:
@@ -100,6 +99,13 @@ class RecognitionTests(unittest.TestCase):
         for makefile in (*makefiles, "app:\n\t@$(Q)/usr/bin/gcc -o app main.c\n"):
             with self.subTest(makefile=makefile):
                 self.assertEqual(_units({"Makefile": makefile, "app.c": ""}), [(".", ("Make",))])
+
+    def test_a_makefile_below_another_build_is_part_of_its_unit(self) -> None:
+        """nlohmann/json's tests/Makefile, in a CMake project, is no unit of its own; Stockfish's src/Makefile, with
+        no build above it, is."""
+        files = {"CMakeLists.txt": "project(json)\n", "tests/Makefile": KILO["Makefile"], "tests/kilo.c": "int x;\n"}
+        self.assertEqual(_units(files), [(".", ("CMake",))])
+        self.assertEqual(_units(STOCKFISH), [(".", ()), ("src", ("Make",))])
 
     def test_ldflags_alone_is_no_c_build(self) -> None:
         """Go makefiles set LDFLAGS for `go build -ldflags`."""
