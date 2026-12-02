@@ -10,3 +10,12 @@ no_limit_from = 1000
 [coverage]
 # A coverage floor (a percentage) at or below this fails no run: `--fail-under=0` passes whatever the tests cover.
 no_floor_at_or_below = 0
+
+[copy_paste]
+# jscpd fails a run only when the share of duplicated code (a percentage) passes its `threshold`: at this or more,
+# no share passes it.
+no_threshold_from = 100
+# jscpd finds only clones of at least `minTokens` tokens and `minLines` lines (50 and 5 by default): a clone that long
+# is not copied by hand, as a function that long (see `function_length`) is not written by hand.
+no_clone_from_lines = 1000
+no_clone_from_tokens = 10000

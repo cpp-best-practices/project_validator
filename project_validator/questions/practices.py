@@ -16,7 +16,7 @@ from project_validator.facts.practices import (
     met,
     practices_of,
 )
-from project_validator.facts.tools import known_tools
+from project_validator.facts.tools import InertRun, known_tools
 from project_validator.questions import (
     EVERY_KIND,
     Answer,
@@ -61,10 +61,16 @@ class PracticeAnswer:
     idle: tuple[tuple[str, tuple[str, ...]], ...] = ()
     # When it is not met, the missing requirements met where CI can't fail, each with why (see `advised`).
     advisory: tuple[tuple[str, str], ...] = ()
+    # When it is not met, the tools that would meet a missing requirement whose runs check nothing, each with why.
+    inert: tuple[tuple[str, str], ...] = ()
 
     def advised(self) -> tuple[tuple[str, str], ...]:
         """What meets the practice in this unit only where CI can't fail, each with why (upstream #479)."""
         return self.advisory
+
+    def inert_tools(self) -> tuple[tuple[str, str], ...]:
+        """The tools that would meet the practice whose runs check nothing, each with why (upstream #476, #477)."""
+        return self.inert
 
     def found(self) -> tuple[str, ...]:
         """Every requirement met for some compiler, in order."""
@@ -154,17 +160,35 @@ def _short_of(answer: PracticeAnswer, facts: Facts, texts: Texts) -> PracticeAns
     missing = tuple(part.name for part in practice.parts if found and part.name not in found)
     lacking, idle = ((), ()) if practice.forbids else _lacking(practice, facts, answer.compiled)
     absent = {name for compiled in answer.compiled for name in compiled.missing}
+    advisory = () if practice.forbids else _advisory(answer, facts, absent)
+    inert = _inert(practice, facts, absent)
+    idle = tuple((tool, files) for tool, files in idle if tool not in dict(inert))
+    return replace(
+        answer, parts_found=found, parts_missing=missing, lacking=lacking, idle=idle, advisory=advisory, inert=inert
+    )
+
+
+def _advisory(answer: PracticeAnswer, facts: Facts, absent: set[str]) -> tuple[tuple[str, str], ...]:
+    """The `absent` requirements met only where CI can't fail, or where another setting cancels them, each with why
+    (see `advised`)."""
+    practice = answer.practice
     requirements = (
         requirement for compiled in answer.compiled for requirement in practice.requirements(facts, compiled.compiler)
     )
-    advisory = (
-        ()
-        if practice.forbids
-        else tuple(
-            dict.fromkeys((r.name, why) for r in requirements if r.name in absent and (why := advised(r, facts)))
+    return tuple(
+        dict.fromkeys(
+            (found.name, why)
+            for found in requirements
+            if found.name in absent and (why := advised(found, facts, practice.reads))
         )
     )
-    return replace(answer, parts_found=found, parts_missing=missing, lacking=lacking, idle=idle, advisory=advisory)
+
+
+def _inert(practice: Practice, facts: Facts, absent: set[str]) -> tuple[tuple[str, str], ...]:
+    """The tools that would meet one of the `absent` requirements whose runs check nothing (see `InertRun`), each with
+    why: said, rather than that they do not run."""
+    tools = {tool for found in practice.requirements(facts, None) if found.name in absent for tool in found.tools}
+    return tuple(dict.fromkeys((run.tool, run.reason) for run in facts.of(InertRun) if run.tool in tools))
 
 
 def practice_answer(name: str, language: str, facts: Facts) -> PracticeAnswer | None:

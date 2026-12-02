@@ -22,7 +22,7 @@ from project_validator.facts.analysis import Strictness, analysed, analyzer, typ
 from project_validator.facts.arguments import option_values
 from project_validator.facts.expansion import joined
 from project_validator.facts.formatting import Enforcement, flagged, format_tool
-from project_validator.facts.limits import Rule, limiter
+from project_validator.facts.limits import Rule, limiter, unlimited
 from project_validator.facts.security import scanned, scanner
 from project_validator.facts.settings import SettingsReader, file_reader, json_settings, matched_settings
 from project_validator.facts.suppressions import GLOBAL, Disabler, Marker
@@ -209,6 +209,11 @@ _SECURITY_PLUGIN = re.compile(r"\beslint-plugin-security\b|@microsoft/eslint-plu
 _MAX_LINES_PER_FUNCTION = re.compile(
     r"""["']?max-lines-per-function["']?\s*:(?!\s*\[?\s*(?:["']off["']|0\b))""", re.IGNORECASE
 )
+# Its limit: the number after the severity, or the `max` of the options object there.
+_MAX_LINES_LIMIT = re.compile(
+    r"""["']?max-lines-per-function["']?\s*:\s*\[\s*(?:["']\w+["']|\d)\s*,\s*(?:\{[^}]*?\bmax["']?\s*:\s*)?(\d+)""",
+    re.IGNORECASE,
+)
 ESLINT_RULES = SettingsReader(
     name="eslint rules",
     files=(*ESLINT_CONFIG_FILES, PACKAGE_JSON),
@@ -216,7 +221,11 @@ ESLINT_RULES = SettingsReader(
         "eslint",
         path,
         text,
-        {"security plugin": (_SECURITY_PLUGIN, True), "max-lines-per-function": (_MAX_LINES_PER_FUNCTION, True)},
+        {
+            "security plugin": (_SECURITY_PLUGIN, True),
+            "max-lines-per-function": (_MAX_LINES_PER_FUNCTION, True),
+            "max-lines-per-function.max": (_MAX_LINES_LIMIT, None),
+        },
     ),
 )
 
@@ -246,6 +255,7 @@ MAX_LINES_PER_FUNCTION = limiter(
     rule=Rule(
         describe="max-lines-per-function on in the eslint configuration",
         enabled=lambda facts: facts.where(Setting, tool="eslint", key="max-lines-per-function"),
+        unlimited=unlimited("eslint", {"max-lines-per-function.max": None}),
     ),
     reads=("eslint rules",),
 )

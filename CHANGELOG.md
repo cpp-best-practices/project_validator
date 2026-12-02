@@ -177,3 +177,9 @@ The first release.
   `actions-rs/toolchain`, `pnpm/action-setup`, `hendrikmuhs/ccache-action` and `seanmiddleditch/gha-setup-ninja` are
   setup. CircleCI orbs are read from `policy/circleci_orbs.toml` or inline: an orb executor gives the job's OS and
   image. An unread action's hint now says to run its tool in a plain `run:` step or to pass `--fetch-remote`.
+- **More settings that switch a gate off** are named as such
+  ([#477](https://github.com/cpp-best-practices/project_validator/issues/477),
+  [#481](https://github.com/cpp-best-practices/project_validator/issues/481)): .NET analyzer settings beside
+  `<RunAnalyzers>false</RunAnalyzers>` or `<NoWarn>nullable</NoWarn>` are in place but not enforced; `pylint
+  --disable=all` checks nothing; Checkstyle's, PHPMD's, eslint's and jscpd's limits past any real value fail nothing;
+  and an eslint whose ignores cover every file meets no practice.

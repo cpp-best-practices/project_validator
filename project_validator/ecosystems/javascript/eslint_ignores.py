@@ -4,7 +4,8 @@ holds `ignores` alone. An `ignores` beside other keys only keeps that object's r
 run's reach as it is.
 
 ESLint's ignore files follow .gitignore: a pattern with no slash but at its end matches a name anywhere below the
-file; others are anchored where it is. A flat config's patterns are anchored where it is, but `**/` ones."""
+file; others are anchored where it is. A flat config's patterns are anchored where it is, but `**/` ones, and those of
+`--ignore-pattern` where eslint runs."""
 
 from __future__ import annotations
 
@@ -16,6 +17,7 @@ from project_validator import yaml_support
 from project_validator.ecosystems.javascript import ESLINT_CONFIG_FILES, PACKAGE_JSON
 from project_validator.facts import Setting
 from project_validator.facts.settings import SettingsReader, settings
+from project_validator.facts.tools import ANCHORED, Scoping
 from project_validator.tools.ignore_files import ignore_file, ignored_by, split_patterns
 
 _TOOL = "eslint ignores"
@@ -58,4 +60,8 @@ def _document_patterns(name: str, text: str) -> Iterator[str]:
 
 ESLINT_IGNORE_FILE = ignore_file(".eslintignore", ".eslintignore", _TOOL)
 ESLINT_IGNORES = SettingsReader(name=_TOOL, files=(*ESLINT_CONFIG_FILES, PACKAGE_JSON), read=_read_config)
-ESLINT_IGNORED_ANYWHERE, ESLINT_IGNORED_HERE = ignored_by(_TOOL, ("eslint",))
+# What eslint's ignores keep it off, its rules that other practices ask for don't look at either.
+_ESLINT_RUNS = ("eslint", "eslint's max-lines-per-function", "eslint-plugin-security")
+ESLINT_IGNORED_ANYWHERE, ESLINT_IGNORED_HERE = ignored_by(_TOOL, _ESLINT_RUNS)
+# `--ignore-pattern` patterns are anchored where eslint runs, as a flat config's are where it is.
+ESLINT_IGNORE_PATTERN = Scoping(tools=_ESLINT_RUNS, settings=_TOOL, options=("--ignore-pattern",), how=ANCHORED)

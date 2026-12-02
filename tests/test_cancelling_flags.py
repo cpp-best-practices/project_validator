@@ -8,7 +8,7 @@ from __future__ import annotations
 import unittest
 
 from project_validator.core import Result, Status
-from tests.support import checked_with_steps, checks_named, said
+from tests.support import checked_with_steps, checks_named, dotnet_projects, said
 
 RUST = {"Cargo.toml": "[package]\nname = 'rhai'\nversion = '0.1.0'\n", "src/lib.rs": "pub fn rhai() {}\n"}
 DART = {
@@ -75,23 +75,12 @@ class LaterFlagWinsTests(unittest.TestCase):
         self.assertEqual(result.status, Status.PASS, result)
 
 
-_PROPS = "<Project><PropertyGroup><TreatWarningsAsErrors>true</TreatWarningsAsErrors>{more}</PropertyGroup></Project>"
-_CSPROJ = (
-    '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net8.0</TargetFramework>{more}</PropertyGroup>'
-    '<ItemGroup><PackageReference Include="Roslynator.Analyzers" Version="4.12.0" /></ItemGroup></Project>'
-)
+_ROSLYNATOR = '<PackageReference Include="Roslynator.Analyzers" Version="4.12.0" />'
 
 
 def _dotnet(props: str = "", project: str = "", other: str | None = None) -> dict[str, str]:
-    files = {
-        "Directory.Build.props": _PROPS.format(more=props),
-        "src/Logging/Logging.csproj": _CSPROJ.format(more=project),
-        "src/Logging/Logger.cs": "namespace Logging; public class Logger {}\n",
-    }
-    if other is not None:
-        files["src/Web/Web.csproj"] = _CSPROJ.format(more=other)
-        files["src/Web/Program.cs"] = "namespace Web; public class Program {}\n"
-    return files
+    props = f"<TreatWarningsAsErrors>true</TreatWarningsAsErrors>{props}"
+    return dotnet_projects(props, project, other, references=_ROSLYNATOR)
 
 
 class AnalyzersTurnedOffTests(unittest.TestCase):
