@@ -7,13 +7,14 @@ import re
 from collections.abc import Callable, Iterable, Iterator
 from pathlib import PurePosixPath
 
+from project_validator import policy_tables
 from project_validator.facts import Command, Fact, Facts, Setting, resolved
 from project_validator.facts.analysis import Strictness, analysed, analyzer, type_checked, type_checker
 from project_validator.facts.arguments import has_option, program
 from project_validator.facts.expansion import Action, from_hook
 from project_validator.facts.settings import Read, SettingsReader, ini_settings, json_settings, toml_settings
 from project_validator.facts.suppressions import GLOBAL, Disabler, Marker, keyed, listed
-from project_validator.facts.tools import ANCHORED, REGEX, Run, Scoping, defined_by, starts
+from project_validator.facts.tools import ANCHORED, BY_SETTINGS, REGEX, Run, Scoping, defined_by, starts, unless_off
 from project_validator.tools.limits import function_length_limiters
 
 PYTHON = frozenset({"Python"})
@@ -135,11 +136,31 @@ RUFF_CHECK = analyzer(
     rules=defined_by(named=("ruff.toml", ".ruff.toml"), settings=("ruff",)),
     reads=("ruff",),
 )
+
+
+def _every_message_off(_command: Command, facts: Facts) -> str:
+    """Why pylint's settings leave it nothing to check: they disable every message (policy/diagnostics.toml's
+    blanket codes, `disable=all`) and enable none again; else "" (upstream #477)."""
+    found = facts.settings("pylint")
+    blanket = set(policy_tables.load("diagnostics")["pylint"]["blanket"])
+    off = next(
+        (setting for setting in found if _option(setting) == "disable" and blanket & set(listed(setting.value))), None
+    )
+    if off is None or any(_option(setting) == "enable" and listed(setting.value) for setting in found):
+        return ""
+    return f"{BY_SETTINGS}turn every message off: {off.path} {off.key} = {off.value}"
+
+
+def _option(setting: Setting) -> str:
+    """A pylint setting's option, whatever section holds it (`MESSAGES CONTROL.disable` is `disable`)."""
+    return setting.key.rpartition(".")[2]
+
+
 PYLINT = analyzer(
     name="pylint",
     languages=PYTHON,
     how="pylint",
-    analyses=_analyses(_programs("pylint")),
+    analyses=unless_off(_analyses(_programs("pylint")), _every_message_off),
     rules=defined_by(named=(".pylintrc", "pylintrc"), settings=("pylint",)),
     reads=("pylint",),
 )

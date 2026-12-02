@@ -320,7 +320,19 @@ def _inert(command: Command) -> str:
     for program_, options in programs:
         if starts_with(resolved(command), program_) is not None:
             found.update(options)
-    return next((found[word] for word in before if word in found), "")
+    return next((found[word] for word in before if word in found), "") or _every_rule_off(resolved(command))
+
+
+def _every_rule_off(argv: tuple[str, ...]) -> str:
+    """Why a command checks nothing because its options turn every rule of its program off (`pylint --disable=all`:
+    policy/inert_commands.toml's `every_rule_off`) and none turns some on again, else ""."""
+    for found in policy_tables.load("inert_commands")["every_rule_off"]:
+        if starts_with(argv, tuple(found["program"])) is None or has_option(argv, *found["unless"]):
+            continue
+        values = option_values(argv, *found["options"])
+        if off := next((value for value in values if found["value"] in value.split(",")), None):
+            return f"{found['why']} ({found['options'][0]}={off})"
+    return ""
 
 
 # How a tool's settings pattern matches a path (see `Scoping`): a glob that matches the path, a folder above it, or,

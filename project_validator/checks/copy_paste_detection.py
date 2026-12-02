@@ -21,10 +21,12 @@ def copy_paste_detection(context: Context) -> Result:
     detectors = named(context.facts, COPY_PASTE_DETECTORS)
     # jscpd whose settings ignore every file compares nothing (upstream #477).
     inert = (("jscpd", why),) if "jscpd" in detectors and (why := jscpd.ignores_everything(context.facts)) else ()
-    if detectors := [found for found in detectors if found not in dict(inert)]:
+    # jscpd whose threshold no share of duplicated code passes, or whose clones are longer than any, can't fail CI.
+    advised = (("jscpd", why),) if "jscpd" in detectors and (why := jscpd.cannot_fail(context.facts)) else ()
+    if detectors := [found for found in detectors if found not in {**dict(inert), **dict(advised)}]:
         return Result.passed(f"CI runs copy-paste detection with {', '.join(detectors)}")
     result = Result.warned(
         "no copy-paste detection found in CI configuration",
         "consider adding jscpd (npx jscpd .), which reads most languages, or PMD CPD, Duplo or Simian",
     )
-    return not_enforced(result, Advised(advised_names(context.facts, COPY_PASTE_DETECTORS), inert))
+    return not_enforced(result, Advised((*advised_names(context.facts, COPY_PASTE_DETECTORS), *advised), inert))

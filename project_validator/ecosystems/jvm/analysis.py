@@ -79,13 +79,20 @@ PMD = analyzer(
 
 
 def _read_checkstyle(path: str, text: str) -> Iterator[Fact]:
-    """The modules (checks) a Checkstyle configuration names."""
+    """The modules (checks) a Checkstyle configuration names, and their properties, keyed `module.property`
+    (`MethodLength.max`)."""
     root = xml_root("Checkstyle", path, text)
     if isinstance(root, Unknown):
         yield root
         return
     names = tuple(module.get("name", "") for module in root.iter("module"))
     yield from settings("Checkstyle", path, (("modules", names),))
+    properties = (
+        (f"{module.get('name', '')}.{found.get('name', '')}", found.get("value", ""))
+        for module in root.iter("module")
+        for found in module.findall("property")
+    )
+    yield from settings("Checkstyle", path, properties)
 
 
 CHECKSTYLE_SETTINGS = SettingsReader(
@@ -187,7 +194,11 @@ METHOD_LENGTH = limiter(
     languages=frozenset({JAVA}),
     how="Checkstyle with its MethodLength check",
     runs=_CHECKSTYLE_RUNS,
-    rule=Rule(describe="the MethodLength module in the Checkstyle configuration", enabled=_method_length_module),
+    rule=Rule(
+        describe="the MethodLength module in the Checkstyle configuration",
+        enabled=_method_length_module,
+        unlimited=unlimited("Checkstyle", {"MethodLength.max": None}),
+    ),
     reads=("Maven", "Gradle", "Checkstyle"),
 )
 # detekt's LongMethod rule is active by default.

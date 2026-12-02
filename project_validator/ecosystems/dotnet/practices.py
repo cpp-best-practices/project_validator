@@ -5,7 +5,14 @@ from __future__ import annotations
 
 import re
 
-from project_validator.ecosystems.dotnet import CSHARP, DOTNET_LANGUAGES, FSHARP, SETTINGS_FILES, msbuild_property
+from project_validator.ecosystems.dotnet import (
+    CSHARP,
+    DOTNET_LANGUAGES,
+    FSHARP,
+    SETTINGS_FILES,
+    cancelled_by,
+    msbuild_property,
+)
 from project_validator.facts.practices import Practice, PracticeName, Wording, always, required, requirement_reader
 from project_validator.text import Pattern, pattern
 
@@ -31,7 +38,10 @@ NULLABLE = Pattern("Nullable enable", re.compile(msbuild_property("Nullable", "e
 FSHARP_WARNINGS = Pattern("F# --warnon", re.compile(r"<WarnOn>[^<]+</WarnOn>|--warnon:\S+", re.IGNORECASE))
 
 
-_CSHARP_WARNINGS = (required(ANALYSIS_MODE), required(ENFORCE_CODE_STYLE), required(NULLABLE))
+# Each is cancelled by the properties policy/inert_commands.toml's `msbuild_cancels` names for it (upstream #477, #481).
+_CSHARP_WARNINGS = tuple(
+    required(found, cancelled=cancelled_by(found.name)) for found in (ANALYSIS_MODE, ENFORCE_CODE_STYLE, NULLABLE)
+)
 
 
 _FSHARP_WARNINGS = (required(FSHARP_WARNINGS),)

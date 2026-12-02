@@ -16,7 +16,7 @@ from project_validator.facts.audit import audited, auditor
 from project_validator.facts.coverage import Granularity, coverage_tool, reported
 from project_validator.facts.expansion import CommandExpander, Expansion, Script, joined, launcher
 from project_validator.facts.formatting import Enforcement, flagged, format_tool
-from project_validator.facts.limits import Rule, limiter
+from project_validator.facts.limits import Rule, limiter, unlimited
 from project_validator.facts.security import scanned, scanner
 from project_validator.facts.settings import (
     SettingsReader,
@@ -328,6 +328,13 @@ def _read_phpmd(path: str, text: str) -> Iterator[Fact]:
     rules = tuple(rule.get("ref", "") for rule in root.iter("rule"))
     excluded = tuple(exclude.get("name", "") for exclude in root.iter("exclude"))
     yield from settings("PHPMD", path, (("rules", rules), ("excluded", excluded)))
+    # Each rule's properties, keyed by the rule's name (the end of its reference) and theirs.
+    properties = (
+        (f"{rule.get('ref', '').rpartition('/')[2]}.{found.get('name', '')}", found.get("value", ""))
+        for rule in root.iter("rule")
+        for found in rule.iter("property")
+    )
+    yield from settings("PHPMD", path, properties)
 
 
 def _phpmd_rule_sets(command: Command) -> list[str]:
@@ -386,6 +393,7 @@ EXCESSIVE_METHOD_LENGTH = limiter(
         describe="the codesize rules (ExcessiveMethodLength) in the PHPMD rule set",
         enabled=_excessive_method_length,
         flagged=lambda command: any(map(_METHOD_LENGTH_RULES.search, _phpmd_rule_sets(command))),
+        unlimited=unlimited("PHPMD", {"ExcessiveMethodLength.minimum": None}),
     ),
     reads=("PHPMD",),
 )

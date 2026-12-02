@@ -52,6 +52,16 @@ options = { "--create-baseline" = "it only writes a baseline of what it finds" }
 program = ["cppcheck"]
 options = { "--suppress=*" = "it suppresses every finding (--suppress=*)" }
 
+# Options that turn every rule of one program off (upstream #477), as `value` among their comma-separated values,
+# unless one of `unless` turns some on again (`pylint --disable=all --enable=E`): the run checks nothing, and the
+# finding says `why`, naming the option.
+[[every_rule_off]]
+program = ["pylint"]
+options = ["--disable", "-d"]
+value = "all"
+unless = ["--enable", "-e"]
+why = "it turns every message off"
+
 # Flags that make one program never fail, whatever it finds (upstream #477): it runs, but enforces nothing, as a step
 # whose exit status is thrown away (`|| true`) does; the check says so. A flag with a value is written `--flag=value`,
 # and matches `--flag value` too.
@@ -197,3 +207,22 @@ program = ["flutter", "analyze"]
 RunAnalyzers = "false"
 EnableNETAnalyzers = "false"
 AnalysisMode = "none"
+
+# MSBuild properties that cancel a setting compiler-warnings credits in a settings file (upstream #477, #481), by the
+# setting's name as the check gives it: set to the value here (compared without case; in a list such as NoWarn's,
+# among its items) in the same project file, or in a Directory.Build.props above it, for every C# project the credited
+# setting applies to, the setting is in place but not enforced, and the finding names the property.
+#
+# Analyzers turned off (`RunAnalyzers`) run none of the rules AnalysisMode turns up, nor the code-style rules
+# EnforceCodeStyleInBuild runs; `EnableNETAnalyzers` false drops the SDK's analyzers, which AnalysisMode configures,
+# but not the code-style ones. NoWarn names diagnostics by ID, one by one: `nullable` is the one name the C# compiler
+# reads as all of its nullable warnings, so it is the one NoWarn item that cancels `Nullable` enable.
+[msbuild_cancels."AnalysisMode Recommended or All"]
+RunAnalyzers = "false"
+EnableNETAnalyzers = "false"
+
+[msbuild_cancels.EnforceCodeStyleInBuild]
+RunAnalyzers = "false"
+
+[msbuild_cancels."Nullable enable"]
+NoWarn = "nullable"

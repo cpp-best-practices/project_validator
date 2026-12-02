@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 from project_validator.components import known
 from project_validator.facts import ActionStep, Command, Fact, Facts, Origin, Setting, resolved
 from project_validator.facts.settings import SettingsReader
-from project_validator.facts.tools import ToolRun, advisory_of, runs_nothing, undone
+from project_validator.facts.tools import InertRun, ToolRun, advisory_of, runs_nothing, undone
 from project_validator.text import Pattern
 
 
@@ -56,6 +56,10 @@ def _nothing(_facts: Facts, _compiler: str | None) -> Iterator[Evidence]:
     return iter(())
 
 
+def _kept(_setting: Setting, _facts: Facts) -> str:
+    return ""
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Requirement:
     """A setting a practice asks for, `name`d as messages give it: met by a CI command (or a reusable step, with its
@@ -73,16 +77,32 @@ class Requirement:
     hints: tuple[str, ...] = ()
     # Where it is missing, as a result names it when it is not met (the modules that lack it), upstream #248.
     lacking: Callable[[Facts], Iterable[str]] | None = None
+    # Why a setting that meets it in a settings file is cancelled by another in scope (`<RunAnalyzers>false
+    # </RunAnalyzers>` beside `<AnalysisMode>All</AnalysisMode>`), else "": it is in place but not enforced (upstream
+    # #477, #481).
+    cancelled: Callable[[Setting, Facts], str] = _kept
 
     @property
     def in_files(self) -> re.Pattern[str] | None:
         return self.pattern or self.runs
 
 
-def required(pattern: Pattern, *, in_files: bool = True, tools: tuple[str, ...] = ()) -> Requirement:
+def required(
+    pattern: Pattern,
+    *,
+    in_files: bool = True,
+    tools: tuple[str, ...] = (),
+    cancelled: Callable[[Setting, Facts], str] = _kept,
+) -> Requirement:
     """A requirement a named pattern recognises in CI commands and (unless not `in_files`) in settings files, or that
-    a run of one of `tools` meets."""
-    return Requirement(name=pattern.name, runs=pattern.regex, pattern=None if in_files else _NEVER, tools=tools)
+    a run of one of `tools` meets; `cancelled` says why a settings file's is cancelled (see `Requirement.cancelled`)."""
+    return Requirement(
+        name=pattern.name,
+        runs=pattern.regex,
+        pattern=None if in_files else _NEVER,
+        tools=tools,
+        cancelled=cancelled,
+    )
 
 
 _NEVER = re.compile(r"(?!)")
@@ -242,7 +262,13 @@ def met(
     runs of its tools, the settings files the practice's readers matched it in, and the facts its `found` picks out."""
     searched = ci_texts(facts) if texts is None else texts
     matched = searched.matching(requirement.runs, requirement.hints) if requirement.runs is not None else ()
-    commands = (Evidence(f"CI ({fact.origin.path})") for fact in matched)
+    # A command whose run of one of its tools checks nothing (eslint whose ignores cover every file) meets nothing.
+    inert = {(run.origin, run.job) for run in facts.of(InertRun) if run.tool in requirement.tools}
+    commands = (
+        Evidence(f"CI ({fact.origin.path})")
+        for fact in matched
+        if not isinstance(fact, Command) or (fact.origin, fact.job) not in inert
+    )
     runs = (
         Evidence(f"CI ({run.origin.path})")
         for run in facts.of(ToolRun)
@@ -250,19 +276,30 @@ def met(
     )
     settings = (
         Evidence(setting.path)
-        for setting in facts.of(Setting)
-        if setting.tool in practice.reads and setting.key == requirement.name
+        for setting in _meeting(practice.reads, requirement, facts)
+        if not requirement.cancelled(setting, facts)
     )
     return tuple(dict.fromkeys((*commands, *runs, *settings, *requirement.found(facts, compiler))))
 
 
-def advised(requirement: Requirement, facts: Facts) -> str:
-    """Why a requirement is met only where CI can't fail (`|| true`, `--exit-zero`: see `advisory_of`), else ""."""
+def _meeting(reads: tuple[str, ...], requirement: Requirement, facts: Facts) -> Iterator[Setting]:
+    """The settings the readers `reads` recorded under the requirement's name (see `requirement_reader`)."""
+    return (setting for setting in facts.of(Setting) if setting.tool in reads and setting.key == requirement.name)
+
+
+def advised(requirement: Requirement, facts: Facts, reads: tuple[str, ...] = ()) -> str:
+    """Why a requirement is met only where CI can't fail (`|| true`, `--exit-zero`: see `advisory_of`), or only in
+    settings files (those the readers `reads` matched) where another setting cancels it (see
+    `Requirement.cancelled`), else ""."""
     if requirement.runs is not None:
         matched = advisory_texts(facts).matching(requirement.runs, requirement.hints)
         if found := next((fact for fact in matched if isinstance(fact, Command)), None):
             return not_enforced(found)
-    return next((run.advisory for run in facts.of(ToolRun) if run.tool in requirement.tools and run.advisory), "")
+    cancelled = (
+        why for setting in _meeting(reads, requirement, facts) if (why := requirement.cancelled(setting, facts))
+    )
+    runs = (run.advisory for run in facts.of(ToolRun) if run.tool in requirement.tools and run.advisory)
+    return next(cancelled, "") or next(runs, "")
 
 
 def advised_names(facts: Facts, patterns: Iterable[Pattern]) -> tuple[tuple[str, str], ...]:

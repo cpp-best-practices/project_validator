@@ -6,7 +6,7 @@ Directory.Build.props, so those count as CI configuration when CI builds the pro
 from __future__ import annotations
 
 import re
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator, Mapping
 from fnmatch import fnmatchcase
 from pathlib import Path, PurePosixPath
 
@@ -75,21 +75,54 @@ def builds_project(command: Command) -> bool:
     )
 
 
+def _set_to(facts: Facts, table: Mapping[str, str]) -> list[Setting]:
+    """The MSBuild properties set to the value `table` gives each, compared without case; a list (`NoWarn`'s
+    `$(NoWarn);nullable`) holds it among its items."""
+    return [
+        found
+        for found in facts.settings("MSBuild")
+        if found.key in table and table[found.key] in {item.strip().lower() for item in _ITEMS.split(str(found.value))}
+    ]
+
+
+_ITEMS = re.compile(r"[;,]")
+
+
+def _csharp_projects(facts: Facts) -> set[str]:
+    return {found.path for found in facts.of(ConfigurationFile) if found.path.endswith(".csproj")}
+
+
 def analyzers_off(_command: Command, facts: Facts) -> str:
     """Why a build runs no analyzer: every C# project, or a Directory.Build.props above it, sets a property that turns
     them all off (policy/inert_commands.toml's `msbuild_analyzers_off`: `RunAnalyzers` false); else ""."""
-    table = policy_tables.load("inert_commands")["msbuild_analyzers_off"]
-    off = [
-        found
-        for found in facts.settings("MSBuild")
-        if found.key in table and str(found.value).strip().lower() == table[found.key]
-    ]
-    projects = {found.path for found in facts.of(ConfigurationFile) if found.path.endswith(".csproj")}
+    off = _set_to(facts, policy_tables.load("inert_commands")["msbuild_analyzers_off"])
+    projects = _csharp_projects(facts)
     if not off or not projects or not all(any(_covers(found.path, project) for found in off) for project in projects):
         return ""
     return f"{BY_SETTINGS}turn every analyzer off: " + "; ".join(
         dict.fromkeys(f"{found.path} {found.key} = {found.value}" for found in off)
     )
+
+
+def cancelled_by(requirement: str) -> Callable[[Setting, Facts], str]:
+    """Why the MSBuild setting a practice credits as `requirement`, met in a settings file, is cancelled: every C#
+    project the file applies to has a property in scope set to what turns it off (policy/inert_commands.toml's
+    `msbuild_cancels`: `RunAnalyzers` false cancels `AnalysisMode` All), named; else "" (upstream #477, #481)."""
+
+    def why(setting: Setting, facts: Facts) -> str:
+        off = _set_to(facts, policy_tables.load("inert_commands")["msbuild_cancels"].get(requirement, {}))
+        covering = [
+            [found for found in off if _covers(found.path, project)]
+            for project in _csharp_projects(facts)
+            if _covers(setting.path, project)
+        ]
+        if not covering or not all(covering):
+            return ""
+        return "; ".join(
+            dict.fromkeys(f"{found.path} sets {found.key} = {found.value}" for by in covering for found in by)
+        )
+
+    return why
 
 
 def _covers(path: str, project: str) -> bool:
