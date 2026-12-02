@@ -36,6 +36,7 @@ from project_validator.score import (
 )
 from project_validator.strength import BELOW, COVERED, DENSITY, JUSTIFIED_DENSITY, MOST_DENSITY, WEIGHTS
 from project_validator.tools import licenses
+from tests.support import temp_project
 
 _DOCS = Path(__file__).resolve().parents[1] / "docs" / "score.md"
 
@@ -46,6 +47,16 @@ class LoadingTests(unittest.TestCase):
             entry.name for entry in (files("project_validator") / "policy").iterdir() if entry.name.endswith(".toml")
         )
         self.assertEqual(shipped, sorted(f"{name}.toml" for name in policy_tables.TABLES))
+
+    def test_the_tables_are_the_toml_files_found_by_name(self) -> None:
+        with temp_project({"b.toml": "", "a.toml": "", "notes.txt": ""}) as root:
+            self.assertEqual(policy_tables.tables(root), ("a", "b"))
+
+    def test_each_table_opens_with_a_comment_that_says_what_it_is(self) -> None:
+        for name in policy_tables.TABLES:
+            with self.subTest(table=name):
+                first = (files("project_validator") / "policy" / f"{name}.toml").read_text(encoding="utf-8")
+                self.assertRegex(first.partition("\n")[0], r"^# \S")
 
     def test_a_table_is_read_once_and_is_a_mapping(self) -> None:
         self.assertIs(policy_tables.load("score"), policy_tables.load("score"))

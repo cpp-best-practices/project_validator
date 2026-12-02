@@ -372,7 +372,7 @@ To run them locally:
 
 | CI job | Command |
 | --- | --- |
-| `lint` | `ruff check .` |
+| `lint` | `ruff check .`; on a pull request, `python -m tests.changelog check origin/main` too: a change to `project_validator/` adds a [changelog fragment](changelog.d/README.md), unless the pull request is labelled `no-changelog` |
 | `formatting` | `ruff format --check --diff .` |
 | `typing` | `mypy` |
 | `copy-paste-detection` | `npx --yes jscpd@4.3.0` (settings in `.jscpd.json`) |
@@ -402,11 +402,14 @@ and fails if branch coverage drops below the threshold.
 ### Releasing
 
 1. Set the new version in `project_validator/__init__.py` (`__version__`, the one source of the version).
-2. Add its section to [CHANGELOG.md](CHANGELOG.md) (`## <version>`), and merge both.
+2. Run `python -m tests.changelog assemble <version>`: it appends the bullets of the
+   [changelog fragments](changelog.d/README.md) to the version's section of [CHANGELOG.md](CHANGELOG.md)
+   (`## <version>`), in the order of their file names, making the section if there is none, and deletes the
+   fragments. Review the section, and merge it with the version.
 3. Push the tag `v<version>`. The release workflow (`.github/workflows/release.yml`) checks that the tag, the version
-   and the changelog agree, builds the sdist and the wheel, installs the wheel in a clean environment and runs it,
-   publishes to PyPI with trusted publishing (its `pypi` environment can require approval), and makes the GitHub
-   release with the changelog section as its notes.
+   and the changelog agree (and that no fragment is left in `changelog.d/`), builds the sdist and the wheel, installs
+   the wheel in a clean environment and runs it, publishes to PyPI with trusted publishing (its `pypi` environment can
+   require approval), and makes the GitHub release with the changelog section as its notes.
 
 ## Dependency Policy
 

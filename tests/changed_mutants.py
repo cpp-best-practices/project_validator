@@ -131,7 +131,7 @@ def shard_patterns(modules: Iterable[str], index: int, count: int) -> list[str]:
     return [pattern for module in chosen for pattern in (f"{module}.x_*", f"{module}.xǁ*")]
 
 
-def _git(*arguments: str, root: Path | None = None) -> str:
+def git(*arguments: str, root: Path | None = None) -> str:
     """git's output, as text, whatever the user's diff and quoting settings, run at `root` (default: here)."""
     where = ["-C", str(root)] if root else []
     return subprocess.run(  # noqa: S603 - argv list, no shell
@@ -147,7 +147,7 @@ def git_diff(revisions: str, root: Path) -> str:
     """The diff of `revisions` in the repository at `root`, without context lines, so that every hunk line is a
     changed one."""
     options = ("--no-color", "--no-ext-diff", "--no-textconv", "--no-relative", "--src-prefix=a/", "--dst-prefix=b/")
-    return _git("diff", "-U0", *options, revisions, "--", f"{PACKAGE}/*.py", f"{PACKAGE}/**/*.py", root=root)
+    return git("diff", "-U0", *options, revisions, "--", f"{PACKAGE}/*.py", f"{PACKAGE}/**/*.py", root=root)
 
 
 def _print(patterns: Iterable[str]) -> None:
@@ -159,8 +159,8 @@ def _print(patterns: Iterable[str]) -> None:
 
 def _shard(argument: str) -> int:
     index, count = (int(part) for part in argument.split("/"))
-    root = Path(_git("rev-parse", "--show-toplevel").strip())
-    _print(shard_patterns(_git("ls-files", f"{PACKAGE}/*.py", root=root).split(), index, count))
+    root = Path(git("rev-parse", "--show-toplevel").strip())
+    _print(shard_patterns(git("ls-files", f"{PACKAGE}/*.py", root=root).split(), index, count))
     return 0
 
 
@@ -171,7 +171,7 @@ def main(argv: list[str]) -> int:
         print(f"usage: {argv[0]} REVISIONS | --shard INDEX/COUNT", file=sys.stderr)
         return 2
     try:
-        root = Path(_git("rev-parse", "--show-toplevel").strip())
+        root = Path(git("rev-parse", "--show-toplevel").strip())
         diff = git_diff(argv[1], root)
     except subprocess.CalledProcessError as error:
         sys.stderr.write(error.stderr)

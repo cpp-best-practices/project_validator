@@ -137,6 +137,7 @@ also_copy = [
     "LICENSE.txt",
     "README.md",
     "SECURITY.md",
+    "changelog.d/",
     "corpus/",
     "docs/",
     "project_reports/",

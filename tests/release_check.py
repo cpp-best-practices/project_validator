@@ -1,5 +1,6 @@
 """What the release workflow checks before it builds (upstream #337): the tag is `v<version>`, the package's version is
-that version, and CHANGELOG.md has its section. With `--notes FILE`, it writes that section, the release's notes.
+that version, CHANGELOG.md has its section, and no changelog fragment is left in changelog.d/ (upstream #540). With
+`--notes FILE`, it writes that section, the release's notes.
 
     python tests/release_check.py v0.1.0 --notes notes.md
 """
@@ -9,24 +10,35 @@ from __future__ import annotations
 import argparse
 import re
 import sys
+from collections.abc import Sequence
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
 
+def section(changelog: str, version: str) -> re.Match[str] | None:
+    """The changelog's section for `version` (`## 0.1.0`, up to the next `## `), its body the first group."""
+    return re.search(rf"^## {re.escape(version)}[ \t]*\n(.*?)(?=^## |\Z)", changelog, re.MULTILINE | re.DOTALL)
+
+
 def notes(changelog: str, version: str) -> str:
-    """The changelog's section for `version` (`## 0.1.0`, up to the next `## `), without its heading; empty when it
-    has none."""
-    found = re.search(rf"^## {re.escape(version)}[ \t]*\n(.*?)(?=^## |\Z)", changelog, re.MULTILINE | re.DOTALL)
+    """The changelog's section for `version`, without its heading; empty when it has none."""
+    found = section(changelog, version)
     return found[1].strip() if found else ""
 
 
-def problems(tag: str, version: str, changelog: str) -> list[str]:
-    """Why `tag` can't be released as the package at `version` with `changelog`; none when it can."""
+def problems(tag: str, version: str, changelog: str, fragments: Sequence[str] = ()) -> list[str]:
+    """Why `tag` can't be released as the package at `version` with `changelog` and the changelog `fragments` not yet
+    assembled into it (upstream #540); none when it can."""
     if not tag.startswith("v"):
         return [f"the tag {tag} is not v<version>"]
     if tag[1:] != version:
         return [f"the tag {tag} is not the package's version, {version}"]
+    if fragments:
+        return [
+            f"changelog.d holds fragments not yet in CHANGELOG.md ({', '.join(fragments)}): run python -m "
+            f"tests.changelog assemble {version}"
+        ]
     return [] if notes(changelog, version) else [f"CHANGELOG.md has no section for {version}"]
 
 
@@ -37,9 +49,11 @@ def main(argv: list[str] | None = None) -> int:
     arguments = parser.parse_args(argv)
     sys.path.insert(0, str(ROOT))
     from project_validator import __version__  # the checkout's, not an installed copy
+    from tests.changelog import fragments
 
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-    found = problems(arguments.tag, __version__, changelog)
+    left = [path.name for path in fragments(ROOT / "changelog.d")]
+    found = problems(arguments.tag, __version__, changelog, left)
     for problem in found:
         print(f"release_check: {problem}", file=sys.stderr)
     if not found and arguments.notes is not None:
