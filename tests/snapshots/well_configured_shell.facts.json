@@ -182,6 +182,28 @@
       "unread": null
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        ".editorconfig",
+        ".github/dependabot.yml",
+        ".github/workflows/ci-lint.yml",
+        ".github/workflows/ci.yml",
+        ".github/workflows/copy-paste-detection.yml",
+        ".gitignore",
+        ".shellcheckrc",
+        "LICENSE",
+        "PSScriptAnalyzerSettings.psd1",
+        "README.md",
+        "SECURITY.md",
+        "bin/shop",
+        "src/Shop.psm1",
+        "src/shop.sh",
+        "tests/Shop.Tests.ps1",
+        "tests/shop.bats"
+      ]
+    },
+    {
       "kind": "Pester tests (*.Tests.ps1)",
       "language": "PowerShell",
       "origin": "tests/Shop.Tests.ps1"

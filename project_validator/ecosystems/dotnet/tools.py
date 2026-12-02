@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterator
+from fnmatch import fnmatchcase
 from pathlib import PurePosixPath
 from xml.etree import ElementTree
 
@@ -15,6 +16,7 @@ from project_validator.ecosystems.dotnet import (
     SETTINGS_FILES,
     analyzers_off,
     builds_project,
+    category_off,
     msbuild_property,
 )
 from project_validator.facts import Command, Facts, Setting, Unknown, resolved
@@ -282,11 +284,44 @@ ANALYZER_CONFIGURATION = (".editorconfig", ".globalconfig")
 _SECURITY_SEVERITY = re.compile(r"\bdotnet_analyzer_diagnostic\.category-Security\.severity\s*=\s*(warning|error)\b")
 
 
-ANALYZER_SETTINGS = SettingsReader(
-    name="analyzer configuration",
-    files=ANALYZER_CONFIGURATION,
-    read=lambda path, text: matched_settings("MSBuild", path, text, {"SecuritySeverity": (_SECURITY_SEVERITY, None)}),
+# The severity an .editorconfig (or a global AnalyzerConfig) gives every analyzer's diagnostics, or one category's.
+_ANALYZER_SEVERITY = re.compile(
+    r"^\s*(dotnet_analyzer_diagnostic\.(?:category-[\w-]+\.)?severity)\s*=\s*([\w-]+)", re.IGNORECASE
 )
+_SECTION = re.compile(r"^\s*\[(.*)\]\s*$")
+_BRACES = re.compile(r"\{([^{}]*)\}")
+
+
+def _analyzer_settings(path: str, text: str) -> Iterator[Setting]:
+    """The Security category's severity (see `_SECURITY_SEVERITY`), and the analyzers' severities (every diagnostic's,
+    or a category's: `dotnet_analyzer_diagnostic.severity = none`) set for every C# file the file applies to: in a
+    section of an .editorconfig that matches them all, or anywhere in a global AnalyzerConfig, which has no sections
+    of files (upstream #477)."""
+    yield from matched_settings("MSBuild", path, text, {"SecuritySeverity": (_SECURITY_SEVERITY, None)})
+    every = PurePosixPath(path).name == ".globalconfig"
+    for line in text.splitlines():
+        if section := _SECTION.match(line):
+            every = _every_csharp_file(section[1])
+        elif every and (found := _ANALYZER_SEVERITY.match(line)):
+            yield from settings("MSBuild", path, ((found[1], found[2].lower()),))
+
+
+def _every_csharp_file(section: str) -> bool:
+    """Whether an .editorconfig section's glob matches every C# file below it (`[*]`, `[*.cs]`, `[*.{cs,vb}]`,
+    `[**.cs]`), not those of one folder alone (`[tests/**.cs]`)."""
+    pattern = section.replace("**/", "").replace("**", "*")
+    return any("/" not in name and fnmatchcase("Program.cs", name) for name in _alternatives(pattern))
+
+
+def _alternatives(pattern: str) -> list[str]:
+    """The globs a glob with a list of alternatives in braces stands for (`*.{cs,vb}`: `*.cs` and `*.vb`)."""
+    found = _BRACES.search(pattern)
+    if found is None:
+        return [pattern]
+    return [pattern[: found.start()] + one + pattern[found.end() :] for one in found[1].split(",")]
+
+
+ANALYZER_SETTINGS = SettingsReader(name="analyzer configuration", files=ANALYZER_CONFIGURATION, read=_analyzer_settings)
 
 
 _SECURE = frozenset({"recommended", "all", "warning", "error"})
@@ -311,7 +346,7 @@ SECURITY_SCANNERS = (
         name=".NET security analyzers",
         languages=DOTNET_LANGUAGES,
         how="<AnalysisModeSecurity>Recommended</AnalysisModeSecurity> (or Security Code Scan)",
-        scans=unless_off(_security_analysis, analyzers_off),
+        scans=unless_off(unless_off(_security_analysis, analyzers_off), category_off(".NET security analyzers")),
         reads=("MSBuild", "analyzer configuration"),
     ),
     *multi_language_scanners(DOTNET_LANGUAGES),

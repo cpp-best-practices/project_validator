@@ -9,9 +9,12 @@ from collections.abc import Mapping
 
 from project_validator.checks.copy_paste_detection import copy_paste_detection
 from project_validator.checks.static_analysis import static_analysis
+from project_validator.checks.tests_run import tests_run
 from project_validator.core import Check, Result, Status
-from project_validator.facts.tools import InertRun, ToolRun
-from tests.support import GITHUB_WORKFLOW, make_context, temp_project
+from project_validator.facts import Facts, Unknown
+from project_validator.facts.repository import RepositoryFiles
+from project_validator.facts.tools import InertRun, ToolRun, known_tools, tool_runs
+from tests.support import GITHUB_WORKFLOW, make_context, said, temp_project
 
 PYTHON = {"pyproject.toml": "[project]\nname = 'app'\n", "src/app.py": "x = 1\n"}
 
@@ -107,9 +110,108 @@ class PathsThatHoldNothingTests(unittest.TestCase):
         self.assertEqual(self._runs("ruff check --output-file reports/out.txt")[0], ("ruff check",))
         self.assertEqual(self._runs("ruff check app")[0], ("ruff check",))
 
-    def test_a_test_run_s_paths_are_not_judged(self) -> None:
-        """A test or coverage run is given folders CI makes (`kcov out/`), so what it names is not judged here."""
-        self.assertEqual(self._runs("pytest build/tests")[0], ("pytest",))
+    def test_a_test_run_s_paths_are_judged_by_what_an_earlier_step_makes(self) -> None:
+        """A test or coverage run given a folder CI makes is a run, once an earlier step of its job makes it (the
+        maintainer's call on upstream #476)."""
+        self.assertEqual(self._runs("mkdir -p build/tests", "pytest build/tests")[0], ("pytest",))
+        self.assertEqual(self._runs("pytest build/tests")[0], ())
+
+
+_MADE = "no path it names is in the repository or made by an earlier step of its job"
+
+
+class TestPathsNothingMakesTests(unittest.TestCase):
+    """A test or coverage run given only paths that are neither in the repository nor made by an earlier step of its
+    job checks nothing; one given paths whose existence can't be known is unknown (upstream #476)."""
+
+    def _facts(self, *lines: str, files: Mapping[str, str] | None = None) -> Facts:
+        project = {**PYTHON, "tests/test_app.py": "def test_x():\n    pass\n", **(files or {}), **_workflow(*lines)}
+        with temp_project(project) as root:
+            return make_context(root).facts
+
+    def _runs(self, *lines: str, files: Mapping[str, str] | None = None) -> tuple[str, ...]:
+        return tuple(run.tool for run in self._facts(*lines, files=files).of(ToolRun))
+
+    def _inert(self, *lines: str, files: Mapping[str, str] | None = None) -> tuple[tuple[str, str], ...]:
+        return tuple((run.tool, run.reason) for run in self._facts(*lines, files=files).of(InertRun))
+
+    def test_paths_nothing_makes_are_no_run(self) -> None:
+        for line, named in (
+            ("pytest build/tests", "build/tests"),
+            ("pytest missing_test.py", "missing_test.py"),
+            ("pytest /dev/null", "/dev/null"),
+            ("pytest nothing/ gone/test_x.py", "nothing/, gone/test_x.py"),
+        ):
+            with self.subTest(line=line):
+                self.assertEqual(self._inert(line), (("pytest", f"{_MADE}: {named}"),))
+
+    def test_a_path_of_the_repository_is_a_run(self) -> None:
+        for line in ("pytest tests", "pytest tests/test_app.py::test_x", "pytest 'tests/*.py'", "pytest . -k x"):
+            with self.subTest(line=line):
+                self.assertEqual(self._runs(line), ("pytest",))
+        self.assertEqual(self._runs("pytest tests nothing/"), ("pytest",))
+
+    def test_a_path_an_earlier_step_makes_is_a_run(self) -> None:
+        for made in ("mkdir -p build", "mkdir -pbuild", "touch build/tests", "echo x > build", "cp -r tests build"):
+            with self.subTest(made=made):
+                self.assertEqual(self._runs(made, "pytest build/tests"), ("pytest",))
+        self.assertEqual(self._runs("mkdir -p build/tests/unit", "pytest build/tests"), ("pytest",))
+
+    def test_a_path_made_only_later_is_not_there_when_it_runs(self) -> None:
+        self.assertEqual(self._runs("pytest build/tests", "mkdir -p build"), ())
+
+    def test_after_a_build_any_path_may_be_made_but_what_builds_read(self) -> None:
+        """A build writes what it makes without naming it (`make` writes `./test`), but not a source or build file."""
+        self.assertEqual(self._runs("make", "pytest gone/tests"), ("pytest",))
+        self.assertEqual(self._runs("pip install .", "pytest build/tests"), ("pytest",))
+        self.assertEqual(self._runs("make", "pytest gone/test_x.py"), ())
+        self.assertEqual(self._runs("make", "pytest gone/pyproject.toml"), ())
+        self.assertEqual(self._runs("echo hi", "pytest gone/tests"), ())
+
+    def test_words_that_are_no_paths_are_not_judged(self) -> None:
+        for line in ("pytest -k test_x", "pytest --junitxml=out/report.xml", "pytest -p no:cacheprovider", "pytest x"):
+            with self.subTest(line=line):
+                self.assertEqual(self._runs(line), ("pytest",))
+        self.assertEqual(self._runs("pytest /usr/share/tests"), ("pytest",))
+        self.assertEqual(self._runs("pytest '[],'"), ("pytest",))
+        self.assertEqual(self._runs("pytest ../shared/tests"), ("pytest",))
+
+    def test_without_the_repository_s_files_no_path_is_judged(self) -> None:
+        """Facts made without the repository's files (`facts.repository.RepositoryFiles`) say nothing of a path."""
+        facts = self._facts("pytest build/tests")
+        kept = Facts(fact for fact in facts if not isinstance(fact, RepositoryFiles))
+        runs = [found for found in tool_runs(kept, known_tools()) if isinstance(found, ToolRun)]
+        self.assertEqual([run.tool for run in runs if run.tool == "pytest"], ["pytest"])
+
+    def test_a_glob_no_file_of_the_repository_matches_is_unknown(self) -> None:
+        facts = self._facts("pytest 'gen/*_test.py'")
+        self.assertEqual((facts.of(ToolRun), facts.of(InertRun)), ((), ()))
+        unknown = [found for found in facts.of(Unknown) if found.subject == "the pytest run"]
+        self.assertEqual(len(unknown), 1, facts.of(Unknown))
+        self.assertIn("gen/*_test.py", unknown[0].reason)
+
+    def test_a_variable_is_not_judged(self) -> None:
+        """The maintainer's call on #476: a run given only variables (`"$@"`, `$TESTS`) is kept as it is, neither
+        inert nor unknown; beside a literal path, the literal path alone is judged."""
+        for line in ('pytest "$@"', "pytest $TESTS", 'pytest "$DIR"'):
+            with self.subTest(line=line):
+                facts = self._facts(line)
+                self.assertEqual([run.tool for run in facts.of(ToolRun)], ["pytest"])
+                self.assertFalse([found for found in facts.of(Unknown) if found.subject == "the pytest run"])
+        self.assertEqual(self._inert("pytest $TESTS gone/tests"), (("pytest", f"{_MADE}: gone/tests"),))
+        self.assertEqual(self._runs("pytest $TESTS tests"), ("pytest",))
+
+    def test_a_coverage_tool_s_report_directory_is_what_it_makes(self) -> None:
+        """kcov writes its report directory; what it runs is the path it reads (upstream #476: `kcov out/`)."""
+        files = {"scripts/run.sh": "echo hi\n", "test/a.bats": "@test 'x' { true; }\n"}
+        self.assertIn("kcov", self._runs("kcov out/ scripts/run.sh", files=files))
+        self.assertIn("kcov", self._runs("kcov out/ bats test", files=files))
+        self.assertIn(("kcov", f"{_MADE}: build/run_tests"), self._inert("kcov out/ build/run_tests", files=files))
+
+    def test_the_finding_says_why(self) -> None:
+        with temp_project({**PYTHON, **_workflow("pytest build/tests")}) as root:
+            result = tests_run.run(make_context(root))
+        self.assertIn(f"pytest runs in CI but checks nothing ({_MADE}: build/tests)", said(result), result)
 
 
 class WordsThatRunNothingTests(unittest.TestCase):
@@ -132,7 +234,7 @@ class WordsThatRunNothingTests(unittest.TestCase):
             self.assertEqual(make_context(root).facts.of(ToolRun), ())
 
     def test_a_tool_a_command_runs_is_found(self) -> None:
-        self.assertEqual(self._check(copy_paste_detection, "npx jscpd .").status, Status.PASS)
+        self.assertEqual(self._check(copy_paste_detection, "npx jscpd --threshold 5 .").status, Status.PASS)
 
 
 _POM = "<project><modelVersion>4.0.0</modelVersion><artifactId>shop</artifactId>{parent}{build}</project>\n"

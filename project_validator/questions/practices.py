@@ -14,6 +14,7 @@ from project_validator.facts.practices import (
     advised,
     ci_texts,
     met,
+    notes,
     practices_of,
 )
 from project_validator.facts.tools import InertRun, known_tools
@@ -63,6 +64,8 @@ class PracticeAnswer:
     advisory: tuple[tuple[str, str], ...] = ()
     # When it is not met, the tools that would meet a missing requirement whose runs check nothing, each with why.
     inert: tuple[tuple[str, str], ...] = ()
+    # What narrows the settings that meet its requirements without cancelling them (see `Requirement.noted`).
+    notes: tuple[str, ...] = ()
 
     def advised(self) -> tuple[tuple[str, str], ...]:
         """What meets the practice in this unit only where CI can't fail, each with why (upstream #479)."""
@@ -208,8 +211,17 @@ def practice_answer(name: str, language: str, facts: Facts) -> PracticeAnswer | 
     unknowns = unknowns_for((), facts, reads=practice.reads, language=language)
     met_ = _met(practice, compiled)
     answer = _answer(practice, met_, bool(unknowns))
+    noted = tuple(
+        dict.fromkeys(why for found in practice.requirements(facts, None) for why in notes(practice, found, facts))
+    )
     found = PracticeAnswer(
-        language=language, unit=".", practice=practice, answer=answer, compiled=compiled, unknowns=unknowns
+        language=language,
+        unit=".",
+        practice=practice,
+        answer=answer,
+        compiled=compiled,
+        unknowns=unknowns,
+        notes=noted,
     )
     return found if met_ else _short_of(found, facts, texts)
 

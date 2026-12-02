@@ -203,6 +203,24 @@
       "what": "dialect ($schema) and $id"
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        ".github/dependabot.yml",
+        ".github/workflows/ci-lint.yml",
+        ".github/workflows/ci.yml",
+        ".github/workflows/copy-paste-detection.yml",
+        ".prettierrc",
+        "LICENSE",
+        "README.md",
+        "SECURITY.md",
+        "data/catalog.json",
+        "examples/invalid/negative-price.json",
+        "examples/valid/catalog.json",
+        "schema/catalog.schema.json"
+      ]
+    },
+    {
       "kind": "CiConfiguration",
       "origin": ".github/workflows/ci-lint.yml",
       "provider": "GitHub Actions"

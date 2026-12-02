@@ -186,6 +186,28 @@
       "unread": null
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        ".github/dependabot.yml",
+        ".github/workflows/ci-lint.yml",
+        ".github/workflows/ci.yml",
+        ".github/workflows/copy-paste-detection.yml",
+        ".github/workflows/function-limits.yml",
+        ".gitignore",
+        ".scalafix.conf",
+        ".scalafmt.conf",
+        "LICENSE",
+        "README.md",
+        "SECURITY.md",
+        "build.sbt",
+        "project/build.properties",
+        "project/plugins.sbt",
+        "src/main/scala/shop/Shop.scala",
+        "src/test/scala/shop/ShopSuite.scala"
+      ]
+    },
+    {
       "kind": "munit, ScalaTest, specs2, utest or ZIO Test suites under src/test/scala (or Mill's test/src)",
       "language": "Scala",
       "origin": "src/test/scala/shop/ShopSuite.scala"

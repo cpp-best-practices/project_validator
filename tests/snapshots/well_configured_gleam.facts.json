@@ -153,6 +153,23 @@
       "unread": null
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        ".github/dependabot.yml",
+        ".github/workflows/ci-lint.yml",
+        ".github/workflows/ci.yml",
+        ".github/workflows/copy-paste-detection.yml",
+        ".gitignore",
+        "LICENSE",
+        "README.md",
+        "SECURITY.md",
+        "gleam.toml",
+        "src/shop.gleam",
+        "test/shop_test.gleam"
+      ]
+    },
+    {
       "kind": "test modules under test/ (gleeunit)",
       "language": "Gleam",
       "origin": "test/shop_test.gleam"

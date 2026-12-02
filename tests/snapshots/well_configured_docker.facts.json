@@ -141,6 +141,23 @@
       "unread": null
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        ".dockerignore",
+        ".github/dependabot.yml",
+        ".github/workflows/ci-lint.yml",
+        ".github/workflows/ci.yml",
+        ".github/workflows/copy-paste-detection.yml",
+        ".hadolint.yaml",
+        "Dockerfile",
+        "LICENSE",
+        "README.md",
+        "SECURITY.md",
+        "site/index.html"
+      ]
+    },
+    {
       "kind": "CiConfiguration",
       "origin": ".github/workflows/ci-lint.yml",
       "provider": "GitHub Actions"

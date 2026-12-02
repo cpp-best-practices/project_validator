@@ -33,7 +33,7 @@ class CopyPasteDetectionTests(unittest.TestCase):
         cases = (
             ("run: pmd cpd --language cpp --minimum-tokens 100 --dir src", "PMD CPD"),
             ("run: ./pmd-bin/bin/run.sh cpd --files src --language cpp", "PMD CPD"),
-            ("run: npx jscpd --format cpp src", "jscpd"),
+            ("run: npx jscpd --format cpp --threshold 5 src", "jscpd"),
             ("run: duplo -ml 20 files.txt duplicates.txt", "Duplo"),
             ("run: java -jar simian-4.0.0.jar '**/*.cpp'", "Simian"),
             ("run: ccfx d cpp -d src", "CCFinderX"),
@@ -48,7 +48,9 @@ class CopyPasteDetectionTests(unittest.TestCase):
                 self.assertEqual(result.message, f"CI runs copy-paste detection with {tool}")
 
     def test_lists_every_tool_found(self) -> None:
-        result = self._run({".gitlab-ci.yml": "cpd:\n  script:\n    - pmd cpd --dir src\n    - jscpd src\n"})
+        result = self._run(
+            {".gitlab-ci.yml": "cpd:\n  script:\n    - pmd cpd --dir src\n    - jscpd --threshold 5 src\n"}
+        )
         self.assertEqual(result.status, Status.PASS)
         self.assertEqual(result.message, "CI runs copy-paste detection with PMD CPD, jscpd")
 

@@ -180,6 +180,25 @@
       "unread": null
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        ".github/dependabot.yml",
+        ".github/workflows/ci-lint.yml",
+        ".github/workflows/ci.yml",
+        ".github/workflows/copy-paste-detection.yml",
+        ".github/workflows/function-limits.yml",
+        ".gitignore",
+        "LICENSE",
+        "README.md",
+        "SECURITY.md",
+        "build.zig",
+        "build.zig.zon",
+        "src/main.zig",
+        "src/shop.zig"
+      ]
+    },
+    {
       "kind": "test blocks in .zig files",
       "language": "Zig",
       "origin": "src/shop.zig"

@@ -156,7 +156,7 @@ class CopyPasteDetectionTests(unittest.TestCase):
         result = checked_with_steps(copy_paste_detection, files, "npx jscpd .")
         self.assertEqual(result.status, Status.WARN, result)
         self.assertIn(".jscpd.json", said(result), result)
-        self.assertEqual(checked_with_steps(copy_paste_detection, JS, "npx jscpd .").status, Status.PASS)
+        self.assertEqual(checked_with_steps(copy_paste_detection, JS, "npx jscpd --threshold 5 .").status, Status.PASS)
 
 
 if __name__ == "__main__":

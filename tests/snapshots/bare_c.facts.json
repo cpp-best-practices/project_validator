@@ -62,6 +62,16 @@
       "tests": []
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        "CMakeLists.txt",
+        "main.o",
+        "third_party/cjson/cJSON.c",
+        "third_party/cjson/cJSON.h"
+      ]
+    },
+    {
       "kind": "CommittedOutput",
       "languages": [
         "C",

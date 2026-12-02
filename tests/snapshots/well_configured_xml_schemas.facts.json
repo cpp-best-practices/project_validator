@@ -255,6 +255,25 @@
       "what": "schema location"
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        ".github/dependabot.yml",
+        ".github/workflows/ci-lint.yml",
+        ".github/workflows/ci.yml",
+        ".github/workflows/copy-paste-detection.yml",
+        ".prettierrc",
+        "LICENSE",
+        "README.md",
+        "SECURITY.md",
+        "data/catalog.xml",
+        "examples/valid/catalog.xml",
+        "schema/catalog.xsd",
+        "tests/total.xspec",
+        "xslt/total.xsl"
+      ]
+    },
+    {
       "kind": "XSpec suites (*.xspec)",
       "language": "XSLT",
       "origin": "tests/total.xspec"

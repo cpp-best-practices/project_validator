@@ -50,6 +50,15 @@
       "tests": []
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        "default.nix",
+        "result",
+        "shop.nix"
+      ]
+    },
+    {
       "kind": "CommittedOutput",
       "languages": [
         "Nix"

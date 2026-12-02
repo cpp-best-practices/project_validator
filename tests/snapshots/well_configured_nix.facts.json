@@ -132,6 +132,23 @@
       "unread": null
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        ".github/dependabot.yml",
+        ".github/workflows/ci-lint.yml",
+        ".github/workflows/ci.yml",
+        ".github/workflows/copy-paste-detection.yml",
+        ".gitignore",
+        "LICENSE",
+        "README.md",
+        "SECURITY.md",
+        "flake.lock",
+        "flake.nix",
+        "shop.nix"
+      ]
+    },
+    {
       "kind": "flake checks (a checks output in flake.nix)",
       "language": "Nix",
       "origin": "flake.nix"

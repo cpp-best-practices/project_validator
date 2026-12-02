@@ -62,6 +62,15 @@
       "unread": null
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        "build/dev/erlang/shop/ebin/shop.app",
+        "gleam.toml",
+        "src/shop.gleam"
+      ]
+    },
+    {
       "kind": "CommittedOutput",
       "languages": [
         "Gleam"

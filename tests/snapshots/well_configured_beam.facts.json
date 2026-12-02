@@ -193,6 +193,29 @@
       "unread": null
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        ".credo.exs",
+        ".formatter.exs",
+        ".github/dependabot.yml",
+        ".github/workflows/ci-lint.yml",
+        ".github/workflows/ci.yml",
+        ".github/workflows/copy-paste-detection.yml",
+        ".gitignore",
+        "LICENSE",
+        "README.md",
+        "SECURITY.md",
+        "config/config.exs",
+        "lib/shop.ex",
+        "mix.exs",
+        "mix.lock",
+        "src/shop_legacy.erl",
+        "test/shop_test.exs",
+        "test/test_helper.exs"
+      ]
+    },
+    {
       "kind": "ExUnit tests (test/**/*_test.exs)",
       "language": "Elixir",
       "origin": "test/shop_test.exs"

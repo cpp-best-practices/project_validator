@@ -132,6 +132,23 @@
       "unread": null
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        ".github/dependabot.yml",
+        ".github/workflows/ci-lint.yml",
+        ".github/workflows/ci.yml",
+        ".github/workflows/copy-paste-detection.yml",
+        ".gitignore",
+        "Eask",
+        "LICENSE",
+        "README.md",
+        "SECURITY.md",
+        "shop.el",
+        "test/shop-test.el"
+      ]
+    },
+    {
       "kind": "ERT (ert-deftest) or Buttercup tests in test/*.el",
       "language": "Emacs Lisp",
       "origin": "test/shop-test.el"

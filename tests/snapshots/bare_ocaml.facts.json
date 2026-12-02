@@ -48,6 +48,16 @@
       "tests": []
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        "_build/default/bin/main.cmi",
+        "bin/dune",
+        "bin/main.ml",
+        "dune-project"
+      ]
+    },
+    {
       "kind": "CommittedOutput",
       "languages": [
         "OCaml"

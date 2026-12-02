@@ -50,6 +50,15 @@
       "tests": []
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        "compiled/main_rkt.zo",
+        "info.rkt",
+        "main.rkt"
+      ]
+    },
+    {
       "kind": "CommittedOutput",
       "languages": [
         "Racket"

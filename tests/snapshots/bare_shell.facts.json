@@ -41,6 +41,14 @@
       "tests": []
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        "src/Shop.ps1",
+        "src/shop.sh"
+      ]
+    },
+    {
       "kind": "ConfigurationFile",
       "origin": "src/Shop.ps1",
       "reader": "Pester"

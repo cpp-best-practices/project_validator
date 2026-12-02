@@ -88,6 +88,17 @@
       "unread": null
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        "app.mod",
+        "app/main.f90",
+        "fpm.toml",
+        "src/app.f90",
+        "third_party/minpack/enorm.f"
+      ]
+    },
+    {
       "kind": "CommittedOutput",
       "languages": [
         "Fortran"

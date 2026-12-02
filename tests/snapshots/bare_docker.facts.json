@@ -40,6 +40,13 @@
       "unread": null
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        "Dockerfile"
+      ]
+    },
+    {
       "kind": "HostAccess",
       "origin": ".git/config",
       "reason": "the source-control host is not asked offline (--offline)"

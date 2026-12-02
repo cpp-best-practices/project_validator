@@ -204,6 +204,26 @@
       "unread": null
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        ".github/dependabot.yml",
+        ".github/workflows/ci-lint.yml",
+        ".github/workflows/ci.yml",
+        ".github/workflows/copy-paste-detection.yml",
+        ".github/workflows/function-limits.yml",
+        ".gitignore",
+        "CMakePresets.json",
+        "LICENSE",
+        "README.md",
+        "SECURITY.md",
+        "app/main.f90",
+        "fpm.toml",
+        "src/app.f90",
+        "test/check.f90"
+      ]
+    },
+    {
       "kind": "Fortran test programs in test/",
       "language": "Fortran",
       "origin": "test/check.f90"

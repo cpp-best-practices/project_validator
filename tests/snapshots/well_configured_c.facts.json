@@ -195,6 +195,28 @@
       "unread": null
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        ".clang-format",
+        ".clang-tidy",
+        ".github/dependabot.yml",
+        ".github/workflows/ci-lint.yml",
+        ".github/workflows/ci.yml",
+        ".github/workflows/codeql-analysis.yml",
+        ".github/workflows/copy-paste-detection.yml",
+        ".gitignore",
+        "CMakeLists.txt",
+        "LICENSE",
+        "README.md",
+        "SECURITY.md",
+        "cmake/Dependencies.cmake",
+        "fuzz_test/CMakeLists.txt",
+        "fuzz_test/fuzz_tester.c",
+        "test/CMakeLists.txt"
+      ]
+    },
+    {
       "kind": "libFuzzer or AFL++ fuzz targets (LLVMFuzzerTestOneInput, __AFL_LOOP)",
       "language": "C",
       "origin": "fuzz_test/fuzz_tester.c"

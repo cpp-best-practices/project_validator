@@ -44,6 +44,13 @@
       "what": "syntax (or edition) and package"
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        "proto/shop.proto"
+      ]
+    },
+    {
       "kind": "HostAccess",
       "origin": ".git/config",
       "reason": "the source-control host is not asked offline (--offline)"

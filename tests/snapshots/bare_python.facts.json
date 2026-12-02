@@ -83,6 +83,15 @@
       "unread": null
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        "dist/bare-0.1.tar.gz",
+        "pyproject.toml",
+        "src/app/__init__.py"
+      ]
+    },
+    {
       "kind": "CommittedOutput",
       "languages": [
         "Python"

@@ -130,6 +130,24 @@
       "unread": null
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        ".chktexrc",
+        ".github/dependabot.yml",
+        ".github/workflows/ci-lint.yml",
+        ".github/workflows/ci.yml",
+        ".github/workflows/copy-paste-detection.yml",
+        ".gitignore",
+        ".latexmkrc",
+        "LICENSE",
+        "README.md",
+        "SECURITY.md",
+        "main.tex",
+        "refs.bib"
+      ]
+    },
+    {
       "kind": "documents (*.tex with a \\documentclass)",
       "language": "LaTeX",
       "origin": "main.tex"

@@ -253,6 +253,29 @@
       "unread": null
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        ".github/dependabot.yml",
+        ".github/workflows/ci-lint.yml",
+        ".github/workflows/ci.yml",
+        ".github/workflows/copy-paste-detection.yml",
+        ".github/workflows/function-limits.yml",
+        ".gitignore",
+        "LICENSE",
+        "README.md",
+        "SECURITY.md",
+        "eslint.config.js",
+        "fuzz/add.fuzz.ts",
+        "package-lock.json",
+        "package.json",
+        "src/add.test.ts",
+        "src/add.ts",
+        "stryker.config.json",
+        "tsconfig.json"
+      ]
+    },
+    {
       "kind": "Jazzer.js fuzz targets (an exported fuzz function or .fuzz())",
       "language": "TypeScript",
       "origin": "fuzz/add.fuzz.ts"
@@ -2970,6 +2993,11 @@
       "kind": "Locked",
       "manager": "npm packages",
       "origin": "package-lock.json"
+    },
+    {
+      "kind": "ConfigurationFile",
+      "origin": "package.json",
+      "reader": "package.json jscpd"
     },
     {
       "kind": "ConfigurationFile",

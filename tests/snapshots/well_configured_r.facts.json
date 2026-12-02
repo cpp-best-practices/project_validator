@@ -162,6 +162,28 @@
       "unread": null
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        ".Rbuildignore",
+        ".github/dependabot.yml",
+        ".github/workflows/ci-lint.yml",
+        ".github/workflows/ci.yml",
+        ".github/workflows/copy-paste-detection.yml",
+        ".github/workflows/function-limits.yml",
+        ".gitignore",
+        ".lintr",
+        "DESCRIPTION",
+        "LICENSE",
+        "NAMESPACE",
+        "R/shop.R",
+        "README.md",
+        "SECURITY.md",
+        "tests/testthat.R",
+        "tests/testthat/test-shop.R"
+      ]
+    },
+    {
       "kind": "test scripts (tests/*.R)",
       "language": "R",
       "origin": "tests/testthat.R"

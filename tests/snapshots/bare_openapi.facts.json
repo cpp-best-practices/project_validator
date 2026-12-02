@@ -62,6 +62,13 @@
       "what": "version (openapi) and info.version"
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        "openapi.yaml"
+      ]
+    },
+    {
       "kind": "HostAccess",
       "origin": ".git/config",
       "reason": "the source-control host is not asked offline (--offline)"

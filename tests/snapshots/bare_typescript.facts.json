@@ -68,6 +68,15 @@
       "unread": null
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        "coverage/lcov.info",
+        "package.json",
+        "src/index.ts"
+      ]
+    },
+    {
       "kind": "CommittedOutput",
       "languages": [
         "JavaScript",
@@ -75,6 +84,11 @@
       ],
       "origin": "coverage/",
       "output": "node_modules"
+    },
+    {
+      "kind": "ConfigurationFile",
+      "origin": "package.json",
+      "reader": "package.json jscpd"
     },
     {
       "kind": "ConfigurationFile",

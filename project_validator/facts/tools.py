@@ -86,13 +86,18 @@ def setting_off(tool: str, key: str, off: object) -> Callable[[Command, Facts], 
     the command runs, or at the project's root (`disable = true`); else ""."""
 
     def why(command: Command, facts: Facts) -> str:
-        paths = {".", str(PurePosixPath(command.directory or "."))}
-        for setting in facts.where(Setting, tool=tool, key=key):
-            if str(PurePosixPath(setting.path).parent) in paths and str(setting.value).lower() == str(off).lower():
+        for setting in settings_read(tool, command, facts):
+            if setting.key == key and str(setting.value).lower() == str(off).lower():
                 return f"{BY_SETTINGS}turn it off: {setting.path} {key} = {setting.value}"
         return ""
 
     return why
+
+
+def settings_read(tool: str, command: Command, facts: Facts) -> tuple[Setting, ...]:
+    """The settings of `tool` in the files it reads where `command` runs, or at the project's root."""
+    paths = {".", str(PurePosixPath(command.directory or "."))}
+    return tuple(setting for setting in facts.settings(tool) if str(PurePosixPath(setting.path).parent) in paths)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -226,15 +231,39 @@ def pathed() -> frozenset[str]:
     return frozenset({FORMAT, ANALYSIS, TYPE_CHECK})
 
 
+@functools.cache
+def tested() -> frozenset[str]:
+    """The aspects a run of tests provides (the tests, and the coverage they measure), whose paths are what it runs:
+    the repository's, or what CI makes before it (upstream #476)."""
+    from project_validator.facts.coverage import COVERAGE
+    from project_validator.facts.testing import TEST
+
+    return frozenset({TEST, COVERAGE})
+
+
+def _own_program(tool: Tool, command: Command) -> bool:
+    """Whether `command` runs `tool` as its own program (`ruff check`, `shellcheck`), so that what it is given are
+    paths: what a build tool or a launcher is given (`sbt Test/scalafmtCheck`, `dune build @lib/fmt`) are its tasks."""
+    return program(resolved(command)).lower() == tool.name.split()[0].lower()
+
+
 def _missed(tool: Tool, command: Command, run: Run, named: Listed) -> str:
     """Why a run of an aspect of the files it is given (see `pathed`) checks nothing: every path it names holds none
-    of its languages' files; else "". Only a tool run as its own program (`ruff check`, `shellcheck`) is given paths:
-    what a build tool or a launcher is given (`sbt Test/scalafmtCheck`, `dune build @lib/fmt`) are its tasks."""
+    of its languages' files; else "". Only a tool run as its own program is judged (see `_own_program`)."""
     if named.paths or named.unread or not named.missed or not set(run.provides) <= pathed():
         return ""
-    if program(resolved(command)).lower() != tool.name.split()[0].lower():
+    if not _own_program(tool, command):
         return ""
     return f"no file of the project's code is among the paths it names: {', '.join(named.missed)}"
+
+
+def _unmade(tool: Tool, command: Command, run: Run, sources: _Sources) -> str | Unknown:
+    """Why a run of tests (see `tested`) checks nothing: no path it reads is in the repository or made by an earlier
+    step of its job (see `_Sources.unmade`); unknown when that can't be known; else "". Only a tool run as its own
+    program is judged (see `_own_program`)."""
+    if not set(run.provides) <= tested() or not _own_program(tool, command):
+        return ""
+    return sources.unmade(command, tool)
 
 
 @functools.cache
@@ -615,6 +644,75 @@ def _with_listings(found: list[str], listings: list[Listed]) -> Listed:
     return Listed(paths=tuple(dict.fromkeys(found)), excluded=tuple(excluded))
 
 
+# Whether a path a run of tests reads is there when it runs (see `_Sources.unmade`).
+_THERE, _MISSING, _UNKNOWN = "there", "missing", "unknown"
+
+
+class _Tracked:
+    """The repository's files (see `facts.repository.RepositoryFiles`) and folders; not `known` when the facts don't say
+    which files the repository holds."""
+
+    def __init__(self, facts: Facts) -> None:
+        from project_validator.facts.repository import RepositoryFiles
+
+        found = facts.of(RepositoryFiles)
+        self.known = bool(found)
+        self.files = found[0].paths if found else frozenset()
+        self.folders = frozenset(str(parent) for path in self.files for parent in PurePosixPath(path).parents)
+
+    def holds(self, path: str) -> bool:
+        """Whether `path` is a file or a folder of the repository, or a glob that matches one of its files."""
+        if path in self.files or path in self.folders:
+            return True
+        return bool(_GLOB.search(path)) and any(globbed(found, path) for found in self.files)
+
+
+@functools.cache
+def _test_run_paths() -> tuple[tuple[tuple[str, ...], int, int | None], ...]:
+    """Each test or coverage runner whose positional arguments are the paths it reads, with how many of them it writes,
+    and how many after those it reads, None for all (policy/inert_commands.toml's `test_run_paths`)."""
+    table = policy_tables.load("inert_commands")["test_run_paths"]
+    return tuple((tuple(found["program"]), found.get("writes", 0), found.get("reads")) for found in table)
+
+
+def _read_paths(argv: tuple[str, ...]) -> Iterator[str]:
+    """The words of a run of tests that may be paths it reads: the positional arguments before `--` of a runner that
+    reads paths (see `_test_run_paths`), but an option's value, and but those it writes or does not read; none for
+    another runner."""
+    words = argv[: argv.index("--")] if "--" in argv else argv
+    runner = next((found for found in _test_run_paths() if starts_with(words, found[0])), None)
+    if runner is None:
+        return
+    _, writes, reads = runner
+    at = 0
+    for before, word in _given(words, _first_word(words)):
+        if word.startswith("-") or (before.startswith("-") and "=" not in before):
+            continue
+        if reads is not None and at >= writes + reads:
+            return
+        if at >= writes:
+            yield word
+        at += 1
+
+
+def _builds(command: Command) -> bool:
+    """Whether `command` is a build, which writes what it makes without naming it (policy/inert_commands.toml's
+    `builds`)."""
+    builds = policy_tables.load("inert_commands")["builds"]
+    return starts_with(resolved(command), *(tuple(found) for found in builds)) is not None
+
+
+def _named_paths(command: Command) -> Iterator[str]:
+    """The paths a command may make, from where it runs: the words it is given, an option's value (`--out=build`,
+    `-Bbuild`), and what it writes (see `_WRITES`); never a word that is still a variable."""
+    directory = command.directory or "."
+    for word in (*resolved(command)[1:], *_WRITES.findall(command.line)):
+        _, equals, value = word.partition("=")
+        found = value if equals else word[2:] if word.startswith("-") and not word.startswith("--") else word
+        if found and not found.startswith("-") and not _variable(found):
+            yield _joined(directory, found)
+
+
 class _Sources:
     """The project's source files, the suffixes of each language's, and the files each job's commands write."""
 
@@ -628,8 +726,11 @@ class _Sources:
         self.directories = frozenset(str(parent) for path in self.paths for parent in PurePosixPath(path).parents)
         self.languages = {PurePosixPath(source.path).suffix: source.language for source in found if source.language}
         self.written: dict[str, set[str]] = {}
+        self.jobs: dict[str, list[Command]] = {}
         for command in facts.of(Command):
             self.written.setdefault(command.job, set()).update(_WRITES.findall(command.line))
+            self.jobs.setdefault(command.job, []).append(command)
+        self.tracked = _Tracked(facts)
 
     def named(self, command: Command, languages: frozenset[str]) -> Listed:
         """The project paths a command names, from where it runs (upstream #333): the folders and files of `languages`
@@ -678,6 +779,67 @@ class _Sources:
         if word.startswith("-") or "://" in word or (before.startswith("-") and "=" not in before and not ours):
             return False
         return path in self.paths or "/" in word or bool(suffix)
+
+    def unmade(self, command: Command, tool: Tool) -> str | Unknown:
+        """Why a run of tests checks nothing: no path it reads (see `_read_paths`) is in the repository or made by an
+        earlier step of its job, and one at least is a path; unknown when one may be, but whether it is there is not
+        known (a glob no file of the repository matches); else "" (upstream #476). A word that is still a variable
+        (`"$@"`, `$TESTS`) is not judged: a run given only such words is kept as it is."""
+        if not self.tracked.known:
+            return ""
+        found = [
+            (word, state) for word in _read_paths(resolved(command)) if (state := self._there(command, word, tool))
+        ]
+        if not found or any(state == _THERE for _, state in found):
+            return ""
+        if unknown := [word for word, state in found if state == _UNKNOWN]:
+            reason = f"whether a path it names is there when it runs is not known: {', '.join(unknown)}"
+            return Unknown(
+                origin=command.origin,
+                subject=f"the {tool.name} run",
+                reason=reason,
+                hides="settings",
+                tools=(tool.name,),
+            )
+        named = ", ".join(word for word, _ in found)
+        return f"no path it names is in the repository or made by an earlier step of its job: {named}"
+
+    def _there(self, command: Command, word: str, tool: Tool) -> str:
+        """Whether a word a run of tests reads is a path that is there when it runs (`_THERE`), one that is not
+        (`_MISSING`), or one whose existence can't be known (`_UNKNOWN`); "" for a word that is not judged: a variable
+        (or one in a folder that is), a bare word that may be a test's name, a path outside the project."""
+        # A variable that is not resolved is not judged (the maintainer's call on upstream #476): its run is kept.
+        if _variable(word) or (command.directory or "").startswith("$"):
+            return ""
+        if word.startswith("/") or "://" in word:
+            return _MISSING if word == "/dev/null" else ""
+        # pytest's `tests/test_app.py::test_x` names a test in a file; Go's `./...` is a folder and below.
+        path = _joined(command.directory or ".", word.partition("::")[0].removesuffix("/...").rstrip("/") or ".")
+        if path.startswith(("/", "..")):
+            return ""
+        if self.tracked.holds(path) or self._made_before(command, path):
+            return _THERE
+        # A word with neither a folder nor a suffix (`app`, `[],`) may be a test's name, or text that is no path.
+        if "/" not in word and not PurePosixPath(word).suffix:
+            return ""
+        return _UNKNOWN if _GLOB.search(path) else _MISSING
+
+    def _made_before(self, command: Command, path: str) -> bool:
+        """Whether an earlier step of the command's job makes `path`: it names the path, a folder it is in, or a path in
+        it (`mkdir -p build`, `cmake -B build`, `g++ -o build/tests`), or it is a build, which may make any path but
+        what builds read (see `_builds`)."""
+        job = self.jobs.get(command.job, [])
+        earlier = job[: next((at for at, found in enumerate(job) if found is command), len(job))]
+        if any(_builds(found) for found in earlier) and not self._read_by_builds(path):
+            return True
+        made = (found for before in earlier for found in _named_paths(before) if not self.tracked.holds(found))
+        return any(within(path, found) or within(found, path) for found in made)
+
+    def _read_by_builds(self, path: str) -> bool:
+        """Whether `path` is a source file of the project's languages, or a build file, by its suffix: what a build
+        reads, never what it makes (see `_builds`)."""
+        suffix = PurePosixPath(path).suffix
+        return bool(suffix) and (suffix in self.languages or any(build.endswith(suffix) for build in self.builds))
 
     def unreached(self, run: ToolRun, said: Iterable[str]) -> str:
         """Why `run` reaches no file of its languages in its scope, when what its settings (or what runs it) exclude,
@@ -760,9 +922,13 @@ def _judged(
     tool: Tool, command: Command, run: Run, inert: str, sources: _Sources, scoped: _Scope
 ) -> ToolRun | InertRun | Unknown:
     """The run of `tool` that `command` is; inert when the command checks no code (`inert` says why when its options
-    do: see `InertRun`), or its own settings exclude every file it would check; unknown when it runs only under a
-    requirement the checkout does not settle."""
-    if why := inert or run.inert or _missed(tool, command, run, sources.named(command, tool.languages)):
+    do: see `InertRun`), its own settings exclude every file it would check, or no path a run of tests reads is there
+    (see `_unmade`); unknown when it runs only under a requirement the checkout does not settle, or whether a path a
+    run of tests reads is there is not known."""
+    missed = inert or run.inert or _missed(tool, command, run, sources.named(command, tool.languages))
+    if isinstance(why := missed or _unmade(tool, command, run, sources), Unknown):
+        return why
+    if why:
         return InertRun(origin=command.origin, job=command.job, tool=tool.name, languages=tool.languages, reason=why)
     if command.requires:
         return _required(tool, command)
@@ -839,6 +1005,7 @@ __all__ = [
     "provided",
     "runs_nothing",
     "setting_off",
+    "settings_read",
     "starts",
     "tool_runs",
     "tools_for",

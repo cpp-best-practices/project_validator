@@ -40,6 +40,16 @@
       "tests": []
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        ".Rhistory",
+        ".Rprofile",
+        "DESCRIPTION",
+        "R/shop.R"
+      ]
+    },
+    {
       "kind": "CommittedOutput",
       "languages": [
         "R"

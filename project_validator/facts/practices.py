@@ -81,6 +81,9 @@ class Requirement:
     # </RunAnalyzers>` beside `<AnalysisMode>All</AnalysisMode>`), else "": it is in place but not enforced (upstream
     # #477, #481).
     cancelled: Callable[[Setting, Facts], str] = _kept
+    # What narrows a setting that meets it in a settings file without cancelling it (an analyzer category turned off
+    # beside `<AnalysisMode>All</AnalysisMode>`), else "": the result says it beside the requirement (upstream #477).
+    noted: Callable[[Setting, Facts], str] = _kept
 
     @property
     def in_files(self) -> re.Pattern[str] | None:
@@ -93,15 +96,18 @@ def required(
     in_files: bool = True,
     tools: tuple[str, ...] = (),
     cancelled: Callable[[Setting, Facts], str] = _kept,
+    noted: Callable[[Setting, Facts], str] = _kept,
 ) -> Requirement:
     """A requirement a named pattern recognises in CI commands and (unless not `in_files`) in settings files, or that
-    a run of one of `tools` meets; `cancelled` says why a settings file's is cancelled (see `Requirement.cancelled`)."""
+    a run of one of `tools` meets; `cancelled` says why a settings file's is cancelled, and `noted` what narrows it
+    (see `Requirement.cancelled` and `Requirement.noted`)."""
     return Requirement(
         name=pattern.name,
         runs=pattern.regex,
         pattern=None if in_files else _NEVER,
         tools=tools,
         cancelled=cancelled,
+        noted=noted,
     )
 
 
@@ -287,6 +293,17 @@ def _meeting(reads: tuple[str, ...], requirement: Requirement, facts: Facts) -> 
     return (setting for setting in facts.of(Setting) if setting.tool in reads and setting.key == requirement.name)
 
 
+def notes(practice: Practice, requirement: Requirement, facts: Facts) -> tuple[str, ...]:
+    """What narrows each setting that meets `requirement` in a settings file, and is not cancelled (see
+    `Requirement.noted`), each said with the requirement's name."""
+    found = (
+        why
+        for setting in _meeting(practice.reads, requirement, facts)
+        if not requirement.cancelled(setting, facts) and (why := requirement.noted(setting, facts))
+    )
+    return tuple(dict.fromkeys(f"{requirement.name}: {why}" for why in found))
+
+
 def advised(requirement: Requirement, facts: Facts, reads: tuple[str, ...] = ()) -> str:
     """Why a requirement is met only where CI can't fail (`|| true`, `--exit-zero`: see `advisory_of`), or only in
     settings files (those the readers `reads` matched) where another setting cancels it (see
@@ -350,6 +367,7 @@ __all__ = [
     "known_practices",
     "met",
     "named",
+    "notes",
     "practices_of",
     "required",
     "requirement_reader",

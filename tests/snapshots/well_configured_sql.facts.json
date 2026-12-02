@@ -250,6 +250,29 @@
       "unread": null
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        ".github/dependabot.yml",
+        ".github/workflows/ci-lint.yml",
+        ".github/workflows/ci.yml",
+        ".github/workflows/copy-paste-detection.yml",
+        ".gitignore",
+        ".sqlfluff",
+        "LICENSE",
+        "README.md",
+        "SECURITY.md",
+        "dbt_project.yml",
+        "migrations/V1__orders.sql",
+        "models/staging/schema.yml",
+        "models/staging/stg_orders.sql",
+        "package-lock.yml",
+        "packages.yml",
+        "profiles.yml",
+        "tests/assert_positive_amounts.sql"
+      ]
+    },
+    {
       "kind": "dbt singular tests (tests/*.sql)",
       "language": "SQL",
       "origin": "tests/assert_positive_amounts.sql"

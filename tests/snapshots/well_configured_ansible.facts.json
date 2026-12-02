@@ -299,6 +299,31 @@
       "unread": null
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        ".ansible-lint",
+        ".github/dependabot.yml",
+        ".github/workflows/ci-lint.yml",
+        ".github/workflows/ci.yml",
+        ".github/workflows/copy-paste-detection.yml",
+        "LICENSE",
+        "README.md",
+        "SECURITY.md",
+        "ansible.cfg",
+        "inventory/hosts.yml",
+        "molecule/default/converge.yml",
+        "molecule/default/molecule.yml",
+        "playbooks/site.yml",
+        "requirements.yml",
+        "roles/shop/defaults/main.yml",
+        "roles/shop/handlers/main.yml",
+        "roles/shop/meta/main.yml",
+        "roles/shop/tasks/main.yml",
+        "roles/shop/templates/shop.conf.j2"
+      ]
+    },
+    {
       "kind": "molecule scenarios (molecule/*/molecule.yml)",
       "language": "Ansible",
       "origin": "molecule/default/molecule.yml"

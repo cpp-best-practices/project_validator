@@ -171,6 +171,27 @@
       "unread": null
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        ".github/dependabot.yml",
+        ".github/workflows/ci-lint.yml",
+        ".github/workflows/ci.yml",
+        ".github/workflows/copy-paste-detection.yml",
+        ".github/workflows/function-limits.yml",
+        ".gitignore",
+        ".perlcriticrc",
+        ".perltidyrc",
+        "LICENSE",
+        "Makefile.PL",
+        "README.md",
+        "SECURITY.md",
+        "cpanfile",
+        "lib/Shop.pm",
+        "t/shop.t"
+      ]
+    },
+    {
       "kind": "Test::More, Test2 or plain TAP tests in t/*.t",
       "language": "Perl",
       "origin": "t/shop.t"

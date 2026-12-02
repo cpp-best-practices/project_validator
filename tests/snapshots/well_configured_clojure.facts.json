@@ -172,6 +172,27 @@
       "unread": null
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        ".clj-kondo/config.edn",
+        ".cljfmt.edn",
+        ".github/dependabot.yml",
+        ".github/workflows/ci-lint.yml",
+        ".github/workflows/ci.yml",
+        ".github/workflows/copy-paste-detection.yml",
+        ".gitignore",
+        "LICENSE",
+        "README.md",
+        "SECURITY.md",
+        "deps.edn",
+        "nvd-config.edn",
+        "src/shop/core.clj",
+        "test/shop/core_test.clj",
+        "tests.edn"
+      ]
+    },
+    {
       "kind": "deftest (clojure.test) or describe (speclj) under test/",
       "language": "Clojure",
       "origin": "test/shop/core_test.clj"

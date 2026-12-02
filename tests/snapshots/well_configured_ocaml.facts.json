@@ -167,6 +167,28 @@
       "unread": null
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        ".github/dependabot.yml",
+        ".github/workflows/ci-lint.yml",
+        ".github/workflows/ci.yml",
+        ".github/workflows/copy-paste-detection.yml",
+        ".gitignore",
+        ".ocamlformat",
+        "LICENSE",
+        "README.md",
+        "SECURITY.md",
+        "dune-project",
+        "lib/dune",
+        "lib/shop.ml",
+        "lib/shop.mli",
+        "shop.opam",
+        "test/dune",
+        "test/test_shop.ml"
+      ]
+    },
+    {
       "kind": "CiConfiguration",
       "origin": ".github/workflows/ci-lint.yml",
       "provider": "GitHub Actions"

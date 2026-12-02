@@ -9,6 +9,7 @@ import re
 from collections.abc import Iterator, Mapping
 from pathlib import PurePosixPath
 
+from project_validator import policy_tables
 from project_validator.build_configurations import build_type_kinds
 from project_validator.build_systems.bazel.build import BAZEL
 from project_validator.build_systems.model import standalone_package
@@ -37,11 +38,13 @@ from project_validator.facts.settings import (
 )
 from project_validator.facts.testing import TestFiles, test_runner, tested, tests_of
 from project_validator.facts.tools import (
+    BY_SETTINGS,
     Run,
     all_of,
     any_of,
     defined_by,
     setting_off,
+    settings_read,
     starts,
     unless_off,
     when,
@@ -377,12 +380,29 @@ def _swiftlint(command: Command, facts: Facts) -> Run | None:
     return analysed(read=read) if builds and read else None
 
 
+def _every_default_rule_off(command: Command, facts: Facts) -> str:
+    """Why SwiftLint's settings leave it nothing to check: `disabled_rules` names every default rule
+    (policy/swiftlint_rules.toml) and no setting turns a rule on again; else "" (upstream #477)."""
+    table = policy_tables.load("swiftlint_rules")
+    found = settings_read("SwiftLint", command, facts)
+    every = set(table["default_rules"])
+    off = next((setting for setting in found if setting.key == "disabled_rules" and every <= _names(setting)), None)
+    enabling = (setting for setting in found if setting.key.split(".")[0] in table["enabling"])
+    if off is None or any(setting.value != () for setting in enabling):
+        return ""
+    return f"{BY_SETTINGS}turn every default rule off: {off.path} disabled_rules names all {len(every)} of them"
+
+
+def _names(setting: Setting) -> set[str]:
+    return {str(name) for name in setting.value} if isinstance(setting.value, tuple) else set()
+
+
 SWIFTLINT_TOOL = analyzer(
     name="SwiftLint",
     languages=SWIFT_ONLY,
     how="swiftlint --strict (or the SwiftLint build tool plugin)",
-    # `only_rules: []` runs no rule (upstream #477).
-    analyses=unless_off(_swiftlint, setting_off("SwiftLint", "only_rules", ())),
+    # `only_rules: []` runs no rule, nor `disabled_rules` naming every default rule (upstream #477).
+    analyses=unless_off(unless_off(_swiftlint, setting_off("SwiftLint", "only_rules", ())), _every_default_rule_off),
     rules=defined_by(files=("SwiftLint",)),
     reads=("SwiftLint plugin",),
 )

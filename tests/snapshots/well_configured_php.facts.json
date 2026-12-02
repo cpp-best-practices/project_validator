@@ -185,6 +185,28 @@
       "unread": null
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        ".github/dependabot.yml",
+        ".github/workflows/ci-lint.yml",
+        ".github/workflows/ci.yml",
+        ".github/workflows/copy-paste-detection.yml",
+        ".github/workflows/function-limits.yml",
+        ".gitignore",
+        "LICENSE",
+        "README.md",
+        "SECURITY.md",
+        "composer.json",
+        "composer.lock",
+        "infection.json5",
+        "phpstan.neon.dist",
+        "phpunit.xml.dist",
+        "src/Calculator.php",
+        "tests/CalculatorTest.php"
+      ]
+    },
+    {
       "kind": "*Test.php files with PHPUnit test cases or Pest tests",
       "language": "PHP",
       "origin": "tests/CalculatorTest.php"

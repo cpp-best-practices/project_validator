@@ -194,6 +194,28 @@
       "unread": null
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        ".busted",
+        ".github/dependabot.yml",
+        ".github/workflows/ci-lint.yml",
+        ".github/workflows/ci.yml",
+        ".github/workflows/copy-paste-detection.yml",
+        ".github/workflows/function-limits.yml",
+        ".gitignore",
+        ".luacheckrc",
+        ".luarc.json",
+        "LICENSE",
+        "README.md",
+        "SECURITY.md",
+        "shop-dev-1.rockspec",
+        "spec/shop_spec.lua",
+        "src/shop/init.lua",
+        "stylua.toml"
+      ]
+    },
+    {
       "kind": "busted specs (spec/**/*_spec.lua)",
       "language": "Lua",
       "origin": "spec/shop_spec.lua"

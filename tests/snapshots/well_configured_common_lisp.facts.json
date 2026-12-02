@@ -142,6 +142,24 @@
       "unread": null
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        ".github/dependabot.yml",
+        ".github/workflows/ci-lint.yml",
+        ".github/workflows/ci.yml",
+        ".github/workflows/copy-paste-detection.yml",
+        ".gitignore",
+        "LICENSE",
+        "README.md",
+        "SECURITY.md",
+        "qlfile",
+        "shop.asd",
+        "src/shop.lisp",
+        "tests/main.lisp"
+      ]
+    },
+    {
       "kind": "FiveAM, Parachute, Rove, Prove or RT tests (tests/*.lisp)",
       "language": "Common Lisp",
       "origin": "tests/main.lisp"

@@ -216,6 +216,32 @@
       "unread": null
     },
     {
+      "kind": "RepositoryFiles",
+      "origin": ".",
+      "paths": [
+        ".github/dependabot.yml",
+        ".github/workflows/ci-lint.yml",
+        ".github/workflows/ci.yml",
+        ".github/workflows/copy-paste-detection.yml",
+        ".github/workflows/function-limits.yml",
+        ".gitignore",
+        ".mutant.yml",
+        ".rspec",
+        ".rubocop.yml",
+        "Gemfile",
+        "LICENSE",
+        "README.md",
+        "Rakefile",
+        "SECURITY.md",
+        "Steepfile",
+        "app.gemspec",
+        "lib/app.rb",
+        "sig/app.rbs",
+        "spec/app_spec.rb",
+        "spec/spec_helper.rb"
+      ]
+    },
+    {
       "kind": "spec/**/*_spec.rb or test/**/*_test.rb files",
       "language": "Ruby",
       "origin": "spec/app_spec.rb"

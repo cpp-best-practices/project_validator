@@ -95,12 +95,57 @@ def _csharp_projects(facts: Facts) -> set[str]:
 def analyzers_off(_command: Command, facts: Facts) -> str:
     """Why a build runs no analyzer: every C# project, or a Directory.Build.props above it, sets a property that turns
     them all off (policy/inert_commands.toml's `msbuild_analyzers_off`: `RunAnalyzers` false); else ""."""
-    off = _set_to(facts, policy_tables.load("inert_commands")["msbuild_analyzers_off"])
+    return _off_everywhere(
+        facts, policy_tables.load("inert_commands")["msbuild_analyzers_off"], "turn every analyzer off"
+    )
+
+
+def category_off(tool: str) -> Callable[[Command, Facts], str]:
+    """Why the analyzers of `tool` check nothing: an .editorconfig in scope of every C# project sets their category's
+    severity to none (policy/inert_commands.toml's `msbuild_categories_off`: the Security category, for the .NET
+    security analyzers); else "" (upstream #477)."""
+
+    def why(_command: Command, facts: Facts) -> str:
+        category = policy_tables.load("inert_commands")["msbuild_categories_off"][tool]
+        return _off_everywhere(facts, {_category(category): "none"}, f"turn the {category} category off")
+
+    return why
+
+
+def _category(name: str) -> str:
+    """The setting that gives an analyzer category's severity (see `ecosystems.dotnet.tools.ANALYZER_SETTINGS`)."""
+    return f"dotnet_analyzer_diagnostic.category-{name}.severity"
+
+
+def _off_everywhere(facts: Facts, table: Mapping[str, str], what: str) -> str:
+    """Why every C# project has a setting in scope set to what `table` gives it (see `_set_to`), saying `what` that
+    does, else ""."""
+    off = _set_to(facts, table)
     projects = _csharp_projects(facts)
     if not off or not projects or not all(any(_covers(found.path, project) for found in off) for project in projects):
         return ""
-    return f"{BY_SETTINGS}turn every analyzer off: " + "; ".join(
+    return f"{BY_SETTINGS}{what}: " + "; ".join(
         dict.fromkeys(f"{found.path} {found.key} = {found.value}" for found in off)
+    )
+
+
+# One analyzer category's severity (see `_category`), the category its group.
+_CATEGORY = re.compile(r"dotnet_analyzer_diagnostic\.category-([\w-]+)\.severity")
+
+
+def categories_off(setting: Setting, facts: Facts) -> str:
+    """What narrows the analyzers' settings met in `setting` without cancelling them: the analyzer categories an
+    .editorconfig in scope of a project the setting applies to turns off (`category-Style.severity = none`); else ""
+    (upstream #477: one category off leaves AnalysisMode All on for the others)."""
+    projects = [project for project in _csharp_projects(facts) if _covers(setting.path, project)]
+    return "; ".join(
+        dict.fromkeys(
+            f"{found.path} turns the {category[1]} category off ({found.key} = {found.value})"
+            for found in facts.settings("MSBuild")
+            if (category := _CATEGORY.fullmatch(found.key))
+            and str(found.value) == "none"
+            and any(_covers(found.path, project) for project in projects)
+        )
     )
 
 
@@ -125,14 +170,17 @@ def cancelled_by(requirement: str) -> Callable[[Setting, Facts], str]:
     return why
 
 
+# The files whose settings apply to every project below their folder: MSBuild's, and the analyzers' (upstream #477).
+_ABOVE = frozenset({"Directory.Build.props", ".editorconfig", ".globalconfig"})
+
+
 def _covers(path: str, project: str) -> bool:
-    """Whether MSBuild settings in `path` apply to `project`: they are its own, or a Directory.Build.props above it."""
+    """Whether MSBuild settings in `path` apply to `project`: they are its own, or a Directory.Build.props (or an
+    .editorconfig, for the analyzers' settings) above it."""
     if path == project:
         return True
     folder = PurePosixPath(path).parent
-    return PurePosixPath(path).name == "Directory.Build.props" and (
-        str(folder) == "." or PurePosixPath(project).is_relative_to(folder)
-    )
+    return PurePosixPath(path).name in _ABOVE and (str(folder) == "." or PurePosixPath(project).is_relative_to(folder))
 
 
 def _analyzer_package(prefix: str) -> Claim:

@@ -19,9 +19,20 @@ class Untracked(Fact):
     others check out; outside a git checkout every file counts as tracked."""
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class RepositoryFiles(Fact):
+    """Every file git tracks in the project (every file, outside a git checkout): what a CI job finds before it writes
+    anything, so that a run given a path that is not among them, nor made by an earlier step, checks nothing (upstream
+    #476)."""
+
+    paths: frozenset[str]
+
+
 def repository_facts(project: Project, outputs: Iterable[BuildOutput]) -> Iterator[Fact]:
-    """The files git does not track, and each build output that is tracked, once for every output that names it."""
+    """The files git tracks, those it does not, and each build output that is tracked, once for every output that names
+    it."""
     tracked = project.tracked_files()
+    yield RepositoryFiles(origin=Origin(path="."), paths=frozenset(tracked))
     tracked_set = set(tracked)
     yield from (Untracked(origin=Origin(path=path)) for path in project.files() if path not in tracked_set)
     outputs = tuple(outputs)
