@@ -822,6 +822,13 @@
                 "needs_definition": true,
                 "required": false
               },
+              "make check": {
+                "can": {
+                  "runs": "make check"
+                },
+                "needs_definition": true,
+                "required": false
+              },
               "meson test": {
                 "can": {
                   "runs": "meson test"
@@ -1209,7 +1216,7 @@
     },
     "tests-run": {
       "details": [],
-      "message": "no tests found (tests defined by Bazel test rules (cc_test, swift_test, sh_test, \u2026) in BUILD files, tests registered with CTest (enable_testing(), then add_test or a *_discover_tests call) or tests registered with Meson's test() in meson.build); not counted: CMakeLists.txt:4:1 (add_test): the CTest test always_passes runs `cmake -E true`, which tests nothing",
+      "message": "no tests found (tests Automake's make check runs (TESTS or check_PROGRAMS in Makefile.am), tests defined by Bazel test rules (cc_test, swift_test, sh_test, \u2026) in BUILD files, tests registered with CTest (enable_testing(), then add_test or a *_discover_tests call) or tests registered with Meson's test() in meson.build); not counted: CMakeLists.txt:4:1 (add_test): the CTest test always_passes runs `cmake -E true`, which tests nothing",
       "status": "FAIL"
     },
     "top-level-guard": {
@@ -1236,7 +1243,7 @@
         "C: add -Werror (GCC/Clang), /WX (MSVC) or set CMAKE_COMPILE_WARNING_AS_ERROR (Meson: werror=true), at least as an option",
         "CMake: configure with cmake -Werror=dev (or a preset's \"errors\": {\"dev\": true}), so CMake's warnings fail CI"
       ],
-      "message": "C: warnings are not treated as errors in CI configuration or the build files (CMake files, presets, meson.build); CMake: warnings are not treated as errors in CI configuration and CMakePresets.json",
+      "message": "C: warnings are not treated as errors in CI configuration or the build files; CMake: warnings are not treated as errors in CI configuration and CMakePresets.json",
       "status": "FAIL"
     }
   }

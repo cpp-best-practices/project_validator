@@ -21,6 +21,7 @@ import re
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 
+from project_validator import policy_tables
 from project_validator.build_systems import make_syntax
 from project_validator.core import Context
 from project_validator.facts import Command, Origin, Unknown, whole_environment
@@ -47,6 +48,8 @@ from project_validator.parsing import Span
 from project_validator.templates import Reference, Syntax
 
 MAKEFILES = ("GNUmakefile", "makefile", "Makefile")
+# The targets of every makefile Automake writes, whose recipes are the project's own build and tests.
+AUTOMAKE_TARGETS = frozenset(policy_tables.load("automake")["targets"]["standard"])
 _PROGRAMS = frozenset({"make", "gmake", "mingw32-make"})
 _RECURSIVE_MAKE = re.compile(r"\$[({]MAKE[)}]")
 # A variable reference, which make substitutes before the shell splits the line.
@@ -569,6 +572,14 @@ def _makefile(context: Context, directory: str, options: dict[str, str]) -> str 
     return found_at(context, directory, [named] if named else MAKEFILES)
 
 
+def make_goals(command: Command) -> tuple[str, list[str]] | None:
+    """Where a make command runs, and the goals it names (none for the default goal); None for another command."""
+    if not command.argv or command.argv[0] not in _PROGRAMS:
+        return None
+    words, options = positional(command.argv, _OPTIONS)
+    return _directory(command, options), [word for word in words if "=" not in word]
+
+
 def _make_targets(command: Command, context: Context) -> Iterator[Expansion] | None:
     """`make`, `make check`, `make -C build test`: the recipes of the targets, after their prerequisites'."""
     if not command.argv or command.argv[0] not in _PROGRAMS:
@@ -577,21 +588,50 @@ def _make_targets(command: Command, context: Context) -> Iterator[Expansion] | N
     if not inside(context, directory := _directory(command, options)):
         return None  # a build tree CI generates, or another checkout: not the project's makefiles
     goals = [word for word in words if "=" not in word]
-    if (path := _makefile(context, directory, options)) is None:
-        return _configured_by_cmake(command, context, directory, goals)
     # The command line's assignments, and MAKECMDGOALS, the goals as written (none when it names none).
     assigned = {found["name"]: found["value"] for word in words if (found := make_syntax.ASSIGNMENT.match(word))}
     overrides = {"MAKECMDGOALS": " ".join(goals), **assigned}
-    makefile = _read(context, path, overrides, command.env if whole_environment(command) else None)
-    goals = goals or ([makefile.default] if makefile.default else [])
-    return _goals(makefile, path, goals, command)
+    environment = command.env if whole_environment(command) else None
+    if (path := _makefile(context, directory, options)) is not None:
+        makefile = _read(context, path, overrides, environment)
+        return _goals(makefile, path, goals or ([makefile.default] if makefile.default else []), command)
+    if (automake := _automake(context, directory)) is not None:
+        return _goals(_read(context, automake, overrides, environment), automake, goals, command, AUTOMAKE_TARGETS)
+    return _configured_by_cmake(command, context, directory, goals)
+
+
+def _automake(context: Context, directory: str) -> str | None:
+    """The Makefile.am configure writes the makefile of `directory` from, where CMake does not configure it in place."""
+    if context.project.exists(joined(directory, "CMakeLists.txt")):
+        return None
+    return found_at(context, directory, ["Makefile.am"])
+
+
+# An Automake conditional (`if DEBUG`, `if !DEBUG`): the makefile Automake writes prefixes the lines in it with
+# configure's substitution `@DEBUG_TRUE@`, empty where the conditional holds, which no variable of make's decides.
+_AUTOMAKE_CONDITIONAL = re.compile(r"^if[ \t]+(!?)[ \t]*(\w+)[ \t]*$", re.MULTILINE)
+
+
+# A prefix of Automake's silent rules (`$(AM_V_GEN)`), which prints what a recipe makes, or nothing.
+_SILENT_RULES = re.compile(r"\$\((AM_V_\w+)\)")
+
+
+def _as_written_by_automake(text: str) -> str:
+    """A Makefile.am as make reads the makefile Automake writes from it: rules and variables as they are, its
+    conditionals tests of configure's substitutions, and its silent rules' prefixes, which Automake defines, empty
+    (defined after the text, so that each line keeps its place)."""
+    conditionals = _AUTOMAKE_CONDITIONAL.sub(lambda match: f"if{'n' if match[1] else ''}eq (@{match[2]}_TRUE@,)", text)
+    silent = "".join(f"\n{name} =" for name in dict.fromkeys(_SILENT_RULES.findall(text)))
+    return f"{conditionals}{silent}\n" if silent else conditionals
 
 
 def _read(context: Context, path: str, overrides: Mapping[str, str], environment: Mapping[str, str] | None) -> Makefile:
     """The makefile at `path`, with the rules and variables of the makefiles it includes that the project holds, and
     of those they include in turn (see `project_validator.includes`); its own win over theirs. It is read in the
     job's `environment`, when it is all the job sets (see `whole_environment`)."""
-    makefile = parse_makefile(context.project.read_text(path), overrides, environment)
+    text = context.project.read_text(path)
+    automake = posixpath.basename(path) == "Makefile.am"
+    makefile = parse_makefile(_as_written_by_automake(text) if automake else text, overrides, environment)
     _include(context, makefile, posixpath.dirname(path), Chain.start(path), overrides, environment)
     return makefile
 
@@ -642,12 +682,16 @@ def _from_pgxs(makefile: Makefile, goal: str) -> bool:
     return goal in _PGXS_TARGETS and any("--pgxs" in word for word in makefile.includes)
 
 
-def _goals(makefile: Makefile, path: str, goals: list[str], command: Command) -> Iterator[Expansion]:
+def _goals(
+    makefile: Makefile, path: str, goals: list[str], command: Command, generated: frozenset[str] = frozenset()
+) -> Iterator[Expansion]:
+    """The recipes of `goals`; a goal the makefile writes no rule for is unknown, unless the makefile that runs
+    defines it without the project writing it (`generated`: Automake's targets; PGXS's)."""
     for problem in dict.fromkeys(makefile.problems):
         yield Unknown(origin=command.origin, subject=f"the includes of {path}", reason=problem)
     visited: set[str] = set()
     for goal in goals:
-        if _rule(makefile, goal) is None and _from_pgxs(makefile, goal):
+        if _rule(makefile, goal) is None and (goal in generated or _from_pgxs(makefile, goal)):
             continue
         if _rule(makefile, goal) is None:
             reason = "no rule of the makefile (or of the makefiles it includes) builds it"

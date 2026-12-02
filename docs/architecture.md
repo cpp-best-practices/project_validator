@@ -59,7 +59,7 @@ language, a build system, a tool or a CI provider means adding extractors, and n
 | --- | --- | --- |
 | CI provider | CI configuration | GitHub Actions, GitLab CI, CircleCI, sourcehut builds, pre-commit.ci: jobs, their OS, toolchains and environment, and the commands each step runs |
 | Command expansion | what a command runs in turn | npm, Deno and Composer scripts, Rake tasks, Make recipes, just recipes, pixi and mise tasks, CMake targets, Cake targets, tox environments, nox sessions, pre-commit hooks, the project's own shell scripts, the string `sh -c` runs |
-| Build system | build files | CMake, Meson, Bazel, Cargo, Gradle, Maven, MSBuild, SwiftPM, Xcode: the languages built, settings and their scope, build types, build trees and outputs, the test runner |
+| Build system | build files | CMake, Meson, Bazel, Autotools, Cargo, Gradle, Maven, MSBuild, SwiftPM, Xcode: the languages built, settings and their scope, build types, build trees and outputs, the test runner |
 | Toolchain | compiler and interpreter settings | GCC, Clang, MSVC, gfortran, rustc, swiftc, CPython: warning, hardening, sanitizer and coverage instrumentation flags |
 | Tool | a tool's invocation and configuration | gcovr, coverage.py, eslint, clang-tidy, lizard, osv-scanner, SwiftLint: what it measures or enforces, and for which files |
 | Language | source files | which languages a project uses, by suffix and by content |
@@ -120,7 +120,10 @@ decides. A `Condition` (`project_validator/facts/conditions.py`) is a set of bui
 multi-valued decision diagram over those dimensions and the requirements not understood; `CompilerOption` and
 `BuildSetting` facts (`project_validator/facts/build.py`) each hold one disjunct of it, as `Applies`. CMake
 (`project_validator/build_systems/cmake`) and Meson (`project_validator/build_systems/meson`) are parsed by their
-grammars and evaluated as configuring would evaluate them, every branch followed in the builds it holds in; each
+grammars and evaluated as configuring would evaluate them, every branch followed in the builds it holds in; so is
+Autotools (`project_validator/build_systems/autotools`): configure.ac's m4 macro calls and shell code, and each
+Makefile.am's variables through its Automake conditionals, which hold where configure.ac's `AM_CONDITIONAL` test does
+(`test "x$GCC" = xyes` is the GCC-like compilers); each
 build system turns its own settings into the compiler options they pass (`implied_options`). A set of values open to
 every value not named is written as what it leaves out (`all but msvc`), so a compiler named later changes no other
 project's facts.
@@ -247,7 +250,10 @@ and mise tasks, tox environments, nox sessions (noxfile.py read with Python's ow
 the project's own shell scripts, the string `sh -c '…'` runs, workspace-wide script runs, and the tools Vite+'s `vp`
 runs), and the commands found are expanded again, each with `via`, the chain that led to it. `bun run file.ts` runs a
 file, not a script (upstream #486). A recipe whose program is named in a directory a variable holds
-(`$(HOME)/go/bin/stuffbin`) still names its program, as in a shell script. Launchers and wrappers
+(`$(HOME)/go/bin/stuffbin`) still names its program, as in a shell script. Where no makefile is in the checkout but
+a Makefile.am is, make runs the makefile configure writes from it: its rules are read from the Makefile.am, and
+Automake's own targets (`all`, `check`, `install`, `distcheck`: `policy/automake.toml`) are the project's build and
+tests, which the make command stands for. Launchers and wrappers
 (`bundle exec`, `npx`, `python -m`, `uv run`, `go tool`, `sudo`, `env`, `xvfb-run` and the `coactions/setup-xvfb`
 action, vmactions' BSD virtual machines, `timeout`; `project_validator/tools/wrappers.py`) yield the command they run as
 a `Launched` command of its own. `cd` changes where the rest of a script runs; commands in a directory the project does

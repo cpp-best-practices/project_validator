@@ -79,3 +79,12 @@ license_head = 16_384
 [yaml]
 deepest_place = 64
 most_places = 100_000
+
+# A configure.ac's macros it defines itself (`AC_DEFUN`) are run where they are called, through the macros their bodies
+# call, at most this deep; deeper, the call is noted and not followed.
+[autoconf]
+most_defined_calls = 8
+
+# How deep a Makefile.am's reference to a variable (`$(WARN_CFLAGS)`) is followed through the references in its value.
+[automake]
+most_references = 8

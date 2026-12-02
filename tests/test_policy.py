@@ -11,6 +11,7 @@ from importlib.resources import files
 from pathlib import Path
 
 from project_validator import core, limits, policy_tables, yaml_support
+from project_validator.build_systems.autotools import automake, configure
 from project_validator.build_systems.cmake import evaluation as cmake_evaluation
 from project_validator.build_systems.cmake import values as cmake_values
 from project_validator.build_systems.meson import evaluation as meson_evaluation
@@ -291,13 +292,15 @@ _LIMITS_USED = {
         "license_head": licenses.HEAD_SIZE,
     },
     "yaml": {"deepest_place": yaml_support._DEEPEST_PLACE, "most_places": yaml_support._MOST_PLACES},
+    "autoconf": {"most_defined_calls": configure.MOST_DEFINED_CALLS},
+    "automake": {"most_references": automake._MOST_REFERENCES},
 }
 
 
 class LimitsTableTests(unittest.TestCase):
     def test_each_limit_is_the_one_its_reader_uses(self) -> None:
         """How much work a reader spends before it notes what it could not follow: every limit is in the table (none
-        is hard-coded), a positive whole number, and the one its reader uses (upstream #469)."""
+        is hard-coded), a positive whole number, and the one its reader uses (upstream #469, #470)."""
         table = policy_tables.load("limits")
         self.assertEqual(table, _LIMITS_USED)
         for section, values in table.items():

@@ -2,6 +2,8 @@
 `project_validator/policy/`, beside the policies that judge the answers, so that they can be read, reviewed and
 changed apart from the code, which only loads and applies them.
 
+- `automake.toml`: the targets of every makefile Automake writes, and those that run the tests (see
+  `build_systems.autotools`).
 - `strength.toml`: what a turned-off diagnostic and a suppression cost a tool's strength (see `strength`).
 - `diagnostics.toml`: each tool's diagnostics that turn everything off, and those that find bugs, with what some of
   them guard against (see `facts.suppressions.Disabler`).
@@ -38,6 +40,7 @@ from importlib.resources import files
 from typing import Any
 
 TABLES = (
+    "automake",
     "command_lines",
     "diagnostics",
     "inert_actions",

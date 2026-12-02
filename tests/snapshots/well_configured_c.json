@@ -1241,6 +1241,13 @@
                 "needs_definition": true,
                 "required": false
               },
+              "make check": {
+                "can": {
+                  "runs": "make check"
+                },
+                "needs_definition": true,
+                "required": false
+              },
               "meson test": {
                 "can": {
                   "runs": "meson test"

@@ -33,7 +33,7 @@ NATIVE_BUILD_FLAGS = requirement_reader(
     ),
 )
 # The readers of the build files whose options the compiler flags are found among.
-BUILD_FILES = ("CMake", "Meson", NATIVE_BUILD_FLAGS.name)
+BUILD_FILES = ("CMake", "Meson", "Autotools", NATIVE_BUILD_FLAGS.name)
 PRESET_FILES = ("CMakePresets.json", "CMakeUserPresets.json")
 
 
@@ -90,7 +90,7 @@ def _errors_practice(language: str) -> Practice:
         compilers=ci_compilers,
         words=Wording(
             kind="warnings as errors",
-            searched="CI configuration or the build files (CMake files, presets, meson.build)",
+            searched="CI configuration or the build files",
             hint="add -Werror (GCC/Clang), /WX (MSVC) or set CMAKE_COMPILE_WARNING_AS_ERROR (Meson: werror=true), "
             "at least as an option",
         ),

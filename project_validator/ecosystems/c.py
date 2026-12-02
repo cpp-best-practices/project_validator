@@ -12,6 +12,7 @@ import re
 from collections.abc import Mapping
 from types import MappingProxyType
 
+from project_validator.build_systems.autotools import AUTOTOOLS
 from project_validator.build_systems.bazel.build import BAZEL
 from project_validator.build_systems.cmake.build import CMAKE
 from project_validator.build_systems.meson.build import MESON
@@ -53,7 +54,7 @@ def c_family_ecosystem(
         label=language,
         links={language: link},
         languages=frozenset({language}),
-        build_systems=(CMAKE, MESON, BAZEL),
+        build_systems=(CMAKE, MESON, BAZEL, AUTOTOOLS),
         default_build_system=CMAKE,
         ci_programs=CI_PROGRAMS,
         ci_usage=CI_USAGE,
