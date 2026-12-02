@@ -8,6 +8,7 @@ from typing import Any, ClassVar
 from textual.app import App, ComposeResult
 from textual.binding import Binding, BindingType
 from textual.containers import Horizontal, VerticalScroll
+from textual.screen import ModalScreen
 from textual.widgets import Footer, Header, Input, RichLog, Static, Tree
 from textual.widgets.tree import TreeNode
 
@@ -18,6 +19,7 @@ from project_validator.views.progress import STAGE_NAMES
 from project_validator.views.tui import (
     detected,
     facts_page,
+    help_page,
     language_page,
     losses_page,
     markup,
@@ -71,6 +73,22 @@ def _add_results(results: TreeNode[Any], analysis: Analysis) -> None:
             branch.add_leaf(f"{status_markup(Status.SKIP)} {markup(report.check.name)}", data=("report", report))
 
 
+class HelpScreen(ModalScreen[None]):
+    """Every key the TUI answers to (`?`), over the app until escape closes it."""
+
+    CSS = """
+    HelpScreen { align: center middle; }
+    #help { width: auto; height: auto; border: round $accent; padding: 1 2; background: $surface; }
+    """
+    BINDINGS: ClassVar[list[BindingType]] = [
+        Binding("escape", "dismiss", "Close the help"),
+        Binding("question_mark", "dismiss", "Close the help", show=False),
+    ]
+
+    def compose(self) -> ComposeResult:
+        yield Static(help_page(), id="help")
+
+
 class Validator(App[int]):
     """Analyses the project in a worker, telling each stage as it finishes, then shows the analysis."""
 
@@ -86,6 +104,7 @@ class Validator(App[int]):
         Binding("q", "quit", "Quit"),
         Binding("slash", "search", "Search the facts"),
         Binding("escape", "close_search", "Close the search", show=False),
+        Binding("question_mark", "help", "Help"),
     ]
     TITLE = "project_validator"
 
@@ -185,6 +204,9 @@ class Validator(App[int]):
         search.focus()
         if self.analysis is not None:
             self.query_one("#pane", Static).update(facts_page(self.analysis, self.kind, search.value))
+
+    def action_help(self) -> None:
+        self.push_screen(HelpScreen())
 
     def action_close_search(self) -> None:
         search = self.query_one("#search", Input)

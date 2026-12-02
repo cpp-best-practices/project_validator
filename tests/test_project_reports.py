@@ -570,8 +570,26 @@ class SiteTests(unittest.TestCase):
         self.assertIn('error</span> <span class="muted">git fetch failed', broken)
         self.assertNotIn("gone/away", listing)
         self.assertIn(
-            '<button class="tab" data-filter="language" data-value="Go">Go <span class="n">2</span></button>', listing
+            '<button type="button" class="tab" data-filter="language" data-value="Go" aria-pressed="false">Go '
+            '<span class="n">2</span></button>',
+            listing,
         )
+
+    def test_the_filters_are_toggle_buttons_in_named_groups(self) -> None:
+        """Each row of filters is a group a screen reader names, and each filter says whether it is on (upstream #467):
+        a pressed button, not a tab, since no panel follows."""
+        with _directory() as data:
+            self._data(data)
+            pages, _ = build(self.LISTED, data, "https://o.github.io/p/")
+        listing = pages["project-reports/index.html"]
+        self.assertNotIn("tablist", listing)
+        groups = re.findall(r'<div class="tabs" role="group" aria-label="([^"]+)">(.*?)</div>', listing)
+        self.assertEqual([label for label, _ in groups], ["Filter by language", "Filter by kind", "Filter by size"])
+        for _, buttons in groups:
+            self.assertEqual(re.findall(r'aria-pressed="(\w+)"', buttons)[0], "true")
+            self.assertNotIn("true", re.findall(r'aria-pressed="(\w+)"', buttons)[1:])
+        self.assertIn("setAttribute('aria-pressed'", listing)
+        self.assertIn('<caption class="sr-only">Every project\'s report</caption>', listing)
 
     def test_every_column_sorts_and_the_name_first(self) -> None:
         """Every column can be sorted (upstream #455): the numbers by their values, the rest by their text."""
@@ -580,7 +598,7 @@ class SiteTests(unittest.TestCase):
             pages, _ = build(self.LISTED, data, "https://o.github.io/p/")
         listing = pages["project-reports/index.html"]
         headers = re.findall(
-            r'<th data-type="(\w+)"( aria-sort="ascending")?><button type="button">(.*?)</button>', listing
+            r'<th scope="col" data-type="(\w+)"( aria-sort="ascending")?><button type="button">(.*?)</button>', listing
         )
         self.assertEqual(
             [(kind, label) for kind, _, label in headers],
@@ -623,8 +641,10 @@ class SiteTests(unittest.TestCase):
         self.assertIn('large <span class="muted">250,000 lines</span>', rows[2])
         self.assertIn('data-kind="library" data-size=""', rows[0])  # never scored: no size
         for tab in (
-            '<button class="tab" data-filter="kind" data-value="tool">tool <span class="n">1</span></button>',
-            '<button class="tab" data-filter="size" data-value="large">large <span class="n">1</span></button>',
+            '<button type="button" class="tab" data-filter="kind" data-value="tool" aria-pressed="false">tool '
+            '<span class="n">1</span></button>',
+            '<button type="button" class="tab" data-filter="size" data-value="large" aria-pressed="false">large '
+            '<span class="n">1</span></button>',
         ):
             self.assertIn(tab, listing)
         latest = json.loads(files["project-reports/data/latest.json"])["project-reports"]

@@ -1,11 +1,13 @@
 /* The documentation site and the project reports, on top of theme.css. */
-.page { padding: 2rem 0 1rem; }
+.page { padding-block: 2rem 1rem; }
 .prose { max-width: 50rem; }
 .prose h1 { font-size: 2rem; margin: .5rem 0 1rem; }
 .prose h2 { padding-top: .5rem; border-top: 1px solid var(--border); }
 .prose table { margin: 1rem 0; display: block; overflow-x: auto; }
 .prose img { max-width: 100%; }
 .prose li + li { margin-top: .2rem; }
+/* a link in running text is told by more than its colour */
+.prose p a, .prose li a, .prose td a, footer a { text-decoration: underline; text-underline-offset: .15em; }
 .prose blockquote { margin: 1rem 0; padding: .6rem 1rem; border-left: 4px solid var(--accent);
   background: var(--accent-soft); border-radius: 0 9px 9px 0; }
 .page.wide .prose { max-width: none; }
@@ -27,8 +29,8 @@
 .tab { border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 999px;
   padding: .3rem .85rem; cursor: pointer; font: inherit; font-size: .88rem; }
 .tab .n { color: var(--muted); font-size: .8rem; margin-left: .2rem; }
-.tab.active { background: var(--accent); border-color: var(--accent); color: #fff; }
-.tab.active .n { color: rgba(255, 255, 255, .8); }
+.tab[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+.tab[aria-pressed="true"] .n { color: inherit; }
 .reports th button { all: unset; cursor: pointer; font-weight: inherit; }
 .reports th button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .reports th[aria-sort="ascending"] button::after { content: " ▲"; color: var(--muted); font-size: .75em; }

@@ -100,17 +100,18 @@ def _row(result: Mapping[str, object], before: Mapping[str, object] | None, chan
 
 
 def _tab_group(name: str, everything: str, values: Sequence[str]) -> str:
-    """A row of tabs that filters the index by `name` (language, kind, size): one for every project, one per value."""
+    """A row of toggle buttons that filters the index by `name` (language, kind, size): one for every project, one per
+    value; the one pressed says so (`aria-pressed`), and the row is a group named for what it filters."""
     buttons = [
-        f'<button class="tab active" data-filter="{name}" data-value="">{everything} <span class="n">{len(values)}'
-        "</span></button>"
+        f'<button type="button" class="tab" data-filter="{name}" data-value="" aria-pressed="true">{everything} '
+        f'<span class="n">{len(values)}</span></button>'
     ]
     for value in sorted(set(values), key=str.lower):
         buttons.append(
-            f'<button class="tab" data-filter="{name}" data-value="{e(value)}">{e(value)} '
-            f'<span class="n">{values.count(value)}</span></button>'
+            f'<button type="button" class="tab" data-filter="{name}" data-value="{e(value)}" aria-pressed="false">'
+            f'{e(value)} <span class="n">{values.count(value)}</span></button>'
         )
-    return f'<div class="tabs" role="tablist">{"".join(buttons)}</div>'
+    return f'<div class="tabs" role="group" aria-label="Filter by {name}">{"".join(buttons)}</div>'
 
 
 def _tabs(results: Sequence[Mapping[str, object]], kinds: Mapping[str, str]) -> str:
@@ -126,7 +127,7 @@ def _tabs(results: Sequence[Mapping[str, object]], kinds: Mapping[str, str]) -> 
 FILTER_SCRIPT = (
     "<script>var f={};document.querySelectorAll('.tabs .tab').forEach(function(t){t.addEventListener('click',"
     "function(){var g=t.dataset.filter;f[g]=t.dataset.value;document.querySelectorAll('.tabs .tab').forEach("
-    "function(b){if(b.dataset.filter===g)b.classList.toggle('active',b===t)});"
+    "function(b){if(b.dataset.filter===g)b.setAttribute('aria-pressed',String(b===t))});"
     "document.querySelectorAll('.reports tbody tr').forEach(function(r){var ok=Object.keys(f).every(function(k){"
     "return !f[k]||r.dataset[k]===f[k]});r.style.display=ok?'':'none'})})});</script>"
 )
@@ -169,7 +170,7 @@ def _alphabetical(results: Sequence[Mapping[str, object]]) -> list[Mapping[str, 
 def _head() -> str:
     """The index's column headings, each a button that sorts by it; the projects come by name first."""
     return "".join(
-        f'<th data-type="{kind}"{' aria-sort="ascending"' if label == COLUMNS[0][0] else ""}>'
+        f'<th scope="col" data-type="{kind}"{' aria-sort="ascending"' if label == COLUMNS[0][0] else ""}>'
         f'<button type="button">{label}</button></th>'
         for label, kind in COLUMNS
     )
@@ -199,7 +200,8 @@ def index(
     rows = "".join(_row(results[name], earlier.get(name), changes[name], kinds[name]) for name in names)
     return (
         f'# Project reports\n\n{INTRO}\n\n<div class="report-index">{_tabs(shown, kinds)}'
-        f'<div class="card table-wrap"><table class="reports"><thead><tr>{_head()}</tr></thead><tbody>{rows}</tbody>'
+        '<div class="card table-wrap"><table class="reports"><caption class="sr-only">Every project\'s report</caption>'
+        f"<thead><tr>{_head()}</tr></thead><tbody>{rows}</tbody>"
         f"</table></div>{FILTER_SCRIPT}{SORT_SCRIPT}</div>\n"
     )
 
@@ -269,7 +271,8 @@ def losses_card(scored: Mapping[str, object]) -> str:
         )
         for each in found
     ]
-    return f'<h2>Where points are lost</h2><div class="card">{table(("Points", "Cause", "Slots"), rows)}</div>'
+    listed = table(("Points", "Cause", "Slots"), rows, "Where points are lost")
+    return f'<h2>Where points are lost</h2><div class="card">{listed}</div>'
 
 
 def _next_steps(scored: Mapping[str, object]) -> str:
@@ -279,7 +282,7 @@ def _next_steps(scored: Mapping[str, object]) -> str:
         return "<p>Every quality gate that applies is in place.</p>"
     more = f'<p class="muted">And {len(steps) - NEXT_STEPS} more.</p>' if len(steps) > NEXT_STEPS else ""
     rows = [_step_row(step) for step in steps[:NEXT_STEPS]]
-    return table(("Points", "Gate", "Where", "Now", "To do"), rows) + more
+    return table(("Points", "Gate", "Where", "Now", "To do"), rows, "Next steps") + more
 
 
 def _cell_row(cell: Mapping[str, object]) -> tuple[str, ...]:
@@ -302,7 +305,7 @@ def _cells(scored: Mapping[str, object]) -> str:
     cells = found if isinstance(found, list) else []
     ordered = sorted(cells, key=lambda cell: (cell["check"], cell["unit"], cell["ecosystem"]))
     headers = ("Gate", "Language", "Unit", "Code", "Status", "Tools", "Filled")
-    return table(headers, [_cell_row(cell) for cell in ordered])
+    return table(headers, [_cell_row(cell) for cell in ordered], "Every gate")
 
 
 def _history(history: Sequence[Mapping[str, object]]) -> str:

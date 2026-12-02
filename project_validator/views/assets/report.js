@@ -48,7 +48,11 @@ function followSections() {
     sections.forEach((s, i) => {
       if (s && s.getBoundingClientRect().top < 120) current = i;
     });
-    links.forEach((a, i) => a.classList.toggle("active", i === current));
+    links.forEach((a, i) => {
+      a.classList.toggle("active", i === current);
+      if (i === current) a.setAttribute("aria-current", "true");
+      else a.removeAttribute("aria-current");
+    });
   }
   document.addEventListener("scroll", spy, { passive: true });
   spy();
