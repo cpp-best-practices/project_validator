@@ -16,7 +16,7 @@ from project_validator.build_systems.cmake import evaluation as cmake_evaluation
 from project_validator.build_systems.cmake import values as cmake_values
 from project_validator.build_systems.meson import evaluation as meson_evaluation
 from project_validator.ecosystems import file_formats
-from project_validator.facts import conditions, wellformed
+from project_validator.facts import conditions, shell_values, wellformed
 from project_validator.facts.suppressions import BLANKET, FILE, GLOBAL, KEY, STYLISTIC, known_disablers, known_markers
 from project_validator.facts.tools import known_tools
 from project_validator.plugins import discover
@@ -304,6 +304,11 @@ _LIMITS_USED = {
     "yaml": {"deepest_place": yaml_support._DEEPEST_PLACE, "most_places": yaml_support._MOST_PLACES},
     "autoconf": {"most_defined_calls": configure.MOST_DEFINED_CALLS},
     "automake": {"most_references": automake._MOST_REFERENCES},
+    "shell": {
+        "most_values": shell_values.MOST_VALUES,
+        "loop_passes": shell_values._PASSES,
+        "function_calls": shell_values._CALLS,
+    },
 }
 
 
@@ -318,6 +323,7 @@ class LimitsTableTests(unittest.TestCase):
                 with self.subTest(limit=f"{section}.{name}"):
                     self.assertIsInstance(value, int)
                     self.assertGreater(value, 0)
+        self.assertGreater(shell_values.MOST_VALUES, 1)
 
 
 if __name__ == "__main__":

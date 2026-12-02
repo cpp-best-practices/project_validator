@@ -1,0 +1,137 @@
+"""The values a shell script's variables may hold at each command, from every assignment that reaches it (#482)."""
+
+from __future__ import annotations
+
+import unittest
+
+from project_validator.facts import shell_values
+from project_validator.facts.shell_values import values_at
+
+
+def _at(script: str, name: str, *, line: int = -1, given: dict[str, str] | None = None) -> object:
+    """What `name` holds at the command on `line` (the last command's, by default)."""
+    found = values_at(script, given or {})
+    spans = sorted(found, key=lambda span: (span.line, span.column or 0))
+    span = spans[-1] if line < 0 else next(span for span in spans if span.line == line)
+    return found[span].get(name, "not set")
+
+
+class ShellValuesTests(unittest.TestCase):
+    def test_every_path_to_a_command_gives_its_values(self) -> None:
+        cases = {
+            "if a; then X=1; elif b; then X=2; else exit 1; fi\nrun $X": frozenset({"1", "2"}),
+            "if a; then X=1; else X=2; fi\nrun $X": frozenset({"1", "2"}),
+            "X=1\nX=2\nrun $X": frozenset({"2"}),
+            'case $1 in a) X=1;; b) X=2;; *) X=3;; esac\nrun "$X"': frozenset({"1", "2", "3"}),
+            "X=a\nY=${X}b\nrun $Y": frozenset({"ab"}),
+            "export X=1 Y\nrun $X": frozenset({"1"}),
+            "X=1\n(X=2)\nrun $X": frozenset({"1"}),
+            "X=1\nX=2 | cat\nrun $X": frozenset({"1"}),
+            "X=1\ntrue && X=2\nrun $X": frozenset({"1", "2"}),
+            "X=1\nfalse || exit 1\nrun $X": frozenset({"1"}),
+            "X=1\n{ X=2; }\nrun $X": frozenset({"2"}),
+        }
+        for script, expected in cases.items():
+            with self.subTest(script=script):
+                self.assertEqual(_at(script, "X" if "Y=$" not in script else "Y"), expected)
+
+    def test_a_value_not_all_of_whose_assignments_are_known_is_not_known(self) -> None:
+        for script in (
+            "if a; then X=1; fi\nrun $X",
+            "X=$(date)\nrun $X",
+            "X='$Y'\nrun $X",
+            "X=1\nread X\nrun $X",
+            'X=1\neval "$CMD"\nrun $X',
+            "X=1\n. ./env.sh\nrun $X",
+            "X=1\nwhile a; do X=$X.; done\nrun $X",
+            "for X in a b; do :; done\nrun $X",
+            "X=1\n((X++))\nrun $X",
+            "X=1\nlet X=2\nrun $X",
+            "X=1\n: ${X:=2}\nrun $X",
+            "X=1\nunset X\nrun $X",
+            "X=1\nprintf -v X '%s' 2\nrun $X",
+            "X=1\ngetopts ab X\nrun $X",
+            "declare -a X=(1 2)\nrun $X",
+            "X=(1 2)\nrun $X",
+            "X=$1\nrun $X",
+        ):
+            with self.subTest(script=script):
+                self.assertNotIsInstance(_at(script, "X"), frozenset)
+
+    def test_a_value_the_script_is_given_holds_until_it_is_set(self) -> None:
+        self.assertEqual(_at("run $X", "X", given={"X": "a"}), frozenset({"a"}))
+        self.assertEqual(_at("if b; then X=c; fi\nrun $X", "X", given={"X": "a"}), frozenset({"a", "c"}))
+        self.assertIsNone(_at("eval x\nrun $X", "X", given={"X": "a"}))
+
+    def test_a_loop_that_sets_the_same_value_again_keeps_it(self) -> None:
+        self.assertEqual(_at("X=1\nwhile a; do X=2; done\nrun $X", "X"), frozenset({"1", "2"}))
+
+    def test_a_function_runs_with_the_values_where_it_is_called(self) -> None:
+        script = "f() {\n  local X=inner\n  run $Y\n  return 0\n}\nY=a\nf\nY=b\nf\nrun $X $Y\n"
+        self.assertEqual(_at(script, "Y", line=3), frozenset({"a", "b"}))
+        self.assertEqual(_at(script, "X"), "not set")
+        self.assertNotIn(4, {span.line for span in values_at("g() {\n  run\n}\n", {})})
+
+    def test_a_function_that_calls_itself_is_not_followed_again(self) -> None:
+        self.assertNotIsInstance(_at("f() { X=1; f; }\nf\nrun $X", "X"), frozenset)
+
+    def test_a_function_is_followed_with_a_few_sets_of_values_then_what_it_sets_is_not_known(self) -> None:
+        """nvm.sh calls its helpers from everywhere: each body is followed once per set of values, a few at most."""
+        calls = "".join(f"Y={index}\nf\n" for index in range(shell_values._CALLS + 1))
+        script = f"f() {{\n  X=1\n}}\n{calls}run $X\n"
+        self.assertIsNone(_at(script, "X"))
+        self.assertEqual(_at(f"f() {{\n  X=1\n}}\nf\nf\n{calls[:4]}run $X\n", "X"), frozenset({"1"}))
+        self.assertNotIsInstance(_at(f"f() {{\n  eval x\n}}\n{calls}run $X\n", "X"), frozenset)
+
+    def test_the_arguments_hold_until_shifted_and_a_function_has_its_own(self) -> None:
+        def arguments(script: str, line: int = -1) -> object:
+            found = values_at(script, {}, arguments=("--lint", "x"))
+            spans = sorted(found, key=lambda span: (span.line, span.column or 0))
+            span = spans[-1] if line < 0 else next(span for span in spans if span.line == line)
+            return found[span].get(shell_values.ARGUMENTS)
+
+        self.assertEqual(arguments('run "$@"'), frozenset({"--lint\x1fx"}))
+        self.assertIsNone(arguments('shift\nrun "$@"'))
+        self.assertIsNone(arguments('set -- a b\nrun "$@"'))
+        self.assertEqual(arguments('set -euo pipefail\nset -e\nrun "$@"'), frozenset({"--lint\x1fx"}))
+        self.assertIsNone(arguments('f() {\n  run "$@"\n}\nf a\n', line=2))
+        self.assertEqual(arguments('f() {\n  :\n}\nf a\nrun "$@"\n'), frozenset({"--lint\x1fx"}))
+
+    def test_too_many_values_are_not_known(self) -> None:
+        arms = " ".join(f"{index}) X={index};;" for index in range(shell_values.MOST_VALUES + 1))
+        self.assertIsNone(_at(f"case $1 in {arms} esac\nrun $X", "X"))
+
+
+class ShellValuesPathTests(unittest.TestCase):
+    """What ends a path, and what a function leaves where it was called."""
+
+    def test_values_put_together_past_the_most_are_not_known(self) -> None:
+        """Three systems by three architectures make nine targets, more than `most_values`."""
+        script = (
+            "case $(uname -s) in Linux) OS=linux;; Darwin) OS=darwin;; *) OS=windows;; esac\n"
+            "case $(uname -m) in x86_64) ARCH=amd64;; aarch64) ARCH=arm64;; *) ARCH=386;; esac\n"
+            "TARGET=$OS-$ARCH\nrun $TARGET\n"
+        )
+        self.assertGreater(9, shell_values.MOST_VALUES)
+        self.assertIsNone(_at(script, "TARGET"))
+
+    def test_nothing_after_exit_is_reached(self) -> None:
+        found = values_at("run a\nexit 0\nrun b && run c\n", {})
+        self.assertEqual(sorted(span.line for span in found), [1, 2])
+
+    def test_an_array_declared_without_a_value_is_not_known(self) -> None:
+        self.assertIsNone(_at("IMAGES=alpine\ndeclare -a IMAGES\nrun $IMAGES", "IMAGES"))
+
+    def test_a_function_called_again_with_the_same_values_leaves_the_same(self) -> None:
+        self.assertEqual(_at("X=1\nlog() {\n  :\n}\nlog\nlog\nlog\nrun $X\n", "X"), frozenset({"1"}))
+
+    def test_a_function_that_always_exits_ends_the_path_it_is_called_on(self) -> None:
+        script = 'die() {\n  echo "$1" >&2\n  exit 1\n}\nX=1\nif a; then X=2; die oops; fi\nrun $X\n'
+        self.assertEqual(_at(script, "X"), frozenset({"1"}))
+
+    def test_a_local_variable_leaves_the_callers_value_as_it_was(self) -> None:
+        self.assertEqual(_at("X=outer\nf() {\n  local X=inner\n}\nf\nrun $X\n", "X"), frozenset({"outer"}))
+
+
+if __name__ == "__main__":
+    unittest.main()

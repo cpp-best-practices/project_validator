@@ -19,6 +19,8 @@ Shell: bats tests (`*.bats` with `@test`), zunit tests (`*.zunit` with `@test`),
 `shellspec`, or the shunit2 script itself (`./tests/shop_test.sh`, `bash tests/shop_test.sh`, `shunit2
 tests/shop_test.sh`). urchin's tests are the shell scripts without a suffix under a `test/` directory (but its `setup`
 and `teardown` hooks), where CI runs `urchin` (nvm's `urchin test/fast`); elsewhere such scripts are helpers.
+A run in a container counts, heuristically, since the container may hold the project: pi-hole's `test/run.sh` runs
+`"${RUNTIME}" run … bash -c 'cd /etc/.pihole/test && exec libs/bats/bin/bats "$@"'`, with the runtime docker or podman.
 
 PowerShell: Pester tests (`*.Tests.ps1` with `Describe` or `It`) that `Invoke-Pester` runs.
 

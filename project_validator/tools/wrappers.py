@@ -43,7 +43,7 @@ def _xargs(command: Command, context: Context) -> list[Expansion] | None:
 
 
 # xargs runs its command with the arguments it reads appended: the files the command piped into it lists.
-XARGS = CommandExpander(name="xargs", expand=_xargs)
+XARGS = CommandExpander(name="xargs", expand=_xargs, anywhere=True)
 
 _EXEC = frozenset({"-exec", "-execdir"})
 
@@ -60,7 +60,7 @@ def _find_exec(command: Command, _: Context) -> list[Expansion] | None:
 
 
 # find runs the command after `-exec` (or `-execdir`) on each file it lists.
-FIND_EXEC = CommandExpander(name="find -exec", expand=_find_exec)
+FIND_EXEC = CommandExpander(name="find -exec", expand=_find_exec, anywhere=True)
 # timeout runs its command after a duration and its options (`timeout --signal=INT -k 2m 30m mutmut run`).
 TIMEOUT = launcher(
     "timeout", (("timeout",),), with_values=frozenset({"-s", "--signal", "-k", "--kill-after"}), positionals=1

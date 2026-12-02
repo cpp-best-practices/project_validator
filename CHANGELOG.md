@@ -120,6 +120,10 @@ The first release.
   An executable CMake builds from test sources holds C and C++ tests, run by a custom target that runs it
   (pybind11's `cpptest`) or by CI running the built file (luanti's `./bin/luanti --run-unittests`)
   ([#482](https://github.com/cpp-best-practices/project_validator/issues/482)).
+  A shell script's variable is put in place where every assignment that reaches the command is known, along every
+  path through the script, each value a command of its own (pi-hole's container runtime, docker or podman); `docker
+  run` and `podman run` run their command in a container, whose directories may hold the project, so pi-hole's bats
+  run in its test image counts ([#482](https://github.com/cpp-best-practices/project_validator/issues/482)).
 - **The JSON formats,** each at version 1: `results`, `map`, `facts`, `answers`, `checks` and `support-matrix`.
 - **Smaller fixes**: detekt run as `detekt-cli` counts as detekt running, and what its `--input` gives it is what it
   reaches; an assignment alone, `X=$(detekt-cli …)`, has detekt's exit status rather than the next line's
