@@ -108,6 +108,9 @@ The first release.
   in a directory a variable names (`$(HOME)/go/bin/x`) is no longer unknown.
 - **Build files read**: YAML reads a tab as white space everywhere but in indentation, as YAML 1.2 does, so a tab
   after a value is no longer a parse error ([#474](https://github.com/cpp-best-practices/project_validator/issues/474)).
+  A data file that does not parse is a template, not malformed, when its name says so (`Dockerfile.template`) or a
+  line opens a template block (`{% if %}`, `{{`)
+  ([#473](https://github.com/cpp-best-practices/project_validator/issues/473)).
 - **The JSON formats,** each at version 1: `results`, `map`, `facts`, `answers`, `checks` and `support-matrix`.
 - **Smaller fixes**: detekt run as `detekt-cli` counts as detekt running, and what its `--input` gives it is what it
   reaches; an assignment alone, `X=$(detekt-cli …)`, has detekt's exit status rather than the next line's

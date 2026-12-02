@@ -7,6 +7,8 @@ A format, recognised by content: a collection (`galaxy.yml`), a role (`meta/main
 `hosts` and `tasks` or `roles`). Its files are YAML, the Data format's, so `data-wellformed` judges them as YAML; a
 role's `templates/` are templates, noted and not parsed; its Jinja templates (`.j2`) belong to it without being a
 format of their own.
+A YAML file elsewhere that a Jinja block opens a line of (`{% if ... %}`, a file `lookup('template', ...)` renders)
+is a template too, when it does not parse as it is.
 
 A CI job works with the ecosystem when it runs `ansible`, `ansible-playbook`, `ansible-galaxy`, `ansible-lint`,
 `ansible-test` or `molecule`, or the `ansible/ansible-lint` action.
