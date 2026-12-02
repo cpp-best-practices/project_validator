@@ -14,7 +14,7 @@ from collections.abc import Mapping
 from project_validator.facts.expansion import ENVIRONMENT_INPUT, USES_INPUT, Action
 
 # Each `VALIDATE_<switch>` and the command super-linter runs for it, as the tool that knows it is run (gitleaks and
-# jscpd as secret-scanning and copy-paste-detection read them).
+# jscpd as secret-scanning and copy-paste-detection read them; jscpd with its configuration, see `_jscpd`).
 LINTERS: Mapping[str, tuple[str, ...]] = {
     "BASH": ("shellcheck",),
     "SHELL_SHFMT": ("shfmt", "-d"),
@@ -83,7 +83,17 @@ def _linters(inputs: Mapping[str, str]) -> tuple[tuple[str, ...], ...]:
     major = _MAJOR.search(inputs.get(USES_INPUT, ""))
     known = VERSION_3 if major and int(major[1]) <= 3 else LINTERS.keys()
     chosen = (switch for switch in LINTERS if switch in known and (switch in on if on else switches.get(switch, True)))
-    return tuple(dict.fromkeys(LINTERS[switch] for switch in chosen))
+    return tuple(dict.fromkeys(_jscpd(inputs) if switch == "JSCPD" else LINTERS[switch] for switch in chosen))
+
+
+def _jscpd(inputs: Mapping[str, str]) -> tuple[str, ...]:
+    """jscpd as super-linter runs it (upstream #477): with the project's configuration, `$LINTER_RULES_PATH/
+    $JSCPD_CONFIG_FILE` (`.github/linters/.jscpd.json` by default), when the project has one, and otherwise with
+    super-linter's own, TEMPLATES/.jscpd.json, which sets `threshold: 0` (v7.0.0 to v9.0.0): a configuration the
+    project does not hold is not read, and jscpd with it is a gate (see `tools.jscpd`)."""
+    rules = inputs.get(f"{ENVIRONMENT_INPUT}LINTER_RULES_PATH", ".github/linters").strip("/") or "."
+    name = inputs.get(f"{ENVIRONMENT_INPUT}JSCPD_CONFIG_FILE", ".jscpd.json")
+    return ("jscpd", "--config", f"{rules}/{name}")
 
 
 def _disabled_errors(inputs: Mapping[str, str]) -> str:

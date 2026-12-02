@@ -21,6 +21,7 @@ from project_validator.facts.auxiliary import AuxiliaryCode
 from project_validator.facts.build import Applies, CompilerOption
 from project_validator.facts.conditions import DIMENSIONS
 from project_validator.facts.jobs import Job
+from project_validator.facts.repository import RepositoryFiles
 from project_validator.facts.shell import ShellCommand, Unsplittable, split_script
 from project_validator.facts.structure import SourceFile, Unit
 from project_validator.facts.wellformed import DataFile
@@ -401,10 +402,11 @@ class OtherProviderFactTests(unittest.TestCase):
         self.assertEqual(_argvs(facts), [("ctest",)])
         # ctest is a test runner, but the project has no language to run it for, so there is no run; the job builds,
         # on Linux. The structure facts every project has (the three YAML files, what is auxiliary code, the root
-        # unit) come first, then the data files; last, why the host was not asked (the suite runs offline).
+        # unit) come first, then the data files and the repository's files; last, why the host was not asked (the suite
+        # runs offline).
         found = [type(fact) for fact in facts if not isinstance(fact, CiConfiguration)]
         yaml, data = [SourceFile] * 3, [DataFile] * 3
-        self.assertEqual(found, [*yaml, AuxiliaryCode, Unit, *data, CiJob, Command, Job, HostAccess])
+        self.assertEqual(found, [*yaml, AuxiliaryCode, Unit, *data, RepositoryFiles, CiJob, Command, Job, HostAccess])
 
     def test_invalid_yaml_is_unknown(self) -> None:
         facts = _facts({GITHUB_WORKFLOW: "jobs: [\n"})

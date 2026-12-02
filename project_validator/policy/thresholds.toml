@@ -19,3 +19,26 @@ no_threshold_from = 100
 # is not copied by hand, as a function that long (see `function_length`) is not written by hand.
 no_clone_from_lines = 1000
 no_clone_from_tokens = 10000
+
+[copy_paste.options]
+# The options that set those settings on jscpd's command line (jscpd 4 and 5: `--threshold 100`).
+"--threshold" = "threshold"
+"-t" = "threshold"
+"--min-lines" = "minLines"
+"-l" = "minLines"
+"--min-tokens" = "minTokens"
+"-k" = "minTokens"
+
+# What makes jscpd fail a run at all (upstream #477, the maintainer's call): without one of these it exits 0 whatever
+# it finds, so it runs but cannot fail CI. Each setting (in .jscpd.json, a `--config` file, or package.json's `jscpd`)
+# with the options that give it on the command line; jscpd 4 writes `--exitCode`, jscpd 5 `--exit-code`, and a
+# boundary rule fails the run too.
+[copy_paste.gates]
+threshold = ["--threshold", "-t"]
+exitCode = ["--exitCode", "--exit-code"]
+failOnNewClones = ["--fail-on-new-clones"]
+boundaries = []
+
+[copy_paste.no_gate]
+# The values of those settings that set no gate: an exit code of 0 is what jscpd returns anyway.
+exitCode = "0"

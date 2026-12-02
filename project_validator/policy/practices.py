@@ -50,7 +50,9 @@ def judge_warnings(answer: PracticeAnswer, *, allow_unknown: bool) -> Result:
     words = answer.practice.words
     joined = words.separator.join
     if answer.answer is Answer.YES:
-        return Result.passed(f"strict {words.kind} are enabled: {_described(answer.compiled, _found, joined)}")
+        return Result.passed(
+            f"strict {words.kind} are enabled: {_described(answer.compiled, _found, joined)}", *answer.notes
+        )
     hint = words.hint or f"enable {joined(_required(answer))}"
     if answer.answer is Answer.UNKNOWN and not allow_unknown:
         return unknown(f"whether the strict {words.kind} are enabled", answer.unknowns, hint)
@@ -58,7 +60,7 @@ def judge_warnings(answer: PracticeAnswer, *, allow_unknown: bool) -> Result:
         return Result.failed(f"no {words.kind} found; enable at least {joined(_required(answer))}", hint, *_why(answer))
     missing = _described(answer.compiled, _missing, ", ".join)
     found = f"found {_described(answer.compiled, _found, joined)}"
-    return Result.warned(f"missing {words.kind}: {missing}", found, f"enable {missing}", *_why(answer))
+    return Result.warned(f"missing {words.kind}: {missing}", found, *answer.notes, f"enable {missing}", *_why(answer))
 
 
 def judge_settings(answer: PracticeAnswer, *, allow_unknown: bool) -> Result:

@@ -55,7 +55,8 @@ if TYPE_CHECKING:
 # 10: an unknown gate fills what the facts that were read earn (upstream #478).
 # 11: mutation testing weighs as the other gates that find what the tests miss.
 # 12: a unit's slots weigh its share of the project's product lines (upstream #483).
-SCORE_VERSION = "12"
+# 13: jscpd with no threshold exits 0 whatever it finds, so copy-paste detection by it is a warning (upstream #477).
+SCORE_VERSION = "13"
 # The digest of the scored policy files (`policy_tables.SCORED`) this version stands for: a test fails when they change
 # without a new SCORE_VERSION, and gives the new digest to put here.
 POLICY_DIGEST = "1d1091eeb912dce7"

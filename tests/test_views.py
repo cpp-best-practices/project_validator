@@ -545,7 +545,8 @@ class TuiPageTests(unittest.TestCase):
         analysis = _analysis()
         self.assertIn("SourceFile", tui.facts_page(analysis, "SourceFile"))
         self.assertIn("matching", tui.facts_page(analysis, None, "release.py"))
-        self.assertIn("1 of", tui.facts_page(analysis, None, "release.py"))
+        # The source file, and the repository's files, which list it (upstream #476).
+        self.assertIn("2 of", tui.facts_page(analysis, None, "release.py"))
 
     def test_a_project_that_could_not_be_read_says_why(self) -> None:
         error = ExtractionError("the CI configuration", ValueError("broken"))

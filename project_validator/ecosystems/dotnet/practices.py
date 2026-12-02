@@ -11,6 +11,7 @@ from project_validator.ecosystems.dotnet import (
     FSHARP,
     SETTINGS_FILES,
     cancelled_by,
+    categories_off,
     msbuild_property,
 )
 from project_validator.facts.practices import Practice, PracticeName, Wording, always, required, requirement_reader
@@ -39,8 +40,10 @@ FSHARP_WARNINGS = Pattern("F# --warnon", re.compile(r"<WarnOn>[^<]+</WarnOn>|--w
 
 
 # Each is cancelled by the properties policy/inert_commands.toml's `msbuild_cancels` names for it (upstream #477, #481).
-_CSHARP_WARNINGS = tuple(
-    required(found, cancelled=cancelled_by(found.name)) for found in (ANALYSIS_MODE, ENFORCE_CODE_STYLE, NULLABLE)
+_CSHARP_WARNINGS = (
+    # An analyzer category turned off narrows AnalysisMode, which still counts for the others (upstream #477).
+    required(ANALYSIS_MODE, cancelled=cancelled_by(ANALYSIS_MODE.name), noted=categories_off),
+    *(required(found, cancelled=cancelled_by(found.name)) for found in (ENFORCE_CODE_STYLE, NULLABLE)),
 )
 
 

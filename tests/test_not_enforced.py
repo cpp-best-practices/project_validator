@@ -44,7 +44,7 @@ CASES = (
     (_check("compiler-warnings"), SHELL, "shellcheck bin/shop.sh || true", "|| true"),
     (_check("warnings-as-errors"), SWIFT, "swift build -Xswiftc -warnings-as-errors || true", "|| true"),
     (secret_scanning, PYTHON, "gitleaks detect || echo ok", "|| echo ok"),
-    (copy_paste_detection, PYTHON, "npx jscpd . || true", "|| true"),
+    (copy_paste_detection, PYTHON, "npx jscpd --threshold 5 . || true", "|| true"),
     (ci_lint, PYTHON, "actionlint || true", "|| true"),
 )
 
