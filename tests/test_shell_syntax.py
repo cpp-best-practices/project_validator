@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import re
-import time
 import unittest
+from collections.abc import Callable
 
 from project_validator.facts.shell import POWERSHELL, ShellCommand, split_script
 from project_validator.facts.shell_syntax import (
@@ -23,10 +23,13 @@ from project_validator.facts.shell_syntax import (
     Substitution,
     Test,
     Verbatim,
+    _Parser,
+    _WordReader,
     parse,
 )
 from project_validator.limits import SHELL_COMPOUNDS, SHELL_NESTING, SHELL_QUOTING
 from project_validator.parsing import Span
+from tests.support import calls
 
 
 def _items(script: Script) -> list[Item]:
@@ -205,6 +208,17 @@ def _argvs(text: str) -> list[tuple[str, ...]]:
     ]
 
 
+def _growth(owner: type, name: str, script: Callable[[int], str]) -> float:
+    """How many times as often `owner.name` runs reading `script(8)` as reading `script(4)`: twice for work linear in
+    the input, four times for quadratic, and sixteen times or more for work that doubles at each level."""
+    return calls(owner, name, lambda: parse(script(8))) / calls(owner, name, lambda: parse(script(4)))
+
+
+def _repeated(unit: str) -> Callable[[int], str]:
+    """A script of `unit` that many times, then a command."""
+    return lambda times: unit * times + "\nmake"
+
+
 def _all_argvs(text: str) -> list[tuple[str, ...]]:
     """The argv of every command `split_script` derives from `text`, nested ones too, in its order."""
     return [tuple(found.argv) for found in split_script(text) if isinstance(found, ShellCommand)]
@@ -326,21 +340,20 @@ class RecoveryTests(unittest.TestCase):
         self.assertEqual(_errors("while if x\nmake"), [("the while has no do", 1, 1), ("the if has no then", 1, 7)])
 
     def test_conditions_without_their_bodies_nest_without_rereading_the_script(self) -> None:
-        # Each `if` looks for its `then` to the end of the script once; nesting them must not multiply that search.
-        started = time.perf_counter()
-        script = parse("if|" * 25 + "x\n" + "while if|" * 12 + "x")
-        self.assertLess(time.perf_counter() - started, 1.0)
-        self.assertEqual(len(script.errors), 49)
+        # Each `if` looks for its `then` to the end of the script once; nesting them must not multiply that search, so
+        # the bodies read grow with the conditions, not with 2 to the power of them.
+        self.assertLess(
+            _growth(_Parser, "body", lambda depth: "if|" * depth + "x\n" + "while if|" * (depth // 2) + "x"), 3
+        )
+        self.assertEqual(len(parse("if|" * 25 + "x\n" + "while if|" * 12 + "x").errors), 49)
 
     def test_unclosed_quotes_and_expansions_nest_without_rereading_their_line(self) -> None:
         # An unclosed `${` or quote is read again to the end of its line; one inside it, already read to that end,
         # must not read itself again, which doubled the work at each level (found by fuzzing).
         for unit, errors in (("${", 30), ('"${', 31), ('${"', 31)):  # the quotes after the first are inside it
             with self.subTest(unit=unit):
-                started = time.perf_counter()
-                script = parse(unit * 30 + "\nmake")
-                self.assertLess(time.perf_counter() - started, 1.0)
-                self.assertEqual(len(script.errors), errors)
+                self.assertLess(_growth(_WordReader, "bounded", _repeated(unit)), 5)
+                self.assertEqual(len(parse(unit * 30 + "\nmake").errors), errors)
                 self.assertEqual(_argvs(unit * 30 + "\nmake")[-1], ("make",))
 
     def test_unclosed_expansions_on_lines_of_their_own_are_each_read_to_the_end_once(self) -> None:
@@ -349,10 +362,8 @@ class RecoveryTests(unittest.TestCase):
         # (found by fuzzing, in the 30-second runs on a pull request).
         for unit, errors in (("${a\n", 1), ('"\n${a', 2)):  # an unclosed quote, then the `${` after it
             with self.subTest(unit=unit):
-                started = time.perf_counter()
-                script = parse(unit * 30 + "\nmake")
-                self.assertLess(time.perf_counter() - started, 1.0)
-                self.assertEqual(len(script.errors), errors * 30)
+                self.assertLess(_growth(_WordReader, "bounded", _repeated(unit)), 5)
+                self.assertEqual(len(parse(unit * 30 + "\nmake").errors), errors * 30)
                 self.assertEqual(_argvs(unit * 30 + "\nmake")[-1], ("make",))
 
     def test_what_closes_nothing_says_so(self) -> None:

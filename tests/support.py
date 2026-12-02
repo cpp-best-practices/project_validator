@@ -11,6 +11,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from types import MappingProxyType
 from typing import Any
+from unittest import mock
 
 from project_validator.core import Check, Context, Options, Project, Result, Status
 from project_validator.ecosystems import BUILT_IN, C_FAMILY, Ecosystem, ecosystems_for, registered
@@ -37,6 +38,15 @@ FORMAT_ECOSYSTEM = Ecosystem(
 requires_rich = unittest.skipUnless(console_view.available(), "rich is not installed")
 
 NO_FILES: Mapping[str, str] = MappingProxyType({})
+
+
+def calls(owner: object, name: str, action: Callable[[], object]) -> int:
+    """How many times `owner.name` (a function of a module, or a method of a class) runs during `action()`: the work a
+    test bounds, counted, where an elapsed-time budget would fail on a loaded machine and pass a slow algorithm on a
+    fast one (#541)."""
+    with mock.patch.object(owner, name, autospec=True, side_effect=getattr(owner, name)) as counted:
+        action()
+    return counted.call_count
 
 
 @contextmanager
