@@ -1,0 +1,50 @@
+# The CircleCI orbs the validator knows (upstream #478, #486, #489): what their executors, commands and jobs are, so
+# that a config using them is read as if it defined them itself.
+#
+# A config names an orb under `orbs:` (`python: circleci/python@4.0.0`) and uses its parts as `python/default` (an
+# executor), `python/install-packages` (a command step) or `python/test` (a workflow's job). An orb's source is not in
+# the project, so a part this table does not list is unknown (an error unless --allow-unknown): it may run any tool.
+#
+# Each entry is keyed by the orb's registry name, `namespace/orb` without its version, and holds the orb's parts in
+# CircleCI's own syntax, as its source defines them (each orb's `src/` folder), cut down to what decides what runs:
+#
+# - `executors.NAME`: the `docker`, `machine` or `macos` keys, with the `parameters` (and their defaults) they use.
+#   They give the job's operating system and image.
+# - `commands.NAME`: the `steps`, with their `parameters`. A command that installs, caches or uploads, and runs none
+#   of the project's code or tools, has no steps: `steps = []`.
+# - `jobs.NAME`: the job's `executor` (one of the orb's, or a `docker`/`machine`/`macos` key) and `steps`.
+#
+# Within an orb's parts, a step or executor named without the orb's alias is the orb's own, as in its source. To add
+# an orb: copy its parts from its source and keep only the keys above, in alphabetical order of the orb's name.
+
+[orbs."circleci/python".executors.default]
+parameters = { tag = { default = "3.14" } }
+docker = [{ image = "cimg/python:<< parameters.tag >>" }]
+
+# Installs the dependencies with pip, pipenv, poetry or uv, and caches them.
+[orbs."circleci/python".commands.install-packages]
+steps = []
+
+[orbs."circleci/windows".executors.default]
+parameters = { size = { default = "medium" }, variant = { default = "gui" }, version = { default = "current" } }
+machine = { image = "windows-server-2022-<< parameters.variant >>:<< parameters.version >>", resource_class = "windows.<< parameters.size >>" }
+
+[orbs."circleci/windows".executors.server-2019]
+parameters = { size = { default = "medium" }, variant = { default = "vs2019" }, version = { default = "current" } }
+machine = { image = "windows-server-2019-<< parameters.variant >>:<< parameters.version >>", resource_class = "windows.<< parameters.size >>" }
+
+[orbs."circleci/windows".executors.server-2022]
+parameters = { size = { default = "medium" }, variant = { default = "gui" }, version = { default = "current" } }
+machine = { image = "windows-server-2022-<< parameters.variant >>:<< parameters.version >>", resource_class = "windows.<< parameters.size >>" }
+
+[orbs."circleci/windows".executors.server-2025]
+parameters = { size = { default = "medium" }, variant = { default = "gui" }, version = { default = "current" } }
+machine = { image = "windows-server-2025-<< parameters.variant >>:<< parameters.version >>", resource_class = "windows.<< parameters.size >>" }
+
+# Uploads the coverage reports earlier steps wrote.
+[orbs."codecov/codecov".commands.upload]
+steps = []
+
+# Uploads the coverage reports earlier steps wrote.
+[orbs."coveralls/coveralls".commands.upload]
+steps = []

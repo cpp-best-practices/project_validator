@@ -170,3 +170,10 @@ The first release.
   report in both themes and the site in every browser engine.
 - **The command** is `project_validator`; `project-validator`, its old name, still runs for this release and says it
   is deprecated.
+- **Unread CI steps** ([#478](https://github.com/cpp-best-practices/project_validator/issues/478),
+  [#486](https://github.com/cpp-best-practices/project_validator/issues/486),
+  [#489](https://github.com/cpp-best-practices/project_validator/issues/489)): `lukka/run-cmake` and
+  `actions-rs/cargo` are read as the commands they run; CIFuzz and ClusterFuzzLite are known fuzzing runs;
+  `actions-rs/toolchain`, `pnpm/action-setup`, `hendrikmuhs/ccache-action` and `seanmiddleditch/gha-setup-ninja` are
+  setup. CircleCI orbs are read from `policy/circleci_orbs.toml` or inline: an orb executor gives the job's OS and
+  image. An unread action's hint now says to run its tool in a plain `run:` step or to pass `--fetch-remote`.

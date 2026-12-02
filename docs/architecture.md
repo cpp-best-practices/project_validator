@@ -489,8 +489,9 @@ The judgement calls that are tables rather than logic are TOML files in `project
 loaded by `project_validator/policy_tables.py`: what a turned-off diagnostic costs a tool's strength
 (`strength.toml`), each tool's diagnostics that turn everything off or find bugs (`diagnostics.toml`), the score's
 weights, priorities and extra credit (`score.toml`), the actions known to run none of the project's code
-(`inert_actions.toml`), what a placeholder runs (`placeholders.toml`), how a command line names a tool's files: the
-programs whose first word is a subcommand, and the options that give a tool its files (`command_lines.toml`), how much
+(`inert_actions.toml`), the CircleCI orbs it knows (`circleci_orbs.toml`), what a placeholder runs
+(`placeholders.toml`), how a command line names a tool's files: the programs whose first word is a subcommand, and the
+options that give a tool its files (`command_lines.toml`), how much
 work a reader spends before it notes what it could not follow (`limits.toml`: nesting depths, loop and command counts,
 file sizes), how a next step's hint is picked and fitted to the project (`hints.toml`), and the limits past which a
 threshold is none (`thresholds.toml`). Their comments say why each entry is there, and a test checks each file against

@@ -221,7 +221,8 @@ CI detection is pluggable too. These configurations are parsed as YAML:
 - `.travis.yml`: its build matrix, with `jobs.include`, `exclude` and `allow_failures`. A job left to its language's
   default script is unknown;
 - `.circleci/config.yml`: the jobs its workflows run, `matrix: parameters:`, and the config's `commands:` and
-  executors. An orb's commands and jobs are unknown;
+  executors. An inline orb is read, and so is an orb of the registry that `policy/circleci_orbs.toml` lists
+  (executors such as `python/default` and `win/default`, setup and upload commands); another orb's parts are unknown;
 - Azure Pipelines (`azure-pipelines.yml`, `.azure-pipelines/azure-pipelines.yml`, `.vsts-ci.yml`, or, when none of
   those, a YAML file elsewhere that is clearly a pipeline): stages, jobs, matrix legs, `$(variables)` and the common
   tasks. Templates are unknown;

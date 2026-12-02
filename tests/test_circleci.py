@@ -198,3 +198,126 @@ class CircleCiJobTests(unittest.TestCase):
 
     def test_a_document_that_is_not_a_mapping_has_no_jobs(self) -> None:
         self.assertEqual(_facts(["a"]).of(CiJob), ())
+
+
+# python-polylith's: the python orb's executor, with a tag, and its install-packages command.
+POLYLITH = {
+    "version": "2.1",
+    "orbs": {"python": "circleci/python@4.0.0"},
+    "jobs": {
+        "test": {
+            "executor": {"name": "python/default", "tag": "3.8"},
+            "steps": [
+                "checkout",
+                {"python/install-packages": {"pkg-manager": "poetry"}},
+                {"run": {"command": "poetry run flake8\npoetry run pytest\n", "name": "Linting and testing"}},
+            ],
+        }
+    },
+    "workflows": {"main": {"jobs": ["test"]}},
+}
+
+# An orb written in the config: its job runs its own executor and commands, named without its alias.
+INLINE_ORB = {
+    "orbs": {
+        "tools": {
+            "executors": {"py": {"docker": [{"image": "cimg/python:3.13"}]}},
+            "commands": {
+                "lint": {
+                    "parameters": {"strict": {"type": "boolean", "default": False}},
+                    "steps": [{"run": "ruff check --strict=<< parameters.strict >>"}],
+                },
+                "check": {"steps": [{"lint": {"strict": True}}, {"when": {"condition": True, "steps": ["lint"]}}]},
+            },
+            "jobs": {
+                "test": {
+                    "parameters": {"args": {"type": "string", "default": ""}},
+                    "executor": "py",
+                    "steps": ["check", {"run": "pytest << parameters.args >>"}],
+                }
+            },
+        }
+    },
+    "workflows": {"w": {"jobs": [{"tools/test": {"args": "-x"}}]}},
+}
+
+
+class CircleCiOrbTests(unittest.TestCase):
+    """The orbs the validator knows (`policy/circleci_orbs.toml`), and those a config defines inline, are read as if
+    the config defined their executors, commands and jobs (upstream #478, #486, #489)."""
+
+    def test_a_known_orbs_executor_gives_the_os_and_image_and_its_setup_command_runs_nothing(self) -> None:
+        facts = _facts(POLYLITH)
+        [job] = facts.of(CiJob)
+        self.assertEqual((job.os, job.image), ("linux", "cimg/python:3.8"))
+        self.assertEqual(facts.of(Unknown), ())
+        ran = [command.argv for command in facts.of(Command) if not command.via]
+        self.assertEqual(ran, [("poetry", "run", "flake8"), ("poetry", "run", "pytest")])
+
+    def test_the_python_version_comes_from_the_orb_executor_s_image(self) -> None:
+        files = {CONFIG: json.dumps(POLYLITH), "pyproject.toml": "[project]\nname = 'p'\n"}
+        versions = [toolchain.version for job in ci_jobs(files) for toolchain in job.toolchains]
+        self.assertEqual(versions, ["3.8"])
+
+    def test_the_windows_orb_s_executors_run_windows(self) -> None:
+        """mozilla/web-ext's `win/default`, and a named server version, beside codecov's upload command."""
+        config = {
+            "orbs": {"win": "circleci/windows@5.0.0", "codecov": "codecov/codecov@3.2.4"},
+            "jobs": {
+                "default": {"executor": {"name": "win/default", "shell": "cmd.exe"}, "steps": [{"run": "echo hi"}]},
+                "older": {"executor": "win/server-2019", "steps": [{"run": "echo hi"}, "codecov/upload"]},
+            },
+        }
+        facts = _facts(config)
+        self.assertEqual({job.name: job.os for job in facts.of(CiJob)}, {"default": "windows", "older": "windows"})
+        self.assertEqual(facts.of(Unknown), ())
+
+    def test_a_known_orbs_unlisted_part_is_unknown(self) -> None:
+        config = {
+            "orbs": {"python": "circleci/python@4.0.0"},
+            "jobs": {"j": {"executor": "python/unlisted", "steps": ["python/dist"]}},
+        }
+        facts = _facts(config)
+        self.assertEqual([job.os for job in facts.of(CiJob)], ["unknown"])
+        [unknown] = facts.of(Unknown)
+        reason = "it is a command of the orb python, which is not read"
+        self.assertEqual((unknown.subject, unknown.reason), ("the step python/dist", reason))
+
+    def test_an_inline_orb_is_read_as_its_source_defines_it(self) -> None:
+        """Its job runs on its executor, its commands with the parameters given, and the job's with the workflow's;
+        what they run is placed at the workflow's entry, as the orb's definition is not where the job runs."""
+        facts = _facts(INLINE_ORB)
+        [job] = facts.of(CiJob)
+        self.assertEqual((job.name, job.os, job.image), ("tools/test", "linux", "cimg/python:3.13"))
+        ran = [("ruff", "check", "--strict=true"), ("ruff", "check", "--strict=false"), ("pytest", "-x")]
+        self.assertEqual(argvs(facts), ran)
+        self.assertEqual(facts.of(Unknown), ())
+        self.assertEqual({fact.origin.at for fact in facts.of(Command)}, {("workflows", "w", "jobs", 0)})
+
+    def test_a_config_without_workflows_runs_its_own_jobs_not_an_orbs(self) -> None:
+        config = {**INLINE_ORB, "workflows": None, "jobs": {"own": {"docker": [{"image": "x"}], "steps": []}}}
+        self.assertEqual([job.name for job in _facts(config).of(CiJob)], ["own"])
+
+    def test_an_inline_orbs_named_executor_and_malformed_parts_are_read_as_the_configs_would_be(self) -> None:
+        """An executor named in a mapping (with its parameters) is the orb's own; a part that is no mapping, and a
+        step of two keys, run nothing, as in the config's own definitions."""
+        orb = {
+            "executors": {
+                "py": {
+                    "parameters": {"tag": {"default": "3.12"}},
+                    "docker": [{"image": "cimg/python:<< parameters.tag >>"}],
+                }
+            },
+            "commands": {"broken": "not a mapping"},
+            "jobs": {
+                "test": {
+                    "executor": {"name": "py", "tag": "3.13"},
+                    "steps": ["broken", {"a": 1, "b": 2}, {"run": "pytest"}],
+                }
+            },
+        }
+        config = {"orbs": {"tools": orb}, "workflows": {"w": {"jobs": ["tools/test"]}}}
+        facts = _facts(config)
+        self.assertEqual([job.image for job in facts.of(CiJob)], ["cimg/python:3.13"])
+        self.assertEqual(argvs(facts), [("pytest",)])
+        self.assertEqual(facts.of(Unknown), ())

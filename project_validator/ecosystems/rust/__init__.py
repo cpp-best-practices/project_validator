@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 import tomllib
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path
 
 from project_validator.ecosystems.model import BuildSystem, Ecosystem, toml_members, toolchain_patterns
@@ -16,6 +16,7 @@ from project_validator.facts.expansion import Action, joined
 from project_validator.facts.history import package_version_reader
 from project_validator.facts.licenses import declared_license_reader, toml_license
 from project_validator.facts.outputs import BuildOutput, directories, ignored_at_top_level
+from project_validator.facts.shell import split_words
 from project_validator.facts.testing import Binder
 from project_validator.facts.versions import declared_version_reader, pinned_file, toml_version
 
@@ -139,6 +140,20 @@ CARGO_AUDIT_ACTIONS = tuple(
     Action(name=name, runs=lambda _inputs: (("cargo", "audit"),))
     for name in ("rustsec/audit-check", "actions-rust-lang/audit")
 )
+
+
+def _cargo_action(inputs: Mapping[str, str]) -> tuple[tuple[str, ...], ...]:
+    """actions-rs/cargo runs cargo's `command` with its `args`, on the `toolchain` it names (`cargo +nightly`), or
+    through cross with `use-cross`; without a command it fails before running anything."""
+    command = inputs.get("command", "")
+    if not command:
+        return ()
+    program = "cross" if inputs.get("use-cross", "").strip().lower() == "true" else "cargo"
+    toolchain = (f"+{inputs['toolchain']}",) if inputs.get("toolchain") else ()
+    return ((program, *toolchain, command, *split_words(inputs.get("args", ""))),)
+
+
+CARGO_ACTION = Action(name="actions-rs/cargo", runs=_cargo_action)
 
 
 TARGET_DIRECTORY = BuildOutput(
