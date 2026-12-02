@@ -3,7 +3,7 @@ name: release
 # Releasing the validator (upstream #337): pushing a tag `v<version>` builds the sdist and the wheel, checks that the
 # wheel installs and runs, publishes both to PyPI with trusted publishing (OIDC: no token is stored), and makes a
 # GitHub release with the version's CHANGELOG.md section. The tag must match `project_validator.__version__` and have
-# that section, or nothing is built.
+# that section, and changelog.d/ must hold no fragment not yet assembled into it (upstream #540), or nothing is built.
 on:
   push:
     tags: ["v*"]

@@ -114,6 +114,15 @@ class ReleaseCheckTests(unittest.TestCase):
         )
         self.assertEqual(release_check.problems("0.2.0", "0.2.0", self.CHANGELOG), ["the tag 0.2.0 is not v<version>"])
 
+    def test_fragments_left_in_changelog_d_are_refused(self) -> None:
+        self.assertEqual(
+            release_check.problems("v0.2.0", "0.2.0", self.CHANGELOG, ["a.md", "b.md"]),
+            [
+                "changelog.d holds fragments not yet in CHANGELOG.md (a.md, b.md): run python -m tests.changelog "
+                "assemble 0.2.0"
+            ],
+        )
+
     def test_this_version_has_its_changelog_section(self) -> None:
         changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
         self.assertTrue(release_check.notes(changelog, project_validator.__version__))

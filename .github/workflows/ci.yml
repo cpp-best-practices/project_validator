@@ -20,6 +20,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0 # the changelog fragment check compares the pull request with its base
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -30,6 +31,14 @@ jobs:
 
       - name: Lint
         run: ruff check --output-format=github .
+
+      # A pull request that changes the package adds a fragment to changelog.d/ (upstream #540), unless it is labelled
+      # no-changelog. A diff that cannot be computed fails the step.
+      - name: Check for a changelog fragment
+        if: github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'no-changelog')
+        env:
+          BASE: ${{ github.base_ref }}
+        run: python -m tests.changelog check "origin/$BASE"
 
   typing:
     name: typing

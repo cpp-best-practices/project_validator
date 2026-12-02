@@ -3,6 +3,8 @@
 Each release's changes. The validator is at 0.x: what a release promises is in the README's
 [Stability](README.md#stability) section. A JSON format or the score whose version changes says so here.
 
+Changes not yet released are in [changelog.d/](changelog.d/README.md), one file each, until the release adds them here.
+
 ## 0.1.0
 
 The first release.
