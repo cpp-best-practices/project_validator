@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import unittest
+import uuid
 from dataclasses import dataclass, replace
 from unittest import mock
 
@@ -1022,8 +1023,12 @@ class ConditionGrowthTests(unittest.TestCase):
         self.assertEqual([fact for fact in found if isinstance(fact, (Unknown, PartlyRead))], [])
 
     def test_builds_too_complex_to_follow_are_not_known_and_noted(self) -> None:
+        """Conditions are kept for the whole process, so ones another test built (the loop above, unbounded) add no
+        nodes: the bounded reading gets requirement names of its own, and holds whichever test runs first."""
+        _listed(*CURL_LIBS)
+        fresh = [line.replace("CURL_USE_", f"CURL_USE_{uuid.uuid4().hex}_") for line in CURL_LIBS]
         with mock.patch.object(conditions, "MOST_NODES", 40):
-            found = _listed(*CURL_LIBS)
+            found = _listed(*fresh)
         self.assertEqual(
             sorted({option for option, _, _ in _options(found)}),
             sorted({"-Wall", "${_explicit_libs}", *(f"CURL::{name}" for name in _CURL_DEPENDENCIES)}),
