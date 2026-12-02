@@ -1,0 +1,429 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/cpp-best-practices/project_validator/main/project_validator/schemas/results.schema.json",
+  "title": "project_validator --format json",
+  "description": "Each check's result with its places, what is shown without being judged (about), the score with --score, and what changed since an earlier score with --compare. A place is an ecosystem (\"\" for the whole project's own gates) in a unit (\".\" for the project's root, \"\" for the whole project).",
+  "type": "object",
+  "properties": {
+    "format": {
+      "const": "results"
+    },
+    "version": {
+      "const": "1"
+    },
+    "results": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/result"
+      }
+    },
+    "about": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/about"
+      }
+    },
+    "score": {
+      "$ref": "#/$defs/score"
+    },
+    "compared": {
+      "$ref": "#/$defs/comparison"
+    }
+  },
+  "required": ["format", "version", "results", "about"],
+  "additionalProperties": false,
+  "$defs": {
+    "status": {
+      "description": "A result's status: SKIP (does not apply), PASS, WARN, FAIL, or ERROR (the answer is unknown).",
+      "enum": ["PASS", "WARN", "FAIL", "ERROR", "SKIP"]
+    },
+    "tier": {
+      "description": "What a score slot is: a language's core gate, an auxiliary one (code --auxiliary names), or the whole project's.",
+      "enum": ["core", "auxiliary", "project"]
+    },
+    "cause": {
+      "description": "Why a slot loses points.",
+      "enum": ["failing", "unknown", "warning", "reach", "turned-off", "found"]
+    },
+    "strings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "pair": {
+      "description": "Points filled and slots, in that order.",
+      "type": "array",
+      "prefixItems": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "number"
+        }
+      ],
+      "items": false,
+      "minItems": 2
+    },
+    "place": {
+      "description": "The result for one ecosystem in one unit, with the tools that ran and what named the code auxiliary.",
+      "type": "object",
+      "properties": {
+        "status": {
+          "$ref": "#/$defs/status"
+        },
+        "message": {
+          "type": "string"
+        },
+        "details": {
+          "$ref": "#/$defs/strings"
+        },
+        "ecosystem": {
+          "type": "string"
+        },
+        "unit": {
+          "type": "string"
+        },
+        "tools": {
+          "$ref": "#/$defs/strings"
+        },
+        "auxiliary": {
+          "$ref": "#/$defs/strings"
+        }
+      },
+      "required": ["status", "message", "details", "ecosystem", "unit", "tools", "auxiliary"],
+      "additionalProperties": false
+    },
+    "result": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "$ref": "#/$defs/status"
+        },
+        "message": {
+          "type": "string"
+        },
+        "details": {
+          "$ref": "#/$defs/strings"
+        },
+        "check": {
+          "type": "string"
+        },
+        "places": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/place"
+          }
+        }
+      },
+      "required": ["status", "message", "details", "check", "places"],
+      "additionalProperties": false
+    },
+    "snapshot-result": {
+      "description": "A result as the test snapshots keep it: without its check (their key) and places.",
+      "type": "object",
+      "properties": {
+        "status": {
+          "$ref": "#/$defs/status"
+        },
+        "message": {
+          "type": "string"
+        },
+        "details": {
+          "$ref": "#/$defs/strings"
+        }
+      },
+      "required": ["status", "message", "details"],
+      "additionalProperties": false
+    },
+    "about": {
+      "description": "A detail shown about the project without being judged: its group, its subject, what is said of it, and the same as data.",
+      "type": "object",
+      "properties": {
+        "group": {
+          "type": "string"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "data": {
+          "type": "object"
+        }
+      },
+      "required": ["group", "subject", "text", "data"],
+      "additionalProperties": false
+    },
+    "score": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "string",
+          "description": "The score's version, bumped whenever the same results would score differently."
+        },
+        "percent": {
+          "type": "number"
+        },
+        "base": {
+          "type": "number"
+        },
+        "extra": {
+          "type": "number"
+        },
+        "held": {
+          "type": "number"
+        },
+        "filled": {
+          "type": "number"
+        },
+        "slots": {
+          "type": "number"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "breakdown": {
+          "description": "By ecosystem (\"\" for the whole project's gates).",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/pair"
+          }
+        },
+        "units": {
+          "description": "By unit (\"\" for the whole project's gates).",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/pair"
+          }
+        },
+        "cells": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/cell"
+          }
+        },
+        "next_steps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/next-step"
+          }
+        },
+        "losses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/losses"
+          }
+        }
+      },
+      "required": [
+        "version",
+        "percent",
+        "base",
+        "extra",
+        "held",
+        "filled",
+        "slots",
+        "summary",
+        "breakdown",
+        "units",
+        "cells",
+        "next_steps",
+        "losses"
+      ],
+      "additionalProperties": false
+    },
+    "cell": {
+      "type": "object",
+      "properties": {
+        "ecosystem": {
+          "type": "string"
+        },
+        "unit": {
+          "type": "string"
+        },
+        "check": {
+          "type": "string"
+        },
+        "tier": {
+          "$ref": "#/$defs/tier"
+        },
+        "status": {
+          "$ref": "#/$defs/status"
+        },
+        "tools": {
+          "$ref": "#/$defs/strings"
+        },
+        "weight": {
+          "type": "number"
+        },
+        "filled": {
+          "type": "number"
+        },
+        "extra": {
+          "type": "number"
+        },
+        "strength": {
+          "type": "number"
+        }
+      },
+      "required": ["ecosystem", "unit", "check", "tier", "status", "tools", "weight", "filled", "extra", "strength"],
+      "additionalProperties": false
+    },
+    "next-step": {
+      "type": "object",
+      "properties": {
+        "ecosystem": {
+          "type": "string"
+        },
+        "unit": {
+          "type": "string"
+        },
+        "check": {
+          "type": "string"
+        },
+        "tier": {
+          "$ref": "#/$defs/tier"
+        },
+        "status": {
+          "$ref": "#/$defs/status"
+        },
+        "points": {
+          "type": "number",
+          "description": "How much the percent rises."
+        },
+        "message": {
+          "type": "string"
+        },
+        "hint": {
+          "type": "string"
+        }
+      },
+      "required": ["ecosystem", "unit", "check", "tier", "status", "points", "message", "hint"],
+      "additionalProperties": false
+    },
+    "losses": {
+      "description": "The points one cause costs, and the slots that lose them, the heaviest first.",
+      "type": "object",
+      "properties": {
+        "cause": {
+          "$ref": "#/$defs/cause"
+        },
+        "title": {
+          "type": "string"
+        },
+        "correct": {
+          "type": "string"
+        },
+        "points": {
+          "type": "number"
+        },
+        "slots": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/lost"
+          }
+        }
+      },
+      "required": ["cause", "title", "correct", "points", "slots"],
+      "additionalProperties": false
+    },
+    "lost": {
+      "type": "object",
+      "properties": {
+        "ecosystem": {
+          "type": "string"
+        },
+        "unit": {
+          "type": "string"
+        },
+        "check": {
+          "type": "string"
+        },
+        "points": {
+          "type": "number"
+        },
+        "detail": {
+          "type": "string"
+        }
+      },
+      "required": ["ecosystem", "unit", "check", "points", "detail"],
+      "additionalProperties": false
+    },
+    "comparison": {
+      "type": "object",
+      "properties": {
+        "before": {
+          "type": "object",
+          "properties": {
+            "percent": {
+              "type": "number"
+            }
+          },
+          "required": ["percent"],
+          "additionalProperties": false
+        },
+        "percent_delta": {
+          "type": "number"
+        },
+        "regressions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/change"
+          }
+        },
+        "gains": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/change"
+          }
+        }
+      },
+      "required": ["before", "percent_delta", "regressions", "gains"],
+      "additionalProperties": false
+    },
+    "change": {
+      "type": "object",
+      "properties": {
+        "ecosystem": {
+          "type": "string"
+        },
+        "unit": {
+          "type": "string"
+        },
+        "check": {
+          "type": "string"
+        },
+        "tier": {
+          "$ref": "#/$defs/tier"
+        },
+        "before": {
+          "description": "null for a new slot.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/status"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "after": {
+          "$ref": "#/$defs/status"
+        },
+        "points": {
+          "type": "number"
+        },
+        "tools_lost": {
+          "$ref": "#/$defs/strings"
+        },
+        "tools_gained": {
+          "$ref": "#/$defs/strings"
+        }
+      },
+      "required": ["ecosystem", "unit", "check", "tier", "before", "after", "points", "tools_lost", "tools_gained"],
+      "additionalProperties": false
+    }
+  }
+}

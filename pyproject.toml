@@ -56,6 +56,8 @@ include = ["project_validator*"]
 "project_validator.views" = ["assets/*"]
 # The policy tables (upstream #440).
 "project_validator.policy" = ["*.toml"]
+# The JSON outputs' schemas (upstream #467).
+"project_validator.schemas" = ["*.schema.json"]
 
 [tool.ruff]
 line-length = 120

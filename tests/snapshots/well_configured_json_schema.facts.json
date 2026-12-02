@@ -26,7 +26,7 @@
       "kind": "SourceFile",
       "language": "YAML",
       "license": "",
-      "lines": 12,
+      "lines": 13,
       "origin": ".github/workflows/ci.yml",
       "role": "product"
     },
@@ -596,11 +596,14 @@
     {
       "advisory": "",
       "argv": [
-        "npx",
-        "--yes",
+        "cargo",
+        "install",
         "json-schema-diff",
-        "/tmp/base.schema.json",
-        "schema/catalog.schema.json"
+        "--version",
+        "0.1.8",
+        "--locked",
+        "--features",
+        "build-binary"
       ],
       "condition": null,
       "directory": null,
@@ -610,7 +613,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:validate",
       "kind": "Command",
-      "line": "npx --yes json-schema-diff /tmp/base.schema.json schema/catalog.schema.json",
+      "line": "cargo install json-schema-diff --version 0.1.8 --locked --features build-binary",
       "origin": ".github/workflows/ci.yml:11:9 (jobs.validate.steps[5].run)",
       "piped": [],
       "requires": "",
@@ -631,13 +634,33 @@
       "included": [],
       "job": ".github/workflows/ci.yml:validate",
       "kind": "Command",
-      "line": "npx --yes json-schema-diff /tmp/base.schema.json schema/catalog.schema.json",
-      "origin": ".github/workflows/ci.yml:11:9 (jobs.validate.steps[5].run)",
+      "line": "json-schema-diff /tmp/base.schema.json schema/catalog.schema.json > /tmp/diff.jsonl && ! grep -q '\"is_breaking\":true' /tmp/diff.jsonl",
+      "origin": ".github/workflows/ci.yml:12:9 (jobs.validate.steps[6].run)",
       "piped": [],
       "requires": "",
-      "via": [
-        ".github/workflows/ci.yml:11:9 (jobs.validate.steps[5].run)"
-      ]
+      "via": []
+    },
+    {
+      "advisory": "negated by !",
+      "argv": [
+        "grep",
+        "-q",
+        "\"is_breaking\":true",
+        "/tmp/diff.jsonl"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci.yml:validate",
+      "kind": "Command",
+      "line": "json-schema-diff /tmp/base.schema.json schema/catalog.schema.json > /tmp/diff.jsonl && ! grep -q '\"is_breaking\":true' /tmp/diff.jsonl",
+      "origin": ".github/workflows/ci.yml:12:9 (jobs.validate.steps[6].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
     },
     {
       "advisory": "",
@@ -657,7 +680,7 @@
       "job": ".github/workflows/ci.yml:validate",
       "kind": "Command",
       "line": "npx --yes prettier --check .",
-      "origin": ".github/workflows/ci.yml:12:9 (jobs.validate.steps[6].run)",
+      "origin": ".github/workflows/ci.yml:13:9 (jobs.validate.steps[7].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -678,11 +701,11 @@
       "job": ".github/workflows/ci.yml:validate",
       "kind": "Command",
       "line": "npx --yes prettier --check .",
-      "origin": ".github/workflows/ci.yml:12:9 (jobs.validate.steps[6].run)",
+      "origin": ".github/workflows/ci.yml:13:9 (jobs.validate.steps[7].run)",
       "piped": [],
       "requires": "",
       "via": [
-        ".github/workflows/ci.yml:12:9 (jobs.validate.steps[6].run)"
+        ".github/workflows/ci.yml:13:9 (jobs.validate.steps[7].run)"
       ]
     },
     {
@@ -790,7 +813,8 @@
       "configurations": [],
       "default_compiler": false,
       "ecosystems": [
-        "JSON Schema"
+        "JSON Schema",
+        "Rust"
       ],
       "heuristic": false,
       "job": ".github/workflows/ci.yml:validate",
@@ -799,7 +823,12 @@
       "origin": ".github/workflows/ci.yml:3:3 (jobs.validate)",
       "os": "linux",
       "services": [],
-      "toolchains": []
+      "toolchains": [
+        {
+          "language": "Rust",
+          "version": "default"
+        }
+      ]
     },
     {
       "compilers": [
@@ -946,7 +975,7 @@
       "languages": [
         "JSON Schema"
       ],
-      "origin": ".github/workflows/ci.yml:11:9 (jobs.validate.steps[5].run)",
+      "origin": ".github/workflows/ci.yml:12:9 (jobs.validate.steps[6].run)",
       "paths": [],
       "provides": {
         "compatibility": [
@@ -957,12 +986,10 @@
       "scope": [
         "."
       ],
-      "tool": "json-schema-diff",
+      "tool": "json-schema-diff (Rust)",
       "ungated": "",
       "unread": "",
-      "via": [
-        ".github/workflows/ci.yml:11:9 (jobs.validate.steps[5].run)"
-      ]
+      "via": []
     },
     {
       "advisory": "",
@@ -974,7 +1001,7 @@
       "languages": [
         "JSON Schema"
       ],
-      "origin": ".github/workflows/ci.yml:12:9 (jobs.validate.steps[6].run)",
+      "origin": ".github/workflows/ci.yml:13:9 (jobs.validate.steps[7].run)",
       "paths": [
         "."
       ],
@@ -991,7 +1018,7 @@
       "ungated": "",
       "unread": "",
       "via": [
-        ".github/workflows/ci.yml:12:9 (jobs.validate.steps[6].run)"
+        ".github/workflows/ci.yml:13:9 (jobs.validate.steps[7].run)"
       ]
     },
     {
@@ -1023,11 +1050,14 @@
           "compilers": [],
           "configurations": [],
           "ecosystems": [
-            "JSON Schema"
+            "JSON Schema",
+            "Rust"
           ],
           "name": ".github/workflows/ci.yml: validate",
           "os": "linux",
-          "toolchains": []
+          "toolchains": [
+            "Rust default"
+          ]
         },
         {
           "compilers": [

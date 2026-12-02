@@ -362,6 +362,60 @@ jobs:
             fi
           } >> "$GITHUB_STEP_SUMMARY"
 
+  # The JSON outputs against their schemas (project_validator/schemas): fresh outputs validated by check-jsonschema, and
+  # each schema diffed against the base branch's, where a breaking change must bump the format's version.
+  schemas:
+    name: schemas
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+
+      - name: Install the dependencies and check-jsonschema
+        run: python -m pip install --require-hashes -r .github/requirements/test.txt -r .github/requirements/schemas.txt
+
+      # Each output of this checkout, written as an example of its format; the validator's own verdict on itself (exit
+      # 1 when a check fails) is not what this job judges.
+      - name: Write an example of each JSON output
+        run: |
+          examples="${RUNNER_TEMP}/examples/valid"
+          mkdir -p "$examples"
+          fixture=tests/fixtures/well_configured_python
+          python -m project_validator --format json --score "$fixture" > "$examples/results.json" || test $? -eq 1
+          for format in facts answers map; do python -m project_validator "--$format" "$fixture" > "$examples/$format.json"; done
+          python -m project_validator --list --format json > "$examples/checks.json"
+          python -m project_validator --support-matrix --format json > "$examples/support-matrix.json"
+
+      - name: Validate the examples against their schemas
+        run: |
+          for format in results facts answers map checks support-matrix; do
+            check-jsonschema --schemafile "project_validator/schemas/$format.schema.json" \
+              "${RUNNER_TEMP}/examples/valid/$format.json"
+          done
+
+      # Sentry's json-schema-diff (the Rust crate; the npm package of the same name reads no Draft 2020-12), pinned.
+      - name: Install json-schema-diff
+        run: cargo install json-schema-diff --version 0.1.8 --locked --features build-binary
+
+      - name: Check the schemas for breaking changes
+        run: |
+          git fetch --depth=1 origin "${GITHUB_BASE_REF:-main}"
+          for schema in project_validator/schemas/*.schema.json; do
+            git show "FETCH_HEAD:$schema" > "$RUNNER_TEMP/base.json" 2>/dev/null || continue  # a new schema
+            json-schema-diff "$RUNNER_TEMP/base.json" "$schema" > "$RUNNER_TEMP/diff.jsonl"
+            before=$(jq -r .properties.version.const "$RUNNER_TEMP/base.json")
+            after=$(jq -r .properties.version.const "$schema")
+            if grep '"is_breaking":true' "$RUNNER_TEMP/diff.jsonl" && [ "$before" = "$after" ]; then
+              echo "::error file=$schema::a breaking change needs the format's version bumped (and the changelog to say so)"
+              exit 1
+            fi
+          done
+
   coverage:
     name: coverage
     runs-on: ubuntu-latest

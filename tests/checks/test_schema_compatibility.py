@@ -28,8 +28,17 @@ class SchemaCompatibilityTests(unittest.TestCase):
             "git fetch --depth=1 origin main && git show origin/main:schema/catalog.schema.json > /tmp/base.json",
             "npx --yes json-schema-diff /tmp/base.json schema/catalog.schema.json",
         )
+        # The layout's schema is Draft 2020-12, which only Sentry's Rust crate reads (the npm package stops at it).
         result = run_in_layout(self, "JSON Schema", schema_compatibility, checked)
-        self.assertEqual(result, Result.passed(CHECKED.format("json-schema-diff")))
+        self.assertEqual((result.status, result.message), NOT_CHECKED)
+        self.assertIn("the npm json-schema-diff cannot read Draft 2020-12", result.details[-1])
+        rust = _ci(
+            "cargo install json-schema-diff --locked --features build-binary",
+            "git fetch --depth=1 origin main && git show origin/main:schema/catalog.schema.json > /tmp/base.json",
+            "json-schema-diff /tmp/base.json schema/catalog.schema.json > /tmp/diff.jsonl",
+        )
+        result = run_in_layout(self, "JSON Schema", schema_compatibility, rust)
+        self.assertEqual(result, Result.passed(CHECKED.format("json-schema-diff (Rust)")))
         validated = _ci("check-jsonschema --schemafile schema/catalog.schema.json data/catalog.json")
         result = run_in_layout(self, "JSON Schema", schema_compatibility, validated)
         self.assertEqual((result.status, result.message), NOT_CHECKED)

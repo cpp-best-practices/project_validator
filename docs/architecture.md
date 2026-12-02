@@ -48,6 +48,13 @@ is shared, and a check is a question and a policy that name no language.
 `--facts`, `--answers` and `--map` print the layers below the checks; `--list` and `--support-matrix` print what
 the registry knows.
 
+Every JSON output is an envelope, `{"format", "version", <format>: …}`, and each format in `cli.JSON_FORMATS` (the
+project reports' `data/latest.json` among them) has a Draft 2020-12 schema in `project_validator/schemas`, whole in
+its one file. `tests/test_output_schemas.py` validates the snapshots and fresh outputs against them, checks that
+their enums (statuses, tiers, loss causes, answers) are the code's own, and pins each schema's digest beside its
+format's version, so a schema changes only with its version. CI's `schemas` job validates fresh outputs with
+check-jsonschema and diffs each schema against the base branch's with json-schema-diff.
+
 ## Layers
 
 ### Extractors

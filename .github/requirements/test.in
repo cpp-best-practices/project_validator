@@ -13,3 +13,5 @@ pytest-xdist==3.8.0
 pytest-timeout==2.4.0
 # pytest needs it on Windows only, so compiling on Linux would leave it out of the pins.
 colorama==0.4.6
+# Validates the JSON outputs against their schemas in the tests (tests/test_output_schemas.py).
+jsonschema==4.26.0

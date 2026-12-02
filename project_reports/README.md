@@ -6,7 +6,11 @@ are published to the [project site](https://cpp-best-practices.github.io/project
 - a page per project that leads with where it loses points and its next steps, then its history, every gate and its
   full HTML report;
 - an index of the reports;
-- a badge per project.
+- a badge per project;
+- `data/latest.json`, every project's numbers for anyone to use: the `project-reports` JSON format, in the
+  `{"format", "version", "project-reports": [...]}` envelope every JSON output has, with the score's version as
+  `score_version`; its schema is
+  [`project_validator/schemas/project-reports.schema.json`](../project_validator/schemas/project-reports.schema.json).
 
 The design is upstream issues
 [#295](https://github.com/cpp-best-practices/project_validator/issues/295) and

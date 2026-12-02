@@ -4,7 +4,7 @@
   "description": "The JavaScript of the validator's browser page and HTML report: its tools and tests",
   "license": "Unlicense",
   "scripts": {
-    "format": "prettier --check \"web/*.js\" \"project_validator/views/assets/*.js\" \"tests/web/*.{mjs,cjs}\" \"*.mjs\"",
+    "format": "prettier --check \"web/*.js\" \"project_validator/views/assets/*.js\" \"tests/web/*.{mjs,cjs}\" \"*.mjs\" \"project_validator/schemas/*.json\"",
     "lint": "eslint --max-warnings 0 .",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.worker.json",
     "test": "c8 --check-coverage --branches 100 --lines 100 --all --include \"web/*.js\" --include \"project_validator/views/assets/*.js\" node --test \"tests/web/*.test.mjs\"",
