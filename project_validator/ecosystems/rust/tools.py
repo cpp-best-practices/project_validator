@@ -129,18 +129,21 @@ RUSTC_MCDC = coverage_tool(
 )
 
 
+# `#[test]`, an async runtime's (`#[tokio::test]`), and wasm-bindgen's, run on WebAssembly (`#[wasm_bindgen_test]`).
 RUST_TEST_FILES = TestFiles(
     name="#[test] functions",
     languages=RUST_LANGUAGE,
     path=re.compile(r"\.rs$"),
-    contains=re.compile(r"#\[(?:\w+::)*test\b"),
+    contains=re.compile(r"#\[(?:\w+::)*(?:wasm_bindgen_)?test\b"),
 )
 
 
 def _cargo_test(command: Command, _facts: Facts) -> Run | None:
-    """`cargo test`, and the cargo tools that run the tests: nextest, llvm-cov and tarpaulin (any toolchain)."""
+    """`cargo test`, and the cargo tools that run the tests: nextest, llvm-cov and tarpaulin (any toolchain); and
+    `wasm-pack test`, which runs them on WebAssembly (ast-grep's crates/wasm: upstream #482)."""
     argv = tuple(word for word in resolved(command) if not word.startswith("+"))
     runs = starts_with(argv, ("cargo", "test"), ("cargo", "nextest"), ("cargo", "llvm-cov"), ("cargo", "tarpaulin"))
+    runs = runs or starts_with(argv, ("wasm-pack", "test"))
     return tested() if runs else None
 
 
@@ -274,6 +277,20 @@ AUDITORS = (
     *multi_ecosystem_audits(RUST_LANGUAGE),
 )
 
+
+# PyO3/maturin-action runs maturin (`build` unless its `command` input says otherwise) with its `args`: it builds the
+# crate's Python wheels.
+MATURIN_ACTION = Action(
+    name="PyO3/maturin-action",
+    runs=lambda inputs: (("maturin", inputs.get("command") or "build", *split_words(inputs.get("args", ""))),),
+)
+
+# Release actions that build the crate: katyo/publish-crates publishes it, taiki-e/upload-rust-binary-action builds its
+# binary for a release (ast-grep's release.yml).
+PUBLISH_CRATES_ACTION = Action(name="katyo/publish-crates", runs=lambda _inputs: (("cargo", "publish"),))
+UPLOAD_RUST_BINARY_ACTION = Action(
+    name="taiki-e/upload-rust-binary-action", runs=lambda _inputs: (("cargo", "build", "--release"),)
+)
 
 CARGO_DENY_ACTION = Action(
     name="EmbarkStudios/cargo-deny-action",

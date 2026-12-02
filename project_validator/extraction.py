@@ -10,7 +10,8 @@
 5. CI: its files, jobs, and the commands and reusable steps each job runs, each command followed by what it runs
    in turn (`ci`, `facts.expansion`).
 6. What each job builds with and on, from what it runs (`ci.job_facts`).
-7. The settings the configuration files hold, those the commands name included (`facts.settings`).
+7. The settings the configuration files hold, those the commands name included (`facts.settings`); then the tests
+   of another language that import a native module the project builds (`facts.testing.TestedThrough`).
 8. The tools the commands run, and what each run provides (`facts.tools`).
 9. What the source-control host says of the repository: its default branch's protection and its security features
    (`hosting`), and its metadata, activity, alerts, releases and default-branch CI (`host_details`), unless offline.
@@ -110,12 +111,7 @@ def extract_facts(context: Context) -> Facts:
     )
     found = _stage(context, "the CI jobs", lambda: found + ci.job_facts(found, project), before=found)
     found = _stage(context, "the units CI tests", lambda: structure.ci_test_units(project, found), before=found)
-    found = _stage(
-        context,
-        "the settings",
-        lambda: found + settings.settings_facts(context, settings.known_settings_readers(), found),
-        before=found,
-    )
+    found = _configured(context, found)
     # Only the tools of the project's languages and formats can run on it: a run of another language's tool answers
     # nothing a question asks, and would only grow the facts with every profile that shares the tool.
     names = structure.project_languages(found) | structure.project_formats(found)
@@ -124,6 +120,18 @@ def extract_facts(context: Context) -> Facts:
     found = _stage(context, "the tool runs", lambda: found + tools.tool_runs(found, used), before=found)
     found = _stage(context, "what the tools turn off", lambda: found + suppressions(project, found), before=found)
     return _online_facts(context, found)
+
+
+def _configured(context: Context, found: Facts) -> Facts:
+    """The settings the configuration files hold, then the tests that import the native modules they build (read in
+    the same stage: a build file's settings say which modules it builds)."""
+    readers, binders = settings.known_settings_readers(), testing.known_binders()
+
+    def read() -> Facts:
+        configured = found + settings.settings_facts(context, readers, found)
+        return configured + testing.native_module_tests(context.project, configured, binders)
+
+    return _stage(context, "the settings", read, before=found)
 
 
 def _online_facts(context: Context, found: Facts) -> Facts:

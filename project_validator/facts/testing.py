@@ -186,6 +186,81 @@ def _source_text(project: Project, facts: Facts) -> str:
     return "\n".join(part.lower() for path in sources for part in (path, project.read_text(path)))
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class NativeModule(Fact):
+    """Code of `language` built into the module `module` that code of `host` imports: a pybind11 or nanobind module
+    (`pybind11_add_module(example ...)`), a PyO3 crate. `module` is None when its name could not be read."""
+
+    language: str
+    host: str
+    module: str | None
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Binder:
+    """How a manifest of `manager` builds code of `language` into a module `host` imports: whether it `builds` one, by
+    its text (a crate that depends on PyO3), and the module's name, by `module` (None when it cannot be read)."""
+
+    manager: str
+    language: str
+    host: str
+    builds: Callable[[str], bool]
+    module: Callable[[str], str | None]
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class TestedThrough(Fact):
+    """The test files of `host` that import the native module of `language` built at `origin` (see `NativeModule`),
+    which test its code (the maintainer, on upstream #526: ast-grep's crates/pyo3 has no Rust tests, and its pytest
+    tests test it). `module` is None when the module's name could not be read: whether any test imports it is then
+    unknown."""
+
+    language: str
+    host: str
+    module: str | None
+    tests: tuple[str, ...] = ()
+
+
+def known_binders() -> tuple[Binder, ...]:
+    return known(Binder)
+
+
+# How a test file of each host language imports a module, by the module's name.
+_IMPORTS: Mapping[str, Callable[[str], re.Pattern[str]]] = {
+    "Python": lambda module: re.compile(rf"^[ \t]*(?:from|import)[ \t]+{re.escape(module)}\b", re.MULTILINE),
+}
+
+
+def _bound(project: Project, facts: Facts, binders: Iterable[Binder]) -> Iterator[NativeModule]:
+    """The native modules the manifests of each binder's package manager build."""
+    from project_validator.facts.dependencies import Declared
+
+    for binder in binders:
+        for manifest in facts.where(Declared, manager=binder.manager):
+            if binder.builds(text := project.read_text(manifest.origin.path)):
+                module = binder.module(text)
+                yield NativeModule(origin=manifest.origin, language=binder.language, host=binder.host, module=module)
+
+
+def native_module_tests(project: Project, facts: Facts, binders: Iterable[Binder]) -> Iterator[TestedThrough]:
+    """For each native module (`NativeModule`, and those the binders find), the test files of its host that import
+    it."""
+    for native in (*facts.of(NativeModule), *_bound(project, facts, binders)):
+        imports = _IMPORTS[native.host](native.module) if native.module is not None else None
+        tests = (
+            ()
+            if imports is None
+            else tuple(
+                test.origin.path
+                for test in facts.where(TestFile, language=native.host)
+                if imports.search(project.read_text(test.origin.path))
+            )
+        )
+        yield TestedThrough(
+            origin=native.origin, language=native.language, host=native.host, module=native.module, tests=tests
+        )
+
+
 def tested(*, read: Iterable[Setting | str] = (), heuristic: bool = False) -> Run:
     return provided(TEST, RUNS, read=read, heuristic=heuristic)
 
@@ -193,12 +268,17 @@ def tested(*, read: Iterable[Setting | str] = (), heuristic: bool = False) -> Ru
 __all__ = [
     "RUNS",
     "TEST",
+    "Binder",
+    "NativeModule",
     "NoTestSelected",
     "Probe",
     "TestFile",
     "TestFiles",
+    "TestedThrough",
+    "known_binders",
     "known_probes",
     "known_test_files",
+    "native_module_tests",
     "of_the_compiled_code",
     "test_file_facts",
     "test_runner",

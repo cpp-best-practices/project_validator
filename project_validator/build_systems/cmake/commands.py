@@ -22,6 +22,7 @@ from project_validator.facts.build import BuildSetting, CompilerOption, disjunct
 from project_validator.facts.conditions import ALWAYS, Condition, both
 from project_validator.facts.dependencies import Declared
 from project_validator.facts.roles import role
+from project_validator.facts.testing import NativeModule
 from project_validator.tools.toolchains import WARNINGS_AS_ERRORS_BY_COMPILER
 
 BUILD_SYSTEM = "CMake"
@@ -496,6 +497,15 @@ def _target_sources(collector: Collector, frame: Frame, _invocation: Invocation,
         collector.executables[words[0].text][1].extend(_sources(frame, words[1:]))
 
 
+def _python_module(collector: Collector, frame: Frame, invocation: Invocation, words: list[Value]) -> None:
+    """`pybind11_add_module(name sources...)` and `nanobind_add_module`: a C++ module Python imports by `name`; its
+    name is not read when a variable the evaluation does not know makes it (`${target}` outside the loop that sets
+    it)."""
+    name = words[0].text if words else ""
+    module = name if name and "${" not in name else None
+    collector.facts.append(NativeModule(origin=frame.origin(invocation), language="C++", host="Python", module=module))
+
+
 def _execute_process(collector: Collector, frame: Frame, invocation: Invocation, words: list[Value]) -> None:
     collector.processes += _commands(words, frame.origin(invocation), _EXECUTE_PROCESS_KEYWORDS)
 
@@ -533,6 +543,8 @@ _COMMANDS: Mapping[str, Callable[[Collector, Frame, Invocation, list[Value]], No
     "add_dependencies": _add_dependencies,
     "add_executable": _add_executable,
     "target_sources": _target_sources,
+    "pybind11_add_module": _python_module,
+    "nanobind_add_module": _python_module,
 }
 
 

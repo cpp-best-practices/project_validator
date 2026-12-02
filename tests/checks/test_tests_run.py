@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import subprocess
@@ -12,7 +13,7 @@ from project_validator.ecosystems import C_FAMILY
 from project_validator.ecosystems.cpp import CXX
 from project_validator.ecosystems.python import PYTHON
 from project_validator.ecosystems.rust import RUST
-from project_validator.facts import Facts
+from project_validator.facts import Command, Facts, Unknown
 from project_validator.facts.testing import RUNS, TEST
 from project_validator.policy.testing import judge_tests
 from project_validator.questions.tooling import tool_answer
@@ -271,6 +272,63 @@ class RustTestsRunTests(unittest.TestCase):
         result = self._run({"src/lib.rs": "#[test]\nfn unit() {}\n", **github_job("x", "cargo build")})
         self.assertEqual(result, Result.warned("#[test] functions: 1 file(s), but no CI configuration runs cargo test"))
 
+    def test_wasm_bindgen_tests_run_by_wasm_pack(self) -> None:
+        """ast-grep's crates/wasm: `#[wasm_bindgen_test]` functions in tests/web.rs, which CI runs with `wasm-pack test
+        --node` through `yarn test` (#482)."""
+        web = '#![cfg(target_arch = "wasm32")]\nuse wasm_bindgen_test::*;\n\n#[wasm_bindgen_test]\nfn find() {}\n'
+        result = self._run(
+            {"src/lib.rs": "pub fn find() {}\n", "tests/web.rs": web, **github_job("x", "wasm-pack test --node")}
+        )
+        self.assertEqual(result, Result.passed("#[test] functions: 1 file(s), run by cargo test"))
+
+    def test_maturins_action_builds_a_wheel_and_runs_no_tests(self) -> None:
+        """ast-grep's pyo3.yml builds with PyO3/maturin-action: it runs `maturin build`, so no unread action hides
+        whether the tests run (#482)."""
+        files = {"src/lib.rs": "#[test]\nfn unit() {}\n", **github_job("x", "cargo test")}
+        files.update(
+            {
+                ".github/workflows/wheels.yml": json.dumps(
+                    {
+                        "jobs": {
+                            "linux": {
+                                "runs-on": "ubuntu-latest",
+                                "steps": [
+                                    {
+                                        "uses": "PyO3/maturin-action@v1",
+                                        "with": {"target": "x86_64", "args": "--release --out dist"},
+                                    }
+                                ],
+                            }
+                        }
+                    }
+                )
+            }
+        )
+        with temp_project(files) as root:
+            facts = make_context(root).facts
+        self.assertIn(
+            ("maturin", "build", "--release", "--out", "dist"), [command.argv for command in facts.of(Command)]
+        )
+        self.assertEqual(facts.of(Unknown), ())
+
+    def test_the_release_actions_build_the_crate_or_run_nothing(self) -> None:
+        """ast-grep's release.yml: each job's only work is an action, and none hides whether the tests run (#482)."""
+        jobs = {
+            name: {"runs-on": "ubuntu-latest", "steps": [{"uses": uses}]}
+            for name, uses in (
+                ("crates", "katyo/publish-crates@v2"),
+                ("release", "taiki-e/create-gh-release-action@v1"),
+                ("assets", "taiki-e/upload-rust-binary-action@v1"),
+                ("changelog", "heinrichreimer/action-github-changelog-generator@v2.4"),
+            )
+        }
+        files = {"src/lib.rs": "#[test]\nfn unit() {}\n", ".github/workflows/release.yml": json.dumps({"jobs": jobs})}
+        with temp_project(files) as root:
+            facts = make_context(root).facts
+        argvs = [command.argv for command in facts.of(Command)]
+        self.assertEqual(argvs, [("cargo", "publish"), ("cargo", "build", "--release")])
+        self.assertEqual(facts.of(Unknown), ())
+
 
 class AnswerTests(unittest.TestCase):
     def test_a_language_no_known_runner_runs_is_skipped(self) -> None:
@@ -437,3 +495,104 @@ class FixtureTestFilesTests(unittest.TestCase):
             **github_job("x", "cargo test --workspace"),
         }
         self.assertEqual(_places(files)["shop"].status, Status.FAIL)
+
+
+# ast-grep's crates/pyo3 (ast-grep/ast-grep), cut down: a PyO3 crate built by maturin into the module ast_grep_py, with
+# no Rust tests; its Python tests import the module, and CI runs pytest on the wheel it builds (#482, #526).
+AST_GREP_PYO3 = {
+    "Cargo.toml": "[workspace]\nmembers = ['crates/*']\nresolver = '2'\n\n[workspace.package]\nedition = '2024'\n",
+    "crates/pyo3/Cargo.toml": (
+        '[package]\nname = "ast-grep-py"\nedition.workspace = true\npublish = false\n\n'
+        '[lib]\nname = "ast_grep_py"\ncrate-type = ["cdylib"]\n\n'
+        '[dependencies]\npyo3 = { version = "0.30.0", optional = true, features = ["anyhow", "py-clone"] }\n\n'
+        '[features]\npython = ["pyo3", "pyo3/extension-module"]\n'
+    ),
+    "crates/pyo3/pyproject.toml": (
+        '[build-system]\nrequires = ["maturin>=1.1,<2.0"]\nbuild-backend = "maturin"\n\n'
+        '[project]\nname = "ast-grep-py"\n\n[tool.maturin]\nfeatures = ["python"]\n'
+    ),
+    "crates/pyo3/src/lib.rs": (
+        '#![cfg(not(test))]\n#![cfg(feature = "python")]\nuse pyo3::prelude::*;\n\n'
+        "/// A Python module implemented in Rust.\n#[pymodule]\n"
+        "fn ast_grep_py(m: &Bound<'_, PyModule>) -> PyResult<()> {\n    Ok(())\n}\n"
+    ),
+    "crates/pyo3/tests/test_simple.py": (
+        'from ast_grep_py import SgRoot, Rule\n\nsg = SgRoot("let a = 123", "javascript")\nroot = sg.root()\n\n'
+        'def test_is_leaf():\n    node = root.find(pattern="123")\n    assert node.is_leaf()\n'
+    ),
+    ".github/workflows/pyo3.yml": json.dumps(
+        {
+            "defaults": {"run": {"working-directory": "./crates/pyo3"}},
+            "jobs": {
+                "linux": {
+                    "runs-on": "ubuntu-22.04",
+                    "steps": [
+                        {"uses": "actions/checkout@v7"},
+                        {
+                            "uses": "PyO3/maturin-action@v1",
+                            "with": {"args": "--release --out dist", "working-directory": "crates/pyo3"},
+                        },
+                        {
+                            "run": "pip install pytest\n"
+                            "pip install --no-index --find-links=dist ast_grep_py --force-reinstall\npytest"
+                        },
+                    ],
+                }
+            },
+        }
+    ),
+}
+# A C++ library bound to Python with pybind11, as pybind11's own example projects are: the module `example`, tested
+# only by Python tests that import it, which CI runs once the module is built.
+PYBIND11_EXAMPLE = {
+    "CMakeLists.txt": (
+        "cmake_minimum_required(VERSION 3.15)\nproject(example LANGUAGES CXX)\n"
+        "find_package(pybind11 CONFIG REQUIRED)\npybind11_add_module(example src/example.cpp)\n"
+    ),
+    "src/example.cpp": (
+        "#include <pybind11/pybind11.h>\n\nint add(int i, int j) { return i + j; }\n\n"
+        'PYBIND11_MODULE(example, m) { m.def("add", &add); }\n'
+    ),
+    "pyproject.toml": (
+        '[build-system]\nrequires = ["scikit-build-core", "pybind11"]\nbuild-backend = "scikit_build_core.build"\n'
+    ),
+    "tests/test_example.py": "import example\n\n\ndef test_add():\n    assert example.add(1, 2) == 3\n",
+    **github_job("ubuntu-latest", "pip install .", "pytest tests"),
+}
+
+
+class CrossLanguageTestsTests(unittest.TestCase):
+    """Code tested only through another language's tests counts as tested (the maintainer, on #526): a native module
+    another language imports is tested by that language's tests that import it."""
+
+    def _result(self, files: dict[str, str], unit: str, ecosystem: str) -> Result:
+        with temp_project(files) as root:
+            places = tests_run.run(make_context(root)).places
+        return next(place.result for place in places if place.unit == unit and place.ecosystem == ecosystem)
+
+    def test_a_pyo3_crate_is_tested_by_the_python_tests_that_import_its_module(self) -> None:
+        result = self._result(AST_GREP_PYO3, "crates/pyo3", "Rust")
+        self.assertEqual(result, Result.passed(f"{PYTHON_TESTS} through ast_grep_py: 1 file(s), run by pytest"))
+
+    def test_a_crate_without_a_library_name_builds_the_module_its_package_names(self) -> None:
+        """Cargo names a library after its package, `-` as `_`: ast-grep-py builds ast_grep_py."""
+        manifest = AST_GREP_PYO3["crates/pyo3/Cargo.toml"].replace('name = "ast_grep_py"\n', "")
+        result = self._result({**AST_GREP_PYO3, "crates/pyo3/Cargo.toml": manifest}, "crates/pyo3", "Rust")
+        self.assertEqual(result, Result.passed(f"{PYTHON_TESTS} through ast_grep_py: 1 file(s), run by pytest"))
+
+    def test_python_tests_that_do_not_import_the_module_test_nothing_of_it(self) -> None:
+        files = {
+            **AST_GREP_PYO3,
+            "crates/pyo3/tests/test_simple.py": "import json\n\n\ndef test_x():\n    assert json\n",
+        }
+        self.assertEqual(self._result(files, "crates/pyo3", "Rust").status, Status.FAIL)
+
+    def test_a_pybind11_module_is_tested_by_the_python_tests_that_import_it(self) -> None:
+        result = self._result(PYBIND11_EXAMPLE, ".", "C++")
+        self.assertEqual(result, Result.passed(f"{PYTHON_TESTS} through example: 1 file(s), run by pytest"))
+
+    def test_a_module_whose_name_is_not_read_leaves_its_tests_unknown(self) -> None:
+        cmake = PYBIND11_EXAMPLE["CMakeLists.txt"].replace("pybind11_add_module(example", "pybind11_add_module(${NAME}")
+        result = self._result({**PYBIND11_EXAMPLE, "CMakeLists.txt": cmake}, ".", "C++")
+        self.assertEqual(result.status, Status.ERROR)
+        self.assertIn("whether there are tests is unknown", result.message)
