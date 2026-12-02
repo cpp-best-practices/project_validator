@@ -690,6 +690,7 @@
         "."
       ],
       "tool": "hadolint",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -720,6 +721,7 @@
         "."
       ],
       "tool": "trivy",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -745,6 +747,7 @@
         "."
       ],
       "tool": "trivy",
+      "ungated": "",
       "unread": "",
       "via": []
     },

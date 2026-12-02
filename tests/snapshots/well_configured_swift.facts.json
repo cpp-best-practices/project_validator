@@ -3694,6 +3694,7 @@
         "."
       ],
       "tool": "swift-format",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -3719,6 +3720,7 @@
         "."
       ],
       "tool": "SwiftLint",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -3745,6 +3747,7 @@
         "."
       ],
       "tool": "SwiftLint's function_body_length",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -3770,6 +3773,7 @@
         "."
       ],
       "tool": "swift test or xcodebuild test",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -3796,6 +3800,7 @@
         "."
       ],
       "tool": "swift test",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -3821,6 +3826,7 @@
         "."
       ],
       "tool": "swift test or xcodebuild test",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -3846,6 +3852,7 @@
         "."
       ],
       "tool": "osv-scanner",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -3871,6 +3878,7 @@
         "."
       ],
       "tool": "Muter",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -3898,6 +3906,7 @@
         "."
       ],
       "tool": "swift-format",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -3923,6 +3932,7 @@
         "."
       ],
       "tool": "SwiftLint",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -3949,6 +3959,7 @@
         "."
       ],
       "tool": "SwiftLint's function_body_length",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -3974,6 +3985,7 @@
         "."
       ],
       "tool": "swift test or xcodebuild test",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -4000,6 +4012,7 @@
         "."
       ],
       "tool": "swift test",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -4025,6 +4038,7 @@
         "."
       ],
       "tool": "swift test or xcodebuild test",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -4050,6 +4064,7 @@
         "."
       ],
       "tool": "osv-scanner",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -4075,6 +4090,7 @@
         "."
       ],
       "tool": "Muter",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -4102,6 +4118,7 @@
         "."
       ],
       "tool": "swift-format",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -4127,6 +4144,7 @@
         "."
       ],
       "tool": "SwiftLint",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -4153,6 +4171,7 @@
         "."
       ],
       "tool": "SwiftLint's function_body_length",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -4178,6 +4197,7 @@
         "."
       ],
       "tool": "swift test or xcodebuild test",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -4204,6 +4224,7 @@
         "."
       ],
       "tool": "swift test",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -4229,6 +4250,7 @@
         "."
       ],
       "tool": "swift test or xcodebuild test",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -4254,6 +4276,7 @@
         "."
       ],
       "tool": "osv-scanner",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -4279,6 +4302,7 @@
         "."
       ],
       "tool": "Muter",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -4306,6 +4330,7 @@
         "."
       ],
       "tool": "swift-format",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -4331,6 +4356,7 @@
         "."
       ],
       "tool": "SwiftLint",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -4357,6 +4383,7 @@
         "."
       ],
       "tool": "SwiftLint's function_body_length",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -4382,6 +4409,7 @@
         "."
       ],
       "tool": "swift test or xcodebuild test",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -4408,6 +4436,7 @@
         "."
       ],
       "tool": "swift test",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -4433,6 +4462,7 @@
         "."
       ],
       "tool": "swift test or xcodebuild test",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -4458,6 +4488,7 @@
         "."
       ],
       "tool": "osv-scanner",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -4483,6 +4514,7 @@
         "."
       ],
       "tool": "Muter",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -4510,6 +4542,7 @@
         "."
       ],
       "tool": "swift-format",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -4535,6 +4568,7 @@
         "."
       ],
       "tool": "SwiftLint",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -4561,6 +4595,7 @@
         "."
       ],
       "tool": "SwiftLint's function_body_length",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -4586,6 +4621,7 @@
         "."
       ],
       "tool": "swift test or xcodebuild test",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -4612,6 +4648,7 @@
         "."
       ],
       "tool": "swift test",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -4637,6 +4674,7 @@
         "."
       ],
       "tool": "swift test or xcodebuild test",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -4662,6 +4700,7 @@
         "."
       ],
       "tool": "osv-scanner",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -4687,6 +4726,7 @@
         "."
       ],
       "tool": "Muter",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -4714,6 +4754,7 @@
         "."
       ],
       "tool": "swift-format",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -4739,6 +4780,7 @@
         "."
       ],
       "tool": "SwiftLint",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -4765,6 +4807,7 @@
         "."
       ],
       "tool": "SwiftLint's function_body_length",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -4790,6 +4833,7 @@
         "."
       ],
       "tool": "swift test or xcodebuild test",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -4816,6 +4860,7 @@
         "."
       ],
       "tool": "swift test",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -4841,6 +4886,7 @@
         "."
       ],
       "tool": "swift test or xcodebuild test",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -4866,6 +4912,7 @@
         "."
       ],
       "tool": "osv-scanner",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -4891,6 +4938,7 @@
         "."
       ],
       "tool": "Muter",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -4918,6 +4966,7 @@
         "."
       ],
       "tool": "swift-format",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -4943,6 +4992,7 @@
         "."
       ],
       "tool": "SwiftLint",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -4969,6 +5019,7 @@
         "."
       ],
       "tool": "SwiftLint's function_body_length",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -4994,6 +5045,7 @@
         "."
       ],
       "tool": "swift test or xcodebuild test",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -5020,6 +5072,7 @@
         "."
       ],
       "tool": "swift test",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -5045,6 +5098,7 @@
         "."
       ],
       "tool": "swift test or xcodebuild test",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -5070,6 +5124,7 @@
         "."
       ],
       "tool": "osv-scanner",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -5095,6 +5150,7 @@
         "."
       ],
       "tool": "Muter",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -5122,6 +5178,7 @@
         "."
       ],
       "tool": "swift-format",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -5147,6 +5204,7 @@
         "."
       ],
       "tool": "SwiftLint",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -5173,6 +5231,7 @@
         "."
       ],
       "tool": "SwiftLint's function_body_length",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -5198,6 +5257,7 @@
         "."
       ],
       "tool": "swift test or xcodebuild test",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -5224,6 +5284,7 @@
         "."
       ],
       "tool": "swift test",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -5249,6 +5310,7 @@
         "."
       ],
       "tool": "swift test or xcodebuild test",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -5274,6 +5336,7 @@
         "."
       ],
       "tool": "osv-scanner",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -5299,6 +5362,7 @@
         "."
       ],
       "tool": "Muter",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -5326,6 +5390,7 @@
         "."
       ],
       "tool": "swift-format",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -5351,6 +5416,7 @@
         "."
       ],
       "tool": "SwiftLint",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -5377,6 +5443,7 @@
         "."
       ],
       "tool": "SwiftLint's function_body_length",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -5402,6 +5469,7 @@
         "."
       ],
       "tool": "swift test or xcodebuild test",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -5428,6 +5496,7 @@
         "."
       ],
       "tool": "swift test",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -5453,6 +5522,7 @@
         "."
       ],
       "tool": "swift test or xcodebuild test",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -5478,6 +5548,7 @@
         "."
       ],
       "tool": "osv-scanner",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -5503,6 +5574,7 @@
         "."
       ],
       "tool": "Muter",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -5530,6 +5602,7 @@
         "."
       ],
       "tool": "swift-format",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -5555,6 +5628,7 @@
         "."
       ],
       "tool": "SwiftLint",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -5581,6 +5655,7 @@
         "."
       ],
       "tool": "SwiftLint's function_body_length",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -5606,6 +5681,7 @@
         "."
       ],
       "tool": "swift test or xcodebuild test",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -5632,6 +5708,7 @@
         "."
       ],
       "tool": "swift test",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -5657,6 +5734,7 @@
         "."
       ],
       "tool": "swift test or xcodebuild test",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -5682,6 +5760,7 @@
         "."
       ],
       "tool": "osv-scanner",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -5707,6 +5786,7 @@
         "."
       ],
       "tool": "Muter",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -5734,6 +5814,7 @@
         "."
       ],
       "tool": "swift-format",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -5759,6 +5840,7 @@
         "."
       ],
       "tool": "SwiftLint",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -5785,6 +5867,7 @@
         "."
       ],
       "tool": "SwiftLint's function_body_length",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -5810,6 +5893,7 @@
         "."
       ],
       "tool": "swift test or xcodebuild test",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -5836,6 +5920,7 @@
         "."
       ],
       "tool": "swift test",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -5861,6 +5946,7 @@
         "."
       ],
       "tool": "swift test or xcodebuild test",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -5886,6 +5972,7 @@
         "."
       ],
       "tool": "osv-scanner",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -5911,6 +5998,7 @@
         "."
       ],
       "tool": "Muter",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -5938,6 +6026,7 @@
         "."
       ],
       "tool": "swift-format",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -5963,6 +6052,7 @@
         "."
       ],
       "tool": "SwiftLint",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -5989,6 +6079,7 @@
         "."
       ],
       "tool": "SwiftLint's function_body_length",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -6014,6 +6105,7 @@
         "."
       ],
       "tool": "swift test or xcodebuild test",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -6040,6 +6132,7 @@
         "."
       ],
       "tool": "swift test",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -6065,6 +6158,7 @@
         "."
       ],
       "tool": "swift test or xcodebuild test",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -6090,6 +6184,7 @@
         "."
       ],
       "tool": "osv-scanner",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -6115,6 +6210,7 @@
         "."
       ],
       "tool": "Muter",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -6140,6 +6236,7 @@
         "."
       ],
       "tool": "libFuzzer",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -6165,6 +6262,7 @@
         "."
       ],
       "tool": "CodeQL",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -6193,6 +6291,7 @@
         "."
       ],
       "tool": "lizard",
+      "ungated": "",
       "unread": "",
       "via": []
     },

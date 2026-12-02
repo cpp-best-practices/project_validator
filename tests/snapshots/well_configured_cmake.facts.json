@@ -607,6 +607,7 @@
         "."
       ],
       "tool": "gersemi",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -635,6 +636,7 @@
         "."
       ],
       "tool": "cmake-lint",
+      "ungated": "",
       "unread": "",
       "via": []
     },

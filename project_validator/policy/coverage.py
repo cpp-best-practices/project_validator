@@ -48,6 +48,14 @@ def _next_rungs(granularity: Granularity, found: GranularityAnswer) -> tuple[str
     return tuple(hint for next_rung, hint in hints.items() if next_rung.rank > rung.rank)
 
 
+def _ungated(answer: CoverageAnswer, required: Granularity) -> tuple[str, ...]:
+    """What gates the required coverage in name only (`--fail-under=0`), when nothing gates it: in place but not
+    enforced (upstream #477)."""
+    if answer[required].rung is Rung.GATED:
+        return ()
+    return tuple(f"{tool}'s threshold fails no run ({why}): in place but not enforced" for tool, why in answer.ungated)
+
+
 def judge_coverage(answer: CoverageAnswer, *, allow_unknown: bool) -> Result:
     """Required coverage passes, and path coverage is a bonus where a known tool measures it; a language no known
     tool measures is skipped. An unknown answer is an error unless `allow_unknown`."""
@@ -57,7 +65,7 @@ def judge_coverage(answer: CoverageAnswer, *, allow_unknown: bool) -> Result:
     if answer[required].answer is not Answer.YES:
         return _missing(answer, required, allow_unknown=allow_unknown)
     message = _reached(required, answer[required])
-    hints = _next_rungs(required, answer[required])
+    hints = (*_next_rungs(required, answer[required]), *_ungated(answer, required))
     path = answer[Granularity.PATH]
     if path.answer is Answer.YES:
         rung = path.rung or Rung.MEASURED

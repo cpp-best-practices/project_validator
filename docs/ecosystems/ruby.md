@@ -45,7 +45,8 @@ default task that depends on it. They have a default style, so CI enforcement al
 ## `function-limits`
 
 lizard runs in CI with a length limit, or RuboCop runs with `Metrics/MethodLength` on (it is on by default;
-`Enabled: false` on the cop or on the `Metrics` department turns it off). Standard turns the Metrics cops off.
+`Enabled: false` on the cop or on the `Metrics` department turns it off). Standard turns the Metrics cops off. A `Max`
+of 1000 lines or more (`policy/thresholds.toml`) lets every method through: the cop is in place but not enforced.
 
 ## `static-analysis`
 

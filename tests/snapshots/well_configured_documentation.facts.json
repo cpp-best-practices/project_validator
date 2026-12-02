@@ -832,6 +832,7 @@
         "."
       ],
       "tool": "MkDocs build",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -864,6 +865,7 @@
         "."
       ],
       "tool": "markdownlint",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -896,6 +898,7 @@
         "."
       ],
       "tool": "vale",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -928,6 +931,7 @@
         "."
       ],
       "tool": "lychee",
+      "ungated": "",
       "unread": "",
       "via": []
     },

@@ -1834,6 +1834,7 @@
         "."
       ],
       "tool": "scalafmt",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -1859,6 +1860,7 @@
         "."
       ],
       "tool": "scalafix",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -1884,6 +1886,7 @@
         "."
       ],
       "tool": "sbt test",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -1912,6 +1915,7 @@
         "."
       ],
       "tool": "scoverage",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -1937,6 +1941,7 @@
         "."
       ],
       "tool": "sbt-dependency-check",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -1962,6 +1967,7 @@
         "."
       ],
       "tool": "scalafmt",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -1987,6 +1993,7 @@
         "."
       ],
       "tool": "scalafix",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2012,6 +2019,7 @@
         "."
       ],
       "tool": "sbt test",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2040,6 +2048,7 @@
         "."
       ],
       "tool": "scoverage",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2065,6 +2074,7 @@
         "."
       ],
       "tool": "sbt-dependency-check",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2090,6 +2100,7 @@
         "."
       ],
       "tool": "scalafmt",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2115,6 +2126,7 @@
         "."
       ],
       "tool": "scalafix",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2140,6 +2152,7 @@
         "."
       ],
       "tool": "sbt test",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2168,6 +2181,7 @@
         "."
       ],
       "tool": "scoverage",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2193,6 +2207,7 @@
         "."
       ],
       "tool": "sbt-dependency-check",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2218,6 +2233,7 @@
         "."
       ],
       "tool": "scalafmt",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2243,6 +2259,7 @@
         "."
       ],
       "tool": "scalafix",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2268,6 +2285,7 @@
         "."
       ],
       "tool": "sbt test",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2296,6 +2314,7 @@
         "."
       ],
       "tool": "scoverage",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2321,6 +2340,7 @@
         "."
       ],
       "tool": "sbt-dependency-check",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2346,6 +2366,7 @@
         "."
       ],
       "tool": "scalafmt",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2371,6 +2392,7 @@
         "."
       ],
       "tool": "scalafix",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2396,6 +2418,7 @@
         "."
       ],
       "tool": "sbt test",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2424,6 +2447,7 @@
         "."
       ],
       "tool": "scoverage",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2449,6 +2473,7 @@
         "."
       ],
       "tool": "sbt-dependency-check",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2474,6 +2499,7 @@
         "."
       ],
       "tool": "scalafmt",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2499,6 +2525,7 @@
         "."
       ],
       "tool": "scalafix",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2524,6 +2551,7 @@
         "."
       ],
       "tool": "sbt test",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2552,6 +2580,7 @@
         "."
       ],
       "tool": "scoverage",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2577,6 +2606,7 @@
         "."
       ],
       "tool": "sbt-dependency-check",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2604,6 +2634,7 @@
         "."
       ],
       "tool": "semgrep",
+      "ungated": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:24:9 (jobs.scan.steps[1].run)"
@@ -2634,6 +2665,7 @@
         "."
       ],
       "tool": "lizard",
+      "ungated": "",
       "unread": "",
       "via": []
     },

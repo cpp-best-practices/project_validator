@@ -1475,6 +1475,7 @@
         "."
       ],
       "tool": "R CMD check",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -1500,6 +1501,7 @@
         "."
       ],
       "tool": "R CMD check",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -1525,6 +1527,7 @@
         "."
       ],
       "tool": "R CMD check",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -1550,6 +1553,7 @@
         "."
       ],
       "tool": "R CMD check",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -1575,6 +1579,7 @@
         "."
       ],
       "tool": "R CMD check",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -1601,6 +1606,7 @@
         "."
       ],
       "tool": "covr",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -1626,6 +1632,7 @@
         "."
       ],
       "tool": "lintr",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -1653,6 +1660,7 @@
         "."
       ],
       "tool": "air",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -1681,6 +1689,7 @@
         "."
       ],
       "tool": "lizard",
+      "ungated": "",
       "unread": "",
       "via": []
     },

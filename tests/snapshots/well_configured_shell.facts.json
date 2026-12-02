@@ -1127,6 +1127,7 @@
         "."
       ],
       "tool": "kcov",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -1154,6 +1155,7 @@
         "."
       ],
       "tool": "bats",
+      "ungated": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:11:9 (jobs.test.steps[2].run)"
@@ -1184,6 +1186,7 @@
         "."
       ],
       "tool": "kcov",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -1211,6 +1214,7 @@
         "."
       ],
       "tool": "bats",
+      "ungated": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:11:9 (jobs.test.steps[2].run)"
@@ -1238,6 +1242,7 @@
         "."
       ],
       "tool": "shellcheck",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -1266,6 +1271,7 @@
         "."
       ],
       "tool": "shfmt",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -1293,6 +1299,7 @@
         "."
       ],
       "tool": "PSScriptAnalyzer",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -1325,6 +1332,7 @@
         "."
       ],
       "tool": "Pester",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -1352,6 +1360,7 @@
         "."
       ],
       "tool": "PSScriptAnalyzer",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -1384,6 +1393,7 @@
         "."
       ],
       "tool": "Pester",
+      "ungated": "",
       "unread": "",
       "via": []
     },

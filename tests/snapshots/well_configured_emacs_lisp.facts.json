@@ -2086,6 +2086,7 @@
         "."
       ],
       "tool": "ERT",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2117,6 +2118,7 @@
         "."
       ],
       "tool": "undercover.el",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2145,6 +2147,7 @@
         "."
       ],
       "tool": "ERT",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2176,6 +2179,7 @@
         "."
       ],
       "tool": "undercover.el",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2204,6 +2208,7 @@
         "."
       ],
       "tool": "ERT",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2235,6 +2240,7 @@
         "."
       ],
       "tool": "undercover.el",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2263,6 +2269,7 @@
         "."
       ],
       "tool": "ERT",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2294,6 +2301,7 @@
         "."
       ],
       "tool": "undercover.el",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2322,6 +2330,7 @@
         "."
       ],
       "tool": "ERT",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2353,6 +2362,7 @@
         "."
       ],
       "tool": "undercover.el",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2381,6 +2391,7 @@
         "."
       ],
       "tool": "ERT",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2412,6 +2423,7 @@
         "."
       ],
       "tool": "undercover.el",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2440,6 +2452,7 @@
         "."
       ],
       "tool": "ERT",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2471,6 +2484,7 @@
         "."
       ],
       "tool": "undercover.el",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2499,6 +2513,7 @@
         "."
       ],
       "tool": "ERT",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2530,6 +2545,7 @@
         "."
       ],
       "tool": "undercover.el",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2558,6 +2574,7 @@
         "."
       ],
       "tool": "ERT",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2589,6 +2606,7 @@
         "."
       ],
       "tool": "undercover.el",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2614,6 +2632,7 @@
         "."
       ],
       "tool": "package-lint",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2639,6 +2658,7 @@
         "."
       ],
       "tool": "checkdoc",
+      "ungated": "",
       "unread": "",
       "via": []
     },

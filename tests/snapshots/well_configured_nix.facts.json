@@ -1011,6 +1011,7 @@
         "."
       ],
       "tool": "nix flake check",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -1036,6 +1037,7 @@
         "."
       ],
       "tool": "nix flake check",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -1061,6 +1063,7 @@
         "."
       ],
       "tool": "nix flake check",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -1086,6 +1089,7 @@
         "."
       ],
       "tool": "nix flake check",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -1113,6 +1117,7 @@
         "."
       ],
       "tool": "nix fmt",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -1140,6 +1145,7 @@
         "."
       ],
       "tool": "statix",
+      "ungated": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:27:9 (jobs.lint.steps[4].run)"
@@ -1169,6 +1175,7 @@
         "."
       ],
       "tool": "deadnix",
+      "ungated": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:28:9 (jobs.lint.steps[5].run)"

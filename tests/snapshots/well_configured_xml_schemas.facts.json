@@ -863,6 +863,7 @@
         "."
       ],
       "tool": "xmllint",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -893,6 +894,7 @@
         "."
       ],
       "tool": "xmllint",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -924,6 +926,7 @@
         "."
       ],
       "tool": "prettier",
+      "ungated": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:10:9 (jobs.validate.steps[4].run)"
@@ -951,6 +954,7 @@
         "."
       ],
       "tool": "XSpec",
+      "ungated": "",
       "unread": "",
       "via": []
     },

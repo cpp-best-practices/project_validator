@@ -159,7 +159,9 @@ No security lints of its own here: CodeQL, GitLab SAST or semgrep in CI.
 lizard runs in CI with a length limit (`-L`, `--length`, `-T length=` or `-T nloc=`), or clang-tidy runs (directly,
 or through `CMAKE_C_CLANG_TIDY`) with a `.clang-tidy` that enables `readability-function-size` with a positive
 `LineThreshold` or `StatementThreshold`. A `.clang-tidy` that sets the limit while nothing runs clang-tidy warns; one
-that cannot be read makes the answer unknown.
+that cannot be read makes the answer unknown. Thresholds of 1000 or more (`StatementThreshold` is 800 unless set;
+`policy/thresholds.toml`) let every function through: the check is in place but not enforced. A coverage threshold
+of 0 (`gcovr --fail-under-branch 0`, `lcov --fail-under-lines 0`) fails no run: the coverage is reported, not gated.
 
 ## `static-analysis`
 

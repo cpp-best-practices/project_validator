@@ -23,6 +23,8 @@ changed apart from the code, which only loads and applies them.
   `checks.security_policy`).
 - `limits.toml`: how much work a reader spends on one thing before it notes that it could not follow it (see
   `facts.conditions`, `limits`, the CMake and Meson evaluations, and the readers of files, archives and YAML).
+- `thresholds.toml`: the limits past which a threshold is no threshold: a function length limit no function reaches, a
+  coverage floor that fails no run (see `facts.limits`, `facts.coverage`).
 - `online.toml`: the windows the host's activity is counted in, and the outside services asked, for the "About the
   project" section (see `host_details`, `services`).
 - `templates.toml`: what makes a data file that does not parse a template rather than malformed data (see
@@ -59,6 +61,7 @@ TABLES = (
     "strength",
     "templates",
     "tests",
+    "thresholds",
 )
 # The tables whose numbers decide the score.
 SCORED = ("diagnostics", "score", "strength")

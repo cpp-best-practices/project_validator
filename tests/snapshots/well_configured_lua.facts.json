@@ -2506,6 +2506,7 @@
         "."
       ],
       "tool": "luacheck",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2531,6 +2532,7 @@
         "."
       ],
       "tool": "busted",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2557,6 +2559,7 @@
         "."
       ],
       "tool": "luacov",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2584,6 +2587,7 @@
         "."
       ],
       "tool": "luacheck",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2609,6 +2613,7 @@
         "."
       ],
       "tool": "busted",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2635,6 +2640,7 @@
         "."
       ],
       "tool": "luacov",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2662,6 +2668,7 @@
         "."
       ],
       "tool": "luacheck",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2687,6 +2694,7 @@
         "."
       ],
       "tool": "busted",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2713,6 +2721,7 @@
         "."
       ],
       "tool": "luacov",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2740,6 +2749,7 @@
         "."
       ],
       "tool": "luacheck",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2765,6 +2775,7 @@
         "."
       ],
       "tool": "busted",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2791,6 +2802,7 @@
         "."
       ],
       "tool": "luacov",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2818,6 +2830,7 @@
         "."
       ],
       "tool": "luacheck",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2843,6 +2856,7 @@
         "."
       ],
       "tool": "busted",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2869,6 +2883,7 @@
         "."
       ],
       "tool": "luacov",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2896,6 +2911,7 @@
         "."
       ],
       "tool": "luacheck",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2921,6 +2937,7 @@
         "."
       ],
       "tool": "busted",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2947,6 +2964,7 @@
         "."
       ],
       "tool": "luacov",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2974,6 +2992,7 @@
         "."
       ],
       "tool": "luacheck",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -2999,6 +3018,7 @@
         "."
       ],
       "tool": "busted",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -3025,6 +3045,7 @@
         "."
       ],
       "tool": "luacov",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -3052,6 +3073,7 @@
         "."
       ],
       "tool": "luacheck",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -3077,6 +3099,7 @@
         "."
       ],
       "tool": "busted",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -3103,6 +3126,7 @@
         "."
       ],
       "tool": "luacov",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -3130,6 +3154,7 @@
         "."
       ],
       "tool": "luacheck",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -3155,6 +3180,7 @@
         "."
       ],
       "tool": "busted",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -3181,6 +3207,7 @@
         "."
       ],
       "tool": "luacov",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -3208,6 +3235,7 @@
         "."
       ],
       "tool": "StyLua",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -3235,6 +3263,7 @@
         "."
       ],
       "tool": "semgrep",
+      "ungated": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:26:9 (jobs.lint.steps[2].run)"
@@ -3264,6 +3293,7 @@
         "."
       ],
       "tool": "lua-language-server",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -3292,6 +3322,7 @@
         "."
       ],
       "tool": "lizard",
+      "ungated": "",
       "unread": "",
       "via": []
     },

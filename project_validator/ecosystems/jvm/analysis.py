@@ -19,7 +19,7 @@ from project_validator.ecosystems.jvm import (
 )
 from project_validator.facts import Command, Fact, Facts, Setting, Unknown
 from project_validator.facts.analysis import analysed, analyzer
-from project_validator.facts.limits import Rule, limiter
+from project_validator.facts.limits import Rule, limiter, unlimited
 from project_validator.facts.security import scanned, scanner
 from project_validator.facts.settings import (
     SettingsReader,
@@ -201,6 +201,7 @@ LONG_METHOD = limiter(
         enabled=lambda facts: _long_method(facts, on=True),
         disabled=lambda facts: _long_method(facts, on=False),
         default=True,
+        unlimited=unlimited("detekt", {"complexity.LongMethod.threshold": None}),
     ),
     reads=("Maven", "Gradle", "detekt"),
 )

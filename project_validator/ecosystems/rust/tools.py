@@ -12,7 +12,7 @@ from project_validator.facts import Command, Fact, Facts, Setting, resolved
 from project_validator.facts.analysis import analysed, analyzer
 from project_validator.facts.arguments import has_option, starts_with
 from project_validator.facts.audit import audited, auditor
-from project_validator.facts.coverage import Granularity, coverage_tool, measured, reported
+from project_validator.facts.coverage import Granularity, coverage_tool, gated_by, measured, reported
 from project_validator.facts.expansion import Action
 from project_validator.facts.formatting import Enforcement, flagged, format_tool, formatted
 from project_validator.facts.security import scanned, scanner
@@ -63,11 +63,9 @@ def _cargo_llvm_cov(command: Command, _: Facts) -> Run | None:
     if (argv := _cargo(command, "llvm-cov")) is None:
         return None
     branch = has_option(argv, "--branch")
-    gated = (
-        LINE if has_option(argv, "--fail-under-lines") else None,
-        REGION if has_option(argv, "--fail-under-regions") else None,
-    )
-    return reported(LINE, REGION, BRANCH if branch else None, PATH if has_option(argv, "--mcdc") else None, gated=gated)
+    gated, ungated = gated_by(argv, {"--fail-under-lines": LINE, "--fail-under-regions": REGION})
+    path = PATH if has_option(argv, "--mcdc") else None
+    return reported(LINE, REGION, BRANCH if branch else None, path, gated=gated, ungated=ungated)
 
 
 def _cargo_tarpaulin(command: Command, _: Facts) -> Run | None:

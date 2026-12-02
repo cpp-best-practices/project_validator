@@ -27,7 +27,9 @@ Hypothesis tests alone warn: they are property-based tests, not fuzz targets.
 
 coverage.py (`coverage run --branch`, or `branch = true` in the configuration it reads: `.coveragerc`, else the first of
 setup.cfg, tox.ini and pyproject.toml with coverage settings) or pytest-cov (`--cov --cov-branch`, also from pytest's
-`addopts`), run directly, as `python -m`, or through uv, Poetry, Pipenv, PDM, Hatch or pipx.
+`addopts`), run directly, as `python -m`, or through uv, Poetry, Pipenv, PDM, Hatch or pipx. A threshold of 0
+(`--fail-under=0`, `--cov-fail-under 0`, `fail_under = 0`) fails no run: the coverage is reported, not gated, and the
+result names the threshold.
 
 ## `platform-matrix`
 
@@ -59,7 +61,8 @@ style, so CI enforcement alone passes; `black .` (or `autopep8 -i`, `yapf -i`) a
 
 ## `function-limits`
 
-lizard runs in CI with a length limit.
+lizard runs in CI with a length limit. A limit of 1000 lines or more (`lizard --length 100000`, `policy/thresholds.toml`)
+lets every function through: lizard is in place but not enforced, naming the limit.
 
 ## `static-analysis`
 

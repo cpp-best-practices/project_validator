@@ -1495,6 +1495,7 @@
         "."
       ],
       "tool": "raco test",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -1520,6 +1521,7 @@
         "."
       ],
       "tool": "raco test",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -1545,6 +1547,7 @@
         "."
       ],
       "tool": "raco test",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -1570,6 +1573,7 @@
         "."
       ],
       "tool": "raco test",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -1595,6 +1599,7 @@
         "."
       ],
       "tool": "raco test",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -1620,6 +1625,7 @@
         "."
       ],
       "tool": "raco test",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -1645,6 +1651,7 @@
         "."
       ],
       "tool": "raco test",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -1672,6 +1679,7 @@
         "."
       ],
       "tool": "raco test",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -1700,6 +1708,7 @@
         "."
       ],
       "tool": "raco cover",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -1725,6 +1734,7 @@
         "."
       ],
       "tool": "raco fmt",
+      "ungated": "",
       "unread": "",
       "via": []
     },
@@ -1752,6 +1762,7 @@
         "."
       ],
       "tool": "Resyntax",
+      "ungated": "",
       "unread": "",
       "via": []
     },

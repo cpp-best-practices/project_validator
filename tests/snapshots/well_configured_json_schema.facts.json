@@ -864,6 +864,7 @@
         "."
       ],
       "tool": "check-jsonschema",
+      "ungated": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:7:9 (jobs.validate.steps[1].run)"
@@ -896,6 +897,7 @@
         "."
       ],
       "tool": "ajv",
+      "ungated": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:8:9 (jobs.validate.steps[2].run)"
@@ -928,6 +930,7 @@
         "."
       ],
       "tool": "ajv",
+      "ungated": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:9:9 (jobs.validate.steps[3].run)"
@@ -955,6 +958,7 @@
         "."
       ],
       "tool": "json-schema-diff",
+      "ungated": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:11:9 (jobs.validate.steps[5].run)"
@@ -984,6 +988,7 @@
         "."
       ],
       "tool": "prettier",
+      "ungated": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:12:9 (jobs.validate.steps[6].run)"

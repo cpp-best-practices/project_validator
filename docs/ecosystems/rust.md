@@ -21,7 +21,8 @@ property-based tests, not fuzz targets.
 ## `coverage`
 
 cargo-llvm-cov, cargo-tarpaulin or grcov with `--branch`. MC/DC coverage (`cargo llvm-cov --mcdc`, or
-`-Zcoverage-options=mcdc` in RUSTFLAGS) is a bonus.
+`-Zcoverage-options=mcdc` in RUSTFLAGS) is a bonus. A threshold of 0 (`cargo llvm-cov --fail-under-lines 0`) fails no
+run: the coverage is reported, not gated, and the result names the threshold.
 
 ## `platform-matrix`
 

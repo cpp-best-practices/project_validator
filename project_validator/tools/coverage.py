@@ -11,7 +11,7 @@ from project_validator.build_systems.cmake.build import cmake_configures
 from project_validator.facts import Command, Fact, Facts, Setting, resolved
 from project_validator.facts.arguments import has_option, option_values, program, short_flags
 from project_validator.facts.build import CompilerOption
-from project_validator.facts.coverage import Granularity, coverage_tool, measured, reported
+from project_validator.facts.coverage import Granularity, coverage_tool, gated_by, measured, reported
 from project_validator.facts.expansion import joined, launcher
 from project_validator.facts.settings import SettingsReader, key_value_settings
 from project_validator.facts.tools import Run, Tool
@@ -88,16 +88,13 @@ def _gcovr(command: Command, facts: Facts) -> Run | None:
         or "branch" in option_values(words, "--txt-metric")
         or bool(short_flags(argv) & {"b", "s", "x"})
     )
-    return reported(LINE, BRANCH if branch else None, gated=_gates(words, _GCOVR_GATES), read=read)
+    gated, ungated = gated_by(words, _GCOVR_GATES)
+    return reported(LINE, BRANCH if branch else None, gated=gated, read=read, ungated=ungated)
 
 
 # The options that fail a run under a threshold, by the granularity each one gates on.
 _GCOVR_GATES = {"--fail-under-line": LINE, "--fail-under-branch": BRANCH, "--fail-under-decision": PATH}
 _LCOV_GATES = {"--fail-under-lines": LINE, "--fail-under-branches": BRANCH}
-
-
-def _gates(words: tuple[str, ...], gates: dict[str, Granularity]) -> tuple[Granularity, ...]:
-    return tuple(granularity for option, granularity in gates.items() if has_option(words, option))
 
 
 def _rc_enabled(settings: list[str], *names: str) -> bool:
@@ -113,10 +110,11 @@ def _lcov(command: Command, facts: Facts) -> Run | None:
     branch = has_option(argv, "--branch-coverage") or _rc_enabled(settings, "branch_coverage")
     path = has_option(argv, "--mcdc-coverage") or _rc_enabled(settings, "mcdc_coverage")
     found = (LINE, BRANCH if branch else None, PATH if path else None)
+    gated, ungated = gated_by(argv, _LCOV_GATES)
     # `lcov --capture` collects into a tracefile; genhtml, `lcov --list` and `lcov --summary` show the numbers.
     if program(argv) == "genhtml" or has_option(argv, "--list", "-l", "--summary"):
-        return reported(*found, gated=_gates(argv, _LCOV_GATES), read=read)
-    return measured(*found, gated=_gates(argv, _LCOV_GATES), read=read)
+        return reported(*found, gated=gated, read=read, ungated=ungated)
+    return measured(*found, gated=gated, read=read, ungated=ungated)
 
 
 def _gcov_options(argv: tuple[str, ...]) -> Run:

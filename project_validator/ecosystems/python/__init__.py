@@ -17,7 +17,7 @@ from project_validator.facts import Command, Fact, Facts, Origin, Setting, resol
 from project_validator.facts.arguments import has_option, option_values, program, starts_with
 from project_validator.facts.audit import audited, auditor
 from project_validator.facts.axes import versions_axis
-from project_validator.facts.coverage import Granularity, coverage_tool, measured, reported
+from project_validator.facts.coverage import Granularity, coverage_tool, floors, measured, reported, thresholds
 from project_validator.facts.dependencies import (
     Dependencies,
     Locked,
@@ -181,14 +181,24 @@ def _branches(setting: Setting | None) -> bool:
     return setting is not None and (setting.value is True or str(setting.value).strip().lower() in _TRUE)
 
 
-def _lines_and(branch: bool, *read: Setting | None, reports: bool, gates: bool = False) -> Run:
-    """Line coverage, and branch coverage when `branch`: measured, reported when `reports`, gated when `gates` (on
-    the one figure coverage.py blends them into)."""
+def _lines_and(branch: bool, *read: Setting | None, reports: bool, gate: tuple[bool, str] = (False, "")) -> Run:
+    """Line coverage, and branch coverage when `branch`: measured, reported when `reports`, gated when `gate` says
+    so (on the one figure coverage.py blends them into), and why its threshold gates nothing when it doesn't."""
     found = (Granularity.LINE, Granularity.BRANCH if branch else None)
     settings = [setting for setting in read if setting is not None]
     if reports:
-        return reported(*found, gated=found if gates else (), read=settings)
+        gates, ungated = gate
+        return reported(*found, gated=found if gates else (), read=settings, ungated=ungated)
     return measured(*found, read=settings)
+
+
+def _gate(words: tuple[str, ...], option: str, threshold: Setting | None) -> tuple[bool, str]:
+    """Whether coverage.py's threshold gates (see `floors`), and why not: the option given, which wins, else the
+    `fail_under` setting."""
+    given = thresholds(words, option)
+    if not given and threshold is not None:
+        given = [(f"{threshold.key}: {threshold.value}", threshold.value)]
+    return floors(given)
 
 
 def _coverage_py(command: Command, facts: Facts) -> Run | None:
@@ -205,8 +215,8 @@ def _coverage_py(command: Command, facts: Facts) -> Run | None:
         for run in facts.where(Command, job=command.job)
     )
     threshold = _coverage_setting(command, facts, "report.fail_under")
-    gates = has_option(argv, "--fail-under") or threshold is not None
-    return _lines_and(branch, _coverage_setting(command, facts, "run.branch"), threshold, reports=True, gates=gates)
+    gate = _gate(argv, "--fail-under", threshold)
+    return _lines_and(branch, _coverage_setting(command, facts, "run.branch"), threshold, reports=True, gate=gate)
 
 
 def _coverage_setting(command: Command, facts: Facts, key: str) -> Setting | None:
@@ -228,9 +238,9 @@ def _pytest_cov(command: Command, facts: Facts) -> Run | None:
     named = [joined(command.directory, path) for path in option_values(tuple(words), "--cov-config")]
     setting = _coverage_settings(command, facts, named[0] if named else None)
     threshold = _coverage_settings(command, facts, named[0] if named else None, "report.fail_under")
-    gates = has_option(words, "--cov-fail-under") or threshold is not None
+    gate = _gate(tuple(words), "--cov-fail-under", threshold)
     branch = has_option(words, "--cov-branch") or _branches(setting)
-    return _lines_and(branch, setting, addopts, threshold, reports=True, gates=gates)
+    return _lines_and(branch, setting, addopts, threshold, reports=True, gate=gate)
 
 
 COVERAGE_PY = coverage_tool(

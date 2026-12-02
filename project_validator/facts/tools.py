@@ -41,6 +41,9 @@ class Run:
     # Why the command checks nothing with the tool, when it can't (a Maven goal of a plugin no POM declares): no run,
     # but an `InertRun` (upstream #476).
     inert: str = ""
+    # Why a threshold the run is given gates nothing, when one does (`--fail-under=0`): it is in place, but not
+    # enforced, so the run takes nothing to the rung it would gate (upstream #477; see `facts.coverage.floors`).
+    ungated: str = ""
 
 
 type Claim = Callable[[Command, Facts], Run | None]
@@ -146,6 +149,8 @@ class ToolRun(Fact):
     # pattern, how it matches: `GLOB`, `ANCHORED` or `REGEX`).
     excluded: tuple[tuple[str, str, str], ...] = ()
     included: tuple[tuple[str, str, str], ...] = ()
+    # Why a threshold it is given gates nothing (see `Run.ungated`).
+    ungated: str = ""
 
     def reaches(self, path: str) -> bool:
         """Whether the run reaches the project file `path`, by the paths its command names and its settings."""
@@ -640,6 +645,7 @@ def _tool_run(
         via=command.via,
         heuristic=run.heuristic or (command.directory or "").startswith("$"),
         advisory=advisory_of(command) or run.advisory,
+        ungated=run.ungated,
         paths=named.paths,
         unread=named.unread,
         excluded=(*excluded, *command.excluded, *((".", pattern, ANCHORED) for pattern in named.excluded)),
