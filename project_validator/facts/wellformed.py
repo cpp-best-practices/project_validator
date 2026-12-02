@@ -16,7 +16,7 @@ from project_validator.facts import Fact, Facts
 from project_validator.parsing import ParseError
 
 # Files larger than this are not parsed, and recorded as unread.
-MAX_SIZE = 5 * 1024 * 1024
+MAX_SIZE: int = policy_tables.load("limits")["files"]["most_parsed_bytes"]
 NESTED_MESSAGE = "nested too deeply to read"
 
 

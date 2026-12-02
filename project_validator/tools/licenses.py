@@ -8,6 +8,7 @@ import re
 from collections.abc import Iterator
 from pathlib import PurePosixPath
 
+from project_validator import policy_tables
 from project_validator.facts import Fact, Origin
 from project_validator.facts.licenses import SPDX_IDENTIFIER, LicenseFile, LicenseLink, VendoredLicenseFile
 from project_validator.facts.settings import SettingsReader
@@ -62,7 +63,7 @@ KNOWN_LICENSES = tuple(
 DECLARED_IN_PLACE_OF_A_FILE = ("datapackage.json", "datapackage.yaml", "datapackage.yml", "dist.ini")
 _QUOTED = re.compile(r"^[ \t]*>[ \t]?", re.MULTILINE)
 # How much of a license file is read: every known license is recognised by its first few paragraphs.
-HEAD_SIZE = 16384
+HEAD_SIZE: int = policy_tables.load("limits")["files"]["license_head"]
 _WITH = "WITH"
 _OPERATORS = frozenset({"AND", "OR", _WITH})
 

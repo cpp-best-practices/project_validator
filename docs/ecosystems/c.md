@@ -5,6 +5,8 @@ Learn more: [C](https://en.wikipedia.org/wiki/C_(programming_language)).
 Recognised by `.c` sources, and by CMake (`CMakeLists.txt`), Meson (`meson.build`) or Bazel. A project is judged by
 the rules of the build system it uses; one using none is judged as a CMake project. The CMake code itself is judged as
 [CMake](cmake.md), a format: it is formatted and linted.
+A CMake project's conditions are followed as far as a bound per command: past it, a value or `if()` holds in builds
+noted as not known (`the builds at CMakeLists.txt:2197 (too complex to follow)`), and the file as read in part.
 
 Code another ecosystem's build compiles (upstream #186) belongs to that build: an R package's `src/`, a gem's
 `ext/` (mkmf), a SwiftPM C target, OCaml stubs, cgo, in a unit with none of CMake, Meson or Bazel. The checks of a C

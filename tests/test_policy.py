@@ -10,7 +10,12 @@ from fnmatch import translate
 from importlib.resources import files
 from pathlib import Path
 
-from project_validator import policy_tables
+from project_validator import core, limits, policy_tables, yaml_support
+from project_validator.build_systems.cmake import evaluation as cmake_evaluation
+from project_validator.build_systems.cmake import values as cmake_values
+from project_validator.build_systems.meson import evaluation as meson_evaluation
+from project_validator.ecosystems import file_formats
+from project_validator.facts import conditions, wellformed
 from project_validator.facts.suppressions import BLANKET, FILE, GLOBAL, KEY, STYLISTIC, known_disablers, known_markers
 from project_validator.facts.tools import known_tools
 from project_validator.plugins import discover
@@ -29,6 +34,7 @@ from project_validator.score import (
     weight_of,
 )
 from project_validator.strength import BELOW, COVERED, DENSITY, JUSTIFIED_DENSITY, MOST_DENSITY, WEIGHTS
+from project_validator.tools import licenses
 
 _DOCS = Path(__file__).resolve().parents[1] / "docs" / "score.md"
 
@@ -242,6 +248,63 @@ class TemplatesTableTests(unittest.TestCase):
         for opener in table["blocks"]["openers"]:
             with self.subTest(opener=opener):
                 self.assertEqual(opener, "".join(opener.split()))
+
+
+# Each limit of policy/limits.toml, as the reader that uses it holds it.
+_LIMITS_USED = {
+    "conditions": {
+        "most_nodes": conditions.MOST_NODES,
+        "most_disjuncts": conditions.MOST_DISJUNCTS,
+        "most_choices": conditions.MOST_CHOICES,
+    },
+    "nesting": {
+        "cmake": limits.CMAKE_NESTING.most,
+        "gitlab_includes": limits.GITLAB_INCLUDES.most,
+        "gitlab_extends": limits.GITLAB_EXTENDS.most,
+        "gitlab_references": limits.GITLAB_REFERENCES.most,
+        "bazelrc_imports": limits.BAZELRC_IMPORTS.most,
+        "azure_templates": limits.AZURE_TEMPLATES.most,
+        "make_includes": limits.MAKE_INCLUDES.most,
+        "reusable_workflows": limits.REUSABLE_WORKFLOWS.most,
+        "composite_actions": limits.COMPOSITE_ACTIONS.most,
+        "tsconfig_extends": limits.TSCONFIG_EXTENDS.most,
+        "github_expression": limits.GITHUB_EXPRESSION_NESTING.most,
+        "shell_substitutions": limits.SHELL_NESTING.most,
+        "shell_compounds": limits.SHELL_COMPOUNDS.most,
+        "shell_quoting": limits.SHELL_QUOTING.most,
+        "json": limits.JSON_NESTING.most,
+    },
+    "cmake": {
+        "most_iterations": cmake_evaluation.MOST_ITERATIONS,
+        "most_commands": cmake_evaluation.MOST_COMMANDS,
+        "most_calls": cmake_evaluation.MOST_CALLS,
+        "most_values": cmake_values.MOST_VALUES,
+    },
+    "meson": {
+        "most_iterations": meson_evaluation.MOST_ITERATIONS,
+        "most_statements": meson_evaluation.MOST_STATEMENTS,
+    },
+    "files": {
+        "most_bytes": core.DEFAULT_MAX_FILE_SIZE,
+        "most_parsed_bytes": wellformed.MAX_SIZE,
+        "most_decompressed": file_formats.MAX_DECOMPRESSED,
+        "license_head": licenses.HEAD_SIZE,
+    },
+    "yaml": {"deepest_place": yaml_support._DEEPEST_PLACE, "most_places": yaml_support._MOST_PLACES},
+}
+
+
+class LimitsTableTests(unittest.TestCase):
+    def test_each_limit_is_the_one_its_reader_uses(self) -> None:
+        """How much work a reader spends before it notes what it could not follow: every limit is in the table (none
+        is hard-coded), a positive whole number, and the one its reader uses (upstream #469)."""
+        table = policy_tables.load("limits")
+        self.assertEqual(table, _LIMITS_USED)
+        for section, values in table.items():
+            for name, value in values.items():
+                with self.subTest(limit=f"{section}.{name}"):
+                    self.assertIsInstance(value, int)
+                    self.assertGreater(value, 0)
 
 
 if __name__ == "__main__":

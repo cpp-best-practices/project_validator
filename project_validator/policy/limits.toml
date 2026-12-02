@@ -1,0 +1,81 @@
+# How much work a reader spends on one thing before it says it could not follow it: past a limit, what it could not
+# follow is noted or unknown, never left out in silence.
+
+# The builds a CMake value or `if()` holds in are kept as decision diagrams (see `facts.conditions`). A diagram can grow
+# exponentially in the requirements it tests (curl's loop over its optional libraries, each tested with
+# `if(TARGET ...)`: upstream #469). The operations of one command of a build file may add at most this many nodes;
+# past it, a condition is a requirement of its own, the builds at that command, not known, and the file is noted as read
+# in part. No other CMake project of the corpus reaches it, and curl's evaluation stays within half a gigabyte.
+[conditions]
+most_nodes = 10000
+# At most this many disjuncts are written out for one condition.
+most_disjuncts = 64
+# At most this many values of one thing (a variable set in branches) are followed; the rest are left out.
+most_choices = 32
+
+# How many levels deep a reader follows a chain before what lies deeper is unknown, saying why (see `limits.Limit`;
+# each is tested at its value and one past it in tests/test_limits.py).
+[nesting]
+# CMake functions and macros calling each other, include() and add_subdirectory().
+cmake = 24
+# GitLab reads at most this many levels of includes, `extends` and `!reference` tags.
+gitlab_includes = 10
+gitlab_extends = 10
+gitlab_references = 10
+# The rc files a .bazelrc imports, and those they import in turn.
+bazelrc_imports = 10
+# Azure Pipelines nests templates at most this deep (its documented limit).
+azure_templates = 100
+# The makefiles a makefile includes, and those they include in turn.
+make_includes = 10
+# GitHub runs at most this many levels of reusable workflows; composite actions are followed as deep.
+reusable_workflows = 4
+composite_actions = 4
+# The local tsconfig files a configuration extends, followed for its strictness.
+tsconfig_extends = 4
+# GitHub's runner rejects an expression whose tree is deeper (its MaxDepth); parentheses are held to it too.
+github_expression = 50
+# Command substitutions inside command substitutions, as deep as a shell script is split.
+shell_substitutions = 50
+# Compound commands ({ }, ( ), if, while, until, for, case, functions) inside each other in one script, read past this
+# without nesting further. With the substitutions, it holds the reader's recursion well inside Python's stack.
+shell_compounds = 30
+# Quotes and parameter expansions (`"${a"${b…`) inside each other, through every substitution they are in; past this
+# one opens nothing and is text of the word. It too holds the reader's recursion well inside Python's stack.
+shell_quoting = 50
+# Deeper than this, JSON is read without recursion: how deep Python's own decoder goes depends on the interpreter, and
+# a report must not (JSONTestSuite's 100000-deep arrays).
+json = 500
+
+# How much of a CMake project is evaluated (how deep calls and includes nest is `nesting.cmake`).
+[cmake]
+# How many items a loop runs for, and how many commands are evaluated in all.
+most_iterations = 64
+most_commands = 250_000
+# A function or macro called again with the same arguments sets the same things again: it is not followed again. Nor
+# is it after its first calls, which show what it sets (on which targets is not asked).
+most_calls = 64
+# At most this many values of one argument are followed; the rest are left out.
+most_values = 32
+
+# How much of a Meson project is evaluated.
+[meson]
+# How many items a loop runs for, and how many statements are evaluated in all.
+most_iterations = 64
+most_statements = 250_000
+
+# How much of a file is read.
+[files]
+# Larger files are not read (the default of --max-file-size).
+most_bytes = 5_242_880
+# Larger data files are not parsed, and are recorded as unread.
+most_parsed_bytes = 5_242_880
+# How much an archive or a compressed stream is decompressed to check it: past this, what was read is taken as sound.
+most_decompressed = 67_108_864
+# How much of a license file is read: every known license is recognised by its first few paragraphs.
+license_head = 16_384
+
+# How much of one YAML document's places (the key path of each value) is recorded.
+[yaml]
+deepest_place = 64
+most_places = 100_000

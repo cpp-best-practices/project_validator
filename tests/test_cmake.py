@@ -10,9 +10,10 @@ from unittest import mock
 from project_validator.build_systems import cmake
 from project_validator.build_systems.cmake import evaluation
 from project_validator.build_systems.cmake.presets import preset_facts
-from project_validator.facts import Command, Fact, Origin, Setting, Unknown
+from project_validator.build_systems.cmake.values import Item
+from project_validator.facts import Command, Fact, Origin, PartlyRead, Setting, Unknown, conditions
 from project_validator.facts.build import Applies, BuildSetting, CompilerOption
-from project_validator.facts.conditions import DIMENSIONS
+from project_validator.facts.conditions import DIMENSIONS, either, requiring
 from project_validator.facts.dependencies import Declared
 from project_validator.limits import CMAKE_NESTING
 from tests.support import github_job, make_context, temp_project
@@ -984,3 +985,48 @@ class LoopAndCallOriginTests(unittest.TestCase):
         self.assertEqual(
             [(option, target) for option, target, _ in _options(found)], [("-Wall", "t"), ("-Wextra", None)]
         )
+
+
+# curl's CMakeLists.txt (upstream #469): CURL_LIBS gains one imported target per optional dependency, each under its
+# own option; the loop that writes libcurl.pc then sets `_explicit_libs` again for each target that exists.
+_CURL_DEPENDENCIES = ("openssl", "gnutls", "wolfssl", "mbedtls", "zlib", "brotli", "zstd", "nghttp2", "nghttp3")
+CURL_LIBS = (
+    *(f"if(CURL_USE_{name.upper()})\n  list(APPEND CURL_LIBS CURL::{name})\nendif()" for name in _CURL_DEPENDENCIES),
+    "foreach(_lib IN LISTS CURL_LIBS)",
+    '  if(TARGET "${_lib}")',
+    '    set(_explicit_libs "")',
+    "    list(APPEND _explicit_libs ${_lib})",
+    "  endif()",
+    "endforeach()",
+    "add_compile_options(-Wall ${_explicit_libs})",
+)
+
+
+class ConditionGrowthTests(unittest.TestCase):
+    def test_a_value_set_again_on_each_pass_of_a_loop_stays_one_item(self) -> None:
+        """Each build holds the value of one pass, so the empty value each pass sets is one item, not one per pass."""
+        scope = evaluation.Scope()
+        names = [f"PASS_{index}" for index in range(6)]
+        for name in names:
+            scope.assign("found", (Item(""),), requiring(name))
+        self.assertEqual(scope.get("found"), (Item("", either(*map(requiring, names))),))
+        scope.assign("found", (Item("a"), Item("")), requiring("LAST"))
+        self.assertEqual([item.text for item in scope.get("found") or ()], ["a", ""])
+
+    def test_curls_loop_over_its_optional_libraries_is_followed(self) -> None:
+        found = _listed(*CURL_LIBS)
+        self.assertEqual([option for option, _, _ in _options(found)][:1], ["-Wall"])
+        self.assertEqual([fact for fact in found if isinstance(fact, (Unknown, PartlyRead))], [])
+
+    def test_builds_too_complex_to_follow_are_not_known_and_noted(self) -> None:
+        with mock.patch.object(conditions, "MOST_NODES", 40):
+            found = _listed(*CURL_LIBS)
+        self.assertEqual(
+            sorted({option for option, _, _ in _options(found)}),
+            sorted({"-Wall", "${_explicit_libs}", *(f"CURL::{name}" for name in _CURL_DEPENDENCIES)}),
+        )
+        notes = [(fact.subject, fact.reason) for fact in found if isinstance(fact, PartlyRead)]
+        self.assertEqual(notes, [("the CMake file CMakeLists.txt", evaluation.TOO_COMPLEX)])
+        self.assertEqual([fact for fact in found if isinstance(fact, Unknown)], [])
+        requires = {requirement for _, _, applies in _options(found) for requirement in applies.requires or ()}
+        self.assertTrue(any(requirement.endswith("(too complex to follow)") for requirement in requires), requires)

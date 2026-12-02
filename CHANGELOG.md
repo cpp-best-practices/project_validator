@@ -111,6 +111,9 @@ The first release.
   A data file that does not parse is a template, not malformed, when its name says so (`Dockerfile.template`) or a
   line opens a template block (`{% if %}`, `{{`)
   ([#473](https://github.com/cpp-best-practices/project_validator/issues/473)).
+  CMake evaluation no longer exhausts memory on curl: a value a loop sets again on each pass is one item, and one
+  command's conditions are followed up to a bound, past which they are kept as not known and the file noted as read in
+  part ([#469](https://github.com/cpp-best-practices/project_validator/issues/469)).
 - **The JSON formats,** each at version 1: `results`, `map`, `facts`, `answers`, `checks` and `support-matrix`.
 - **Smaller fixes**: detekt run as `detekt-cli` counts as detekt running, and what its `--input` gives it is what it
   reaches; an assignment alone, `X=$(detekt-cli …)`, has detekt's exit status rather than the next line's

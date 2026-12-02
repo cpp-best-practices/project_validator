@@ -13,11 +13,12 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from itertools import groupby
 
+from project_validator import policy_tables
 from project_validator.facts import Origin
 from project_validator.facts.conditions import ALWAYS, Condition, both, either, negated
 
 # At most this many values of one argument are followed; the rest are left out.
-MOST_VALUES = 32
+MOST_VALUES: int = policy_tables.load("limits")["cmake"]["most_values"]
 
 
 @dataclass(frozen=True, slots=True)

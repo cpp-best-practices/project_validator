@@ -25,6 +25,7 @@ from pathlib import PurePosixPath
 from types import MappingProxyType
 from typing import Protocol
 
+from project_validator import policy_tables
 from project_validator.build_systems.cmake.conditions import SYMBOLIC, Operand, Variables, condition
 from project_validator.build_systems.cmake.syntax import (
     Argument,
@@ -45,18 +46,31 @@ from project_validator.build_systems.cmake.values import (
     reference,
 )
 from project_validator.facts import Origin
-from project_validator.facts.conditions import ALWAYS, Condition, both, either, negated, requiring
+from project_validator.facts.conditions import (
+    ALWAYS,
+    Condition,
+    approximations,
+    both,
+    bounded,
+    either,
+    negated,
+    requiring,
+    step,
+)
 from project_validator.limits import CMAKE_NESTING
 from project_validator.parsing import Problem
 
 # How many items a loop runs for, and how many commands are evaluated in all (how deep calls and includes nest is
 # `CMAKE_NESTING`).
-MOST_ITERATIONS = 64
-MOST_COMMANDS = 250_000
+_LIMITS = policy_tables.load("limits")["cmake"]
+MOST_ITERATIONS: int = _LIMITS["most_iterations"]
+MOST_COMMANDS: int = _LIMITS["most_commands"]
 # A function or macro called again with the same arguments sets the same things again: it is not followed again. Nor is
 # it after its first calls, which show what it sets (on which targets is not asked).
-MOST_CALLS = 64
+MOST_CALLS: int = _LIMITS["most_calls"]
 LISTS_FILE = "CMakeLists.txt"
+# Why a file is read only in part where a condition grew past what is followed (see `conditions.bounded`).
+TOO_COMPLEX = "the builds a value or condition holds in grew too complex to follow; they are kept as not known"
 NO_ARGUMENTS: Mapping[str, tuple[Item, ...]] = MappingProxyType({})
 
 
@@ -80,19 +94,39 @@ class Scope:
     def assign(self, name: str, items: Iterable[Item], when: Condition, *, append: bool = False) -> None:
         """Set (or, with `append`, add to) a variable in the builds `when` names; other builds keep its value."""
         old = self.get(name) or ()
-        kept = (
-            old
-            if append
-            else tuple(Item(item.text, held, item.origin) for item in old if (held := both(item.when, negated(when))))
-        )
         added = tuple(Item(item.text, held, item.origin) for item in items if (held := both(item.when, when)))
-        self.variables[name] = kept + added
+        if append:
+            self.variables[name] = old + added
+            return
+        kept = tuple(Item(item.text, held, item.origin) for item in old if (held := both(item.when, negated(when))))
+        self.variables[name] = _merged(kept, added)
 
     def unset(self, name: str, when: Condition) -> None:
         if when == ALWAYS:
             self.variables[name] = None
         else:
             self.assign(name, (), when)
+
+
+def _merged(kept: tuple[Item, ...], added: tuple[Item, ...]) -> tuple[Item, ...]:
+    """A variable's items once set: those `kept` in the builds the set is not in, then those `added` in the builds it
+    is in, with an item set again to the same text where it was set before taken as one item, in the builds of both
+    (the value a loop sets on each pass, `set(found "")`). Each build holds the items of one side alone, so any order
+    that keeps each side's order says the same; merging keeps an item's conditions from growing with every pass."""
+    merged: list[Item] = []
+    pending: list[Item] = []
+    start = 0
+    for item in added:
+        same = next(
+            (at for at in range(start, len(kept)) if (kept[at].text, kept[at].origin) == (item.text, item.origin)),
+            None,
+        )
+        if same is None:
+            pending.append(item)
+            continue
+        merged += (*kept[start:same], *pending, Item(item.text, either(kept[same].when, item.when), item.origin))
+        pending, start = [], same + 1
+    return (*merged, *kept[start:], *pending)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -149,6 +183,10 @@ class Evaluation:
     descriptions: dict[str, str] = field(default_factory=dict)
     reached: set[str] = field(default_factory=set)
     problems: dict[str, Problem] = field(default_factory=dict)
+    # Where a file is read only in part: the first command whose conditions grew too complex to follow.
+    notes: dict[str, Problem] = field(default_factory=dict)
+    # The command being evaluated: where a condition too complex to follow is (see `conditions.bounded`).
+    at: tuple[str, int] = (LISTS_FILE, 0)
     _parsed: dict[str, list[Node] | None] = field(default_factory=dict)
     _commands: int = 0
 
@@ -167,7 +205,8 @@ class Evaluation:
     def evaluate(self) -> None:
         """Every top-level CMakeLists.txt, then the files, functions and macros none of them reaches."""
         try:
-            self._evaluate_all()
+            with bounded(self._where):
+                self._evaluate_all()
         except _TooMuch:
             self.problems["CMakeLists.txt"] = Problem(f"evaluation stopped after {MOST_COMMANDS} commands")
         except RecursionError:
@@ -181,7 +220,8 @@ class Evaluation:
             scope.variables[name] = (Item(value),)
         frame = Frame(scope=scope, condition=ALWAYS, directory=directory, path=path)
         try:
-            self._file(path, frame)
+            with bounded(self._where):
+                self._file(path, frame)
         except _TooMuch:
             self.problems[path] = Problem(f"evaluation stopped after {MOST_COMMANDS} commands")
 
@@ -224,15 +264,23 @@ class Evaluation:
         if nodes is not None:
             self.run(nodes, replace(frame, path=path, stack=(*frame.stack, path)))
 
+    def _where(self) -> str:
+        return "{}:{}".format(*self.at)
+
     def run(self, nodes: Iterable[Node], frame: Frame) -> None:
         for node in nodes:
             self._commands += 1
             if self._commands > MOST_COMMANDS:
                 raise _TooMuch
+            invocation = node.opening if isinstance(node, Block) else node
+            self.at, approximated = (frame.path, invocation.line), approximations()
+            step()
             if isinstance(node, Block):
                 self._block(node, frame)
             else:
                 self._invoke(node, frame)
+            if approximations() != approximated:
+                self.notes.setdefault(frame.path, Problem(TOO_COMPLEX, invocation.span))
 
     # --- arguments
 
