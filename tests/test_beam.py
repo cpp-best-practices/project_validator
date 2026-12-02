@@ -195,6 +195,15 @@ class ElixirTests(unittest.TestCase):
         self.assertEqual(self._run(static_analysis, configured), Result.passed("Credo (.credo.exs) runs"))
         self.assertEqual(self._run(static_analysis, _ci("mix compile")).status, Status.FAIL)
 
+    def test_recode_is_static_analysis(self) -> None:
+        """fredwu/crawler's linter: `mix recode` fails on the issues its checks find (each task's `exit_code`)."""
+        deps = {
+            "mix.exs": 'defmodule Shop.MixProject do\n  use Mix.Project\n  defp deps, do: [{:recode, "~> 0.8"}]\nend\n'
+        }
+        configured = {".recode.exs": '[version: "0.8.0", tasks: []]\n', **deps, **_ci("mix recode --dry")}
+        self.assertEqual(self._run(static_analysis, configured), Result.passed("Recode (.recode.exs) runs"))
+        self.assertEqual(self._run(static_analysis, _ci("mix recode")).status, Status.FAIL)
+
     def test_dialyzer_type_checks_and_its_optional_warnings_are_strict(self) -> None:
         self.assertEqual(self._run(type_checking, _ci("mix dialyzer")), Result.passed("Dialyzer runs", mock.ANY))
         flags = {

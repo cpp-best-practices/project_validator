@@ -404,6 +404,7 @@ ERLANG_WARNINGS_AS_ERRORS_PRACTICE = Practice(
 # --- Analysis, type checking, security and audits -------------------------------------------------------------------
 
 CREDO_CONFIGURATION = file_reader("Credo", (".credo.exs",))
+RECODE_CONFIGURATION = file_reader("Recode", (".recode.exs",))
 ELVIS_CONFIGURATION = file_reader("elvis", ("elvis.config",))
 
 CREDO = analyzer(
@@ -412,6 +413,14 @@ CREDO = analyzer(
     how="mix credo",
     analyses=needs_package("credo", "credo", when(mix("credo"), analysed)),
     rules=defined_by(files=(CREDO_CONFIGURATION.name,)),
+)
+# Recode (fredwu/crawler's): `mix recode` exits with the issues its checks find (each task's `exit_code`).
+RECODE = analyzer(
+    name="Recode",
+    languages=ELIXIR_ONLY,
+    how="mix recode",
+    analyses=needs_package("recode", "recode", when(mix("recode"), analysed)),
+    rules=defined_by(files=(RECODE_CONFIGURATION.name,)),
 )
 ELVIS_ANALYZER = analyzer(
     name="elvis",

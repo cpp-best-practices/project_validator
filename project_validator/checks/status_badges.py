@@ -18,6 +18,7 @@ QUALITY_BADGES = (
     pattern("Codacy", r"(?:app|api)\.codacy\.com/project/badge/|img\.shields\.io/codacy/"),
     pattern("Code Climate", r"(?:api\.)?codeclimate\.com/\S*badges/|img\.shields\.io/codeclimate/"),
     pattern("DeepSource", r"(?:app\.)?deepsource\.(?:io|com)/\S+\.svg"),
+    pattern("Scrutinizer", r"scrutinizer-ci\.com/\S+/badges/|img\.shields\.io/scrutinizer/"),
     pattern("Coverity Scan", r"scan\.coverity\.com/projects/\S+/badge\.svg|img\.shields\.io/coverity/"),
     pattern(
         "OpenSSF Scorecard",

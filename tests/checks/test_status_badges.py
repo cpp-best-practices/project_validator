@@ -124,6 +124,17 @@ class StatusBadgesTests(unittest.TestCase):
                 result = _run({"README.md": f"{CI_BADGE} ![quality]({url})"})
                 self.assertEqual(result.message, f"README.md shows CI (GitHub Actions) and quality ({service}) badges")
 
+    def test_recognises_scrutinizer_badges(self) -> None:
+        """filp/whoops' quality score and coverage badges, and shields.io's (upstream #486)."""
+        for url in (
+            "https://scrutinizer-ci.com/g/filp/whoops/badges/quality-score.png?s=6225c36f",
+            "https://scrutinizer-ci.com/g/filp/whoops/badges/coverage.png?s=711feb20",
+            "https://img.shields.io/scrutinizer/quality/g/filp/whoops",
+        ):
+            with self.subTest(url):
+                result = _run({"README.md": f"{CI_BADGE} ![quality]({url})"})
+                self.assertEqual(result.message, "README.md shows CI (GitHub Actions) and quality (Scrutinizer) badges")
+
     def test_the_readme_is_found_where_forges_look_for_it(self) -> None:
         for path in ("README.rst", "readme.md", "README", ".github/README.md", "docs/README.md"):
             with self.subTest(path):
