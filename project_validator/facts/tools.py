@@ -19,7 +19,7 @@ from pathlib import PurePosixPath
 from project_validator import policy_tables
 from project_validator.components import component_cache, known
 from project_validator.facts import NOTHING, Command, ConfigurationFile, Fact, Facts, Origin, Setting, Unknown, resolved
-from project_validator.facts.arguments import given_options, has_option, program, starts_with
+from project_validator.facts.arguments import given_options, has_option, option_values, program, starts_with
 from project_validator.facts.file_lists import Listed, listed, substituted
 from project_validator.facts.shell import ShellSyntaxError
 
@@ -56,6 +56,43 @@ def either(*claims: Claim) -> Claim:
         return next((run for claim in claims if (run := claim(command, facts)) is not None), None)
 
     return claims_any
+
+
+# How the reason of an inert run starts when the tool's own settings leave it nothing to check (see `by_settings`).
+BY_SETTINGS = "its settings "
+
+
+def by_settings(why: str) -> bool:
+    """Whether an inert run's reason is the tool's own settings leaving it nothing to check: CI runs the tool, and the
+    finding says so (upstream #477)."""
+    return why.startswith(BY_SETTINGS)
+
+
+def unless_off(claim: Claim, off: Callable[[Command, Facts], str]) -> Claim:
+    """`claim`, whose run checks nothing (`Run.inert`) when `off` says why the settings the command reads turn every
+    rule of the tool off (`.ocamlformat`'s `disable = true`, golangci-lint's `linters: default: none`: upstream
+    #477)."""
+
+    def claims(command: Command, facts: Facts) -> Run | None:
+        run = claim(command, facts)
+        why = off(command, facts) if run is not None else ""
+        return replace(run, inert=why) if run is not None and why else run
+
+    return claims
+
+
+def setting_off(tool: str, key: str, off: object) -> Callable[[Command, Facts], str]:
+    """Why the settings of `tool` turn it off (see `unless_off`): its `key` is `off` in a settings file it reads where
+    the command runs, or at the project's root (`disable = true`); else ""."""
+
+    def why(command: Command, facts: Facts) -> str:
+        paths = {".", str(PurePosixPath(command.directory or "."))}
+        for setting in facts.where(Setting, tool=tool, key=key):
+            if str(PurePosixPath(setting.path).parent) in paths and str(setting.value).lower() == str(off).lower():
+                return f"{BY_SETTINGS}turn it off: {setting.path} {key} = {setting.value}"
+        return ""
+
+    return why
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -268,6 +305,8 @@ def _matches(path: str, base: str, pattern: str, how: str) -> bool:
     if how == FOLDER_REGEX:
         return any(re.search(pattern, folder) for folder in prefixes[:-1])
     pattern = pattern.removeprefix("./").rstrip("/")
+    if pattern in ("", "."):
+        return True  # the settings file's own folder: all of it (tsconfig's `"include": ["."]`)
     names = parts if how == GLOB else ()
     return any(globbed(found, pattern) for found in (*prefixes, *names))
 
@@ -283,6 +322,9 @@ class Scoping:
     excludes: tuple[str, ...] = ()
     includes: tuple[str, ...] = ()
     how: str = GLOB
+    # The options of a command that runs one of `tools` whose values exclude paths, relative to where it runs (ruff's
+    # `--exclude`), as the settings' do.
+    options: tuple[str, ...] = ()
 
 
 def _patterns(value: object, *, regex: bool) -> tuple[str, ...]:
@@ -295,10 +337,21 @@ def _patterns(value: object, *, regex: bool) -> tuple[str, ...]:
 type _Patterns = tuple[tuple[str, str, str], ...]
 
 
-def _scoped(tool: str, facts: Facts) -> tuple[_Patterns, _Patterns]:
+@dataclass(frozen=True, slots=True)
+class _Scope:
+    """What the settings of a tool exclude from its runs, and include alone (see `Scoping`), and the settings that
+    say so, as `path key: patterns`."""
+
+    excluded: _Patterns = ()
+    included: _Patterns = ()
+    said: tuple[str, ...] = ()
+
+
+def _scoped(tool: str, facts: Facts) -> _Scope:
     """What the settings of `tool` exclude from its runs, and include alone (see `Scoping`)."""
     excluded: list[tuple[str, str, str]] = []
     included: list[tuple[str, str, str]] = []
+    said: list[str] = []
     for scoping in known(Scoping):
         if tool not in scoping.tools:
             continue
@@ -310,7 +363,25 @@ def _scoped(tool: str, facts: Facts) -> tuple[_Patterns, _Patterns]:
                 excluded += found
             elif setting.key in scoping.includes:
                 included += found
-    return tuple(excluded), tuple(included)
+            else:
+                continue
+            said += [f"{setting.path} {setting.key}: {', '.join(patterns)}"] if found else []
+    return _Scope(tuple(excluded), tuple(included), tuple(said))
+
+
+def _excluded_by_options(tool: str, command: Command) -> _Scope:
+    """What the options of `command` exclude from its run of `tool` (see `Scoping.options`)."""
+    base = command.directory or "."
+    excluded: list[tuple[str, str, str]] = []
+    said: list[str] = []
+    for scoping in known(Scoping):
+        if tool in scoping.tools and scoping.options:
+            for option in scoping.options:
+                for value in option_values(resolved(command), option):
+                    patterns = _patterns(value, regex=scoping.how == REGEX)
+                    excluded += [(base, pattern, scoping.how) for pattern in patterns]
+                    said += [f"{option} {value}"]
+    return _Scope(tuple(excluded), (), tuple(said))
 
 
 def owner(directory: str, units: Iterable[str]) -> str:
@@ -553,6 +624,20 @@ class _Sources:
             return False
         return path in self.paths or "/" in word or bool(suffix)
 
+    def unreached(self, run: ToolRun, said: Iterable[str]) -> str:
+        """Why `run` reaches no file of its languages in its scope, when what its settings (or what runs it) exclude,
+        or alone include, leaves it none (upstream #477: `.prettierignore` holding `*`): the settings `said`; else ""
+        (and "" when its scope holds none of their files)."""
+        if not (run.excluded or run.included):
+            return ""
+        ours = False
+        for path, language in self.of_path.items():
+            if language in run.languages and any(within(path, scope) for scope in run.scope):
+                if run.reaches(path):
+                    return ""
+                ours = True
+        return f"{BY_SETTINGS}leave it no file to check: {'; '.join(said)}" if ours else ""
+
     def matches(self, pattern: str) -> bool:
         return any(globbed(path, pattern) for path in self.paths)
 
@@ -617,23 +702,27 @@ def tool_runs(facts: Facts, tools: Iterable[Tool]) -> Iterator[ToolRun | InertRu
 
 
 def _judged(
-    tool: Tool, command: Command, run: Run, inert: str, sources: _Sources, scoped: tuple[_Patterns, _Patterns]
+    tool: Tool, command: Command, run: Run, inert: str, sources: _Sources, scoped: _Scope
 ) -> ToolRun | InertRun | Unknown:
     """The run of `tool` that `command` is; inert when the command checks no code (`inert` says why when its options
-    do: see `InertRun`); unknown when it runs only under a requirement the checkout does not settle."""
+    do: see `InertRun`), or its own settings exclude every file it would check; unknown when it runs only under a
+    requirement the checkout does not settle."""
     if why := inert or run.inert or _missed(tool, command, run, sources.named(command, tool.languages)):
         return InertRun(origin=command.origin, job=command.job, tool=tool.name, languages=tool.languages, reason=why)
     if command.requires:
         return _required(tool, command)
-    return _tool_run(tool, command, run, sources, scoped)
+    options = _excluded_by_options(tool.name, command)
+    found = _tool_run(tool, command, run, sources, replace(scoped, excluded=(*scoped.excluded, *options.excluded)))
+    selected = (f"what runs it selects: {pattern}" for _, pattern, _ in (*command.excluded, *command.included))
+    if why := sources.unreached(found, (*scoped.said, *options.said, *selected)):
+        return InertRun(origin=command.origin, job=command.job, tool=tool.name, languages=tool.languages, reason=why)
+    return found
 
 
-def _tool_run(
-    tool: Tool, command: Command, run: Run, sources: _Sources, scoped: tuple[_Patterns, _Patterns]
-) -> ToolRun:
+def _tool_run(tool: Tool, command: Command, run: Run, sources: _Sources, scoped: _Scope) -> ToolRun:
     """The run of `tool` that `command` is: what it provides, where, and what it reaches there."""
     named = sources.named(command, tool.languages)
-    excluded, included = scoped
+    excluded, included = scoped.excluded, scoped.included
     return ToolRun(
         origin=command.origin,
         job=command.job,
@@ -670,6 +759,7 @@ def provided(aspect: str, *levels: str | None, read: Iterable[Setting | str] = (
 
 __all__ = [
     "ANCHORED",
+    "BY_SETTINGS",
     "GLOB",
     "REGEX",
     "Claim",
@@ -684,6 +774,7 @@ __all__ = [
     "advisory_of",
     "all_of",
     "any_of",
+    "by_settings",
     "combined",
     "defined_by",
     "either",
@@ -692,9 +783,11 @@ __all__ = [
     "owner",
     "provided",
     "runs_nothing",
+    "setting_off",
     "starts",
     "tool_runs",
     "tools_for",
+    "unless_off",
     "when",
     "with_option",
     "within",

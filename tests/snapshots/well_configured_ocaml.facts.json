@@ -2015,6 +2015,22 @@
       "reader": "ocamlformat"
     },
     {
+      "heuristic": false,
+      "key": "version",
+      "kind": "Setting",
+      "origin": ".ocamlformat:version",
+      "tool": "ocamlformat",
+      "value": "0.27.0"
+    },
+    {
+      "heuristic": false,
+      "key": "profile",
+      "kind": "Setting",
+      "origin": ".ocamlformat:profile",
+      "tool": "ocamlformat",
+      "value": "default"
+    },
+    {
       "kind": "ConfigurationFile",
       "origin": "LICENSE",
       "reader": "license files"

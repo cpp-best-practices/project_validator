@@ -319,6 +319,23 @@ def github_job(runs_on: str, *steps: str, matrix: Mapping[str, object] | None = 
     return {GITHUB_WORKFLOW: json.dumps({"jobs": {"build": job}})}
 
 
+def checked_with_steps(selected: Check, files: Mapping[str, str], *steps: str) -> Result:
+    """The result of `selected` in a project of `files` whose one GitHub job runs `steps`."""
+    with temp_project({**files, **github_job("ubuntu-latest", *steps)}) as root:
+        return selected.run(make_context(root))
+
+
+def said(result: Result) -> str:
+    """Everything a result says: its message, its details and its places' messages, one per line."""
+    return "\n".join((result.message, *result.details, *(place.result.message for place in result.places)))
+
+
+def facts_with_steps(files: Mapping[str, str], *steps: str) -> Facts:
+    """The facts of a project of `files` whose one GitHub job runs `steps`."""
+    with temp_project({**files, **github_job("ubuntu-latest", *steps)}) as root:
+        return make_context(root).facts
+
+
 def github_action(uses: str, **inputs: str) -> dict[str, str]:
     """A GitHub workflow whose one job uses the action `uses` with `inputs`."""
     steps = [{"uses": uses, "with": inputs}]

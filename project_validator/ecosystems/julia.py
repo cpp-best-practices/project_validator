@@ -24,10 +24,10 @@ from project_validator.facts.expansion import Action, CommandExpander, Expansion
 from project_validator.facts.formatting import Enforcement, flagged, format_tool, formatted
 from project_validator.facts.outputs import BuildOutput, ignored_at_top_level
 from project_validator.facts.practices import Practice, PracticeName, Wording, always, required, requirement_reader
-from project_validator.facts.settings import SettingsReader, file_reader, matched_settings
+from project_validator.facts.settings import SettingsReader, matched_settings, toml_settings
 from project_validator.facts.shell import command_line, split_words
 from project_validator.facts.testing import TestFiles, test_runner, tested, tests_of
-from project_validator.facts.tools import Run, defined_by, either
+from project_validator.facts.tools import Run, Scoping, defined_by, either
 from project_validator.text import pattern
 from project_validator.tools.scanners import multi_language_scanners
 
@@ -244,7 +244,13 @@ JET = type_checker(
 
 # --- Formatting -----------------------------------------------------------------------------------------------------
 
-JULIAFORMATTER_SETTINGS = file_reader("JuliaFormatter", (".JuliaFormatter.toml",))
+JULIAFORMATTER_SETTINGS = SettingsReader(
+    name="JuliaFormatter",
+    files=(".JuliaFormatter.toml",),
+    read=lambda path, text: toml_settings("JuliaFormatter", path, text),
+)
+# `ignore` keeps JuliaFormatter off the files and folders its globs match (upstream #477: `ignore = ["*"]`).
+JULIAFORMATTER_SCOPE = Scoping(tools=("JuliaFormatter",), settings="JuliaFormatter", excludes=("ignore",))
 _FORMAT = re.compile(r"\bJuliaFormatter\b|\bformat(?:_file)?\s*\(")
 # `format(".") || exit(1)`, `@assert format(...)`, or a script that exits non-zero when `git diff` shows a change
 # (JuMP.jl's: read the diff, `exit(1)` unless it is empty).

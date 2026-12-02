@@ -36,7 +36,17 @@ from project_validator.facts.settings import (
     yaml_settings,
 )
 from project_validator.facts.testing import TestFiles, test_runner, tested, tests_of
-from project_validator.facts.tools import Run, all_of, any_of, defined_by, starts, when, with_option
+from project_validator.facts.tools import (
+    Run,
+    all_of,
+    any_of,
+    defined_by,
+    setting_off,
+    starts,
+    unless_off,
+    when,
+    with_option,
+)
 from project_validator.text import pattern
 from project_validator.tools.audits import multi_ecosystem_audits
 from project_validator.tools.limits import function_length_limiters
@@ -371,7 +381,8 @@ SWIFTLINT_TOOL = analyzer(
     name="SwiftLint",
     languages=SWIFT_ONLY,
     how="swiftlint --strict (or the SwiftLint build tool plugin)",
-    analyses=_swiftlint,
+    # `only_rules: []` runs no rule (upstream #477).
+    analyses=unless_off(_swiftlint, setting_off("SwiftLint", "only_rules", ())),
     rules=defined_by(files=("SwiftLint",)),
     reads=("SwiftLint plugin",),
 )

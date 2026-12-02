@@ -21,7 +21,7 @@ from project_validator.facts.security import scanned, scanner
 from project_validator.facts.settings import SettingsReader, file_reader, matched_settings, settings, yaml_settings
 from project_validator.facts.suppressions import Marker
 from project_validator.facts.testing import TestFile, TestFiles, test_runner, tested, tests_of
-from project_validator.facts.tools import Claim, Run, combined, defined_by, either, starts, when
+from project_validator.facts.tools import ANCHORED, Claim, Run, Scoping, combined, defined_by, either, starts, when
 from project_validator.tools.audits import multi_ecosystem_audits
 from project_validator.tools.limits import function_length_limiters
 from project_validator.tools.scanners import multi_language_scanners
@@ -375,6 +375,13 @@ METHOD_LENGTH = limiter(
 
 
 FUNCTION_LENGTH_LIMITERS = (METHOD_LENGTH, *function_length_limiters(RUBY_ONLY))
+# `AllCops: Exclude:` keeps every cop off the files it matches, relative to the configuration's folder.
+RUBOCOP_SCOPE = Scoping(
+    tools=("RuboCop", METHOD_LENGTH.name, "RuboCop Security cops"),
+    settings="RuboCop",
+    excludes=("AllCops.Exclude",),
+    how=ANCHORED,
+)
 
 
 REEK_FILES = file_reader("Reek", (".reek.yml",))

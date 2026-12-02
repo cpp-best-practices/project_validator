@@ -23,9 +23,9 @@ from project_validator.facts.expansion import Action, launcher
 from project_validator.facts.formatting import Enforcement, flagged, format_tool, formatted
 from project_validator.facts.outputs import BuildOutput, directories, ignored_at_top_level
 from project_validator.facts.practices import Evidence, Found, Practice, PracticeName, Requirement, Wording, always
-from project_validator.facts.settings import SettingsReader, file_reader, settings
+from project_validator.facts.settings import SettingsReader, key_value_settings, settings
 from project_validator.facts.testing import test_runner, tested
-from project_validator.facts.tools import Definition, Run, defined_by, either
+from project_validator.facts.tools import Definition, Run, defined_by, either, setting_off, unless_off
 from project_validator.tools.scanners import multi_language_scanners
 
 OCAML = frozenset({"OCaml"})
@@ -177,7 +177,9 @@ BISECT_PPX = coverage_tool(
 
 # --- Formatting -----------------------------------------------------------------------------------------------------
 
-OCAMLFORMAT_SETTINGS = file_reader("ocamlformat", (".ocamlformat",))
+OCAMLFORMAT_SETTINGS = SettingsReader(
+    name="ocamlformat", files=(".ocamlformat",), read=lambda path, text: key_value_settings("ocamlformat", path, text)
+)
 
 
 def _dune_fmt(command: Command, facts: Facts) -> Run | None:
@@ -197,7 +199,11 @@ OCAMLFORMAT = format_tool(
     name="ocamlformat",
     languages=OCAML,
     can={Enforcement.CHECK: "dune build @fmt (or ocamlformat --check)", Enforcement.APPLY: "dune fmt"},
-    formats=either(_dune_fmt, flagged(("ocamlformat",), checks=("--check",), applies=("-i", "--inplace"))),
+    # `disable = true` makes ocamlformat leave every file as it is (upstream #477).
+    formats=unless_off(
+        either(_dune_fmt, flagged(("ocamlformat",), checks=("--check",), applies=("-i", "--inplace"))),
+        setting_off("ocamlformat", "disable", True),
+    ),
     style=defined_by(files=(OCAMLFORMAT_SETTINGS.name,), default=False),
 )
 

@@ -51,6 +51,8 @@ of 1000 lines or more (`policy/thresholds.toml`) lets every method through: the 
 ## `static-analysis`
 
 RuboCop or Standard (without autocorrecting, run directly or as the Rake task a Rakefile defines), or Reek.
+`AllCops: Exclude:` in `.rubocop.yml` keeps every cop off the files it matches; one that matches every file
+(`['**/*']`) leaves RuboCop nothing to check, for formatting, analysis and function length alike.
 
 ## `security-scanning`
 

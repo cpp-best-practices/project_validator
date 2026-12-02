@@ -57,7 +57,9 @@ ruff format (`ruff format --check`, `--diff` or `--exit-non-zero-on-format`; set
 pyproject.toml, ruff.toml or .ruff.toml) or black (`--check` or `--diff`; settings in `[tool.black]`), run directly,
 through a launcher or tox, as the `psf/black` or `astral-sh/ruff-action` action, or as a pre-commit hook CI runs
 (`ruff-format`, `black`). autopep8 (`--exit-code`) and yapf (`--diff`) count the same way. Each has a default
-style, so CI enforcement alone passes; `black .` (or `autopep8 -i`, `yapf -i`) alone only rewrites files.
+style, so CI enforcement alone passes; `black .` (or `autopep8 -i`, `yapf -i`) alone only rewrites files. ruff's
+`--exclude` and `--extend-exclude` on its command line keep it off what they match, as its settings' do; an exclusion
+that leaves ruff no file (`ruff check --exclude '*.py'`) makes the run check nothing, and the result names it.
 
 ## `function-limits`
 

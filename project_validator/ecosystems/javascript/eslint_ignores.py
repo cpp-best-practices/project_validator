@@ -16,11 +16,9 @@ from project_validator import yaml_support
 from project_validator.ecosystems.javascript import ESLINT_CONFIG_FILES, PACKAGE_JSON
 from project_validator.facts import Setting
 from project_validator.facts.settings import SettingsReader, settings
-from project_validator.facts.tools import ANCHORED, GLOB, Scoping
+from project_validator.tools.ignore_files import ignore_file, ignored_by, split_patterns
 
 _TOOL = "eslint ignores"
-# The keys of its settings: the patterns that match a name anywhere below, and those anchored where the file is.
-_ANYWHERE, _HERE = "anywhere", "here"
 
 _STRING = re.compile(r"""(["'`])((?:(?!\1)[^\\]|\\.)*)\1""")
 _GLOBAL_IGNORES = re.compile(r"\bglobalIgnores\(\s*\[([^\]]*)\]")
@@ -28,43 +26,19 @@ _IGNORES_ALONE = re.compile(r"\{\s*[\"']?ignores[\"']?\s*:\s*\[([^\]]*)\]\s*,?\s
 _IGNORE_PATTERNS = re.compile(r"[\"']?ignorePatterns[\"']?\s*:\s*\[([^\]]*)\]")
 
 
-def _split(patterns: Iterator[str], *, gitignore: bool) -> Iterator[tuple[str, tuple[str, ...]]]:
-    """The patterns as (key, patterns) settings: `**/` and, in an ignore file, slash-free ones match anywhere. A
-    negated pattern (`!keep.js`) puts back what another left out, so it is not read as leaving anything out."""
-    anywhere: list[str] = []
-    here: list[str] = []
-    for pattern in patterns:
-        pattern = pattern.strip()
-        if not pattern or pattern.startswith(("#", "!")):
-            continue
-        if pattern.startswith("**/"):
-            anywhere.append(pattern.removeprefix("**/"))
-        elif gitignore and "/" not in pattern.rstrip("/"):
-            anywhere.append(pattern)
-        else:
-            here.append(pattern.removeprefix("/"))
-    for key, found in ((_ANYWHERE, anywhere), (_HERE, here)):
-        if found:
-            yield key, tuple(found)
-
-
 def _strings(arrays: Iterator[re.Match[str]]) -> Iterator[str]:
     for array in arrays:
         yield from (match.group(2) for match in _STRING.finditer(array.group(1)))
-
-
-def _read_ignore_file(path: str, text: str) -> Iterator[Setting]:
-    return settings(_TOOL, path, _split(iter(text.splitlines()), gitignore=True))
 
 
 def _read_config(path: str, text: str) -> Iterator[Setting]:
     name = PurePosixPath(path).name
     if name.startswith("eslint.config."):
         arrays = (*_GLOBAL_IGNORES.finditer(text), *_IGNORES_ALONE.finditer(text))
-        return settings(_TOOL, path, _split(_strings(iter(arrays)), gitignore=False))
+        return settings(_TOOL, path, split_patterns(_strings(iter(arrays)), gitignore=False))
     if name == PACKAGE_JSON or name.endswith((".yaml", ".yml")) or name == ".eslintrc":
-        return settings(_TOOL, path, _split(_document_patterns(name, text), gitignore=True))
-    return settings(_TOOL, path, _split(_strings(_IGNORE_PATTERNS.finditer(text)), gitignore=True))
+        return settings(_TOOL, path, split_patterns(_document_patterns(name, text), gitignore=True))
+    return settings(_TOOL, path, split_patterns(_strings(_IGNORE_PATTERNS.finditer(text)), gitignore=True))
 
 
 def _document_patterns(name: str, text: str) -> Iterator[str]:
@@ -82,7 +56,6 @@ def _document_patterns(name: str, text: str) -> Iterator[str]:
         yield from (str(pattern) for pattern in found)
 
 
-ESLINT_IGNORE_FILE = SettingsReader(name=".eslintignore", files=(".eslintignore",), read=_read_ignore_file)
+ESLINT_IGNORE_FILE = ignore_file(".eslintignore", ".eslintignore", _TOOL)
 ESLINT_IGNORES = SettingsReader(name=_TOOL, files=(*ESLINT_CONFIG_FILES, PACKAGE_JSON), read=_read_config)
-ESLINT_IGNORED_ANYWHERE = Scoping(tools=("eslint",), settings=_TOOL, excludes=(_ANYWHERE,), how=GLOB)
-ESLINT_IGNORED_HERE = Scoping(tools=("eslint",), settings=_TOOL, excludes=(_HERE,), how=ANCHORED)
+ESLINT_IGNORED_ANYWHERE, ESLINT_IGNORED_HERE = ignored_by(_TOOL, ("eslint",))

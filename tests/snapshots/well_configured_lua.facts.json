@@ -2458,6 +2458,36 @@
       "reader": "lua-language-server"
     },
     {
+      "heuristic": false,
+      "key": "runtime.version",
+      "kind": "Setting",
+      "origin": ".luarc.json:runtime.version",
+      "tool": "lua-language-server",
+      "value": "Lua 5.4"
+    },
+    {
+      "heuristic": false,
+      "key": "workspace.library",
+      "kind": "Setting",
+      "origin": ".luarc.json:workspace.library",
+      "tool": "lua-language-server",
+      "value": [
+        "src"
+      ]
+    },
+    {
+      "heuristic": false,
+      "key": "diagnostics.globals",
+      "kind": "Setting",
+      "origin": ".luarc.json:diagnostics.globals",
+      "tool": "lua-language-server",
+      "value": [
+        "describe",
+        "it",
+        "assert"
+      ]
+    },
+    {
       "kind": "ConfigurationFile",
       "origin": "LICENSE",
       "reader": "license files"

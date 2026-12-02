@@ -2142,6 +2142,30 @@
       "reader": "JuliaFormatter"
     },
     {
+      "heuristic": false,
+      "key": "style",
+      "kind": "Setting",
+      "origin": ".JuliaFormatter.toml:style",
+      "tool": "JuliaFormatter",
+      "value": "blue"
+    },
+    {
+      "heuristic": false,
+      "key": "indent",
+      "kind": "Setting",
+      "origin": ".JuliaFormatter.toml:indent",
+      "tool": "JuliaFormatter",
+      "value": 4
+    },
+    {
+      "heuristic": false,
+      "key": "margin",
+      "kind": "Setting",
+      "origin": ".JuliaFormatter.toml:margin",
+      "tool": "JuliaFormatter",
+      "value": 92
+    },
+    {
       "kind": "ConfigurationFile",
       "origin": ".gitignore",
       "reader": ".gitignore entries"

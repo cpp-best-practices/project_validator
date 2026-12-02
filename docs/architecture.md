@@ -361,7 +361,17 @@ what an outside generator wrote, which its first lines say (`SourceFile.generato
 re2c, moc, uic, Cython, Thrift, FlatBuffers, Cap'n Proto, gperf). Code a generator of the project's own wrote is
 product code: excluding it lowers the share. The Detected view shows the same reach folder by folder: for each language
 a tool formats or analyses in a unit, each folder of its product code and the tools that reach all of it, part of it,
-none of it, or what is not known (`questions.reach.folders`, `views.common.reach_lines`).
+none of it, or what is not known (`questions.reach.folders`, `views.common.reach_lines`). A command's own options can
+exclude too (`Scoping.options`: ruff's `--exclude`); and a run whose exclusions leave it no file of its languages in
+its scope (`.prettierignore` holding `*`, RuboCop's `AllCops: Exclude: ['**/*']`, JuliaFormatter's `ignore = ["*"]`:
+upstream #477) is no run but an `InertRun` that names the settings (`_Sources.unreached`). So is a run whose settings
+turn every rule off (`unless_off`, `setting_off`: `.ocamlformat`'s `disable = true`, golangci-lint's `linters:
+default: none` with no linter enabled, SwiftLint's `only_rules: []`, a `.luarc.json`'s `diagnostics.enable: false`),
+or whose options suppress every finding (`cppcheck --suppress='*'`, in `inert_commands.toml`). Where the tool's own
+settings are why (`by_settings`), the result says so first: "CI runs RuboCop, but its settings leave it nothing to
+check", not that CI does not run it (`judging.not_enforced`). The ignore files that
+follow .gitignore (`.eslintignore`, `.prettierignore`) share one reader (`tools/ignore_files.py`). copy-paste-detection,
+which finds its tools by name, reads jscpd's `.jscpd.json`: an `ignore` of every path is jscpd checking nothing.
 
 What a project turns off in its tools is recorded too (`facts/suppressions.py`, upstream #295), for the score to weigh
 a tool's strength by: each diagnostic a tool's configuration disables (`Disabled`, read by a `Disabler` beside each
