@@ -153,6 +153,15 @@ class FortranTests(unittest.TestCase):
         self.assertEqual(self._run(code_formatting, _ci("fprettify -r src")).status, Status.FAIL)
         self.assertEqual(self._run(static_analysis, _ci("fortitude check")).status, Status.PASS)
 
+    def test_the_fortitude_pre_commit_hook_lints_where_ci_runs_it(self) -> None:
+        """toml-f's: PlasmaFAIR/fortitude-pre-commit's hook runs `fortitude check --force-exclude` with its args."""
+        hooks = (
+            "repos:\n  - repo: https://github.com/PlasmaFAIR/fortitude-pre-commit\n    rev: v0.9.0\n    hooks:\n"
+            "      - id: fortitude\n        args: [--fix, --preview]\n"
+        )
+        files = {".pre-commit-config.yaml": hooks, **_ci("pre-commit run -a")}
+        self.assertEqual(self._run(static_analysis, files).status, Status.PASS)
+
 
 ANY_FOUND = f"found {STRICT.replace(' -Wpedantic', '')}"
 
