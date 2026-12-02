@@ -4,6 +4,7 @@ compiler flags they set and the tests `make check` runs."""
 from __future__ import annotations
 
 import unittest
+import uuid
 from unittest import mock
 
 from project_validator.build_systems.autotools import configure, configure_syntax
@@ -291,11 +292,14 @@ class ConfigureFormsTests(unittest.TestCase):
 
     def test_a_configure_too_complex_to_follow_is_noted(self) -> None:
         """Past the bound on the conditions one step may build, the reader notes where it could not follow (the
-        bound lowered so that the branches of each kind configure.ac writes go past it)."""
-        with mock.patch.object(conditions, "MOST_NODES", 5):
-            # Names of its own, so that no condition another test built is reused.
-            found = configure.evaluate("configure.ac", BRANCHES.replace("host", "too_complex_host"))
-        self.assertIn(TOO_COMPLEX, [problem.reason for problem in found.problems])
+        bound lowered so that the branches of each kind configure.ac writes go past it). Conditions are kept for the
+        whole process, so the same text read twice builds nothing new: each reading here gets names of its own, and
+        the test still holds when it runs again in the same process (mutmut runs the suite more than once)."""
+        for _ in range(2):
+            text = BRANCHES.replace("host", f"too_complex_{uuid.uuid4().hex}_host")
+            with mock.patch.object(conditions, "MOST_NODES", 5):
+                found = configure.evaluate("configure.ac", text)
+            self.assertIn(TOO_COMPLEX, [problem.reason for problem in found.problems])
 
 
 class AutotoolsTests(unittest.TestCase):
