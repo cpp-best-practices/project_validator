@@ -21,6 +21,19 @@
       "group": "Dependencies",
       "subject": "R packages",
       "text": "declared in DESCRIPTION; no lockfile"
+    },
+    {
+      "data": {
+        "declared": {
+          "DESCRIPTION": "MIT"
+        },
+        "files": {},
+        "headers": {},
+        "sources": 1
+      },
+      "group": "Licences",
+      "subject": "the project",
+      "text": "DESCRIPTION declares MIT"
     }
   ],
   "answers": {
@@ -758,10 +771,11 @@
     },
     "license": {
       "details": [
-        "add a LICENSE file with the text of a license (see https://choosealicense.com)"
+        "add a LICENSE file with the text of a license (see https://choosealicense.com)",
+        "DESCRIPTION"
       ],
-      "message": "no license file",
-      "status": "FAIL"
+      "message": "no license file; DESCRIPTION declares MIT, without its text",
+      "status": "WARN"
     },
     "link-check": {
       "details": [],

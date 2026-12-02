@@ -41,7 +41,8 @@ javac's `-Xlint:all`; a Kotlin-only project passes on Kotlin's default warnings.
 
 ## `warnings-as-errors`
 
-`-Werror` for javac or kotlinc, or Kotlin's `allWarningsAsErrors`.
+`-Werror` for javac or kotlinc, maven-compiler-plugin's `<failOnWarning>true</failOnWarning>`, or Kotlin's
+`allWarningsAsErrors`.
 
 ## `mutation-testing`
 

@@ -57,6 +57,12 @@ lizard parses R, so CI runs it with a length limit.
 A `DESCRIPTION`'s `Imports`, `Depends` (beyond R itself) and `LinkingTo` declare the packages. A package's users
 resolve them; a project whose `.Rprofile` activates renv is an analysis that commits `renv.lock`.
 
+## `license`
+
+`License:` in `DESCRIPTION`, in R's names (`GPL-3`, `GPL (>= 2)`, `MIT + file LICENSE`) read as SPDX expressions
+(`GPL-3.0-only`, `GPL-2.0-or-later`, `MIT`). Declared there with no license file, it warns: the license is named, but
+its text, which grants it, is not in the repository.
+
 ## `committed-artifacts`
 
 `.Rhistory`, `.RData`, `.Rproj.user/` and `*.Rcheck/`.

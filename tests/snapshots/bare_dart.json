@@ -939,7 +939,7 @@
     },
     "warnings-as-errors": {
       "details": [
-        "run dart analyze --fatal-infos in CI"
+        "run dart analyze --fatal-infos (or flutter analyze) in CI"
       ],
       "message": "warnings are not treated as errors in CI configuration",
       "status": "FAIL"

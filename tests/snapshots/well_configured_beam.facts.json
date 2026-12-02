@@ -1716,6 +1716,11 @@
     {
       "kind": "ConfigurationFile",
       "origin": "mix.exs",
+      "reader": "mix.exs licenses"
+    },
+    {
+      "kind": "ConfigurationFile",
+      "origin": "mix.exs",
       "reader": "BEAM compiler options"
     },
     {

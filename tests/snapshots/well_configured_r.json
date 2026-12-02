@@ -33,7 +33,9 @@
     },
     {
       "data": {
-        "declared": {},
+        "declared": {
+          "DESCRIPTION": "MIT"
+        },
         "files": {
           "LICENSE": [
             "MIT"
@@ -44,7 +46,7 @@
       },
       "group": "Licences",
       "subject": "the project",
-      "text": "LICENSE holds MIT"
+      "text": "LICENSE holds MIT; DESCRIPTION declares MIT"
     },
     {
       "data": {

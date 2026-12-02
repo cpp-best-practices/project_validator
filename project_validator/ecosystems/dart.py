@@ -160,8 +160,13 @@ LINT_SET = _setting(
     r"|^linter:\s*\n\s+rules:\s*\n\s+-\s*\w",
 )
 ANALYZE = _setting("dart analyze", r"\b(?:dart|flutter)\s+analyze\b")
-# `dart analyze` fails on warnings already; `--fatal-infos` makes the infos (the lints' level) fatal too.
-FATAL_INFOS = _setting("--fatal-infos", r"\b(?:dart|flutter)\s+analyze\b[^\n]*\s--fatal-infos\b")
+# `dart analyze` fails on warnings already; `--fatal-infos` makes the infos (the lints' level) fatal too. `flutter
+# analyze` makes both fatal by default (upstream #487: flutter_expandable_table), unless told `--no-fatal-…`.
+FATAL_INFOS = _setting(
+    "--fatal-infos",
+    r"\b(?:dart|flutter)\s+analyze\b[^\n]*\s--fatal-infos\b"
+    r"|\bflutter\s+analyze\b(?![^\n]*\s--no-fatal-(?:infos|warnings)\b)",
+)
 
 ANALYSIS_OPTIONS_READER = requirement_reader("Dart analysis options", (ANALYSIS_OPTIONS,), (required(LINT_SET),))
 
@@ -181,7 +186,7 @@ WARNINGS_AS_ERRORS = Practice(
     name=PracticeName.WARNINGS_AS_ERRORS,
     languages=DART,
     requirements=always(required(FATAL_INFOS, in_files=False)),
-    words=Wording(kind="warnings as errors", hint="run dart analyze --fatal-infos in CI"),
+    words=Wording(kind="warnings as errors", hint="run dart analyze --fatal-infos (or flutter analyze) in CI"),
 )
 
 DART_ANALYZE = analyzer(

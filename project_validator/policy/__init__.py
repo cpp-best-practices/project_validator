@@ -15,6 +15,9 @@ from project_validator.questions import Answer
 from project_validator.questions.tooling import ToolAnswer
 
 _ALLOW_UNKNOWN = "pass --allow-unknown to judge only what could be read"
+# What a remote workflow or action not read may already run (upstream #487: bubbletea's reusable workflows run gofmt,
+# go vet, golangci-lint and govulncheck), so it is read before anything is added.
+_FETCH_REMOTE = "run with --fetch-remote to read the remote workflows and actions CI uses, which may already do this"
 
 
 class Judge[A](Protocol):
@@ -26,11 +29,14 @@ class Judge[A](Protocol):
 def unknown(
     message: str, unknowns: Iterable[str], *details: str, because: str = "some of what it runs could not be read"
 ) -> Result:
-    """The error an unknown answer is: what could not be read, then what could."""
+    """The error an unknown answer is: what could not be read, then what could, and what to do: read the remote
+    workflows and actions first, where some are not read (`--fetch-remote`), then what the policy advises."""
+    unread = tuple(dict.fromkeys(f"not read: {found}" for found in unknowns))
+    fetch = (_FETCH_REMOTE,) if any("--fetch-remote" in found for found in unread) else ()
     return Result(
         status=Status.ERROR,
         message=f"{message} is unknown: {because}",
-        details=(*dict.fromkeys(f"not read: {found}" for found in unknowns), *details, _ALLOW_UNKNOWN),
+        details=(*unread, *fetch, *details, _ALLOW_UNKNOWN),
     )
 
 

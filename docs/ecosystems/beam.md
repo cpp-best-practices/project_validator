@@ -86,6 +86,10 @@ hold each package's hash.
 
 `_build/` (and `.beam` files), a Mix project's `deps/`, and crash dumps (`erl_crash.dump`, `rebar3.crashdump`).
 
+## `license`
+
+`licenses:` in `mix.exs`'s package metadata.
+
 ## `vcs-ignore`
 
 `_build/`, `deps/` (Mix) and `erl_crash.dump`: the `mix new` and `rebar3 new` ignore files have all three.

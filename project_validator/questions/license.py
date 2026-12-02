@@ -20,6 +20,7 @@ from project_validator.facts.roles import role
 from project_validator.facts.structure import Unit
 from project_validator.questions import Answer, LanguageAnswers, Question, answer_dict
 from project_validator.tools.licenses import (
+    BUNDLED_NOTES,
     DECLARED_IN_PLACE_OF_A_FILE,
     REUSE_DIRECTORY,
     base_identifier,
@@ -56,6 +57,9 @@ class LicenseAnswer:
     # Those declared where the ecosystem declares a license in place of a license file (a Data Package's descriptor,
     # Dist::Zilla's dist.ini).
     in_place: frozenset[str] = frozenset()
+    # Each manifest at the root that declares a license, with its expression (`DESCRIPTION`, `GPL-3.0-only`): the
+    # project's own declaration, as the root's license files are its own.
+    declarations: tuple[tuple[str, str], ...] = ()
 
     def licenses(self) -> frozenset[str]:
         """The licenses of the license files, each as a manifest refines it (`GPL-2.0-or-later`) where one does."""
@@ -95,9 +99,10 @@ def _directory(file: LicenseFile) -> str:
 
 
 def _nearest(path: str, files: tuple[LicenseFile, ...]) -> frozenset[str]:
-    """The licenses of the license files nearest to `path`: in its directory, or the nearest above it."""
+    """The licenses of the license files nearest to `path`: in its directory, or the nearest above it; a note of the
+    licenses of bundled components (`BUNDLED_NOTES`) is not the package's own."""
     by_directory: dict[str, set[str]] = {}
-    for file in files:
+    for file in (found for found in files if PurePosixPath(found.origin.path).name not in BUNDLED_NOTES):
         by_directory.setdefault(_directory(file), set()).update(file.licenses)
     for directory in PurePosixPath(path).parents:
         if (found := by_directory.get(str(directory))) is not None:
@@ -159,6 +164,9 @@ def license_answer(facts: Facts, language: str | None = None) -> LicenseAnswer:
         packages=_packages(facts, files, own),
         declared=declared,
         in_place=in_place,
+        declarations=tuple(
+            (fact.origin.path, fact.expression) for fact in _compared(facts, None) if "/" not in fact.origin.path
+        ),
     )
 
 
