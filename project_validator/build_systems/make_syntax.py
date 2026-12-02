@@ -1,8 +1,11 @@
 """The syntax of a makefile: its lines to a tree of nodes with spans, without consulting any variable.
 
 `parse` reads assignments (`=`, `:=`, `::=`, `?=`, `+=`, `!=`, with `override` and `export`, and `define … endef`),
-rules, recipe lines, includes and conditionals (`ifeq`, `ifneq`, `ifdef`, `ifndef`, with `else` chains), each with the
-lines it spans. A recipe line is a node of its own: which rule it belongs to (the one written before it, through any
+target-specific assignments (`usan: CFLAGS = -fsanitize=undefined`), rules, recipe lines, includes and conditionals
+(`ifeq`, `ifneq`, `ifdef`, `ifndef`, with `else` chains), each with the lines it spans. A line that starts with a tab is
+a recipe line after a rule only, as make reads it: an assignment, an include or another directive ends the rule, and a
+tab-indented line after one is an ordinary line (Stockfish's `\tCXXFLAGS += -Wextra` inside a conditional). A recipe
+line is a node of its own: which rule it belongs to (the one written before it, through any
 conditional) is decided where the tree is evaluated, `project_validator.build_systems.make`, as variables and which
 branch a conditional takes are. Any other line (`vpath %.c src`, `export NAME`) is a `Directive`, which ends the
 recipe before it, as make reads it; comments and blank lines are not nodes.
@@ -55,6 +58,18 @@ class Rule:
 
 
 @dataclass(frozen=True, slots=True)
+class TargetAssignment:
+    """`targets: NAME = value`: the variable set for those targets alone (and what make builds for them)."""
+
+    targets: tuple[str, ...]
+    assignment: Assignment
+
+    @property
+    def span(self) -> Span:
+        return self.assignment.span
+
+
+@dataclass(frozen=True, slots=True)
 class RecipeLine:
     """A line of a recipe, as written after its tab (its continuations joined)."""
 
@@ -97,7 +112,7 @@ class Directive:
     span: Span
 
 
-type Node = Assignment | Rule | RecipeLine | Include | Conditional | Directive
+type Node = Assignment | TargetAssignment | Rule | RecipeLine | Include | Conditional | Directive
 
 
 @dataclass(frozen=True, slots=True)
@@ -133,8 +148,12 @@ class _Parser:
         self.top: list[Node] = []
         self.open: list[_Open] = []
         self.errors: list[ParseError] = []
+        # Whether a rule was read since the last assignment, include or directive: a tab-indented line is its recipe.
+        self.in_rule = False
 
     def add(self, node: Node) -> None:
+        if not isinstance(node, (RecipeLine, Conditional)):
+            self.in_rule = isinstance(node, Rule)
         (self.open[-1].nodes() if self.open else self.top).append(node)
 
     def parse(self) -> Makefile:
@@ -142,7 +161,7 @@ class _Parser:
             first = self.index + 1
             pieces, self.index = continued(self.lines, self.index)
             span = Span(first, 1, self.index, len(pieces[-1]) + 1)
-            if pieces[0].startswith("\t"):
+            if pieces[0].startswith("\t") and self.in_rule:
                 self.add(RecipeLine(" ".join(pieces).lstrip("\t "), span))
             else:
                 self.line(" ".join(pieces), span)
@@ -169,10 +188,20 @@ class _Parser:
         elif (found := _INCLUDE.match(line)) is not None:
             self.add(Include(found["files"].split(" #", 1)[0].strip(), found["optional"] is not None, span))
         elif (found := _RULE.match(line)) is not None:
-            targets, prerequisites = tuple(found["targets"].split()), tuple(found["prerequisites"].split())
-            self.add(Rule(targets, prerequisites, (found["recipe"] or "").lstrip("\t "), span, found["colons"] == "::"))
+            self.rule(found, span)
         else:
             self.add(Directive(stripped, span))
+
+    def rule(self, found: re.Match[str], span: Span) -> None:
+        """A rule, or a target-specific assignment: what follows its colon is an assignment."""
+        targets = tuple(found["targets"].split())
+        if (assigned := ASSIGNMENT.match(found["prerequisites"].strip())) is not None and not found["recipe"]:
+            value = assigned["value"].strip()
+            assignment = Assignment(assigned["name"], assigned["how"], value, span, *_modifiers(assigned["modifiers"]))
+            self.add(TargetAssignment(targets, assignment))
+            return
+        prerequisites = tuple(found["prerequisites"].split())
+        self.add(Rule(targets, prerequisites, (found["recipe"] or "").lstrip("\t "), span, found["colons"] == "::"))
 
     def directive(self, line: str, span: Span) -> bool:
         """A conditional's opening, `else` or `endif`: read into the open conditionals."""
@@ -248,5 +277,6 @@ __all__ = [
     "Node",
     "RecipeLine",
     "Rule",
+    "TargetAssignment",
     "parse",
 ]

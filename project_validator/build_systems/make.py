@@ -125,6 +125,8 @@ class Makefile:
     default: str | None = None
     variables: Variables = field(default_factory=_built_in)
     includes: list[str] = field(default_factory=list)
+    # The target-specific assignments (`usan: CFLAGS = -fsanitize=undefined`), each with the builds it is read in.
+    targeted: list[tuple[tuple[str, ...], make_syntax.Assignment, Condition]] = field(default_factory=list)
     # Why an include was not followed (a cycle, the chain too deep), each reported as unknown where make runs.
     problems: list[str] = field(default_factory=list)
 
@@ -321,12 +323,19 @@ class _Evaluation:
             self.conditional(node)
         else:
             self.current = []  # any other line ends the recipe before it
+            if isinstance(node, make_syntax.TargetAssignment):
+                targets = tuple(name for target in node.targets for name in self._names(target))
+                self.makefile.targeted.append((targets, node.assignment, self.when))
 
     def assign(self, node: make_syntax.Assignment) -> None:
         """Set the variable in the builds the assignment is read in; `!=` (a shell command's output) has no value to
-        read."""
+        read, but for `echo`'s, its words as written (tmux's `TESTS != echo *.sh`: the files the shell's glob names)."""
         variables = self.makefile.variables
-        if node.how == "!=" or (node.name in self.overrides and not node.override):
+        if node.name in self.overrides and not node.override:
+            return
+        if node.how == "!=":
+            if (echoed := _ECHOED.fullmatch(node.value)) is not None:
+                variables[node.name] = assigned(variables.get(node.name), [(Setting(echoed[1]), ALWAYS)], self.when)
             return
         old = variables.get(node.name, [])
         unset = both(self.when, negated(either(*(when for _, when in old))))
@@ -381,6 +390,10 @@ class _Evaluation:
         outer, self.when = self.when, when
         self.nodes(nodes)
         self.when = outer
+
+
+# A shell command that prints its words, globs and all: `echo *.sh`.
+_ECHOED = re.compile(r"echo\s+([\w.*?/\[\] -]+)")
 
 
 class _Test:
@@ -487,6 +500,12 @@ def parse_makefile(
     return evaluation.makefile
 
 
+def values(makefile: Makefile, text: str) -> Choices[str]:
+    """The texts `text` takes in the builds of `makefile`, its references expanded with the makefile's variables as
+    they are at its end; a reference to a variable it does not set stays as written."""
+    return _choices(text, _lookup(makefile.variables))
+
+
 def _rule(makefile: Makefile, target: str) -> tuple[Rule, str] | None:
     """The rule that builds `target`, and its stem: an explicit one, else the first pattern rule (`%:`, `lint-%:`)
     whose pattern matches it."""
@@ -501,34 +520,39 @@ def _rule(makefile: Makefile, target: str) -> tuple[Rule, str] | None:
 
 
 def _recipes(
-    makefile: Makefile, path: str, target: str, visited: set[str], when: Condition = ALWAYS
+    makefile: Makefile,
+    path: str,
+    target: str,
+    visited: set[str],
+    when: Condition = ALWAYS,
+    directory: str | None = None,
 ) -> Iterator[Expansion]:
     """The recipe lines `target` runs in the builds `when` names, after its prerequisites', each line once in each
-    of the texts its variables give it, in the builds it takes it in."""
+    of the texts its variables give it, in the builds it takes it in; in `directory`, where make moves (`-C`)."""
     if target in visited or (found := _rule(makefile, target)) is None:
         return
     visited.add(target)
     rule, stem = found
     for prerequisite, written in rule.prerequisites:
         if held := both(when, written):
-            yield from _recipes(makefile, path, prerequisite.replace("%", stem), visited, held)
+            yield from _recipes(makefile, path, prerequisite.replace("%", stem), visited, held, directory)
     lookup = _lookup(makefile.variables)
     for step in rule.recipe:
         origin = Origin(path=path, at=(target,), span=step.span)
         # A variable may hold the recipe's prefixes (`Q = @`, then `$(Q)$(CC) …`).
         # `$$` is a `$` the shell sees, never a reference (Documenter's `$$(biome_jll.biome())`).
         line = step.text.replace("$$", _ESCAPED_DOLLAR).replace("$@", target).replace("$*", stem)
-        yield from _step(_choices(line, lookup), origin, both(when, step.when))
+        yield from _step(_choices(line, lookup), origin, both(when, step.when), directory)
 
 
-def _step(texts: Choices[str], origin: Origin, when: Condition) -> Iterator[Expansion]:
+def _step(texts: Choices[str], origin: Origin, when: Condition, directory: str | None = None) -> Iterator[Expansion]:
     """A recipe line, in the builds `when` names, in each of the `texts` it takes: a shell script in each, but, where
     its program is still a variable, one unknown, in every build any of those texts is in."""
     unknown: Unknown | None = None
     unknown_in = NEVER
     for expanded, chosen in texts:
         if held := both(when, chosen):
-            recipe = _recipe(expanded, origin)
+            recipe = _recipe(expanded, origin, directory)
             if isinstance(recipe, Script):
                 yield _only(recipe, held)
                 continue
@@ -541,7 +565,7 @@ def _only(expansion: Script | Unknown, when: Condition) -> Expansion:
     return expansion if when == ALWAYS else Only(expansion, when)
 
 
-def _recipe(expanded: str, origin: Origin) -> Script | Unknown:
+def _recipe(expanded: str, origin: Origin, directory: str | None = None) -> Script | Unknown:
     """A recipe line, expanded: the shell script it runs, or, when its program is still a variable, that what it runs
     is unknown. A variable in its directory alone (`$(HOME)/go/bin/stuffbin`, upstream #486) still names the program,
     as in a shell script."""
@@ -556,7 +580,7 @@ def _recipe(expanded: str, origin: Origin) -> Script | Unknown:
             reason=f"its program is the variable {program.name}, which neither the makefile nor the command line sets",
         )
     # Each recipe line is a shell script of its own, run by `sh -c`.
-    return Script(text=text, origin=origin, opaque=VARIABLE, shell=POSIX, advisory=ignored)
+    return Script(text=text, origin=origin, directory=directory, opaque=VARIABLE, shell=POSIX, advisory=ignored)
 
 
 _OPTIONS = frozenset({"-C", "--directory", "-f", "--file", "-j", "--jobs"})
@@ -594,7 +618,10 @@ def _make_targets(command: Command, context: Context) -> Iterator[Expansion] | N
     environment = command.env if whole_environment(command) else None
     if (path := _makefile(context, directory, options)) is not None:
         makefile = _read(context, path, overrides, environment)
-        return _goals(makefile, path, goals or ([makefile.default] if makefile.default else []), command)
+        named = goals or ([makefile.default] if makefile.default else [])
+        # Where `-C` moves make, its recipes run there.
+        moved = directory if directory != posixpath.normpath(command.directory or ".") else None
+        return _goals(makefile, path, named, command, directory=moved)
     if (automake := _automake(context, directory)) is not None:
         return _goals(_read(context, automake, overrides, environment), automake, goals, command, AUTOMAKE_TARGETS)
     return _configured_by_cmake(command, context, directory, goals)
@@ -623,6 +650,12 @@ def _as_written_by_automake(text: str) -> str:
     conditionals = _AUTOMAKE_CONDITIONAL.sub(lambda match: f"if{'n' if match[1] else ''}eq (@{match[2]}_TRUE@,)", text)
     silent = "".join(f"\n{name} =" for name in dict.fromkeys(_SILENT_RULES.findall(text)))
     return f"{conditionals}{silent}\n" if silent else conditionals
+
+
+def read_makefile(context: Context, path: str) -> Makefile:
+    """The makefile at `path`, with what the makefiles it includes define, as make reads it with nothing given on
+    its command line, in an environment not known."""
+    return _read(context, path, {}, None)
 
 
 def _read(context: Context, path: str, overrides: Mapping[str, str], environment: Mapping[str, str] | None) -> Makefile:
@@ -683,7 +716,12 @@ def _from_pgxs(makefile: Makefile, goal: str) -> bool:
 
 
 def _goals(
-    makefile: Makefile, path: str, goals: list[str], command: Command, generated: frozenset[str] = frozenset()
+    makefile: Makefile,
+    path: str,
+    goals: list[str],
+    command: Command,
+    generated: frozenset[str] = frozenset(),
+    directory: str | None = None,
 ) -> Iterator[Expansion]:
     """The recipes of `goals`; a goal the makefile writes no rule for is unknown, unless the makefile that runs
     defines it without the project writing it (`generated`: Automake's targets; PGXS's)."""
@@ -697,7 +735,7 @@ def _goals(
             reason = "no rule of the makefile (or of the makefiles it includes) builds it"
             yield Unknown(origin=command.origin, subject=f"the make target {goal}", reason=reason)
             continue
-        yield from _recipes(makefile, path, goal, visited)
+        yield from _recipes(makefile, path, goal, visited, directory=directory)
 
 
 def _configured_by_cmake(command: Command, context: Context, directory: str, goals: list[str]) -> Iterator[Expansion]:

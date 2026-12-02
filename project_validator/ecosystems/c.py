@@ -1,7 +1,7 @@
-"""C: built with CMake or Meson, judged by its compilers. C and C++ are separate languages and separate ecosystems,
-which share their build systems, CI programs and tools (`project_validator.c_family`); C is judged on its own, with
-C's flags (`CMAKE_C_FLAGS`, `c_std`), never C++'s. A project with none of its build systems (CMake, Meson, Bazel) is
-judged as a CMake project.
+"""C: built with CMake, Meson, Bazel, Autotools or a hand-written makefile, judged by its compilers. C and C++ are
+separate languages and separate ecosystems, which share their build systems, CI programs and tools
+(`project_validator.c_family`); C is judged on its own, with C's flags (`CMAKE_C_FLAGS`, `c_std`), never C++'s. A
+project with none of its build systems is judged as a CMake project.
 
 The shape of a C-family ecosystem (`c_family_ecosystem`) is here, and the C++ profile builds its ecosystem with it.
 """
@@ -16,6 +16,7 @@ from project_validator.build_systems.autotools import AUTOTOOLS
 from project_validator.build_systems.bazel.build import BAZEL
 from project_validator.build_systems.cmake.build import CMAKE
 from project_validator.build_systems.meson.build import MESON
+from project_validator.build_systems.plain_make import MAKE
 from project_validator.ecosystems.model import Ecosystem
 
 # Building C or C++, as opposed to running another ecosystem's tools on a runner that has a C or C++ compiler.
@@ -54,7 +55,7 @@ def c_family_ecosystem(
         label=language,
         links={language: link},
         languages=frozenset({language}),
-        build_systems=(CMAKE, MESON, BAZEL, AUTOTOOLS),
+        build_systems=(CMAKE, MESON, BAZEL, AUTOTOOLS, MAKE),
         default_build_system=CMAKE,
         ci_programs=CI_PROGRAMS,
         ci_usage=CI_USAGE,

@@ -1,0 +1,265 @@
+"""Plain Make as a C and C++ build system (upstream #470): a hand-written makefile's compiler options, read as make
+reads it, and the test goals and test scripts CI runs (upstream #482)."""
+
+from __future__ import annotations
+
+import unittest
+
+from project_validator.build_systems.make import parse_makefile
+from project_validator.c_family.test_scripts import script
+from project_validator.checks.compiler_warnings import compiler_warnings
+from project_validator.checks.tests_run import tests_run
+from project_validator.checks.vcs_ignore import vcs_ignore
+from project_validator.core import Result, Status
+from project_validator.facts import Command, Origin, PartlyRead
+from project_validator.facts.build import Applies, CompilerOption
+from project_validator.facts.conditions import ALWAYS
+from project_validator.facts.structure import Unit
+from project_validator.runner import run_check
+from tests.support import command, github_job, make_context, temp_project
+
+C = frozenset({"C"})
+CXX = frozenset({"C++"})
+
+# antirez/kilo's Makefile, whole: the options are on the compiler's command line.
+KILO = {
+    "Makefile": "all: kilo\n\nkilo: kilo.c\n\t$(CC) -o kilo kilo.c -Wall -W -pedantic -std=c99\n\nclean:\n\trm kilo\n",
+    "kilo.c": "int main(void) { return 0; }\n",
+}
+# Stockfish's src/Makefile, cut to how it sets CXXFLAGS: in conditionals, indented with tabs.
+STOCKFISH_MAKEFILE = """\
+ifeq ($(COMP),)
+\tCOMP=gcc
+endif
+CXXFLAGS = $(ENV_CXXFLAGS) -Wall -Wcast-qual -fno-exceptions -std=c++17 $(EXTRACXXFLAGS)
+ifeq ($(COMP),gcc)
+\tcomp=gcc
+\tCXX=g++
+\tCXXFLAGS += -pedantic -Wextra -Wshadow -Wmissing-declarations
+endif
+ifeq ($(OS),Windows_NT)
+\tCXXFLAGS += -DNOMINMAX
+endif
+build: config-sanity
+\t$(MAKE) all
+all: stockfish
+stockfish: main.o
+\t$(CXX) -o $@ main.o $(LDFLAGS)
+config-sanity:
+\t@echo "debug: '$(debug)'"
+"""
+STOCKFISH = {"src/Makefile": STOCKFISH_MAKEFILE, "src/main.cpp": "int main() {}\n"}
+
+
+def _facts(files: dict[str, str]) -> tuple[object, ...]:
+    with temp_project(files) as root:
+        return make_context(root).facts.all
+
+
+def _options(found: tuple[object, ...]) -> dict[tuple[str, str | None], list[Applies]]:
+    options: dict[tuple[str, str | None], list[Applies]] = {}
+    for fact in found:
+        if isinstance(fact, CompilerOption):
+            options.setdefault((fact.option, fact.target), []).append(fact.applies)
+    return options
+
+
+def _units(files: dict[str, str]) -> list[tuple[str, tuple[str, ...]]]:
+    with temp_project(files) as root:
+        return [(unit.directory, unit.build_systems) for unit in make_context(root).facts.of(Unit)]
+
+
+class MakefileReadingTests(unittest.TestCase):
+    def test_a_target_specific_assignment_is_kept_apart_from_the_rules(self) -> None:
+        """lz4's `usan: CFLAGS = …` neither makes `usan` a rule nor gives it prerequisites."""
+        makefile = parse_makefile("usan: CFLAGS = -fsanitize=undefined\nall:\n\techo\n")
+        self.assertEqual((makefile.default, sorted(makefile.rules)), ("all", ["all"]))
+        [(targets, assignment, when)] = makefile.targeted
+        self.assertEqual(
+            (targets, assignment.name, assignment.value, when), (("usan",), "CFLAGS", "-fsanitize=undefined", ALWAYS)
+        )
+
+    def test_echo_s_output_is_its_words_and_another_command_s_is_unknown(self) -> None:
+        """tmux's `TESTS != echo *.sh`: the scripts the shell's glob names."""
+        makefile = parse_makefile("TESTS != echo *.sh\nSYSTEM != uname -s | tr A-Z a-z\n")
+        self.assertEqual([setting.text for setting, _ in makefile.variables["TESTS"]], ["*.sh"])
+        self.assertNotIn("SYSTEM", makefile.variables)
+
+
+class RecognitionTests(unittest.TestCase):
+    def test_a_makefile_that_compiles_c_is_the_c_build_system(self) -> None:
+        self.assertEqual(_units(KILO), [(".", ("Make",))])
+
+    def test_a_makefile_that_runs_only_other_tools_is_no_build_system(self) -> None:
+        files = {"Makefile": "docs:\n\tdoxygen\nlint:\n\tclang-tidy a.c\n", "a.c": "", "CC.md": ""}
+        self.assertEqual(_units(files), [(".", ())])
+
+    def test_flags_variables_and_rules_from_sources_show_a_build(self) -> None:
+        """By make's own rules: `CFLAGS` set, an implicit rule's prerequisites, a pattern or suffix rule."""
+        makefiles = ("CFLAGS = -O2\napp: app.o\n", "app: app.c\n", "%.o: %.cpp\n\t$(COMPILE)\n", ".c.o:\n")
+        for makefile in (*makefiles, "app:\n\t@$(Q)/usr/bin/gcc -o app main.c\n"):
+            with self.subTest(makefile=makefile):
+                self.assertEqual(_units({"Makefile": makefile, "app.c": ""}), [(".", ("Make",))])
+
+    def test_ldflags_alone_is_no_c_build(self) -> None:
+        """Go makefiles set LDFLAGS for `go build -ldflags`."""
+        files = {"Makefile": "LDFLAGS := -X main.version=1\nbuild:\n\tgo build -ldflags '$(LDFLAGS)'\n", "a.c": ""}
+        self.assertEqual(_units(files), [(".", ())])
+
+
+class OptionTests(unittest.TestCase):
+    def test_the_options_of_a_recipe_s_compiler_command(self) -> None:
+        options = _options(_facts(KILO))
+        self.assertEqual(options[("-Wall", None)], [Applies(languages=C)])
+        self.assertIn(("-W", None), options)
+        self.assertNotIn(("-o", None), options)
+
+    def test_flags_set_in_conditionals_hold_where_the_branch_does(self) -> None:
+        options = _options(_facts(STOCKFISH))
+        self.assertEqual(options[("-Wall", None)], [Applies(languages=CXX)])
+        # COMP is gcc where the command line leaves it empty, or names gcc.
+        requirements = {applies.requires for applies in options[("-Wextra", None)]}
+        self.assertEqual(requirements, {frozenset({"$(COMP) == "}), frozenset({"NOT $(COMP) == ", "$(COMP) == gcc"})})
+        self.assertEqual(options[("-DNOMINMAX", None)], [Applies(platforms=frozenset({"windows"}), languages=CXX)])
+
+    def test_every_kind_of_assignment_sets_flags(self) -> None:
+        makefile = "CFLAGS ?= -O2\nCFLAGS += -Wshadow\nCPPFLAGS := -DNDEBUG\nLDFLAGS = -Wl,-z,relro\napp: app.o\n"
+        found = [fact for fact in _facts({"Makefile": makefile, "app.c": ""}) if isinstance(fact, CompilerOption)]
+        options = {(fact.option, fact.applies.languages, fact.linking) for fact in found}
+        both = frozenset({"C", "C++"})
+        expected = {("-O2", C, False), ("-Wshadow", C, False), ("-DNDEBUG", both, False), ("-Wl,-z,relro", both, True)}
+        self.assertEqual(options, expected)
+
+    def test_a_target_s_own_flags_are_set_on_it(self) -> None:
+        makefile = "CFLAGS = -O3\nifdef CI\nusan: CFLAGS = $(CFLAGS) -fsanitize=undefined\nendif\n"
+        makefile += "build: OBJ := -x\napp: app.o\n"
+        options = _options(_facts({"Makefile": makefile, "app.c": ""}))
+        self.assertEqual(
+            options[("-fsanitize=undefined", "usan")], [Applies(languages=C, requires=frozenset({"defined CI"}))]
+        )
+        self.assertNotIn(("-x", "build"), options)
+
+    def test_what_a_shell_command_prints_is_noted_and_the_rest_read(self) -> None:
+        makefile = "CFLAGS = -Wall $(shell pkg-config --cflags libpng)\napp: app.o\n"
+        found = _facts({"Makefile": makefile, "app.c": ""})
+        self.assertEqual(list(_options(found)), [("-Wall", None)])
+        notes = [fact.reason for fact in found if isinstance(fact, PartlyRead)]
+        self.assertEqual(notes, ["what a $(shell …) prints is not known; the other options are read"])
+
+    def test_a_makefile_make_rejects_is_read_as_far_as_it_goes_and_noted(self) -> None:
+        found = _facts({"Makefile": "CFLAGS = -Wall\nifdef DEBUG\nCFLAGS += -g\n", "app.c": ""})
+        self.assertIn(("-Wall", None), _options(found))
+        notes = [(fact.subject, fact.reason) for fact in found if isinstance(fact, PartlyRead)]
+        self.assertEqual(notes, [("the file Makefile", "the ifdef is never closed with endif")])
+
+    def test_the_makefile_s_warning_flags_count(self) -> None:
+        """Stockfish's strict flags (upstream #487); kilo's `-W` is GCC's old spelling of `-Wextra`."""
+        stockfish, kilo = (
+            (STOCKFISH, "make -C src", "found -Wall -Wextra -Wpedantic -Wshadow"),
+            (KILO, "make", "found -Wall -Wextra"),
+        )
+        for files, line, found in (stockfish, kilo):
+            with self.subTest(found=found), temp_project({**files, **github_job("ubuntu-latest", line)}) as root:
+                result = run_check(compiler_warnings, make_context(root))
+            self.assertIn(found, " ".join(result.details))
+
+
+class TestGoalTests(unittest.TestCase):
+    def _tests_run(self, files: dict[str, str], *lines: str) -> Result:
+        with temp_project({**files, **github_job("ubuntu-latest", *lines)}) as root:
+            return run_check(tests_run, make_context(root))
+
+    def test_a_test_goal_that_runs_a_test_program_runs_the_tests(self) -> None:
+        """cJSON: `test: tests` then `./$(CJSON_TEST)`, the program the makefile builds from test.c."""
+        makefile = "CJSON_TEST = cJSON_test\nCFLAGS = -Wall\n$(CJSON_TEST): test.c\n\t$(CC) -o $@ test.c\n"
+        makefile += "tests: $(CJSON_TEST)\ntest: tests\n\t./$(CJSON_TEST)\n"
+        result = self._tests_run({"Makefile": makefile, "test.c": "", "cJSON.c": ""}, "make", "make test")
+        self.assertEqual(result.status, Status.PASS, result.details)
+        self.assertIn("run by make test", result.message)
+
+    def test_a_test_goal_whose_recipe_runs_no_test_is_no_run(self) -> None:
+        for recipe in ("@echo no tests yet", "python3 -m pytest -q"):
+            with self.subTest(recipe=recipe):
+                files = {"Makefile": f"CFLAGS = -Wall\ntest:\n\t{recipe}\n", "a.c": ""}
+                result = self._tests_run(files, "make test")
+                self.assertEqual(result.status, Status.FAIL, result.details)
+
+    def test_a_makefile_kept_with_the_tests_runs_them_by_any_goal(self) -> None:
+        """tmux: `cd regress && make`, whose default goal runs each `regress/*.sh` (upstream #482)."""
+        regress = 'TESTS != echo *.sh\nall: $(TESTS)\n$(TESTS):\n\t@env -i SHELL=/bin/sh sh -x "$@" >log 2>&1\n'
+        files = {
+            "Makefile": "CFLAGS = -Wall\n",
+            "tmux.c": "int main(void) { return 0; }\n",
+            "regress/Makefile": regress,
+            "regress/kill.sh": "true\n",
+        }
+        result = self._tests_run(files, "make", "cd regress\nmake -j4")
+        self.assertIn(
+            "C: test goals of a makefile (make test, make check) that run tests: 1 file(s), run by make test",
+            result.message,
+        )
+
+    def test_a_recipe_run_in_another_directory_runs_its_tests_there(self) -> None:
+        """`make -C tests test` runs the recipe in tests/, where `./run.sh` is a test script."""
+        files = {
+            "Makefile": "CFLAGS = -Wall\n",
+            "a.c": "int x;\n",
+            "tests/Makefile": "check:\n\t./run.sh\n",
+            "tests/run.sh": "",
+        }
+        result = self._tests_run(files, "make -C tests check")
+        self.assertIn(
+            "C: test goals of a makefile (make test, make check) that run tests: 1 file(s), run by make test",
+            result.message,
+        )
+
+
+class TestScriptTests(unittest.TestCase):
+    def test_a_test_script_ci_runs_runs_the_tests(self) -> None:
+        """Stockfish: in src/, `../tests/signature.sh` checks the bench's node count, and `python3
+        ../tests/instrumented.py` runs the engine's instrumented tests (upstream #482)."""
+        files = {**STOCKFISH, "tests/signature.sh": "./stockfish bench\n", "tests/instrumented.py": ""}
+        for line in ("../tests/signature.sh $benchref", "python3 ../tests/instrumented.py --none ./stockfish"):
+            job = github_job("ubuntu-latest", f"cd src\nmake -j4 ARCH=x86-64 build\n{line}")
+            with self.subTest(line=line), temp_project({**files, **job}) as root:
+                result = run_check(tests_run, make_context(root))
+            self.assertIn(
+                "C++: scripts kept with the tests (tests/*.sh) that CI runs: 1 file(s), run by a test script",
+                result.message,
+            )
+
+    def test_a_test_script_kept_in_the_unit_it_tests(self) -> None:
+        files = {"src/Makefile": KILO["Makefile"], "src/kilo.c": KILO["kilo.c"], "src/tests/run.sh": "./kilo\n"}
+        with temp_project({**files, **github_job("ubuntu-latest", "make -C src", "src/tests/run.sh")}) as root:
+            result = run_check(tests_run, make_context(root))
+        self.assertIn(
+            "C: scripts kept with the tests (tests/*.sh) that CI runs: 1 file(s), run by a test script", result.message
+        )
+
+    def test_the_file_a_command_runs(self) -> None:
+        for line, path in (("./tests/a.sh x", "tests/a.sh"), ("sh -x b.sh", "b.sh"), ("make", None), ("sh", None)):
+            with self.subTest(line=line):
+                self.assertEqual(script(command(line)), path)
+        self.assertIsNone(script(Command(origin=Origin(path="ci.yml"), job="job", argv=(), line="")))
+
+    def test_a_script_that_is_not_the_tests_runs_none(self) -> None:
+        files = {**KILO, "scripts/build.sh": "", "tests/data.txt": ""}
+        for line in ("./scripts/build.sh", "python3 -m tests", "sh -e", "cat tests/data.txt", "./tests/missing.sh"):
+            with self.subTest(line=line), temp_project({**files, **github_job("ubuntu-latest", line)}) as root:
+                result = run_check(tests_run, make_context(root))
+            self.assertEqual(result.status, Status.FAIL, result.details)
+
+
+class BuildOutputTests(unittest.TestCase):
+    def test_a_project_built_only_by_its_makefile_is_not_asked_to_ignore_build(self) -> None:
+        """Stockfish's makefile writes no build/ or out/ (upstream #484)."""
+        with temp_project({**STOCKFISH, ".gitignore": "*.o\n"}) as root:
+            result = run_check(vcs_ignore, make_context(root))
+        self.assertEqual((result.status, result.message), (Status.PASS, ".gitignore ignores *.o"))
+        with temp_project({**STOCKFISH, "CMakeLists.txt": "project(x)\n", ".gitignore": "*.o\n"}) as root:
+            result = run_check(vcs_ignore, make_context(root))
+        self.assertIn("build directory", result.message)
+
+
+if __name__ == "__main__":
+    unittest.main()

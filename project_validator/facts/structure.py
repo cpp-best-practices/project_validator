@@ -172,7 +172,7 @@ def _build_files(project: Project, files: list[str]) -> Iterator[tuple[BuildFile
         if path in generated:
             yield None, path
             continue
-        for build_file, system in known.matches(path):
+        for build_file, system in known.matches(path, project.read_text):
             if (build_file, system.name) in seen:
                 yield None, path
                 continue

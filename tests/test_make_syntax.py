@@ -11,6 +11,7 @@ from project_validator.build_systems.make_syntax import (
     Node,
     RecipeLine,
     Rule,
+    TargetAssignment,
     parse,
 )
 from project_validator.parsing import Span
@@ -28,6 +29,9 @@ def _shape(node: Node) -> object:
         return ("include", node.files, node.optional)
     if isinstance(node, Directive):
         return ("directive", node.text)
+    if isinstance(node, TargetAssignment):
+        assignment = node.assignment
+        return ("target =", node.targets, assignment.name, assignment.how, assignment.value)
     return (
         "if",
         tuple(
@@ -149,6 +153,35 @@ class TreeTests(unittest.TestCase):
         self.assertEqual(conditional.span, Span(1, 1, 5, 6))
         [unclosed] = parse("ifdef X\nA = 1\n").nodes
         self.assertEqual(unclosed.span, Span(1, 1, 2, 6))
+
+    def test_a_tab_indented_line_outside_any_rule_is_an_ordinary_line(self) -> None:
+        """As make reads it (Stockfish's `\\tCXXFLAGS += -Wextra` inside `ifeq ($(COMP),gcc)`): a line that starts with
+        a tab is a recipe line only after a rule; an assignment, an include or another directive ends the rule."""
+        text = "ifeq ($(COMP),gcc)\n\tCXXFLAGS += -Wextra\nendif\nall:\n\techo a\nX = 1\n\tY := 2\n"
+        self.assertEqual(
+            _tree(text),
+            [
+                ("if", (("ifeq", "($(COMP),gcc)", (("=", "CXXFLAGS", "+=", "-Wextra"),)),), None),
+                ("rule", ("all",), (), ""),
+                ("recipe", "echo a"),
+                ("=", "X", "=", "1"),
+                ("=", "Y", ":=", "2"),
+            ],
+        )
+
+    def test_a_target_specific_assignment_is_no_rule(self) -> None:
+        """`usan: CFLAGS = -fsanitize=undefined` (lz4) sets the variable for that target, with no prerequisites, and
+        starts no recipe."""
+        text = "usan: CFLAGS = -O3 -fsanitize=undefined\na b: override export LDFLAGS += -s\n\tX = 1\n"
+        self.assertEqual(
+            _tree(text),
+            [
+                ("target =", ("usan",), "CFLAGS", "=", "-O3 -fsanitize=undefined"),
+                ("target =", ("a", "b"), "LDFLAGS", "+=", "-s"),
+                ("=", "X", "=", "1"),
+            ],
+        )
+        self.assertEqual(parse(text).nodes[1].span, Span(2, 1, 2, 35))
 
     def test_a_well_formed_makefile_has_no_errors(self) -> None:
         self.assertEqual(_errors("ifdef X\nA = 1\nelse\nA = 2\nendif\ndefine B\nb\nendef\n"), [])
