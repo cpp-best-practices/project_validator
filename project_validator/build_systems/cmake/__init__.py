@@ -18,6 +18,7 @@ from project_validator.build_systems.cmake.commands import Collector, CustomTarg
 from project_validator.build_systems.cmake.ctest import BUILT_TESTS, CTEST, TEST_EXECUTABLES
 from project_validator.build_systems.cmake.evaluation import Evaluation
 from project_validator.build_systems.cmake.presets import PRESET_FILES, preset_facts
+from project_validator.build_systems.cmake.run_cmake import RUN_CMAKE_ACTION
 from project_validator.core import Context, Project
 from project_validator.facts import Command, Fact, Origin, PartlyRead, Unknown, resolved
 from project_validator.facts.arguments import starts_with
@@ -196,6 +197,7 @@ __all__ = [
     "CTEST",
     "CUSTOM_TARGETS",
     "PRESET_FILES",
+    "RUN_CMAKE_ACTION",
     "SCRIPTS",
     "TEST_EXECUTABLES",
     "CMakeProject",

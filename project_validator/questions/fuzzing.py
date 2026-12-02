@@ -11,6 +11,7 @@ from project_validator.build_systems.cmake.conditions import LANGUAGE_NAMES
 from project_validator.build_systems.cmake.ctest import CTEST
 from project_validator.facts import ActionStep, Command, Facts, Setting, resolved
 from project_validator.facts.arguments import option_values, starts_with
+from project_validator.facts.expansion import Action
 from project_validator.facts.fuzzing import FUZZ, LIBFUZZER_OPTION, RUNS, property_kinds
 from project_validator.facts.testing import TestFile
 from project_validator.facts.tools import known_tools, within
@@ -24,6 +25,14 @@ _FUZZING_ACTIONS = {
     "google/clusterfuzzlite/actions/run_fuzzers": "ClusterFuzzLite",
     "google/oss-fuzz/infra/cifuzz/actions/run_fuzzers": "CIFuzz",
 }
+# Their actions are known (upstream #478): each builds the fuzzers in the fuzzing project's own image, from its build
+# script, or runs them, so neither runs a command another check reads; each run_fuzzers step counts as a fuzzing run
+# above.
+FUZZING_ACTIONS = tuple(
+    Action(name=f"{actions}/{step}", runs=lambda _inputs: ())
+    for actions in ("google/clusterfuzzlite/actions", "google/oss-fuzz/infra/cifuzz/actions")
+    for step in ("build_fuzzers", "run_fuzzers")
+)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -167,4 +176,4 @@ FUZZ_QUESTION = Question(
     answer=fuzzing,
 )
 
-__all__ = ["FUZZ_QUESTION", "FuzzAnswer", "fuzzing"]
+__all__ = ["FUZZING_ACTIONS", "FUZZ_QUESTION", "FuzzAnswer", "fuzzing"]

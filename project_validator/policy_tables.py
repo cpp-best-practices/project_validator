@@ -12,6 +12,8 @@ changed apart from the code, which only loads and applies them.
 - `hints.toml`: which detail of a result is a next step's hint, and how its words are fitted to the project (see
   `hints`).
 - `inert_actions.toml`: the GitHub Actions known to run none of the project's code (see `ci.inert_actions`).
+- `circleci_orbs.toml`: the CircleCI orbs the validator knows: their executors, commands and jobs (see
+  `ci.circleci`).
 - `command_lines.toml`: how a tool's command line names the files it checks (see `facts.tools`).
 - `inert_commands.toml`: the options that make a command name a tool but check no code with it, or run no test, and
   the flags a later flag undoes (see `facts.tools.InertRun`, `facts.testing.NoTestSelected`, `facts.tools.undone`).
@@ -47,6 +49,7 @@ from typing import Any
 
 TABLES = (
     "automake",
+    "circleci_orbs",
     "command_lines",
     "diagnostics",
     "hints",

@@ -7,8 +7,12 @@ The runner is the job's `docker` images (the first runs the steps; the others ar
 `macos` executor, or the named executor of `executors:` it uses. A `run` step runs in `/bin/bash -eo pipefail` (in
 PowerShell on Windows) unless it names a `shell`; a step that runs in the `background` cannot fail the job. A command
 of `commands:` is expanded with its parameters, `when` and `unless` steps are read as the steps they hold, and the
-built-in steps (`checkout`, the caches, the workspace, the artifacts) run nothing of the project's. A command or job
-of an orb is not read: it is unknown.
+built-in steps (`checkout`, the caches, the workspace, the artifacts) run nothing of the project's.
+
+An orb's executors, commands and jobs are read as if the config defined them, under the orb's alias
+(`python/default`), from the orb's definition: written inline in the config, or, for an orb of the registry, as
+`policy/circleci_orbs.toml` holds it (upstream #478, #486, #489). What they run is placed at the step or the workflow
+entry that uses them. A part of an orb that neither holds is not read: it is unknown.
 """
 
 from __future__ import annotations
@@ -16,8 +20,9 @@ from __future__ import annotations
 import itertools
 import re
 from collections.abc import Iterator, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
+from project_validator import policy_tables
 from project_validator.ci import CiProvider, Load, strings
 from project_validator.facts import CiJob, Fact, Origin, Unknown
 from project_validator.facts.exit_status import STRICT, Shell, shell_of
@@ -37,6 +42,10 @@ _ENTRY_KEYS = frozenset(
     {"name", "requires", "context", "filters", "matrix", "type", "pre-steps", "post-steps", "serial-group"}
 )
 _PARAMETER = re.compile(r"<<\s*(pipeline\.)?parameters\.([\w-]+)\s*>>")
+# The orbs of the registry the validator knows, by `namespace/orb`.
+_KNOWN_ORBS: Mapping[str, object] = policy_tables.load("circleci_orbs")["orbs"]
+# The kinds of part an orb defines, each used under the orb's alias.
+_ORB_PARTS = ("commands", "executors", "jobs")
 
 
 def _text(value: object) -> str:
@@ -133,6 +142,15 @@ def _runner(job: Mapping[str, object], config: _Config) -> _Runner:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class _Run:
+    """One run of a job: its facts go under `identity`, it is shown as `shown`, with its matrix combination."""
+
+    identity: str
+    shown: str
+    matrix: Mapping[str, str]
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class _Job:
     """One run of a job, whose steps' facts go under `identity`, and whether it runs on Windows."""
 
@@ -181,10 +199,17 @@ def _run_facts(config: _Config, job: _Job, at: _Path, run: object, env: Mapping[
     yield from advised(facts, "runs in the background" if step.get("background") is True else "")
 
 
+def _pinned(facts: Iterator[Fact], at: _Path) -> Iterator[Fact]:
+    """The facts of an orb's part, placed where the config uses it: the orb's definition is not the config's."""
+    for fact in facts:
+        yield replace(fact, origin=replace(fact.origin, at=at))
+
+
 def _command_facts(
     config: _Config, job: _Job, at: _Path, name: str, given: object, env: Mapping[str, str], stack: tuple[str, ...]
 ) -> Iterator[Fact]:
-    """The steps of the config's command `name`, with its parameters (the defaults under those `given`)."""
+    """The steps of the config's (or an orb's) command `name`, with its parameters (the defaults under those
+    `given`)."""
     if name in stack:
         yield Unknown(origin=Origin(path=config.path, at=at), subject=f"the command {name}", reason="it runs itself")
         return
@@ -193,7 +218,10 @@ def _command_facts(
         return
     parameters = {**_defaults(definition), **{str(key): _text(value) for key, value in strings(given).items()}}
     steps = _Scope(parameters, config.pipeline).substituted(definition.get("steps"))
-    yield from _steps_facts(config, job, ("commands", name, "steps"), steps, env, (*stack, name))
+    if _orb(name, config) is None:
+        yield from _steps_facts(config, job, ("commands", name, "steps"), steps, env, (*stack, name))
+    else:
+        yield from _pinned(_steps_facts(config, job, at, steps, env, (*stack, name)), at)
 
 
 def _step_facts(
@@ -222,10 +250,18 @@ def _steps_facts(
         yield from _step_facts(config, job, (*at, index), step, env, stack)
 
 
-def _job_facts(
-    config: _Config, name: str, entry: Mapping[str, object], identity: str, shown: str, matrix: Mapping[str, str]
-) -> Iterator[Fact]:
-    """The facts of a run of job `name`: the parameters are its defaults under the workflow entry's own."""
+def _job_facts(config: _Config, name: str, entry: Mapping[str, object], at: _Path, run: _Run) -> Iterator[Fact]:
+    """The facts of a run of the config's (or an orb's) job `name`, written at `at`: an orb's are placed there."""
+    if _orb(name, config) is None:
+        yield from _run_facts_of_job(config, name, entry, ("jobs", name), run)
+    else:
+        yield from _pinned(_run_facts_of_job(config, name, entry, at, run), at)
+
+
+def _run_facts_of_job(config: _Config, name: str, entry: Mapping[str, object], at: _Path, run: _Run) -> Iterator[Fact]:
+    """The facts of a run of job `name`, defined at `at`: the parameters are its defaults under the workflow entry's
+    own and the run's matrix combination."""
+    identity, shown, matrix = run.identity, run.shown, run.matrix
     definition = config.jobs[name]
     if not isinstance(definition, Mapping):
         return
@@ -236,7 +272,7 @@ def _job_facts(
     runner = _runner(resolved, config)
     env = {**(runner.env or {}), **strings(resolved.get("environment"))}
     yield CiJob(
-        origin=Origin(path=config.path, at=("jobs", name)),
+        origin=Origin(path=config.path, at=at),
         id=identity,
         provider=CIRCLECI.name,
         name=shown,
@@ -248,7 +284,7 @@ def _job_facts(
     )
     job = _Job(identity=identity, windows=runner.os == "windows")
     steps = [*_list(entry.get("pre-steps")), *_list(resolved.get("steps")), *_list(entry.get("post-steps"))]
-    yield from _steps_facts(config, job, ("jobs", name, "steps"), steps, env)
+    yield from _steps_facts(config, job, (*at, "steps"), steps, env)
 
 
 def _list(value: object) -> list[object]:
@@ -293,31 +329,84 @@ def _workflow_facts(config: _Config, document: Mapping[str, object]) -> Iterator
             continue
         for combination in _combinations(entry):
             shown = str(entry.get("name") or "-".join((name, *combination.values())))
-            identity = f"{config.path}:{workflow}:{shown}"
-            yield from _job_facts(config, name, entry, identity, shown, combination)
+            run = _Run(identity=f"{config.path}:{workflow}:{shown}", shown=shown, matrix=combination)
+            yield from _job_facts(config, name, entry, at, run)
 
 
 def _mapping(value: object) -> Mapping[str, object]:
     return {str(key): item for key, item in value.items()} if isinstance(value, Mapping) else {}
 
 
+def _orb_definition(orb: object) -> Mapping[str, object]:
+    """An orb's definition: written inline, or that of the known orb its reference (`circleci/python@4.0.0`) names;
+    empty for an orb the validator does not know."""
+    if isinstance(orb, Mapping):
+        return _mapping(orb)
+    return _mapping(_KNOWN_ORBS.get(str(orb).partition("@")[0].lower()))
+
+
+def _orb_parts(orbs: Mapping[str, object]) -> dict[str, dict[str, object]]:
+    """Each kind of part the config's orbs define, by its name under the orb's alias (`python/install-packages`), each
+    naming the orb's own parts under the alias too."""
+    parts: dict[str, dict[str, object]] = {kind: {} for kind in _ORB_PARTS}
+    for alias, orb in orbs.items():
+        definition = _orb_definition(orb)
+        own = {kind: _mapping(definition.get(kind)) for kind in _ORB_PARTS}
+        for kind, named in own.items():
+            parts[kind].update({f"{alias}/{name}": _qualified(part, alias, own) for name, part in named.items()})
+    return parts
+
+
+def _qualified(part: object, alias: str, own: Mapping[str, Mapping[str, object]]) -> object:
+    """An orb's part (or a `when` step's body) with the orb's own executor and commands named under its alias, as the
+    config names them: within the orb, they are named without it."""
+    if not isinstance(part, Mapping):
+        return part
+    found = dict(part)
+    if "executor" in found:
+        found["executor"] = _qualified_name(found["executor"], alias, own["executors"])
+    if isinstance(found.get("steps"), list):
+        found["steps"] = [_qualified_step(step, alias, own) for step in found["steps"]]
+    return found
+
+
+def _qualified_name(named: object, alias: str, own: Mapping[str, object]) -> object:
+    """A name (or an executor's `name:`) under the orb's alias, when it is one of the orb's `own` parts."""
+    if isinstance(named, Mapping):
+        return {**named, "name": _qualified_name(named.get("name"), alias, own)}
+    return f"{alias}/{named}" if isinstance(named, str) and named in own else named
+
+
+def _qualified_step(step: object, alias: str, own: Mapping[str, Mapping[str, object]]) -> object:
+    if isinstance(step, str):
+        return _qualified_name(step, alias, own["commands"])
+    if not (isinstance(step, Mapping) and len(step) == 1):
+        return step
+    name, value = next(iter(step.items()))
+    if name in ("when", "unless"):
+        return {name: _qualified(value, alias, own)}
+    return {_qualified_name(name, alias, own["commands"]): value}
+
+
 def circleci_facts(path: str, document: object, _load: Load) -> Iterator[Fact]:
     """The jobs the config's workflows run (each job once, without workflows), with the commands of their steps."""
     if not isinstance(document, Mapping):
         return
+    orbs = _mapping(document.get("orbs"))
+    parts = _orb_parts(orbs)
     config = _Config(
         path=path,
-        jobs=_mapping(document.get("jobs")),
-        commands=_mapping(document.get("commands")),
-        executors=_mapping(document.get("executors")),
-        orbs=frozenset(_mapping(document.get("orbs"))),
+        jobs={**parts["jobs"], **_mapping(document.get("jobs"))},
+        commands={**parts["commands"], **_mapping(document.get("commands"))},
+        executors={**parts["executors"], **_mapping(document.get("executors"))},
+        orbs=frozenset(orbs),
         pipeline=_defaults(document),
     )
     if isinstance(document.get("workflows"), Mapping):
         yield from _workflow_facts(config, document)
         return
-    for name in config.jobs:
-        yield from _job_facts(config, name, {}, f"{path}:{name}", name, {})
+    for name in _mapping(document.get("jobs")):
+        yield from _job_facts(config, name, {}, ("jobs", name), _Run(identity=f"{path}:{name}", shown=name, matrix={}))
 
 
 CIRCLECI = CiProvider(

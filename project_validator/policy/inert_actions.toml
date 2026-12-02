@@ -160,17 +160,21 @@ actions = [
 [[groups]]
 does = "set up the runner: install a toolchain or dependencies without running them, cache, configure git or a cloud"
 actions = [
+    "actions-rs/toolchain",
     "aminya/setup-cpp",
+    "hendrikmuhs/ccache-action",
     "homebrew/actions/git-user-config",
     "homebrew/actions/setup-homebrew",
     "liquibase/build-logic/.github/actions/setup-aws-vault",
     "ljharb/actions/node/matrix",
     "ocaml-dune/setup-dune",
+    "pnpm/action-setup",
     "posit-dev/setup-air",
     "r-hub/actions/checkout",
     "r-hub/actions/platform-info",
     "r-hub/actions/setup",
     "r-hub/actions/setup-deps",
+    "seanmiddleditch/gha-setup-ninja",
     "swatinem/rust-cache",
 ]
 
