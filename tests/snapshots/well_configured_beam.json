@@ -1259,6 +1259,13 @@
                 },
                 "needs_definition": false,
                 "required": false
+              },
+              "Recode": {
+                "can": {
+                  "checks": "mix recode"
+                },
+                "needs_definition": false,
+                "required": false
               }
             },
             "language": "Elixir",

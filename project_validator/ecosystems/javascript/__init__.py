@@ -257,14 +257,29 @@ def _package_name(context: Context, member: str) -> object:
     return json_value(context, joined(member, PACKAGE_JSON), "name")
 
 
+# pnpm runs every script whose name a `/regular expression/` matches (`pnpm run "/^build:.*/"`).
+_SCRIPT_PATTERN = re.compile(r"/(.+)/")
+
+
+def _matching(program: str, name: str, scripts: Mapping[str, str]) -> list[str]:
+    """The scripts that `name` runs, of a package's `scripts`: that one, or for pnpm those its regular expression
+    matches (re.error: it does not compile)."""
+    expression = _SCRIPT_PATTERN.fullmatch(name) if program == "pnpm" else None
+    if expression is None:
+        return [name] if name in scripts else []
+    pattern = re.compile(expression[1])
+    return [script for script in scripts if pattern.search(script)]
+
+
 def _in_workspaces(command: Command, context: Context, name: str) -> list[Expansion]:
     """The script `name` of each workspace package that has it, of those its options select."""
     found: list[Expansion] = []
     for member in _selected(command, context, workspace_members(context, command.directory)):
         path = joined(member, PACKAGE_JSON)
-        if (script := _json_strings(json_value(context, path, "scripts")).get(name)) is not None:
-            origin = Origin(path=path, at=("scripts", name))
-            found.append(Script(text=script, origin=origin, directory=member, shell=POSIX))
+        scripts = _json_strings(json_value(context, path, "scripts"))
+        for script in _matching(command.argv[0], name, scripts):
+            origin = Origin(path=path, at=("scripts", script))
+            found.append(Script(text=scripts[script], origin=origin, directory=member, shell=POSIX))
     return found
 
 
@@ -274,23 +289,35 @@ def _package_scripts(command: Command, context: Context) -> Iterator[Expansion] 
     the workspace packages."""
     if not command.argv or command.argv[0] not in ("npm", *_OWN_COMMANDS) or not (run := _script_named(command.argv)):
         return None
-    if any(word.partition("=")[0] in _WORKSPACE_FLAGS for word in command.argv[1:]):
-        return iter(_in_workspaces(command, context, run.name))
-    path = joined(run.directory or command.directory, PACKAGE_JSON)
-    scripts = _json_strings(json_value(context, path, "scripts"))
-    if run.name not in scripts:
-        if command.argv[0] == "bun" and run.name.endswith(SOURCE_SUFFIXES):
-            return None  # `bun run benchmark.ts` runs the file (upstream #486)
-        if not run.explicit:
-            return _binary(command, run)
-        return iter((Unknown(origin=command.origin, subject=f"the script {run.name}", reason=f"{path} has none"),))
-    names = [f"{prefix}{run.name}" for prefix in (("pre", "", "post") if command.argv[0] in ("npm", "yarn") else ("",))]
+    try:
+        if any(word.partition("=")[0] in _WORKSPACE_FLAGS for word in command.argv[1:]):
+            return iter(_in_workspaces(command, context, run.name))
+        path = joined(run.directory or command.directory, PACKAGE_JSON)
+        scripts = _json_strings(json_value(context, path, "scripts"))
+        matching = _matching(command.argv[0], run.name, scripts)
+    except re.error as error:
+        reason = f"{run.name} is not a regular expression: {error}"
+        return iter((Unknown(origin=command.origin, subject=f"the script {run.name}", reason=reason),))
+    if not matching:
+        return _no_script(command, run, path)
+    prefixes = ("pre", "", "post") if command.argv[0] in ("npm", "yarn") else ("",)
+    names = [f"{prefix}{script}" for script in matching for prefix in prefixes]
     return (
         # A package manager runs a script with `sh -c`.
         Script(text=scripts[name], origin=Origin(path=path, at=("scripts", name)), directory=run.directory, shell=POSIX)
         for name in names
         if name in scripts
     )
+
+
+def _no_script(command: Command, run: _ScriptRun, path: str) -> Iterator[Expansion] | None:
+    """What a command runs that names no script of the package.json at `path`: a file (bun's), a binary (one not
+    named with `run`), or no script, which is unknown."""
+    if command.argv[0] == "bun" and run.name.endswith(SOURCE_SUFFIXES):
+        return None  # `bun run benchmark.ts` runs the file (upstream #486)
+    if not run.explicit:
+        return _binary(command, run)
+    return iter((Unknown(origin=command.origin, subject=f"the script {run.name}", reason=f"{path} has none"),))
 
 
 def _binary(command: Command, run: _ScriptRun) -> Iterator[Expansion] | None:

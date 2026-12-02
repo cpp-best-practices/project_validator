@@ -12,13 +12,10 @@ from project_validator.checks.copy_paste_detection import copy_paste_detection
 from project_validator.checks.secret_scanning import secret_scanning
 from project_validator.checks.static_analysis import static_analysis
 from project_validator.core import Status
-from project_validator.facts import Command, Facts, Origin
-from project_validator.facts.tools import known_tools
+from project_validator.facts import Command
 from project_validator.tools.super_linter import LINTERS
-from tests.support import GITHUB_WORKFLOW, make_context, temp_project
+from tests.support import GITHUB_WORKFLOW, claimed_by_a_known_tool, make_context, temp_project
 
-_ORIGIN = Origin(path=GITHUB_WORKFLOW)
-_NO_FACTS = Facts()
 # The linters a check reads from the commands themselves, rather than a tool's claim.
 _READ_BY_CHECKS = frozenset({"GITLEAKS", "JSCPD"})
 SCRIPTS = {"scripts/deploy.sh": "#!/bin/sh\necho deploy\n", "tools/check.py": "print('ok')\n"}
@@ -127,14 +124,11 @@ class SuperLinterTests(unittest.TestCase):
     def test_every_linter_is_a_tool_the_validator_knows(self) -> None:
         """Each command super-linter runs is claimed by a known tool: a linter no tool claims would count for
         nothing."""
-        tools = known_tools()
         for switch, argv in LINTERS.items():
             if switch in _READ_BY_CHECKS:
                 continue
             with self.subTest(switch=switch):
-                command = Command(origin=_ORIGIN, job="lint", argv=argv, line=" ".join(argv))
-                runs = (tool.claims(command, _NO_FACTS) for tool in tools)
-                self.assertTrue(any(run is not None and any(run.provides.values()) for run in runs), argv)
+                self.assertTrue(claimed_by_a_known_tool(argv), argv)
 
 
 if __name__ == "__main__":

@@ -244,7 +244,11 @@ runs the hooks (but `ci.skip`), and builds nothing, so it is no platform or buil
 counts only where CI runs it (pre-commit.ci, `pre-commit run` or `pre-commit/action`). super-linter
 (`super-linter/super-linter`, `github/super-linter`, or its Docker image) runs the linters its `VALIDATE_<LINTER>`
 environment switches leave on (every one when none is set; only those set true when any is; every one but those set
-false otherwise), each counted as that tool's own run would be; with `DISABLE_ERRORS=true` it only reports. A job that
+false otherwise), each counted as that tool's own run would be; with `DISABLE_ERRORS=true` it only reports. MegaLinter
+(`oxsecurity/megalinter` and its flavors, its Docker images, or `mega-linter-runner`) runs the linters its flavor holds
+and its `.mega-linter.yml` and environment (`ENABLE`, `ENABLE_LINTERS`, `DISABLE`, `DISABLE_LINTERS`) leave on, as
+`policy/megalinter.toml` lists them; a linter whose errors it disables (`DISABLE_ERRORS`, a formatter's by default)
+only reports. A job that
 names no compiler is counted with its runner's default compiler (gcc on Linux, AppleClang on macOS, MSVC on Windows).
 
 Known limitations:

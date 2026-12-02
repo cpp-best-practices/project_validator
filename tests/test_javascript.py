@@ -522,6 +522,36 @@ class ScriptExpansionTests(unittest.TestCase):
             ],
         )
 
+    def test_pnpm_runs_every_script_a_regular_expression_matches(self) -> None:
+        """zustand's `pnpm run "/^test:.*/"` (upstream #478): each script whose name the expression matches, in a
+        workspace's packages too; one that matches none, or does not compile, is unknown."""
+        scripts = {"test": 'pnpm run "/^test:.*/"', "test:lint": "eslint .", "test:spec": "vitest run", "spec": "x"}
+        files = {
+            "package.json": json.dumps({"scripts": scripts}),
+            "pnpm-workspace.yaml": "packages: [web]\n",
+            "web/package.json": json.dumps({"scripts": {"build:esm": "vite build", "build:cjs": "rollup -c"}}),
+        }
+        steps = ("pnpm test", "pnpm -r run '/^build:/'", "pnpm run '/^lint/'", "pnpm run '/[/'", "npm run '/^test:/'")
+        with temp_project({**files, **github_job("ubuntu-latest", *steps)}) as root:
+            facts = make_context(root).facts
+        ran = [command.argv for command in facts.of(Command) if command.via]
+        expected = [
+            ("pnpm", "run", "/^test:.*/"),
+            ("eslint", "."),
+            ("vitest", "run"),
+            ("vite", "build"),
+            ("rollup", "-c"),
+        ]
+        self.assertEqual(ran, expected)
+        self.assertEqual(
+            [(fact.subject, fact.reason) for fact in facts.of(Unknown)],
+            [
+                ("the script /^lint/", "package.json has none"),
+                ("the script /[/", "/[/ is not a regular expression: unterminated character set at position 0"),
+                ("the script /^test:/", "package.json has none"),
+            ],
+        )
+
     def test_bun_runs_a_file_that_is_no_script(self) -> None:
         # hono's `bun run benchmark.ts` (upstream #486): the file runs, not a script; a script of its name would.
         steps = ("bun run benchmark.ts", "bun bench/run.mjs", "bun run test")

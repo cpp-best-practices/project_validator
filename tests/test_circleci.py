@@ -37,6 +37,25 @@ JDK_MATRIX = {
 }
 
 
+# `when` and `unless` steps, each running a command named for its case, in a command whose `tool` is "ruff" and whose
+# `strict` is false.
+CONDITIONS: list[tuple[str, object, str]] = [
+    ("when", {"equal": ["ruff", "<< parameters.tool >>"]}, "ruff"),
+    ("when", {"equal": ["mypy", "<< parameters.tool >>"]}, "mypy"),
+    ("unless", "<< parameters.strict >>", "lax"),
+    ("when", "<< parameters.strict >>", "strict"),
+    ("when", {"or": [False, {"not": None}]}, "or"),
+    ("when", {"and": [True, 0]}, "and"),
+    ("when", {"and": [True, "<< pipeline.git.branch >>"]}, "branch"),
+    ("unless", {"not": {"or": [""]}}, "not"),
+    ("when", {"matches": {"pattern": "^main$", "value": "main"}}, "re"),
+    ("when", {"equal": ["a", "<< pipeline.git.tag >>"]}, "tag"),
+    ("when", {"or": ["<< pipeline.git.tag >>", ""]}, "tagged"),
+    ("when", [False], "list"),
+    ("when", {"equal": [1, 2], "not": True}, "two"),
+]
+
+
 class CircleCiJobTests(unittest.TestCase):
     def test_the_jobs_workflows_run_and_the_commands_of_their_run_steps(self) -> None:
         """pandoc's and envoy's: `run:` as a command line or as a mapping with `command:`; `checkout` and the other
@@ -155,7 +174,7 @@ class CircleCiJobTests(unittest.TestCase):
                     "docker": [{"image": "cimg/python:3.13"}],
                     "steps": [
                         {"lint": {"strict": True}},
-                        "node/install-packages",
+                        "node/install",
                         {"when": {"condition": True, "steps": [{"run": "pytest"}]}},
                     ],
                 }
@@ -166,7 +185,7 @@ class CircleCiJobTests(unittest.TestCase):
         [unknown] = facts.of(Unknown)
         self.assertEqual(
             (unknown.subject, unknown.reason, unknown.hides),
-            ("the step node/install-packages", "it is a command of the orb node, which is not read", "commands"),
+            ("the step node/install", "it is a command of the orb node, which is not read", "commands"),
         )
 
     def test_a_command_that_runs_itself_is_followed_once(self) -> None:
@@ -191,10 +210,42 @@ class CircleCiJobTests(unittest.TestCase):
         self.assertEqual(advisories, {"./server": "runs in the background", "pytest": ""})
 
     def test_an_orb_job_in_a_workflow_is_unknown(self) -> None:
-        config = {"orbs": {"py": "circleci/python@2"}, "workflows": {"w": {"jobs": ["py/test"]}}}
+        config = {"orbs": {"js": "circleci/node@7"}, "workflows": {"w": {"jobs": ["js/test"]}}}
         [unknown] = _facts(config).of(Unknown)
-        self.assertEqual((unknown.subject, unknown.hides), ("the job py/test", "jobs"))
-        self.assertEqual(unknown.reason, "it is a job of the orb py, which is not read")
+        self.assertEqual((unknown.subject, unknown.hides), ("the job js/test", "jobs"))
+        self.assertEqual(unknown.reason, "it is a job of the orb js, which is not read")
+
+    def test_a_when_or_unless_step_runs_its_steps_as_its_condition_says(self) -> None:
+        """A condition is a value (false, null, 0 and "" are false) or `equal`, `and`, `or` and `not` of others, read
+        once the parameters are in; one that names a value not known (a pipeline value, `matches`), or is not one of
+        those, holds or not, so its steps are read (see CONDITIONS)."""
+        steps: list[object] = [
+            {kind: {"condition": condition, "steps": [{"run": name}]}} for kind, condition, name in CONDITIONS
+        ]
+        steps.append({"when": {"steps": [{"run": "always"}]}})
+        parameters = {"tool": {"default": "ruff"}, "strict": {"type": "boolean", "default": False}}
+        config = {
+            "commands": {"check": {"parameters": parameters, "steps": steps}},
+            "jobs": {"j": {"docker": [{"image": "x"}], "steps": ["check"]}},
+        }
+        ran = [argv[0] for argv in argvs(_facts(config))]
+        self.assertEqual(ran, ["ruff", "lax", "or", "branch", "re", "tag", "tagged", "list", "two", "always"])
+
+    def test_a_steps_parameter_runs_the_steps_given(self) -> None:
+        """A `steps` step runs the steps a parameter of type `steps` is given (none, by default)."""
+        config = {
+            "commands": {
+                "around": {
+                    "parameters": {"before": {"type": "steps", "default": []}},
+                    "steps": [{"steps": "<< parameters.before >>"}, {"run": "pytest"}],
+                }
+            },
+            "jobs": {
+                "given": {"docker": [{"image": "x"}], "steps": [{"around": {"before": [{"run": "make"}]}}]},
+                "default": {"docker": [{"image": "x"}], "steps": ["around"]},
+            },
+        }
+        self.assertEqual(argvs(_facts(config)), [("make",), ("pytest",), ("pytest",)])
 
     def test_a_document_that_is_not_a_mapping_has_no_jobs(self) -> None:
         self.assertEqual(_facts(["a"]).of(CiJob), ())
@@ -271,6 +322,72 @@ class CircleCiOrbTests(unittest.TestCase):
         facts = _facts(config)
         self.assertEqual({job.name: job.os for job in facts.of(CiJob)}, {"default": "windows", "older": "windows"})
         self.assertEqual(facts.of(Unknown), ())
+
+    def test_the_node_orbs_install_packages_installs_from_the_lockfile_or_runs_the_command_given(self) -> None:
+        """circleci/node 7.3.0's `install-packages`: `npm ci`, or the locked install of the package manager given, in
+        its `app-dir`; an `override-ci-command` runs in its place."""
+        steps = [
+            "node/install-packages",
+            {"node/install-packages": {"pkg-manager": "pnpm", "app-dir": "web"}},
+            {"node/install-packages": {"pkg-manager": "yarn-berry"}},
+            {"node/install-packages": {"override-ci-command": "npm install --no-audit"}},
+        ]
+        config = {
+            "orbs": {"node": "circleci/node@7.3.0"},
+            "jobs": {"j": {"docker": [{"image": "cimg/node:22.0"}], "steps": steps}},
+        }
+        facts = _facts(config)
+        self.assertEqual(facts.of(Unknown), ())
+        ran = [(command.argv, command.directory) for command in facts.of(Command) if not command.via]
+        expected = [
+            (("npm", "ci"), "."),
+            (("pnpm", "install", "--frozen-lockfile"), "web"),
+            (("yarn", "install", "--immutable"), "."),
+            (("npm", "install", "--no-audit"), "."),
+        ]
+        self.assertEqual(ran, expected)
+
+    def test_the_python_orbs_test_job_runs_pytest_or_unittest(self) -> None:
+        """circleci/python 4.0.1's `test` job: on the orb's executor, pytest (with its JUnit report) or unittest, run
+        by the package manager given (poetry, pipenv, uv), after the steps it is given and installing the packages."""
+        entries = [
+            "py/test",
+            {"py/test": {"name": "poetry", "pkg-manager": "poetry", "test-tool-args": "-x"}},
+            {"py/test": {"name": "unittest", "test-tool": "unittest", "pkg-manager": "pip"}},
+            {
+                "py/test": {
+                    "name": "uv-unittest",
+                    "test-tool": "unittest",
+                    "pkg-manager": "uv",
+                    "setup": [{"run": "pip install tox"}],
+                }
+            },
+        ]
+        config = {"orbs": {"py": "circleci/python@4.0.1"}, "workflows": {"w": {"jobs": entries}}}
+        facts = _facts(config)
+        self.assertEqual(facts.of(Unknown), ())
+        self.assertEqual({(job.os, job.image) for job in facts.of(CiJob)}, {("linux", "cimg/python:3.14")})
+        report = "--junit-xml=test-report/report.xml"
+        expected = [
+            ("pytest", report),
+            ("poetry", "run", "pytest", report, "-x"),
+            ("python", "-m", "unittest"),
+            ("pip", "install", "tox"),
+            ("uv", "run", "python", "-m", "unittest"),
+        ]
+        self.assertEqual([command.argv for command in facts.of(Command) if not command.via], expected)
+
+    def test_the_python_orbs_install_packages_runs_the_steps_it_is_given(self) -> None:
+        config = {
+            "orbs": {"python": "circleci/python@4.0.0"},
+            "jobs": {
+                "j": {
+                    "executor": "python/default",
+                    "steps": [{"python/install-packages": {"pre-install-steps": [{"run": "make deps"}]}}],
+                }
+            },
+        }
+        self.assertEqual(argvs(_facts(config)), [("make", "deps")])
 
     def test_a_known_orbs_unlisted_part_is_unknown(self) -> None:
         config = {

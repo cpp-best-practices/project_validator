@@ -84,11 +84,13 @@ def _invocation(hook: str, words: tuple[str, ...], repo: str, origin: Origin) ->
 
 
 # Hooks whose id is not the command they run: the command the repository's hook runs (hadolint's `hadolint-docker`
-# runs hadolint in its image; keith/pre-commit-buildifier's hooks run buildifier in a mode).
+# runs hadolint in its image; keith/pre-commit-buildifier's hooks run buildifier in a mode; PlasmaFAIR's fortitude
+# hook runs its `check`).
 _COMMANDS_OF_HOOKS = {
     "hadolint-docker": ("hadolint",),
     "buildifier": ("buildifier", "-mode=fix", "-lint=fix"),
     "buildifier-lint": ("buildifier", "-mode=diff", "-lint=warn"),
+    "fortitude": ("fortitude", "check", "--force-exclude"),
 }
 
 
