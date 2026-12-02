@@ -13,6 +13,7 @@ from types import MappingProxyType
 from typing import Any
 from unittest import mock
 
+import project_validator
 from project_validator.core import Check, Context, Options, Project, Result, Status
 from project_validator.ecosystems import BUILT_IN, C_FAMILY, Ecosystem, ecosystems_for, registered
 from project_validator.ecosystems.c import C
@@ -29,6 +30,7 @@ from tests import layouts
 from tests.layouts.model import ProjectLayout
 
 FIXTURES = Path(__file__).parent / "fixtures"
+PACKAGE = Path(project_validator.__file__).parent
 
 # A format ecosystem that is not built in, for tests of the model: its files are data, not programs.
 FORMAT_ECOSYSTEM = Ecosystem(
@@ -38,6 +40,12 @@ FORMAT_ECOSYSTEM = Ecosystem(
 requires_rich = unittest.skipUnless(console_view.available(), "rich is not installed")
 
 NO_FILES: Mapping[str, str] = MappingProxyType({})
+
+
+def package_modules() -> list[str]:
+    """Every module of the package, except `__main__`, which runs the validator when imported."""
+    names = (".".join(path.relative_to(PACKAGE).with_suffix("").parts) for path in PACKAGE.rglob("*.py"))
+    return sorted(f"project_validator.{name}".removesuffix(".__init__") for name in names if name != "__main__")
 
 
 def calls(owner: object, name: str, action: Callable[[], object]) -> int:
