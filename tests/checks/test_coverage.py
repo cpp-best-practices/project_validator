@@ -58,7 +58,7 @@ class CoverageTests(unittest.TestCase):
                     "whether CI measures branch coverage is unknown: some of what it runs could not be read",
                 )
                 self.assertTrue(result.details[0].startswith("not read: the jobs and commands:"), result.details)
-                self.assertEqual(result.details[-1], "--allow-unknown judges only what could be read")
+                self.assertEqual(result.details[-1], "pass --allow-unknown to judge only what could be read")
                 allowed = self._run(ci_running(provider, "gcovr"), ALLOW_UNKNOWN)
                 self.assertEqual(allowed.message, "no branch coverage measurement found in what CI runs")
 
@@ -320,7 +320,7 @@ class PythonCoverageTests(unittest.TestCase):
             Result.failed(
                 "no branch coverage measurement found in what CI runs",
                 "line coverage is measured with coverage.py",
-                "known to measure branch coverage: coverage run --branch, pytest --cov --cov-branch",
+                "consider measuring branch coverage in CI: coverage run --branch, pytest --cov --cov-branch",
             ),
         )
 
@@ -373,7 +373,8 @@ class RustCoverageTests(unittest.TestCase):
                 "no branch coverage measurement found in what CI runs",
                 "line coverage is reported with cargo-llvm-cov",
                 "region coverage is reported with cargo-llvm-cov",
-                "known to measure branch coverage: cargo llvm-cov --branch, cargo tarpaulin --branch, grcov --branch",
+                "consider measuring branch coverage in CI: cargo llvm-cov --branch, cargo tarpaulin --branch, "
+                "grcov --branch",
             ),
         )
 

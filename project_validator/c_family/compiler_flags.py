@@ -91,8 +91,8 @@ def _errors_practice(language: str) -> Practice:
         words=Wording(
             kind="warnings as errors",
             searched="CI configuration or the build files",
-            hint="add -Werror (GCC/Clang), /WX (MSVC) or set CMAKE_COMPILE_WARNING_AS_ERROR (Meson: werror=true), "
-            "at least as an option",
+            hint="add -Werror (GCC/Clang) or /WX (MSVC), at least as an option (CMake: set "
+            "CMAKE_COMPILE_WARNING_AS_ERROR; Meson: werror=true)",
         ),
     )
 

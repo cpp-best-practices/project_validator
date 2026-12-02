@@ -68,7 +68,8 @@ def _runs_tests(command: Command) -> bool:
 ASDF_TEST = test_runner(
     name="asdf:test-system",
     languages=LISP,
-    how='sbcl --non-interactive --eval "(asdf:test-system :shop)" (or rove shop.asd, 40ants/run-tests)',
+    how='sbcl --non-interactive --eval "(asdf:test-system :<your system>)" '
+    "(or rove <your .asd file>, 40ants/run-tests)",
     runs=lambda command, _facts: tested() if _runs_tests(command) else None,
     tests=tests_of(LISP_TEST_FILES.name),
 )
@@ -126,7 +127,9 @@ WARNINGS = Practice(
     name=PracticeName.WARNINGS,
     languages=LISP,
     requirements=always(required(SBLINT, in_files=False)),
-    words=Wording(kind="Lisp compiler lints", hint="run sblint over the system definition in CI (sblint shop.asd)"),
+    words=Wording(
+        kind="Lisp compiler lints", hint="run sblint over the system definition in CI (sblint <your .asd file>)"
+    ),
 )
 # UIOP's compile-file behaviour: `:error` fails the build on a compiler warning (`-warnings-`) or on a compile failure
 # (`-failure-`, the warnings that signal failure).
@@ -146,13 +149,13 @@ WARNINGS_AS_ERRORS = Practice(
     words=Wording(
         kind="warnings as errors",
         searched="CI configuration, the system definitions and the Lisp sources",
-        hint="(setf uiop:*compile-file-warnings-behaviour* :error) before building in CI, so that a compiler warning "
-        "fails the build",
+        hint="set (setf uiop:*compile-file-warnings-behaviour* :error) before building in CI, so that a compiler "
+        "warning fails the build",
     ),
 )
 
 SBLINT_ANALYZER = analyzer(
-    name="sblint", languages=LISP, how="sblint shop.asd", analyses=when(starts(("sblint",)), analysed)
+    name="sblint", languages=LISP, how="sblint <your .asd file>", analyses=when(starts(("sblint",)), analysed)
 )
 
 

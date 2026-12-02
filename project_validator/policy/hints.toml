@@ -1,0 +1,78 @@
+# Next-step hints (upstream #484): which detail of a result says what to do, and how its words are fitted to the
+# project, so that a hint names only the files, build systems and tools the project has (see `hints`).
+
+# The first words of a detail that says what to do, rather than what was found (a file, a job). A detail for one of
+# several languages or CI providers (`Elixir: consider …`) is read after its label.
+advice = [
+  "add",
+  "bound",
+  "build",
+  "byte",
+  "check",
+  "commit",
+  "compare",
+  "compile",
+  "condition",
+  "configure",
+  "consider",
+  "declare",
+  "deny",
+  "enable",
+  "fetch",
+  "fix",
+  "give",
+  "ignore",
+  "include",
+  "lock",
+  "make",
+  "name",
+  "pass",
+  "pin",
+  "put",
+  "remove",
+  "run",
+  "set",
+  "track",
+  "turn",
+  "update",
+  "use",
+  "verify",
+]
+
+# Build systems a hint gives the setting of in parentheses (`compile with -std=c17 (CMake: …; Meson: …)`): each is left
+# out where the project does not build with it.
+alternatives = ["CMake", "Meson"]
+
+# A hint names a file the project chooses by a plain placeholder. Where the project has exactly one file that fits,
+# the placeholder is that file (or, with `part = "stem"`, its name without the suffix): a file of the product (not a
+# test's, an example's or vendored code's) that matches `glob` by its name and, with `contains`, holds that regular
+# expression. Otherwise the placeholder is kept: an invented name (`main.tex`, `shop.asd`) is never right.
+[placeholders."<your .tex document>"]
+glob = "*.tex"
+contains = '\\documentclass'
+
+[placeholders."<your .typ document>"]
+glob = "*.typ"
+
+[placeholders."<your .asd file>"]
+glob = "*.asd"
+
+[placeholders."<your system>"]
+glob = "*.asd"
+part = "stem"
+
+[placeholders."<your root .zig file>"]
+glob = "*.zig"
+contains = 'pub fn main\b'
+
+# Advice in the project's own tool: where a unit of the project has `file`, each phrase a hint names is said as that
+# tool says it (bbatsov/projectile builds with Eldev, which runs the lints Eask would).
+[[runners]]
+file = "Eldev"
+phrases = [
+  ["eask lint package", "eldev lint package"],
+  ["eask lint checkdoc", "eldev lint doc"],
+  ["eask test ert test/*.el", "eldev test"],
+  ["eask test ert", "eldev test"],
+  ["eask compile --strict", "eldev compile --warnings-as-errors"],
+]

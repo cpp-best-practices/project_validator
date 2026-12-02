@@ -1140,7 +1140,9 @@
       "status": "SKIP"
     },
     "ci-present": {
-      "details": [],
+      "details": [
+        "add a CI configuration that builds the project and runs its tests and checks on every change"
+      ],
       "message": "no CI configuration found (looked for AppVeyor, Azure Pipelines, CircleCI, Cirrus CI, Google Cloud Build, GitHub Actions, GitLab CI, Jenkins, Buildkite, Drone, Bitbucket Pipelines, Woodpecker, pre-commit.ci, Read the Docs, sourcehut builds, Travis CI)",
       "status": "FAIL"
     },
@@ -1167,7 +1169,10 @@
       "status": "SKIP"
     },
     "compiler-warnings": {
-      "details": [],
+      "details": [
+        "PowerShell: run Invoke-ScriptAnalyzer -Path . -Recurse in CI; PSScriptAnalyzerSettings.psd1 holds its settings",
+        "Shell: run shellcheck over the scripts in CI (shellcheck scripts/*.sh, or ludeeus/action-shellcheck); .shellcheckrc holds its settings"
+      ],
       "message": "PowerShell: no PowerShell lints found; enable at least PSScriptAnalyzer; Shell: no shell lints found; enable at least shellcheck",
       "status": "FAIL"
     },
@@ -1180,8 +1185,8 @@
     },
     "coverage": {
       "details": [
-        "PowerShell: known to measure statement coverage: Invoke-Pester -CodeCoverage <scripts> (or -CI, or CodeCoverage.Enabled = $true in its configuration)",
-        "Shell: known to measure line coverage: kcov <report directory> bats tests (or shellspec --kcov)"
+        "PowerShell: consider measuring statement coverage in CI: Invoke-Pester -CodeCoverage <scripts> (or -CI, or CodeCoverage.Enabled = $true in its configuration)",
+        "Shell: consider measuring line coverage in CI: kcov <report directory> bats tests (or shellspec --kcov)"
       ],
       "message": "PowerShell: no statement coverage measurement found in what CI runs; Shell: no line coverage measurement found in what CI runs",
       "status": "FAIL"
@@ -1331,7 +1336,10 @@
       "status": "FAIL"
     },
     "tests-run": {
-      "details": [],
+      "details": [
+        "PowerShell: add tests (Pester tests (*.Tests.ps1)), and run them in CI with Invoke-Pester -Path tests",
+        "Shell: add tests (bats tests (*.bats), zunit tests (*.zunit), urchin tests (shell scripts without a suffix under test/), shellspec specs (spec/*_spec.sh) or shunit2 tests (*_test.sh)), and run them in CI with bats tests, zunit, urchin test, shellspec or ./tests/shop_test.sh (a script that sources shunit2)"
+      ],
       "message": "PowerShell: no tests found (Pester tests (*.Tests.ps1)); Shell: no tests found (bats tests (*.bats), zunit tests (*.zunit), urchin tests (shell scripts without a suffix under test/), shellspec specs (spec/*_spec.sh) or shunit2 tests (*_test.sh))",
       "status": "FAIL"
     },

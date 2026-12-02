@@ -5,6 +5,7 @@ judged."""
 from __future__ import annotations
 
 from project_validator.core import Result
+from project_validator.policy import files
 from project_validator.questions import Answer
 from project_validator.questions.declaration import DeclarationAnswer
 
@@ -24,10 +25,12 @@ def judge_schema_declared(answer: DeclarationAnswer, *, allow_unknown: bool) -> 
         return Result.skipped(f"no {answer.language} file declares anything")
     noted = tuple(f"test data, not judged: {problem}" for problem in answer.test_problems)
     if answer.problems:
-        undeclared = len({problem.rsplit(": no ", 1)[0] for problem in answer.problems})
+        paths = dict.fromkeys(problem.rsplit(": no ", 1)[0] for problem in answer.problems)
+        undeclared = len(paths)
         verb = "does" if undeclared == 1 else "do"
         message = f"{_files(undeclared, answer.language)} {verb} not declare {_own(undeclared)} {answer.what}"
-        return Result.failed(message, *answer.problems, *answer.outdated, *noted)
+        declare = f"declare {answer.what} in {files(paths)}"
+        return Result.failed(message, *answer.problems, *answer.outdated, declare, *noted)
     if not answer.declared:
         return Result.passed(f"no {answer.language} file to judge", *noted)
     count = len(answer.declared)
@@ -35,7 +38,9 @@ def judge_schema_declared(answer: DeclarationAnswer, *, allow_unknown: bool) -> 
     if answer.outdated:
         old = len(answer.outdated)
         superseded = f"{_files(old, answer.language)} declare{'s' * (old == 1)} a superseded {answer.what.split()[0]}"
-        return Result.warned(superseded, *answer.outdated, *noted)
+        dated = files(problem.split(": ")[0] for problem in answer.outdated)
+        update = f"update {dated} to a current {answer.what.split()[0]}"
+        return Result.warned(superseded, *answer.outdated, update, *noted)
     return Result.passed(message, *noted)
 
 

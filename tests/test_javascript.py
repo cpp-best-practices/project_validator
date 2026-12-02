@@ -207,13 +207,15 @@ class JavaScriptTests(unittest.TestCase):
                 result = self._run(compiler_warnings, _ci(command))
                 self.assertEqual(result, Result.passed(f"strict JavaScript linters are enabled: {linter}"))
         result = self._run(compiler_warnings, _ci("npm ci"))
-        self.assertEqual(result, Result.failed("no JavaScript linters found; enable at least eslint"))
+        hint = "run eslint (or biome lint, deno lint or oxlint) in CI"
+        self.assertEqual(result, Result.failed("no JavaScript linters found; enable at least eslint", hint))
         # A linter configured but never run says so, as static-analysis does (graphql-eslint, upstream #248).
         configured = self._run(compiler_warnings, {".eslintrc.cjs": "module.exports = {};\n", **_ci("npm ci")})
         self.assertEqual(
             configured,
             Result.failed(
                 "no JavaScript linters found; enable at least eslint",
+                hint,
                 "eslint is configured (.eslintrc.cjs) but does not run",
             ),
         )

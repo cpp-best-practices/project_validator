@@ -22,9 +22,10 @@ def _idle(answer: ToolAnswer, tools: tuple[str, ...]) -> list[str]:
 def _analysis_hint(answer: ToolAnswer) -> str | None:
     """What to run: the known analyzers, but those CI already runs where they cannot fail it (why they cannot says
     what to change: scan-build's --status-bugs); none when no other is left (Resyntax, which only reports)."""
-    ways = answer.how(CHECKS, besides=(tool for tool, _ in answer.advised()))
+    advised = [tool for tool, _ in answer.advised()]
+    ways = answer.how(CHECKS, besides=advised)
     if not ways:
-        return None
+        return f"consider an analyzer that can fail CI beside {both(advised)}" if advised else None
     joined = both(ways) if any(tool.required for tool in answer.known) else either(ways)
     return f"consider running {joined} in CI"
 

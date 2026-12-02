@@ -451,18 +451,23 @@ the numbers can be seen, gated by a threshold CI fails under), measuring it pass
 Checks are thin (`project_validator/checks`): a check names its question and its
 policy (`answered_check`), and `--strict` and `--warnings-as-errors` adjust the policy, not the questions. The policy
 is built in; it is a separate layer so that it can be made configurable later without touching extraction. Hints
-come from the tools (`can`), not from profiles.
+come from the tools (`can`), not from profiles. Every result that does not pass says what to do in a detail of its own
+(a next step's hint, `hints.hint`; a test holds every fixture's next steps to it); the run then fits that advice to the
+project (`hints.fitted`, by `policy/hints.toml`): a placeholder for a file the project chooses (`<your .asd file>`)
+becomes its one file that fits, a phrase becomes its own tool's (Eldev rather than Eask), and the setting of a build
+system it does not use is left out, so that a hint never names an invented file or a build system it lacks.
 
 The judgement calls that are tables rather than logic are TOML files in `project_validator/policy/` (upstream #440),
 loaded by `project_validator/policy_tables.py`: what a turned-off diagnostic costs a tool's strength
 (`strength.toml`), each tool's diagnostics that turn everything off or find bugs (`diagnostics.toml`), the score's
 weights, priorities and extra credit (`score.toml`), the actions known to run none of the project's code
 (`inert_actions.toml`), what a placeholder runs (`placeholders.toml`), how a command line names a tool's files: the
-programs whose first word is a subcommand, and the options that give a tool its files (`command_lines.toml`), and how
-much work a reader spends before it notes what it could not follow (`limits.toml`: nesting depths, loop and command
-counts, file sizes). Their comments say why each entry is there, and a test checks each file against the code that
-uses it. A project can't override them: that would let it change its own score. The scored files' digest is recorded
-beside `SCORE_VERSION`, so changing one without a new score version fails the tests.
+programs whose first word is a subcommand, and the options that give a tool its files (`command_lines.toml`), how much
+work a reader spends before it notes what it could not follow (`limits.toml`: nesting depths, loop and command counts,
+file sizes), and how a next step's hint is picked and fitted to the project (`hints.toml`). Their comments say why each
+entry is there, and a test checks each file against the code that uses it. A project can't override them: that would
+let it change its own score. The scored files' digest is recorded beside `SCORE_VERSION`, so changing one without a
+new score version fails the tests.
 
 An **unknown** answer is a gap in the validator's tooling (configuration it cannot read, such as a CI provider it
 only scans heuristically, or a matrix computed by an expression), not a finding about the project. So it is an

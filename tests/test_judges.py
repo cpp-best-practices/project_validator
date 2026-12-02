@@ -97,7 +97,7 @@ class OneLevelPolicyTests(unittest.TestCase):
             Result(
                 status=Status.ERROR,
                 message="whether links are checked is unknown: some of what it runs could not be read",
-                details=("not read: x.yml", HINT, "--allow-unknown judges only what could be read"),
+                details=("not read: x.yml", HINT, "pass --allow-unknown to judge only what could be read"),
             ),
         )
         self.assertEqual(

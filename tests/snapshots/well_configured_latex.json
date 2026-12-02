@@ -281,8 +281,8 @@
             "known": {
               "latexindent": {
                 "can": {
-                  "apply": "latexindent -w main.tex",
-                  "check": "latexindent --check main.tex"
+                  "apply": "latexindent -w <your .tex document>",
+                  "check": "latexindent --check <your .tex document>"
                 },
                 "needs_definition": false,
                 "required": false
@@ -573,14 +573,14 @@
             "known": {
               "chktex": {
                 "can": {
-                  "checks": "chktex -q main.tex"
+                  "checks": "chktex -q <your .tex document>"
                 },
                 "needs_definition": false,
                 "required": false
               },
               "lacheck": {
                 "can": {
-                  "checks": "lacheck main.tex"
+                  "checks": "lacheck <your .tex document>"
                 },
                 "needs_definition": false,
                 "required": false
@@ -626,7 +626,7 @@
               },
               "latexmk": {
                 "can": {
-                  "runs": "latexmk -pdf main.tex (or pdflatex, xelatex, lualatex, tectonic; xu-cheng/latex-action)"
+                  "runs": "latexmk -pdf <your .tex document> (or pdflatex, xelatex, lualatex, tectonic; xu-cheng/latex-action)"
                 },
                 "needs_definition": true,
                 "required": false

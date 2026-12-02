@@ -37,6 +37,7 @@ from typing import TYPE_CHECKING
 from project_validator import policy_tables
 from project_validator.core import FILLS, Result, Status, filled_by
 from project_validator.facts import Facts
+from project_validator.hints import hint
 from project_validator.judging import NOT_FOR_AUXILIARY
 from project_validator.runner import Report
 from project_validator.strength import COVERED, TurnedOff
@@ -377,21 +378,6 @@ def _points(value: float) -> str:
     return str(_number(round(value, 1)))
 
 
-# The first words of a detail that says what to do, rather than what was found (a file, a job).
-_ADVICE = frozenset(
-    {"consider", "add", "remove", "commit", "run", "set", "enable", "pin", "fetch", "compare", "condition", "use"}
-)
-
-
-def _hint(details: Sequence[str]) -> str:
-    """The first detail that says what to do (`consider running gcovr in CI`), else ""."""
-    for detail in details:
-        words = detail.split(maxsplit=1)
-        if words and words[0].lower() in _ADVICE:
-            return detail
-    return ""
-
-
 def _product_lines(facts: Facts) -> tuple[dict[tuple[str, str], int], dict[str, int]]:
     """The product lines of each ecosystem in each unit it is in ((label, unit) -> lines), and of each unit (every
     unit, with none for a unit of no product's code), by the source files' lines; test, tooling, example and vendored
@@ -468,7 +454,7 @@ def _cell(check: str, ecosystem: str, unit: str, tier: str, result: Result, tool
         status=result.status,
         tools=tools,
         message=result.message,
-        hint=_hint(result.details),
+        hint=hint(result.details),
         share=result.share,
         floor=result.floor,
     )

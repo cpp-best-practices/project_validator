@@ -474,7 +474,7 @@
             "known": {
               "sblint": {
                 "can": {
-                  "checks": "sblint shop.asd"
+                  "checks": "sblint <your .asd file>"
                 },
                 "needs_definition": false,
                 "required": false
@@ -502,7 +502,7 @@
             "known": {
               "asdf:test-system": {
                 "can": {
-                  "runs": "sbcl --non-interactive --eval \"(asdf:test-system :shop)\" (or rove shop.asd, 40ants/run-tests)"
+                  "runs": "sbcl --non-interactive --eval \"(asdf:test-system :<your system>)\" (or rove <your .asd file>, 40ants/run-tests)"
                 },
                 "needs_definition": true,
                 "required": false
@@ -610,7 +610,9 @@
       "status": "SKIP"
     },
     "ci-present": {
-      "details": [],
+      "details": [
+        "add a CI configuration that builds the project and runs its tests and checks on every change"
+      ],
       "message": "no CI configuration found (looked for AppVeyor, Azure Pipelines, CircleCI, Cirrus CI, Google Cloud Build, GitHub Actions, GitLab CI, Jenkins, Buildkite, Drone, Bitbucket Pipelines, Woodpecker, pre-commit.ci, Read the Docs, sourcehut builds, Travis CI)",
       "status": "FAIL"
     },
@@ -638,7 +640,9 @@
       "status": "SKIP"
     },
     "compiler-warnings": {
-      "details": [],
+      "details": [
+        "run sblint over the system definition in CI (sblint shop.asd)"
+      ],
       "message": "no Lisp compiler lints found; enable at least sblint",
       "status": "FAIL"
     },
@@ -651,7 +655,7 @@
     },
     "coverage": {
       "details": [
-        "known to measure branch coverage: (require :sb-cover) before the tests, with (sb-cover:report \"coverage/\") after"
+        "consider measuring branch coverage in CI: (require :sb-cover) before the tests, with (sb-cover:report \"coverage/\") after"
       ],
       "message": "no branch coverage measurement found in what CI runs",
       "status": "FAIL"
@@ -731,7 +735,9 @@
       "status": "SKIP"
     },
     "platform-matrix": {
-      "details": [],
+      "details": [
+        "add a CI configuration that runs on at least 2 operating systems and 2 Lisp implementations, 3 combinations in all"
+      ],
       "message": "no CI configuration found",
       "status": "FAIL"
     },
@@ -800,7 +806,9 @@
       "status": "FAIL"
     },
     "tests-run": {
-      "details": [],
+      "details": [
+        "add tests (FiveAM, Parachute, Rove, Prove or RT tests (tests/*.lisp)), and run them in CI with sbcl --non-interactive --eval \"(asdf:test-system :shop)\" (or rove shop.asd, 40ants/run-tests)"
+      ],
       "message": "no tests found (FiveAM, Parachute, Rove, Prove or RT tests (tests/*.lisp))",
       "status": "FAIL"
     },
@@ -823,7 +831,7 @@
     },
     "warnings-as-errors": {
       "details": [
-        "(setf uiop:*compile-file-warnings-behaviour* :error) before building in CI, so that a compiler warning fails the build"
+        "set (setf uiop:*compile-file-warnings-behaviour* :error) before building in CI, so that a compiler warning fails the build"
       ],
       "message": "warnings are not treated as errors in CI configuration, the system definitions and the Lisp sources",
       "status": "FAIL"

@@ -94,7 +94,9 @@
       "status": "SKIP"
     },
     "ci-present": {
-      "details": [],
+      "details": [
+        "add a CI configuration that builds the project and runs its tests and checks on every change"
+      ],
       "message": "no CI configuration found (looked for AppVeyor, Azure Pipelines, CircleCI, Cirrus CI, Google Cloud Build, GitHub Actions, GitLab CI, Jenkins, Buildkite, Drone, Bitbucket Pipelines, Woodpecker, pre-commit.ci, Read the Docs, sourcehut builds, Travis CI)",
       "status": "FAIL"
     },
@@ -138,7 +140,9 @@
     "data-wellformed": {
       "details": [
         "CSV: data/prices.csv: line 2 has 3 fields, the header 2",
-        "PNG: assets/logo.png: truncated in the IHDR chunk"
+        "CSV: fix data/prices.csv so that it parses",
+        "PNG: assets/logo.png: truncated in the IHDR chunk",
+        "PNG: fix assets/logo.png so that it parses"
       ],
       "message": "CSV: 1 CSV file does not parse; PNG: 1 PNG file does not parse",
       "status": "FAIL"

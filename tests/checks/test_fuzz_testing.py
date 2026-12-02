@@ -112,7 +112,10 @@ class FuzzTestingTests(unittest.TestCase):
         self.assertNotEqual(files, WELL_CONFIGURED_PYTHON)
         self.assertEqual(
             run_as(self, fuzz_testing, files, PYTHON),
-            Result.warned("fuzz targets in 1 file(s), but no CI configuration runs python <fuzz target>.py"),
+            Result.warned(
+                "fuzz targets in 1 file(s), but no CI configuration runs python <fuzz target>.py",
+                "run python <fuzz target>.py in CI",
+            ),
         )
 
     def test_clusterfuzzlite_counts_as_a_run(self) -> None:

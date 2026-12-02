@@ -38,7 +38,7 @@ def _not_enabled(name: str) -> str:
 def _without_limits(answer: ToolAnswer, running: tuple[str, ...]) -> Result:
     """CI runs the tools that could limit function length, but none with its limit on."""
     how = either(tuple(tool.describe for tool in answer.known if tool.name in running))
-    return Result.failed(f"CI runs {'; '.join(_not_enabled(name) for name in running)}; set {how}")
+    return Result.failed(f"CI runs {'; '.join(_not_enabled(name) for name in running)}; set {how}", f"set {how}")
 
 
 def judge_limits(answer: ToolAnswer, *, allow_unknown: bool) -> Result:

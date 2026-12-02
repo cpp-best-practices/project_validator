@@ -69,15 +69,25 @@ class CAndCxxSanitizersTests(unittest.TestCase):
     def test_one_sanitizer_warns_naming_the_other(self) -> None:
         self.assertEqual(
             _cmake(self, "add_compile_options(-fsanitize=address)\n"),
-            Result.warned("missing sanitizers: UndefinedBehaviorSanitizer", "found AddressSanitizer"),
+            Result.warned(
+                "missing sanitizers: UndefinedBehaviorSanitizer",
+                "found AddressSanitizer",
+                "enable UndefinedBehaviorSanitizer",
+            ),
         )
         self.assertEqual(
             _cmake(self, "add_compile_options(/fsanitize=address)\n"),
-            Result.warned("missing sanitizers: UndefinedBehaviorSanitizer", "found AddressSanitizer"),
+            Result.warned(
+                "missing sanitizers: UndefinedBehaviorSanitizer",
+                "found AddressSanitizer",
+                "enable UndefinedBehaviorSanitizer",
+            ),
         )
         self.assertEqual(
             _cmake(self, "add_compile_options(-fsanitize=undefined,thread)\n"),
-            Result.warned("missing sanitizers: AddressSanitizer", "found UndefinedBehaviorSanitizer"),
+            Result.warned(
+                "missing sanitizers: AddressSanitizer", "found UndefinedBehaviorSanitizer", "enable AddressSanitizer"
+            ),
         )
 
     def test_other_sanitizers_and_the_fuzzer_alone_are_not_asked_for(self) -> None:
@@ -112,7 +122,11 @@ class CAndCxxSanitizersTests(unittest.TestCase):
         self.assertEqual(meson("", github_job("ubuntu-latest", "meson setup b -Db_sanitize=address,undefined")), BOTH)
         self.assertEqual(
             meson(", default_options: ['b_sanitize=address']"),
-            Result.warned("missing sanitizers: UndefinedBehaviorSanitizer", "found AddressSanitizer"),
+            Result.warned(
+                "missing sanitizers: UndefinedBehaviorSanitizer",
+                "found AddressSanitizer",
+                "enable UndefinedBehaviorSanitizer",
+            ),
         )
         self.assertEqual(meson("").status, Status.FAIL)
 

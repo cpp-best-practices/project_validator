@@ -153,9 +153,15 @@ class LuaTests(unittest.TestCase):
         self.assertEqual(self._run(security_scanning, codeql).status, Status.WARN)
 
     def test_the_rocks_tree_and_luacov_output_must_be_ignored(self) -> None:
-        self.assertEqual(self._run(vcs_ignore, {".gitignore": "lua_modules/\nluacov.*.out\n"}).status, Status.PASS)
-        self.assertEqual(self._run(vcs_ignore, {".gitignore": ".luarocks/\nluacov.stats.out\n"}).status, Status.PASS)
-        self.assertEqual(self._run(vcs_ignore, {".gitignore": "lua_modules/\n"}).status, Status.WARN)
+        # The rocks tree is a rock's (upstream #484): LuaRocks writes it for a project with a rockspec.
+        rock = {"x-scm-1.rockspec": 'package = "x"\n'}
+        self.assertEqual(
+            self._run(vcs_ignore, {**rock, ".gitignore": "lua_modules/\nluacov.*.out\n"}).status, Status.PASS
+        )
+        self.assertEqual(
+            self._run(vcs_ignore, {**rock, ".gitignore": ".luarocks/\nluacov.stats.out\n"}).status, Status.PASS
+        )
+        self.assertEqual(self._run(vcs_ignore, {**rock, ".gitignore": "lua_modules/\n"}).status, Status.WARN)
 
     def test_the_platform_matrix_counts_lua_versions_and_implementations(self) -> None:
         result = self._run(platform_matrix, {GITHUB_WORKFLOW: LUA_MATRIX})

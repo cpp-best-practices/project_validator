@@ -210,7 +210,11 @@ class HaskellTests(unittest.TestCase):
         result = self._cabal(compiler_warnings, {"app.cabal": PACKAGE})
         self.assertEqual(
             result,
-            Result.warned("missing GHC warning flags: -Wredundant-constraints", "found -Wall -Wcompat -Widentities"),
+            Result.warned(
+                "missing GHC warning flags: -Wredundant-constraints",
+                "found -Wall -Wcompat -Widentities",
+                "enable -Wredundant-constraints",
+            ),
         )
         everything = self._cabal(compiler_warnings, {"app.cabal": "library\n  ghc-options: -Weverything\n"})
         self.assertEqual(everything.status, Status.PASS)

@@ -216,7 +216,9 @@
       "status": "SKIP"
     },
     "ci-present": {
-      "details": [],
+      "details": [
+        "add a CI configuration that builds the project and runs its tests and checks on every change"
+      ],
       "message": "no CI configuration found (looked for AppVeyor, Azure Pipelines, CircleCI, Cirrus CI, Google Cloud Build, GitHub Actions, GitLab CI, Jenkins, Buildkite, Drone, Bitbucket Pipelines, Woodpecker, pre-commit.ci, Read the Docs, sourcehut builds, Travis CI)",
       "status": "FAIL"
     },
@@ -357,7 +359,8 @@
     },
     "schema-declared": {
       "details": [
-        "proto/shop.proto: no package"
+        "proto/shop.proto: no package",
+        "declare syntax (or edition) and package in proto/shop.proto"
       ],
       "message": "1 Protobuf file does not declare its syntax (or edition) and package",
       "status": "FAIL"

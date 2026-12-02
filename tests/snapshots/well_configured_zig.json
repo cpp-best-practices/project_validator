@@ -210,7 +210,7 @@
               "answer": "yes",
               "gated": [],
               "known": [
-                "zig test src/main.zig --test-cmd kcov --test-cmd kcov-output --test-cmd-bin"
+                "zig test <your root .zig file> --test-cmd kcov --test-cmd kcov-output --test-cmd-bin"
               ],
               "reported": [
                 "kcov"
@@ -736,7 +736,7 @@
             "known": {
               "zig build test": {
                 "can": {
-                  "runs": "zig build test (or zig test src/main.zig)"
+                  "runs": "zig build test (or zig test <your root .zig file>)"
                 },
                 "needs_definition": true,
                 "required": false

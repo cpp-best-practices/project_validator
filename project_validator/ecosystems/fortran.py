@@ -241,8 +241,8 @@ WARNINGS_AS_ERRORS = Practice(
     words=Wording(
         kind="warnings as errors",
         searched="CI configuration or the build files",
-        hint="add -Werror (gfortran, flang), -warn errors (ifx) or set CMAKE_COMPILE_WARNING_AS_ERROR (Meson: "
-        "werror=true), at least as an option",
+        hint="add -Werror (gfortran, flang) or -warn errors (ifx), at least as an option (CMake: set "
+        "CMAKE_COMPILE_WARNING_AS_ERROR; Meson: werror=true)",
     ),
 )
 

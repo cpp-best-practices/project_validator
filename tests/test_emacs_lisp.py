@@ -115,7 +115,9 @@ class EmacsLispTests(unittest.TestCase):
         self.assertEqual(self._run(compiler_warnings, _ci("eask lint package", "eask lint checkdoc")), passed)
         self.assertEqual(self._run(compiler_warnings, _ci("melpazoid")), passed)
         only_one = self._run(compiler_warnings, _ci("eask lint package"))
-        self.assertEqual(only_one, Result.warned("missing Emacs Lisp lints: checkdoc", "found package-lint"))
+        self.assertEqual(
+            only_one, Result.warned("missing Emacs Lisp lints: checkdoc", "found package-lint", "enable checkdoc")
+        )
         self.assertEqual(self._run(static_analysis, _ci("eask lint checkdoc")), Result.passed("checkdoc runs"))
         self.assertEqual(self._run(compiler_warnings, _ci("eask compile")).status, Status.FAIL)
 

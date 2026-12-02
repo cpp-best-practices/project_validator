@@ -201,6 +201,7 @@ FUNCTION_LENGTH_LIMITERS = function_length_limiters(LUA)
 ROCKS_TREE = BuildOutput(
     languages=LUA,
     name="the local rocks tree",
+    build_systems=frozenset({LUAROCKS.name}),
     globs=ignored_at_top_level(r"lua_modules|\.luarocks"),
     paths=(*directories("lua_modules"), *directories(".luarocks")),
     hint="consider ignoring lua_modules/ and .luarocks/ (luarocks init writes them)",

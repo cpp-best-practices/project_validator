@@ -208,7 +208,9 @@
       "status": "SKIP"
     },
     "ci-present": {
-      "details": [],
+      "details": [
+        "add a CI configuration that builds the project and runs its tests and checks on every change"
+      ],
       "message": "no CI configuration found (looked for AppVeyor, Azure Pipelines, CircleCI, Cirrus CI, Google Cloud Build, GitHub Actions, GitLab CI, Jenkins, Buildkite, Drone, Bitbucket Pipelines, Woodpecker, pre-commit.ci, Read the Docs, sourcehut builds, Travis CI)",
       "status": "FAIL"
     },
@@ -395,7 +397,9 @@
       "status": "FAIL"
     },
     "tests-run": {
-      "details": [],
+      "details": [
+        "add tests (molecule scenarios (molecule/*/molecule.yml) or ansible-test integration targets (tests/integration/targets/*/tasks/main.yml)), and run them in CI with molecule test or ansible-test integration (in a collection)"
+      ],
       "message": "no tests found (molecule scenarios (molecule/*/molecule.yml) or ansible-test integration targets (tests/integration/targets/*/tasks/main.yml))",
       "status": "FAIL"
     },

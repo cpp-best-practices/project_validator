@@ -53,6 +53,11 @@ The first release.
   reporting, the latest release, and CI on the default branch's latest commit. `--ask-services` adds what outside
   services say: the OpenSSF Scorecard score, and the latest version PyPI, crates.io and npm publish beside the
   manifest's.
+- **Next steps** each say what to do, in the project's own words
+  ([#484](https://github.com/cpp-best-practices/project_validator/issues/484)): every result that does not pass gives
+  its advice, a file a hint names is the project's own or a plain placeholder (`<your .asd file>`), a setting for a
+  build system the project does not use is left out, an Eldev project is advised in Eldev, and the local rocks tree is
+  asked for only in a rock.
 - **The policy tables** behind the score and the unknowns are TOML files in `project_validator/policy/`: strength
   weights, each tool's key and blanket diagnostics with their reasons, the score's weights and priorities, and the
   actions known to run none of the project's code. Score version 6 counts ruff's linter and flake8 as one family for

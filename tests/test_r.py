@@ -152,7 +152,12 @@ class RTests(unittest.TestCase):
         )
         printing = self._run(compiler_warnings, _rscript_step("lintr::lint_package()"))
         self.assertEqual(
-            printing, Result.warned("missing R lints: failing on lints (LINTR_ERROR_ON_LINT)", "found lintr")
+            printing,
+            Result.warned(
+                "missing R lints: failing on lints (LINTR_ERROR_ON_LINT)",
+                "found lintr",
+                "enable failing on lints (LINTR_ERROR_ON_LINT)",
+            ),
         )
         # Installing lintr is not running it.
         installing = _action("r-lib/actions/setup-r-dependencies@v2", **{"extra-packages": "any::lintr"})

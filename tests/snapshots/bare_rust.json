@@ -801,7 +801,9 @@
       "status": "SKIP"
     },
     "ci-build-types": {
-      "details": [],
+      "details": [
+        "add a CI configuration that builds Debug and Release, each with and without sanitizers"
+      ],
       "message": "no CI configuration found",
       "status": "FAIL"
     },
@@ -816,7 +818,9 @@
       "status": "SKIP"
     },
     "ci-present": {
-      "details": [],
+      "details": [
+        "add a CI configuration that builds the project and runs its tests and checks on every change"
+      ],
       "message": "no CI configuration found (looked for AppVeyor, Azure Pipelines, CircleCI, Cirrus CI, Google Cloud Build, GitHub Actions, GitLab CI, Jenkins, Buildkite, Drone, Bitbucket Pipelines, Woodpecker, pre-commit.ci, Read the Docs, sourcehut builds, Travis CI)",
       "status": "FAIL"
     },
@@ -846,7 +850,9 @@
       "status": "SKIP"
     },
     "compiler-warnings": {
-      "details": [],
+      "details": [
+        "run cargo clippy, deny warnings (-D warnings or [lints.rust] warnings = \"deny\") and enable clippy::pedantic"
+      ],
       "message": "no Rust lint settings found; enable at least cargo clippy -D warnings clippy::pedantic",
       "status": "FAIL"
     },
@@ -859,7 +865,7 @@
     },
     "coverage": {
       "details": [
-        "known to measure branch coverage: cargo llvm-cov --branch, cargo tarpaulin --branch, grcov --branch"
+        "consider measuring branch coverage in CI: cargo llvm-cov --branch, cargo tarpaulin --branch, grcov --branch"
       ],
       "message": "no branch coverage measurement found in what CI runs",
       "status": "FAIL"
@@ -951,7 +957,9 @@
       "status": "SKIP"
     },
     "platform-matrix": {
-      "details": [],
+      "details": [
+        "add a CI configuration that runs on at least 2 operating systems and 2 Rust toolchains, 3 combinations in all"
+      ],
       "message": "no CI configuration found",
       "status": "FAIL"
     },
@@ -1024,7 +1032,9 @@
       "status": "FAIL"
     },
     "tests-run": {
-      "details": [],
+      "details": [
+        "add tests (#[test] functions), and run them in CI with cargo test"
+      ],
       "message": "no tests found (#[test] functions)",
       "status": "FAIL"
     },

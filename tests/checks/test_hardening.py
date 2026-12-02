@@ -142,6 +142,8 @@ class CAndCxxHardeningTests(unittest.TestCase):
                 "missing hardening options: _FORTIFY_SOURCE, -fcf-protection, -fstack-clash-protection, "
                 "_GLIBCXX_ASSERTIONS or _LIBCPP_HARDENING_MODE",
                 "found -fstack-protector-strong",
+                "enable _FORTIFY_SOURCE, -fcf-protection, -fstack-clash-protection, _GLIBCXX_ASSERTIONS or "
+                "_LIBCPP_HARDENING_MODE",
             ),
         )
 
@@ -169,7 +171,12 @@ class CAndCxxHardeningTests(unittest.TestCase):
     def test_fhardened_is_gcc_only(self) -> None:
         result = self._run({"CMakeLists.txt": "add_compile_options(-fhardened)\n", **GCC_AND_CLANG})
         self.assertEqual(
-            result, Result.warned(f"missing hardening options: {GCC_OPTIONS} for clang", f"found {GCC_OPTIONS} for gcc")
+            result,
+            Result.warned(
+                f"missing hardening options: {GCC_OPTIONS} for clang",
+                f"found {GCC_OPTIONS} for gcc",
+                f"enable {GCC_OPTIONS} for clang",
+            ),
         )
 
     def test_fhardened_for_gcc_and_explicit_options_for_clang_pass(self) -> None:
@@ -190,7 +197,12 @@ class CAndCxxHardeningTests(unittest.TestCase):
     def test_msvc_in_ci_requires_msvc_options(self) -> None:
         result = self._run({"CMakeLists.txt": f"add_compile_options({GCC_FLAGS})\n", **LINUX_AND_WINDOWS})
         self.assertEqual(
-            result, Result.warned(f"missing hardening options: {MSVC_OPTIONS} for msvc", f"found {GCC_OPTIONS} for gcc")
+            result,
+            Result.warned(
+                f"missing hardening options: {MSVC_OPTIONS} for msvc",
+                f"found {GCC_OPTIONS} for gcc",
+                f"enable {MSVC_OPTIONS} for msvc",
+            ),
         )
 
     def test_msvc_in_ci_passes_with_msvc_options(self) -> None:
@@ -219,7 +231,12 @@ class CAndCxxHardeningTests(unittest.TestCase):
             }
         )
         self.assertEqual(
-            result, Result.warned(f"missing hardening options: {MSVC_OPTIONS} for msvc", f"found {GCC_OPTIONS} for gcc")
+            result,
+            Result.warned(
+                f"missing hardening options: {MSVC_OPTIONS} for msvc",
+                f"found {GCC_OPTIONS} for gcc",
+                f"enable {MSVC_OPTIONS} for msvc",
+            ),
         )
 
     def test_msvc_options_are_not_required_without_msvc_in_ci(self) -> None:

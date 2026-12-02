@@ -336,7 +336,7 @@ class UnsettledTests(unittest.TestCase):
         self.assertEqual(result.status, Status.ERROR)
         self.assertEqual(result.message, "whether Travis CI still runs is unknown: nothing offline settles it")
         self.assertIn(UNSETTLED, result.details)
-        self.assertEqual(result.details[-1], "--allow-unknown judges only what could be read")
+        self.assertEqual(result.details[-1], "pass --allow-unknown to judge only what could be read")
 
     def test_a_lone_travis_configuration_is_unknown_too(self) -> None:
         self.assertEqual(_run(TRAVIS).status, Status.ERROR)

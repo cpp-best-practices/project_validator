@@ -135,11 +135,12 @@ class CompilerWarningsTests(unittest.TestCase):
         with self.subTest("-Wno-pedantic"):
             result = _in_layout(self, "Meson C", compiler_warnings, GLIB_MESON)
             self.assertIn("-Wpedantic", result.message)
-            self.assertNotIn("-Wpedantic", " ".join(result.details))
+            found, _hint = result.details
+            self.assertNotIn("-Wpedantic", found)
         with self.subTest("condition"):
             result = _in_layout(self, CMAKE_CXX, compiler_warnings, FMT_FLAGS)
             self.assertIn("-Wshadow for gcc", result.message)
-            [found] = result.details
+            found, _hint = result.details
             self.assertTrue("-Wshadow" not in found or " for " in found or "5.0" in found, result)
 
 

@@ -727,7 +727,9 @@
       "status": "SKIP"
     },
     "ci-present": {
-      "details": [],
+      "details": [
+        "add a CI configuration that builds the project and runs its tests and checks on every change"
+      ],
       "message": "no CI configuration found (looked for AppVeyor, Azure Pipelines, CircleCI, Cirrus CI, Google Cloud Build, GitHub Actions, GitLab CI, Jenkins, Buildkite, Drone, Bitbucket Pipelines, Woodpecker, pre-commit.ci, Read the Docs, sourcehut builds, Travis CI)",
       "status": "FAIL"
     },
@@ -852,7 +854,9 @@
       "status": "SKIP"
     },
     "platform-matrix": {
-      "details": [],
+      "details": [
+        "add a CI configuration that runs on at least 2 database engine versions"
+      ],
       "message": "no CI configuration found",
       "status": "FAIL"
     },
@@ -921,7 +925,9 @@
       "status": "FAIL"
     },
     "tests-run": {
-      "details": [],
+      "details": [
+        "add tests (dbt schema tests (tests: in the models' YAML), dbt singular tests (tests/*.sql), pg_regress tests (test/sql/*.sql), PostgreSQL TAP tests (t/*.pl) or pgTAP tests (SELECT plan(...) in tests/*.sql)), and run them in CI with dbt test (dbt build runs the tests too), make installcheck (PGXS's pg_regress), make prove_installcheck (PGXS's TAP tests, with TAP_TESTS = 1) or pg_prove tests/*.sql"
+      ],
       "message": "no tests found (dbt schema tests (tests: in the models' YAML), dbt singular tests (tests/*.sql), pg_regress tests (test/sql/*.sql), PostgreSQL TAP tests (t/*.pl) or pgTAP tests (SELECT plan(...) in tests/*.sql))",
       "status": "FAIL"
     },

@@ -2278,7 +2278,7 @@
     {
       "can": {
         "test": {
-          "runs": "sbcl --non-interactive --eval \"(asdf:test-system :shop)\" (or rove shop.asd, 40ants/run-tests)"
+          "runs": "sbcl --non-interactive --eval \"(asdf:test-system :<your system>)\" (or rove <your .asd file>, 40ants/run-tests)"
         }
       },
       "languages": [
@@ -2928,7 +2928,7 @@
     {
       "can": {
         "analysis": {
-          "checks": "chktex -q main.tex"
+          "checks": "chktex -q <your .tex document>"
         }
       },
       "languages": [
@@ -4548,7 +4548,7 @@
     {
       "can": {
         "coverage": {
-          "line": "zig test src/main.zig --test-cmd kcov --test-cmd kcov-output --test-cmd-bin"
+          "line": "zig test <your root .zig file> --test-cmd kcov --test-cmd kcov-output --test-cmd-bin"
         }
       },
       "languages": [
@@ -4692,7 +4692,7 @@
     {
       "can": {
         "analysis": {
-          "checks": "lacheck main.tex"
+          "checks": "lacheck <your .tex document>"
         }
       },
       "languages": [
@@ -4705,8 +4705,8 @@
     {
       "can": {
         "format": {
-          "apply": "latexindent -w main.tex",
-          "check": "latexindent --check main.tex"
+          "apply": "latexindent -w <your .tex document>",
+          "check": "latexindent --check <your .tex document>"
         }
       },
       "languages": [
@@ -4719,7 +4719,7 @@
     {
       "can": {
         "test": {
-          "runs": "latexmk -pdf main.tex (or pdflatex, xelatex, lualatex, tectonic; xu-cheng/latex-action)"
+          "runs": "latexmk -pdf <your .tex document> (or pdflatex, xelatex, lualatex, tectonic; xu-cheng/latex-action)"
         }
       },
       "languages": [
@@ -6468,7 +6468,7 @@
     {
       "can": {
         "analysis": {
-          "checks": "sblint shop.asd"
+          "checks": "sblint <your .asd file>"
         }
       },
       "languages": [
@@ -7687,7 +7687,7 @@
     {
       "can": {
         "test": {
-          "runs": "typst compile main.typ"
+          "runs": "typst compile <your .typ document>"
         }
       },
       "languages": [
@@ -7700,8 +7700,8 @@
     {
       "can": {
         "format": {
-          "apply": "typstfmt main.typ",
-          "check": "typstfmt --check main.typ"
+          "apply": "typstfmt <your .typ document>",
+          "check": "typstfmt --check <your .typ document>"
         }
       },
       "languages": [
@@ -7714,8 +7714,8 @@
     {
       "can": {
         "format": {
-          "apply": "typstyle -i main.typ",
-          "check": "typstyle --check main.typ"
+          "apply": "typstyle -i <your .typ document>",
+          "check": "typstyle --check <your .typ document>"
         }
       },
       "languages": [
@@ -7962,7 +7962,7 @@
     {
       "can": {
         "test": {
-          "runs": "zig build test (or zig test src/main.zig)"
+          "runs": "zig build test (or zig test <your root .zig file>)"
         }
       },
       "languages": [

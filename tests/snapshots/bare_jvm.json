@@ -821,7 +821,9 @@
       "status": "SKIP"
     },
     "ci-present": {
-      "details": [],
+      "details": [
+        "add a CI configuration that builds the project and runs its tests and checks on every change"
+      ],
       "message": "no CI configuration found (looked for AppVeyor, Azure Pipelines, CircleCI, Cirrus CI, Google Cloud Build, GitHub Actions, GitLab CI, Jenkins, Buildkite, Drone, Bitbucket Pipelines, Woodpecker, pre-commit.ci, Read the Docs, sourcehut builds, Travis CI)",
       "status": "FAIL"
     },
@@ -851,7 +853,9 @@
       "status": "SKIP"
     },
     "compiler-warnings": {
-      "details": [],
+      "details": [
+        "add -Xlint:all to javac's compilerArgs"
+      ],
       "message": "no JVM compiler warnings found; enable at least -Xlint:all",
       "status": "FAIL"
     },
@@ -864,7 +868,7 @@
     },
     "coverage": {
       "details": [
-        "known to measure branch coverage: jacoco:report or jacocoTestReport, koverXmlReport"
+        "consider measuring branch coverage in CI: jacoco:report or jacocoTestReport, koverXmlReport"
       ],
       "message": "no branch coverage measurement found in what CI runs",
       "status": "FAIL"
@@ -954,7 +958,9 @@
       "status": "SKIP"
     },
     "platform-matrix": {
-      "details": [],
+      "details": [
+        "add a CI configuration that runs on at least 2 operating systems and 2 JDK versions, 3 combinations in all"
+      ],
       "message": "no CI configuration found",
       "status": "FAIL"
     },
@@ -1025,7 +1031,9 @@
       "status": "FAIL"
     },
     "tests-run": {
-      "details": [],
+      "details": [
+        "add tests (@Test methods, JUnit 3 TestCase classes, Kotest specs or Spock specifications under src/test (or another test source set)), and run them in CI with mvn test or gradle test"
+      ],
       "message": "no tests found (@Test methods, JUnit 3 TestCase classes, Kotest specs or Spock specifications under src/test (or another test source set))",
       "status": "FAIL"
     },

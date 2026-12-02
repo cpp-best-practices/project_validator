@@ -32,7 +32,7 @@ DOCUMENTS = TestFiles(name="documents (*.typ)", languages=TYPST_ONLY, path=re.co
 COMPILE = test_runner(
     name="typst compile",
     languages=TYPST_ONLY,
-    how="typst compile main.typ",
+    how="typst compile <your .typ document>",
     runs=when(starts(("typst", "compile"), ("typst", "c")), tested),
     tests=tests_of(DOCUMENTS.name),
 )
@@ -47,14 +47,20 @@ TYTANIC = test_runner(
 TYPSTYLE = format_tool(
     name="typstyle",
     languages=TYPST_ONLY,
-    can={Enforcement.CHECK: "typstyle --check main.typ", Enforcement.APPLY: "typstyle -i main.typ"},
+    can={
+        Enforcement.CHECK: "typstyle --check <your .typ document>",
+        Enforcement.APPLY: "typstyle -i <your .typ document>",
+    },
     formats=flagged(("typstyle",), checks=("--check", "--diff"), applies=("-i", "--inplace")),
     style=defined_by(),
 )
 TYPSTFMT = format_tool(
     name="typstfmt",
     languages=TYPST_ONLY,
-    can={Enforcement.CHECK: "typstfmt --check main.typ", Enforcement.APPLY: "typstfmt main.typ"},
+    can={
+        Enforcement.CHECK: "typstfmt --check <your .typ document>",
+        Enforcement.APPLY: "typstfmt <your .typ document>",
+    },
     formats=flagged(("typstfmt",), checks=("--check",)),
     style=defined_by(),
 )

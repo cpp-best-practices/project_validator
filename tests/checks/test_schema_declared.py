@@ -25,6 +25,8 @@ NO_ID = SCHEMA.replace('  "$id": "https://shop.example.com/catalog.schema.json",
 BARE_XSD = XSD.replace(' xmlns="urn:example:catalog"\n           targetNamespace="urn:example:catalog"', "")
 SWAGGER = "swagger: '2.0'\ninfo:\n  title: Shop\n  version: 0.1.0\npaths: {}\n"
 DECLARED = "{} declares its {}"
+# What a schema leaves out, then what to declare (upstream #484).
+UNDECLARED = r"^1 \w[\w ]* file does not declare its .*\ndeclare "
 
 
 def _run(files: Mapping[str, str]) -> Result:
@@ -80,8 +82,8 @@ class SchemaDeclaredTests(unittest.TestCase):
         ):
             with self.subTest(files=files):
                 result = _run(files)
-                self.assertEqual((result.status, result.details), (Status.FAIL, problems))
-                self.assertRegex(result.message, r"^1 \w[\w ]* file does not declare its ")
+                self.assertEqual((result.status, result.details[:-1]), (Status.FAIL, problems))
+                self.assertRegex(f"{result.message}\n{result.details[-1]}", UNDECLARED)
         result = _run({"a.schema.json": "{}\n", "b.schema.json": "{}\n", "c.schema.json": SCHEMA})
         self.assertEqual(result.message, "2 JSON Schema files do not declare their dialect ($schema) and $id")
 
@@ -99,6 +101,7 @@ class SchemaDeclaredTests(unittest.TestCase):
             Result.failed(
                 "1 XML Schema file does not declare its targetNamespace or schema location",
                 "data/catalog.xml: no schema location",
+                "declare targetNamespace or schema location in data/catalog.xml",
             ),
         )
         # A schema with no namespace describes the documents whose root is one of its global elements.
@@ -106,11 +109,13 @@ class SchemaDeclaredTests(unittest.TestCase):
         bare = {"schema/catalog.xsd": BARE_XSD}
         located = without.format('xsi:noNamespaceSchemaLocation="../schema/catalog.xsd"')
         result = _run({**bare, "data/catalog.xml": located})
-        self.assertEqual((result.status, result.details), (Status.FAIL, ("schema/catalog.xsd: no targetNamespace",)))
+        declare = "declare targetNamespace or schema location in "
+        no_namespace = "schema/catalog.xsd: no targetNamespace"
+        expected = (Status.FAIL, (no_namespace, f"{declare}schema/catalog.xsd"))
+        self.assertEqual((result.status, result.details), expected)
         result = _run({**bare, "data/catalog.xml": without.format("")})
-        self.assertEqual(
-            result.details, ("schema/catalog.xsd: no targetNamespace", "data/catalog.xml: no schema location")
-        )
+        found = (no_namespace, "data/catalog.xml: no schema location", f"{declare}schema/catalog.xsd, data/catalog.xml")
+        self.assertEqual(result.details, found)
 
     def test_xml_of_other_schemas_is_not_a_document_of_the_projects(self) -> None:
         # A build file in its own namespace, a settings file of no namespace and another root, files that do not
@@ -145,18 +150,25 @@ class SchemaDeclaredTests(unittest.TestCase):
             Result.warned(
                 "1 JSON Schema file declares a superseded dialect",
                 "schema/catalog.schema.json: draft-07 is older than 2019-09",
+                "update schema/catalog.schema.json to a current dialect",
             ),
         )
         # draft-04 named a schema with `id`.
         result = _run({"schema/s.json": DRAFT_04})
         self.assertEqual(
-            (result.status, result.details), (Status.WARN, ("schema/s.json: draft-04 is older than 2019-09",))
+            (result.status, result.details),
+            (
+                Status.WARN,
+                ("schema/s.json: draft-04 is older than 2019-09", "update schema/s.json to a current dialect"),
+            ),
         )
         result = _run({"openapi.yaml": SWAGGER})
         self.assertEqual(
             result,
             Result.warned(
-                "1 OpenAPI file declares a superseded version", "openapi.yaml: Swagger 2.0 is superseded by OpenAPI 3.0"
+                "1 OpenAPI file declares a superseded version",
+                "openapi.yaml: Swagger 2.0 is superseded by OpenAPI 3.0",
+                "update openapi.yaml to a current version",
             ),
         )
 
@@ -171,7 +183,11 @@ class SchemaDeclaredTests(unittest.TestCase):
         self.assertEqual(result.status, Status.FAIL)
         self.assertEqual(
             result.details,
-            ("schema/catalog.schema.json: no $id", "schema/catalog.schema.json: draft-07 is older than 2019-09"),
+            (
+                "schema/catalog.schema.json: no $id",
+                "schema/catalog.schema.json: draft-07 is older than 2019-09",
+                "declare dialect ($schema) and $id in schema/catalog.schema.json",
+            ),
         )
 
     def test_a_test_suites_schemas_are_reported_not_judged(self) -> None:

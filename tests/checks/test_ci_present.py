@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import unittest
 
-from project_validator.checks.ci_present import ci_present
+from project_validator.checks.ci_present import ADD_CI, ci_present
 from project_validator.core import Result, Status
 from tests.support import (
     BARE_PROJECT,
@@ -84,5 +84,6 @@ class CiPresentTests(unittest.TestCase):
         with temp_project(files) as root:
             result = ci_present.run(make_context(root))
         self.assertEqual(
-            result, Result.failed("only defunct CI configuration found: Travis CI (.travis.yml); see ci-current")
+            result,
+            Result.failed("only defunct CI configuration found: Travis CI (.travis.yml); see ci-current", ADD_CI),
         )

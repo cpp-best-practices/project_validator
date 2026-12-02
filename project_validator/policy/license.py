@@ -24,6 +24,7 @@ def _mismatched(answer: LicenseAnswer) -> Result:
             f"{found.manifest} declares {found.declared}, but the license files are {', '.join(sorted(found.licenses))}"
             for found in answer.mismatches
         ),
+        "make the manifest's license and the license files agree",
     )
 
 

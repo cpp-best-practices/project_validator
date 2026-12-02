@@ -583,7 +583,9 @@
       "status": "SKIP"
     },
     "ci-present": {
-      "details": [],
+      "details": [
+        "add a CI configuration that builds the project and runs its tests and checks on every change"
+      ],
       "message": "no CI configuration found (looked for AppVeyor, Azure Pipelines, CircleCI, Cirrus CI, Google Cloud Build, GitHub Actions, GitLab CI, Jenkins, Buildkite, Drone, Bitbucket Pipelines, Woodpecker, pre-commit.ci, Read the Docs, sourcehut builds, Travis CI)",
       "status": "FAIL"
     },
@@ -626,7 +628,7 @@
     },
     "coverage": {
       "details": [
-        "known to measure statement coverage: raco cover . (expression coverage; -f codecov or coveralls to upload)"
+        "consider measuring statement coverage in CI: raco cover . (expression coverage; -f codecov or coveralls to upload)"
       ],
       "message": "no statement coverage measurement found in what CI runs",
       "status": "FAIL"
@@ -706,7 +708,9 @@
       "status": "SKIP"
     },
     "platform-matrix": {
-      "details": [],
+      "details": [
+        "add a CI configuration that runs on at least 2 operating systems and 2 Racket versions, 3 combinations in all"
+      ],
       "message": "no CI configuration found",
       "status": "FAIL"
     },
@@ -775,7 +779,9 @@
       "status": "FAIL"
     },
     "tests-run": {
-      "details": [],
+      "details": [
+        "add tests (rackunit tests (module+ test) in .rkt files), and run them in CI with raco test ."
+      ],
       "message": "no tests found (rackunit tests (module+ test) in .rkt files)",
       "status": "FAIL"
     },

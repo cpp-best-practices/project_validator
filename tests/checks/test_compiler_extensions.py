@@ -19,8 +19,15 @@ from tests.support import (
     temp_project,
 )
 
-CXX_HINT = "set(CMAKE_CXX_EXTENSIONS OFF) (Meson: default_options: ['cpp_std=c++20'])"
-C_HINT = "set(CMAKE_C_EXTENSIONS OFF) (Meson: default_options: ['c_std=c17'])"
+# The checks run here alone, so the hint is as the policy words it, before the run fits it to the project.
+CXX_HINT = (
+    "compile with -std=c++20, not its GNU dialect (CMake: set(CMAKE_CXX_EXTENSIONS OFF); Meson: default_options: "
+    "['cpp_std=c++20'])"
+)
+C_HINT = (
+    "compile with -std=c17, not its GNU dialect (CMake: set(CMAKE_C_EXTENSIONS OFF); Meson: default_options: "
+    "['c_std=c17'])"
+)
 CXX_FAILED = Result.failed("C++ compiler extensions are never disabled", CXX_HINT)
 C_FAILED = Result.failed("C compiler extensions are never disabled", C_HINT)
 

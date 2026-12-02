@@ -186,6 +186,7 @@ class DeclaredLicenseTests(unittest.TestCase):
             Result.warned(
                 "the manifest declares another license than the license files",
                 "pyproject.toml declares Apache-2.0, but the license files are MIT",
+                "make the manifest's license and the license files agree",
             ),
         )
 
@@ -206,7 +207,8 @@ class NearestLicenseTests(unittest.TestCase):
 
     def test_a_member_without_is_compared_with_those_above_it(self) -> None:
         result = _run({"LICENSE": MIT, self.MEMBER: '{"license": "Apache-2.0"}'})
-        self.assertEqual(result.details, (f"{self.MEMBER} declares Apache-2.0, but the license files are MIT",))
+        declared = f"{self.MEMBER} declares Apache-2.0, but the license files are MIT"
+        self.assertEqual(result.details, (declared, "make the manifest's license and the license files agree"))
 
     def test_every_manifest_is_compared_until_auxiliary_names_its_code(self) -> None:
         for manifest, named in (("docs/package.json", "docs"), ("examples/app/package.json", "examples/")):

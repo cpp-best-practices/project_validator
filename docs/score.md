@@ -212,10 +212,13 @@ and `slots`.
 
 Every slot not filled is a next step, with the points filling it is worth. The steps worth the most come first, so
 the gates every project needs first lead by their weight; steps worth as much come by check, then language, then unit.
-Each says what was found and, when a detail says what to do, that:
+Each says what was found and what to do (its hint), in the project's own words: a file the hint names is the
+project's own where it has exactly one that fits, or a plain placeholder (`sblint <your .asd file>`); a setting for a
+build system it does not use (`(Meson: …)`) is left out; and a project that builds with a tool of its own is told in
+that tool (`eldev lint doc` rather than `eask lint checkdoc`). The table of these is `policy/hints.toml`.
 
 ```text
-coverage (C++ in lib): +4.2 points; consider running gcovr in CI
+coverage (C++ in lib): +4.2 points; consider measuring branch coverage in CI: gcovr --xml, llvm-cov report
 ```
 
 `python -m project_validator --explain CHECK` says what a gate looks for, why it matters, and the tools it recognises

@@ -41,7 +41,8 @@ LIZARD_HINT = "consider running in CI: lizard --length 30"
 NEVER_LIMITED = Result.failed("function length is never limited", HINT)
 CLANG_TIDY_WITHOUT_LIMIT = Result.failed(
     "CI runs clang-tidy, but its readability-function-size rule is off or has no limit; "
-    "set readability-function-size with a LineThreshold or StatementThreshold in .clang-tidy"
+    "set readability-function-size with a LineThreshold or StatementThreshold in .clang-tidy",
+    "set readability-function-size with a LineThreshold or StatementThreshold in .clang-tidy",
 )
 LIMITED_BY_CLANG_TIDY = Result.passed(
     "function length is limited with clang-tidy's readability-function-size (.clang-tidy)"
@@ -92,7 +93,10 @@ class FunctionLimitsTests(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertEqual(
                     self._run(github_job("x", command)),
-                    Result.failed("CI runs lizard, but without a function length limit; set a --length limit"),
+                    Result.failed(
+                        "CI runs lizard, but without a function length limit; set a --length limit",
+                        "set a --length limit",
+                    ),
                 )
 
     def test_what_ci_configuration_that_is_not_parsed_hides_is_an_error(self) -> None:

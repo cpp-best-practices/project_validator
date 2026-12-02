@@ -653,7 +653,9 @@
       "status": "SKIP"
     },
     "ci-present": {
-      "details": [],
+      "details": [
+        "add a CI configuration that builds the project and runs its tests and checks on every change"
+      ],
       "message": "no CI configuration found (looked for AppVeyor, Azure Pipelines, CircleCI, Cirrus CI, Google Cloud Build, GitHub Actions, GitLab CI, Jenkins, Buildkite, Drone, Bitbucket Pipelines, Woodpecker, pre-commit.ci, Read the Docs, sourcehut builds, Travis CI)",
       "status": "FAIL"
     },
@@ -683,7 +685,9 @@
       "status": "SKIP"
     },
     "compiler-warnings": {
-      "details": [],
+      "details": [
+        "run lintr::lint_package() in CI with LINTR_ERROR_ON_LINT=true (or the lintr pre-commit hook)"
+      ],
       "message": "no R lints found; enable at least lintr, failing on lints (LINTR_ERROR_ON_LINT)",
       "status": "FAIL"
     },
@@ -696,7 +700,7 @@
     },
     "coverage": {
       "details": [
-        "known to measure line coverage: covr::package_coverage() (or covr::codecov())"
+        "consider measuring line coverage in CI: covr::package_coverage() (or covr::codecov())"
       ],
       "message": "no line coverage measurement found in what CI runs",
       "status": "FAIL"
@@ -780,7 +784,9 @@
       "status": "SKIP"
     },
     "platform-matrix": {
-      "details": [],
+      "details": [
+        "add a CI configuration that runs on at least 2 operating systems and 2 R versions, 3 combinations in all"
+      ],
       "message": "no CI configuration found",
       "status": "FAIL"
     },
@@ -849,7 +855,9 @@
       "status": "FAIL"
     },
     "tests-run": {
-      "details": [],
+      "details": [
+        "add tests (testthat (tests/testthat/test-*.R) or tinytest (inst/tinytest/test_*.R) files or test scripts (tests/*.R)), and run them in CI with R CMD check (or rcmdcheck::rcmdcheck(), r-lib/actions/check-r-package, devtools::test())"
+      ],
       "message": "no tests found (testthat (tests/testthat/test-*.R) or tinytest (inst/tinytest/test_*.R) files or test scripts (tests/*.R))",
       "status": "FAIL"
     },

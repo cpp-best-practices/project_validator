@@ -14,7 +14,7 @@ from project_validator.core import Result, Status
 from project_validator.questions import Answer
 from project_validator.questions.tooling import ToolAnswer
 
-_ALLOW_UNKNOWN = "--allow-unknown judges only what could be read"
+_ALLOW_UNKNOWN = "pass --allow-unknown to judge only what could be read"
 
 
 class Judge[A](Protocol):
