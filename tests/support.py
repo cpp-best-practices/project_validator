@@ -20,6 +20,7 @@ from project_validator.ecosystems.file_formats import BINARY
 from project_validator.facts import Command, Facts, Origin, Unknown, resolved
 from project_validator.facts.expansion import script_facts
 from project_validator.facts.jobs import Job
+from project_validator.facts.tools import known_tools
 from project_validator.judging import by_ecosystem
 from project_validator.plugins import discover
 from project_validator.views import console as console_view
@@ -256,6 +257,14 @@ def command(line: str, env: Mapping[str, str] = NO_FILES) -> Command:
         if isinstance(fact, Command)
     )
     return found
+
+
+def claimed_by_a_known_tool(argv: tuple[str, ...]) -> bool:
+    """Whether a tool the validator knows claims a CI run of `argv` as one that provides something: a command no tool
+    claims counts for nothing (the linters super-linter and MegaLinter run)."""
+    run = Command(origin=Origin(path=GITHUB_WORKFLOW), job="lint", argv=argv, line=" ".join(argv))
+    claims = (tool.claims(run, Facts()) for tool in known_tools())
+    return any(claim is not None and any(claim.provides.values()) for claim in claims)
 
 
 def evidence(*lines: str) -> tuple[tuple[str, ...], tuple[tuple[str, ...], ...]]:
