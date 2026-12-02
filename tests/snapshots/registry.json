@@ -1700,6 +1700,19 @@
     {
       "can": {
         "analysis": {
+          "checks": "mix recode"
+        }
+      },
+      "languages": [
+        "Elixir"
+      ],
+      "name": "Recode",
+      "reads": [],
+      "required": []
+    },
+    {
+      "can": {
+        "analysis": {
           "checks": "reek"
         }
       },

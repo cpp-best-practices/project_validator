@@ -990,6 +990,13 @@
                 },
                 "needs_definition": false,
                 "required": false
+              },
+              "Recode": {
+                "can": {
+                  "checks": "mix recode"
+                },
+                "needs_definition": false,
+                "required": false
               }
             },
             "language": "Elixir",
@@ -1470,7 +1477,7 @@
     },
     "static-analysis": {
       "details": [
-        "Elixir: consider running mix credo in CI",
+        "Elixir: consider running mix credo or mix recode in CI",
         "Erlang: consider running rebar3 lint (elvis) or rebar3 xref in CI"
       ],
       "message": "Elixir: no static analyzer runs; Erlang: no static analyzer runs",
