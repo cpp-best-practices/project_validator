@@ -361,6 +361,14 @@ CRYSTAL_FORMAT = format_tool(
 python3 -W error -m unittest
 ```
 
+CI runs the same tests with pytest, on every core and in a random order (`pip install --require-hashes -r
+.github/requirements/test.txt`, then `python -m pytest -n auto -p randomly`). Each test starts from the state
+collection left (`tests/conftest.py` clears the package's caches and puts back the conditions diagram), and a test
+that still depends on what ran before it fails in some orders. The run's header names its order (`Using
+--randomly-seed=<n>`): `--randomly-seed=<n>` repeats it, `--randomly-seed=last` repeats the previous run's, and `-p
+no:randomly` runs the tests in the order they are written.
+A test bounds the work it guards by counting it (`tests.support.calls`), never by timing it.
+
 The project validates itself; CI runs the same command:
 
 ```sh

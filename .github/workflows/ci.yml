@@ -82,9 +82,11 @@ jobs:
         run: python -m pip install --require-hashes -r .github/requirements/test.txt
 
       # The unittest suite, run by pytest-xdist on every core; warnings are errors in each worker. A test that runs
-      # past ten minutes fails alone (the slowest takes about 90 seconds on a developer machine).
+      # past ten minutes fails alone (the slowest takes about 90 seconds on a developer machine). The tests run in a
+      # random order, a different one each run (pytest-randomly), so that one depending on what ran before it fails:
+      # the order's seed is in the log (`Using --randomly-seed=<n>`), and `-p randomly --randomly-seed=<n>` repeats it.
       - name: Test
-        run: python -W error -m pytest -W error -n auto -p no:cacheprovider --timeout=600
+        run: python -W error -m pytest -W error -n auto -p no:cacheprovider -p randomly --timeout=600
 
   formatting:
     name: formatting
