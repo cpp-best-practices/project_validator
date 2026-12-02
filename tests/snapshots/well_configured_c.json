@@ -1234,6 +1234,13 @@
                 "needs_definition": true,
                 "required": false
               },
+              "a test script": {
+                "can": {
+                  "runs": ""
+                },
+                "needs_definition": false,
+                "required": false
+              },
               "bazel test": {
                 "can": {
                   "runs": "bazel test"
@@ -1253,6 +1260,13 @@
                   "runs": "make check"
                 },
                 "needs_definition": true,
+                "required": false
+              },
+              "make test": {
+                "can": {
+                  "runs": ""
+                },
+                "needs_definition": false,
                 "required": false
               },
               "meson test": {

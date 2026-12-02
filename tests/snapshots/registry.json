@@ -2204,6 +2204,20 @@
     },
     {
       "can": {
+        "test": {
+          "runs": ""
+        }
+      },
+      "languages": [
+        "C",
+        "C++"
+      ],
+      "name": "a test script",
+      "reads": [],
+      "required": []
+    },
+    {
+      "can": {
         "analysis": {
           "checks": "actionlint (or rhysd/actionlint)"
         }
@@ -5188,6 +5202,22 @@
       "name": "make check",
       "reads": [
         "Autotools"
+      ],
+      "required": []
+    },
+    {
+      "can": {
+        "test": {
+          "runs": ""
+        }
+      },
+      "languages": [
+        "C",
+        "C++"
+      ],
+      "name": "make test",
+      "reads": [
+        "Make"
       ],
       "required": []
     },
