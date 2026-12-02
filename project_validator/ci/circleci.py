@@ -6,8 +6,9 @@ no workflows runs each job once. `<< parameters.x >>` and `<< pipeline.parameter
 The runner is the job's `docker` images (the first runs the steps; the others are its services), `machine` or
 `macos` executor, or the named executor of `executors:` it uses. A `run` step runs in `/bin/bash -eo pipefail` (in
 PowerShell on Windows) unless it names a `shell`; a step that runs in the `background` cannot fail the job. A command
-of `commands:` is expanded with its parameters, `when` and `unless` steps are read as the steps they hold, and the
-built-in steps (`checkout`, the caches, the workspace, the artifacts) run nothing of the project's.
+of `commands:` is expanded with its parameters (a `steps` step runs the steps a parameter is given), `when` and
+`unless` steps run the steps they hold unless their condition is known to say otherwise, and the built-in steps
+(`checkout`, the caches, the workspace, the artifacts) run nothing of the project's.
 
 An orb's executors, commands and jobs are read as if the config defined them, under the orb's alias
 (`python/default`), from the orb's definition: written inline in the config, or, for an orb of the registry, as
@@ -19,7 +20,7 @@ from __future__ import annotations
 
 import itertools
 import re
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, replace
 
 from project_validator import policy_tables
@@ -52,36 +53,40 @@ def _text(value: object) -> str:
     return str(value).lower() if isinstance(value, bool) else str(value)
 
 
-def _defaults(definition: Mapping[str, object]) -> dict[str, str]:
+def _defaults(definition: Mapping[str, object]) -> dict[str, object]:
     declared = definition.get("parameters")
     if not isinstance(declared, Mapping):
         return {}
     return {
-        str(name): _text(spec["default"])
-        for name, spec in declared.items()
-        if isinstance(spec, Mapping) and "default" in spec
+        str(name): spec["default"] for name, spec in declared.items() if isinstance(spec, Mapping) and "default" in spec
     }
 
 
 @dataclass(frozen=True, slots=True)
 class _Scope:
-    """What a definition's `<< ... >>` references name: its parameters and the pipeline's."""
+    """What a definition's `<< ... >>` references name: its parameters and the pipeline's. A reference that is the
+    whole of a value is the parameter's steps (or other list or mapping) where it has some; any other is its text."""
 
-    parameters: Mapping[str, str]
-    pipeline: Mapping[str, str]
+    parameters: Mapping[str, object]
+    pipeline: Mapping[str, object]
 
     def substituted(self, value: object) -> object:
         if isinstance(value, str):
-            return _PARAMETER.sub(self._value, value)
+            whole = _PARAMETER.fullmatch(value.strip())
+            found = self._found(whole) if whole else None
+            return found if isinstance(found, list | Mapping) else _PARAMETER.sub(self._value, value)
         if isinstance(value, list):
             return [self.substituted(item) for item in value]
         if isinstance(value, Mapping):
             return {key: self.substituted(item) for key, item in value.items()}
         return value
 
-    def _value(self, match: re.Match[str]) -> str:
+    def _found(self, match: re.Match[str]) -> object:
         values = self.pipeline if match[1] else self.parameters
         return values.get(match[2], match[0])
+
+    def _value(self, match: re.Match[str]) -> str:
+        return _text(self._found(match))
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -91,7 +96,7 @@ class _Config:
     commands: Mapping[str, object]
     executors: Mapping[str, object]
     orbs: frozenset[str]
-    pipeline: Mapping[str, str]
+    pipeline: Mapping[str, object]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -115,11 +120,7 @@ def _executor(job: Mapping[str, object], config: _Config) -> Mapping[str, object
         found = config.executors.get(str(name))
         if not isinstance(found, Mapping):
             return None
-        given = (
-            {str(key): _text(value) for key, value in named.items() if key != "name"}
-            if isinstance(named, Mapping)
-            else {}
-        )
+        given = {key: value for key, value in _mapping(named).items() if key != "name"}
         resolved = _Scope({**_defaults(found), **given}, config.pipeline).substituted(found)
         return resolved if isinstance(resolved, Mapping) else None
     return job
@@ -216,7 +217,7 @@ def _command_facts(
     definition = config.commands[name]
     if not isinstance(definition, Mapping):
         return
-    parameters = {**_defaults(definition), **{str(key): _text(value) for key, value in strings(given).items()}}
+    parameters = {**_defaults(definition), **_mapping(given)}
     steps = _Scope(parameters, config.pipeline).substituted(definition.get("steps"))
     if _orb(name, config) is None:
         yield from _steps_facts(config, job, ("commands", name, "steps"), steps, env, (*stack, name))
@@ -236,11 +237,65 @@ def _step_facts(
     if name in ("run", "deploy"):
         yield from _run_facts(config, job, at, value, env)
     elif name in ("when", "unless") and isinstance(value, Mapping):
-        yield from _steps_facts(config, job, (*at, name, "steps"), value.get("steps"), env, stack)
+        if _runs(name, value):
+            yield from _steps_facts(config, job, (*at, name, "steps"), value.get("steps"), env, stack)
+    elif name == "steps":
+        yield from _steps_facts(config, job, (*at, name), value, env, stack)
     elif name in config.commands:
         yield from _command_facts(config, job, at, name, value, env, stack)
     elif name not in _BUILT_IN_STEPS:
         yield _unknown_step(config, at, name)
+
+
+def _runs(name: str, step: Mapping[str, object]) -> bool:
+    """Whether a `when` (or `unless`) step runs its steps: unless its condition is known not to hold (to hold)."""
+    if "condition" not in step:
+        return True
+    return _holds(step["condition"]) is not (name == "unless")
+
+
+def _holds(condition: object) -> bool | None:
+    """Whether a condition holds, once the parameters are in: a value (false, null, 0 and "" do not, nor a boolean
+    parameter that is false), or `equal`, `and`, `or` or `not` of others; None when it names a value not known (a
+    pipeline value) or matches a pattern."""
+    if isinstance(condition, Mapping):
+        return _operation(condition)
+    if isinstance(condition, list):
+        return None
+    text = "" if condition is None else _text(condition)
+    return None if "<<" in text else text not in ("", "false", "0")
+
+
+def _operation(condition: Mapping[object, object]) -> bool | None:
+    """An `equal`, `and`, `or` or `not` condition's value; None for another (`matches`)."""
+    if len(condition) != 1:
+        return None
+    [(logic, operands)] = condition.items()
+    operator = _OPERATORS.get(str(logic))
+    return None if operator is None else operator(operands)
+
+
+def _equal(operands: object) -> bool | None:
+    texts = {_text(operand) for operand in _list(operands)}
+    return None if any("<<" in text for text in texts) else len(texts) <= 1
+
+
+def _negated(operand: object) -> bool | None:
+    held = _holds(operand)
+    return None if held is None else not held
+
+
+def _all(operands: object) -> bool | None:
+    held = {_holds(operand) for operand in _list(operands)}
+    return False if False in held else None if None in held else True
+
+
+def _any(operands: object) -> bool | None:
+    held = {_holds(operand) for operand in _list(operands)}
+    return True if True in held else None if None in held else False
+
+
+_OPERATORS: Mapping[str, Callable[[object], bool | None]] = {"equal": _equal, "not": _negated, "and": _all, "or": _any}
 
 
 def _steps_facts(
@@ -265,7 +320,7 @@ def _run_facts_of_job(config: _Config, name: str, entry: Mapping[str, object], a
     definition = config.jobs[name]
     if not isinstance(definition, Mapping):
         return
-    own = {str(key): _text(value) for key, value in entry.items() if key not in _ENTRY_KEYS}
+    own = {str(key): value for key, value in entry.items() if key not in _ENTRY_KEYS}
     resolved = _Scope({**_defaults(definition), **own, **matrix}, config.pipeline).substituted(definition)
     if not isinstance(resolved, Mapping):
         return

@@ -14,16 +14,83 @@
 #   of the project's code or tools, has no steps: `steps = []`.
 # - `jobs.NAME`: the job's `executor` (one of the orb's, or a `docker`/`machine`/`macos` key) and `steps`.
 #
-# Within an orb's parts, a step or executor named without the orb's alias is the orb's own, as in its source. To add
-# an orb: copy its parts from its source and keep only the keys above, in alphabetical order of the orb's name.
+# A step runs a script of the orb's (`<<include(scripts/…)>>`) as the commands that script runs. Within an orb's parts,
+# a step or executor named without the orb's alias is the orb's own, as in its source. To add an orb: copy its parts
+# from its source and keep only the keys above, in alphabetical order of the orb's name; name the version copied.
+
+# circleci/node 7.3.0 (CircleCI-Public/node-orb, src/commands/install-packages.yml and src/scripts/packages/): installs
+# the dependencies from the lockfile with the package manager given, in its `app-dir`, or runs the
+# `override-ci-command` given in its place.
+[orbs."circleci/node".commands.install-packages]
+parameters = { app-dir = { default = "." }, override-ci-command = { default = "" }, pkg-manager = { default = "npm" } }
+steps = [
+    { when = { condition = "<< parameters.override-ci-command >>", steps = [
+        { run = { command = "<< parameters.override-ci-command >>", working_directory = "<< parameters.app-dir >>" } },
+    ] } },
+    { unless = { condition = "<< parameters.override-ci-command >>", steps = [
+        { when = { condition = { equal = ["npm", "<< parameters.pkg-manager >>"] }, steps = [
+            { run = { command = "npm ci", working_directory = "<< parameters.app-dir >>" } },
+        ] } },
+        { when = { condition = { equal = ["pnpm", "<< parameters.pkg-manager >>"] }, steps = [
+            { run = { command = "pnpm install --frozen-lockfile", working_directory = "<< parameters.app-dir >>" } },
+        ] } },
+        { when = { condition = { equal = ["yarn", "<< parameters.pkg-manager >>"] }, steps = [
+            { run = { command = "yarn install --frozen-lockfile", working_directory = "<< parameters.app-dir >>" } },
+        ] } },
+        { when = { condition = { equal = ["yarn-berry", "<< parameters.pkg-manager >>"] }, steps = [
+            { run = { command = "yarn install --immutable", working_directory = "<< parameters.app-dir >>" } },
+        ] } },
+        { when = { condition = { equal = ["bun", "<< parameters.pkg-manager >>"] }, steps = [
+            { run = { command = "bun install --frozen-lockfile", working_directory = "<< parameters.app-dir >>" } },
+        ] } },
+    ] } },
+]
 
 [orbs."circleci/python".executors.default]
 parameters = { tag = { default = "3.14" } }
 docker = [{ image = "cimg/python:<< parameters.tag >>" }]
 
-# Installs the dependencies with pip, pipenv, poetry or uv, and caches them.
+# Installs the dependencies with pip, pipenv, poetry or uv, and caches them, after the `pre-install-steps` given.
 [orbs."circleci/python".commands.install-packages]
-steps = []
+parameters = { pre-install-steps = { default = [] } }
+steps = [{ steps = "<< parameters.pre-install-steps >>" }]
+
+# circleci/python 4.0.1 (CircleCI-Public/python-orb, src/jobs/test.yml and src/scripts/auto-test-command.sh): after the
+# `setup` steps given and installing the packages, runs the tests with pytest (writing a JUnit report) or unittest, in
+# the virtual environment of the package manager given: `poetry run`, `pipenv run`, `uv run`; none for pip, and for
+# `auto` the one it finds when it runs, read as none. Its `executor` parameter is not read: it runs on `default`.
+[orbs."circleci/python".jobs.test]
+parameters = { pkg-manager = { default = "auto" }, pre-install-steps = { default = [] }, setup = { default = [] }, test-tool = { default = "pytest" }, test-tool-args = { default = "" } }
+executor = "default"
+steps = [
+    "checkout",
+    { steps = "<< parameters.setup >>" },
+    { install-packages = { pre-install-steps = "<< parameters.pre-install-steps >>" } },
+    { when = { condition = { or = [
+        { equal = ["poetry", "<< parameters.pkg-manager >>"] },
+        { equal = ["pipenv", "<< parameters.pkg-manager >>"] },
+        { equal = ["uv", "<< parameters.pkg-manager >>"] },
+    ] }, steps = [
+        { when = { condition = { equal = ["pytest", "<< parameters.test-tool >>"] }, steps = [
+            { run = "<< parameters.pkg-manager >> run pytest --junit-xml=test-report/report.xml << parameters.test-tool-args >>" },
+        ] } },
+        { when = { condition = { equal = ["unittest", "<< parameters.test-tool >>"] }, steps = [
+            { run = "<< parameters.pkg-manager >> run python -m unittest << parameters.test-tool-args >>" },
+        ] } },
+    ] } },
+    { unless = { condition = { or = [
+        { equal = ["poetry", "<< parameters.pkg-manager >>"] },
+        { equal = ["pipenv", "<< parameters.pkg-manager >>"] },
+        { equal = ["uv", "<< parameters.pkg-manager >>"] },
+    ] }, steps = [
+        { when = { condition = { equal = ["pytest", "<< parameters.test-tool >>"] }, steps = [
+            { run = "pytest --junit-xml=test-report/report.xml << parameters.test-tool-args >>" },
+        ] } },
+        { when = { condition = { equal = ["unittest", "<< parameters.test-tool >>"] }, steps = [
+            { run = "python -m unittest << parameters.test-tool-args >>" },
+        ] } },
+    ] } },
+]
 
 [orbs."circleci/windows".executors.default]
 parameters = { size = { default = "medium" }, variant = { default = "gui" }, version = { default = "current" } }
