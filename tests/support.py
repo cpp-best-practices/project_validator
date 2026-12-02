@@ -457,3 +457,26 @@ def best(languages: Iterable[str], check: str) -> Status:
     found = frozenset(languages)
     ceilings = (CEILINGS.get((language, check), Status.PASS) for language in found)
     return max(ceilings, key=lambda status: status.severity, default=Status.PASS)
+
+
+_CSPROJ = (
+    '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net8.0</TargetFramework>{more}</PropertyGroup>'
+    "<ItemGroup>{references}</ItemGroup></Project>"
+)
+
+
+def dotnet_projects(
+    props: str = "", project: str = "", other: str | None = None, *, references: str = ""
+) -> dict[str, str]:
+    """A .NET build: a Directory.Build.props whose properties are `props`, a C# project in src/Logging whose own are
+    `project` and, unless `other` is None, a second in src/Web whose own are `other`; each project's items are
+    `references`."""
+    files = {
+        "Directory.Build.props": f"<Project><PropertyGroup>{props}</PropertyGroup></Project>",
+        "src/Logging/Logging.csproj": _CSPROJ.format(more=project, references=references),
+        "src/Logging/Logger.cs": "namespace Logging; public class Logger {}\n",
+    }
+    if other is not None:
+        files["src/Web/Web.csproj"] = _CSPROJ.format(more=other, references=references)
+        files["src/Web/Program.cs"] = "namespace Web; public class Program {}\n"
+    return files

@@ -16,33 +16,16 @@ from project_validator.checks.copy_paste_detection import copy_paste_detection
 from project_validator.checks.function_limits import function_limits
 from project_validator.checks.static_analysis import static_analysis
 from project_validator.core import Result, Status
-from tests.support import checked_with_steps, checks_named, said
+from tests.support import checked_with_steps, checks_named, dotnet_projects, said
 
 
 def _result(name: str, files: dict[str, str], line: str) -> Result:
     return checked_with_steps(checks_named(name)[0], files, line)
 
 
-_PROPS = "<Project><PropertyGroup>{more}</PropertyGroup></Project>"
-_CSPROJ = (
-    '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net8.0</TargetFramework>{more}</PropertyGroup>'
-    "</Project>"
-)
 _WARNINGS = (
     "<AnalysisMode>All</AnalysisMode><EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild><Nullable>enable</Nullable>"
 )
-
-
-def _dotnet(props: str = "", project: str = "", other: str | None = None) -> dict[str, str]:
-    files = {
-        "Directory.Build.props": _PROPS.format(more=props),
-        "src/Logging/Logging.csproj": _CSPROJ.format(more=project),
-        "src/Logging/Logger.cs": "namespace Logging; public class Logger {}\n",
-    }
-    if other is not None:
-        files["src/Web/Web.csproj"] = _CSPROJ.format(more=other)
-        files["src/Web/Program.cs"] = "namespace Web; public class Program {}\n"
-    return files
 
 
 class CancelledSettingsTests(unittest.TestCase):
@@ -52,38 +35,38 @@ class CancelledSettingsTests(unittest.TestCase):
         return _result("compiler-warnings", files, "dotnet build")
 
     def test_the_analyzer_settings_are_met_without_what_cancels_them(self) -> None:
-        self.assertEqual(self._warnings(_dotnet(_WARNINGS)).status, Status.PASS)
+        self.assertEqual(self._warnings(dotnet_projects(_WARNINGS)).status, Status.PASS)
 
     def test_analyzers_turned_off_leave_analysis_mode_in_place_but_not_enforced(self) -> None:
-        result = self._warnings(_dotnet(f"{_WARNINGS}<RunAnalyzers>false</RunAnalyzers>"))
+        result = self._warnings(dotnet_projects(f"{_WARNINGS}<RunAnalyzers>false</RunAnalyzers>"))
         self.assertEqual(result.status, Status.WARN, result)
         self.assertIn("AnalysisMode Recommended or All runs in CI but cannot fail it", said(result), result)
         self.assertIn("EnforceCodeStyleInBuild runs in CI but cannot fail it", said(result), result)
         self.assertIn("Directory.Build.props sets RunAnalyzers = false", said(result), result)
 
     def test_the_net_analyzers_turned_off_cancel_analysis_mode_alone(self) -> None:
-        result = self._warnings(_dotnet(f"{_WARNINGS}<EnableNETAnalyzers>false</EnableNETAnalyzers>"))
+        result = self._warnings(dotnet_projects(f"{_WARNINGS}<EnableNETAnalyzers>false</EnableNETAnalyzers>"))
         self.assertEqual(result.status, Status.WARN, result)
         self.assertIn("AnalysisMode Recommended or All runs in CI but cannot fail it", said(result), result)
         self.assertNotIn("EnforceCodeStyleInBuild runs in CI", said(result), result)
 
     def test_nowarn_nullable_cancels_nullable(self) -> None:
         """#481: NoWarn names diagnostics by ID; `nullable` is the C# compiler's name for all of its nullable ones."""
-        result = self._warnings(_dotnet(f"{_WARNINGS}<NoWarn>$(NoWarn);nullable</NoWarn>"))
+        result = self._warnings(dotnet_projects(f"{_WARNINGS}<NoWarn>$(NoWarn);nullable</NoWarn>"))
         self.assertEqual(result.status, Status.WARN, result)
         self.assertIn("Nullable enable runs in CI but cannot fail it", said(result), result)
         self.assertIn("NoWarn = $(NoWarn);nullable", said(result), result)
-        listed = self._warnings(_dotnet(f"{_WARNINGS}<NoWarn>$(NoWarn);CA1000;CS8618</NoWarn>"))
+        listed = self._warnings(dotnet_projects(f"{_WARNINGS}<NoWarn>$(NoWarn);CA1000;CS8618</NoWarn>"))
         self.assertEqual(listed.status, Status.PASS, listed)
 
     def test_a_setting_cancels_what_is_met_in_its_scope(self) -> None:
         """A project's own file, or a Directory.Build.props above it; for a Directory.Build.props, every project
         below it must be covered."""
         off = "<RunAnalyzers>false</RunAnalyzers>"
-        self.assertEqual(self._warnings(_dotnet(off, project=_WARNINGS)).status, Status.WARN)
-        self.assertEqual(self._warnings(_dotnet(_WARNINGS, project=off)).status, Status.WARN)
-        self.assertEqual(self._warnings(_dotnet(_WARNINGS, project=off, other="")).status, Status.PASS)
-        self.assertEqual(self._warnings(_dotnet(_WARNINGS, project=off, other=off)).status, Status.WARN)
+        self.assertEqual(self._warnings(dotnet_projects(off, project=_WARNINGS)).status, Status.WARN)
+        self.assertEqual(self._warnings(dotnet_projects(_WARNINGS, project=off)).status, Status.WARN)
+        self.assertEqual(self._warnings(dotnet_projects(_WARNINGS, project=off, other="")).status, Status.PASS)
+        self.assertEqual(self._warnings(dotnet_projects(_WARNINGS, project=off, other=off)).status, Status.WARN)
 
 
 PYTHON = {"pyproject.toml": "[project]\nname = 'sampleproject'\n", "src/sample/__init__.py": "x = 1\n"}
