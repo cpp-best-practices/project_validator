@@ -381,12 +381,12 @@
     },
     {
       "kind": "StepReference",
-      "origin": ".github/workflows/ci-lint.yml",
+      "origin": ".github/workflows/ci-lint.yml:6:9 (jobs.ci-lint.steps[0].uses)",
       "reference": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
     },
     {
       "kind": "StepReference",
-      "origin": ".github/workflows/ci-lint.yml",
+      "origin": ".github/workflows/ci-lint.yml:8:9 (jobs.ci-lint.steps[2].uses)",
       "reference": "rhysd/actionlint@914e7df21a07ef503a81201c76d2b11c789d3fca"
     },
     {
@@ -4495,17 +4495,17 @@
     },
     {
       "kind": "StepReference",
-      "origin": ".github/workflows/ci.yml",
+      "origin": ".github/workflows/ci.yml:10:9 (jobs.gfortran.steps[0].uses)",
       "reference": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
     },
     {
       "kind": "StepReference",
-      "origin": ".github/workflows/ci.yml",
+      "origin": ".github/workflows/ci.yml:11:9 (jobs.gfortran.steps[1].uses)",
       "reference": "fortran-lang/setup-fortran@d2ba6ea44297a50407664a1b3f2b0f8a4b1e3a3b"
     },
     {
       "kind": "StepReference",
-      "origin": ".github/workflows/ci.yml",
+      "origin": ".github/workflows/ci.yml:15:9 (jobs.gfortran.steps[2].uses)",
       "reference": "fortran-lang/setup-fpm@d0b3d3d6d5d5a9a1e6b8c5d2f6a7b8c9d0e1f2a3"
     },
     {
@@ -4584,7 +4584,7 @@
     },
     {
       "kind": "StepReference",
-      "origin": ".github/workflows/copy-paste-detection.yml",
+      "origin": ".github/workflows/copy-paste-detection.yml:5:9 (jobs.copy-paste-detection.steps[0].uses)",
       "reference": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
     },
     {
@@ -4684,7 +4684,7 @@
     },
     {
       "kind": "StepReference",
-      "origin": ".github/workflows/function-limits.yml",
+      "origin": ".github/workflows/function-limits.yml:5:9 (jobs.function-limits.steps[0].uses)",
       "reference": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
     },
     {

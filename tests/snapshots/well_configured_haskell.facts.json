@@ -338,12 +338,12 @@
     },
     {
       "kind": "StepReference",
-      "origin": ".github/workflows/ci-lint.yml",
+      "origin": ".github/workflows/ci-lint.yml:6:9 (jobs.ci-lint.steps[0].uses)",
       "reference": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
     },
     {
       "kind": "StepReference",
-      "origin": ".github/workflows/ci-lint.yml",
+      "origin": ".github/workflows/ci-lint.yml:8:9 (jobs.ci-lint.steps[2].uses)",
       "reference": "rhysd/actionlint@914e7df21a07ef503a81201c76d2b11c789d3fca"
     },
     {
@@ -1332,27 +1332,27 @@
     },
     {
       "kind": "StepReference",
-      "origin": ".github/workflows/ci.yml",
+      "origin": ".github/workflows/ci.yml:10:9 (jobs.test.steps[0].uses)",
       "reference": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
     },
     {
       "kind": "StepReference",
-      "origin": ".github/workflows/ci.yml",
+      "origin": ".github/workflows/ci.yml:11:9 (jobs.test.steps[1].uses)",
       "reference": "haskell-actions/setup@0f8e8c99d88aeb3fbfd523f1ef2c6f762d10d64d"
     },
     {
       "kind": "StepReference",
-      "origin": ".github/workflows/ci.yml",
+      "origin": ".github/workflows/ci.yml:21:9 (jobs.lint.steps[1].uses)",
       "reference": "haskell-actions/run-ormolu@f15613427428a49a241fa0331881dcf4cc118121"
     },
     {
       "kind": "StepReference",
-      "origin": ".github/workflows/ci.yml",
+      "origin": ".github/workflows/ci.yml:22:9 (jobs.lint.steps[2].uses)",
       "reference": "haskell-actions/hlint-setup@fe9cd1cd1af94a23900c06738e73f6ddb092966a"
     },
     {
       "kind": "StepReference",
-      "origin": ".github/workflows/ci.yml",
+      "origin": ".github/workflows/ci.yml:23:9 (jobs.lint.steps[3].uses)",
       "reference": "haskell-actions/hlint-run@eaca4cfbf4a69f4eb875df38b6bc3e1657020378"
     },
     {
@@ -1431,7 +1431,7 @@
     },
     {
       "kind": "StepReference",
-      "origin": ".github/workflows/copy-paste-detection.yml",
+      "origin": ".github/workflows/copy-paste-detection.yml:5:9 (jobs.copy-paste-detection.steps[0].uses)",
       "reference": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
     },
     {
