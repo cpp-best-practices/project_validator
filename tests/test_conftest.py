@@ -47,6 +47,28 @@ class State(unittest.TestCase):
         print(f"requirements {list(conditions._DIAGRAM.requirements)}", flush=True)
 """
 
+# A test that records each function of the package run from its end to the start of the next test: the setup between.
+SETUP_TEST = """
+import sys
+import unittest
+
+ran = []
+
+
+def record(frame, event, argument):
+    if event == "call" and "/project_validator/" in frame.f_code.co_filename.replace("\\\\", "/"):
+        ran.append(frame.f_code.co_qualname)
+
+
+class Setup(unittest.TestCase):
+    def test_1_records(self) -> None:
+        sys.setprofile(record)
+
+    def test_2_reports(self) -> None:
+        sys.setprofile(None)
+        print(f"ran {sorted(set(ran))}", flush=True)
+"""
+
 
 def _run_pytest(test: str, *options: str) -> subprocess.CompletedProcess[str]:
     """pytest, with tests/conftest.py and the package, run on a test module of its own."""
@@ -86,3 +108,11 @@ class FreshStateTests(unittest.TestCase):
         self.assertEqual(
             (found["cached"], found["compilers"], found["requirements"]), ("0", "False", "[]"), completed.stdout
         )
+
+    def test_it_runs_none_of_the_package(self) -> None:
+        """mutmut credits a test with every function of the package that runs from its start to its end, its setup
+        included: a function the fixture ran would be credited to every test, and each of its mutants would run them
+        all."""
+        completed = _run_pytest(SETUP_TEST)
+        self.assertEqual(completed.returncode, 0, completed.stdout)
+        self.assertEqual(re.findall(r"ran (.*)", completed.stdout), ["[]"], completed.stdout)

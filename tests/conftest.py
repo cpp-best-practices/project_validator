@@ -82,13 +82,15 @@ def _caches(modules: list[ModuleType]) -> tuple[Any, ...]:
 def fresh_state(request: pytest.FixtureRequest) -> None:
     """Each test starts from the state collection left, with every cache of the package cleared: what an earlier test
     computed (a diagram grown past a limit, the tools of an aspect, a policy table) is not there for it to depend on.
-    The component caches made inside functions are cleared too (`components.forget`)."""
+    The component caches made inside functions are cleared too (those `components.forget` clears).
+
+    It runs no function of the package, `forget` included: mutmut credits a test with every function that runs from
+    its start to its end, setup included, so a function run here would be credited to every test."""
     from project_validator import components
     from project_validator.facts import conditions
 
     collected = request.config.stash[_COLLECTED]
-    components.forget()
-    for cached in collected.caches:
+    for cached in (*collected.caches, *components._caches):
         cached.cache_clear()
     vars(conditions._DIAGRAM).update(copy.deepcopy(collected.diagram))
     for dimension, known in collected.values.items():
