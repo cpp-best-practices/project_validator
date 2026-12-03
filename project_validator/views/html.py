@@ -21,25 +21,35 @@ import html
 import inspect
 import json
 import math
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import UTC, datetime
+from typing import cast
 
-from project_validator.analysis import Analysis, file_url, folder_url
-from project_validator.core import Placed, Status
-from project_validator.ecosystems import link
+from project_validator.addresses import (
+    check_id,
+    checks_url,
+    ecosystem_url,
+    language_id,
+    loss_id,
+    place_id,
+    step_id,
+)
+from project_validator.analysis import Analysis, Git, file_url, folder_url
+from project_validator.core import Detail, Placed, Status
+from project_validator.ecosystems import link, page_of
 from project_validator.explanations import why
 from project_validator.facts import as_dict
 from project_validator.facts.jobs import Job
+from project_validator.losses import in_points
 from project_validator.project_map import LanguageFiles
 from project_validator.runner import Report
-from project_validator.score import Score, floor_percent
+from project_validator.score import NextStep, Score, floor_percent, where
 from project_validator.views.common import (
     ABOUT_NOTE,
     ABOUT_TITLE,
     OUTCOMES,
     STATUS_ORDER,
     SYMBOLS,
-    LanguageView,
     ScoreRow,
     about_rows,
     branch_label,
@@ -93,10 +103,6 @@ def e(value: object) -> str:
 def with_code(value: str) -> str:
     """`value` as HTML text, each span Markdown marks as code (`|| true`) shown as code."""
     return CODE.sub(r"<code>\1</code>", e(value))
-
-
-def _anchor(name: str) -> str:
-    return "check-" + "".join(character if character.isalnum() else "-" for character in name)
 
 
 def pill(status: Status) -> str:
@@ -161,7 +167,7 @@ def _hero(analysis: Analysis) -> str:
     chips = (_score_chips(scored) if scored is not None else "") + _status_chips(analysis)
     return (
         f'<section class="hero wrap" id="overview"><div class="card">{drawn}<div>'
-        f"<h1>{e(analysis.name)}</h1>"
+        f"<h1>{e(analysis.display_name)}</h1>"
         f'<div class="where">{e(analysis.project)}{_commit(analysis)}</div>'
         f'<div class="chips">{chips}</div>'
         f"</div></div></section>"
@@ -184,8 +190,7 @@ def _top_steps(scored: Score) -> str:
             f"<br><span class=muted>{with_code(step.hint or step.message)}</span>" if step.hint or step.message else ""
         )
         items.append(
-            f'<li><strong style="color:var(--pass)">+{step.points:.1f}</strong> <code>{e(step.check)}</code>'
-            f"{where}{todo}</li>"
+            f'<li><strong style="color:var(--pass)">+{step.points:.1f}</strong> {_place_link(step)}{where}{todo}</li>'
         )
     return (
         f'<ol style="padding-left:1.2rem;margin:0">{"".join(items)}</ol>' if items else "<p>Every gate is in place.</p>"
@@ -247,20 +252,35 @@ def _overview(analysis: Analysis) -> str:
     )
 
 
-def table(headers: Sequence[str], rows: Iterable[Sequence[str]], caption: str) -> str:
-    """A table of `rows` under `headers`, which a screen reader announces by its `caption` (a heading shows it)."""
+def table(headers: Sequence[str], rows: Iterable[Sequence[str]], caption: str, ids: Sequence[str] = ()) -> str:
+    """A table of `rows` under `headers`, which a screen reader announces by its `caption` (a heading shows it); each
+    row with the id of `ids` in its place, when there are ids (see `project_validator.addresses`)."""
     head = "".join(f'<th scope="col">{e(header)}</th>' for header in headers)
-    body = "".join("<tr>" + "".join(f"<td>{cell}</td>" for cell in row) + "</tr>" for row in rows)
+    body = "".join(
+        _row_start(ids[index] if index < len(ids) else "") + "".join(f"<td>{cell}</td>" for cell in row) + "</tr>"
+        for index, row in enumerate(rows)
+    )
     return (
         f'<div class="table-wrap"><table><caption class="sr-only">{e(caption)}</caption><thead><tr>{head}</tr></thead>'
         f"<tbody>{body}</tbody></table></div>"
     )
 
 
+def _row_start(row_id: str) -> str:
+    return f'<tr id="{e(row_id)}">' if row_id else "<tr>"
+
+
+def _ecosystem_page(name: str, check: str = "") -> str | None:
+    """Where the site says what the ecosystem of the language or format `name` accepts (for `check`, if given): its
+    page, or for a plugin's ecosystem, which has none, the official page it links (upstream #411, #551 L1)."""
+    page = page_of(name)
+    return ecosystem_url(page, check) if page else None if check else link(name)
+
+
 def _linked_name(name: str) -> str:
-    """A language or format's name, linked to its official page when an ecosystem links one (upstream #411)."""
+    """A language or format's name, linked to its ecosystem's page (`_ecosystem_page`)."""
     strong = f"<strong>{e(name)}</strong>"
-    url = link(name)
+    url = _ecosystem_page(name)
     return f'<a href="{e(url)}">{strong}</a>' if url else strong
 
 
@@ -287,8 +307,7 @@ def _linked_places(analysis: Analysis, found: LanguageFiles) -> str:
 
 def _language_link(language: str) -> str:
     """A language's name, linked to its own view (see `_language_views`)."""
-    anchor = LanguageView(language=language, files="", places=(), results=()).anchor
-    return f'<a href="#{anchor}"><strong>{e(language)}</strong></a>'
+    return f'<a href="#{language_id(language)}"><strong>{e(language)}</strong></a>'
 
 
 def _files_card(analysis: Analysis) -> str:
@@ -389,7 +408,18 @@ NO_CHECK = '<p class="muted">No check judges it.</p>'
 
 
 def _check_link(name: str) -> str:
-    return f'<a href="#{_anchor(name)}">{e(name)}</a>'
+    return f'<a href="#{check_id(name)}">{e(name)}</a>'
+
+
+def _place_link(slot: NextStep) -> str:
+    """A slot's check, linked to its place's row in the check's result."""
+    return f'<a href="#{place_id(slot.check, slot.ecosystem, slot.unit)}"><code>{e(slot.check)}</code></a>'
+
+
+def _accepts(language: str, check: str) -> str:
+    """A link to what the ecosystem of `language` accepts for `check`, when the site has its page."""
+    url = _ecosystem_page(language, check)
+    return f' <a class="aside" href="{e(url)}">what {e(language)} accepts ↗</a>' if url else ""
 
 
 def _language_views(analysis: Analysis) -> str:
@@ -401,7 +431,12 @@ def _language_views(analysis: Analysis) -> str:
             f"{_linked_folder(analysis, place.directory)} {e(place_count(place))}" for place in view.places
         )
         rows = (
-            (pill(result.status), _check_link(result.check), e(result.message), e(result.place))
+            (
+                pill(result.status),
+                _check_link(result.check) + _accepts(view.language, result.check),
+                e(result.message),
+                e(result.place),
+            )
             for result in view.results
         )
         said = (
@@ -410,7 +445,7 @@ def _language_views(analysis: Analysis) -> str:
             else NO_CHECK
         )
         views.append(
-            f'<div class="card language-view" id="{view.anchor}"><h3>{e(view.language)} '
+            f'<div class="card language-view" id="{language_id(view.language)}"><h3>{_linked_name(view.language)} '
             f'<span class="muted">{e(view.files)}</span></h3><p>{places}</p>{said}</div>'
         )
     return "".join(views)
@@ -455,14 +490,22 @@ def bullets(items: Iterable[str], kind: str) -> str:
     return f'<ul class="{kind}">' + "".join(f"<li>{item}</li>" for item in items) + "</ul>"
 
 
-def _details(details: Sequence[str]) -> str:
+def detail(found: str, git: Git) -> str:
+    """A detail as HTML, linked to the file and line it is about on the web when the code that wrote it said which
+    (upstream #551 L2); only the detail's own `file` and `line` say so, never its text."""
+    where = Detail.of(found).where
+    url = file_url(git, where)
+    return with_code(found) + (f' <a class="aside" href="{e(url)}">{e(where)} ↗</a>' if url else "")
+
+
+def _details(details: Sequence[str], git: Git) -> str:
     """A place's details: the first `DETAILS_SHOWN`, then the rest folded away; nothing when there are none."""
     if not details:
         return ""
-    shown = bullets(map(with_code, details[:DETAILS_SHOWN]), "details")
+    shown = bullets((detail(found, git) for found in details[:DETAILS_SHOWN]), "details")
     if len(details) <= DETAILS_SHOWN:
         return shown
-    rest = bullets(map(with_code, details[DETAILS_SHOWN:]), "details")
+    rest = bullets((detail(found, git) for found in details[DETAILS_SHOWN:]), "details")
     return f'{shown}<details><summary class="muted">{len(details) - DETAILS_SHOWN} more</summary>{rest}</details>'
 
 
@@ -478,11 +521,12 @@ def _places_table(analysis: Analysis, report: Report) -> str:
             (
                 e(place_label(place) or "the whole project"),
                 pill(place.result.status),
-                e(place.result.message) + _details(details),
+                e(place.result.message) + _details(details, analysis.git),
                 f'<span class="tools">{tools}</span>' if tools else '<span class="muted">-</span>',
             )
         )
-    listed = table(("Where", "Status", "Result", "Tools"), rows, f"{report.check.name}, by place")
+    ids = [place_id(report.check.name, place.ecosystem, place.unit) for place in places]
+    listed = table(("Where", "Status", "Result", "Tools"), rows, f"{report.check.name}, by place", ids)
     return f'<div class="places">{listed}</div>'
 
 
@@ -492,14 +536,30 @@ def _check(analysis: Analysis, report: Report) -> str:
     search = e(f"{report.check.name} {report.result.message} {' '.join(report.result.details)}".lower())
     why_html = f'<div class="why"><strong>Why it matters.</strong> {e(reason.why)}</div>' if reason else ""
     return (
-        f'<details class="check s-{status}" id="{_anchor(report.check.name)}" data-status="{status}" '
+        f'<details class="check s-{status}" id="{check_id(report.check.name)}" data-status="{status}" '
         f'data-search="{search}">'
         f'<summary>{pill(status)}<span class="name">{e(report.check.name)}</span>'
         f'<span class="message">{e(report.result.message)}</span></summary>'
         f'<div class="body">{why_html}'
         f'<p class="muted" style="margin-top:0">Looks for: {e(report.check.description)}</p>'
-        f"{_places_table(analysis, report)}</div></details>"
+        f"{_places_table(analysis, report)}{_check_links(analysis.score, report.check.name)}</div></details>"
     )
+
+
+def _check_links(scored: Score | None, check: str) -> str:
+    """Where else the report speaks of a check (upstream #551 N4): what its next steps are worth and the first of
+    them, the first cause it loses points to, and what the check means, on the site's Checks page."""
+    links = []
+    steps = [step for step in scored.next_steps if step.check == check] if scored else []
+    if steps:
+        worth = sum(step.points for step in steps)
+        links += [f"Worth +{worth:.1f}", f'<a href="#{steps[0].id}">in Next steps ↑</a>']
+    losses = scored.losses() if scored else ()
+    cause = next((each.cause for each in losses if any(lost.check == check for lost in each.slots)), None)
+    if cause is not None:
+        links.append(f'<a href="#{loss_id(cause)}">in Points lost ↑</a>')
+    links.append(f'<a href="{e(checks_url(check))}">what this check means ↗</a>')
+    return f'<p class="check-links">{" · ".join(links)}</p>'
 
 
 def _results(analysis: Analysis) -> str:
@@ -545,8 +605,10 @@ def _matrix_cell(report: Report, place: Placed | None) -> str:
         return '<td class="none"><span aria-hidden="true">·</span><span class="sr-only">not judged</span></td>'
     status = place.result.status
     label = e(f"{report.check.name}, {place_label(place)}: {status}: {place.result.message}")
+    # The cell points at its place's row in the check's result (upstream #550), not at the check.
+    target = place_id(report.check.name, place.ecosystem, place.unit)
     return (
-        f'<td class="cell s-{status}"><a href="#{_anchor(report.check.name)}" title="{label}" aria-label="{label}">'
+        f'<td class="cell s-{status}"><a href="#{target}" title="{label}" aria-label="{label}">'
         f"{SYMBOLS[status]}</a></td>"
     )
 
@@ -564,13 +626,78 @@ def _matrix(analysis: Analysis) -> str:
         if all(place.result.status is Status.SKIP for place in by_place.values()):
             continue  # no place, or none that it judged
         cells = "".join(_matrix_cell(report, by_place.get(key)) for key in ordered)
-        rows.append(f'<tr><th scope="row" class="row">{e(report.check.name)}</th>{cells}</tr>')
+        rows.append(f'<tr><th scope="row" class="row">{_check_link(report.check.name)}</th>{cells}</tr>')
     return (
-        '<section class="wrap" id="matrix"><h2>Matrix</h2><div class="card table-wrap">'
+        '<section class="wrap" id="matrix"><h2>Matrix</h2><div class="card table-wrap matrix-wrap" tabindex="0">'
         '<table class="matrix"><caption class="sr-only">Each check\'s result in each language and unit</caption>'
         f'<thead><tr><th scope="col">Check</th>{head}</tr></thead><tbody>{"".join(rows)}</tbody></table>'
         "</div></section>"
     )
+
+
+type Slot = Mapping[str, object]  # a slot of the score as the JSON holds it: a next step, a cell, a lost slot
+
+
+def slot_place(slot: Slot) -> str:
+    """The id of a slot's place: its JSON `place`, or built from its check, ecosystem and unit for a night recorded
+    before the slots held one."""
+    found = slot.get("place")
+    return str(found) if found else place_id(str(slot["check"]), str(slot["ecosystem"]), str(slot["unit"]))
+
+
+def _slot_where(slot: Slot) -> str:
+    return where(str(slot["ecosystem"]), str(slot["unit"]))
+
+
+def _lost_slot(slot: Slot, gate: Callable[[Slot], str]) -> str:
+    """`static-analysis C++ 4.2 points; clang-tidy at 0.7`, its check as `gate` shows it."""
+    detail = f"; {e(slot['detail'])}" if slot.get("detail") else ""
+    return (
+        f"{gate(slot)} {e(_slot_where(slot))} "
+        f'<span class="muted">{e(in_points(float(str(slot["points"]))))} points</span>{detail}'
+    )
+
+
+def _slots(cause: Slot) -> list[Slot]:
+    return cast("list[Slot]", cause["slots"])
+
+
+def losses_table(losses: Sequence[Slot], gate: Callable[[Slot], str], most: int | None = None) -> str:
+    """Where the score loses its points, as the report and the project reports' pages show it (upstream #551 V5): each
+    cause with its id, what corrects it, and its slots (the first `most`), each check as `gate` shows it."""
+    rows = (
+        (
+            f'<strong style="color:var(--fail)">-{e(in_points(float(str(each["points"]))))}</strong>',
+            f"<strong>{e(each['title'])}</strong><br><span class=muted>{with_code(str(each['correct']))}</span>",
+            bullets((_lost_slot(slot, gate) for slot in _slots(each)[:most]), "slots"),
+        )
+        for each in losses
+    )
+    ids = [loss_id(str(each["cause"])) for each in losses]
+    return table(("Points", "Cause", "Slots"), rows, "Where points are lost", ids)
+
+
+def steps_table(steps: Sequence[Slot], gate: Callable[[Slot], str]) -> str:
+    """The next steps, as the report and the project reports' pages show them (upstream #551 V5): each with its id, its
+    points, its check as `gate` shows it, where, its status, and what was found with what to do."""
+    rows = (
+        (
+            f'<strong class="plus">+{float(str(step["points"])):.1f}</strong>',
+            gate(step),
+            e(_slot_where(step) or "the whole project"),
+            pill(Status(str(step["status"]))),
+            with_code(str(step.get("message") or ""))
+            + (f'<br><span class="muted">{with_code(str(step["hint"]))}</span>' if step.get("hint") else ""),
+        )
+        for step in steps
+    )
+    ids = [step_id(str(step["check"]), str(step["ecosystem"]), str(step["unit"])) for step in steps]
+    return table(("Points", "Gate", "Where", "Now", "What was found"), rows, "Next steps", ids)
+
+
+def _in_report(slot: Slot) -> str:
+    """A slot's check, linked to its place's row in the report."""
+    return f'<a href="#{slot_place(slot)}"><code>{e(slot["check"])}</code></a>'
 
 
 def _losses(scored: Score | None) -> str:
@@ -578,19 +705,11 @@ def _losses(scored: Score | None) -> str:
     found = scored.losses() if scored is not None else ()
     if not found:
         return ""
-    rows = (
-        (
-            f'<strong style="color:var(--fail)">-{each.points:.1f}</strong>',
-            f"<strong>{e(each.title)}</strong><br><span class=muted>{with_code(each.correct)}</span>",
-            bullets((e(lost.describe()) for lost in each.slots), "slots"),
-        )
-        for each in found
-    )
     return (
         '<section class="wrap" id="lost"><h2>Where points are lost</h2><div class="card">'
         '<p class="muted" style="margin-top:0">What costs the score its points, by cause, and what corrects each; '
         "together they are everything the score lacks of 100%.</p>"
-        f"{table(('Points', 'Cause', 'Slots'), rows, 'Where points are lost')}</div></section>"
+        f"{losses_table([each.as_dict() for each in found], _in_report)}</div></section>"
     )
 
 
@@ -602,21 +721,11 @@ def _next_steps(scored: Score | None) -> str:
             '<section class="wrap" id="next"><h2>Next steps</h2><div class="card">'
             "<p>Every quality gate that applies is in place.</p></div></section>"
         )
-    rows = (
-        (
-            f'<strong style="color:var(--pass)">+{step.points:.1f}</strong>',
-            f'<a href="#{_anchor(step.check)}"><code>{e(step.check)}</code></a>',
-            e(step.where or "the whole project"),
-            pill(step.status),
-            with_code(step.message) + (f'<br><span class="muted">{with_code(step.hint)}</span>' if step.hint else ""),
-        )
-        for step in scored.next_steps
-    )
     return (
         '<section class="wrap" id="next"><h2>Next steps</h2><div class="card">'
         '<p class="muted" style="margin-top:0">Each gate not yet in place, with the points filling it is worth; the '
         "most first.</p>"
-        f"{table(('Points', 'Gate', 'Where', 'Now', 'What was found'), rows, 'Next steps')}</div></section>"
+        f"{steps_table([step.as_dict() for step in scored.next_steps], _in_report)}</div></section>"
     )
 
 
@@ -703,7 +812,7 @@ def render(analysis: Analysis, *, generated: datetime | None = None) -> str:
     return (
         '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
         '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
-        f"<title>{e(analysis.name)} · project_validator</title>\n"
+        f"<title>{e(analysis.display_name)} · project_validator</title>\n"
         f"<style>\n{STYLESHEET}</style>\n<script>{THEME_SCRIPT}</script>\n</head>\n<body>\n"
         f"{TOPBAR.format(navigation=navigation)}\n<main>{body}</main>\n"
         f"<footer>Generated by project_validator {e(analysis.validator)} on {e(when)} in "
@@ -711,4 +820,20 @@ def render(analysis: Analysis, *, generated: datetime | None = None) -> str:
     )
 
 
-__all__ = ["GLOSSARY", "SECTIONS", "bar", "bullets", "e", "pill", "render", "ring", "table", "term_anchor", "with_code"]
+__all__ = [
+    "GLOSSARY",
+    "SECTIONS",
+    "bar",
+    "bullets",
+    "detail",
+    "e",
+    "losses_table",
+    "pill",
+    "render",
+    "ring",
+    "slot_place",
+    "steps_table",
+    "table",
+    "term_anchor",
+    "with_code",
+]

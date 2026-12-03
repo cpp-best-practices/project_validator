@@ -13,6 +13,7 @@ from project_validator import policy_tables
 from project_validator.build_configurations import build_type_kinds
 from project_validator.build_systems.bazel.build import BAZEL
 from project_validator.build_systems.model import standalone_package
+from project_validator.core import Detail
 from project_validator.ecosystems.model import BuildSystem, Ecosystem, subcommands, toolchain_patterns
 from project_validator.facts import Command, Fact, Facts, Setting, Unknown, resolved
 from project_validator.facts.analysis import analysed, analyzer
@@ -390,7 +391,8 @@ def _every_default_rule_off(command: Command, facts: Facts) -> str:
     enabling = (setting for setting in found if setting.key.split(".")[0] in table["enabling"])
     if off is None or any(setting.value != () for setting in enabling):
         return ""
-    return f"{BY_SETTINGS}turn every default rule off: {off.path} disabled_rules names all {len(every)} of them"
+    said = f"{BY_SETTINGS}turn every default rule off: {off.path} disabled_rules names all {len(every)} of them"
+    return Detail.at(said, off.origin)
 
 
 def _names(setting: Setting) -> set[str]:

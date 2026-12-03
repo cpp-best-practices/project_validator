@@ -22,11 +22,13 @@ from project_validator.views.tui import (
     help_page,
     language_page,
     losses_page,
+    lost_entries,
     markup,
     next_steps,
     overview,
     report_page,
     status_markup,
+    step_entries,
 )
 
 
@@ -71,6 +73,13 @@ def _add_results(results: TreeNode[Any], analysis: Analysis) -> None:
         branch = results.add(f"Not applicable [dim]{len(skipped)}[/]", data=("overview", None))
         for report in skipped:
             branch.add_leaf(f"{status_markup(Status.SKIP)} {markup(report.check.name)}", data=("report", report))
+
+
+def _add_jumps(branch: TreeNode[Any], entries: Sequence[tuple[str, str]], analysis: Analysis) -> None:
+    """A leaf per entry (a next step, a slot that loses points) that shows its check when selected (#551 N9)."""
+    reports = {report.check.name: report for report in analysis.reports}
+    for label, check in entries:
+        branch.add_leaf(label, data=("report", reports[check]))
 
 
 class HelpScreen(ModalScreen[None]):
@@ -147,11 +156,11 @@ class Validator(App[int]):
 
     def _show(self, analysis: Analysis) -> None:
         self.analysis = analysis
-        self.sub_title = analysis.score.summary() if analysis.score else analysis.name
+        self.sub_title = analysis.score.summary() if analysis.score else analysis.display_name
         self.query_one("#loading").display = False
         self.query_one("#main").display = True
         tree = self.query_one("#nav", Tree)
-        tree.root.set_label(analysis.name)
+        tree.root.set_label(analysis.display_name)
         tree.root.data = ("overview", None)
         tree.root.add_leaf("Overview", data=("overview", None))
         tree.root.add_leaf("What was detected", data=("detected", None))
@@ -161,8 +170,8 @@ class Validator(App[int]):
             languages.add_leaf(
                 f"{markup(view.language)} [dim]{markup(view.files)}[/]", data=("language", view.language)
             )
-        tree.root.add_leaf("Where points are lost", data=("lost", None))
-        tree.root.add_leaf("Next steps", data=("next", None))
+        _add_jumps(tree.root.add("Where points are lost", data=("lost", None)), lost_entries(analysis), analysis)
+        _add_jumps(tree.root.add("Next steps", data=("next", None)), step_entries(analysis), analysis)
         facts = tree.root.add(f"Facts [dim]{len(analysis.facts.all):,}[/]", data=("facts", None))
         for kind, count in fact_kinds(analysis):
             facts.add_leaf(f"{markup(kind)} [dim]{count:,}[/]", data=("facts", kind))

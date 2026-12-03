@@ -55,6 +55,36 @@ their enums (statuses, tiers, loss causes, answers) are the code's own, and pins
 format's version, so a schema changes only with its version. CI's `schemas` job validates fresh outputs with
 check-jsonschema and diffs each schema against the base branch's with json-schema-diff.
 
+### Ids and locations
+
+Every view addresses a check, a place and a next step by the same stable id, built by one function each in
+`project_validator/addresses.py` and nowhere else (upstream #550). The `results` JSON carries them (`id` on each
+result, place and next step, `place` on each slot of the score), the HTML report and the Markdown use them as their
+anchors, and the project reports' pages give their rows the same ids, so a link built from one output finds its target
+in another.
+
+| What | Built by | Id | Example |
+| --- | --- | --- | --- |
+| a check | `check_id(check)` | `check-<check>` | `check-coverage` |
+| a place | `place_id(check, ecosystem, unit)` | `check-<check>--<ecosystem>--<unit>` | `check-coverage--cpp--root`, `check-coverage--c--libs-core` |
+| a place of the whole project | `place_id(check, ecosystem, "")` | `check-<check>--<ecosystem>` | `check-ci-present--python`, `check-license--project` |
+| a next step | `step_id(check, ecosystem, unit)` | `step-<check>--<ecosystem>--<unit>` | `step-coverage--csharp--root` |
+| a language's or format's view | `language_id(language)` | `language-<language>` | `language-cpp`, `language-csharp` |
+
+Each part is a `key(name)`: lower case, `+` as `p` and `#` as `sharp` (C++ is `cpp`, C# `csharp`, F# `fsharp`), a
+leading `.` as `dot` (.NET is `dotnet`), and every other run of characters but letters, digits and `_` as one `-`
+(`libs/core` is `libs-core`), so `--` only ever separates the parts. The root unit is `root`; the whole project's
+unit leaves its part out; the whole project's own gates, whose ecosystem is "", are `project`. The ecosystems',
+languages' and formats' keys are distinct (`tests/test_addresses.py` says so). A matrix cell of the HTML report points
+at its place's row in the check's result, which the report's script opens.
+
+A detail is a `core.Detail`: its text, with the file of the project it is about and the line there, given by the code
+that writes it (`Detail.at(text, fact.origin)` for what a fact says, `Detail(text, file=path, line=n)` otherwise), never
+read from the text. It is its text everywhere else, so the text and console outputs are unchanged; what rewrites a
+detail (a label before it, `not read:`, advice in the project's words) keeps its place with `reworded`. The JSON
+writes `{"text", "file", "line"}`, and the HTML report and the Markdown link the file at the commit; `file` and `line`
+are null for a detail about no one file (advice, a count), and `line` for one about a whole file.
+
 ## Layers
 
 ### Extractors
@@ -527,6 +557,8 @@ show it while it works. The views are in `project_validator/views`: plain text, 
 project reports) and the TUI (textual, imported only when installed). What they share, how a place is named, how the
 checks are grouped by category, what was detected in words, is in `views/common.py`, so that every view says the same
 thing. Why each check matters, and its category, is in `project_validator/explanations.py`, which `--explain` prints.
+What each view shows a reader is said once, in [What you see](usage.md#what-you-see); how the reports and the
+language views came to be laid out is in [the reporting design](design/2026-11-19-reporting-and-languages.md).
 
 No view tells anything by colour alone
 ([#467](https://github.com/cpp-best-practices/project_validator/issues/467)): a status is its symbol and its word, a

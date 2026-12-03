@@ -35,6 +35,15 @@ function setBusy(busy) {
   if (busy) frame.hidden = download.hidden = true;
 }
 
+// The report shows the page's theme, as the page's button switches it: a sandboxed frame keeps none of its own, so
+// theme.js in the report takes the one passed. With none chosen, both follow the system.
+function passTheme() {
+  const theme = document.documentElement.dataset.theme;
+  if (theme) /** @type {Window} */ (frame.contentWindow).postMessage({ theme }, "*");
+}
+frame.addEventListener("load", passTheme);
+new MutationObserver(passTheme).observe(document.documentElement, { attributeFilter: ["data-theme"] });
+
 worker.onmessage = (event) => {
   const message = event.data;
   switch (message.kind) {

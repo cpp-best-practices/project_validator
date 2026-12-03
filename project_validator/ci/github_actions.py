@@ -10,7 +10,7 @@ from dataclasses import dataclass, replace
 from functools import partial
 
 from project_validator import remote
-from project_validator.ci import FETCHES_REMOTE, REPOSITORY, CiProvider, Load, strings
+from project_validator.ci import FETCHES_REMOTE, REPOSITORY, CiProvider, Load, step_references, strings
 from project_validator.ci.github_expressions import Known, evaluate, rendered, requirement
 from project_validator.facts import (
     NOTHING,
@@ -19,8 +19,8 @@ from project_validator.facts import (
     CiTriggers,
     Command,
     Fact,
+    Location,
     Origin,
-    StepReference,
     Unknown,
 )
 from project_validator.facts.exit_status import ERREXIT, STRICT, Shell, shell_of
@@ -539,7 +539,7 @@ class _Combination:
         if not isinstance(steps, list):
             return  # a JavaScript or Docker action, whose commands are its own code
         # The actions it uses are the project's references too, pinned or not, in its action.yml (upstream #489).
-        yield from (StepReference(origin=Origin(path=path), reference=uses) for uses in dict.fromkeys(_uses(steps)))
+        yield from step_references(path, _uses_at(steps, ("runs", "steps")))
         # `via` holds the steps that use each action on the way here, the workflow's first.
         reached = follow(Chain(tuple(step.path for step in via)), path, COMPOSITE_ACTIONS, verb="uses")
         if isinstance(reached, Refused):
@@ -792,18 +792,35 @@ def _own(uses: object, load: Load | None) -> str | None:
     return path if isinstance(repository, str) and repository.lower() == f"{owner}/{name}".lower() else None
 
 
-def _uses(entries: object) -> list[str]:
-    if not isinstance(entries, list):
+def _uses_at(steps: object, at: Location) -> list[tuple[str, Location]]:
+    """The `uses` of each of `steps` (the list at `at`), with where it is written."""
+    if not isinstance(steps, list):
         return []
-    return [str(entry["uses"]).strip() for entry in entries if isinstance(entry, Mapping) and "uses" in entry]
+    return [
+        (str(step["uses"]).strip(), (*at, number, "uses"))
+        for number, step in enumerate(steps)
+        if isinstance(step, Mapping) and "uses" in step
+    ]
+
+
+def _uses(steps: object) -> list[str]:
+    return [reference for reference, _ in _uses_at(steps, ())]
+
+
+def action_references_at(document: object) -> list[tuple[str, Location]]:
+    """Every reusable workflow (`jobs.<id>.uses`) and action (`jobs.<id>.steps[*].uses`) a workflow uses, with where
+    it is written."""
+    if not isinstance(document, Mapping) or not isinstance(jobs := document.get("jobs"), Mapping):
+        return []
+    found = {str(job_id): job for job_id, job in jobs.items() if isinstance(job, Mapping)}
+    calls = [(str(job["uses"]).strip(), ("jobs", job_id, "uses")) for job_id, job in found.items() if "uses" in job]
+    steps = [step for job_id, job in found.items() for step in _uses_at(job.get("steps"), ("jobs", job_id, "steps"))]
+    return [*calls, *steps]
 
 
 def action_references(document: object) -> list[str]:
     """Every reusable workflow (`jobs.<id>.uses`) and action (`jobs.<id>.steps[*].uses`) a workflow uses."""
-    if not isinstance(document, Mapping) or not isinstance(jobs := document.get("jobs"), Mapping):
-        return []
-    found = [job for job in jobs.values() if isinstance(job, Mapping)]
-    return [*_uses(found), *(reference for job in found for reference in _uses(job.get("steps")))]
+    return [reference for reference, _ in action_references_at(document)]
 
 
 GITHUB_ACTIONS = CiProvider(
@@ -819,6 +836,6 @@ GITHUB_ACTIONS = CiProvider(
             r"|badgen\.net/github/(?:checks|status)/",
         ),
     ),
-    step_references=action_references,
+    step_references=action_references_at,
     facts=workflow_facts,
 )

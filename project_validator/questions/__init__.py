@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from typing import Protocol, runtime_checkable
 
 from project_validator.components import known
+from project_validator.core import Detail
 from project_validator.ecosystems import Kind
 from project_validator.facts import Facts, Unknown
 from project_validator.facts.auxiliary import Selectors, selectors
@@ -181,12 +182,17 @@ def unknowns_for(
     read = {name for tool in tools for name in (tool.name, *tool.reads)} | set(reads)
     kinds = frozenset(hiding)
     return tuple(
-        f"{fact.subject}: {fact.reason} ({fact.origin})"
+        unread(fact)
         for fact in facts.of(Unknown)
         if fact.hides in kinds
         and (fact.hides != "settings" or read & set(fact.tools))
         and (language is None or not fact.languages or language in fact.languages)
     )
+
+
+def unread(fact: Unknown) -> Detail:
+    """What was not read, `subject: reason (origin)`, as a detail about where it was found."""
+    return Detail.at(f"{fact.subject}: {fact.reason} ({fact.origin})", fact.origin)
 
 
 def answer_dict(answer: UnitAnswer, verdict: Answer | None = None, /, **fields: object) -> dict[str, object]:
@@ -240,4 +246,5 @@ __all__ = [
     "runs_of",
     "units_of",
     "unknowns_for",
+    "unread",
 ]

@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator, Mapping
 
-from project_validator.core import Result
+from project_validator.core import Detail, Result, reworded
 from project_validator.policy import files
 from project_validator.questions.wellformed import WellformedAnswer
 
@@ -21,15 +21,17 @@ def _unread(unread: Mapping[str, str], format_: str) -> Iterator[str]:
     for path, why in unread.items():
         by_reason.setdefault(why, []).append(path)
     for why, paths in by_reason.items():
-        what = paths[0] if len(paths) == 1 else _files(len(paths), format_)
-        yield f"{what}{':' * (len(paths) == 1)} not parsed, {why}"
+        if len(paths) == 1:
+            yield Detail(f"{paths[0]}: not parsed, {why}", file=paths[0])
+        else:
+            yield f"{_files(len(paths), format_)} not parsed, {why}"
 
 
 def judge_wellformed(answer: WellformedAnswer, *, allow_unknown: bool) -> Result:
     """Every judged file must parse. Nothing is unknown here (the validator reads the files itself), so
     `allow_unknown` changes nothing."""
     noted = (
-        *(f"test data, not judged: {problem}" for problem in answer.test_problems),
+        *(reworded(f"test data, not judged: {problem}", problem) for problem in answer.test_problems),
         *_unread(answer.unread, answer.language),
     )
     if answer.problems:

@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from project_validator.core import Detail
 from project_validator.facts import Facts
 from project_validator.facts.declaration import SchemaDeclaration, declared_formats
 from project_validator.facts.structure import Unit
@@ -59,7 +60,7 @@ def _schemas(facts: Facts, format_: str, unit: str) -> list[SchemaDeclaration]:
 
 
 def _problems(schemas: list[SchemaDeclaration]) -> tuple[str, ...]:
-    return tuple(f"{schema.path}: no {name}" for schema in schemas for name in schema.missing)
+    return tuple(Detail(f"{schema.path}: no {name}", file=schema.path) for schema in schemas for name in schema.missing)
 
 
 def declaration_answer(format_: str, facts: Facts, unit: str = ".") -> DeclarationAnswer:
@@ -74,7 +75,9 @@ def declaration_answer(format_: str, facts: Facts, unit: str = ".") -> Declarati
         what=" or ".join(dict.fromkeys(schema.what for schema in schemas)),
         declared=tuple(schema.path for schema in judged if not schema.missing),
         problems=_problems(judged),
-        outdated=tuple(f"{schema.path}: {schema.outdated}" for schema in judged if schema.outdated),
+        outdated=tuple(
+            Detail(f"{schema.path}: {schema.outdated}", file=schema.path) for schema in judged if schema.outdated
+        ),
         test_problems=_problems([schema for schema in schemas if schema.role == "test"]),
     )
 

@@ -27,7 +27,7 @@ from project_validator.facts.repository import Untracked
 from project_validator.facts.roles import role
 from project_validator.facts.structure import Unit
 from project_validator.facts.tools import owner, within
-from project_validator.questions import Answer, LanguageAnswers, Question, answer_dict, per_unit
+from project_validator.questions import Answer, LanguageAnswers, Question, answer_dict, per_unit, unread
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -129,11 +129,7 @@ def _declared(names: set[str], facts: Facts, place: _Unit) -> tuple[tuple[str, s
 
 def _unknowns(names: set[str], facts: Facts, place: _Unit) -> tuple[str, ...]:
     """What could not be read of the unit's own manifests."""
-    return tuple(
-        f"{fact.subject}: {fact.reason} ({fact.origin})"
-        for fact in facts.of(Unknown)
-        if names & set(fact.tools) and place.owns(fact.origin.path)
-    )
+    return tuple(unread(fact) for fact in facts.of(Unknown) if names & set(fact.tools) and place.owns(fact.origin.path))
 
 
 def _answer(declared: bool, settled: bool, unknown: bool) -> Answer:

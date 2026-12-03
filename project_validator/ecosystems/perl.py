@@ -9,6 +9,7 @@ from collections.abc import Iterator
 from pathlib import PurePosixPath
 from typing import cast
 
+from project_validator.core import Detail
 from project_validator.ecosystems.model import BuildSystem, Ecosystem, toolchain_patterns
 from project_validator.facts import Command, Facts, Setting, resolved
 from project_validator.facts.analysis import analysed, analyzer
@@ -242,7 +243,9 @@ def _pragmas(facts: Facts) -> tuple[set[str], list[str]]:
     for setting in pragmas:
         if not setting.value and setting.path not in bundled:
             lax.setdefault(setting.path, []).append(f"use {setting.key}")
-    return {setting.path for setting in pragmas}, [f"{path} ({', '.join(lax[path])})" for path in sorted(lax)]
+    return {setting.path for setting in pragmas}, [
+        Detail(f"{path} ({', '.join(lax[path])})", file=path) for path in sorted(lax)
+    ]
 
 
 def _every_module(facts: Facts, _compiler: str | None) -> Iterator[Evidence]:

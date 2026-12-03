@@ -290,6 +290,5 @@ printed with it, so numbers from different versions are never compared.
 
 ## Project reports
 
-[The project reports](https://cpp-best-practices.github.io/project_validator/project-reports/) score an opt-in list of
-open-source projects every night: each project gets its own report, history and next steps. They are not a ranking.
-See [project_reports/README.md](../project_reports/README.md).
+The [project reports](../project_reports/README.md) show this score for an opt-in list of open-source projects,
+night by night.

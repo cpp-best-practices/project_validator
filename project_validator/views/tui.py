@@ -11,10 +11,12 @@ import importlib.util
 from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
+from project_validator.addresses import checks_url
 from project_validator.analysis import Analysis
 from project_validator.core import Check, Context, Status
 from project_validator.explanations import why
 from project_validator.facts import as_dict
+from project_validator.losses import in_points
 from project_validator.runner import Report
 from project_validator.score import floor_percent
 from project_validator.views.common import (
@@ -66,7 +68,7 @@ def status_markup(status: Status) -> str:
 
 
 def overview(analysis: Analysis) -> str:
-    lines = [f"[bold]{markup(analysis.name)}[/]  [dim]{markup(analysis.project)}[/]", ""]
+    lines = [f"[bold]{markup(analysis.display_name)}[/]  [dim]{markup(analysis.project)}[/]", ""]
     if analysis.score is not None:
         scored = analysis.score
         lines += [f"[bold]{markup(scored.summary())}[/]", ""]
@@ -138,7 +140,8 @@ def report_page(report: Report) -> str:
     lines = [f"{status_markup(status)} [bold]{markup(report.check.name)}[/]  {markup(report.result.message)}", ""]
     if reason := why(report.check.name):
         lines += [f"[italic]{markup(reason.why)}[/]", ""]
-    lines += [f"[dim]Looks for: {markup(report.check.description)}[/]", ""]
+    lines += [f"[dim]Looks for: {markup(report.check.description)}[/]"]
+    lines += [f"[dim]What it means, and how to fix it: {markup(checks_url(report.check.name))}[/]", ""]
     places = judged_places(report)
     if not places:
         lines += [f"  [dim]{markup(plain(detail))}[/]" for detail in dedupe(report.result.details)]
@@ -173,6 +176,35 @@ def next_steps(analysis: Analysis) -> str:
     for step in analysis.score.next_steps:
         lines.append(f"[bold green]+{step.points:5.1f}[/]  {markup(plain(step.describe(worth=False)))}")
     return "\n".join(lines)
+
+
+def step_entries(analysis: Analysis) -> list[tuple[str, str]]:
+    """Each next step as the tree lists it under Next steps, with the check selecting it shows (upstream #551 N9)."""
+    steps = analysis.score.next_steps if analysis.score is not None else ()
+    return [
+        (
+            f"[green]+{step.points:.1f}[/] {markup(step.check)}"
+            + (f" [dim]{markup(step.where)}[/]" if step.where else ""),
+            step.check,
+        )
+        for step in steps
+    ]
+
+
+def lost_entries(analysis: Analysis) -> list[tuple[str, str]]:
+    """Each slot that loses points, as the tree lists it under Where points are lost, with the check selecting it
+    shows."""
+    found = analysis.score.losses() if analysis.score is not None else ()
+    return [
+        (
+            f"[red]-{in_points(lost.points)}[/] {markup(lost.check)}"
+            + (f" [dim]{markup(lost.where)}[/]" if lost.where else "")
+            + f" [dim]· {markup(each.title)}[/]",
+            lost.check,
+        )
+        for each in found
+        for lost in each.slots
+    ]
 
 
 def language_page(analysis: Analysis, language: str) -> str:
@@ -231,7 +263,7 @@ KEYS = (
     (("up", "down"), "move through the pages"),
     (("right",), "open a branch, or go into it once it is open"),
     (("left",), "close a branch, or go up to its parent"),
-    (("enter",), "show the page under the cursor"),
+    (("enter",), "show the page under the cursor; on a next step or a slot that loses points, its check"),
     (("slash",), "search the facts"),
     (("escape",), "close the search, or this help"),
     (("question_mark",), "show this help"),
@@ -269,10 +301,12 @@ __all__ = [
     "facts_page",
     "help_page",
     "losses_page",
+    "lost_entries",
     "markup",
     "next_steps",
     "overview",
     "report_page",
     "run",
     "status_markup",
+    "step_entries",
 ]

@@ -9,6 +9,11 @@
     // storage refused (a private window, a sandboxed frame): the system's theme
   }
   if (saved) root.dataset.theme = saved;
+  // In a frame, the theme the page around it passes: a sandboxed frame has no storage of its own to keep one in.
+  window.addEventListener("message", (event) => {
+    const theme = event.data && event.data.theme;
+    if (event.source === window.parent && (theme === "light" || theme === "dark")) root.dataset.theme = theme;
+  });
   document.addEventListener("click", (event) => {
     const target = event.target;
     const button = target instanceof Element && target.closest(".theme-toggle");

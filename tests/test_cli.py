@@ -297,10 +297,12 @@ class ListTests(unittest.TestCase):
         self.assertEqual(code, EXIT_SUCCESS)
         self.assertTrue(output.startswith("# project_validator results\n\n✅ pass"))
         # The fixture's data files (its CI configuration, pyproject.toml) are a Data column beside Python's.
-        self.assertIn("| `coverage` | — | ✅ coverage.py |", output)
-        self.assertIn("| `code-formatting` | — | ✅ ruff format |", output)
-        self.assertIn("| `fuzz-testing` | — | ✅ atheris |", output)
-        self.assertIn("| `data-wellformed` | ✅ | — |", output)
+        from tests.test_grid import linked
+
+        self.assertIn(f"| {linked('coverage')} | — | ✅ coverage.py |", output)
+        self.assertIn(f"| {linked('code-formatting')} | — | ✅ ruff format |", output)
+        self.assertIn(f"| {linked('fuzz-testing')} | — | ✅ atheris |", output)
+        self.assertIn(f"| {linked('data-wellformed')} | ✅ | — |", output)
         self.assertIn("\n## Results by ecosystem\n\n| Check | Data | Python |\n", output)
         self.assertIn("\n## Whole project\n", output)
 

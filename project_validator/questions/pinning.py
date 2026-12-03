@@ -12,7 +12,7 @@ from dataclasses import dataclass
 
 from project_validator.ci import CiProvider
 from project_validator.components import known
-from project_validator.facts import CiConfiguration, Facts, StepReference
+from project_validator.facts import CiConfiguration, Facts, Origin, StepReference
 from project_validator.questions import Answer, LanguageAnswers, Question, answer_dict
 
 FULL_COMMIT = re.compile(r"[0-9a-f]{40}")
@@ -60,12 +60,13 @@ def _repeats(sha: str) -> bool:
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Reference:
     """A reference in the CI file `path`, `how` loosely it is pinned (None: to a commit), and whether it is to an
-    action GitHub itself publishes."""
+    action GitHub itself publishes; where the file first writes it (`origin`)."""
 
     path: str
     reference: str
     how: str | None
     official: bool
+    origin: Origin
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -102,12 +103,18 @@ def pinning_answer(facts: Facts, language: str = "") -> PinningAnswer:
     if not _has_reusable_steps(facts):
         return PinningAnswer(language=language, answer=Answer.IMPOSSIBLE)
     # A local composite action's references are recorded for each job that uses it, but are counted once.
-    written = dict.fromkeys((fact.origin.path, fact.reference) for fact in facts.of(StepReference))
+    written: dict[tuple[str, str], Origin] = {}
+    for fact in facts.of(StepReference):
+        written.setdefault((fact.origin.path, fact.reference), fact.origin)
     references = tuple(
         Reference(
-            path=path, reference=reference, how=pinning(reference), official=reference.startswith(OFFICIAL_OWNERS)
+            path=path,
+            reference=reference,
+            how=pinning(reference),
+            official=reference.startswith(OFFICIAL_OWNERS),
+            origin=origin,
         )
-        for path, reference in written
+        for (path, reference), origin in written.items()
         if not reference.startswith(LOCAL_PREFIXES)
     )
     loose = any(reference.how for reference in references)

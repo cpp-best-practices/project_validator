@@ -314,11 +314,6 @@ class LanguageView:
     places: tuple[Place, ...]
     results: tuple[LanguageResult, ...]
 
-    @property
-    def anchor(self) -> str:
-        """Where the HTML report shows it: `language-python`, `language-c--`."""
-        return "language-" + "".join(character if character.isalnum() else "-" for character in self.language.lower())
-
 
 def language_views(analysis: Analysis) -> list[LanguageView]:
     """Each language's and format's view, most files first. A check speaks of a language through its ecosystem's

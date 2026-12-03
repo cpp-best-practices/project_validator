@@ -41,7 +41,15 @@ test.describe("the site", () => {
     built = site();
   });
 
-  for (const page_ of ["index.html", "docs/support-matrix.html", "project-reports/index.html"]) {
+  const pages = [
+    "index.html",
+    "docs/checks.html",
+    "docs/usage.html",
+    "docs/support-matrix.html",
+    "project-reports/index.html",
+    "app/index.html",
+  ];
+  for (const page_ of pages) {
     test(`${page_} breaks no rule`, async ({ page }) => {
       await page.goto(`${built}/${page_}`);
       expect(await violations(page)).toEqual([]);
@@ -121,4 +129,18 @@ test("the section on screen is the current one, in the report and on the site", 
   await expect(page.locator(".topbar nav a[aria-current]")).toHaveCount(1);
   await page.goto(`${site()}/docs/support-matrix.html`);
   await expect(page.locator('.topbar nav a[aria-current="page"]')).toHaveText("Support matrix");
+});
+
+test("a matrix cell opens its place's row in the result and shows it", async ({ page }) => {
+  const html = report();
+  await page.route("**/report.html", (route) => route.fulfill({ contentType: "text/html", body: html }));
+  await page.goto("report.html");
+  const cell = page.locator("table.matrix td.cell a").first();
+  const target = /** @type {string} */ (await cell.getAttribute("href"));
+  expect(target).toMatch(/^#check-[a-z0-9_-]+--/);
+  await cell.click();
+  const row = page.locator(target);
+  await expect(row).toBeVisible();
+  await expect(row).toBeInViewport();
+  await expect(page.locator(`details.check:has(${target})`)).toHaveAttribute("open", "");
 });

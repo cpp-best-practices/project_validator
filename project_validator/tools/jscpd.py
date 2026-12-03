@@ -9,6 +9,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from project_validator import policy_tables
+from project_validator.core import Detail
 from project_validator.facts import Command, ConfigurationFile, Facts, resolved
 from project_validator.facts.arguments import has_option, option_values, program
 from project_validator.facts.expansion import joined
@@ -54,7 +55,8 @@ def ignores_everything(facts: Facts) -> str:
     for setting in facts.settings("jscpd"):
         patterns = setting.value if isinstance(setting.value, tuple) else (setting.value,)
         if setting.key == "ignore" and _EVERYTHING & {str(pattern) for pattern in patterns}:
-            return f"{BY_SETTINGS}ignore every file: {setting.path} ignore: {', '.join(map(str, patterns))}"
+            said = f"{BY_SETTINGS}ignore every file: {setting.path} ignore: {', '.join(map(str, patterns))}"
+            return Detail.at(said, setting.origin)
     return ""
 
 
@@ -87,7 +89,8 @@ def _past_limits(facts: Facts, runs: list[tuple[str, ...]], table: Mapping[str, 
     for setting in facts.settings("jscpd"):
         least = limits.get(setting.key)
         if least is not None and isinstance(setting.value, int | float) and setting.value >= least:
-            return f"its settings let everything through: {setting.path} {setting.key}: {setting.value}"
+            said = f"its settings let everything through: {setting.path} {setting.key}: {setting.value}"
+            return Detail.at(said, setting.origin)
     for option, key in table["options"].items():
         least = limits[key]
         given = (value for argv in runs for value in option_values(argv, option))

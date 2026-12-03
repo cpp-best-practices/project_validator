@@ -35,6 +35,7 @@ from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
 
 from project_validator import policy_tables
+from project_validator.addresses import place_id, step_id
 from project_validator.core import FILLS, Result, Status, filled_by
 from project_validator.facts import Facts
 from project_validator.hints import hint
@@ -214,9 +215,7 @@ class Cell:
 
     def as_dict(self) -> dict[str, object]:
         return {
-            "check": self.check,
-            "ecosystem": self.ecosystem,
-            "unit": self.unit,
+            **slot_dict(self.check, self.ecosystem, self.unit),
             "tier": self.tier,
             "status": str(self.status),
             "tools": list(self.tools),
@@ -225,6 +224,11 @@ class Cell:
             "extra": _number(self.extra),
             "strength": _number(self.strength),
         }
+
+
+def slot_dict(check: str, ecosystem: str, unit: str) -> dict[str, object]:
+    """A slot's check, ecosystem and unit as the JSON holds them, with the id of the place whose result it is."""
+    return {"check": check, "ecosystem": ecosystem, "unit": unit, "place": place_id(check, ecosystem, unit)}
 
 
 def where(ecosystem: str, unit: str) -> str:
@@ -260,11 +264,15 @@ class NextStep:
             said.append(self.hint)
         return f"{where}: {'; '.join(said)}" if said else where
 
+    @property
+    def id(self) -> str:
+        """Where the step is listed (see `project_validator.addresses`)."""
+        return step_id(self.check, self.ecosystem, self.unit)
+
     def as_dict(self) -> dict[str, object]:
         return {
-            "check": self.check,
-            "ecosystem": self.ecosystem,
-            "unit": self.unit,
+            "id": self.id,
+            **slot_dict(self.check, self.ecosystem, self.unit),
             "tier": self.tier,
             "status": str(self.status),
             "points": round(self.points, 2),

@@ -3,7 +3,7 @@
 Each change to the validator adds its CHANGELOG.md entry here, as a file of its own
 ([#540](https://github.com/cpp-best-practices/project_validator/issues/540)), so that two open pull requests never
 edit the same lines of [CHANGELOG.md](../CHANGELOG.md). The release adds them to its section and deletes them (see
-the README's [Releasing](../README.md#releasing)).
+CONTRIBUTING.md's [Releasing](../CONTRIBUTING.md#releasing)).
 
 - **The file:** `changelog.d/<slug>.md`, a short name of the change in lower case with hyphens
   (`unread-ci-steps.md`). The pull request's number is not needed: it isn't known before the pull request is opened.

@@ -6,6 +6,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
+from project_validator.core import Detail
 from project_validator.facts import Facts
 from project_validator.facts.structure import Unit
 from project_validator.facts.tools import owner
@@ -46,9 +47,9 @@ class WellformedAnswer:
 
 
 def located(file: DataFile) -> str:
-    """Where and why a file does not parse, as compilers write it: `path:line:column: why`."""
+    """Where and why a file does not parse, as compilers write it: `path:line:column: why`, about that line."""
     where = f":{file.line}:{file.column}" if file.line is not None and file.column is not None else ""
-    return f"{file.path}{where}: {file.problem}"
+    return Detail(f"{file.path}{where}: {file.problem}", file=file.path, line=file.line)
 
 
 def _data_files(facts: Facts, format_: str, unit: str) -> list[DataFile]:

@@ -81,6 +81,11 @@ class Git:
     branch: str | None = None
     web: str | None = None
 
+    @property
+    def repository(self) -> str | None:
+        """The repository's name on its host (`DaveGamble/cJSON`), when its web address is known."""
+        return self.web.split("/", 3)[3] if self.web else None
+
     def as_dict(self) -> dict[str, object]:
         return {"commit": self.commit, "branch": self.branch, "web": self.web}
 
@@ -107,6 +112,12 @@ class Analysis:
     @property
     def name(self) -> str:
         return self.project.name
+
+    @property
+    def display_name(self) -> str:
+        """What the views title the project by: its repository's name (`DaveGamble/cJSON`) when its remote is known,
+        else its directory's name."""
+        return self.git.repository or self.name
 
     def as_dict(self) -> dict[str, object]:
         from project_validator.cli import report_dicts  # the results as --format json prints them

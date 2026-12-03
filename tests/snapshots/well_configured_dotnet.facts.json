@@ -469,12 +469,12 @@
     },
     {
       "kind": "StepReference",
-      "origin": ".github/workflows/ci-lint.yml",
+      "origin": ".github/workflows/ci-lint.yml:6:9 (jobs.ci-lint.steps[0].uses)",
       "reference": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
     },
     {
       "kind": "StepReference",
-      "origin": ".github/workflows/ci-lint.yml",
+      "origin": ".github/workflows/ci-lint.yml:8:9 (jobs.ci-lint.steps[2].uses)",
       "reference": "rhysd/actionlint@914e7df21a07ef503a81201c76d2b11c789d3fca"
     },
     {
@@ -1757,12 +1757,12 @@
     },
     {
       "kind": "StepReference",
-      "origin": ".github/workflows/ci.yml",
+      "origin": ".github/workflows/ci.yml:9:9 (jobs.test.steps[0].uses)",
       "reference": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
     },
     {
       "kind": "StepReference",
-      "origin": ".github/workflows/ci.yml",
+      "origin": ".github/workflows/ci.yml:10:9 (jobs.test.steps[1].uses)",
       "reference": "actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9"
     },
     {
@@ -1841,7 +1841,7 @@
     },
     {
       "kind": "StepReference",
-      "origin": ".github/workflows/copy-paste-detection.yml",
+      "origin": ".github/workflows/copy-paste-detection.yml:5:9 (jobs.copy-paste-detection.steps[0].uses)",
       "reference": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
     },
     {
@@ -1941,7 +1941,7 @@
     },
     {
       "kind": "StepReference",
-      "origin": ".github/workflows/function-limits.yml",
+      "origin": ".github/workflows/function-limits.yml:5:9 (jobs.function-limits.steps[0].uses)",
       "reference": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
     },
     {

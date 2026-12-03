@@ -7,14 +7,15 @@ from collections import defaultdict
 from dataclasses import dataclass
 
 from project_validator.build_configurations import BuildConfiguration
+from project_validator.ci import heuristic_notes
+from project_validator.core import Detail
 from project_validator.ecosystems import registered
-from project_validator.facts import CiConfiguration, Facts, Unknown
+from project_validator.facts import CiConfiguration, Facts
 from project_validator.facts.axes import ToolchainAxis, axis_of
 from project_validator.facts.jobs import Job
 from project_validator.questions import Answer, LanguageAnswers, Question, answer_dict, language_wide
 
 type Platform = tuple[str, str]
-_JOBS = "the jobs and commands"
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -82,9 +83,7 @@ def platform_answer(language: str, facts: Facts) -> PlatformAnswer | None:
         return None
     jobs = tuple(job for job in facts.of(Job) if _of_language(job, language, axis, facts))
     found, unversioned, unplaced = _placed(jobs, axis, facts)
-    notes = tuple(
-        dict.fromkeys(f"{fact.origin.path}: {fact.reason}" for fact in facts.of(Unknown) if fact.subject == _JOBS)
-    )
+    notes = heuristic_notes(facts)
     return PlatformAnswer(
         language=language,
         unit=".",
@@ -101,7 +100,7 @@ def platform_answer(language: str, facts: Facts) -> PlatformAnswer | None:
 def _described(job: Job, axis: ToolchainAxis, facts: Facts) -> str:
     toolchains = ", ".join(sorted(axis.toolchains(job, facts))) or f"no {axis.noun}"
     suffix = " (runner default)" if axis.runner_default(job) else ""
-    return f"{job.name}: {job.os} / {toolchains}{suffix}"
+    return Detail.at(f"{job.name}: {job.os} / {toolchains}{suffix}", job.origin)
 
 
 def platform_answers(language: str, facts: Facts) -> LanguageAnswers[PlatformAnswer]:

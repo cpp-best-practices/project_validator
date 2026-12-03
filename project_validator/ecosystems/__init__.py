@@ -59,6 +59,15 @@ def link(name: str) -> str | None:
     return next((ecosystem.links[name] for ecosystem in _registered if name in ecosystem.links), None)
 
 
+def page_of(name: str) -> str | None:
+    """The built-in profile (its module, and its documentation page) of the language, format or ecosystem `name`; None
+    for a plugin's, which has no page on the site."""
+    return next(
+        (module for module, found in PROFILES.items() if name == found.label or name in found.languages),
+        None,
+    )
+
+
 def formats() -> frozenset[str]:
     """The names of every known format: what the format ecosystems' `languages` hold."""
     return languages_of(ecosystem for ecosystem in _registered if ecosystem.kind == "format")
@@ -190,6 +199,7 @@ __all__ = [
     "isolated_registry",
     "languages_of",
     "link",
+    "page_of",
     "register",
     "registered",
     "toolchain_patterns",

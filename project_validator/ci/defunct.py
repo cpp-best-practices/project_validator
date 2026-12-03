@@ -27,7 +27,7 @@ from dataclasses import dataclass
 
 from project_validator import yaml_support
 from project_validator.ci import CiFile, CiProvider
-from project_validator.core import Project
+from project_validator.core import Detail, Project
 
 # How far behind another provider's configuration one may fall before it looks left behind: two years.
 STALE_AFTER = 2 * 365 * 24 * 60 * 60
@@ -90,7 +90,7 @@ def _badge_reasons(provider: CiProvider, path: str, readmes: Sequence[str], text
     defunct."""
     for readme, text in zip(readmes, texts, strict=True):
         if retired := _retired_badge(provider, text):
-            yield f"{path}: {readme}'s {provider.name} badge is of {retired}"
+            yield Detail(f"{path}: {readme}'s {provider.name} badge is of {retired}", file=path)
 
 
 def _retired(project: Project, provider: CiProvider, paths: Iterable[str]) -> Iterator[str]:
@@ -103,7 +103,7 @@ def _retired(project: Project, provider: CiProvider, paths: Iterable[str]) -> It
             document = provider.parse(project.read_text(path))
         except yaml_support.YamlError:
             continue
-        yield from (f"{path}: {why}" for why in retired(document))
+        yield from (Detail(f"{path}: {why}", file=path) for why in retired(document))
 
 
 def _shown_live(provider: CiProvider, texts: Iterable[str], dated: bool) -> bool:
@@ -152,7 +152,7 @@ def _left_behind(name: str, path: str, changed: dict[str, int], dated: bool) -> 
         return ()
     years = int((newest - own) / _YEAR)
     when = f"last modified {_day(own)} (its file date)" if dated else f"last changed {_day(own)}"
-    return (f"{path}: {when}, {years} years before {other} ({_day(newest)})",)
+    return (Detail(f"{path}: {when}, {years} years before {other} ({_day(newest)})", file=path),)
 
 
 def _day(seconds: int) -> str:

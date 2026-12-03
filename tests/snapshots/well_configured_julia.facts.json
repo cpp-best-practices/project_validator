@@ -343,12 +343,12 @@
     },
     {
       "kind": "StepReference",
-      "origin": ".github/workflows/ci-lint.yml",
+      "origin": ".github/workflows/ci-lint.yml:6:9 (jobs.ci-lint.steps[0].uses)",
       "reference": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
     },
     {
       "kind": "StepReference",
-      "origin": ".github/workflows/ci-lint.yml",
+      "origin": ".github/workflows/ci-lint.yml:8:9 (jobs.ci-lint.steps[2].uses)",
       "reference": "rhysd/actionlint@914e7df21a07ef503a81201c76d2b11c789d3fca"
     },
     {
@@ -1799,42 +1799,42 @@
     },
     {
       "kind": "StepReference",
-      "origin": ".github/workflows/ci.yml",
+      "origin": ".github/workflows/ci.yml:10:9 (jobs.test.steps[0].uses)",
       "reference": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
     },
     {
       "kind": "StepReference",
-      "origin": ".github/workflows/ci.yml",
+      "origin": ".github/workflows/ci.yml:11:9 (jobs.test.steps[1].uses)",
       "reference": "julia-actions/setup-julia@da908477b5db94c10ffce8cfea9f2b3b9d5db687"
     },
     {
       "kind": "StepReference",
-      "origin": ".github/workflows/ci.yml",
+      "origin": ".github/workflows/ci.yml:14:9 (jobs.test.steps[2].uses)",
       "reference": "julia-actions/cache@9353db09a0f2bbbdec6f41791918c75d37391b36"
     },
     {
       "kind": "StepReference",
-      "origin": ".github/workflows/ci.yml",
+      "origin": ".github/workflows/ci.yml:15:9 (jobs.test.steps[3].uses)",
       "reference": "julia-actions/julia-buildpkg@e3eb439fad4f9aba7da2667e7510e4a46ebc46e1"
     },
     {
       "kind": "StepReference",
-      "origin": ".github/workflows/ci.yml",
+      "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[4].uses)",
       "reference": "julia-actions/julia-runtest@e89ac6c957d7c4d7e0cb3162f12d8290a008f9d1"
     },
     {
       "kind": "StepReference",
-      "origin": ".github/workflows/ci.yml",
+      "origin": ".github/workflows/ci.yml:19:9 (jobs.test.steps[5].uses)",
       "reference": "julia-actions/julia-processcoverage@03114f09f119417c3242a9fb6e0b722676aedf38"
     },
     {
       "kind": "StepReference",
-      "origin": ".github/workflows/ci.yml",
+      "origin": ".github/workflows/ci.yml:20:9 (jobs.test.steps[6].uses)",
       "reference": "codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f"
     },
     {
       "kind": "StepReference",
-      "origin": ".github/workflows/ci.yml",
+      "origin": ".github/workflows/ci.yml:30:9 (jobs.format.steps[2].uses)",
       "reference": "julia-actions/julia-format@cde9661e440a6a214c9c0c2c63a3dbdaa5fabd2f"
     },
     {
@@ -1913,7 +1913,7 @@
     },
     {
       "kind": "StepReference",
-      "origin": ".github/workflows/copy-paste-detection.yml",
+      "origin": ".github/workflows/copy-paste-detection.yml:5:9 (jobs.copy-paste-detection.steps[0].uses)",
       "reference": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
     },
     {

@@ -11,23 +11,24 @@ are.
 
 The index is a directory of reports, not a ranking (upstream #455): sorted by name, sortable by any column, with no
 position, and each row's change is the project's own since its last report. Tabs filter it by language, by kind (the
-entry's) and by size (`SIZES`, by the product's lines of code). Everything the projects supply is escaped.
+entry's) and by size (`SIZES`, by the product's lines of code); the site's script (`views/assets/site.js`) filters and
+sorts it, keeping both in the address. Everything the projects supply is escaped.
 """
 
 from __future__ import annotations
 
 import json
 import math
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 
 from project_reports import Entry
 from project_reports.history import latest, movement, points_since, previous, read_history, scored
+from project_validator.addresses import checks_url
 from project_validator.cli import versioned
 from project_validator.core import Status
-from project_validator.losses import in_points
-from project_validator.score import SCORE_VERSION, floor_percent, where
-from project_validator.views.html import bar, bullets, e, pill, ring, table, with_code
+from project_validator.score import SCORE_VERSION, floor_percent
+from project_validator.views.html import Slot, bar, e, losses_table, pill, ring, slot_place, steps_table, table
 
 # Where the pages are on the site.
 SITE = "project-reports"
@@ -123,26 +124,6 @@ def _tabs(results: Sequence[Mapping[str, object]], kinds: Mapping[str, str]) -> 
     )
 
 
-# The tabs filter the rows by every group at once.
-FILTER_SCRIPT = (
-    "<script>var f={};document.querySelectorAll('.tabs .tab').forEach(function(t){t.addEventListener('click',"
-    "function(){var g=t.dataset.filter;f[g]=t.dataset.value;document.querySelectorAll('.tabs .tab').forEach("
-    "function(b){if(b.dataset.filter===g)b.setAttribute('aria-pressed',String(b===t))});"
-    "document.querySelectorAll('.reports tbody tr').forEach(function(r){var ok=Object.keys(f).every(function(k){"
-    "return !f[k]||r.dataset[k]===f[k]});r.style.display=ok?'':'none'})})});</script>"
-)
-# A column's button sorts the rows by it, ascending, then descending when clicked again: a number column by its cells'
-# `data-sort`, the rest by their text.
-SORT_SCRIPT = (
-    "<script>document.querySelectorAll('.reports th button').forEach(function(b){b.addEventListener('click',"
-    "function(){var th=b.parentNode,i=Array.prototype.indexOf.call(th.parentNode.children,th),"
-    "up=th.getAttribute('aria-sort')!=='ascending',n=th.dataset.type==='number',body=th.closest('table').tBodies[0];"
-    "th.parentNode.querySelectorAll('th').forEach(function(o){o.removeAttribute('aria-sort')});"
-    "th.setAttribute('aria-sort',up?'ascending':'descending');"
-    "function v(r){var c=r.children[i];return n?parseFloat(c.dataset.sort):c.textContent.trim().toLowerCase()}"
-    "Array.prototype.slice.call(body.rows).sort(function(x,y){var a=v(x),z=v(y),d=n?a-z:a.localeCompare(z);"
-    "return up?d:-d}).forEach(function(r){body.appendChild(r)})})});</script>"
-)
 # The index's columns, and whether each sorts by number or by text.
 COLUMNS = (
     ("Project", "text"),
@@ -202,7 +183,7 @@ def index(
         f'# Project reports\n\n{INTRO}\n\n<div class="report-index">{_tabs(shown, kinds)}'
         '<div class="card table-wrap"><table class="reports"><caption class="sr-only">Every project\'s report</caption>'
         f"<thead><tr>{_head()}</tr></thead><tbody>{rows}</tbody>"
-        f"</table></div>{FILTER_SCRIPT}{SORT_SCRIPT}</div>\n"
+        "</table></div></div>\n"
     )
 
 
@@ -219,6 +200,19 @@ def sparkline(values: Sequence[float], width: int = 240, height: int = 40) -> st
         f'aria-label="the score over the last {len(values)} nights">'
         f'<polyline fill="none" stroke="currentColor" stroke-width="2" points="{points}"/></svg>'
     )
+
+
+def _report_path(name: str) -> str:
+    """Where a project's full report is, from its page."""
+    return f"../reports/{_slug(name)}.html"
+
+
+def breadcrumb(*parts: tuple[str, str]) -> str:
+    """Where a page is among the project reports (upstream #551 N8): each part's link and name, the last one the page
+    itself."""
+    *above, (_, here) = parts
+    links = "".join(f'<a href="{e(url)}">{e(name)}</a> &rsaquo; ' for url, name in above)
+    return f'<nav class="breadcrumb" aria-label="Breadcrumb">{links}<span aria-current="page">{e(here)}</span></nav>'
 
 
 def _facts(entry: Entry | None, result: Mapping[str, object], report: bool) -> str:
@@ -238,62 +232,46 @@ def _facts(entry: Entry | None, result: Mapping[str, object], report: bool) -> s
     if unknowns := result.get("unknowns"):
         facts.append(f"{e(unknowns)} check(s) judged by what could be read (--allow-unknown): validator gaps to fix")
     if report:
-        facts.append(f'<a href="../reports/{e(_slug(name))}.html"><strong>the full report →</strong></a>')
+        facts.append(f'<a href="{e(_report_path(name))}"><strong>the full report →</strong></a>')
     return "".join(f"<li>{fact}</li>" for fact in facts)
 
 
-def _step_row(step: Mapping[str, object]) -> tuple[str, ...]:
-    where = " in ".join(str(part) for part in (step["ecosystem"], step["unit"]) if part and part != ".")
-    return (
-        f'<strong class="plus">+{_number(step["points"]):.1f}</strong>',
-        f"<code>{e(step['check'])}</code>",
-        e(where or "the project"),
-        pill(Status(str(step["status"]))),
-        e(step.get("hint") or step.get("message") or ""),
-    )
+def gate_link(report: str | None) -> Callable[[Slot], str]:
+    """How a project's page shows a slot's check (upstream #551 L3): linked to its place in the project's full report
+    (`report`, when one was kept), and to what it means on the Checks page."""
+
+    def gate(slot: Slot) -> str:
+        name = f"<code>{e(slot['check'])}</code>"
+        shown = f'<a href="{e(report)}#{e(slot_place(slot))}">{name}</a>' if report else name
+        return f'{shown} <a class="aside" href="{e(checks_url(str(slot["check"])))}">what it means ↗</a>'
+
+    return gate
 
 
-def losses_card(scored: Mapping[str, object]) -> str:
+def losses_card(scored: Mapping[str, object], report: str | None = None) -> str:
     """Where the score loses its points, by cause, and what corrects each: nothing for a night recorded before the
     score said."""
     found = scored.get("losses")
     if not isinstance(found, list) or not found:
         return ""
-    rows = [
-        (
-            f'<strong style="color:var(--fail)">-{e(in_points(float(each["points"])))}</strong>',
-            f"<strong>{e(each['title'])}</strong><br><span class=muted>{with_code(str(each['correct']))}</span>",
-            bullets(
-                (
-                    f"<code>{e(slot['check'])}</code> {e(where(slot['ecosystem'], slot['unit']))} "
-                    f'<span class="muted">{e(in_points(float(slot["points"])))}</span>'
-                    for slot in each["slots"][:NEXT_STEPS]
-                ),
-                "slots",
-            ),
-        )
-        for each in found
-    ]
-    listed = table(("Points", "Cause", "Slots"), rows, "Where points are lost")
-    return f'<h2>Where points are lost</h2><div class="card">{listed}</div>'
+    return f'<h2>Where points are lost</h2><div class="card">{losses_table(found, gate_link(report), NEXT_STEPS)}</div>'
 
 
-def _next_steps(scored: Mapping[str, object]) -> str:
+def _next_steps(scored: Mapping[str, object], report: str | None) -> str:
     found = scored.get("next_steps")
     steps = found if isinstance(found, list) else []
     if not steps:
         return "<p>Every quality gate that applies is in place.</p>"
     more = f'<p class="muted">And {len(steps) - NEXT_STEPS} more.</p>' if len(steps) > NEXT_STEPS else ""
-    rows = [_step_row(step) for step in steps[:NEXT_STEPS]]
-    return table(("Points", "Gate", "Where", "Now", "To do"), rows, "Next steps") + more
+    return steps_table(steps[:NEXT_STEPS], gate_link(report)) + more
 
 
-def _cell_row(cell: Mapping[str, object]) -> tuple[str, ...]:
+def _cell_row(cell: Mapping[str, object], gate: Callable[[Slot], str]) -> tuple[str, ...]:
     found = cell["tools"]
     tools = "".join(f'<span class="tool">{e(tool)}</span>' for tool in found) if isinstance(found, list) else ""
     extra = f" +{e(cell['extra'])}" if cell.get("extra") else ""
     return (
-        f"<code>{e(cell['check'])}</code>",
+        gate(cell),
         e(cell["ecosystem"] or "the project"),
         e(cell["unit"] or "-"),
         e(cell["tier"]),
@@ -303,12 +281,13 @@ def _cell_row(cell: Mapping[str, object]) -> tuple[str, ...]:
     )
 
 
-def _cells(scored: Mapping[str, object]) -> str:
+def _cells(scored: Mapping[str, object], report: str | None) -> str:
     found = scored.get("cells")
     cells = found if isinstance(found, list) else []
     ordered = sorted(cells, key=lambda cell: (cell["check"], cell["unit"], cell["ecosystem"]))
     headers = ("Gate", "Language", "Unit", "Code", "Status", "Tools", "Filled")
-    return table(headers, [_cell_row(cell) for cell in ordered], "Every gate")
+    gate = gate_link(report)
+    return table(headers, [_cell_row(cell, gate) for cell in ordered], "Every gate", [slot_place(c) for c in ordered])
 
 
 def _history(history: Sequence[Mapping[str, object]]) -> str:
@@ -340,21 +319,23 @@ def project_page(
 ) -> str:
     """A project's page: its score and the facts of its night, then where it loses points and its next steps, then
     its history and what changed, and every gate."""
-    title = f"# {e(result['name'])}\n\n"
+    name = str(result["name"])
+    title = f"# {e(name)}\n\n{breadcrumb(('../index.html', 'Project reports'), ('', name))}\n\n"
     scored = _score(result)
     facts = f'<ul class="facts-list">{_facts(entry, result, report)}</ul>'
     if scored is None:
         return title + f'<div class="card">{facts}<p>Not scored tonight: {e(_unscored(result))}</p></div>\n'
     value = _number(scored["percent"])
+    kept = _report_path(name) if report else None
     since = "".join(f"<li>{e(change)}</li>" for change in changes) or "<li>No change.</li>"
     return title + (
         f'<div class="card project-hero">{ring(value, f"score {value:.0f} percent")}<div>'
         f'<div class="chips"><span class="chip">{e(_gates(scored))}</span></div>{facts}</div></div>'
-        f"{losses_card(scored)}"
-        f'<h2>Next steps</h2><div class="card">{_next_steps(scored)}</div>'
+        f"{losses_card(scored, kept)}"
+        f'<h2>Next steps</h2><div class="card">{_next_steps(scored, kept)}</div>'
         f'<div class="grid two" style="margin-top:1rem"><div class="card"><h3>The score, night by night</h3>'
         f'{_history(history)}</div><div class="card"><h3>Since the last report</h3><ul>{since}</ul></div></div>'
-        f'<h2>Every gate</h2><div class="card">{_cells(scored)}</div>{_badge_section(badge_url)}\n'
+        f'<h2>Every gate</h2><div class="card">{_cells(scored, kept)}</div>{_badge_section(badge_url)}\n'
     )
 
 
@@ -398,6 +379,15 @@ def _kept_report(data: Path | None, slug: str) -> str | None:
     return report.read_text(encoding="utf-8") if report is not None and report.is_file() else None
 
 
+def with_way_back(report: str, name: str) -> str:
+    """A project's full report, with a breadcrumb back to its page and to the index at the top of its content
+    (upstream #551 N8); as it was, when it has no `<main>` to put one in."""
+    trail = breadcrumb(
+        ("../index.html", "Project reports"), (f"../projects/{_slug(name)}.html", name), ("", "Full report")
+    )
+    return report.replace("<main>", "<main>" + trail.replace('class="breadcrumb"', 'class="breadcrumb wrap"'), 1)
+
+
 def build(listed: Sequence[Entry], data: Path | None, pages_url: str) -> tuple[dict[str, str], dict[str, str]]:
     """The project reports' pages (by site path) and their other files (text by site path), from the results in `data`
     (none yet when it is None or empty). `pages_url` is where the site is published, for the badges."""
@@ -412,7 +402,7 @@ def build(listed: Sequence[Entry], data: Path | None, pages_url: str) -> tuple[d
         slug = _slug(name)
         history = read_history(data / "history" / f"{slug}.jsonl") if data else []
         if (kept := _kept_report(data, slug)) is not None:
-            files[f"{SITE}/reports/{slug}.html"] = kept
+            files[f"{SITE}/reports/{slug}.html"] = with_way_back(kept, name)
         badge_url = f"{pages_url.rstrip('/')}/{SITE}/badges/{slug}.json"
         pages[f"{SITE}/projects/{slug}.html"] = project_page(
             by_name[name], result, history, changes[name], badge_url, report=kept is not None
@@ -424,4 +414,15 @@ def build(listed: Sequence[Entry], data: Path | None, pages_url: str) -> tuple[d
     return pages, files
 
 
-__all__ = ["badge", "build", "index", "percent", "project_page", "size", "sparkline"]
+__all__ = [
+    "badge",
+    "breadcrumb",
+    "build",
+    "gate_link",
+    "index",
+    "percent",
+    "project_page",
+    "size",
+    "sparkline",
+    "with_way_back",
+]

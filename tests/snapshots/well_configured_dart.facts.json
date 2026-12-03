@@ -380,12 +380,12 @@
     },
     {
       "kind": "StepReference",
-      "origin": ".github/workflows/ci-lint.yml",
+      "origin": ".github/workflows/ci-lint.yml:6:9 (jobs.ci-lint.steps[0].uses)",
       "reference": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
     },
     {
       "kind": "StepReference",
-      "origin": ".github/workflows/ci-lint.yml",
+      "origin": ".github/workflows/ci-lint.yml:8:9 (jobs.ci-lint.steps[2].uses)",
       "reference": "rhysd/actionlint@914e7df21a07ef503a81201c76d2b11c789d3fca"
     },
     {
@@ -1291,17 +1291,17 @@
     },
     {
       "kind": "StepReference",
-      "origin": ".github/workflows/ci.yml",
+      "origin": ".github/workflows/ci.yml:10:9 (jobs.test.steps[0].uses)",
       "reference": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
     },
     {
       "kind": "StepReference",
-      "origin": ".github/workflows/ci.yml",
+      "origin": ".github/workflows/ci.yml:11:9 (jobs.test.steps[1].uses)",
       "reference": "dart-lang/setup-dart@6afc89df92d6eb3834022f73cd65adc8cdfcb92d"
     },
     {
       "kind": "StepReference",
-      "origin": ".github/workflows/ci.yml",
+      "origin": ".github/workflows/ci.yml:22:9 (jobs.audit.steps[1].uses)",
       "reference": "google/osv-scanner-action/osv-scanner-action@b1d267aea5211fa648d9d442fa64b90dbdcbdd36"
     },
     {
@@ -1380,7 +1380,7 @@
     },
     {
       "kind": "StepReference",
-      "origin": ".github/workflows/copy-paste-detection.yml",
+      "origin": ".github/workflows/copy-paste-detection.yml:5:9 (jobs.copy-paste-detection.steps[0].uses)",
       "reference": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
     },
     {
@@ -1480,7 +1480,7 @@
     },
     {
       "kind": "StepReference",
-      "origin": ".github/workflows/function-limits.yml",
+      "origin": ".github/workflows/function-limits.yml:5:9 (jobs.function-limits.steps[0].uses)",
       "reference": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
     },
     {

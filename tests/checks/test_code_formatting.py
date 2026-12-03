@@ -411,7 +411,4 @@ class AnswerTests(unittest.TestCase):
             "C++: .clang-format is defined and CI runs clang-format; Python (auxiliary: docs): CI never runs ",
             result.message,
         )
-        self.assertIn(
-            "Python (auxiliary: docs): a warning, not a failure: the Python here is auxiliary code (--auxiliary docs)",
-            result.details,
-        )
+        self.assertFalse(any("auxiliary code" in detail for detail in result.details), result.details)

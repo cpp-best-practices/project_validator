@@ -269,18 +269,20 @@ class Explanation:
     applies_to: tuple[str, ...]
     tools: Mapping[str, tuple[str, ...]]  # ecosystem -> the tools recognised for it
 
+    @property
+    def scoring(self) -> str:
+        """`Category: Tests. Priority: each slot weighs 1.5.`: its category, and how the score counts it."""
+        scored = f". Priority: each slot weighs {self.priority:g}" if self.scored else "; reported but not scored"
+        if self.name in FINDINGS:
+            scored = f"; {FINDING_NOTE}"
+        return f"Category: {self.category}{scored}."
+
     def lines(self) -> list[str]:
         """The explanation as `--explain` prints it."""
         lines = [self.name, "", f"What it looks for: {self.description}"]
         if self.why:
             lines.append(f"Why it matters: {self.why}")
-        scored = f". Priority: each slot weighs {self.priority:g}" if self.scored else "; reported but not scored"
-        if self.name in FINDINGS:
-            scored = f"; {FINDING_NOTE}"
-        lines += [
-            f"Category: {self.category}{scored}.",
-            f"Applies to: {', '.join(self.applies_to) or 'every project'}.",
-        ]
+        lines += [self.scoring, f"Applies to: {', '.join(self.applies_to) or 'every project'}."]
         if self.tools:
             lines += [
                 "",

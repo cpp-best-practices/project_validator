@@ -2,10 +2,22 @@ from __future__ import annotations
 
 import unittest
 
+from project_validator.addresses import CHECKS_PAGE, checks_url
 from project_validator.core import Check, Placed, Result, Status
 from project_validator.grid import MARKS, render_grid
 from project_validator.runner import Report
 from project_validator.score import Score, score
+
+FOOTER = f"What each check looks for, why it matters and how to fix it: [the Checks page]({CHECKS_PAGE}).\n"
+
+
+def linked(name: str) -> str:
+    """A check's name as the Markdown shows it: linked to the Checks page, its hyphens never broken at."""
+    return f"[`{name.replace('-', chr(0x2011))}`]({checks_url(name)})"
+
+
+def means(name: str) -> str:
+    return f"- [What `{name}` means, and how to fix it]({checks_url(name)})\n"
 
 
 def language_check(name: str, *languages: str) -> Check:
@@ -59,9 +71,14 @@ class RenderGridTests(unittest.TestCase):
             "# project_validator results\n\n✅ pass · ⚠️ warn · ❌ fail · ❔ unknown · ⏭️ skip · — does not apply\n\n"
             "## Results by ecosystem\n\n"
             "| Check | C++ in the root | Python in tools |\n|---|---|---|\n"
-            "| `coverage` | ✅ gcovr | ❌ |\n"
-            "| `code-formatting` | ✅ clang-format | — |\n\n"
-            "## Findings\n\n- ❌ `coverage`\n  - ❌ Python in tools: none\n  - ✅ C++: fine\n",
+            f"| {linked('coverage')} | ✅ gcovr | ❌ |\n"
+            f"| {linked('code-formatting')} | ✅ clang-format | — |\n\n"
+            "## Findings\n\n"
+            '<details><summary>❌ <a id="check-coverage"></a><code>coverage</code></summary>\n\n'
+            '- ❌ <a id="check-coverage--python--tools"></a>Python in tools: none\n'
+            '- ✅ <a id="check-coverage--cpp--root"></a>C++: fine\n' + means("coverage") + "\n</details>\n\n"
+            f"<details><summary>✅ 1 checks pass</summary>\n\n{linked('code-formatting').replace(chr(0x2011), '-')}\n\n"
+            "</details>\n\n" + FOOTER,
         )
 
     def test_one_unit_heads_columns_by_ecosystem_alone(self) -> None:
@@ -78,7 +95,7 @@ class RenderGridTests(unittest.TestCase):
                 ),
             )
         ]
-        self.assertIn("| Check | C++ | Python |\n|---|---|---|\n| `a` | ✅ | ✅ |\n", render_grid(reports))
+        self.assertIn(f"| Check | C++ | Python |\n|---|---|---|\n| {linked('a')} | ✅ | ✅ |\n", render_grid(reports))
 
     def test_no_ecosystem_recognised_is_said(self) -> None:
         # A project of no recognised ecosystem: the language checks skip without a place, so the grid has no column.
@@ -103,20 +120,28 @@ class RenderGridTests(unittest.TestCase):
         self.assertEqual(
             render_grid([ci, skipped]),
             "# project_validator results\n\n✅ pass · ⚠️ warn · ❌ fail · ❔ unknown · ⏭️ skip · — does not apply\n\n"
-            "## Results by ecosystem\n\n| Check | C++ |\n|---|---|\n| `hardening` | ⏭️ |\n\n"
-            "## Whole project\n\n| Check | Result |\n|---|---|\n| `ci-present` | ✅ found |\n",
+            f"## Results by ecosystem\n\n| Check | C++ |\n|---|---|\n| {linked('hardening')} | ⏭️ |\n\n"
+            f"## Whole project\n\n| Check | Result |\n|---|---|\n| {linked('ci-present')} | ✅ found |\n\n" + FOOTER,
         )
 
     def test_a_language_scoped_result_without_places_fills_the_columns_it_applies_to(self) -> None:
         bare = Report(check=language_check("x", "C", "C++"), result=Result.passed("fine"))
         out = render_grid([*coverage_and_formatting(), bare])
-        self.assertIn("| `x` | ✅ | — |\n", out)
+        self.assertIn(f"| {linked('x')} | ✅ | — |\n", out)
 
     def test_details_and_pipes(self) -> None:
         warned = Report(check=universal("x"), result=Result.warned("a | b", "d1"))
         out = render_grid([warned])
-        self.assertIn("| `x` | ⚠️ a \\| b |", out)
-        self.assertTrue(out.endswith("## Findings\n\n- ⚠️ `x`: a \\| b\n  - d1\n"))
+        self.assertIn(f"| {linked('x')} | ⚠️ a \\| b |", out)
+        self.assertTrue(
+            out.endswith(
+                '## Findings\n\n<details><summary>⚠️ <a id="check-x"></a><code>x</code>: a | b</summary>\n\n- d1\n'
+                + means("x")
+                + "\n</details>\n\n"
+                + FOOTER
+            ),
+            out,
+        )
 
     def test_tools_are_escaped_and_marks_cover_every_status(self) -> None:
         piped = Report(
@@ -127,7 +152,7 @@ class RenderGridTests(unittest.TestCase):
                 places=(Placed(ecosystem="C++", unit=".", result=Result.passed("ok"), tools=("a|b",)),),
             ),
         )
-        self.assertIn("| `p` | ✅ a\\|b |", render_grid([piped]))
+        self.assertIn(f"| {linked('p')} | ✅ a\\|b |", render_grid([piped]))
         self.assertEqual(set(MARKS), set(Status))
 
     def test_markdown_in_messages_details_and_tools_is_escaped(self) -> None:
@@ -141,9 +166,13 @@ class RenderGridTests(unittest.TestCase):
             ),
         )
         out = render_grid([report])
-        self.assertIn("| `p` | ⚠️ !\\[a\\](b) |", out)
-        self.assertIn("- ⚠️ `p`: git rm -r --cached \\<path\\>\n", out)
-        self.assertIn("  - consider ignoring \\_\\_pycache\\_\\_/\n", out)
+        self.assertIn(f"| {linked('p')} | ⚠️ !\\[a\\](b) |", out)
+        self.assertIn(
+            '<summary>⚠️ <a id="check-p"></a><a id="check-p--cpp--root"></a><code>p</code>: '
+            "git rm -r --cached &lt;path&gt;</summary>\n",
+            out,
+        )
+        self.assertIn("\n- consider ignoring \\_\\_pycache\\_\\_/\n", out)
 
     def test_an_ecosystem_wide_result_spans_the_units_of_its_ecosystem(self) -> None:
         matrix = Report(
@@ -161,7 +190,8 @@ class RenderGridTests(unittest.TestCase):
         )
         out = render_grid([matrix, formatting])
         self.assertIn(
-            "| Check | C++ in the root | Python in py |\n|---|---|---|\n| `platform-matrix` | — | ✅ |\n", out
+            f"| Check | C++ in the root | Python in py |\n|---|---|---|\n| {linked('platform-matrix')} | — | ✅ |\n",
+            out,
         )
         self.assertNotIn("Python in the root", out)
 
@@ -178,7 +208,7 @@ class RenderGridTests(unittest.TestCase):
             ),
         )
         self.assertIn(
-            "| Check | Rust | C++ in the root |\n|---|---|---|\n| `platform-matrix` | ❌ | ✅ |\n",
+            f"| Check | Rust | C++ in the root |\n|---|---|---|\n| {linked('platform-matrix')} | ❌ | ✅ |\n",
             render_grid([matrix]),
         )
 
@@ -212,7 +242,11 @@ class MarkdownScoreTests(unittest.TestCase):
     def test_the_next_steps_are_a_table(self) -> None:
         out = render_grid([], scored=self.scored())
         self.assertIn("### Next steps\n\n| Points | Gate | Where | What to do |\n|---|---|---|---|\n| +", out)
-        self.assertIn("| `static-analysis` | C++ |", out)
+        self.assertIn(
+            f'| <a id="step-static-analysis--cpp--root"></a>[`static-analysis`]({checks_url("static-analysis")}) '
+            "| C++ |",
+            out,
+        )
 
     def test_where_points_are_lost_is_a_table_with_its_pipes_escaped(self) -> None:
         out = render_grid([], scored=self.scored())
@@ -279,14 +313,16 @@ class AuxiliaryGridTests(unittest.TestCase):
 
     def test_the_column_heading_names_it_and_the_cells_do_not(self) -> None:
         out = render_grid([self.REPORT])
-        self.assertIn("| Check | C++ | Python (tests only) |\n|---|---|---|\n| `coverage` | ❌ | ⚠️ |\n", out)
+        self.assertIn(f"| Check | C++ | Python (tests only) |\n|---|---|---|\n| {linked('coverage')} | ❌ | ⚠️ |\n", out)
 
     def test_the_findings_name_each_place_once_with_its_details_below(self) -> None:
         out = render_grid([self.REPORT])
         self.assertTrue(
             out.endswith(
-                "- ❌ `coverage`\n  - ❌ C++: none\n    - run gcovr\n"
-                "  - ⚠️ Python (tests only): none\n    - run coverage.py\n    - a warning\n"
+                '<details><summary>❌ <a id="check-coverage"></a><code>coverage</code></summary>\n\n'
+                '- ❌ <a id="check-coverage--cpp--root"></a>C++: none\n  - run gcovr\n'
+                '- ⚠️ <a id="check-coverage--python--root"></a>Python (tests only): none\n'
+                "  - run coverage.py\n  - a warning\n" + means("coverage") + "\n</details>\n\n" + FOOTER
             ),
             out,
         )

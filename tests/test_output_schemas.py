@@ -31,7 +31,7 @@ SNAPSHOTS = Path(__file__).parent / "snapshots"
 # Each format's version and the SHA-256 of its schema (as canonical JSON): a schema that changes is a
 # format that changes, so its version in `JSON_FORMATS` is bumped, the changelog says so, and the pin follows.
 PINNED = {
-    "results": ("1", "9be6f0024f07a128857a0f0af57c48a8327404303fe6b3e617f3b51b3a61b2aa"),
+    "results": ("2", "2f34520218814c043a11c9444c030c7ffb97ba5fa6c804d521fe065d5ee1d2df"),
     "facts": ("1", "875945faa5f6232d44c73050715f8953b8ceba586f183b3055b5c0fcfa6e9f87"),
     "answers": ("1", "0a032baaab037138811c2cdde62900f569f4aadea4caad683aa2895be8c9d339"),
     "map": ("1", "c1588797dfa19634a7845bce0381c8e2c7bc6893231457f8e52a5a5305f89d0c"),
@@ -163,6 +163,18 @@ class FreshOutputSchemaTests(unittest.TestCase):
             )
         self.assertTrue(after["compared"]["gains"])
         assert_conforms(self, after, "results")
+
+    def test_ids_and_details_are_held_to_their_shape(self) -> None:
+        """Results version 2 (upstream #550): every result, place and next step has an id of the scheme, and a detail
+        is an object of its text, file and line, not the text alone."""
+        output = _stdout("--format", "json", "--score", str(FIXTURES / "bare_python"))
+        output["results"][0]["details"] = ["a detail as text"]
+        output["results"][1]["id"] = "Coverage"
+        del output["score"]["next_steps"][0]["place"]
+        self.assertEqual(
+            sorted(error.split(":")[0] for error in schema_errors(output, "results")),
+            ["results/0/details/0", "results/1/id", "score/next_steps/0"],
+        )
 
     def test_a_result_that_breaks_the_shape_is_refused(self) -> None:
         output = _stdout("--format", "json", "--score", str(FIXTURES / "bare_python"))

@@ -3,7 +3,7 @@
 // by a script that reports the files it was given, GitHub by answers routed in the page.
 import path from "node:path";
 import { expect, test } from "@playwright/test";
-import { ROOT, report } from "./checkout.mjs";
+import { ROOT, report, site } from "./checkout.mjs";
 
 const PYODIDE = `
 self.loadPyodide = async () => {
@@ -53,4 +53,55 @@ test("the report filters its results and switches its theme", async ({ page }) =
   const theme = await page.locator("html").getAttribute("data-theme");
   await page.locator(".theme-toggle").click();
   await expect(page.locator("html")).not.toHaveAttribute("data-theme", theme ?? "");
+});
+
+test("a link inside the report the page shows opens its result there, and a theme switched is the report's", async ({
+  page,
+}) => {
+  const html = report();
+  const runs = `self.loadPyodide = async () => ({ loadPackage: async () => {}, pyimport: () => ({ install: async () => {} }),
+    FS: { mkdirTree() {}, writeFile() {}, truncate() {}, analyzePath: () => ({ exists: false }) },
+    runPython: () => ({ toJs: () => [1, ${JSON.stringify(html)}] }) });`;
+  await page.route("https://cdn.jsdelivr.net/pyodide/**", (route) =>
+    route.fulfill({ contentType: "text/javascript", body: runs }),
+  );
+  await page.goto("web/index.html");
+  await page.locator("#folder").setInputFiles(path.join(ROOT, "tests/fixtures/bare_python"));
+  const frame = page.frameLocator("#report");
+  const cell = frame.locator(".matrix td.cell a").first();
+  const target = (await cell.getAttribute("href")).slice(1);
+  await cell.click();
+  await expect(frame.locator(`[id="${target}"]`)).toBeVisible();
+  await expect(frame.locator("#results")).toBeVisible(); // still the report, not the page loaded into its frame
+  await page.locator(".theme-toggle").click();
+  const theme = await page.locator("html").getAttribute("data-theme");
+  await expect(frame.locator("html")).toHaveAttribute("data-theme", theme);
+});
+
+test("the page fits a phone's width", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 700 });
+  await page.goto("web/index.html");
+  const width = await page.evaluate(() => globalThis.document.documentElement.scrollWidth);
+  expect(width).toBeLessThanOrEqual(375);
+  await expect(page.locator(".theme-toggle")).toBeVisible();
+});
+
+test("the project reports' index keeps its filter and its order in the address, and a project leads back", async ({
+  page,
+}) => {
+  const built = site();
+  await page.goto(`${built}/project-reports/index.html`);
+  const tab = page.locator('.tab[data-filter="language"]').nth(1);
+  const language = await tab.getAttribute("data-value");
+  await tab.click();
+  await page.locator("th button", { hasText: "Score" }).click();
+  await page.reload();
+  await expect(page.locator(`.tab[data-filter="language"][data-value="${language}"]`)).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(page.locator("th", { hasText: "Score" })).toHaveAttribute("aria-sort", "ascending");
+  await page.locator("table.reports tbody tr:visible a").first().click();
+  await page.locator(".breadcrumb a", { hasText: "Project reports" }).click();
+  await expect(page).toHaveURL(/project-reports\/index\.html$/);
 });

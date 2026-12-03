@@ -25,9 +25,10 @@ function facts(count) {
 }
 
 /** The report at `hash`, its facts `data` if given, its scripts run (theme.js first, as the report runs them). */
-function opened({ hash = "", data = null, storage = null } = {}) {
-  const dom = page(html, `https://example.com/report.html${hash}`);
+function opened({ hash = "", data = null, storage = null, search = "", framed = false } = {}) {
+  const dom = page(html, `https://example.com/report.html${search}${hash}`);
   const { window } = dom;
+  if (framed) Object.defineProperty(window, "parent", { value: {}, configurable: true });
   if (data) window.document.getElementById("facts-data").textContent = data;
   if (storage) Object.defineProperty(window, "localStorage", { value: storage, configurable: true });
   window.matchMedia = (query) => ({ matches: query === "(prefers-color-scheme: dark)" && window.prefersDark === true });
@@ -98,6 +99,27 @@ test("a link to a result opens it, shown even where a filter hides it", () => {
   window.location.hash = "#results"; // a section, not a result
   window.dispatchEvent(new window.HashChangeEvent("hashchange"));
   assert.equal($("#results").open, undefined);
+});
+
+test("a link to a place opens its result and brings the place into view", () => {
+  const { window, $, $$ } = opened();
+  const row = $$("details.check tr[id]").find((node) => !node.closest("details.check").open);
+  assert.ok(row && row.id.startsWith(row.closest("details.check").id + "--"));
+  const scrolled = [];
+  window.HTMLElement.prototype.scrollIntoView = function () {
+    scrolled.push(this.id);
+  };
+  window.location.hash = "#" + row.id;
+  window.dispatchEvent(new window.HashChangeEvent("hashchange"));
+  assert.equal(row.closest("details.check").open, true);
+  assert.deepEqual(scrolled, [row.id]);
+  window.location.hash = "#check-license"; // the result itself: the browser scrolls to it
+  window.dispatchEvent(new window.HashChangeEvent("hashchange"));
+  assert.equal($("#check-license").open, true);
+  assert.deepEqual(scrolled, [row.id]);
+  window.location.hash = "#nothing-here"; // an id the report does not hold
+  window.dispatchEvent(new window.HashChangeEvent("hashchange"));
+  assert.deepEqual(scrolled, [row.id]);
 });
 
 test("the navigation follows the section on screen", () => {
@@ -279,4 +301,120 @@ test("a storage that refuses is no matter, and a click elsewhere changes nothing
   assert.equal(document.documentElement.dataset.theme, "dark");
   document.dispatchEvent(new document.defaultView.MouseEvent("click")); // a target with no closest()
   assert.equal(document.documentElement.dataset.theme, "dark");
+});
+
+/** Each element brought into view, by id, once the scrolling is watched. */
+function watchScrolling(window) {
+  const scrolled = [];
+  window.HTMLElement.prototype.scrollIntoView = function () {
+    scrolled.push(this.id);
+  };
+  return scrolled;
+}
+
+test("a link to a result hidden with its whole category shows them both", () => {
+  const { window, $, $$ } = opened();
+  const search = $("#result-search");
+  search.value = "no result says this";
+  search.dispatchEvent(new window.Event("input"));
+  assert.ok($$(".category").every((node) => !shown(node)));
+  window.location.hash = "#check-coverage";
+  window.dispatchEvent(new window.HashChangeEvent("hashchange"));
+  assert.ok(shown($("#check-coverage")));
+  assert.ok(shown($("#check-coverage").closest(".category")));
+});
+
+test("a place with no row of its own opens its check", () => {
+  const { window, $ } = opened();
+  const scrolled = watchScrolling(window);
+  window.location.hash = "#check-license--nowhere";
+  window.dispatchEvent(new window.HashChangeEvent("hashchange"));
+  assert.equal($("#check-license").open, true);
+  assert.deepEqual(scrolled, ["check-license"]);
+});
+
+test("a link inside the report is followed by its fragment, and followed again reopens what was closed", () => {
+  const { window, document, $ } = opened();
+  const scrolled = watchScrolling(window);
+  const link = document.createElement("a");
+  link.setAttribute("href", "#check-license");
+  document.body.appendChild(link);
+  const event = new window.MouseEvent("click", { bubbles: true, cancelable: true });
+  link.dispatchEvent(event);
+  assert.equal(event.defaultPrevented, true);
+  assert.equal(window.location.hash, "#check-license");
+  window.dispatchEvent(new window.HashChangeEvent("hashchange"));
+  assert.equal($("#check-license").open, true);
+  $("#check-license").open = false;
+  click(link);
+  assert.equal($("#check-license").open, true);
+  assert.deepEqual(scrolled, ["check-license"]);
+});
+
+test("a section linked again is brought into view again; a click with a modifier is the browser's", () => {
+  const { window, document } = opened({ hash: "#results" });
+  const scrolled = watchScrolling(window);
+  click(document.querySelector('.topbar nav a[href="#results"]'));
+  assert.deepEqual(scrolled, ["results"]);
+  const modified = new window.MouseEvent("click", { bubbles: true, cancelable: true, ctrlKey: true });
+  document.querySelector('.topbar nav a[href="#facts"]').dispatchEvent(modified);
+  assert.equal(modified.defaultPrevented, false);
+  assert.equal(window.location.hash, "#results");
+  click(document.body); // not on a link
+  assert.equal(window.location.hash, "#results");
+});
+
+test("in a frame, a link out of the report opens in a tab of its own", () => {
+  const outside = (document) =>
+    [...document.querySelectorAll("a[href]")].filter((a) => !a.getAttribute("href").startsWith("#"));
+  const framed = opened({ framed: true }).document;
+  assert.ok(outside(framed).length);
+  assert.ok(outside(framed).every((a) => a.target === "_blank" && a.rel === "noopener"));
+  assert.ok(outside(opened().document).every((a) => a.target === ""));
+});
+
+test("the filters and the search are kept in the address, and read back from it", () => {
+  const { window, $, $$ } = opened({ search: "?status=FAIL&q=coverage" });
+  const search = $("#result-search");
+  assert.equal(search.value, "coverage");
+  assert.equal($('.filter[data-filter="FAIL"]').getAttribute("aria-pressed"), "true");
+  assert.equal($('.filter[data-filter="SKIP"]').getAttribute("aria-pressed"), "false");
+  assert.ok(
+    $$("details.check")
+      .filter(shown)
+      .every((node) => node.dataset.status === "FAIL"),
+  );
+  search.value = "";
+  search.dispatchEvent(new window.Event("input"));
+  assert.equal(window.location.search, "?status=FAIL");
+  const first = opened();
+  click(first.$('.filter[data-filter="FAIL"]'));
+  assert.ok(first.window.location.search.startsWith("?status="));
+  click(first.$('.filter[data-filter="FAIL"]'));
+  assert.equal(first.window.location.search, "");
+  assert.equal(first.window.location.pathname, "/report.html");
+});
+
+test("an address that cannot change leaves the filters working", () => {
+  const { window, $, $$ } = opened();
+  window.history.replaceState = () => {
+    throw new window.DOMException("refused", "SecurityError");
+  };
+  click($('.filter[data-filter="FAIL"]'));
+  assert.ok($$('details.check[data-status="FAIL"]').every((node) => !shown(node)));
+});
+
+test("in a frame, the theme the page around it passes is the one shown", () => {
+  const { window, document } = opened();
+  const cases = [
+    [{ theme: "dark" }, window.parent, "dark"],
+    [{ theme: "light" }, window.parent, "light"],
+    [{ theme: "blue" }, window.parent, "light"],
+    [{ theme: "dark" }, null, "light"],
+    [null, window.parent, "light"],
+  ];
+  for (const [data, source, expected] of cases) {
+    window.dispatchEvent(new window.MessageEvent("message", { data, source }));
+    assert.equal(document.documentElement.dataset.theme, expected);
+  }
 });

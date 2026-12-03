@@ -16,7 +16,7 @@ from pathlib import Path
 
 from project_validator.core import Status
 from project_validator.losses import in_points
-from project_validator.score import SCORE_VERSION, Cell, Score, floor_percent, where
+from project_validator.score import SCORE_VERSION, Cell, Score, floor_percent, slot_dict, where
 
 
 def _signed(points: float) -> str:
@@ -71,9 +71,7 @@ class Change:
 
     def as_dict(self) -> dict[str, object]:
         return {
-            "check": self.check,
-            "ecosystem": self.ecosystem,
-            "unit": self.unit,
+            **slot_dict(self.check, self.ecosystem, self.unit),
             "tier": self.tier,
             "before": None if self.before is None else str(self.before),
             "after": str(self.after),

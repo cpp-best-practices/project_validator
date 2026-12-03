@@ -8,6 +8,7 @@ from collections.abc import Callable, Iterable, Iterator
 from pathlib import PurePosixPath
 
 from project_validator import policy_tables
+from project_validator.core import Detail
 from project_validator.facts import Command, Fact, Facts, Setting, resolved
 from project_validator.facts.analysis import Strictness, analysed, analyzer, type_checked, type_checker
 from project_validator.facts.arguments import has_option, program
@@ -148,7 +149,7 @@ def _every_message_off(_command: Command, facts: Facts) -> str:
     )
     if off is None or any(_option(setting) == "enable" and listed(setting.value) for setting in found):
         return ""
-    return f"{BY_SETTINGS}turn every message off: {off.path} {off.key} = {off.value}"
+    return Detail.at(f"{BY_SETTINGS}turn every message off: {off.path} {off.key} = {off.value}", off.origin)
 
 
 def _option(setting: Setting) -> str:

@@ -146,3 +146,24 @@ test("a link with ?repo= runs at once", () => {
   assert.equal(page.element("repository").value, "o/r");
   assert.deepEqual(page.sent[0].message.repository, { owner: "o", name: "r", ref: "HEAD" });
 });
+
+test("the report is passed the page's theme when it loads and when the theme is switched", async () => {
+  const page = app();
+  const frame = page.element("report");
+  const passed = [];
+  Object.defineProperty(frame, "contentWindow", {
+    value: { postMessage: (data, origin) => passed.push([data, origin]) },
+  });
+  frame.dispatchEvent(new page.window.Event("load"));
+  assert.deepEqual(passed, []); // no theme chosen: both follow the system
+  page.document.documentElement.dataset.theme = "dark";
+  await settled();
+  frame.dispatchEvent(new page.window.Event("load"));
+  assert.equal(
+    JSON.stringify(passed),
+    JSON.stringify([
+      [{ theme: "dark" }, "*"],
+      [{ theme: "dark" }, "*"],
+    ]),
+  );
+});

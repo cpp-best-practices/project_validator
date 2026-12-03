@@ -3,7 +3,7 @@ it; with `allow_official_tags`, GitHub's own actions may be pinned to tags."""
 
 from __future__ import annotations
 
-from project_validator.core import Result
+from project_validator.core import Detail, Result
 from project_validator.questions import Answer
 from project_validator.questions.pinning import BRANCH, MADE_UP, TAG, UNPINNED, PinningAnswer, Reference
 
@@ -20,7 +20,7 @@ def judge_pinning(answer: PinningAnswer, *, allow_unknown: bool, allow_official_
     if answer.answer is Answer.IMPOSSIBLE:
         return Result.skipped("no CI configuration with reusable steps")
     loose = [found for found in answer.loose() if not (allow_official_tags and found.how == TAG and found.official)]
-    listed = [f"{found.path}: {found.reference} ({found.how})" for found in loose]
+    listed = [Detail.at(f"{found.path}: {found.reference} ({found.how})", found.origin) for found in loose]
     count, steps = len(answer.references), _steps(answer.references)
     if any(found.how in (UNPINNED, BRANCH, MADE_UP) for found in loose):
         return Result.failed(f"{len(loose)} of {count} {steps} are not pinned to a commit", *listed, HINT)

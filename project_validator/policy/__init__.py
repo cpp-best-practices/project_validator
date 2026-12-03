@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import Protocol
 
-from project_validator.core import Result, Status
+from project_validator.core import Detail, Result, Status, reworded
 from project_validator.questions import Answer
 from project_validator.questions.tooling import ToolAnswer
 
@@ -31,7 +31,7 @@ def unknown(
 ) -> Result:
     """The error an unknown answer is: what could not be read, then what could, and what to do: read the remote
     workflows and actions first, where some are not read (`--fetch-remote`), then what the policy advises."""
-    unread = tuple(dict.fromkeys(f"not read: {found}" for found in unknowns))
+    unread = tuple(dict.fromkeys(reworded(f"not read: {found}", found) for found in unknowns))
     fetch = (_FETCH_REMOTE,) if any("--fetch-remote" in found for found in unread) else ()
     return Result(
         status=Status.ERROR,
@@ -79,8 +79,9 @@ def files(paths: Iterable[str], shown: int = 3) -> str:
 
 
 def configured_idle(tool: str, paths: Iterable[str]) -> str:
-    """`eslint is configured (.eslintrc.cjs) but does not run`."""
-    return f"{tool} is configured ({files(paths)}) but does not run"
+    """`eslint is configured (.eslintrc.cjs) but does not run`, about that file when it names one."""
+    paths = list(paths)
+    return Detail.about(f"{tool} is configured ({files(paths)}) but does not run", paths)
 
 
 def alternatives(ways: Iterable[str]) -> str:

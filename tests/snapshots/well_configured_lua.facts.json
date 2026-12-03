@@ -373,12 +373,12 @@
     },
     {
       "kind": "StepReference",
-      "origin": ".github/workflows/ci-lint.yml",
+      "origin": ".github/workflows/ci-lint.yml:6:9 (jobs.ci-lint.steps[0].uses)",
       "reference": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
     },
     {
       "kind": "StepReference",
-      "origin": ".github/workflows/ci-lint.yml",
+      "origin": ".github/workflows/ci-lint.yml:8:9 (jobs.ci-lint.steps[2].uses)",
       "reference": "rhysd/actionlint@914e7df21a07ef503a81201c76d2b11c789d3fca"
     },
     {
@@ -1979,22 +1979,22 @@
     },
     {
       "kind": "StepReference",
-      "origin": ".github/workflows/ci.yml",
+      "origin": ".github/workflows/ci.yml:10:9 (jobs.test.steps[0].uses)",
       "reference": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
     },
     {
       "kind": "StepReference",
-      "origin": ".github/workflows/ci.yml",
+      "origin": ".github/workflows/ci.yml:11:9 (jobs.test.steps[1].uses)",
       "reference": "leafo/gh-actions-lua@32909a2dea0a48c433aec79e7fcd31b4cd55800f"
     },
     {
       "kind": "StepReference",
-      "origin": ".github/workflows/ci.yml",
+      "origin": ".github/workflows/ci.yml:14:9 (jobs.test.steps[2].uses)",
       "reference": "leafo/gh-actions-luarocks@1c4a92caecc8f6850f673cbadfd57b3e555417ce"
     },
     {
       "kind": "StepReference",
-      "origin": ".github/workflows/ci.yml",
+      "origin": ".github/workflows/ci.yml:22:9 (jobs.lint.steps[1].uses)",
       "reference": "JohnnyMorganz/stylua-action@76fd70c03e6340ceaf673366712db9b20560b402"
     },
     {
@@ -2073,7 +2073,7 @@
     },
     {
       "kind": "StepReference",
-      "origin": ".github/workflows/copy-paste-detection.yml",
+      "origin": ".github/workflows/copy-paste-detection.yml:5:9 (jobs.copy-paste-detection.steps[0].uses)",
       "reference": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
     },
     {
@@ -2173,7 +2173,7 @@
     },
     {
       "kind": "StepReference",
-      "origin": ".github/workflows/function-limits.yml",
+      "origin": ".github/workflows/function-limits.yml:5:9 (jobs.function-limits.steps[0].uses)",
       "reference": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
     },
     {
