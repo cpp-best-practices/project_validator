@@ -217,7 +217,7 @@ class MarkdownScoreTests(unittest.TestCase):
     def test_the_next_steps_are_a_table(self) -> None:
         out = render_grid([], scored=self.scored())
         self.assertIn("### Next steps\n\n| Points | Gate | Where | What to do |\n|---|---|---|---|\n| +", out)
-        self.assertIn("| <a id=\"step-static-analysis--cpp--root\"></a>`static-analysis` | C++ |", out)
+        self.assertIn('| <a id="step-static-analysis--cpp--root"></a>`static-analysis` | C++ |', out)
 
     def test_where_points_are_lost_is_a_table_with_its_pipes_escaped(self) -> None:
         out = render_grid([], scored=self.scored())

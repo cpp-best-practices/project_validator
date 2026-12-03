@@ -215,10 +215,7 @@ class Cell:
 
     def as_dict(self) -> dict[str, object]:
         return {
-            "check": self.check,
-            "ecosystem": self.ecosystem,
-            "unit": self.unit,
-            "place": place_id(self.check, self.ecosystem, self.unit),
+            **slot_dict(self.check, self.ecosystem, self.unit),
             "tier": self.tier,
             "status": str(self.status),
             "tools": list(self.tools),
@@ -227,6 +224,11 @@ class Cell:
             "extra": _number(self.extra),
             "strength": _number(self.strength),
         }
+
+
+def slot_dict(check: str, ecosystem: str, unit: str) -> dict[str, object]:
+    """A slot's check, ecosystem and unit as the JSON holds them, with the id of the place whose result it is."""
+    return {"check": check, "ecosystem": ecosystem, "unit": unit, "place": place_id(check, ecosystem, unit)}
 
 
 def where(ecosystem: str, unit: str) -> str:
@@ -267,18 +269,10 @@ class NextStep:
         """Where the step is listed (see `project_validator.addresses`)."""
         return step_id(self.check, self.ecosystem, self.unit)
 
-    @property
-    def place(self) -> str:
-        """Where the result of the slot it fills is shown."""
-        return place_id(self.check, self.ecosystem, self.unit)
-
     def as_dict(self) -> dict[str, object]:
         return {
             "id": self.id,
-            "check": self.check,
-            "ecosystem": self.ecosystem,
-            "unit": self.unit,
-            "place": self.place,
+            **slot_dict(self.check, self.ecosystem, self.unit),
             "tier": self.tier,
             "status": str(self.status),
             "points": round(self.points, 2),

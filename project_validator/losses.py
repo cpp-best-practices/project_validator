@@ -7,8 +7,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from project_validator.addresses import place_id
-from project_validator.score import Cell, Score, where
+from project_validator.score import Cell, Score, slot_dict, where
 from project_validator.words import counted
 
 # Each cause: what it is, and what corrects it.
@@ -54,10 +53,7 @@ class Lost:
 
     def as_dict(self) -> dict[str, object]:
         return {
-            "check": self.check,
-            "ecosystem": self.ecosystem,
-            "unit": self.unit,
-            "place": place_id(self.check, self.ecosystem, self.unit),
+            **slot_dict(self.check, self.ecosystem, self.unit),
             "points": round(self.points, 2),
             "detail": self.detail,
         }
