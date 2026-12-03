@@ -17,7 +17,7 @@ from dataclasses import dataclass
 
 from project_validator.ecosystems import formats, registered
 from project_validator.facts import Fact, Facts
-from project_validator.facts.roles import AUXILIARY, fixture_data, loose_example, role
+from project_validator.facts.roles import AUXILIARY, ROLE_NAMES, fixture_data, loose_example, role
 from project_validator.facts.tools import within
 
 
@@ -48,6 +48,23 @@ def as_given(name: str) -> str:
     """How a name of auxiliary code reads in a finding: as the option given (`--auxiliary tooling`), or as it is
     when the code is auxiliary by its language (`only in tooling code`) or by `--primary` (`outside --primary c++`)."""
     return name if name.startswith(("only in ", "outside ")) else f"--auxiliary {name}"
+
+
+def _role_only(name: str) -> str | None:
+    """`tests only` for the code of a language written only in test code (see `implied`); None for any other name."""
+    role_ = name.removeprefix("only in ").removesuffix(" code")
+    return f"{ROLE_NAMES.get(role_, role_)} only" if name == implied(role_) else None
+
+
+def auxiliary_label(named: tuple[str, ...]) -> str:
+    """How a place of auxiliary code is named beside its language, said once (upstream #549): `tests only` for a
+    language written only in test code, what `--primary` left out or a few stray files as it is, and what
+    `--auxiliary` named as `auxiliary: docs, tooling`."""
+    said = [only for name in named if (only := _role_only(name))]
+    said += [name for name in named if not _role_only(name) and name.startswith(("only in ", "outside "))]
+    if given := [name for name in named if not name.startswith(("only in ", "outside "))]:
+        said.append(f"auxiliary: {', '.join(given)}")
+    return ", ".join(said)
 
 
 def _languages_named(name: str) -> frozenset[str]:
@@ -173,4 +190,4 @@ def selectors(facts: Facts) -> Selectors:
     return facts.shared("auxiliary", resolve)
 
 
-__all__ = ["STRAY", "AuxiliaryCode", "Selectors", "as_given", "implied", "selectors"]
+__all__ = ["STRAY", "AuxiliaryCode", "Selectors", "as_given", "auxiliary_label", "implied", "selectors"]

@@ -216,6 +216,7 @@ class ProjectReportLossTests(unittest.TestCase):
         from project_reports import site
 
         self.assertIn("Gates that fail", site.losses_card(self.SCORED))
+        self.assertIn('<ul class="slots"><li><code>static-analysis</code>', site.losses_card(self.SCORED))
         self.assertEqual(site.losses_card({"percent": 100}), "")
 
     def test_the_preview_says_where_points_are_lost(self) -> None:

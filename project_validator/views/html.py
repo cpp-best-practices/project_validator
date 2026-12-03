@@ -164,7 +164,6 @@ def _hero(analysis: Analysis) -> str:
         f"<h1>{e(analysis.name)}</h1>"
         f'<div class="where">{e(analysis.project)}{_commit(analysis)}</div>'
         f'<div class="chips">{chips}</div>'
-        f'<p class="muted" style="margin:.8rem 0 0">{e(summary(analysis.reports))} · read {e(reading(analysis))}</p>'
         f"</div></div></section>"
     )
 
@@ -193,11 +192,42 @@ def _top_steps(scored: Score) -> str:
     )
 
 
-SCORE_EXPLAINED = (
-    "100% means every quality gate that applies to each part of the project is in place. Each check's result for a "
-    "language in a unit is one slot: a pass fills it, a warning half; auxiliary code weighs half. Complementary "
-    "tools (a second analyser, scanner or fuzzer) earn extra credit above 100%, once every gate is in place."
+# The report's own words, each defined once on the score's card and linked where the explanation first uses it.
+GLOSSARY = (
+    ("gate", "a practice the validator checks for, such as tests that run in CI or a static analyser."),
+    ("unit", "a part of the project with a build of its own: the root, or a folder with its own build file."),
+    ("slot", "one gate for one language in one unit, or for the whole project: a pass fills it, a warning half."),
+    (
+        "auxiliary code",
+        "tests, tooling, examples and the like (--auxiliary): it weighs half, and its failures are warnings.",
+    ),
+    ("reach", "how much of the product's code a tool reads: a tool that reads part of it fills that part."),
+    ("extra credit", "points above 100% for a second analyser, scanner or fuzzer, once every gate is in place."),
 )
+
+
+def term_anchor(term: str) -> str:
+    """Where the glossary defines `term`: `term-auxiliary-code`."""
+    return "term-" + term.replace(" ", "-")
+
+
+def _term(term: str, said: str = "") -> str:
+    """`term` (or how the sentence `said` it), linked to its definition."""
+    return f'<a href="#{term_anchor(term)}">{e(said or term)}</a>'
+
+
+SCORE_EXPLAINED = (
+    f"100% means every quality gate that applies is in place, for each language in each {_term('unit')} of the "
+    f"project. Each {_term('gate')} in one place is a {_term('slot')}: a pass fills it, a warning half. "
+    f"{_term('auxiliary code', 'Auxiliary code')} weighs half, and a tool fills a slot as far as its "
+    f"{_term('reach')} goes. A second analyser, scanner or fuzzer earns {_term('extra credit')} above 100%, once "
+    "every gate is in place."
+)
+
+
+def _glossary() -> str:
+    terms = "".join(f'<dt id="{term_anchor(term)}">{e(term)}</dt><dd>{e(meaning)}</dd>' for term, meaning in GLOSSARY)
+    return f'<details class="glossary"><summary>What the words mean</summary><dl>{terms}</dl></details>'
 
 
 def _overview(analysis: Analysis) -> str:
@@ -210,7 +240,7 @@ def _overview(analysis: Analysis) -> str:
     return (
         '<div class="wrap grid two">'
         f'<div class="card">{breakdowns}'
-        f'<p class="muted" style="font-size:.85rem;margin-bottom:0">{e(SCORE_EXPLAINED)}</p></div>'
+        f'<p class="muted" style="font-size:.85rem;margin-bottom:0">{SCORE_EXPLAINED}</p>{_glossary()}</div>'
         f'<div class="card"><h3>Next steps</h3>{_top_steps(scored)}'
         '<p style="margin-bottom:0"><a href="#next">All next steps →</a></p></div>'
         "</div>"
@@ -417,6 +447,25 @@ def _jobs(rows: Iterable[Sequence[str]], count: int) -> str:
     return f'{shown}<details><summary class="muted">{count - JOBS_SHOWN} more jobs</summary>{rest}</details>'
 
 
+DETAILS_SHOWN = 2  # a place's details shown before the rest are folded away
+
+
+def bullets(items: Iterable[str], kind: str) -> str:
+    """The items, HTML already, as a list of `kind` (its class)."""
+    return f'<ul class="{kind}">' + "".join(f"<li>{item}</li>" for item in items) + "</ul>"
+
+
+def _details(details: Sequence[str]) -> str:
+    """A place's details: the first `DETAILS_SHOWN`, then the rest folded away; nothing when there are none."""
+    if not details:
+        return ""
+    shown = bullets(map(with_code, details[:DETAILS_SHOWN]), "details")
+    if len(details) <= DETAILS_SHOWN:
+        return shown
+    rest = bullets(map(with_code, details[DETAILS_SHOWN:]), "details")
+    return f'{shown}<details><summary class="muted">{len(details) - DETAILS_SHOWN} more</summary>{rest}</details>'
+
+
 def _places_table(analysis: Analysis, report: Report) -> str:
     places = judged_places(report) or [
         Placed(ecosystem="", unit="", result=report.result)  # a check of the whole project
@@ -424,13 +473,12 @@ def _places_table(analysis: Analysis, report: Report) -> str:
     rows = []
     for place in places:
         details = dedupe(place.result.details)
-        listed = "".join(f"<li>{with_code(detail)}</li>" for detail in details)
         tools = "".join(f'<span class="tool">{e(tool)}</span>' for tool in place.tools)
         rows.append(
             (
                 e(place_label(place) or "the whole project"),
                 pill(place.result.status),
-                e(place.result.message) + (f'<ul class="details">{listed}</ul>' if listed else ""),
+                e(place.result.message) + _details(details),
                 f'<span class="tools">{tools}</span>' if tools else '<span class="muted">-</span>',
             )
         )
@@ -534,7 +582,7 @@ def _losses(scored: Score | None) -> str:
         (
             f'<strong style="color:var(--fail)">-{each.points:.1f}</strong>',
             f"<strong>{e(each.title)}</strong><br><span class=muted>{with_code(each.correct)}</span>",
-            "<br>".join(e(lost.describe()) for lost in each.slots),
+            bullets((e(lost.describe()) for lost in each.slots), "slots"),
         )
         for each in found
     )
@@ -624,7 +672,8 @@ def _run(analysis: Analysis) -> str:
         f'<div class="card"><h3>Extraction stages</h3><div class="stages">{stages}</div>'
         f'<p class="muted" style="margin-bottom:0">{e(reading(analysis))}; facts found by each stage.</p></div>'
         f'<div class="card"><h3>Run</h3><table><caption class="sr-only">Run</caption><tbody>'
-        f"<tr><td>Validator</td><td>project_validator {e(analysis.validator)}</td></tr>{options}"
+        f"<tr><td>Validator</td><td>project_validator {e(analysis.validator)}</td></tr>"
+        f"<tr><td>Checks</td><td>{e(summary(analysis.reports))}</td></tr>{options}"
         "</tbody></table></div></div></section>"
     )
 
@@ -662,4 +711,4 @@ def render(analysis: Analysis, *, generated: datetime | None = None) -> str:
     )
 
 
-__all__ = ["SECTIONS", "bar", "e", "pill", "render", "ring", "table", "with_code"]
+__all__ = ["GLOSSARY", "SECTIONS", "bar", "bullets", "e", "pill", "render", "ring", "table", "term_anchor", "with_code"]

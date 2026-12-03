@@ -312,10 +312,12 @@ class NextStepTests(unittest.TestCase):
         ]
         (step,) = scored(reports).next_steps
         self.assertEqual(step.describe(), "coverage (C++ in lib): +50 points; run gcovr in CI")
+        self.assertEqual(step.describe(worth=False), "coverage (C++ in lib): run gcovr in CI")
 
     def test_a_project_wide_step_names_no_place(self) -> None:
         (step,) = scored([report("tests-run", PASS, place(PASS)), project_wide("license", FAIL)]).next_steps
         self.assertTrue(step.describe().startswith("license: +20 points"))
+        self.assertEqual(step.describe(worth=False), "license")
 
 
 class SummaryTests(unittest.TestCase):

@@ -61,7 +61,7 @@ class RenderGridTests(unittest.TestCase):
             "| Check | C++ in the root | Python in tools |\n|---|---|---|\n"
             "| `coverage` | ✅ gcovr | ❌ |\n"
             "| `code-formatting` | ✅ clang-format | — |\n\n"
-            "## Findings\n\n- ❌ `coverage`: C++: fine; Python: none\n",
+            "## Findings\n\n- ❌ `coverage`\n  - ❌ Python in tools: none\n  - ✅ C++: fine\n",
         )
 
     def test_one_unit_heads_columns_by_ecosystem_alone(self) -> None:
@@ -243,3 +243,40 @@ class MarkdownScoreTests(unittest.TestCase):
 
     def test_an_unknown_answer_is_marked_as_unknown_not_as_a_second_failure(self) -> None:
         self.assertEqual(MARKS[Status.ERROR], "❔")
+
+
+class AuxiliaryGridTests(unittest.TestCase):
+    """Auxiliary code is named once per place (upstream #549): in its column's heading, and once for each place in
+    the findings, never on every cell and detail."""
+
+    REPORT = Report(
+        check=cxx("coverage"),
+        result=Result(
+            status=Status.FAIL,
+            message="C++: none; Python (tests only): none",
+            details=("C++: run gcovr", "Python (tests only): run coverage.py", "Python (tests only): a warning"),
+            places=(
+                Placed(ecosystem="C++", unit=".", result=Result.failed("none", "run gcovr")),
+                Placed(
+                    ecosystem="Python",
+                    unit=".",
+                    result=Result.warned("none", "run coverage.py", "a warning"),
+                    auxiliary=("only in test code",),
+                ),
+            ),
+        ),
+    )
+
+    def test_the_column_heading_names_it_and_the_cells_do_not(self) -> None:
+        out = render_grid([self.REPORT])
+        self.assertIn("| Check | C++ | Python (tests only) |\n|---|---|---|\n| `coverage` | ❌ | ⚠️ |\n", out)
+
+    def test_the_findings_name_each_place_once_with_its_details_below(self) -> None:
+        out = render_grid([self.REPORT])
+        self.assertTrue(
+            out.endswith(
+                "- ❌ `coverage`\n  - ❌ C++: none\n    - run gcovr\n"
+                "  - ⚠️ Python (tests only): none\n    - run coverage.py\n    - a warning\n"
+            ),
+            out,
+        )

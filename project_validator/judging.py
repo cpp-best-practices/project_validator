@@ -14,7 +14,7 @@ from project_validator.components import component_cache
 from project_validator.core import Check, Context, Placed, Result, Status
 from project_validator.ecosystems import Ecosystem, ecosystems_for, registered
 from project_validator.facts import Facts
-from project_validator.facts.auxiliary import as_given
+from project_validator.facts.auxiliary import as_given, auxiliary_label
 from project_validator.facts.roles import AUXILIARY_UNITS
 from project_validator.facts.structure import SourceFile, Unit, host_built
 from project_validator.facts.tools import by_settings, handling
@@ -57,7 +57,7 @@ def _auxiliary_only(result: Result) -> tuple[str, ...]:
 
 def _ecosystem_label(ecosystem: Ecosystem, result: Result) -> str:
     named = _auxiliary_only(result)
-    return f"{ecosystem.label} (auxiliary: {', '.join(named)})" if named else ecosystem.label
+    return f"{ecosystem.label} ({auxiliary_label(named)})" if named else ecosystem.label
 
 
 _COMPANION = "a warning, not a failure: the {label} is not the product"
@@ -170,7 +170,7 @@ def _label(place: _Place, places: tuple[_Place, ...], auxiliary: _Auxiliary) -> 
     languages, units = {language for language, _ in places}, {unit for _, unit in places}
     where = folder(unit, slash=False)
     name = language if len(units) == 1 else where if len(languages) == 1 else f"{language} in {where}"
-    return f"{name} (auxiliary: {', '.join(named)})" if (named := auxiliary.get(place)) else name
+    return f"{name} ({auxiliary_label(named)})" if (named := auxiliary.get(place)) else name
 
 
 def _advisory(result: Result, language: str, named: tuple[str, ...]) -> Result:

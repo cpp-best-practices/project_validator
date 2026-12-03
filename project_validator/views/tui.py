@@ -171,7 +171,7 @@ def next_steps(analysis: Analysis) -> str:
         return "Every quality gate that applies is in place."
     lines = ["[bold]Next steps[/] [dim](the points each is worth)[/]", ""]
     for step in analysis.score.next_steps:
-        lines.append(f"[bold green]+{step.points:5.1f}[/]  {markup(step.describe())}")
+        lines.append(f"[bold green]+{step.points:5.1f}[/]  {markup(plain(step.describe(worth=False)))}")
     return "\n".join(lines)
 
 

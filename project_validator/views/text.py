@@ -10,6 +10,7 @@ from project_validator.score import Score, floor_percent
 from project_validator.views.common import (
     ABOUT_NOTE,
     ABOUT_TITLE,
+    HOW_TO_READ_ON,
     about_rows,
     ci_summary,
     dedupe,
@@ -93,7 +94,7 @@ def render(analysis: Analysis, *, scored: bool = False) -> str:
     lines = detected_lines(analysis)
     if about:
         lines += ["", *about]
-    lines += ["", *report_lines(list(analysis.reports)), "", summary(analysis.reports)]
+    lines += ["", *report_lines(list(analysis.reports)), "", summary(analysis.reports), plain(HOW_TO_READ_ON)]
     if scored and analysis.score is not None:
         lines += ["", *score_lines(analysis.score)]
     return "\n".join(lines)

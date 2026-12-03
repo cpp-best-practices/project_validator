@@ -7,10 +7,11 @@ from collections.abc import Mapping, Sequence
 
 from project_validator.core import Status
 from project_validator.ecosystems import applies_to
+from project_validator.facts.auxiliary import auxiliary_label
 from project_validator.losses import Lost, in_points
 from project_validator.runner import Report
 from project_validator.score import Score, floor_percent
-from project_validator.views.common import score_parts
+from project_validator.views.common import dedupe, judged_places, place_label, score_parts
 from project_validator.views.text import LOST_SLOTS, NEXT_STEPS
 from project_validator.words import folder
 
@@ -42,11 +43,18 @@ def _columns(rows: Sequence[Report]) -> list[_Column]:
     return sorted(units | whole, key=lambda column: (column[0] not in ("", "."), column[0], column[1]))
 
 
-def _heading(column: _Column, single_unit: bool) -> str:
+def _auxiliary(rows: Sequence[Report]) -> dict[_Column, tuple[str, ...]]:
+    """What named each column's code auxiliary, from any check that judged it so: the column says it once."""
+    found: dict[_Column, dict[str, None]] = {}
+    for place in (place for row in rows for place in row.result.places if place.auxiliary):
+        found.setdefault((place.unit, place.ecosystem), {}).update(dict.fromkeys(place.auxiliary))
+    return {column: tuple(names) for column, names in found.items()}
+
+
+def _heading(column: _Column, single_unit: bool, auxiliary: tuple[str, ...] = ()) -> str:
     unit, ecosystem = column
-    if single_unit or not unit:
-        return _md(ecosystem)
-    return _md(f"{ecosystem} in {folder(unit, slash=False)}")
+    name = ecosystem if single_unit or not unit else f"{ecosystem} in {folder(unit, slash=False)}"
+    return _md(f"{name} ({auxiliary_label(auxiliary)})" if auxiliary else name)
 
 
 def _cell(row: Report, column: _Column) -> str:
@@ -59,8 +67,7 @@ def _cell(row: Report, column: _Column) -> str:
     if found is None:
         return "—"
     tools = ", ".join(_md(tool) for tool in found.tools)
-    note = "(auxiliary)" if found.auxiliary else ""
-    return " ".join(part for part in (MARKS[found.result.status], tools, note) if part)
+    return " ".join(part for part in (MARKS[found.result.status], tools) if part)
 
 
 def _table(headers: Sequence[str], rows: Sequence[Sequence[str]]) -> list[str]:
@@ -80,7 +87,8 @@ def _grid_section(reports: Sequence[Report]) -> list[str]:
     if not columns:
         return ["## Results by ecosystem", "", _NO_ECOSYSTEM] if rows else []
     single_unit = len({unit for unit, _ in columns}) == 1
-    headers = ["Check", *(_heading(column, single_unit) for column in columns)]
+    auxiliary = _auxiliary(rows)
+    headers = ["Check", *(_heading(column, single_unit, auxiliary.get(column, ())) for column in columns)]
     body = [[f"`{row.check.name}`", *(_cell(row, column) for column in columns)] for row in rows]
     return ["## Results by ecosystem", "", *_table(headers, body)]
 
@@ -96,13 +104,29 @@ def _whole_project_section(reports: Sequence[Report]) -> list[str]:
     return ["## Whole project", "", *_table(["Check", "Result"], rows)]
 
 
+def _finding(report: Report) -> list[str]:
+    """A check's finding: its message and details; for one of several places, each place once, its details below."""
+    result = report.result
+    places = judged_places(report)
+    if len(places) <= 1:
+        return [
+            f"- {MARKS[result.status]} `{report.check.name}`: {_md(result.message)}",
+            *(f"  - {_md(detail)}" for detail in result.details),
+        ]
+    lines = [f"- {MARKS[result.status]} `{report.check.name}`"]
+    for place in places:
+        lines.append(f"  - {MARKS[place.result.status]} {_md(place_label(place))}: {_md(place.result.message)}")
+        lines.extend(f"    - {_md(detail)}" for detail in dedupe(place.result.details))
+    return lines
+
+
 def _findings_section(reports: Sequence[Report]) -> list[str]:
-    lines: list[str] = []
-    for report in reports:
-        result = report.result
-        if result.status in (Status.WARN, Status.FAIL, Status.ERROR):
-            lines.append(f"- {MARKS[result.status]} `{report.check.name}`: {_md(result.message)}")
-            lines.extend(f"  - {_md(detail)}" for detail in result.details)
+    lines = [
+        line
+        for report in reports
+        if report.result.status in (Status.WARN, Status.FAIL, Status.ERROR)
+        for line in _finding(report)
+    ]
     return ["## Findings", "", *lines] if lines else []
 
 

@@ -29,10 +29,11 @@ def _where(lines: Counter[str]) -> str:
 
 
 def _words(lines: Counter[str], generated: Counter[str]) -> str:
-    """`15 lines: 10 in the product, 5 in tests (0.50 of the product's); 3 of them generated (protoc)`."""
+    """`15 lines: 10 in the product, 5 in tests (0.5 times the product's lines); 3 of them generated (protoc)`, the
+    times written with the multiplication sign."""
     words = f"{_total(lines)}: {_by_role(lines)}"
     if lines["product"] and lines["test"]:
-        words += f" ({lines['test'] / lines['product']:.2f} of the product's)"
+        words += f" ({lines['test'] / lines['product']:.1f}\N{MULTIPLICATION SIGN} the product's lines)"
     if generated:
         generators = ", ".join(sorted(generated))
         words += f"; {sum(generated.values()):,} of them generated ({generators})"

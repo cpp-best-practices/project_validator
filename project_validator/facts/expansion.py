@@ -584,10 +584,7 @@ def _unread_action(step: ActionStep) -> Unknown:
     (upstream #273): it may run any tool, so what it runs is unknown until --fetch-remote reads it. The reason says
     what the project can do (upstream #478); an action the validator should know is listed in its own tables, which
     `policy/inert_actions.toml` says how to add to."""
-    reason = (
-        "it is the job's work, and its action.yml is not read (--fetch-remote reads it); run the tool it runs in a"
-        " plain `run:` step, so CI says what runs"
-    )
+    reason = "run with `--fetch-remote` to read its action.yml, or run the tool it runs in a plain `run:` step"
     return Unknown(origin=step.origin, subject=f"the action {step.uses}", reason=reason, hides="commands")
 
 

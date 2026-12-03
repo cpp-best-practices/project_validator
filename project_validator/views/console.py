@@ -19,6 +19,7 @@ from project_validator.score import Score, floor_percent
 from project_validator.views.common import (
     ABOUT_NOTE,
     ABOUT_TITLE,
+    HOW_TO_READ_ON,
     SYMBOLS,
     Group,
     about_rows,
@@ -121,6 +122,7 @@ class _Renderer:
         if analysis.score is not None:
             body.append(self._score_line(analysis.score))
         body.append(self.text(summary(analysis.reports), style="dim"))
+        body.append(self.text(plain(HOW_TO_READ_ON), style="dim"))
         group = self.rich["console"].Group(*body)
         self.print(self.rich["panel"].Panel(group, title=title, title_align="left", border_style=ACCENT))
 
@@ -201,41 +203,48 @@ class _Renderer:
         counts = found.counts
         tally = "  ".join(f"{SYMBOLS[status]} {counts[status]}" for status in SYMBOLS if counts[status])
         self.print(self.rich["rule"].Rule(f"[bold]{found.category}[/]  [dim]{tally}[/]", align="left", style=ACCENT))
-        grid = self.rich["table"].Table.grid(padding=(0, 1))
-        grid.add_column(width=1)
-        grid.add_column(no_wrap=True)
-        grid.add_column(no_wrap=True, style="bold")
-        grid.add_column(ratio=1)
         for report in found.reports:
-            grid.add_row("", self.status(report.result.status), report.check.name, self.result(report))
-        self.print(grid)
+            self.report(report)
         self.print()
 
-    def result(self, report: Report) -> Any:
-        """A report's result: its message and details, or one line per place when it was judged in several."""
+    def indented(self, renderable: Any, depth: int) -> Any:
+        """`renderable` indented by `depth` steps, wrapping across the rest of the width."""
+        return self.rich["padding"].Padding(renderable, (0, 0, 0, 2 + 4 * depth), expand=False)
+
+    def report(self, report: Report) -> None:
+        """A report's status and check on a line of their own, its message beside them and its details below; when
+        it was judged in several places, each place's status and label on a line of their own, its message and
+        details below, so they wrap across the full width (upstream #549)."""
         places = judged_places(report)
+        head = self.text.assemble(self.status(report.result.status), " ", (report.check.name, "bold"))
         if len(places) <= 1:
             result = places[0].result if places else report.result
-            return self.with_details(result.message, result.details)
-        grid = self.rich["table"].Table.grid(padding=(0, 1))
-        grid.add_column(no_wrap=True)
-        grid.add_column(no_wrap=True, style=ACCENT)
-        grid.add_column(ratio=1)
+            self.print(self.indented(self.text.assemble(head, "  ", result.message), 0))
+            if details := self.details(result.details):
+                self.print(self.indented(details, 1))
+            return
+        self.print(self.indented(head, 0))
         for place in places:
-            body = self.with_details(place.result.message, place.result.details)
-            grid.add_row(self.status(place.result.status), place_label(place), body)
-        return grid
+            label = self.text.assemble(self.status(place.result.status), " ", (place_label(place), ACCENT))
+            self.print(self.indented(label, 1))
+            self.print(self.indented(self.with_details(place.result.message, place.result.details), 2))
 
     def with_details(self, message: str, details: tuple[str, ...]) -> Any:
-        """The message, then its details (said once, and cut unless verbose), dimmed."""
+        """The message, then its details (see `details`)."""
         text = self.text(message)
+        if found := self.details(details):
+            text.append("\n")
+            text.append_text(found)
+        return text
+
+    def details(self, details: tuple[str, ...]) -> Any:
+        """The details, said once, cut unless verbose, and dimmed; nothing when there are none."""
         lines = dedupe(details)
         shown = lines if self.verbose else lines[:DETAILS_SHOWN]
-        for detail in shown:
-            text.append("\n" + plain(detail), style="dim")
+        text = self.text("\n".join(plain(detail) for detail in shown), style="dim")
         if hidden := len(lines) - len(shown):
             text.append(f"\n… {hidden} more (--verbose shows them)", style="dim italic")
-        return text
+        return text if lines else None
 
     def skipped(self, reports: tuple[Report, ...]) -> None:
         found = [report for report in reports if is_skipped(report)]
