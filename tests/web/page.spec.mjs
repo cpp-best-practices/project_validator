@@ -3,7 +3,7 @@
 // by a script that reports the files it was given, GitHub by answers routed in the page.
 import path from "node:path";
 import { expect, test } from "@playwright/test";
-import { ROOT, report } from "./checkout.mjs";
+import { ROOT, report, site } from "./checkout.mjs";
 
 const PYODIDE = `
 self.loadPyodide = async () => {
@@ -84,4 +84,24 @@ test("the page fits a phone's width", async ({ page }) => {
   const width = await page.evaluate(() => globalThis.document.documentElement.scrollWidth);
   expect(width).toBeLessThanOrEqual(375);
   await expect(page.locator(".theme-toggle")).toBeVisible();
+});
+
+test("the project reports' index keeps its filter and its order in the address, and a project leads back", async ({
+  page,
+}) => {
+  const built = site();
+  await page.goto(`${built}/project-reports/index.html`);
+  const tab = page.locator('.tab[data-filter="language"]').nth(1);
+  const language = await tab.getAttribute("data-value");
+  await tab.click();
+  await page.locator("th button", { hasText: "Score" }).click();
+  await page.reload();
+  await expect(page.locator(`.tab[data-filter="language"][data-value="${language}"]`)).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(page.locator("th", { hasText: "Score" })).toHaveAttribute("aria-sort", "ascending");
+  await page.locator("table.reports tbody tr:visible a").first().click();
+  await page.locator(".breadcrumb a", { hasText: "Project reports" }).click();
+  await expect(page).toHaveURL(/project-reports\/index\.html$/);
 });

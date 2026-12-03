@@ -51,6 +51,10 @@ h3 { font-size: 1.05rem; margin: 1.4rem 0 .6rem; }
 summary:focus-visible, .matrix td.cell a:focus-visible { outline-offset: 0; }
 .wrap { max-width: 72rem; margin: 0 auto; padding: 0 1.5rem; }
 
+/* where a page is among the project reports: a way back */
+.breadcrumb { font-size: .85rem; color: var(--muted); margin-block: 1rem; }
+.breadcrumb a { text-decoration: underline; text-underline-offset: .15em; }
+
 /* the top bar */
 .topbar { position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--surface) 88%, transparent);
   backdrop-filter: saturate(1.6) blur(10px); border-bottom: 1px solid var(--border); }
@@ -141,6 +145,7 @@ details.check .body { padding: .9rem 1.1rem 1rem; }
 .places td .details { margin: .3rem 0 0; padding-left: 1rem; color: var(--muted); font-size: .85rem; }
 .card p, .why, .details li, .slots li, .glossary dd { max-width: 75ch; }
 .slots { margin: 0; padding-left: 1rem; }
+.plus { color: var(--pass); }
 .glossary { margin-top: .6rem; font-size: .85rem; }
 .glossary dt { font-weight: 600; margin-top: .4rem; }
 .glossary dd { margin: 0 0 0 1rem; color: var(--muted); }

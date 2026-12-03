@@ -44,6 +44,7 @@ test.describe("the site", () => {
   const pages = [
     "index.html",
     "docs/checks.html",
+    "docs/usage.html",
     "docs/support-matrix.html",
     "project-reports/index.html",
     "app/index.html",

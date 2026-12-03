@@ -21,8 +21,9 @@ import html
 import inspect
 import json
 import math
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import UTC, datetime
+from typing import cast
 
 from project_validator.addresses import (
     Located,
@@ -32,6 +33,7 @@ from project_validator.addresses import (
     language_id,
     loss_id,
     place_id,
+    step_id,
 )
 from project_validator.analysis import Analysis, Git, file_url, folder_url
 from project_validator.core import Placed, Status
@@ -39,9 +41,10 @@ from project_validator.ecosystems import link, page_of
 from project_validator.explanations import why
 from project_validator.facts import as_dict
 from project_validator.facts.jobs import Job
+from project_validator.losses import in_points
 from project_validator.project_map import LanguageFiles
 from project_validator.runner import Report
-from project_validator.score import NextStep, Score, floor_percent
+from project_validator.score import NextStep, Score, floor_percent, where
 from project_validator.views.common import (
     ABOUT_NOTE,
     ABOUT_TITLE,
@@ -635,31 +638,81 @@ def _matrix(analysis: Analysis) -> str:
     )
 
 
+type Slot = Mapping[str, object]  # a slot of the score as the JSON holds it: a next step, a cell, a lost slot
+
+
+def slot_place(slot: Slot) -> str:
+    """The id of a slot's place: its JSON `place`, or built from its check, ecosystem and unit for a night recorded
+    before the slots held one."""
+    found = slot.get("place")
+    return str(found) if found else place_id(str(slot["check"]), str(slot["ecosystem"]), str(slot["unit"]))
+
+
+def _slot_where(slot: Slot) -> str:
+    return where(str(slot["ecosystem"]), str(slot["unit"]))
+
+
+def _lost_slot(slot: Slot, gate: Callable[[Slot], str]) -> str:
+    """`static-analysis C++ 4.2 points; clang-tidy at 0.7`, its check as `gate` shows it."""
+    detail = f"; {e(slot['detail'])}" if slot.get("detail") else ""
+    return (
+        f"{gate(slot)} {e(_slot_where(slot))} "
+        f'<span class="muted">{e(in_points(float(str(slot["points"]))))} points</span>{detail}'
+    )
+
+
+def _slots(cause: Slot) -> list[Slot]:
+    return cast("list[Slot]", cause["slots"])
+
+
+def losses_table(losses: Sequence[Slot], gate: Callable[[Slot], str], most: int | None = None) -> str:
+    """Where the score loses its points, as the report and the project reports' pages show it (upstream #551 V5): each
+    cause with its id, what corrects it, and its slots (the first `most`), each check as `gate` shows it."""
+    rows = (
+        (
+            f'<strong style="color:var(--fail)">-{e(in_points(float(str(each["points"]))))}</strong>',
+            f"<strong>{e(each['title'])}</strong><br><span class=muted>{with_code(str(each['correct']))}</span>",
+            bullets((_lost_slot(slot, gate) for slot in _slots(each)[:most]), "slots"),
+        )
+        for each in losses
+    )
+    ids = [loss_id(str(each["cause"])) for each in losses]
+    return table(("Points", "Cause", "Slots"), rows, "Where points are lost", ids)
+
+
+def steps_table(steps: Sequence[Slot], gate: Callable[[Slot], str]) -> str:
+    """The next steps, as the report and the project reports' pages show them (upstream #551 V5): each with its id, its
+    points, its check as `gate` shows it, where, its status, and what was found with what to do."""
+    rows = (
+        (
+            f'<strong class="plus">+{float(str(step["points"])):.1f}</strong>',
+            gate(step),
+            e(_slot_where(step) or "the whole project"),
+            pill(Status(str(step["status"]))),
+            with_code(str(step.get("message") or ""))
+            + (f'<br><span class="muted">{with_code(str(step["hint"]))}</span>' if step.get("hint") else ""),
+        )
+        for step in steps
+    )
+    ids = [step_id(str(step["check"]), str(step["ecosystem"]), str(step["unit"])) for step in steps]
+    return table(("Points", "Gate", "Where", "Now", "What was found"), rows, "Next steps", ids)
+
+
+def _in_report(slot: Slot) -> str:
+    """A slot's check, linked to its place's row in the report."""
+    return f'<a href="#{slot_place(slot)}"><code>{e(slot["check"])}</code></a>'
+
+
 def _losses(scored: Score | None) -> str:
     """Where the score loses its points: each cause, what corrects it, and every slot it costs."""
     found = scored.losses() if scored is not None else ()
     if not found:
         return ""
-    rows = (
-        (
-            f'<strong style="color:var(--fail)">-{each.points:.1f}</strong>',
-            f"<strong>{e(each.title)}</strong><br><span class=muted>{with_code(each.correct)}</span>",
-            bullets(
-                (
-                    f'<a href="#{place_id(lost.check, lost.ecosystem, lost.unit)}">{e(lost.describe())}</a>'
-                    for lost in each.slots
-                ),
-                "slots",
-            ),
-        )
-        for each in found
-    )
-    ids = [loss_id(each.cause) for each in found]
     return (
         '<section class="wrap" id="lost"><h2>Where points are lost</h2><div class="card">'
         '<p class="muted" style="margin-top:0">What costs the score its points, by cause, and what corrects each; '
         "together they are everything the score lacks of 100%.</p>"
-        f"{table(('Points', 'Cause', 'Slots'), rows, 'Where points are lost', ids)}</div></section>"
+        f"{losses_table([each.as_dict() for each in found], _in_report)}</div></section>"
     )
 
 
@@ -671,22 +724,11 @@ def _next_steps(scored: Score | None) -> str:
             '<section class="wrap" id="next"><h2>Next steps</h2><div class="card">'
             "<p>Every quality gate that applies is in place.</p></div></section>"
         )
-    rows = (
-        (
-            f'<strong style="color:var(--pass)">+{step.points:.1f}</strong>',
-            _place_link(step),
-            e(step.where or "the whole project"),
-            pill(step.status),
-            with_code(step.message) + (f'<br><span class="muted">{with_code(step.hint)}</span>' if step.hint else ""),
-        )
-        for step in scored.next_steps
-    )
-    ids = [step.id for step in scored.next_steps]
     return (
         '<section class="wrap" id="next"><h2>Next steps</h2><div class="card">'
         '<p class="muted" style="margin-top:0">Each gate not yet in place, with the points filling it is worth; the '
         "most first.</p>"
-        f"{table(('Points', 'Gate', 'Where', 'Now', 'What was found'), rows, 'Next steps', ids)}</div></section>"
+        f"{steps_table([step.as_dict() for step in scored.next_steps], _in_report)}</div></section>"
     )
 
 
@@ -788,9 +830,12 @@ __all__ = [
     "bullets",
     "detail",
     "e",
+    "losses_table",
     "pill",
     "render",
     "ring",
+    "slot_place",
+    "steps_table",
     "table",
     "term_anchor",
     "with_code",

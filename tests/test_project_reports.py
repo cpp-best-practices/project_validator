@@ -588,7 +588,7 @@ class SiteTests(unittest.TestCase):
         for _, buttons in groups:
             self.assertEqual(re.findall(r'aria-pressed="(\w+)"', buttons)[0], "true")
             self.assertNotIn("true", re.findall(r'aria-pressed="(\w+)"', buttons)[1:])
-        self.assertIn("setAttribute('aria-pressed'", listing)
+        self.assertNotIn("<script>", listing)  # the site's script presses them (views/assets/site.js)
         self.assertIn('<caption class="sr-only">Every project\'s report</caption>', listing)
 
     def test_every_column_sorts_and_the_name_first(self) -> None:
@@ -668,7 +668,8 @@ class SiteTests(unittest.TestCase):
             "2 check(s) judged by what could be read",
             '<span class="chip">3 of 4 gates in place</span>',
             "<svg ",
-            "<td><code>fuzz-testing</code></td>",
+            '<td><code>fuzz-testing</code> <a class="aside" href="https://cpp-best-practices.github.io/project_validator/'
+            'docs/checks.html#check-fuzz-testing">what it means ↗</a></td>',
             "+6.2</strong>",
             '<span class="tool">clippy | lint</span>',
             "1.0 of 1.0",
@@ -692,7 +693,7 @@ class SiteTests(unittest.TestCase):
             self._data(data)
             pages, _ = build(self.LISTED, data, "https://o.github.io/p/")
         page = pages["project-reports/projects/o--first.html"]
-        self.assertIn('<tr id="check-static-analysis--rust--root"><td><code>static-analysis</code></td>', page)
+        self.assertIn('<tr id="check-static-analysis--rust--root"><td><code>static-analysis</code> <a ', page)
         self.assertIn('<tr id="step-fuzz-testing--rust--root"><td>', page)
 
     def test_latest_json_is_a_versioned_format_with_its_schema(self) -> None:
@@ -735,7 +736,7 @@ class SiteTests(unittest.TestCase):
                 record(results, data, "2026-11-18")
             pages, _ = build(self.LISTED, data, "https://o.github.io/p/")
         page = pages["project-reports/projects/o--first.html"]
-        self.assertIn("<td><code>coverage</code></td><td>the project</td>", page)
+        self.assertIn("what it means ↗</a></td><td>the whole project</td>", page)
         self.assertIn("And 2 more.", page)
 
     def test_badges(self) -> None:

@@ -11,6 +11,13 @@
 .prose blockquote { margin: 1rem 0; padding: .6rem 1rem; border-left: 4px solid var(--accent);
   background: var(--accent-soft); border-radius: 0 9px 9px 0; }
 .page.wide .prose { max-width: none; }
+/* a long page's contents, and each section's link to itself (upstream #551 D3) */
+.contents { margin: 1rem 0 1.5rem; padding: .8rem 1.1rem; border: 1px solid var(--border); border-radius: var(--radius);
+  background: var(--surface); font-size: .9rem; }
+.contents ul { margin: .4rem 0 0; padding-left: 1.1rem; }
+.contents a { text-decoration: underline; text-underline-offset: .15em; }
+.headerlink { margin-left: .4rem; color: var(--muted); font-weight: 400; text-decoration: none; }
+.headerlink:hover, .headerlink:focus-visible { color: var(--accent); }
 .built { color: var(--muted); font-size: .82rem; white-space: nowrap; }
 
 /* the support matrix: sticky headers, centred cells */
@@ -41,5 +48,4 @@
 .facts-list { margin: .6rem 0 0; padding-left: 1.1rem; color: var(--muted); }
 .facts-list a { font-weight: 500; }
 .sparkline { color: var(--accent); width: 100%; height: auto; }
-.plus { color: var(--pass); }
 @media (max-width: 760px) { .project-hero { grid-template-columns: 1fr; justify-items: center; } }

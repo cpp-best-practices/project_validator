@@ -10,6 +10,7 @@ import unittest
 from typing import ClassVar
 from unittest import mock
 
+from project_reports import site
 from project_validator import grid
 from project_validator.addresses import SITE, Located, checks_url, loss_id
 from project_validator.analysis import Analysis, Git, analyse
@@ -17,6 +18,7 @@ from project_validator.core import Placed, Result
 from project_validator.plugins import discover
 from project_validator.runner import Report
 from project_validator.views import html, tui
+from tests import build_site
 from tests.support import make_context, temp_project
 from tests.test_grid import cxx, language_check, linked, placed_report, universal
 
@@ -216,3 +218,74 @@ class TuiEntryTests(unittest.TestCase):
         self.assertTrue(lost and all(label.startswith("[red]-") for label, _ in lost))
         unscored = dataclasses.replace(analysis, score=None)
         self.assertEqual((tui.step_entries(unscored), tui.lost_entries(unscored)), ([], []))
+
+
+class SitePageTests(unittest.TestCase):
+    """The documentation site (upstream #551 L4, D3): every page in the navigation, a long page's contents and its
+    sections' links, and links to the published site kept on the site they are read on."""
+
+    SITE = build_site.Site(repository="owner/name", ref="main", revision="0" * 40)
+
+    def render(self, source: str, page: str = "docs/x.html") -> str:
+        return build_site.render_page(source, page, self.SITE, "2026-12-02")
+
+    def test_the_navigation_holds_the_score_the_checks_and_the_browser_page(self) -> None:
+        page = self.render("# X\n")
+        for target in ("../docs/score.html", "../docs/checks.html", "../docs/usage.html", "../app/index.html"):
+            self.assertIn(f'href="{target}"', page)
+        self.assertIn('<script src="../site.js"></script>', page)
+
+    def test_a_long_page_opens_with_its_contents_and_each_section_links_itself(self) -> None:
+        long = "# Long\n\nIntro.\n\n" + "".join(f"## Part {n}\n\nText.\n\n" for n in range(4))
+        page = self.render(long)
+        self.assertIn('</h1><nav class="contents" aria-label="On this page"><strong>On this page</strong>', page)
+        self.assertIn('<a href="#part-3">Part 3</a>', page)
+        self.assertIn('<a class="headerlink" href="#part-0" title="Link to this section">#</a>', page)
+        self.assertNotIn('class="contents"', self.render("# Short\n\n## One\n\nText.\n"))
+        self.assertTrue(self.render("## A\n\n## B\n\n## C\n\n## D\n\n## E\n").count('class="contents"') == 1)
+
+    def test_a_link_to_the_published_site_stays_on_the_site_it_is_read_on(self) -> None:
+        source = (
+            f"# X\n\n[c]({SITE}docs/checks.html#check-coverage) [home]({SITE}) [app]({SITE}app/) "
+            "[fork](https://owner.github.io/name/docs/score.html)\n"
+        )
+        page = self.render(source)
+        self.assertIn('href="../docs/checks.html#check-coverage"', page)
+        self.assertIn('href="../index.html"', page)
+        self.assertIn('href="../app/index.html"', page)
+        self.assertIn('href="../docs/score.html"', page)
+        self.assertIn('href="docs/score.html"', self.render(f"# X\n\n[s]({SITE}docs/score.html)\n", "index.html"))
+
+    def test_the_project_reports_readme_is_a_page_of_the_site(self) -> None:
+        self.assertIn("project_reports/README.html", build_site.pages(build_site.ROOT))
+
+
+class ProjectReportNavigationTests(unittest.TestCase):
+    """A project's page links each gate to its place in the full report and to the Checks page (L3), and the page and
+    the full report lead back (N8)."""
+
+    def test_a_gate_links_its_place_in_the_full_report_and_what_it_means(self) -> None:
+        slot = {"check": "coverage", "ecosystem": "C++", "unit": ".", "place": "check-coverage--cpp--root"}
+        linked = site.gate_link("../reports/o--r.html")(slot)
+        self.assertEqual(
+            linked,
+            '<a href="../reports/o--r.html#check-coverage--cpp--root"><code>coverage</code></a> '
+            f'<a class="aside" href="{checks_url("coverage")}">what it means ↗</a>',
+        )
+        old = {"check": "coverage", "ecosystem": "C++", "unit": "."}  # a night recorded before the slots held a place
+        self.assertIn("#check-coverage--cpp--root", site.gate_link("r.html")(old))
+        self.assertTrue(site.gate_link(None)(slot).startswith("<code>coverage</code> <a"))
+
+    def test_a_breadcrumb_leads_back(self) -> None:
+        self.assertEqual(
+            site.breadcrumb(("../index.html", "Project reports"), ("", "o/r")),
+            '<nav class="breadcrumb" aria-label="Breadcrumb"><a href="../index.html">Project reports</a> &rsaquo; '
+            '<span aria-current="page">o/r</span></nav>',
+        )
+
+    def test_the_full_report_leads_back_to_the_project_s_page_and_the_index(self) -> None:
+        kept = site.with_way_back("<body><main><p>report</p></main><main></main></body>", "o/r")
+        self.assertIn('<main><nav class="breadcrumb wrap" aria-label="Breadcrumb"><a href="../index.html">', kept)
+        self.assertIn('<a href="../projects/o--r.html">o/r</a> &rsaquo; <span aria-current="page">Full report', kept)
+        self.assertEqual(kept.count("breadcrumb"), 1)
+        self.assertEqual(site.with_way_back("<p>old</p>", "o/r"), "<p>old</p>")

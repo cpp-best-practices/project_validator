@@ -28,6 +28,7 @@ import markdown
 from project_reports import entries
 from project_reports.site import build as build_project_reports
 from project_validator import checks_page
+from project_validator.addresses import SITE
 from project_validator.plugins import discover
 from project_validator.support_matrix import render, support_matrix
 from project_validator.views.theme import STYLESHEET, THEME_SCRIPT, asset
@@ -37,13 +38,17 @@ ROOT = Path(__file__).resolve().parent.parent
 EXTENSIONS = ("tables", "fenced_code", "toc", "attr_list")
 NAVIGATION = (
     ("index.html", "Overview"),
+    ("docs/usage.html", "Usage"),
     ("docs/checks.html", "Checks"),
-    ("docs/architecture.html", "Architecture"),
-    ("docs/history.html", "History"),
+    ("docs/score.html", "Score"),
     ("docs/ecosystems/index.html", "Ecosystems"),
     ("docs/support-matrix.html", "Support matrix"),
     ("project-reports/index.html", "Project reports"),
+    ("app/index.html", "In your browser"),
+    ("docs/architecture.html", "Architecture"),
 )
+# A page with this many sections or more opens with a table of its contents (upstream #551 D3).
+TOC_FROM = 4
 _LINK = re.compile(r"\]\((?P<target>[^)\s]+)(?P<title>\s+\"[^\"]*\")?\)")
 _HEADING = re.compile(r"^# (?P<title>.+)$", re.MULTILINE)
 # The design the HTML report has, with the site's own additions.
@@ -68,6 +73,7 @@ TEMPLATE = """\
 {body}
 </div></main>
 <footer>Built from <code>{ref}</code> at <a href="{commit_url}">{short}</a> on {date}.</footer>
+<script src="{to_root}site.js"></script>
 </body>
 </html>
 """
@@ -118,8 +124,9 @@ def _ecosystems_index(ecosystem_pages: dict[str, str]) -> str:
 
 
 def pages(root: Path) -> dict[str, str]:
-    """The site's pages: Markdown source by site path (`index.html`, `docs/<page>.html`)."""
-    sources = {"README.md": (root / "README.md").read_text(encoding="utf-8")}
+    """The site's pages: Markdown source by site path (`index.html`, `docs/<page>.html`, the project reports' README
+    as `project_reports/README.html`)."""
+    sources = {path: (root / path).read_text(encoding="utf-8") for path in ("README.md", "project_reports/README.md")}
     for path in sorted((root / "docs").rglob("*.md")):
         sources[path.relative_to(root).as_posix()] = path.read_text(encoding="utf-8")
     ecosystems = {path: source for path, source in sources.items() if path.startswith("docs/ecosystems/")}
@@ -158,8 +165,9 @@ def render_page(source: str, page: str, site: Site, date: str) -> str:
         f'<a href="{to_root}{target}"{_active(target, page)}>{label}</a>' for target, label in NAVIGATION
     )
     # A code block or a table may scroll sideways: it takes focus, so the keyboard can scroll it.
-    body = markdown.markdown(source, extensions=list(EXTENSIONS)).replace("<pre>", '<pre tabindex="0">')
+    body = _html(source).replace("<pre>", '<pre tabindex="0">')
     body = body.replace("<table>", '<table tabindex="0">')
+    body = _relative(body, to_root, site)
     support = page == "docs/support-matrix.html"
     return TEMPLATE.format(
         title=html.escape(title_of(source)),
@@ -174,6 +182,35 @@ def render_page(source: str, page: str, site: Site, date: str) -> str:
         date=date,
         body=_mark_support_cells(body) if support else body,
     )
+
+
+def _html(source: str) -> str:
+    """The page's Markdown as HTML: each section's heading with a link to itself, and a long page (`TOC_FROM`
+    sections or more) a table of its contents after its title (upstream #551 D3)."""
+    converter = markdown.Markdown(
+        extensions=list(EXTENSIONS),
+        extension_configs={"toc": {"permalink": "#", "permalink_title": "Link to this section", "toc_depth": "2-3"}},
+    )
+    body = converter.convert(source)
+    if source.count("\n## ") < TOC_FROM:
+        return body
+    toc = vars(converter)["toc"]  # what the toc extension sets on the converter
+    contents = f'<nav class="contents" aria-label="On this page"><strong>On this page</strong>{toc}</nav>'
+    title_end = body.find("</h1>")
+    return body[: title_end + 5] + contents + body[title_end + 5 :] if title_end >= 0 else contents + body
+
+
+def _relative(body: str, to_root: str, site: Site) -> str:
+    """The page's links to the published site (the reports' links to the Checks page, the README's to the site) made
+    relative, so that they stay on the site they are read on: a preview or a fork's. A folder is its index page."""
+
+    def relative(found: re.Match[str]) -> str:
+        path = found.group("path")
+        return f'href="{to_root}{path + "index.html" if not path or path.endswith("/") else path}'
+
+    for published in dict.fromkeys((SITE, site.pages_url)):
+        body = re.sub(f'href="{re.escape(published)}(?P<path>[^"#]*)', relative, body)
+    return body
 
 
 def _active(target: str, page: str) -> str:
@@ -218,7 +255,8 @@ def build(root: Path, output: Path, site: Site, reports: Path | None = None) -> 
         target.write_text(text, encoding="utf-8")
         written.append(path)
     (output / "style.css").write_text(STYLE, encoding="utf-8")
-    return [*written, *_browser_page(root, output), "style.css"]
+    (output / "site.js").write_text(asset("site.js"), encoding="utf-8")
+    return [*written, *_browser_page(root, output), "style.css", "site.js"]
 
 
 def _browser_page(root: Path, output: Path) -> list[str]:
