@@ -9,7 +9,7 @@ from project_validator.ecosystems.shell import POWERSHELL_ONLY, SHELL_ONLY
 from project_validator.facts.practices import Practice, PracticeName, Requirement, Wording, always
 
 SHELLCHECK_RUNS = Requirement(name="shellcheck", tools=("shellcheck",))
-SHELLCHECK_FAILS = Requirement(name="shellcheck, which fails on any finding", tools=("shellcheck",))
+SHELLCHECK_FAILS = Requirement(name="shellcheck, which fails on any finding", tools=("shellcheck",), every_finding=True)
 PSSCRIPTANALYZER_RUNS = Requirement(name="PSScriptAnalyzer", tools=("PSScriptAnalyzer",))
 PSSCRIPTANALYZER_FAILS = Requirement(
     name="Invoke-ScriptAnalyzer -EnableExit",

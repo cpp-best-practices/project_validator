@@ -109,6 +109,12 @@ options = ["--exit-code=0"]
 program = ["golangci-lint"]
 options = ["--issues-exit-code=0"]
 
+# Actions that run a tool on what a change touches, and fail only on the findings the change adds (upstream #487): the
+# findings already there never fail CI, so a gate that asks the tool to fail on every finding (shellcheck's warnings as
+# errors) is in place but not enforced, and the finding says why. By `owner/repo`, lower case, as `uses:` names it.
+[new_findings_only]
+"redhat-plumbers-in-action/differential-shellcheck" = "on the findings already there: Differential ShellCheck fails only on those a change adds"
+
 # Options that make a test run select no test (upstream #477): no test runs, so the command is no run of the test
 # runner, and the coverage it measures is of nothing (see `facts.testing.NoTestSelected`). Each says why, and the
 # finding names the option as written here. An option with a value is written `--flag=value`, and matches `--flag
@@ -270,9 +276,10 @@ AnalysisMode = "none"
 # reads as all of its nullable warnings, so it is the one NoWarn item that cancels `Nullable` enable.
 #
 # An .editorconfig (or a .globalconfig) in scope that sets every analyzer diagnostic's severity to none cancels
-# AnalysisMode too (the maintainer's call on #477), as `RunAnalyzers` false does; it applies to the projects below its
-# folder, and only from a section that matches every C# file. One category's severity cancels only that category: see
-# `msbuild_categories_off`.
+# AnalysisMode too (the maintainer's call on #477), as `RunAnalyzers` false does, and EnforceCodeStyleInBuild, whose
+# IDE rules are analyzer diagnostics as well (the maintainer's later call on #477); it applies to the projects
+# below its folder, and only from a section that matches every C# file. One category's severity cancels only that
+# category: see `msbuild_categories_off`.
 [msbuild_cancels."AnalysisMode Recommended or All"]
 RunAnalyzers = "false"
 EnableNETAnalyzers = "false"
@@ -280,6 +287,7 @@ EnableNETAnalyzers = "false"
 
 [msbuild_cancels.EnforceCodeStyleInBuild]
 RunAnalyzers = "false"
+"dotnet_analyzer_diagnostic.severity" = "none"
 
 [msbuild_cancels."Nullable enable"]
 NoWarn = "nullable"

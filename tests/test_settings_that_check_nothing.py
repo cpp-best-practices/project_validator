@@ -3,7 +3,7 @@
 - jscpd with no threshold (and no other gate) exits 0 whatever it finds: it runs, but cannot fail CI;
 - SwiftLint whose `disabled_rules` names every default rule checks nothing, unless rules are enabled again;
 - `dotnet_analyzer_diagnostic.severity = none` in an .editorconfig in scope cancels AnalysisMode, as `RunAnalyzers`
-  false does; a category's line cancels only what that category is."""
+  false does, and (a later call) EnforceCodeStyleInBuild; a category's line cancels only what that category is."""
 
 from __future__ import annotations
 
@@ -164,7 +164,26 @@ class EditorconfigTurningAnalyzersOffTests(unittest.TestCase):
                 self.assertEqual(status, Status.WARN, text)
                 self.assertIn("AnalysisMode Recommended or All runs in CI but cannot fail it", text)
                 self.assertIn(".editorconfig sets dotnet_analyzer_diagnostic.severity = none", text)
-                self.assertNotIn("EnforceCodeStyleInBuild runs in CI", text)
+                self.assertIn("EnforceCodeStyleInBuild runs in CI but cannot fail it", text)
+
+    def test_every_diagnostic_off_leaves_enforce_code_style_in_build_in_place_but_not_enforced(self) -> None:
+        """The maintainer's call on #477 (2026-12-02): the IDE rules EnforceCodeStyleInBuild runs are analyzer
+        diagnostics too, so the blanket line cancels it as well; a category's line only narrows it."""
+        status, text = self._check("compiler-warnings", _editorconfig(".editorconfig", f"[*.cs]\n{_BLANKET}"))
+        self.assertEqual(status, Status.WARN, text)
+        self.assertIn(
+            "EnforceCodeStyleInBuild runs in CI but cannot fail it "
+            "(.editorconfig sets dotnet_analyzer_diagnostic.severity = none)",
+            text,
+        )
+        style_off = "[*.cs]\ndotnet_analyzer_diagnostic.category-Style.severity = none\n"
+        status, text = self._check("compiler-warnings", _editorconfig(".editorconfig", style_off))
+        self.assertEqual(status, Status.PASS, text)
+        self.assertIn(
+            "EnforceCodeStyleInBuild: .editorconfig turns the Style category off "
+            "(dotnet_analyzer_diagnostic.category-Style.severity = none)",
+            text,
+        )
 
     def test_only_an_editorconfig_in_scope_for_the_c_sharp_files_cancels_it(self) -> None:
         for path, text in (

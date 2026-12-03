@@ -36,7 +36,9 @@ The toolchains are .NET SDK versions.
 
 C# projects set `AnalysisMode` (or `AnalysisLevel`) to Recommended or All, `EnforceCodeStyleInBuild` and `Nullable`
 `enable` in a project file or `Directory.Build.props`; F#-only projects turn on more compiler warnings (`<WarnOn>`,
-`--warnon:`).
+`--warnon:`). An `.editorconfig` (or `.globalconfig`) in scope of every C# project that sets
+`dotnet_analyzer_diagnostic.severity = none` leaves `AnalysisMode` and `EnforceCodeStyleInBuild` in place but not
+enforced, as `RunAnalyzers` false does; one category's line (`category-Style`) is said beside them, which still count.
 
 ## `warnings-as-errors`
 

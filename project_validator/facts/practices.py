@@ -16,8 +16,10 @@ import re
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass, field
 
+from project_validator import policy_tables
 from project_validator.components import known
 from project_validator.facts import ActionStep, Command, Fact, Facts, Origin, Setting, resolved
+from project_validator.facts.expansion import action_repository
 from project_validator.facts.settings import SettingsReader
 from project_validator.facts.tools import InertRun, ToolRun, advisory_of, runs_nothing, undone
 from project_validator.text import Pattern
@@ -84,6 +86,10 @@ class Requirement:
     # What narrows a setting that meets it in a settings file without cancelling it (an analyzer category turned off
     # beside `<AnalysisMode>All</AnalysisMode>`), else "": the result says it beside the requirement (upstream #477).
     noted: Callable[[Setting, Facts], str] = _kept
+    # Whether a run of its tools must fail on every finding (shellcheck's warnings as errors): a run that fails only on
+    # the findings a change adds (Differential ShellCheck, see `new_findings_only`) meets it only where CI can't fail
+    # on the others, so it is in place but not enforced (upstream #487).
+    every_finding: bool = False
 
     @property
     def in_files(self) -> re.Pattern[str] | None:
@@ -278,7 +284,7 @@ def met(
     runs = (
         Evidence(f"CI ({run.origin.path})")
         for run in facts.of(ToolRun)
-        if run.tool in requirement.tools and not run.advisory
+        if run.tool in requirement.tools and not run.advisory and not _partly(requirement, run, facts)
     )
     settings = (
         Evidence(setting.path)
@@ -315,8 +321,26 @@ def advised(requirement: Requirement, facts: Facts, reads: tuple[str, ...] = ())
     cancelled = (
         why for setting in _meeting(reads, requirement, facts) if (why := requirement.cancelled(setting, facts))
     )
-    runs = (run.advisory for run in facts.of(ToolRun) if run.tool in requirement.tools and run.advisory)
+    runs = (
+        run.advisory or _partly(requirement, run, facts)
+        for run in facts.of(ToolRun)
+        if run.tool in requirement.tools and (run.advisory or _partly(requirement, run, facts))
+    )
     return next(cancelled, "") or next(runs, "")
+
+
+def _partly(requirement: Requirement, run: ToolRun, facts: Facts) -> str:
+    """Why `run` meets `requirement` only in part, when the requirement asks for every finding to fail and the run
+    fails only on those a change adds (see `new_findings_only`); else ""."""
+    return new_findings_only(run, facts) if requirement.every_finding else ""
+
+
+def new_findings_only(run: ToolRun, facts: Facts) -> str:
+    """Why `run` fails only on the findings a change adds, not on those already there: the action that runs it is one
+    policy/inert_commands.toml's `new_findings_only` names (Differential ShellCheck, upstream #487); else ""."""
+    table = policy_tables.load("inert_commands")["new_findings_only"]
+    steps = (step for step in facts.of(ActionStep) if (step.origin, step.job) == (run.origin, run.job))
+    return next((str(table[name]) for step in steps if (name := action_repository(step.uses)) in table), "")
 
 
 def advised_names(facts: Facts, patterns: Iterable[Pattern]) -> tuple[tuple[str, str], ...]:
@@ -367,6 +391,7 @@ __all__ = [
     "known_practices",
     "met",
     "named",
+    "new_findings_only",
     "notes",
     "practices_of",
     "required",

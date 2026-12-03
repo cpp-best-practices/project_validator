@@ -151,7 +151,7 @@ ENVIRONMENT_INPUT = "$"
 USES_INPUT = "@uses"
 
 
-def _repository(uses: str) -> str:
+def action_repository(uses: str) -> str:
     """What `uses` names, without its version: `owner/repo[/path]` before `@ref`, an image before its `:tag`."""
     found = uses.partition("@")[0].lower()
     if found.startswith("docker://"):
@@ -163,7 +163,7 @@ def _repository(uses: str) -> str:
 def action_commands(step: ActionStep, actions: Iterable[Action]) -> Iterator[Command | Unknown]:
     """The commands the `step` runs, as the actions that know it say, where the step is (in its `working-directory`
     input, for actions that have one); a `cd` among them changes where the rest run."""
-    repository = _repository(step.uses)
+    repository = action_repository(step.uses)
     for action in actions:
         if action.name.lower() == repository:
             inputs = step.inputs
@@ -714,6 +714,7 @@ __all__ = [
     "Only",
     "Script",
     "action_commands",
+    "action_repository",
     "advised",
     "expand_command",
     "expanded",

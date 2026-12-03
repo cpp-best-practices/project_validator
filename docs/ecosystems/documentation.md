@@ -31,7 +31,8 @@ CI builds the site: `mkdocs build` (or `mkdocs gh-deploy`, `mhausenblas/mkdocs-d
 `mdbook test`, `hugo` or `hugo build`, `jekyll build` (through `bundle exec`, or `actions/jekyll-build-pages`),
 `vitepress build` (through a package script). The generator's configuration file is what defines the site. Read the
 Docs builds the site its `.readthedocs.yaml` describes on every push: its `build: commands:`, or `mkdocs build`, or
-`sphinx-build` (with `-W` or `--strict` where `fail_on_warning: true`, which counts for `warnings-as-errors`).
+`sphinx-build` (with `-W` or `--strict` where `fail_on_warning: true`, which counts for `warnings-as-errors`), with
+the commands of each step's `build: jobs:`; a `build: jobs: build: html:` of its own replaces Read the Docs' HTML build.
 
 ## `warnings-as-errors`
 
