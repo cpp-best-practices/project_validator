@@ -66,7 +66,7 @@ def status_markup(status: Status) -> str:
 
 
 def overview(analysis: Analysis) -> str:
-    lines = [f"[bold]{markup(analysis.name)}[/]  [dim]{markup(analysis.project)}[/]", ""]
+    lines = [f"[bold]{markup(analysis.display_name)}[/]  [dim]{markup(analysis.project)}[/]", ""]
     if analysis.score is not None:
         scored = analysis.score
         lines += [f"[bold]{markup(scored.summary())}[/]", ""]

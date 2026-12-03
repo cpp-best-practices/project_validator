@@ -2,14 +2,14 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/cpp-best-practices/project_validator/main/project_validator/schemas/results.schema.json",
   "title": "project_validator --format json",
-  "description": "Each check's result with its places, what is shown without being judged (about), the score with --score, and what changed since an earlier score with --compare. A place is an ecosystem (\"\" for the whole project's own gates) in a unit (\".\" for the project's root, \"\" for the whole project).",
+  "description": "Each check's result with its places, what is shown without being judged (about), the score with --score, and what changed since an earlier score with --compare. A place is an ecosystem (\"\" for the whole project's own gates) in a unit (\".\" for the project's root, \"\" for the whole project). Each check, place and next step has a stable id (docs/architecture.md, \"Ids and locations\"), which the HTML report and the Markdown use as their anchors.",
   "type": "object",
   "properties": {
     "format": {
       "const": "results"
     },
     "version": {
-      "const": "1"
+      "const": "2"
     },
     "results": {
       "type": "array",
@@ -69,6 +69,9 @@
       "description": "The result for one ecosystem in one unit, with the tools that ran and what named the code auxiliary.",
       "type": "object",
       "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
         "status": {
           "$ref": "#/$defs/status"
         },
@@ -76,7 +79,7 @@
           "type": "string"
         },
         "details": {
-          "$ref": "#/$defs/strings"
+          "$ref": "#/$defs/details"
         },
         "ecosystem": {
           "type": "string"
@@ -91,12 +94,15 @@
           "$ref": "#/$defs/strings"
         }
       },
-      "required": ["status", "message", "details", "ecosystem", "unit", "tools", "auxiliary"],
+      "required": ["id", "status", "message", "details", "ecosystem", "unit", "tools", "auxiliary"],
       "additionalProperties": false
     },
     "result": {
       "type": "object",
       "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
         "status": {
           "$ref": "#/$defs/status"
         },
@@ -104,7 +110,7 @@
           "type": "string"
         },
         "details": {
-          "$ref": "#/$defs/strings"
+          "$ref": "#/$defs/details"
         },
         "check": {
           "type": "string"
@@ -116,7 +122,7 @@
           }
         }
       },
-      "required": ["status", "message", "details", "check", "places"],
+      "required": ["id", "status", "message", "details", "check", "places"],
       "additionalProperties": false
     },
     "snapshot-result": {
@@ -243,6 +249,10 @@
         "unit": {
           "type": "string"
         },
+        "place": {
+          "$ref": "#/$defs/id",
+          "description": "The id of the place whose result the slot is."
+        },
         "check": {
           "type": "string"
         },
@@ -268,17 +278,36 @@
           "type": "number"
         }
       },
-      "required": ["ecosystem", "unit", "check", "tier", "status", "tools", "weight", "filled", "extra", "strength"],
+      "required": [
+        "ecosystem",
+        "unit",
+        "place",
+        "check",
+        "tier",
+        "status",
+        "tools",
+        "weight",
+        "filled",
+        "extra",
+        "strength"
+      ],
       "additionalProperties": false
     },
     "next-step": {
       "type": "object",
       "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
         "ecosystem": {
           "type": "string"
         },
         "unit": {
           "type": "string"
+        },
+        "place": {
+          "$ref": "#/$defs/id",
+          "description": "The id of the place whose result the slot is."
         },
         "check": {
           "type": "string"
@@ -297,10 +326,11 @@
           "type": "string"
         },
         "hint": {
-          "type": "string"
+          "type": "string",
+          "description": "The action: what to do to fill the slot, the first of its result's details that says what to do."
         }
       },
-      "required": ["ecosystem", "unit", "check", "tier", "status", "points", "message", "hint"],
+      "required": ["id", "ecosystem", "unit", "place", "check", "tier", "status", "points", "message", "hint"],
       "additionalProperties": false
     },
     "losses": {
@@ -338,6 +368,10 @@
         "unit": {
           "type": "string"
         },
+        "place": {
+          "$ref": "#/$defs/id",
+          "description": "The id of the place whose result the slot is."
+        },
         "check": {
           "type": "string"
         },
@@ -348,7 +382,7 @@
           "type": "string"
         }
       },
-      "required": ["ecosystem", "unit", "check", "points", "detail"],
+      "required": ["ecosystem", "unit", "place", "check", "points", "detail"],
       "additionalProperties": false
     },
     "comparison": {
@@ -392,6 +426,10 @@
         "unit": {
           "type": "string"
         },
+        "place": {
+          "$ref": "#/$defs/id",
+          "description": "The id of the place whose result the slot is."
+        },
         "check": {
           "type": "string"
         },
@@ -422,8 +460,48 @@
           "$ref": "#/$defs/strings"
         }
       },
-      "required": ["ecosystem", "unit", "check", "tier", "before", "after", "points", "tools_lost", "tools_gained"],
+      "required": [
+        "ecosystem",
+        "unit",
+        "place",
+        "check",
+        "tier",
+        "before",
+        "after",
+        "points",
+        "tools_lost",
+        "tools_gained"
+      ],
       "additionalProperties": false
+    },
+    "id": {
+      "description": "A stable id, built by project_validator.addresses: check-<check> for a check, check-<check>--<ecosystem>--<unit> for a place (check-coverage--cpp--root; the unit left out for the whole project, an ecosystem of \"\" as project), step-<check>--<ecosystem>--<unit> for a next step.",
+      "type": "string",
+      "pattern": "^(check|step)-[a-z0-9_-]+$"
+    },
+    "detail": {
+      "description": "A detail of a result: its text, the file of the project it names (one a fact was read from) and the line in it, null when it names none.",
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string"
+        },
+        "file": {
+          "type": ["string", "null"]
+        },
+        "line": {
+          "type": ["integer", "null"],
+          "minimum": 1
+        }
+      },
+      "required": ["text", "file", "line"],
+      "additionalProperties": false
+    },
+    "details": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/detail"
+      }
     }
   }
 }

@@ -23,6 +23,7 @@ from pathlib import Path
 
 from project_reports import Entry
 from project_reports.history import latest, movement, points_since, previous, read_history, scored
+from project_validator.addresses import place_id, step_id
 from project_validator.cli import versioned
 from project_validator.core import Status
 from project_validator.losses import in_points
@@ -284,8 +285,12 @@ def _next_steps(scored: Mapping[str, object]) -> str:
     if not steps:
         return "<p>Every quality gate that applies is in place.</p>"
     more = f'<p class="muted">And {len(steps) - NEXT_STEPS} more.</p>' if len(steps) > NEXT_STEPS else ""
-    rows = [_step_row(step) for step in steps[:NEXT_STEPS]]
-    return table(("Points", "Gate", "Where", "Now", "To do"), rows, "Next steps") + more
+    shown = steps[:NEXT_STEPS]
+    ids = [step_id(*_slot(step)) for step in shown]
+    return (
+        table(("Points", "Gate", "Where", "Now", "To do"), [_step_row(step) for step in shown], "Next steps", ids)
+        + more
+    )
 
 
 def _cell_row(cell: Mapping[str, object]) -> tuple[str, ...]:
@@ -308,7 +313,13 @@ def _cells(scored: Mapping[str, object]) -> str:
     cells = found if isinstance(found, list) else []
     ordered = sorted(cells, key=lambda cell: (cell["check"], cell["unit"], cell["ecosystem"]))
     headers = ("Gate", "Language", "Unit", "Code", "Status", "Tools", "Filled")
-    return table(headers, [_cell_row(cell) for cell in ordered], "Every gate")
+    ids = [place_id(*_slot(cell)) for cell in ordered]
+    return table(headers, [_cell_row(cell) for cell in ordered], "Every gate", ids)
+
+
+def _slot(found: Mapping[str, object]) -> tuple[str, str, str]:
+    """A slot's check, ecosystem and unit, which its ids are built from (a night recorded before the ids had none)."""
+    return str(found["check"]), str(found["ecosystem"]), str(found["unit"])
 
 
 def _history(history: Sequence[Mapping[str, object]]) -> str:

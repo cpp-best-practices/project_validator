@@ -14,6 +14,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from project_validator.addresses import place_id
 from project_validator.core import Status
 from project_validator.losses import in_points
 from project_validator.score import SCORE_VERSION, Cell, Score, floor_percent, where
@@ -74,6 +75,7 @@ class Change:
             "check": self.check,
             "ecosystem": self.ecosystem,
             "unit": self.unit,
+            "place": place_id(self.check, self.ecosystem, self.unit),
             "tier": self.tier,
             "before": None if self.before is None else str(self.before),
             "after": str(self.after),

@@ -380,9 +380,11 @@ class SummaryTests(unittest.TestCase):
         self.assertEqual(
             step.as_dict(),
             {
+                "id": "step-coverage--cpp--root",
                 "check": "coverage",
                 "ecosystem": "C++",
                 "unit": ".",
+                "place": "check-coverage--cpp--root",
                 "tier": "core",
                 "status": "FAIL",
                 "points": 100.0,

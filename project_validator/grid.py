@@ -5,7 +5,8 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 
-from project_validator.core import Status
+from project_validator.addresses import check_id, place_id
+from project_validator.core import Placed, Status
 from project_validator.ecosystems import applies_to
 from project_validator.facts.auxiliary import auxiliary_label
 from project_validator.losses import Lost, in_points
@@ -104,18 +105,31 @@ def _whole_project_section(reports: Sequence[Report]) -> list[str]:
     return ["## Whole project", "", *_table(["Check", "Result"], rows)]
 
 
+def _anchor(id_: str) -> str:
+    """An anchor a link can point at (`#check-coverage`), as GitHub keeps one (see `project_validator.addresses`)."""
+    return f'<a id="{id_}"></a>'
+
+
+def _place_anchor(report: Report, place: Placed) -> str:
+    return _anchor(place_id(report.check.name, place.ecosystem, place.unit))
+
+
 def _finding(report: Report) -> list[str]:
-    """A check's finding: its message and details; for one of several places, each place once, its details below."""
+    """A check's finding: its message and details; for one of several places, each place once, its details below.
+    The check and each place it judged have their anchors."""
     result = report.result
     places = judged_places(report)
+    check = _anchor(check_id(report.check.name))
     if len(places) <= 1:
+        anchors = check + "".join(_place_anchor(report, place) for place in places)
         return [
-            f"- {MARKS[result.status]} `{report.check.name}`: {_md(result.message)}",
+            f"- {MARKS[result.status]} {anchors}`{report.check.name}`: {_md(result.message)}",
             *(f"  - {_md(detail)}" for detail in result.details),
         ]
-    lines = [f"- {MARKS[result.status]} `{report.check.name}`"]
+    lines = [f"- {MARKS[result.status]} {check}`{report.check.name}`"]
     for place in places:
-        lines.append(f"  - {MARKS[place.result.status]} {_md(place_label(place))}: {_md(place.result.message)}")
+        label = f"{_place_anchor(report, place)}{_md(place_label(place))}"
+        lines.append(f"  - {MARKS[place.result.status]} {label}: {_md(place.result.message)}")
         lines.extend(f"    - {_md(detail)}" for detail in dedupe(place.result.details))
     return lines
 
@@ -153,7 +167,7 @@ def _next_steps(scored: Score) -> list[str]:
     body = [
         [
             f"+{step.points:.1f}",
-            f"`{step.check}`",
+            f"{_anchor(step.id)}`{step.check}`",
             _md(step.where or "the whole project"),
             _md(step.hint or step.message),
         ]

@@ -18,6 +18,7 @@ from typing import Any, ClassVar
 from unittest import mock
 
 from project_validator import hosting
+from project_validator.addresses import check_id
 from project_validator.analysis import Analysis, analyse
 from project_validator.cli import EXIT_FAILURE, EXIT_USAGE
 from project_validator.core import Check, ExtractionError, Placed, Progress, Result, Status
@@ -243,7 +244,6 @@ class LanguageViewTests(unittest.TestCase):
     def test_each_language_has_its_files_and_its_results(self) -> None:
         views = {view.language: view for view in language_views(_analysis())}
         python = views["Python"]
-        self.assertEqual(python.anchor, "language-python")
         self.assertEqual([place.directory for place in python.places], ["scripts"])
         checks = {result.check: result for result in python.results}
         self.assertIn("static-analysis", checks)
@@ -451,7 +451,7 @@ class HtmlTests(unittest.TestCase):
 
     def test_every_check_has_a_result_to_link_to(self) -> None:
         for report in self.analysis.reports:
-            self.assertIn(html._anchor(report.check.name), self.tags.ids)
+            self.assertIn(check_id(report.check.name), self.tags.ids)
 
     def test_each_language_links_to_its_own_view(self) -> None:
         self.assertIn("language-python", self.tags.ids)

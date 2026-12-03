@@ -61,7 +61,10 @@ class RenderGridTests(unittest.TestCase):
             "| Check | C++ in the root | Python in tools |\n|---|---|---|\n"
             "| `coverage` | ✅ gcovr | ❌ |\n"
             "| `code-formatting` | ✅ clang-format | — |\n\n"
-            "## Findings\n\n- ❌ `coverage`\n  - ❌ Python in tools: none\n  - ✅ C++: fine\n",
+            "## Findings\n\n"
+            '- ❌ <a id="check-coverage"></a>`coverage`\n'
+            '  - ❌ <a id="check-coverage--python--tools"></a>Python in tools: none\n'
+            '  - ✅ <a id="check-coverage--cpp--root"></a>C++: fine\n',
         )
 
     def test_one_unit_heads_columns_by_ecosystem_alone(self) -> None:
@@ -116,7 +119,7 @@ class RenderGridTests(unittest.TestCase):
         warned = Report(check=universal("x"), result=Result.warned("a | b", "d1"))
         out = render_grid([warned])
         self.assertIn("| `x` | ⚠️ a \\| b |", out)
-        self.assertTrue(out.endswith("## Findings\n\n- ⚠️ `x`: a \\| b\n  - d1\n"))
+        self.assertTrue(out.endswith('## Findings\n\n- ⚠️ <a id="check-x"></a>`x`: a \\| b\n  - d1\n'))
 
     def test_tools_are_escaped_and_marks_cover_every_status(self) -> None:
         piped = Report(
@@ -142,7 +145,9 @@ class RenderGridTests(unittest.TestCase):
         )
         out = render_grid([report])
         self.assertIn("| `p` | ⚠️ !\\[a\\](b) |", out)
-        self.assertIn("- ⚠️ `p`: git rm -r --cached \\<path\\>\n", out)
+        self.assertIn(
+            '- ⚠️ <a id="check-p"></a><a id="check-p--cpp--root"></a>`p`: git rm -r --cached \\<path\\>\n', out
+        )
         self.assertIn("  - consider ignoring \\_\\_pycache\\_\\_/\n", out)
 
     def test_an_ecosystem_wide_result_spans_the_units_of_its_ecosystem(self) -> None:
@@ -212,7 +217,7 @@ class MarkdownScoreTests(unittest.TestCase):
     def test_the_next_steps_are_a_table(self) -> None:
         out = render_grid([], scored=self.scored())
         self.assertIn("### Next steps\n\n| Points | Gate | Where | What to do |\n|---|---|---|---|\n| +", out)
-        self.assertIn("| `static-analysis` | C++ |", out)
+        self.assertIn("| <a id=\"step-static-analysis--cpp--root\"></a>`static-analysis` | C++ |", out)
 
     def test_where_points_are_lost_is_a_table_with_its_pipes_escaped(self) -> None:
         out = render_grid([], scored=self.scored())
@@ -285,8 +290,10 @@ class AuxiliaryGridTests(unittest.TestCase):
         out = render_grid([self.REPORT])
         self.assertTrue(
             out.endswith(
-                "- ❌ `coverage`\n  - ❌ C++: none\n    - run gcovr\n"
-                "  - ⚠️ Python (tests only): none\n    - run coverage.py\n    - a warning\n"
+                '- ❌ <a id="check-coverage"></a>`coverage`\n'
+                '  - ❌ <a id="check-coverage--cpp--root"></a>C++: none\n    - run gcovr\n'
+                '  - ⚠️ <a id="check-coverage--python--root"></a>Python (tests only): none\n'
+                "    - run coverage.py\n    - a warning\n"
             ),
             out,
         )

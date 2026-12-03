@@ -18,6 +18,7 @@ from pathlib import Path, PurePosixPath
 
 from project_validator import __version__
 from project_validator.about import Detail, about
+from project_validator.addresses import known_files
 from project_validator.core import Check, Context, ExtractionError, Observer, Progress
 from project_validator.ecosystems import formats
 from project_validator.facts import Facts
@@ -81,6 +82,11 @@ class Git:
     branch: str | None = None
     web: str | None = None
 
+    @property
+    def repository(self) -> str | None:
+        """The repository's name on its host (`DaveGamble/cJSON`), when its web address is known."""
+        return self.web.split("/", 3)[3] if self.web else None
+
     def as_dict(self) -> dict[str, object]:
         return {"commit": self.commit, "branch": self.branch, "web": self.web}
 
@@ -108,6 +114,12 @@ class Analysis:
     def name(self) -> str:
         return self.project.name
 
+    @property
+    def display_name(self) -> str:
+        """What the views title the project by: its repository's name (`DaveGamble/cJSON`) when its remote is known,
+        else its directory's name."""
+        return self.git.repository or self.name
+
     def as_dict(self) -> dict[str, object]:
         from project_validator.cli import report_dicts  # the results as --format json prints them
 
@@ -120,7 +132,7 @@ class Analysis:
             "stages": [stage.as_dict() for stage in self.stages],
             "structure": self.structure.as_dict() if self.structure is not None else None,
             "roles": [role.as_dict() for role in self.roles],
-            "results": report_dicts(list(self.reports)),
+            "results": report_dicts(list(self.reports), known_files(self.facts)),
             "score": self.score.as_dict() if self.score is not None else None,
             "about": [detail.as_dict() for detail in self.about],
         }

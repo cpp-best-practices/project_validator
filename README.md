@@ -132,9 +132,11 @@ Exit codes: `0` everything passed, `1` a check failed or raised an error, `2` us
 
 Every JSON output (`--format json`, `--map`, `--facts`, `--answers`, `--list --format json`, `--support-matrix
 --format json`) is an object that names its format and that format's version, with what it holds under the format's
-name: `{"format": "results", "version": "1", "results": [...]}`; the formats are `results`, `map`, `facts`,
+name: `{"format": "results", "version": "2", "results": [...]}`; the formats are `results`, `map`, `facts`,
 `answers`, `checks` and `support-matrix`. The `results` output also holds, under `about`, what is shown about the
-project without being judged: each detail's group, subject, text and data.
+project without being judged: each detail's group, subject, text and data. In it, each check, place and next step has
+a stable `id`, which the HTML report and the Markdown use as their anchors, and each detail names the `file` and
+`line` it points at (see [Ids and locations](docs/architecture.md#ids-and-locations)).
 
 ### Stability
 

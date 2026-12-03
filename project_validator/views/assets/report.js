@@ -101,12 +101,15 @@ function setUpFilters() {
   filterResults(shown, search);
 }
 
+// A link to a result (`#check-coverage`) or to one of its places (`#check-coverage--cpp--root`, a row inside it) opens
+// the result, shown even where a filter hides it, and brings the place into view.
 function openLinkedResult() {
-  const target = location.hash && document.getElementById(location.hash.slice(1));
-  if (target instanceof HTMLDetailsElement) {
-    target.open = true;
-    target.style.display = "";
-  }
+  const target = document.getElementById(location.hash.slice(1));
+  const result = target && target.closest("details.check");
+  if (!target || !(result instanceof HTMLDetailsElement)) return;
+  result.open = true;
+  result.style.display = "";
+  if (target !== result) target.scrollIntoView();
 }
 
 class FactBrowser {

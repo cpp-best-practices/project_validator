@@ -24,6 +24,7 @@ import math
 from collections.abc import Iterable, Sequence
 from datetime import UTC, datetime
 
+from project_validator.addresses import check_id, language_id, place_id
 from project_validator.analysis import Analysis, file_url, folder_url
 from project_validator.core import Placed, Status
 from project_validator.ecosystems import link
@@ -39,7 +40,6 @@ from project_validator.views.common import (
     OUTCOMES,
     STATUS_ORDER,
     SYMBOLS,
-    LanguageView,
     ScoreRow,
     about_rows,
     branch_label,
@@ -93,10 +93,6 @@ def e(value: object) -> str:
 def with_code(value: str) -> str:
     """`value` as HTML text, each span Markdown marks as code (`|| true`) shown as code."""
     return CODE.sub(r"<code>\1</code>", e(value))
-
-
-def _anchor(name: str) -> str:
-    return "check-" + "".join(character if character.isalnum() else "-" for character in name)
 
 
 def pill(status: Status) -> str:
@@ -161,7 +157,7 @@ def _hero(analysis: Analysis) -> str:
     chips = (_score_chips(scored) if scored is not None else "") + _status_chips(analysis)
     return (
         f'<section class="hero wrap" id="overview"><div class="card">{drawn}<div>'
-        f"<h1>{e(analysis.name)}</h1>"
+        f"<h1>{e(analysis.display_name)}</h1>"
         f'<div class="where">{e(analysis.project)}{_commit(analysis)}</div>'
         f'<div class="chips">{chips}</div>'
         f"</div></div></section>"
@@ -247,14 +243,22 @@ def _overview(analysis: Analysis) -> str:
     )
 
 
-def table(headers: Sequence[str], rows: Iterable[Sequence[str]], caption: str) -> str:
-    """A table of `rows` under `headers`, which a screen reader announces by its `caption` (a heading shows it)."""
+def table(headers: Sequence[str], rows: Iterable[Sequence[str]], caption: str, ids: Sequence[str] = ()) -> str:
+    """A table of `rows` under `headers`, which a screen reader announces by its `caption` (a heading shows it); each
+    row with the id of `ids` in its place, when there are ids (see `project_validator.addresses`)."""
     head = "".join(f'<th scope="col">{e(header)}</th>' for header in headers)
-    body = "".join("<tr>" + "".join(f"<td>{cell}</td>" for cell in row) + "</tr>" for row in rows)
+    body = "".join(
+        _row_start(ids[index] if index < len(ids) else "") + "".join(f"<td>{cell}</td>" for cell in row) + "</tr>"
+        for index, row in enumerate(rows)
+    )
     return (
         f'<div class="table-wrap"><table><caption class="sr-only">{e(caption)}</caption><thead><tr>{head}</tr></thead>'
         f"<tbody>{body}</tbody></table></div>"
     )
+
+
+def _row_start(row_id: str) -> str:
+    return f'<tr id="{e(row_id)}">' if row_id else "<tr>"
 
 
 def _linked_name(name: str) -> str:
@@ -287,8 +291,7 @@ def _linked_places(analysis: Analysis, found: LanguageFiles) -> str:
 
 def _language_link(language: str) -> str:
     """A language's name, linked to its own view (see `_language_views`)."""
-    anchor = LanguageView(language=language, files="", places=(), results=()).anchor
-    return f'<a href="#{anchor}"><strong>{e(language)}</strong></a>'
+    return f'<a href="#{language_id(language)}"><strong>{e(language)}</strong></a>'
 
 
 def _files_card(analysis: Analysis) -> str:
@@ -389,7 +392,7 @@ NO_CHECK = '<p class="muted">No check judges it.</p>'
 
 
 def _check_link(name: str) -> str:
-    return f'<a href="#{_anchor(name)}">{e(name)}</a>'
+    return f'<a href="#{check_id(name)}">{e(name)}</a>'
 
 
 def _language_views(analysis: Analysis) -> str:
@@ -410,7 +413,7 @@ def _language_views(analysis: Analysis) -> str:
             else NO_CHECK
         )
         views.append(
-            f'<div class="card language-view" id="{view.anchor}"><h3>{e(view.language)} '
+            f'<div class="card language-view" id="{language_id(view.language)}"><h3>{e(view.language)} '
             f'<span class="muted">{e(view.files)}</span></h3><p>{places}</p>{said}</div>'
         )
     return "".join(views)
@@ -482,7 +485,8 @@ def _places_table(analysis: Analysis, report: Report) -> str:
                 f'<span class="tools">{tools}</span>' if tools else '<span class="muted">-</span>',
             )
         )
-    listed = table(("Where", "Status", "Result", "Tools"), rows, f"{report.check.name}, by place")
+    ids = [place_id(report.check.name, place.ecosystem, place.unit) for place in places]
+    listed = table(("Where", "Status", "Result", "Tools"), rows, f"{report.check.name}, by place", ids)
     return f'<div class="places">{listed}</div>'
 
 
@@ -492,7 +496,7 @@ def _check(analysis: Analysis, report: Report) -> str:
     search = e(f"{report.check.name} {report.result.message} {' '.join(report.result.details)}".lower())
     why_html = f'<div class="why"><strong>Why it matters.</strong> {e(reason.why)}</div>' if reason else ""
     return (
-        f'<details class="check s-{status}" id="{_anchor(report.check.name)}" data-status="{status}" '
+        f'<details class="check s-{status}" id="{check_id(report.check.name)}" data-status="{status}" '
         f'data-search="{search}">'
         f'<summary>{pill(status)}<span class="name">{e(report.check.name)}</span>'
         f'<span class="message">{e(report.result.message)}</span></summary>'
@@ -545,8 +549,10 @@ def _matrix_cell(report: Report, place: Placed | None) -> str:
         return '<td class="none"><span aria-hidden="true">·</span><span class="sr-only">not judged</span></td>'
     status = place.result.status
     label = e(f"{report.check.name}, {place_label(place)}: {status}: {place.result.message}")
+    # The cell points at its place's row in the check's result (upstream #550), not at the check.
+    target = place_id(report.check.name, place.ecosystem, place.unit)
     return (
-        f'<td class="cell s-{status}"><a href="#{_anchor(report.check.name)}" title="{label}" aria-label="{label}">'
+        f'<td class="cell s-{status}"><a href="#{target}" title="{label}" aria-label="{label}">'
         f"{SYMBOLS[status]}</a></td>"
     )
 
@@ -605,18 +611,19 @@ def _next_steps(scored: Score | None) -> str:
     rows = (
         (
             f'<strong style="color:var(--pass)">+{step.points:.1f}</strong>',
-            f'<a href="#{_anchor(step.check)}"><code>{e(step.check)}</code></a>',
+            f'<a href="#{check_id(step.check)}"><code>{e(step.check)}</code></a>',
             e(step.where or "the whole project"),
             pill(step.status),
             with_code(step.message) + (f'<br><span class="muted">{with_code(step.hint)}</span>' if step.hint else ""),
         )
         for step in scored.next_steps
     )
+    ids = [step.id for step in scored.next_steps]
     return (
         '<section class="wrap" id="next"><h2>Next steps</h2><div class="card">'
         '<p class="muted" style="margin-top:0">Each gate not yet in place, with the points filling it is worth; the '
         "most first.</p>"
-        f"{table(('Points', 'Gate', 'Where', 'Now', 'What was found'), rows, 'Next steps')}</div></section>"
+        f"{table(('Points', 'Gate', 'Where', 'Now', 'What was found'), rows, 'Next steps', ids)}</div></section>"
     )
 
 
@@ -703,7 +710,7 @@ def render(analysis: Analysis, *, generated: datetime | None = None) -> str:
     return (
         '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
         '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
-        f"<title>{e(analysis.name)} · project_validator</title>\n"
+        f"<title>{e(analysis.display_name)} · project_validator</title>\n"
         f"<style>\n{STYLESHEET}</style>\n<script>{THEME_SCRIPT}</script>\n</head>\n<body>\n"
         f"{TOPBAR.format(navigation=navigation)}\n<main>{body}</main>\n"
         f"<footer>Generated by project_validator {e(analysis.validator)} on {e(when)} in "

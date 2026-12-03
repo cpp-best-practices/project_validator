@@ -122,3 +122,17 @@ test("the section on screen is the current one, in the report and on the site", 
   await page.goto(`${site()}/docs/support-matrix.html`);
   await expect(page.locator('.topbar nav a[aria-current="page"]')).toHaveText("Support matrix");
 });
+
+test("a matrix cell opens its place's row in the result and shows it", async ({ page }) => {
+  const html = report();
+  await page.route("**/report.html", (route) => route.fulfill({ contentType: "text/html", body: html }));
+  await page.goto("report.html");
+  const cell = page.locator("table.matrix td.cell a").first();
+  const target = /** @type {string} */ (await cell.getAttribute("href"));
+  expect(target).toMatch(/^#check-[a-z0-9_-]+--/);
+  await cell.click();
+  const row = page.locator(target);
+  await expect(row).toBeVisible();
+  await expect(row).toBeInViewport();
+  await expect(page.locator(`details.check:has(${target})`)).toHaveAttribute("open", "");
+});

@@ -55,6 +55,33 @@ their enums (statuses, tiers, loss causes, answers) are the code's own, and pins
 format's version, so a schema changes only with its version. CI's `schemas` job validates fresh outputs with
 check-jsonschema and diffs each schema against the base branch's with json-schema-diff.
 
+### Ids and locations
+
+Every view addresses a check, a place and a next step by the same stable id, built by one function each in
+`project_validator/addresses.py` and nowhere else (upstream #550). The `results` JSON carries them (`id` on each
+result, place and next step, `place` on each slot of the score), the HTML report and the Markdown use them as their
+anchors, and the project reports' pages give their rows the same ids, so a link built from one output finds its target
+in another.
+
+| What | Built by | Id | Example |
+| --- | --- | --- | --- |
+| a check | `check_id(check)` | `check-<check>` | `check-coverage` |
+| a place | `place_id(check, ecosystem, unit)` | `check-<check>--<ecosystem>--<unit>` | `check-coverage--cpp--root`, `check-coverage--c--libs-core` |
+| a place of the whole project | `place_id(check, ecosystem, "")` | `check-<check>--<ecosystem>` | `check-ci-present--python`, `check-license--project` |
+| a next step | `step_id(check, ecosystem, unit)` | `step-<check>--<ecosystem>--<unit>` | `step-coverage--csharp--root` |
+| a language's or format's view | `language_id(language)` | `language-<language>` | `language-cpp`, `language-csharp` |
+
+Each part is a `key(name)`: lower case, `+` as `p` and `#` as `sharp` (C++ is `cpp`, C# `csharp`, F# `fsharp`), a
+leading `.` as `dot` (.NET is `dotnet`), and every other run of characters but letters, digits and `_` as one `-`
+(`libs/core` is `libs-core`), so `--` only ever separates the parts. The root unit is `root`; the whole project's
+unit leaves its part out; the whole project's own gates, whose ecosystem is "", are `project`. The ecosystems',
+languages' and formats' keys are distinct (`tests/test_addresses.py` says so). A matrix cell of the HTML report points
+at its place's row in the check's result, which the report's script opens.
+
+A detail stays text in the results, and the JSON says what it points at: `{"text", "file", "line"}`. `located(text,
+files)` finds the first file of the project the text names, of those a fact was read from (`known_files`), and the line
+written after it (`ci.yml:12:7` is line 12); `file` and `line` are null when the detail names none.
+
 ## Layers
 
 ### Extractors

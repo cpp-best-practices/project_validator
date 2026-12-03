@@ -35,6 +35,7 @@ from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
 
 from project_validator import policy_tables
+from project_validator.addresses import place_id, step_id
 from project_validator.core import FILLS, Result, Status, filled_by
 from project_validator.facts import Facts
 from project_validator.hints import hint
@@ -217,6 +218,7 @@ class Cell:
             "check": self.check,
             "ecosystem": self.ecosystem,
             "unit": self.unit,
+            "place": place_id(self.check, self.ecosystem, self.unit),
             "tier": self.tier,
             "status": str(self.status),
             "tools": list(self.tools),
@@ -260,11 +262,23 @@ class NextStep:
             said.append(self.hint)
         return f"{where}: {'; '.join(said)}" if said else where
 
+    @property
+    def id(self) -> str:
+        """Where the step is listed (see `project_validator.addresses`)."""
+        return step_id(self.check, self.ecosystem, self.unit)
+
+    @property
+    def place(self) -> str:
+        """Where the result of the slot it fills is shown."""
+        return place_id(self.check, self.ecosystem, self.unit)
+
     def as_dict(self) -> dict[str, object]:
         return {
+            "id": self.id,
             "check": self.check,
             "ecosystem": self.ecosystem,
             "unit": self.unit,
+            "place": self.place,
             "tier": self.tier,
             "status": str(self.status),
             "points": round(self.points, 2),

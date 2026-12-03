@@ -100,6 +100,27 @@ test("a link to a result opens it, shown even where a filter hides it", () => {
   assert.equal($("#results").open, undefined);
 });
 
+test("a link to a place opens its result and brings the place into view", () => {
+  const { window, $, $$ } = opened();
+  const row = $$("details.check tr[id]").find((node) => !node.closest("details.check").open);
+  assert.ok(row && row.id.startsWith(row.closest("details.check").id + "--"));
+  const scrolled = [];
+  window.HTMLElement.prototype.scrollIntoView = function () {
+    scrolled.push(this.id);
+  };
+  window.location.hash = "#" + row.id;
+  window.dispatchEvent(new window.HashChangeEvent("hashchange"));
+  assert.equal(row.closest("details.check").open, true);
+  assert.deepEqual(scrolled, [row.id]);
+  window.location.hash = "#check-license"; // the result itself: the browser scrolls to it
+  window.dispatchEvent(new window.HashChangeEvent("hashchange"));
+  assert.equal($("#check-license").open, true);
+  assert.deepEqual(scrolled, [row.id]);
+  window.location.hash = "#nothing-here"; // an id the report does not hold
+  window.dispatchEvent(new window.HashChangeEvent("hashchange"));
+  assert.deepEqual(scrolled, [row.id]);
+});
+
 test("the navigation follows the section on screen", () => {
   const { window, document, $$ } = opened();
   const links = $$(".topbar nav a");

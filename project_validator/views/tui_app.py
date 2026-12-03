@@ -147,11 +147,11 @@ class Validator(App[int]):
 
     def _show(self, analysis: Analysis) -> None:
         self.analysis = analysis
-        self.sub_title = analysis.score.summary() if analysis.score else analysis.name
+        self.sub_title = analysis.score.summary() if analysis.score else analysis.display_name
         self.query_one("#loading").display = False
         self.query_one("#main").display = True
         tree = self.query_one("#nav", Tree)
-        tree.root.set_label(analysis.name)
+        tree.root.set_label(analysis.display_name)
         tree.root.data = ("overview", None)
         tree.root.add_leaf("Overview", data=("overview", None))
         tree.root.add_leaf("What was detected", data=("detected", None))

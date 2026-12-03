@@ -686,6 +686,15 @@ class SiteTests(unittest.TestCase):
         latest = json.loads(files["project-reports/data/latest.json"])
         self.assertEqual([entry["name"] for entry in latest["project-reports"]], ["o/broken", "o/first", "o/second"])
 
+    def test_each_gate_and_next_step_has_the_id_the_report_gives_it(self) -> None:
+        """Built from its check, ecosystem and unit (upstream #550), so a night recorded before the ids has them too."""
+        with _directory() as data:
+            self._data(data)
+            pages, _ = build(self.LISTED, data, "https://o.github.io/p/")
+        page = pages["project-reports/projects/o--first.html"]
+        self.assertIn('<tr id="check-static-analysis--rust--root"><td><code>static-analysis</code></td>', page)
+        self.assertIn('<tr id="step-fuzz-testing--rust--root"><td>', page)
+
     def test_latest_json_is_a_versioned_format_with_its_schema(self) -> None:
         """`data/latest.json` is in the envelope every JSON output has (upstream #467), and its score's version is
         `score_version`, apart from the format's `version`."""
