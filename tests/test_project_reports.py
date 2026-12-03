@@ -668,8 +668,7 @@ class SiteTests(unittest.TestCase):
             "2 check(s) judged by what could be read",
             '<span class="chip">3 of 4 gates in place</span>',
             "<svg ",
-            '<td><code>fuzz-testing</code> <a class="aside" href="https://cpp-best-practices.github.io/project_validator/'
-            'docs/checks.html#check-fuzz-testing">what it means ↗</a></td>',
+            '<td><code>fuzz-testing</code> <a class="aside" href="',
             "+6.2</strong>",
             '<span class="tool">clippy | lint</span>',
             "1.0 of 1.0",

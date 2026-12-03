@@ -55,7 +55,7 @@ class PageTests(unittest.TestCase):
 
     def test_the_site_publishes_the_page_with_the_wheel_it_installs(self) -> None:
         workflow = (PAGE.parent / ".github" / "workflows" / "pages.yml").read_text(encoding="utf-8")
-        self.assertIn("cp web/* _site/app/", workflow)
+        self.assertIn("written by build_site.py", workflow)  # the page itself, with the design it shares
         self.assertIn("--wheel --outdir _site/app", workflow)
         self.assertIn("> _site/app/wheel.txt", workflow)  # the wheel's name, for the worker
         self.assertIn('fetch("wheel.txt")', (PAGE / "worker.js").read_text(encoding="utf-8"))
