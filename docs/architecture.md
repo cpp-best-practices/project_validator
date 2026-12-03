@@ -554,6 +554,8 @@ show it while it works. The views are in `project_validator/views`: plain text, 
 project reports) and the TUI (textual, imported only when installed). What they share, how a place is named, how the
 checks are grouped by category, what was detected in words, is in `views/common.py`, so that every view says the same
 thing. Why each check matters, and its category, is in `project_validator/explanations.py`, which `--explain` prints.
+What each view shows a reader is said once, in [What you see](usage.md#what-you-see); how the reports and the
+language views came to be laid out is in [the reporting design](design/2026-11-19-reporting-and-languages.md).
 
 No view tells anything by colour alone
 ([#467](https://github.com/cpp-best-practices/project_validator/issues/467)): a status is its symbol and its word, a

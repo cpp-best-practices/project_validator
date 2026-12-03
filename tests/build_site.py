@@ -27,14 +27,17 @@ import markdown
 
 from project_reports import entries
 from project_reports.site import build as build_project_reports
+from project_validator import checks_page
 from project_validator.plugins import discover
 from project_validator.support_matrix import render, support_matrix
 from project_validator.views.theme import STYLESHEET, THEME_SCRIPT, asset
 
 ROOT = Path(__file__).resolve().parent.parent
-EXTENSIONS = ("tables", "fenced_code", "toc")  # toc gives headings the ids GitHub gives them, for `#anchor` links
+# toc gives headings the ids GitHub gives them, for `#anchor` links; attr_list the Checks page its `check-…` ids.
+EXTENSIONS = ("tables", "fenced_code", "toc", "attr_list")
 NAVIGATION = (
     ("index.html", "Overview"),
+    ("docs/checks.html", "Checks"),
     ("docs/architecture.html", "Architecture"),
     ("docs/history.html", "History"),
     ("docs/ecosystems/index.html", "Ecosystems"),
@@ -121,7 +124,9 @@ def pages(root: Path) -> dict[str, str]:
         sources[path.relative_to(root).as_posix()] = path.read_text(encoding="utf-8")
     ecosystems = {path: source for path, source in sources.items() if path.startswith("docs/ecosystems/")}
     sources["docs/ecosystems/index.md"] = _ecosystems_index(ecosystems)
-    sources["docs/support-matrix.md"] = render(support_matrix(discover().checks))
+    checks = discover().checks
+    sources["docs/checks.md"] = checks_page.render(sources["docs/checks.md"], checks)
+    sources["docs/support-matrix.md"] = render(support_matrix(checks))
     return {_html_path(path): source for path, source in sources.items()}
 
 

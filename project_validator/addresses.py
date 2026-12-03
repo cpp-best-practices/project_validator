@@ -10,6 +10,10 @@ The ids (`docs/architecture.md`, "Ids and locations"):
     check-<check>--project                 the whole project's own result: check-license--project
     step-<check>--<ecosystem>--<unit>      a next step, named like its place: step-coverage--csharp--root
     language-<language>                    a language's or format's view: language-cpp, language-csharp
+    loss-<cause>                           a cause of lost points: loss-failing
+
+The documentation site (`SITE`) addresses a check on its Checks page by the check's id (`checks_url`), and what an
+ecosystem accepts for a check on that ecosystem's page by the check's name, its heading there (`ecosystem_url`).
 
 Each part is a `key`: lower case, `+` as `p` and `#` as `sharp` (C++ is `cpp`, C# `csharp`), a leading `.` as `dot`
 (.NET is `dotnet`), and every other run of characters but letters, digits and `_` as one `-`, so that `--` only ever
@@ -26,6 +30,9 @@ from dataclasses import dataclass
 from project_validator.facts import Facts
 
 ROOT = "root"  # the root unit's key
+# Where the documentation site is published: the reports link its Checks page and ecosystem pages, and the site
+# itself makes those links relative (`tests/build_site.py`).
+SITE = "https://cpp-best-practices.github.io/project_validator/"
 PROJECT = "project"  # the key of the whole project's own gates, which no ecosystem's are
 
 _OTHER = re.compile(r"[^a-z0-9_]+")
@@ -68,6 +75,21 @@ def language_id(language: str) -> str:
     return f"language-{key(language)}"
 
 
+def loss_id(cause: str) -> str:
+    """`loss-failing`: where the points a cause costs are said."""
+    return f"loss-{key(cause)}"
+
+
+def checks_url(check: str) -> str:
+    """Where the site's Checks page says what `check` looks for, why, and what each ecosystem accepts for it."""
+    return f"{SITE}docs/checks.html#{check_id(check)}"
+
+
+def ecosystem_url(page: str, check: str = "") -> str:
+    """The site's page of the ecosystem whose profile is `page` (`cpp`), at what it accepts for `check` if given."""
+    return f"{SITE}docs/ecosystems/{page}.html" + (f"#{key(check)}" if check else "")
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Located:
     """A detail, with the file of the project it names and the line in it, when it names one."""
@@ -104,11 +126,15 @@ __all__ = [
     "PROJECT",
     "ROOT",
     "Located",
+    "SITE",
     "check_id",
+    "checks_url",
+    "ecosystem_url",
     "key",
     "known_files",
     "language_id",
     "located",
+    "loss_id",
     "place_id",
     "step_id",
 ]
