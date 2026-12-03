@@ -197,7 +197,7 @@ class UnknownCommandTests(unittest.TestCase):
                     [(unknown.subject, unknown.hides) for unknown in unknowns],
                     [("the action some-org/composite-actions/lint@v1", "commands")],
                 )
-                self.assertIn("--fetch-remote reads it", unknowns[0].reason)
+                self.assertIn("run with `--fetch-remote` to read", unknowns[0].reason)
 
     def test_an_action_beside_the_jobs_own_commands_or_one_the_validator_knows_is_no_unknown(self) -> None:
         """A job with commands of its own runs what they say; an action the validator models, an official one, or a
