@@ -9,12 +9,11 @@ import sys
 import unittest
 from pathlib import Path
 
-import project_validator
 from project_validator import ecosystems
 from project_validator.ecosystems import BUILT_IN, PROFILES, Ecosystem, languages_of
 from tests import layouts as tests_layouts
+from tests.support import PACKAGE, package_modules
 
-PACKAGE = Path(project_validator.__file__).parent
 CHECKS = PACKAGE / "checks"
 PROFILE_MODULES = frozenset(
     f"project_validator.ecosystems.{module.name}"
@@ -36,12 +35,6 @@ def _imported_modules(path: Path) -> set[str]:
 
 def _is_profile(module: str) -> bool:
     return any(module == profile or module.startswith(f"{profile}.") for profile in PROFILE_MODULES)
-
-
-def _all_modules() -> list[str]:
-    """Every module of the package, except `__main__`, which runs the validator when imported."""
-    names = (".".join(path.relative_to(PACKAGE).with_suffix("").parts) for path in PACKAGE.rglob("*.py"))
-    return sorted(f"project_validator.{name}".removesuffix(".__init__") for name in names if name != "__main__")
 
 
 def _import_fresh(module: str) -> None:
@@ -76,7 +69,7 @@ class ArchitectureTests(unittest.TestCase):
 
     def test_every_module_imports_on_its_own(self) -> None:
         """An import cycle shows up only for the module that is imported first, so each one is tried first."""
-        for module in _all_modules():
+        for module in package_modules():
             with self.subTest(module=module):
                 _import_fresh(module)
 

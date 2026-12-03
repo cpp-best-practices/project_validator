@@ -11,6 +11,9 @@ pytest==9.2.0
 pytest-xdist==3.8.0
 # Fails a test that runs past its limit (`--timeout`), instead of letting it hang the run.
 pytest-timeout==2.4.0
+# Runs the tests in a different order each run, so that one depending on what ran before it fails; the seed is in
+# the run's header (`-p randomly --randomly-seed=<n>` repeats an order).
+pytest-randomly==5.1.0
 # pytest needs it on Windows only, so compiling on Linux would leave it out of the pins.
 colorama==0.4.6
 # Validates the JSON outputs against their schemas in the tests (tests/test_output_schemas.py).

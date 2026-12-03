@@ -1,10 +1,11 @@
 from __future__ import annotations
 
+import ast
 import json
 import tomllib
 import unittest
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, TypeGuard, cast
 
 from project_validator import yaml_support
 
@@ -18,6 +19,24 @@ QUALITY_GATES = {
     "copy-paste-detection": "jscpd",
     "function-limits": "lizard --length",
 }
+
+
+# The clocks a test could time its work with.
+CLOCKS = frozenset({"perf_counter", "perf_counter_ns", "monotonic", "monotonic_ns", "time", "time_ns"})
+
+
+def _reads_a_clock(node: ast.AST) -> TypeGuard[ast.Attribute | ast.ImportFrom]:
+    """Whether `node` reads a clock of `time`: `time.perf_counter()`, or `from time import monotonic`."""
+    if isinstance(node, ast.Attribute):
+        return isinstance(node.value, ast.Name) and node.value.id == "time" and node.attr in CLOCKS
+    if isinstance(node, ast.ImportFrom):
+        return node.module == "time" and any(alias.name in CLOCKS for alias in node.names)
+    return False
+
+
+def _clocks_read(path: Path) -> list[int]:
+    """The lines of `path` that read a clock."""
+    return sorted(node.lineno for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))) if _reads_a_clock(node))
 
 
 def _job(name: str) -> dict[str, Any]:
@@ -44,3 +63,14 @@ class QualityGateTests(unittest.TestCase):
     def test_type_checking_is_strict(self) -> None:
         settings = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
         self.assertTrue(settings["tool"]["mypy"]["strict"])
+
+    def test_no_test_times_its_work(self) -> None:
+        """A budget of seconds fails on a loaded machine and passes a slow algorithm on a fast one (#541): a test
+        bounds the work instead, counted with `tests.support.calls` (how often the reader reads, at two sizes)."""
+        tests = ROOT / "tests"
+        timed = {
+            str(path.relative_to(ROOT)): lines
+            for path in sorted(tests.rglob("*.py"))
+            if (tests / "fixtures") not in path.parents and (lines := _clocks_read(path))
+        }
+        self.assertEqual(timed, {}, "count the work with tests.support.calls instead of timing it")

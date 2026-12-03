@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import time
 import unittest
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -13,7 +12,7 @@ from project_validator.checks.coverage import coverage
 from project_validator.components import forget
 from project_validator.core import Result, Status
 from project_validator.ecosystems import isolated_registry, register
-from project_validator.facts import Command, Facts, Origin, Unknown
+from project_validator.facts import Command, Facts, Origin, Unknown, tools
 from project_validator.facts.coverage import COVERAGE, Granularity, Rung, coverage_tool, measured, reported, rung_of
 from project_validator.facts.structure import Unit
 from project_validator.facts.tools import Run, Tool, ToolRun
@@ -21,7 +20,7 @@ from project_validator.policy.coverage import judge_coverage, required_coverage
 from project_validator.questions import FORMATS, LANGUAGES, Answer, answer_dict, known_questions, units_of, unknowns_for
 from project_validator.questions.answers import answers
 from project_validator.questions.coverage import coverage_answer
-from tests.support import FORMAT_ECOSYSTEM, github_job, make_context, temp_project
+from tests.support import FORMAT_ECOSYSTEM, calls, github_job, make_context, temp_project
 
 ORIGIN = Origin(path="ci.yml", at=("jobs", "test"))
 
@@ -254,15 +253,19 @@ class UnitTests(unittest.TestCase):
         self.assertTrue(_measured("cov", BRANCH, scope=("src",)).covers(".", units))
 
     def test_many_units_and_runs_are_covered_quickly(self) -> None:
-        """A monorepo of forty members with forty tool runs is judged in a fraction of a second; `owner()` walking
-        every unit for every (run, unit) pair takes seconds here and minutes on the real ones (uutils/coreutils has
-        116 units, ocaml/dune more)."""
+        """A monorepo of forty members with forty tool runs: each run's directory is placed among the units once, not
+        once for every unit it is asked about. `owner()` walking every unit for every (run, unit) pair took seconds
+        here and minutes on the real ones (uutils/coreutils has 116 units, ocaml/dune more)."""
         units = tuple(f"crates/member{number}" for number in range(40))
         runs = [_measured("cov", BRANCH, scope=(unit,)) for unit in units]
-        started = time.perf_counter()
-        covered = sum(run.covers(unit, units) for run in runs for unit in units)
-        self.assertEqual(covered, len(units))
-        self.assertLess(time.perf_counter() - started, 0.2)
+        covered: list[int] = []
+        compared = calls(
+            tools, "within", lambda: covered.append(sum(run.covers(unit, units) for run in runs for unit in units))
+        )
+        self.assertEqual(covered, [len(units)])
+        # A comparison for each (run, unit) asked, and one with each unit to place each run's directory: 2 x 40 x 40.
+        # Placing it again for each unit asked would take 40 x 40 x 40 more.
+        self.assertLessEqual(compared, 2 * len(units) ** 2)
 
     def test_a_format_is_answered_in_the_units_whose_files_are_in_it(self) -> None:
         facts = Facts(
