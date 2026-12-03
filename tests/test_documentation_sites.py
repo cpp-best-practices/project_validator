@@ -208,7 +208,7 @@ class MkDocsTests(unittest.TestCase):
         """click's and cabal's sites build with their own `build: jobs: build: html:` line, `sphinx-build -W`
         (upstream #487): it replaces Read the Docs' own build, and the other steps' jobs run as well."""
         html = "uv run --group docs sphinx-build -W -b dirhtml docs $READTHEDOCS_OUTPUT/html"
-        steps = f"    install:\n      - pip install sphinx\n    build:\n      html:\n        - {html}\n"
+        steps = f"    install:\n      - pip install sphinx\n      - 42\n    build:\n      html:\n        - {html}\n"
         jobs = f"version: 2\nbuild:\n  jobs:\n{steps}"
         self.assertEqual(
             _run_on(warnings_as_errors, {**SPHINX, ".readthedocs.yaml": jobs}),
@@ -220,6 +220,8 @@ class MkDocsTests(unittest.TestCase):
         self.assertEqual(_run_on(warnings_as_errors, {**SPHINX, ".readthedocs.yaml": strict}).status, Status.PASS)
         lenient = jobs.replace(" -W", "")
         self.assertEqual(_run_on(warnings_as_errors, {**SPHINX, ".readthedocs.yaml": lenient}).status, Status.FAIL)
+        # A configuration that is no mapping describes no build.
+        self.assertEqual(_run_on(warnings_as_errors, {**SPHINX, ".readthedocs.yaml": "- 1\n"}).status, Status.FAIL)
 
     def test_the_built_site_is_ignored_and_never_committed(self) -> None:
         self.assertEqual(self._run(vcs_ignore, {".gitignore": "site/\n"}).status, Status.PASS)
