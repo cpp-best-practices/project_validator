@@ -125,8 +125,8 @@ def located(text: str, files: frozenset[str]) -> Located:
 __all__ = [
     "PROJECT",
     "ROOT",
-    "Located",
     "SITE",
+    "Located",
     "check_id",
     "checks_url",
     "ecosystem_url",

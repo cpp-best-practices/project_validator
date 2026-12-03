@@ -1,5 +1,6 @@
-// The HTML report's behaviour: the navigation follows the section on screen, the results filter by status and text,
-// a link to a result opens it, and the facts (JSON in #facts-data) are browsed by kind and searched.
+// The HTML report's behaviour: the navigation follows the section on screen, the results filter by status and text
+// (kept in the address), a link to a result opens it, links work inside a frame, and the facts (JSON in #facts-data)
+// are browsed by kind and searched.
 "use strict";
 
 /**
@@ -80,6 +81,38 @@ function filterResults(shown, search) {
   });
 }
 
+/**
+ * The statuses shown, as the address keeps them: `PASS,FAIL`.
+ * @param {Map<string, boolean>} shown
+ */
+function shownList(shown) {
+  return Array.from(shown)
+    .filter((entry) => entry[1])
+    .map((entry) => entry[0])
+    .join(",");
+}
+
+/**
+ * Keeps the filters and the search in the address (`?status=FAIL,WARN&q=gcovr`), so that a view of the results can be
+ * linked to and survives a reload; what the report starts with is left out.
+ * @param {Map<string, boolean>} shown
+ * @param {HTMLInputElement} search
+ * @param {string} first the statuses shown at first
+ */
+function keepState(shown, search, first) {
+  const params = new URLSearchParams(location.search);
+  if (shownList(shown) === first) params.delete("status");
+  else params.set("status", shownList(shown));
+  if (search.value) params.set("q", search.value);
+  else params.delete("q");
+  const query = params.toString();
+  try {
+    history.replaceState(null, "", (query ? "?" + query : location.pathname) + location.hash);
+  } catch {
+    // an address that cannot change (a sandboxed frame): the view lasts until the report is left
+  }
+}
+
 function setUpFilters() {
   /** @type {Map<string, boolean>} */
   const shown = new Map();
@@ -90,26 +123,69 @@ function setUpFilters() {
   buttons.forEach((b) => {
     shown.set(filter(b), b.getAttribute("aria-pressed") === "true");
   });
+  const first = shownList(shown);
+  const params = new URLSearchParams(location.search);
+  const status = params.get("status");
+  if (status !== null) shown.forEach((_, key) => shown.set(key, status.split(",").includes(key)));
+  search.value = params.get("q") || "";
   buttons.forEach((b) => {
+    b.setAttribute("aria-pressed", String(shown.get(filter(b))));
     b.addEventListener("click", () => {
       shown.set(filter(b), !shown.get(filter(b)));
       b.setAttribute("aria-pressed", String(shown.get(filter(b))));
       filterResults(shown, search);
+      keepState(shown, search, first);
     });
   });
-  search.addEventListener("input", () => filterResults(shown, search));
+  search.addEventListener("input", () => {
+    filterResults(shown, search);
+    keepState(shown, search, first);
+  });
   filterResults(shown, search);
 }
 
 // A link to a result (`#check-coverage`) or to one of its places (`#check-coverage--cpp--root`, a row inside it) opens
-// the result, shown even where a filter hides it, and brings the place into view.
-function openLinkedResult() {
-  const target = document.getElementById(location.hash.slice(1));
+// the result, shown even where a filter hides it or its whole category, and brings the place into view. A place with
+// no row of its own (a slot of a check that judged the project as a whole) opens its check.
+/** @param {boolean} [again] the link was followed again: bring the result itself into view too */
+function openLinkedResult(again = false) {
+  const id = decodeURIComponent(location.hash.slice(1));
+  const target = document.getElementById(id) || document.getElementById(id.split("--")[0]);
   const result = target && target.closest("details.check");
   if (!target || !(result instanceof HTMLDetailsElement)) return;
   result.open = true;
   result.style.display = "";
-  if (target !== result) target.scrollIntoView();
+  /** @type {HTMLElement} */ (result.closest(".category")).style.display = "";
+  if (target !== result || target.id !== id || again) target.scrollIntoView();
+}
+
+// Links inside the report (upstream #551 N1, N3). Each is followed by its fragment alone, so that it works where the
+// report is in a frame (the browser page shows it from `srcdoc`, whose links would load the page around it), and a link
+// followed again reopens what the reader closed. In a frame, a link out of the report opens in a tab of its own.
+function followLinks() {
+  if (window.parent !== window) {
+    all("a[href]")
+      .filter((a) => !(/** @type {string} */ (a.getAttribute("href")).startsWith("#")))
+      .forEach((a) => {
+        a.setAttribute("target", "_blank");
+        a.setAttribute("rel", "noopener");
+      });
+  }
+  document.addEventListener("click", (event) => {
+    const target = event.target;
+    const link = target instanceof Element && target.closest('a[href^="#"]');
+    if (!link || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    const href = /** @type {string} */ (link.getAttribute("href"));
+    const current = location.hash;
+    if (current !== href) {
+      location.hash = href; // the browser scrolls to it, and hashchange opens a result
+      return;
+    }
+    const found = document.getElementById(href.slice(1));
+    if (found && !found.closest("details.check")) found.scrollIntoView();
+    openLinkedResult(true);
+  });
 }
 
 class FactBrowser {
@@ -250,8 +326,9 @@ function walkTreesWithArrows() {
 }
 
 followSections();
+followLinks();
 walkTreesWithArrows();
 setUpFilters();
-window.addEventListener("hashchange", openLinkedResult);
+window.addEventListener("hashchange", () => openLinkedResult());
 openLinkedResult();
 new FactBrowser(JSON.parse(/** @type {string} */ (byId("facts-data").textContent))).start();

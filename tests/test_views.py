@@ -491,7 +491,8 @@ class HtmlTests(unittest.TestCase):
         self.assertNotIn("by unit", self.document)
 
     def test_each_language_links_to_its_page(self) -> None:
-        self.assertIn('<a href="https://isocpp.org/"><strong>C++</strong></a>', self.document)
+        url = "https://cpp-best-practices.github.io/project_validator/docs/ecosystems/cpp.html"
+        self.assertIn(f'<a href="{url}"><strong>C++</strong></a>', self.document)
 
     def test_a_checkout_links_its_files_and_commit(self) -> None:
         from project_validator.analysis import Git

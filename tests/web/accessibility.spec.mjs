@@ -41,7 +41,14 @@ test.describe("the site", () => {
     built = site();
   });
 
-  for (const page_ of ["index.html", "docs/support-matrix.html", "project-reports/index.html"]) {
+  const pages = [
+    "index.html",
+    "docs/checks.html",
+    "docs/support-matrix.html",
+    "project-reports/index.html",
+    "app/index.html",
+  ];
+  for (const page_ of pages) {
     test(`${page_} breaks no rule`, async ({ page }) => {
       await page.goto(`${built}/${page_}`);
       expect(await violations(page)).toEqual([]);

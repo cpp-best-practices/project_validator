@@ -1,5 +1,5 @@
 """The documentation site CI publishes to GitHub Pages: the README, the pages under docs/ and the generated support
-matrix, rendered to HTML, each page saying which commit of which branch it was built from.
+matrix, rendered to HTML, each page saying which commit of which branch it was built from, and the browser page.
 
     python tests/build_site.py OUTPUT [--repository OWNER/NAME] [--ref BRANCH] [--revision SHA] [--project-reports DATA]
 
@@ -218,7 +218,18 @@ def build(root: Path, output: Path, site: Site, reports: Path | None = None) -> 
         target.write_text(text, encoding="utf-8")
         written.append(path)
     (output / "style.css").write_text(STYLE, encoding="utf-8")
-    return [*written, "style.css"]
+    return [*written, *_browser_page(root, output), "style.css"]
+
+
+def _browser_page(root: Path, output: Path) -> list[str]:
+    """The browser page (app/): web/, with the design it shares with the report and the site beside it; the pages
+    workflow adds the wheel it installs. The paths written."""
+    files = {path.name: path.read_text(encoding="utf-8") for path in sorted((root / "web").iterdir())}
+    files |= {"theme.css": STYLESHEET, "theme.js": THEME_SCRIPT}
+    (output / "app").mkdir(parents=True, exist_ok=True)
+    for name, text in files.items():
+        (output / "app" / name).write_text(text, encoding="utf-8")
+    return [f"app/{name}" for name in files]
 
 
 def _git(*arguments: str) -> str:

@@ -41,10 +41,9 @@ def section(explained: Explanation, passes: str) -> list[str]:
     lines += [f"{explained.scoring} It looks for: {explained.description.rstrip('.')}.", ""]
     if not explained.applies_to:
         return [*lines, "It applies to every project, whatever its languages.", ""]
-    lines += ["What each ecosystem accepts, as its page says (the tools it recognises, and how to put one in place):", ""]
-    lines += [
-        _ecosystem(label, explained.name, explained.tools.get(label, ())) for label in explained.applies_to
-    ]
+    lines += ["What each ecosystem accepts, as its page says (the tools it recognises, and how to put one in place):"]
+    lines.append("")
+    lines += [_ecosystem(label, explained.name, explained.tools.get(label, ())) for label in explained.applies_to]
     return [*lines, ""]
 
 

@@ -144,12 +144,20 @@ details.check .body { padding: .9rem 1.1rem 1rem; }
 .glossary { margin-top: .6rem; font-size: .85rem; }
 .glossary dt { font-weight: 600; margin-top: .4rem; }
 .glossary dd { margin: 0 0 0 1rem; color: var(--muted); }
+/* where else the report speaks of a check, and links beside a text: underlined, as links in text are */
+.check-links { margin: .8rem 0 0; font-size: .85rem; color: var(--muted); }
+.check-links a, a.aside, .slots a { text-decoration: underline; text-underline-offset: .15em; }
+/* a slot listed under its cause is a target of its own, far enough from the next (WCAG 2.5.8) */
+.slots a { display: inline-block; padding-block: .2rem; }
 .tools { display: inline-flex; flex-wrap: wrap; gap: .25rem; }
 .tool { font-family: var(--mono); font-size: .78rem; padding: .05rem .4rem; border-radius: 5px;
   background: var(--surface-2); border: 1px solid var(--border); }
 
-/* the matrix */
+/* the matrix: it scrolls in its card, its column and row headings staying in view (upstream #551 V6) */
+.matrix-wrap { max-height: 80vh; overflow: auto; }
 .matrix { width: auto; }
+.matrix thead th { position: sticky; top: 0; z-index: 2; background: var(--surface); }
+.matrix thead th:first-child { left: 0; z-index: 3; }
 .matrix th.col { height: 9rem; vertical-align: bottom; text-align: center; padding: .3rem .2rem;
   text-transform: none; letter-spacing: 0; font-size: .82rem; }
 .matrix th.col span { writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; display: inline-block; }
@@ -158,7 +166,7 @@ details.check .body { padding: .9rem 1.1rem 1rem; }
   background: var(--s-soft); color: var(--s); font-weight: 800; text-decoration: none; }
 .matrix td.none { color: var(--border); text-align: center; }
 .matrix th.row { font-family: var(--mono); font-size: .82rem; text-transform: none; letter-spacing: 0;
-  color: var(--text); white-space: nowrap; position: sticky; left: 0; background: var(--surface); }
+  color: var(--text); white-space: nowrap; position: sticky; left: 0; z-index: 1; background: var(--surface); }
 
 /* facts */
 .facts { display: grid; grid-template-columns: 16rem 1fr; gap: 1rem; align-items: start; }

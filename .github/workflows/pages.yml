@@ -64,11 +64,10 @@ jobs:
       - name: Install the build tools
         run: python -m pip install --require-hashes -r .github/requirements/release.txt
 
-      - name: Add the browser page
+      # The page itself (web/, with theme.css and theme.js) is written by build_site.py.
+      - name: Add the browser page's wheel
         run: |
-          mkdir -p _site/app
           python -m build --no-isolation --wheel --outdir _site/app .
-          cp web/* _site/app/
           find _site/app -maxdepth 1 -name '*.whl' -printf '%f\n' > _site/app/wheel.txt
 
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
