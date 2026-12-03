@@ -11,9 +11,11 @@ from collections.abc import Mapping
 from project_validator.checks.action_pinning import action_pinning
 from project_validator.checks.ci_lint import ci_lint
 from project_validator.checks.code_formatting import code_formatting
+from project_validator.checks.compiler_warnings import compiler_warnings
 from project_validator.checks.platform_matrix import platform_matrix
 from project_validator.checks.static_analysis import static_analysis
 from project_validator.checks.tests_run import tests_run
+from project_validator.checks.warnings_as_errors import warnings_as_errors
 from project_validator.core import Check, Result, Status
 from project_validator.facts import CiJob
 from tests.support import GITHUB_WORKFLOW, ci_jobs, make_context, temp_project
@@ -400,6 +402,23 @@ class WrapperActionTests(unittest.TestCase):
         unnamed = {**files, **_workflow({"bsd": _job(_setup("vmactions/freebsd-vm@v1", {"run": build.format("c++")}))})}
         with temp_project(unnamed) as root:
             self.assertIn("freebsd / clang (runner default)", " ".join(platform_matrix.run(make_context(root)).details))
+
+    def test_a_differential_run_fails_only_on_new_findings(self) -> None:
+        """pi-hole's Differential ShellCheck runs shellcheck on the scripts a change touches, and fails only on the
+        findings the change adds (upstream #487): it lints, but does not fail on every finding, so warnings as errors
+        is in place but not enforced; ludeeus/action-shellcheck fails on any finding."""
+        scripts = {"bin/run.sh": "#!/bin/sh\necho hi\n"}
+        differential = _setup("redhat-plumbers-in-action/differential-shellcheck@v5", {"severity": "warning"})
+        files = {**scripts, **_workflow({"lint": _job(differential)})}
+        result = self._result(warnings_as_errors, files)
+        self.assertEqual(result.status, Status.WARN, result)
+        self.assertIn(
+            "(on the findings already there: Differential ShellCheck fails only on those a change adds)",
+            " ".join(result.details),
+        )
+        self.assertEqual(self._result(compiler_warnings, files).status, Status.PASS)
+        whole = {**scripts, **_workflow({"lint": _job(_setup("ludeeus/action-shellcheck@2.0.0", {}))})}
+        self.assertEqual(self._result(warnings_as_errors, whole).status, Status.PASS)
 
     def test_actions_run_the_tools_they_wrap(self) -> None:
         """py-actions/flake8 runs flake8 (llama.cpp), differential-shellcheck runs shellcheck on the changed scripts

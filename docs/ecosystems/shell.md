@@ -55,8 +55,9 @@ in CI.
 
 ## `warnings-as-errors`
 
-Shell: shellcheck fails on any finding, so running it is enough. PowerShell: `Invoke-ScriptAnalyzer -EnableExit`, so
-that a finding fails the job.
+Shell: shellcheck fails on any finding, so running it is enough; Differential ShellCheck fails only on the findings a
+change adds, so through it warnings as errors is in place but not enforced. PowerShell:
+`Invoke-ScriptAnalyzer -EnableExit`, so that a finding fails the job.
 
 ## Not judged
 
