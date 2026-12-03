@@ -540,8 +540,9 @@ class DependencyUpdatesTests(unittest.TestCase):
         .renovaterc.json5 and .gitlab/renovate.json[5] are Renovate configurations."""
         for path in RENOVATE_PATHS:
             with self.subTest(path):
-                result = _run(dependency_updates, {path: "{}\n", "src/a.py": ""})
-                expected = Result.passed("automated dependency updates are configured with Renovate", path)
+                manifest = "[project]\nname = 'a'\ndependencies = ['requests']\n"
+                result = _run(dependency_updates, {path: "{}\n", "src/a.py": "", "pyproject.toml": manifest})
+                expected = Result.passed("the dependencies are updated by Renovate", path)
                 self.assertEqual(result, expected)
 
 

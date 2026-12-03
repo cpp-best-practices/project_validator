@@ -29,6 +29,7 @@ from project_validator.facts import CiJob, Fact, Origin, Unknown
 from project_validator.facts.exit_status import STRICT, Shell, shell_of
 from project_validator.facts.expansion import advised, script_facts
 from project_validator.facts.shell import CMD, POSIX, POWERSHELL, Dialect
+from project_validator.facts.updates import CIRCLECI_ORBS, Reused
 from project_validator.platforms import detect_operating_systems
 from project_validator.text import pattern
 
@@ -448,6 +449,10 @@ def circleci_facts(path: str, document: object, _load: Load) -> Iterator[Fact]:
     if not isinstance(document, Mapping):
         return
     orbs = _mapping(document.get("orbs"))
+    # An orb of the registry is reused at its version (`circleci/node@5.1`); one written inline is the config's own.
+    for alias, orb in orbs.items():
+        if isinstance(orb, str) and "@" in orb:
+            yield Reused(origin=Origin(path=path, at=("orbs", str(alias))), kind=CIRCLECI_ORBS, reference=orb)
     parts = _orb_parts(orbs)
     config = _Config(
         path=path,

@@ -130,6 +130,7 @@ NOT_FOR_AUXILIARY = frozenset(
     {
         "coverage",
         "dependency-management",
+        "dependency-updates",
         "fuzz-testing",
         "mutation-testing",
         "sanitizers",

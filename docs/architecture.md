@@ -369,7 +369,10 @@ comments (`EmptyIgnoreFile`), a license file that only names its license (`Licen
 step is a no-op (`echo`, `true`, `actions/checkout`, or none, with nothing unread) and a CTest test that cannot fail
 (`add_test(… COMMAND true)`, a `Definition`'s `placeholders`) count as none. The no-op steps and test commands are a
 policy table, `placeholders.toml`; how a security policy's email address is written out
-(`security [at] example [dot] com`) is another, `security_contacts.toml`.
+(`security [at] example [dot] com`) is another, `security_contacts.toml`. A Dependabot entry that is there counts
+only for what it updates, in its directories (upstream #581, #623): which updater updates each package manager's
+dependencies and each kind of reference CI and pre-commit reuse (`facts.updates.Reused`, `StepReference`), by which of
+its names, is `dependency_updates.toml`.
 
 A run also records the project paths its command names (`ToolRun.paths`, upstream #333): the folders and files of its
 languages it is given, and the globs that match some; none, when it names none, or it names a file of another language

@@ -70,6 +70,14 @@ class Setup(unittest.TestCase):
 """
 
 
+def _environment() -> dict[str, str]:
+    """This process's environment for a pytest of its own, which imports the package from the root: without mutmut's
+    mutant (`MUTANT_UNDER_TEST`), which under mutmut's runs makes the package's functions look for mutmut's settings
+    in the test's own directory, where there are none."""
+    environment = {name: value for name, value in os.environ.items() if name != "MUTANT_UNDER_TEST"}
+    return {**environment, "PYTHONPATH": str(ROOT)}
+
+
 def _run_pytest(test: str, *options: str) -> subprocess.CompletedProcess[str]:
     """pytest, with tests/conftest.py and the package, run on a test module of its own."""
     with tempfile.TemporaryDirectory() as directory:
@@ -79,7 +87,7 @@ def _run_pytest(test: str, *options: str) -> subprocess.CompletedProcess[str]:
         (root / "test_module.py").write_text(test, encoding="utf-8")
         command = [sys.executable, "-m", "pytest", "-q", "-s", "-p", "no:cacheprovider", "-p", "no:randomly", *options]
         return subprocess.run(  # noqa: S603 - this interpreter running pytest
-            command, cwd=root, capture_output=True, text=True, check=False, env={**os.environ, "PYTHONPATH": str(ROOT)}
+            command, cwd=root, capture_output=True, text=True, check=False, env=_environment()
         )
 
 
