@@ -9,7 +9,7 @@ from project_validator.checks.coverage import coverage
 from project_validator.cli import EXIT_FAILURE, EXIT_USAGE
 from project_validator.core import Placed, Result, Status
 from project_validator.facts import CiJob, Command, Unknown
-from project_validator.facts.auxiliary import Selectors, as_given
+from project_validator.facts.auxiliary import Selectors, as_given, auxiliary_label
 from project_validator.facts.structure import Unit
 from project_validator.grid import MARKS
 from project_validator.questions.analysis import static_analysis
@@ -503,7 +503,7 @@ class AuxiliaryCodeTests(unittest.TestCase):
                 python = _place(result, "Python")
                 self.assertEqual((python.result.status, python.auxiliary), (Status.WARN, ("only in tooling code",)))
                 self.assertIn(advisory, python.result.details)
-                self.assertIn("Python (auxiliary: only in tooling code): ", result.message)
+                self.assertIn("Python (tooling only): ", result.message)
 
     def test_a_language_with_product_code_is_judged_as_the_products_in_its_helper_scripts_too(self) -> None:
         for name in (*PRACTICES, "platform-matrix"):
@@ -661,7 +661,9 @@ class AuxiliaryCodeTests(unittest.TestCase):
             self.assertEqual((python["status"], python["auxiliary"]), ("WARN", ["tooling"]))
             self.assertIn(f"Python (auxiliary: tooling): {ADVISORY}", report["details"])
             code, grid, _ = run_cli(*arguments, "--format", "markdown")
-            self.assertIn(f"| {MARKS[Status.WARN]} (auxiliary) |", grid)
+            self.assertIn(f"| {MARKS[Status.WARN]} |", grid)
+            self.assertIn("| Python (auxiliary: tooling) |", grid)
+            self.assertNotIn("(auxiliary) |", grid)
             code, facts, _ = run_cli(*arguments, "--facts")
             named = {"named": ["tooling"], "implied": ["Python"], "primary": [], "stray": []}
             self.assertIn({"kind": "AuxiliaryCode", "origin": ".", **named}, json_output(facts, "facts"))
@@ -707,12 +709,28 @@ class PrimaryTests(unittest.TestCase):
         result = _check("static-analysis", HELPER_SCRIPTS, primary=("c++",))
         python = _place(result, "Python")
         self.assertEqual((python.result.status, python.auxiliary), (Status.WARN, ("outside --primary c++",)))
-        self.assertIn("Python (auxiliary: outside --primary c++): ", result.message)
+        self.assertIn("Python (outside --primary c++): ", result.message)
 
     def test_primary_and_auxiliary_together_are_a_usage_error(self) -> None:
         code, _, error = run_cli("--primary", "c++", "--auxiliary", "tooling", ".")
         self.assertEqual(code, EXIT_USAGE)
         self.assertIn("--primary and --auxiliary cannot be given together", error)
+
+
+class AuxiliaryLabelTests(unittest.TestCase):
+    """How a place of auxiliary code is named, once, beside its language (upstream #549): `Python (tests only)`."""
+
+    def test_a_language_written_only_in_code_of_a_role_is_that_role_only(self) -> None:
+        self.assertEqual(auxiliary_label(("only in test code",)), "tests only")
+        self.assertEqual(auxiliary_label(("only in tooling code",)), "tooling only")
+
+    def test_what_the_options_named_is_said_as_given(self) -> None:
+        self.assertEqual(auxiliary_label(("docs", "tooling")), "auxiliary: docs, tooling")
+        self.assertEqual(auxiliary_label(("outside --primary c++",)), "outside --primary c++")
+        self.assertEqual(auxiliary_label(("only in a few stray files",)), "only in a few stray files")
+
+    def test_each_kind_is_said_once(self) -> None:
+        self.assertEqual(auxiliary_label(("only in test code", "tooling")), "tests only, auxiliary: tooling")
 
 
 class SelectorTests(unittest.TestCase):

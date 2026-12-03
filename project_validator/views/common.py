@@ -15,6 +15,7 @@ from project_validator.core import Placed, Status
 from project_validator.ecosystems import registered
 from project_validator.explanations import CATEGORIES, category
 from project_validator.facts import Facts, PartlyRead
+from project_validator.facts.auxiliary import auxiliary_label
 from project_validator.facts.roles import ROLE_NAMES
 from project_validator.facts.structure import SourceFile, Unit
 from project_validator.facts.tools import ToolRun
@@ -54,9 +55,9 @@ def dedupe(lines: Iterable[str]) -> list[str]:
 
 
 def place_label(place: Placed) -> str:
-    """`C++`, `C++ in lib`, `Python (auxiliary: tooling)`; "" for the whole project."""
+    """`C++`, `C++ in lib`, `Python (tests only)`, `Python (auxiliary: tooling)`; "" for the whole project."""
     unit = "" if place.unit in ("", ".") else f" in {place.unit}"
-    auxiliary = f" (auxiliary: {', '.join(place.auxiliary)})" if place.auxiliary else ""
+    auxiliary = f" ({auxiliary_label(place.auxiliary)})" if place.auxiliary else ""
     return f"{place.ecosystem}{unit}{auxiliary}"
 
 
@@ -129,6 +130,10 @@ def summary(reports: Sequence[Report]) -> str:
     found = counts(reports)
     outcomes = ", ".join(f"{found[status]} {OUTCOMES[status]}" for status in OUTCOMES if found[status])
     return f"{len(reports)} checks: {outcomes}" if reports else "no checks were run"
+
+
+# What the text views say after the summary: how to read on (upstream #549).
+HOW_TO_READ_ON = "One check in full: `--only <check> -v`; what a check means: `--explain <check>`"
 
 
 def ecosystems(analysis: Analysis) -> list[tuple[str, str]]:
@@ -227,7 +232,12 @@ ABOUT_NOTE = "shown, never judged"
 def about_rows(analysis: Analysis) -> list[tuple[str, str]]:
     """What is shown of the project without being judged (upstream #412), as (label, text): `Versions (Python)`,
     `supports >=3.10 (pyproject.toml); CI tests Python versions 3.10, 3.12`."""
-    return [(f"{detail.group} ({detail.subject})", detail.text) for detail in analysis.about]
+    return [(_about_label(detail.group, detail.subject), detail.text) for detail in analysis.about]
+
+
+def _about_label(group: str, subject: str) -> str:
+    """`Size (C)`; the group alone when the subject only repeats it (`CI`, not `CI (the CI)`)."""
+    return group if subject.lower() in (group.lower(), f"the {group.lower()}") else f"{group} ({subject})"
 
 
 def reading(analysis: Analysis) -> str:
@@ -386,6 +396,7 @@ def fact_kinds(analysis: Analysis) -> list[tuple[str, int]]:
 
 
 __all__ = [
+    "HOW_TO_READ_ON",
     "OUTCOMES",
     "PLACES_SHOWN",
     "ROLE_NAMES",

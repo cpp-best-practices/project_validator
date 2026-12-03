@@ -27,7 +27,7 @@ from project_validator.cli import versioned
 from project_validator.core import Status
 from project_validator.losses import in_points
 from project_validator.score import SCORE_VERSION, floor_percent, where
-from project_validator.views.html import bar, e, pill, ring, table
+from project_validator.views.html import bar, bullets, e, pill, ring, table, with_code
 
 # Where the pages are on the site.
 SITE = "project-reports"
@@ -262,11 +262,14 @@ def losses_card(scored: Mapping[str, object]) -> str:
     rows = [
         (
             f'<strong style="color:var(--fail)">-{e(in_points(float(each["points"])))}</strong>',
-            f"<strong>{e(each['title'])}</strong><br><span class=muted>{e(each['correct'])}</span>",
-            "<br>".join(
-                f"<code>{e(slot['check'])}</code> {e(where(slot['ecosystem'], slot['unit']))} "
-                f'<span class="muted">{e(in_points(float(slot["points"])))}</span>'
-                for slot in each["slots"][:NEXT_STEPS]
+            f"<strong>{e(each['title'])}</strong><br><span class=muted>{with_code(str(each['correct']))}</span>",
+            bullets(
+                (
+                    f"<code>{e(slot['check'])}</code> {e(where(slot['ecosystem'], slot['unit']))} "
+                    f'<span class="muted">{e(in_points(float(slot["points"])))}</span>'
+                    for slot in each["slots"][:NEXT_STEPS]
+                ),
+                "slots",
             ),
         )
         for each in found

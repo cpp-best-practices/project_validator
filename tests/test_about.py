@@ -166,7 +166,10 @@ class SizeTest(unittest.TestCase):
     def test_each_language_shows_its_lines_by_role_and_its_tests_share(self) -> None:
         found = _group({"app.py": "a = 1\n" * 10, "tests/test_app.py": "b = 1\n" * 5, "README.md": "# app\n"}, "Size")
         self.assertEqual(["Python"], list(found))
-        self.assertEqual("15 lines: 10 in the product, 5 in tests (0.50 of the product's)", found["Python"].text)
+        self.assertEqual(
+            "15 lines: 10 in the product, 5 in tests (0.5\N{MULTIPLICATION SIGN} the product's lines)",
+            found["Python"].text,
+        )
         self.assertEqual({"product": 10, "test": 5}, found["Python"].data["lines"])
 
     def test_totals_are_written_with_thousands_separators(self) -> None:

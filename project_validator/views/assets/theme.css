@@ -29,6 +29,8 @@ html { scroll-behavior: smooth; scroll-padding-top: 4.5rem; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.55 var(--sans); }
 a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; }
+/* A link inside a sentence is underlined, not told apart by colour alone (WCAG 1.4.1, axe link-in-text-block). */
+a.term { text-decoration: underline dotted; text-underline-offset: .15em; }
 code, pre, kbd { font-family: var(--mono); font-size: .9em; }
 code { background: var(--surface-2); padding: .1em .35em; border-radius: 5px; }
 pre { background: var(--surface-2); padding: .9rem 1rem; border-radius: 10px; overflow-x: auto; }
@@ -137,6 +139,11 @@ details.check[open] > summary { border-bottom: 1px solid var(--border); }
 details.check .body { padding: .9rem 1.1rem 1rem; }
 .why { background: var(--accent-soft); border-radius: 9px; padding: .6rem .85rem; margin-bottom: .8rem; font-size: .9rem; }
 .places td .details { margin: .3rem 0 0; padding-left: 1rem; color: var(--muted); font-size: .85rem; }
+.card p, .why, .details li, .slots li, .glossary dd { max-width: 75ch; }
+.slots { margin: 0; padding-left: 1rem; }
+.glossary { margin-top: .6rem; font-size: .85rem; }
+.glossary dt { font-weight: 600; margin-top: .4rem; }
+.glossary dd { margin: 0 0 0 1rem; color: var(--muted); }
 .tools { display: inline-flex; flex-wrap: wrap; gap: .25rem; }
 .tool { font-family: var(--mono); font-size: .78rem; padding: .05rem .4rem; border-radius: 5px;
   background: var(--surface-2); border: 1px solid var(--border); }

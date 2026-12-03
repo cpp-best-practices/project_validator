@@ -249,11 +249,16 @@ class NextStep:
     def where(self) -> str:
         return where(self.ecosystem, self.unit)
 
-    def describe(self) -> str:
-        """`coverage (C++ in lib): +4.2 points; consider running gcovr in CI`."""
-        where = f" ({self.where})" if self.where else ""
-        hint = f"; {self.hint}" if self.hint else ""
-        return f"{self.check}{where}: +{_points(self.points)} points{hint}"
+    def describe(self, *, worth: bool = True) -> str:
+        """`coverage (C++ in lib): +4.2 points; consider running gcovr in CI`; without what it is `worth` for a view
+        that shows the points beside it, `coverage (C++ in lib): consider running gcovr in CI`."""
+        where = f"{self.check} ({self.where})" if self.where else self.check
+        said: list[str] = []
+        if worth:
+            said.append(f"+{_points(self.points)} points")
+        if self.hint:
+            said.append(self.hint)
+        return f"{where}: {'; '.join(said)}" if said else where
 
     def as_dict(self) -> dict[str, object]:
         return {

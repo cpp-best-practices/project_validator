@@ -54,6 +54,13 @@ class UnreadActionHintTests(unittest.TestCase):
         self.assertNotIn("inert_actions", unknown.reason)
         self.assertNotIn("project_validator", unknown.reason)
 
+    def test_the_hint_is_short_and_leads_with_how_to_read_it(self) -> None:
+        """It repeats for every place the action is used: one sentence, how to read it first (upstream #549)."""
+        [unknown] = _facts(github_steps("uses: some-org/lint-action@v1")).of(Unknown)
+        self.assertTrue(unknown.reason.startswith("run with `--fetch-remote` to read its action.yml"), unknown.reason)
+        self.assertLess(len(unknown.reason), 100)
+        self.assertNotIn("(", unknown.reason)
+
 
 class SetupActionTests(unittest.TestCase):
     def test_setup_actions_run_nothing_of_the_project(self) -> None:

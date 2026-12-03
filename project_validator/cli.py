@@ -373,14 +373,12 @@ def _results_json(analysis: Analysis, *, scored: bool, compared: Comparison | No
 
 
 def _markdown(analysis: Analysis, *, scored: bool) -> str:
-    """`--format markdown`: the grid of results, what is shown without being judged, and the score when asked for."""
-    shown = render_grid(list(analysis.reports))
+    """`--format markdown`: the score when asked for, the grid of results, and what is shown without being judged."""
+    shown = render_grid(list(analysis.reports), scored=analysis.score if scored else None)
     if lines := text_view.about_lines(analysis):
         shown += (
             "\n" + "\n".join([f"**{lines[0].rstrip(':')}**", "", *(f"- {line.strip()}" for line in lines[1:])]) + "\n"
         )
-    if scored and analysis.score is not None:
-        shown += "\n" + "\n".join(text_view.score_lines(analysis.score, markdown=True)) + "\n"
     return shown
 
 

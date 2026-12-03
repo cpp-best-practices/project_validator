@@ -287,6 +287,13 @@ class TextTests(unittest.TestCase):
         self.assertIn("[FAIL] ci-present:", results)
         self.assertRegex(report, r"\n\d+ checks: \d+ passed")
 
+    def test_the_summary_is_followed_by_how_to_see_one_check_and_what_it_means(self) -> None:
+        lines = text.render(_analysis()).splitlines()
+        index = next(n for n, line in enumerate(lines) if re.match(r"\d+ checks: ", line))
+        self.assertEqual(lines[index + 1], common.HOW_TO_READ_ON.replace("`", ""))
+        self.assertIn("--only <check> -v", lines[index + 1])
+        self.assertIn("--explain <check>", lines[index + 1])
+
     def test_the_score_is_appended_when_asked(self) -> None:
         analysis = _analysis()
         self.assertNotIn("Score:", text.render(analysis))
@@ -333,6 +340,28 @@ class ConsoleTests(unittest.TestCase):
         self.assertRegex(output, r"\d+% +\S+ +\d+ of \d+ gates in place")
         self.assertNotIn("Level", output)
 
+    def test_the_header_says_how_to_see_one_check_and_what_it_means(self) -> None:
+        output = self._render(_analysis())
+        self.assertIn(common.HOW_TO_READ_ON.replace("`", ""), output)
+
+    def test_a_place_s_details_use_the_full_width(self) -> None:
+        detail = "word " * 30
+        report = Report(
+            check=Check(name="static-analysis", description="x", run=lambda _: Result.passed("")),
+            result=Result(
+                status=Status.FAIL,
+                message="C++: none; Python: none",
+                places=(
+                    Placed(ecosystem="C++", unit=".", result=Result.failed("none", detail.strip())),
+                    Placed(ecosystem="Python", unit=".", result=Result.failed("none")),
+                ),
+            ),
+        )
+        output = self._render(dataclasses.replace(_analysis(), reports=(report,), score=None))
+        self.assertRegex(output, r"✘ FAIL static-analysis *\n +✘ FAIL C\+\+ *\n +none *\n")
+        line = next(line for line in output.splitlines() if line.strip().startswith("word"))
+        self.assertGreater(len(line.strip()), 100)
+
     def test_several_units_are_scored_each(self) -> None:
         output = self._render(_units_analysis())
         self.assertRegex(output, r"By unit\n.*\napp +\S+ +0% +0 of 2 slots")
@@ -351,8 +380,8 @@ class ConsoleTests(unittest.TestCase):
 
     def test_a_result_of_several_places_has_a_line_for_each(self) -> None:
         output = self._render(_analysis())
-        self.assertRegex(output, r"✘ FAIL +C\+\+ +no static analyzer runs")
-        self.assertRegex(output, r"▲ WARN +Python \(auxiliary: only in tooling code\) +no static analyzer runs")
+        self.assertRegex(output, r"✘ FAIL C\+\+ *\n +no static analyzer runs")
+        self.assertRegex(output, r"▲ WARN Python \(tooling only\) *\n +no static analyzer runs")
 
     def test_long_details_are_cut_unless_verbose(self) -> None:
         analysis = _analysis(fixture="well_configured_cpp")
@@ -400,6 +429,14 @@ class HtmlTests(unittest.TestCase):
         cls.document = html.render(cls.analysis)
         cls.tags = _Tags()
         cls.tags.feed(cls.document)
+
+    def test_the_hero_shows_the_counts_once_and_the_run_says_them_in_words(self) -> None:
+        page = self.document
+        hero = page[page.index('id="overview"') : page.index("</section>", page.index('id="overview"'))]
+        run = page[page.index('id="run"') :]
+        sentence = common.summary(self.analysis.reports)
+        self.assertNotIn(sentence, hero)
+        self.assertIn(sentence, run)
 
     def test_it_is_one_self_contained_document(self) -> None:
         self.assertTrue(self.document.startswith("<!DOCTYPE html>"))
@@ -562,6 +599,11 @@ class TuiPageTests(unittest.TestCase):
         report = next(report for report in _analysis().reports if report.check.name == "ci-present")
         page = tui.report_page(dataclasses.replace(report, result=Result.failed("none", "detail one")))
         self.assertIn("[dim]detail one[/]", page)
+
+    def test_each_next_step_says_its_points_once(self) -> None:
+        page = tui.next_steps(_analysis())
+        self.assertRegex(page, r"\[bold green\]\+ *[\d.]+\[/\]  [\w-]+")
+        self.assertNotRegex(page, r"\+[\d.]+ points")
 
     def test_with_nothing_left_to_do_the_next_steps_say_so(self) -> None:
         analysis = _analysis()
@@ -750,9 +792,10 @@ class CliTests(unittest.TestCase):
             self.assertIsInstance(json_output(output, "results"), list)
             self.assertTrue(path.read_text(encoding="utf-8").startswith("<!DOCTYPE html>"))
 
-    def test_markdown_ends_with_the_score_when_asked(self) -> None:
+    def test_markdown_leads_with_the_score_when_asked(self) -> None:
         _, output, _ = run_cli("--format", "markdown", "--score", str(FIXTURES / "bare_python"))
-        self.assertRegex(output, r"\*\*Score:\*\* \d+% · \d+ of \d+ gates in place")
+        self.assertRegex(output, r"## Score\n\n\*\*\d+%\*\* · \d+ of \d+ gates in place")
+        self.assertLess(output.index("## Score"), output.index("## Results by ecosystem"))
 
     def test_format_html_prints_the_report(self) -> None:
         _, output, _ = run_cli("--format", "html", str(FIXTURES / "bare_python"))
@@ -821,3 +864,82 @@ class TerminalTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AboutRowTests(unittest.TestCase):
+    """A row of what is shown without judging names its subject only when it says more than its group (upstream
+    #549): `CI`, not `CI (the CI)`."""
+
+    def _rows(self, *details: tuple[str, str]) -> list[tuple[str, str]]:
+        from project_validator.about.detail import Detail
+
+        found = tuple(Detail(group=group, subject=subject, text="t") for group, subject in details)
+        return common.about_rows(dataclasses.replace(_analysis(), about=found))
+
+    def test_a_subject_that_repeats_its_group_is_left_out(self) -> None:
+        self.assertEqual(self._rows(("CI", "the CI")), [("CI", "t")])
+
+    def test_any_other_subject_is_named(self) -> None:
+        self.assertEqual(self._rows(("Size", "C")), [("Size (C)", "t")])
+
+
+class GlossaryTests(unittest.TestCase):
+    """The HTML report says what its own words mean (upstream #549): a glossary on the score's card, each term
+    linked where the score's explanation first uses it."""
+
+    def test_each_term_is_defined_and_linked_at_its_first_use(self) -> None:
+        page = html.render(_analysis())
+        for term, _ in html.GLOSSARY:
+            anchor = html.term_anchor(term)
+            with self.subTest(term=term):
+                self.assertIn(f'<dt id="{anchor}">', page)
+                self.assertIn(f'href="#{anchor}"', page)
+
+
+class DenseHtmlTests(unittest.TestCase):
+    """The HTML report keeps its prose readable (upstream #549): lines of at most 75 characters, a place's details
+    past the first two folded away, and each cause's slots a list."""
+
+    def test_prose_is_at_most_75_characters_wide(self) -> None:
+        self.assertIn("max-width: 75ch", html.render(_analysis()))
+
+    def test_details_past_the_first_two_are_folded(self) -> None:
+        report = Report(
+            check=Check(name="x", description="x", run=lambda _: Result.passed("")),
+            result=Result.failed("m", "one", "two", "three", "four"),
+        )
+        found = html._places_table(_analysis(), report)
+        self.assertIn('<li>one</li><li>two</li></ul><details><summary class="muted">2 more</summary>', found)
+        self.assertIn("<li>three</li><li>four</li>", found)
+
+    def test_two_details_are_not_folded(self) -> None:
+        report = Report(
+            check=Check(name="x", description="x", run=lambda _: Result.passed("")),
+            result=Result.failed("m", "one", "two"),
+        )
+        self.assertNotIn("<details>", html._places_table(_analysis(), report))
+
+    def test_each_cause_lists_its_slots(self) -> None:
+        page = html.render(_analysis())
+        lost = page[page.index('id="lost"') : page.index('id="next"')]
+        self.assertIn('<ul class="slots"><li>', lost)
+        self.assertNotIn("<br>static-analysis", lost)
+
+
+class CodeMarkTests(unittest.TestCase):
+    """A detail that marks a command as Markdown code (`uses: ./`) shows it as code in HTML and plain in text
+    (upstream #549)."""
+
+    REPORT = Report(
+        check=Check(name="x", description="x", run=lambda _: Result.passed("")),
+        result=Result.failed("m", "add a step `uses: ./`"),
+    )
+
+    def test_the_text_report_drops_the_marks(self) -> None:
+        self.assertIn("    add a step uses: ./", text.report_lines([self.REPORT]))
+
+    def test_the_html_report_shows_code(self) -> None:
+        self.assertIn("<li>add a step <code>uses: ./</code></li>", html._places_table(_analysis(), self.REPORT))
+
+    def test_the_tui_drops_the_marks(self) -> None:
+        self.assertIn("add a step uses: ./", tui.report_page(self.REPORT))
