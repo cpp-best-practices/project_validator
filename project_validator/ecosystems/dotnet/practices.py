@@ -41,9 +41,13 @@ FSHARP_WARNINGS = Pattern("F# --warnon", re.compile(r"<WarnOn>[^<]+</WarnOn>|--w
 
 # Each is cancelled by the properties policy/inert_commands.toml's `msbuild_cancels` names for it (upstream #477, #481).
 _CSHARP_WARNINGS = (
-    # An analyzer category turned off narrows AnalysisMode, which still counts for the others (upstream #477).
-    required(ANALYSIS_MODE, cancelled=cancelled_by(ANALYSIS_MODE.name), noted=categories_off),
-    *(required(found, cancelled=cancelled_by(found.name)) for found in (ENFORCE_CODE_STYLE, NULLABLE)),
+    # An analyzer category turned off narrows AnalysisMode and EnforceCodeStyleInBuild, which still count for the
+    # others (upstream #477).
+    *(
+        required(found, cancelled=cancelled_by(found.name), noted=categories_off)
+        for found in (ANALYSIS_MODE, ENFORCE_CODE_STYLE)
+    ),
+    required(NULLABLE, cancelled=cancelled_by(NULLABLE.name)),
 )
 
 

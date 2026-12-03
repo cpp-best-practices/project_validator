@@ -270,9 +270,10 @@ AnalysisMode = "none"
 # reads as all of its nullable warnings, so it is the one NoWarn item that cancels `Nullable` enable.
 #
 # An .editorconfig (or a .globalconfig) in scope that sets every analyzer diagnostic's severity to none cancels
-# AnalysisMode too (the maintainer's call on #477), as `RunAnalyzers` false does; it applies to the projects below its
-# folder, and only from a section that matches every C# file. One category's severity cancels only that category: see
-# `msbuild_categories_off`.
+# AnalysisMode too (the maintainer's call on #477), as `RunAnalyzers` false does, and EnforceCodeStyleInBuild, whose
+# IDE rules are analyzer diagnostics as well (the maintainer's later call on #477); it applies to the projects
+# below its folder, and only from a section that matches every C# file. One category's severity cancels only that
+# category: see `msbuild_categories_off`.
 [msbuild_cancels."AnalysisMode Recommended or All"]
 RunAnalyzers = "false"
 EnableNETAnalyzers = "false"
@@ -280,6 +281,7 @@ EnableNETAnalyzers = "false"
 
 [msbuild_cancels.EnforceCodeStyleInBuild]
 RunAnalyzers = "false"
+"dotnet_analyzer_diagnostic.severity" = "none"
 
 [msbuild_cancels."Nullable enable"]
 NoWarn = "nullable"
