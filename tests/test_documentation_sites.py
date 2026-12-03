@@ -204,6 +204,23 @@ class MkDocsTests(unittest.TestCase):
         commands = "version: 2\nbuild:\n  commands:\n    - mkdocs build --site-dir $READTHEDOCS_OUTPUT/html\n"
         self.assertEqual(self._run(tests_run, {".readthedocs.yaml": commands}).status, Status.PASS)
 
+    def test_read_the_docs_runs_the_jobs_of_its_build_steps(self) -> None:
+        """click's and cabal's sites build with their own `build: jobs: build: html:` line, `sphinx-build -W`
+        (upstream #487): it replaces Read the Docs' own build, and the other steps' jobs run as well."""
+        html = "uv run --group docs sphinx-build -W -b dirhtml docs $READTHEDOCS_OUTPUT/html"
+        steps = f"    install:\n      - pip install sphinx\n    build:\n      html:\n        - {html}\n"
+        jobs = f"version: 2\nbuild:\n  jobs:\n{steps}"
+        self.assertEqual(
+            _run_on(warnings_as_errors, {**SPHINX, ".readthedocs.yaml": jobs}),
+            Result.passed("warnings are treated as errors with sphinx-build -W"),
+        )
+        # Only the formats a build step of its own names are replaced: the HTML is still Read the Docs' build.
+        pdf = "    build:\n      pdf:\n        - make latexpdf\n"
+        strict = f"version: 2\nsphinx:\n  fail_on_warning: true\nbuild:\n  jobs:\n    pre_build: make api\n{pdf}"
+        self.assertEqual(_run_on(warnings_as_errors, {**SPHINX, ".readthedocs.yaml": strict}).status, Status.PASS)
+        lenient = jobs.replace(" -W", "")
+        self.assertEqual(_run_on(warnings_as_errors, {**SPHINX, ".readthedocs.yaml": lenient}).status, Status.FAIL)
+
     def test_the_built_site_is_ignored_and_never_committed(self) -> None:
         self.assertEqual(self._run(vcs_ignore, {".gitignore": "site/\n"}).status, Status.PASS)
         result = self._run(vcs_ignore, {".gitignore": "*.log\n"})
