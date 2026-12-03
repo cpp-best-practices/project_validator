@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unittest
 
-from project_validator.words import counted, folder
+from project_validator.words import counted, folder, plain
 
 
 class CountedTests(unittest.TestCase):
@@ -21,6 +21,16 @@ class FolderTests(unittest.TestCase):
 
     def test_a_unit_is_named_without_the_slash(self) -> None:
         self.assertEqual((folder(".", slash=False), folder("tools", slash=False)), ("the root", "tools"))
+
+
+class PlainTests(unittest.TestCase):
+    """Text with Markdown's `code` marks, said in plain text (upstream #549): the marks go, an odd one stays."""
+
+    def test_code_marks_are_dropped(self) -> None:
+        self.assertEqual(plain("no `|| true` or `continue-on-error`"), "no || true or continue-on-error")
+
+    def test_a_lone_backtick_is_kept(self) -> None:
+        self.assertEqual(plain("echo `date"), "echo `date")
 
 
 if __name__ == "__main__":

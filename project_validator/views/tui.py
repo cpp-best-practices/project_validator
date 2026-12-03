@@ -41,7 +41,7 @@ from project_validator.views.common import (
 )
 from project_validator.views.console import STYLES
 from project_validator.views.progress import STAGE_NAMES
-from project_validator.words import folder
+from project_validator.words import folder, plain
 
 if TYPE_CHECKING:
     from textual.app import App
@@ -141,12 +141,12 @@ def report_page(report: Report) -> str:
     lines += [f"[dim]Looks for: {markup(report.check.description)}[/]", ""]
     places = judged_places(report)
     if not places:
-        lines += [f"  [dim]{markup(detail)}[/]" for detail in dedupe(report.result.details)]
+        lines += [f"  [dim]{markup(plain(detail))}[/]" for detail in dedupe(report.result.details)]
     for place in places:
         tools = f"  [dim]tools: {markup(', '.join(place.tools))}[/]" if place.tools else ""
         label = f"[cyan]{markup(place_label(place))}[/]"
         lines.append(f"{status_markup(place.result.status)} {label}: {markup(place.result.message)}{tools}")
-        lines += [f"    [dim]{markup(detail)}[/]" for detail in dedupe(place.result.details)]
+        lines += [f"    [dim]{markup(plain(detail))}[/]" for detail in dedupe(place.result.details)]
     return "\n".join(lines)
 
 
@@ -160,7 +160,7 @@ def losses_page(analysis: Analysis) -> str:
         lines += [
             "",
             f"[bold red]-{each.points:5.1f}[/]  [bold]{markup(each.title)}[/]",
-            f"        [dim]{markup(each.correct)}[/]",
+            f"        [dim]{markup(plain(each.correct))}[/]",
         ]
         lines += [f"        {markup(lost.describe())}" for lost in each.slots]
     return "\n".join(lines)

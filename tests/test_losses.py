@@ -159,6 +159,53 @@ class LossViewTests(unittest.TestCase):
         self.assertLess(output.index("Where points are lost"), output.index("Next steps"))
 
 
+class LossCodeTests(unittest.TestCase):
+    """What corrects a cause names commands in Markdown's `code` marks: HTML shows them as code, the text views as
+    plain text, never the raw marks (upstream #549)."""
+
+    analysis: ClassVar[Analysis]
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        from tests.test_views import _analysis
+
+        cls.analysis = _analysis()
+
+    def test_the_html_report_shows_them_as_code(self) -> None:
+        from project_validator.views import html
+
+        page = html.render(self.analysis)
+        self.assertIn("no <code>|| true</code>", page)
+        self.assertNotIn("`|| true`", page)
+
+    def test_the_text_views_show_them_plain(self) -> None:
+        from project_validator.views import text, tui
+
+        scored = self.analysis.score or self.fail("not scored")
+        for shown in (text.score_lines(scored), [tui.losses_page(self.analysis)]):
+            with self.subTest(shown=shown[0]):
+                self.assertIn("no || true", "\n".join(shown))
+                self.assertNotIn("`", "\n".join(shown))
+
+    @requires_rich
+    def test_the_console_shows_them_plain(self) -> None:
+        import io
+
+        from project_validator.views import console
+
+        stream = io.StringIO()
+        console.render(self.analysis, stream, width=300)
+        self.assertIn("no || true", stream.getvalue())
+        self.assertNotIn("`|| true`", stream.getvalue())
+
+    def test_a_project_page_shows_them_as_code(self) -> None:
+        from project_reports import site
+
+        scored = self.analysis.score or self.fail("not scored")
+        card = site.losses_card(scored.as_dict())
+        self.assertIn("no <code>|| true</code>", card)
+
+
 class ProjectReportLossTests(unittest.TestCase):
     """The project reports' pages and their preview comment say where a project loses points; a night recorded before
     there were losses in the score still renders."""

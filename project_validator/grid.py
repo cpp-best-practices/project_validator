@@ -1,4 +1,5 @@
-"""The results of one project as a grid of checks against the ecosystems in each of its units (`--format markdown`)."""
+"""The results of one project as Markdown (`--format markdown`): the score first when asked for, then a grid of checks
+against the ecosystems in each of its units, the whole project's checks and the findings."""
 
 from __future__ import annotations
 
@@ -6,14 +7,18 @@ from collections.abc import Mapping, Sequence
 
 from project_validator.core import Status
 from project_validator.ecosystems import applies_to
+from project_validator.losses import Lost, in_points
 from project_validator.runner import Report
+from project_validator.score import Score, floor_percent
+from project_validator.views.common import score_parts
+from project_validator.views.text import LOST_SLOTS, NEXT_STEPS
 from project_validator.words import folder
 
 MARKS: Mapping[Status, str] = {
     Status.PASS: "✅",
     Status.WARN: "⚠️",
     Status.FAIL: "❌",
-    Status.ERROR: "❗",
+    Status.ERROR: "❔",
     Status.SKIP: "⏭️",
 }
 
@@ -21,7 +26,7 @@ _Column = tuple[str, str]  # (unit, ecosystem); a unit of "" is the whole projec
 _HEAD = (
     "# project_validator results",
     "",
-    "✅ pass · ⚠️ warn · ❌ fail · ❗ error · ⏭️ skip · — does not apply",
+    "✅ pass · ⚠️ warn · ❌ fail · ❔ unknown · ⏭️ skip · — does not apply",
 )
 
 
@@ -101,11 +106,74 @@ def _findings_section(reports: Sequence[Report]) -> list[str]:
     return ["## Findings", "", *lines] if lines else []
 
 
-def render_grid(reports: Sequence[Report]) -> str:
-    """Render the reports as markdown sections of grid, whole-project table and findings."""
+def _in_cell(text: str) -> str:
+    """Text the validator writes, kept as Markdown (its `code` spans too), with what would end a table cell
+    escaped."""
+    return text.replace("|", "\\|")
+
+
+def _breakdown(scored: Score) -> list[str]:
+    lines: list[str] = []
+    for heading, rows in score_parts(scored):
+        body = [
+            [_md(name), f"{floor_percent(percent)}%", f"{filled:g} of {slots:g}"]
+            for name, percent, filled, slots in rows
+        ]
+        lines += ["", f"### By {heading}", "", *_table([heading.capitalize(), "Gates in place", "Slots filled"], body)]
+    return lines
+
+
+def _next_steps(scored: Score) -> list[str]:
+    if not scored.next_steps:
+        return []
+    body = [
+        [
+            f"+{step.points:.1f}",
+            f"`{step.check}`",
+            _md(step.where or "the whole project"),
+            _md(step.hint or step.message),
+        ]
+        for step in scored.next_steps[:NEXT_STEPS]
+    ]
+    return ["", "### Next steps", "", *_table(["Points", "Gate", "Where", "What to do"], body)]
+
+
+def _lost_slots(slots: Sequence[Lost]) -> str:
+    named = [_md(lost.describe()) for lost in slots[:LOST_SLOTS]]
+    if len(slots) > LOST_SLOTS:
+        named.append(f"and {len(slots) - LOST_SLOTS} more")
+    return "<br>".join(named)
+
+
+def _losses(scored: Score) -> list[str]:
+    if not (found := scored.losses()):
+        return []
+    body = [
+        [f"-{in_points(each.points)}", _md(each.title), _in_cell(each.correct), _lost_slots(each.slots)]
+        for each in found
+    ]
+    return ["", "### Where points are lost", "", *_table(["Points", "Cause", "What corrects it", "Slots"], body)]
+
+
+def score_section(scored: Score) -> list[str]:
+    """`## Score`: the percent and the gates in place, the breakdown, the next steps and where points are lost, each
+    a table."""
+    head, _, rest = scored.summary().partition(" · ")
+    summary = f"**{head}** · {_md(rest)}" if rest else f"**{head}**"
+    return ["## Score", "", summary, *_breakdown(scored), *_next_steps(scored), *_losses(scored)]
+
+
+def render_grid(reports: Sequence[Report], *, scored: Score | None = None) -> str:
+    """Render the reports as markdown sections: the score when `scored`, the grid, the whole-project table and the
+    findings."""
     sections = [
         section
-        for section in (_grid_section(reports), _whole_project_section(reports), _findings_section(reports))
+        for section in (
+            score_section(scored) if scored is not None else [],
+            _grid_section(reports),
+            _whole_project_section(reports),
+            _findings_section(reports),
+        )
         if section
     ]
     if not sections:

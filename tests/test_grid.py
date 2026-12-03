@@ -5,6 +5,7 @@ import unittest
 from project_validator.core import Check, Placed, Result, Status
 from project_validator.grid import MARKS, render_grid
 from project_validator.runner import Report
+from project_validator.score import Score, score
 
 
 def language_check(name: str, *languages: str) -> Check:
@@ -55,7 +56,7 @@ class RenderGridTests(unittest.TestCase):
     def test_a_grid_of_two_ecosystems_in_two_units(self) -> None:
         self.assertEqual(
             render_grid(coverage_and_formatting()),
-            "# project_validator results\n\n✅ pass · ⚠️ warn · ❌ fail · ❗ error · ⏭️ skip · — does not apply\n\n"
+            "# project_validator results\n\n✅ pass · ⚠️ warn · ❌ fail · ❔ unknown · ⏭️ skip · — does not apply\n\n"
             "## Results by ecosystem\n\n"
             "| Check | C++ in the root | Python in tools |\n|---|---|---|\n"
             "| `coverage` | ✅ gcovr | ❌ |\n"
@@ -101,7 +102,7 @@ class RenderGridTests(unittest.TestCase):
         )
         self.assertEqual(
             render_grid([ci, skipped]),
-            "# project_validator results\n\n✅ pass · ⚠️ warn · ❌ fail · ❗ error · ⏭️ skip · — does not apply\n\n"
+            "# project_validator results\n\n✅ pass · ⚠️ warn · ❌ fail · ❔ unknown · ⏭️ skip · — does not apply\n\n"
             "## Results by ecosystem\n\n| Check | C++ |\n|---|---|\n| `hardening` | ⏭️ |\n\n"
             "## Whole project\n\n| Check | Result |\n|---|---|\n| `ci-present` | ✅ found |\n",
         )
@@ -184,9 +185,61 @@ class RenderGridTests(unittest.TestCase):
     def test_a_legend_leads(self) -> None:
         self.assertTrue(
             render_grid([Report(check=universal("x"), result=Result.passed("ok"))]).startswith(
-                "# project_validator results\n\n✅ pass · ⚠️ warn · ❌ fail · ❗ error · ⏭️ skip · — does not apply\n\n"
+                "# project_validator results\n\n✅ pass · ⚠️ warn · ❌ fail · ❔ unknown · ⏭️ skip · — does not apply\n\n"
             )
         )
 
     def test_nothing_to_show(self) -> None:
         self.assertEqual(render_grid([]), "")
+
+
+class MarkdownScoreTests(unittest.TestCase):
+    """The score leads the Markdown report (upstream #549): `## Score`, its breakdown, the next steps and where points
+    are lost as tables, before the grid and the findings, each table and list after a blank line so GitHub renders
+    it."""
+
+    def scored(self) -> Score:
+        from tests.test_score import FAIL, WARN, place, report
+
+        return score([report("static-analysis", FAIL, place(FAIL)), report("tests-run", WARN, place(WARN))])
+
+    def test_the_score_comes_before_the_grid_and_the_findings(self) -> None:
+        out = render_grid(coverage_and_formatting(), scored=self.scored())
+        self.assertLess(out.index("## Score\n\n**"), out.index("## Results by ecosystem"))
+        self.assertLess(out.index("### Next steps"), out.index("## Results by ecosystem"))
+        self.assertLess(out.index("## Results by ecosystem"), out.index("## Findings"))
+
+    def test_the_next_steps_are_a_table(self) -> None:
+        out = render_grid([], scored=self.scored())
+        self.assertIn("### Next steps\n\n| Points | Gate | Where | What to do |\n|---|---|---|---|\n| +", out)
+        self.assertIn("| `static-analysis` | C++ |", out)
+
+    def test_where_points_are_lost_is_a_table_with_its_pipes_escaped(self) -> None:
+        out = render_grid([], scored=self.scored())
+        self.assertIn(
+            "### Where points are lost\n\n| Points | Cause | What corrects it | Slots |\n|---|---|---|---|\n", out
+        )
+        self.assertIn("`\\|\\| true`", out)
+        self.assertIn("| -", out)
+
+    def test_the_breakdown_is_a_table(self) -> None:
+        out = render_grid([], scored=self.scored())
+        self.assertIn("### By language\n\n| Language | Gates in place | Slots filled |\n|---|---|---|\n| C++ |", out)
+
+    def test_a_cause_names_its_heaviest_slots_and_counts_the_rest(self) -> None:
+        from tests.test_score import FAIL, place, report
+
+        failing = [report(f"gate-{n}", FAIL, place(FAIL)) for n in range(5)]
+        out = render_grid([], scored=score(failing))
+        self.assertIn("<br>and 2 more |", out)
+
+    def test_a_full_score_says_every_gate_is_in_place(self) -> None:
+        from tests.test_score import PASS, place, report
+
+        out = render_grid([], scored=score([report("tests-run", PASS, place(PASS))]))
+        self.assertIn("## Score\n\n**100%** · all 1 gates in place\n", out)
+        self.assertNotIn("### Next steps", out)
+        self.assertNotIn("### Where points are lost", out)
+
+    def test_an_unknown_answer_is_marked_as_unknown_not_as_a_second_failure(self) -> None:
+        self.assertEqual(MARKS[Status.ERROR], "❔")

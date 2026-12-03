@@ -26,7 +26,7 @@ from project_validator.views.common import (
     units,
     unrecognised,
 )
-from project_validator.words import folder
+from project_validator.words import folder, plain
 
 NEXT_STEPS = 5  # how many next steps the report lists
 LOST_SLOTS = 3  # how many of a cause's slots the report names
@@ -62,13 +62,12 @@ def report_lines(reports: list[Report]) -> list[str]:
     lines: list[str] = []
     for report in reports:
         lines.append(f"[{report.result.status}] {report.check.name}: {report.result.message}")
-        lines.extend(f"    {detail}" for detail in dedupe(report.result.details))
+        lines.extend(f"    {plain(detail)}" for detail in dedupe(report.result.details))
     return lines
 
 
-def score_lines(scored: Score, *, markdown: bool = False, steps: int = NEXT_STEPS) -> list[str]:
-    title = "Score:"
-    lines = [f"**{title}** {scored.summary()}" if markdown else f"{title} {scored.summary()}"]
+def score_lines(scored: Score, *, steps: int = NEXT_STEPS) -> list[str]:
+    lines = [f"Score: {scored.summary()}"]
     for heading, rows in score_parts(scored)[1:]:
         lines.append(f"By {heading}:")
         lines.extend(
@@ -78,13 +77,13 @@ def score_lines(scored: Score, *, markdown: bool = False, steps: int = NEXT_STEP
     if losses := scored.losses():
         lines.append("Where points are lost:")
         for each in losses:
-            lines.append(f"  - {each.describe()}")
+            lines.append(f"  - {plain(each.describe())}")
             lines.extend(f"      - {lost.describe()}" for lost in each.slots[:LOST_SLOTS])
             if len(each.slots) > LOST_SLOTS:
                 lines.append(f"      - and {len(each.slots) - LOST_SLOTS} more")
     if scored.next_steps:
         lines.append("Next steps:")
-        lines.extend(f"  - {step.describe()}" for step in scored.next_steps[:steps])
+        lines.extend(f"  - {plain(step.describe())}" for step in scored.next_steps[:steps])
     return lines
 
 

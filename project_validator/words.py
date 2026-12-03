@@ -2,6 +2,11 @@
 
 from __future__ import annotations
 
+import re
+
+# A span of code, as Markdown marks it in the validator's own wording: `|| true`.
+CODE = re.compile(r"`([^`\n]+)`")
+
 
 def counted(count: int, noun: str, plural: str | None = None) -> str:
     """`1 file`, `3 files`: a count and its noun, singular only for one."""
@@ -16,4 +21,9 @@ def folder(directory: str, *, slash: bool = True) -> str:
     return f"{directory}/" if slash else directory
 
 
-__all__ = ["counted", "folder"]
+def plain(text: str) -> str:
+    """`text` with Markdown's code marks dropped, for the views that show plain text: `|| true` reads || true."""
+    return CODE.sub(r"\1", text)
+
+
+__all__ = ["CODE", "counted", "folder", "plain"]

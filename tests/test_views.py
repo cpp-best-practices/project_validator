@@ -750,9 +750,10 @@ class CliTests(unittest.TestCase):
             self.assertIsInstance(json_output(output, "results"), list)
             self.assertTrue(path.read_text(encoding="utf-8").startswith("<!DOCTYPE html>"))
 
-    def test_markdown_ends_with_the_score_when_asked(self) -> None:
+    def test_markdown_leads_with_the_score_when_asked(self) -> None:
         _, output, _ = run_cli("--format", "markdown", "--score", str(FIXTURES / "bare_python"))
-        self.assertRegex(output, r"\*\*Score:\*\* \d+% · \d+ of \d+ gates in place")
+        self.assertRegex(output, r"## Score\n\n\*\*\d+%\*\* · \d+ of \d+ gates in place")
+        self.assertLess(output.index("## Score"), output.index("## Results by ecosystem"))
 
     def test_format_html_prints_the_report(self) -> None:
         _, output, _ = run_cli("--format", "html", str(FIXTURES / "bare_python"))
@@ -821,3 +822,22 @@ class TerminalTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CodeMarkTests(unittest.TestCase):
+    """A detail that marks a command as Markdown code (`uses: ./`) shows it as code in HTML and plain in text
+    (upstream #549)."""
+
+    REPORT = Report(
+        check=Check(name="x", description="x", run=lambda _: Result.passed("")),
+        result=Result.failed("m", "add a step `uses: ./`"),
+    )
+
+    def test_the_text_report_drops_the_marks(self) -> None:
+        self.assertIn("    add a step uses: ./", text.report_lines([self.REPORT]))
+
+    def test_the_html_report_shows_code(self) -> None:
+        self.assertIn("<li>add a step <code>uses: ./</code></li>", html._places_table(_analysis(), self.REPORT))
+
+    def test_the_tui_drops_the_marks(self) -> None:
+        self.assertIn("add a step uses: ./", tui.report_page(self.REPORT))

@@ -69,7 +69,7 @@ from project_validator.views.common import (
     unrecognised,
 )
 from project_validator.views.theme import STYLESHEET, THEME_SCRIPT, asset
-from project_validator.words import folder
+from project_validator.words import CODE, folder
 
 UNIT_HEADERS = ("Directory", "Role", "Built with", "Languages and formats")
 JOB_HEADERS = ("Job", "OS", "Compilers", "Toolchains", "Builds", "Configurations")
@@ -88,6 +88,11 @@ SECTIONS = (
 def e(value: object) -> str:
     """`value` as HTML text."""
     return html.escape(str(value), quote=True)
+
+
+def with_code(value: str) -> str:
+    """`value` as HTML text, each span Markdown marks as code (`|| true`) shown as code."""
+    return CODE.sub(r"<code>\1</code>", e(value))
 
 
 def _anchor(name: str) -> str:
@@ -176,7 +181,9 @@ def _top_steps(scored: Score) -> str:
     items = []
     for step in scored.next_steps[:5]:
         where = f" <span class=muted>({e(step.where)})</span>" if step.where else ""
-        todo = f"<br><span class=muted>{e(step.hint or step.message)}</span>" if step.hint or step.message else ""
+        todo = (
+            f"<br><span class=muted>{with_code(step.hint or step.message)}</span>" if step.hint or step.message else ""
+        )
         items.append(
             f'<li><strong style="color:var(--pass)">+{step.points:.1f}</strong> <code>{e(step.check)}</code>'
             f"{where}{todo}</li>"
@@ -417,7 +424,7 @@ def _places_table(analysis: Analysis, report: Report) -> str:
     rows = []
     for place in places:
         details = dedupe(place.result.details)
-        listed = "".join(f"<li>{e(detail)}</li>" for detail in details)
+        listed = "".join(f"<li>{with_code(detail)}</li>" for detail in details)
         tools = "".join(f'<span class="tool">{e(tool)}</span>' for tool in place.tools)
         rows.append(
             (
@@ -526,7 +533,7 @@ def _losses(scored: Score | None) -> str:
     rows = (
         (
             f'<strong style="color:var(--fail)">-{each.points:.1f}</strong>',
-            f"<strong>{e(each.title)}</strong><br><span class=muted>{e(each.correct)}</span>",
+            f"<strong>{e(each.title)}</strong><br><span class=muted>{with_code(each.correct)}</span>",
             "<br>".join(e(lost.describe()) for lost in each.slots),
         )
         for each in found
@@ -553,7 +560,7 @@ def _next_steps(scored: Score | None) -> str:
             f'<a href="#{_anchor(step.check)}"><code>{e(step.check)}</code></a>',
             e(step.where or "the whole project"),
             pill(step.status),
-            e(step.message) + (f'<br><span class="muted">{e(step.hint)}</span>' if step.hint else ""),
+            with_code(step.message) + (f'<br><span class="muted">{with_code(step.hint)}</span>' if step.hint else ""),
         )
         for step in scored.next_steps
     )
@@ -655,4 +662,4 @@ def render(analysis: Analysis, *, generated: datetime | None = None) -> str:
     )
 
 
-__all__ = ["SECTIONS", "bar", "e", "pill", "render", "ring", "table"]
+__all__ = ["SECTIONS", "bar", "e", "pill", "render", "ring", "table", "with_code"]

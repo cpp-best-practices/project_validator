@@ -42,6 +42,7 @@ from project_validator.views.common import (
     units,
     unrecognised,
 )
+from project_validator.words import plain
 
 
 class ConsoleError(Exception):
@@ -231,7 +232,7 @@ class _Renderer:
         lines = dedupe(details)
         shown = lines if self.verbose else lines[:DETAILS_SHOWN]
         for detail in shown:
-            text.append("\n" + detail, style="dim")
+            text.append("\n" + plain(detail), style="dim")
         if hidden := len(lines) - len(shown):
             text.append(f"\n… {hidden} more (--verbose shows them)", style="dim italic")
         return text
@@ -284,7 +285,7 @@ class _Renderer:
         rows.add_column(ratio=1)
         for each in scored.losses():
             shown = each.slots[: None if self.verbose else LOST_SLOTS]
-            body = self.text.assemble((each.title, "bold"), ("\n" + each.correct, "dim"))
+            body = self.text.assemble((each.title, "bold"), ("\n" + plain(each.correct), "dim"))
             for lost in shown:
                 body.append("\n" + lost.describe())
             if len(each.slots) > len(shown):
@@ -302,7 +303,7 @@ class _Renderer:
             head = self.text.assemble((step.check, "bold"))
             if step.where:
                 head.append(f"  {step.where}", style=ACCENT)
-            head.append("\n" + (step.hint or step.message), style="dim")
+            head.append("\n" + plain(step.hint or step.message), style="dim")
             steps.add_row(self.text(f"+{step.points:.1f}", style="bold green"), head)
         self.print(steps)
         if not self.verbose and len(scored.next_steps) > NEXT_STEPS:
