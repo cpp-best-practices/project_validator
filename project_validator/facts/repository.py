@@ -81,7 +81,7 @@ class _Judge:
         self.project, self.tracked, self.language = project, tracked, source_languages()
         self.incidental = frozenset().union(*(found.languages for found in registered() if found.incidental))
         known = build_files()
-        self.builds = {build for path in tracked for build, _system in known.matches(path)}
+        self.builds = {build for path in tracked for build, _system in known.matches(path, project.read_text)}
 
     def output(self, fact: CommittedOutput) -> bool:
         path = fact.origin.path

@@ -35,6 +35,10 @@ class BuildSystem:
     path (Cargo's `path = "../x"`): what a unit of tests tests (see `project_validator.facts.structure.Unit`).
     `generates` names the build files of other build systems it writes beside its own (erlang.mk's `rebar.config`,
     for Hex): those are its artifacts, not a build system of the project.
+    `recognised` tells, from a file's path and text, whether a file named as one of `files` is a build file of it at
+    all (a makefile that compiles C, not one that only runs other tools); None: every such file is.
+    A build file of a `deferring` build system below another build system's build file is part of that one's unit,
+    never a unit of its own (the makefile of a CMake project's tests/ or docs/).
     """
 
     name: str
@@ -51,6 +55,8 @@ class BuildSystem:
     standalone: Callable[[str], bool] | None = None
     path_dependencies: Callable[[str], tuple[str, ...]] | None = None
     generates: tuple[str, ...] = ()
+    recognised: Callable[[str, str], bool] | None = None
+    deferring: bool = False
 
 
 def standalone_package(_text: str) -> bool:

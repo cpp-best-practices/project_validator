@@ -23,11 +23,15 @@ class Flag:
     spellings: str
     # Text every spelling holds, which a command line must hold to set it (none: not known).
     hints: tuple[str, ...] = ()
+    # Spellings read in build files only: GCC's old `-W` for `-Wextra` (kilo, tmux), which on a CI command line is as
+    # often another tool's option (`sphinx-build -W`, `python -W error`).
+    in_build_files: str = ""
 
     @property
     def option(self) -> re.Pattern[str]:
         """The flag as a whole build-file option."""
-        return re.compile(rf"(?:{self.spellings})")
+        also = f"|{self.in_build_files}" if self.in_build_files else ""
+        return re.compile(rf"(?:{self.spellings}{also})")
 
     @property
     def standalone(self) -> re.Pattern[str]:
@@ -40,7 +44,7 @@ class Flag:
 _EVERYTHING = "-Weverything"
 GCC_WARNINGS = (
     Flag("-Wall", f"-Wall|{_EVERYTHING}"),
-    Flag("-Wextra", f"-Wextra|{_EVERYTHING}"),
+    Flag("-Wextra", f"-Wextra|{_EVERYTHING}", in_build_files="-W"),
     Flag("-Wpedantic", f"-Wpedantic|-pedantic(?:-errors)?|{_EVERYTHING}"),
     Flag("-Wshadow", f"-Wshadow(?:=global)?|{_EVERYTHING}"),
     Flag("-Wconversion", f"-Wconversion|{_EVERYTHING}"),

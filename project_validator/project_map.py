@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from fnmatch import fnmatchcase
 from pathlib import PurePosixPath
@@ -139,11 +139,19 @@ class BuildFiles:
     globs: tuple[tuple[str, BuildSystem], ...]
     directories: tuple[tuple[str, BuildSystem], ...]
 
-    def matches(self, path: str) -> list[tuple[str, BuildSystem]]:
-        """(the build file or directory, its build system) for each build system that `path` belongs to."""
+    def matches(self, path: str, read: Callable[[str], str] | None = None) -> list[tuple[str, BuildSystem]]:
+        """(the build file or directory, its build system) for each build system that `path` belongs to; given a
+        reader of the project's files, not one whose text says the file is none of its (see
+        `BuildSystem.recognised`)."""
         posix = PurePosixPath(path)
         found = [(path, system) for system in (self.names.get(posix.name),) if system is not None]
         found += [(path, system) for glob, system in self.globs if fnmatchcase(posix.name, glob)]
+        if read is not None:
+            found = [
+                (path, system)
+                for path, system in found
+                if system.recognised is None or system.recognised(path, read(path))
+            ]
         parents = posix.parts[:-1]
         for depth, part in enumerate(parents):
             directory = "/".join(parents[: depth + 1])

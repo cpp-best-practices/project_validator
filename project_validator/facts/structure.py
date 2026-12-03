@@ -172,7 +172,7 @@ def _build_files(project: Project, files: list[str]) -> Iterator[tuple[BuildFile
         if path in generated:
             yield None, path
             continue
-        for build_file, system in known.matches(path):
+        for build_file, system in known.matches(path, project.read_text):
             if (build_file, system.name) in seen:
                 yield None, path
                 continue
@@ -588,24 +588,35 @@ def _standalone(project: Project, builds: list[BuildFile]) -> set[str]:
     return {_directory(build) for build in files if system.standalone(project.read_text(build.origin.path))}
 
 
+def _workspace_members(project: Project, builds: list[BuildFile], workspaces: set[str]) -> list[str]:
+    """The workspace members `builds` declare; the directories of those that declare one are added to
+    `workspaces`."""
+    members: list[str] = []
+    for build in builds:
+        if declared := _members(project, build):
+            workspaces.add(_directory(build))
+            members += declared
+    return members
+
+
 def _unit_roots(project: Project, builds: tuple[BuildFile, ...]) -> tuple[dict[str, list[str]], set[str]]:
     """Unit directory -> its build systems (each build system's outermost directories, workspace members, and the
     projects of their own below them: upstream #188), and the directories of the build files that declare a
     workspace."""
     roots: dict[str, list[str]] = {}
     workspaces: set[str] = set()
+    deferring = {system.name for system in build_systems() if system.deferring}
+    every = set(map(_directory, builds))
     for system in dict.fromkeys(build.build_system for build in builds):
         own = [build for build in builds if build.build_system == system]
         directories = set(map(_directory, own))
-        members = []
-        for build in own:
-            if declared := _members(project, build):
-                workspaces.add(_directory(build))
-                members += declared
+        # A deferring build system's file below any build file is part of that file's unit.
+        above = every if system in deferring else directories
+        members = _workspace_members(project, own, workspaces)
         standalone = _standalone(project, own)
         for directory in sorted(directories):
             declared_member = any(fnmatchcase(directory, pattern) for pattern in members)
-            outer = not any(other != directory and within(directory, other) for other in directories)
+            outer = not any(other != directory and within(directory, other) for other in above)
             if declared_member or outer or directory in standalone:
                 roots.setdefault(directory, []).append(system)
     return roots, workspaces
