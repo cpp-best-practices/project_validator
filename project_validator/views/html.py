@@ -213,7 +213,7 @@ def term_anchor(term: str) -> str:
 
 def _term(term: str, said: str = "") -> str:
     """`term` (or how the sentence `said` it), linked to its definition."""
-    return f'<a href="#{term_anchor(term)}">{e(said or term)}</a>'
+    return f'<a class="term" href="#{term_anchor(term)}">{e(said or term)}</a>'
 
 
 SCORE_EXPLAINED = (
