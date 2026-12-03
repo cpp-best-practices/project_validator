@@ -3,6 +3,8 @@ links what it means on the site's Checks page, each language its ecosystem's pag
 
 from __future__ import annotations
 
+import asyncio
+import dataclasses
 import re
 import unittest
 from typing import ClassVar
@@ -14,7 +16,7 @@ from project_validator.analysis import Analysis, Git, analyse
 from project_validator.core import Placed, Result
 from project_validator.plugins import discover
 from project_validator.runner import Report
-from project_validator.views import html
+from project_validator.views import html, tui
 from tests.support import make_context, temp_project
 from tests.test_grid import cxx, language_check, linked, placed_report, universal
 
@@ -170,3 +172,47 @@ class MarkdownTests(unittest.TestCase):
 
 
 RUN = "https://github.com/o/r/actions/runs/7"
+
+
+async def _jump_from(branch: str) -> tuple[int, str, str]:
+    """The TUI on a mixed project: the leaves under `branch`, the first one's label, and the page it shows."""
+    from tests.test_views import _analysed_tui
+
+    async with _analysed_tui() as (app, pilot):
+        node = next(child for child in app.query_one("#nav").root.children if str(child.label) == branch)
+        first = node.children[0]
+        app.on_tree_node_selected(type("Selected", (), {"node": first})())
+        await pilot.pause(0.05)
+        shown = str(app.query_one("#pane").render())
+        await pilot.press("q")
+        return len(node.children), str(first.label), shown
+
+
+@unittest.skipUnless(tui.available(), "textual is not installed")
+class TuiJumpTests(unittest.TestCase):
+    """The TUI's Next steps and Where points are lost list their entries, each showing its check (upstream #551 N9)."""
+
+    def test_a_next_step_shows_its_check(self) -> None:
+        count, label, shown = asyncio.run(_jump_from("Next steps"))
+        self.assertGreater(count, 0)
+        self.assertIn("Looks for: ", shown)
+        self.assertIn(label.split()[1], shown.split("\n", 1)[0])
+
+    def test_a_slot_that_loses_points_shows_its_check(self) -> None:
+        count, label, shown = asyncio.run(_jump_from("Where points are lost"))
+        self.assertGreater(count, 0)
+        self.assertIn(label.split()[1], shown.split("\n", 1)[0])
+
+
+class TuiEntryTests(unittest.TestCase):
+    def test_the_entries_say_the_points_the_check_and_where(self) -> None:
+        analysis = analysed()
+        steps, lost = tui.step_entries(analysis), tui.lost_entries(analysis)
+        scored = analysis.score
+        if scored is None:
+            self.fail("the analysis has no score")
+        self.assertEqual([check for _, check in steps], [step.check for step in scored.next_steps])
+        self.assertTrue(any("[dim]C++[/]" in label for label, _ in steps))
+        self.assertTrue(lost and all(label.startswith("[red]-") for label, _ in lost))
+        unscored = dataclasses.replace(analysis, score=None)
+        self.assertEqual((tui.step_entries(unscored), tui.lost_entries(unscored)), ([], []))

@@ -8,7 +8,6 @@ from project_validator.grid import MARKS, render_grid
 from project_validator.runner import Report
 from project_validator.score import Score, score
 
-
 FOOTER = f"What each check looks for, why it matters and how to fix it: [the Checks page]({CHECKS_PAGE}).\n"
 
 
@@ -244,7 +243,8 @@ class MarkdownScoreTests(unittest.TestCase):
         out = render_grid([], scored=self.scored())
         self.assertIn("### Next steps\n\n| Points | Gate | Where | What to do |\n|---|---|---|---|\n| +", out)
         self.assertIn(
-            f'| <a id="step-static-analysis--cpp--root"></a>[`static-analysis`]({checks_url("static-analysis")}) | C++ |',
+            f'| <a id="step-static-analysis--cpp--root"></a>[`static-analysis`]({checks_url("static-analysis")}) '
+            "| C++ |",
             out,
         )
 
