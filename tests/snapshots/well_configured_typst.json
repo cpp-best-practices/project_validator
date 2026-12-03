@@ -247,6 +247,22 @@
         ]
       }
     ],
+    "dependency-updates": [
+      {
+        "auxiliary": {},
+        "language": "Typst",
+        "units": [
+          {
+            "answer": "yes",
+            "declared": [],
+            "found": [],
+            "language": "Typst",
+            "unit": ".",
+            "unknowns": []
+          }
+        ]
+      }
+    ],
     "formatting": [
       {
         "auxiliary": {},
@@ -768,7 +784,7 @@
       "details": [
         ".github/dependabot.yml"
       ],
-      "message": "automated dependency updates are configured with Dependabot",
+      "message": "the references are updated by Dependabot (github-actions)",
       "status": "PASS"
     },
     "file-soundness": {

@@ -306,6 +306,35 @@
         ]
       }
     ],
+    "dependency-updates": [
+      {
+        "auxiliary": {},
+        "language": "Terraform",
+        "units": [
+          {
+            "answer": "yes",
+            "declared": [
+              "Terraform providers"
+            ],
+            "found": [
+              {
+                "by": [
+                  "Dependabot (terraform)"
+                ],
+                "directory": ".",
+                "paths": [
+                  "main.tf"
+                ],
+                "subject": "Terraform providers"
+              }
+            ],
+            "language": "Terraform",
+            "unit": ".",
+            "unknowns": []
+          }
+        ]
+      }
+    ],
     "formatting": [
       {
         "auxiliary": {},
@@ -970,9 +999,10 @@
     },
     "dependency-updates": {
       "details": [
-        ".github/dependabot.yml"
+        "packages: .github/dependabot.yml",
+        "GitHub Actions: .github/dependabot.yml"
       ],
-      "message": "automated dependency updates are configured with Dependabot",
+      "message": "packages: the dependencies are updated by Dependabot (terraform); GitHub Actions: the references are updated by Dependabot (github-actions)",
       "status": "PASS"
     },
     "file-soundness": {

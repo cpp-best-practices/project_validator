@@ -184,6 +184,33 @@
         ]
       }
     ],
+    "dependency-updates": [
+      {
+        "auxiliary": {},
+        "language": "Terraform",
+        "units": [
+          {
+            "answer": "no",
+            "declared": [
+              "Terraform providers"
+            ],
+            "found": [
+              {
+                "by": [],
+                "directory": ".",
+                "paths": [
+                  "main.tf"
+                ],
+                "subject": "Terraform providers"
+              }
+            ],
+            "language": "Terraform",
+            "unit": ".",
+            "unknowns": []
+          }
+        ]
+      }
+    ],
     "formatting": [
       {
         "auxiliary": {},
@@ -744,7 +771,7 @@
     },
     "dependency-updates": {
       "details": [
-        "consider adding .github/dependabot.yml or a Renovate configuration (renovate.json)"
+        "add .github/dependabot.yml with an entry for `terraform` or `opentofu` in `/`; or add a Renovate configuration (renovate.json)"
       ],
       "message": "no automated dependency updates configured",
       "status": "WARN"

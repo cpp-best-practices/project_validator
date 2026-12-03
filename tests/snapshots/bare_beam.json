@@ -409,6 +409,47 @@
         ]
       }
     ],
+    "dependency-updates": [
+      {
+        "auxiliary": {},
+        "language": "Elixir",
+        "units": [
+          {
+            "answer": "no",
+            "declared": [
+              "Mix"
+            ],
+            "found": [
+              {
+                "by": [],
+                "directory": ".",
+                "paths": [
+                  "mix.exs"
+                ],
+                "subject": "Mix"
+              }
+            ],
+            "language": "Elixir",
+            "unit": ".",
+            "unknowns": []
+          }
+        ]
+      },
+      {
+        "auxiliary": {},
+        "language": "Erlang",
+        "units": [
+          {
+            "answer": "yes",
+            "declared": [],
+            "found": [],
+            "language": "Erlang",
+            "unit": ".",
+            "unknowns": []
+          }
+        ]
+      }
+    ],
     "formatting": [
       {
         "auxiliary": {},
@@ -1358,7 +1399,7 @@
     },
     "dependency-updates": {
       "details": [
-        "consider adding .github/dependabot.yml or a Renovate configuration (renovate.json)"
+        "add .github/dependabot.yml with an entry for `mix` in `/`; or add a Renovate configuration (renovate.json)"
       ],
       "message": "no automated dependency updates configured",
       "status": "WARN"

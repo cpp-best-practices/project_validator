@@ -86,6 +86,7 @@
     "coverage": [],
     "dependency-audit": [],
     "dependency-management": [],
+    "dependency-updates": [],
     "formatting": [],
     "function-limits": [],
     "fuzz-testing": [],
@@ -484,7 +485,7 @@
       "details": [
         ".github/dependabot.yml"
       ],
-      "message": "automated dependency updates are configured with Dependabot",
+      "message": "the references are updated by Dependabot (github-actions)",
       "status": "PASS"
     },
     "file-soundness": {

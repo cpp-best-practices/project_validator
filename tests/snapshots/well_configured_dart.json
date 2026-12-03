@@ -372,6 +372,35 @@
         ]
       }
     ],
+    "dependency-updates": [
+      {
+        "auxiliary": {},
+        "language": "Dart",
+        "units": [
+          {
+            "answer": "yes",
+            "declared": [
+              "pub"
+            ],
+            "found": [
+              {
+                "by": [
+                  "Dependabot (pub)"
+                ],
+                "directory": ".",
+                "paths": [
+                  "pubspec.yaml"
+                ],
+                "subject": "pub"
+              }
+            ],
+            "language": "Dart",
+            "unit": ".",
+            "unknowns": []
+          }
+        ]
+      }
+    ],
     "formatting": [
       {
         "auxiliary": {},
@@ -1007,9 +1036,10 @@
     },
     "dependency-updates": {
       "details": [
-        ".github/dependabot.yml"
+        "packages: .github/dependabot.yml",
+        "GitHub Actions: .github/dependabot.yml"
       ],
-      "message": "automated dependency updates are configured with Dependabot",
+      "message": "packages: the dependencies are updated by Dependabot (pub); GitHub Actions: the references are updated by Dependabot (github-actions)",
       "status": "PASS"
     },
     "file-soundness": {

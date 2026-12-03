@@ -250,6 +250,22 @@
         ]
       }
     ],
+    "dependency-updates": [
+      {
+        "auxiliary": {},
+        "language": "C++",
+        "units": [
+          {
+            "answer": "yes",
+            "declared": [],
+            "found": [],
+            "language": "C++",
+            "unit": ".",
+            "unknowns": []
+          }
+        ]
+      }
+    ],
     "formatting": [
       {
         "auxiliary": {},
@@ -1118,11 +1134,9 @@
       "status": "WARN"
     },
     "dependency-updates": {
-      "details": [
-        "consider adding .github/dependabot.yml or a Renovate configuration (renovate.json)"
-      ],
-      "message": "no automated dependency updates configured",
-      "status": "WARN"
+      "details": [],
+      "message": "no dependencies are declared, so there are none to update",
+      "status": "SKIP"
     },
     "file-soundness": {
       "details": [],

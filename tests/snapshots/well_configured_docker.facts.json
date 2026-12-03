@@ -6,7 +6,7 @@
       "kind": "SourceFile",
       "language": "YAML",
       "license": "",
-      "lines": 6,
+      "lines": 10,
       "origin": ".github/dependabot.yml",
       "role": "product"
     },
@@ -652,8 +652,49 @@
     },
     {
       "kind": "ConfigurationFile",
+      "origin": ".github/dependabot.yml",
+      "reader": "Dependabot configuration"
+    },
+    {
+      "directories": [
+        "."
+      ],
+      "ecosystem": "github-actions",
+      "enabled": true,
+      "kind": "Updates",
+      "off": [],
+      "on": [],
+      "only": null,
+      "origin": ".github/dependabot.yml:3:5 (updates[0])",
+      "updater": "Dependabot"
+    },
+    {
+      "directories": [
+        "."
+      ],
+      "ecosystem": "docker",
+      "enabled": true,
+      "kind": "Updates",
+      "off": [],
+      "on": [],
+      "only": null,
+      "origin": ".github/dependabot.yml:7:5 (updates[1])",
+      "updater": "Dependabot"
+    },
+    {
+      "kind": "ConfigurationFile",
       "origin": ".hadolint.yaml",
       "reader": "hadolint"
+    },
+    {
+      "kind": "ConfigurationFile",
+      "origin": "Dockerfile",
+      "reader": "Dockerfile base images"
+    },
+    {
+      "kind": "Dockerfile images",
+      "origin": "Dockerfile:2:1",
+      "reference": "nginx:1.27-alpine@sha256:4ff102c5d78d254a6f0da062b3cf39eaf07f01eec0927fd21e219d0af8bc0591"
     },
     {
       "kind": "ConfigurationFile",

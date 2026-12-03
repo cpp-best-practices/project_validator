@@ -405,6 +405,35 @@
         ]
       }
     ],
+    "dependency-updates": [
+      {
+        "auxiliary": {},
+        "language": "Swift",
+        "units": [
+          {
+            "answer": "yes",
+            "declared": [
+              "SwiftPM"
+            ],
+            "found": [
+              {
+                "by": [
+                  "Dependabot (swift)"
+                ],
+                "directory": ".",
+                "paths": [
+                  "Package.swift"
+                ],
+                "subject": "SwiftPM"
+              }
+            ],
+            "language": "Swift",
+            "unit": ".",
+            "unknowns": []
+          }
+        ]
+      }
+    ],
     "formatting": [
       {
         "auxiliary": {},
@@ -1188,9 +1217,10 @@
     },
     "dependency-updates": {
       "details": [
-        ".github/dependabot.yml"
+        "packages: .github/dependabot.yml",
+        "GitHub Actions: .github/dependabot.yml"
       ],
-      "message": "automated dependency updates are configured with Dependabot",
+      "message": "packages: the dependencies are updated by Dependabot (swift); GitHub Actions: the references are updated by Dependabot (github-actions)",
       "status": "PASS"
     },
     "file-soundness": {

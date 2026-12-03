@@ -12,7 +12,7 @@
       "kind": "SourceFile",
       "language": "YAML",
       "license": "",
-      "lines": 6,
+      "lines": 10,
       "origin": ".github/dependabot.yml",
       "role": "product"
     },
@@ -1267,6 +1267,37 @@
           "version": "default"
         }
       ]
+    },
+    {
+      "kind": "ConfigurationFile",
+      "origin": ".github/dependabot.yml",
+      "reader": "Dependabot configuration"
+    },
+    {
+      "directories": [
+        "."
+      ],
+      "ecosystem": "github-actions",
+      "enabled": true,
+      "kind": "Updates",
+      "off": [],
+      "on": [],
+      "only": null,
+      "origin": ".github/dependabot.yml:3:5 (updates[0])",
+      "updater": "Dependabot"
+    },
+    {
+      "directories": [
+        "."
+      ],
+      "ecosystem": "maven",
+      "enabled": true,
+      "kind": "Updates",
+      "off": [],
+      "on": [],
+      "only": null,
+      "origin": ".github/dependabot.yml:7:5 (updates[1])",
+      "updater": "Dependabot"
     },
     {
       "kind": "ConfigurationFile",

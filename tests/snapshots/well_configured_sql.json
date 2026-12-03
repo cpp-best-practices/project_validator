@@ -293,6 +293,24 @@
         ]
       }
     ],
+    "dependency-updates": [
+      {
+        "auxiliary": {},
+        "language": "SQL",
+        "units": [
+          {
+            "answer": "impossible",
+            "declared": [
+              "dbt packages"
+            ],
+            "found": [],
+            "language": "SQL",
+            "unit": ".",
+            "unknowns": []
+          }
+        ]
+      }
+    ],
     "formatting": [
       {
         "auxiliary": {},
@@ -853,13 +871,30 @@
     "wellformed": [
       {
         "auxiliary": {},
+        "language": "JSON",
+        "units": [
+          {
+            "answer": "yes",
+            "language": "JSON",
+            "parsed": [
+              "renovate.json"
+            ],
+            "problems": [],
+            "test_data": [],
+            "test_problems": [],
+            "unit": ".",
+            "unread": {}
+          }
+        ]
+      },
+      {
+        "auxiliary": {},
         "language": "YAML",
         "units": [
           {
             "answer": "yes",
             "language": "YAML",
             "parsed": [
-              ".github/dependabot.yml",
               ".github/workflows/ci-lint.yml",
               ".github/workflows/ci.yml",
               ".github/workflows/copy-paste-detection.yml",
@@ -948,7 +983,7 @@
     },
     "data-wellformed": {
       "details": [],
-      "message": "9 YAML files parse",
+      "message": "JSON: 1 JSON file parses; YAML: 8 YAML files parse",
       "status": "PASS"
     },
     "dependency-audit": {
@@ -963,9 +998,9 @@
     },
     "dependency-updates": {
       "details": [
-        ".github/dependabot.yml"
+        "renovate.json"
       ],
-      "message": "automated dependency updates are configured with Dependabot",
+      "message": "the references are updated by Renovate",
       "status": "PASS"
     },
     "file-soundness": {

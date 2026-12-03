@@ -420,6 +420,35 @@
         ]
       }
     ],
+    "dependency-updates": [
+      {
+        "auxiliary": {},
+        "language": "Python",
+        "units": [
+          {
+            "answer": "yes",
+            "declared": [
+              "Python packages"
+            ],
+            "found": [
+              {
+                "by": [
+                  "Dependabot (pip)"
+                ],
+                "directory": ".",
+                "paths": [
+                  "pyproject.toml"
+                ],
+                "subject": "Python packages"
+              }
+            ],
+            "language": "Python",
+            "unit": ".",
+            "unknowns": []
+          }
+        ]
+      }
+    ],
     "formatting": [
       {
         "auxiliary": {},
@@ -1248,9 +1277,10 @@
     },
     "dependency-updates": {
       "details": [
-        ".github/dependabot.yml"
+        "packages: .github/dependabot.yml",
+        "GitHub Actions: .github/dependabot.yml"
       ],
-      "message": "automated dependency updates are configured with Dependabot",
+      "message": "packages: the dependencies are updated by Dependabot (pip); GitHub Actions: the references are updated by Dependabot (github-actions)",
       "status": "PASS"
     },
     "file-soundness": {

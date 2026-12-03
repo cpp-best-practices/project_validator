@@ -397,6 +397,35 @@
         ]
       }
     ],
+    "dependency-updates": [
+      {
+        "auxiliary": {},
+        "language": "Java",
+        "units": [
+          {
+            "answer": "yes",
+            "declared": [
+              "Maven"
+            ],
+            "found": [
+              {
+                "by": [
+                  "Dependabot (maven)"
+                ],
+                "directory": ".",
+                "paths": [
+                  "pom.xml"
+                ],
+                "subject": "Maven"
+              }
+            ],
+            "language": "Java",
+            "unit": ".",
+            "unknowns": []
+          }
+        ]
+      }
+    ],
     "formatting": [
       {
         "auxiliary": {},
@@ -1174,9 +1203,10 @@
     },
     "dependency-updates": {
       "details": [
-        ".github/dependabot.yml"
+        "packages: .github/dependabot.yml",
+        "GitHub Actions: .github/dependabot.yml"
       ],
-      "message": "automated dependency updates are configured with Dependabot",
+      "message": "packages: the dependencies are updated by Dependabot (maven); GitHub Actions: the references are updated by Dependabot (github-actions)",
       "status": "PASS"
     },
     "file-soundness": {
