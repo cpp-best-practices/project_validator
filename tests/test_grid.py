@@ -226,6 +226,16 @@ class MarkdownScoreTests(unittest.TestCase):
         out = render_grid([], scored=self.scored())
         self.assertIn("### By language\n\n| Language | Gates in place | Slots filled |\n|---|---|---|\n| C++ |", out)
 
+    def test_the_slots_filled_are_rounded(self) -> None:
+        from tests.test_score import PASS, WARN, place, report
+
+        sizes = {("C++", "."): 1 / 3, ("Python", "."): 2 / 3}
+        reports = [
+            report("static-analysis", WARN, place(WARN)),
+            report("tests-run", PASS, place(PASS, ecosystem="Python")),
+        ]
+        self.assertIn("| C++ | 50% | 0.33 of 0.67 |", render_grid([], scored=score(reports, sizes=sizes)))
+
     def test_a_cause_names_its_heaviest_slots_and_counts_the_rest(self) -> None:
         from tests.test_score import FAIL, place, report
 

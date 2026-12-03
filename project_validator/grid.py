@@ -140,7 +140,7 @@ def _breakdown(scored: Score) -> list[str]:
     lines: list[str] = []
     for heading, rows in score_parts(scored):
         body = [
-            [_md(name), f"{floor_percent(percent)}%", f"{filled:g} of {slots:g}"]
+            [_md(name), f"{floor_percent(percent)}%", f"{round(filled, 2):g} of {round(slots, 2):g}"]
             for name, percent, filled, slots in rows
         ]
         lines += ["", f"### By {heading}", "", *_table([heading.capitalize(), "Gates in place", "Slots filled"], body)]

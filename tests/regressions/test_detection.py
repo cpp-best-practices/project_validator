@@ -114,7 +114,7 @@ class AuxiliaryLanguageTests(unittest.TestCase):
         stray = {**crate, "install.sh": "#!/bin/sh\ncargo install --path .\n", "completions/bash/x": ""}
         self.assertEqual(_root_unit_languages(stray), frozenset({"Rust"}))
         result = _result(tests_run, {**stray, **github_job("ubuntu-latest", "cargo test")})
-        self.assertIn("Shell (auxiliary: only in a few stray files)", result.message)
+        self.assertIn("Shell (only in a few stray files)", result.message)
 
     def test_a_language_of_more_files_or_lines_or_in_a_source_folder_is_the_products(self) -> None:
         crate = {**RUST, "src/lib.rs": "fn f() {}\n" * 200}
@@ -162,7 +162,7 @@ class AuxiliaryLanguageTests(unittest.TestCase):
         files = {**RUST, "tests/data/jupyter/a.ipynb": notebook, **github_job("ubuntu-latest", "cargo test")}
         result = _result(tests_run, files)
         self.assertNotEqual(result.status, Status.FAIL, result)
-        self.assertIn("Jupyter (auxiliary: only in test code)", result.message)
+        self.assertIn("Jupyter (tests only)", result.message)
 
     def test_editor_settings_files_are_not_sources(self) -> None:
         """Emacs's per-directory settings file beside a Clojure project adds no language (clj-kondo, glib, frog)."""
