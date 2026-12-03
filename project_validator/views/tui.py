@@ -11,6 +11,7 @@ import importlib.util
 from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
+from project_validator.addresses import checks_url
 from project_validator.analysis import Analysis
 from project_validator.core import Check, Context, Status
 from project_validator.explanations import why
@@ -139,7 +140,8 @@ def report_page(report: Report) -> str:
     lines = [f"{status_markup(status)} [bold]{markup(report.check.name)}[/]  {markup(report.result.message)}", ""]
     if reason := why(report.check.name):
         lines += [f"[italic]{markup(reason.why)}[/]", ""]
-    lines += [f"[dim]Looks for: {markup(report.check.description)}[/]", ""]
+    lines += [f"[dim]Looks for: {markup(report.check.description)}[/]"]
+    lines += [f"[dim]What it means, and how to fix it: {markup(checks_url(report.check.name))}[/]", ""]
     places = judged_places(report)
     if not places:
         lines += [f"  [dim]{markup(plain(detail))}[/]" for detail in dedupe(report.result.details)]

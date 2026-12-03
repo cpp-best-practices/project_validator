@@ -207,6 +207,10 @@ class TuiJumpTests(unittest.TestCase):
 
 
 class TuiEntryTests(unittest.TestCase):
+    def test_a_check_s_page_says_where_the_checks_page_explains_it(self) -> None:
+        report = next(found for found in analysed().reports if found.check.name == "coverage")
+        self.assertIn(f"What it means, and how to fix it: {checks_url('coverage')}", tui.report_page(report))
+
     def test_the_entries_say_the_points_the_check_and_where(self) -> None:
         analysis = analysed()
         steps, lost = tui.step_entries(analysis), tui.lost_entries(analysis)
