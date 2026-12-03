@@ -33,6 +33,7 @@ ROOT = "root"  # the root unit's key
 # Where the documentation site is published: the reports link its Checks page and ecosystem pages, and the site
 # itself makes those links relative (`tests/build_site.py`).
 SITE = "https://cpp-best-practices.github.io/project_validator/"
+CHECKS_PAGE = f"{SITE}docs/checks.html"
 PROJECT = "project"  # the key of the whole project's own gates, which no ecosystem's are
 
 _OTHER = re.compile(r"[^a-z0-9_]+")
@@ -82,7 +83,7 @@ def loss_id(cause: str) -> str:
 
 def checks_url(check: str) -> str:
     """Where the site's Checks page says what `check` looks for, why, and what each ecosystem accepts for it."""
-    return f"{SITE}docs/checks.html#{check_id(check)}"
+    return f"{CHECKS_PAGE}#{check_id(check)}"
 
 
 def ecosystem_url(page: str, check: str = "") -> str:
@@ -123,6 +124,7 @@ def located(text: str, files: frozenset[str]) -> Located:
 
 
 __all__ = [
+    "CHECKS_PAGE",
     "PROJECT",
     "ROOT",
     "SITE",

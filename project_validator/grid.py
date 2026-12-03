@@ -1,11 +1,22 @@
 """The results of one project as Markdown (`--format markdown`): the score first when asked for, then a grid of checks
-against the ecosystems in each of its units, the whole project's checks and the findings."""
+against the ecosystems in each of its units, the whole project's checks and the findings, for a CI job summary or a
+pull request's comment (upstream #551 M2-M4).
+
+- A check's name links what it means on the site's Checks page; a footer links the page.
+- The grid leaves out what is all "—", and past `MOST_COLUMNS` columns it is a table per unit.
+- Each finding is folded in `<details>`, and the checks that pass in one more.
+- On GitHub Actions (`GITHUB_SERVER_URL`, `GITHUB_REPOSITORY`), a detail's file links the file at the commit, and
+  past `MOST_CHARACTERS` the results are summed up, pointing at the run whose artifacts hold the HTML report.
+"""
 
 from __future__ import annotations
 
+import html
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
 
-from project_validator.addresses import check_id, place_id
+from project_validator.addresses import CHECKS_PAGE, Located, check_id, checks_url, place_id
+from project_validator.analysis import Git, file_url
 from project_validator.core import Placed, Status
 from project_validator.ecosystems import applies_to
 from project_validator.facts.auxiliary import auxiliary_label
@@ -25,6 +36,35 @@ MARKS: Mapping[Status, str] = {
 }
 
 _Column = tuple[str, str]  # (unit, ecosystem); a unit of "" is the whole project
+NONE = "—"  # a cell where the check does not apply
+MOST_COLUMNS = 8  # a grid wider than this is a table per unit
+MOST_CHARACTERS = 60_000  # past this, the results are summed up: GitHub takes 65,536 in a comment
+_NO_BREAK = "\u2011"  # a hyphen a line never breaks at: a check's name stays whole in a narrow column
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Where:
+    """Where the Markdown can point its reader: the project's files on the web (`git`), and the CI run that holds the
+    HTML report among its artifacts (`run`)."""
+
+    git: Git = field(default_factory=Git)
+    run: str | None = None
+
+
+def where_from(environment: Mapping[str, str], git: Git) -> Where:
+    """Where a GitHub Actions run (`GITHUB_SERVER_URL`, `GITHUB_REPOSITORY`, `GITHUB_SHA`, `GITHUB_RUN_ID`) can point:
+    nowhere outside one."""
+    server, repository = environment.get("GITHUB_SERVER_URL"), environment.get("GITHUB_REPOSITORY")
+    if not (server and repository):
+        return Where()
+    web = f"{server.rstrip('/')}/{repository}"
+    run = environment.get("GITHUB_RUN_ID")
+    return Where(
+        git=Git(commit=environment.get("GITHUB_SHA") or git.commit, web=web),
+        run=f"{web}/actions/runs/{run}" if run else None,
+    )
+
+
 _HEAD = (
     "# project_validator results",
     "",
@@ -35,6 +75,21 @@ _HEAD = (
 def _md(text: str) -> str:
     """The text with every character markdown would read as markup escaped."""
     return "".join(f"\\{char}" if char in "\\`*_[]<>|~" else char for char in text)
+
+
+def _check(name: str, *, whole: bool = False) -> str:
+    """A check's name, linked to what it means on the Checks page; `whole`, its hyphens never broken at (a grid's)."""
+    shown = name.replace("-", _NO_BREAK) if whole else name
+    return f"[`{shown}`]({checks_url(name)})"
+
+
+def _detail(detail: str | Located, git: Git) -> str:
+    """A detail, with a link to the file and line it points at when it says which and the files are on the web."""
+    if isinstance(detail, str):
+        return _md(detail)
+    url = file_url(git, f"{detail.file}:{detail.line}" if detail.line else detail.file or "")
+    where = f"{detail.file}:{detail.line}" if detail.line else detail.file
+    return _md(detail.text) + (f" ([{_md(str(where))}]({url}))" if url else "")
 
 
 def _columns(rows: Sequence[Report]) -> list[_Column]:
@@ -61,12 +116,12 @@ def _heading(column: _Column, single_unit: bool, auxiliary: tuple[str, ...] = ()
 def _cell(row: Report, column: _Column) -> str:
     places = row.result.places
     if not places:
-        return MARKS[row.result.status] if column[1] in applies_to(row.check) else "—"
+        return MARKS[row.result.status] if column[1] in applies_to(row.check) else NONE
     ecosystem = column[1]
     by_place = {(place.unit, place.ecosystem): place for place in reversed(places)}
     found = by_place.get(column) or by_place.get(("", ecosystem))
     if found is None:
-        return "—"
+        return NONE
     tools = ", ".join(_md(tool) for tool in found.tools)
     return " ".join(part for part in (MARKS[found.result.status], tools) if part)
 
@@ -82,21 +137,42 @@ _NO_ECOSYSTEM = (
 )
 
 
+def _grid(rows: Sequence[Report], columns: Sequence[_Column], single_unit: bool) -> list[str]:
+    """The grid of `rows` against `columns`, without a row or a column that is all "—"."""
+    auxiliary = _auxiliary(rows)
+    cells = {row.check.name: [_cell(row, column) for column in columns] for row in rows}
+    kept = [index for index in range(len(columns)) if any(found[index] != NONE for found in cells.values())]
+    headers = ["Check", *(_heading(columns[index], single_unit, auxiliary.get(columns[index], ())) for index in kept)]
+    body = [
+        [_check(row.check.name, whole=True), *(cells[row.check.name][index] for index in kept)]
+        for row in rows
+        if any(cells[row.check.name][index] != NONE for index in kept)
+    ]
+    return _table(headers, body)
+
+
+def _unit_heading(unit: str) -> str:
+    return "### The whole project" if not unit else f"### In {_md(folder(unit, slash=False))}"
+
+
 def _grid_section(reports: Sequence[Report]) -> list[str]:
     rows = [report for report in reports if report.check.languages]
     columns = _columns(rows)
     if not columns:
         return ["## Results by ecosystem", "", _NO_ECOSYSTEM] if rows else []
-    single_unit = len({unit for unit, _ in columns}) == 1
-    auxiliary = _auxiliary(rows)
-    headers = ["Check", *(_heading(column, single_unit, auxiliary.get(column, ())) for column in columns)]
-    body = [[f"`{row.check.name}`", *(_cell(row, column) for column in columns)] for row in rows]
-    return ["## Results by ecosystem", "", *_table(headers, body)]
+    units = list(dict.fromkeys(unit for unit, _ in columns))
+    if len(columns) <= MOST_COLUMNS or len(units) == 1:
+        return ["## Results by ecosystem", "", *_grid(rows, columns, len(units) == 1)]
+    lines = ["## Results by ecosystem"]
+    for unit in units:
+        own = [column for column in columns if column[0] == unit]
+        lines += ["", _unit_heading(unit), "", *_grid(rows, own, True)]
+    return lines
 
 
 def _whole_project_section(reports: Sequence[Report]) -> list[str]:
     rows = [
-        [f"`{r.check.name}`", f"{MARKS[r.result.status]} {_md(r.result.message)}"]
+        [_check(r.check.name, whole=True), f"{MARKS[r.result.status]} {_md(r.result.message)}"]
         for r in reports
         if not r.check.languages
     ]
@@ -114,34 +190,54 @@ def _place_anchor(report: Report, place: Placed) -> str:
     return _anchor(place_id(report.check.name, place.ecosystem, place.unit))
 
 
-def _finding(report: Report) -> list[str]:
-    """A check's finding: its message and details; for one of several places, each place once, its details below.
-    The check and each place it judged have their anchors."""
+FINDINGS = (Status.WARN, Status.FAIL, Status.ERROR)  # the statuses a finding has
+
+
+def _finding_body(report: Report, git: Git) -> list[str]:
+    """A finding's places, each once with its details below, or, for one place, its details; and what it means."""
     result = report.result
     places = judged_places(report)
-    check = _anchor(check_id(report.check.name))
     if len(places) <= 1:
-        anchors = check + "".join(_place_anchor(report, place) for place in places)
-        return [
-            f"- {MARKS[result.status]} {anchors}`{report.check.name}`: {_md(result.message)}",
-            *(f"  - {_md(detail)}" for detail in result.details),
-        ]
-    lines = [f"- {MARKS[result.status]} {check}`{report.check.name}`"]
-    for place in places:
-        label = f"{_place_anchor(report, place)}{_md(place_label(place))}"
-        lines.append(f"  - {MARKS[place.result.status]} {label}: {_md(place.result.message)}")
-        lines.extend(f"    - {_md(detail)}" for detail in dedupe(place.result.details))
+        lines = [f"- {_detail(found, git)}" for found in result.details]
+    else:
+        lines = []
+        for place in places:
+            label = f"{_place_anchor(report, place)}{_md(place_label(place))}"
+            lines.append(f"- {MARKS[place.result.status]} {label}: {_md(place.result.message)}")
+            lines.extend(f"  - {_detail(found, git)}" for found in dedupe(place.result.details))
+    return [*lines, f"- [What `{report.check.name}` means, and how to fix it]({checks_url(report.check.name)})"]
+
+
+def _finding(report: Report, git: Git) -> list[str]:
+    """A check's finding, folded: its name and message, then its places and details. The check and each place it
+    judged have their anchors."""
+    result = report.result
+    places = judged_places(report)
+    anchors = _anchor(check_id(report.check.name))
+    if len(places) <= 1:
+        anchors += "".join(_place_anchor(report, place) for place in places)
+    message = f": {html.escape(result.message)}" if len(places) <= 1 else ""
+    summary = f"{MARKS[result.status]} {anchors}<code>{html.escape(report.check.name)}</code>{message}"
+    return [f"<details><summary>{summary}</summary>", "", *_finding_body(report, git), "", "</details>"]
+
+
+def _passing(reports: Sequence[Report]) -> list[str]:
+    """The checks that pass, folded into one list."""
+    passed = [report for report in reports if report.result.status is Status.PASS]
+    if not passed:
+        return []
+    names = ", ".join(_check(report.check.name) for report in passed)
+    return [f"<details><summary>{MARKS[Status.PASS]} {len(passed)} checks pass</summary>", "", names, "", "</details>"]
+
+
+def _findings_section(reports: Sequence[Report], git: Git) -> list[str]:
+    blocks = [_finding(report, git) for report in reports if report.result.status in FINDINGS]
+    if not blocks:
+        return []
+    lines = ["## Findings"]
+    for block in [*blocks, _passing(reports)]:
+        lines += ["", *block] if block else []
     return lines
-
-
-def _findings_section(reports: Sequence[Report]) -> list[str]:
-    lines = [
-        line
-        for report in reports
-        if report.result.status in (Status.WARN, Status.FAIL, Status.ERROR)
-        for line in _finding(report)
-    ]
-    return ["## Findings", "", *lines] if lines else []
 
 
 def _in_cell(text: str) -> str:
@@ -167,7 +263,7 @@ def _next_steps(scored: Score) -> list[str]:
     body = [
         [
             f"+{step.points:.1f}",
-            f"{_anchor(step.id)}`{step.check}`",
+            f"{_anchor(step.id)}{_check(step.check)}",
             _md(step.where or "the whole project"),
             _md(step.hint or step.message),
         ]
@@ -201,19 +297,38 @@ def score_section(scored: Score) -> list[str]:
     return ["## Score", "", summary, *_breakdown(scored), *_next_steps(scored), *_losses(scored)]
 
 
-def render_grid(reports: Sequence[Report], *, scored: Score | None = None) -> str:
+_FOOTER = f"What each check looks for, why it matters and how to fix it: [the Checks page]({CHECKS_PAGE})."
+
+
+def _joined(sections: Sequence[list[str]]) -> str:
+    shown = [lines for lines in sections if lines]
+    if not shown:
+        return ""
+    return "\n".join(["\n".join(_HEAD) + "\n", *("\n".join(lines) + "\n" for lines in [*shown, [_FOOTER]])])
+
+
+def _summed_up(reports: Sequence[Report], scored: Score | None, where: Where, length: int) -> str:
+    """The results past `MOST_CHARACTERS`: the score, then one line per finding, and where the rest is."""
+    report = f"the HTML report among [the run's artifacts]({where.run})" if where.run else "the HTML report (`--html`)"
+    note = [f"The full results are {length:,} characters, too many for a comment: see {report}."]
+    findings = [
+        f"- {MARKS[found.result.status]} {_check(found.check.name)}: {_md(found.result.message)}"
+        for found in reports
+        if found.result.status in FINDINGS
+    ]
+    return _joined([note, score_section(scored) if scored is not None else [], ["## Findings", "", *findings]])
+
+
+def render_grid(reports: Sequence[Report], *, scored: Score | None = None, where: Where | None = None) -> str:
     """Render the reports as markdown sections: the score when `scored`, the grid, the whole-project table and the
-    findings."""
-    sections = [
-        section
-        for section in (
+    findings, then the footer; summed up past `MOST_CHARACTERS`."""
+    at = where or Where()
+    full = _joined(
+        [
             score_section(scored) if scored is not None else [],
             _grid_section(reports),
             _whole_project_section(reports),
-            _findings_section(reports),
-        )
-        if section
-    ]
-    if not sections:
-        return ""
-    return "\n".join(["\n".join(_HEAD) + "\n", *("\n".join(lines) + "\n" for lines in sections)])
+            _findings_section(reports, at.git),
+        ]
+    )
+    return full if len(full) <= MOST_CHARACTERS else _summed_up(reports, scored, at, len(full))

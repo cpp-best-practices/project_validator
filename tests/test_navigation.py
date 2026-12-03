@@ -5,14 +5,18 @@ from __future__ import annotations
 
 import re
 import unittest
-from unittest import mock
 from typing import ClassVar
+from unittest import mock
 
+from project_validator import grid
 from project_validator.addresses import SITE, Located, checks_url, loss_id
 from project_validator.analysis import Analysis, Git, analyse
+from project_validator.core import Placed, Result
 from project_validator.plugins import discover
+from project_validator.runner import Report
 from project_validator.views import html
 from tests.support import make_context, temp_project
+from tests.test_grid import cxx, language_check, linked, placed_report, universal
 
 PROJECT = {
     "CMakeLists.txt": "project(app CXX)\n",
@@ -47,7 +51,8 @@ class HtmlLinkTests(unittest.TestCase):
 
     def test_each_check_says_what_it_means_where_its_steps_are_and_what_it_loses(self) -> None:
         scored = self.analysis.score
-        assert scored is not None
+        if scored is None:
+            self.fail("the analysis has no score")
         step = scored.next_steps[0]
         check = self.document[self.document.index(f'id="check-{step.check}"') :]
         links = check[check.index('<p class="check-links">') : check.index("</details>")]
@@ -81,7 +86,6 @@ class HtmlLinkTests(unittest.TestCase):
         self.assertIn(f'<a href="{SITE}docs/ecosystems/cpp.html"><strong>C++</strong></a>', view)
         self.assertIn(f'<a class="aside" href="{SITE}docs/ecosystems/cpp.html#coverage">what C++ accepts ↗</a>', view)
 
-
     def test_a_plugin_s_language_links_its_official_page_and_nothing_for_a_check(self) -> None:
         with mock.patch.object(html, "page_of", return_value=None), mock.patch.object(html, "link", return_value="u"):
             self.assertEqual(html._ecosystem_page("Crystal"), "u")
@@ -113,3 +117,56 @@ class DetailLinkTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MarkdownTests(unittest.TestCase):
+    """The Markdown (upstream #551 M2-M4): a grid without empty rows and columns, a table per unit when wide, findings
+    folded, files linked on GitHub Actions, and a summary past what a comment holds."""
+
+    def test_a_row_or_a_column_that_is_all_dashes_is_left_out(self) -> None:
+        both = placed_report(cxx("a"), Placed(ecosystem="C++", unit=".", result=Result.passed("ok")))
+        neither = Report(check=language_check("b", "Rust"), result=Result.passed("fine"))
+        python = placed_report(cxx("c"), Placed(ecosystem="Python", unit="py", result=Result.skipped("n/a")))
+        out = grid.render_grid([both, neither, python])
+        self.assertIn(f"| Check | C++ in the root | Python in py |\n|---|---|---|\n| {linked('a')} | ✅ | — |\n", out)
+        self.assertNotIn(linked("b"), out)
+
+    def test_a_wide_grid_is_a_table_per_unit(self) -> None:
+        places = [Placed(ecosystem="Python", unit=f"p{n}", result=Result.passed("ok")) for n in range(5)]
+        places += [Placed(ecosystem="C++", unit=f"p{n}", result=Result.passed("ok")) for n in range(5)]
+        out = grid.render_grid([placed_report(cxx("a"), *places)])
+        self.assertIn(f"### In p0\n\n| Check | C++ | Python |\n|---|---|---|\n| {linked('a')} | ✅ | ✅ |\n", out)
+        self.assertEqual(out.count("### In p"), 5)
+        whole = [*places[:9], Placed(ecosystem="Rust", unit="", result=Result.failed("no"))]
+        self.assertIn("### The whole project\n\n| Check | Rust |", grid.render_grid([placed_report(cxx("a"), *whole)]))
+
+    def test_on_github_actions_a_detail_s_file_links_it_at_the_commit(self) -> None:
+        environment = {
+            "GITHUB_SERVER_URL": "https://github.com",
+            "GITHUB_REPOSITORY": "o/r",
+            "GITHUB_SHA": "f" * 40,
+            "GITHUB_RUN_ID": "7",
+        }
+        where = grid.where_from(environment, Git(commit="a" * 40))
+        self.assertEqual(where, grid.Where(git=Git(commit="f" * 40, web="https://github.com/o/r"), run=RUN))
+        self.assertEqual(grid.where_from({}, GIT), grid.Where())
+        self.assertEqual(grid.where_from({**environment, "GITHUB_RUN_ID": ""}, GIT).run, None)
+        self.assertEqual(grid.where_from({**environment, "GITHUB_SHA": ""}, GIT).git.commit, "c" * 40)
+        found = Located(text="unpinned_x", file="ci.yml", line=3)
+        url = f"https://github.com/o/r/blob/{'f' * 40}/ci.yml#L3"
+        self.assertEqual(grid._detail(found, where.git), f"unpinned\\_x ([ci.yml:3]({url}))")
+        self.assertEqual(grid._detail(Located(text="a", file="ci.yml"), where.git), f"a ([ci.yml]({url[:-3]}))")
+        self.assertEqual(grid._detail(Located(text="a", file="ci.yml"), Git()), "a")
+
+    def test_past_what_a_comment_holds_the_results_are_summed_up(self) -> None:
+        many = [Report(check=universal(f"c{n}"), result=Result.failed("no", "x" * 1_000)) for n in range(70)]
+        out = grid.render_grid(many, where=grid.Where(run=RUN))
+        self.assertLess(len(out), grid.MOST_CHARACTERS)
+        self.assertIn(f"too many for a comment: see the HTML report among [the run's artifacts]({RUN}).", out)
+        self.assertIn(f"- ❌ {linked('c0')}: no\n", out)
+        self.assertNotIn("x" * 1_000, out)
+        self.assertNotIn("<details>", out)
+        self.assertIn("see the HTML report (`--html`).", grid.render_grid(many))
+
+
+RUN = "https://github.com/o/r/actions/runs/7"

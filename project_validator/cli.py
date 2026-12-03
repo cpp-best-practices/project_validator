@@ -19,7 +19,7 @@ from project_validator.core import DEFAULT_MAX_FILE_SIZE, Check, Context, Extrac
 from project_validator.ecosystems import applies_to
 from project_validator.explanations import explain
 from project_validator.facts.auxiliary import Selectors
-from project_validator.grid import render_grid
+from project_validator.grid import render_grid, where_from
 from project_validator.plugins import PluginError, discover
 from project_validator.questions.answers import answers
 from project_validator.runner import Report, SelectionError, select, succeeded
@@ -382,7 +382,8 @@ def _results_json(analysis: Analysis, *, scored: bool, compared: Comparison | No
 
 def _markdown(analysis: Analysis, *, scored: bool) -> str:
     """`--format markdown`: the score when asked for, the grid of results, and what is shown without being judged."""
-    shown = render_grid(list(analysis.reports), scored=analysis.score if scored else None)
+    where = where_from(os.environ, analysis.git)
+    shown = render_grid(list(analysis.reports), scored=analysis.score if scored else None, where=where)
     if lines := text_view.about_lines(analysis):
         shown += (
             "\n" + "\n".join([f"**{lines[0].rstrip(':')}**", "", *(f"- {line.strip()}" for line in lines[1:])]) + "\n"
