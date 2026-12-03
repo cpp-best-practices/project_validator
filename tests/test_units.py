@@ -9,7 +9,7 @@ from project_validator.checks.coverage import coverage
 from project_validator.cli import EXIT_FAILURE, EXIT_USAGE
 from project_validator.core import Placed, Result, Status
 from project_validator.facts import CiJob, Command, Unknown
-from project_validator.facts.auxiliary import Selectors, as_given, auxiliary_label
+from project_validator.facts.auxiliary import Selectors, auxiliary_label
 from project_validator.facts.structure import Unit
 from project_validator.grid import MARKS
 from project_validator.questions.analysis import static_analysis
@@ -469,7 +469,8 @@ HELPER_SCRIPTS = {
     "scripts/release.py": "import sys\n",
     **_workflow(("cmake --build build", None)),
 }
-ADVISORY = "a warning, not a failure: the Python here is auxiliary code (--auxiliary tooling)"
+# What no detail says any more: the place's label says the code is auxiliary, once (upstream #549).
+REPEATED = "here is auxiliary code"
 PRACTICES = ("static-analysis", "code-formatting", "coverage", "tests-run", "type-checking", "compiler-warnings")
 
 
@@ -496,13 +497,12 @@ class AuxiliaryCodeTests(unittest.TestCase):
 
     def test_a_language_only_in_helper_scripts_is_auxiliary_by_default(self) -> None:
         """A C++ project's release script in Python is tooling: Python is not a language of the product."""
-        advisory = "a warning, not a failure: the Python here is auxiliary code (only in tooling code)"
         for name in (*PRACTICES, "platform-matrix"):
             with self.subTest(name):
                 result = _check(name, HELPER_SCRIPTS)
                 python = _place(result, "Python")
                 self.assertEqual((python.result.status, python.auxiliary), (Status.WARN, ("only in tooling code",)))
-                self.assertIn(advisory, python.result.details)
+                self.assertNotIn(REPEATED, "".join(result.details))
                 self.assertIn("Python (tooling only): ", result.message)
 
     def test_a_language_with_product_code_is_judged_as_the_products_in_its_helper_scripts_too(self) -> None:
@@ -519,9 +519,8 @@ class AuxiliaryCodeTests(unittest.TestCase):
                 result = _check(name, HELPER_SCRIPTS, ("tooling",))
                 python = _place(result, "Python")
                 self.assertEqual((python.result.status, python.auxiliary), (Status.WARN, ("tooling",)))
-                self.assertIn(ADVISORY, python.result.details)
                 self.assertIn("Python (auxiliary: tooling): ", result.message)
-                self.assertIn(f"Python (auxiliary: tooling): {ADVISORY}", result.details)
+                self.assertNotIn(REPEATED, "".join(result.details))
 
     def test_code_is_named_by_its_language_or_ecosystem_or_a_directory_as_given(self) -> None:
         for named, ecosystem in (("Python", "Python"), ("scripts/", "Python"), ("c++", "C++")):
@@ -530,18 +529,25 @@ class AuxiliaryCodeTests(unittest.TestCase):
                 place = _place(result, ecosystem)
                 self.assertEqual((place.result.status, place.auxiliary), (Status.WARN, (named,)))
                 self.assertIn(f"{ecosystem} (auxiliary: {named}): ", result.message)
-                self.assertIn(f"(--auxiliary {named})", "".join(result.details))
 
     def test_a_finding_about_auxiliary_code_alone_is_labelled_too(self) -> None:
         result = _check("type-checking", HELPER_SCRIPTS, ("tooling",))  # C++ is skipped: no known type checker
         self.assertEqual(result.status, Status.WARN)
         self.assertTrue(result.message.startswith("Python (auxiliary: tooling): no type checker runs"), result.message)
-        self.assertIn(f"Python (auxiliary: tooling): {ADVISORY}", result.details)
+        self.assertTrue(all(detail.startswith("Python (auxiliary: tooling): ") for detail in result.details))
+        self.assertNotIn(REPEATED, "".join(result.details))
 
-    def test_the_label_and_the_detail_name_everything_that_named_the_code(self) -> None:
+    def test_the_label_names_everything_that_named_the_code(self) -> None:
         result = _check("static-analysis", {**HELPER_SCRIPTS, "docs/conf.py": ""}, ("tooling", "docs"))
         self.assertIn("; Python (auxiliary: docs, tooling): ", result.message)
-        self.assertIn("(--auxiliary docs --auxiliary tooling)", result.details[-1])
+
+    def test_auxiliary_code_beside_the_product_s_in_one_place_is_labelled_there(self) -> None:
+        """Kotlin named auxiliary beside the product's Java, both JVM in the root: the place's message says which."""
+        files = {"build.gradle": "plugins { id 'java' }\n", "src/main/java/A.java": "", "tools/B.kt": ""}
+        jvm = _place(_check("static-analysis", files, ("kotlin",)), "JVM")
+        self.assertIn("; Kotlin (auxiliary: kotlin): no static analyzer runs", jvm.result.message)
+        self.assertTrue(jvm.result.message.startswith("Java: no static analyzer runs"), jvm.result.message)
+        self.assertNotIn(REPEATED, "".join(jvm.result.details))
 
     def test_a_run_in_the_scripts_directory_or_from_the_root_counts(self) -> None:
         for directory, auxiliary in (("scripts", ()), (None, ()), ("scripts", ("tooling",)), (None, ("tooling",))):
@@ -659,7 +665,7 @@ class AuxiliaryCodeTests(unittest.TestCase):
             [report] = json_output(output, "results")
             [python] = [place for place in report["places"] if place["ecosystem"] == "Python"]
             self.assertEqual((python["status"], python["auxiliary"]), ("WARN", ["tooling"]))
-            self.assertIn(f"Python (auxiliary: tooling): {ADVISORY}", report["details"])
+            self.assertIn("Python (auxiliary: tooling): ", report["message"])
             code, grid, _ = run_cli(*arguments, "--format", "markdown")
             self.assertIn(f"| {MARKS[Status.WARN]} |", grid)
             self.assertIn("| Python (auxiliary: tooling) |", grid)
@@ -687,7 +693,6 @@ class PrimaryTests(unittest.TestCase):
         self.assertEqual(named.matching("scripts/release.py", "Python"), "outside --primary c++")
         self.assertEqual(named.matching("src/main.cpp", "C++"), "")
         self.assertEqual(named.matching(".github/workflows/ci.yml", "YAML"), "")  # a format
-        self.assertEqual(as_given("outside --primary c++"), "outside --primary c++")
 
     def test_a_directory_named_primary_leaves_the_code_elsewhere_auxiliary(self) -> None:
         named = Selectors.parse((), primary=("src/",))

@@ -14,7 +14,7 @@ from project_validator.components import component_cache
 from project_validator.core import Check, Context, Placed, Result, Status
 from project_validator.ecosystems import Ecosystem, ecosystems_for, registered
 from project_validator.facts import Facts
-from project_validator.facts.auxiliary import as_given, auxiliary_label
+from project_validator.facts.auxiliary import auxiliary_label
 from project_validator.facts.roles import AUXILIARY_UNITS
 from project_validator.facts.structure import SourceFile, Unit, host_built
 from project_validator.facts.tools import by_settings, handling
@@ -56,8 +56,7 @@ def _auxiliary_only(result: Result) -> tuple[str, ...]:
 
 
 def _ecosystem_label(ecosystem: Ecosystem, result: Result) -> str:
-    named = _auxiliary_only(result)
-    return f"{ecosystem.label} ({auxiliary_label(named)})" if named else ecosystem.label
+    return _named(ecosystem.label, _auxiliary_only(result))
 
 
 _COMPANION = "a warning, not a failure: the {label} is not the product"
@@ -86,12 +85,12 @@ def _companions(results: Mapping[Ecosystem, Result], facts: Facts) -> dict[Ecosy
     }
 
 
-def _warned(result: Result, why: str) -> Result:
-    """A failure as a warning that says `why`, its places' failures too; any other result as it is."""
+def _warned(result: Result, *why: str) -> Result:
+    """A failure as a warning that says `why` (if anything), its places' failures too; any other result as it is."""
     if result.status is not Status.FAIL:
         return result
-    places = tuple(replace(place, result=_warned(place.result, why)) for place in result.places)
-    return replace(result, status=Status.WARN, details=(*result.details, why), places=places)
+    places = tuple(replace(place, result=_warned(place.result, *why)) for place in result.places)
+    return replace(result, status=Status.WARN, details=(*result.details, *why), places=places)
 
 
 def by_ecosystem(results: Mapping[Ecosystem, Result]) -> Result:
@@ -160,8 +159,6 @@ type _Place = tuple[str, str]  # (language, unit)
 type _Auxiliary = Mapping[_Place, tuple[str, ...]]  # what named the auxiliary code a place's answer is about
 type _Found[A] = list[tuple[A, tuple[str, ...]]]  # each answer with what named its code (nothing: the product's)
 
-_ADVISORY = "a warning, not a failure: the {language} here is auxiliary code ({named})"
-
 
 def _label(place: _Place, places: tuple[_Place, ...], auxiliary: _Auxiliary) -> str:
     """How a result is named among the others: by language, by unit, or by both, as far as they differ; and by what
@@ -170,13 +167,12 @@ def _label(place: _Place, places: tuple[_Place, ...], auxiliary: _Auxiliary) -> 
     languages, units = {language for language, _ in places}, {unit for _, unit in places}
     where = folder(unit, slash=False)
     name = language if len(units) == 1 else where if len(languages) == 1 else f"{language} in {where}"
-    return f"{name} ({auxiliary_label(named)})" if (named := auxiliary.get(place)) else name
+    return _named(name, auxiliary.get(place, ()))
 
 
-def _advisory(result: Result, language: str, named: tuple[str, ...]) -> Result:
-    """A failure of auxiliary code alone is a warning that says so, and what named the code (`--auxiliary ...`)."""
-    by = " ".join(map(as_given, named))
-    return _warned(result, _ADVISORY.format(language=language, named=by))
+def _named(name: str, auxiliary: tuple[str, ...]) -> str:
+    """`Python (tests only)`: a name with what named the auxiliary code it is about, when it is."""
+    return f"{name} ({auxiliary_label(auxiliary)})" if auxiliary else name
 
 
 _AUXILIARY_UNIT = "a warning, not a failure: {unit} is {role} code, not the product's"
@@ -272,8 +268,8 @@ def judged[A: UnitAnswer](
 ) -> Result:
     """The policy's judgement of each of `languages` the project uses, in each unit that has it; one result when they
     agree. A language the practice does not apply to (C in a C++ project) says nothing beside those it does. A result
-    about auxiliary code alone (what `--auxiliary` named) is advisory (`_advisory`), and labelled with what named the
-    code where results are labelled (`by_ecosystem` labels an ecosystem's result about auxiliary code alone always).
+    about auxiliary code alone (what `--auxiliary` named) is a warning, labelled with what named the code where
+    results are labelled (`by_ecosystem` labels an ecosystem's result about auxiliary code alone always).
     Places are named by `by_ecosystem`; a result returned from here alone has unnamed places."""
     found = _found(languages, context, answers)
     auxiliary: _Auxiliary = {(answer.language, answer.unit): named for answer, named in found if named}
@@ -286,7 +282,8 @@ def judged[A: UnitAnswer](
         )
         if (role := roles.get(answer.unit)) and not named:
             result = _warned(result, _AUXILIARY_UNIT.format(unit=answer.unit, role=role))
-        results[(answer.language, answer.unit)] = _advisory(result, answer.language, named) if named else result
+        # A failure of auxiliary code alone is a warning; its label says why (upstream #549), no detail repeats it.
+        results[(answer.language, answer.unit)] = _warned(result) if named else result
     none = "no unit of the project is written in these languages"
     merged, named_merged = _merged(results, auxiliary)
     folded = combined(merged, label=lambda place, kept: _label(place, kept, named_merged), none=none)
@@ -321,7 +318,7 @@ def _placed[A: UnitAnswer](
     return Placed(
         ecosystem="",
         unit=unit,
-        result=combined(here, label=lambda language, _: language, none=""),
+        result=combined(here, label=lambda language, _: _named(language, auxiliary.get((language, unit), ())), none=""),
         tools=tuple(dict.fromkeys(tool for answer, _ in found if answer.unit == unit for tool in _tools_ran(answer))),
         auxiliary=tuple(named),
     )

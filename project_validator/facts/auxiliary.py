@@ -44,12 +44,6 @@ def implied(role_: str) -> str:
     return f"only in {role_} code"
 
 
-def as_given(name: str) -> str:
-    """How a name of auxiliary code reads in a finding: as the option given (`--auxiliary tooling`), or as it is
-    when the code is auxiliary by its language (`only in tooling code`) or by `--primary` (`outside --primary c++`)."""
-    return name if name.startswith(("only in ", "outside ")) else f"--auxiliary {name}"
-
-
 def _role_only(name: str) -> str | None:
     """`tests only` for the code of a language written only in test code (see `implied`); None for any other name."""
     role_ = name.removeprefix("only in ").removesuffix(" code")
@@ -190,4 +184,4 @@ def selectors(facts: Facts) -> Selectors:
     return facts.shared("auxiliary", resolve)
 
 
-__all__ = ["STRAY", "AuxiliaryCode", "Selectors", "as_given", "auxiliary_label", "implied", "selectors"]
+__all__ = ["STRAY", "AuxiliaryCode", "Selectors", "auxiliary_label", "implied", "selectors"]
