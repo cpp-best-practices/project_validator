@@ -11,7 +11,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 
 from project_validator.components import component_cache
-from project_validator.core import Check, Context, Placed, Result, Status
+from project_validator.core import Check, Context, Placed, Result, Status, reworded
 from project_validator.ecosystems import Ecosystem, ecosystems_for, registered
 from project_validator.facts import Facts
 from project_validator.facts.auxiliary import auxiliary_label
@@ -29,7 +29,9 @@ def labelled(results: Mapping[str, Result]) -> Result:
     return Result(
         status=max((result.status for result in results.values()), key=lambda status: status.severity),
         message="; ".join(f"{label}: {result.message}" for label, result in results.items()),
-        details=tuple(f"{label}: {detail}" for label, result in results.items() for detail in result.details),
+        details=tuple(
+            reworded(f"{label}: {detail}", detail) for label, result in results.items() for detail in result.details
+        ),
         share=min(result.share for result in results.values()),
     )
 
@@ -210,14 +212,14 @@ def not_enforced(result: Result, answer: object) -> Result:
     if result.status is Status.PASS:
         return result
     if isinstance(answer, InertTools) and (inert := answer.inert_tools()):
-        result = result.with_details(*(_INERT.format(tool=tool, why=why) for tool, why in inert))
+        result = result.with_details(*(reworded(_INERT.format(tool=tool, why=why), why) for tool, why in inert))
         if settled := tuple(dict.fromkeys(tool for tool, why in inert if by_settings(why))):
             result = replace(result, message=_SETTLED.format(tools=" and ".join(settled)))
     if not isinstance(answer, AdvisedTools) or not (advised := answer.advised()):
         return result
     if result.status is Status.FAIL:
         result = replace(result, status=Status.WARN)
-    return result.with_details(*(_ADVISED.format(tool=tool, why=why) for tool, why in advised))
+    return result.with_details(*(reworded(_ADVISED.format(tool=tool, why=why), why) for tool, why in advised))
 
 
 _ADVISED = "{tool} runs in CI but cannot fail it ({why})"

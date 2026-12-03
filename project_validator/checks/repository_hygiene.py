@@ -11,7 +11,7 @@ from collections.abc import Iterator
 from pathlib import PurePosixPath
 
 from project_validator.checks.large_files import lfs_patterns
-from project_validator.core import Context, Result, check
+from project_validator.core import Context, Detail, Result, check, reworded
 from project_validator.ecosystems import registered
 from project_validator.facts.roles import role
 from project_validator.facts.structure import SourceFile
@@ -45,20 +45,21 @@ def _in_text(path: str, text: str) -> Iterator[str]:
     """What a file's text holds that it should not."""
     if (bidi := _BIDI.search(text)) is not None:
         line = text.count("\n", 0, bidi.start()) + 1
-        yield f"{path}:{line}: a bidirectional control character (U+{ord(bidi[0]):04X})"
+        yield Detail(f"{path}:{line}: a bidirectional control character (U+{ord(bidi[0]):04X})", file=path, line=line)
     if (conflict := _CONFLICT.search(text)) is not None:
-        yield f"{path}:{text.count(chr(10), 0, conflict.start()) + 1}: a merge-conflict marker"
+        line = text.count("\n", 0, conflict.start()) + 1
+        yield Detail(f"{path}:{line}: a merge-conflict marker", file=path, line=line)
 
 
 def _in_name(path: str) -> Iterator[str]:
     """What makes a path impossible to check out on Windows."""
     for part in PurePosixPath(path).parts:
         if _RESERVED.match(part):
-            yield f"{path}: a name Windows reserves"
+            yield Detail(f"{path}: a name Windows reserves", file=path)
         elif found := _NOT_ALLOWED.search(part):
-            yield f"{path}: a character Windows does not allow in a name ({found[0]})"
+            yield Detail(f"{path}: a character Windows does not allow in a name ({found[0]})", file=path)
         elif part.endswith((".", " ")):
-            yield f"{path}: a name Windows can't end with a dot or a space"
+            yield Detail(f"{path}: a name Windows can't end with a dot or a space", file=path)
 
 
 def _collisions(files: tuple[str, ...]) -> Iterator[str]:
@@ -78,7 +79,7 @@ def _broken_links(context: Context) -> Iterator[str]:
             full = os.path.join(directory, name)
             if os.path.islink(full) and not os.path.exists(full):
                 relative = PurePosixPath(os.path.relpath(full, root)).as_posix()
-                yield f"{relative}: a symbolic link to {os.readlink(full)}, which does not exist"
+                yield Detail(f"{relative}: a symbolic link to {os.readlink(full)}, which does not exist", file=relative)
 
 
 def _code(context: Context) -> frozenset[str]:
@@ -103,7 +104,7 @@ def _defects(context: Context) -> Iterator[tuple[str, str]]:
         if path in code:
             yield from ((path, found) for found in _in_text(path, text))
         if text.startswith(_LFS_POINTER) and not any(lfs.matches(path) for lfs in stored):
-            yield path, f"{path}: a Git LFS pointer, not the file"
+            yield path, Detail(f"{path}: a Git LFS pointer, not the file", file=path)
     yield from ((found.split(" and ")[0], found) for found in _collisions(files))
     yield from ((found.split(":")[0], found) for found in _broken_links(context))
 
@@ -117,7 +118,7 @@ def repository_hygiene(context: Context) -> Result:
     if not found:
         return Result.passed("no conflict markers, control characters, unportable paths or broken links")
     product = [defect for path, defect in found if role(path) != "test"]
-    tests = [f"{defect} (test code)" for path, defect in found if role(path) == "test"]
+    tests = [reworded(f"{defect} (test code)", defect) for path, defect in found if role(path) == "test"]
     listed = [*product, *tests]
     details = [*listed[:LISTED], *((f"and {len(listed) - LISTED} more",) if len(listed) > LISTED else ()), HINT]
     if product:

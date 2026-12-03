@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable
 
-from project_validator.core import Result
+from project_validator.core import Result, reworded
 from project_validator.policy import both, configured_idle, either, files, unknown
 from project_validator.questions import Answer
 from project_validator.questions.practices import Compiled, PracticeAnswer
@@ -36,8 +36,14 @@ def _missing(compiled: Compiled) -> tuple[str, ...]:
 
 def _why(answer: PracticeAnswer) -> tuple[str, ...]:
     """Where each missing requirement is missing, and each tool that would meet one configured but never run."""
-    lacking = (f"{name}: missing in {files(paths)}" for name, paths in answer.lacking)
+    lacking = (_lacked(name, places) for name, places in answer.lacking)
     return (*lacking, *(configured_idle(tool, paths) for tool, paths in answer.idle))
+
+
+def _lacked(name: str, places: tuple[str, ...]) -> str:
+    """`name: missing in a.pm (use warnings)`, about the one place it names, if one."""
+    said = f"{name}: missing in {files(places)}"
+    return reworded(said, places[0]) if len(places) == 1 else said
 
 
 def _required(answer: PracticeAnswer) -> dict[str, None]:

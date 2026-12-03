@@ -10,18 +10,14 @@ import unittest
 from typing import Any, ClassVar
 
 from project_validator.addresses import (
-    Located,
     check_id,
     key,
-    known_files,
     language_id,
-    located,
     place_id,
     step_id,
 )
 from project_validator.analysis import Analysis, Git, analyse
 from project_validator.ecosystems import registered
-from project_validator.facts import CiConfiguration, Facts, Origin
 from project_validator.plugins import discover
 from project_validator.views import html
 from project_validator.views.common import judged_places
@@ -74,48 +70,6 @@ class IdTests(unittest.TestCase):
         self.assertEqual([language_id(name) for name in ("C++", "C#")], ["language-cpp", "language-csharp"])
 
 
-class LocatedTests(unittest.TestCase):
-    FILES = frozenset({".github/workflows/ci.yml", "tests/data/broken.yml", "Makefile", "src/a.py"})
-
-    def test_a_file_and_its_line_are_found_where_the_detail_names_them(self) -> None:
-        cases = {
-            "not read: the action a/b@v1: run it in a plain `run:` step (.github/workflows/ci.yml:12:7 (jobs.x))": (
-                ".github/workflows/ci.yml",
-                12,
-            ),
-            "test data, not judged: tests/data/broken.yml:3:4: expected <block end>": ("tests/data/broken.yml", 3),
-            ".github/workflows/ci.yml: actions/checkout@v4 (pinned to a tag)": (".github/workflows/ci.yml", None),
-            "ruff is configured (src/a.py) but does not run": ("src/a.py", None),
-            "run make check (Makefile).": ("Makefile", None),
-        }
-        for text, (file, line) in cases.items():
-            with self.subTest(text):
-                self.assertEqual(located(text, self.FILES), Located(text=text, file=file, line=line))
-
-    def test_a_name_that_is_no_file_of_the_project_is_no_location(self) -> None:
-        for text in (
-            "consider adding .github/dependabot.yml",
-            "add tests (tests/*_test.py files)",
-            "see https://github.com/o/r/blob/main/src/a.py:3",
-            "subdir/src/a.py:3",
-        ):
-            with self.subTest(text):
-                self.assertEqual(located(text, self.FILES), Located(text=text))
-
-    def test_as_json_every_field_is_there(self) -> None:
-        self.assertEqual(Located(text="t").as_dict(), {"text": "t", "file": None, "line": None})
-        self.assertEqual(Located(text="t", file="a", line=2).as_dict(), {"text": "t", "file": "a", "line": 2})
-
-    def test_the_files_known_are_those_a_fact_was_read_from(self) -> None:
-        facts = Facts(
-            [
-                CiConfiguration(origin=Origin(path=".github/workflows/ci.yml"), provider="GitHub Actions"),
-                CiConfiguration(origin=Origin(path="."), provider="none"),
-            ]
-        )
-        self.assertEqual(known_files(facts), frozenset({".github/workflows/ci.yml"}))
-
-
 # A C++ and Python project whose CI pins an action to a tag: a detail that names the workflow, a step to take in each
 # language, and places in two ecosystems.
 PROJECT = {
@@ -157,7 +111,7 @@ class JsonIdTests(unittest.TestCase):
             {
                 "text": ".github/workflows/ci.yml: actions/checkout@v4 (pinned to a tag)",
                 "file": ".github/workflows/ci.yml",
-                "line": None,
+                "line": 6,
             },
             pinning["details"],
         )

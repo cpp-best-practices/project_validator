@@ -5,7 +5,7 @@ from pathlib import PurePosixPath
 from project_validator import policy_tables
 from project_validator.ci import CiFile
 from project_validator.ci.local_checks import entry_command
-from project_validator.core import Context, Result, check
+from project_validator.core import Context, Detail, Result, check
 from project_validator.facts import ActionStep, Command, Unknown
 
 _PLACEHOLDER = policy_tables.load("placeholders")["ci"]
@@ -50,7 +50,7 @@ def ci_present(context: Context) -> Result:
         defunct = "; ".join(f"{found.provider} ({', '.join(found.paths)})" for found in context.ci_currency.defunct)
         return Result.failed(f"only defunct CI configuration found: {defunct}; see ci-current", ADD_CI)
     providers = ", ".join(dict.fromkeys(ci_file.provider.name for ci_file in live))
-    paths = (ci_file.path for ci_file in live)
+    paths = (Detail.whole(ci_file.path) for ci_file in live)
     steps = _steps(context, live)
     if steps is not None and NOTHING.issuperset(steps):
         only = f", only {', '.join(sorted(set(steps)))}" if steps else ""

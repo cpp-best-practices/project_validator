@@ -17,7 +17,7 @@ from fnmatch import fnmatchcase
 from pathlib import PurePosixPath
 
 from project_validator import policy_tables
-from project_validator.core import Context, ExtractionError, Result
+from project_validator.core import Context, ExtractionError, Result, reworded
 from project_validator.facts.roles import role
 from project_validator.facts.structure import BuildFile, Unit
 
@@ -103,7 +103,7 @@ def _new_fitter(context: Context) -> Callable[[str], str]:
 
 
 def _refitted(result: Result, fit: Callable[[str], str]) -> Result:
-    details = tuple(fit(detail) if says_what_to_do(detail) else detail for detail in result.details)
+    details = tuple(reworded(fit(detail), detail) if says_what_to_do(detail) else detail for detail in result.details)
     places = tuple(replace(place, result=_refitted(place.result, fit)) for place in result.places)
     if details == result.details and not places:
         return result

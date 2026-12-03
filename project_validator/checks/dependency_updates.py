@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 
 from project_validator import yaml_support
-from project_validator.core import Context, Result, check
+from project_validator.core import Context, Detail, Result, check
 from project_validator.facts import ActionStep
 
 DEPENDENCY_UPDATERS = (
@@ -60,7 +60,7 @@ def dependency_updates(context: Context) -> Result:
     if tools := [tool for tool, paths in found.items() if paths]:
         return Result.passed(
             f"automated dependency updates are configured with {', '.join(tools)}",
-            *(path for tool in tools for path in found[tool]),
+            *(Detail.whole(path) for tool in tools for path in found[tool]),
         )
     nothing = f": {', '.join(empty)} {'has' if len(empty) == 1 else 'have'} no `updates` entries, so it updates nothing"
     return Result.warned(

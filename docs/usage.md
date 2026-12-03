@@ -101,5 +101,5 @@ Every JSON output (`--format json`, `--map`, `--facts`, `--answers`, `--list --f
 name: `{"format": "results", "version": "2", "results": [...]}`; the formats are `results`, `map`, `facts`,
 `answers`, `checks` and `support-matrix`. The `results` output also holds, under `about`, what is shown about the
 project without being judged: each detail's group, subject, text and data. In it, each check, place and next step has
-a stable `id`, which the HTML report and the Markdown use as their anchors, and each detail names the `file` and
-`line` it points at (see [Ids and locations](architecture.md#ids-and-locations)).
+a stable `id`, which the HTML report and the Markdown use as their anchors, and each detail gives the `file` and
+`line` it is about, as the check that wrote it knew them (see [Ids and locations](architecture.md#ids-and-locations)).

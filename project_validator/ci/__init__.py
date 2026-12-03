@@ -10,7 +10,7 @@ from dataclasses import dataclass, replace
 from project_validator import policy_tables, remote, yaml_support
 from project_validator.build_configurations import BuildConfiguration, sanitizers_enabled
 from project_validator.ci.inert_actions import OFFICIAL_OWNERS, inert
-from project_validator.core import Project
+from project_validator.core import Detail, Project
 from project_validator.ecosystems import build_systems, registered
 from project_validator.ecosystems.model import (
     ACTION_FILES,
@@ -25,6 +25,7 @@ from project_validator.facts import (
     Command,
     Fact,
     Facts,
+    Location,
     Origin,
     StepReference,
     Unknown,
@@ -76,8 +77,9 @@ class CiProvider:
     # Why a configuration of the provider runs only where something shows it does (a service that ended its free
     # builds): with nothing either way, whether it runs is unknown (`project_validator.ci.defunct`).
     unproven: str = ""
-    # The reusable steps (`owner/repo@ref`) a parsed configuration document uses, for providers that have them.
-    step_references: Callable[[object], list[str]] | None = None
+    # The reusable steps (`owner/repo@ref`) a parsed configuration document uses, each with where it is written, for
+    # providers that have them.
+    step_references: Callable[[object], list[tuple[str, Location]]] | None = None
     facts: FactExtractor | None = None
     # How a configuration file's text is parsed for `facts`: YAML, or YAML whose top level keeps a key written twice
     # (`yaml_support.load_pairs`).
@@ -340,8 +342,13 @@ def _compiles(facts: Facts) -> bool:
 
 def ci_analysis(facts: Facts) -> CiAnalysis:
     """The CI jobs that build the project (see `job_facts`), and what was read only heuristically."""
-    notes = (f"{fact.origin.path}: {fact.reason}" for fact in facts.of(Unknown) if fact.subject == _JOBS)
-    return CiAnalysis(jobs=facts.of(Job), notes=tuple(dict.fromkeys(notes)))
+    return CiAnalysis(jobs=facts.of(Job), notes=heuristic_notes(facts))
+
+
+def heuristic_notes(facts: Facts) -> tuple[str, ...]:
+    """What was read only heuristically, each about the file it is in: `path: why`."""
+    unread = (fact for fact in facts.of(Unknown) if fact.subject == _JOBS)
+    return tuple(dict.fromkeys(Detail.at(f"{fact.origin.path}: {fact.reason}", fact.origin) for fact in unread))
 
 
 def strings(value: object) -> dict[str, str]:
@@ -427,9 +434,15 @@ def _file_facts(project: Project, ci_file: CiFile, *, fetch_remote: bool = False
         return
     yield from provider.facts(ci_file.path, document, _loader(project, fetch_remote=fetch_remote))
     if provider.step_references is not None:
-        origin = Origin(path=ci_file.path)
-        references = dict.fromkeys(provider.step_references(document))
-        yield from (StepReference(origin=origin, reference=reference) for reference in references)
+        yield from step_references(ci_file.path, provider.step_references(document))
+
+
+def step_references(path: str, references: Iterable[tuple[str, Location]]) -> Iterator[StepReference]:
+    """Each reusable step the file `path` refers to, once, where it first refers to it."""
+    first: dict[str, Location] = {}
+    for reference, at in references:
+        first.setdefault(reference, at)
+    return (StepReference(origin=Origin(path=path, at=at), reference=reference) for reference, at in first.items())
 
 
 # What `load` answers with the checkout's own repository, `owner/repo` as its origin remote names it (a reusable

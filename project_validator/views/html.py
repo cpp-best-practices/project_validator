@@ -26,7 +26,6 @@ from datetime import UTC, datetime
 from typing import cast
 
 from project_validator.addresses import (
-    Located,
     check_id,
     checks_url,
     ecosystem_url,
@@ -36,7 +35,7 @@ from project_validator.addresses import (
     step_id,
 )
 from project_validator.analysis import Analysis, Git, file_url, folder_url
-from project_validator.core import Placed, Status
+from project_validator.core import Detail, Placed, Status
 from project_validator.ecosystems import link, page_of
 from project_validator.explanations import why
 from project_validator.facts import as_dict
@@ -491,17 +490,15 @@ def bullets(items: Iterable[str], kind: str) -> str:
     return f'<ul class="{kind}">' + "".join(f"<li>{item}</li>" for item in items) + "</ul>"
 
 
-def detail(found: str | Located, git: Git) -> str:
-    """A detail as HTML, linked to the file and line it points at on the web when it says which (upstream #551 L2);
-    only the detail's own `file` and `line` say so, never its text."""
-    if isinstance(found, str):
-        return with_code(found)
-    url = file_url(git, f"{found.file}:{found.line}" if found.line else found.file or "")
-    where = f"{found.file}:{found.line}" if found.line else found.file
-    return with_code(found.text) + (f' <a class="aside" href="{e(url)}">{e(where)} ↗</a>' if url else "")
+def detail(found: str, git: Git) -> str:
+    """A detail as HTML, linked to the file and line it is about on the web when the code that wrote it said which
+    (upstream #551 L2); only the detail's own `file` and `line` say so, never its text."""
+    where = Detail.of(found).where
+    url = file_url(git, where)
+    return with_code(found) + (f' <a class="aside" href="{e(url)}">{e(where)} ↗</a>' if url else "")
 
 
-def _details(details: Sequence[str | Located], git: Git) -> str:
+def _details(details: Sequence[str], git: Git) -> str:
     """A place's details: the first `DETAILS_SHOWN`, then the rest folded away; nothing when there are none."""
     if not details:
         return ""

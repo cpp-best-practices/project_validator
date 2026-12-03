@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from fnmatch import fnmatchcase
 from pathlib import PurePosixPath
 
-from project_validator.core import Context, Result, check
+from project_validator.core import Context, Detail, Result, check
 
 GITATTRIBUTES = ".gitattributes"
 # How many of the largest files are listed.
@@ -70,7 +70,7 @@ def large_files(context: Context) -> Result:
     count = len(large)
     return Result.warned(
         f"{count} committed file{'s are' if count != 1 else ' is'} larger than {_size(limit)}",
-        *(f"{path} ({_size(size)})" for size, path in largest[:LISTED]),
+        *(Detail(f"{path} ({_size(size)})", file=path) for size, path in largest[:LISTED]),
         *((f"and {count - LISTED} more",) if count > LISTED else ()),
         HINT,
     )

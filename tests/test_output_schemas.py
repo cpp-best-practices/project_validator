@@ -31,7 +31,7 @@ SNAPSHOTS = Path(__file__).parent / "snapshots"
 # Each format's version and the SHA-256 of its schema (as canonical JSON): a schema that changes is a
 # format that changes, so its version in `JSON_FORMATS` is bumped, the changelog says so, and the pin follows.
 PINNED = {
-    "results": ("2", "11001b941f8601f35240ddf2d2582404ec1947336d697083fc5e905b7adf373f"),
+    "results": ("2", "2f34520218814c043a11c9444c030c7ffb97ba5fa6c804d521fe065d5ee1d2df"),
     "facts": ("1", "875945faa5f6232d44c73050715f8953b8ceba586f183b3055b5c0fcfa6e9f87"),
     "answers": ("1", "0a032baaab037138811c2cdde62900f569f4aadea4caad683aa2895be8c9d339"),
     "map": ("1", "c1588797dfa19634a7845bce0381c8e2c7bc6893231457f8e52a5a5305f89d0c"),

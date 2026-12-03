@@ -6,7 +6,7 @@ import re
 from collections.abc import Callable, Iterator, Mapping
 
 from project_validator.build_systems.model import standalone_package
-from project_validator.core import Context
+from project_validator.core import Context, Detail
 from project_validator.ecosystems.model import BuildSystem, Ecosystem, subcommands, toolchain_patterns
 from project_validator.facts import Command, Fact, Facts, Origin, Setting, resolved
 from project_validator.facts.analysis import analysed, analyzer
@@ -435,7 +435,9 @@ def _no_linter(_command: Command, facts: Facts) -> str:
         setting.key in ("linters.enable", "linters.enable-all") and setting.value not in ((), False, None)
         for setting in found
     )
-    return f"{BY_SETTINGS}enable no linter: {off.path} {off.key}: {off.value}" if off and not enables else ""
+    if off is None or enables:
+        return ""
+    return Detail.at(f"{BY_SETTINGS}enable no linter: {off.path} {off.key}: {off.value}", off.origin)
 
 
 # golangci-lint enables a few linters by default; a configuration that enables more asks for more.

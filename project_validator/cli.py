@@ -12,10 +12,19 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path, PurePosixPath
 
 from project_validator import __version__, gitignore, yaml_support
-from project_validator.addresses import check_id, known_files, located, place_id
+from project_validator.addresses import check_id, place_id
 from project_validator.analysis import Analysis, analyse
 from project_validator.comparison import Comparison, ComparisonError, check_version, compare, earlier
-from project_validator.core import DEFAULT_MAX_FILE_SIZE, Check, Context, ExtractionError, Observer, Options, Project
+from project_validator.core import (
+    DEFAULT_MAX_FILE_SIZE,
+    Check,
+    Context,
+    Detail,
+    ExtractionError,
+    Observer,
+    Options,
+    Project,
+)
 from project_validator.ecosystems import applies_to
 from project_validator.explanations import explain
 from project_validator.facts.auxiliary import Selectors
@@ -273,17 +282,17 @@ def _options(arguments: argparse.Namespace) -> Options:
     )
 
 
-def report_dicts(reports: list[Report], files: frozenset[str] = frozenset()) -> list[dict[str, object]]:
+def report_dicts(reports: list[Report]) -> list[dict[str, object]]:
     """The reports as `--format json` prints them: each check's result, and one result per ecosystem in each unit
-    (the places), as the markdown grid lays them out; each with its id, and each detail with the file of `files` it
-    names and the line, when it names one (see `project_validator.addresses`)."""
+    (the places), as the markdown grid lays them out; each with its id, and each detail with the file and line it is
+    about, as the code that wrote it said (`core.Detail`)."""
     return [
         {
             "id": check_id(report.check.name),
             "check": report.check.name,
             "status": str(report.result.status),
             "message": report.result.message,
-            "details": _detail_dicts(report.result.details, files),
+            "details": _detail_dicts(report.result.details),
             "places": [
                 {
                     "id": place_id(report.check.name, place.ecosystem, place.unit),
@@ -291,7 +300,7 @@ def report_dicts(reports: list[Report], files: frozenset[str] = frozenset()) -> 
                     "unit": place.unit,
                     "status": str(place.result.status),
                     "message": place.result.message,
-                    "details": _detail_dicts(place.result.details, files),
+                    "details": _detail_dicts(place.result.details),
                     "tools": list(place.tools),
                     "auxiliary": list(place.auxiliary),
                 }
@@ -302,8 +311,8 @@ def report_dicts(reports: list[Report], files: frozenset[str] = frozenset()) -> 
     ]
 
 
-def _detail_dicts(details: Sequence[str], files: frozenset[str]) -> list[dict[str, object]]:
-    return [located(detail, files).as_dict() for detail in details]
+def _detail_dicts(details: Sequence[str]) -> list[dict[str, object]]:
+    return [Detail.of(detail).as_dict() for detail in details]
 
 
 # The JSON outputs, each with the version of its format (upstream #337), and the project reports' `data/latest.json`.
@@ -377,7 +386,7 @@ def _results_json(analysis: Analysis, *, scored: bool, compared: Comparison | No
         beside["score"] = analysis.score.as_dict()
     if compared is not None:
         beside["compared"] = compared.as_dict()
-    return versioned("results", report_dicts(list(analysis.reports), known_files(analysis.facts)), **beside)
+    return versioned("results", report_dicts(list(analysis.reports)), **beside)
 
 
 def _markdown(analysis: Analysis, *, scored: bool) -> str:

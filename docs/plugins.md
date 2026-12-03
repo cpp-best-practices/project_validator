@@ -25,6 +25,11 @@ def has_readme(context: Context) -> Result:
     return Result.failed("no README.md")
 ```
 
+A detail about one file of the project says so where it is written: `Detail("src/a.c:3: a merge-conflict marker",
+file="src/a.c", line=3)` (from `project_validator.core`), or `Detail.at(text, fact.origin)` for what a fact says. The
+JSON gives its `file` and `line`, and the HTML report and the Markdown link the file; a plain string is a detail about
+no one file.
+
 ## Adding an ecosystem
 
 Everything the validator knows about a language lives in its profile under `project_validator/ecosystems/`:

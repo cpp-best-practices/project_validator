@@ -18,7 +18,6 @@ from pathlib import Path, PurePosixPath
 
 from project_validator import __version__
 from project_validator.about import Detail, about
-from project_validator.addresses import known_files
 from project_validator.core import Check, Context, ExtractionError, Observer, Progress
 from project_validator.ecosystems import formats
 from project_validator.facts import Facts
@@ -132,7 +131,7 @@ class Analysis:
             "stages": [stage.as_dict() for stage in self.stages],
             "structure": self.structure.as_dict() if self.structure is not None else None,
             "roles": [role.as_dict() for role in self.roles],
-            "results": report_dicts(list(self.reports), known_files(self.facts)),
+            "results": report_dicts(list(self.reports)),
             "score": self.score.as_dict() if self.score is not None else None,
             "about": [detail.as_dict() for detail in self.about],
         }

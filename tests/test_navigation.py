@@ -12,9 +12,9 @@ from unittest import mock
 
 from project_reports import site
 from project_validator import grid
-from project_validator.addresses import SITE, Located, checks_url, loss_id
+from project_validator.addresses import SITE, checks_url, loss_id
 from project_validator.analysis import Analysis, Git, analyse
-from project_validator.core import Placed, Result
+from project_validator.core import Detail, Placed, Result
 from project_validator.plugins import discover
 from project_validator.runner import Report
 from project_validator.views import html, tui
@@ -101,7 +101,7 @@ class DetailLinkTests(unittest.TestCase):
     """A detail links the file and line it points at: only its own `file` and `line` say so (upstream #551 L2)."""
 
     def test_a_detail_with_a_file_and_line_links_them(self) -> None:
-        found = Located(text="`x` runs", file=".github/workflows/ci.yml", line=12)
+        found = Detail("`x` runs", file=".github/workflows/ci.yml", line=12)
         self.assertEqual(
             html.detail(found, GIT),
             '<code>x</code> runs <a class="aside" href="https://github.com/o/r/blob/'
@@ -110,12 +110,12 @@ class DetailLinkTests(unittest.TestCase):
         )
 
     def test_a_detail_with_a_file_alone_links_the_file(self) -> None:
-        found = Located(text="unpinned", file="ci.yml")
+        found = Detail("unpinned", file="ci.yml")
         self.assertIn(f'href="https://github.com/o/r/blob/{"c" * 40}/ci.yml">ci.yml ↗</a>', html.detail(found, GIT))
 
     def test_no_link_without_a_file_or_a_remote(self) -> None:
-        self.assertEqual(html.detail(Located(text="see ci.yml:3"), GIT), "see ci.yml:3")
-        self.assertEqual(html.detail(Located(text="a", file="ci.yml", line=3), Git()), "a")
+        self.assertEqual(html.detail(Detail("see ci.yml:3"), GIT), "see ci.yml:3")
+        self.assertEqual(html.detail(Detail("a", file="ci.yml", line=3), Git()), "a")
         self.assertEqual(html.detail("see ci.yml:3", GIT), "see ci.yml:3")
 
 
@@ -156,11 +156,11 @@ class MarkdownTests(unittest.TestCase):
         self.assertEqual(grid.where_from({}, GIT), grid.Where())
         self.assertEqual(grid.where_from({**environment, "GITHUB_RUN_ID": ""}, GIT).run, None)
         self.assertEqual(grid.where_from({**environment, "GITHUB_SHA": ""}, GIT).git.commit, "c" * 40)
-        found = Located(text="unpinned_x", file="ci.yml", line=3)
+        found = Detail("unpinned_x", file="ci.yml", line=3)
         url = f"https://github.com/o/r/blob/{'f' * 40}/ci.yml#L3"
         self.assertEqual(grid._detail(found, where.git), f"unpinned\\_x ([ci.yml:3]({url}))")
-        self.assertEqual(grid._detail(Located(text="a", file="ci.yml"), where.git), f"a ([ci.yml]({url[:-3]}))")
-        self.assertEqual(grid._detail(Located(text="a", file="ci.yml"), Git()), "a")
+        self.assertEqual(grid._detail(Detail("a", file="ci.yml"), where.git), f"a ([ci.yml]({url[:-3]}))")
+        self.assertEqual(grid._detail(Detail("a", file="ci.yml"), Git()), "a")
 
     def test_past_what_a_comment_holds_the_results_are_summed_up(self) -> None:
         many = [Report(check=universal(f"c{n}"), result=Result.failed("no", "x" * 1_000)) for n in range(70)]

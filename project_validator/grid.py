@@ -15,9 +15,9 @@ import html
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
-from project_validator.addresses import CHECKS_PAGE, Located, check_id, checks_url, place_id
+from project_validator.addresses import CHECKS_PAGE, check_id, checks_url, place_id
 from project_validator.analysis import Git, file_url
-from project_validator.core import Placed, Status
+from project_validator.core import Detail, Placed, Status
 from project_validator.ecosystems import applies_to
 from project_validator.facts.auxiliary import auxiliary_label
 from project_validator.losses import Lost, in_points
@@ -83,13 +83,12 @@ def _check(name: str, *, whole: bool = False) -> str:
     return f"[`{shown}`]({checks_url(name)})"
 
 
-def _detail(detail: str | Located, git: Git) -> str:
-    """A detail, with a link to the file and line it points at when it says which and the files are on the web."""
-    if isinstance(detail, str):
-        return _md(detail)
-    url = file_url(git, f"{detail.file}:{detail.line}" if detail.line else detail.file or "")
-    where = f"{detail.file}:{detail.line}" if detail.line else detail.file
-    return _md(detail.text) + (f" ([{_md(str(where))}]({url}))" if url else "")
+def _detail(detail: str, git: Git) -> str:
+    """A detail, with a link to the file and line it is about when its writer said which and the files are on the
+    web."""
+    where = Detail.of(detail).where
+    url = file_url(git, where)
+    return _md(detail) + (f" ([{_md(where)}]({url}))" if url else "")
 
 
 def _columns(rows: Sequence[Report]) -> list[_Column]:

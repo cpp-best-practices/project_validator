@@ -13,11 +13,12 @@ from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Literal, cast
 
 from project_validator import policy_tables
+from project_validator.remote import is_remote
 
 if TYPE_CHECKING:
     from project_validator.ci import CiAnalysis, CiFile, CiProvider
     from project_validator.ci.defunct import CiCurrency
-    from project_validator.facts import Facts
+    from project_validator.facts import Facts, Origin
     from project_validator.project_map import ProjectStructure
 
 
@@ -44,6 +45,60 @@ def filled_by(status: Status, share: float, floor: float) -> float:
     """How much of its slot a result fills, before its tools' strength: by its `status` and `share`; an unknown one
     (ERROR) its `floor` (see `Result.floor`)."""
     return floor if status is Status.ERROR else FILLS.get(status, 0.0) * share
+
+
+class Detail(str):
+    """A detail of a result: its text, with the file of the project it is about and the line there, given by the code
+    that writes it where that code knows them (upstream #550), never read from the text. Everywhere else it is its
+    text: compared, hashed, joined and printed as that, so the text and console outputs show it unchanged, and two
+    details of one text are one detail (deduplicated, the first one's place stays). Text made from it is plain text
+    again, unless made by `reworded`; the JSON, HTML and Markdown views read `file` and `line`."""
+
+    __slots__ = ("file", "line")
+    file: str | None
+    line: int | None
+
+    def __new__(cls, text: str, *, file: str | None = None, line: int | None = None) -> Detail:
+        made = super().__new__(cls, text)
+        made.file = file or None
+        made.line = line if made.file else None
+        return made
+
+    @classmethod
+    def at(cls, text: str, origin: Origin) -> Detail:
+        """`text`, about where `origin` is: its file and line, when it is a file of the project (not one fetched from
+        another repository, nor the project as a whole)."""
+        if origin.path in ("", ".") or is_remote(origin.path):
+            return cls(text)
+        return cls(text, file=origin.path, line=origin.span.line if origin.span else None)
+
+    @classmethod
+    def whole(cls, path: str) -> Detail:
+        """A file of the project named alone (`LICENSE`), about the whole file."""
+        return cls(path, file=path)
+
+    @classmethod
+    def about(cls, text: str, paths: Collection[str]) -> Detail:
+        """`text`, about the one file of `paths` it names; about none when it names several."""
+        return cls(text, file=next(iter(paths)) if len(paths) == 1 else None)
+
+    @classmethod
+    def of(cls, text: str) -> Detail:
+        """`text` as a detail: itself when it is one, else with no file or line."""
+        return text if isinstance(text, Detail) else cls(text)
+
+    @property
+    def where(self) -> str:
+        """`src/a.c:3`, `src/a.c`, or "" when it is about no file."""
+        return f"{self.file}:{self.line}" if self.line else self.file or ""
+
+    def as_dict(self) -> dict[str, object]:
+        return {"text": str(self), "file": self.file, "line": self.line}
+
+
+def reworded(text: str, detail: str) -> str:
+    """`text`, written from `detail` (`C: …`, `not read: …`), about the file and line `detail` is about, if any."""
+    return Detail(text, file=detail.file, line=detail.line) if isinstance(detail, Detail) else text
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

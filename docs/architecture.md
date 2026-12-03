@@ -78,9 +78,12 @@ unit leaves its part out; the whole project's own gates, whose ecosystem is "", 
 languages' and formats' keys are distinct (`tests/test_addresses.py` says so). A matrix cell of the HTML report points
 at its place's row in the check's result, which the report's script opens.
 
-A detail stays text in the results, and the JSON says what it points at: `{"text", "file", "line"}`. `located(text,
-files)` finds the first file of the project the text names, of those a fact was read from (`known_files`), and the line
-written after it (`ci.yml:12:7` is line 12); `file` and `line` are null when the detail names none.
+A detail is a `core.Detail`: its text, with the file of the project it is about and the line there, given by the code
+that writes it (`Detail.at(text, fact.origin)` for what a fact says, `Detail(text, file=path, line=n)` otherwise), never
+read from the text. It is its text everywhere else, so the text and console outputs are unchanged; what rewrites a
+detail (a label before it, `not read:`, advice in the project's words) keeps its place with `reworded`. The JSON
+writes `{"text", "file", "line"}`, and the HTML report and the Markdown link the file at the commit; `file` and `line`
+are null for a detail about no one file (advice, a count), and `line` for one about a whole file.
 
 ## Layers
 

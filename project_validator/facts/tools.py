@@ -18,6 +18,7 @@ from pathlib import PurePosixPath
 
 from project_validator import policy_tables
 from project_validator.components import component_cache, known
+from project_validator.core import Detail
 from project_validator.facts import NOTHING, Command, ConfigurationFile, Fact, Facts, Origin, Setting, Unknown, resolved
 from project_validator.facts.arguments import given_options, has_option, option_values, program, starts_with
 from project_validator.facts.file_lists import Listed, listed, substituted
@@ -88,7 +89,7 @@ def setting_off(tool: str, key: str, off: object) -> Callable[[Command, Facts], 
     def why(command: Command, facts: Facts) -> str:
         for setting in settings_read(tool, command, facts):
             if setting.key == key and str(setting.value).lower() == str(off).lower():
-                return f"{BY_SETTINGS}turn it off: {setting.path} {key} = {setting.value}"
+                return Detail.at(f"{BY_SETTINGS}turn it off: {setting.path} {key} = {setting.value}", setting.origin)
         return ""
 
     return why
@@ -449,7 +450,7 @@ def _scoped(tool: str, facts: Facts) -> _Scope:
                 included += found
             else:
                 continue
-            said += [f"{setting.path} {setting.key}: {', '.join(patterns)}"] if found else []
+            said += [Detail.at(f"{setting.path} {setting.key}: {', '.join(patterns)}", setting.origin)] if found else []
     return _Scope(tuple(excluded), tuple(included), tuple(said))
 
 

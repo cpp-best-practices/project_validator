@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from project_validator.core import Result
+from project_validator.core import Detail, Result
 from project_validator.questions.license import LicenseAnswer
 
 HINT = "add a LICENSE file with the text of a license (see https://choosealicense.com)"
@@ -21,7 +21,11 @@ def _mismatched(answer: LicenseAnswer) -> Result:
     return Result.warned(
         "the manifest declares another license than the license files",
         *(
-            f"{found.manifest} declares {found.declared}, but the license files are {', '.join(sorted(found.licenses))}"
+            Detail(
+                f"{found.manifest} declares {found.declared}, but the license files are "
+                f"{', '.join(sorted(found.licenses))}",
+                file=found.manifest,
+            )
             for found in answer.mismatches
         ),
         "make the manifest's license and the license files agree",
@@ -38,7 +42,7 @@ def _names_only(answer: LicenseAnswer) -> Result:
         "license text is missing",
         "put the license's full text in the file (https://choosealicense.com has each), or in REUSE's "
         "LICENSES/<identifier>.txt",
-        *paths,
+        *map(Detail.whole, paths),
     )
 
 
@@ -47,7 +51,9 @@ def _declared_alone(answer: LicenseAnswer) -> Result:
     package.json's `license`): the project says which license it means, but not its text, which grants it."""
     declared = "; ".join(f"{path} declares {expression}" for path, expression in answer.declarations)
     return Result.warned(
-        f"no license file; {declared}, without its text", HINT, *dict.fromkeys(path for path, _ in answer.declarations)
+        f"no license file; {declared}, without its text",
+        HINT,
+        *map(Detail.whole, dict.fromkeys(path for path, _ in answer.declarations)),
     )
 
 
@@ -62,7 +68,7 @@ def judge_license(answer: LicenseAnswer, *, allow_unknown: bool) -> Result:
         return Result.warned(
             f"no license file at the root; {len(answer.packages)} package license file(s) ({names})",
             "add a LICENSE at the root too, so that the repository says how it is licensed",
-            *(path for path, _ in answer.packages),
+            *(Detail.whole(path) for path, _ in answer.packages),
         )
     if not answer.files and answer.in_place:
         return Result.warned(f"no license file; the manifest declares {', '.join(sorted(answer.in_place))}", HINT)
@@ -77,7 +83,8 @@ def judge_license(answer: LicenseAnswer, *, allow_unknown: bool) -> Result:
     if answer.mismatches:
         return _mismatched(answer)
     return Result.passed(
-        f"the project is licensed under {', '.join(sorted(answer.licenses()))}", *(path for path, _ in answer.files)
+        f"the project is licensed under {', '.join(sorted(answer.licenses()))}",
+        *(Detail.whole(path) for path, _ in answer.files),
     )
 
 

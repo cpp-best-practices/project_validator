@@ -480,7 +480,7 @@
       "pattern": "^(check|step)-[a-z0-9_-]+$"
     },
     "detail": {
-      "description": "A detail of a result: its text, the file of the project it names (one a fact was read from) and the line in it, null when it names none.",
+      "description": "A detail of a result: its text, and the file of the project it is about and the line there, as the code that wrote it knew them; null when it knew none (advice, a count, what is about no one file).",
       "type": "object",
       "properties": {
         "text": {

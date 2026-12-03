@@ -1,6 +1,7 @@
 """How the outputs address what they show (upstream #550): one stable id for each check, place, next step and language,
 built here and nowhere else, so that the JSON, the HTML report, the Markdown and the project reports' pages name a thing
-alike, and a link built in one view finds it in another; and the file and line a detail points at.
+alike, and a link built in one view finds it in another. The file and line a detail is about are its own
+(`core.Detail`), given where it is written.
 
 The ids (`docs/architecture.md`, "Ids and locations"):
 
@@ -25,9 +26,6 @@ so); two directories that differ only in their separators or case would share on
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
-
-from project_validator.facts import Facts
 
 ROOT = "root"  # the root unit's key
 # Where the documentation site is published: the reports link its Checks page and ecosystem pages, and the site
@@ -91,51 +89,16 @@ def ecosystem_url(page: str, check: str = "") -> str:
     return f"{SITE}docs/ecosystems/{page}.html" + (f"#{key(check)}" if check else "")
 
 
-@dataclass(frozen=True, slots=True, kw_only=True)
-class Located:
-    """A detail, with the file of the project it names and the line in it, when it names one."""
-
-    text: str
-    file: str | None = None
-    line: int | None = None
-
-    def as_dict(self) -> dict[str, object]:
-        return {"text": self.text, "file": self.file, "line": self.line}
-
-
-# What may be a path in a detail's text, and the line that may follow it (`ci.yml:12:7`).
-_PATH = re.compile(r"[\w.@+/-]+")
-_LINE = re.compile(r":(\d+)")
-
-
-def known_files(facts: Facts) -> frozenset[str]:
-    """The files of the project a fact was read from: the paths a detail can point at."""
-    return frozenset(fact.origin.path for fact in facts.all) - {"", "."}
-
-
-def located(text: str, files: frozenset[str]) -> Located:
-    """`text`, with the first of `files` it names and the line after it (`path:12`), if any: what a reader can open."""
-    for found in _PATH.finditer(text):
-        path = found.group().rstrip(".")
-        if path in files:
-            line = _LINE.match(text, found.start() + len(path))
-            return Located(text=text, file=path, line=int(line.group(1)) if line else None)
-    return Located(text=text)
-
-
 __all__ = [
     "CHECKS_PAGE",
     "PROJECT",
     "ROOT",
     "SITE",
-    "Located",
     "check_id",
     "checks_url",
     "ecosystem_url",
     "key",
-    "known_files",
     "language_id",
-    "located",
     "loss_id",
     "place_id",
     "step_id",
