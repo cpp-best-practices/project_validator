@@ -4,3 +4,51 @@
 [test_executables]
 # An option holding one of these words, in lower case, asks for the tests.
 option_words = ["test"]
+
+# How each test framework declares a test (upstream #583): a file whose tests all have empty bodies holds no test, and
+# a unit whose only tests are such has none. `declaration` matches up to the test's parameters; its body is the `{ }`
+# block right after them (with nothing but the signature's rest between: no `=`, `;` or `}`), and is empty when it
+# holds only white space and comments. Python's tests are read with its own parser (`python = true`): a `test*`
+# function, or a `test*` method of a `Test*` class or a TestCase, whose body is only `pass`, `...` or a docstring.
+# A framework whose test is a call with a function (`it("adds", () => {})`) says `body_follows = true`: the body is
+# the block the declaration ends at. A file in which no declaration is found keeps its tests.
+[[test_declarations]]
+framework = "Rust #[test], and the attributes of test crates (#[tokio::test], #[rstest], #[test_case(…)])"
+languages = ["Rust"]
+declaration = '#\[(?:\w+::)*\w*test\w*\b[^\]]*\](?:\s*#\[[^\]]*\])*\s*(?:pub(?:\([^)]*\))?\s+)?(?:const\s+)?(?:async\s+)?(?:unsafe\s+)?fn\s+\w+'
+
+[[test_declarations]]
+framework = "JUnit and TestNG @Test methods"
+languages = ["Java", "Kotlin", "Groovy"]
+declaration = '@(?:org\.junit\.(?:jupiter\.api\.)?|org\.testng\.annotations\.)?(?:Test|ParameterizedTest|RepeatedTest)\b(?:\([^)]*\))?(?:\s*@[\w.]+(?:\([^)]*\))?)*\s*(?:(?:public|protected|private|static|final|override|open|suspend|internal)\s+)*(?:void|fun|def)\s+[\w`][^(){};=]*\('
+
+[[test_declarations]]
+framework = "Go Test functions"
+languages = ["Go"]
+declaration = '(?m)^func\s+Test\w*\s*\('
+
+[[test_declarations]]
+framework = "GoogleTest, Catch2, doctest and Boost.Test test cases"
+languages = ["C", "C++"]
+declaration = '\b(?:TEST|TEST_F|TEST_P|TYPED_TEST|TYPED_TEST_P|TEST_CASE|TEST_CASE_METHOD|TEMPLATE_TEST_CASE|SCENARIO|BOOST_AUTO_TEST_CASE|BOOST_FIXTURE_TEST_CASE|BOOST_DATA_TEST_CASE)\s*\('
+
+[[test_declarations]]
+framework = "xUnit, NUnit and MSTest test methods"
+languages = ["C#"]
+declaration = '\[(?:Fact|Theory|Test|TestCase|TestMethod|DataTestMethod)\b[^\]]*\](?:\s*\[[^\]]*\])*\s*(?:(?:public|internal|static|async)\s+)*(?:void|Task|ValueTask)\s+\w+\s*\('
+
+[[test_declarations]]
+framework = "XCTest test methods and Swift Testing @Test functions"
+languages = ["Swift"]
+declaration = '(?m)(?:@Test\b(?:\([^)]*\))?\s*(?:@\w+(?:\([^)]*\))?\s*)*(?:(?:public|internal|private|static|final|override)\s+)*func\s+\w+|^\s*(?:(?:public|internal|final|override|@MainActor)\s+)*func\s+test\w*)\s*\('
+
+[[test_declarations]]
+framework = "Jest, Vitest, Mocha and node:test tests"
+languages = ["JavaScript", "TypeScript"]
+declaration = '''\b(?:it|test)(?:\.(?:only|concurrent))?\s*\(\s*(?:"[^"\n]*"|'[^'\n]*'|`[^`\n]*`)\s*,\s*(?:async\s+)?(?:function\s*\w*\s*\(\s*\)|\(\s*\)\s*=>|\w+\s*=>)\s*'''
+body_follows = true
+
+[[test_declarations]]
+framework = "pytest and unittest"
+languages = ["Python"]
+python = true

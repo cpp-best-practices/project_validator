@@ -18,13 +18,13 @@ JAVA = {
     "pom.xml": _POM,
     "src/main/java/shop/Shop.java": "package shop; class Shop {}\n",
     "src/test/java/shop/ShopTest.java": "package shop;\nimport org.junit.jupiter.api.Test;\n"
-    "class ShopTest { @Test void buys() {} }\n",
+    "class ShopTest { @Test void buys() { assert true; } }\n",
 }
 GRADLE = {"build.gradle": "plugins { id 'java' }\n", **{path: text for path, text in JAVA.items() if path != "pom.xml"}}
 GO = {
     "go.mod": "module shop\n",
     "main.go": "package main\n",
-    "main_test.go": 'package main\nimport "testing"\nfunc TestShop(t *testing.T) {}\n',
+    "main_test.go": 'package main\nimport "testing"\nfunc TestShop(t *testing.T) { t.Helper() }\n',
 }
 PHP = {
     "composer.json": '{"name": "shop/shop", "require-dev": {"phpunit/phpunit": "^10"}}',
@@ -34,19 +34,19 @@ PHP = {
 }
 RUST = {
     "Cargo.toml": "[package]\nname = 'shop'\nversion = '0.1.0'\n",
-    "src/lib.rs": "#[cfg(test)]\nmod tests {\n    #[test]\n    fn buys() {}\n}\n",
+    "src/lib.rs": "#[cfg(test)]\nmod tests {\n    #[test]\n    fn buys() { assert!(true); }\n}\n",
 }
 DOTNET = {
     "Shop.csproj": '<Project Sdk="Microsoft.NET.Sdk"></Project>',
     "Shop.cs": "class Shop {}\n",
     "tests/Shop.Tests.csproj": '<Project Sdk="Microsoft.NET.Sdk"><ItemGroup>'
     '<PackageReference Include="xunit" /></ItemGroup></Project>',
-    "tests/ShopTests.cs": "public class ShopTests { [Fact] public void Buys() {} }\n",
+    "tests/ShopTests.cs": "public class ShopTests { [Fact] public void Buys() { assert true; } }\n",
 }
 PYTHON = {
     "pyproject.toml": "[project]\nname = 'shop'\n",
     "src/shop.py": "x = 1\n",
-    "tests/test_shop.py": "def test_buys():\n    pass\n",
+    "tests/test_shop.py": "def test_buys():\n    assert True\n",
 }
 
 

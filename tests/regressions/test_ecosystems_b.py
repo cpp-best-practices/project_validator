@@ -424,7 +424,7 @@ DEVENV_HOOKS = {
     "devenv.nix": "{ pkgs, ... }:\n{\n  git-hooks = {\n    package = pkgs.prek;\n    hooks.rustfmt.enable = true;\n"
     "  };\n}\n"
 }
-RUST_TEST = {"src/lib.rs": "#[cfg(test)]\nmod tests {\n    #[test]\n    fn total() {}\n}\n"}
+RUST_TEST = {"src/lib.rs": "#[cfg(test)]\nmod tests {\n    #[test]\n    fn total() { assert!(true); }\n}\n"}
 
 
 class NixTests(unittest.TestCase):
@@ -551,7 +551,7 @@ UNSAFE_WORKSPACE = {
     "crates/a/Cargo.toml": '[package]\nname = "a"\n\n[lints]\nworkspace = true\n',
     "crates/a/src/lib.rs": "pub fn first(bytes: &[u8]) -> u8 { unsafe { *bytes.as_ptr() } }\n",
     "crates/b/Cargo.toml": '[package]\nname = "b"\n\n[lints]\nworkspace = true\n',
-    "crates/b/src/lib.rs": "#![forbid(unsafe_code)]\npub fn total() {}\n",
+    "crates/b/src/lib.rs": "#![forbid(unsafe_code)]\npub fn total() { assert!(true); }\n",
 }
 INHERITED_PROFILE = {"Cargo.toml": '[package]\nname = "shop"\n\n[profile.fast]\ninherits = "release"\nlto = true\n'}
 

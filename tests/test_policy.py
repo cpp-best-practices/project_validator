@@ -296,9 +296,22 @@ class TestsTableTests(unittest.TestCase):
         """What an option says to ask an executable built with the product's sources for its tests (upstream #482):
         it is matched in lower case."""
         table = policy_tables.load("tests")
-        self.assertEqual((sorted(table), sorted(table["test_executables"])), (["test_executables"], ["option_words"]))
+        self.assertEqual(
+            (sorted(table), sorted(table["test_executables"])),
+            (["test_declarations", "test_executables"], ["option_words"]),
+        )
         words = table["test_executables"]["option_words"]
         self.assertEqual(words, sorted({word.lower() for word in words}))
+
+
+class TestDeclarationsTableTests(unittest.TestCase):
+    def test_each_framework_names_its_languages_and_a_declaration_that_compiles(self) -> None:
+        """How each framework declares a test (upstream #583): a regular expression, or Python's own parser."""
+        for found in policy_tables.load("tests")["test_declarations"]:
+            with self.subTest(framework=found["framework"]):
+                self.assertTrue(found["languages"])
+                self.assertEqual(found["languages"], sorted(set(found["languages"]), key=found["languages"].index))
+                self.assertTrue(found.get("python") or re.compile(found["declaration"]))
 
 
 # Each limit of policy/limits.toml, as the reader that uses it holds it.

@@ -249,15 +249,18 @@ def _defined(aspect: str, known: tuple[Tool, ...], facts: Facts, unit: str, auxi
 def _placeholders(
     aspect: str, known: tuple[Tool, ...], facts: Facts, unit: str, auxiliary: tuple[str, ...]
 ) -> tuple[str, ...]:
-    """What looks like a definition of the known tools here but defines nothing (see `Definition.placeholders`)."""
+    """What looks like a definition of the known tools here but defines nothing (see `Definition.placeholders`), each
+    once, whichever of the tools that share it (pytest's and unittest's test files) says so."""
     applies = _applies(aspect, facts, unit, auxiliary)
     definitions = ((tool, tool.definitions.get(aspect)) for tool in known)
     return tuple(
-        what
-        for tool, definition in definitions
-        if definition is not None
-        for path, what in definition.placeholders(facts)
-        if applies(tool, path)
+        dict.fromkeys(
+            what
+            for tool, definition in definitions
+            if definition is not None
+            for path, what in definition.placeholders(facts)
+            if applies(tool, path)
+        )
     )
 
 

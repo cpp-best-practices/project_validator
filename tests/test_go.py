@@ -18,7 +18,7 @@ from project_validator.core import Check, Result, Status
 from project_validator.ecosystems.go import GO
 from tests.support import GITHUB_WORKFLOW, github_job, run_as
 
-TEST_FILE = {"app_test.go": 'package app\n\nimport "testing"\n\nfunc TestAdd(t *testing.T) {}\n'}
+TEST_FILE = {"app_test.go": 'package app\n\nimport "testing"\n\nfunc TestAdd(t *testing.T) { t.Helper() }\n'}
 FUNLEN_CONFIG = {".golangci.yml": "linters:\n  enable:\n    - funlen\n"}
 
 
@@ -132,7 +132,9 @@ class GoTests(unittest.TestCase):
 
     def test_tests_are_test_functions_in_test_files(self) -> None:
         self.assertEqual(self._run(tests_run, {"app_test.go": "package app\n"}).status, Status.FAIL)
-        self.assertEqual(self._run(tests_run, {"app.go": "func TestAdd(t *testing.T) {}\n"}).status, Status.FAIL)
+        self.assertEqual(
+            self._run(tests_run, {"app.go": "func TestAdd(t *testing.T) { t.Helper() }\n"}).status, Status.FAIL
+        )
         result = self._run(tests_run, TEST_FILE)
         self.assertEqual(result.status, Status.WARN)
         self.assertIn("no CI configuration runs go test", result.message)

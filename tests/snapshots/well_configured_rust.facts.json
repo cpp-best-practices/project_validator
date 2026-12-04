@@ -112,7 +112,7 @@
       "kind": "SourceFile",
       "language": "Rust",
       "license": "",
-      "lines": 5,
+      "lines": 7,
       "origin": "src/lib.rs",
       "role": "product"
     },
