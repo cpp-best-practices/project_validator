@@ -20,7 +20,7 @@ from project_validator import policy_tables
 from project_validator.components import component_cache, known
 from project_validator.core import Detail
 from project_validator.facts import NOTHING, Command, ConfigurationFile, Fact, Facts, Origin, Setting, Unknown, resolved
-from project_validator.facts.arguments import given_options, has_option, option_values, program, starts_with
+from project_validator.facts.arguments import COMPILERS, given_options, has_option, option_values, program, starts_with
 from project_validator.facts.file_lists import Listed, listed, substituted
 from project_validator.facts.shell import ShellSyntaxError
 
@@ -839,7 +839,7 @@ class _Sources:
         (`"$@"`, `$TESTS`) is not judged: a run given only such words is kept as it is."""
         if not self.tracked.known:
             return ""
-        found = [(word, state) for word in self._runner_paths(command) if (state := self._there(command, word, tool))]
+        found = [(word, state) for word in self._runner_paths(command) if (state := self._there(command, word))]
         if not found or any(state == _THERE for _, state in found):
             return ""
         if unknown := [word for word, state in found if state == _UNKNOWN]:
@@ -854,7 +854,7 @@ class _Sources:
         named = ", ".join(word for word, _ in found)
         return f"no path it names is in the repository or made by an earlier step of its job: {named}"
 
-    def _there(self, command: Command, word: str, tool: Tool) -> str:
+    def _there(self, command: Command, word: str) -> str:
         """Whether a word a run of tests reads is a path that is there when it runs (`_THERE`), one that is not
         (`_MISSING`), or one whose existence can't be known (`_UNKNOWN`); "" for a word that is not judged: a variable
         (or one in a folder that is), a bare word that may be a test's name, a path outside the project."""
@@ -945,6 +945,38 @@ def _required(tool: Tool, command: Command) -> Unknown:
     return Unknown(
         origin=command.origin, subject=f"the {tool.name} run", reason=reason, hides="settings", tools=(tool.name,)
     )
+
+
+def checks_nothing(command: Command, facts: Facts) -> str:
+    """Why `command` checks no code whatever program it runs, else "" (upstream #576): an option that only prints
+    something (`cmake -Werror --version`: see `_inert`), or a C or C++ compiler given only inputs that are not there
+    when it runs (`g++ -Werror /dev/null`, a file neither in the repository nor made by an earlier step of its job).
+    What it says (its compiler flags) is in place nowhere."""
+    if why := _inert(command):
+        return why
+    argv = resolved(command)
+    if not argv or not COMPILERS.match(argv[0]):
+        return ""
+    sources = facts.shared("sources", lambda: _Sources(facts))
+    inputs = _compiler_inputs(argv)
+    states = [state for word in inputs if (state := sources._there(command, word))]
+    if not states or any(state != _MISSING for state in states):
+        return ""
+    return f"no input it compiles is in the repository or made by an earlier step of its job: {', '.join(inputs)}"
+
+
+def _compiler_inputs(argv: tuple[str, ...]) -> tuple[str, ...]:
+    """The words a C or C++ compiler's command line gives it as inputs: those that are no option, nor the value of one
+    of its options that take the next word (policy/inert_commands.toml's `compiler_valued_options`)."""
+    valued = frozenset(policy_tables.load("inert_commands")["compiler_valued_options"]["options"])
+    inputs: list[str] = []
+    words = iter(argv[1:])
+    for word in words:
+        if word in valued:
+            next(words, None)
+        elif not word.startswith("-") and not (word.startswith("/") and len(word) > 1 and word[1:2].isupper()):
+            inputs.append(word)
+    return tuple(inputs)
 
 
 def tool_runs(facts: Facts, tools: Iterable[Tool]) -> Iterator[ToolRun | InertRun | Unknown]:

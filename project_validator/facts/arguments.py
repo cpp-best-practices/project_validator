@@ -2,7 +2,15 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterator
+
+# The C and C++ compilers' programs, whose command lines say which warnings they turn off and what they compile.
+COMPILERS = re.compile(
+    r"^(?:.*/)?(?:gcc|g\+\+|cc|c\+\+|clang|clang\+\+|clang-cl|cl|icc|icpc|icx|icpx|nvcc|emcc|em\+\+)"
+    r"(?:-\d+(?:\.\d+)*)?(?:\.exe)?$",
+    re.IGNORECASE,
+)
 
 
 def program(argv: tuple[str, ...]) -> str:
@@ -89,4 +97,13 @@ def positional(argv: tuple[str, ...], with_values: frozenset[str] = frozenset())
     return words, options
 
 
-__all__ = ["given_options", "has_option", "option_values", "positional", "program", "short_flags", "starts_with"]
+__all__ = [
+    "COMPILERS",
+    "given_options",
+    "has_option",
+    "option_values",
+    "positional",
+    "program",
+    "short_flags",
+    "starts_with",
+]

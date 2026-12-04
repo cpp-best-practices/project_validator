@@ -21,6 +21,7 @@ from project_validator import policy_tables
 from project_validator.components import known
 from project_validator.core import Project
 from project_validator.facts import Command, Fact, Facts, Origin, Setting
+from project_validator.facts.arguments import COMPILERS
 
 BLANKET, KEY, STYLISTIC = "blanket", "key", "stylistic"
 GLOBAL, FILE = "global", "file"
@@ -221,12 +222,6 @@ def disabled_facts(project: Project, facts: Facts, disablers: Iterable[Disabler]
 # A compiler's warnings turned off on a command line: every one (`-w`, MSVC's `/W0`), or one (`-Wno-conversion`,
 # `-Wno-error=shadow`, MSVC's `/wd4244`).
 _COMPILER_OFF = re.compile(r"^(?:-w|/w|/W0|-Wno-(?:error=)?(?P<gnu>[\w=+-]+)|/wd(?P<msvc>\d+))$")
-# The C and C++ compilers' programs, whose command lines say which warnings they turn off.
-COMPILERS = re.compile(
-    r"^(?:.*/)?(?:gcc|g\+\+|cc|c\+\+|clang|clang\+\+|clang-cl|cl|icc|icpc|icx|icpx|nvcc|emcc|em\+\+)"
-    r"(?:-\d+(?:\.\d+)*)?(?:\.exe)?$",
-    re.IGNORECASE,
-)
 
 
 def compiler_disabled(commands: Iterable[Command]) -> Iterator[Disabled]:

@@ -341,3 +341,13 @@ pytest = [
 # turns them off (`allow_abbrev=False`), and ruff's and shfmt's parsers have none.
 [abbreviated_options]
 programs = ["mypy", "fprettify", "shellcheck"]
+
+# The options of a C or C++ compiler (gcc, clang and their drivers) that take the next word as their value, when it is
+# written apart (`-o build/app`, `-x c++`, `-include config.h`): every other word that is no option is an input, which
+# must be there for the command to compile anything (upstream #576: `g++ -Werror /dev/null` compiles nothing).
+[compiler_valued_options]
+options = [
+    "-o", "-x", "-include", "-imacros", "-isystem", "-iquote", "-idirafter", "-iprefix", "-iwithprefix", "-isysroot",
+    "--sysroot", "-I", "-L", "-l", "-D", "-U", "-MF", "-MT", "-MQ", "-T", "-u", "-z", "-e", "-Xlinker",
+    "-Xassembler", "-Xpreprocessor", "-Xclang", "-arch", "-target", "-aux-info", "--param", "-G",
+]

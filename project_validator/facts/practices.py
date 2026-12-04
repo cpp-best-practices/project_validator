@@ -21,7 +21,7 @@ from project_validator.components import known
 from project_validator.facts import ActionStep, Command, Fact, Facts, Origin, Setting, resolved
 from project_validator.facts.expansion import action_repository
 from project_validator.facts.settings import SettingsReader
-from project_validator.facts.tools import InertRun, ToolRun, advisory_of, runs_nothing, undone
+from project_validator.facts.tools import InertRun, ToolRun, advisory_of, checks_nothing, runs_nothing, undone
 from project_validator.text import Pattern
 
 
@@ -241,8 +241,13 @@ class Texts:
 
 def ci_texts(facts: Facts) -> Texts:
     """The texts requirements are matched in: every command (see `command_text`) that can fail CI, but those that run
-    nothing with their words (`echo jscpd`: see `runs_nothing`), and every reusable step; made once for the facts."""
-    commands = (found for found in facts.of(Command) if not runs_nothing(found) and not advisory_of(found))
+    nothing with their words (`echo jscpd`: see `runs_nothing`) or check no code (`g++ -Werror /dev/null`: see
+    `checks_nothing`), and every reusable step; made once for the facts."""
+    commands = (
+        found
+        for found in facts.of(Command)
+        if not runs_nothing(found) and not checks_nothing(found, facts) and not advisory_of(found)
+    )
     return facts.shared(
         "ci texts",
         lambda: Texts(
@@ -261,7 +266,11 @@ def advisory_texts(facts: Facts) -> Texts:
     """The commands that can't fail CI whatever they find (see `advisory_of`), or whose later flags undo earlier ones
     (see `undone`), whole, as `ci_texts` holds the others: what only they meet is in place but not enforced (upstream
     #479, #477)."""
-    commands = (found for found in facts.of(Command) if not runs_nothing(found) and not_enforced(found))
+    commands = (
+        found
+        for found in facts.of(Command)
+        if not runs_nothing(found) and not checks_nothing(found, facts) and not_enforced(found)
+    )
     return facts.shared(
         "advisory ci texts", lambda: Texts(tuple((command, command_text(command)) for command in commands))
     )

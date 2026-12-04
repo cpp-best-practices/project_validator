@@ -72,7 +72,7 @@ class CAndCxxHardeningTests(unittest.TestCase):
         passed = run_in_every_layout(
             self,
             hardening,
-            LINUX | github_job("ubuntu-latest", f"gcc {flags} main.c"),
+            LINUX | github_job("ubuntu-latest", f"gcc {flags} src/main.c"),
             layouts_checked_as(hardening, C),
         )
         self.assertEqual(passed.status, Status.PASS, passed.message)
