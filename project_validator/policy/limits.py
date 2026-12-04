@@ -14,6 +14,12 @@ def _hint(answer: ToolAnswer) -> str:
     return f"consider running in CI: {either(answer.how())}"
 
 
+def _turned_off(answer: ToolAnswer) -> tuple[str, ...]:
+    """The settings that turn a rule off on purpose, each with its fix: turning it back on, with a limit, rather than
+    adding another tool beside it (upstream #596: sinatra's `.rubocop.yml` turns Metrics/MethodLength off)."""
+    return tuple(f"{what}: turn it back on, with a limit" for what in answer.placeholders)
+
+
 def _limited(answer: ToolAnswer) -> Result:
     # Each tool with the files that define its limit (a `.clang-tidy`), not those that only run it (a Rakefile).
     tools = (
@@ -38,7 +44,8 @@ def _not_enabled(name: str) -> str:
 def _without_limits(answer: ToolAnswer, running: tuple[str, ...]) -> Result:
     """CI runs the tools that could limit function length, but none with its limit on."""
     how = either(tuple(tool.describe for tool in answer.known if tool.name in running))
-    return Result.failed(f"CI runs {'; '.join(_not_enabled(name) for name in running)}; set {how}", f"set {how}")
+    message = f"CI runs {'; '.join(_not_enabled(name) for name in running)}; set {how}"
+    return Result.failed(message, *(_turned_off(answer) or (f"set {how}",)))
 
 
 def judge_limits(answer: ToolAnswer, *, allow_unknown: bool) -> Result:
@@ -63,7 +70,7 @@ def judge_limits(answer: ToolAnswer, *, allow_unknown: bool) -> Result:
         return Result.warned(
             f"{files_listed(files)} limits function length, but CI does not run {either(defining)}", _hint(answer)
         )
-    return Result.failed("function length is never limited", _hint(answer))
+    return Result.failed("function length is never limited", *_turned_off(answer), _hint(answer))
 
 
 __all__ = ["judge_limits"]
