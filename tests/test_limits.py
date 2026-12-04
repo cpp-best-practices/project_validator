@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import json
 import unittest
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 
 from project_validator.build_systems import cmake
 from project_validator.ecosystems.javascript.analysis import _strict_settings
@@ -25,14 +25,9 @@ from project_validator.limits import (
     TSCONFIG_EXTENDS,
     Limit,
 )
-from tests.support import github_job, make_context, temp_project
+from tests.support import github_job, project_facts
 
 type Files = dict[str, str]
-
-
-def _facts(files: Mapping[str, str]) -> Facts:
-    with temp_project(dict(files)) as root:
-        return make_context(root).facts
 
 
 def _commands(facts: Facts) -> list[tuple[str, ...]]:
@@ -75,25 +70,29 @@ class GitlabLimitTests(LimitTestCase):
         return {".gitlab-ci.yml": text + f"job:\n  script: [!reference [.r{levels}, script]]\n"}
 
     def test_includes_nest_at_most_the_limit_deep(self) -> None:
-        self.assert_limit(GITLAB_INCLUDES, self._includes, lambda files: ("ctest",) in _commands(_facts(files)))
-        self.assertIn(GITLAB_INCLUDES.reason, _reasons(_facts(self._includes(GITLAB_INCLUDES.most + 1))))
+        self.assert_limit(GITLAB_INCLUDES, self._includes, lambda files: ("ctest",) in _commands(project_facts(files)))
+        self.assertIn(GITLAB_INCLUDES.reason, _reasons(project_facts(self._includes(GITLAB_INCLUDES.most + 1))))
 
     def test_an_include_back_into_the_chain_is_a_cycle_not_a_chain_too_deep(self) -> None:
         files = {".gitlab-ci.yml": "include:\n  - local: a.yml\n", "a.yml": "include:\n  - local: .gitlab-ci.yml\n"}
-        self.assertEqual(_reasons(_facts(files)), [".gitlab-ci.yml includes itself, through .gitlab-ci.yml → a.yml"])
+        self.assertEqual(
+            _reasons(project_facts(files)), [".gitlab-ci.yml includes itself, through .gitlab-ci.yml → a.yml"]
+        )
 
     def test_extends_nest_at_most_the_limit_deep(self) -> None:
-        self.assert_limit(GITLAB_EXTENDS, self._extends, lambda files: ("ctest",) in _commands(_facts(files)))
+        self.assert_limit(GITLAB_EXTENDS, self._extends, lambda files: ("ctest",) in _commands(project_facts(files)))
 
     def test_extends_past_the_limit_say_so(self) -> None:
-        reasons = _reasons(_facts(self._extends(GITLAB_EXTENDS.most + 1)))
+        reasons = _reasons(project_facts(self._extends(GITLAB_EXTENDS.most + 1)))
         self.assertEqual(reasons, ["the templates it extends nest more than 10 levels deep"])
 
     def test_references_nest_at_most_the_limit_deep(self) -> None:
-        self.assert_limit(GITLAB_REFERENCES, self._references, lambda files: ("ctest",) in _commands(_facts(files)))
+        self.assert_limit(
+            GITLAB_REFERENCES, self._references, lambda files: ("ctest",) in _commands(project_facts(files))
+        )
 
     def test_references_past_the_limit_say_so(self) -> None:
-        reasons = _reasons(_facts(self._references(GITLAB_REFERENCES.most + 1)))
+        reasons = _reasons(project_facts(self._references(GITLAB_REFERENCES.most + 1)))
         self.assertEqual(reasons, ["its !reference tags nest more than 10 levels deep"])
 
 
@@ -110,7 +109,7 @@ class BazelLimitTests(LimitTestCase):
         self.assert_limit(
             BAZELRC_IMPORTS,
             self._imports,
-            lambda files: any("--copt=-Werror" in argv for argv in _commands(_facts(files))),
+            lambda files: any("--copt=-Werror" in argv for argv in _commands(project_facts(files))),
         )
 
 
@@ -124,12 +123,12 @@ class AzureLimitTests(LimitTestCase):
         return files
 
     def test_templates_nest_at_most_the_limit_deep(self) -> None:
-        self.assert_limit(AZURE_TEMPLATES, self._templates, lambda files: ("ctest",) in _commands(_facts(files)))
-        self.assertEqual(_reasons(_facts(self._templates(AZURE_TEMPLATES.most + 1))), [AZURE_TEMPLATES.reason])
+        self.assert_limit(AZURE_TEMPLATES, self._templates, lambda files: ("ctest",) in _commands(project_facts(files)))
+        self.assertEqual(_reasons(project_facts(self._templates(AZURE_TEMPLATES.most + 1))), [AZURE_TEMPLATES.reason])
 
     def test_a_template_that_includes_itself_is_a_cycle(self) -> None:
         files = {"azure-pipelines.yml": "steps:\n  - template: t.yml\n", "t.yml": "steps:\n  - template: ./t.yml\n"}
-        self.assertEqual(_reasons(_facts(files)), ["t.yml includes itself, through azure-pipelines.yml → t.yml"])
+        self.assertEqual(_reasons(project_facts(files)), ["t.yml includes itself, through azure-pipelines.yml → t.yml"])
 
 
 class GithubLimitTests(LimitTestCase):
@@ -145,16 +144,16 @@ class GithubLimitTests(LimitTestCase):
         return files
 
     def test_reusable_workflows_call_each_other_at_most_the_limit_deep(self) -> None:
-        self.assert_limit(REUSABLE_WORKFLOWS, self._calls, lambda files: ("ctest",) in _commands(_facts(files)))
+        self.assert_limit(REUSABLE_WORKFLOWS, self._calls, lambda files: ("ctest",) in _commands(project_facts(files)))
         limit = REUSABLE_WORKFLOWS.most
-        reasons = _reasons(_facts(self._calls(limit + 1)))
+        reasons = _reasons(project_facts(self._calls(limit + 1)))
         self.assertEqual(reasons, [REUSABLE_WORKFLOWS.reason])
 
     def test_a_reusable_workflow_that_calls_itself_is_a_cycle(self) -> None:
         files = self._calls(1)
         files[".github/workflows/w1.yml"] = "on: workflow_call\njobs:\n  c:\n    uses: ./.github/workflows/w1.yml\n"
         self.assertEqual(
-            _reasons(_facts(files)),
+            _reasons(project_facts(files)),
             [".github/workflows/w1.yml calls itself, through .github/workflows/ci.yml → .github/workflows/w1.yml"],
         )
 
@@ -168,17 +167,18 @@ class GithubLimitTests(LimitTestCase):
         return files
 
     def test_composite_actions_use_each_other_at_most_the_limit_deep(self) -> None:
-        self.assert_limit(COMPOSITE_ACTIONS, self._actions, lambda files: ("ctest",) in _commands(_facts(files)))
+        self.assert_limit(COMPOSITE_ACTIONS, self._actions, lambda files: ("ctest",) in _commands(project_facts(files)))
 
     def test_composite_actions_past_the_limit_say_so(self) -> None:
-        reasons = _reasons(_facts(self._actions(COMPOSITE_ACTIONS.most + 1)))
+        reasons = _reasons(project_facts(self._actions(COMPOSITE_ACTIONS.most + 1)))
         self.assertEqual(reasons, ["the composite actions it uses nest more than 4 levels deep"])
 
     def test_a_composite_action_that_uses_itself_is_a_cycle(self) -> None:
         files = self._actions(1)
         files["a1/action.yml"] = "runs:\n  using: composite\n  steps:\n    - uses: ./a1\n"
         self.assertEqual(
-            _reasons(_facts(files)), ["a1/action.yml uses itself, through .github/workflows/ci.yml → a1/action.yml"]
+            _reasons(project_facts(files)),
+            ["a1/action.yml uses itself, through .github/workflows/ci.yml → a1/action.yml"],
         )
 
 
@@ -193,7 +193,7 @@ class TsconfigLimitTests(LimitTestCase):
 
     def test_a_configuration_extends_local_bases_at_most_the_limit_deep(self) -> None:
         self.assert_limit(
-            TSCONFIG_EXTENDS, self._extends, lambda files: bool(_strict_settings("tsconfig.json", _facts(files)))
+            TSCONFIG_EXTENDS, self._extends, lambda files: bool(_strict_settings("tsconfig.json", project_facts(files)))
         )
 
 
@@ -207,10 +207,12 @@ class MakeLimitTests(LimitTestCase):
         return {**files, **github_job("ubuntu-latest", "make lint")}
 
     def test_includes_nest_at_most_the_limit_deep(self) -> None:
-        self.assert_limit(MAKE_INCLUDES, self._includes, lambda files: ("deep-lint", ".") in _commands(_facts(files)))
+        self.assert_limit(
+            MAKE_INCLUDES, self._includes, lambda files: ("deep-lint", ".") in _commands(project_facts(files))
+        )
 
     def test_includes_past_the_limit_say_so(self) -> None:
-        self.assertIn(MAKE_INCLUDES.reason, _reasons(_facts(self._includes(MAKE_INCLUDES.most + 1))))
+        self.assertIn(MAKE_INCLUDES.reason, _reasons(project_facts(self._includes(MAKE_INCLUDES.most + 1))))
 
 
 class CmakeLimitTests(LimitTestCase):

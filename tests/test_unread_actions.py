@@ -11,15 +11,14 @@ from collections.abc import Mapping
 from project_validator.checks.fuzz_testing import fuzz_testing
 from project_validator.core import Status
 from project_validator.ecosystems.python import PYTHON
-from project_validator.facts import Command, Facts, Unknown
+from project_validator.facts import Command, Unknown
 from tests.support import (
     GITHUB_WORKFLOW,
     WELL_CONFIGURED_PYTHON,
     argvs,
     github_steps,
-    make_context,
+    project_facts,
     run_as,
-    temp_project,
 )
 
 CIFUZZ = "google/oss-fuzz/infra/cifuzz/actions"
@@ -31,14 +30,9 @@ def _action(uses: str, inputs: Mapping[str, str]) -> dict[str, str]:
     return {GITHUB_WORKFLOW: json.dumps({"jobs": {"build": {"runs-on": "ubuntu-latest", "steps": steps}}})}
 
 
-def _facts(files: Mapping[str, str]) -> Facts:
-    with temp_project(files) as root:
-        return make_context(root).facts
-
-
 def _runs(uses: str, **inputs: str) -> list[tuple[str, ...]]:
     """What the action `uses` runs with `inputs` (written with `_` for `-`), where nothing it runs is unknown."""
-    facts = _facts(_action(uses, {name.replace("_", "-"): value for name, value in inputs.items()}))
+    facts = project_facts(_action(uses, {name.replace("_", "-"): value for name, value in inputs.items()}))
     if facts.of(Unknown):
         raise AssertionError(facts.of(Unknown))
     return [command.argv for command in facts.of(Command) if not command.via]
@@ -48,7 +42,7 @@ class UnreadActionHintTests(unittest.TestCase):
     def test_the_unknown_says_what_the_project_can_do_not_where_the_validator_keeps_its_tables(self) -> None:
         """The hint names what the project can change, a plain `run:` step, and `--fetch-remote`; the validator's own
         `inert_actions.toml` is for its contributors, not for the project (upstream #478)."""
-        [unknown] = _facts(github_steps("uses: some-org/lint-action@v1")).of(Unknown)
+        [unknown] = project_facts(github_steps("uses: some-org/lint-action@v1")).of(Unknown)
         self.assertIn("run the tool it runs in a plain `run:` step", unknown.reason)
         self.assertIn("--fetch-remote", unknown.reason)
         self.assertNotIn("inert_actions", unknown.reason)
@@ -56,7 +50,7 @@ class UnreadActionHintTests(unittest.TestCase):
 
     def test_the_hint_is_short_and_leads_with_how_to_read_it(self) -> None:
         """It repeats for every place the action is used: one sentence, how to read it first (upstream #549)."""
-        [unknown] = _facts(github_steps("uses: some-org/lint-action@v1")).of(Unknown)
+        [unknown] = project_facts(github_steps("uses: some-org/lint-action@v1")).of(Unknown)
         self.assertTrue(unknown.reason.startswith("run with `--fetch-remote` to read its action.yml"), unknown.reason)
         self.assertLess(len(unknown.reason), 100)
         self.assertNotIn("(", unknown.reason)
@@ -73,7 +67,7 @@ class SetupActionTests(unittest.TestCase):
             "seanmiddleditch/gha-setup-ninja@v5",
         ):
             with self.subTest(uses=uses):
-                self.assertEqual(_facts(github_steps(f"uses: {uses}")).of(Unknown), ())
+                self.assertEqual(project_facts(github_steps(f"uses: {uses}")).of(Unknown), ())
 
 
 class ActionsRsCargoTests(unittest.TestCase):
@@ -148,7 +142,7 @@ class RunCMakeTests(unittest.TestCase):
         for written in ("-DX", "['-DX' -DY]"):
             with self.subTest(written=written):
                 inputs = {"configurePreset": "x", "configurePresetAdditionalArgs": written}
-                facts = _facts(_action("lukka/run-cmake@v10", inputs))
+                facts = project_facts(_action("lukka/run-cmake@v10", inputs))
                 [unknown] = facts.of(Unknown)
                 self.assertEqual((unknown.subject, unknown.hides), ("the action lukka/run-cmake@v10", "commands"))
                 self.assertEqual(argvs(facts), [])
@@ -162,7 +156,7 @@ class FuzzingActionTests(unittest.TestCase):
             steps = (f"uses: {actions}/build_fuzzers@v1", f"uses: {actions}/run_fuzzers@v1")
             with self.subTest(actions=actions):
                 files = {**WELL_CONFIGURED_PYTHON, **github_steps(*steps)}
-                self.assertEqual(_facts(files).of(Unknown), ())
+                self.assertEqual(project_facts(files).of(Unknown), ())
                 self.assertEqual(run_as(self, fuzz_testing, files, PYTHON).status, Status.PASS)
 
 

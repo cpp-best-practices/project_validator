@@ -363,6 +363,19 @@ def facts_with_steps(files: Mapping[str, str], *steps: str) -> Facts:
         return make_context(root).facts
 
 
+def project_facts(files: Mapping[str, str]) -> Facts:
+    """The facts of a project of `files`."""
+    with temp_project(files) as root:
+        return make_context(root).facts
+
+
+def github_action_env(uses: str, env: Mapping[str, str] | None = None) -> dict[str, str]:
+    """A GitHub workflow whose one job checks the project out, then uses the action `uses` with the environment `env`
+    (an action configured by its environment: super-linter, MegaLinter)."""
+    steps = [{"uses": "actions/checkout@v5"}, {"uses": uses, "env": dict(env or {})}]
+    return {GITHUB_WORKFLOW: json.dumps({"jobs": {"lint": {"runs-on": "ubuntu-latest", "steps": steps}}})}
+
+
 def github_action(uses: str, **inputs: str) -> dict[str, str]:
     """A GitHub workflow whose one job uses the action `uses` with `inputs`."""
     steps = [{"uses": uses, "with": inputs}]

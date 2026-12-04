@@ -10,9 +10,16 @@ from collections.abc import Mapping
 
 from project_validator.checks.code_formatting import code_formatting
 from project_validator.core import Status
-from project_validator.facts import Command, Facts, Unknown
+from project_validator.facts import Command, Unknown
 from project_validator.tools.megalinter import FLAVORS, LINTERS
-from tests.support import GITHUB_WORKFLOW, claimed_by_a_known_tool, make_context, temp_project
+from tests.support import (
+    GITHUB_WORKFLOW,
+    claimed_by_a_known_tool,
+    github_action_env,
+    make_context,
+    project_facts,
+    temp_project,
+)
 
 # amp-embedded-infra-lib's: the C/C++ flavor, with some descriptors enabled and some of their linters disabled.
 AMP = (
@@ -25,19 +32,12 @@ _C_CPP = "oxsecurity/megalinter/flavors/c_cpp@f2fe8c1cba37091848df3e524066c8c23e
 
 
 def _workflow(uses: str, env: Mapping[str, str] | None = None) -> dict[str, str]:
-    step: dict[str, object] = {"uses": uses, "env": {"GITHUB_TOKEN": "${{ secrets.GITHUB_TOKEN }}", **(env or {})}}
-    job = {"runs-on": "ubuntu-latest", "steps": [{"uses": "actions/checkout@v5"}, step]}
-    return {GITHUB_WORKFLOW: json.dumps({"jobs": {"lint": job}})}
-
-
-def _facts(files: Mapping[str, str]) -> Facts:
-    with temp_project(files) as root:
-        return make_context(root).facts
+    return github_action_env(uses, {"GITHUB_TOKEN": "${{ secrets.GITHUB_TOKEN }}", **(env or {})})
 
 
 def _ran(files: Mapping[str, str]) -> dict[tuple[str, ...], str]:
     """Each command MegaLinter runs, with why it cannot fail the step ("" when it can)."""
-    return {command.argv: command.advisory for command in _facts(files).of(Command) if command.via}
+    return {command.argv: command.advisory for command in project_facts(files).of(Command) if command.via}
 
 
 def _programs(files: Mapping[str, str]) -> set[str]:
@@ -162,7 +162,7 @@ class MegaLinterTests(unittest.TestCase):
         }
         for name, (files, env, reason) in cases.items():
             with self.subTest(name):
-                facts = _facts({**files, **_workflow("oxsecurity/megalinter@v10", env)})
+                facts = project_facts({**files, **_workflow("oxsecurity/megalinter@v10", env)})
                 [unknown] = facts.of(Unknown)
                 self.assertEqual(unknown.subject, "the linters MegaLinter runs")
                 self.assertIn(reason, unknown.reason)
@@ -170,7 +170,7 @@ class MegaLinterTests(unittest.TestCase):
 
     def test_a_flavor_it_does_not_know_is_unknown(self) -> None:
         job = {"runs-on": "ubuntu-latest", "steps": [{"run": "npx mega-linter-runner -f mine"}]}
-        [unknown] = _facts({GITHUB_WORKFLOW: json.dumps({"jobs": {"lint": job}})}).of(Unknown)
+        [unknown] = project_facts({GITHUB_WORKFLOW: json.dumps({"jobs": {"lint": job}})}).of(Unknown)
         self.assertEqual(unknown.reason, "its flavor mine is not one MegaLinter 10 has")
 
     def test_every_flavors_linters_are_listed(self) -> None:

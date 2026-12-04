@@ -846,15 +846,29 @@ class _Sources:
         """Why `run` reaches no file of its languages in its scope, when what its settings (or what runs it) exclude,
         or alone include, leaves it none (upstream #477: `.prettierignore` holding `*`): the settings `said`; else ""
         (and "" when its scope holds none of their files)."""
+        held, reached = self._reached(run)
+        return f"{BY_SETTINGS}leave it no file to check: {'; '.join(said)}" if held and not reached else ""
+
+    def missed_languages(self, run: ToolRun) -> frozenset[str]:
+        """The languages of `run` whose files its scope holds, none of which it reaches, when what its settings (or
+        what runs it) exclude, or alone include, leaves it some file: a linter MegaLinter runs over its descriptor's
+        files (`CPP_CLANG_FORMAT`, the C++ ones) checks no C file (upstream #565)."""
+        held, reached = self._reached(run)
+        return frozenset(held - reached) if reached else frozenset()
+
+    def _reached(self, run: ToolRun) -> tuple[set[str], set[str]]:
+        """The languages of `run` whose files its scope holds, and those it reaches a file of, when what its settings
+        (or what runs it) exclude, or alone include, selects its files; nothing when nothing does."""
+        held: set[str] = set()
+        reached: set[str] = set()
         if not (run.excluded or run.included):
-            return ""
-        ours = False
+            return held, reached
         for path, language in self.of_path.items():
-            if language in run.languages and any(within(path, scope) for scope in run.scope):
+            if language in run.languages and language not in reached and any(within(path, s) for s in run.scope):
+                held.add(language)
                 if run.reaches(path):
-                    return ""
-                ours = True
-        return f"{BY_SETTINGS}leave it no file to check: {'; '.join(said)}" if ours else ""
+                    reached.add(language)
+        return held, reached
 
     def matches(self, pattern: str) -> bool:
         return any(globbed(path, pattern) for path in self.paths)
@@ -916,29 +930,49 @@ def tool_runs(facts: Facts, tools: Iterable[Tool]) -> Iterator[ToolRun | InertRu
                 yield run
             elif run is not None and any(run.provides.values()):
                 why = inert or (nothing.reason if nothing and set(run.provides) <= nothing.aspects else "")
-                yield _judged(tool, command, run, why, sources, scopes(tool.name))
+                yield from _judged(tool, command, run, why, sources, scopes(tool.name))
 
 
 def _judged(
     tool: Tool, command: Command, run: Run, inert: str, sources: _Sources, scoped: _Scope
-) -> ToolRun | InertRun | Unknown:
+) -> tuple[ToolRun | InertRun | Unknown, ...]:
     """The run of `tool` that `command` is; inert when the command checks no code (`inert` says why when its options
     do: see `InertRun`), its own settings exclude every file it would check, or no path a run of tests reads is there
-    (see `_unmade`); unknown when it runs only under a requirement the checkout does not settle, or whether a path a
-    run of tests reads is there is not known."""
+    (see `_unmade`), and for the languages of which they leave it no file (see `_narrowed`); unknown when it runs only
+    under a requirement the checkout does not settle, or whether a path a run of tests reads is there is not known."""
     missed = inert or run.inert or _missed(tool, command, run, sources.named(command, tool.languages))
     if isinstance(why := missed or _unmade(tool, command, run, sources), Unknown):
-        return why
+        return (why,)
     if why:
-        return InertRun(origin=command.origin, job=command.job, tool=tool.name, languages=tool.languages, reason=why)
+        return (InertRun(origin=command.origin, job=command.job, tool=tool.name, languages=tool.languages, reason=why),)
     if command.requires:
-        return _required(tool, command)
+        return (_required(tool, command),)
     options = _excluded_by_options(tool.name, command)
     found = _tool_run(tool, command, run, sources, replace(scoped, excluded=(*scoped.excluded, *options.excluded)))
-    selected = (f"what runs it selects: {pattern}" for _, pattern, _ in (*command.excluded, *command.included))
-    if why := sources.unreached(found, (*scoped.said, *options.said, *selected)):
-        return InertRun(origin=command.origin, job=command.job, tool=tool.name, languages=tool.languages, reason=why)
-    return found
+    selected = _selected_by(command)
+    said = (*scoped.said, *options.said, *selected)
+    if why := sources.unreached(found, said):
+        return (InertRun(origin=command.origin, job=command.job, tool=tool.name, languages=tool.languages, reason=why),)
+    return _narrowed(found, sources.missed_languages(found), said)
+
+
+def _selected_by(command: Command) -> tuple[str, ...]:
+    """What what runs `command` says of the files it gives it (a pre-commit hook's `files:` and `exclude:`, the file
+    types of a linter MegaLinter runs), as the patterns it selects them by and excludes them by."""
+    said = (("selects", command.included), ("excludes", command.excluded))
+    return tuple(
+        f"what runs it {verb}: {', '.join(found[1] for found in patterns)}" for verb, patterns in said if patterns
+    )
+
+
+def _narrowed(found: ToolRun, missed: frozenset[str], said: Iterable[str]) -> tuple[ToolRun | InertRun, ...]:
+    """A run that reaches files of only some of its languages runs for those alone: of each of the others, it checks
+    nothing, as what selects its files says (upstream #565)."""
+    if not missed:
+        return (found,)
+    why = f"{BY_SETTINGS}leave it no file of {', '.join(sorted(missed))} to check: {'; '.join(said)}"
+    narrowed = replace(found, languages=found.languages - missed)
+    return narrowed, InertRun(origin=found.origin, job=found.job, tool=found.tool, languages=missed, reason=why)
 
 
 def _tool_run(tool: Tool, command: Command, run: Run, sources: _Sources, scoped: _Scope) -> ToolRun:
