@@ -85,7 +85,10 @@ _DUMPS = {
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="project_validator", description="Validate a project's build, CI and tooling against best practices."
+        prog="project_validator",
+        description=(
+            "Score how well a project's engineering practices are enforced, from its build, CI and tool configuration."
+        ),
     )
     parser.add_argument("path", nargs="?", default=".", type=Path, help="project to validate (default: .)")
     parser.add_argument("--version", action="version", version=f"project_validator {__version__}")

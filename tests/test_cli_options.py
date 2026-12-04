@@ -112,7 +112,10 @@ class HelpTests(unittest.TestCase):
         code, output, _ = _run("--help")
         self.assertEqual(code, 0)
         self.assertTrue(output.startswith("usage: project_validator"))
-        self.assertIn("Validate a project's build, CI and tooling against best practices.", _normalised(output))
+        self.assertIn(
+            "Score how well a project's engineering practices are enforced, from its build, CI and tool configuration.",
+            _normalised(output),
+        )
 
     def test_the_help_describes_every_option(self) -> None:
         parser = _parser()

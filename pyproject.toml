@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "project_validator"
 # One version: `project_validator.__version__`, which `--version` prints and a release tag must match.
 dynamic = ["version"]
-description = "Validate a project's build, CI and tooling against best practices"
+description = "Score how well a project's engineering practices are enforced, from its build, CI and tool configuration."
 readme = "README.md"
 requires-python = ">=3.12"
 license = "Unlicense"
