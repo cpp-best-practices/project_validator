@@ -1,0 +1,79 @@
+# The reviewdog actions (upstream #564): each `reviewdog/action-<name>` runs one linter, as its action.yml and script
+# do, with the inputs it appends to the command, in order, each with the action's default (`eslint_flags` is "."
+# unless given), and the input that names the directory it runs in. Only the actions of linters the validator knows
+# are listed (another's command would credit nothing), and the suggester, which checks what an earlier step changed.
+#
+# Whether one can fail CI is reviewdog's: `fail_level` (none, any, info, warning, error; none by default in every
+# action here) or the older `fail_on_error` (false by default). A finding is reported at the action's `level` (error by
+# default), so a `fail_level` above it fails on nothing.
+[actions.eslint]
+command = ["eslint"]
+inputs = [["eslint_flags", "."]]
+workdir = "workdir"
+
+[actions.golangci-lint]
+command = ["golangci-lint", "run"]
+inputs = [["golangci_lint_flags", ""]]
+workdir = "workdir"
+
+[actions.rubocop]
+command = ["rubocop"]
+inputs = [["rubocop_flags", ""]]
+workdir = "workdir"
+
+[actions.hadolint]
+command = ["hadolint"]
+inputs = [["hadolint_flags", ""]]
+
+[actions.actionlint]
+command = ["actionlint"]
+inputs = [["actionlint_flags", ""]]
+
+[actions.shellcheck]
+command = ["shellcheck"]
+inputs = [["shellcheck_flags", "--external-sources"]]
+
+[actions.flake8]
+command = ["flake8"]
+inputs = [["flake8_args", ""]]
+workdir = "workdir"
+
+[actions.black]
+command = ["black", "--diff", "--quiet", "--check", "."]
+inputs = [["black_args", ""]]
+workdir = "workdir"
+
+[actions.markdownlint]
+command = ["markdownlint"]
+inputs = [["markdownlint_flags", "."]]
+
+[actions.tflint]
+command = ["tflint"]
+inputs = [["flags", "--call-module-type=all"]]
+workdir = "working_directory"
+
+[actions.staticcheck]
+command = ["staticcheck"]
+inputs = [["staticcheck_flags", ""], ["target", "./..."]]
+workdir = "workdir"
+
+[actions.brakeman]
+command = ["brakeman"]
+inputs = [["brakeman_flags", ""]]
+workdir = "workdir"
+
+[actions.reek]
+command = ["reek"]
+inputs = [["reek_flags", ""]]
+workdir = "workdir"
+
+# The suggester runs no linter: it turns the changes an earlier step of its job made (a formatter's rewrite) into review
+# suggestions, and fails on them as its fail_level says, as `git diff --exit-code` would (usethis and dplyr run `air
+# format .`, then the suggester with `fail_level: error`). Advisory, it only shows them.
+[actions.suggester]
+command = ["git", "diff", "--exit-code"]
+shows_changes = true
+
+# reviewdog's severities, lowest first: a `fail_level` fails on findings at it or above.
+[levels]
+order = ["info", "warning", "error"]
