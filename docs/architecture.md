@@ -350,7 +350,10 @@ tools that measure it (`NoTestSelected`, a stage before the tool runs, `facts/te
 source file of the project's languages holds, in any case (`phpunit --filter NoSuchTest`, `cargo test no_such_test`:
 `test_filters`). A filter it can't read that way (`-k 'not slow'`) may select any test: the run is taken as it is,
 and no unknown is made of it. A command that only prints its words (`echo`, `printf`: `runs_nothing`) is claimed by no tool,
-and is left out of the texts practices match (`ci_texts`). Whether a command can fail CI is one fact read the same way by
+and is left out of the texts practices match (`ci_texts`), as is one that checks no code whatever it runs
+(`checks_nothing`, upstream #576): an option that only prints (`cmake -Werror --version`), or a C or C++ compile line
+whose inputs are all `/dev/null` or files that are not there when it runs (`g++ -Werror /dev/null`), so its compiler
+flags meet nothing. Whether a command can fail CI is one fact read the same way by
 every check that credits it (`advisory_of`, upstream #479): its exit status thrown away (`Command.advisory`: `|| true`,
 a pipe without pipefail; a substitution's commands share the reason of the command they are part of, and an assignment
 alone, `X=$(detekt-cli …)`, has its substitution's status, upstream #471), or a flag of its
