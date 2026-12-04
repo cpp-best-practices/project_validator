@@ -298,3 +298,46 @@ NoWarn = "nullable"
 # AnalysisMode it narrows, which still counts.
 [msbuild_categories_off]
 ".NET security analyzers" = "Security"
+
+# The options that take a value, by program (upstream #574): the word after one of these is its value, and the word
+# after any other option of the program is a path it is given (`shellcheck -x /dev/null` names /dev/null). For a program
+# not listed, the word after any option may be that option's value, so it names no path. An option written
+# `--option=value` holds its value, whatever the program.
+[valued_options]
+shellcheck = [
+    "-e", "--exclude", "-f", "--format", "-i", "--include", "-o", "--enable", "-P", "--source-path", "-s", "--shell",
+    "-S", "--severity", "-W", "--wiki-link-count", "--rcfile",
+]
+shfmt = ["-ln", "--language-dialect", "-i", "--indent", "--filename"]
+fprettify = [
+    "-i", "--indent", "-l", "--line-length", "-w", "--whitespace", "-c", "--config-file", "-e", "--exclude", "-f",
+    "--fortran", "--case",
+]
+ruff = [
+    "--config", "--select", "--ignore", "--extend-select", "--extend-ignore", "--per-file-ignores",
+    "--extend-per-file-ignores", "--fixable", "--unfixable", "--extend-fixable", "--exclude", "--extend-exclude",
+    "--line-length", "--target-version", "--output-format", "-o", "--output-file", "--cache-dir", "--stdin-filename",
+    "--dummy-variable-rgx",
+]
+mypy = [
+    "--config-file", "--python-version", "--platform", "-m", "--module", "-p", "--package", "-c", "--command",
+    "--exclude", "--cache-dir", "--python-executable", "--custom-typeshed-dir", "--custom-typing-module",
+    "--follow-imports", "--always-true", "--always-false", "--enable-error-code", "--disable-error-code",
+    "--enable-incomplete-feature", "--package-root", "--junit-xml", "--junit-format", "--html-report", "--txt-report",
+    "--xml-report", "--linecount-report", "--linecoverage-report", "--memory-xml-report", "--cobertura-xml-report",
+    "--lineprecision-report", "--any-exprs-report",
+]
+# `--cov` takes its value optionally, and argparse gives it the next word when that is no option (`--cov src tests`).
+pytest = [
+    "--cov", "--cov-report", "--cov-config", "--cov-fail-under", "--cov-context", "-k", "-m", "-p", "-c",
+    "--config-file", "--rootdir", "--basetemp", "-o", "--override-ini", "--junitxml", "--junit-xml", "--junit-prefix",
+    "--ignore", "--ignore-glob", "--deselect", "--confcutdir", "--tb", "--maxfail", "-n", "--numprocesses", "--dist",
+    "--durations", "-W", "--pythonwarnings", "--log-level", "--log-file", "--log-cli-level", "--timeout",
+    "--import-mode", "--capture", "-r", "--color", "--reruns", "--rootdir",
+]
+
+# The programs of `valued_options` whose parser takes an unambiguous prefix of a long option as that option (argparse's
+# default, Haskell's GetOpt): `mypy --config mypy.ini` gives `--config-file` its value (jupyter/docker-stacks). pytest
+# turns them off (`allow_abbrev=False`), and ruff's and shfmt's parsers have none.
+[abbreviated_options]
+programs = ["mypy", "fprettify", "shellcheck"]

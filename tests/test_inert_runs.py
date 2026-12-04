@@ -62,7 +62,10 @@ class PathsThatHoldNothingTests(unittest.TestCase):
     isn't there, `/dev/null`, a licence) checks nothing (upstream #476)."""
 
     def _runs(self, *lines: str) -> tuple[tuple[str, ...], tuple[tuple[str, str], ...]]:
-        files = {**PYTHON, "scripts/run.sh": "echo hi\n", "LICENSE.md": "MIT\n", **_workflow(*lines)}
+        return self._runs_with({}, *lines)
+
+    def _runs_with(self, extra: Mapping[str, str], *lines: str) -> tuple[tuple[str, ...], tuple[tuple[str, str], ...]]:
+        files = {**PYTHON, "scripts/run.sh": "echo hi\n", "LICENSE.md": "MIT\n", **extra, **_workflow(*lines)}
         with temp_project(files) as root:
             facts = make_context(root).facts
         return tuple(run.tool for run in facts.of(ToolRun)), tuple((run.tool, run.reason) for run in facts.of(InertRun))
@@ -83,6 +86,36 @@ class PathsThatHoldNothingTests(unittest.TestCase):
 
     def test_a_path_that_holds_its_files_beside_one_that_doesnt_is_a_run(self) -> None:
         self.assertEqual(self._runs("ruff check src nothing/")[0], ("ruff check",))
+
+    def test_a_flag_before_the_path_does_not_hide_it(self) -> None:
+        """Only the options a program takes a value with take the next word (policy/inert_commands.toml's
+        `valued_options`); after a flag, the next word is a path (upstream #574)."""
+        files = {"src/m.f90": "module m\nend module m\n"}
+        for line, tool, named in (
+            ("shfmt -d /dev/null", "shfmt", "/dev/null"),
+            ("shellcheck -x /dev/null", "shellcheck", "/dev/null"),
+            ("fprettify --diff empty/", "fprettify", "empty/"),
+            ("ruff check --fix nothing/", "ruff check", "nothing/"),
+            ("mypy --strict nothing/", "mypy", "nothing/"),
+            ("ruff check --select E nothing/", "ruff check", "nothing/"),
+        ):
+            with self.subTest(line=line):
+                runs, inert = self._runs_with(files, line)
+                self.assertNotIn(tool, runs)
+                self.assertIn((tool, f"no file of the project's code is among the paths it names: {named}"), inert)
+
+    def test_a_valued_option_keeps_its_value(self) -> None:
+        self.assertEqual(self._runs("ruff check --select E")[0], ("ruff check",))
+        self.assertEqual(self._runs("mypy --config-file setup.cfg")[0], ("mypy",))
+        self.assertEqual(self._runs("shellcheck -s bash scripts/run.sh")[0], ("shellcheck",))
+        # A prefix of a valued option is that option where the parser takes prefixes (jupyter/docker-stacks' pre-commit
+        # hook runs `mypy --config ./mypy.ini`), and a flag where it does not (pytest's `allow_abbrev=False`).
+        self.assertEqual(self._runs("mypy --config ./mypy.ini")[0], ("mypy",))
+        self.assertEqual(self._runs("shellcheck --sev style scripts/run.sh")[0], ("shellcheck",))
+        self.assertEqual(
+            self._runs("ruff check --conf ruff.toml")[1],
+            (("ruff check", "no file of the project's code is among the paths it names: ruff.toml"),),
+        )
 
     def test_a_globstar_and_a_go_package_pattern_name_what_they_match(self) -> None:
         """`**/` matches no folder too (`src/**/*.py` matches `src/app.py`); Go's `./...` is the folder and below."""
@@ -141,6 +174,8 @@ class TestPathsNothingMakesTests(unittest.TestCase):
             ("pytest missing_test.py", "missing_test.py"),
             ("pytest /dev/null", "/dev/null"),
             ("pytest nothing/ gone/test_x.py", "nothing/, gone/test_x.py"),
+            # A flag before the path does not hide it (upstream #574).
+            ("pytest --cov-branch gone/", "gone/"),
         ):
             with self.subTest(line=line):
                 self.assertEqual(self._inert(line), (("pytest", f"{_MADE}: {named}"),))
