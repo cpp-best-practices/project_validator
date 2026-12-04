@@ -2,23 +2,19 @@
 
 Learn more: [Bazel](https://bazel.build/).
 
-A format: `BUILD.bazel`, `MODULE.bazel`, `WORKSPACE`, `WORKSPACE.bzlmod` and `*.bzl`. Bazel's test rules, compilation
-modes and `.bazelrc` options are read for the C, C++ and Swift profiles; here only the files' hygiene is judged. A CI
-job works with them when it runs `bazel`, `bazelisk` or buildifier. A file named only `BUILD` is not taken for Bazel's
-(Pants uses the name too); `.bazelrc` is not Starlark.
+A format: `BUILD.bazel`, `MODULE.bazel`, `WORKSPACE`, `WORKSPACE.bzlmod` and `*.bzl`. A file named only `BUILD` is not
+taken for Bazel's (Pants uses the name too). Test rules, compilation modes and `.bazelrc` are read for [C,
+C++](cpp.md#build-systems) and Swift; here only the files' hygiene is judged.
 
 ## `code-formatting`
 
-buildifier with `-mode=check` or `-mode=diff` (`-d`); or with no mode or `-mode=fix`, followed by
-`git diff --exit-code`. `.buildifier.json` sets file types and warnings. keith/pre-commit-buildifier's `buildifier`
-hook counts where CI runs it.
+buildifier `-mode=check` or `-mode=diff` (`-d`), or keith/pre-commit-buildifier's `buildifier` hook. `.buildifier.json`
+sets file types and warnings.
 
 ## `static-analysis`
 
-buildifier `-lint=warn` or `-lint=fix`. keith/pre-commit-buildifier's `buildifier` and `buildifier-lint` hooks lint
-where CI runs them.
+buildifier `-lint=warn` or `-lint=fix`, or the `buildifier-lint` hook.
 
 ## Not judged
 
-Tests, coverage and compiled-language checks belong to the language Bazel builds. Checks with no tool for Bazel files
-are skipped.
+Tests, coverage and the compiled-language checks belong to the language Bazel builds.

@@ -1,13 +1,10 @@
 # Writing a plugin
 
-A plugin is a Python file in a directory passed with `--plugin-dir DIR` ([options](usage.md#options)). It adds checks,
-CI providers, ecosystems or their components without changing the validator. See [the architecture](architecture.md)
-for how the parts fit; to change the validator itself, see [CONTRIBUTING.md](../CONTRIBUTING.md).
+A plugin is a Python file in a `--plugin-dir DIR`. Every module-level `Check`, `CiProvider`, `Ecosystem` or component
+(`Tool`, `SettingsReader`, `CommandExpander`, `Action`, ...) in it is picked up. [The architecture](architecture.md)
+says how the parts fit.
 
 ## A check or a CI provider
-
-Every module-level `Check`, `CiProvider`, `Ecosystem` or component (`Tool`, `SettingsReader`, `CommandExpander`,
-`Action`, ...) in the file is picked up:
 
 ```python
 from project_validator.ci import CiProvider
@@ -23,28 +20,26 @@ def has_readme(context: Context) -> Result:
     return Result.failed("no README.md")
 ```
 
-A detail about one file says so where it is written: `Detail("src/a.c:3: a merge-conflict marker", file="src/a.c",
-line=3)`, or `Detail.at(text, fact.origin)` for what a fact says. A plain string is a detail about no one file.
+A detail about one file says so: `Detail("src/a.c:3: a merge-conflict marker", file="src/a.c", line=3)`, or
+`Detail.at(text, fact.origin)` for what a fact says.
 
 ## Adding an ecosystem
 
-A profile holds everything the validator knows about an ecosystem: how it is recognised, its tools, the settings its
-practices ask for, and what varies between its CI jobs. Checks are generic: each judges every language some component
-handles. A built-in profile lives in `project_validator/ecosystems/<name>.py` (or a package), with
-`tests/layouts/<name>.py`, fixtures `tests/fixtures/well_configured_<name>` and `bare_<name>`, and
-`docs/ecosystems/<name>.md`; `python -m project_validator.scaffold <name> <Label> <suffix>...` writes them all.
+A profile holds everything known about an ecosystem: how it is recognised, its tools, the settings its practices ask
+for, and what varies between its CI jobs. Checks are generic: each judges every language some component handles.
 
-An ecosystem is a language (the default) or a format (`kind="format"`): files that are not programs (JSON, a
-Dockerfile), judged for hygiene only. A format profile defines a `Parser` (`project_validator.facts.wellformed`) per
-format for `data-wellformed`.
+A built-in profile is `project_validator/ecosystems/<name>.py` (or a package), with `tests/layouts/<name>.py`, the
+fixtures `tests/fixtures/well_configured_<name>` and `bare_<name>`, and `docs/ecosystems/<name>.md`. `python -m
+project_validator.scaffold <name> <Label> <suffix>...` writes them all.
 
-An ecosystem is recognised by any of:
+An ecosystem is a language, or a format (`kind="format"`): files that are not programs, judged for hygiene only, with a
+`Parser` (`project_validator.facts.wellformed`) per format for `data-wellformed`. It is recognised by any of:
 
 - `BuildSystem.files`: names (`build.zig`), patterns (`*.csproj`) or directory patterns ending in `/`;
 - `source_suffixes`: suffixes only it uses;
 - `source_names`: names of sources with no telling suffix (`Dockerfile`, `Dockerfile.*`);
 - `detect`: a probe that reads files and returns the languages or formats found;
-- `ambiguous_suffixes`: shared suffixes (`.h`), counted only once recognised another way (`None` adds no language).
+- `ambiguous_suffixes`: shared suffixes (`.h`), counted only once recognised another way.
 
 Claiming another ecosystem's build file, suffix or source name is an error. `--map` lists the suffixes no ecosystem
 recognises.

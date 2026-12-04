@@ -1,31 +1,27 @@
 # Project reports
 
-Reports on an opt-in list of open-source projects, scored by the latest validator with `--score`
-([the score](../docs/score.md)) and published on the
-[project site](https://cpp-best-practices.github.io/project_validator/project-reports/) (upstream
-[#295](https://github.com/cpp-best-practices/project_validator/issues/295),
+Reports on an opt-in list of open-source projects, scored nightly by the latest validator ([the
+score](../docs/score.md)) and published on the [project
+site](https://cpp-best-practices.github.io/project_validator/project-reports/)
+([#295](https://github.com/cpp-best-practices/project_validator/issues/295),
 [#455](https://github.com/cpp-best-practices/project_validator/issues/455)):
 
 - a page per project: where it loses points, its next steps, its history, every gate and its full HTML report;
-- an index, sortable by any column and filtered by language, kind (`library`, `application`, `tool`) and size (the
-  product's lines: small under 10,000, medium under 100,000, large above);
+- an index, sortable by any column and filtered by language, kind and size (the product's lines: small under 10,000,
+  medium under 100,000, large above);
 - a badge per project;
-- `data/latest.json`, every project's numbers in the `project-reports` JSON format
-  ([schema](../project_validator/schemas/project-reports.schema.json)).
+- `data/latest.json`, every project's numbers ([schema](../project_validator/schemas/project-reports.schema.json)).
 
-The reports show each project where it stands and what to do next. They are not a competition: the index has no rank,
-and each change shown is the project's own since its last report.
+They are not a competition: the index has no rank, and each change shown is the project's own since its last report.
 
 ## Badge
 
-Each project's page shows its badge's Markdown. The endpoint is
+Each project's page shows its badge's Markdown, `![project_validator score](https://img.shields.io/endpoint?url=...)`,
+with the endpoint
 
 ```text
 https://cpp-best-practices.github.io/project_validator/project-reports/badges/OWNER--REPO.json
 ```
-
-used as `![project_validator score](https://img.shields.io/endpoint?url=...)`. The pages moved here from an earlier
-address with no redirect: update old badges to this URL.
 
 ## Adding your project's report
 
@@ -44,12 +40,11 @@ consent = "https://github.com/owner/repo/issues/123"   # the maintainers' approv
 # license = "MIT"              # when GitHub can not tell which it is
 ```
 
-`consent` links to a maintainer's approval, or the pull request is by a maintainer and links to itself. The seed
-entries (`consent = "seed"`, one well-known project per language) were listed without asking; a new entry can't be a
-seed.
+`consent` links to a maintainer's approval, or the pull request is by a maintainer and links to itself. (The seed
+entries, `consent = "seed"`, were listed without asking; a new entry can't be one.)
 
 The `project-reports-check` workflow checks each added or changed entry (a public, unarchived repository with an
-OSI-approved licence, at most 2 GB, a known language and kind, consent, not already listed), scores it, and
+OSI-approved licence, at most 2 GB, a known language and kind, consent, not already listed) and scores it;
 `project-reports-comment` posts the preview on the pull request.
 
 ## Removing your project's report
@@ -64,14 +59,14 @@ The `project-reports` workflow runs at 03:17 UTC. Monday to Saturday it scores o
 result, or a result of an earlier score version; on Sundays and on demand, every project.
 
 1. **Score**: one job per project shallow-clones it and scores it with `--allow-unknown`, counting the checks that
-   needed it (validator gaps). These jobs have a read-only token and no secrets; evaluating untrusted code is safe
-   because the validator only parses files and `--build` stays off.
-2. **Record**: the only job that can write adds the night to the `project-reports-data` branch (`latest/`,
-   `previous/`, `reports/` and one `history/` line per project per night). The branch is one commit, replaced nightly.
-3. **Publish**: the `pages` workflow builds the site with the reports and deploys it.
+   needed it. These jobs have a read-only token and no secrets: the validator only parses files, and `--build` stays
+   off.
+2. **Record**: the only job that can write adds the night to the `project-reports-data` branch (`latest/`, `previous/`,
+   `reports/`, and one `history/` line per project per night). The branch is one commit, replaced nightly.
+3. **Publish**: the `pages` workflow builds and deploys the site.
 
-A score that changes without a new commit was changed by the validator, and the page says so. A crash, or a check
-judged only with `--allow-unknown`, is a validator bug to file.
+A score that changes without a new commit was changed by the validator, and the page says so. A crash, or a check judged
+only with `--allow-unknown`, is a validator bug to file.
 
 ## Running it locally
 

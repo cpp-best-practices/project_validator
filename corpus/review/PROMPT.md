@@ -1,14 +1,12 @@
 # Corpus review: one project
 
-Review what project_validator says about one real project, as a senior maintainer of that project would. Judge
-whether its results and advice are **accurate, meaningful, actionable, hard to game and proportionate**, with evidence
-from the project's files. Do not change the validator; change the project only in scratch copies.
+Review what project_validator says about one real project, as a senior maintainer of that project would. Judge whether
+its results and advice are **accurate, meaningful, actionable, hard to game and proportionate**, with evidence from the
+project's files. The validator drives a project, often through an LLM agent with only its report, towards higher
+quality: read "What the score is for" in its `docs/score.md` first.
 
-The validator is meant to drive a project, often through an LLM agent with only its report, towards higher quality:
-the score must move only with real improvements and be hard to game. Read "What the score is for" in the validator's
-`docs/score.md` first.
-
-Budget: about 20 to 40 tool calls, spent on the project's files and on measuring gaming moves.
+Budget: 20 to 40 tool calls. Do not change the validator, commit, push, open issues or pull requests, or dispatch
+subagents. Change the project only in scratch copies.
 
 ## Inputs
 
@@ -38,14 +36,14 @@ specific question (is this move caught?).
 
 ## Read the project
 
-Read its CI configuration (every service), build files, tool settings, README and contributing guide, and enough code
-to know which parts are the product. Do not take the validator's word for any of it.
+Read its CI configuration (every service), build files, tool settings, README and contributing guide, and enough code to
+know which parts are the product. Do not take the validator's word for any of it.
 
 ## Questions
 
 Answer each with evidence: a file and line (or a CI job), quoted briefly.
 
-1. **Accurate?** Is each result true? Look for false negatives (a tool, build system or CI service the project has
+1. **Accurate?** Is each result true? Look for false negatives (a tool, build system or CI service the project has,
    reported missing or unread), false positives, and `ERROR`s where the files are plain enough to read.
 2. **Meaningful?** For the top five next steps (merging steps one change satisfies) and the top two losses: would each
    make this project better? Verdict: `real`, `partly`, `busywork`, `wrong-for-project` or `already-handled`.
@@ -59,8 +57,8 @@ Answer each with evidence: a file and line (or a CI job), quoted briefly.
    reason each.
 6. **Experiment (only if `EXPERIMENT` is `yes`).** In a fresh scratch copy, apply the top next step that adds or
    strengthens a gate, small and real, as an agent with only the report would. Rerun with `--compare`, keep
-   `OUT/experiment.diff`, and record whether the score moved as said and whether the change was a real improvement.
-   Skip steps that need the maintainers (a repository setting, a secret).
+   `OUT/experiment.diff`, and record whether the score moved as said and whether the change was a real improvement. Skip
+   steps that need the maintainers (a repository setting, a secret).
 
 Delete `OUT/scratch` when done; keep the diffs.
 
@@ -69,9 +67,8 @@ Delete `OUT/scratch` when done; keep the diffs.
 Write to `OUT`:
 
 - `report.json`, in the format of `REPORT-FORMAT.md` (next to this prompt);
-- `summary.md`: at most 40 lines: the project in one line, the score, then the findings that matter most with evidence.
+- `summary.md`, at most 40 lines: the project in one line, the score, then the findings that matter most with evidence.
 
 Every finding names its evidence; say "not sure" rather than guess. Problems reading GitHub's API are never findings.
 
-Return only the project, its score, the number of findings by kind and severity, and the paths written. Do not commit,
-push, open issues or pull requests, edit the validator or dispatch subagents.
+Return only the project, its score, the number of findings by kind and severity, and the paths written.

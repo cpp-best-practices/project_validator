@@ -2,9 +2,8 @@
 
 Learn more: [Swift](https://www.swift.org/).
 
-Recognised by `.swift` sources, SwiftPM (`Package.swift`), Xcode projects or Bazel (Swift test rules, `swift_test` or
-a rule listing Swift sources, run by `bazel test`, as for [C++](cpp.md)). `Package.swift` and Xcode build settings and
-schemes count as CI configuration.
+Recognised by `.swift` sources, SwiftPM (`Package.swift`), Xcode projects, or Bazel `swift_test` rules (read as for
+[C++](cpp.md#build-systems)). `Package.swift` and Xcode build settings and schemes are read.
 
 ## `tests-run`
 
@@ -12,13 +11,12 @@ schemes count as CI configuration.
 
 ## `fuzz-testing`
 
-libFuzzer targets (`.swift` files with `@_cdecl("LLVMFuzzerTestOneInput")`, built with `-sanitize=fuzzer`), run in CI
-as a product under `.build/` with a libFuzzer option (`.build/debug/AppFuzz -max_total_time=30`); `swift build` alone
-is not a run. SwiftCheck tests alone warn: they are property-based tests.
+libFuzzer targets (`@_cdecl("LLVMFuzzerTestOneInput")`, built with `-sanitize=fuzzer`), run as a product under `.build/`
+with a libFuzzer option (`.build/debug/AppFuzz -max_total_time=30`). Property-based: SwiftCheck.
 
 ## `coverage`
 
-Region coverage (Swift measures no branches): `swift test --enable-code-coverage`, or `xcodebuild test` with
+Regions (Swift measures no branches): `swift test --enable-code-coverage`, or `xcodebuild test` with
 `-enableCodeCoverage YES` or a scheme or test plan with coverage on.
 
 ## `platform-matrix`
@@ -27,13 +25,12 @@ The toolchains are Swift or Xcode versions.
 
 ## `ci-build-types`
 
-Every OS/toolchain combination builds debug and release (SwiftPM's `-c release` or its debug default, or xcodebuild's
-`-configuration`), each with and without sanitizers.
+SwiftPM's `-c release` or its debug default, or xcodebuild's `-configuration`.
 
 ## `sanitizers`
 
-SwiftPM with a sanitizer (`swift test --sanitize=address`, `thread` or `undefined`), or xcodebuild with
-`-enableAddressSanitizer YES` or `-enableThreadSanitizer YES`.
+`swift test --sanitize=address` (or `thread`, `undefined`), or xcodebuild's `-enableAddressSanitizer YES` or
+`-enableThreadSanitizer YES`.
 
 ## `compiler-warnings`
 
@@ -42,7 +39,7 @@ SwiftLint running, and complete concurrency checking: Swift 6 language mode, `-s
 
 ## `warnings-as-errors`
 
-`-warnings-as-errors`, SwiftPM's `treatAllWarnings(as: .error)` or Xcode's `SWIFT_TREAT_WARNINGS_AS_ERRORS = YES`.
+`-warnings-as-errors`, SwiftPM's `treatAllWarnings(as: .error)`, or Xcode's `SWIFT_TREAT_WARNINGS_AS_ERRORS = YES`.
 
 ## `hardening`
 
@@ -50,27 +47,24 @@ No build uses `-Ounchecked` or unchecked exclusivity.
 
 ## `mutation-testing`
 
-Muter (`muter`, settings in `muter.conf.yml`).
+Muter (`muter`; `muter.conf.yml`).
 
 ## `code-formatting`
 
-`swift format lint --strict` (or `swift-format lint -s`; plain `lint` only warns) or `swiftformat --lint`. CI
-enforcement alone passes; `swift format -i` and `swiftformat` only rewrite files.
+`swift format lint --strict` (`swift-format lint -s`; plain `lint` only warns) or `swiftformat --lint`.
 
 ## `security-scanning`
 
-CodeQL, GitLab SAST or semgrep in CI.
+CodeQL, GitLab SAST or semgrep.
 
 ## `function-limits`
 
-lizard in CI with a length limit, or SwiftLint with `function_body_length` on (the default; naming it in
-`disabled_rules`, or leaving it out of `only_rules`, turns it off). A limit of 1000 or more (`policy/thresholds.toml`)
-counts as not enforced.
+lizard, or SwiftLint's `function_body_length` (on by default).
 
 ## `static-analysis`
 
-SwiftLint (`swiftlint`, not fixing), or its build tool plugin when CI builds the package. `only_rules: []` checks
-nothing. A `disabled_rules` list naming every rule is not detected.
+SwiftLint (`swiftlint`, not fixing), or its build tool plugin when CI builds the package. A `disabled_rules` list naming
+every rule is not detected.
 
 ## `dependency-management`
 
@@ -78,11 +72,11 @@ An application (an Xcode project, or a package with an executable) commits `Pack
 
 ## `dependency-audit`
 
-Only multi-ecosystem scanners: osv-scanner, `trivy fs`, `snyk test`.
+osv-scanner, `trivy fs` or `snyk test` only.
 
 ## `committed-artifacts`
 
-SwiftPM's `.build/`, Xcode's `xcuserdata/` and `DerivedData/`.
+`.build/`, `xcuserdata/` and `DerivedData/`.
 
 ## `vcs-ignore`
 

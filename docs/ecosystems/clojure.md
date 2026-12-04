@@ -3,32 +3,27 @@
 Learn more: [Clojure](https://clojure.org/).
 
 Recognised by `.clj`, `.cljs` and `.cljc` sources and by `deps.edn` (Clojure CLI), `project.clj` (Leiningen), `bb.edn`
-(Babashka) and `shadow-cljs.edn`. In a Clojure project, `.bb` scripts are Clojure and EDN files belong to it.
-`.cpcache`, `target` beside a build file and `.shadow-cljs` are build trees.
-
-A tool run through a Clojure CLI alias (`clojure -M:test`, `-X:test`, `-T:build test`) is known by the alias name
-(`:test`, `:kaocha`, `:cloverage`, `:cljfmt`, `:nvd`).
+(Babashka) and `shadow-cljs.edn`. A tool run through a CLI alias (`clojure -M:test`, `-X:test`, `-T:build test`) is
+known by the alias name (`:test`, `:kaocha`, `:cloverage`, `:cljfmt`, `:nvd`).
 
 ## `tests-run`
 
-`deftest` (clojure.test), `defspec` or speclj `describe` under `test/` or `spec/` (or `*_test.clj`, `*_spec.clj`), run
-by `clojure -M:test` (an alias named for tests, kaocha or coverage), `lein test`, `lein kaocha`, `kaocha`, `bb test`,
-or `shadow-cljs compile test`. `lein with-profile P <task>` and project.clj `:aliases` run the task they name.
+`deftest`, `defspec` or speclj `describe` under `test/` or `spec/` (or `*_test.clj`, `*_spec.clj`), run by `clojure
+-M:test`, `lein test`, `lein kaocha`, `kaocha`, `bb test` or `shadow-cljs compile test`.
 
 ## `coverage`
 
-cloverage (forms and lines, the finest Clojure has): `lein cloverage` or its CLI alias (`clojure -M:coverage`).
+cloverage (forms and lines, the finest Clojure has): `lein cloverage` or `clojure -M:coverage`.
 
 ## `platform-matrix`
 
-The toolchains are JDK versions, as for the JVM profile (`actions/setup-java`'s `java-version`, a `temurin:` image).
-The Clojure version in `deps.edn` is a dependency, not a toolchain.
+The toolchains are JDK versions, as for [JVM](jvm.md#platform-matrix). The Clojure version in `deps.edn` is a
+dependency.
 
 ## `compiler-warnings`
 
-clj-kondo in CI (`clj-kondo --lint src test`, `lein clj-kondo`, `clojure -M:clj-kondo`; installing it via
-setup-clojure's `clj-kondo:` input is not running it), and `*warn-on-reflection*` set (`:global-vars` in
-`project.clj`, or `(set! *warn-on-reflection* true)` in the namespaces).
+clj-kondo run (`clj-kondo --lint src test`, `lein clj-kondo`, `clojure -M:clj-kondo`), and `*warn-on-reflection*` set
+(`:global-vars` in `project.clj`, or `(set! *warn-on-reflection* true)` in the namespaces).
 
 ## `warnings-as-errors`
 
@@ -36,16 +31,16 @@ clj-kondo without `--fail-level error` (it fails on warnings by default).
 
 ## `code-formatting`
 
-cljfmt (`cljfmt check`, `lein cljfmt check`, `clojure -M:cljfmt check`; `fix` only rewrites), cljstyle (`check`) or
-zprint (`--check`). Settings in `.cljfmt.edn`, `.cljstyle` or `.zprintrc`; each has a default.
+cljfmt (`cljfmt check`, `lein cljfmt check`, `clojure -M:cljfmt check`), `cljstyle check` or `zprint --check`. Settings:
+`.cljfmt.edn`, `.cljstyle`, `.zprintrc`.
 
 ## `static-analysis`
 
-clj-kondo, with the linters in `.clj-kondo/config.edn` (its defaults without).
+clj-kondo; linters in `.clj-kondo/config.edn`.
 
 ## `security-scanning`
 
-semgrep (CodeQL and GitLab SAST do not read Clojure).
+semgrep.
 
 ## `dependency-audit`
 
@@ -53,7 +48,7 @@ nvd-clojure (`clojure -M:nvd`, `lein nvd check`) or clj-watson.
 
 ## `committed-artifacts`
 
-`.cpcache/` (CLI), `target/` (Leiningen and tools.build), `.shadow-cljs/`, and `.nrepl-port`.
+`.cpcache/`, `target/`, `.shadow-cljs/` and `.nrepl-port`.
 
 ## `vcs-ignore`
 
@@ -61,6 +56,5 @@ Those of the above the project's build systems write; `.nrepl-port` always.
 
 ## Not judged
 
-`type-checking` (dynamically typed); `function-limits` (lizard does not parse Clojure); `dependency-management`
-(`deps.edn` and `project.clj` pin versions, no lock file); no known fuzzer or mutation tool; `ci-build-types`,
-`hardening`, `compiler-extensions` (the JVM has no debug or release builds).
+`type-checking`; `function-limits` (lizard does not parse Clojure); `dependency-management` (no lock file); fuzzing and
+mutation testing (no known tool); `ci-build-types`, `hardening`, `compiler-extensions` (no debug or release builds).

@@ -2,34 +2,30 @@
 
 Learn more: [Racket](https://racket-lang.org/).
 
-Recognised by `.rkt` sources and a package's `info.rkt` (raco pkg). In a Racket project, `.rktl`, Scribble (`.scrbl`)
-and `.rktd` files belong too. `compiled/` directories are build trees.
+Recognised by `.rkt` sources and a package's `info.rkt`; `.rktl`, `.scrbl` and `.rktd` files belong to a Racket project.
 
 ## `tests-run`
 
-rackunit tests (in `(module+ test …)` or a module requiring rackunit), run by `raco test` or `raco cover`.
-`jackfirth/racket-package-ci-action` runs `raco test --package`.
+rackunit tests (in `(module+ test …)` or a module requiring rackunit), run by `raco test`, `raco cover` or
+`jackfirth/racket-package-ci-action`.
 
 ## `coverage`
 
-`raco cover` (expression coverage; `-f codecov` or `-f coveralls` uploads it).
+`raco cover` (expressions).
 
 ## `platform-matrix`
 
-The toolchains are Racket version plus variant: Bogdanp/setup-racket's `version` (`8.14`, `stable`, `current`) and
-`variant` (`CS`, `BC`), read only after its own `uses:` line; a matrix key `racket-version` or `racket`; a
-`racket/racket` image. The default variant (CS from 8.0, BC before) is not named: `8.14` with `CS` or no variant is
-`8.14`; with `BC` it is `8.14 BC`.
+The toolchains are Racket versions and variants: Bogdanp/setup-racket's `version` and `variant` (`CS`, `BC`), a matrix
+key `racket-version` or `racket`, or a `racket/racket` image.
 
 ## `code-formatting`
 
-`raco fmt -i` with the job failing on `git diff --exit-code` or committing the changes. `raco fmt` without `-i` only
-prints.
+`raco fmt -i`, which rewrites: the job must then fail on the change or commit it. Without `-i` it only prints.
 
 ## `static-analysis`
 
-Resyntax (`racket -l- resyntax/cli analyze`, or `raco resyntax analyze` / `fix`). It never fails the build, so it
-warns rather than passes; no known Racket linter can pass. Running none fails.
+Resyntax (`racket -l- resyntax/cli analyze`, `raco resyntax analyze` or `fix`). It never fails the build, so it warns;
+no known Racket linter can pass. Running none fails.
 
 ## `license`
 
@@ -37,7 +33,7 @@ warns rather than passes; no known Racket linter can pass. Running none fails.
 
 ## `committed-artifacts`
 
-`compiled/` directories (`.zo`, `.dep`).
+`compiled/` directories.
 
 ## `vcs-ignore`
 
@@ -45,6 +41,5 @@ warns rather than passes; no known Racket linter can pass. Running none fails.
 
 ## Not judged
 
-`compiler-warnings`, `warnings-as-errors`, `type-checking` (dynamically typed, Typed Racket aside); no known security
-scanner, dependency auditor, function length limiter, fuzzer or mutation tool reads Racket; `dependency-management`
-(the catalog resolves dependencies without a lock file).
+`compiler-warnings`, `warnings-as-errors`, `type-checking`; security scanning, dependency audit, function limits,
+fuzzing and mutation testing (no known tool); `dependency-management` (no lock file).

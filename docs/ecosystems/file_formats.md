@@ -12,33 +12,28 @@ database](https://www.sqlite.org/fileformat.html), [PDF](https://en.wikipedia.or
 [TSV](https://www.iana.org/assignments/media-types/text/tab-separated-values),
 [PEM](https://www.rfc-editor.org/rfc/rfc7468), [Property list](https://en.wikipedia.org/wiki/Property_list).
 
-Committed files that are not programs: images (`.png`, `.jpg`, `.jpeg`, `.gif`, `.bmp`, `.ico`, `.webp`, `.svg`),
-archives (ZIP `.zip` and formats built on it: `.jar`, `.war`, `.ear`, `.aar`, `.whl`, `.nupkg`, `.vsix`, `.epub`,
-`.docx`, `.xlsx`, `.pptx`, `.odt`, `.ods`, `.odp`; tar `.tar` `.tgz`; `.gz`, `.bz2`, `.xz`, `.tar.gz`, `.tar.bz2`,
-`.tar.xz`), SQLite databases (`.sqlite`, `.sqlite3`, `.db3`), PDF (`.pdf`), WAV (`.wav`), INI (`.ini`, `setup.cfg`,
-`.editorconfig`, `.gitmodules`), CSV (`.csv`), TSV (`.tsv`), PEM (`.pem`) and property lists (`.plist`, XML or
-binary). Like [Data](data.md), these are formats: no code check applies, they make no language the project's, and
-images and archives do not weigh in a language's share of the code.
+Committed files that are not programs, judged like [Data](data.md): images (`.png`, `.jpg`, `.jpeg`, `.gif`, `.bmp`,
+`.ico`, `.webp`, `.svg`), ZIP archives (`.zip`, `.jar`, `.war`, `.ear`, `.aar`, `.whl`, `.nupkg`, `.vsix`, `.epub`,
+`.docx`, `.xlsx`, `.pptx`, `.odt`, `.ods`, `.odp`), tar and compressed files (`.tar`, `.tgz`, `.gz`, `.bz2`, `.xz`),
+SQLite databases (`.sqlite`, `.sqlite3`, `.db3`), `.pdf`, `.wav`, INI (`.ini`, `setup.cfg`, `.editorconfig`,
+`.gitmodules`), `.csv`, `.tsv`, `.pem` and `.plist`.
 
 ## `data-wellformed`
 
-The validator reads each file with Python's standard library (upstream #383, part A) and fails one that is unsound:
+Each file is read with Python's standard library (#383), and an unsound one fails:
 
-- **Images:** the format's signature; PNG chunk checksums, IHDR first, IEND last, image data decompresses; JPEG marker
-  segments and end of image; GIF blocks up to the trailer; BMP, ICO and WebP declared sizes fit the file; SVG parses
-  as XML (external entities never read).
+- **Images:** the signature; PNG chunk checksums and order, and its data decompresses; JPEG segments to the end of
+  image; GIF blocks to the trailer; BMP, ICO and WebP sizes fit the file; SVG parses as XML.
 - **Archives:** every ZIP member decompresses with a correct checksum; tar members fit; gzip, bzip2 and xz streams
-  decompress to the end. A member written outside the archive (`../`, an absolute path, a link pointing out) fails.
-- **Databases and documents:** SQLite passes `PRAGMA integrity_check` (in memory); PDF has its `%PDF-` header and
-  `startxref` and `%%EOF` trailer; WAV RIFF chunks fit and include `fmt` and `data`.
-- **Text formats:** INI has section headers (except an `.editorconfig` preamble); each CSV or TSV record has as many
-  fields as the header; each PEM block has its END and a base64 body; a property list loads.
+  decompress to the end. A member written outside the archive (`../`, an absolute path) fails.
+- **Databases and documents:** SQLite passes `PRAGMA integrity_check`; PDF has its header and trailer; WAV chunks fit
+  and include `fmt` and `data`.
+- **Text:** INI has section headers; each CSV or TSV record has as many fields as the header; each PEM block has its END
+  and a base64 body; a property list loads.
 
-A file that is something else is named as such: **a Git LFS pointer committed in place of the file** (run
-`git lfs pull`, or check `.gitattributes`), an HTML error page saved as an archive, a JPEG named `.png`, or a PNG
-whose line endings a `.gitattributes` text setting changed.
+A file that is something else is named as such: a Git LFS pointer committed in place of the file (run `git lfs pull`, or
+check `.gitattributes`), an HTML error page saved as an archive, a JPEG named `.png`, a PNG whose line endings
+`.gitattributes` changed.
 
-Decompression stops at 64 MiB; what was read is taken as sound. Files over 5 MiB are not read (`large-files` asks for
-Git LFS). Test files (`tests/`, fixtures, a fuzz corpus) are only reported.
-
-`file-soundness` is the other side: whether CI runs a tool (ClamAV, magick, qpdf, ...) over these files.
+Decompression stops at 64 MiB, and what was read is taken as sound. `file-soundness` asks whether CI runs a tool over
+these files.
