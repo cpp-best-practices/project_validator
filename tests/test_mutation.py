@@ -1,5 +1,4 @@
-"""The mutation aspect of tools: a mutation tool's run runs the project's code under mutation, and incrementally when it
-can."""
+"""A mutation tool's run mutates the project's code, incrementally when it can."""
 
 from __future__ import annotations
 

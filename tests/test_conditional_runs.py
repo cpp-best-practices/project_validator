@@ -1,6 +1,8 @@
-"""Commands that run only under a condition (upstream #361): a condition the job settles is followed; one on the run
-(the event, the branch) holds in the runs CI makes; one on configuration the checkout does not show is required, and
-what the command would run is unknown."""
+"""Commands that run only under a condition (upstream #361).
+
+A condition the job settles is followed; one on the event or branch holds; one on configuration the checkout does not
+show is required, and what the command runs is unknown.
+"""
 
 from __future__ import annotations
 
@@ -57,7 +59,7 @@ class GithubConditionTests(unittest.TestCase):
                 self.assertEqual(_run(files).status, Status.ERROR)
 
     def test_an_input_its_caller_computes_is_weighed_by_what_the_caller_tests(self) -> None:
-        """poetry's: the caller passes `needs.changes.outputs.tests == 'true'`, which rests on the run."""
+        """A caller passing `needs.changes.outputs.tests == 'true'` depends on the run."""
         called = {
             "on": {"workflow_call": {"inputs": {"lint": {"type": "boolean"}}}},
             "jobs": {"lint": {"if": "inputs.lint", "runs-on": "ubuntu-latest", "steps": [{"run": "ruff check ."}]}},
@@ -72,7 +74,7 @@ class GithubConditionTests(unittest.TestCase):
                 self.assertEqual(_run(files).status, expected)
 
     def test_a_variable_an_earlier_step_may_set_is_the_runs(self) -> None:
-        """neovim's: a step sets `have_coverity_token` only when the secret is there; and an action may set any."""
+        """A step may set an output only when a secret is there, and an action may set any."""
         for earlier in (
             {"run": 'if [ -n "$T" ]; then echo "LINT=yes" >> $GITHUB_ENV; fi'},
             {"uses": "some/action@v1"},
@@ -92,7 +94,7 @@ class GithubConditionTests(unittest.TestCase):
         self.assertEqual([command.requires for command in commands], ["vars.V", "vars.V and secrets.T != ''"])
 
 
-# argo-cd's: the tests measure coverage only when the environment sets COVERAGE_ENABLED.
+# Tests measure coverage only when the environment sets COVERAGE_ENABLED.
 MAKEFILE = "lint:\nifeq ($(LINT_ENABLED),true)\n\truff check .\nendif\n\tpytest\n"
 
 
@@ -111,7 +113,7 @@ class MakeConditionTests(unittest.TestCase):
                 self.assertEqual(_run(files).status, PASSED)
 
     def test_a_default_the_job_does_not_override_holds(self) -> None:
-        """coreutils' `MANPAGES ?= y`, then `ifeq ($(MANPAGES),y)`; and a variable appended to before it is set."""
+        """`MANPAGES ?= y`, then `ifeq ($(MANPAGES),y)`; and a variable appended to before it is set."""
         for makefile in (
             "LINT ?= y\nlint:\nifeq ($(LINT),y)\n\truff check .\nendif\n",
             "LINT += y\nlint:\nifeq ($(LINT),y)\n\truff check .\nendif\n",
@@ -121,7 +123,7 @@ class MakeConditionTests(unittest.TestCase):
                 self.assertEqual(_run(_make("make lint", env={"LINT": "n"}, makefile=makefile)).status, Status.FAIL)
 
     def test_makes_conditional_functions_are_evaluated(self) -> None:
-        """argo-cd's: `ifneq ($(if $(X),,ALL),)`."""
+        """`ifneq ($(if $(X),,ALL),)`."""
         for test, expected in (
             ("ifneq ($(if $(LINT),,ALL),)", PASSED),
             ("ifeq ($(if $(CI),yes,no),yes)", PASSED),
@@ -145,8 +147,7 @@ class MakeConditionTests(unittest.TestCase):
         self.assertIn("runs only if $(GITHUB_EVENT_NAME) == push", result.details[0])
 
     def test_a_recipe_that_runs_somewhere_without_a_requirement_runs(self) -> None:
-        """On a self-hosted runner of any platform, a recipe that runs on Windows, or else where a runner variable
-        says, runs: on a Windows host."""
+        """On a self-hosted runner, a recipe guarded by a Windows check or a runner variable runs on a Windows host."""
         makefile = (
             "ifeq ($(OS),Windows_NT)\nLINT = 1\nendif\nifeq ($(GITHUB_REF_NAME),main)\nLINT = 1\nendif\n"
             "lint:\nifdef LINT\n\truff check .\nendif\n"
@@ -169,8 +170,7 @@ class MakeConditionTests(unittest.TestCase):
         self.assertEqual(_run(_make("make lint", env={"CC": "clang"}, makefile=makefile)).status, PASSED)
 
     def test_a_service_that_adds_its_settings_variables_requires_them(self) -> None:
-        """GitLab passes a job the variables its settings define, which the checkout does not show: one the pipeline
-        does not set is required, not empty."""
+        """A variable the pipeline does not set may come from GitLab's settings: required, not empty."""
         gitlab = {"Makefile": MAKEFILE, ".gitlab-ci.yml": "lint:\n  script:\n    - make lint\n"}
         result = _run(gitlab)
         self.assertEqual(result.status, Status.ERROR)

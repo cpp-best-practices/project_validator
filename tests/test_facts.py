@@ -196,7 +196,7 @@ class GitHubActionsFactTests(unittest.TestCase):
         self.assertEqual(jobs[f"{GITHUB_WORKFLOW}:test[1]"].os, "windows")
         self.assertEqual(jobs[f"{GITHUB_WORKFLOW}:container-job"].image, "python:3.14")
         computed = jobs[f"{GITHUB_WORKFLOW}:computed"]
-        # Its runner is still read; its steps run with their matrix values unknown.
+        # The runner is still read; steps run with unknown matrix values.
         self.assertEqual((computed.name, computed.os), ("computed (matrix computed by an expression)", "linux"))
 
     def test_commands_carry_their_step_and_environment(self) -> None:
@@ -210,8 +210,7 @@ class GitHubActionsFactTests(unittest.TestCase):
         )
 
     def test_a_step_runs_only_where_its_condition_holds(self) -> None:
-        # The test step's `if: runner.os != 'Windows'` holds on Linux, so it has no condition left there; on
-        # Windows it does not run at all.
+        # `if: runner.os != 'Windows'` holds on Linux (no condition left) and skips the step on Windows.
         windows = [command for command in self.facts.of(Command) if command.job.endswith("test[1]")]
         self.assertEqual(windows, [])
 
@@ -347,7 +346,7 @@ class GitLabFactTests(unittest.TestCase):
         self.assertIn(("cmake", "--build", "build", "--config", "Release"), [c.argv for c in facts.of(Command)])
 
     def test_a_cmd_step_is_read_as_cmd(self) -> None:
-        """fmt's `ctest … -j %NUMBER_OF_PROCESSORS%` and a path written with backslashes, as cmd reads them."""
+        """`ctest … -j %NUMBER_OF_PROCESSORS%` and a backslashed path, as cmd reads them."""
         steps = [
             {"run": "if not exist build mkdir build\nbuild\\Release\\test.exe ^\n  --x", "shell": "cmd"},
             {"run": "ctest -C Release -j %NUMBER_OF_PROCESSORS%"},
@@ -379,7 +378,7 @@ class GitLabFactTests(unittest.TestCase):
         facts = _facts({GITHUB_WORKFLOW: json.dumps({"jobs": {"test": job}})})
         self.assertEqual(facts.of(Unknown), ())
         [r, julia, echo, python, perl] = facts.of(Command)
-        # A shell line shlex cannot split (an unbalanced quote) is split on whitespace, and runs the script last.
+        # A line shlex cannot split (unbalanced quote) is split on whitespace; the script runs last.
         self.assertEqual(perl.argv, ("perl", "-e", "'{0}", "x"))
         self.assertEqual((r.argv, r.line, r.env["R_KEEP_PKG_SOURCE"]), (("Rscript", script), script, "yes"))
         self.assertEqual(julia.argv, ("julia", "--color=yes", "using Pkg; Pkg.test()"))
@@ -400,10 +399,8 @@ class OtherProviderFactTests(unittest.TestCase):
         workflow = "jobs:\n  odd: text\n  build:\n    runs-on: ubuntu-latest\n    steps: [text, {run: ctest}]\n"
         facts = _facts({GITHUB_WORKFLOW: workflow, ".github/workflows/list.yml": "- a\n", ".gitlab-ci.yml": "- a\n"})
         self.assertEqual(_argvs(facts), [("ctest",)])
-        # ctest is a test runner, but the project has no language to run it for, so there is no run; the job builds,
-        # on Linux. The structure facts every project has (the three YAML files, what is auxiliary code, the root
-        # unit) come first, then the data files and the repository's files; last, why the host was not asked (the suite
-        # runs offline).
+        # ctest has no language to test here, so there is no test run; the job builds on Linux. Order: structure
+        # facts, data files, repository files, then why the host was not asked (the suite runs offline).
         found = [type(fact) for fact in facts if not isinstance(fact, CiConfiguration)]
         yaml, data = [SourceFile] * 3, [DataFile] * 3
         self.assertEqual(found, [*yaml, AuxiliaryCode, Unit, *data, RepositoryFiles, CiJob, Command, Job, HostAccess])
@@ -414,7 +411,7 @@ class OtherProviderFactTests(unittest.TestCase):
         self.assertIn("invalid YAML", facts.of(Unknown)[0].reason)
 
     def test_a_line_read_only_in_part_is_noted_not_unknown(self) -> None:
-        """The parser's limit may be its own, not the script's: what it cannot follow is noted, not unknown."""
+        """What the parser cannot follow is noted, not unknown: the limit may be the parser's own."""
         facts = _facts({".gitlab-ci.yml": 'build:\n  script:\n    - echo "open\n'})
         self.assertEqual(facts.of(PartlyRead)[0].subject, "the command 'echo \"open'")
         self.assertFalse(facts.of(Unknown))
@@ -456,8 +453,7 @@ class SerialisationTests(unittest.TestCase):
         json.dumps(Facts((command,)).as_dicts())
 
     def test_an_open_set_of_values_is_written_as_what_it_leaves_out(self) -> None:
-        """`if(NOT MSVC)` holds for every compiler, named or not, but MSVC: written as such, adding a compiler
-        changes no other project's facts. A closed set names its members."""
+        """`if(NOT MSVC)` holds for every compiler but MSVC, written as an exclusion; a closed set names its members."""
         not_msvc = frozenset(DIMENSIONS["compilers"]) - {"msvc"}
         applies = Applies(compilers=not_msvc, languages=frozenset({"C++", "C"}))
         self.assertEqual(as_dict(_option(applies))["applies"], {"compilers": "all but msvc", "languages": ["C", "C++"]})

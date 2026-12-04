@@ -74,7 +74,7 @@ class UnitTests(unittest.TestCase):
             _units(cargo),
             [(".", ("Cargo",), []), ("crates/x", ("Cargo",), ["Rust"]), ("crates/y", ("Cargo",), ["Rust"])],
         )
-        # A broken root declares no workspace; the named package below it is a package of its own all the same.
+        # A broken root declares no workspace; the package below it is still its own.
         broken = {"package.json": "{", **_package("a")}
         self.assertEqual([unit for unit, _, _ in _units(broken)], [".", "packages/a"])
         go = {"go.work": "go 1.23\n\nuse (\n\t./api\n\t./cli\n)\n", "api/go.mod": "", "api/a.go": "", "cli/go.mod": ""}
@@ -87,8 +87,7 @@ class UnitTests(unittest.TestCase):
         self.assertEqual([unit for unit, _, _ in _units(vendored)], ["."])
 
     def test_pnpm_workspace_members_are_units_of_their_own(self) -> None:
-        """pnpm declares its workspace in pnpm-workspace.yaml, not package.json (graphql-eslint, graphql-inspector:
-        upstream #188): each member is a unit, named or not, with the role its directory tells."""
+        """Each pnpm-workspace.yaml member is a unit with its directory's role (upstream #188)."""
         unnamed = {"packages/c/package.json": json.dumps({"private": True, "main": "x.js"}), "packages/c/x.js": ""}
         files = {
             "package.json": json.dumps({"private": True}),
@@ -108,8 +107,7 @@ class UnitTests(unittest.TestCase):
         self.assertEqual(_units(MIXED), [(".", ("CMake",), ["C++"]), ("python", ("Python packaging",), ["Python"])])
 
     def test_a_nested_package_is_a_unit_with_the_role_its_directory_tells(self) -> None:
-        """A package below another of its build system's is a project of its own (upstream #188): vapor's
-        Benchmarks/Package.swift, phoenix's installer/ and integration_test/ Mix projects, dbt-utils' test project."""
+        """A package below another of the same build system is a project of its own (upstream #188)."""
         for files, expected in (
             (
                 {"Package.swift": "", "Sources/a.swift": "", "Benchmarks/Package.swift": "", "Benchmarks/b.swift": ""},
@@ -129,8 +127,7 @@ class UnitTests(unittest.TestCase):
                 self.assertEqual([(unit.directory, unit.role) for unit in units], expected)
 
     def test_an_auxiliary_unit_without_tests_of_its_own_is_not_asked_for_them(self) -> None:
-        """A cargo-fuzz crate or a benchmark package beside the product holds no tests, and need not (upstream #230);
-        one that has tests is judged for them."""
+        """Fuzz and benchmark packages need no tests (upstream #230); ones that have tests are judged for them."""
         files = {
             "Cargo.toml": "[package]\nname = 'app'\n",
             "src/lib.rs": "#[test]\nfn t() { assert!(true); }\n",
@@ -144,8 +141,7 @@ class UnitTests(unittest.TestCase):
         self.assertEqual([place.unit for place in _check("tests-run", files).places], [".", "fuzz"])
 
     def test_a_template_or_benchmark_unit_is_not_asked_for_the_products_gates(self) -> None:
-        """fluentd's templates/new_gem is the gem `fluentd plugin-generator` writes, and puma's benchmark apps lock no
-        dependencies (upstream #188): neither is asked for tests or a lock file beside the product."""
+        """Generator templates and benchmark apps need no tests or lock files (fluentd, puma; upstream #188)."""
         files = {
             "Gemfile": "source 'https://rubygems.org'\ngem 'rake'\n",
             "Gemfile.lock": "GEM\n",
@@ -163,8 +159,7 @@ class UnitTests(unittest.TestCase):
                 self.assertEqual([place.unit for place in result.places], ["."], result)
 
     def test_a_templates_migrations_are_not_the_products(self) -> None:
-        """koyo's blueprints are the projects `raco koyo new` writes, migrations included (upstream #188): the
-        template's migrations are not asked to be checked beside the product's."""
+        """A project template's migrations are not checked beside the product's (koyo, upstream #188)."""
         files = {
             "package.json": json.dumps({"name": "app"}),
             "migrations/0001-init.sql": "create table a (id int);\n",
@@ -176,8 +171,7 @@ class UnitTests(unittest.TestCase):
             self.assertEqual([place.unit for place in result.places], ["."], result)
 
     def test_a_nested_build_file_that_is_no_project_of_its_own_is_its_parents(self) -> None:
-        """A CMake subdirectory, a package.json that only marks its directory's modules (`{"type": "module"}`), and a
-        test fixture's manifest belong to the unit above them."""
+        """CMake subdirectories, `{"type": "module"}` package.json files and fixture manifests join the unit above."""
         for files in (
             {"CMakeLists.txt": "", "lib/CMakeLists.txt": "", "lib/a.cpp": ""},
             {"package.json": json.dumps({"name": "app"}), "dist/package.json": json.dumps({"type": "module"})},
@@ -221,7 +215,7 @@ class MonorepoCoverageTests(unittest.TestCase):
 
 
 def _scripts(files: dict[str, str]) -> list[tuple[tuple[str, ...], str | None]]:
-    """The scripts of the workspace packages (each runs `vitest <package>`) that CI runs, and where they run."""
+    """The workspace packages' scripts (`vitest <package>`) CI runs, and where."""
     with temp_project(files) as root:
         commands = make_context(root).facts.of(Command)
     return [(command.argv, command.directory) for command in commands if command.argv[0] == "vitest"]
@@ -301,7 +295,7 @@ def _member(name: str, scripts: dict[str, str], **fields: object) -> dict[str, s
     return {f"packages/{name}/package.json": json.dumps(manifest), f"packages/{name}/src/index.ts": ""}
 
 
-# zod's: the library, and private packages that exist only to test it, which CI runs by their test scripts alone.
+# zod's layout: the library, and private packages that only test it, run by their test scripts.
 ZOD = {
     "package.json": json.dumps({"private": True, "workspaces": ["packages/*"]}),
     **_member("zod", {"build": "tsc", "test": "vitest"}),
@@ -315,8 +309,7 @@ ZOD = {
 
 
 class CiTestPackageTests(unittest.TestCase):
-    """A private workspace package that no other package depends on, and that CI runs only by its test scripts, is a
-    unit of tests (upstream #374)."""
+    """A private, undepended-on workspace package CI runs only by its test scripts is a test unit (upstream #374)."""
 
     def test_a_private_package_ci_only_tests_is_a_unit_of_tests(self) -> None:
         ci = _workflow(("pnpm --filter @zod/zod build", None), ("pnpm --filter @zod/integration test:all", None))
@@ -469,7 +462,7 @@ HELPER_SCRIPTS = {
     "scripts/release.py": "import sys\n",
     **_workflow(("cmake --build build", None)),
 }
-# What no detail says any more: the place's label says the code is auxiliary, once (upstream #549).
+# Details no longer say this; the place's label does, once (upstream #549).
 REPEATED = "here is auxiliary code"
 PRACTICES = ("static-analysis", "code-formatting", "coverage", "tests-run", "type-checking", "compiler-warnings")
 
@@ -480,7 +473,7 @@ def _check(name: str, files: dict[str, str], auxiliary: tuple[str, ...] = (), pr
 
 
 def _place(result: Result, ecosystem: str) -> Placed:
-    """The result's place for `ecosystem`, which it must have one of."""
+    """The result's one place for `ecosystem`."""
     [found] = (place for place in result.places if place.ecosystem == ecosystem)
     return found
 
@@ -490,13 +483,13 @@ def _ecosystems(result: Result) -> set[str]:
 
 
 class AuxiliaryCodeTests(unittest.TestCase):
-    """A language is the product's and held to every practice, in whatever directory it is, until `--auxiliary`
-    names code (by role, language or directory) that is not, or unless it is written only in auxiliary code (tests,
-    examples, docs, tooling, benchmarks: upstream #182): that code is still judged in full, but a failure is a
-    warning, and the report says what named the code."""
+    """Code named by `--auxiliary`, or a language only in auxiliary code (upstream #182), is judged but only warns.
+
+    The report says what named the code auxiliary.
+    """
 
     def test_a_language_only_in_helper_scripts_is_auxiliary_by_default(self) -> None:
-        """A C++ project's release script in Python is tooling: Python is not a language of the product."""
+        """A C++ project's Python release script is tooling, not product code."""
         for name in (*PRACTICES, "platform-matrix"):
             with self.subTest(name):
                 result = _check(name, HELPER_SCRIPTS)
@@ -542,7 +535,7 @@ class AuxiliaryCodeTests(unittest.TestCase):
         self.assertIn("; Python (auxiliary: docs, tooling): ", result.message)
 
     def test_auxiliary_code_beside_the_product_s_in_one_place_is_labelled_there(self) -> None:
-        """Kotlin named auxiliary beside the product's Java, both JVM in the root: the place's message says which."""
+        """Kotlin named auxiliary beside Java, both JVM in the root: the message says which is auxiliary."""
         files = {"build.gradle": "plugins { id 'java' }\n", "src/main/java/A.java": "", "tools/B.kt": ""}
         jvm = _place(_check("static-analysis", files, ("kotlin",)), "JVM")
         self.assertIn("; Kotlin (auxiliary: kotlin): no static analyzer runs", jvm.result.message)
@@ -595,8 +588,7 @@ class AuxiliaryCodeTests(unittest.TestCase):
         self.assertEqual((python.result.status, python.auxiliary), (Status.WARN, ("test",)))
 
     def test_test_fixtures_configure_nothing_of_the_product(self) -> None:
-        """A test fixture's manifest or tool configuration is not the product's (upstream #188: PHP_CodeSniffer's
-        tests/**/Fixtures/phpcs.xml.dist, composer's fixture composer.json files)."""
+        """A test fixture's manifest or tool configuration is not the product's (upstream #188)."""
         files = {
             "composer.json": json.dumps({"require": {"php": ">=8.1"}}),
             "composer.lock": "{}",
@@ -613,8 +605,7 @@ class AuxiliaryCodeTests(unittest.TestCase):
         self.assertNotIn("Fixtures", formatting.message)
 
     def test_an_examples_configuration_configures_nothing_of_the_product(self) -> None:
-        """A tool configuration an example directory shows its readers is not the product's (upstream #188:
-        Perl-Critic's examples/perlcriticrc), though the example is no project of its own."""
+        """A tool configuration in an example directory is not the product's (upstream #188)."""
         files = {
             "composer.json": json.dumps({"require": {"php": ">=8.1"}}),
             "src/A.php": "<?php\n",
@@ -627,8 +618,7 @@ class AuxiliaryCodeTests(unittest.TestCase):
         self.assertNotIn("examples/", formatting.message)
 
     def test_an_examples_tests_are_still_tests(self) -> None:
-        """What an example holds is set apart as configuration, not as tests: Awesome-CV's tests are the example
-        documents CI builds (examples/cv.tex)."""
+        """An example's contents are set apart as configuration, not tests, since CI may build examples as tests."""
         files = {
             "awesome-cv.cls": "\\ProvidesClass{awesome-cv}\n",
             "examples/cv.tex": "\\documentclass{awesome-cv}\n\\begin{document}\n\\end{document}\n",
@@ -685,8 +675,7 @@ class AuxiliaryCodeTests(unittest.TestCase):
 
 
 class PrimaryTests(unittest.TestCase):
-    """`--primary`, the other way to say it (upstream #386): the languages (or directories) named are the product's,
-    and every other language's code is auxiliary. Formats are judged as they are."""
+    """`--primary` (upstream #386): only the named languages or directories are product code; formats are unchanged."""
 
     def test_every_other_language_is_auxiliary(self) -> None:
         named = Selectors.parse((), primary=("c++",))
@@ -723,7 +712,7 @@ class PrimaryTests(unittest.TestCase):
 
 
 class AuxiliaryLabelTests(unittest.TestCase):
-    """How a place of auxiliary code is named, once, beside its language (upstream #549): `Python (tests only)`."""
+    """An auxiliary place's label, once, beside its language (upstream #549): `Python (tests only)`."""
 
     def test_a_language_written_only_in_code_of_a_role_is_that_role_only(self) -> None:
         self.assertEqual(auxiliary_label(("only in test code",)), "tests only")

@@ -1,5 +1,4 @@
-"""Changelog fragments (upstream #540): each change adds its bullet as a file of `changelog.d/`, so that two open pull
-requests never edit the same lines of CHANGELOG.md; the release assembles them into the version's section."""
+"""Changelog fragments (upstream #540): one file per change in `changelog.d/`, assembled into CHANGELOG.md."""
 
 from __future__ import annotations
 

@@ -1,5 +1,4 @@
-"""Kinds of XML schema project, for tests that run a check in every layout: a schema with its documents, and a
-stylesheet."""
+"""Kinds of XML schema project, for tests that run a check in every layout: a schema, documents, a stylesheet."""
 
 from __future__ import annotations
 

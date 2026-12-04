@@ -1,5 +1,4 @@
-"""`--fetch-remote` (upstream #248): a reusable workflow or a composite action of another repository is read at the
-ref it is pinned to, fetched from GitHub; without the option, or offline, it is not read, as before."""
+"""`--fetch-remote` reads another repository's reusable workflow or action at its pinned ref (upstream #248)."""
 
 from __future__ import annotations
 
@@ -19,7 +18,7 @@ from project_validator.facts import Command, Unknown
 from tests.support import GITHUB_WORKFLOW, make_context, temp_project
 
 SHA = "0123456789abcdef0123456789abcdef01234567"
-# graphql-eslint lints in a reusable workflow of another repository (the-guild-org/shared-config).
+# A reusable workflow in another repository that lints (as graphql-eslint uses).
 LINT_WORKFLOW = {
     "on": {"workflow_call": {}},
     "jobs": {"lint": {"runs-on": "ubuntu-latest", "steps": [{"run": "npx eslint ."}]}},
@@ -37,7 +36,7 @@ FILES = {
 
 @contextmanager
 def _online(files: Mapping[str, str] = FILES) -> Iterator[list[str]]:
-    """The network as `files` (owner/repo/ref/path -> text), with an empty cache; yields the paths fetched."""
+    """Serve `files` (owner/repo/ref/path -> text) as the network, with an empty cache; yield the paths fetched."""
     fetched: list[str] = []
 
     def get(url: str) -> str | None:

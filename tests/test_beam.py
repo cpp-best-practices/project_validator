@@ -31,7 +31,7 @@ EUNIT = {
 }
 SUITE = {"test/shop_SUITE.erl": "-module(shop_SUITE).\n-export([all/0]).\n\nall() -> [adds].\n"}
 MIX_DEPS = {"mix.exs": 'defmodule Shop.MixProject do\n  use Mix.Project\n  defp deps, do: [{:jason, "~> 1.4"}]\nend\n'}
-# The packages whose Mix tasks the tools are: a task of a package mix.exs doesn't list isn't there (upstream #476).
+# The packages providing the tools' Mix tasks: a task from a package mix.exs doesn't list is absent (upstream #476).
 TOOL_DEPS = {
     "mix.exs": "defmodule Shop.MixProject do\n  use Mix.Project\n  defp deps, do: ["
     '{:credo, "~> 1.7"}, {:sobelow, "~> 0.13"}, {:mix_audit, "~> 2.1"}, {:excoveralls, "~> 0.18"}]\nend\n'
@@ -196,7 +196,7 @@ class ElixirTests(unittest.TestCase):
         self.assertEqual(self._run(static_analysis, _ci("mix compile")).status, Status.FAIL)
 
     def test_recode_is_static_analysis(self) -> None:
-        """fredwu/crawler's linter: `mix recode` fails on the issues its checks find (each task's `exit_code`)."""
+        """`mix recode` fails on the issues its checks find (each task's `exit_code`)."""
         deps = {
             "mix.exs": 'defmodule Shop.MixProject do\n  use Mix.Project\n  defp deps, do: [{:recode, "~> 0.8"}]\nend\n'
         }
@@ -329,7 +329,7 @@ class ErlangTests(unittest.TestCase):
         self.assertEqual(self._run(dependency_management, REBAR_DEPS).status, Status.WARN)
         locked = {**REBAR_DEPS, "rebar.lock": '{"1.2.0",\n[{<<"jsx">>,{pkg,<<"jsx">>,<<"3.1.0">>},0}]}.\n'}
         self.assertEqual(self._run(dependency_management, locked).status, Status.PASS)
-        # Nothing reads rebar.lock: not osv-scanner, trivy or snyk, nor mix_audit (a Mix project's).
+        # No auditor reads rebar.lock (mix_audit reads Mix projects).
         self.assertEqual(self._run(dependency_audit, _ci("osv-scanner -r .")).status, Status.SKIP)
 
     def test_a_rebar3_project_has_no_deps_directory_to_ignore(self) -> None:

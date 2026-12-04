@@ -1,6 +1,5 @@
-"""What evaluated CMake commands set, as facts: compiler and linker options, build settings (variables and target
-properties), CTest tests, the executables built from test sources, the dependencies CPM and FetchContent declare, and
-the commands of custom targets."""
+"""What evaluated CMake commands set, as facts: compiler and linker options, build settings, CTest tests, test
+executables, CPM and FetchContent dependencies, and custom targets' commands."""
 
 from __future__ import annotations
 
@@ -27,13 +26,13 @@ from project_validator.tools.toolchains import WARNINGS_AS_ERRORS_BY_COMPILER
 
 BUILD_SYSTEM = "CMake"
 _SCOPES = frozenset({"BEFORE", "INTERFACE", "PUBLIC", "PRIVATE"})
-# The variables whose value is a string of compiler (or linker) flags, for one language and configuration.
+# Variables holding compiler (or linker) flags, for one language and configuration.
 _FLAGS = re.compile(
     r"CMAKE_(?:(?P<language>C|CXX|CUDA|OBJC|OBJCXX|Fortran)|(?P<linker>EXE|SHARED|MODULE)_LINKER)_FLAGS"
     r"(?:_(?P<configuration>DEBUG|RELEASE|RELWITHDEBINFO|MINSIZEREL))?"
 )
 _PROPERTY_OPTIONS = {"COMPILE_OPTIONS": "compile", "COMPILE_DEFINITIONS": "definition", "LINK_OPTIONS": "link"}
-# The legacy properties that hold options as one command-line string, separated by spaces rather than semicolons.
+# Legacy properties holding options as one space-separated string.
 _PROPERTY_FLAGS = {"COMPILE_FLAGS": "compile", "LINK_FLAGS": "link"}
 _TEST_REGISTRATIONS = frozenset(
     {"add_test", "catch_discover_tests", "gtest_discover_tests", "gtest_add_tests", "doctest_discover_tests"}
@@ -60,9 +59,9 @@ _SOURCE_KEYWORDS = frozenset(
     {"WIN32", "MACOSX_BUNDLE", "EXCLUDE_FROM_ALL", "INTERFACE", "PUBLIC", "PRIVATE", "FILE_SET", "TYPE", "BASE_DIRS"}
     | {"FILES", "HEADERS", "CXX_MODULES"}
 )
-# How a command names the file an executable target builds (`$<TARGET_FILE:test_with_catch>`).
+# How a command names the file an executable target builds (`$<TARGET_FILE:tests>`).
 _TARGET_FILE = re.compile(r"\$<TARGET_FILE:([^<>]+)>")
-# A source file whose name says it holds tests (`test.cpp`, `test_ban.cpp`, `parser_test.cc`, `ParserTests.cpp`).
+# A source file named as tests (`test_ban.cpp`, `parser_test.cc`, `ParserTests.cpp`).
 _TEST_SOURCE = re.compile(r"(?i:tests?|tests?[_-].*|.*[_-]tests?)|.*[a-z]Tests?")
 _CUSTOM_COMMAND_KEYWORDS = _CUSTOM_TARGET_KEYWORDS | {
     "OUTPUT",
@@ -77,8 +76,8 @@ _CUSTOM_COMMAND_KEYWORDS = _CUSTOM_TARGET_KEYWORDS | {
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class CustomTarget:
-    """A custom target: the commands building it runs (each with where it is written), after its dependencies are
-    built; `all` targets are built by every build. Its commands run in its source directory's build directory."""
+    """A custom target: its commands (with origins), run after its dependencies in its directory's build directory;
+    `all` targets are built by every build."""
 
     name: str
     all: bool
@@ -92,8 +91,7 @@ def _definition(text: str) -> str:
 
 
 def _registered_test(words: list[str]) -> tuple[str, ...]:
-    """What `add_test` registers: the test's name and its command's words (`NAME n COMMAND c args...`, or the old
-    `add_test(n c args...)`); one without a name (empty, or `NAME` alone) registers nothing."""
+    """`add_test`'s test name and command words (`NAME n COMMAND c args...` or the old `add_test(n c args...)`)."""
     if words[:1] == ["NAME"]:
         name = words[1] if len(words) > 1 else ""
         command = words[words.index("COMMAND") + 1 :] if "COMMAND" in words else []
@@ -103,7 +101,7 @@ def _registered_test(words: list[str]) -> tuple[str, ...]:
 
 
 def _no_op(command: tuple[str, ...]) -> bool:
-    """Whether a test's command cannot fail, so tests nothing: `true`, `echo`, `cmake -E echo` (upstream #480)."""
+    """Whether a test's command cannot fail: `true`, `echo`, `cmake -E echo` (upstream #480)."""
     program = PurePosixPath(command[0]).name if command else ""
     if program == "cmake" and command[1:2] == ("-E",):
         return command[2:3] != () and command[2] in _NO_OP["cmake_modes"]
@@ -117,17 +115,15 @@ class Collector:
     facts: list[Fact] = field(default_factory=list)
     targets: dict[str, list[CustomTarget]] = field(default_factory=dict)
     dependencies: dict[str, list[str]] = field(default_factory=dict)
-    # The variables a path was resolved into (`file(REAL_PATH)`, `get_filename_component(REALPATH)`), and the path as
-    # written: a guard comparing the variable compares the path.
+    # Variables a path was resolved into (`file(REAL_PATH)`), with the path as written, so guards read the path.
     resolved: dict[str, str] = field(default_factory=dict)
-    # The commands `execute_process()` runs (a script run with `cmake -P` runs them).
+    # The commands `execute_process()` runs (in a `cmake -P` script).
     processes: list[tuple[tuple[str, ...], Origin]] = field(default_factory=list)
-    # The executables `add_executable()` defines, each with where, and each of its sources with whether it is a test's.
+    # Executables `add_executable()` defines: origin, and each source with whether it is a test's.
     executables: dict[str, tuple[Origin, list[tuple[str, bool]]]] = field(default_factory=dict)
-    # The executables CTest tests run (`add_test`'s command, by its name without its directory, `${dir}/test_x` as
-    # cJSON writes it; a `*_discover_tests` call's target).
+    # Executables CTest tests run, by file name (`add_test`'s command, a `*_discover_tests` call's target).
     registered: set[str] = field(default_factory=set)
-    # Each registration of CTest tests (`add_test`, a `*_discover_tests` call): its fact, and the executables it runs.
+    # Each CTest registration: its fact, and the executables it runs.
     registrations: list[tuple[Setting, tuple[str, ...]]] = field(default_factory=list)
 
     def invoked(self, frame: Frame, invocation: Invocation, words: list[Value]) -> None:
@@ -136,7 +132,7 @@ class Collector:
         elif invocation.name in _TEST_REGISTRATIONS:
             registered = _registered_test([word.text for word in words])
             named = invocation.name == "add_test" and registered[:1] not in ((), ("",))
-            # A test that cannot fail registers no test; it is told apart so that the finding says why.
+            # A test that cannot fail registers no test; kept apart so the finding says why.
             placeholder = named and _no_op(registered[1:])
             self.ctest(
                 frame, invocation, *(("placeholder", registered) if placeholder else ("registers", invocation.name))
@@ -162,8 +158,8 @@ class Collector:
                     self._variable(frame, name, item, item.origin)
 
     def test_executables(self) -> Iterator[Setting]:
-        """The executables built from test sources, as (name, whether every source is a test's); those CTest's tests
-        run are CTest's tests, once a CMake file enables CTest."""
+        """Executables built from test sources, as (name, whether every source is a test's); those CTest runs count
+        as CTest's tests once CTest is enabled."""
         enabled = any(
             isinstance(fact, Setting) and fact.tool == "CTest" and fact.key == "enables" for fact in self.facts
         )
@@ -173,8 +169,8 @@ class Collector:
                 yield Setting(origin=origin, tool="CMake", key="test executable", value=(name, all(tests)))
 
     def empty_registrations(self, read: Callable[[str], str | None]) -> None:
-        """Make each CTest registration whose executables are all built from sources whose tests all have empty bodies
-        (`TEST(A, B) {}`: `facts.testing.only_empty`) a placeholder, which registers no test (upstream #583)."""
+        """Mark a CTest registration whose executables' tests all have empty bodies as registering none (upstream
+        #583)."""
         for fact, executables in self.registrations:
             built = [self.executables.get(name) for name in executables]
             sources = [path for found in built if found is not None for path, _test in found[1]]
@@ -201,8 +197,7 @@ class Collector:
     def options(
         self, frame: Frame, invocation: Invocation, words: Iterable[Value], kind: str, target: str | None = None
     ) -> None:
-        """Options as `add_compile_options()` takes them: each word one option (or, from a generator expression, a
-        list of them), in the builds the word and the expression name."""
+        """Options as `add_compile_options()` takes them, each word (or generator expression's list) in its builds."""
         for word in words:
             for value in generated(word.text):
                 options = [_definition(option) if kind == "definition" else option for option in elements(value.text)]
@@ -305,8 +300,7 @@ def _add_definitions(collector: Collector, frame: Frame, invocation: Invocation,
 def _property(
     collector: Collector, frame: Frame, invocation: Invocation, target: str | None, name: str, values: list[Value]
 ) -> None:
-    """A property that holds options sets those options; a target's other properties are settings, those of a
-    directory or the whole build are not asked about."""
+    """A property holding options sets them; a target's other properties are settings; other scopes' are ignored."""
     if name in _PROPERTY_OPTIONS:
         collector.options(frame, invocation, values, _PROPERTY_OPTIONS[name], target)
     elif name in _PROPERTY_FLAGS:
@@ -321,8 +315,7 @@ _COMPILE_FEATURE_STANDARD = re.compile(r"(?P<language>c|cxx|cuda)_std_(?P<standa
 
 
 def _compile_features(collector: Collector, frame: Frame, invocation: Invocation, words: list[Value]) -> None:
-    """`target_compile_features(app PUBLIC cxx_std_20)` requires the standard, as the target's `CXX_STANDARD` would
-    (at least that standard): recorded as that setting."""
+    """`target_compile_features(app PUBLIC cxx_std_20)`, recorded as the target's `CXX_STANDARD` setting."""
     for word in words[1:]:
         if found := _COMPILE_FEATURE_STANDARD.fullmatch(word.text):
             name = f"{found['language'].upper()}_STANDARD"
@@ -341,8 +334,8 @@ def _set_target_properties(collector: Collector, frame: Frame, invocation: Invoc
 
 
 def _arguments(words: list[Value]) -> list[list[Value]]:
-    """`words` by the argument each is a value of: a value the argument takes in other builds (a variable set in both
-    branches of an `if()`) follows the first, and is the same argument."""
+    """`words` grouped by argument: values an argument takes in other builds (set in both `if()` branches) follow
+    the first."""
     arguments: list[list[Value]] = []
     for word in words:
         if word.choice == 0 or not arguments:
@@ -353,8 +346,7 @@ def _arguments(words: list[Value]) -> list[list[Value]]:
 
 
 def _set_property(collector: Collector, frame: Frame, invocation: Invocation, words: list[Value]) -> None:
-    """`set_property(TARGET t... PROPERTY name values...)`, or of a DIRECTORY (or GLOBAL), which every target in it
-    has."""
+    """`set_property(TARGET t... PROPERTY name values...)`, or of a DIRECTORY or GLOBAL, for every target in it."""
     texts = [word.text for word in words]
     if "PROPERTY" not in texts or texts[0] not in ("TARGET", "DIRECTORY", "GLOBAL"):
         return
@@ -369,8 +361,7 @@ def _set_property(collector: Collector, frame: Frame, invocation: Invocation, wo
 
 
 def _option(collector: Collector, frame: Frame, invocation: Invocation, words: list[Value]) -> None:
-    """An option's default: `option(NAME "help" ON)`, `cmake_dependent_option(NAME "help" ON ...)`; the condition a
-    dependent option depends on is a guard."""
+    """An option's default (`option`, `cmake_dependent_option`); a dependent option's condition is a guard."""
     arguments = _arguments(words)
     if len(arguments) >= 2:
         for value in arguments[2] if len(arguments) > 2 else [Value("OFF")]:
@@ -380,16 +371,15 @@ def _option(collector: Collector, frame: Frame, invocation: Invocation, words: l
 
 
 def _guard(collector: Collector, frame: Frame, invocation: Invocation, words: list[Value]) -> None:
-    """What an `if()` (or `elseif()`) tests, as written: the evaluator decides where it holds; the text says what the
-    project guards on (`PROJECT_IS_TOP_LEVEL`, a comparison of the source and binary directories). A variable a path
-    was resolved into reads as the path."""
+    """What an `if()` or `elseif()` tests, as written, to say what the project guards on (`PROJECT_IS_TOP_LEVEL`). A
+    variable a path was resolved into reads as the path."""
     texts = (collector.resolved.get(word.text.removeprefix("${").removesuffix("}"), word.text) for word in words)
     collector.guard(frame, invocation, " ".join(texts))
 
 
 def _resolve(collector: Collector, _frame: Frame, invocation: Invocation, _words: list[Value]) -> None:
-    """`file(REAL_PATH path var)` and `get_filename_component(var path REALPATH|ABSOLUTE)`: the path as written, before
-    the evaluator expands it, is what `var` holds."""
+    """`file(REAL_PATH path var)`, `get_filename_component(var path REALPATH|ABSOLUTE)`: `var` holds the unexpanded
+    path."""
     raw = [argument.text for argument in invocation.arguments]
     if invocation.name == "file" and raw[:1] == ["REAL_PATH"] and len(raw) >= 3:
         collector.resolved[raw[2]] = raw[1]
@@ -398,8 +388,7 @@ def _resolve(collector: Collector, _frame: Frame, invocation: Invocation, _words
 
 
 def _string(collector: Collector, frame: Frame, invocation: Invocation, _words: list[Value]) -> None:
-    """`string(COMPARE EQUAL a b var)` computes a flag the project then guards on: it tests what an
-    `if(a STREQUAL b)` would, so the comparison, as written, is a guard."""
+    """`string(COMPARE EQUAL a b var)` tests what `if(a STREQUAL b)` would, so it is a guard."""
     raw = [argument.text for argument in invocation.arguments]
     if raw[:2] == ["COMPARE", "EQUAL"] and len(raw) >= 5:
         collector.guard(frame, invocation, f"{raw[2]} STREQUAL {raw[3]}")
@@ -429,8 +418,7 @@ def _include(collector: Collector, frame: Frame, invocation: Invocation, words: 
 def _commands(
     words: Iterable[Value], origin: Origin, keywords: frozenset[str] = _CUSTOM_TARGET_KEYWORDS
 ) -> Iterator[tuple[tuple[str, ...], Origin]]:
-    """The commands of a custom target: the words after its name (and ALL), then after each COMMAND; of an argument
-    whose value depends on the build, its first value."""
+    """A custom target's commands: the words after its name (and ALL), then after each COMMAND; first values only."""
     current: list[str] | None = []
     for word in (word for word in words if word.choice == 0):
         if word.text in keywords:
@@ -461,8 +449,7 @@ def _add_custom_target(collector: Collector, frame: Frame, invocation: Invocatio
 
 
 def _add_custom_command(collector: Collector, frame: Frame, invocation: Invocation, words: list[Value]) -> None:
-    """`add_custom_command(OUTPUT files... COMMAND ...)`: a target depending on one of the files runs its commands
-    first, so each file is a custom target of its own that builds by running them."""
+    """`add_custom_command(OUTPUT files... COMMAND ...)`: each output is a custom target that runs the commands."""
     texts = [word.text for word in words]
     if texts[:1] != ["OUTPUT"]:
         return
@@ -481,15 +468,14 @@ def _following(texts: list[str], keyword: str) -> tuple[str, ...]:
 
 
 def target_of(program: str) -> str:
-    """The executable target a command's program names: `$<TARGET_FILE:name>`, or the target's name alone, which
-    CMake replaces with the file it builds."""
+    """The executable target a program names: `$<TARGET_FILE:name>`, or the bare target name."""
     found = _TARGET_FILE.fullmatch(program)
     return found[1] if found is not None else program
 
 
 def _sources(frame: Frame, words: Iterable[Value]) -> Iterator[tuple[str, bool]]:
-    """Each source of `words`, with whether it is a test's: one in a test directory, or whose name says so
-    (`test_ban.cpp`). An object library's objects (`$<TARGET_OBJECTS:...>`) are no source of their own."""
+    """Each source in `words`, with whether it is a test's (in a test directory or named so); generator expressions
+    are skipped."""
     for word in words:
         for text in elements(word.text):
             if text in _SOURCE_KEYWORDS or text.startswith("$<"):
@@ -499,8 +485,8 @@ def _sources(frame: Frame, words: Iterable[Value]) -> Iterator[tuple[str, bool]]
 
 
 def _only_empty(sources: Iterable[str], read: Callable[[str], str | None]) -> tuple[str, ...]:
-    """The `sources` that declare tests, when some do and every test of each has an empty body; () when one has a
-    test with a body, or none declares a test, or one can't be read (it may hold any test)."""
+    """The `sources` declaring tests, when all their tests are empty; () if any test has a body, none declares a
+    test, or a source can't be read."""
     declaring: list[str] = []
     for path in sources:
         bodies = _bodies(path, read(path))
@@ -511,7 +497,7 @@ def _only_empty(sources: Iterable[str], read: Callable[[str], str | None]) -> tu
 
 
 def _bodies(path: str, text: str | None) -> list[bool] | None:
-    """Whether each test the C or C++ source at `path` declares has an empty body; None when it can't be read."""
+    """Whether each test in the C or C++ source has an empty body; None when unreadable."""
     if text is None:
         return None
     return test_bodies("C" if path.endswith(".c") else "C++", text)
@@ -532,9 +518,8 @@ def _target_sources(collector: Collector, frame: Frame, _invocation: Invocation,
 
 
 def _python_module(collector: Collector, frame: Frame, invocation: Invocation, words: list[Value]) -> None:
-    """`pybind11_add_module(name sources...)` and `nanobind_add_module`: a C++ module Python imports by `name`; its
-    name is not read when a variable the evaluation does not know makes it (`${target}` outside the loop that sets
-    it)."""
+    """`pybind11_add_module(name ...)` or `nanobind_add_module`: a C++ module for Python; a name with an unknown
+    variable is not read."""
     name = words[0].text if words else ""
     module = name if name and "${" not in name else None
     collector.facts.append(NativeModule(origin=frame.origin(invocation), language="C++", host="Python", module=module))

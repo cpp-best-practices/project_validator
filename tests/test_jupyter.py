@@ -92,5 +92,5 @@ class JupyterTests(unittest.TestCase):
         self.assertEqual(self._run(vcs_ignore, {".gitignore": ".ipynb_checkpoints/\n"}).status, Status.PASS)
         self.assertEqual(self._run(vcs_ignore, {".gitignore": "**/.ipynb_checkpoints\n"}).status, Status.PASS)
         self.assertEqual(self._run(vcs_ignore, {".gitignore": "*.log\n"}).status, Status.WARN)
-        # A checkpoint committed is a build output committed: the bare fixture, whose files git tracks, shows it.
+        # A committed checkpoint is a committed build output; the bare fixture's files are tracked by git.
         self.assertEqual(self._run(data_wellformed, {}), Result.passed("1 Jupyter file parses"))

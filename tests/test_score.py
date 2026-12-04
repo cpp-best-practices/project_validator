@@ -141,9 +141,8 @@ class PercentTests(unittest.TestCase):
         self.assertEqual(scored(reports).percent, 100)
 
     def test_what_the_validator_finds_itself_can_take_points_away_but_never_add_them(self) -> None:
-        """Only processes the project puts in place earn points. A check that passes because the validator found no
-        defect itself (every data file parses, nothing large or built is committed) is no slot; one that finds a
-        defect is a slot nothing fills, so it costs its share and is a next step."""
+        """Only processes the project puts in place earn points. A check that passes because the validator itself
+        found no defect is no slot; one that finds a defect is an unfilled slot, costing its share as a next step."""
         self.assertEqual(
             FINDINGS,
             {"data-wellformed", "repository-hygiene", "committed-artifacts", "large-files", "ci-current"},
@@ -360,9 +359,9 @@ class SummaryTests(unittest.TestCase):
     def test_as_json(self) -> None:
         data = scored(first_gates()).as_dict()
         self.assertEqual(data["version"], SCORE_VERSION)
-        # 2: by size (#331); 3: findings only take away; 4: strength; 5: no style; 6: ruff and flake8 one family;
-        # 7: comments by rule; 8: no levels, priority weights (#492); 9: the gates that find defects weigh most, and
-        # a language with no product lines the floor; 10: an unknown gate fills what was read (#478); 11: mutation
+        # 2: by size (#331); 3: findings only take away; 4: strength; 5: non-bug rules free; 6: ruff and flake8 one
+        # family; 7: comments by rule; 8: no levels, priority weights (#492); 9: the gates that find defects weigh most,
+        # and a language with no product lines the floor; 10: an unknown gate fills what was read (#478); 11: mutation
         # testing weighs 1.5; 12: a unit's slots weigh its share of the project's product lines (#483); 13: jscpd with
         # no threshold is a warning (#477)
         self.assertEqual(SCORE_VERSION, "13")
@@ -523,9 +522,8 @@ SIZES = {("Rust", "."): 0.95, ("Shell", "."): 0.05}
 
 
 class SizeTests(unittest.TestCase):
-    """Each language's slots weigh its share of its unit's product lines, at least 10% (upstream #331): a few helper
-    scripts don't count as much as the main language. Project slots are unchanged, and auxiliary ones weigh half, but
-    never more than the language's core slots."""
+    """Each language's slots weigh its share of its unit's product lines, at least 10% (upstream #331). Project slots
+    are unchanged; auxiliary ones weigh half, never more than the language's core slots."""
 
     def test_a_small_languages_gap_costs_less_than_the_main_ones(self) -> None:
         rust_gap = [report("static-analysis", FAIL, place(FAIL, ecosystem="Rust"), place(PASS, ecosystem="Shell"))]
@@ -565,7 +563,7 @@ class SizeTests(unittest.TestCase):
         self.assertEqual(found, {("Rust", "."): 0.857, ("Shell", "."): 0.048, ("Data", "."): 0.095})
 
     def test_a_language_with_no_product_lines_has_no_share(self) -> None:
-        """Test data in a format the product doesn't use (pandas' XML fixtures) weighs the floor, not a full slot."""
+        """Test data in a format the product doesn't use (XML fixtures) weighs the floor, not a full slot."""
         files = {"Cargo.toml": "[package]\nname = 'app'\n", "src/main.rs": "fn main() {}\n" * 18}
         files["tests/check.sh"] = "echo test\n" * 100
         with temp_project(files) as root:
@@ -575,8 +573,7 @@ class SizeTests(unittest.TestCase):
         self.assertEqual(cells[0].weight, FLOOR * PRIORITY["tests-run"])
 
     def test_a_format_its_probe_finds_only_in_tests_has_no_share(self) -> None:
-        """pandas' XSLT test fixtures: the XML schemas ecosystem finds them by its own probe, not by a language's
-        suffix, so their lines count for no language of its own."""
+        """Test fixtures an ecosystem finds by its own probe (XSLT), not by suffix, count for no language."""
         files = {"Cargo.toml": "[package]\nname = 'app'\n", "src/main.rs": "fn main() {}\n" * 18}
         files["tests/data/flatten.xsl"] = '<xsl:stylesheet version="1.0"/>\n'
         with temp_project(files) as root:
@@ -620,9 +617,8 @@ TWO_UNITS = {
 
 
 class UnitSizeTests(unittest.TestCase):
-    """Each unit's slots also weigh its share of the whole project's product lines, at least the floor (upstream
-    #483): a 6-line helper unit no longer weighs as much as the product. Project slots are unchanged, and an auxiliary
-    slot still never weighs more than its language's core slot would."""
+    """Each unit's slots also weigh its share of the project's product lines, at least the floor (upstream #483).
+    Project slots are unchanged; an auxiliary slot never weighs more than its language's core slot would."""
 
     def test_a_small_units_gap_costs_less_than_the_products(self) -> None:
         app_gap = [report("tests-run", FAIL, place(FAIL), place(PASS, unit="web"))]
@@ -695,8 +691,8 @@ jobs:
 
 
 class UnknownFloorTests(unittest.TestCase):
-    """An unknown gate fills what the known facts alone earn (upstream #478): what was not read can hide a run, so the
-    gate is not known, but it is at least what was read. Deleting the unreadable workflow never raises the score."""
+    """An unknown gate fills at least what the known facts earn (upstream #478), so deleting an unreadable workflow
+    never raises the score."""
 
     def _scored(self, files: dict[str, str]) -> dict[str, Any]:
         with temp_project(files) as root:

@@ -78,8 +78,7 @@ class CoverageTests(unittest.TestCase):
         )
 
     def test_measured_reported_and_gated_are_told_apart(self) -> None:
-        """A run measures a granularity (the counters are collected), reports it (a report shows the numbers) or
-        gates on it (CI fails under a threshold); each rung includes the ones below (#170)."""
+        """Measured (counters collected) < reported (numbers shown) < gated (CI fails under a threshold) (#170)."""
         cases = {
             "lcov --rc branch_coverage=1 --capture -o cov.info": ("measured with lcov", (REPORT_HINT, GATE_HINT)),
             "genhtml --branch-coverage cov.info": ("reported with lcov", (GATE_HINT,)),
@@ -134,8 +133,7 @@ class CoverageTests(unittest.TestCase):
         self.assertEqual(unconfigured.status, Status.FAIL)
 
     def test_opencppcoverage_reports_lines_of_the_tests_it_runs(self) -> None:
-        """cmake_template's Windows job: `OpenCppCoverage.exe --export_type cobertura:… -- ctest`, line coverage of the
-        tests run after `--` (upstream #282)."""
+        """OpenCppCoverage reports line coverage of the tests run after `--` (cmake_template, upstream #282)."""
         line = "OpenCppCoverage.exe --export_type cobertura:coverage.xml --cover_children -- ctest -C Debug"
         result = self._run(github_job("windows-latest", line), ALLOW_UNKNOWN)
         self.assertEqual(result.status, Status.FAIL)
@@ -220,8 +218,7 @@ class PythonCoverageTests(unittest.TestCase):
                 )
 
     def test_coverage_py_reports_what_the_job_measured_and_gates_with_fail_under(self) -> None:
-        """`coverage run` only measures; `coverage report` (or `xml`, `json`, `html`) reports the branches the job's
-        run measured, and `--fail-under` or the `fail_under` setting gates on the figure they are blended into."""
+        """`coverage run` measures; `coverage report`/`xml`/`json`/`html` reports; `fail_under` gates."""
         run = "coverage run --branch -m pytest"
         cases = {
             ("coverage report",): ("reported", (GATE_HINT,)),

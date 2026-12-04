@@ -1,6 +1,4 @@
-"""What outside services say of the project (upstream #412), asked only with --ask-services: the OpenSSF Scorecard
-score, and the latest version each package registry publishes beside the manifest's. Read from answers recorded from
-the services, never the network."""
+"""Outside services (upstream #412, --ask-services): Scorecard and registries' latest versions, from recordings."""
 
 from __future__ import annotations
 
@@ -37,7 +35,7 @@ FILES = {
 
 
 class _Service:
-    """A fake `fetch`: each URL's answer (a `Refused` is raised; any other URL is a 404), and the headers sent."""
+    """A fake `fetch` returning each URL's answer (raising `Refused`; 404 otherwise) and recording headers sent."""
 
     def __init__(self, answers: Mapping[str, object]) -> None:
         self.answers = answers

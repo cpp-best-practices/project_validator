@@ -1,8 +1,8 @@
-"""Settings that leave a tool nothing to check (upstream #477): an ignore or exclude that covers every file of the
-unit (`.prettierignore` holding `*`, `ruff --exclude '*.py'`, RuboCop's `Exclude: ['**/*']`) leaves the run no reach,
-and a configuration that turns every rule off (`.ocamlformat`'s `disable = true`, golangci-lint's `linters: default:
-none`, `cppcheck --suppress='*'`, a `.luarc.json` that turns diagnostics off) makes the run check nothing. Each result
-names the setting."""
+"""Settings that leave a tool nothing to check (upstream #477), named in the result.
+
+An ignore covering every file (`.prettierignore` holding `*`) or a configuration turning every rule off
+(`cppcheck --suppress='*'`) makes the run check nothing.
+"""
 
 from __future__ import annotations
 
@@ -77,7 +77,7 @@ class IgnoreEverythingTests(unittest.TestCase):
         self.assertEqual(checked_with_steps(code_formatting, files, "npx prettier --check .").status, Status.PASS)
 
     def test_an_include_of_its_own_folder_reaches_all_of_it(self) -> None:
-        """ast-grep's crates/napi/tsconfig.json: `"include": ["."]`."""
+        """A tsconfig.json with `"include": ["."]`."""
         files = {
             "napi/package.json": '{"name": "napi", "scripts": {"test": "tsc --noEmit"}}',
             "napi/tsconfig.json": '{"include": ["."], "exclude": ["node_modules"]}',
@@ -139,7 +139,7 @@ SETTLED = (
 
 
 class MessageTests(unittest.TestCase):
-    """The result says the tool runs, but its settings leave it nothing to check: not that CI does not run it."""
+    """The result says the tool runs but its settings leave it nothing to check."""
 
     def test_the_message_says_ci_runs_the_tool_but_its_settings_leave_it_nothing(self) -> None:
         for check, files, setting, line, tool in SETTLED:
@@ -151,7 +151,7 @@ class MessageTests(unittest.TestCase):
 
 class CopyPasteDetectionTests(unittest.TestCase):
     def test_a_jscpd_configuration_that_ignores_everything_is_not_enforced(self) -> None:
-        """zustand: a jscpd configuration ignoring every file."""
+        """A jscpd configuration ignoring every file."""
         files = {**JS, ".jscpd.json": '{"ignore": ["**/*"]}'}
         result = checked_with_steps(copy_paste_detection, files, "npx jscpd .")
         self.assertEqual(result.status, Status.WARN, result)

@@ -1,10 +1,8 @@
-"""What every question about an aspect of the shared tool model asks, for one language in one unit: which known tools
-provide the aspect, which of them CI runs and at which levels, where the project defines how they provide it, and what
-could not be read. A practice's question is a declaration over this (see `aspect_answers`); its policy reads the
-answer.
+"""The shared question about a tool aspect, for one language in one unit: which known tools provide it, which CI
+runs and at which levels, where the project defines them, and what could not be read. A practice's question is a
+declaration over this (see `aspect_answers`).
 
-Coverage, whose levels are granularities with a ranking of their own, has its own answer
-(`project_validator.questions.coverage`).
+Coverage, whose levels rank differently, has its own answer (`project_validator.questions.coverage`).
 """
 
 from __future__ import annotations
@@ -33,22 +31,21 @@ from project_validator.questions.reach import PATHED, Reach, reach
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class KnownTool:
-    """A known tool of the aspect: how it provides each level, whether it needs the project to define how (a style,
-    its rules) because it has no default worth running, and whether it is required alongside the others (it finds
-    what they do not)."""
+    """A known tool of the aspect: how it provides each level, whether it needs a project definition (its rules)
+    because its defaults are not worth running, and whether it is required alongside the others."""
 
     name: str
     can: Mapping[str, str]
     needs_definition: bool = False
     required: bool = False
-    # What defines how it provides the aspect (`Test functions in *_test.go files`), and the kinds it joins.
+    # What defines how it provides the aspect, and the kinds it joins.
     describe: str = ""
     kinds: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Ran:
-    """A tool CI runs: the levels its runs provide, and the settings files they read to decide."""
+    """A tool CI runs: the levels its runs provide, and the settings files they read."""
 
     name: str
     levels: frozenset[str]
@@ -59,10 +56,9 @@ class Ran:
 class ToolAnswer:
     """Whether CI provides `aspect` at `level` for one language in one unit ("." for the project's root unit).
 
-    `runs`: the tools CI runs, with the levels each provides there. `defined`: the files that define how a known tool
-    provides the aspect (tool -> files), CI running it or not. `known`: every known tool of the aspect for the
-    language. `auxiliary`: the roles of the code the answer is about when only auxiliary code of the unit (helper
-    scripts, docs, examples, benchmarks) is in the language; empty when it is about the unit's product code."""
+    `runs`: tools CI runs, with their levels. `defined`: files defining each known tool, run or not. `known`: every
+    known tool of the aspect for the language. `auxiliary`: when only auxiliary code (scripts, docs, examples) is in
+    the language, its roles; empty for product code."""
 
     aspect: str
     language: str
@@ -74,55 +70,53 @@ class ToolAnswer:
     defined: tuple[tuple[str, tuple[str, ...]], ...] = ()
     known: tuple[KnownTool, ...] = ()
     unknowns: tuple[str, ...] = ()
-    # The unknowns that may hide where a known tool is defined (settings that could not be read).
+    # Unknowns that may hide a known tool's definition (unread settings).
     unknown_definitions: tuple[str, ...] = ()
-    # The tools CI runs for the aspect only where they cannot fail the pipeline, each with why (see `advised`).
+    # Tools CI runs only where they cannot fail the pipeline, with why.
     advisory: tuple[tuple[str, str], ...] = ()
-    # The tools CI names for the aspect only in commands that check no code, each with why (see `inert_tools`).
+    # Tools CI names only in commands that check no code, with why.
     inert: tuple[tuple[str, str], ...] = ()
-    # When every file that defines the aspect here is a unit of tests' (tokio's benches have no test of their own;
-    # tests-integration's count for them), those units.
+    # When every defining file here belongs to separate test units, those units.
     lent_by: tuple[str, ...] = ()
-    # How much of the unit's product code of the language the runs that provide the level reach, when not all of it.
+    # How much of the unit's product code the providing runs reach, when not all.
     reach: Reach | None = None
-    # The tests question's: the files that would define tests but are examples' or test data's that no CI test run
-    # runs (fixtures, kept out of `defined`), and whether the unit holds code of its own to test (not when it takes
-    # all its code from elsewhere: see `project_validator.facts.structure.CodeElsewhere`).
+    # Tests question only: test-like files in examples or test data that no CI run runs (kept out of `defined`), and
+    # whether the unit has code of its own (see `project_validator.facts.structure.CodeElsewhere`).
     fixtures: tuple[str, ...] = ()
     holds_code: bool = True
-    # What looks like a definition here but defines nothing, each said with where it is (see `Definition`).
+    # What looks like a definition but defines nothing, each with where it is.
     placeholders: tuple[str, ...] = ()
-    # The tests question's: the native modules whose host language's tests are the unit's (see
-    # `project_validator.facts.testing.TestedThrough`), when it has none in its own language.
+    # Tests question only: native modules tested from their host language, when the unit has no tests of its own
+    # language (see `project_validator.facts.testing.TestedThrough`).
     through: tuple[str, ...] = ()
 
     def providing(self, level: str | None = None) -> tuple[str, ...]:
-        """The tools CI runs that provide `level` (by default, the answer's)."""
+        """The tools CI runs that provide `level` (default: the answer's)."""
         wanted = self.level if level is None else level
         return tuple(ran.name for ran in self.runs if wanted in ran.levels)
 
     def tools_ran(self) -> tuple[str, ...]:
-        """The names of every tool CI ran for the aspect, each once, in order."""
+        """Every tool CI ran for the aspect, once each, in order."""
         return tuple(dict.fromkeys(ran.name for ran in self.runs))
 
     def advised(self) -> tuple[tuple[str, str], ...]:
-        """The tools CI runs for the aspect only where they cannot fail the pipeline, each with why."""
+        """Tools CI runs only where they cannot fail the pipeline, with why."""
         return self.advisory
 
     def inert_tools(self) -> tuple[tuple[str, str], ...]:
-        """The tools CI names for the aspect only in commands that check no code, each with why."""
+        """Tools CI names only in commands that check no code, with why."""
         return self.inert
 
     def others(self) -> tuple[str, ...]:
-        """The tools CI runs that do not provide the answer's level (a formatter that only rewrites files)."""
+        """Tools CI runs that do not provide the answer's level (a formatter that only rewrites files)."""
         return tuple(ran.name for ran in self.runs if self.level not in ran.levels)
 
     def read_by(self, tool: str) -> tuple[str, ...]:
-        """The settings files CI's runs of `tool` read to decide what they provide."""
+        """The settings files CI's runs of `tool` read."""
         return next((ran.read for ran in self.runs if ran.name == tool), ())
 
     def definitions(self, tools: Iterable[str] | None = None) -> tuple[str, ...]:
-        """The files that define the aspect for `tools` (by default, every known tool)."""
+        """The files that define the aspect for `tools` (default: every known tool)."""
         names = None if tools is None else set(tools)
         found = (path for name, paths in self.defined if names is None or name in names for path in paths)
         return tuple(dict.fromkeys(found))
@@ -138,16 +132,14 @@ class ToolAnswer:
         return tuple(tool.name for tool in self.known if tool.required and tool.name not in providing)
 
     def how(self, level: str | None = None, *, besides: Iterable[str] = ()) -> tuple[str, ...]:
-        """How each known tool provides `level` (by default, the answer's), but the tools named `besides`; a tool with
-        no way to give is never suggested (it only provides the level as part of something else, molecule's testinfra
-        verifier, or is recognised where a project uses it but another is recommended: uncrustify beside
-        clang-format)."""
+        """How each known tool except `besides` provides `level` (default: the answer's); a tool with no way given
+        is never suggested (it is recognised but another is recommended)."""
         wanted = self.level if level is None else level
         left_out = frozenset(besides)
         return tuple(tool.can[wanted] for tool in self.known if tool.can.get(wanted) and tool.name not in left_out)
 
     def names(self) -> tuple[str, ...]:
-        """The known tools to name: those suggested (see `how`), and those the project defines."""
+        """The known tools to name: those suggested, and those the project defines."""
         defined = {name for name, _ in self.defined}
         return tuple(tool.name for tool in self.known if any(tool.can.values()) or tool.name in defined)
 
@@ -174,11 +166,9 @@ class ToolAnswer:
 
 
 def _relevant(path: str, unit: str, facts: Facts, auxiliary: tuple[str, ...], *, configuration: bool) -> bool:
-    """Whether a definition file applies to code in `unit`: tools look for theirs in a file's directory and the
-    directories above it, so one at or above the unit applies to all of it, and one inside it (not in a unit of its
-    own) to part of it, unless that part is vendored or auxiliary code (a test fixture's, and when the file is
-    `configuration` rather than a test, an example's: see `Selectors.apart`) the answer is not about (`auxiliary`:
-    what named the code it is about)."""
+    """Whether a definition file applies to code in `unit`: one at or above the unit applies to all of it; one inside
+    it (not in a nested unit) to part of it, unless that part is vendored or auxiliary code the answer is not about
+    (fixtures, and examples for `configuration` files: see `Selectors.apart`)."""
     directory = str(PurePosixPath(path).parent)
     if within(unit, directory):
         return True
@@ -188,7 +178,7 @@ def _relevant(path: str, unit: str, facts: Facts, auxiliary: tuple[str, ...], *,
 
 
 def _owner(path: str, facts: Facts) -> str:
-    """The unit a file inside units is part of: the innermost (a nested package's tests are its own)."""
+    """The innermost unit a file is part of."""
     return owner(path, [found.directory for found in facts.of(Unit)] or ["."])
 
 
@@ -204,7 +194,7 @@ def _runs(aspect: str, language: str, unit: str, facts: Facts, auxiliary: tuple[
 def _advisory(
     aspect: str, language: str, unit: str, facts: Facts, auxiliary: tuple[str, ...], ran: Iterable[Ran]
 ) -> tuple[tuple[str, str], ...]:
-    """The tools whose runs of the aspect cannot fail the pipeline and that no run that can provides, with why."""
+    """Tools whose runs cannot fail the pipeline and that no gating run provides, with why."""
     gating = {found.name for found in ran}
     found = runs_of(aspect, language, unit, facts, auxiliary=auxiliary, advisory=True)
     return tuple(dict.fromkeys((run.tool, run.advisory) for run in found if run.tool not in gating))
@@ -226,8 +216,7 @@ type _Defined = tuple[tuple[str, tuple[str, ...]], ...]
 
 
 def _applies(aspect: str, facts: Facts, unit: str, auxiliary: tuple[str, ...]) -> Callable[[Tool, str], bool]:
-    """Whether a file defining how a tool provides `aspect` applies to `unit` (or to the auxiliary code the answer is
-    about)."""
+    """Whether a file defining a tool's `aspect` applies to `unit` (or its auxiliary code)."""
     in_test_unit = tests_unit(facts)
 
     def applies(tool: Tool, path: str) -> bool:
@@ -239,8 +228,7 @@ def _applies(aspect: str, facts: Facts, unit: str, auxiliary: tuple[str, ...]) -
 
 
 def _defined(aspect: str, known: tuple[Tool, ...], facts: Facts, unit: str, auxiliary: tuple[str, ...]) -> _Defined:
-    """Each known tool whose definition a file that applies to `unit` (or to the auxiliary code the answer is about)
-    holds, with those files."""
+    """Each known tool defined in files that apply to `unit`, with those files."""
     applies = _applies(aspect, facts, unit, auxiliary)
     found = ((tool.name, tuple(path for path in tool.defined(aspect, facts) if applies(tool, path))) for tool in known)
     return tuple((name, paths) for name, paths in found if paths)
@@ -249,8 +237,7 @@ def _defined(aspect: str, known: tuple[Tool, ...], facts: Facts, unit: str, auxi
 def _placeholders(
     aspect: str, known: tuple[Tool, ...], facts: Facts, unit: str, auxiliary: tuple[str, ...]
 ) -> tuple[str, ...]:
-    """What looks like a definition of the known tools here but defines nothing (see `Definition.placeholders`), each
-    once, whichever of the tools that share it (pytest's and unittest's test files) says so."""
+    """What looks like a known tool's definition but defines nothing, once each even when tools share it."""
     applies = _applies(aspect, facts, unit, auxiliary)
     definitions = ((tool, tool.definitions.get(aspect)) for tool in known)
     return tuple(
@@ -265,8 +252,7 @@ def _placeholders(
 
 
 def lending_units(defined: _Defined, facts: Facts, unit: str) -> tuple[str, ...]:
-    """The units of tests whose files are every file in `defined`, when none is `unit`'s own; not for the root, which
-    such a unit tests as a matter of course (an OCaml project's test/)."""
+    """The test units holding every file in `defined`, when none is `unit`'s own; never for the root."""
     units = {found.directory: found.role for found in facts.of(Unit)}
     owners = {owner(path, units) for _, paths in defined for path in paths}
     if unit == "." or not owners or unit in owners or any(units.get(found) != "test" for found in owners):
@@ -311,8 +297,7 @@ def tool_answer(
 
 
 def _reach(aspect: str, level: str, language: str, unit: str, facts: Facts) -> Reach | None:
-    """What the runs that provide `level` reach of the unit's product code, for an aspect a run provides for the paths
-    it is given (an answer about auxiliary code has no product code to miss)."""
+    """How much of the unit's product code the runs providing `level` reach, for aspects run on given paths."""
     if aspect not in PATHED:
         return None
     found = runs_of(aspect, language, unit, facts)
@@ -323,7 +308,7 @@ type LanguageToolAnswers = LanguageAnswers[ToolAnswer]
 
 
 def aspect_answers(aspect: str, level: str) -> Callable[[str, Facts], LanguageToolAnswers]:
-    """For a language: whether CI provides `aspect` at `level` in each unit that has the language (see `per_unit`)."""
+    """For a language: whether CI provides `aspect` at `level` in each unit that has it."""
 
     def answer(language: str, facts: Facts) -> LanguageToolAnswers:
         tools = known_tools()

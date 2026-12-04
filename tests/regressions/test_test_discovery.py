@@ -1,6 +1,6 @@
-"""Expected failures for the test-discovery gaps the corpus audit found (upstream #252 to #255, #265, #279): test
-files found only at one conventional path or by one name pattern, and test runners launched in ways the profiles do
-not read (a script through node, a Leiningen alias, an Eask command).
+"""Expected failures for test-discovery gaps the corpus audit found (upstream #252 to #255, #265, #279).
+
+Tests found only at one path or name pattern; runners launched in unread ways (through node, a Leiningen alias).
 
 Each test asserts the behaviour the upstream issue asks for; it fails until the bug is fixed, when its decorator goes.
 """
@@ -84,38 +84,33 @@ def _tests_run_in(test: unittest.TestCase, layout: str, files: dict[str, str]) -
 
 class JvmTestDiscoveryTests(unittest.TestCase):
     def test_junit_5_annotations_other_than_test_mark_test_methods(self) -> None:
-        """A class whose only tests are @TestFactory (CycloneDX/specification), @ParameterizedTest, @RepeatedTest or
-        @TestTemplate methods under src/test/java holds tests, as one with @Test does."""
+        """@TestFactory, @ParameterizedTest, @RepeatedTest and @TestTemplate methods are tests, like @Test."""
         for annotation in ("TestFactory", "ParameterizedTest", "RepeatedTest", "TestTemplate"):
             with self.subTest(annotation=annotation):
                 files = {"src/test/java/ATest.java": JUNIT_5_IMPORT.format(annotation=annotation), **_ci("mvn test")}
                 _tests_run_in(self, "Maven Java", files)
 
     def test_junit_3_test_cases_in_the_poms_test_source_directory_are_tests(self) -> None:
-        """guava's `<testSourceDirectory>test</testSourceDirectory>` puts 1107 `extends TestCase` classes (no @Test)
-        under guava-tests/test; `mvn verify` runs them."""
+        """JUnit 3 `extends TestCase` classes in the POM's testSourceDirectory are tests (guava)."""
         files = {"pom.xml": MAVEN_TEST_DIRECTORY, "test/FooTest.java": JUNIT_3_CASE, **_ci("./mvnw -B verify")}
         _tests_run_in(self, "Maven Java", files)
 
     def test_kotlin_multiplatform_test_source_sets_hold_tests(self) -> None:
-        """okhttp's src/jvmTest and src/commonTest (117 + 12 of 199 files) and kotlinx.coroutines' jvm/test and
-        common/test are test source sets, like src/test/kotlin."""
+        """src/jvmTest, src/commonTest and jvm/test are test source sets (okhttp, kotlinx.coroutines)."""
         for directory in ("src/jvmTest/kotlin", "src/commonTest/kotlin", "core/jvm/test", "core/common/test"):
             with self.subTest(directory=directory):
                 files = {f"{directory}/FooTest.kt": KOTLIN_TEST, **_ci("./gradlew test allTests")}
                 _tests_run_in(self, "Gradle Kotlin", files)
 
     def test_spock_specifications_in_groovy_are_jvm_tests(self) -> None:
-        """liquibase's 392 Spock specifications under src/test/groovy are the bulk of its tests: Groovy is a JVM
-        language, not an unrecognised suffix, and a `class FooSpec extends Specification` is a test."""
+        """A Groovy `class FooSpec extends Specification` under src/test/groovy is a JVM test (liquibase)."""
         files = {"src/test/groovy/FooSpec.groovy": SPOCK_SPEC, **_ci("./gradlew test")}
         _tests_run_in(self, "Gradle Kotlin", files)
 
 
 class DotnetTestProjectTests(unittest.TestCase):
     def test_a_project_referencing_a_test_framework_is_a_test_project(self) -> None:
-        """A .csproj referencing xunit.v3 (Humanizer, on Microsoft.Testing.Platform) or one under the Arcade SDK
-        (dotnet/command-line-api, where the test SDK is implicit) is a test project; its [Fact] methods are tests."""
+        """A .csproj referencing xunit.v3 or under the Arcade SDK is a test project (Humanizer)."""
         cases = {
             "xunit.v3": {TEST_CSPROJ: _csproj(_reference("xunit.v3"))},
             "Microsoft.Testing.Platform": {TEST_CSPROJ: _csproj(MTP_RUNNER + _reference("xunit.v3.mtp-v2"))},
@@ -129,8 +124,7 @@ class DotnetTestProjectTests(unittest.TestCase):
 
 class JavaScriptTestLayoutTests(unittest.TestCase):
     def test_a_test_directory_run_by_a_known_runner_holds_the_tests(self) -> None:
-        """mocha's and node's classic layout, `test/*.js` without `.test.` in the name, holds the tests when `npm test`
-        runs mocha on it (express, mime-db), `node --test 'test/*.ts'` (got) or `node test` (octokit/graphql-schema)."""
+        """`test/*.js` holds tests when a known runner runs it: mocha (express), `node --test` (got), `node test`."""
         cases = {
             "mocha test/": ({"test/app.js": MOCHA_TEST}, "mocha --reporter spec --check-leaks test/"),
             "node --test": ({"test/abort.ts": MOCHA_TEST}, "node --test --test-timeout=60000 'test/*.ts'"),
@@ -141,15 +135,14 @@ class JavaScriptTestLayoutTests(unittest.TestCase):
                 _tests_run_in(self, "npm JavaScript", {**tests, **_scripts(test=script), **_ci("npm test")})
 
     def test_jest_launched_through_node_is_jest(self) -> None:
-        """`node --experimental-vm-modules ./node_modules/jest/bin/jest.js` (Jest's documented ESM invocation: phoenix,
-        actions/checkout) runs the tests, as `jest` does."""
+        """`node ./node_modules/jest/bin/jest.js` (Jest's ESM invocation) runs the tests (phoenix, actions/checkout)."""
         for path in ("./node_modules/", "node_modules/"):
             with self.subTest(path=path):
                 script = JEST_THROUGH_NODE.format(path=path)
                 _tests_run_in(self, "npm JavaScript", {"a.test.js": "", **_scripts(test=script), **_ci("npm test")})
 
     def test_borp_runs_the_node_test_files_it_is_configured_with(self) -> None:
-        """fastify's `npm run unit` runs borp, a node:test runner, on the files of .borp.yaml."""
+        """borp, a node:test runner, runs the files of .borp.yaml (fastify)."""
         files = {
             "test/a.test.js": "",
             ".borp.yaml": "files:\n  - 'test/**/*.test.js'\n",
@@ -159,20 +152,18 @@ class JavaScriptTestLayoutTests(unittest.TestCase):
         _tests_run_in(self, "npm JavaScript", files)
 
     def test_an_unknown_runner_of_a_package_script_is_not_a_confident_miss(self) -> None:
-        """zod's `nub run test` runs the `test` package script (`vitest run`): the tests are run, or at worst the
-        answer is unknown; a confident "no CI runs the tests" is wrong."""
+        """An unknown runner of the `test` script is run or unknown, never a confident miss (zod)."""
         files = {"a.test.js": "", **_scripts(test="vitest run"), **_ci("nub run test")}
         result = run_in_layout(self, "npm JavaScript", TESTS_RUN, files)
         self.assertIn(result.status, (Status.PASS, Status.ERROR), result)
 
     def test_xo_is_an_eslint_wrapper_that_lints(self) -> None:
-        """got's `npm test` runs xo (eslint configured in package.json's `xo` key): a static analyzer runs."""
+        """xo, an eslint wrapper, is a static analyzer (got)."""
         package = {"package.json": json.dumps({"main": "index.js", "scripts": {"test": "xo"}, "xo": {}})}
         _passes(self, "npm JavaScript", STATIC_ANALYSIS, {**package, **_ci("npm test")})
 
     def test_a_tsconfig_extending_a_base_is_not_told_to_enable_strict(self) -> None:
-        """got's tsconfig extends @sindresorhus/tsconfig (strict): whether strict is on is not visible, so the hint
-        "consider enabling strict mode" is wrong; the result may say strict is not visible instead."""
+        """A tsconfig extending a base cannot show strict is off, so it gets no "enable strict" hint (got)."""
         files = {"tsconfig.json": '{"extends": "@sindresorhus/tsconfig"}', "a.ts": "", **_ci("npx tsc --noEmit")}
         result = run_in_layout(self, "npm JavaScript", TYPE_CHECKING, files)
         self.assertEqual(result.status, Status.PASS, result)
@@ -181,8 +172,7 @@ class JavaScriptTestLayoutTests(unittest.TestCase):
 
 class PythonTestFilePatternTests(unittest.TestCase):
     def test_tests_py_files_under_a_tests_directory_are_test_files(self) -> None:
-        """mkdocs' `mkdocs/tests/build_tests.py` (12 such files), discovered by CI with
-        `unittest discover -s mkdocs -p "*tests.py"`, holds tests."""
+        """`*tests.py` files under tests/ hold tests (mkdocs)."""
         for runner in ('python -m unittest discover -s app -p "*tests.py"', "pytest"):
             with self.subTest(runner=runner):
                 files = {"src/app/tests/build_tests.py": UNITTEST_CASE, **_ci(runner)}
@@ -191,8 +181,7 @@ class PythonTestFilePatternTests(unittest.TestCase):
 
 class LispTestRunnerTests(unittest.TestCase):
     def test_rt_suites_under_testing_are_run_by_rt_do_tests(self) -> None:
-        """ironclad's `testing/` holds `rtest:deftest` forms of the `rt` framework (137 .testvec vectors), and every
-        CI job runs `(rt:do-tests)` after loading the test system."""
+        """`rt` suites under testing/ are run by `(rt:do-tests)` (ironclad)."""
         files = {
             "shop.asd": RT_SYSTEM,
             "testing/t.lisp": "(rtest:deftest quotationp.1 (shop:total '(1)) 1)\n",
@@ -201,7 +190,7 @@ class LispTestRunnerTests(unittest.TestCase):
         _tests_run_in(self, "ASDF system", files)
 
     def test_leiningen_aliases_and_with_profile_run_the_tests(self) -> None:
-        """compojure's `lein test-all` is a project.clj alias for `lein with-profile ... test`: both run the tests."""
+        """A project.clj alias for `lein with-profile ... test`, and that command itself, run the tests (compojure)."""
         for line in ("lein test-all", "lein with-profile default:+1.12 test"):
             with self.subTest(line=line):
                 files = {"project.clj": LEIN_ALIASED, **CLOJURE_TEST, **_ci(line)}
@@ -210,9 +199,7 @@ class LispTestRunnerTests(unittest.TestCase):
 
 class EaskCommandTests(unittest.TestCase):
     def test_an_eask_command_that_runs_ert_is_a_test_run(self) -> None:
-        """evil's `eask run command test` runs an Eask-defined command whose body requires the test file and calls
-        ert-run-tests-batch-and-exit: the tests run (or, the body being Elisp, the answer is unknown), not "no CI
-        runs the tests"."""
+        """An Eask command calling ert-run-tests-batch-and-exit runs the tests, or is unknown, never a miss (evil)."""
         files = {"Eask": EASK_COMMAND, **ERT_TEST, **_ci("eask run command test")}
         result = run_in_layout(self, "Eask package", TESTS_RUN, files)
         self.assertIn(result.status, (Status.PASS, Status.ERROR), result)

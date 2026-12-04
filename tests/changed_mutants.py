@@ -3,18 +3,17 @@
     python tests/changed_mutants.py origin/main...HEAD
     python tests/changed_mutants.py --shard 3/8
 
-prints one mutant name pattern per line, for `mutmut run`: those of the changed functions, or those of a shard of the
-package's modules (`<module>.x_*` and `<module>.xǁ*`) for the scheduled full run. mutmut 3 names a mutant
-`<module>.x_<function>__mutmut_N`, or `<module>.xǁ<Class>ǁ<method>__mutmut_N` for a method, and it only mutates
-top-level functions and the methods of top-level classes, so a changed line selects the one of those it lies in (a
-nested function counts as the function holding it). The pattern is `<module>.x_<function>*`: mutmut matches it against
-the mutants and, to choose the tests of its clean pass, against the bare function name, which `__mutmut_*` would miss; a
-function whose name extends another's (`x_top*` also matches `x_topology`) is then mutated too, which costs time but no
-correctness.
+prints one mutant name pattern per line for `mutmut run`: those of the changed functions, or of a shard of the
+package's modules for the scheduled full run.
 
-Nothing is selected for lines outside any function (a module constant, a class attribute), the methods of nested
-classes, deleted files, and the functions mutmut leaves alone: decorated ones (except a bare `@staticmethod` or
-`@classmethod`), `__getattribute__`, `__setattr__` and `__new__`, and an Enum's `__init__`.
+mutmut 3 names a mutant `<module>.x_<function>__mutmut_N` (`<module>.xǁ<Class>ǁ<method>__mutmut_N` for a method) and
+mutates only top-level functions and methods of top-level classes; a changed line selects the one it lies in. The
+pattern is `<module>.x_<function>*`, since mutmut also matches it against the bare function name to pick tests; it may
+select a longer name too (`x_top*` matches `x_topology`), which costs only time.
+
+Nothing is selected for lines outside functions, methods of nested classes, deleted files, and functions mutmut skips:
+decorated ones (except a bare `@staticmethod` or `@classmethod`), `__getattribute__`, `__setattr__`, `__new__`, and an
+Enum's `__init__`.
 """
 
 from __future__ import annotations
@@ -55,8 +54,7 @@ def changed_lines(diff: str) -> dict[str, set[int]]:
 
 
 def _mutated(function: Function, enum: bool) -> bool:
-    """Whether mutmut mutates the function: not a decorated one (a bare @staticmethod or @classmethod aside), nor
-    the few special methods it leaves alone."""
+    """Whether mutmut mutates the function (see the module docstring)."""
     if function.name in _NEVER_MUTATED or (enum and function.name in _NEVER_MUTATED_IN_ENUM):
         return False
     if not function.decorator_list:
@@ -80,8 +78,7 @@ def _span(function: Function, class_name: str | None) -> tuple[int, int, str]:
 
 
 def _spans(tree: ast.Module) -> list[tuple[int, int, str]]:
-    """(first line, last line, mangled name) of every function mutmut mutates: top-level ones and the methods of
-    top-level classes, each from its first decorator."""
+    """(first line from its first decorator, last line, mangled name) of every function mutmut mutates."""
     spans = []
     for node in tree.body:
         if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef) and _mutated(node, enum=False):
@@ -124,9 +121,9 @@ def patterns_for(diff: str, read: Callable[[str], str | None]) -> list[str]:
 
 
 def shard_patterns(modules: Iterable[str], index: int, count: int) -> list[str]:
-    """The patterns of shard `index` (from 1) of `count`: every function and method of its modules, for the scheduled
-    full run. A module's shard follows from its own path alone, so it stays in its shard (and that shard's cache) as
-    other modules come and go."""
+    """The patterns of shard `index` (from 1) of `count`: every function of its modules.
+
+    A module's shard depends only on its path, so it keeps its shard (and cache) as other modules come and go."""
     chosen = (_module(path) for path in sorted(modules) if zlib.crc32(path.encode()) % count == index - 1)
     return [pattern for module in chosen for pattern in (f"{module}.x_*", f"{module}.xǁ*")]
 
@@ -144,8 +141,7 @@ def git(*arguments: str, root: Path | None = None) -> str:
 
 
 def git_diff(revisions: str, root: Path) -> str:
-    """The diff of `revisions` in the repository at `root`, without context lines, so that every hunk line is a
-    changed one."""
+    """The diff of `revisions` at `root`, without context lines, so every hunk line is changed."""
     options = ("--no-color", "--no-ext-diff", "--no-textconv", "--no-relative", "--src-prefix=a/", "--dst-prefix=b/")
     return git("diff", "-U0", *options, revisions, "--", f"{PACKAGE}/*.py", f"{PACKAGE}/**/*.py", root=root)
 

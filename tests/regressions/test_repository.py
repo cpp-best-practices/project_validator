@@ -1,6 +1,7 @@
-"""Expected failures for repository-hygiene bugs the corpus audit found (upstream #235 to #246: committed artifacts,
-ignore files, licenses, badges, the map, security policies, dependency updates and management). Each test asserts the
-correct behaviour; it starts passing (an "unexpected success") when the bug is fixed, and its decorator goes."""
+"""Expected failures for repository-hygiene bugs the corpus audit found (upstream #235 to #246).
+
+Each test asserts the correct behaviour; when the bug is fixed it passes unexpectedly and its decorator goes.
+"""
 
 from __future__ import annotations
 
@@ -28,7 +29,7 @@ GO_MODULE = {"go.mod": "module example.com/x\n", "main.go": "package main\n", "g
 C_PROJECT = {"CMakeLists.txt": CMAKE_PROJECT.replace("CXX", "C"), "a.c": ""}
 CI_BADGE = "![ci](https://github.com/o/r/actions/workflows/ci.yml/badge.svg)\n"
 
-# What a committed-artifacts rule flags by name although the files are sources, fixtures or settings (upstream #235).
+# Sources, fixtures or settings a committed-artifacts rule wrongly flags by name (upstream #235).
 NOT_BUILD_OUTPUTS: dict[str, dict[str, str]] = {
     "a Dart source directory named build/ (drift)": {"pubspec.yaml": "name: drift\n", "lib/src/build/a.dart": ""},
     "Cloud Build pipelines in build/ (terraform-google)": {"scripts/x.py": "", "build/ci.yaml": "steps: []\n"},
@@ -409,9 +410,7 @@ def _structure(files: Mapping[str, str]) -> ProjectStructure:
 @unittest.skipUnless(shutil.which("git"), "git is not installed")
 class CommittedArtifactsTests(unittest.TestCase):
     def test_sources_fixtures_and_settings_are_judged_by_what_they_are(self) -> None:
-        """A build/ of Dart sources, a bin/ of scripts, a coverage/ Julia environment, a .bundle/config, fixtures
-        under tests/, a text .exe and the mdBook source directory are not build outputs (drift, fzf, Documenter, puma,
-        poetry, vite, dune, polylux, ...)."""
+        """Sources, scripts, settings and fixtures in output-like paths are not build outputs (drift, fzf, …)."""
         for name, files in NOT_BUILD_OUTPUTS.items():
             with self.subTest(name):
                 result = _run_tracked(committed_artifacts, files)
@@ -420,37 +419,31 @@ class CommittedArtifactsTests(unittest.TestCase):
 
 class VcsIgnoreTests(unittest.TestCase):
     def assert_ignored_like(self, variant: Mapping[str, str], control: Mapping[str, str]) -> None:
-        """`variant` ignores the outputs as `control`, whose ignore entries are the literal ones the check knows."""
+        """`variant` ignores the outputs as `control` does with the literal entries the check knows."""
         expected = _run(vcs_ignore, control)
         self.assertEqual(expected.status, Status.PASS, expected)
         result = _run(vcs_ignore, variant)
         self.assertEqual(result.status, Status.PASS, result)
 
     def test_a_build_directory_beside_the_docs_is_not_sphinxs_output(self) -> None:
-        """Sphinx builds into build/ beside its sources only when they are a source/ directory (#327): beside docs/,
-        a build/ entry leaves its _build/ unignored."""
+        """Sphinx builds into build/ only beside a source/ directory (#327); beside docs/ it writes _build/."""
         files = {"docs/conf.py": "project = 'x'\n", "docs/index.rst": "", "a.py": "", ".gitignore": "*.pyc\nbuild/\n"}
         self.assertEqual(_run(vcs_ignore, files).status, Status.WARN)
 
     def test_ignore_entries_are_matched_with_gitignore_semantics(self) -> None:
-        """An anchored path (/lisp/*.elc), a glob covering the output (site*/, *.pyc*, blib*, *.gz), a unit's own
-        target path and a whitelist (/* then !tracked) ignore the output as the literal entry does (magit, mkdocs,
-        scikit-learn, tidyall, l3build, deno std, pandoc)."""
+        """Anchored paths, covering globs, a unit's target path and a whitelist ignore the output (magit, mkdocs, …)."""
         for name, (base, spelled, literal) in IGNORE_SPELLINGS.items():
             with self.subTest(name):
                 self.assert_ignored_like({**base, ".gitignore": spelled}, {**base, ".gitignore": literal})
 
     def test_a_units_outputs_are_judged_against_the_ignore_files_that_apply_to_it(self) -> None:
-        """The ignore file of the unit that writes the output (docs/.gitignore, web/.gitignore) and a root entry
-        anchored to the unit (docs/_build/) ignore it as a root entry does (PostgREST, rich, golangci-lint, koyo,
-        laravel, guava)."""
+        """The unit's own ignore file, or a root entry anchored to the unit, ignores its output (PostgREST, rich, …)."""
         for name, (variant, control) in PER_UNIT_IGNORES.items():
             with self.subTest(name):
                 self.assert_ignored_like(variant, control)
 
     def test_a_nested_ignore_file_counts_only_as_its_own_kind_where_a_unit_writes(self) -> None:
-        """docs/.gitignore ignores the Sphinx site's _build and is named as where the entry is; a docs/.hgignore is
-        no .gitignore, and other/.gitignore is in no directory the site is written below."""
+        """docs/.gitignore ignores the Sphinx _build and is named; docs/.hgignore and other/.gitignore do not."""
         files = {**SPHINX_DOCS, ".gitignore": "*.pyc\n"}
         result = _run(vcs_ignore, {**files, "docs/.gitignore": "_build\n"})
         self.assertIn("Documentation site: .gitignore ignores _build (docs/.gitignore)", result.message)
@@ -462,10 +455,7 @@ class VcsIgnoreTests(unittest.TestCase):
 
 class LicenseTests(unittest.TestCase):
     def test_recognises_the_licenses_of_the_corpus(self) -> None:
-        """EPL-1.0, LPPL-1.3c, Artistic-2.0, the terms of Perl, ODbL, CC-BY, PostgreSQL, MIT in a blockquote, CRAN's
-        stub, -or-later, a LICENSE-CODE/LICENSE-TEXT pair, a Data Package's licenses and a dual-licence pointer are
-        recognised and named (clj-kondo, l3build, mojo, Perl-Critic, DataFrames.jl, dplyr, pandoc, datasets,
-        ripgrep)."""
+        """Less common licence texts and declarations are recognised and named (clj-kondo, l3build, …)."""
         for name, (files, identifier) in LICENSE_CASES.items():
             with self.subTest(name):
                 result = _run(license_, files)
@@ -473,8 +463,7 @@ class LicenseTests(unittest.TestCase):
                 self.assertIn(identifier, result.message, result)
 
     def test_perl_modules_and_tests_are_not_license_files(self) -> None:
-        """Dist-Zilla's lib/Dist/Zilla/Plugin/License.pm and t/plugins/license.t match the license file name pattern
-        and are recorded as (unrecognised) license files."""
+        """Code files named like a licence (Dist-Zilla's License.pm, license.t) are not licence files."""
         with temp_project(
             {"dist.ini": "name = Foo\nlicense = Perl_5\n", "lib/License.pm": "", "t/license.t": ""}
         ) as root:
@@ -482,9 +471,7 @@ class LicenseTests(unittest.TestCase):
         self.assertEqual(paths, [])
 
     def test_only_the_projects_own_manifests_are_compared_with_its_license_files(self) -> None:
-        """A test fixture's pyproject.toml declaring INVALID or GPL-2.0 is not the project's manifest, and a combined
-        LICENSE whose first licence is MIT (CC0 for the bundled templates) agrees with a package.json declaring MIT
-        (poetry, ruff, vite)."""
+        """A fixture's manifest is not the project's, and a combined LICENSE led by MIT agrees with MIT (poetry, …)."""
         for name, files in NOT_THE_PROJECTS_MANIFEST.items():
             with self.subTest(name):
                 result = _run(license_, files)
@@ -494,10 +481,7 @@ class LicenseTests(unittest.TestCase):
 
 class StatusBadgesTests(unittest.TestCase):
     def test_badges_are_read_by_what_they_show(self) -> None:
-        """Reference-style links and badgen images are followed, a datahub badge is not Jenkins, Codecov's
-        coverage.svg counts, a badge in an HTML comment does not, a travis-ci.org badge is not the status of a GitHub
-        Actions project, and office.visualstudio.com is Azure Pipelines (mime-db, datasets, data.table, got,
-        typed-racket, Open-XML-SDK)."""
+        """Status badges are read in their less common forms and hosts, and not inside HTML comments (mime-db, …)."""
         for name, (readme, status, fragment) in BADGE_CASES.items():
             with self.subTest(name):
                 result = _run(status_badges, {"README.md": readme, **github_job("ubuntu-latest", "make")})
@@ -507,14 +491,12 @@ class StatusBadgesTests(unittest.TestCase):
 
 class ProjectMapTests(unittest.TestCase):
     def test_files_the_profiles_know_are_not_unrecognised_suffixes(self) -> None:
-        """A language the map names has no unrecognised suffix of its own (CUDA/.cu, Objective-C/.m), and the files
-        a profile reads or owns (cabal.project.freeze, Package.resolved, META-INF/services, .rda, .heex, .tftpl,
-        .zsh-theme, .asciidoc) are not unknown (llama.cpp, glfw, PostgREST, Alamofire, flyway, data.table, ecto)."""
+        """The map claims its languages' suffixes (.cu, .m) and the files profiles read (llama.cpp, glfw, …)."""
         for name, (files, language, suffixes) in SUFFIX_CASES.items():
             with self.subTest(name):
                 structure = _structure(files)
                 if language is not None and language not in structure.languages:
-                    continue  # The other correct answer: the language is not claimed.
+                    continue  # Also correct: the language is not claimed.
                 unrecognised = dict(structure.unrecognised_suffixes)
                 for suffix in suffixes:
                     self.assertNotIn(suffix, unrecognised, structure.unrecognised_suffixes)
@@ -522,9 +504,7 @@ class ProjectMapTests(unittest.TestCase):
 
 class SecurityPolicyTests(unittest.TestCase):
     def test_other_conventions_say_how_to_report(self) -> None:
-        """The Kubernetes organisation's SECURITY_CONTACTS file (whose header points at kubernetes.io/security) and a
-        "Reporting a Vulnerability" section with an obfuscated address and a PGP fingerprint are security policies
-        that say how to report (kubespray, Catch2)."""
+        """SECURITY_CONTACTS and a section with an obfuscated address say how to report (kubespray, Catch2)."""
         for name, files in {
             "SECURITY_CONTACTS": {"SECURITY_CONTACTS": SECURITY_CONTACTS},
             "an obfuscated address": {"SECURITY.md": OBFUSCATED_POLICY},
@@ -536,8 +516,7 @@ class SecurityPolicyTests(unittest.TestCase):
 
 class DependencyUpdatesTests(unittest.TestCase):
     def test_renovate_is_found_at_every_documented_location(self) -> None:
-        """.github/renovate.json5 (prettier, vite, okhttp, junit5, opentelemetry-proto, clap, starship, ruff),
-        .renovaterc.json5 and .gitlab/renovate.json[5] are Renovate configurations."""
+        """.github/renovate.json5, .renovaterc.json5 and .gitlab/renovate.json[5] are Renovate configurations."""
         for path in RENOVATE_PATHS:
             with self.subTest(path):
                 manifest = "[project]\nname = 'a'\ndependencies = ['requests']\n"
@@ -548,9 +527,7 @@ class DependencyUpdatesTests(unittest.TestCase):
 
 class DependencyManagementTests(unittest.TestCase):
     def test_reads_what_the_files_say(self) -> None:
-        """An empty .gitmodules has no submodules, a third_party/ of license notices is not code, a Composer package
-        without a type is a library, and an R DESCRIPTION or Julia Project.toml with dependencies is not "no
-        dependencies are declared" (kubespray, golangci-lint, guzzle, dplyr, Documenter)."""
+        """Empty .gitmodules, notice-only third_party/, untyped Composer, R and Julia manifests are read right."""
         for name, (files, wrong) in MISREAD_DEPENDENCIES.items():
             with self.subTest(name):
                 result = _run(dependency_management, files)

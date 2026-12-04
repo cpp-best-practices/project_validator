@@ -1,5 +1,6 @@
-"""The migration-safety check: a project with database migrations has CI check them for unsafe changes, or warns; a
-project without migrations is not judged."""
+"""The migration-safety check: CI checks database migrations for unsafe changes, or it warns.
+
+A project without migrations is not judged."""
 
 from __future__ import annotations
 
@@ -87,7 +88,7 @@ class MigrationSafetyTests(unittest.TestCase):
         )
 
     def test_a_project_without_migrations_is_not_judged(self) -> None:
-        # A dbt project has models, not migrations: nothing to check, whatever CI runs.
+        # dbt has models, not migrations: nothing to check.
         for files in (_ci("dbt build"), _ci("dbt build", "squawk models/*.sql")):
             with self.subTest(files=files):
                 result = run_in_layout(self, "dbt project", migration_safety, files)
@@ -109,7 +110,7 @@ class MigrationSafetyTests(unittest.TestCase):
         def answer(**fields: object) -> ToolAnswer:
             return ToolAnswer(aspect=MIGRATIONS, language="SQL", level=LINTED, **fields)  # type: ignore[arg-type]
 
-        # Whether there are migrations, when a source could not be read; whether CI checks them, when CI could not be.
+        # Unknown whether there are migrations (a source unread), or whether CI checks them (CI unread).
         unread = answer(answer=Answer.NO, unknown_definitions=("db/: not read",))
         self.assertEqual(judge_migration_safety(unread, allow_unknown=False).status, Status.ERROR)
         self.assertEqual(judge_migration_safety(unread, allow_unknown=True), Result.skipped("no migrations to judge"))

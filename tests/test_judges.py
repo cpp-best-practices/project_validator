@@ -1,5 +1,4 @@
-"""Every policy judge must be told whether unknown answers are allowed: an unknown answer is an error unless the
-caller says otherwise, so no judge may quietly default to either."""
+"""Every policy judge must be told whether unknown answers are allowed; none may default either way."""
 
 from __future__ import annotations
 

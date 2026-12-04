@@ -76,8 +76,7 @@ stages:
 
 class AzurePipelinesTests(unittest.TestCase):
     def test_a_pipeline_of_steps_is_one_job_on_its_pool(self) -> None:
-        """hledger's: `script:` steps run in bash on Linux and in cmd on Windows; `bash:` and `pwsh:` name their
-        shell."""
+        """`script:` steps run in bash on Linux and cmd on Windows; `bash:` and `pwsh:` name their shell."""
         pipeline = {
             "pool": {"vmImage": "windows-2022"},
             "steps": [
@@ -127,8 +126,8 @@ class AzurePipelinesTests(unittest.TestCase):
         self.assertIn(("cmake", "-B", "b", "-DCMAKE_BUILD_TYPE=Release", "-DCMAKE_C_COMPILER=clang"), argvs(facts))
 
     def test_known_tasks_run_their_commands_and_set_up_their_toolchains(self) -> None:
-        """Humanizer's `DotNetCoreCLI@2` with `custom: test` and `--coverage` is `dotnet test --coverage`; Newtonsoft's
-        `UseDotNet@2` version is its .NET SDK."""
+        """`DotNetCoreCLI@2` with `custom: test` and `--coverage` is `dotnet test --coverage`; `UseDotNet@2`'s version
+        is the .NET SDK."""
         facts = _facts(TASKS)
         self.assertEqual(
             argvs(facts),
@@ -163,8 +162,8 @@ class AzurePipelinesTests(unittest.TestCase):
         )
 
     def test_a_local_steps_template_runs_its_steps_with_the_parameters_passed(self) -> None:
-        """command-line-api's `eng/pipelines` templates: a template's path is relative to the file that names it, or
-        to the repository's root after `/`; its parameters' defaults hold where the caller passes none."""
+        """A template's path is relative to the file naming it, or to the repository root after `/`; its parameter
+        defaults hold where the caller passes none."""
         template = {
             "parameters": [{"name": "configuration", "default": "Debug"}, {"name": "tests", "default": True}],
             "steps": [
@@ -187,8 +186,7 @@ class AzurePipelinesTests(unittest.TestCase):
         self.assertEqual(list(facts.of(Unknown)), [])
 
     def test_jobs_and_stages_templates_make_jobs_and_templates_nest(self) -> None:
-        """The ansible collections' matrix.yml makes a job of each target and passes them to test.yml, which says
-        what each job runs."""
+        """One template makes a job of each target and passes them to another, which says what each job runs."""
         targets = [{"name": "Sanity", "test": "sanity"}, {"name": "Units", "test": "units/3.12"}]
         sanity = {"stage": "Sanity", "jobs": [{"template": "templates/matrix.yml", "parameters": {"targets": targets}}]}
         pipeline = {"stages": [sanity, {"template": "templates/stage.yml"}]}
@@ -204,7 +202,7 @@ class AzurePipelinesTests(unittest.TestCase):
         self.assertEqual(argvs(facts), [("ansible-test", "sanity"), ("ansible-test", "units/3.12"), ("make", "docs")])
 
     def test_the_parameters_a_pipeline_passes_are_expanded_where_it_passes_them(self) -> None:
-        """command-line-api passes jobs whose matrix holds a conditional leg to Arcade's jobs.yml."""
+        """Jobs whose matrix holds a conditional leg, passed to a jobs template."""
         template = {
             "parameters": [{"name": "jobs", "type": "object"}],
             "jobs": [{"${{ each job in parameters.jobs }}": ["${{ job }}"]}],
@@ -241,7 +239,7 @@ class AzurePipelinesTests(unittest.TestCase):
         self.assertEqual(advisories, {"flaky-check": "continueOnError", "pytest": ""})
 
     def test_pipelines_are_found_where_azure_devops_looks_for_them(self) -> None:
-        """command-line-api's `.vsts-ci.yml` and the ansible collections' `.azure-pipelines/azure-pipelines.yml`."""
+        """`.vsts-ci.yml` and `.azure-pipelines/azure-pipelines.yml`."""
         for path in (
             "azure-pipelines.yml",
             ".azure-pipelines.yml",
@@ -265,10 +263,9 @@ class AzurePipelinesTests(unittest.TestCase):
                 self.assertEqual([job.os for job in facts.of(CiJob)], ["windows"])
 
     def test_a_pipeline_elsewhere_is_found_when_it_is_clearly_one(self) -> None:
-        """aspnet-core-logging's `Build/ci-pipeline.yml` (upstream #486): Azure DevOps runs a pipeline at any path its
-        settings name. A file there is one only with a trigger, a pool or resources, and a list of stages, jobs or
-        steps: a template (parameters and jobs), a GitLab file (`pr:` a job, stages a list of names) and other YAML
-        are not."""
+        """Azure DevOps runs a pipeline at any path its settings name (upstream #486). Elsewhere, a file is one only
+        with a trigger, a pool or resources, and a list of stages, jobs or steps: templates, GitLab files and other
+        YAML are not."""
         job = "jobs:\n- job: Linux\n  pool: {vmImage: ubuntu-latest}\n  steps:\n  - script: dotnet test\n"
         files = {
             "Build/ci-pipeline.yml": f"trigger:\n  branches: {{include: ['*']}}\n{job}",

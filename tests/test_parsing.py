@@ -89,7 +89,7 @@ class OriginSpanTests(unittest.TestCase):
         self.assertEqual(Origin(path="a", span=Span(1, 2)).span, Span(1, 2))
 
     def test_an_origin_with_a_span_reads_path_line_column_then_its_place(self) -> None:
-        """As compilers write it, so that an editor or terminal opens the file there."""
+        """As compilers write it, so an editor or terminal opens the file there."""
         self.assertEqual(
             str(Origin(path="a", at=("jobs", "x", "steps", 3), span=Span(1, 2))), "a:1:2 (jobs.x.steps[3])"
         )

@@ -4,17 +4,14 @@
     python tests/mutation_cache.py restore CACHE      # after mutmut created mutants/, before it tests them
     mutmut results | python tests/mutation_cache.py survivors patterns.txt
 
-Only mutmut's results are kept (each source file's `.meta` and `mutmut-stats.json`), never its copy of the tree, so a
-deleted test cannot linger in the copy. A restored verdict is kept only while its function's source is unchanged (the
-hash mutmut records for it) and no test covering the function changed: mutmut itself resets a verdict only when the
-function's own source changes, so a strengthened test would leave its survivors "survived", and a weakened one its
-killed mutants "killed".
+Only mutmut's results are kept (`.meta` files and `mutmut-stats.json`), never its copy of the tree. A verdict is
+restored only while its function's source hash is unchanged and no test covering it changed; mutmut alone would keep
+stale verdicts after a test changes.
 
-A changed test module affects its own tests; a changed conftest.py, every test; a changed helper module, every test
-module that imports it however indirectly; a changed data file, the test modules that name its folder below `tests/`
-(or, outside `tests/`, its name), and every test when no test module names it under `tests/`. A changed data file of the
-validator itself affects every test, since the function hashes cannot see it. A change to pyproject.toml or the mutation
-requirements restores nothing: the job starts cold, stats pass included.
+A changed test module affects its own tests; conftest.py, every test; a helper module, the test modules importing it;
+a data file, the test modules naming its folder below `tests/` (outside `tests/`, its name), or every test if none
+does. A changed validator data file affects every test. A change to pyproject.toml or the mutation requirements
+restores nothing.
 """
 
 from __future__ import annotations
@@ -31,7 +28,7 @@ from typing import Any
 
 PACKAGE = "project_validator/"
 STATS = "mutmut-stats.json"
-# How the tests run and with what: a change to either makes every verdict and the map of tests to functions stale.
+# How the tests run: a change makes every verdict and the tests-to-functions map stale.
 COLD = frozenset({"pyproject.toml", ".github/requirements/mutation.txt"})
 
 
@@ -115,8 +112,7 @@ def reset_functions(tests: set[str] | None, tests_by_function: Mapping[str, Iter
 
 
 def merged_verdicts(fresh: Mapping[str, Any], cached: Mapping[str, Any], reset: set[str] | None) -> dict[str, Any]:
-    """`fresh` (the `.meta` mutmut just wrote) with the `cached` verdicts of the functions whose source is unchanged
-    and that are not `reset`."""
+    """`fresh` (mutmut's new `.meta`) with the `cached` verdicts of unchanged functions not in `reset`."""
     fresh_hashes, cached_hashes = fresh["hash_by_function_name"], cached["hash_by_function_name"]
     verdicts, durations = {}, {}
     for key in fresh["exit_code_by_key"]:
@@ -143,9 +139,10 @@ def save(mutants: Path, cache: Path, commit: str) -> None:
 
 
 def restore(cache: Path, mutants: Path, changed: list[str] | None, root: Path) -> int | None:
-    """Merge the cached verdicts into the `.meta` files mutmut just wrote, and put back its stats; how many functions
-    were reset (None for all), or nothing when the cache is empty. `changed` is None when the paths changed since the
-    cached commit are unknown. A change to how the tests run (`COLD`) restores nothing, not even the stats."""
+    """Merge cached verdicts into mutmut's new `.meta` files and restore its stats.
+
+    Returns how many functions were reset: None for all, 0 for an empty cache. `changed` is None when unknown. A
+    `COLD` change restores nothing, not even the stats."""
     if not (cache / STATS).is_file():
         return 0
     if changed is not None and COLD.intersection(changed):
@@ -164,7 +161,7 @@ def restore(cache: Path, mutants: Path, changed: list[str] | None, root: Path) -
 
 
 def survivors(results: Iterable[str], patterns: Iterable[str]) -> list[str]:
-    """The lines of `mutmut results` whose mutant one of `patterns` names: the cache holds other functions' too."""
+    """The lines of `mutmut results` whose mutant one of `patterns` names (the cache holds others too)."""
     patterns = list(patterns)
     keys = ((line, line.strip().rpartition(":")[0]) for line in results)
     return [line for line, key in keys if any(fnmatch.fnmatchcase(key, pattern) for pattern in patterns)]

@@ -1,5 +1,4 @@
-"""Words of an embedded command line (an action's inputs, an alias, a re-joined argv), split and joined in one place,
-`project_validator.facts.shell`; a line that does not split is a syntax error, and unknown, never a crash."""
+"""Splitting and joining embedded command lines; a line that does not split is unknown, not a crash."""
 
 from __future__ import annotations
 

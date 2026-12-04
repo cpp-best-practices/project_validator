@@ -24,7 +24,7 @@ class FolderTests(unittest.TestCase):
 
 
 class PlainTests(unittest.TestCase):
-    """Text with Markdown's `code` marks, said in plain text (upstream #549): the marks go, an odd one stays."""
+    """Markdown `code` marks removed for plain text (upstream #549); an unpaired mark stays."""
 
     def test_code_marks_are_dropped(self) -> None:
         self.assertEqual(plain("no `|| true` or `continue-on-error`"), "no || true or continue-on-error")

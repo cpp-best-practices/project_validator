@@ -256,8 +256,7 @@ BENCHMARK = MappingProxyType(
 
 
 class AuxiliaryUnitTests(unittest.TestCase):
-    """A unit the map itself names test, benchmark, example, docs or tooling code is not the product: its failure is a
-    warning that says so, so long as a product unit is judged too (#183)."""
+    """A test, benchmark, example, docs or tooling unit only warns, while a product unit is judged too (#183)."""
 
     def _result(self, files: Mapping[str, str]) -> Result:
         with temp_project(files) as root:
@@ -266,8 +265,7 @@ class AuxiliaryUnitTests(unittest.TestCase):
     def test_a_benchmark_units_failure_beside_a_passing_product_warns(self) -> None:
         result = self._result({**PRODUCT, **BENCHMARK})
         self.assertEqual(result.status, Status.WARN, result)
-        # Rust, written only in the benchmark, is auxiliary code by its language (upstream #182): its label says so,
-        # once (upstream #549), and no detail repeats it.
+        # Rust only in the benchmark is auxiliary (upstream #182): the label says so once (upstream #549).
         self.assertIn("Rust (benchmarks only): ", result.message, result)
         self.assertFalse(any("auxiliary code" in detail for detail in result.details), result)
         self.assertFalse(any("benches is benchmark code" in detail for detail in result.details), result)
@@ -277,7 +275,7 @@ class AuxiliaryUnitTests(unittest.TestCase):
         self.assertEqual(result.status, Status.FAIL, result)
 
     def test_a_documentation_site_alone_is_judged_as_it_is(self) -> None:
-        """Sphinx's conf.py is Python, but configuration of the site is no product beside it."""
+        """Sphinx's conf.py is Python but not product code."""
         docs = {"conf.py": 'project = "guide"\n', "index.rst": "Guide\n=====\n"}
         ci = {".github/workflows/ci.yml": PRODUCT[".github/workflows/ci.yml"]}
         result = self._result({**docs, **ci})

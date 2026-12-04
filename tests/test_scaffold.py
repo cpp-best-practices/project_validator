@@ -52,7 +52,7 @@ class ScaffoldTests(unittest.TestCase):
         self.assertEqual(module.NIM.source_suffixes, {".nim": "Nim", ".nims": "Nim"})
 
     def test_the_toolchain_is_guessed_from_the_module_name(self) -> None:
-        """A setup action, its version input and a container image, named after the module: to be checked."""
+        """The setup action, version input and container image are guessed from the module name, for review."""
         scaffold(self.root, "nim", "Nim", [".nim"])
         spec = importlib.util.spec_from_file_location(
             "scaffolded_nim_toolchain", self.root / "project_validator/ecosystems/nim/__init__.py"

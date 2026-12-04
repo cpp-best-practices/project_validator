@@ -22,7 +22,7 @@ class StartsWithTests(unittest.TestCase):
         # `npx @redocly/cli lint` runs the package, not a program `cli` in a directory `@redocly`.
         self.assertEqual(starts_with(("@redocly/cli", "lint"), ("@redocly/cli", "lint")), ("@redocly/cli", "lint"))
         self.assertEqual(starts_with(("@redocly/cli", "lint"), ("cli", "lint")), ("cli", "lint"))
-        # Its own name still counts, as it did when the scope read as a directory.
+        # Its own name still counts.
         self.assertEqual(starts_with(("@biomejs/biome", "ci"), ("biome", "ci")), ("biome", "ci"))
         self.assertEqual(starts_with(("@scope/bin/tool",), ("tool",)), ("tool",))
 

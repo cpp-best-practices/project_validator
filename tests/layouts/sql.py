@@ -15,7 +15,7 @@ LAYOUTS = (
         },
         languages=SQL,
         build_systems=frozenset({"dbt"}),
-        # A dbt project has models, not migrations: nothing for migration-safety to judge.
+        # dbt has models, not migrations.
         skipped=frozenset({"migration-safety"}),
     ),
     ProjectLayout(
@@ -23,7 +23,7 @@ LAYOUTS = (
         files={"migrations/V1__init.sql": "create table orders (id integer primary key);\n"},
         languages=SQL,
         build_systems=frozenset(),
-        # Only dbt has outputs that could be committed (vcs-ignore still asks for an ignore file).
+        # Only dbt has outputs that could be committed.
         skipped=frozenset({"committed-artifacts"}),
     ),
 )

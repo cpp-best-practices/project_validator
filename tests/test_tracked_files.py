@@ -1,6 +1,7 @@
-"""The repository's own .gitignore ignores none of the files it commits: mutmut's copy of the tree is made a repository
-with `git add -A` (mutation-testing.yml), which leaves out what is ignored. The fixtures commit build outputs on purpose
-(`tests/fixtures/bare_javascript/coverage/`), so an ignore entry for a tool's output must be anchored at the root."""
+"""The repository's .gitignore ignores none of the files it commits.
+
+mutmut's copy of the tree is built with `git add -A`, which drops ignored files. Fixtures commit build outputs on
+purpose, so an ignore entry for a tool's output must be anchored at the root."""
 
 from __future__ import annotations
 

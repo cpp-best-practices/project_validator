@@ -102,8 +102,7 @@ class TravisJobTests(unittest.TestCase):
         self.assertEqual(_facts({"language": "generic", "os": "linux"}).of(Unknown), ())
 
     def test_words_elsewhere_in_the_file_name_no_os_or_ecosystem(self) -> None:
-        """golang-migrate's release asset `migrate.windows-amd64.exe.tar.gz` named no Windows job, and its
-        `gem install fpm` (the packaging tool) no Fortran."""
+        """A Windows release asset name is no Windows job, and `gem install fpm` is no Fortran (golang-migrate)."""
         travis = {
             "language": "go",
             "before_install": "gem install --no-document fpm",

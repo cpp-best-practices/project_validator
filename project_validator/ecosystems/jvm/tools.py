@@ -173,7 +173,7 @@ def _build_formatter(check: Wiring, apply: re.Pattern[str]) -> Claim:
     return formats
 
 
-# Every formatter here has a built-in style (Spotless applies one of them).
+# Every formatter here has built-in formatting rules (Spotless applies one of them).
 SPOTLESS = format_tool(
     name="Spotless",
     languages=JVM_LANGUAGES,
@@ -216,7 +216,7 @@ FMT_MAVEN_PLUGIN = format_tool(
 SPRING_JAVA_FORMAT = format_tool(
     name="Spring Java Format",
     languages=frozenset({JAVA}),
-    # Recognised where a project uses it, never suggested: it is Spring's house style.
+    # Recognised where a project uses it, never suggested: it is Spring's own formatting.
     can={Enforcement.CHECK: "", Enforcement.APPLY: ""},
     formats=_build_formatter(
         Wiring(

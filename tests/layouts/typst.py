@@ -1,4 +1,4 @@
-"""Kinds of Typst project, for tests that run a check in every layout: a document."""
+"""Kinds of Typst project, for tests that run a check in every layout."""
 
 from __future__ import annotations
 

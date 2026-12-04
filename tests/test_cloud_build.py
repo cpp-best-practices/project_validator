@@ -1,5 +1,4 @@
-"""Google Cloud Build: a build config is found where the Cloud Foundation Toolkit keeps them, and read as one job of
-steps, each a command in its builder's image (upstream #223)."""
+"""Google Cloud Build: a build config is read as one job of steps, each run in its builder's image (upstream #223)."""
 
 from __future__ import annotations
 
@@ -15,8 +14,7 @@ def _facts(build: object, path: str = "cloudbuild.yaml") -> Facts:
 
 class CloudBuildTests(unittest.TestCase):
     def test_the_toolkits_build_configs_are_found_and_their_steps_read(self) -> None:
-        """terraform-google-modules' `build/int.cloudbuild.yaml`: a step runs its `args` with `bash -c`, another its
-        builder's tool (the go builder runs go) in its `dir`."""
+        """A step runs its `args` with `bash -c` or its builder's tool, in its `dir`."""
         build = {
             "steps": [
                 {
@@ -57,7 +55,7 @@ class CloudBuildTests(unittest.TestCase):
             [(command.argv, command.advisory) for command in commands],
             [
                 (("bazel", "test", "//...", "--config=$CONFIG"), ""),
-                # The script has no `set -e`: only its last command's failure fails the step.
+                # No `set -e`: only the last command's failure fails the step.
                 (("pip", "install", "-r", "requirements.txt"), "followed by other commands without set -e"),
                 (("pytest",), ""),
                 (("./lint.sh",), "allowFailure"),

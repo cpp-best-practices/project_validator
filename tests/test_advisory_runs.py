@@ -1,5 +1,6 @@
-"""Advisory runs: a tool run in a step or job that cannot fail the pipeline (`continue-on-error`, `allow_failure`)
-runs, but enforces nothing, so it satisfies no check; the finding says it runs, and why it cannot fail."""
+"""Advisory runs: a tool in a step or job that cannot fail the pipeline (`continue-on-error`) satisfies no check.
+
+The finding says it runs, and why it cannot fail."""
 
 from __future__ import annotations
 
@@ -50,8 +51,7 @@ class AdvisoryRunTests(unittest.TestCase):
         self.assertFalse([detail for detail in result.details if "cannot fail" in detail], result)
 
     def test_a_step_whose_failure_a_later_step_fails_the_job_on_is_no_advisory_run(self) -> None:
-        """fastapi runs prek with continue-on-error, commits what it fixed, then fails the job with `exit 1` when
-        `steps.precommit.outcome == 'failure'`: the run gates (#221). A later step that only reports does not."""
+        """A later step that fails the job on the step's failure makes it gate (#221, fastapi); reporting does not."""
         run = {"id": "lint", "run": "ruff check .", "continue-on-error": True}
         for last, gates in (
             ({"if": "steps.lint.outcome == 'failure'", "run": "exit 1"}, True),

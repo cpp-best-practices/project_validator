@@ -100,7 +100,7 @@ class TreeTests(unittest.TestCase):
         )
 
     def test_lines_indented_with_spaces_are_read_as_written_unindented(self) -> None:
-        """Makefiles indent what a conditional holds (neovim's `  CMAKE := cmake`); only a tab starts a recipe line."""
+        """Lines indented with spaces (inside a conditional) are read unindented; only a tab starts a recipe line."""
         text = "ifdef WIN\n  CC := cl\n  include win.mk\n  all: app\n\tlink app\nendif\n"
         self.assertEqual(
             _tree(text),
@@ -155,8 +155,8 @@ class TreeTests(unittest.TestCase):
         self.assertEqual(unclosed.span, Span(1, 1, 2, 6))
 
     def test_a_tab_indented_line_outside_any_rule_is_an_ordinary_line(self) -> None:
-        """As make reads it (Stockfish's `\\tCXXFLAGS += -Wextra` inside `ifeq ($(COMP),gcc)`): a line that starts with
-        a tab is a recipe line only after a rule; an assignment, an include or another directive ends the rule."""
+        """As in make, a tab-indented line is a recipe line only after a rule; an assignment, include or other
+        directive ends the rule."""
         text = "ifeq ($(COMP),gcc)\n\tCXXFLAGS += -Wextra\nendif\nall:\n\techo a\nX = 1\n\tY := 2\n"
         self.assertEqual(
             _tree(text),
@@ -170,8 +170,7 @@ class TreeTests(unittest.TestCase):
         )
 
     def test_a_target_specific_assignment_is_no_rule(self) -> None:
-        """`usan: CFLAGS = -fsanitize=undefined` (lz4) sets the variable for that target, with no prerequisites, and
-        starts no recipe."""
+        """`usan: CFLAGS = -fsanitize=undefined` sets the variable for that target, with no prerequisites or recipe."""
         text = "usan: CFLAGS = -O3 -fsanitize=undefined\na b: override export LDFLAGS += -s\n\tX = 1\n"
         self.assertEqual(
             _tree(text),

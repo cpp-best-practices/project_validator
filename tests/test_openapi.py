@@ -1,4 +1,4 @@
-"""The OpenAPI/AsyncAPI profile: two formats recognised by their top-level key, and the linters that validate them."""
+"""The OpenAPI/AsyncAPI profile: formats recognised by their top-level key, and the linters that validate them."""
 
 from __future__ import annotations
 

@@ -1,6 +1,4 @@
-"""The JSON outputs' schemas (`project_validator/schemas`, upstream #467): one Draft 2020-12 schema per format, which
-every snapshot and every fresh output follows, whose enums are the code's own, and whose text is pinned beside the
-format's version, so that a schema changes only with its version."""
+"""The JSON outputs' schemas (upstream #467): every output follows them, enums match the code, versions pin them."""
 
 from __future__ import annotations
 
@@ -28,8 +26,8 @@ from project_validator.score import AUXILIARY, CORE, PROJECT
 from tests.support import FIXTURES
 
 SNAPSHOTS = Path(__file__).parent / "snapshots"
-# Each format's version and the SHA-256 of its schema (as canonical JSON): a schema that changes is a
-# format that changes, so its version in `JSON_FORMATS` is bumped, the changelog says so, and the pin follows.
+# Each format's version and its schema's SHA-256 (canonical JSON). Changing a schema changes the format: bump its
+# version in `JSON_FORMATS`, note it in the changelog, then update the pin.
 PINNED = {
     "results": ("2", "2f34520218814c043a11c9444c030c7ffb97ba5fa6c804d521fe065d5ee1d2df"),
     "facts": ("1", "875945faa5f6232d44c73050715f8953b8ceba586f183b3055b5c0fcfa6e9f87"),
@@ -39,8 +37,7 @@ PINNED = {
     "support-matrix": ("1", "477a859cc2782c431461c2a37e095839862ccef5926943371701447238cdd8c1"),
     "project-reports": ("1", "9622ebcca5bfe233f0a8e9195dd21f782ba971a44ed53e1cb279524aeb4e6a13"),
 }
-# What each snapshot part is, by the file it is kept in: the definition it follows, and whether it holds one item per
-# key (the results, by check).
+# Per snapshot file: the definition it follows, and whether it holds one item per key (results, by check).
 SNAPSHOT_PARTS = {
     ".facts.json": {"facts": ("facts", "facts", False), "map": ("map", "map", False)},
     ".json": {
@@ -49,12 +46,12 @@ SNAPSHOT_PARTS = {
         "results": ("results", "snapshot-result", True),
     },
 }
-# Fixtures whose fresh outputs are checked: languages, formats, units and vendored code between them.
+# Fixtures whose fresh outputs are checked, covering languages, formats, units and vendored code.
 FRESH = ("well_configured_cpp", "well_configured_python", "bare_c", "bare_javascript", "well_configured_data")
 
 
 def schema_errors(document: object, name: str, definition: str = "") -> list[str]:
-    """What in `document` breaks the schema `name` (or its definition `definition`), each with where it is."""
+    """Where `document` breaks schema `name` (or its `definition`)."""
     schema = schemas.schema(name)
     target = {"$defs": schema["$defs"], "$ref": f"#/$defs/{definition}"} if definition else schema
     validator = Draft202012Validator(target)
@@ -165,8 +162,7 @@ class FreshOutputSchemaTests(unittest.TestCase):
         assert_conforms(self, after, "results")
 
     def test_ids_and_details_are_held_to_their_shape(self) -> None:
-        """Results version 2 (upstream #550): every result, place and next step has an id of the scheme, and a detail
-        is an object of its text, file and line, not the text alone."""
+        """Results version 2 (upstream #550): results, places and next steps have ids; details have text, file, line."""
         output = _stdout("--format", "json", "--score", str(FIXTURES / "bare_python"))
         output["results"][0]["details"] = ["a detail as text"]
         output["results"][1]["id"] = "Coverage"

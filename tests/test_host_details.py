@@ -1,5 +1,4 @@
-"""What the source-control host says of the repository beyond its settings (upstream #412): its metadata, activity,
-security alerts, latest release and default-branch CI, read from answers recorded from GitHub, never the network."""
+"""Host details beyond settings (upstream #412), read from recorded GitHub answers, never the network."""
 
 from __future__ import annotations
 
@@ -42,7 +41,7 @@ def _refused(recorded: Mapping[str, object]) -> Refused:
 
 
 def _github(**changes: object) -> dict[str, object]:
-    """The recorded answers of each URL GitHub was asked, with `changes` (a URL's answer, by its key below)."""
+    """The recorded answer to each URL, with `changes` overriding answers by key."""
     answers: dict[str, object] = {
         REPOSITORY: ANSWERS["github_repository"],
         f"{REPOSITORY}/rules/branches/develop": [],
@@ -57,7 +56,7 @@ def _github(**changes: object) -> dict[str, object]:
 
 
 class _Host:
-    """A fake `fetch`: each URL's answer (a `Refused` is raised; any other URL is a 404), and what was asked."""
+    """A fake `fetch` giving each URL's answer (raising a `Refused`; others 404), and the URLs asked."""
 
     def __init__(self, answers: Mapping[str, object]) -> None:
         self.answers = answers
@@ -73,7 +72,7 @@ class _Host:
 
 
 def _asked(answers: Mapping[str, object], url: str = "git@github.com:nlohmann/json.git") -> tuple[list[Fact], _Host]:
-    """The facts `host_facts` gives online, with a token, and the fake host that answered."""
+    """The facts `host_facts` gives online with a token, and the fake host."""
     fake = _Host(answers)
     environment = {key: value for key, value in os.environ.items() if key != hosting.OFFLINE_VARIABLE}
     details: dict[str, hosting.Details] = {**host_details.DETAILS, "GitHub": partial(github_details, now=RECORDED)}
@@ -165,8 +164,7 @@ class GitHubTests(unittest.TestCase):
         self.assertEqual((release.tag, release.date), ("v3.12.0", "2025-04-11"))
         ci = _one(facts, HostCi)
         self.assertEqual((ci.branch, ci.commit, ci.date, ci.state), ("develop", "3220638", "2026-11-23", "FAILURE"))
-        # The suites of apps that never started (queued, no workflow run) are left out, and of the three runs of the
-        # workflow Dependabot Updates on the commit only the latest counts: two suites, the longest 1 h 36 min.
+        # Suites that never started are left out; only a workflow's latest run counts: two suites, longest 1 h 36 min.
         self.assertEqual(dict(ci.suites), {"SUCCESS": 2})
         self.assertEqual((ci.running, ci.seconds), (0, 5754))
 

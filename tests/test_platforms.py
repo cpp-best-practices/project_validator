@@ -32,8 +32,7 @@ class PlatformDetectionTests(unittest.TestCase):
         self.assertEqual(detect_compilers("CXX=icpx"), ["intel"])
 
     def test_an_msys2_environment_names_its_compiler(self) -> None:
-        """setup-msys2's `msystem`: MINGW64, MINGW32 and UCRT64 build with gcc, CLANG64 and CLANGARM64 with clang
-        (fmt's `sys: [mingw64, ucrt64]` matrix is gcc, not the Windows runner's MSVC)."""
+        """setup-msys2's `msystem` names the compiler: MINGW*/UCRT64 are gcc, CLANG* clang, not the runner's MSVC."""
         for msystem, compiler in (
             ("UCRT64", "gcc"),
             ("mingw32", "gcc"),
@@ -44,8 +43,7 @@ class PlatformDetectionTests(unittest.TestCase):
                 self.assertEqual(detect_compilers(f"msystem: {msystem}"), [compiler])
 
     def test_emscripten_is_clang(self) -> None:
-        """Emscripten's emcc is clang (CMake's compiler id under emcmake is Clang), not the runner's gcc
-        (cmake_template's wasm job)."""
+        """Emscripten's emcc is clang, not the runner's gcc."""
         for text in ("uses: mymindstorm/setup-emsdk@v16", "emcmake cmake -B build", "CXX=em++", "emcc -O2 a.c"):
             with self.subTest(text=text):
                 self.assertEqual(detect_compilers(text), ["clang"])

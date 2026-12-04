@@ -1,5 +1,6 @@
-"""The out-of-source-build check (and what the three build layout checks share): in-source builds are prevented, or the
-check warns; a project without CMake or Meson build files is not judged."""
+"""The out-of-source-build check (and what the three build layout checks share).
+
+In-source builds are prevented, or it warns; a project without CMake or Meson files is not judged."""
 
 from __future__ import annotations
 

@@ -209,8 +209,8 @@ def _argvs(text: str) -> list[tuple[str, ...]]:
 
 
 def _growth(owner: type, name: str, script: Callable[[int], str]) -> float:
-    """How many times as often `owner.name` runs reading `script(8)` as reading `script(4)`: twice for work linear in
-    the input, four times for quadratic, and sixteen times or more for work that doubles at each level."""
+    """How many times more `owner.name` runs reading `script(8)` than `script(4)`: 2 if linear, 4 if quadratic, 16 or
+    more if the work doubles at each level."""
     return calls(owner, name, lambda: parse(script(8))) / calls(owner, name, lambda: parse(script(4)))
 
 
@@ -277,7 +277,7 @@ class RecoveryTests(unittest.TestCase):
         self.assertEqual(_all_argvs(f"{deeper}\nls"), [("make",), ("ls",)])
 
     def test_a_for_whose_arithmetic_is_cut_short_is_read(self) -> None:
-        """`for (` at the end of a script opened one parenthesis of the two `for ((` has: the reader took two."""
+        """A `for (` cut short at the end of a script is read, without taking a second parenthesis that is not there."""
         for text in ("for (", "for ((", "for ( a"):
             with self.subTest(text=text):
                 self.assertEqual(_all_argvs(text), [])
@@ -289,8 +289,8 @@ class RecoveryTests(unittest.TestCase):
         self.assertIn(("make",), _all_argvs(text))
 
     def test_no_nesting_exhausts_the_stack(self) -> None:
-        """Every opener nested far past the limit, and the deepest substitutions each holding as many compound commands
-        as the limit allows: read, never a RecursionError."""
+        """Every opener nested far past the limit, and the deepest substitutions full of compound commands, are read
+        without a RecursionError."""
         far = 2000
         for opener, closer in (
             ("{ ", "; }"),
@@ -307,8 +307,8 @@ class RecoveryTests(unittest.TestCase):
         self.assertIn(("make",), _all_argvs("echo " + "$(" * SHELL_NESTING.most + compounds + ")" * SHELL_NESTING.most))
 
     def test_no_nesting_of_quotes_and_parameter_expansions_exhausts_the_stack(self) -> None:
-        """`${` and quotes nested far past the limit, closed or not, on one line or a line each, and as deep as the
-        limit allows inside the deepest substitutions: read, never a RecursionError (found by fuzzing)."""
+        """`${` and quotes nested far past the limit, closed or not, on one or many lines, are read without a
+        RecursionError (found by fuzzing)."""
         far = 2000
         for text in ("${a" * far + "}" * far, '"${' * far, "${a\n" * far, '"$(' * far):
             with self.subTest(text=text[:6]):
@@ -357,9 +357,8 @@ class RecoveryTests(unittest.TestCase):
                 self.assertEqual(_argvs(unit * 30 + "\nmake")[-1], ("make",))
 
     def test_unclosed_expansions_on_lines_of_their_own_are_each_read_to_the_end_once(self) -> None:
-        # An unclosed `${` is first read to the end of the script, through each one on a later line; each of those,
-        # once it is found unclosed there, must not be read to that end again, which doubled the work at each line
-        # (found by fuzzing, in the 30-second runs on a pull request).
+        # An unclosed `${` is first read to the end of the script, through each later one; each of those, once found
+        # unclosed, must not be read to the end again, which doubled the work per line (found by fuzzing).
         for unit, errors in (("${a\n", 1), ('"\n${a', 2)):  # an unclosed quote, then the `${` after it
             with self.subTest(unit=unit):
                 self.assertLess(_growth(_WordReader, "bounded", _repeated(unit)), 5)

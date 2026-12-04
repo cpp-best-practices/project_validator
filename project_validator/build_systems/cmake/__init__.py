@@ -1,7 +1,6 @@
-"""CMake, read without running it: the CMake files are parsed and evaluated as configuring would evaluate them (see
-`evaluation`), and the presets are read. What they set becomes facts (see `project_validator.facts.build`): compiler
-and linker options and build settings, each for the builds it applies to, CTest tests, and the dependencies CPM and
-FetchContent declare. `cmake --build` runs the commands of the custom targets it builds.
+"""CMake, read without running it: the files are evaluated as configuring would (see `evaluation`) and presets are
+read. The results become facts: compiler and linker options and build settings per build, CTest tests, and CPM and
+FetchContent dependencies. `cmake --build` runs the commands of the custom targets it builds.
 """
 
 from __future__ import annotations
@@ -28,8 +27,8 @@ from project_validator.facts.settings import SettingsReader
 from project_validator.facts.shell import command_line
 
 CMAKE_FILES = ("CMakeLists.txt", "*.cmake")
-# A configure_file() template (`configure_package_config_file`'s `@PACKAGE_INIT@`): a substitution where a command
-# must be. It is rendered before CMake reads it, so it is not one of the project's CMake files.
+# A configure_file() template (e.g. `@PACKAGE_INIT@`): a substitution where a command must be. It is rendered before
+# CMake reads it, so it is not one of the project's CMake files.
 _TEMPLATE = re.compile(r"^[ \t]*@[A-Za-z_]\w*@", re.MULTILINE)
 
 
@@ -42,8 +41,8 @@ class CMakeProject:
 
 
 def _evaluated(files: Mapping[str, str], source: Callable[[str], str | None] = lambda _path: None) -> CMakeProject:
-    """What the CMake `files` set; `source` reads a source file the tests are built from, if it can (a CTest test whose
-    sources' tests are all empty registers none: upstream #583)."""
+    """What the CMake `files` set; `source` reads a test's source file, if it can (a CTest test whose sources' tests
+    are all empty registers none: upstream #583)."""
     collector = Collector()
     evaluation = Evaluation(files=frozenset(files), read=files.__getitem__, observer=collector)
     evaluation.evaluate()
@@ -66,8 +65,7 @@ def _evaluated(files: Mapping[str, str], source: Callable[[str], str | None] = l
 
 
 def _read_in_part(evaluation: Evaluation) -> Iterator[Fact]:
-    """What the evaluation could not follow: a file it could not read on is unknown; one whose conditions grew too
-    complex to follow is noted."""
+    """What the evaluation could not follow: an unreadable file is unknown; one with too complex conditions is noted."""
     for path, problem in evaluation.problems.items():
         yield Unknown(
             origin=Origin(path=path, span=problem.span),

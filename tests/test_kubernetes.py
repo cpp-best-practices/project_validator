@@ -1,5 +1,4 @@
-"""The Kubernetes profile: a format recognised by content, whose files are YAML; its tests, lints and policy
-scanners."""
+"""The Kubernetes profile: a YAML format recognised by content, with its tests, lints and policy scanners."""
 
 from __future__ import annotations
 
@@ -50,7 +49,7 @@ class RecognitionTests(unittest.TestCase):
                     (structure.languages, structure.formats), (frozenset(), frozenset({"Kubernetes", "YAML"}))
                 )
                 self.assertEqual(structure.recognised_by["Kubernetes"], ("content",))
-        # A file with the keys outside a manifests directory may be another tool's; a workflow has no such keys.
+        # Outside a manifests directory, a file with these keys may be another tool's.
         for files in ({"catalog-info.yaml": MANIFEST}, {".github/workflows/ci.yml": "on: push\njobs: {}\n"}):
             with self.subTest(files=files), temp_project(files) as root:
                 self.assertEqual(make_context(root).structure.formats, frozenset({"YAML"}))

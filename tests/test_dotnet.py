@@ -91,7 +91,7 @@ class BuildSettingTests(unittest.TestCase):
         props = _props("AnalysisLevel=latest-recommended", "EnforceCodeStyleInBuild=true", "Nullable=enable")
         result = run_in_layout(self, CSHARP, COMPILER_WARNINGS, {**props, **_ci(BUILD)})
         self.assertEqual(result.status, Status.PASS)
-        # The MSBuild settings are the project's, whether or not CI builds it.
+        # MSBuild settings are the project's, whether or not CI builds it.
         self.assertEqual(run_in_layout(self, CSHARP, COMPILER_WARNINGS, props).status, Status.PASS)
         partial = run_in_layout(self, CSHARP, COMPILER_WARNINGS, _ci(f"{BUILD} -p:Nullable=enable"))
         expected = "missing .NET analyzer settings: AnalysisMode Recommended or All, EnforceCodeStyleInBuild"
@@ -145,8 +145,7 @@ class TestAndCoverageTests(unittest.TestCase):
         self.assertIn("no tests found", run_in_layout(self, CSHARP, TESTS_RUN, no_tests).message)
 
     def test_a_cake_target_runs_the_tests_its_tasks_run(self) -> None:
-        """nunit's CI runs `dotnet tool run dotnet-cake --target=Test`, whose task (after `Build`) calls Cake's
-        `DotNetTest` (upstream #482). A target whose tasks run no tests, or the default one, runs none."""
+        """A Cake target whose tasks call `DotNetTest` runs tests (upstream #482); other targets run none."""
         cake = {"build.cake": CAKE_SCRIPT, **TEST_PROJECT}
         for line in (
             "dotnet tool run dotnet-cake --target=Test --configuration=Release",

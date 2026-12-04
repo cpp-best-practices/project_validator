@@ -47,7 +47,7 @@ class StatusBadgesTests(unittest.TestCase):
         )
 
     def test_a_readme_in_any_documentation_markup_is_the_readme(self) -> None:
-        """cowboy's README.asciidoc (and README.textile, README.pod) is its README: it shows no badges, not none."""
+        """A README in any documentation markup is the README, so its missing badges are reported."""
         for name in ("README.asciidoc", "README.textile", "README.pod", "README.rdoc", "README"):
             with self.subTest(name=name):
                 self.assertEqual(_run({name: "= cowboy\n"}).message, f"{name} shows no status badges")
@@ -83,8 +83,8 @@ class StatusBadgesTests(unittest.TestCase):
                 self.assertEqual(result.message, f"README.md shows CI ({provider}) and quality (Codecov) badges")
 
     def test_a_badge_of_a_ci_the_project_does_not_configure_is_stale(self) -> None:
-        """koreader's CircleCI badge, with no .circleci/ (its CI is GitHub Actions), shows no status of the CI that
-        runs: it is not a CI badge, and the result says why."""
+        """A CircleCI badge with no .circleci/ shows no status of the CI that runs: it is no CI badge, and the result
+        says why."""
         circleci = "![build](https://circleci.com/gh/o/r.svg?style=shield)"
         result = _run({"README.md": f"{circleci} {QUALITY_BADGE}"})
         self.assertEqual(result.status, Status.WARN)
@@ -92,14 +92,13 @@ class StatusBadgesTests(unittest.TestCase):
         self.assertIn("README.md's CircleCI badge is of a CI the project does not configure", result.details)
 
     def test_a_badge_of_a_ci_configured_outside_the_repository_counts(self) -> None:
-        """AppVeyor, Jenkins, Buildkite and Azure Pipelines can be set up in their own settings, and OCaml-CI
-        builds every opam package without configuration (ocamlformat), as Read the Docs builds a documentation site
-        (devguide): their badges show the project's CI."""
+        """Badges of CIs that need no file in the repository (AppVeyor, Jenkins, Buildkite, Azure Pipelines, OCaml-CI,
+        Read the Docs) show the project's CI."""
         for provider, url in (
             ("AppVeyor", "https://ci.appveyor.com/api/projects/status/abc"),
             ("Jenkins", "https://ci.example.com/buildStatus/icon?job=r"),
             ("OCaml-CI", "https://img.shields.io/endpoint?url=https://ocaml.ci.dev/badge/o/r/main&logo=ocaml"),
-            # Read the Docs builds the documentation site on its own service: devguide's build status (#240).
+            # Read the Docs builds the documentation site on its own service (#240).
             ("Read the Docs", "https://readthedocs.org/projects/cpython-devguide/badge/"),
             ("Read the Docs", "https://img.shields.io/readthedocs/pip"),
         ):
@@ -125,7 +124,7 @@ class StatusBadgesTests(unittest.TestCase):
                 self.assertEqual(result.message, f"README.md shows CI (GitHub Actions) and quality ({service}) badges")
 
     def test_recognises_scrutinizer_badges(self) -> None:
-        """filp/whoops' quality score and coverage badges, and shields.io's (upstream #486)."""
+        """Scrutinizer's quality score and coverage badges, and shields.io's (upstream #486)."""
         for url in (
             "https://scrutinizer-ci.com/g/filp/whoops/badges/quality-score.png?s=6225c36f",
             "https://scrutinizer-ci.com/g/filp/whoops/badges/coverage.png?s=711feb20",
@@ -142,9 +141,8 @@ class StatusBadgesTests(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("git"), "git is not installed")
     def test_a_badge_of_another_repository_is_not_the_projects(self) -> None:
-        """got's comparison table shows the Codecov and Coveralls badges of ky, node-fetch and axios beside got's own
-        GitHub Actions badge (#240); a badge naming the project's repository still counts, and so does one outside a
-        comparison table."""
+        """Other repositories' badges in a comparison table are not the project's (#240); one naming the project's
+        repository, or outside a comparison table, counts."""
         readme = (
             "| | got | ky | node-fetch |\n|-|-|-|-|\n"
             "| Coverage | TBD | [![][kc]][k4] | [![][nc]][n4] |\n| Build | [![][gb]][g5] | | |\n\n"

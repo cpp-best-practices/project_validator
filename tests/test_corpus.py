@@ -1,7 +1,7 @@
-"""The project corpus (`corpus/`) is complete and consistent: every project is pinned to a commit, every ecosystem
-profile has a project that stands for it, and the issues named are issue numbers. What the validator says about the
-projects is compared between branches by `python -m corpus` (see corpus/README.md), which fetches the checkouts;
-these tests read only the manifest and exercise the recording tools on a recording made by hand."""
+"""The project corpus (`corpus/`) is consistent: projects pinned, every profile represented, issues numbered.
+
+These tests read only the manifest and run the recording tools on a hand-made recording; nothing is fetched.
+"""
 
 from __future__ import annotations
 
@@ -59,8 +59,7 @@ class CorpusManifestTests(unittest.TestCase):
 
 
 class ShardTests(unittest.TestCase):
-    """CI records the corpus in shards (`--shard K/N`), one job each, so that a doubled corpus fits a job's time and
-    disk: each project is in exactly one shard, by its name alone, so adding a project moves no other."""
+    """Corpus shards (`--shard K/N`): each project is in exactly one, chosen by name, so adding one moves no other."""
 
     def setUp(self) -> None:
         self.projects = projects()
@@ -146,8 +145,7 @@ def _report(level: int, findings: list[dict[str, object]], gaming: list[dict[str
 
 
 class ReviewSummaryTests(unittest.TestCase):
-    """`python -m corpus review OUT` combines the per-project review reports into the counts the summary is written
-    from."""
+    """`python -m corpus review OUT` combines per-project review reports into the summary's counts."""
 
     def summarised(self, files: dict[str, str]) -> tuple[str, str]:
         printed, warned = io.StringIO(), io.StringIO()

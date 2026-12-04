@@ -1,5 +1,4 @@
-"""Expected failures for the task-runner reading gaps the corpus audit found: Make variables and makefile
-reading, tox and hatch environments, `php` as a launcher, `deno task` options, Maven and Gradle build settings.
+"""Expected failures for task-runner reading gaps the corpus audit found (Make, tox, hatch, php, deno, Maven, Gradle).
 
 Each test asserts the behaviour the upstream issue asks for; it fails until the bug is fixed, when its decorator goes.
 """
@@ -40,8 +39,7 @@ def _make(makefile: str, *lines: str, **files: str) -> dict[str, str]:
 
 class MakeVariableTests(unittest.TestCase):
     def test_assignments_and_command_line_overrides_are_expanded_into_recipes(self) -> None:
-        """`GO ?= go` then `$(GO) test` runs `go test`; `make run FLAGS=-race` fills `$(FLAGS)` (gin, protovalidate,
-        golang-migrate, swift-composable-architecture, dune)."""
+        """`GO ?= go` then `$(GO) test` runs `go test`; `make run FLAGS=-race` fills `$(FLAGS)` (gin, dune...)."""
         cases = {
             "?=": (_make("GO ?= go\ntest:\n\t$(GO) test -race ./...\n", "make test"), ("go", "test", "-race", "./...")),
             ":=": (
@@ -59,8 +57,7 @@ class MakeVariableTests(unittest.TestCase):
                 self.assertIn(expected, _expanded(files))
 
     def test_a_program_that_is_an_unknown_variable_is_reported_unknown(self) -> None:
-        """`$(BUF) breaking` with no value for BUF the reader can apply is an Unknown, not a command called `$(BUF)`
-        (opentelemetry-proto, swiper's `$(EMACS)` through `EMACS_BATCH`)."""
+        """`$(BUF) breaking` with no known BUF is an Unknown, not a command `$(BUF)` (opentelemetry-proto, swiper)."""
         files = _make("check:\n\t$(BUF) breaking --against .git#branch=main\n", "make check")
         self.assertNotIn(("$(BUF)", "breaking", "--against", ".git#branch=main"), _expanded(files))
         self.assertTrue(any("BUF" in reason for _, reason in _unknowns(files)), _unknowns(files))
@@ -68,8 +65,7 @@ class MakeVariableTests(unittest.TestCase):
 
 class MakefileReadingTests(unittest.TestCase):
     def test_a_rule_with_a_trailing_comment_is_read(self) -> None:
-        """`lint: deps ## Lint the spec` is a rule (the self-documenting Makefile idiom: digitalocean/openapi,
-        jupyter/docker-stacks)."""
+        """`lint: deps ## Lint the spec` is a rule (self-documenting Makefiles: digitalocean/openapi)."""
         files = _make("lint: deps ## Lint the OpenAPI spec\n\tspectral lint api.yaml\ndeps:\n", "make lint")
         self.assertEqual(_expanded(files), [("spectral", "lint", "api.yaml")])
 
@@ -82,8 +78,7 @@ class MakefileReadingTests(unittest.TestCase):
             self.assertTrue(any("dialyze" in subject for subject, _ in _unknowns(_make("all:\n", "make dialyze"))))
 
     def test_pattern_rules_match_the_goals_they_cover(self) -> None:
-        """`make html` through sphinx-quickstart's `%:` rule runs `sphinx-build -M html` (python/devguide);
-        `make lint-full` through `lint-%:` runs clippy (clap-rs/clap)."""
+        """`%:` and `lint-%:` rules match their goals (python/devguide, clap)."""
         cases = {
             "%": (_make("%: Makefile\n\tsphinx-build -M $@ . _build\n", "make html"), ("sphinx-build", "-M", "html")),
             "lint-%": (_make("lint-%:\n\tcargo clippy -- -D warnings\n", "make lint-full"), ("cargo", "clippy")),
@@ -114,8 +109,7 @@ def _tox_project(tox_ini: str, job: dict[str, object]) -> dict[str, str]:
 
 class PythonTaskRunnerTests(unittest.TestCase):
     def test_an_env_run_with_positional_arguments_runs_its_commands(self) -> None:
-        """`tox -e winpy -- -n 2 test` runs `[testenv]`'s pytest, the posargs after `--` notwithstanding (sqlfluff's
-        Windows job); without the `--` part the same env is expanded."""
+        """`tox -e winpy -- -n 2 test` runs `[testenv]`'s pytest despite the posargs (sqlfluff)."""
         tox_ini = "[tox]\nenvlist = py312, winpy\n[testenv]\ncommands = pytest {posargs}\n"
         for line in ("tox -e winpy -- -n 2 test", "python -m tox -e winpy -- -n 2 test"):
             with self.subTest(line=line):
@@ -145,8 +139,7 @@ PHP_SCRIPTS = {"composer.json": json.dumps({"scripts": {"phpstan": "@php vendor/
 
 class PhpLauncherTests(unittest.TestCase):
     def test_php_runs_the_script_that_follows(self) -> None:
-        """`php "vendor/bin/phpunit"` runs PHPUnit and `@php vendor/bin/phpstan analyse` runs PHPStan
-        (PHP_CodeSniffer, monolog, composer); `simple-phpunit` is PHPUnit too."""
+        """`php vendor/bin/phpunit` runs PHPUnit, `@php vendor/bin/phpstan` PHPStan (monolog, composer)."""
         cases = {
             "php phpunit": (TESTS_RUN, {**PHP_TEST, **github_job(CI, 'php "vendor/bin/phpunit" --no-coverage')}),
             "composer @php phpstan": (
@@ -199,8 +192,7 @@ class JvmBuildSettingTests(unittest.TestCase):
                 self.assertEqual(result.status, Status.PASS, result)
 
     def test_compiler_flags_in_a_convention_plugin_are_the_build_settings(self) -> None:
-        """`-Xlint:all -Werror` set in `buildSrc/.../my.java-conventions.gradle.kts` are the project's warning
-        settings (junit-team/junit5's gradle/plugins)."""
+        """Flags set in a Gradle convention plugin are the project's warning settings (junit5)."""
         files = {
             # Kotlin's own settings are in the build script, so only Java's come from the convention plugin.
             "build.gradle.kts": 'plugins {\n    kotlin("jvm")\n    id("my.java-conventions")\n}\n'

@@ -102,17 +102,15 @@ class PerlTests(unittest.TestCase):
         self.assertEqual(self._run(tests_run, _ci("prove -l t")).status, Status.FAIL)
 
     def test_tests_that_print_tap_themselves_are_tests(self) -> None:
-        """exiftool's 115 `t/*.t` scripts print their plan and results (`print "1..54\\n"`, `print "ok 1\\n"`) with no
-        test module, as `make test` and prove read them (upstream #482)."""
+        """`t/*.t` scripts that print their own TAP (`print "ok 1\\n"`), with no test module, are tests (#482)."""
         plain = {"t/XMP.t": 'BEGIN { $| = 1; print "1..2\\n"; }\nprint "ok 1\\n";\nprint "not ok 2\\n";\n'}
         self.assertEqual(self._run(tests_run, {**plain, **_ci("make test")}).status, Status.PASS)
         script = {"t/helper.t": 'print "loading\\n";\n', **_ci("make test")}
         self.assertEqual(self._run(tests_run, script).status, Status.FAIL)
 
     def test_dist_ini_declares_the_license_dzil_writes(self) -> None:
-        """Dist::Zilla writes LICENSE at build time from dist.ini's `license = Perl_5` (rjbs/Dist-Zilla, #238): the
-        declaration stands in for the file, as a Data Package descriptor's does; beside a license file, it is compared
-        with the file."""
+        """dist.ini's `license = Perl_5` stands in for the LICENSE Dist::Zilla writes at build time (#238); beside a
+        license file, it is compared with the file."""
         dist = {"dist.ini": "name = Shop\nlicense = Perl_5\ncopyright_holder = A\n", "lib/Shop.pm": STRICT}
         result = _license(dist)
         self.assertEqual(result.message, "no license file; the manifest declares Artistic-1.0-Perl, GPL-1.0-or-later")
@@ -217,8 +215,8 @@ class PerlTests(unittest.TestCase):
         self.assertEqual(run_in_layout(self, "Perl modules", vcs_ignore, {".gitignore": "blib/\n"}).status, Status.WARN)
 
     def test_a_dist_zilla_distribution_writes_blib_in_its_build_directory(self) -> None:
-        """dzil builds and tests in .build/ (or Name-1.0/), so a distribution built only with Dist::Zilla writes no
-        blib/ or MYMETA files at its root (rjbs/Dist-Zilla); one with a Makefile.PL too does."""
+        """dzil builds in .build/ (or Name-1.0/), so a Dist::Zilla-only distribution writes no blib/ or MYMETA files
+        at its root; one with a Makefile.PL too does."""
         dzil = {"dist.ini": "name = Shop\n", "lib/Shop.pm": STRICT, ".gitignore": "/.build\n/Shop-*\ncover_db/\n"}
         with temp_project(dzil) as root:
             self.assertEqual(vcs_ignore.run(make_context(root)).status, Status.PASS)

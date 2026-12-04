@@ -1,5 +1,4 @@
-"""The schema-declared check: every schema of each format, in each unit, declares its dialect and identifier; judged
-from the `SchemaDeclaration` facts by the declaration question and policy."""
+"""The schema-declared check: every schema declares its dialect and identifier."""
 
 from __future__ import annotations
 
@@ -118,9 +117,8 @@ class SchemaDeclaredTests(unittest.TestCase):
         self.assertEqual(result.details, found)
 
     def test_xml_of_other_schemas_is_not_a_document_of_the_projects(self) -> None:
-        # A build file in its own namespace, a settings file of no namespace and another root, files that do not
-        # parse (`data-wellformed` says so; a schema among them describes nothing) and a test suite's document,
-        # which is reported, not judged.
+        # Not judged: a build file in its own namespace, a settings file with another root, files that do not parse
+        # (`data-wellformed` reports those) and a test suite's document (reported only).
         files = {
             "schema/catalog.xsd": XSD,
             "schema/broken.xsd": "<xs:schema xmlns:xs='http://www.w3.org/2001/XMLSchema'",
@@ -202,7 +200,7 @@ class SchemaDeclaredTests(unittest.TestCase):
         )
 
     def test_a_schema_that_cannot_be_read_declares_nothing_that_is_judged(self) -> None:
-        # Malformed, or not an object: `data-wellformed` says so; a Table Schema alone names no profile or name.
+        # Malformed or not an object: `data-wellformed` reports it. A Table Schema has no profile or name.
         for files in (
             {"schema/catalog.schema.json": "{ not json", "schema/other.schema.json": SCHEMA},
             {"schema/catalog.schema.json": "true\n", "schema/other.schema.json": SCHEMA},

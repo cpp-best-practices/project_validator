@@ -1,5 +1,4 @@
-"""The questions about CI itself (not about a language): are its reusable steps pinned, does it lint its own
-configuration, does it scan for secrets; each answered from facts, and judged by its policy."""
+"""Questions about CI itself: are reusable steps pinned, does it lint its configuration, does it scan for secrets."""
 
 from __future__ import annotations
 
@@ -26,8 +25,7 @@ def _workflow(*references: str) -> str:
 
 class StepReferenceTests(unittest.TestCase):
     def test_every_reference_a_workflow_writes_is_a_fact(self) -> None:
-        """Also those of steps whose condition is false and of reusable workflows a job calls: pinning is about what
-        is written, not what runs."""
+        """Including steps whose condition is false and called workflows: pinning is about what is written."""
         workflow = (
             "jobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n"
             f"      - uses: actions/checkout@{COMMIT}\n"

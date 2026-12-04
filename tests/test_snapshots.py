@@ -1,12 +1,7 @@
-"""Every fixture, compared with recorded snapshots: what the validator says about it (`<fixture>.json`: the results,
-the answers and what it shows without judging, the behaviour a change in policy or in a question shows in), and what it
-learned (`<fixture>.facts.json`: the facts and the project map, which a change in an extractor or in a fact type shows
-in).
+"""Every fixture compared with recorded snapshots: behaviour (`<fixture>.json`) and facts (`<fixture>.facts.json`).
 
-Refactorings must reproduce both; a deliberate change is recorded with `UPDATE_SNAPSHOTS=1 python3 -m unittest
-tests.test_snapshots` and reviewed in the diff. The two are kept apart so that a change to how a fact is recorded is
-reviewed as that, with the behaviour visibly unchanged, and so that a profile's pull request touches its own fixtures'
-behaviour and only the facts the others share.
+Record a deliberate change with `UPDATE_SNAPSHOTS=1 python3 -m unittest tests.test_snapshots` and review the diff.
+They are kept apart so a change in how facts are recorded shows with behaviour visibly unchanged.
 """
 
 from __future__ import annotations
@@ -28,8 +23,7 @@ UPDATE = os.environ.get("UPDATE_SNAPSHOTS") == "1"
 
 
 def snapshots_of(fixture: Path) -> dict[str, dict[str, object]]:
-    """The behaviour snapshot (`results`, `answers`) and the facts snapshot (`facts`, `map`) of a fixture, by the
-    suffix of the file each is kept in."""
+    """A fixture's snapshot parts by file suffix: behaviour (`results`, `answers`) and facts (`facts`, `map`)."""
     context = make_context(fixture)
     reports = run_checks(discover().checks, context)
     behaviour: dict[str, object] = {
@@ -49,9 +43,7 @@ def snapshots_of(fixture: Path) -> dict[str, dict[str, object]]:
 
 
 def registry_snapshot() -> dict[str, object]:
-    """What the validator tells users about its tools and checks, independent of any project: each tool's name,
-    languages, the levels it can provide with how to get each (the text of every hint naming it), what it reads, and
-    each check's name, description and aliases."""
+    """What the validator says of its tools and checks, independent of any project (names, levels, hints, aliases)."""
     tools = sorted(
         (
             {

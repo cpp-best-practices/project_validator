@@ -7,8 +7,7 @@ from unittest import mock
 
 from project_validator import gitignore
 
-# (glob, path): whether the glob, as a gitignore entry at the top, ignores the path (a directory when it ends
-# in "/").
+# (glob, path): whether the glob, as a top-level gitignore entry, ignores the path (a directory if it ends in "/").
 _CASES = {
     # A glob without a slash matches a name at any depth; a directory it matches holds what is below it.
     ("build", "build"): True,
@@ -32,8 +31,8 @@ _CASES = {
     ("**/gen", "a/b/gen/x"): True,
     ("**/gen", "a/bgen"): False,
     ("a/**/b", "a/x/y/b"): True,
-    # git's answers (`git check-ignore --no-index`), including its wildmatch cases: `**/` and `/**/` match
-    # zero directories too, `*` and `?` never match a slash, and a glob with an inner slash is anchored.
+    # git's answers (`git check-ignore --no-index`): `**/` and `/**/` match zero directories too, `*` and `?` never
+    # match a slash, and a glob with an inner slash is anchored.
     ("**/gen", "gen/x"): True,
     ("**/gen", "gen"): True,
     ("docs/**/*.html", "docs/x.html"): True,

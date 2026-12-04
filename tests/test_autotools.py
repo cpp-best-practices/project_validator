@@ -1,5 +1,4 @@
-"""Reading Autotools projects (upstream #470): configure.ac and Makefile.am, read without running them, for the
-compiler flags they set and the tests `make check` runs."""
+"""Reading Autotools projects (upstream #470) without running them: compiler flags and the tests `make check` runs."""
 
 from __future__ import annotations
 
@@ -94,7 +93,7 @@ endif
 endif
 """
 
-# Branches of each kind configure.ac writes: an option, a case, AS_CASE, a language pushed, an if with elif and else.
+# Each kind of configure.ac branch: an option, case, AS_CASE, a pushed language, if/elif/else.
 BRANCHES = """\
 AC_ARG_ENABLE([werror], [AS_HELP_STRING([--enable-werror], [warnings are errors])], [werror=$enableval])
 AC_ARG_WITH([zlib], [AS_HELP_STRING([--with-zlib])], [], [ZLIB_CFLAGS=-DNO_ZLIB])
@@ -241,8 +240,7 @@ class ConfigureFormsTests(unittest.TestCase):
         return {item.text: item.when for item in configure.evaluate("configure.ac", text).variables.get(name) or ()}
 
     def test_a_shell_test_in_brackets_is_a_requirement_as_written(self) -> None:
-        """At the top level `[ ... ]` is an m4 quote, which m4 strips before the shell sees it: `if [ "x$a" = xyes ]`
-        tests what is inside, a requirement as written."""
+        """At the top level m4 strips `[ ... ]` quotes, so `if [ "x$a" = xyes ]` tests what is inside."""
         when = self._when('if [ "x$enable_warnings" = xyes ]; then\n  CFLAGS="$CFLAGS -Wall"\nfi\n')
         self.assertEqual(when["-Wall"], requiring('"x$enable_warnings" = xyes'))
 
@@ -284,17 +282,15 @@ class ConfigureFormsTests(unittest.TestCase):
         self.assertEqual(self._when(text)["-mmacosx-version-min=10.9"], requiring('"x$(uname -s)" = xDarwin'))
 
     def test_a_definition_without_a_body_and_an_else_or_fi_with_no_if(self) -> None:
-        """`AC_DEFUN([NAME])` defines nothing to run, and an `else` or `fi` left over with no `if` open is passed
-        over: what follows is still read."""
+        """`AC_DEFUN([NAME])` defines nothing, and a stray `else` or `fi` is skipped: what follows is still read."""
         text = 'AC_DEFUN([MY_NOTHING])\nMY_NOTHING\nelse\nfi\nCFLAGS="$CFLAGS -Wall"\n'
         found = configure.evaluate("configure.ac", text)
         self.assertEqual((self._when(text)["-Wall"], found.problems), (ALWAYS, []))
 
     def test_a_configure_too_complex_to_follow_is_noted(self) -> None:
-        """Past the bound on the conditions one step may build, the reader notes where it could not follow (the
-        bound lowered so that the branches of each kind configure.ac writes go past it). Conditions are kept for the
-        whole process, so the same text read twice builds nothing new: each reading here gets names of its own, and
-        the test still holds when it runs again in the same process (mutmut runs the suite more than once)."""
+        """Past the condition bound (lowered here), the reader notes where it could not follow.
+
+        Conditions persist in the process, so each reading uses fresh names: the test holds when rerun (mutmut)."""
         for _ in range(2):
             text = BRANCHES.replace("host", f"too_complex_{uuid.uuid4().hex}_host")
             with mock.patch.object(conditions, "MOST_NODES", 5):

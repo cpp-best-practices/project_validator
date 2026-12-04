@@ -1,4 +1,4 @@
-"""Policies compared on the whole results they give, message and details, not only the status (upstream #305)."""
+"""Policies compared on their whole results, not only the status (upstream #305)."""
 
 from __future__ import annotations
 

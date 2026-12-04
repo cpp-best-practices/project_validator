@@ -25,7 +25,7 @@ class DataFormatTests(unittest.TestCase):
         files = {"a.json": "{}", "b.toml": "", "c.yml": "", "d.xml": "<a/>", "e.xsd": "<a/>", "f.jsonc": "{}"}
         with temp_project(files) as root:
             structure = make_context(root).structure
-        # The XSD makes it an XML Schema project too; the Data formats are all there.
+        # The XSD also makes it an XML Schema project; all Data formats are there.
         self.assertEqual((structure.languages, structure.formats & DATA.languages), (frozenset(), DATA.languages))
         signals = (".json files", ".jsonc files", ".toml files", ".xml files", ".xsd files", ".yml files")
         self.assertEqual(structure.recognised_by["Data"], signals)
@@ -44,7 +44,7 @@ class ParserTests(unittest.TestCase):
         self.assertEqual((raised.exception.line, raised.exception.column), (2, 3))
 
     def test_dotnet_reads_its_app_settings_with_comments(self) -> None:
-        """satrapu/aspnet-core-logging's appsettings.json: .NET's configuration reads it as JSONC (#489)."""
+        """appsettings.json is JSONC, as .NET's configuration reads it (#489)."""
         settings = (
             b'{\n  "Logging": {\n    // @satrapu 2022-03-06: Configure logging.\n    "LogLevel": {"Default": "Debug"}\n'
             b"  }\n}\n"
@@ -93,8 +93,7 @@ class ParserTests(unittest.TestCase):
                 self.assertIs(data._deep(text), deep)
 
     def test_deeply_nested_json_is_reported_the_same_whatever_python_recurses(self) -> None:
-        """JSONTestSuite's `n_structure_100000_opening_arrays.json` (denoland/std, yojson) is reported the same on a
-        Python whose decoder raises RecursionError and on one that reads that deep and fails on the end."""
+        """Very deep nesting is reported the same whether or not Python's decoder raises RecursionError."""
         text = b"[" * 100000
         reported = []
         for raised in (RecursionError(), json.JSONDecodeError("Expecting value", "[" * 100000, 100000)):

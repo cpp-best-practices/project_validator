@@ -71,7 +71,7 @@ CRYSTAL = Ecosystem(
 )
 # platform-matrix: OS x Crystal version.
 CRYSTAL_VERSIONS = versions_axis("Crystal version", "Crystal", frozenset({"Crystal"}))
-# code-formatting: the formatter has one style; `crystal tool format --check` fails on unformatted files, without
+# code-formatting: the formatter has fixed rules; `crystal tool format --check` fails on unformatted files, without
 # `--check` it rewrites them.
 CRYSTAL_FORMAT = format_tool(
     name="crystal tool format",

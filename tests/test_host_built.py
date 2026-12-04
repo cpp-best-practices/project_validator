@@ -1,8 +1,8 @@
-"""Native code another ecosystem's build compiles (upstream #186): an R package's `src/`, a gem's `ext/`, a SwiftPM C
-target, OCaml stubs, cgo. The host unit owns the code: the checks that presuppose a C or C++ build of its own (build
-types, extensions, an out-of-source build directory, compile_commands.json, a subproject guard, a C/C++ compiler
-matrix) skip it, saying which build compiles it; the hygiene checks still judge it, and the flags checks read the
-flags the host build passes (`Makevars`, `extconf.rb`)."""
+"""Native code another ecosystem's build compiles (upstream #186), such as an R package's `src/` or a gem's `ext/`.
+
+Checks that need a C/C++ build of its own skip it, naming the host build; hygiene checks still judge it, and flags
+checks read the flags the host build passes (`Makevars`, `extconf.rb`).
+"""
 
 from __future__ import annotations
 

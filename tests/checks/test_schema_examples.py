@@ -1,5 +1,4 @@
-"""The schema-examples check: CI checks the examples that come with each format's schemas, or warns; a format with no
-tool that checks examples is not asked."""
+"""Schema examples: CI checks the examples shipped with schemas, or warns; formats with no example checker skip."""
 
 from __future__ import annotations
 
@@ -38,8 +37,7 @@ class SchemaExamplesTests(unittest.TestCase):
             with self.subTest(line=line):
                 result = run_in_layout(self, "JSON Schema", schema_examples, _ci(line))
                 self.assertEqual(result, Result.passed(CHECKED.format(tool)))
-        # Validating the data is not checking the examples; a path merely containing the word is not an examples
-        # directory.
+        # Validating data is not checking examples, nor is a path that merely contains the word.
         for line in (
             "check-jsonschema --schemafile schema/catalog.schema.json data/catalog.json",
             "jv schema/catalog.schema.json data/example-catalog.json",

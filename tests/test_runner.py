@@ -53,8 +53,7 @@ class RunChecksTests(unittest.TestCase):
 
 
 class KnownFloorTests(unittest.TestCase):
-    """An unknown result carries what the known facts alone earn: the check run again without what may hide a run
-    (upstream #478)."""
+    """An unknown result carries what the known facts alone earn, by re-running the check without them (#478)."""
 
     def _hiding(self, context: Context) -> Result:
         hidden = any(isinstance(fact, Unknown) and fact.hides == "commands" for fact in context.facts)

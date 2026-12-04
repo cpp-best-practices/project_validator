@@ -65,8 +65,8 @@ class SecurityPolicyTests(unittest.TestCase):
                 self.assertEqual(_run({"SECURITY.md": text}).status, Status.PASS)
 
     def test_an_email_address_written_out_says_how_to_report(self) -> None:
-        """An address written out to keep it from harvesters is an address: vernemq's and filp/whoops's SECURITY.md
-        (upstream #454's corpus review), and the usual spellings of `@` and `.` as words, in brackets or not."""
+        """An address spelled out against harvesters (`@` and `.` as words, in brackets or not) is still an address
+        (upstream #454)."""
         vernemq = "For any reports and/or questions, contact us at:\ncontact @ octavolabs com.\n"
         whoops = "Please report vulnerabilities over email, by sending an email to `denis` at `sokolov` dot `cc`."
         for text in (
@@ -86,7 +86,7 @@ class SecurityPolicyTests(unittest.TestCase):
                 )
 
     def test_prose_is_no_written_out_address(self) -> None:
-        """Ordinary sentences hold `at`, `dot` and the names of domains too: they say nothing of how to report."""
+        """Ordinary sentences with `at`, `dot` and domain names say nothing of how to report."""
         for text in (
             "Please look at the issue tracker before reporting.",
             "We publish at most one dot release a year.",
@@ -123,8 +123,8 @@ class SecurityPolicyTests(unittest.TestCase):
         )
 
     def test_a_template_section_left_unfilled_is_no_policy(self) -> None:
-        """A contact added beside the template's instructions, or below its sample versions, leaves a section as
-        GitHub wrote it; the instructions are matched across line breaks and case."""
+        """A contact added beside the template's instructions or sample versions leaves the section unfilled; the
+        instructions match across line breaks and case."""
         texts = {
             "Tell them where to go, how often they can expect to get an update on a\nreported vulnerability. "
             "security@example.org": 'it still says "Tell them where to go, how often they can expect to get an '
@@ -138,8 +138,8 @@ class SecurityPolicyTests(unittest.TestCase):
                 self.assertEqual(result, Result.warned(f"SECURITY.md is GitHub's template, not a policy: {why}", HINT))
 
     def test_a_filled_in_template_is_a_policy(self) -> None:
-        """pdm keeps the template's sentence on supported versions above its own table, and its own reporting
-        section: both sections are filled in. Celery's table holds 5.1.x among its own versions."""
+        """A section with the project's own content (a versions table, even listing a sample version, or a reporting
+        section) is filled in."""
         pdm = GITHUB_TEMPLATE.replace(TABLE, "\n| Latest minor version | :white_check_mark: |").replace(
             GITHUB_TEMPLATE.partition("## Reporting a Vulnerability")[2], "\nMail me@frostming.com.\n"
         )

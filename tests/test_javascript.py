@@ -133,8 +133,7 @@ class JavaScriptTests(unittest.TestCase):
                 self.assertEqual(self._run(tests_run, files).status, Status.PASS)
 
     def test_qunit_and_vite_plus_run_the_tests(self) -> None:
-        """underscore's `npm test` runs `qunit test/`, and koel's CI `pnpm exec vp test --run`, Vite+'s vitest
-        (upstream #482); `vp build` runs none."""
+        """`qunit test/` and Vite+'s `vp test --run` run the tests (upstream #482); `vp build` does not."""
         for scripts, command in (
             (_scripts(test="qunit test/"), "npm test"),
             ({}, "pnpm exec vp test --run --shard=1/2"),
@@ -188,15 +187,14 @@ class JavaScriptTests(unittest.TestCase):
         self.assertEqual(lines, Result.passed("branch coverage is reported with c8", _GATE_HINT))
 
     def test_a_package_manager_runs_the_binary_a_name_that_is_no_script_names(self) -> None:
-        """`yarn c8 yarn test` runs the c8 binary, as `yarn exec c8` does, when the package has no script c8
-        (prettier, upstream #188); its own `yarn test` runs the package's test script."""
+        """`yarn c8 yarn test` runs the c8 binary when there is no c8 script, then the test script (upstream #188)."""
         files = {**_package(scripts={"test": "node --test"}), **_ci("yarn c8 yarn test")}
         self.assertEqual(self._run(coverage, files), Result.passed("branch coverage is reported with c8", _GATE_HINT))
         script = {**_package(scripts={"c8": "echo nothing"}), **_ci("yarn c8")}
         self.assertEqual(self._run(coverage, script).status, Status.FAIL)
 
     def test_one_linter_is_enough(self) -> None:
-        # oxlint is one too: vite was told "no JavaScript linters found" while static-analysis credited it (#248).
+        # oxlint is one too (#248).
         for command, linter in (
             ("npx eslint .", "eslint"),
             ("biome ci", "biome lint"),
@@ -209,7 +207,7 @@ class JavaScriptTests(unittest.TestCase):
         result = self._run(compiler_warnings, _ci("npm ci"))
         hint = "run eslint (or biome lint, deno lint or oxlint) in CI"
         self.assertEqual(result, Result.failed("no JavaScript linters found; enable at least eslint", hint))
-        # A linter configured but never run says so, as static-analysis does (graphql-eslint, upstream #248).
+        # A linter configured but never run says so, as static-analysis does (upstream #248).
         configured = self._run(compiler_warnings, {".eslintrc.cjs": "module.exports = {};\n", **_ci("npm ci")})
         self.assertEqual(
             configured,
@@ -230,7 +228,7 @@ class JavaScriptTests(unittest.TestCase):
                 self.assertEqual(self._run(warnings_as_errors, _ci(command)).status, Status.FAIL)
 
     def test_standard_lints_and_checks_the_formatting(self) -> None:
-        # koa's `npm run lint` runs standard (upstream #486): ESLint with its own rules, formatting rules among them.
+        # standard is ESLint with its own rules, formatting rules among them (upstream #486).
         files = {**_scripts(lint="standard"), **_ci("npm run lint")}
         self.assertEqual(self._run(code_formatting, files).status, Status.PASS)
         linted = Result.passed("strict JavaScript linters are enabled: standard")
@@ -241,7 +239,7 @@ class JavaScriptTests(unittest.TestCase):
         self.assertEqual(self._run(compiler_warnings, _ci("echo standard")).status, Status.FAIL)
 
     def test_vite_plus_runs_oxfmt_and_oxlint(self) -> None:
-        # hono's and koel's `vp check`, `vp lint` and `vp fmt --check` (upstream #486).
+        # Vite+'s `vp check`, `vp lint` and `vp fmt --check` (upstream #486).
         for command in ("vp check", "vp fmt --check src", "pnpm exec vp check"):
             with self.subTest(command=command):
                 self.assertEqual(self._run(code_formatting, _ci(command)).status, Status.PASS)
@@ -420,8 +418,7 @@ class OutputTests(unittest.TestCase):
         self.assertIn("3 runtime version(s) (2.5.0, 22, lts/*)", result.message)
 
     def test_an_actions_self_test_runs_the_node_its_definition_names(self) -> None:
-        """A JavaScript action's self-test (`uses: ./`) runs it on the Node its action.yml's `runs.using` names:
-        actions/checkout's test jobs, on three OSes, run node24 (upstream #227)."""
+        """An action's self-test (`uses: ./`) runs the Node its action.yml's `runs.using` names (upstream #227)."""
         files = {
             "action.yml": "name: Checkout\nruns:\n  using: 'node24'\n  main: dist/index.js\n",
             GITHUB_WORKFLOW: """\
@@ -438,7 +435,7 @@ class OutputTests(unittest.TestCase):
         }
         result = self._run(platform_matrix, files)
         self.assertIn("3 OS(es) (linux, macos, windows), 1 runtime version(s) (24)", result.message)
-        # A long composite action (lychee-action's): read in time, not by trying every way to split its lines.
+        # A long composite action is read in linear time, not by trying every way to split its lines.
         steps = "".join(f"    - run: echo {number}\n      shell: bash\n" for number in range(40))
         long_composite = f"using: composite\n  steps:\n{steps}"
         for composite in ("using: composite\n", "using: docker\n  image: Dockerfile\n", long_composite):
@@ -507,8 +504,7 @@ class ScriptExpansionTests(unittest.TestCase):
         )
 
     def test_vite_plus_runs_vitest_oxlint_and_oxfmt(self) -> None:
-        # hono's `vp test --run` (upstream #486); `vp check` formats in check mode and lints the paths it is given
-        # (koel's `vp check resources/assets`).
+        # `vp test --run` (upstream #486); `vp check` checks formatting and lints the paths it is given.
         self.assertEqual(
             self._expanded("vp test --run", "vp lint src", "vp fmt --check", "vp check", "vp check --fix assets"),
             [
@@ -523,8 +519,9 @@ class ScriptExpansionTests(unittest.TestCase):
         )
 
     def test_pnpm_runs_every_script_a_regular_expression_matches(self) -> None:
-        """zustand's `pnpm run "/^test:.*/"` (upstream #478): each script whose name the expression matches, in a
-        workspace's packages too; one that matches none, or does not compile, is unknown."""
+        """`pnpm run "/^test:.*/"` runs every matching script, in workspace packages too (upstream #478).
+
+        A pattern that matches none, or does not compile, is unknown."""
         scripts = {"test": 'pnpm run "/^test:.*/"', "test:lint": "eslint .", "test:spec": "vitest run", "spec": "x"}
         files = {
             "package.json": json.dumps({"scripts": scripts}),
@@ -553,7 +550,7 @@ class ScriptExpansionTests(unittest.TestCase):
         )
 
     def test_bun_runs_a_file_that_is_no_script(self) -> None:
-        # hono's `bun run benchmark.ts` (upstream #486): the file runs, not a script; a script of its name would.
+        # `bun run benchmark.ts` runs the file, unless a script has that name (upstream #486).
         steps = ("bun run benchmark.ts", "bun bench/run.mjs", "bun run test")
         with temp_project({**PACKAGES, **github_job("ubuntu-latest", *steps)}) as root:
             facts = make_context(root).facts

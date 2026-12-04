@@ -1,6 +1,6 @@
-"""Expected failures for detection bugs the corpus audit found (upstream #182 to #189, #228, #230, #283): which
-languages, roles, units and CI jobs the validator sees in a project. Each test asserts the correct behaviour; it starts
-passing (an "unexpected success") when the bug is fixed, and its decorator goes."""
+"""Expected failures for detection bugs the corpus audit found (upstream #182 to #189, #228, #230, #283).
+
+Each test asserts which languages, roles, units and CI jobs are seen; when fixed it passes and its decorator goes."""
 
 from __future__ import annotations
 
@@ -50,7 +50,7 @@ DEV_SHELL_FLAKE = (
     "    devShells.x86_64-linux.default = pkgs.mkShell { packages = [ pkgs.cargo ]; };\n  };\n}\n"
 )
 SHELL_NIX = "{ pkgs ? import <nixpkgs> {} }: pkgs.mkShell { }\n"
-# Racket's multi-package convention (typed-racket, koyo, scribble): a meta-package, a -lib and a -test package.
+# Racket's multi-package convention: a meta-package, a -lib and a -test package.
 RACKET_PACKAGES = {
     "foo/info.rkt": '#lang info\n(define collection \'multi)\n(define deps \'("foo-lib" "foo-test"))\n',
     "foo-lib/info.rkt": '#lang info\n(define collection "foo")\n(define deps \'("base"))\n',
@@ -104,17 +104,14 @@ def _job(files: Mapping[str, str]) -> Job:
 
 class AuxiliaryLanguageTests(unittest.TestCase):
     def test_a_language_only_in_auxiliary_files_is_not_the_products(self) -> None:
-        """A Rust crate with a test fixture in C and a docs theme script is a Rust product: C and JavaScript are
-        auxiliary, and tests-run does not fail for them (ripgrep, glib, fmt, ansible community.general)."""
+        """C test fixtures and a docs script beside a Rust crate are auxiliary; tests-run ignores them (ripgrep)."""
         files = {**RUST, "tests/fixtures/sleeper.c": "int main() {}\n", "docs/theme.js": "x\n"}
         self.assertEqual(_root_unit_languages(files), frozenset({"Rust"}))
         result = _result(tests_run, {**files, **github_job("ubuntu-latest", "cargo test")})
         self.assertNotEqual(result.status, Status.FAIL, result)
 
     def test_a_language_of_a_few_stray_files_is_auxiliary(self) -> None:
-        """A root helper script, a bash completion file or a packaging formula beside a Rust crate is no product
-        language (golang-migrate's and dbt-utils' root scripts, busted's completions/bash): a language of at most 3
-        files and under 2% of the lines, none in a source folder, is auxiliary by default (upstream #182)."""
+        """A language of at most 3 files and under 2% of lines, none in a source folder, is auxiliary (#182)."""
         crate = {**RUST, "src/lib.rs": "fn f() { assert!(true); }\n" * 200}
         stray = {**crate, "install.sh": "#!/bin/sh\ncargo install --path .\n", "completions/bash/x": ""}
         self.assertEqual(_root_unit_languages(stray), frozenset({"Rust"}))
@@ -133,8 +130,7 @@ class AuxiliaryLanguageTests(unittest.TestCase):
                 self.assertEqual(_root_unit_languages({**crate, **scripts}), frozenset({"Rust", "Shell"}))
 
     def test_a_stray_language_s_tests_are_auxiliary_too_and_count_for_nothing(self) -> None:
-        """Only the product's files are counted: three test scripts beside one root script leave Shell stray, and the
-        test scripts are auxiliary with it."""
+        """Only product files count: one root script plus three test scripts leaves Shell stray, tests included."""
         crate = {**RUST, "src/lib.rs": "fn f() { assert!(true); }\n" * 200, "install.sh": "true\n"}
         tests = {f"tests/run{index}.sh": "true\n" * 20 for index in range(3)}
         self.assertEqual(_root_unit_languages({**crate, **tests}), frozenset({"Rust"}))
@@ -161,8 +157,7 @@ class AuxiliaryLanguageTests(unittest.TestCase):
             self.assertEqual(context.facts.of(AuxiliaryCode)[0].stray, ())
 
     def test_a_format_only_in_auxiliary_files_is_not_the_products(self) -> None:
-        """Notebooks that are a formatter's test inputs are auxiliary, and tests-run does not fail for them (black's
-        tests/data/jupyter/*.ipynb)."""
+        """Notebooks that are test inputs are auxiliary; tests-run does not fail for them (black)."""
         notebook = '{"nbformat": 4, "nbformat_minor": 5, "metadata": {}, "cells": []}\n'
         files = {**RUST, "tests/data/jupyter/a.ipynb": notebook, **github_job("ubuntu-latest", "cargo test")}
         result = _result(tests_run, files)
@@ -170,13 +165,13 @@ class AuxiliaryLanguageTests(unittest.TestCase):
         self.assertIn("Jupyter (tests only)", result.message)
 
     def test_editor_settings_files_are_not_sources(self) -> None:
-        """Emacs's per-directory settings file beside a Clojure project adds no language (clj-kondo, glib, frog)."""
+        """Emacs's `.dir-locals.el` adds no language (clj-kondo)."""
         settings = {".dir-locals.el": '((nil . ((cider-clojure-cli-aliases . ":test"))))\n'}
         structure = _structure({"deps.edn": "{}\n", "src/a.clj": "(ns a)\n", **settings})
         self.assertEqual(structure.languages, frozenset({"Clojure"}))
 
     def test_a_style_file_markdownlint_reads_is_not_a_source(self) -> None:
-        """The style file `.mdlrc` names is markdownlint's settings in Ruby's syntax, not Ruby code (kubespray)."""
+        """The markdownlint rules file `.mdlrc` names is settings in Ruby syntax, not Ruby code (kubespray)."""
         style = {
             ".mdlrc": 'style "#{File.dirname(__FILE__)}/.md_style.rb"\n',
             ".md_style.rb": "all\nexclude_rule 'MD013'\n",
@@ -191,15 +186,13 @@ class AuxiliaryLanguageTests(unittest.TestCase):
 
 class RoleBelowSourceRootTests(unittest.TestCase):
     def test_a_test_directory_below_a_source_root_names_the_test_role(self) -> None:
-        """Maven's src/test, Go's pkg/**/testdata and vite's src/**/__tests__/fixtures hold tests and their data
-        (liquibase, golangci-lint, vite, SchemaStore)."""
+        """src/test, pkg/**/testdata and src/**/__tests__/fixtures hold tests and their data."""
         for path in (MAVEN_TEST_RESOURCE, "pkg/x/testdata/bad.json", "src/__tests__/fixtures/x/package.json"):
             with self.subTest(path=path):
                 self.assertEqual(role(path), "test")
 
     def test_a_corpus_is_a_test_suite_s_data(self) -> None:
-        """clj-kondo's corpus/ (the code its linter is tested on, compiled .class files too) and Dist-Zilla's
-        corpus/dist/ (the distributions its tests build): test data (upstream #235)."""
+        """A corpus/ directory is test data (upstream #235, clj-kondo, Dist-Zilla)."""
         for path in ("corpus/acme/core.clj", "corpus/dist/DZT/lib/DZT.pm"):
             with self.subTest(path=path):
                 self.assertEqual(role(path), "test")
@@ -208,23 +201,20 @@ class RoleBelowSourceRootTests(unittest.TestCase):
         self.assertEqual(result.status, Status.PASS, result)
 
     def test_a_jest_test_directory_is_the_test_role(self) -> None:
-        """`__test__/`, the singular jest directory actions/checkout and peter-evans/create-pull-request keep their
-        tests in, below a source root too."""
+        """`__test__/` (singular, used by actions/checkout) holds tests, below a source root too."""
         for path in ("__test__/git-auth-helper.test.ts", "src/__test__/main.test.ts"):
             with self.subTest(path=path):
                 self.assertEqual(role(path), "test")
 
     def test_malformed_test_data_below_a_source_root_is_reported_not_judged(self) -> None:
-        """A deliberately broken JSON fixture under src/test/resources is test data and does not fail the project
-        (liquibase's invalidChangeLog.xml, golangci-lint's testdata/json/empty.json)."""
+        """A deliberately broken fixture under src/test/resources is test data and does not fail the project."""
         result = _result(data_wellformed, {**JAVA, MAVEN_TEST_RESOURCE: "{\n"})
         self.assertEqual(result.status, Status.PASS, result)
 
 
 class FlutterScaffoldingTests(unittest.TestCase):
     def test_flutter_platform_directories_are_the_flutter_builds_own(self) -> None:
-        """The android/, ios/ and linux/ runners beside a pubspec with a `flutter:` section make the project neither
-        C, C++, Swift nor JVM, and add no CMake or Xcode build (dart-lang/http, bloc, drift)."""
+        """Flutter's platform runners (android/, ios/, linux/) add no language and no CMake or Xcode build (bloc)."""
         structure = _structure(FLUTTER)
         self.assertEqual(structure.languages, frozenset({"Dart"}))
         self.assertEqual(structure.build_systems, frozenset({"pub"}))
@@ -232,8 +222,7 @@ class FlutterScaffoldingTests(unittest.TestCase):
 
 class NixDevShellTests(unittest.TestCase):
     def test_a_dev_shell_is_not_a_nix_build_of_the_product(self) -> None:
-        """A flake whose only outputs are devShells, or a lone shell.nix, is a developer environment: the Nix checks
-        do not fail a project whose real tests run (http4s, cats, dune)."""
+        """A devShells-only flake or a lone shell.nix is a developer environment, not judged as a Nix build (http4s)."""
         cases = (
             {"flake.nix": DEV_SHELL_FLAKE, **github_job("ubuntu-latest", "nix develop -c cargo test")},
             {"shell.nix": SHELL_NIX, **github_job("ubuntu-latest", "cargo test")},
@@ -246,8 +235,7 @@ class NixDevShellTests(unittest.TestCase):
 
 class RacketMultiPackageTests(unittest.TestCase):
     def test_the_test_package_tests_its_siblings(self) -> None:
-        """In Racket's X, X-lib, X-test layout the -test package holds the suite CI runs with raco test, so the
-        meta-package and the library are tested (typed-racket, koyo, scribble)."""
+        """In Racket's X, X-lib, X-test layout, the -test package's suite tests X and X-lib (typed-racket)."""
         ci = github_job("ubuntu-latest", "raco pkg install --auto foo-lib/ foo-test/", "raco test foo-test/")
         result = _result(tests_run, {**RACKET_PACKAGES, **ci})
         self.assertEqual(result.status, Status.PASS, result)
@@ -255,8 +243,7 @@ class RacketMultiPackageTests(unittest.TestCase):
 
 class ContentFormatOwnershipTests(unittest.TestCase):
     def test_a_content_detected_format_belongs_to_the_unit_holding_the_files(self) -> None:
-        """An XSD without targetNamespace in a Gradle sub-unit is judged there (docbook); an OpenAPI description in
-        a Cabal package is judged there (hledger-web), not reported as "no file to judge" for the root."""
+        """A content-detected format is judged in the unit holding it, not the root (docbook, hledger-web)."""
         docbook = {"sub/build.gradle": "plugins { id 'java' }\n", "sub/src/main/java/A.java": "", "sub/a.xsd": BARE_XSD}
         with self.subTest(project="docbook"):
             result = _result(schema_declared, docbook)
@@ -275,9 +262,7 @@ class ContentFormatOwnershipTests(unittest.TestCase):
 
 class TestUnitRunTests(unittest.TestCase):
     def test_a_test_units_test_run_runs_the_tests_of_every_unit(self) -> None:
-        """serde's CI runs `cd test_suite && cargo test`: the workspace's unit of tests, whose tests count for every
-        unit when it names none it tests, runs them for every unit (#230). Its clippy run still lints only
-        test_suite."""
+        """A test unit naming no unit it tests counts for every unit (#230, serde); its clippy run lints only itself."""
         lib = "[package]\nname = '{}'\nversion = '0.1.0'\n"
         files = {
             "Cargo.toml": "[workspace]\nmembers = ['serde', 'test_suite']\n",
@@ -291,19 +276,17 @@ class TestUnitRunTests(unittest.TestCase):
         }
         self.assertEqual(_result(tests_run, files).status, Status.PASS)
         self.assertIn("serde: no static analyzer runs", _result(static_analysis, files).message)
-        # serde owns no test of its own: the message says whose they are (tokio's benches, #230).
+        # serde owns no tests of its own: the message says whose they are (#230).
         self.assertIn(
             "serde: #[test] functions: 1 file(s) in test_suite, run by cargo test", _result(tests_run, files).message
         )
 
 
 class TestUnitCreditTests(unittest.TestCase):
-    """A unit of tests counts for the units it tests (upstream #230): those it depends on by path, and the unit it is
-    in; for every unit only when it says neither."""
+    """A test unit counts for its path dependencies and enclosing unit, or for every unit if neither (upstream #230)."""
 
     def test_a_test_crate_counts_for_the_crates_it_depends_on(self) -> None:
-        """tokio's tests-integration depends on tokio by path: its tests are tokio's, not the benches' nor another
-        crate's."""
+        """A test crate's tests count for the crates it depends on by path, not others (tokio)."""
         lib = "[package]\nname = '{}'\nversion = '0.1.0'\n"
         files = {
             "Cargo.toml": "[workspace]\nmembers = ['tokio', 'benches', 'other', 'tests-integration']\n",
@@ -317,7 +300,7 @@ class TestUnitCreditTests(unittest.TestCase):
         self.assertEqual(places, {"tokio": Status.PASS, "other": Status.FAIL, "tests-integration": Status.PASS})
 
     def test_a_test_project_inside_a_unit_counts_for_that_unit(self) -> None:
-        """hledger-web/test/browser's Playwright specs test hledger-web, not the root package (hledger)."""
+        """A test project inside a unit tests that unit, not the root (hledger-web)."""
         files = {
             "app.cabal": "name: app\n",
             "static/root.js": "",
@@ -331,8 +314,7 @@ class TestUnitCreditTests(unittest.TestCase):
 
 class TestsCountedPerUnitTests(unittest.TestCase):
     def test_a_unit_reports_only_the_test_files_it_owns(self) -> None:
-        """The root unit, which owns no tests, has none: a child package's test files are its own (bloc, drift,
-        Pluto.jl). (A separate test project's tests count for the units it tests: see `TestUnitCreditTests`.)"""
+        """A child package's test files are its own, not the root's (bloc); see also `TestUnitCreditTests`."""
         dart = {
             "tool/gen.dart": "void main() { assert true; }\n",
             "packages/a/pubspec.yaml": "name: a\nenvironment:\n  sdk: ^3.5.0\n",
@@ -344,8 +326,7 @@ class TestsCountedPerUnitTests(unittest.TestCase):
 
 class JobAttributionTests(unittest.TestCase):
     def test_a_job_is_c_cxx_only_when_it_compiles_c_or_cxx(self) -> None:
-        """A job that runs `make lint` in a Python project, or the devenv CLI, is not a C or C++ job; a job that
-        compiles nothing has no compiler (compose-spec, country-codes, devenv, dbt-utils, every JVM project)."""
+        """A job is C/C++ only when it compiles C/C++; `make lint` in a Python project is not (devenv, dbt-utils)."""
         cases = (
             {**PYTHON, **github_job("ubuntu-latest", "make lint")},
             {**RUST, "flake.nix": DEV_SHELL_FLAKE, **github_job("ubuntu-latest", "devenv shell -- cargo test")},
@@ -360,8 +341,7 @@ class JobAttributionTests(unittest.TestCase):
         self.assertEqual(ci_jobs({**PYTHON, **github_steps("uses: actions/checkout@v4")}), ())
 
     def test_a_clang_job_installing_gcc_multilib_is_clang_only(self) -> None:
-        """h3's sanitizer jobs set CC=clang and install gcc-multilib for 32-bit libraries: clang builds, gcc does
-        not, so gcc gets no sanitizer credit (uber/h3)."""
+        """CC=clang with gcc-multilib installed builds with clang only, so gcc gets no sanitizer credit (h3)."""
         workflow = {GITHUB_WORKFLOW: json.dumps({"jobs": {"build": CLANG_MULTILIB}})}
         job = _job({"CMakeLists.txt": "project(h C)\n", "src/h.c": "", **workflow})
         self.assertEqual(job.compilers, frozenset({"clang"}))

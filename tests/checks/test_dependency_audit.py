@@ -28,7 +28,7 @@ class DependencyAuditTests(unittest.TestCase):
         return run_as(self, dependency_audit, files, ecosystem)
 
     def test_declares_the_languages_it_judges(self) -> None:
-        # Profiles and plugins add languages, so only the stable ones are pinned.
+        # Profiles and plugins add languages, so only stable ones are pinned.
         self.assertLessEqual({"Python", "Rust", "Go"}, dependency_audit.languages)
         # C and C++ have no common dependency manifest to audit.
         self.assertFalse(C_FAMILY & dependency_audit.languages)
@@ -77,8 +77,8 @@ class DependencyAuditTests(unittest.TestCase):
         self.assertEqual(self._run(PYTHON, image).status, Status.WARN)
 
     def test_dependency_review_fails_a_pull_request_that_adds_a_vulnerable_dependency(self) -> None:
-        # swagger-petstore's `fail-on-severity: high` (upstream #486); it fails on any severity by default, and only
-        # warns with `warn-only`.
+        # `fail-on-severity: high` (upstream #486); it fails on any severity by default and only warns with
+        # `warn-only`.
         review = "actions/dependency-review-action@v5"
         for step in ({"uses": review, "with": {"fail-on-severity": "high"}}, {"uses": review}):
             for ecosystem in ECOSYSTEMS:

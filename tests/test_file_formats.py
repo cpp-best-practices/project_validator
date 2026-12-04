@@ -1,5 +1,4 @@
-"""File formats (upstream #383, part A): the validator checks, itself, that each image, archive, database, document,
-sound and text file of a format it reads is sound: whole, not truncated, and of the format its name says."""
+"""File formats (upstream #383, part A): each file of a known format is whole and of the format its name says."""
 
 from __future__ import annotations
 
@@ -253,7 +252,7 @@ class UnsoundFileTests(unittest.TestCase):
         self.assertIsNone(_problem("source.tar.gz", bomb))  # no tar archive, but read only so far
 
     def test_an_encrypted_member_is_not_read(self) -> None:
-        """Its password is not known here (neovim's test archive of a secret.txt)."""
+        """An encrypted archive's password is not known here."""
         data = bytearray(_zip(("secret.txt", b"opaque")))
         for header, flags in ((b"PK\x03\x04", 6), (b"PK\x01\x02", 8)):  # the local and central headers' flags
             at = data.index(header) + flags
@@ -300,7 +299,7 @@ class UnsoundFileTests(unittest.TestCase):
 
 
 class RealWorldTests(unittest.TestCase):
-    """What the corpus showed real projects commit, and readers accept."""
+    """Files real projects commit and readers accept."""
 
     def test_bytes_after_a_pngs_end_are_ignored(self) -> None:
         self.assertIsNone(_problem("logo.png", PNG + b"\x00"))  # Documenter.jl's screenshots

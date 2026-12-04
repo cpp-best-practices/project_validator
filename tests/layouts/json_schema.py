@@ -1,4 +1,4 @@
-"""Kinds of JSON Schema project, for tests that run a check in every layout: a schema and the documents it describes."""
+"""Kinds of JSON Schema project, for tests that run a check in every layout: a schema and its documents."""
 
 from __future__ import annotations
 

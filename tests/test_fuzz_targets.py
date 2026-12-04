@@ -61,9 +61,8 @@ class FuzzTargetTests(unittest.TestCase):
                 module.TestOneInput(text.encode())
 
     def test_every_seed_and_saved_crash_replays_without_an_error(self) -> None:
-        # The seeds and the minimised crash inputs a fixed fuzz crash leaves behind are replayed here, on every OS the
-        # unit tests run on: atheris has Linux wheels only, so the fuzzing job alone would never run them elsewhere.
-        # A target raises only on a bug (its parser's own errors are caught inside), the rule the fuzzer applies.
+        # Seeds and fixed crash inputs replay here on every OS: atheris has Linux wheels only.
+        # A target raises only on a bug (its parser's own errors are caught inside), as under the fuzzer.
         for path in sorted(FUZZ_DIRECTORY.glob("fuzz_*.py")):
             target = path.stem.removeprefix("fuzz_")
             inputs = sorted(replayed_inputs(target))
@@ -117,7 +116,7 @@ class FingerprintTests(unittest.TestCase):
 
 
 class FuzzWorkflowTests(unittest.TestCase):
-    """The fuzzing workflow keeps each target's corpus between runs, pruned, in a cache keyed on its fingerprint."""
+    """The fuzzing workflow caches each target's pruned corpus, keyed on its fingerprint."""
 
     def setUp(self) -> None:
         self.workflow = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))

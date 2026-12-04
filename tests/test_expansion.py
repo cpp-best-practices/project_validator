@@ -105,7 +105,7 @@ class EngineTests(unittest.TestCase):
         with temp_project(files) as root:
             facts = make_context(root).facts
         commands = {command.argv[0]: command.directory for command in facts.of(Command)}
-        # Nothing is expanded there (its makefile cannot be read), but a tool run there covers the whole project.
+        # Nothing is expanded there (its makefile is unreadable), but a tool run there covers the whole project.
         self.assertEqual(commands, {"cd": "$BUILD_DIR", "ctest": "$BUILD_DIR", "make": "$BUILD_DIR"})
         [run] = facts.of(ToolRun)
         self.assertEqual((run.tool, run.scope, run.heuristic), ("ctest", (".",), True))
@@ -201,7 +201,7 @@ lint:
         self.assertEqual(_expanded(_facts(files)), [("echo", "a"), ("echo", "b"), ("echo", "c"), ("echo", "d")])
 
     def test_a_doubled_dollar_is_a_dollar_the_shell_sees(self) -> None:
-        """Documenter's `$$(biome_jll.biome())` reaches Julia as `$(…)` (#267); `$$(CC)` is no reference to CC."""
+        """`$$(…)` reaches the shell as `$(…)` (#267, Documenter); `$$(CC)` is no reference to CC."""
         makefile = "CC = gcc\nall:\n\techo $$HOME $$(CC) $(CC)\n"
         files = {"Makefile": makefile, **github_job("x", "make")}
         self.assertEqual(_expanded(_facts(files)), [("echo", "$HOME", "$(CC)", "gcc")])
@@ -217,9 +217,7 @@ lint:
         self.assertEqual(_expanded(_facts(files)), [("cc", "-g", "a.c")])
 
     def test_a_conditional_on_the_os_is_read_for_the_os_the_job_runs_on(self) -> None:
-        """Windows sets `OS` to Windows_NT, and `uname -s` names the others: each branch holds on its own OS, so a
-        job runs the branches that hold on its runner. On a runner of unknown OS every branch is read: what CI may run
-        is not narrowed by a guess."""
+        """A job runs the `$(OS)` or `uname -s` branches that hold on its runner; on an unknown OS, every branch."""
         windows = "all:\nifeq ($(OS),Windows_NT)\n\tbuild.bat\nelse\n\t./build.sh\nendif\n"
         uname = (
             "UNAME_S := $(shell uname -s)\n"
@@ -271,8 +269,7 @@ lint:
                 self.assertEqual(_expanded(_facts(files)), expected)
 
     def test_ifdef_on_a_variable_set_in_some_builds_is_decided_only_there(self) -> None:
-        """Where the makefile leaves DEBUG unset, a GitHub job that does not set it leaves it empty (its environment is
-        all it sets); a service whose settings may set it may run both branches (upstream #361)."""
+        """DEBUG unset by the makefile is empty in a GitHub job; a service that may set it runs both (#361)."""
         makefile = "ifeq ($(OS),Windows_NT)\nDEBUG = 1\nendif\nall:\nifdef DEBUG\n\tcc -g\nelse\n\tcc -O2\nendif\n"
         for runner, expected in (
             ("windows-latest", [("cc", "-g")]),
@@ -301,8 +298,7 @@ lint:
                 )
 
     def test_a_value_or_prerequisite_from_the_other_branch_is_not_followed_inside_this_one(self) -> None:
-        """Inside the Windows branch, `$(X)` is only Windows's value, and a prerequisite written for the others is no
-        prerequisite."""
+        """Inside the Windows branch, values and prerequisites from the other branch do not apply."""
         makefile = (
             "ifeq ($(OS),Windows_NT)\nX = a\nall: tool\nelse\nX = b\ntool: gen\nendif\n"
             "tool:\nifeq ($(OS),Windows_NT)\n\techo $(X)\nendif\ngen:\n\tgenerate\n"
@@ -311,8 +307,7 @@ lint:
         self.assertEqual(_expanded(_facts(files)), [("echo", "a")])
 
     def test_conditionals_written_other_ways(self) -> None:
-        """`ifeq "a" "b"` compares as `ifeq (a,b)` does; one that cannot be read holds behind a requirement, so both
-        branches may run."""
+        """`ifeq "a" "b"` compares as `ifeq (a,b)`; an unreadable conditional lets both branches run."""
         quoted = 'all:\nifeq "$(OS)" "Windows_NT"\n\tbuild.bat\nelse\n\t./build.sh\nendif\n'
         unread = "all:\nifeq $(OS)\n\tbuild.bat\nelse\n\t./build.sh\nendif\n"
         one_side = "all:\nifeq ($(OS))\n\tbuild.bat\nelse\n\t./build.sh\nendif\n"
@@ -323,14 +318,13 @@ lint:
                 self.assertEqual(_expanded(_facts(files)), expected)
 
     def test_a_reference_whose_name_is_computed_is_expanded_once_its_name_is(self) -> None:
-        """erlang.mk's `gen_verbose = $(gen_verbose_$(V))`, with `V ?= 0`, is `gen_verbose_0`'s value."""
+        """`$(q_$(V))` with `V ?= 0` is `q_0`'s value (erlang.mk)."""
         makefile = "V ?= 0\nq_0 = @\nQ = $(q_$(V))\nall:\n\t$(Q)echo hi\n"
         files = {"Makefile": makefile, **github_job("ubuntu-latest", "make")}
         self.assertEqual(_expanded(_facts(files)), [("echo", "hi")])
 
     def test_a_reference_to_a_variable_inside_its_own_value_stays_as_written(self) -> None:
-        """make rejects a variable that refers to itself; argo-cd's `BUILD_DATE := $(if $(BUILD_DATE),$(BUILD_DATE),…)`
-        refers to what the environment sets. Substituted again and again, its value would double each time."""
+        """A self-reference stays as written; substituting it repeatedly would double the value each time (argo-cd)."""
         makefile = "A = $(A) x\nD := $(if $(D),$(D),now)\nall:\n\techo $(A)\n\techo $(D)\n"
         files = {"Makefile": makefile, **github_job("ubuntu-latest", "make")}
         expanded = _expanded(_facts(files))
@@ -344,8 +338,7 @@ lint:
         self.assertEqual(recipes, ["the recipe '$(TOOL) -g'"])
 
     def test_the_goals_make_is_given_decide_a_conditional_on_them(self) -> None:
-        """uutils/coreutils builds in release only for `make install`: MAKECMDGOALS holds the goals, and `filter` is
-        evaluated once its arguments are known."""
+        """MAKECMDGOALS holds the goals, so `$(filter install,…)` decides a conditional (uutils/coreutils)."""
         makefile = (
             "ifneq (,$(filter install, $(MAKECMDGOALS)))\n PROFILE?=release\nendif\nPROFILE ?= debug\n"
             "build:\n\tcargo build --profile=$(PROFILE)\ninstall:\n\tcargo install --profile=$(PROFILE)\n"
@@ -389,8 +382,7 @@ lint:
         )
 
     def test_rules_named_by_a_text_function_are_rules(self) -> None:
-        """nvm's `SHELL_TARGETS := $(addprefix test-,$(SHELLS))` names a rule for each shell, which `make test-bash`
-        runs (upstream #376's corpus run: those targets read as "no rule builds it")."""
+        """`$(addprefix test-,$(SHELLS))` as targets names a rule per shell that `make test-bash` runs (#376, nvm)."""
         makefile = (
             "SHELLS := sh bash\nSHELL_TARGETS := $(addprefix test-,$(SHELLS))\n"
             "$(SHELL_TARGETS):\n\turchin -f test/fast\n"
@@ -399,7 +391,7 @@ lint:
         self.assertEqual(_expanded(facts), [("urchin", "-f", "test/fast")])
 
     def test_prerequisites_named_by_a_variable_are_expanded_as_the_targets_are(self) -> None:
-        """pyenv's `test-docker: $(TEST_UNIT_DOCKER_PREFIX)` and `$(TEST_UNIT_DOCKER_PREFIX):`."""
+        """`test-docker: $(PREFIX)` and `$(PREFIX):` (pyenv)."""
         makefile = "PREFIX = test-unit\ntest-docker: $(PREFIX)\n$(PREFIX):\n\tbats test\n"
         facts = _facts({"Makefile": makefile, **github_job("ubuntu-latest", "make test-docker")})
         self.assertEqual(_expanded(facts), [("bats", "test")])
@@ -412,9 +404,9 @@ lint:
                 self.assertEqual(_expanded(_facts(files)), expected)
 
     def test_what_the_environment_may_override_decides_no_conditional(self) -> None:
-        """make's own defaults (CC is cc) and `?=` give way to the environment: where the settings of a service may set
-        it (CC=clang), a conditional on them reads every branch, as does one on a variable appended to before it is
-        set. A GitHub job's environment is all it sets: make's default holds there (upstream #361)."""
+        """Where a service's settings may override make's defaults or `?=`, a conditional on them reads every branch.
+
+        A GitHub job's environment is all it sets, so make's default holds there (upstream #361)."""
         for makefile in (
             "all:\nifeq ($(CC),clang)\n\tclang-tidy a.c\nelse\n\tcppcheck a.c\nendif\n",
             "CC ?= gcc\nall:\nifeq ($(CC),clang)\n\tclang-tidy a.c\nelse\n\tcppcheck a.c\nendif\n",
@@ -531,8 +523,7 @@ class PreCommitTests(unittest.TestCase):
                 self.assertEqual(_expanded(_facts(files)), expected)
 
     def test_options_that_take_a_value_name_no_hook(self) -> None:
-        """fastapi's `prek run --from-ref origin/main --to-ref HEAD` runs every hook: HEAD is the option's value,
-        not a hook's id (#221)."""
+        """`prek run --to-ref HEAD` runs every hook: HEAD is the option's value, not a hook id (#221)."""
         every = [("ruff", "--fix"), ("ruff-format",), ("mypy", "--strict", "src")]
         for command in (
             "prek run --from-ref origin/main --to-ref HEAD --show-diff-on-failure",
@@ -577,8 +568,7 @@ class PreCommitTests(unittest.TestCase):
         """
 
     def test_without_a_configuration_the_hooks_devenv_enables_run(self) -> None:
-        """devenv writes (and ignores) the configuration from `devenv.nix`'s git-hooks when its shell starts: those it
-        enables are what `prek run` runs (cachix/devenv, upstream #285)."""
+        """Without a configuration, `prek run` runs the hooks `devenv.nix` enables (upstream #285)."""
         cases = {
             "prek run -a": [("nixfmt",), ("rustfmt",)],
             "devenv shell -- prek run -a": [("prek", "run", "-a"), ("nixfmt",), ("rustfmt",)],
@@ -644,8 +634,7 @@ class ToxTests(unittest.TestCase):
         self.assertEqual(braces("py3{11-13}-{a,b}"), [f"py3{n}-{x}" for n in (11, 12, 13) for x in "ab"])
 
     def test_options_that_take_a_value_name_no_subcommand(self) -> None:
-        """black's fuzz workflow runs `tox -e fuzz --result-json $python_ver`: the value is the option's, not a
-        subcommand that runs no environment (#199)."""
+        """`tox -e fuzz --result-json 3.11`: the value is the option's, not a subcommand (#199)."""
         for line in ("tox -e lint --result-json 3.11", "tox --hashseed 1 -e lint", "tox --skip-env x -e lint"):
             with self.subTest(line=line):
                 self.assertEqual(_tox({"tox.ini": TOX_INI}, line), [("ruff", "check", ".")])
@@ -688,8 +677,7 @@ class ToxTests(unittest.TestCase):
         self.assertIn(("pytest", "."), _tox({"tox.toml": toml}, "tox -e py"))
 
     def test_an_environment_s_commands_run_where_its_changedir_says(self) -> None:
-        """pytest's `plugins` environment: `changedir = testing/plugins_integration`, then `pytest --cov=.
-        simple_integration.py`, a file of that directory (upstream #575)."""
+        """An environment's commands run in its `changedir` (upstream #575, pytest)."""
 
         def directories(files: dict[str, str], line: str) -> list[str | None]:
             found = _facts({**files, **github_job("ubuntu-latest", line)}).of(Command)
@@ -706,7 +694,7 @@ class ToxTests(unittest.TestCase):
         )
         self.assertEqual(directories({"tox.toml": toml}, "tox -e py"), ["tests"])
         self.assertEqual(directories({"tox.toml": toml}, "tox -e a"), ["a"])
-        # A place outside the project, or built from a substitution the reader does not settle, is left as it is.
+        # A place outside the project, or from an unsettled substitution, is left as it is.
         outside = "[testenv]\nchangedir = {envtmpdir}\ncommands = pytest\n"
         self.assertEqual(directories({"tox.ini": outside}, "tox -e py"), ["."])
 
@@ -810,8 +798,7 @@ class ShellScriptTests(unittest.TestCase):
                 self.assertIn(("ruff", "check", "."), found)
 
     def test_a_scripts_commands_are_placed_where_the_file_has_them_and_a_steps_are_not(self) -> None:
-        """A script file's text is the file, so where a command is in it is a place in the file; a `run:` step's is a
-        place in its block only, which the workflow's place already names."""
+        """A script's commands are placed in the file; a `run:` step's are not (the workflow already names it)."""
         script = {"ci/build.sh": "#!/bin/sh\nset -e\nif true; then\n  make all\nfi\n"}
         facts = _facts({**script, **github_job("ubuntu-latest", "./ci/build.sh\necho done")})
         placed = {command.argv: str(command.origin) for command in facts.of(Command)}
@@ -835,7 +822,7 @@ class ShellScriptTests(unittest.TestCase):
                 self.assertIn(expected, _expanded(facts))
 
     def test_a_batch_file_the_project_does_not_hold_is_not_followed_nor_unknown(self) -> None:
-        """Most are generated (Composer's `vendor/bin/phpunit.bat`) or programs (`npm.cmd`), not the project's."""
+        """Most are generated (`vendor/bin/phpunit.bat`) or programs (`npm.cmd`), not the project's."""
         steps = [
             {"run": "call vendor\\bin\\phpunit.bat\nnpm.cmd ci\ncall C:\\BuildTools\\vcvars64.bat", "shell": "cmd"}
         ]
@@ -854,7 +841,7 @@ class ShellScriptTests(unittest.TestCase):
         self.assertEqual([fact.subject for fact in facts.of(Unknown) if fact.subject.startswith("the script")], [])
 
     def test_a_scripts_arguments_are_its_commands_arguments(self) -> None:
-        """SwiftFormat's `./format.sh --lint` runs `"$FORMAT_DIR/$ASSET" . --cache ignore "$@"` with `--lint` (#482)."""
+        """`./format.sh --lint` passes `--lint` to the script's `"$@"` (#482, SwiftFormat)."""
         script = {
             "format.sh": '#!/bin/bash\nASSET=swiftformat\n"$ASSET" . --cache ignore "$@"\nf() {\n  echo "$@"\n}\nf\n'
         }
@@ -881,8 +868,7 @@ class ShellScriptTests(unittest.TestCase):
 
 class AnywhereTests(unittest.TestCase):
     def test_launchers_run_outside_the_project_but_definitions_are_not_read_there(self) -> None:
-        """pi-hole's script runs in `cd "${SCRIPT_DIR}"`, a directory a variable names: its launchers still run their
-        commands (#482), but a makefile there is not the project's."""
+        """After `cd` to a variable's directory, launchers still run (#482); a makefile there is not the project's."""
         files = {"Makefile": "test:\n\tpytest\n", **github_job("ubuntu-latest", "cd $BUILD && sudo make test")}
         argvs = [command.argv for command in _facts(files).of(Command)]
         self.assertIn(("make", "test"), argvs)
@@ -954,8 +940,7 @@ class CiEnvironmentTests(unittest.TestCase):
         self.assertIn("${{ matrix.runs.test }}", unknown.reason)
 
     def test_a_scripts_constant_assignment_is_resolved(self) -> None:
-        """`export PREFIX=""` then `${PREFIX}ruff check .` runs ruff: a value the script sets once, to plain text, is
-        put in place in the commands after it (encode/httpx's scripts/check)."""
+        """A value set once to plain text is substituted: `export PREFIX=""` then `${PREFIX}ruff` runs ruff (httpx)."""
         for script in ('export PREFIX=""\n${PREFIX}ruff check .', "PREFIX=\n${PREFIX}ruff check ."):
             with self.subTest(script=script):
                 facts = self._facts(f"run: |\n  {script.replace(chr(10), chr(10) + '  ')}")
@@ -978,8 +963,7 @@ class CiEnvironmentTests(unittest.TestCase):
                 self.assertEqual(bool(facts.of(Unknown)), unknown, facts.of(Unknown))
 
     def test_a_conditional_expression_is_not_a_command(self) -> None:
-        """`[[ ... ]]` is a shell keyword, not a command: nothing in it runs, so a variable in it (set by an `eval`
-        nothing can read, as in uutils/coreutils' GnuTests.yml) is not an unknown program."""
+        """`[[ ... ]]` is a shell keyword: nothing in it runs, so a variable in it is no unknown program."""
         for script in (
             'if [[ "$TOTAL" -eq 0 || "$TOTAL" -eq 1 ]]; then exit 1; fi',
             '[[ -n "$NAME" ]] && echo ok',
@@ -989,8 +973,7 @@ class CiEnvironmentTests(unittest.TestCase):
                 self.assertFalse(self._facts(f"run: {script}").of(Unknown))
 
     def test_a_loop_header_is_not_a_command(self) -> None:
-        """`for x in a b; do …; done` and `case $x in` assign and branch; nothing runs a program called `for` or `case`
-        (the GitHub Action fixture's composite action)."""
+        """`for x in a b; do …; done` and `case $x in` run no program called `for` or `case`."""
         facts = self._facts(
             "run: for price in 1 2; do total=$((total + price)); done", "run: case $X in a) echo a;; esac"
         )

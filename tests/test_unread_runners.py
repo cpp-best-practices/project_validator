@@ -24,7 +24,7 @@ def _unknowns(*steps: str, files: dict[str, str] | None = None) -> list[Unknown]
 
 class MissingScriptTests(unittest.TestCase):
     def test_a_shell_script_not_in_the_repository_is_unknown(self) -> None:
-        """geerlingguy/ansible-for-devops downloads tests/test.sh in one step and runs it in the next."""
+        """A script one step downloads and the next runs is unknown."""
         [unknown] = _unknowns("run: curl -o ci/test.sh https://example.com/x", "run: ci/test.sh")
         self.assertEqual(unknown.subject, "the script ci/test.sh")
         self.assertIn("not in the repository", unknown.reason)
@@ -59,9 +59,8 @@ class DockerRunTests(unittest.TestCase):
                 self.assertIn(inner, _commands(line))
 
     def test_the_command_runs_in_the_container_whose_directories_are_not_known(self) -> None:
-        """pi-hole's `cd /etc/.pihole/test` in a container of an image built from the checkout: a run there may cover
-        the project, so it is in a directory that is not known, not outside the project (#482); the container's
-        command runs where `docker run` does, as if the project were mounted there."""
+        """A command in a container of an image built from the checkout runs in an unknown directory, not outside the
+        project (#482), as if the project were mounted where `docker run` runs."""
         line = "run: docker run img bash -euo pipefail -c 'cd /etc/app/test && exec bats unit.bats'"
         with temp_project(github_steps(line)) as root:
             facts = make_context(root).facts
@@ -77,8 +76,7 @@ class DockerRunTests(unittest.TestCase):
         self.assertEqual(command.env.get(CONTAINER), "docker")
 
     def test_an_image_named_by_an_expression_split_at_its_spaces_is_one_image(self) -> None:
-        """sqlfluff's `docker run ${{ secrets.USER }}/sqlfluff:test lint ...`, where the expression reaches the reader
-        split into words."""
+        """`docker run ${{ secrets.USER }}/sqlfluff:test lint ...`, the expression split into words."""
         argv = ("docker", "run", "--env=CI=1", "${{", "secrets.USER", "}}/sqlfluff:test", "sqlfluff", "lint", ".")
         command = Command(origin=Origin(path="ci.yml"), job="job", argv=argv, line=" ".join(argv))
         with temp_project({}) as root:
@@ -108,8 +106,8 @@ EARTHFILE = (
 
 class EarthlyTests(unittest.TestCase):
     def test_an_earthly_target_runs_what_its_earthfile_says(self) -> None:
-        """elixir-ecto/ecto's integration tests run under `earthly +integration-test`: its RUN lines (shell form, over
-        several lines, or exec form) and the targets it BUILDs."""
+        """`earthly +integration-test` runs its RUN lines (shell form, multi-line, or exec form) and the targets it
+        BUILDs."""
         with temp_project({"Earthfile": EARTHFILE, **github_steps("run: earthly -P --ci +integration-test")}) as root:
             facts = make_context(root).facts
         found = [command.argv for command in facts.of(Command) if command.via]

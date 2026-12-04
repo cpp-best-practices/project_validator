@@ -76,7 +76,7 @@ class ShellValuesTests(unittest.TestCase):
         self.assertNotIsInstance(_at("f() { X=1; f; }\nf\nrun $X", "X"), frozenset)
 
     def test_a_function_is_followed_with_a_few_sets_of_values_then_what_it_sets_is_not_known(self) -> None:
-        """nvm.sh calls its helpers from everywhere: each body is followed once per set of values, a few at most."""
+        """A function body is followed once per set of values, a few at most (nvm.sh)."""
         calls = "".join(f"Y={index}\nf\n" for index in range(shell_values._CALLS + 1))
         script = f"f() {{\n  X=1\n}}\n{calls}run $X\n"
         self.assertIsNone(_at(script, "X"))

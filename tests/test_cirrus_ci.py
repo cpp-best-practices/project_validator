@@ -1,5 +1,4 @@
-"""Cirrus CI: `.cirrus.yml` read as its tasks (`task:`, `<name>_task:`, each leg of a `matrix:` a task of its own),
-each on the instance it names, with the commands of its scripts."""
+"""Cirrus CI: `.cirrus.yml` read as tasks (`task:`, `<name>_task:`, each `matrix:` leg), instances and commands."""
 
 from __future__ import annotations
 
@@ -8,7 +7,7 @@ import unittest
 from project_validator.facts import CiJob, Command, Facts, Unknown
 from tests.support import argvs, make_context, temp_project
 
-# clj-kondo's: one task on a macOS instance written at the top.
+# One task on a macOS instance set at the top (clj-kondo's).
 CLJ_KONDO = """\
 macos_instance:
   image: ghcr.io/cirruslabs/macos-monterey-base:latest
@@ -105,7 +104,7 @@ class CirrusCiTests(unittest.TestCase):
                 ("docker", "build", "."),
             ],
         )
-        # A Unix script runs under `set -e` and `set -o pipefail`: a pipeline's failure fails the task.
+        # Unix scripts run under `set -e` and `set -o pipefail`, so a failing pipeline fails the task.
         self.assertEqual({command.advisory for command in facts.of(Command)}, {""})
         self.assertEqual([command.job for command in facts.of(Command)][4], ".cirrus.yml:Windows tests")
 
@@ -164,7 +163,7 @@ lint_task:
         )
 
     def test_a_task_on_an_instance_of_unknown_os(self) -> None:
-        """Its own instance wins over the one written at the top."""
+        """A task's own instance wins over the top-level one."""
         text = "container: {image: gcc}\ntask:\n  persistent_worker:\n    labels: {name: box}\n  script: make check\n"
         self.assertEqual(_jobs(_facts(text)), [(".cirrus.yml:main", "main", "unknown", None)])
 

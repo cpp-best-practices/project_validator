@@ -1,6 +1,6 @@
-"""A step that can't fail (upstream #479): whether a step can fail is a fact about the step, so every check that
-credits it reads it the same way, "in place but not enforced": half the gate, naming why. Its exit status thrown away
-(`|| true`) or a flag of the tool's that never fails (`--exit-zero`, `--soft-fail`: upstream #477)."""
+"""A step that can't fail (upstream #479, #477): every check reads it as "in place but not enforced", naming why.
+
+A step can't fail when its exit status is thrown away (`|| true`) or the tool is told never to fail (`--exit-zero`)."""
 
 from __future__ import annotations
 
@@ -66,7 +66,7 @@ class NotEnforcedTests(unittest.TestCase):
 
 class BaselineTests(unittest.TestCase):
     def test_writing_a_baseline_is_not_running_the_gate(self) -> None:
-        """`phpstan analyse --generate-baseline` writes what it finds down as accepted (upstream #477: whoops)."""
+        """`phpstan analyse --generate-baseline` records findings as accepted (upstream #477, whoops)."""
         php = {"composer.json": '{"name": "shop/shop"}', "src/Shop.php": "<?php\n"}
         result = _result(static_analysis, php, "vendor/bin/phpstan analyse --level=max --generate-baseline")
         self.assertEqual(result.status, Status.FAIL, result)

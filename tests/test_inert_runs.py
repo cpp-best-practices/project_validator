@@ -1,5 +1,4 @@
-"""Inert runs (upstream #476): a command that names a tool but checks no code (`bats --version`, `cargo mutants
---list`) is no run of it, so it satisfies no check; the finding says it runs, and why it checks nothing."""
+"""Inert runs (upstream #476): a command that names a tool but checks no code (`bats --version`) satisfies no check."""
 
 from __future__ import annotations
 
@@ -59,8 +58,7 @@ class InertRunTests(unittest.TestCase):
 
 
 class PathsThatHoldNothingTests(unittest.TestCase):
-    """A formatter, analyser or type checker given only paths that hold none of its languages' files (a folder that
-    isn't there, `/dev/null`, a licence) checks nothing (upstream #476)."""
+    """A checker given only paths holding none of its languages' files checks nothing (upstream #476)."""
 
     def _runs(self, *lines: str) -> tuple[tuple[str, ...], tuple[tuple[str, str], ...]]:
         return self._runs_with({}, *lines)
@@ -89,8 +87,7 @@ class PathsThatHoldNothingTests(unittest.TestCase):
         self.assertEqual(self._runs("ruff check src nothing/")[0], ("ruff check",))
 
     def test_a_flag_before_the_path_does_not_hide_it(self) -> None:
-        """Only the options a program takes a value with take the next word (policy/inert_commands.toml's
-        `valued_options`); after a flag, the next word is a path (upstream #574)."""
+        """Only valued options (inert_commands.toml) take the next word; after a flag it is a path (upstream #574)."""
         files = {"src/m.f90": "module m\nend module m\n"}
         for line, tool, named in (
             ("shfmt -d /dev/null", "shfmt", "/dev/null"),
@@ -109,8 +106,7 @@ class PathsThatHoldNothingTests(unittest.TestCase):
         self.assertEqual(self._runs("ruff check --select E")[0], ("ruff check",))
         self.assertEqual(self._runs("mypy --config-file setup.cfg")[0], ("mypy",))
         self.assertEqual(self._runs("shellcheck -s bash scripts/run.sh")[0], ("shellcheck",))
-        # A prefix of a valued option is that option where the parser takes prefixes (jupyter/docker-stacks' pre-commit
-        # hook runs `mypy --config ./mypy.ini`), and a flag where it does not (pytest's `allow_abbrev=False`).
+        # A prefix of a valued option is that option where the parser takes prefixes (mypy), else a flag (pytest).
         self.assertEqual(self._runs("mypy --config ./mypy.ini")[0], ("mypy",))
         self.assertEqual(self._runs("shellcheck --sev style scripts/run.sh")[0], ("shellcheck",))
         self.assertEqual(
@@ -145,8 +141,7 @@ class PathsThatHoldNothingTests(unittest.TestCase):
         self.assertEqual(self._runs("ruff check app")[0], ("ruff check",))
 
     def test_a_test_run_s_paths_are_judged_by_what_an_earlier_step_makes(self) -> None:
-        """A test or coverage run given a folder CI makes is a run, once an earlier step of its job makes it (the
-        maintainer's call on upstream #476)."""
+        """A test run given a folder an earlier step of its job makes is a run (upstream #476)."""
         self.assertEqual(self._runs("mkdir -p build/tests", "pytest build/tests")[0], ("pytest",))
         self.assertEqual(self._runs("pytest build/tests")[0], ())
 
@@ -155,8 +150,10 @@ _MADE = "no path it names is in the repository or made by an earlier step of its
 
 
 class TestPathsNothingMakesTests(unittest.TestCase):
-    """A test or coverage run given only paths that are neither in the repository nor made by an earlier step of its
-    job checks nothing; one given paths whose existence can't be known is unknown (upstream #476)."""
+    """A test run given only paths neither in the repository nor made earlier checks nothing (upstream #476).
+
+    One given paths whose existence can't be known is unknown.
+    """
 
     def _facts(self, *lines: str, files: Mapping[str, str] | None = None) -> Facts:
         project = {**PYTHON, "tests/test_app.py": "def test_x():\n    pass\n", **(files or {}), **_workflow(*lines)}
@@ -182,8 +179,7 @@ class TestPathsNothingMakesTests(unittest.TestCase):
                 self.assertEqual(self._inert(line), (("pytest", f"{_MADE}: {named}"),))
 
     def test_a_coverage_plugin_or_launcher_on_a_run_that_checks_nothing_earns_nothing(self) -> None:
-        """pytest-cov rides on pytest's run, and launchers (`python -m`, `coverage run -m`, `uv run`) run it: each
-        checks what the runner it runs is given (upstream #575)."""
+        """pytest-cov and launchers (`python -m`, `uv run`) check what the runner they run is given (upstream #575)."""
         for line, tools in (
             ("pytest --cov --cov-branch --cov-fail-under=80 gone/", ("pytest-cov", "pytest")),
             ("python -m pytest gone/", ("pytest",)),
@@ -199,7 +195,7 @@ class TestPathsNothingMakesTests(unittest.TestCase):
                 self.assertEqual(context.facts.of(ToolRun), ())
                 inert = {(run.tool, run.reason) for run in context.facts.of(InertRun)}
                 self.assertEqual(inert, {(tool, f"{_MADE}: gone/") for tool in tools})
-                # Each check a tool on the line would earn says why it earns nothing.
+                # Each check the line would earn says why it earns nothing.
                 for check in (tests_run, coverage) if len(tools) > 1 else (tests_run,):
                     result = check.run(context)
                     self.assertNotEqual(result.status, Status.PASS, result)
@@ -211,7 +207,7 @@ class TestPathsNothingMakesTests(unittest.TestCase):
             ("coverage run --branch -m pytest tests/", ("coverage.py", "pytest")),
             ("python3 -m coverage run --branch -m pytest tests/", ("coverage.py", "pytest")),
             ("uv run pytest tests/", ("pytest",)),
-            # A script given to `python` is no launcher of a test runner: what it is given is its own.
+            # A script given to `python` is no launcher: its arguments are its own.
             ("python run_tests.py -m gone/", ()),
         ):
             with self.subTest(line=line):
@@ -233,7 +229,7 @@ class TestPathsNothingMakesTests(unittest.TestCase):
         self.assertEqual(self._runs("pytest build/tests", "mkdir -p build"), ())
 
     def test_after_a_build_any_path_may_be_made_but_what_builds_read(self) -> None:
-        """A build writes what it makes without naming it (`make` writes `./test`), but not a source or build file."""
+        """A build may write unnamed outputs (`make` writes `./test`), but not a source or build file."""
         self.assertEqual(self._runs("make", "pytest gone/tests"), ("pytest",))
         self.assertEqual(self._runs("pip install .", "pytest build/tests"), ("pytest",))
         self.assertEqual(self._runs("make", "pytest gone/test_x.py"), ())
@@ -263,8 +259,7 @@ class TestPathsNothingMakesTests(unittest.TestCase):
         self.assertIn("gen/*_test.py", unknown[0].reason)
 
     def test_a_variable_is_not_judged(self) -> None:
-        """The maintainer's call on #476: a run given only variables (`"$@"`, `$TESTS`) is kept as it is, neither
-        inert nor unknown; beside a literal path, the literal path alone is judged."""
+        """A run given only variables is neither inert nor unknown; a literal path beside them is judged (#476)."""
         for line in ('pytest "$@"', "pytest $TESTS", 'pytest "$DIR"'):
             with self.subTest(line=line):
                 facts = self._facts(line)
@@ -274,7 +269,7 @@ class TestPathsNothingMakesTests(unittest.TestCase):
         self.assertEqual(self._runs("pytest $TESTS tests"), ("pytest",))
 
     def test_a_coverage_tool_s_report_directory_is_what_it_makes(self) -> None:
-        """kcov writes its report directory; what it runs is the path it reads (upstream #476: `kcov out/`)."""
+        """kcov writes its report directory and runs the path after it (upstream #476)."""
         files = {"scripts/run.sh": "echo hi\n", "test/a.bats": "@test 'x' { true; }\n"}
         self.assertIn("kcov", self._runs("kcov out/ scripts/run.sh", files=files))
         self.assertIn("kcov", self._runs("kcov out/ bats test", files=files))
@@ -287,8 +282,7 @@ class TestPathsNothingMakesTests(unittest.TestCase):
 
 
 class WordsThatRunNothingTests(unittest.TestCase):
-    """A command that only prints (`echo gitleaks actionlint jscpd`) names tools without running them: the checks that
-    look for a tool's name in what CI runs don't find it there (upstream #476)."""
+    """A command that only prints (`echo gitleaks`) names tools without running them (upstream #476)."""
 
     def _check(self, check: Check, line: str) -> Result:
         with temp_project({**PYTHON, **_workflow(line)}) as root:
@@ -300,7 +294,7 @@ class WordsThatRunNothingTests(unittest.TestCase):
                 self.assertEqual(self._check(copy_paste_detection, line).status, Status.WARN)
 
     def test_a_tool_claimed_by_the_text_of_a_command_that_prints_is_not_run(self) -> None:
-        """Emacs Lisp's lints are claimed by what a command says (`eask lint package`), so an echo said it too."""
+        """Emacs Lisp lints are claimed by command text (`eask lint package`), which an echo also holds."""
         files = {"foo.el": ";;; foo.el --- x\n(provide 'foo)\n", "Eask": '(package "foo" "0.1" "x")\n'}
         with temp_project({**files, **_workflow('echo "eask lint package; eask lint checkdoc"')}) as root:
             self.assertEqual(make_context(root).facts.of(ToolRun), ())
@@ -320,8 +314,7 @@ def _pom(*plugins: str, parent: str = "") -> dict[str, str]:
 
 
 class UndeclaredPluginTests(unittest.TestCase):
-    """Maven finds a goal given by its plugin's prefix (`jacoco:report`) only when the POM declares the plugin, or it
-    is one of Maven's own; a goal of a plugin declared nowhere fails (upstream #476: gson's review)."""
+    """A Maven prefix goal (`jacoco:report`) runs only if the POM declares its plugin or Maven owns it (#476)."""
 
     _GOALS = "mvn -B verify jacoco:report pitest:mutationCoverage dependency-check:check spotbugs:check"
 
@@ -356,8 +349,7 @@ _ELIXIR = {"lib/shop.ex": "defmodule Shop do\nend\n"}
 
 
 class UndeclaredMixPackageTests(unittest.TestCase):
-    """A Mix task of a package mix.exs doesn't depend on, and CI doesn't install as an archive, isn't there: `mix
-    sobelow` fails with no task to run (upstream #476: crawler's review)."""
+    """A Mix task of a package neither depended on nor installed as an archive isn't there (upstream #476)."""
 
     _TASKS = "mix sobelow --exit && mix deps.audit && mix credo --strict && mix coveralls"
     _TOOLS = frozenset({"Sobelow", "mix_audit", "Credo", "excoveralls"})

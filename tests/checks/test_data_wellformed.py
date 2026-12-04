@@ -1,5 +1,4 @@
-"""The data-wellformed check: every data file of each format, in each unit, parses; judged from the `DataFile` facts
-by the wellformed question and policy."""
+"""Data wellformed: every data file of each format, in each unit, parses (from the `DataFile` facts)."""
 
 from __future__ import annotations
 
@@ -33,7 +32,7 @@ class DataWellformedTests(unittest.TestCase):
     def assert_fails(self, files: Mapping[str, str], *problems: str, binary: Mapping[str, bytes] | None = None) -> None:
         result = _run(files, binary)
         self.assertEqual(result.status, Status.FAIL, result.message)
-        # Each format's problems, then what to do: fix the files named (upstream #484).
+        # Each format's problems, then the fix (upstream #484).
         fixes = tuple(detail for detail in result.details if detail.startswith("fix ") or ": fix " in detail)
         self.assertEqual(tuple(detail for detail in result.details if detail not in fixes), problems)
         self.assertTrue(fixes, result.details)
@@ -78,8 +77,7 @@ class DataWellformedTests(unittest.TestCase):
         )
 
     def test_a_test_suites_malformed_data_is_reported_but_not_judged(self) -> None:
-        """A parser's test data is malformed on purpose (aeson ships 201 such files): it is listed, and the product's
-        own data files are judged."""
+        """Test data, often malformed on purpose, is listed but not judged; the product's own data is judged."""
         only_tests = _run({"tests/data/bad.json": "{", "spec/fixtures/also.yaml": "a: [", "config.json": "{}"})
         self.assertEqual(only_tests.status, Status.PASS)
         self.assertEqual(only_tests.message, "JSON: 1 JSON file parses; YAML: 1 YAML file of test data, not judged")
@@ -93,7 +91,7 @@ class DataWellformedTests(unittest.TestCase):
 
     def test_reports_where_each_file_does_not_parse(self) -> None:
         self.assert_fails(
-            # A missing value: CPython words it alike in every version (a trailing comma, it does not).
+            # A missing value: every CPython words it alike (a trailing comma it does not).
             {"package.json": '{\n  "name": \n}\n', "Cargo.toml": "[package\n"},
             "JSON: package.json:3:1: Expecting value",
             "TOML: Cargo.toml:1:9: Expected ']' at the end of a table declaration",
@@ -101,7 +99,7 @@ class DataWellformedTests(unittest.TestCase):
         self.assertEqual(_run({"a.json": "{", "b.json": "{}"}).message, "1 JSON file does not parse")
 
     def test_a_toml_error_without_a_position_is_reported_as_it_is(self) -> None:
-        # tomllib always writes the position into its message; a parser that did not would still be reported.
+        # tomllib always gives a position; an error without one is still reported.
         error = tomllib.TOMLDecodeError.__new__(tomllib.TOMLDecodeError)
         error.args = ("unreadable",)
         with mock.patch("project_validator.ecosystems.data.tomllib.loads", side_effect=error):
@@ -174,7 +172,7 @@ class DataWellformedTests(unittest.TestCase):
 
 
 class DeepJsonTests(unittest.TestCase):
-    """JSON nested deeper than Python's parser recurses (a JSON parser's test data) is read without recursion."""
+    """JSON nested deeper than Python's parser recurses is read without recursion."""
 
     def test_deeply_nested_json_parses(self) -> None:
         deep = "[" * 100_000 + "]" * 100_000
@@ -187,7 +185,7 @@ class DeepJsonTests(unittest.TestCase):
             with self.subTest(where=where), temp_project({"deep.json": text}) as root:
                 result = data_wellformed.run(make_context(root))
                 self.assertEqual(result.status, Status.FAIL)
-                # Python's parser may read it (where the C stack is deep enough) or not: either says where it breaks.
+                # Python's parser may or may not read it (C stack depth): either way it says where it breaks.
                 detail, _fix = result.details
                 self.assertTrue(detail.startswith(f"deep.json{where}: "), detail)
         for text in ('{"a":' * 5000 + "[1]:2" + "}" * 5000, '{"a"' * 5000, "[" * 5000 + "}" * 5000):

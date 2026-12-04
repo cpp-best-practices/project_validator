@@ -1,4 +1,4 @@
-"""The SQL profile's rules, judged by the generic checks in the SQL project layouts."""
+"""The SQL profile's rules, as the generic checks apply them."""
 
 from __future__ import annotations
 
@@ -122,7 +122,7 @@ class SqlTests(unittest.TestCase):
         with temp_project({**shared, **_ci("sqlfluff lint .")}) as root:
             result = static_analysis.run(make_context(root))
         self.assertIn("sqlfluff (pyproject.toml) runs", result.message)
-        # Without a configuration, sqlfluff still lints, with the dialect the command names.
+        # Without a configuration, sqlfluff lints with the dialect the command names.
         result = self._run(static_analysis, _ci("sqlfluff lint --dialect postgres ."))
         self.assertEqual(result, Result.passed("sqlfluff runs"))
 

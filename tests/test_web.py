@@ -1,7 +1,6 @@
-"""The browser page (upstream #127): the validator runs in the visitor's browser under Pyodide, on a folder they pick,
-and shows its HTML report. `project_validator.web` is what the page calls; the page's files are checked to agree with
-it, and with each other. The page's scripts have tests of their own (tests/web, run by `npm test` and in each browser
-by `npm run test:browsers`)."""
+"""The browser page (upstream #127): the validator runs under Pyodide on a folder the visitor picks and shows its HTML
+report. The page calls `project_validator.web`; its files are checked to agree with it and each other. The page's
+scripts are tested in tests/web (`npm test`, and `npm run test:browsers` in each browser)."""
 
 from __future__ import annotations
 

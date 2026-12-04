@@ -35,9 +35,8 @@ class WarningsAsErrorsTests(unittest.TestCase):
             self, warnings_as_errors, files, c_family_layouts_built_with(warnings_as_errors, "CMake")
         )
 
-    # -Werror and /WX are C and C++ compiler flags, and the JVM and .NET compilers have their own; eslint
-    # --max-warnings 0 fails JavaScript linting on a warning, and PHPUnit's failOn* settings fail PHP tests on one.
-    # Other languages' equivalents are judged by compiler-warnings.
+    # Languages with a warnings-as-errors switch: C/C++ (-Werror, /WX), JVM, .NET, JavaScript (eslint
+    # --max-warnings 0) and PHP (PHPUnit failOn*). Other languages are judged by compiler-warnings.
     def test_declares_the_languages_it_judges(self) -> None:
         self.assertLessEqual(C_FAMILY | {"JavaScript", "Java"}, warnings_as_errors.languages)
         self.assertNotIn("Python", warnings_as_errors.languages)

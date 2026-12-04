@@ -1,4 +1,4 @@
-"""The Nix profile's rules, judged by the generic checks in the flake and plain expressions layouts."""
+"""The Nix profile's rules, as the generic checks apply them."""
 
 from __future__ import annotations
 
@@ -72,8 +72,7 @@ PACKAGES = DEV_SHELLS.replace("formatter = pkgs.nixfmt;", "packages.default = pk
 
 
 class DeveloperEnvironmentTests(unittest.TestCase):
-    """A flake that only defines development shells, or a shell.nix, sets up a developer's environment: beside the
-    sources of other languages it is no Nix build of the product, and makes no Nix language (#187)."""
+    """A dev-shell-only flake or a shell.nix beside other languages' sources is no Nix build or language (#187)."""
 
     def _map(self, files: Mapping[str, str]) -> tuple[frozenset[str], frozenset[str]]:
         with temp_project(dict(files)) as root:
@@ -150,7 +149,7 @@ class NixTests(unittest.TestCase):
         ):
             with self.subTest(line=line):
                 self.assertEqual(self._run(static_analysis, _ci(line)), Result.passed("statix runs"))
-        # Without arguments to pass, or a command to run, nothing is claimed; nor is a devenv subcommand but `shell`.
+        # No command to run, or a devenv subcommand other than `shell`: nothing is claimed.
         for line in (
             "nix run nixpkgs#statix",
             "nix run",

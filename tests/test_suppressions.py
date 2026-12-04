@@ -1,5 +1,5 @@
-"""What a project turns off in its tools (upstream #295): the diagnostics their configuration disables, with their kind,
-scope and whether a comment says why, and the suppressions written in the code, counted per file and tool."""
+"""What a project turns off in its tools (upstream #295): diagnostics its configuration disables (kind, scope, whether
+a comment says why) and in-code suppressions, counted per file and tool."""
 
 from __future__ import annotations
 
@@ -83,7 +83,7 @@ class DisabledTests(unittest.TestCase):
         )
 
     def test_a_comment_naming_a_glob_justifies_each_check_it_covers(self) -> None:
-        # As nlohmann/json's .clang-tidy says why, in a block of comments above its checks.
+        # A comment block above the checks says why (nlohmann/json's .clang-tidy).
         files = {
             "main.cpp": "int main() {}\n",
             ".clang-tidy": (
@@ -152,8 +152,7 @@ class DisabledTests(unittest.TestCase):
         self.assertNotIn("pedantic", [fact[1] for fact in found])
 
     def test_only_the_codes_of_bug_finding_plugins_are_key(self) -> None:
-        """Bandit's S101, not flake8-simplify's SIM102; pyflakes' F401, not flynt's FLY002; bugbear's B008, not
-        flake8-blind-except's BLE001."""
+        """Bug-finding plugins' codes (S101, F401, B008) are key; others (SIM102, FLY002, BLE001) are not."""
         ruff = {"ruff.toml": 'ignore = ["S101", "SIM102", "F401", "FLY002", "B008", "BLE001", "B"]\n', "app.py": ""}
         kinds = {diagnostic: kind for _, diagnostic, kind, _, _ in _disabled(ruff)}
         self.assertEqual(

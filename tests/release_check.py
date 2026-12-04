@@ -1,6 +1,5 @@
-"""What the release workflow checks before it builds (upstream #337): the tag is `v<version>`, the package's version is
-that version, CHANGELOG.md has its section, and no changelog fragment is left in changelog.d/ (upstream #540). With
-`--notes FILE`, it writes that section, the release's notes.
+"""Release checks before the build (upstream #337): the tag is `v<version>` of the package's version, CHANGELOG.md
+has its section, and changelog.d/ holds no fragment (upstream #540). `--notes FILE` writes that section.
 
     python tests/release_check.py v0.1.0 --notes notes.md
 """
@@ -17,19 +16,18 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def section(changelog: str, version: str) -> re.Match[str] | None:
-    """The changelog's section for `version` (`## 0.1.0`, up to the next `## `), its body the first group."""
+    """The changelog's `## <version>` section, up to the next `## `; group 1 is its body."""
     return re.search(rf"^## {re.escape(version)}[ \t]*\n(.*?)(?=^## |\Z)", changelog, re.MULTILINE | re.DOTALL)
 
 
 def notes(changelog: str, version: str) -> str:
-    """The changelog's section for `version`, without its heading; empty when it has none."""
+    """The body of the changelog's section for `version`, or ""."""
     found = section(changelog, version)
     return found[1].strip() if found else ""
 
 
 def problems(tag: str, version: str, changelog: str, fragments: Sequence[str] = ()) -> list[str]:
-    """Why `tag` can't be released as the package at `version` with `changelog` and the changelog `fragments` not yet
-    assembled into it (upstream #540); none when it can."""
+    """Why `tag` cannot be released at `version`, given the changelog and unassembled `fragments` (upstream #540)."""
     if not tag.startswith("v"):
         return [f"the tag {tag} is not v<version>"]
     if tag[1:] != version:

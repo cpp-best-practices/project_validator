@@ -1,6 +1,5 @@
-"""The actions of other repositories that the corpus review found unread (upstream #478): each is modelled (what it
-runs), counted as a fuzzing run, or listed as setup, so a job of them is no longer unknown; and the unknown an unread
-action is tells the project what it can do."""
+"""Other repositories' actions: modelled, counted as fuzzing, or listed as setup, so they are not unknown; the
+unknown for an unread action tells the project what to do (upstream #478)."""
 
 from __future__ import annotations
 
@@ -40,8 +39,7 @@ def _runs(uses: str, **inputs: str) -> list[tuple[str, ...]]:
 
 class UnreadActionHintTests(unittest.TestCase):
     def test_the_unknown_says_what_the_project_can_do_not_where_the_validator_keeps_its_tables(self) -> None:
-        """The hint names what the project can change, a plain `run:` step, and `--fetch-remote`; the validator's own
-        `inert_actions.toml` is for its contributors, not for the project (upstream #478)."""
+        """The hint names a plain `run:` step and `--fetch-remote`, not the validator's own tables (upstream #478)."""
         [unknown] = project_facts(github_steps("uses: some-org/lint-action@v1")).of(Unknown)
         self.assertIn("run the tool it runs in a plain `run:` step", unknown.reason)
         self.assertIn("--fetch-remote", unknown.reason)
@@ -49,7 +47,7 @@ class UnreadActionHintTests(unittest.TestCase):
         self.assertNotIn("project_validator", unknown.reason)
 
     def test_the_hint_is_short_and_leads_with_how_to_read_it(self) -> None:
-        """It repeats for every place the action is used: one sentence, how to read it first (upstream #549)."""
+        """The hint repeats for every use, so it is one short sentence, leading with how to read it (upstream #549)."""
         [unknown] = project_facts(github_steps("uses: some-org/lint-action@v1")).of(Unknown)
         self.assertTrue(unknown.reason.startswith("run with `--fetch-remote` to read its action.yml"), unknown.reason)
         self.assertLess(len(unknown.reason), 100)
@@ -58,8 +56,7 @@ class UnreadActionHintTests(unittest.TestCase):
 
 class SetupActionTests(unittest.TestCase):
     def test_setup_actions_run_nothing_of_the_project(self) -> None:
-        """rhai's `actions-rs/toolchain`, zustand's `pnpm/action-setup` and amp-embedded-infra-lib's ccache and
-        Ninja setup install or cache a tool without running it."""
+        """Setup actions install or cache a tool without running it."""
         for uses in (
             "actions-rs/toolchain@v1",
             "pnpm/action-setup@v4",
@@ -72,7 +69,7 @@ class SetupActionTests(unittest.TestCase):
 
 class ActionsRsCargoTests(unittest.TestCase):
     def test_cargo_runs_its_command_with_its_arguments(self) -> None:
-        """rhai's `actions-rs/cargo` with `command: test` and `args: --all-features`."""
+        """`actions-rs/cargo` runs `cargo <command> <args>`."""
         self.assertEqual(
             _runs("actions-rs/cargo@v1", command="test", args="--all-features --workspace"),
             [("cargo", "test", "--all-features", "--workspace")],
@@ -90,8 +87,7 @@ class ActionsRsCargoTests(unittest.TestCase):
 
 class RunCMakeTests(unittest.TestCase):
     def test_run_cmake_configures_builds_and_tests_its_presets(self) -> None:
-        """amp-embedded-infra-lib's: `configurePreset`, `buildPreset` and `testPreset`, with the configure preset's
-        additional arguments, written as a list."""
+        """`lukka/run-cmake` runs its presets, with additional arguments written as a list."""
         self.assertEqual(
             _runs(
                 "lukka/run-cmake@v10",
@@ -116,8 +112,7 @@ class RunCMakeTests(unittest.TestCase):
         )
 
     def test_run_cmake_v3_configures_and_builds_its_cmakelists(self) -> None:
-        """simdjson's `lukka/run-cmake@v3`: `cmakeListsTxtPath`, `buildDirectory`, `cmakeBuildType`,
-        `cmakeAppendedArgs` and `buildWithCMake`."""
+        """`lukka/run-cmake@v3` configures from its CMakeLists.txt inputs and builds."""
         self.assertEqual(
             _runs(
                 "lukka/run-cmake@v3",
@@ -150,8 +145,7 @@ class RunCMakeTests(unittest.TestCase):
 
 class FuzzingActionTests(unittest.TestCase):
     def test_cifuzz_and_clusterfuzzlite_are_known_and_run_the_fuzzers(self) -> None:
-        """CLI11's, gson's and cxxopts' CIFuzz job, and amp-embedded-infra-lib's ClusterFuzzLite job, of only the
-        two actions, are known: their runs count for fuzz-testing, and they hide no other gate's tool."""
+        """A CIFuzz or ClusterFuzzLite job counts for fuzz-testing and hides no other gate's tool."""
         for actions in (CIFUZZ, CLUSTERFUZZLITE):
             steps = (f"uses: {actions}/build_fuzzers@v1", f"uses: {actions}/run_fuzzers@v1")
             with self.subTest(actions=actions):

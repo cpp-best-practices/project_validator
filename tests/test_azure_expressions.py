@@ -66,8 +66,8 @@ class DirectiveTests(unittest.TestCase):
         self.assertEqual(expand(mapping, {"parameters": {"on": False}}), {"a": 1, "c": 3})
 
     def test_a_condition_that_cannot_be_decided_inserts_each_branch_it_could_take(self) -> None:
-        """command-line-api's `${{ if in(variables['Build.Reason'], 'PullRequest') }}`: a variable the pipeline
-        sets as it runs. Each branch is possible, as the Make reader follows a recipe the environment decides."""
+        """`${{ if in(variables['Build.Reason'], 'PullRequest') }}` tests a variable set at run time: each branch is
+        possible, as the Make reader treats a recipe the environment decides."""
         steps = [
             {"${{ if in(variables['Build.Reason'], 'PullRequest') }}": [{"script": "a"}]},
             {"${{ elseif eq(parameters.os, 'linux') }}": [{"script": "b"}]},
@@ -82,8 +82,7 @@ class DirectiveTests(unittest.TestCase):
         # A value that cannot be decided is still unevaluated.
         with self.assertRaises(Unevaluated):
             expand("${{ variables['Build.Reason'] }}", {"variables": {}})
-        # A variable of the pipeline's own that is not set where the template is expanded (a matrix leg's) is empty
-        # there, as Azure evaluates it: command-line-api's `coalesce(variables._BuildConfig, 'Release')`.
+        # A pipeline variable not set where the template is expanded (a matrix leg's) is empty there, as in Azure.
         self.assertEqual(expand("${{ coalesce(variables._BuildConfig, 'Release') }}", {"variables": {}}), "Release")
 
     def test_an_else_without_an_if_is_unevaluated(self) -> None:
@@ -101,7 +100,7 @@ class DirectiveTests(unittest.TestCase):
                 expand(steps, {})
 
     def test_each_inserts_its_body_for_each_item(self) -> None:
-        """ansible's matrix.yml: `${{ each target in parameters.targets }}` makes a job of each target."""
+        """`${{ each target in parameters.targets }}` makes a job of each target."""
         jobs = [{"${{ each t in parameters.targets }}": [{"name": "${{ coalesce(t.name, t.test) }}"}]}]
         targets = [{"test": "sanity"}, {"name": "Units", "test": "units"}]
         self.assertEqual(expand(jobs, {"parameters": {"targets": targets}}), [{"name": "sanity"}, {"name": "Units"}])

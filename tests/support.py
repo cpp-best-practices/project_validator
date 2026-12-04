@@ -49,9 +49,8 @@ def package_modules() -> list[str]:
 
 
 def calls(owner: object, name: str, action: Callable[[], object]) -> int:
-    """How many times `owner.name` (a function of a module, or a method of a class) runs during `action()`: the work a
-    test bounds, counted, where an elapsed-time budget would fail on a loaded machine and pass a slow algorithm on a
-    fast one (#541)."""
+    """How many times `owner.name` runs during `action()`: a work bound that, unlike a time budget, does not depend
+    on machine load (#541)."""
     with mock.patch.object(owner, name, autospec=True, side_effect=getattr(owner, name)) as counted:
         action()
     return counted.call_count
@@ -59,7 +58,7 @@ def calls(owner: object, name: str, action: Callable[[], object]) -> int:
 
 @contextmanager
 def temp_project(files: Mapping[str, str | bytes]) -> Iterator[Path]:
-    """A project holding `files` (path -> text, dedented, or bytes, written as they are)."""
+    """A project holding `files` (path -> text, dedented, or bytes, written as is)."""
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
         for relative, contents in files.items():
@@ -78,8 +77,7 @@ _FIXTURE_CONTEXTS: dict[tuple[Path, Options, tuple[str, ...], tuple[str, ...]], 
 def make_context(
     root: Path, options: Options | None = None, *, auxiliary: tuple[str, ...] = (), primary: tuple[str, ...] = ()
 ) -> Context:
-    """A context for the project at `root`. The fixtures never change while the tests run, so a fixture's context (and
-    the facts it extracts once) is shared by every test that asks for it the same way; a temporary project's is not."""
+    """A context for the project at `root`; a fixture's is cached and shared, as fixtures never change."""
     options = options or Options()
     key = (root, options, auxiliary, primary)
     project = Project(root, auxiliary=auxiliary, primary=primary)
@@ -103,7 +101,7 @@ PROJECT_LAYOUTS = (*layouts.PROFILE_LAYOUTS, layouts.UNRECOGNISED)
 
 
 def checked_ecosystems(selected: Check, layout: ProjectLayout) -> tuple[Ecosystem, ...]:
-    """The ecosystems `selected` judges in a project of `layout` (of its languages, and of its formats)."""
+    """The ecosystems `selected` judges in a project of `layout`."""
     supported = (ecosystem for ecosystem in BUILT_IN if ecosystem.languages <= selected.languages)
     return ecosystems_for(layout.languages | layout.formats, supported)
 
@@ -121,7 +119,7 @@ def c_family_layouts(selected: Check) -> tuple[ProjectLayout, ...]:
 def c_family_layouts_built_with(selected: Check, build_system: str) -> tuple[ProjectLayout, ...]:
     """The layouts in which `selected` judges only C or only C++, by the rules of `build_system`.
 
-    A layout without a C or C++ build system is judged as a CMake project.
+    A layout without a C or C++ build system counts as CMake.
     """
     return tuple(
         layout
@@ -144,7 +142,7 @@ def _first_config_file(files: tuple[str, ...], directories: tuple[str, ...]) -> 
 
 
 # CI provider name -> a path its configuration is found at.
-# Providers recognised by their configuration's content too (pre-commit.ci's `ci:` section) are tested on their own.
+# Providers also recognised by content (pre-commit.ci) are tested on their own.
 CI_FILES = {
     provider.name: _first_config_file(provider.files, provider.directories)
     for provider in discover().providers
@@ -169,14 +167,14 @@ def run_in_every_layout(
     options: Options | None = None,
     auxiliary: tuple[str, ...] = (),
 ) -> Result:
-    """The result of `selected` in a project of each layout with `files` added, which must not depend on the layout.
+    """The result of `selected` in each layout with `files` added; it must be the same in all.
 
-    By default the layouts are every one in which `selected` judges only C, or only C++.
+    By default, every layout in which `selected` judges only C, or only C++.
     """
     if layouts is None:
         layouts = c_family_layouts(selected)
     results: dict[str, Result] = {}
-    # A format some layout's own files bring (a CMake layout's CMake code) is no layout's subject, in any of them.
+    # Formats a layout's own files bring (a CMake layout's CMake code) are left out of every layout's result.
     brought = frozenset().union(*(_brought_formats(layout) for layout in layouts))
     for layout in layouts:
         with temp_project({**layout.files, **files}) as root:
@@ -193,8 +191,7 @@ _BROUGHT: dict[str, frozenset[str]] = {}
 
 
 def _brought_formats(layout: ProjectLayout) -> frozenset[str]:
-    """The labels of the format ecosystems a layout's own files bring beside what it is about (a CMake layout's
-    CMakeLists.txt is CMake code), which its tests are not about."""
+    """The labels of format ecosystems a layout's own files bring beside its subject (a CMake layout's CMake code)."""
     if layout.name not in _BROUGHT:
         with temp_project(layout.files) as root:
             found = make_context(root).structure.formats - layout.formats
@@ -205,8 +202,8 @@ def _brought_formats(layout: ProjectLayout) -> frozenset[str]:
 
 
 def _without_formats(result: Result, labels: frozenset[str]) -> Result:
-    """`result` without the places of the format ecosystems `labels` names, refolded as the check folds its
-    ecosystems; as it is when it has none of them, or a place of another unit."""
+    """`result` without the places of the format ecosystems `labels`, refolded; unchanged when it has none of them or
+    a place of another unit."""
     if not labels or not any(place.ecosystem in labels for place in result.places):
         return result
     kept = [place for place in result.places if place.ecosystem not in labels]
@@ -222,7 +219,7 @@ BARE_PROJECT = fixture_files("bare_cpp")
 
 
 def well_configured(layout: ProjectLayout) -> dict[str, str]:
-    """The files of the project of `layout`'s profile that passes every check that applies to it."""
+    """The files of the well-configured project of `layout`'s profile."""
     return fixture_files(f"well_configured_{layout.profile}")
 
 
@@ -254,7 +251,7 @@ def run_as(
     options: Options | None = None,
     auxiliary: tuple[str, ...] = (),
 ) -> Result:
-    """The result of `selected` in every layout it judges as exactly `ecosystems`; it must not depend on the layout."""
+    """The result of `selected` in every layout it judges as exactly `ecosystems`; it must be the same in all."""
     layouts = layouts_checked_as(selected, *ecosystems)
     test.assertTrue(layouts, f"no layout is judged as {[ecosystem.label for ecosystem in ecosystems]}")
     return run_in_every_layout(test, selected, files, layouts, options, auxiliary)
@@ -278,16 +275,14 @@ def command(line: str, env: Mapping[str, str] = NO_FILES) -> Command:
 
 
 def claimed_by_a_known_tool(argv: tuple[str, ...]) -> bool:
-    """Whether a tool the validator knows claims a CI run of `argv` as one that provides something: a command no tool
-    claims counts for nothing (the linters super-linter and MegaLinter run)."""
+    """Whether a known tool claims a CI run of `argv` as providing something; unclaimed runs count for nothing."""
     run = Command(origin=Origin(path=GITHUB_WORKFLOW), job="lint", argv=argv, line=" ".join(argv))
     claims = (tool.claims(run, Facts()) for tool in known_tools())
     return any(claim is not None and any(claim.provides.values()) for claim in claims)
 
 
 def evidence(*lines: str) -> tuple[tuple[str, ...], tuple[tuple[str, ...], ...]]:
-    """What a CI job shows, as `platforms` reads it: `lines` as its texts, and the commands each line runs as a shell
-    script (a line that is not a script, `uses: setup-go@v5`, runs nothing a toolchain claims)."""
+    """What a CI job shows, as `platforms` reads it: `lines`, and the commands each runs as a shell script."""
     commands = tuple(
         resolved(fact)
         for line in lines
@@ -303,15 +298,14 @@ def uses(ecosystem: Ecosystem, *lines: str) -> bool:
 
 
 def config_facts(path: str, document: object, **files: str) -> Facts:
-    """The facts of a project of a configuration file at `path` (`document`, written as JSON, which YAML reads) and
-    `files`."""
+    """The facts of a project of `files` and `document` at `path`, written as JSON (which YAML reads)."""
     with temp_project({path: json.dumps(document), **files}) as root:
         return make_context(root).facts
 
 
 def run_through(files: Mapping[str, str], line: str) -> tuple[list[tuple[str, ...]], list[str]]:
-    """What CI's `line` runs in turn in a project of `files` (each command's words, and `@directory` for one that
-    moves), and the subjects of what is unknown: a task runner's tasks."""
+    """What CI's `line` runs in turn in a project of `files` (words, plus `@directory` when it moves), and the
+    subjects of unknowns."""
     with temp_project({**files, **github_job("ubuntu-latest", line)}) as root:
         facts = make_context(root).facts
     commands = [
@@ -323,7 +317,7 @@ def run_through(files: Mapping[str, str], line: str) -> tuple[list[tuple[str, ..
 
 
 def argvs(facts: Facts) -> list[tuple[str, ...]]:
-    """The arguments of each command the facts hold, in order."""
+    """Each command's arguments, in order."""
     return [found.argv for found in facts.of(Command)]
 
 
@@ -370,8 +364,7 @@ def project_facts(files: Mapping[str, str]) -> Facts:
 
 
 def github_action_env(uses: str, env: Mapping[str, str] | None = None) -> dict[str, str]:
-    """A GitHub workflow whose one job checks the project out, then uses the action `uses` with the environment `env`
-    (an action configured by its environment: super-linter, MegaLinter)."""
+    """A GitHub workflow whose one job checks out, then uses the action `uses` with the environment `env`."""
     steps = [{"uses": "actions/checkout@v5"}, {"uses": uses, "env": dict(env or {})}]
     return {GITHUB_WORKFLOW: json.dumps({"jobs": {"lint": {"runs-on": "ubuntu-latest", "steps": steps}}})}
 
@@ -389,8 +382,7 @@ def github_steps(*steps: str) -> dict[str, str]:
 
 
 def _sourcehut_manifest(commands: list[str]) -> object:
-    """A sourcehut manifest whose tasks each enter the project's source first: a task starts where the sources are
-    cloned."""
+    """A sourcehut manifest whose tasks each `cd` into the cloned project first."""
     tasks = [{f"task{number}": f"cd project\n{command}"} for number, command in enumerate(commands)]
     return {"image": "debian/stable", "sources": ["https://git.sr.ht/~o/project"], "tasks": tasks}
 
@@ -422,8 +414,7 @@ def ci_running(provider: str, *commands: str) -> dict[str, str]:
     return {CI_FILES[provider]: "".join(f"script: {command}\n" for command in commands)}
 
 
-# A whole ecosystem that is not built in, from a plugin: detected by its build file and source suffix, judged
-# by the practices it has rules for, and seen by --list.
+# A plugin ecosystem, not built in: detected by build file and source suffix, judged where it has rules, and listed.
 ECOSYSTEM_PLUGIN = """
 import re
 
@@ -470,19 +461,18 @@ def in_meson_project(test: unittest.TestCase, selected: Check, build: str = "pro
 
 
 def json_output(output: str, kind: str) -> Any:
-    """What a JSON output of `kind` holds, checking that it names its format (see `project_validator.cli.versioned`)."""
+    """What a JSON output of `kind` holds, checking that it names its format."""
     found = json.loads(output)
     if found.get("format") != kind:
         raise AssertionError(f"not a {kind} output: {output[:80]}")
     return found[kind]
 
 
-# Checks of every project that apply only where it holds what they check, by the formats that hold it (binary and
-# asset files): a fixture with none skips them.
+# Checks that apply only where the project holds files of these formats; a fixture with none skips them.
 CONTENT_CHECKS: Mapping[str, frozenset[str]] = {"file-soundness": BINARY}
 
-# The best result a well-configured project of a language can get from a check, where no tool the validator knows can
-# fail the build for it: Racket's one analyser, Resyntax, only reports (upstream #278).
+# The best result a well-configured project can get from a check where no known tool can fail the build: Racket's
+# one analyser only reports (upstream #278).
 CEILINGS: Mapping[tuple[str, str], Status] = {("Racket", "static-analysis"): Status.WARN}
 
 
@@ -508,9 +498,8 @@ _CSPROJ = (
 def dotnet_projects(
     props: str = "", project: str = "", other: str | None = None, *, references: str = ""
 ) -> dict[str, str]:
-    """A .NET build: a Directory.Build.props whose properties are `props`, a C# project in src/Logging whose own are
-    `project` and, unless `other` is None, a second in src/Web whose own are `other`; each project's items are
-    `references`."""
+    """A .NET build: Directory.Build.props with `props`, a C# project in src/Logging with `project`, and unless
+    `other` is None one in src/Web with `other`; each with items `references`."""
     files = {
         "Directory.Build.props": f"<Project><PropertyGroup>{props}</PropertyGroup></Project>",
         "src/Logging/Logging.csproj": _CSPROJ.format(more=project, references=references),

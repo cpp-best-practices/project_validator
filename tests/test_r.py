@@ -1,4 +1,4 @@
-"""The R profile's rules, judged by the generic checks in the R package and R scripts layouts."""
+"""The R profile's rules, as the generic checks apply them."""
 
 from __future__ import annotations
 
@@ -208,8 +208,7 @@ class RTests(unittest.TestCase):
 
 class NativeCodeTests(unittest.TestCase):
     def test_r_cmd_check_tests_the_packages_compiled_code_too(self) -> None:
-        """R CMD check builds the package with its src/ compiled in, and its tests call that code: they test its C
-        (C++, Fortran) as well as its R (upstream #276)."""
+        """R CMD check compiles src/, so the package's tests test its C, C++ or Fortran too (upstream #276)."""
         package = {
             "DESCRIPTION": "Package: shop\nVersion: 1.0\n",
             "R/total.R": "total <- function(x) .Call(C_total, x)\n",

@@ -47,9 +47,10 @@ class VcsIgnoreTests(unittest.TestCase):
         self.assertEqual(result, expected)
 
     def test_an_ignore_file_with_no_patterns_is_none(self) -> None:
-        """Only comments and blank lines ignore nothing (upstream #480: FreeRTOS-Kernel's `# nothing` .gitignore
-        moved FAIL to WARN); a negation is a pattern, and is judged as the file's entries are. Fossil's globs have
-        no comments, so its `# nothing` is two globs."""
+        """Comments and blank lines alone ignore nothing (upstream #480); a negation is a pattern.
+
+        Fossil globs have no comments, so `# nothing` there is two globs.
+        """
         for ignore_file in (".gitignore", ".hgignore", ".bzrignore"):
             with self.subTest(ignore_file=ignore_file):
                 result = _run_with(self, ignore_file, "# nothing\n\n")
@@ -84,7 +85,7 @@ class VcsIgnoreTests(unittest.TestCase):
         self.assertEqual(run_in_every_layout(self, vcs_ignore, WELL_CONFIGURED).status, Status.PASS)
 
     def test_this_project_ignores_its_own_build_outputs(self) -> None:
-        # As CI validates this project.
+        # As CI validates it.
         excluded = frozenset({PurePosixPath("tests/fixtures")})
         project = Project(ROOT, excluded)
         result = vcs_ignore.run(Context(project, discover().providers, Options()))

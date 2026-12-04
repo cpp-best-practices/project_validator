@@ -1,13 +1,13 @@
-"""Changelog fragments (upstream #540): each change adds one bullet as a file of `changelog.d/`, which the release
-assembles into the version's CHANGELOG.md section, so that two open pull requests never edit the same lines.
+"""Changelog fragments (upstream #540): each change adds one bullet as a file in `changelog.d/`.
+
+The release assembles them into CHANGELOG.md, so open pull requests never edit the same lines.
 
     python -m tests.changelog assemble 0.2.0
     python -m tests.changelog check origin/main
 
-`assemble` appends the fragments' bullets, in the order of their file names, to the version's section (making the
-section when there is none) and deletes the fragments; a fragment that is not one bullet changes nothing. `check`, run
-by CI on a pull request, fails when the branch changes `project_validator/` since its base without adding a fragment,
-or when that diff cannot be computed.
+`assemble` appends the bullets, by file name, to the version's section (creating it) and deletes the fragments; a
+fragment that is not one bullet changes nothing. `check` (CI, on a pull request) fails when the branch changes
+`project_validator/` without adding a fragment, or when the diff cannot be computed.
 """
 
 from __future__ import annotations
@@ -66,8 +66,7 @@ def _new_section(changelog: str, version: str, bullets: list[str]) -> str:
 
 
 def _insert(changelog: str, at: int, separator: str, block: str) -> str:
-    """`changelog` with `block` at `at`, after the text before it (without its trailing blank lines) and `separator`,
-    and followed by a blank line when more comes after it."""
+    """`changelog` with `separator` and `block` inserted at `at`, trimming blank lines before and keeping one after."""
     rest = changelog[at:]
     return changelog[:at].rstrip("\n") + separator + block + "\n" + ("\n" + rest if rest else "")
 
@@ -89,7 +88,7 @@ def _assemble_command(version: str) -> int:
 
 
 def missing_fragment(name_status: str) -> str | None:
-    """Why a diff (`git diff --name-status`) needs a fragment it lacks: it changes the package but adds no fragment."""
+    """Why a diff (`git diff --name-status`) lacks a needed fragment; None when it does not."""
     changed: list[str] = []
     added: list[str] = []
     for line in name_status.splitlines():

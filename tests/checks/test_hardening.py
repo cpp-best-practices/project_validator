@@ -52,14 +52,13 @@ class HardeningTests(unittest.TestCase):
         # Profiles and plugins add languages, so only the stable ones are pinned.
         self.assertLessEqual(C_FAMILY | {"Rust", "Go"}, hardening.languages)
 
-    # Binary hardening is what the build inserts into a binary. Python builds none: its security lints are judged by
-    # security-scanning, and its dependencies by dependency-audit.
+    # Hardening is what the build puts into a binary; Python builds none (security-scanning judges its lints).
     def test_does_not_judge_ecosystems_that_build_no_binary(self) -> None:
         self.assertNotIn("Python", hardening.languages)
 
 
 class CAndCxxHardeningTests(unittest.TestCase):
-    """C++'s hardening, in every C++ layout (C is asked for the same but the C++ standard library's assertions)."""
+    """C++ hardening in every C++ layout (C is asked the same, minus the C++ standard library's assertions)."""
 
     def _run(self, files: dict[str, str]) -> Result:
         return run_in_every_layout(self, hardening, files, layouts_checked_as(hardening, CXX))
@@ -94,8 +93,7 @@ class CAndCxxHardeningTests(unittest.TestCase):
     def test_passes_with_every_gcc_and_clang_option_on_the_command_line(self) -> None:
         for provider in CI_FILES:
             with self.subTest(ci=provider):
-                # A heuristic scan strips the line's closing quote: the quote is taken to close at the line's end, so
-                # the options are read there too.
+                # A heuristic scan strips the closing quote; it is taken to close at the line's end, so options read.
                 result = self._run(ci_running(provider, f"cmake -S . -B build -DCMAKE_CXX_FLAGS='{GCC_FLAGS}'"))
                 self.assertEqual(result, Result.passed(f"hardening options are enabled: {GCC_OPTIONS}"))
 
@@ -283,7 +281,7 @@ class RustHardeningTests(unittest.TestCase):
         result = self._run({"Cargo.toml": "[profile.dev]\noverflow-checks = true\n"})
         self.assertEqual(result.status, Status.FAIL)
 
-    # Forbidding unsafe code is a lint, judged by security-scanning, not something the build adds to the binary.
+    # Forbidding unsafe code is a lint (security-scanning), not something the build adds to the binary.
     def test_forbidding_unsafe_code_is_not_hardening(self) -> None:
         self.assertEqual(self._run({"src/lib.rs": "#![forbid(unsafe_code)]\n"}).status, Status.FAIL)
 

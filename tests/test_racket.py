@@ -1,4 +1,4 @@
-"""The Racket profile's rules, judged by the generic checks in the Racket package and Racket sources layouts."""
+"""The Racket profile's rules, as the generic checks apply them."""
 
 from __future__ import annotations
 
@@ -43,7 +43,7 @@ def _ci(*steps: str) -> dict[str, str]:
 
 
 class TestPackageTests(unittest.TestCase):
-    """Racket's X-test package (in the `tests` collection, or described as tests for X) is a unit of tests (#189)."""
+    """A Racket X-test package (in the `tests` collection, or described as tests) is a test unit (#189)."""
 
     def _roles(self, info: str) -> dict[str, str]:
         files = {
@@ -64,7 +64,7 @@ class TestPackageTests(unittest.TestCase):
                 self.assertEqual(self._roles(info)["foo-test"], "test")
 
     def test_a_library_for_testing_is_the_product(self) -> None:
-        """A package named -test that is a library (rackunit-style helpers) is told by what it says, not its name."""
+        """A -test package that is a library (rackunit-style helpers) is judged by its info, not its name."""
         self.assertEqual(self._roles('#lang info\n(define collection "foo-test")\n')["foo-test"], "product")
 
 
@@ -110,7 +110,7 @@ class RacketTests(unittest.TestCase):
         self.assertEqual(self._run(tests_run, _ci("raco test .")).status, Status.FAIL)
 
     def test_info_rkt_declares_the_license_as_an_spdx_expression(self) -> None:
-        """typed-racket, scribble and koyo declare their license in each package's info.rkt (upstream #189)."""
+        """A package's info.rkt license counts as a declaration (typed-racket, upstream #189)."""
         mit = "Permission is hereby granted, free of charge, to any person obtaining a copy\n"
         apache = (
             "                                 Apache License\n                           Version 2.0, January 2004\n"
@@ -133,9 +133,7 @@ class RacketTests(unittest.TestCase):
                     self.assertEqual(result.status, Status.PASS, result)
 
     def test_a_license_file_naming_the_declared_licenses_holds_them(self) -> None:
-        """typed-racket's LICENSE says it "is distributed under the Apache 2.0 and MIT licenses" and points to their
-        texts; its packages' info.rkt declare `Apache-2.0 OR MIT` (#189). A text naming other licenses than the
-        declared ones is still not recognised."""
+        """A LICENSE naming the declared licenses holds them; naming others does not (typed-racket, #189)."""
         pointer = (
             "This component of Racket is distributed under the under the Apache 2.0\nand MIT licenses. The user can "
             "choose the license under which they\nwill be using the software.\n\nSee the files\n  https://github.com/"
@@ -149,8 +147,7 @@ class RacketTests(unittest.TestCase):
         self.assertEqual(_license({"LICENSE": pointer, **other}).status, Status.WARN)
 
     def test_a_license_file_the_readme_links_to_is_the_projects(self) -> None:
-        """frog's only license file is in its collection directory, `frog/LICENSE`, which the README's license badge
-        links to (#189)."""
+        """A license file in a subdirectory counts when the README links to it (frog, #189)."""
         bsd = (
             "Redistribution and use in source and binary forms, with or without modification, are permitted provided "
             "that the following conditions are met:\n\n1. Redistributions of source code must retain the above "
@@ -177,8 +174,7 @@ class RacketTests(unittest.TestCase):
         self.assertEqual(self._run(coverage, _ci("raco test .")).status, Status.FAIL)
 
     def test_resyntax_is_an_advisory_analyser(self) -> None:
-        """Resyntax, the Racket refactoring linter, reports and never fails the build (typed-racket's and scribble's
-        resyntax-analyze.yml): it counts, as an advisory analyser, for a warning (upstream #278)."""
+        """Resyntax only reports, never fails the build, so it earns a warning (upstream #278)."""
         for line in (
             'xvfb-run racket -l- resyntax/cli analyze --local-git-repository . "origin/${GITHUB_BASE_REF}"',
             "racket -l- resyntax/cli analyze --file shop.rkt",
@@ -192,9 +188,9 @@ class RacketTests(unittest.TestCase):
                     "Resyntax runs in CI but cannot fail it (it only reports, as a review or a pull request of fixes)",
                     result.details,
                 )
-                # It already runs: it is not suggested again (why it cannot fail is said instead).
+                # It already runs, so it is not suggested again.
                 self.assertFalse([detail for detail in result.details if detail.startswith("consider running")])
-        # Without an analyser, a Racket project is judged as any other: it fails.
+        # Without an analyser, it fails.
         missing = self._run(static_analysis, _ci("raco test ."))
         self.assertEqual(missing.status, Status.FAIL, missing)
         self.assertIn("resyntax", " ".join((missing.message, *missing.details)))
@@ -214,8 +210,7 @@ class RacketTests(unittest.TestCase):
         self.assertEqual(self._run(vcs_ignore, {".gitignore": "*.zo\n"}).status, Status.WARN)
 
     def test_the_default_variant_is_one_version_with_or_without_its_name(self) -> None:
-        """typed-racket names `variant: CS` in one workflow and no variant in another: `current` either way, one
-        version (#222). Before Racket 8.0 the default was BC."""
+        """`variant: CS` and no variant are the same version; before Racket 8.0 the default was BC (#222)."""
         named = (
             "      - uses: Bogdanp/setup-racket@v1.16\n        with:\n          version: {}\n          variant: {}\n"
         )

@@ -1,6 +1,6 @@
-"""Every spelling a reader accepts is tested: each alternative spelling of an option, program or subcommand reads the
-same as its siblings and differently from leaving it out, and each action reader's defaults are pinned, so dropping
-one can not go unnoticed (upstream #302)."""
+"""Every spelling a reader accepts is tested (upstream #302), so dropping one is noticed.
+
+Each alternative spelling reads like its siblings and unlike leaving it out; action readers' defaults are pinned."""
 
 from __future__ import annotations
 

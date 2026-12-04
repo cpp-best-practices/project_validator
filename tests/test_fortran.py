@@ -1,5 +1,4 @@
-"""The Fortran profile: recognition, fpm, and the Fortran compilers' flags, judged by the generic checks in every
-Fortran project layout; and the shared CMake and Meson facts, which scope options to Fortran."""
+"""The Fortran profile: recognition, fpm, compiler flags in every layout, and CMake and Meson options for Fortran."""
 
 from __future__ import annotations
 
@@ -80,7 +79,7 @@ class FortranTests(unittest.TestCase):
         return run_as(self, selected, files, FORTRAN_ECOSYSTEM)
 
     def _fpm(self, selected: Check, files: dict[str, str]) -> Result:
-        """In an fpm package, which (unlike Meson, whose default warning level passes -Wall) sets no flags."""
+        """An fpm package sets no flags (unlike Meson, whose default warning level passes -Wall)."""
         return run_in_layout(self, "fpm package", selected, files)
 
     def test_strict_warnings_on_the_command_line(self) -> None:
@@ -154,7 +153,7 @@ class FortranTests(unittest.TestCase):
         self.assertEqual(self._run(static_analysis, _ci("fortitude check")).status, Status.PASS)
 
     def test_the_fortitude_pre_commit_hook_lints_where_ci_runs_it(self) -> None:
-        """toml-f's: PlasmaFAIR/fortitude-pre-commit's hook runs `fortitude check --force-exclude` with its args."""
+        """fortitude's pre-commit hook runs `fortitude check --force-exclude` with its args."""
         hooks = (
             "repos:\n  - repo: https://github.com/PlasmaFAIR/fortitude-pre-commit\n    rev: v0.9.0\n    hooks:\n"
             "      - id: fortitude\n        args: [--fix, --preview]\n"

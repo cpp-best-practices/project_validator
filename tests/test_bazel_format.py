@@ -1,5 +1,4 @@
-"""Bazel's own files as a format: recognised by `*.bazel`, `*.bzl` and `WORKSPACE`, formatted and linted by
-buildifier, beside the language they build."""
+"""Bazel files as a format (`*.bazel`, `*.bzl`, `WORKSPACE`), formatted and linted by buildifier."""
 
 from __future__ import annotations
 

@@ -98,8 +98,7 @@ class FormatTests(unittest.TestCase):
             self.assertEqual(unknown.tools, ("t",))  # type: ignore[attr-defined]
 
     def test_a_test_fixture_that_does_not_parse_hides_nothing(self) -> None:
-        """vite's playground/resolve/utf8-bom-package/package.json is a resolver fixture whose point is its BOM: not
-        the project's Jest settings, so nothing is unknown for it (#184). The project's own still is."""
+        """An unparsable test fixture (vite's BOM package.json) hides no settings (#184); the project's own does."""
         broken = '﻿{"name": "bom"}\n'
         for path, unknown in (("playground/resolve/utf8-bom-package/package.json", False), ("package.json", True)):
             with self.subTest(path=path), temp_project({path: broken, "index.js": ""}) as root:
@@ -201,7 +200,7 @@ ROLES = (
     ("third_party/json/json.hpp", "vendored"),
     ("deps/jemalloc/src/arena.c", "vendored"),
     ("tests/test_app.py", "test"),
-    # Gradle's test fixtures source set (junit5's `src/testFixtures/groovy`).
+    # Gradle's test fixtures source set.
     ("junit-vintage-engine/src/testFixtures/groovy/x/Sample.groovy", "test"),
     ("platform-tooling-support-tests/projects/vintage/src/A.java", "test"),
     ("examples/minimal/server.ts", "example"),
@@ -218,10 +217,10 @@ ROLES = (
     ("tokio/fuzz/fuzz_targets/a.rs", "test"),
     ("stress-test/src/main.rs", "test"),
     ("tests-integration/src/lib.rs", "test"),
-    # Perl's test directories: t/ (mojo's template fixtures), and xt/ for author tests (upstream #184).
+    # Perl's test directories: t/, and xt/ for author tests (upstream #184).
     ("t/mojolicious/json_config_lite_app.json", "test"),
     ("xt/author/pod.t", "test"),
-    # vite's end-to-end test projects; json-fortran's parser test inputs (#184, #235).
+    # End-to-end test projects; parser test inputs (#184, #235).
     ("playground/glob-import/root/dir/node_modules/x/index.js", "test"),
     ("files/inputs/invalid.json", "test"),
 )
@@ -239,10 +238,7 @@ class StructureTests(unittest.TestCase):
         self.assertEqual(role("internal/tools/gen.go"), "product")
 
     def test_a_directory_named_for_what_it_holds_tells_its_role(self) -> None:
-        """Names the corpus uses besides the plain ones (upstream #182, #188): Kubernetes' `hack/` and Dart's `tool/`
-        maintainer scripts, phoenix's and Flutter's `integration_test/`, dart-lang/http's `flutter_http_example/`,
-        clap's `clap_bench/` and ruff's `ruff_benchmark/`, rust-lang/book's `listings/`, fpm's `example_packages/`
-        and koyo's `blueprints/` (project templates)."""
+        """Less common directory names tell a role (upstream #182, #188): `hack/`, `integration_test/`, `*_bench/`."""
         for path, expected in (
             ("charts/a/hack/sync.py", "tooling"),
             ("tool/update_readme.dart", "tooling"),
@@ -253,21 +249,18 @@ class StructureTests(unittest.TestCase):
             ("clap_bench/benches/a.rs", "benchmark"),
             ("crates/ruff_benchmark/src/lib.rs", "benchmark"),
             ("koyo-lib/blueprints/standard/package.json", "template"),
-            # bamarni/composer-bin-plugin's tool installs (guzzle).
+            # composer-bin-plugin's tool installs.
             ("vendor-bin/phpstan/composer.json", "tooling"),
-            # An alternative build for an IDE beside the real one (json-fortran's hand-made .sln and .vfproj files).
+            # An IDE build beside the real one (hand-made .sln and .vfproj files).
             ("visual_studio/jsonfortran.sln", "tooling"),
         ):
             with self.subTest(path=path):
                 self.assertEqual(role(path), expected)
-        # A library for testing is the product (bloc's bloc_test package).
+        # A library for testing is the product.
         self.assertEqual(role("packages/bloc_test", directory=True), "product")
 
     def test_maintainer_scripts_and_editor_integrations_are_tooling(self) -> None:
-        """More names of maintainer scripts the corpus uses (upstream #182): googletest's and koyo's `ci/`, cli's
-        `script/` and the .NET Arcade SDK's `eng/` at the top of the project, scikit-learn's `build_tools/`, deno's
-        `_tools/`, and the editor integrations a tool ships (perl-code-tidyall's `etc/editors/`, dune's
-        `editor-integration/`)."""
+        """Top-level maintainer script directories (`ci/`, `eng/`) and editor integrations are tooling (#182)."""
         for path in (
             "ci/linux-presubmit.sh",
             "script/build.ps1",
@@ -279,8 +272,8 @@ class StructureTests(unittest.TestCase):
         ):
             with self.subTest(path=path):
                 self.assertEqual(role(path), "tooling")
-        # Deeper, they are code of their own: graphql-inspector's published `@graphql-inspector/ci` package, a Helm
-        # chart's test values; and a package of tools is a product (bloc's `bloc_tools`).
+        # Deeper, they are code of their own (a published `ci` package, a chart's test values); a tools package is a
+        # product.
         for path in (
             "packages/ci/src/index.ts",
             "charts/alertmanager/ci/values.yaml",
@@ -290,9 +283,7 @@ class StructureTests(unittest.TestCase):
                 self.assertEqual(role(path), "product")
 
     def test_a_vendor_directory_of_a_test_suite_holds_its_tests(self) -> None:
-        """A test suite's directory named for what it tests is its own (upstream #188): typed-racket's tests of
-        external packages, dune's test cases of vendoring, argo-cd's test data; a vendored copy elsewhere stays
-        vendored (testthat's inst/include/testthat/vendor/catch.h)."""
+        """A `vendor/` inside a test suite is the suite's (upstream #188); a vendored copy elsewhere stays vendored."""
         for path in (
             "typed-racket-test/external/historical-counterexamples.rkt",
             "test/blackbox-tests/test-cases/vendor/alerts.t",

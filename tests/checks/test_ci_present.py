@@ -32,7 +32,7 @@ class CiPresentTests(unittest.TestCase):
     def test_pre_commit_ci_is_a_pre_commit_configuration_with_a_ci_section(self) -> None:
         configured = self._run({".pre-commit-config.yaml": "ci:\n  autofix_prs: false\nrepos: []\n"})
         self.assertEqual(configured.message, "CI configuration found for pre-commit.ci")
-        # Without a ci: section the hooks are run locally: the local checks, judged at an entry level (upstream #384).
+        # Without a ci: section the hooks run locally, judged at entry level (upstream #384).
         for text in ("repos: []\n", "ci: ["):
             with self.subTest(text=text):
                 local = self._run({".pre-commit-config.yaml": text})
@@ -48,8 +48,7 @@ class CiPresentTests(unittest.TestCase):
                 self.assertEqual(result.details, (path,))
 
     def test_ci_that_runs_no_build_test_or_check_step_is_none(self) -> None:
-        """A placeholder workflow, which checks out and echoes, is no CI (upstream #480: springsecuritytotp's earned
-        ci-present)."""
+        """A placeholder workflow that only checks out and echoes is no CI (upstream #480)."""
         placeholder = github_steps("uses: actions/checkout@v4", "run: echo building", "run: true", "run: :")
         self.assertEqual(
             self._run(placeholder),
@@ -65,7 +64,7 @@ class CiPresentTests(unittest.TestCase):
         )
 
     def test_ci_of_setup_and_listing_steps_only_is_none(self) -> None:
-        """Checking out, setting a toolchain up, caching and looking at the runner build nothing (upstream #584)."""
+        """Checking out, setting up a toolchain, caching and inspecting the runner build nothing (upstream #584)."""
         setup = github_steps(
             "uses: actions/checkout@v4",
             "uses: actions/setup-python@v5",
@@ -99,7 +98,7 @@ class CiPresentTests(unittest.TestCase):
         self.assertIn("GitLab CI", result.message)
 
     def test_fails_when_its_only_ci_is_defunct(self) -> None:
-        """A CI that no longer runs is no CI: a .travis.yml whose README shows only travis-ci.org's badge."""
+        """A CI that no longer runs is no CI: a .travis.yml whose README shows only a travis-ci.org badge."""
         files = {
             ".travis.yml": "language: cpp\n",
             "README.md": "[![b](https://travis-ci.org/o/r.svg)](https://travis-ci.org/o/r)\n",

@@ -1,5 +1,5 @@
-"""The schema-compatibility check: CI checks each format's schemas for breaking changes, or warns; a format with no
-tool that checks them is not asked."""
+"""The schema-compatibility check: CI checks schemas for breaking changes, or warns; formats with no such tool are not
+asked."""
 
 from __future__ import annotations
 

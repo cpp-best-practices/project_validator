@@ -1,5 +1,4 @@
-"""How a project is recognised as ecosystems: build files by name, pattern or directory, source suffixes, content
-probes and ambiguous suffixes, and the suffixes no ecosystem accounts for."""
+"""How a project is recognised as ecosystems: build files, source suffixes, content probes, unclaimed suffixes."""
 
 from __future__ import annotations
 
@@ -104,7 +103,7 @@ class SuffixTests(unittest.TestCase):
 class ContentProbeTests(unittest.TestCase):
     def test_a_probe_recognises_what_file_names_cannot_show(self) -> None:
         with _structure({"manifest.toml": "[widget]\nname = 'app'\n"}) as structure:
-            # The probe's languages outside its ecosystem (Gadget) are ignored. The manifest is TOML, a format.
+            # Languages outside the probe's ecosystem (Gadget) are ignored; the TOML manifest is a format.
             self.assertEqual(structure.languages, WIDGET)
             self.assertEqual(structure.recognised_by, {"Data": (".toml files",), "Widget": ("content",)})
 
@@ -144,33 +143,29 @@ class UnrecognisedSuffixTests(unittest.TestCase):
         self.assertEqual(mapped["ecosystems"], {"C": ["build file meson.build"]})
 
     def test_a_version_number_is_no_suffix(self) -> None:
-        """pyenv's build definitions are named for the version they build (`3.12.0`, `2.7.18`): `.0` is no file
-        type (#198, #241)."""
+        """A file named for a version (`3.12.0`, pyenv) has no suffix (#198, #241)."""
         files = {"plugins/python-build/share/python-build/3.12.0": "", "share/2.7.18": "", "a.nim": ""}
         with _structure(files) as structure:
             self.assertEqual(structure.unrecognised_suffixes, ((".nim", 1),))
-        # The release's tail is part of the version too (`3.13.0t`, `3.4-dev`, `2.1.0-beta-src`, `9.4.0-0`), but a
-        # suffix that starts with a digit after a name is a file type (Forth's `.4th`).
+        # A release tail (`3.13.0t`, `3.4-dev`) is part of the version; a digit-led suffix after a name is not (`.4th`).
         tails = ("3.13.0t", "3.4-dev", "pypy3.10-7.3.13-src", "2.1.0-beta-src", "anaconda3-2024.06-1", "9.4.0-0")
         files = {**{f"share/python-build/{name}": "" for name in tails}, "src/words.4th": ""}
         with _structure(files) as structure:
             self.assertEqual(structure.unrecognised_suffixes, ((".4th", 1),))
 
     def test_a_suffix_an_ecosystem_reads_in_any_case_is_recognised(self) -> None:
-        """ISO-TC211's schemas are `.XSD`, which the XML schemas profile reads as it reads `.xsd` (#241)."""
+        """`.XSD` is read as `.xsd` (#241)."""
         with _structure({"schemas/a.XSD": "<xs:schema/>\n", "schemas/b.xsd": "<xs:schema/>\n"}) as structure:
             self.assertEqual(structure.unrecognised_suffixes, ())
 
     def test_erlang_term_files_are_the_beam_ecosystems(self) -> None:
-        """An Erlang project's application resource file (`ebin/cowboy.app`) and relx's `relx.config` are Erlang
-        terms, files of the ecosystem that add no language (#241)."""
+        """`.app` and `relx.config` are Erlang term files: the ecosystem's, adding no language (#241)."""
         files = {"rebar.config": "{deps, []}.\n", "src/a.erl": "-module(a).\n", "ebin/a.app": "", "relx.config": ""}
         with _structure(files) as structure:
             self.assertEqual(structure.unrecognised_suffixes, ())
 
     def test_common_test_specs_and_r_test_files_are_their_ecosystems(self) -> None:
-        """cowboy's `test/cowboy.spec` is a Common Test spec (Erlang terms); data.table's `inst/tests/*.Rraw` are R
-        test scripts and `tests/*.Rout.save` the output R CMD check compares with (#241)."""
+        """`.spec` is a Common Test spec; `.Rraw` and `.Rout.save` are R test files (#241)."""
         cases = {
             "BEAM": {"rebar.config": "{deps, []}.\n", "src/a.erl": "-module(a).\n", "test/cowboy.spec": ""},
             "R": {
@@ -219,9 +214,7 @@ class ClaimConflictTests(unittest.TestCase):
 
 
 class FormatRecognitionTests(unittest.TestCase):
-    """A format's files are sources of the format, not of a language: they make no language the project's, they are
-    read in the hidden configuration directories too (where a language's files are not: configuration is data), and
-    a unit holds its formats beside its languages."""
+    """A format's files add no language, are read in hidden configuration directories too, and sit beside languages."""
 
     def test_a_formats_files_make_it_the_projects_format_not_its_language(self) -> None:
         with _structure({"src/a.wdata": "", "src/main.wdg": ""}) as structure:

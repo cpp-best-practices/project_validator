@@ -108,7 +108,7 @@ class PowerShellTests(unittest.TestCase):
 
 
 class CmdTests(unittest.TestCase):
-    """Windows's cmd, as GitHub's `shell: cmd` and a batch file run a script."""
+    """Windows cmd, as GitHub's `shell: cmd` and batch files run scripts."""
 
     @staticmethod
     def _split(script: str) -> list[tuple[str, ...]]:
@@ -164,7 +164,7 @@ class CmdTests(unittest.TestCase):
 
 
 class ErrorTests(unittest.TestCase):
-    """A script with an error yields the error, where it is, and every command that can still be read."""
+    """A script with an error yields the error, its place, and every command still readable."""
 
     def _stream(self, script: str) -> list[object]:
         return [
@@ -193,8 +193,7 @@ class ErrorTests(unittest.TestCase):
 
 
 class PartlyReadTests(unittest.TestCase):
-    """What the parser cannot follow may be its own limit, not the script's error: it is noted, never unknown, and
-    what could be read is used."""
+    """What the parser cannot follow is noted, never unknown, and what it read is used."""
 
     def test_a_script_read_in_part_is_noted_not_unknown(self) -> None:
         from project_validator.facts import Command, Origin, PartlyRead, Unknown
@@ -210,7 +209,7 @@ class PartlyReadTests(unittest.TestCase):
         self.assertEqual((noted.subject, noted.reason), ("the command 'echo \"open'", "No closing quotation at 2:6"))
 
     def test_a_script_nothing_can_be_read_from_is_unknown(self) -> None:
-        """When the parser learns nothing at all from a script, what it runs is not known: that is unknown."""
+        """When the parser learns nothing from a script, what it runs is unknown."""
         from project_validator.facts import Command, Origin, PartlyRead, Unknown
         from project_validator.facts.expansion import script_facts
 

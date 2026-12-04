@@ -1,5 +1,4 @@
-"""Recognisers shown what they must reject as well as what they accept: the lookalike programs, fixing runs and
-disabling settings that would otherwise credit a project with a practice it does not have (upstream #301)."""
+"""Recognisers reject lookalike programs, fixing runs and disabling settings, not just accept (upstream #301)."""
 
 from __future__ import annotations
 
@@ -88,8 +87,7 @@ class GitDiffEnforcementTests(unittest.TestCase):
                 self.assertIs(_keeps(command(line)), expected)
 
     def test_a_diff_whose_status_the_script_tests_only_shows_the_changes(self) -> None:
-        """`if git diff --quiet x; then ...; fi` decides what the script does next; it fails nothing itself
-        (nix-community/home-manager's update-maintainers.yml)."""
+        """`if git diff --quiet x; then ...; fi` only decides what runs next; it fails nothing itself."""
         for script in ("if git diff --quiet x; then echo same; fi", "git diff --exit-code || true"):
             with self.subTest(script=script):
                 [diff] = (
@@ -238,7 +236,7 @@ class JuliaCompatTests(unittest.TestCase):
         locked = [Locked(origin=Origin(path="Project.toml"), manager="Pkg")]
         text = 'name = "Pkg1"\n[deps]\nJSON = "uuid"\n[compat]\nJSON = "0.21"\njulia = "1.10"\n'
         self.assertEqual(list(_bounded("Project.toml", text)), locked)
-        # Bounds for exactly the dependencies, without one for julia itself, are enough.
+        # Bounds for exactly the dependencies are enough, without one for julia itself.
         exact = 'name = "Pkg1"\n[deps]\nJSON = "uuid"\n[compat]\nJSON = "0.21"\n'
         self.assertEqual(list(_bounded("Project.toml", exact)), locked)
 
@@ -291,7 +289,7 @@ class DotnetSecurityAnalysisTests(unittest.TestCase):
 
 
 class TomlDocumentShapeTests(unittest.TestCase):
-    """A table of the wrong type, or missing, reads as no environments rather than raising or counting."""
+    """A missing or wrong-typed table reads as no environments."""
 
     def test_hatch_environments(self) -> None:
         cases = [

@@ -14,7 +14,7 @@ class ToolScopeTests(unittest.TestCase):
     def _scopes(self, command: str) -> set[tuple[str, ...]]:
         with temp_project({**PROJECT, **github_job("ubuntu-latest", command)}) as root:
             runs = make_context(root).facts.of(ToolRun)
-            # ruff format serves notebooks too; its run for them is another run.
+            # ruff format also serves notebooks, in a separate run.
             return {run.scope for run in runs if run.tool == "ruff format" and "Python" in run.languages}
 
     def test_a_run_on_files_ci_wrote_covers_none_of_the_project(self) -> None:
@@ -37,7 +37,7 @@ class ToolScopeTests(unittest.TestCase):
 
 class ToolsAskedTests(unittest.TestCase):
     def test_only_the_tools_of_the_projects_languages_and_formats_record_runs(self) -> None:
-        """A shared tool serves many languages; its run is recorded for the project's, not for every one it serves."""
+        """A multi-language tool's run is recorded for the project's languages only."""
         ci = github_job("ubuntu-latest", "cargo test", "ruff format --check src", "kcov coverage bats tests")
         with temp_project({**PROJECT, **ci}) as root:
             runs = make_context(root).facts.of(ToolRun)

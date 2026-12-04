@@ -1,6 +1,7 @@
-"""The policy tables (upstream #440) are data files in the package, checked against the code that uses them: a
-misspelled kind, an unknown tool or check, or a malformed glob fails here, and changing a number that moves the score
-without bumping `SCORE_VERSION` fails too."""
+"""The policy tables (upstream #440) are checked against the code: misspellings, unknown names and bad globs fail.
+
+Changing a number that moves the score without bumping `SCORE_VERSION` fails too.
+"""
 
 from __future__ import annotations
 
@@ -73,8 +74,7 @@ class LoadingTests(unittest.TestCase):
 
 class ScoreVersionTests(unittest.TestCase):
     def test_changing_a_scored_table_bumps_the_score_version(self) -> None:
-        """The strength, score and diagnostics files decide the numbers: change one, and bump `SCORE_VERSION` (and
-        say so in the changelog), then record the new digest beside it."""
+        """Changing the strength, score or diagnostics files needs a `SCORE_VERSION` bump, changelog and new digest."""
         self.assertEqual(
             policy_tables.digest(*policy_tables.SCORED),
             POLICY_DIGEST,
@@ -109,8 +109,7 @@ class StrengthTableTests(unittest.TestCase):
 
 class DiagnosticsTableTests(unittest.TestCase):
     def test_every_tool_in_the_file_turns_diagnostics_off_somewhere(self) -> None:
-        """Each tool whose configuration turns diagnostics off has a table; a tool known only by its inline
-        suppressions may have one, and without it finds bugs with every rule."""
+        """Tools whose configuration turns diagnostics off have a table; without one, every rule finds bugs."""
         configured = {disabler.tool for disabler in known_disablers()} | {"compiler"}
         inline = {marker.tool for marker in known_markers()}
         self.assertEqual(sorted(set(policy_tables.load("diagnostics")) - configured - inline), [])
@@ -159,8 +158,7 @@ class ScoreTableTests(unittest.TestCase):
         self.assertEqual([check for check, weight in PRIORITY.items() if weight == table["default"]], [])
 
     def test_the_families_group_known_tools(self) -> None:
-        """A tool is named as the validator names it (`ruff check`, not `ruff`), or it is never grouped; a family is
-        only a label."""
+        """Tools are named as the validator names them (`ruff check`, not `ruff`); a family is only a label."""
         names = {tool.name for tool in known_tools()}
         self.assertEqual(sorted(set(FAMILIES) - names), [])
 
@@ -220,8 +218,7 @@ class PlaceholdersTableTests(unittest.TestCase):
                     self.assertEqual(entries, sorted(expected))
 
     def test_the_security_policy_template_is_githubs_wording(self) -> None:
-        """GitHub's SECURITY.md template (upstream #480): its sentences as written, each on one line, so that they
-        are matched however a file wraps them; and its sample versions in its table's order."""
+        """GitHub's SECURITY.md template (upstream #480): one sentence per line, and sample versions in table order."""
         table = policy_tables.load("placeholders")["security_policy"]
         self.assertEqual(sorted(table), ["instructions", "sample_versions"])
         self.assertEqual(table["sample_versions"], ["5.1.x", "5.0.x", "4.0.x", "< 4.0"])
@@ -233,9 +230,7 @@ class PlaceholdersTableTests(unittest.TestCase):
 
 class SecurityContactsTableTests(unittest.TestCase):
     def test_the_written_out_addresses_are_sorted_lower_case_and_without_repeats(self) -> None:
-        """How a security policy's email address is written out (upstream #454): how `@` and `.` are spelled, a word or
-        a word in brackets, and the top-level domains that end an address whose `@` is a bare word; read as sets, so
-        order is only for review."""
+        """Spelled-out email addresses (upstream #454): `@` and `.` words and top-level domains, read as sets."""
         table = policy_tables.load("security_contacts")["written_addresses"]
         self.assertEqual(sorted(table), ["at", "dot", "top_level_domains"])
         for name, entries in table.items():
@@ -249,8 +244,7 @@ class SecurityContactsTableTests(unittest.TestCase):
 
 class CommandLinesTableTests(unittest.TestCase):
     def test_each_table_says_how_a_command_line_is_read(self) -> None:
-        """How a tool's command line names what it checks (upstream #471): the programs whose first word is a
-        subcommand, read as a set, so sorted and lower case only for review; and each program's path options."""
+        """How command lines name what they check (upstream #471): subcommand programs (a set) and path options."""
         table = policy_tables.load("command_lines")
         self.assertEqual(sorted(table), ["path_options", "programs_with_subcommands"])
         programs = table["programs_with_subcommands"]
@@ -263,8 +257,7 @@ class CommandLinesTableTests(unittest.TestCase):
 
 class RetiredCiTableTests(unittest.TestCase):
     def test_each_provider_names_what_it_no_longer_runs_and_why(self) -> None:
-        """What a CI service has retired (upstream #488): each list a set of the values its key takes, lower case,
-        sorted for review, and each beside the reason the finding gives."""
+        """Retired CI features (upstream #488): sets of lower-case values, each with the finding's reason."""
         table = policy_tables.load("retired_ci")
         self.assertEqual(sorted(table), ["travis"])
         travis = table["travis"]
@@ -277,8 +270,7 @@ class RetiredCiTableTests(unittest.TestCase):
 
 class TemplatesTableTests(unittest.TestCase):
     def test_the_words_and_openers_are_sorted_and_without_repeats(self) -> None:
-        """What makes a file that does not parse a template (upstream #473): the name's words are matched in lower
-        case, and each opener is matched at the start of a line, so it holds no white space."""
+        """Template markers (upstream #473): name words are lower case; openers match at line start, so no spaces."""
         table = policy_tables.load("templates")
         self.assertEqual(
             (sorted(table), sorted(table["names"]), sorted(table["blocks"])),
@@ -293,8 +285,7 @@ class TemplatesTableTests(unittest.TestCase):
 
 class TestsTableTests(unittest.TestCase):
     def test_the_option_words_are_lower_case_sorted_and_without_repeats(self) -> None:
-        """What an option says to ask an executable built with the product's sources for its tests (upstream #482):
-        it is matched in lower case."""
+        """Options that ask a built executable to run its tests (upstream #482) are matched in lower case."""
         table = policy_tables.load("tests")
         self.assertEqual(
             (sorted(table), sorted(table["test_executables"])),
@@ -314,7 +305,7 @@ class TestDeclarationsTableTests(unittest.TestCase):
                 self.assertTrue(found.get("python") or re.compile(found["declaration"]))
 
 
-# Each limit of policy/limits.toml, as the reader that uses it holds it.
+# Each limit in policy/limits.toml, as its reader holds it.
 _LIMITS_USED = {
     "conditions": {
         "most_nodes": conditions.MOST_NODES,
@@ -367,8 +358,7 @@ _LIMITS_USED = {
 
 class LimitsTableTests(unittest.TestCase):
     def test_each_limit_is_the_one_its_reader_uses(self) -> None:
-        """How much work a reader spends before it notes what it could not follow: every limit is in the table (none
-        is hard-coded), a positive whole number, and the one its reader uses (upstream #469, #470)."""
+        """Every reader limit is in the table, a positive integer, and the one its reader uses (upstream #469, #470)."""
         table = policy_tables.load("limits")
         self.assertEqual(table, _LIMITS_USED)
         for section, values in table.items():

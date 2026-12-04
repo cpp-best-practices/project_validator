@@ -1,5 +1,4 @@
-"""The top-level-guard check: the tests and developer-only settings are guarded for use as a subproject, or the check
-warns."""
+"""The top-level-guard check: tests and developer-only settings are guarded for use as a subproject, or it warns."""
 
 from __future__ import annotations
 
@@ -49,7 +48,7 @@ class TopLevelGuardTests(unittest.TestCase):
         self.assertIn("PROJECT_IS_TOP_LEVEL", result.details[0])
 
     def test_the_guarded_tests_are_still_found(self) -> None:
-        # The evaluator knows the project is top level, so what the guard encloses is read.
+        # The evaluator knows the project is top level, so the guarded block is read.
         from project_validator.checks.tests_run import tests_run
 
         files = {"CMakeLists.txt": CMAKE_PROJECT + GUARDED, "test/CMakeLists.txt": "add_test(NAME t COMMAND t)\n"}

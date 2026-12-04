@@ -1,6 +1,4 @@
-"""MegaLinter, configured by `.mega-linter.yml` and its environment: the linters it runs are those its flavor holds
-and its `ENABLE`, `ENABLE_LINTERS`, `DISABLE` and `DISABLE_LINTERS` (and the older `VALIDATE_<…>`) leave on, and
-those whose errors it does not disable fail it (upstream #486)."""
+"""MegaLinter: which linters its flavor and settings run, and which of them can fail it (upstream #486)."""
 
 from __future__ import annotations
 
@@ -21,7 +19,7 @@ from tests.support import (
     temp_project,
 )
 
-# amp-embedded-infra-lib's: the C/C++ flavor, with some descriptors enabled and some of their linters disabled.
+# The C/C++ flavor with some descriptors enabled and some linters disabled (from amp-embedded-infra-lib).
 AMP = (
     "ENABLE:\n  - ACTION\n  - CPP\n  - DOCKERFILE\n  - JSON\n  - MARKDOWN\n  - REPOSITORY\n  - SPELL\n  - XML\n"
     "  - YAML\nDISABLE_LINTERS:\n  - CPP_CPPCHECK\n  - REPOSITORY_SEMGREP\n  - SPELL_CSPELL\n"
@@ -46,8 +44,7 @@ def _programs(files: Mapping[str, str]) -> set[str]:
 
 class MegaLinterTests(unittest.TestCase):
     def test_the_flavor_and_the_enabled_descriptors_less_the_disabled_linters_run(self) -> None:
-        """amp-embedded-infra-lib's: clang-format runs for C++, cppcheck is disabled, C and Bash are not enabled,
-        and lychee and osv-scanner only report."""
+        """The flavor's linters run, less disabled ones; those with errors disabled only report."""
         ran = _ran({".mega-linter.yml": AMP, **_workflow(_C_CPP)})
         self.assertEqual(ran[("clang-format", "--Werror", "--dry-run")], "")
         self.assertEqual(ran[("actionlint",)], "")
@@ -80,9 +77,8 @@ class MegaLinterTests(unittest.TestCase):
         self.assertIn("golangci-lint", _programs(_workflow("docker://oxsecurity/megalinter-go:v10")))
 
     def test_the_enable_and_disable_settings_choose_the_linters(self) -> None:
-        """As MegaLinter decides: ENABLE_LINTERS first (unless DISABLE_LINTERS has priority), then DISABLE_LINTERS,
-        DISABLE, ENABLE, then the older VALIDATE_<linter> and VALIDATE_<descriptor>; with any of ENABLE,
-        ENABLE_LINTERS or a VALIDATE_<…> set true, nothing else runs."""
+        """MegaLinter's order: ENABLE_LINTERS (unless DISABLE_LINTERS has priority), DISABLE_LINTERS, DISABLE, ENABLE,
+        then VALIDATE_<…>; once any enabling setting is given, nothing else runs."""
         uses = "oxsecurity/megalinter@v10"
         cases: dict[str, tuple[set[str], set[str]]] = {
             "ENABLE_LINTERS: [PYTHON_RUFF, BASH_SHELLCHECK]\n": ({"ruff", "shellcheck"}, {"flake8", "clang-format"}),
@@ -108,9 +104,8 @@ class MegaLinterTests(unittest.TestCase):
         self.assertNotIn("clang-format", programs)
 
     def test_what_it_does_not_fail_on_only_reports(self) -> None:
-        """DISABLE_ERRORS; a formatter (unless FORMATTERS_DISABLE_ERRORS is false); DISABLE_ERRORS_LINTERS; those not
-        in ENABLE_ERRORS_LINTERS when it is set; `<linter>_DISABLE_ERRORS` and `<descriptor>_DISABLE_ERRORS`. A
-        linter that fails above a number of errors fails all the same."""
+        """Each *DISABLE_ERRORS* setting (and formatters by default) makes a linter only report; an error threshold
+        still fails."""
         uses = "oxsecurity/megalinter@v10"
         shellcheck, shfmt = ("shellcheck", "--color=auto", "--external-sources"), ("shfmt", "-d")
         ruff = ("ruff", "check")
@@ -131,8 +126,7 @@ class MegaLinterTests(unittest.TestCase):
                 self.assertTrue(all(ran[argv] == "" for argv in failing), ran)
 
     def test_the_runner_takes_its_flavor_and_settings_on_its_command_line(self) -> None:
-        """`npx mega-linter-runner --flavor python -e ENABLE=PYTHON`, with the configuration MEGALINTER_CONFIG
-        names."""
+        """`mega-linter-runner` takes the flavor and `-e` settings from its arguments, and reads MEGALINTER_CONFIG."""
         line = "npx mega-linter-runner --flavor python -e 'ENABLE=PYTHON' --env=MEGALINTER_CONFIG=ci/lint.yml"
         job = {"runs-on": "ubuntu-latest", "steps": [{"run": line}]}
         files = {
@@ -179,7 +173,7 @@ class MegaLinterTests(unittest.TestCase):
                 self.assertTrue(linters <= LINTERS.keys(), linters - LINTERS.keys())
 
     def test_every_linter_is_a_tool_the_validator_knows(self) -> None:
-        """Each command MegaLinter runs is claimed by a known tool, but jscpd, which the copy-paste check reads."""
+        """Each command MegaLinter runs is a known tool, except jscpd (the copy-paste check reads it)."""
         for name, argv in LINTERS.items():
             if name == "COPYPASTE_JSCPD":
                 continue

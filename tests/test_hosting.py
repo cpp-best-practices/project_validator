@@ -24,7 +24,7 @@ SECURITY = {
 
 
 def _host(answers: Mapping[str, object]):  # type: ignore[no-untyped-def]
-    """A fake `fetch`: each URL's answer; a `Refused` answer is raised; any other URL is a 404."""
+    """A fake `fetch` returning each URL's answer, raising a `Refused` answer, and 404 for other URLs."""
 
     def fetch(url: str, headers: Mapping[str, str]) -> object:
         del headers
@@ -45,7 +45,7 @@ def _one[T](facts: Sequence[object], kind: type[T]) -> T:
 
 
 def _asked(url: str, answers: Mapping[str, object], token: Mapping[str, str] | None = None) -> list[object]:
-    """The facts `host_facts` gives for the remote at `url`, online, with `token` (GH_TOKEN by default)."""
+    """`host_facts` for the remote at `url`, online, with `token` (GH_TOKEN by default)."""
     environment = {key: value for key, value in os.environ.items() if key != hosting.OFFLINE_VARIABLE}
     with (
         mock.patch.dict(os.environ, {**environment, **(token if token is not None else {"GH_TOKEN": "t"})}, clear=True),
@@ -140,7 +140,7 @@ class GitHubTests(unittest.TestCase):
             }
         )
         self.assertIn("classic branch protection (HTTP 403: it needs admin access)", denied.unread)
-        # No rules, and classic protection unread: whether the branch is protected is not known.
+        # No rules and classic protection unread: protection is unknown.
         self.assertEqual((denied.protected, denied.required_checks, denied.required_reviews), (None, None, None))
         ruled = self._settings(
             {

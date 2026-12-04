@@ -1,6 +1,7 @@
-"""The project reports (`project_reports/`, upstream #295 and #455): the manifest is complete and consistent, entries
-are checked before they join, and the nightly results become the index of reports, project pages, history and badges.
-Nothing here fetches: evaluation runs on projects made on the spot, and GitHub's answers are passed in."""
+"""The project reports (upstream #295, #455): manifest, entry checks, and the pages built from nightly results.
+
+Nothing here fetches: projects are made on the spot and GitHub's answers are passed in.
+"""
 
 from __future__ import annotations
 
@@ -216,7 +217,7 @@ def _result(name: str, percent: float, **extra: object) -> dict[str, object]:
 
 
 def _product_lines(root: Path) -> int:
-    """The lines of the product's code in `root`, as the validator counts them (its formats' and tests' apart)."""
+    """The product's lines of code in `root`, as the validator counts them (formats and tests apart)."""
     from project_validator.facts.structure import SourceFile
     from tests.support import make_context
 
@@ -233,7 +234,7 @@ def _line(date: str, commit: str, percent: float) -> dict[str, object]:
 
 
 def _step(**overrides: object) -> dict[str, object]:
-    """A next step as the score's JSON has it: the project's own coverage slot, unless overridden."""
+    """A next step as in the score's JSON: the coverage slot unless overridden."""
     defaults: dict[str, object] = {"check": "coverage", "ecosystem": "", "unit": "", "tier": "project"}
     defaults |= {"status": "FAIL", "points": 1.0}
     return defaults | overrides
@@ -296,12 +297,10 @@ class EvaluationTests(unittest.TestCase):
     def test_the_entry_s_auxiliary_and_exclude_reach_the_validator(self) -> None:
         with _directory() as root:
             shutil.copytree(FIXTURES / "well_configured_python", root / "p")
-            # Examples in the product's language: naming them auxiliary changes the score (a language only examples
-            # are written in is auxiliary already).
+            # Examples in the product's language, so naming them auxiliary changes the score.
             shutil.copytree(FIXTURES / "bare_python", root / "p" / "examples" / "py")
             (root / "p" / "examples" / "py" / "broken.json").write_text("{\n")
-            # The product's own Python, which the fixture (only tests) lacks: a language of no product lines weighs
-            # the floor, and the examples would outweigh it.
+            # Product Python, which the fixture lacks; otherwise the language weighs the floor and examples outweigh it.
             (root / "p" / "src" / "app").mkdir(parents=True)
             (root / "p" / "src" / "app" / "core.py").write_text("x = 1\n" * 200)
             percents = {}
@@ -457,7 +456,7 @@ class MovementTests(unittest.TestCase):
 
 
 class PointsSinceTests(unittest.TestCase):
-    """What the index sorts its "since the last report" column by: the project's own change, in points."""
+    """The index's "since the last report" sort key: the project's change in points."""
 
     def test_the_change_of_the_percent_and_none_without_two_scores(self) -> None:
         self.assertEqual(points_since(_result("o/r", 50), _result("o/r", 62.5)), 12.5)
@@ -467,8 +466,7 @@ class PointsSinceTests(unittest.TestCase):
 
 
 class EarlierScoreVersionTests(unittest.TestCase):
-    """A night scored by an earlier version of the score (the data branch before the score changed) holds other
-    numbers: it is not compared or shown as this version's."""
+    """A night scored by an earlier score version is not compared or shown as this version's."""
 
     OLD = _result("o/old", 0) | {"score": {"version": "0", "completeness": 0.47, "depth": 50, "level": 0}}
 
@@ -507,7 +505,7 @@ class SiteTests(unittest.TestCase):
         Entry(name="o/broken", language="Go", consent=SEED),
     )
 
-    # The second night's result for o/first: up 25 points, a new commit, two checks judged with --allow-unknown.
+    # o/first's second night: up 25 points, a new commit, two checks judged with --allow-unknown.
     FIRST = _result(
         "o/first",
         75,
@@ -576,8 +574,7 @@ class SiteTests(unittest.TestCase):
         )
 
     def test_the_filters_are_toggle_buttons_in_named_groups(self) -> None:
-        """Each row of filters is a group a screen reader names, and each filter says whether it is on (upstream #467):
-        a pressed button, not a tab, since no panel follows."""
+        """Filter rows are named groups of pressed buttons, not tabs, since no panel follows (upstream #467)."""
         with _directory() as data:
             self._data(data)
             pages, _ = build(self.LISTED, data, "https://o.github.io/p/")
@@ -619,7 +616,7 @@ class SiteTests(unittest.TestCase):
         self.assertIn('<td data-sort="-1">', rows[0])  # never scored: below every score
 
     def test_no_page_ranks_the_projects(self) -> None:
-        """The pages are each project's own report: none says "board" (in any word) or "rank" (upstream #455)."""
+        """No page says "board" or "rank" (upstream #455)."""
         with _directory() as data:
             self._data(data)
             pages, _ = build(self.LISTED, data, "https://o.github.io/p/")
@@ -696,8 +693,7 @@ class SiteTests(unittest.TestCase):
         self.assertIn('<tr id="step-fuzz-testing--rust--root"><td>', page)
 
     def test_latest_json_is_a_versioned_format_with_its_schema(self) -> None:
-        """`data/latest.json` is in the envelope every JSON output has (upstream #467), and its score's version is
-        `score_version`, apart from the format's `version`."""
+        """`data/latest.json` has the JSON envelope (upstream #467), with `score_version` apart from `version`."""
         with _directory() as data:
             self._data(data)
             _, files = build(self.LISTED, data, "https://o.github.io/p/")
@@ -795,8 +791,7 @@ class PreviewTests(unittest.TestCase):
         self.assertIn("**99% · 3 of 4 gates in place**\n\nScored by", preview)
 
     def test_only_the_seed_list_is_seeded(self) -> None:
-        """Entries others add need the maintainers' consent (upstream #295, decision 6): a new entry, or one that
-        had consent, can not call itself a seed."""
+        """Entries need maintainer consent (upstream #295, decision 6): new or consented entries cannot be seeds."""
         seeded = Entry(name="new/one", language="Rust", consent=SEED)
         message = 'only the seed list may say `consent = "seed"`: link to the maintainers\' approval'
         for base in ([], [self.NEW]):
@@ -824,8 +819,7 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(json.loads(output), [entry.name for entry in entries()])
 
     def test_the_nightly_matrix_lists_only_the_projects_with_new_commits(self) -> None:
-        """Re-scored nightly only when there is something new to score (upstream #295, decision 7): a new commit, a
-        project never recorded, or one an earlier version of the score scored; the weekly run scores every one."""
+        """Nightly re-scoring is for new commits, projects or score versions only (upstream #295, decision 7)."""
         listed = [
             Entry(name="o/same", language="Go", consent=SEED),
             Entry(name="o/moved", language="Go", consent=SEED),
@@ -919,8 +913,7 @@ class CommandTests(unittest.TestCase):
         asked.assert_called_once_with("o/r", mock.ANY)
 
     def test_check_reads_a_base_from_before_kinds(self) -> None:
-        """The base branch's manifest may be older than a field the pull request's needs (`kind`): it is read as far
-        as it goes, so the entries it held are still told from the new."""
+        """An older base manifest lacking a field (`kind`) is still read, so old entries are told from new ones."""
         with _directory() as root:
             entry = '[[project]]\nname = "o/r"\nlanguage = "Python"\nconsent = "seed"\n'
             (root / "base.toml").write_text(entry)

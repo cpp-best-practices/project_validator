@@ -14,8 +14,7 @@ from project_validator.plugins import discover
 from project_validator.runner import run_checks
 from tests.support import CONTENT_CHECKS, FIXTURES, best, make_context
 
-# Ecosystem -> (a project that follows all of its practices, a project that follows none of them), named after the
-# profile's module.
+# Ecosystem (the profile's module name) -> (a project following all its practices, one following none).
 FIXTURES_OF = {ecosystem: (f"well_configured_{name}", f"bare_{name}") for name, ecosystem in PROFILES.items()}
 
 
@@ -33,10 +32,9 @@ def _judges(ecosystem: Ecosystem) -> dict[str, bool]:
 
 
 def _applying(fixture: str) -> set[str]:
-    """The checks that apply to the fixture: those of every project, and those of a language or format the fixture
-    uses (its own, and the formats its data files are in: every project has some). A check of one format of an
-    ecosystem (XSpec runs XSLT, not XSD) does not apply to a fixture in the other, nor a check of content the
-    fixture does not hold (`CONTENT_CHECKS`)."""
+    """The checks that apply to the fixture: every project's, and those of a language or format it uses (data files
+    included). A check of one format of an ecosystem (XSpec runs XSLT, not XSD) does not apply to another, nor one
+    of content the fixture lacks (`CONTENT_CHECKS`)."""
     names = make_context(FIXTURES / fixture).structure.languages_and_formats
     every = {check.name for check in discover().checks if not check.languages or check.languages & names}
     return every - {name for name, formats in CONTENT_CHECKS.items() if not formats & names}
@@ -49,8 +47,8 @@ class EcosystemContractTests(unittest.TestCase):
                 self.assertTrue((FIXTURES / fixture).is_dir(), fixture)
 
     def test_fixtures_are_recognised_as_their_ecosystem(self) -> None:
-        """A language ecosystem's fixtures are written in its languages alone; a format ecosystem's are in its
-        formats (beside those of their CI configuration) and in no language."""
+        """A language ecosystem's fixtures use only its languages; a format ecosystem's use its formats (and their CI
+        configuration's) and no language."""
         for ecosystem, fixtures in FIXTURES_OF.items():
             for fixture in fixtures:
                 with self.subTest(fixture=fixture):

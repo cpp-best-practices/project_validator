@@ -57,8 +57,7 @@ class ArchitectureTests(unittest.TestCase):
                 self.assertEqual(profiles, [])
 
     def test_checks_never_name_languages(self) -> None:
-        """Even a practice only one ecosystem has, such as cxx-extensions, gets its languages from the registry (or
-        from the components that measure them)."""
+        """Even a one-ecosystem practice (cxx-extensions) gets its languages from the registry or its components."""
         languages = languages_of(BUILT_IN)
         for path in sorted(CHECKS.glob("*.py")):
             with self.subTest(check=path.stem):

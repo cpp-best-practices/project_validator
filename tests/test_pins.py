@@ -1,5 +1,4 @@
-"""The versions a project pins its tools at (upstream #412): read from its files and from CI's install commands and
-actions, exact versions only."""
+"""Tool versions a project pins (upstream #412), from its files and CI's installs; exact versions only."""
 
 from __future__ import annotations
 

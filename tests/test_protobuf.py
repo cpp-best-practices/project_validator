@@ -51,8 +51,7 @@ class ProtobufTests(unittest.TestCase):
         self.assertEqual(self._run(schema_validation, _ci("buf lint")).status, Status.FAIL)
 
     def test_bazel_compiles_the_schemas_its_proto_library_rules_name(self) -> None:
-        """grpc-proto's only CI job is `bazelisk build //...` over BUILD files of proto_library rules, each of which
-        protoc compiles (upstream #207)."""
+        """`bazelisk build //...` over proto_library rules compiles each schema with protoc (upstream #207)."""
         build = {"MODULE.bazel": "", "BUILD.bazel": 'proto_library(name = "shop_proto", srcs = ["api/shop.proto"])\n'}
         for line in ("bazelisk build //...", "bazel --batch test //api/..."):
             with self.subTest(line=line):
@@ -91,8 +90,8 @@ UNPACKAGED = 'syntax = "proto3";\n\nmessage A {}\n'
 
 
 class PackageRuleTests(unittest.TestCase):
-    """A `.proto` file's package is asked for as buf lint's `PACKAGE_DEFINED` rule: a module whose `buf.yaml` does not
-    have the rule does not ask it of its files (bufbuild/protovalidate's examples)."""
+    """A `.proto` file's package is asked for as buf lint's `PACKAGE_DEFINED` rule: a module whose `buf.yaml` lacks the
+    rule does not ask it of its files."""
 
     def _details(self, files: dict[str, str]) -> tuple[str, ...]:
         with temp_project(files) as root:

@@ -1,5 +1,4 @@
-"""Gates a project already has, in forms the validator did not read (upstream #487): a next step never asks a project
-to add what it does; where the validator cannot see whether it does (a remote workflow), it says how to let it see."""
+"""Gates in forms the validator did not read (upstream #487): never ask to add them; if unseen, say how to show them."""
 
 from __future__ import annotations
 
@@ -12,8 +11,7 @@ from tests.checks.test_license import APACHE, MIT
 from tests.support import github_job, make_context, run_in_layout, temp_project
 from tests.test_hints import hints_of
 
-# charmbracelet/bubbletea's CI: its jobs call the reusable workflows of charmbracelet/meta, which run gofmt, go vet,
-# golangci-lint and govulncheck.
+# bubbletea's CI calls charmbracelet/meta's reusable workflows, which run gofmt, go vet, golangci-lint, govulncheck.
 BUBBLETEA_CI = """\
     on: push
     jobs:
@@ -37,7 +35,7 @@ GSON_COMPILER = """\
   </plugin>
 </plugins></build></project>
 """
-# maven-dependency-plugin's analyze goal has a failOnWarning of its own, about dependencies, not javac's warnings.
+# maven-dependency-plugin's failOnWarning is about dependencies, not javac's warnings.
 DEPENDENCY_ANALYZE = """\
 <project><build><plugins>
   <plugin>
@@ -58,7 +56,7 @@ def _license(files: dict[str, str]) -> Result:
 
 class RemoteWorkflowsTests(unittest.TestCase):
     def test_unread_remote_workflows_are_advised_to_be_read_not_replaced(self) -> None:
-        # charmbracelet/bubbletea: the top next steps said to add gofmt, go vet, golangci-lint and govulncheck.
+        # bubbletea: the top next steps asked to add gofmt, go vet, golangci-lint and govulncheck.
         found = hints_of(
             {
                 "go.mod": "module example.com/tea\n",
@@ -73,7 +71,7 @@ class RemoteWorkflowsTests(unittest.TestCase):
 
 class MavenTests(unittest.TestCase):
     def test_maven_compiler_plugin_fail_on_warning_treats_warnings_as_errors(self) -> None:
-        # google/gson: its top next step was warnings-as-errors.
+        # gson: the top next step was warnings-as-errors.
         result = run_in_layout(self, "Maven Java", warnings_as_errors, {"pom.xml": GSON_COMPILER})
         self.assertEqual(result, Result.passed("warnings are treated as errors with failOnWarning"))
 
@@ -89,7 +87,7 @@ class FlutterTests(unittest.TestCase):
             return warnings_as_errors.run(make_context(root)).status
 
     def test_flutter_analyze_fails_on_infos_and_warnings_by_default(self) -> None:
-        # rickypid/flutter_expandable_table runs `flutter analyze`: fatal infos and warnings are its defaults.
+        # `flutter analyze` fails on infos and warnings by default.
         self.assertEqual(self._run("flutter analyze"), Status.PASS)
         self.assertEqual(self._run("flutter analyze --no-fatal-infos"), Status.FAIL)
         self.assertEqual(self._run("flutter analyze --no-fatal-warnings"), Status.FAIL)
@@ -99,7 +97,7 @@ class FlutterTests(unittest.TestCase):
 
 class LicenseMetadataTests(unittest.TestCase):
     def test_a_license_declared_in_metadata_alone_warns_naming_the_file(self) -> None:
-        # ropensci/skimr: `License: GPL-3` in DESCRIPTION, the R convention, and no license file; it failed license.
+        # skimr: `License: GPL-3` in DESCRIPTION (the R convention) and no license file failed license.
         cases = {
             "DESCRIPTION": ("Package: skimr\nVersion: 2.1\nLicense: GPL-3\n", "GPL-3.0-only"),
             "mix.exs": (
@@ -118,7 +116,7 @@ class LicenseMetadataTests(unittest.TestCase):
                 self.assertIn(manifest, result.details)
 
     def test_rs_note_of_bundled_components_is_not_the_packages_license(self) -> None:
-        # ropensci/targets: `License: MIT + file LICENSE`; LICENSE.note holds the bundled clustermq's Apache-2.0.
+        # targets: `License: MIT + file LICENSE`, with a bundled Apache-2.0 licence in LICENSE.note.
         files = {
             "DESCRIPTION": "Package: targets\nLicense: MIT + file LICENSE\n",
             "LICENSE": "YEAR: 2026\nCOPYRIGHT HOLDER: Eli Lilly and Company\n",

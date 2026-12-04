@@ -1,6 +1,7 @@
-"""GitLab's `rules:` and `only:`/`except:`, settled as far as the pipeline shows (upstream #361): whether a job runs,
-runs in the runs CI makes (on the branch, the pipeline's source), or requires a variable the pipeline does not set,
-which GitLab's settings may."""
+"""GitLab's `rules:` and `only:`/`except:` (upstream #361): whether a job runs always, in some runs, or on a variable.
+
+A variable the pipeline does not set may come from GitLab's settings.
+"""
 
 from __future__ import annotations
 

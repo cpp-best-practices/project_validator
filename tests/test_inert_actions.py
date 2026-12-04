@@ -1,6 +1,7 @@
-"""The curated list of actions known to run none of the project's code (upstream #273) stays easy to read and to add
-to: grouped by what the actions do, sorted, lower case, each listed once, and none that the validator models as running
-commands."""
+"""The list of actions that run none of the project's code (upstream #273) stays grouped, sorted, lower case, unique.
+
+None of them is one the validator models as running commands.
+"""
 
 from __future__ import annotations
 

@@ -6,7 +6,7 @@ from tests.layouts.model import ProjectLayout
 
 C = frozenset({"C"})
 
-# CMake files are deliberately free of project() and settings so that the files a test adds decide what is checked.
+# CMake files have no project() or settings, so the files a test adds decide what is checked.
 LAYOUTS = (
     ProjectLayout(
         name="CMake C",

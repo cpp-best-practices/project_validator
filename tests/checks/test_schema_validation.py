@@ -1,5 +1,4 @@
-"""The schema-validation check: CI validates each format's documents against their schemas, or fails; a project with
-nothing to validate is not asked."""
+"""The schema-validation check: CI validates each format's documents against their schemas."""
 
 from __future__ import annotations
 

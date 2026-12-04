@@ -77,8 +77,8 @@ class CMakeFormattingTests(unittest.TestCase):
                 self.assertIn(f"no run reaches {missed}", result.details[0])  # a build file is the format's code
 
     def test_cmake_warnings_are_errors_with_werror_dev(self) -> None:
-        """`cmake -Werror=dev` (or a configure preset's `errors: {dev: true}`) makes CMake's warnings for the project
-        errors; without it, warnings-as-errors fails."""
+        """`cmake -Werror=dev` (or a preset's `errors: {dev: true}`) makes CMake's warnings errors; without it,
+        warnings-as-errors fails."""
         passed = Result.passed("warnings are treated as errors with cmake -Werror=dev")
         self.assertEqual(self._run(warnings_as_errors, _ci("cmake -S . -B build -Werror=dev")), passed)
         presets = {
@@ -90,8 +90,7 @@ class CMakeFormattingTests(unittest.TestCase):
                 self.assertEqual(self._run(warnings_as_errors, _ci(line)).status, Status.FAIL)
 
     def test_a_cxx_projects_cmake_code_is_judged_beside_its_cxx(self) -> None:
-        """fmt and cmake_template format their CMake code too; a C++ project's CMake code is asked to be formatted
-        and linted as its C++ is."""
+        """A C++ project's CMake code is asked to be formatted and linted, as its C++ is."""
         files = {
             "CMakeLists.txt": "project(app CXX)\nadd_executable(app src/main.cpp)\n",
             "src/main.cpp": "int main() {}\n",

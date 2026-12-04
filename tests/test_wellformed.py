@@ -1,4 +1,4 @@
-"""The data files' facts: each of the project's files in a format with a parser, parsed once at extraction."""
+"""Data-file facts: each file in a format with a parser, parsed once at extraction."""
 
 from __future__ import annotations
 
@@ -70,12 +70,12 @@ class DataFileTests(unittest.TestCase):
         self.assertNotIn("WDATA", parsed_formats())
 
 
-# redis/docker-library-redis's Dockerfile.template, a jq template the variants' Dockerfiles are generated from.
+# A jq template the Dockerfiles are generated from (redis/docker-library-redis).
 REDIS_DOCKERFILE_TEMPLATE = (
     '{{ if env.variant == "alpine" then ( -}}\nFROM alpine:{{ .alpine.version }}\n{{ ) else ( -}}\n'
     "FROM debian:{{ .debian.version }}-slim\n{{ ) end -}}\n"
 )
-# trailofbits/algo's files/cloud-init/base.yml, a Jinja2 template Ansible's `lookup('template', ...)` renders.
+# A Jinja2 template Ansible renders (trailofbits/algo).
 ALGO_CLOUD_INIT = (
     "#cloud-config\npackage_update: true\npackages:\n  - sudo\n"
     "{% if performance_preinstall_packages | default(false) %}\n  - git\n{% endif %}\n"
@@ -88,8 +88,7 @@ def _real_data_files(files: Mapping[str, str]) -> dict[str, DataFile]:
 
 
 class TemplateTests(unittest.TestCase):
-    """A file rendered before it is read (upstream #473) is a template, not malformed data, when it does not parse
-    and its name or a template block opening one of its lines says so."""
+    """A file that does not parse is a template, not malformed, when its name or a line-opening block says so (#473)."""
 
     def test_a_file_whose_name_says_template_is_not_malformed(self) -> None:
         found = _real_data_files({"Dockerfile.template": REDIS_DOCKERFILE_TEMPLATE, "config.tmpl.yaml": "a: [\n"})

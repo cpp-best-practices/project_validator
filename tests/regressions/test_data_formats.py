@@ -1,7 +1,7 @@
-"""Expected failures for data-format bugs the corpus audit found (upstream #232, #233, #271, #272, #273): JSON with
-comments, YAML flow scalars and templates, API-description detection, schema examples and Protobuf modules. Each test
-asserts the correct behaviour; it starts passing (an "unexpected success") when the bug is fixed, and its decorator
-goes."""
+"""Expected failures for data-format bugs (upstream #232, #233, #271, #272, #273).
+
+Each test asserts the correct behaviour; when the bug is fixed it passes unexpectedly and its decorator goes.
+"""
 
 from __future__ import annotations
 
@@ -22,8 +22,7 @@ from project_validator.runner import run_check
 from tests.layouts.openapi import ASYNCAPI, OPENAPI
 from tests.support import github_job, make_context, temp_project
 
-# JSON files their tools read with `//` comments and trailing commas: pyright (llama.cpp), Turborepo (graphql-eslint),
-# the Lua language server (koreader), Nerdbank.GitVersioning (Humanizer) and airspeed velocity (scikit-learn).
+# JSON files whose tools accept `//` comments and trailing commas.
 JSONC_BY_CONVENTION = {
     "pyrightconfig.json": '{\n  "disableBytesTypePromotions": false, // TODO: change once 3.12 is the minimum\n}\n',
     "turbo.json": '{"tasks": {"build": {// Run `build` in workspaces I depend on first\n"outputs": []}}}\n',
@@ -31,28 +30,27 @@ JSONC_BY_CONVENTION = {
     "version.json": '{"version": "1.0", // we release out of main\n "publicReleaseRefSpec": []}\n',
     "asv_benchmarks/asv.conf.json": '{\n    // The version of the config file format.\n    "version": 1\n}\n',
 }
-# drift's build.yaml: build_runner's `:target` names in a flow sequence, valid YAML 1.2.
+# drift's build.yaml: `:target` names in a flow sequence, valid YAML 1.2.
 FLOW_COLON_SCALARS = {"build.yaml": "targets:\n  $default:\n    dependencies: [:drift_regular, :web_worker]\n"}
-# junit5's antora-playbook.yml: a template whose `@TOKEN@` placeholders Gradle substitutes before use.
+# junit5's antora-playbook.yml: a template; Gradle substitutes its `@TOKEN@` placeholders.
 TEMPLATE_PLACEHOLDERS = {
     "documentation/antora-playbook.yml": "content:\n  sources:\n  - url: @GIT_REPO_ROOT@\n    branches: @GIT_BRANCH@\n"
 }
 
-# JSON Schemas *about* API descriptions (SchemaStore's openapi-3.X.json, spec-json-schemas' asyncapi.json): the key is
-# a property name indented inside `properties`, not the top-level version.
+# JSON Schemas *about* API descriptions (SchemaStore): the key is a property name inside `properties`, not a version.
 _SCHEMA_ABOUT = '{{\n  "$schema": "{}",\n  "properties": {{\n    "{}": {{"type": "string"}}\n  }}\n}}\n'
 OPENAPI_SCHEMA = _SCHEMA_ABOUT.format("https://json-schema.org/draft/2020-12/schema", "openapi")
 ASYNCAPI_SCHEMA = _SCHEMA_ABOUT.format("http://json-schema.org/draft-04/schema#", "asyncapi")
-# Redocly's configuration: its top-level `openapi:` is the documentation-theme section (openapi-starter).
+# Redocly's configuration: its top-level `openapi:` is a theme section (openapi-starter).
 REDOCLY_PROJECT = {
     "redocly.yaml": "apis:\n  sample@v1:\n    root: openapi.yaml\nopenapi:\n  codeSamples: {}\n",
     "openapi.yaml": OPENAPI,
 }
 DECLARED_OPENAPI = Result.passed("1 OpenAPI file declares its version (openapi) and info.version")
 
-# asyncapi/spec: every document under examples/ is an AsyncAPI document the CLI validates on every PR.
+# asyncapi/spec: the CLI validates every document under examples/.
 ASYNCAPI_EXAMPLES = {"examples/a.yaml": ASYNCAPI, **github_job("ubuntu-latest", "asyncapi validate examples/a.yaml")}
-# OAI/OpenAPI-Specification: `yarn test` runs `oai-spec-test`, a program from a git dependency.
+# OAI/OpenAPI-Specification: `yarn test` runs a program from a git dependency.
 _OAI_DEPENDENCIES = {"@oai/build-infra": "git+https://github.com/OAI/build-infra.git#main"}
 _OAI_PACKAGE = {"main": "index.js", "scripts": {"test": "oai-spec-test"}, "devDependencies": _OAI_DEPENDENCIES}
 UNKNOWN_TEST_PROGRAM = {
@@ -61,7 +59,7 @@ UNKNOWN_TEST_PROGRAM = {
     "a.test.js": "",
     **github_job("ubuntu-latest", "yarn test"),
 }
-# SchemaStore: the real jsconfig.json is strict; src/schemas/json/tsconfig.json is the *schema* for tsconfig files.
+# SchemaStore: src/schemas/json/tsconfig.json is the *schema* for tsconfig files.
 TSCONFIG_SCHEMA = (
     '{\n  "$schema": "http://json-schema.org/draft-07/schema#",\n'
     '  "$id": "https://json.schemastore.org/tsconfig.json",\n  "type": "object"\n}\n'
@@ -76,10 +74,10 @@ SCHEMA_STORE = {
 }
 STRICT_JSCONFIG = Result.passed("tsc (jsconfig.json) runs; strict mode bonus: tsc (jsconfig.json)")
 
-# protovalidate's examples/ and e2e/bzlmod/: separate buf modules whose buf.yaml turns PACKAGE_DEFINED off.
+# protovalidate: separate buf modules whose buf.yaml turns PACKAGE_DEFINED off.
 BUF_WITHOUT_PACKAGE_RULE = "version: v2\nlint:\n  use:\n    - STANDARD\n  except:\n    - PACKAGE_DEFINED\n"
 UNPACKAGED_PROTO = 'syntax = "proto3";\n\nmessage Example {\n  int32 value = 1;\n}\n'
-# opentelemetry-proto: Markdown documentation and a committed .lychee.toml, lychee run over it on every push.
+# opentelemetry-proto: Markdown docs that CI link-checks with lychee.
 MARKDOWN_DOCS_WITH_LYCHEE = {
     "docs/specification.md": "# Specification\n\nSee [the README](../README.md).\n",
     "README.md": "# OpenTelemetry Protocol\n",
@@ -94,30 +92,26 @@ def _run(selected: Check, files: Mapping[str, str]) -> Result:
 
 
 def _api_formats(files: Mapping[str, str]) -> frozenset[str]:
-    """The API description formats a project of `files` is recognised as."""
+    """The API description formats `files` is recognised as."""
     with temp_project(files) as root:
         return make_context(root).structure.formats & API_FORMATS
 
 
 def _module_at(directory: str) -> dict[str, str]:
-    """A buf module at `directory` whose lint rules do not require a package, with a packageless schema."""
+    """A buf module at `directory` that does not require a package, with a packageless schema."""
     return {f"{directory}/buf.yaml": BUF_WITHOUT_PACKAGE_RULE, f"{directory}/example.proto": UNPACKAGED_PROTO}
 
 
 class DataWellformedTests(unittest.TestCase):
     def test_json_files_that_are_jsonc_by_their_tools_specification_parse(self) -> None:
-        """A JSON file its tool documents as accepting `//` comments and trailing commas (pyright, Turborepo, the Lua
-        language server, Nerdbank.GitVersioning, asv) parses: llama.cpp, graphql-eslint, koreader, Humanizer and
-        scikit-learn were failed for files their tools read fine."""
+        """JSON whose tool accepts `//` comments and trailing commas parses (llama.cpp, koreader and others)."""
         for path, text in JSONC_BY_CONVENTION.items():
             with self.subTest(path=path):
                 result = _run(data_wellformed, {path: text})
                 self.assertEqual(result.status, Status.PASS, result.details)
 
     def test_yaml_flow_scalars_may_start_with_a_colon_and_templates_are_not_judged(self) -> None:
-        """A plain scalar starting with `:` inside `[...]` is valid YAML 1.2 (drift's build.yaml, read by build_runner
-        in every CI run) and parses; a file of `@TOKEN@` placeholders is a template (junit5's antora-playbook.yml),
-        not YAML as committed, and is not failed."""
+        """A `:`-scalar in `[...]` is valid YAML 1.2 (drift); a `@TOKEN@` template is not failed (junit5)."""
         with self.subTest(files="flow scalars"):
             result = _run(data_wellformed, FLOW_COLON_SCALARS)
             self.assertEqual(result.status, Status.PASS, result.details)
@@ -128,9 +122,7 @@ class DataWellformedTests(unittest.TestCase):
 
 class ApiDescriptionTests(unittest.TestCase):
     def test_schemas_about_descriptions_and_the_redocly_configuration_are_not_descriptions(self) -> None:
-        """A JSON Schema that describes OpenAPI or AsyncAPI documents (SchemaStore, asyncapi/spec-json-schemas, OAI's
-        archived schema.json) is not an API description; Redocly's `redocly.yaml` has a theme section called `openapi:`
-        and declares no version (openapi-starter)."""
+        """A JSON Schema of API descriptions (SchemaStore) and a `redocly.yaml` (openapi-starter) are not ones."""
         for path, text in (("openapi-3.X.json", OPENAPI_SCHEMA), ("definitions/asyncapi.json", ASYNCAPI_SCHEMA)):
             with self.subTest(path=path):
                 self.assertEqual(_api_formats({path: text}), frozenset())
@@ -144,16 +136,18 @@ class JsonSchemaAndOpenApiGapTests(unittest.TestCase):
         self.assertEqual(_run(schema_examples, ASYNCAPI_EXAMPLES).status, Status.PASS)
 
     def test_a_test_program_from_a_git_dependency_is_unknown(self) -> None:
-        """A package `test` script whose program comes from a git dependency is unknown, not "no CI configuration
-        runs ... (or npm test)" (OAI/OpenAPI-Specification, upstream #273); only for the package's languages."""
+        """A `test` script running a git dependency's program is unknown, for the package's languages only.
+
+        Regression: OAI/OpenAPI-Specification (upstream #273).
+        """
         result = _run(tests_run, UNKNOWN_TEST_PROGRAM)
         self.assertEqual(result.status, Status.ERROR, result)
         self.assertIn("oai-spec-test", " ".join(result.details))
-        # Another language's answer is not in doubt: Python has no tests, whatever the JavaScript program runs.
+        # Python has no tests, whatever the JavaScript program runs.
         mixed = _run(static_analysis, {**UNKNOWN_TEST_PROGRAM, "tools/build.py": "print(1)\n", "pyproject.toml": ""})
         [python] = (place for place in mixed.places if place.ecosystem == "Python")
         self.assertEqual(python.result.status, Status.FAIL, python.result)
-        # A program named for a registry dependency, or without any git dependency, is that package's, not unknown.
+        # A program of a registry dependency, or with no git dependency, is known.
         for package in (
             {
                 **_OAI_PACKAGE,
@@ -173,17 +167,14 @@ class JsonSchemaAndOpenApiGapTests(unittest.TestCase):
 
 class ProtobufTests(unittest.TestCase):
     def test_a_module_without_the_package_rule_is_not_failed_for_its_missing_package(self) -> None:
-        """A `.proto` file in a buf module whose `buf.yaml` excepts `PACKAGE_DEFINED` is not failed for its missing
-        package (protovalidate's examples/ and e2e/bzlmod/)."""
+        """A `.proto` file needs no package where `buf.yaml` excepts `PACKAGE_DEFINED` (protovalidate)."""
         for directory in ("examples", "e2e/bzlmod"):
             with self.subTest(module=directory):
                 result = _run(schema_declared, _module_at(directory))
                 self.assertNotEqual(result.status, Status.FAIL, result.details)
 
     def test_markdown_docs_with_a_link_checker_are_judged(self) -> None:
-        """Plain Markdown documentation (a docs/ of Markdown with no site generator) is judged like a documentation
-        site (upstream #271): lychee checking it in CI passes the link check (opentelemetry-proto), and its prose is
-        to be linted."""
+        """Plain Markdown docs are judged like a documentation site (opentelemetry-proto, upstream #271)."""
         result = _run(link_check, MARKDOWN_DOCS_WITH_LYCHEE)
         self.assertEqual(result.status, Status.PASS, result)
         linted = _run(static_analysis, MARKDOWN_DOCS_WITH_LYCHEE)
@@ -197,7 +188,7 @@ class ProtobufTests(unittest.TestCase):
             self.assertIn("Markdown documentation", make_context(root).structure.formats)
 
     def test_markdown_alone_or_a_generators_site_is_no_markdown_documentation(self) -> None:
-        """A README alone is no documentation, and a docs/ a generator renders is that generator's site."""
+        """A README alone is no documentation; a generated docs/ is the generator's site."""
         for files in (
             {"README.md": "# Project\n", "CONTRIBUTING.md": "# Contributing\n"},
             {"docs/index.md": "# Docs\n", "mkdocs.yml": "site_name: x\n"},

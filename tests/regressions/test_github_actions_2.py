@@ -1,6 +1,6 @@
 """Expected failures for GitHub Actions reading bugs the corpus audit found (upstream #216 to #218, #220 to #222).
-Each test asserts the correct behaviour; it starts passing (an "unexpected success") when the bug is fixed, and its
-decorator goes."""
+
+Each test asserts the correct behaviour; when the bug is fixed it passes unexpectedly and its decorator goes."""
 
 from __future__ import annotations
 
@@ -206,7 +206,7 @@ PRE_COMMIT_RUNNERS: dict[str, dict[str, str]] = {
         ".pre-commit-config.yaml": RUFF_HOOKS,
         **_workflow({"lint": _job({"uses": f"j178/prek-action@{SHA}"})}),
     },
-    # Bash-it's extra-args choose the refs by an expression; every hook still runs (#221).
+    # extra-args choose the refs by an expression; every hook still runs (#221, Bash-it).
     "j178/prek-action with refs chosen by an expression": {
         **PYTHON_PROJECT,
         ".pre-commit-config.yaml": RUFF_HOOKS,
@@ -269,9 +269,7 @@ VERSION_COUNTS: dict[str, tuple[dict[str, str], dict[str, object], str]] = {
 
 class SetupActionVersionInputTests(unittest.TestCase):
     def test_every_version_a_setup_action_installs_is_a_toolchain(self) -> None:
-        """setup-dotnet and setup-java install every version of a multi-line `*-version: |` (FluentValidation,
-        Open-XML-SDK, guava, okhttp); setup-node reads `node-version-file: .tool-versions` (action-gh-release);
-        pnpm/setup's `runtime: node@<v>` names the runtime (vite)."""
+        """Multi-line `*-version: |`, `node-version-file` and pnpm's `runtime: node@<v>` name toolchains (guava)."""
         for label, (files, language, acceptable) in SETUP_INPUTS.items():
             with self.subTest(label):
                 self.assertIn(_versions(files, language), acceptable)
@@ -279,8 +277,7 @@ class SetupActionVersionInputTests(unittest.TestCase):
 
 class CiLintUnknownTests(unittest.TestCase):
     def test_an_unread_reusable_workflow_leaves_ci_lint_unknown(self) -> None:
-        """docker/build-push-action and opentelemetry-proto: zizmor.yml's only job calls another repository's reusable
-        workflow, which is not read; whether CI lints its workflows is unknown, an ERROR without --allow-unknown."""
+        """A ci-lint job calling another repository's reusable workflow leaves ci-lint unknown (opentelemetry-proto)."""
         files = _workflow(
             {"zizmor": {"uses": f"org/shared/.github/workflows/zizmor.yml@{SHA}"}}, path=".github/workflows/zizmor.yml"
         )
@@ -290,9 +287,7 @@ class CiLintUnknownTests(unittest.TestCase):
 
 class ToolchainFreeTextTests(unittest.TestCase):
     def test_toolchain_patterns_do_not_match_free_text(self) -> None:
-        """A toolchain is read from a setup action's inputs or an install command, not from any text of the job:
-        hledger has no Rust, pydantic no Python 17, cowboy no OTP 0, tinymist/ripgrep/bat no Nix system or gcc; ecto's
-        hexpm/elixir tag names Elixir 1.17.3 beside OTP 27.1, or nothing."""
+        """Toolchains come from setup inputs or install commands, never free job text (pydantic: no Python 17)."""
         for label, (files, unwanted) in FREE_TEXT_MATCHES.items():
             with self.subTest(label):
                 self.assertNotIn(unwanted, _labels(files))
@@ -304,8 +299,7 @@ class ToolchainFreeTextTests(unittest.TestCase):
 
 class JobNameRenderingTests(unittest.TestCase):
     def test_job_and_action_names_are_rendered_as_github_shows_them(self) -> None:
-        """Job names evaluate (or elide) `${{ a && 'b' || '' }}` with absent matrix keys empty (serde, prettier) and
-        fold a block scalar to one line (sinatra); a `uses: |` block loses its trailing newline (magit)."""
+        """Job names evaluate `${{ }}` with absent matrix keys empty and fold block scalars (serde, sinatra, magit)."""
         for label, files in RENDERED_NAMES.items():
             with self.subTest(label):
                 for name in (job.name for job in ci_jobs(files)):
@@ -318,8 +312,7 @@ class JobNameRenderingTests(unittest.TestCase):
 
 class PreCommitRunnerTests(unittest.TestCase):
     def test_pre_commit_ci_by_badge_and_prek_action_run_the_hooks(self) -> None:
-        """pytest and pre-commit run their hooks on pre-commit.ci with no `ci:` section (the README badge shows it);
-        Bash-it runs them with j178/prek-action: the ruff-format hook enforces formatting in both."""
+        """pre-commit.ci (shown by a README badge) and prek-action run the hooks, enforcing formatting (pytest)."""
         for label, files in PRE_COMMIT_RUNNERS.items():
             with self.subTest(label):
                 result = _run(code_formatting, files)
@@ -328,8 +321,7 @@ class PreCommitRunnerTests(unittest.TestCase):
 
 class ToolchainVersionCountingTests(unittest.TestCase):
     def test_versions_are_normalised_and_unpinned_jobs_not_counted(self) -> None:
-        """One version spelled two ways (3/3.x, 1.27/1.27.0, ~1.27/~1.27.0) counts once (devguide, golangci-lint,
-        caddy); a job pinning no version adds none (flask, Penlight, metals); 3.14t stays distinct from 3.14."""
+        """Versions spelled two ways (3/3.x) count once; unpinned jobs add none; 3.14t stays distinct from 3.14."""
         for label, (project, jobs, expected) in VERSION_COUNTS.items():
             with self.subTest(label):
                 result = _run(platform_matrix, {**project, **_workflow(jobs)})
@@ -384,8 +376,7 @@ class WrapperActionTests(unittest.TestCase):
             return check.run(make_context(root))
 
     def test_a_job_in_a_bsd_virtual_machine_runs_on_that_system(self) -> None:
-        """vmactions' virtual machines run the job's commands in FreeBSD, OpenBSD or NetBSD: the job counts as that
-        system on the platform axis, an OS beyond linux, macos and windows (tokio's FreeBSD jobs; upstream #224)."""
+        """A vmactions BSD virtual machine job counts as that OS on the platform axis (upstream #224, tokio)."""
         build = "cmake -S . -B build -DCMAKE_CXX_COMPILER={}\ncmake --build build"
         vm = _setup("vmactions/freebsd-vm@v1", {"run": "pkg install -y cmake\n" + build.format("clang++")})
         files = {
@@ -398,15 +389,13 @@ class WrapperActionTests(unittest.TestCase):
             self.assertEqual({job.os for job in context.facts.of(CiJob)}, {"linux", "freebsd"})
             result = platform_matrix.run(context)
         self.assertIn("2 OS(es) (freebsd, linux)", result.message)
-        # A job that names no compiler builds with the system's own: clang on FreeBSD (neovim's FreeBSD job).
+        # A job naming no compiler builds with the system's own: clang on FreeBSD.
         unnamed = {**files, **_workflow({"bsd": _job(_setup("vmactions/freebsd-vm@v1", {"run": build.format("c++")}))})}
         with temp_project(unnamed) as root:
             self.assertIn("freebsd / clang (runner default)", " ".join(platform_matrix.run(make_context(root)).details))
 
     def test_a_differential_run_fails_only_on_new_findings(self) -> None:
-        """pi-hole's Differential ShellCheck runs shellcheck on the scripts a change touches, and fails only on the
-        findings the change adds (upstream #487): it lints, but does not fail on every finding, so warnings as errors
-        is in place but not enforced; ludeeus/action-shellcheck fails on any finding."""
+        """Differential ShellCheck fails only on new findings: warnings as errors not enforced (#487, pi-hole)."""
         scripts = {"bin/run.sh": "#!/bin/sh\necho hi\n"}
         differential = _setup("redhat-plumbers-in-action/differential-shellcheck@v5", {"severity": "warning"})
         files = {**scripts, **_workflow({"lint": _job(differential)})}
@@ -421,11 +410,7 @@ class WrapperActionTests(unittest.TestCase):
         self.assertEqual(self._result(warnings_as_errors, whole).status, Status.PASS)
 
     def test_actions_run_the_tools_they_wrap(self) -> None:
-        """py-actions/flake8 runs flake8 (llama.cpp), differential-shellcheck runs shellcheck on the changed scripts
-        (rbenv, bash-it), coactions/setup-xvfb runs its `run` input under a virtual display (tinymist), and so do
-        vmactions' BSD virtual machines (tokio's FreeBSD jobs); jackfirth/racket-package-ci-action installs the
-        package and runs `raco test --package` on it (rebellion), and clowdhaus' pre-commit composite runs the hooks
-        (terraform-aws-modules)."""
+        """Wrapper actions run the tools they wrap (py-actions/flake8, setup-xvfb, racket-package-ci-action...)."""
         for name, (check, files, step) in WRAPPER_ACTIONS.items():
             with self.subTest(action=name):
                 result = self._result(check, {**files, **_workflow({"lint": _job(step)})})

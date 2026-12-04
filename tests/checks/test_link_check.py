@@ -1,5 +1,4 @@
-"""The link-check check: CI checks each documentation site's links and fails on a broken one, or warns; a project
-with no documentation site is not asked."""
+"""The link-check check: CI checks each documentation site's links and fails on a broken one."""
 
 from __future__ import annotations
 

@@ -108,7 +108,7 @@ class TerraformTests(unittest.TestCase):
         for files in actions:
             with self.subTest(action=files[GITHUB_WORKFLOW]):
                 self.assertEqual(self._run(security_scanning, files).status, Status.PASS)
-        # trivy's default scan type is an image, which does not read the configuration.
+        # trivy scans an image by default, not the configuration.
         self.assertEqual(self._run(security_scanning, _action("aquasecurity/trivy-action@0.28.0")).status, Status.WARN)
 
     def test_terraform_test_runs_the_tftest_files(self) -> None:
@@ -123,7 +123,7 @@ class TerraformTests(unittest.TestCase):
         self.assertEqual(self._run(dependency_management, {**PROVIDERS, **LOCKFILE}).status, Status.PASS)
         unlocked = self._run(dependency_management, PROVIDERS)
         self.assertEqual(unlocked.status, Status.WARN)
-        # A shared module (terraform-aws-modules) commits no lockfile: the configurations that use it lock (#246).
+        # A shared module commits no lockfile; the configurations using it lock (#246).
         self.assertIn("a shared module leaves the lock to the root configurations that use it", unlocked.details[-1])
         implied = {"main.tf": 'provider "aws" {\n  region = "eu-west-1"\n}\n'}
         self.assertEqual(self._run(dependency_management, implied).status, Status.WARN)

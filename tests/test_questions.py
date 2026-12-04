@@ -74,8 +74,7 @@ TOOLS = (_tool("cov", {"Lang"}, LINE, BRANCH), _tool("paths", {"Lang"}, PATH), _
 
 
 class CoverageRungTests(unittest.TestCase):
-    """A run measures a granularity, reports it (a person or a service sees the numbers) or gates on it (CI fails
-    under a threshold): three rungs, each including the ones below, kept as levels of the coverage aspect."""
+    """Three coverage rungs, each including those below: measured, reported (someone sees it), gated (CI fails)."""
 
     def test_the_rungs_are_levels_of_the_coverage_aspect(self) -> None:
         self.assertEqual(measured(LINE, BRANCH).provides, {COVERAGE: frozenset({"line", "branch"})})
@@ -207,8 +206,7 @@ class CoveragePolicyTests(unittest.TestCase):
 
 @contextmanager
 def _known_tools(*tools: Tool) -> Iterator[None]:
-    """The known tools replaced by `tools`, with every cache computed from them forgotten on entering and leaving: a
-    cache filled inside (the tools of an aspect, the languages a check judges) must not outlive the replacement."""
+    """The known tools replaced by `tools`, with caches derived from them cleared on entering and leaving."""
     forget()
     try:
         with (
@@ -253,9 +251,7 @@ class UnitTests(unittest.TestCase):
         self.assertTrue(_measured("cov", BRANCH, scope=("src",)).covers(".", units))
 
     def test_many_units_and_runs_are_covered_quickly(self) -> None:
-        """A monorepo of forty members with forty tool runs: each run's directory is placed among the units once, not
-        once for every unit it is asked about. `owner()` walking every unit for every (run, unit) pair took seconds
-        here and minutes on the real ones (uutils/coreutils has 116 units, ocaml/dune more)."""
+        """Each run's directory is placed among the units once, not once per unit asked (40 units and runs here)."""
         units = tuple(f"crates/member{number}" for number in range(40))
         runs = [_measured("cov", BRANCH, scope=(unit,)) for unit in units]
         covered: list[int] = []
@@ -263,8 +259,7 @@ class UnitTests(unittest.TestCase):
             tools, "within", lambda: covered.append(sum(run.covers(unit, units) for run in runs for unit in units))
         )
         self.assertEqual(covered, [len(units)])
-        # A comparison for each (run, unit) asked, and one with each unit to place each run's directory: 2 x 40 x 40.
-        # Placing it again for each unit asked would take 40 x 40 x 40 more.
+        # One comparison per (run, unit) asked plus one per unit to place each run: 2 x 40 x 40, not 40 x 40 x 40.
         self.assertLessEqual(compared, 2 * len(units) ** 2)
 
     def test_a_format_is_answered_in_the_units_whose_files_are_in_it(self) -> None:
@@ -287,8 +282,7 @@ class UnitTests(unittest.TestCase):
         for question, entries in found.items():
             with self.subTest(question=question):
                 asked = [entry["language"] for entry in cast("list[dict[str, object]]", entries)]
-                # A language is listed whatever the answer; a format only where a tool could answer (no analyzer
-                # handles WDATA, so static-analysis lists Python alone), and always for what parses.
+                # A language is always listed; a format only where a tool could answer, and always for parsing.
                 self.assertEqual("Python" in asked, "language" in kinds[question])
                 self.assertLessEqual(set(asked) - {"Python"}, {"WDATA"} if "format" in kinds[question] else set())
                 if question == "wellformed":

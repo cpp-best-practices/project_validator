@@ -16,8 +16,7 @@ from project_validator.text import pattern
 
 class WordingTests(unittest.TestCase):
     def test_the_policy_words_its_findings_as_the_practice_says(self) -> None:
-        """A profile knows what its settings are called and how to set them; a practice the policy's sentences do
-        not fit replaces them."""
+        """A practice whose wording the policy's sentences do not fit replaces them."""
         standard = required(pattern("-std=f2018", r"-std=f2018"))
         words = Wording(
             kind="Fortran standard settings",
@@ -52,8 +51,7 @@ def _command(line: str) -> Command:
 
 class TextsTests(unittest.TestCase):
     def test_hints_narrow_what_is_searched_for_each_requirement(self) -> None:
-        """Two requirements may share a pattern but search different commands (`-Werror` for C and C++ and for
-        Fortran, found by different hints): each gets its own matches, whichever asks first."""
+        """Requirements sharing a pattern but with different hints each get their own matches, whichever asks first."""
         cmake, fpm = _command("cmake -DWERROR=ON"), _command("fpm build --flag -DWERROR")
         texts = Texts(found=((cmake, cmake.line), (fpm, fpm.line)))
         pattern = re.compile("WERROR")
