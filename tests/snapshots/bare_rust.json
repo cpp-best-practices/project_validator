@@ -270,6 +270,33 @@
         ]
       }
     ],
+    "dependency-updates": [
+      {
+        "auxiliary": {},
+        "language": "Rust",
+        "units": [
+          {
+            "answer": "no",
+            "declared": [
+              "Cargo"
+            ],
+            "found": [
+              {
+                "by": [],
+                "directory": ".",
+                "paths": [
+                  "Cargo.toml"
+                ],
+                "subject": "Cargo"
+              }
+            ],
+            "language": "Rust",
+            "unit": ".",
+            "unknowns": []
+          }
+        ]
+      }
+    ],
     "formatting": [
       {
         "auxiliary": {},
@@ -891,7 +918,7 @@
     },
     "dependency-updates": {
       "details": [
-        "consider adding .github/dependabot.yml or a Renovate configuration (renovate.json)"
+        "add .github/dependabot.yml with an entry for `cargo` in `/`; or add a Renovate configuration (renovate.json)"
       ],
       "message": "no automated dependency updates configured",
       "status": "WARN"

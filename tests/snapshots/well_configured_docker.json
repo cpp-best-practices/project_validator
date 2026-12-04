@@ -111,6 +111,7 @@
       }
     ],
     "dependency-management": [],
+    "dependency-updates": [],
     "formatting": [],
     "function-limits": [],
     "fuzz-testing": [],
@@ -385,9 +386,10 @@
     },
     "dependency-updates": {
       "details": [
-        ".github/dependabot.yml"
+        "GitHub Actions: .github/dependabot.yml",
+        "Dockerfile images: .github/dependabot.yml"
       ],
-      "message": "automated dependency updates are configured with Dependabot",
+      "message": "GitHub Actions: the references are updated by Dependabot (github-actions); Dockerfile images: the references are updated by Dependabot (docker)",
       "status": "PASS"
     },
     "file-soundness": {

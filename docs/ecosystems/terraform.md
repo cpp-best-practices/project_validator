@@ -45,7 +45,8 @@ no dependencies to lock. The hint says that the lockfile is a root configuration
 
 ## `dependency-updates`
 
-Dependabot's `terraform` package ecosystem and Renovate's terraform manager update the providers and modules.
+Dependabot's `terraform` (or `opentofu`) package ecosystem and Renovate's terraform manager update the providers and
+modules; a Dependabot file without either leaves them not updated.
 
 ## `committed-artifacts`
 

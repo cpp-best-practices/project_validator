@@ -2014,6 +2014,24 @@
     },
     {
       "kind": "ConfigurationFile",
+      "origin": ".github/dependabot.yml",
+      "reader": "Dependabot configuration"
+    },
+    {
+      "directories": [
+        "."
+      ],
+      "ecosystem": "github-actions",
+      "enabled": true,
+      "kind": "Updates",
+      "off": [],
+      "on": [],
+      "only": null,
+      "origin": ".github/dependabot.yml:3:5 (updates[0])",
+      "updater": "Dependabot"
+    },
+    {
+      "kind": "ConfigurationFile",
       "origin": ".gitignore",
       "reader": ".gitignore entries"
     },

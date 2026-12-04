@@ -1,69 +1,64 @@
+"""Automated dependency updates: an updater (Dependabot, Renovate, Scala Steward, pre-commit.ci) updates everything the
+project depends on that one can update: each unit's dependencies, for the package managers that declare them (upstream
+#581), and the versioned references its CI and pre-commit reuse (upstream #623)."""
+
 from __future__ import annotations
 
-from collections.abc import Mapping
+from dataclasses import replace
 
-from project_validator import yaml_support
-from project_validator.core import Context, Detail, Result, check
-from project_validator.facts import ActionStep
+from project_validator.core import Check, Context, Placed, Result, Status
+from project_validator.facts.dependencies import known_package_managers
+from project_validator.judging import answered_check, combined
+from project_validator.policy.updates import judge_reused, judge_updates
+from project_validator.questions.updates import configured, reused_answers
+from project_validator.questions.updates import dependency_updates as updates_answers
 
-DEPENDENCY_UPDATERS = (
-    ("Dependabot", (".github/dependabot.yml", ".github/dependabot.yaml")),
-    # Every location Renovate documents for a repository's configuration (but package.json's `renovate` key).
-    (
-        "Renovate",
-        (
-            "renovate.json",
-            "renovate.json5",
-            ".github/renovate.json",
-            ".github/renovate.json5",
-            ".gitlab/renovate.json",
-            ".gitlab/renovate.json5",
-            ".renovaterc",
-            ".renovaterc.json",
-            ".renovaterc.json5",
-        ),
-    ),
-    # Scala's update bot: the public instance reads its configuration from one of these; a project running its own
-    # instance does so through the action (see `SCALA_STEWARD_ACTION`).
-    ("Scala Steward", (".scala-steward.conf", ".github/.scala-steward.conf", ".config/.scala-steward.conf")),
-)
-SCALA_STEWARD_ACTION = "scala-steward-org/scala-steward-action"
+PACKAGES = "packages"
 
 
-def _updates_nothing(context: Context, path: str) -> bool:
-    """Whether the Dependabot file at `path` has no `updates` entries, so that it updates nothing (upstream #480); one
-    that does not parse is left to data-wellformed."""
-    try:
-        document = yaml_support.load(context.project.read_text(path))
-    except yaml_support.YamlError:
-        return False
-    return not (document.get("updates") if isinstance(document, Mapping) else None)
+def _languages() -> frozenset[str]:
+    return frozenset().union(*(manager.languages for manager in known_package_managers()))
 
 
-def _configured(context: Context) -> tuple[dict[str, list[str]], list[str]]:
-    """Each updater's configuration files, and the Dependabot files that update nothing (which count for none)."""
-    found = {tool: [path for path in paths if context.project.exists(path)] for tool, paths in DEPENDENCY_UPDATERS}
-    empty = [path for path in found["Dependabot"] if _updates_nothing(context, path)]
-    found["Dependabot"] = [path for path in found["Dependabot"] if path not in empty]
-    found["Scala Steward"] += dict.fromkeys(
-        step.origin.path for step in context.facts.of(ActionStep) if step.uses.partition("@")[0] == SCALA_STEWARD_ACTION
-    )
-    return found, empty
+def _nothing_configured(places: tuple[Placed, ...]) -> Result:
+    """One warning for a project that configures no updater, with what each place would need, said once."""
+    judged = [place.result for place in places if place.result.status is not Status.SKIP]
+    details = dict.fromkeys(detail for result in judged for detail in result.details)
+    return Result.warned(judged[0].message, *details)
 
 
-@check(
-    name="dependency-updates",
-    description="Automated dependency updates are configured (Dependabot, Renovate or Scala Steward)",
-)
-def dependency_updates(context: Context) -> Result:
-    found, empty = _configured(context)
-    if tools := [tool for tool, paths in found.items() if paths]:
-        return Result.passed(
-            f"automated dependency updates are configured with {', '.join(tools)}",
-            *(Detail.whole(path) for tool in tools for path in found[tool]),
+def _with_reused(packages: Check) -> Check:
+    """`packages`, with each kind of reference CI and pre-commit reuse judged beside the units' dependencies, as one
+    place each (the root's)."""
+
+    def run(context: Context) -> Result:
+        units = packages.run(context)
+        allow_unknown = context.options.allow_unknown
+        reused = {
+            answer.language: judge_reused(answer, allow_unknown=allow_unknown)
+            for answer in reused_answers(context.facts)
+        }
+        if not reused:
+            return units
+        judged_units = units.status is not Status.SKIP
+        places = (
+            *(units.places if judged_units else ()),
+            *(Placed(ecosystem=kind, unit=".", result=result) for kind, result in reused.items()),
         )
-    nothing = f": {', '.join(empty)} {'has' if len(empty) == 1 else 'have'} no `updates` entries, so it updates nothing"
-    return Result.warned(
-        f"no automated dependency updates configured{nothing if empty else ''}",
-        "consider adding .github/dependabot.yml or a Renovate configuration (renovate.json)",
+        if not configured(context.facts).updaters and any(place.result.status is Status.WARN for place in places):
+            return replace(_nothing_configured(places), places=places)
+        results = {PACKAGES: units, **reused} if judged_units else reused
+        return replace(combined(results, label=lambda key, _: key, none=""), places=places)
+
+    return replace(packages, run=run, languages_from=lambda: frozenset())
+
+
+dependency_updates = _with_reused(
+    answered_check(
+        name="dependency-updates",
+        description="Automated dependency updates cover each unit's dependencies and what CI and pre-commit reuse",
+        languages=_languages,
+        answers=updates_answers,
+        judge=judge_updates,
     )
+)

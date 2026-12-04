@@ -333,6 +333,22 @@
         ]
       }
     ],
+    "dependency-updates": [
+      {
+        "auxiliary": {},
+        "language": "Julia",
+        "units": [
+          {
+            "answer": "yes",
+            "declared": [],
+            "found": [],
+            "language": "Julia",
+            "unit": ".",
+            "unknowns": []
+          }
+        ]
+      }
+    ],
     "formatting": [
       {
         "auxiliary": {},
@@ -982,7 +998,7 @@
       "details": [
         ".github/dependabot.yml"
       ],
-      "message": "automated dependency updates are configured with Dependabot",
+      "message": "the references are updated by Dependabot (github-actions)",
       "status": "PASS"
     },
     "file-soundness": {

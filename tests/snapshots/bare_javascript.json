@@ -291,6 +291,33 @@
         ]
       }
     ],
+    "dependency-updates": [
+      {
+        "auxiliary": {},
+        "language": "JavaScript",
+        "units": [
+          {
+            "answer": "no",
+            "declared": [
+              "npm packages"
+            ],
+            "found": [
+              {
+                "by": [],
+                "directory": ".",
+                "paths": [
+                  "package.json"
+                ],
+                "subject": "npm packages"
+              }
+            ],
+            "language": "JavaScript",
+            "unit": ".",
+            "unknowns": []
+          }
+        ]
+      }
+    ],
     "formatting": [
       {
         "auxiliary": {},
@@ -960,7 +987,7 @@
     },
     "dependency-updates": {
       "details": [
-        "consider adding .github/dependabot.yml or a Renovate configuration (renovate.json)"
+        "add .github/dependabot.yml with an entry for `npm`, `bun` or `deno` in `/`; or add a Renovate configuration (renovate.json)"
       ],
       "message": "no automated dependency updates configured",
       "status": "WARN"

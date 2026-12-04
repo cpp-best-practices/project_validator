@@ -250,6 +250,33 @@
         ]
       }
     ],
+    "dependency-updates": [
+      {
+        "auxiliary": {},
+        "language": "Java",
+        "units": [
+          {
+            "answer": "no",
+            "declared": [
+              "Maven"
+            ],
+            "found": [
+              {
+                "by": [],
+                "directory": ".",
+                "paths": [
+                  "pom.xml"
+                ],
+                "subject": "Maven"
+              }
+            ],
+            "language": "Java",
+            "unit": ".",
+            "unknowns": []
+          }
+        ]
+      }
+    ],
     "formatting": [
       {
         "auxiliary": {},
@@ -895,7 +922,7 @@
     },
     "dependency-updates": {
       "details": [
-        "consider adding .github/dependabot.yml or a Renovate configuration (renovate.json)"
+        "add .github/dependabot.yml with an entry for `maven` in `/`; or add a Renovate configuration (renovate.json); or run Scala Steward"
       ],
       "message": "no automated dependency updates configured",
       "status": "WARN"

@@ -64,7 +64,7 @@
     },
     "dependency-updates": {
       "aliases": [],
-      "description": "Automated dependency updates are configured (Dependabot, Renovate or Scala Steward)"
+      "description": "Automated dependency updates cover each unit's dependencies and what CI and pre-commit reuse"
     },
     "file-soundness": {
       "aliases": [],

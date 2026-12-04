@@ -420,6 +420,55 @@
         ]
       }
     ],
+    "dependency-updates": [
+      {
+        "auxiliary": {},
+        "language": "C#",
+        "units": [
+          {
+            "answer": "yes",
+            "declared": [
+              "NuGet"
+            ],
+            "found": [
+              {
+                "by": [
+                  "Dependabot (nuget)"
+                ],
+                "directory": ".",
+                "paths": [
+                  "Directory.Build.props"
+                ],
+                "subject": "NuGet"
+              },
+              {
+                "by": [
+                  "Dependabot (nuget)"
+                ],
+                "directory": "fuzz/App.Fuzz",
+                "paths": [
+                  "fuzz/App.Fuzz/App.Fuzz.csproj"
+                ],
+                "subject": "NuGet"
+              },
+              {
+                "by": [
+                  "Dependabot (nuget)"
+                ],
+                "directory": "tests/App.Tests",
+                "paths": [
+                  "tests/App.Tests/App.Tests.csproj"
+                ],
+                "subject": "NuGet"
+              }
+            ],
+            "language": "C#",
+            "unit": ".",
+            "unknowns": []
+          }
+        ]
+      }
+    ],
     "formatting": [
       {
         "auxiliary": {},
@@ -1184,9 +1233,10 @@
     },
     "dependency-updates": {
       "details": [
-        ".github/dependabot.yml"
+        "packages: .github/dependabot.yml",
+        "GitHub Actions: .github/dependabot.yml"
       ],
-      "message": "automated dependency updates are configured with Dependabot",
+      "message": "packages: the dependencies are updated by Dependabot (nuget); GitHub Actions: the references are updated by Dependabot (github-actions)",
       "status": "PASS"
     },
     "file-soundness": {

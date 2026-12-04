@@ -398,6 +398,24 @@
         ]
       }
     ],
+    "dependency-updates": [
+      {
+        "auxiliary": {},
+        "language": "Fortran",
+        "units": [
+          {
+            "answer": "impossible",
+            "declared": [
+              "fpm"
+            ],
+            "found": [],
+            "language": "Fortran",
+            "unit": ".",
+            "unknowns": []
+          }
+        ]
+      }
+    ],
     "formatting": [
       {
         "auxiliary": {},
@@ -1129,7 +1147,7 @@
       "details": [
         ".github/dependabot.yml"
       ],
-      "message": "automated dependency updates are configured with Dependabot",
+      "message": "the references are updated by Dependabot (github-actions)",
       "status": "PASS"
     },
     "file-soundness": {

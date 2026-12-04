@@ -14,16 +14,6 @@
       "kind": "SourceFile",
       "language": "YAML",
       "license": "",
-      "lines": 6,
-      "origin": ".github/dependabot.yml",
-      "role": "product"
-    },
-    {
-      "ambiguous": false,
-      "generator": "",
-      "kind": "SourceFile",
-      "language": "YAML",
-      "license": "",
       "lines": 9,
       "origin": ".github/workflows/ci-lint.yml",
       "role": "product"
@@ -99,6 +89,16 @@
       "role": "product"
     },
     {
+      "ambiguous": false,
+      "generator": "",
+      "kind": "SourceFile",
+      "language": "JSON",
+      "license": "",
+      "lines": 4,
+      "origin": "renovate.json",
+      "role": "product"
+    },
+    {
       "ecosystem": "SQL",
       "kind": "ContentLanguages",
       "languages": [
@@ -149,6 +149,7 @@
         "dbt"
       ],
       "formats": [
+        "JSON",
         "YAML"
       ],
       "kind": "Unit",
@@ -158,16 +159,6 @@
       "origin": ".",
       "role": "product",
       "tests": []
-    },
-    {
-      "column": null,
-      "format": "YAML",
-      "kind": "DataFile",
-      "line": null,
-      "origin": ".github/dependabot.yml",
-      "problem": null,
-      "role": "product",
-      "unread": null
     },
     {
       "column": null,
@@ -250,10 +241,19 @@
       "unread": null
     },
     {
+      "column": null,
+      "format": "JSON",
+      "kind": "DataFile",
+      "line": null,
+      "origin": "renovate.json",
+      "problem": null,
+      "role": "product",
+      "unread": null
+    },
+    {
       "kind": "RepositoryFiles",
       "origin": ".",
       "paths": [
-        ".github/dependabot.yml",
         ".github/workflows/ci-lint.yml",
         ".github/workflows/ci.yml",
         ".github/workflows/copy-paste-detection.yml",
@@ -269,6 +269,7 @@
         "package-lock.yml",
         "packages.yml",
         "profiles.yml",
+        "renovate.json",
         "tests/assert_positive_amounts.sql"
       ]
     },
@@ -1200,6 +1201,24 @@
       "origin": "packages.yml"
     },
     {
+      "kind": "ConfigurationFile",
+      "origin": "renovate.json",
+      "reader": "Renovate configuration"
+    },
+    {
+      "directories": [
+        "."
+      ],
+      "ecosystem": "",
+      "enabled": true,
+      "kind": "Updates",
+      "off": [],
+      "on": [],
+      "only": null,
+      "origin": "renovate.json",
+      "updater": "Renovate"
+    },
+    {
       "advisory": "",
       "excluded": [],
       "heuristic": false,
@@ -1503,6 +1522,7 @@
     },
     "ecosystems": {
       "Data": [
+        ".json files",
         ".yml files"
       ],
       "SQL": [
@@ -1513,7 +1533,7 @@
     },
     "files": [
       {
-        "files": 9,
+        "files": 8,
         "language": "YAML",
         "places": [
           {
@@ -1522,8 +1542,8 @@
             "role": "product"
           },
           {
-            "directory": ".github",
-            "files": 4,
+            "directory": ".github/workflows",
+            "files": 3,
             "role": "product"
           },
           {
@@ -1532,7 +1552,7 @@
             "role": "product"
           }
         ],
-        "share": 0.75
+        "share": 0.6667
       },
       {
         "files": 3,
@@ -1555,9 +1575,22 @@
           }
         ],
         "share": 0.25
+      },
+      {
+        "files": 1,
+        "language": "JSON",
+        "places": [
+          {
+            "directory": ".",
+            "files": 1,
+            "role": "product"
+          }
+        ],
+        "share": 0.0833
       }
     ],
     "formats": [
+      "JSON",
       "YAML"
     ],
     "languages": [
@@ -1570,6 +1603,7 @@
         ],
         "directory": ".",
         "formats": [
+          "JSON",
           "YAML"
         ],
         "languages": [

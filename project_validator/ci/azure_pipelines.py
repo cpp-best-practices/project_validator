@@ -31,6 +31,7 @@ from project_validator.facts.exit_status import POSIX as POSIX_SHELL
 from project_validator.facts.exit_status import Shell
 from project_validator.facts.expansion import advised, script_facts
 from project_validator.facts.shell import CMD, POSIX, POWERSHELL, Dialect, ShellSyntaxError, command_line, split_words
+from project_validator.facts.updates import AZURE_REPOSITORIES, AZURE_TASKS, Reused
 from project_validator.includes import Chain, Refused, follow
 from project_validator.limits import AZURE_TEMPLATES
 from project_validator.platforms import detect_operating_systems
@@ -186,6 +187,9 @@ def _task_facts(job: _Job, step: Mapping[str, object], at: _Path) -> Iterator[Fa
     name = str(step["task"]).partition("@")[0].lower()
     inputs = {key: job.substituted(value) for key, value in strings(step.get("inputs")).items()}
     origin = Origin(path=job.path, at=(*at, "task"))
+    # A task is reused at its version (`Bash@3`), which an updater can move.
+    if "@" in str(step["task"]):
+        yield Reused(origin=origin, kind=AZURE_TASKS, reference=str(step["task"]))
     if name in _SCRIPT_TASKS:
         windows_dialect, dialect = _SCRIPT_TASKS[name]
         if inputs.get("targetType", "inline") == "inline" and "script" in inputs:
@@ -379,7 +383,23 @@ def pipeline_facts(path: str, document: object, load: Load) -> Iterator[Fact]:
     if not isinstance(document, Mapping):
         return
     context = _Context(reader=_Reader(load, Chain.start(path)), variables={}, pool=None, prefix="")
+    yield from _repositories(path, document)
     yield from _document_facts(context, document)
+
+
+def _repositories(path: str, document: Mapping[str, object]) -> Iterator[Fact]:
+    """The repositories the pipeline's `resources` name at a `ref` (`refs/tags/v1.2`): their templates are reused at
+    that version."""
+    resources = document.get("resources")
+    repositories = resources.get("repositories") if isinstance(resources, Mapping) else None
+    for index, repository in enumerate(repositories if isinstance(repositories, list) else ()):
+        if (
+            isinstance(repository, Mapping)
+            and isinstance(name := repository.get("name"), str)
+            and repository.get("ref")
+        ):
+            origin = Origin(path=path, at=("resources", "repositories", index))
+            yield Reused(origin=origin, kind=AZURE_REPOSITORIES, reference=f"{name}@{repository['ref']}")
 
 
 def _document_facts(outer: _Context, document: Mapping[str, object]) -> Iterator[Fact]:

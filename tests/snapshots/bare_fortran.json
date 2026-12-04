@@ -244,6 +244,24 @@
         ]
       }
     ],
+    "dependency-updates": [
+      {
+        "auxiliary": {},
+        "language": "Fortran",
+        "units": [
+          {
+            "answer": "impossible",
+            "declared": [
+              "fpm"
+            ],
+            "found": [],
+            "language": "Fortran",
+            "unit": ".",
+            "unknowns": []
+          }
+        ]
+      }
+    ],
     "formatting": [
       {
         "auxiliary": {},
@@ -823,11 +841,9 @@
       "status": "WARN"
     },
     "dependency-updates": {
-      "details": [
-        "consider adding .github/dependabot.yml or a Renovate configuration (renovate.json)"
-      ],
-      "message": "no automated dependency updates configured",
-      "status": "WARN"
+      "details": [],
+      "message": "no updater can update the dependencies (fpm)",
+      "status": "SKIP"
     },
     "file-soundness": {
       "details": [],

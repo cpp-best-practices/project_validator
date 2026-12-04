@@ -19,6 +19,7 @@ from project_validator.facts import CiJob, Command, Fact, Origin, Unknown
 from project_validator.facts.exit_status import STRICT, after
 from project_validator.facts.expansion import advised, required, script_facts
 from project_validator.facts.shell import POSIX, POWERSHELL, ShellCommand, split_script
+from project_validator.facts.updates import GITLAB_COMPONENTS, GITLAB_PROJECT_INCLUDES, Reused
 from project_validator.includes import Chain, Refused, follow
 from project_validator.limits import GITLAB_EXTENDS, GITLAB_INCLUDES, GITLAB_REFERENCES
 from project_validator.platforms import detect_operating_systems
@@ -201,6 +202,18 @@ def _template_facts(path: str, index: int, template: str) -> Iterator[Fact]:
     yield Command(origin=origin, job=identity, argv=("gitlab-template", template), line=f"template: {template}")
 
 
+def _reused(path: str, index: int, entry: object) -> Iterator[Fact]:
+    """An include another project versions: a CI/CD component at its version (`gitlab.com/org/c/build@1.2`), or a
+    project's file at its `ref`. A local file, a template GitLab ships and a remote URL are not versioned."""
+    if not isinstance(entry, Mapping):
+        return
+    origin = Origin(path=path, at=("include", index))
+    if isinstance(component := entry.get("component"), str) and "@" in component:
+        yield Reused(origin=origin, kind=GITLAB_COMPONENTS, reference=component)
+    elif isinstance(project := entry.get("project"), str) and entry.get("ref") is not None:
+        yield Reused(origin=origin, kind=GITLAB_PROJECT_INCLUDES, reference=f"{project}@{entry['ref']}")
+
+
 def _include_entries(document: Mapping[str, object]) -> list[object]:
     includes = document.get("include")
     return includes if isinstance(includes, list) else [] if includes is None else [includes]
@@ -219,6 +232,7 @@ def _included(path: str, document: Mapping[str, object], load: Load | None, chai
     sources: dict[str, str] = {}
     unread: list[Fact] = []
     for index, entry in enumerate(_include_entries(document)):
+        unread.extend(_reused(path, index, entry))
         if (template := _known_template(entry)) is not None:
             unread.extend(_template_facts(path, index, template))
             continue

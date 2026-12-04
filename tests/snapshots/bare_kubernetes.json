@@ -10,6 +10,7 @@
     "coverage": [],
     "dependency-audit": [],
     "dependency-management": [],
+    "dependency-updates": [],
     "formatting": [],
     "function-limits": [],
     "fuzz-testing": [],
@@ -378,11 +379,9 @@
       "status": "SKIP"
     },
     "dependency-updates": {
-      "details": [
-        "consider adding .github/dependabot.yml or a Renovate configuration (renovate.json)"
-      ],
-      "message": "no automated dependency updates configured",
-      "status": "WARN"
+      "details": [],
+      "message": "no recognised ecosystem in the project",
+      "status": "SKIP"
     },
     "file-soundness": {
       "details": [],

@@ -56,6 +56,11 @@
       ]
     },
     {
+      "kind": "ConfigurationFile",
+      "origin": "action.yml",
+      "reader": "action images"
+    },
+    {
       "kind": "HostAccess",
       "origin": ".git/config",
       "reason": "the source-control host is not asked offline (--offline)"

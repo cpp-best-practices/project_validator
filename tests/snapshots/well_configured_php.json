@@ -421,6 +421,35 @@
         ]
       }
     ],
+    "dependency-updates": [
+      {
+        "auxiliary": {},
+        "language": "PHP",
+        "units": [
+          {
+            "answer": "yes",
+            "declared": [
+              "Composer"
+            ],
+            "found": [
+              {
+                "by": [
+                  "Dependabot (composer)"
+                ],
+                "directory": ".",
+                "paths": [
+                  "composer.json"
+                ],
+                "subject": "Composer"
+              }
+            ],
+            "language": "PHP",
+            "unit": ".",
+            "unknowns": []
+          }
+        ]
+      }
+    ],
     "formatting": [
       {
         "auxiliary": {},
@@ -1212,9 +1241,10 @@
     },
     "dependency-updates": {
       "details": [
-        ".github/dependabot.yml"
+        "packages: .github/dependabot.yml",
+        "GitHub Actions: .github/dependabot.yml"
       ],
-      "message": "automated dependency updates are configured with Dependabot",
+      "message": "packages: the dependencies are updated by Dependabot (composer); GitHub Actions: the references are updated by Dependabot (github-actions)",
       "status": "PASS"
     },
     "file-soundness": {

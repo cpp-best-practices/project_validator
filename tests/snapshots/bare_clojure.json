@@ -204,6 +204,22 @@
         ]
       }
     ],
+    "dependency-updates": [
+      {
+        "auxiliary": {},
+        "language": "Clojure",
+        "units": [
+          {
+            "answer": "yes",
+            "declared": [],
+            "found": [],
+            "language": "Clojure",
+            "unit": ".",
+            "unknowns": []
+          }
+        ]
+      }
+    ],
     "formatting": [
       {
         "auxiliary": {},
@@ -731,11 +747,9 @@
       "status": "SKIP"
     },
     "dependency-updates": {
-      "details": [
-        "consider adding .github/dependabot.yml or a Renovate configuration (renovate.json)"
-      ],
-      "message": "no automated dependency updates configured",
-      "status": "WARN"
+      "details": [],
+      "message": "no recognised ecosystem in the project",
+      "status": "SKIP"
     },
     "file-soundness": {
       "details": [],

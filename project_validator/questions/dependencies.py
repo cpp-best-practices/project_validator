@@ -167,6 +167,15 @@ def dependency_answer(
     )
 
 
+def declared_in(
+    language: str, facts: Facts, unit: str = ".", auxiliary: tuple[str, ...] = ()
+) -> tuple[tuple[str, str], ...]:
+    """(manager, manifest) for each of the unit's own manifests (in the auxiliary code `auxiliary` names, when the
+    answer is about that) that declares `language`'s dependencies, by the known package managers."""
+    names = {manager.name for manager in managers_of(language, known_package_managers())}
+    return _declared(names, facts, _Unit(facts, unit, auxiliary))
+
+
 def dependency_management(language: str, facts: Facts) -> LanguageAnswers[DependencyAnswer]:
     """For a language: whether its dependencies are managed and locked in each unit that has it."""
     managers = known_package_managers()
@@ -179,4 +188,10 @@ DEPENDENCY_MANAGEMENT_QUESTION = Question(
     answer=dependency_management,
 )
 
-__all__ = ["DEPENDENCY_MANAGEMENT_QUESTION", "DependencyAnswer", "dependency_answer", "dependency_management"]
+__all__ = [
+    "DEPENDENCY_MANAGEMENT_QUESTION",
+    "DependencyAnswer",
+    "declared_in",
+    "dependency_answer",
+    "dependency_management",
+]
