@@ -18,7 +18,7 @@ from project_validator.facts import Fact, Facts
 from project_validator.facts.history import PackageName
 from project_validator.hosting import Refused
 from project_validator.services import PublishedVersion, Scorecard, ServiceAccess, ServiceUnread, service_facts
-from tests.support import FIXTURES, make_context, temp_project
+from tests.support import FIXTURES, make_context, project_facts, temp_project
 
 ANSWERS = json.loads((FIXTURES / "online_answers.json").read_text(encoding="utf-8"))
 SCORECARD = "https://api.securityscorecards.dev/projects/github.com/nlohmann/json"
@@ -54,16 +54,11 @@ class _Service:
 RECORDED = {SCORECARD: ANSWERS["scorecard"], PYPI: ANSWERS["pypi"], CRATES: ANSWERS["crates"], NPM: ANSWERS["npm"]}
 
 
-def _facts(files: Mapping[str, str]) -> Facts:
-    with temp_project(files) as root:
-        return make_context(root).facts
-
-
 def _asked(
     files: Mapping[str, str], answers: Mapping[str, object], *, url: str | None = REMOTE, ask: bool = True
 ) -> tuple[list[Fact], _Service]:
     fake = _Service(answers)
-    facts = _facts(files)
+    facts = project_facts(files)
     environment = {key: value for key, value in os.environ.items() if key != hosting.OFFLINE_VARIABLE}
     with mock.patch.dict(os.environ, environment, clear=True), mock.patch.object(hosting, "fetch", fake):
         return list(service_facts(url, facts, ask=ask)), fake
@@ -80,7 +75,7 @@ def _shown(facts: list[Fact]) -> dict[str, str]:
 
 class PackageNameTests(unittest.TestCase):
     def test_a_manifest_names_its_package_unless_it_is_never_published(self) -> None:
-        found = {package.origin.path: package.name for package in _facts(FILES).of(PackageName)}
+        found = {package.origin.path: package.name for package in project_facts(FILES).of(PackageName)}
         self.assertEqual(found, {"pyproject.toml": "requests", "Cargo.toml": "serde", "package.json": "left-pad"})
         unpublished = {
             "Cargo.toml": '[package]\nname = "app"\nversion = "0.1.0"\npublish = false\n',
@@ -88,7 +83,7 @@ class PackageNameTests(unittest.TestCase):
             "package.json": json.dumps({"name": "site", "version": "1.0.0", "private": True}),
             "index.js": "",
         }
-        self.assertEqual(_facts(unpublished).of(PackageName), ())
+        self.assertEqual(project_facts(unpublished).of(PackageName), ())
 
 
 class AskedTests(unittest.TestCase):
@@ -99,9 +94,9 @@ class AskedTests(unittest.TestCase):
     def test_offline_the_services_are_not_asked_and_it_says_so(self) -> None:
         with mock.patch.object(hosting, "fetch", side_effect=AssertionError("asked")):
             # The test suite runs offline (tests/__init__.py).
-            facts = list(service_facts(REMOTE, _facts(FILES), ask=True))
+            facts = list(service_facts(REMOTE, project_facts(FILES), ask=True))
         self.assertEqual(_one(facts, ServiceAccess).reason, "outside services are not asked offline (--offline)")
-        self.assertEqual(list(service_facts(REMOTE, _facts(FILES), ask=True, requested_offline=True)), facts)
+        self.assertEqual(list(service_facts(REMOTE, project_facts(FILES), ask=True, requested_offline=True)), facts)
 
     def test_only_the_top_manifests_are_asked_of_and_each_call_names_the_validator(self) -> None:
         files = {**FILES, "sub/pyproject.toml": '[project]\nname = "sub"\nversion = "0.1.0"\n'}
@@ -180,7 +175,7 @@ class ShownTests(unittest.TestCase):
         self.assertEqual(shown["crates.io serde"], "1.0.229 is published, the version Cargo.toml says")
 
     def test_offline_says_the_services_were_not_asked(self) -> None:
-        facts = list(service_facts(REMOTE, _facts(FILES), ask=True))
+        facts = list(service_facts(REMOTE, project_facts(FILES), ask=True))
         self.assertEqual(
             _shown(facts), {"outside services": "not read: outside services are not asked offline (--offline)"}
         )

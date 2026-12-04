@@ -6,7 +6,6 @@ from __future__ import annotations
 import unittest
 from collections.abc import Mapping
 
-from project_validator.facts import Facts
 from project_validator.facts.suppressions import (
     BLANKET,
     FILE,
@@ -17,21 +16,16 @@ from project_validator.facts.suppressions import (
     Suppressions,
     diagnostics,
 )
-from tests.support import github_job, make_context, temp_project
-
-
-def _facts(files: Mapping[str, str]) -> Facts:
-    with temp_project(files) as root:
-        return make_context(root).facts
+from tests.support import github_job, project_facts
 
 
 def _disabled(files: Mapping[str, str]) -> list[tuple[str, str, str, str, bool]]:
-    found = _facts(files).of(Disabled)
+    found = project_facts(files).of(Disabled)
     return [(fact.tool, fact.diagnostic, fact.kind, fact.scope, fact.justified) for fact in found]
 
 
 def _suppressions(files: Mapping[str, str]) -> dict[tuple[str, str], tuple[int, int, bool]]:
-    found = _facts(files).of(Suppressions)
+    found = project_facts(files).of(Suppressions)
     return {(fact.origin.path, fact.tool): (fact.count, fact.justified, fact.blanket) for fact in found}
 
 
@@ -72,7 +66,7 @@ class DisabledTests(unittest.TestCase):
         )
         listed = ",".join(f"-{check}" for check in (*checks, "bugprone-use-after-move", "readability-magic-numbers"))
         files = {"main.cpp": "int main() {}\n", ".clang-tidy": f"Checks: '*,{listed}'\n"}
-        found = {fact.diagnostic: fact.why for fact in _facts(files).of(Disabled)}
+        found = {fact.diagnostic: fact.why for fact in project_facts(files).of(Disabled)}
         guards = "it guards against undefined behaviour: "
         self.assertEqual(
             found,
@@ -250,7 +244,7 @@ class SuppressionTests(unittest.TestCase):
             "src/lib.rs": "#[allow(clippy::unwrap_used)]\n#[allow(clippy::doc_markdown)]\nfn f() {}\n",
             "Cargo.toml": '[package]\nname = "a"\n',
         }
-        found = {(fact.origin.path, fact.tool): fact.found for fact in _facts(files).of(Suppressions)}
+        found = {(fact.origin.path, fact.tool): fact.found for fact in project_facts(files).of(Suppressions)}
 
         def said(path: str, tool: str) -> list[tuple[tuple[str, ...], str]]:
             return [(each.rules, each.kind) for each in found[path, tool]]
@@ -268,7 +262,7 @@ class SuppressionTests(unittest.TestCase):
 
     def test_a_tool_the_policy_does_not_classify_finds_bugs_with_every_rule(self) -> None:
         files = {"src/A.java": '@SuppressWarnings("unused")\nclass A {}\n', "pom.xml": "<project/>\n"}
-        found = [fact for fact in _facts(files).of(Suppressions) if fact.tool == "Error Prone"]
+        found = [fact for fact in project_facts(files).of(Suppressions) if fact.tool == "Error Prone"]
         self.assertEqual([(each.rules, each.kind) for fact in found for each in fact.found], [(("unused",), KEY)])
 
     def test_which_rules_of_eslint_golangci_lint_and_rubocop_find_bugs(self) -> None:

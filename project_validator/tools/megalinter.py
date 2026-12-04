@@ -11,21 +11,32 @@ a `VALIDATE_<…>` set true is given. A linter's findings fail the step unless M
 `DISABLE_ERRORS`, a formatter's (unless `FORMATTERS_DISABLE_ERRORS` is false), `DISABLE_ERRORS_LINTERS`, those
 `ENABLE_ERRORS_LINTERS` leaves out, `<linter>_DISABLE_ERRORS`, `<descriptor>_DISABLE_ERRORS`.
 
-Each linter is run as the command MegaLinter runs it with, so the checks judge it as they would that tool's own run.
+Each linter is run as the command MegaLinter runs it with, so the checks judge it as they would that tool's own run,
+over the files of its descriptor's kind (`policy/linter_files.toml`) that `FILTER_REGEX_INCLUDE` and the descriptor's
+and linter's own `<…>_FILTER_REGEX_INCLUDE` match, but those a `…FILTER_REGEX_EXCLUDE` matches (upstream #565).
 """
 
 from __future__ import annotations
 
 import re
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from functools import partial
 
 from project_validator import policy_tables, yaml_support
 from project_validator.core import Context
-from project_validator.facts import Command, Origin, Unknown
+from project_validator.facts import Command, Origin, Selection, Unknown
 from project_validator.facts.arguments import option_values
-from project_validator.facts.expansion import ENVIRONMENT_INPUT, Action, CommandExpander, Expansion, Script, found_at
+from project_validator.facts.expansion import (
+    ENVIRONMENT_INPUT,
+    Action,
+    CommandExpander,
+    Expansion,
+    Script,
+    UnreadableInput,
+    found_at,
+)
 from project_validator.facts.shell import command_line
+from project_validator.tools.linter_files import MEGALINTER_FILES, selection
 
 _TABLE = policy_tables.load("megalinter")
 # Each linter MegaLinter has that a tool here knows, by MegaLinter's name, and the command it runs.
@@ -54,7 +65,9 @@ _CONFIGURATIONS = (
 # The names MegaLinter's action has had.
 _OWNERS = ("oxsecurity/megalinter", "megalinter/megalinter", "nvuillam/mega-linter")
 # The settings that decide which linters run and which fail the step, as the action's environment gives them.
-_SETTING = re.compile(r"(?:ENABLE|DISABLE|VALIDATE|FORMATTERS|MEGALINTER_CONFIG|EXTENDS)\w*|\w+_DISABLE_ERRORS\w*")
+_SETTING = re.compile(
+    r"(?:ENABLE|DISABLE|VALIDATE|FORMATTERS|MEGALINTER_CONFIG|EXTENDS)\w*|\w+_DISABLE_ERRORS\w*|(?:\w+_)?FILTER_REGEX_\w+"
+)
 _SUBJECT = "the linters MegaLinter runs"
 
 type _Settings = Mapping[str, object]
@@ -166,18 +179,41 @@ def _linters(command: Command, context: Context) -> Iterator[Expansion] | None:
     path, settings = found[0], {**found[1], **given}
     if "EXTENDS" in settings:
         return iter((_unknown(command, f"{path} extends a configuration that is not read"),))
-    default = _by_default(settings)
-    held = FLAVORS.get(flavor, LINTERS.keys())
-    return (
-        Script(
-            text=command_line(argv),
-            # Where no configuration chooses the linters, the command itself runs them.
-            origin=command.origin if path is None else Origin(path=path),
-            inline=path is None,
-            advisory=_advisory(settings, name),
+    try:
+        selected = _chosen(settings, FLAVORS.get(flavor, LINTERS.keys()))
+    except UnreadableInput as error:
+        return iter((_unknown(command, str(error)),))
+    return _scripts(command, path, settings, selected)
+
+
+def _scripts(
+    command: Command, path: str | None, settings: _Settings, selected: Mapping[str, tuple[Selection, Selection]]
+) -> Iterator[Script]:
+    """Each linter `selected` as MegaLinter runs it over its files, with why it only reports, when it does; where no
+    configuration chooses the linters, the command itself runs them."""
+    origin = command.origin if path is None else Origin(path=path)
+    for name, (included, excluded) in selected.items():
+        text = command_line(LINTERS[name])
+        advisory = _advisory(settings, name)
+        yield Script(
+            text=text, origin=origin, inline=path is None, advisory=advisory, included=included, excluded=excluded
         )
-        for name, argv in LINTERS.items()
-        if name in held and _active(settings, name, default)
+
+
+def _chosen(settings: _Settings, held: Iterable[str]) -> dict[str, tuple[Selection, Selection]]:
+    """The linters MegaLinter runs, of those its image holds, each with the files it runs them over."""
+    default, chosen = _by_default(settings), frozenset(held)
+    return {name: _files(settings, name) for name in LINTERS if name in chosen and _active(settings, name, default)}
+
+
+def _files(settings: _Settings, name: str) -> tuple[Selection, Selection]:
+    """The files MegaLinter runs the linter `name` over: those of its kind the filters leave (see the module's
+    description)."""
+    keys = [f"{key}FILTER_REGEX_" for key in ("", f"{name.partition('_')[0]}_", f"{name}_")]
+    return selection(
+        MEGALINTER_FILES.get(name),
+        include=[(f"{key}INCLUDE", _text(settings, f"{key}INCLUDE")) for key in keys],
+        exclude=[(f"{key}EXCLUDE", _text(settings, f"{key}EXCLUDE")) for key in keys],
     )
 
 

@@ -106,11 +106,16 @@ false otherwise), each counted as that tool's own run would be; with `DISABLE_ER
 (`oxsecurity/megalinter` and its flavors, its Docker images, or `mega-linter-runner`) runs the linters its flavor holds
 and its `.mega-linter.yml` and environment (`ENABLE`, `ENABLE_LINTERS`, `DISABLE`, `DISABLE_LINTERS`) leave on, as
 `policy/megalinter.toml` lists them; a linter whose errors it disables (`DISABLE_ERRORS`, a formatter's by default)
-only reports. Each reviewdog action of a known linter (`reviewdog/action-eslint`, `-golangci-lint`, `-shellcheck`, …,
-as `policy/reviewdog.toml` lists them) runs that linter with its inputs; it only reports unless `fail_level` (or
-`fail_on_error`) makes it fail, at or below the `level` it reports at. `reviewdog/action-suggester` runs no linter:
-with a `fail_level` it fails on what an earlier step of its job changed, as `git diff --exit-code` does. A job that
-names no compiler is counted with its runner's default compiler (gcc on Linux, AppleClang on macOS, MSVC on Windows).
+only reports. Each linter of either runner reads only the files of its kind (`policy/linter_files.toml`: MegaLinter's
+`CPP_CLANG_FORMAT` the C++ ones, not C), less what the runner's `FILTER_REGEX_INCLUDE` and `FILTER_REGEX_EXCLUDE`
+(and MegaLinter's per-descriptor and per-linter filters) leave out. It counts only for the languages of the files it
+reads, as a pre-commit hook counts only for those its `files:` and `exclude:` leave it; one whose filters leave it
+no file checks nothing. Each reviewdog action of a known linter (`reviewdog/action-eslint`, `-golangci-lint`,
+`-shellcheck`, …, as `policy/reviewdog.toml` lists them) runs that linter with its inputs; it only reports unless
+`fail_level` (or `fail_on_error`) makes it fail, at or below the `level` it reports at. `reviewdog/action-suggester`
+runs no linter: with a `fail_level` it fails on what an earlier step of its job changed, as `git diff --exit-code`
+does. A job that names no compiler is counted with its runner's default compiler (gcc on Linux, AppleClang on macOS,
+MSVC on Windows).
 
 ## Known limitations
 

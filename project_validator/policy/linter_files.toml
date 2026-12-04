@@ -1,0 +1,130 @@
+# The files each linter of a runner of many linters reads (upstream #565): it is credited only for the languages of
+# those files, and for none of a language whose files its runner gives it none of (a C++-only linter in a C and C++
+# project checks no C). A linter not listed reads the whole project.
+#
+# Each entry has the `extensions` of the files it reads (with their dot), and the `names` of files it reads whatever
+# their extension, as regular expressions a file's name must match in full. The runner's own filters
+# (`FILTER_REGEX_INCLUDE`, `FILTER_REGEX_EXCLUDE`) narrow these further.
+
+# MegaLinter's linters (`policy/megalinter.toml`), by its name, as MegaLinter 10.2.0's descriptors give their
+# `file_extensions` and `file_names_regex` (oxsecurity/megalinter, the `megalinter/descriptors/` files).
+# Extensions match case-sensitively, as MegaLinter matches them. Not read: `file_contains_regex`, which keeps only the
+# files whose text matches (a shell script's shebang), and Perl's files without an extension it reads by their
+# shebang. So a linter may be credited for a file it skips, never denied one it reads but those Perl scripts. A linter
+# that lints the whole project (its `cli_lint_mode`, golangci-lint's) runs when the filters leave it some file of its
+# kind, and then reads them all: it is taken to read only those, which credits the same languages.
+[megalinter]
+ACTION_ACTIONLINT = { extensions = [".yml", ".yaml"] }
+ACTION_ZIZMOR = { extensions = [".yml", ".yaml"] }
+ANSIBLE_ANSIBLE_LINT = { extensions = [".yml", ".yaml"] }
+API_SPECTRAL = { extensions = [".yml", ".yaml", ".json"] }
+BASH_SHELLCHECK = { extensions = [".sh", ".bash", ".dash", ".ksh"] }
+BASH_SHFMT = { extensions = [".sh", ".bash", ".dash", ".ksh"] }
+CLOJURE_CLJSTYLE = { extensions = [".clj", ".cljs", ".cljc", ".edn"] }
+CLOJURE_CLJ_KONDO = { extensions = [".clj", ".cljs", ".cljc", ".edn"] }
+CPP_CLANG_FORMAT = { extensions = [".cpp", ".h", ".cc", ".hpp", ".cxx", ".cu", ".hxx", ".c++", ".hh", ".h++", ".cuh"] }
+CPP_CPPCHECK = { extensions = [".cpp", ".h", ".cc", ".hpp", ".cxx", ".cu", ".hxx", ".c++", ".hh", ".h++", ".cuh"] }
+CSHARP_CSHARPIER = { extensions = [".config", ".cs", ".csproj", ".props", ".targets"] }
+CSHARP_DOTNET_FORMAT = { extensions = [".cs"] }
+CSS_BIOME = { extensions = [".css"] }
+C_CLANG_FORMAT = { extensions = [".c", ".h"] }
+C_CPPCHECK = { extensions = [".c", ".h"] }
+DART_DARTANALYZER = { extensions = [".dart"] }
+DOCKERFILE_HADOLINT = { names = ["Containerfile", "(.*\\.)?Dockerfile"] }
+GO_GOLANGCI_LINT = { extensions = [".go"] }
+GRAPHQL_BIOME = { extensions = [".graphql"] }
+GRAPHQL_GRAPHQL_SCHEMA_LINTER = { extensions = [".graphql"] }
+JAVASCRIPT_BIOME = { extensions = [".js"] }
+JAVASCRIPT_ES = { extensions = [".js", ".vue"] }
+JAVASCRIPT_PRETTIER = { extensions = [".js"] }
+JAVASCRIPT_STANDARD = { extensions = [".js"] }
+JSON_BIOME = { extensions = [".json"] }
+JSON_PRETTIER = { extensions = [".json"] }
+JSX_BIOME = { extensions = [".jsx"] }
+JSX_ESLINT = { extensions = [".jsx"] }
+KOTLIN_DETEKT = { extensions = [".kt", ".kts"] }
+KOTLIN_KTLINT = { extensions = [".kt", ".kts"] }
+KUBERNETES_HELM = { extensions = [".yml", ".yaml", ".json"] }
+KUBERNETES_KUBECONFORM = { extensions = [".yml", ".yaml", ".json"] }
+LATEX_CHKTEX = { extensions = [".tex"] }
+LUA_LUACHECK = { extensions = [".lua"] }
+LUA_STYLUA = { extensions = [".lua"] }
+MARKDOWN_MARKDOWNLINT = { extensions = [".md"] }
+PERL_PERLCRITIC = { extensions = [".pl", ".pm", ".t"] }
+PHP_PHPCS = { extensions = [".php"] }
+PHP_PHPCSFIXER = { extensions = [".php"] }
+PHP_PHPSTAN = { extensions = [".php"] }
+PHP_PSALM = { extensions = [".php"] }
+PYTHON_BANDIT = { extensions = [".py", ".pyi", ".ipynb"] }
+PYTHON_BLACK = { extensions = [".py", ".pyi", ".ipynb"] }
+PYTHON_FLAKE8 = { extensions = [".py"] }
+PYTHON_MYPY = { extensions = [".py", ".pyi"] }
+PYTHON_NBQA_MYPY = { extensions = [".ipynb"] }
+PYTHON_PYLINT = { extensions = [".py", ".pyi"] }
+PYTHON_PYRIGHT = { extensions = [".py", ".pyi"] }
+PYTHON_RUFF = { extensions = [".py", ".pyi", ".ipynb"] }
+PYTHON_RUFF_FORMAT = { extensions = [".py", ".pyi", ".ipynb"] }
+RUBY_RUBOCOP = { extensions = [".rb"] }
+RUST_CLIPPY = { extensions = [".rs"] }
+R_LINTR = { extensions = [".r", ".R", ".Rmd", ".RMD"] }
+SPELL_CODESPELL.extensions = [
+    ".md", ".mdx", ".markdown", ".html", ".htm", ".rst", ".txt", ".json", ".jsonc", ".json5", ".yaml", ".yml"
+]
+SPELL_LYCHEE.extensions = [
+    ".md", ".mdx", ".markdown", ".html", ".htm", ".rst", ".txt", ".json", ".jsonc", ".json5", ".yaml", ".yml"
+]
+SPELL_VALE = { extensions = [".md", ".rst"] }
+SQL_SQLFLUFF = { extensions = [".sql"] }
+SWIFT_SWIFTLINT = { extensions = [".swift"] }
+TERRAFORM_TERRAFORM_FMT = { extensions = [".tf"] }
+TERRAFORM_TFLINT = { extensions = [".tf"] }
+TERRAFORM_TOFU_FMT = { extensions = [".tofu"] }
+TERRAFORM_TOFU_VALIDATE = { extensions = [".tofu"] }
+TSX_BIOME = { extensions = [".tsx"] }
+TSX_ESLINT = { extensions = [".tsx"] }
+TYPESCRIPT_BIOME = { extensions = [".ts"] }
+TYPESCRIPT_ES = { extensions = [".ts"] }
+TYPESCRIPT_PRETTIER = { extensions = [".ts"] }
+VBDOTNET_DOTNET_FORMAT = { extensions = [".vb"] }
+YAML_PRETTIER = { extensions = [".yml", ".yaml"] }
+
+# super-linter's linters (`tools/super_linter.py`), by their `VALIDATE_<switch>`, as super-linter v9.0.0 sorts the files
+# it lints (super-linter/super-linter, `lib/functions/buildFileList.sh`). Not read: the shell scripts without an
+# extension it finds by their shebang. It matches extensions and names regardless of case, and these match them as
+# written, which differs only for a file whose extension is written in capitals.
+[super_linter]
+BASH = { extensions = [".sh", ".bash", ".bats", ".dash", ".ksh"] }
+SHELL_SHFMT = { extensions = [".sh", ".bash", ".bats", ".dash", ".ksh"] }
+PYTHON_BLACK = { extensions = [".py"] }
+PYTHON_FLAKE8 = { extensions = [".py"] }
+PYTHON_PYLINT = { extensions = [".py"] }
+PYTHON_MYPY = { extensions = [".py"] }
+PYTHON_RUFF = { extensions = [".py"] }
+JAVASCRIPT_ES = { extensions = [".js"] }
+TYPESCRIPT_ES = { extensions = [".ts"] }
+JAVASCRIPT_PRETTIER = { extensions = [".js"] }
+TYPESCRIPT_PRETTIER = { extensions = [".ts"] }
+GO = { extensions = [".go"], names = ["go\\.mod"] }
+DOCKERFILE_HADOLINT = { names = ["(.+\\.)?(contain|dock)erfile"] }
+MARKDOWN = { extensions = [".md"] }
+GITHUB_ACTIONS = { extensions = [".yml", ".yaml"] }
+TERRAFORM_TFLINT = { extensions = [".tf"] }
+TERRAFORM_FMT = { extensions = [".tf"] }
+RUBY = { extensions = [".rb"] }
+CLANG_FORMAT.extensions = [
+    ".c", ".h", ".cpp", ".cc", ".hpp", ".cxx", ".cu", ".hxx", ".c++", ".hh", ".h++", ".cuh"
+]
+KOTLIN = { extensions = [".kt", ".kts"] }
+GOOGLE_JAVA_FORMAT = { extensions = [".java"] }
+LUA = { extensions = [".lua"] }
+RUST_CLIPPY = { extensions = [".rs"], names = ["cargo\\.toml"] }
+RUST_2021 = { extensions = [".rs"] }
+SQLFLUFF = { extensions = [".sql"] }
+KUBERNETES_KUBECONFORM = { extensions = [".yml", ".yaml"] }
+PHP_PHPSTAN = { extensions = [".php"] }
+PHP_PSALM = { extensions = [".php"] }
+PHP_PHPCS = { extensions = [".php"] }
+CLOJURE = { extensions = [".clj", ".cljs", ".cljc", ".edn"] }
+DART = { extensions = [".dart"] }
+SCALAFMT = { extensions = [".scala", ".sc"] }
+LATEX = { extensions = [".tex"] }

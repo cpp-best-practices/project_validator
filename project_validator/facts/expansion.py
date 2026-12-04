@@ -131,16 +131,32 @@ class CommandExpander:
     anywhere: bool = False
 
 
+class UnreadableInput(ValueError):
+    """An action's input that does not read as the action reads it (a filter that is no regular expression): what its
+    commands are is unknown."""
+
+
+@dataclass(frozen=True, slots=True)
+class Selected:
+    """A command an action runs over only some of the project's files: those `included` selects, but those `excluded`
+    does (see `Command.included`): a linter super-linter runs over the files of its kind (upstream #565)."""
+
+    argv: tuple[str, ...]
+    included: Selection = ()
+    excluded: Selection = ()
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Action:
-    """A reusable CI step that runs known commands: `runs` returns them from the step's inputs. `name` is the action's
-    repository (`psf/black`), or a Docker image (`docker://github/super-linter`), matched without regard to case or
-    version. An action configured by its environment (super-linter) is given the step's variables too, as `$NAME`
-    beside its inputs, and its `uses:` as `@uses` (`environment`); `advisory` says why its commands cannot fail the
-    pipeline, when its inputs make them only report."""
+    """A reusable CI step that runs known commands: `runs` returns them from the step's inputs (each with the files it
+    reads, when it reads only some: see `Selected`). `name` is the action's repository (`psf/black`), or a Docker
+    image (`docker://github/super-linter`), matched without regard to case or version. An action configured by its
+    environment (super-linter) is given the step's variables too, as `$NAME` beside its inputs, and its `uses:` as
+    `@uses` (`environment`); `advisory` says why its commands cannot fail the pipeline, when its inputs make them only
+    report."""
 
     name: str
-    runs: Callable[[Mapping[str, str]], Iterable[tuple[str, ...]]]
+    runs: Callable[[Mapping[str, str]], Iterable[tuple[str, ...] | Selected]]
     environment: bool = False
     advisory: Callable[[Mapping[str, str]], str] | None = None
 
@@ -173,23 +189,32 @@ def action_commands(step: ActionStep, actions: Iterable[Action]) -> Iterator[Com
             advisory = step.advisory or (action.advisory(inputs) if action.advisory is not None else "")
             try:
                 runs = tuple(action.runs(inputs))
-            except ShellSyntaxError as error:
-                reason = f"its inputs do not split into words: {error}"
+            except (ShellSyntaxError, UnreadableInput) as error:
+                split = isinstance(error, ShellSyntaxError)
+                reason = f"its inputs do not split into words: {error}" if split else str(error)
                 yield Unknown(origin=step.origin, subject=f"the action {step.uses}", reason=reason, hides="commands")
                 continue
-            directory = step.inputs.get("working-directory") or None
-            for argv in runs:
-                yield Command(
-                    origin=step.origin,
-                    job=step.job,
-                    argv=argv,
-                    line=f"uses: {step.uses}",
-                    directory=directory,
-                    condition=step.condition,
-                    requires=step.requires,
-                    advisory=advisory,
-                )
-                directory = _changed(directory, argv)
+            yield from _step_commands(step, runs, advisory)
+
+
+def _step_commands(step: ActionStep, runs: Iterable[tuple[str, ...] | Selected], advisory: str) -> Iterator[Command]:
+    """The commands an action's `runs` are, in order, from the step's `working-directory` (see `action_commands`)."""
+    directory = step.inputs.get("working-directory") or None
+    for run in runs:
+        selected = run if isinstance(run, Selected) else Selected(run)
+        yield Command(
+            origin=step.origin,
+            job=step.job,
+            argv=selected.argv,
+            included=selected.included,
+            excluded=selected.excluded,
+            line=f"uses: {step.uses}",
+            directory=directory,
+            condition=step.condition,
+            requires=step.requires,
+            advisory=advisory,
+        )
+        directory = _changed(directory, selected.argv)
 
 
 def script_facts(
@@ -710,6 +735,8 @@ __all__ = [
     "Launched",
     "Only",
     "Script",
+    "Selected",
+    "UnreadableInput",
     "action_commands",
     "action_repository",
     "advised",
