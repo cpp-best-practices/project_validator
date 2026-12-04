@@ -21,15 +21,17 @@ SPDX_IDENTIFIER = re.compile(r"SPDX-License-Identifier:\s*([^\n*]+?)\s*(?:\*/|--
 @dataclass(frozen=True, slots=True, kw_only=True)
 class LicenseFile(Fact):
     """A license file, and the SPDX identifiers of the licenses it holds: none when it is not recognised. A `note`
-    holds no license but says something of the license files beside it (CRAN's `YEAR:`/`COPYRIGHT HOLDER:` stub, a
-    short file saying which of them apply). An unrecognised text `named` licenses by name ("distributed under the
-    Apache 2.0 and MIT licenses", pointing to their texts elsewhere). A `declaration` names its licenses (an SPDX
-    line, `MIT License`) without holding their text (upstream #480)."""
+        holds no license but says something of the license files beside it (CRAN's `YEAR:`/`COPYRIGHT HOLDER:` stub, a
+        short file saying which of them apply). An unrecognised text `named` licenses by name ("distributed under the
+        Apache 2.0 and MIT licenses", pointing to their texts elsewhere). A `declaration` names its licenses (an SPDX
+        line, `MIT License`) without holding their text (upstream #480). A `preface` of the project's comes before the
+    text of the license it holds (pi-hole's, before the EUPL's, upstream #595)."""
 
     licenses: frozenset[str]
     note: bool = False
     named: frozenset[str] = frozenset()
     declaration: bool = False
+    preface: bool = False
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -44,6 +46,14 @@ class LicenseLink(Fact):
     """The project's README links to the license file at `target` (frog's badge, to `frog/LICENSE`)."""
 
     target: str
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ReadmeLicense(Fact):
+    """The project's README says which license the project is under (biblatex's "distributed and/or modified under
+    the conditions of the LaTeX Project Public License", upstream #595): the `licenses` it names."""
+
+    licenses: frozenset[str]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -88,6 +98,7 @@ __all__ = [
     "DeclaredLicense",
     "LicenseFile",
     "LicenseLink",
+    "ReadmeLicense",
     "VendoredLicenseFile",
     "declared_license_reader",
     "toml_license",

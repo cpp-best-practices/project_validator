@@ -10,7 +10,13 @@ from pathlib import PurePosixPath
 
 from project_validator import policy_tables
 from project_validator.facts import Fact, Origin
-from project_validator.facts.licenses import SPDX_IDENTIFIER, LicenseFile, LicenseLink, VendoredLicenseFile
+from project_validator.facts.licenses import (
+    SPDX_IDENTIFIER,
+    LicenseFile,
+    LicenseLink,
+    ReadmeLicense,
+    VendoredLicenseFile,
+)
 from project_validator.facts.settings import SettingsReader
 
 # LICENSE, LICENSE.md, LICENSE-MIT, LICENCE, COPYING, COPYING.LESSER, UNLICENSE, ...
@@ -29,6 +35,8 @@ KNOWN_LICENSES = tuple(
         ("GPL-3.0", r"gnu general public license version 3"),
         ("GPL-2.0", r"gnu general public license version 2"),
         ("Apache-2.0", r"apache license,? version 2\.0"),
+        ("EUPL-1.2", r"european union public licen[cs]e,? v(?:ersion|\.)? ?1\.2"),
+        ("EUPL-1.1", r"european union public licen[cs]e,? v(?:ersion|\.)? ?1\.1"),
         ("MPL-2.0", r"mozilla public license,? version 2\.0"),
         ("EPL-2.0", r"eclipse public license -? ?v(?:ersion)? ?2\.0"),
         ("EPL-1.0", r"eclipse public license -? ?v(?:ersion)? ?1\.0"),
@@ -83,6 +91,22 @@ def identifiers_in(expression: str) -> frozenset[str]:
     return frozenset(token for token in tokens if token not in _OPERATORS and token not in exceptions)
 
 
+def _opening(head: str) -> tuple[int, str] | None:
+    """Where in `head` (as words, lowercase) the text of a known license opens, and which license it is. A combined
+    file (a package's license, then its bundled parts') is the license it opens with."""
+    found = [
+        (match.start(), index, spdx)
+        for index, (spdx, opening) in enumerate(KNOWN_LICENSES)
+        if (match := opening.search(_flat(head)))
+    ]
+    return (min(found)[0], min(found)[2]) if found else None
+
+
+def _flat(head: str) -> str:
+    """`head` as lowercase words; a Markdown blockquote (`> Permission is hereby granted…`) is read as its text."""
+    return " ".join(_QUOTED.sub("", head).lower().split())
+
+
 def recognised(path: str, text: str) -> frozenset[str]:
     """The SPDX identifiers of the licenses in a license file; none when it is not recognised."""
     if PurePosixPath(path).parent.name == REUSE_DIRECTORY:
@@ -90,15 +114,31 @@ def recognised(path: str, text: str) -> frozenset[str]:
     head = text[:HEAD_SIZE]
     if identifiers := SPDX_IDENTIFIER.findall(head):
         return frozenset(spdx for expression in identifiers for spdx in identifiers_in(expression))
-    # A Markdown blockquote (`> Permission is hereby granted…`) is read as its text.
-    flat = " ".join(_QUOTED.sub("", head).lower().split())
-    # A combined file (a package's license, then its bundled parts') is the license it opens with.
-    found = [
-        (match.start(), index, spdx)
-        for index, (spdx, opening) in enumerate(KNOWN_LICENSES)
-        if (match := opening.search(flat))
-    ]
-    return identifiers_in(min(found)[2]) if found else frozenset()
+    found = _opening(head)
+    return identifiers_in(found[1]) if found else frozenset()
+
+
+# More words than this before a license's text, besides its copyright lines, are the project's preface to it: a title
+# (`The MIT License (MIT)`) or a line introducing it (`DataFrames.jl is licensed under the MIT License:`) is not.
+_PREFACE_WORDS = 12
+
+
+def prefaced(text: str) -> bool:
+    """Whether a license's text comes after a preface of the project's (pi-hole's, saying which commits the EUPL
+    covers, upstream #595)."""
+    head = text[:HEAD_SIZE]
+    if (found := _opening(head)) is None:
+        return False
+    start, words, consumed = found[0], 0, 0
+    for line in _QUOTED.sub("", head).splitlines():
+        flat = _flat(line)
+        if not flat:
+            continue
+        if consumed + len(flat) > start:
+            break
+        consumed += len(flat) + 1
+        words += 0 if _DECLARATION_LINE.match(line) else len(flat.split())
+    return words > _PREFACE_WORDS
 
 
 # CRAN's stub for `License: MIT + file LICENSE`: the year and the holder the MIT text's notice names.
@@ -112,6 +152,16 @@ def _note(text: str) -> bool:
     return _CRAN_STUB.fullmatch(text) is not None or (len(text) < _NOTE_SIZE and "licens" in text.lower())
 
 
+_GNU_ABBREVIATIONS = {"": "GPL", "lesser": "LGPL", "affero": "AGPL"}
+
+
+def _gnu(kind: str, version: str) -> str:
+    """A GNU license's name at `version`, in full (`GNU General Public License v3`) or short (`GPLv3`, `LGPL-2.1`)."""
+    full = rf"\bGNU\s+{kind + r'\s+' if kind else ''}general\s+public\s+licen[cs]e,?\s+(?:version\s+|v)"
+    # Not a part of an identifier: `GPL-3.0` in `GPL-3.0-or-later` is that identifier's.
+    return rf"{full}{version}\b|\b{_GNU_ABBREVIATIONS[kind]}[- ]?v?{version}(?![\w.+-])"
+
+
 # A license as a text names it: "the Apache 2.0 and MIT licenses", "Apache License, Version 2.0".
 _NAMES = tuple(
     (spdx, re.compile(name, re.IGNORECASE))
@@ -122,6 +172,13 @@ _NAMES = tuple(
         ("BSD-3-Clause", r"\b(?:3|three)-clause\s+BSD\b|\bBSD[- ]3[- ]clause\b"),
         ("MPL-2.0", r"\bmozilla\s+public\s+license,?\s+(?:version\s+|v)?2(?:\.0)?\b|\bMPL[- ]2(?:\.0)?\b"),
         ("ISC", r"\bISC\s+licen[cs]e\b"),
+        ("LPPL-1.3c", r"\blatex\s+project\s+public\s+licen[cs]e\b|\bLPPL\b"),
+        ("GPL-3.0", _gnu("", "3(?:\\.0)?")),
+        ("GPL-2.0", _gnu("", "2(?:\\.0)?")),
+        ("LGPL-3.0", _gnu("lesser", "3(?:\\.0)?")),
+        ("LGPL-2.1", _gnu("lesser", "2\\.1")),
+        ("AGPL-3.0", _gnu("affero", "3(?:\\.0)?")),
+        ("BSL-1.0", r"\bboost\s+software\s+licen[cs]e\b"),
     )
 )
 
@@ -179,6 +236,7 @@ def _read(path: str, text: str) -> Iterator[Fact]:
             note=not found and _note(text),
             named=named,
             declaration=bool(declared),
+            preface=bool(found) and not declared and prefaced(text),
         )
 
 
@@ -186,14 +244,38 @@ def _read(path: str, text: str) -> Iterator[Fact]:
 _LINK = re.compile(r"\]\(\s*<?([^)\s>]+)|href=[\"']([^\"']+)")
 
 
+# A README's line saying which license the project is under: "licensed under the MIT License", "distributed and/or
+# modified under the conditions of the LaTeX Project Public License", "released under GPL-3.0-or-later"; the name ends
+# at the sentence's end, not at a version's dot (`version 2.1`).
+_UNDER = re.compile(
+    r"\b(?:licen[cs]ed|distributed|released|modified|available)\b[^.\n]{0,40}?\bunder\s+(?:the\s+)?"
+    r"(?:(?:terms|conditions)\s+of\s+(?:the\s+)?)?(?P<name>(?:[^.\n;:()]|\.(?=\d)){2,100})",
+    re.IGNORECASE,
+)
+
+
+def _readme_licenses(text: str) -> frozenset[str]:
+    """The licenses the first line of a README that says the project is under one names, by name or identifier."""
+    for match in _UNDER.finditer(text):
+        name = match["name"]
+        named = frozenset(spdx for spdx, pattern in _NAMES if pattern.search(name))
+        tokens = re.sub(r"[^\w.+-]+", " ", name).split()
+        identifiers = frozenset(token for token in tokens[:1] if base_identifier(token) in _IDENTIFIERS)
+        if found := named | identifiers:
+            return found
+    return frozenset()
+
+
 def _read_links(path: str, text: str) -> Iterator[Fact]:
-    """The license files the project's README (at the root) links to."""
+    """The license files the project's README (at the root) links to, and the license it says the project is under."""
     if "/" in path:
         return
     for match in _LINK.finditer(text):
         target = (match[1] or match[2]).removeprefix("./").split("#")[0]
         if "://" not in target and not target.startswith("/") and LICENSE_FILE.fullmatch(PurePosixPath(target).name):
             yield LicenseLink(origin=Origin(path=path), target=target)
+    if licenses := _readme_licenses(text):
+        yield ReadmeLicense(origin=Origin(path=path), licenses=licenses)
 
 
 def _code_suffixes() -> frozenset[str]:
@@ -227,7 +309,9 @@ VENDORED_LICENSE_FILES = SettingsReader(
     name="vendored license files", files=_LICENSE_FILES, read=_read_vendored, vendored=True
 )
 
-LICENSE_LINKS = SettingsReader(name="license links", files=(_any_case("readme"),), read=_read_links)
+LICENSE_LINKS = SettingsReader(
+    name="README license links and statements", files=(_any_case("readme"),), read=_read_links
+)
 
 __all__ = [
     "LICENSE_FILES",

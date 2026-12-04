@@ -154,6 +154,83 @@ class LicenseTests(unittest.TestCase):
         )
 
 
+# pi-hole's LICENSE: a preface of the project's, then the EUPL's text (upstream #595).
+PI_HOLE = (
+    "Copyright (C) 2017 Pi-hole, LLC (https://pi-hole.net)\nPi-hole Core\n\n"
+    "This software is licensed under the European Union Public License (EUPL)\n"
+    "The license is available in the 22 official languages of the EU. The English version is included here.\n\n"
+    "This license applies to the whole project EXCEPT:\n\n"
+    " - any commits made to the master branch prior to the release of version 3.0\n\n"
+    "-------------------------------------------------------------\n"
+    "EUROPEAN UNION PUBLIC LICENCE v. 1.2\n\nEUPL \u00a9 the European Union 2007, 2016\n"
+)
+# tmux's COPYING: the ISC terms, altered ("and distribute"), which no standard text is.
+TMUX = (
+    "Copyright (c) Various Authors\n\nPermission to use, copy, modify, and distribute this software for any\n"
+    "purpose with or without fee is hereby granted, provided that the above\ncopyright notice and this permission"
+    " notice appear in all copies.\n"
+)
+
+
+class ReadmeAndPrefaceTests(unittest.TestCase):
+    """A license only the README names warns; a standard text after a preface is recognised (upstream #595)."""
+
+    def test_a_license_only_the_readme_names_warns(self) -> None:
+        readmes = {
+            "This work may be distributed and/or modified under the conditions of the LaTeX Project Public License,"
+            " either version 1.3 of this license or (at your option) any later version.\n": "LPPL-1.3c",
+            "Licensed under the MIT License.\n": "MIT",
+            "Released under GPL-3.0-or-later.\n": "GPL-3.0-or-later",
+            "This library is licensed under the GNU Lesser General Public License version 2.1.\n": "LGPL-2.1",
+        }
+        for text, licenses in readmes.items():
+            with self.subTest(text=text):
+                result = _run({"README.md": f"# biblatex\n\n## Licence\n{text}"})
+                self.assertEqual(
+                    result,
+                    Result.warned(
+                        f"no license file; README.md says the project is under {licenses}, without its text",
+                        HINT,
+                        "README.md",
+                    ),
+                )
+
+    def test_a_readme_that_names_no_license_still_fails(self) -> None:
+        for text in ("See the website for terms.\n", "Distributed under a license of its own.\n"):
+            with self.subTest(text=text):
+                self.assertEqual(_run({"README.md": text}).status, Status.FAIL)
+
+    def test_a_license_file_is_what_counts_beside_the_readme(self) -> None:
+        self.assert_licensed(
+            {"README.md": "Licensed under the Apache License 2.0.\n", "LICENSE": MIT}, "MIT", "LICENSE"
+        )
+
+    def test_a_standard_text_after_a_preface_is_recognised_and_the_preface_noted(self) -> None:
+        self.assertEqual(
+            _run({"LICENSE": PI_HOLE}),
+            Result.passed(
+                "the project is licensed under EUPL-1.2",
+                "LICENSE",
+                "LICENSE has a preface of the project's before the license text",
+            ),
+        )
+
+    def test_a_title_copyright_or_introducing_line_is_no_preface(self) -> None:
+        for text in (
+            MIT,
+            f"The MIT License (MIT)\n\n{MIT}",
+            f"This project is licensed under the MIT License:\n\n{MIT}",
+        ):
+            with self.subTest(text=text[:40]):
+                self.assert_licensed({"LICENSE": text}, "MIT", "LICENSE")
+
+    def test_an_altered_text_stays_unrecognised(self) -> None:
+        self.assertEqual(_run({"COPYING": TMUX}).message, "the license in COPYING is not recognised")
+
+    def assert_licensed(self, files: Mapping[str, str], licenses: str, *paths: str) -> None:
+        self.assertEqual(_run(files), Result.passed(f"the project is licensed under {licenses}", *paths))
+
+
 class DeclaredLicenseTests(unittest.TestCase):
     def test_passes_when_the_manifests_declare_the_license_of_the_files(self) -> None:
         cases = {
