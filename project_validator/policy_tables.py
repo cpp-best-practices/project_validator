@@ -1,13 +1,10 @@
-"""The policy tables (upstream #440): the judgement calls behind the score and the unknowns, kept as TOML files in
-`project_validator/policy/`, beside the policies that judge the answers, so that they can be read, reviewed and
-changed apart from the code, which only loads and applies them.
+"""Policy tables (upstream #440): the judgement calls behind the score and unknowns, as TOML in `policy/`.
 
-Each table is a file of that folder, found there and never listed here (upstream #540); each file opens with a
-comment that says what it holds.
-
-The tables are the validator's, not a project's: a project cannot override them, since that would let it change its
-own score. Changing a number in a scored table (`SCORED`) changes the score, so it bumps `score.SCORE_VERSION`; a test
-ties the two together through `digest`."""
+They live apart from the code, which only loads and applies them, so they can be reviewed on their own. Every TOML
+file there is a table (upstream #540) and opens with a comment saying what it holds. Projects cannot override them,
+or they could change their own score. Changing a scored table (`SCORED`) changes the score, so bump
+`score.SCORE_VERSION`; a test ties the two together through `digest`.
+"""
 
 from __future__ import annotations
 

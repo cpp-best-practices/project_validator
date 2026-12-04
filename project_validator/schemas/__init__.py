@@ -1,8 +1,6 @@
-"""The JSON Schemas (Draft 2020-12) of the validator's JSON outputs (upstream #467): one per format of
-`project_validator.cli.JSON_FORMATS`, named after it (`results.schema.json`), each whole on its own (no reference
-leaves its file), with enums for the statuses, tiers, loss causes and answers. Each schema's `version` is the
-format's: a format that changes bumps its version and its schema together. They ship with the package, for a consumer to
-validate against; the validator itself never reads them."""
+"""JSON Schemas (Draft 2020-12) for the validator's JSON outputs (upstream #467), one self-contained schema per
+`project_validator.cli.JSON_FORMATS` entry (`results.schema.json`). A format change bumps its `version` and schema
+together. Shipped for consumers; the validator never reads them."""
 
 from __future__ import annotations
 

@@ -14,15 +14,14 @@ _WIRING = Wiring(
     report=re.compile(r"(?:org\.pitest:)?pitest(?:-maven)?(?::[^:]+)?:(?:scmM|m)utationCoverage|pitest"),
     maven_plugin="pitest-maven",
     bound_goal=re.compile(r"(?:scmM|m)utationCoverage"),
-    # The plugin does not attach `pitest` to `check`; a project adds that link itself, which is recognised.
+    # The plugin does not attach `pitest` to `check`; a project's own link is recognised.
     gradle_plugin=None,
 )
 _INCREMENTAL_STEP = re.compile(r".*(?:scmMutationCoverage|withHistory)")
 
 
 def _incremental(command: Command) -> bool:
-    """`pitest:scmMutationCoverage` mutates the changed code only; `-DwithHistory` (Maven) skips the mutants whose
-    code and tests are unchanged."""
+    """`scmMutationCoverage` mutates changed code only; `-DwithHistory` skips mutants with unchanged code and tests."""
     _kind, steps = build_steps(command) or ("", [])
     argv = resolved(command)
     return any(_INCREMENTAL_STEP.fullmatch(step) for step in steps) or has_option(argv, "-DwithHistory")

@@ -1,5 +1,4 @@
-"""clang-tidy's settings (a `.clang-tidy`: the checks it enables and their options), and its readability-function-size
-check, which limits C and C++ function length when clang-tidy runs with a line or statement threshold."""
+"""clang-tidy's `.clang-tidy` settings, and its readability-function-size check as a C/C++ function-length limit."""
 
 from __future__ import annotations
 
@@ -27,7 +26,7 @@ CLANG_TIDY_SETTINGS = SettingsReader(name="clang-tidy", files=(".clang-tidy",), 
 
 
 def _clang_tidy_disabled(setting: Setting) -> Iterator[tuple[str, str]]:
-    """The checks `Checks` turns off: each `-name` glob, and every check when `-*` is not followed by one enabled."""
+    """The checks `Checks` turns off: each `-name` glob, or all of them if `-*` is followed by no enabled glob."""
     if setting.key != "Checks":
         return
     globs = check_globs(setting.value)
@@ -38,8 +37,7 @@ def _clang_tidy_disabled(setting: Setting) -> Iterator[tuple[str, str]]:
             yield glob.removeprefix("-"), GLOBAL
 
 
-# Which checks find bugs, and what the guidelines' checks against undefined behaviour guard against, are policy:
-# policy/diagnostics.toml (upstream #440).
+# Which checks find bugs is policy, in policy/diagnostics.toml (upstream #440).
 CLANG_TIDY_DISABLED = Disabler(tool="clang-tidy", settings="clang-tidy", disabled=_clang_tidy_disabled)
 NOLINT = Marker(
     tool="clang-tidy",
@@ -68,7 +66,7 @@ def check_globs(checks: object) -> tuple[str, ...]:
 
 
 def is_enabled(name: str, globs: tuple[str, ...]) -> bool:
-    """clang-tidy lets the last glob matching a check decide whether it is enabled."""
+    """Whether `name` is enabled: the last glob matching it decides, as in clang-tidy."""
     decisions = (not glob.startswith("-") for glob in reversed(globs) if fnmatchcase(name, glob.removeprefix("-")))
     return next(decisions, False)
 
@@ -79,7 +77,7 @@ def _is_positive(value: object) -> bool:
 
 
 def _options(settings: Sequence[Setting]) -> Iterator[tuple[Setting, object, object]]:
-    """(setting, key, value) for each check option: `CheckOptions` is a mapping, or a list of `key`/`value` pairs."""
+    """(setting, key, value) per check option; `CheckOptions` is a mapping or a list of `key`/`value` pairs."""
     for setting in settings:
         if setting.key.startswith("CheckOptions."):
             yield setting, setting.key.removeprefix("CheckOptions."), setting.value
@@ -94,7 +92,7 @@ def _thresholds(settings: Sequence[Setting]) -> list[Setting]:
 
 
 def _function_size(facts: Facts) -> list[Setting]:
-    """The settings of each `.clang-tidy` that enables readability-function-size with a positive threshold."""
+    """The settings of each `.clang-tidy` enabling readability-function-size with a positive threshold."""
     found: list[Setting] = []
     for path in dict.fromkeys(setting.path for setting in facts.settings("clang-tidy")):
         settings = facts.settings("clang-tidy", paths=(path,))
@@ -113,7 +111,7 @@ FUNCTION_SIZE = limiter(
     rule=Rule(
         describe=f"{CLANG_TIDY_CHECK} with a LineThreshold or StatementThreshold in .clang-tidy",
         enabled=_function_size,
-        # StatementThreshold is 800 unless set; LineThreshold is none.
+        # Defaults: StatementThreshold 800, LineThreshold none.
         unlimited=unlimited(
             "clang-tidy", {f"{CLANG_TIDY_CHECK}.LineThreshold": None, f"{CLANG_TIDY_CHECK}.StatementThreshold": 800}
         ),

@@ -1,10 +1,8 @@
-"""Shell and PowerShell: scripts with no build system, recognised by their suffixes (`.sh`, `.bash`, `.zsh`, `.bats`;
-`.ps1`, `.psm1`) or, for a script without one, by its shebang, and judged by the tools CI runs on them: bats, shellspec
-or shunit2 under kcov, shfmt and shellcheck for the shell; Pester with its code coverage and PSScriptAnalyzer for
-PowerShell (`tools.py`, `practices.py`).
+"""Shell and PowerShell scripts, recognised by suffix or shebang, judged by the tools CI runs on them (bats, kcov,
+shfmt, shellcheck; Pester, PSScriptAnalyzer).
 
-A project's helper scripts make Shell one of its languages like any other source does, judged in the units they are
-in; `--auxiliary` (by language, `shell`, or by directory, `scripts/`) dials that back to warnings.
+Helper scripts make Shell a language of the project like any source; `--auxiliary` (`shell` or `scripts/`) turns
+their failures into warnings.
 """
 
 from __future__ import annotations
@@ -25,8 +23,7 @@ SHELL_LANGUAGES = SHELL_ONLY | POWERSHELL_ONLY
 
 
 def shebang_scripts(project: Project) -> Iterator[tuple[str, str]]:
-    """Each of the project's scripts without a suffix (`bin/shop`) with its language, told by its shebang: a shell's
-    (`#!/usr/bin/env bash`) or `pwsh`; not another project's (a build tool's wrapper, `mvnw`)."""
+    """Each suffixless script with its language, by shebang (a shell or `pwsh`); not tool wrappers such as `mvnw`."""
     for path in project.files():
         if PurePosixPath(path).suffix or role(path) == "vendored":
             continue
@@ -54,10 +51,10 @@ SHELL_ECOSYSTEM = Ecosystem(
         ".ps1": POWERSHELL,
         ".psm1": POWERSHELL,
     },
-    # A module manifest describes a module in data, so it is not a program.
+    # A module manifest is data, not a program.
     ambiguous_suffixes={".psd1": None},
     locate=shebang_scripts,
-    # Shells have no version CI names; a job uses the shell toolchain when it runs a shell or one of its tools.
+    # CI names no shell version; a job uses the toolchain when it runs a shell or one of its tools.
     toolchain=toolchain_patterns(
         SHELL,
         programs=(*sorted(SHELLS), "shellcheck", "shfmt", "bats", "shellspec", "shunit2", "kcov"),

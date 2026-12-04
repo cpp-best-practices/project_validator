@@ -1,7 +1,8 @@
-"""The dependency updates policy: an automated updater updates everything the project depends on that one can update,
-each unit's dependencies and the references its CI and pre-commit reuse. Updated passes; not updated warns (an update
-bot is advice more than a defect, as before upstream #581), naming how to update it. What no updater can update is
-skipped, as is a unit that declares no dependencies."""
+"""Dependency updates policy: an automated updater updates each unit's dependencies and its CI and pre-commit
+references.
+
+Not updated only warns (advice more than a defect, upstream #581). What no updater can update is skipped.
+"""
 
 from __future__ import annotations
 
@@ -33,7 +34,7 @@ def _quoted(names: Iterable[str]) -> str:
 
 
 def _ways(subject: str, directories: tuple[str, ...], found: Configured) -> Iterator[tuple[str, str]]:
-    """Each updater that can update `subject` in `directories`, with how."""
+    """Each updater that can update `subject` in `directories`, with how to set it up."""
     can = updated_by(subject)
     if names := can.get(DEPENDABOT):
         where = both(f"`{_dependabot_directory(directory)}`" for directory in directories)
@@ -60,15 +61,14 @@ def _ways(subject: str, directories: tuple[str, ...], found: Configured) -> Iter
 
 
 def _hint(subject: str, directories: tuple[str, ...], found: Configured) -> str:
-    """How to update `subject` in `directories`: by the updaters the project configures that can, if any; else by
-    any that can."""
+    """How to update `subject`: with the project's configured updaters if any can, else any that can."""
     ways = list(_ways(subject, directories, found))
     configured_ = [how for updater, how in ways if found.configures(updater)]
     return "; or ".join(configured_ or [how for _, how in ways])
 
 
 def _not_updated(message: str, missing: tuple[Updatable, ...], found: Configured) -> Result:
-    """A warning that `missing` is not updated, with how to update each subject of it."""
+    """Warn that `missing` is not updated, with how to update each subject."""
     if not found.updaters:
         message = NOTHING + (f": {', '.join(found.empty)} updates nothing" if found.empty else "")
     nothing = (Detail.about(_UPDATES_NOTHING.format(path=path), (path,)) for path in found.empty)
@@ -86,7 +86,7 @@ def _updated(found: tuple[Updatable, ...], configured: Configured, what: str) ->
 
 
 def _judged(found: tuple[Updatable, ...], configured: Configured, what: str, *, named: bool) -> Result:
-    """Warns naming where `what` is not updated (with its managers, when `named`) and how to update it; else passes."""
+    """Warn where `what` is not updated (naming managers when `named`); else pass."""
     if missing := tuple(updatable for updatable in found if not updatable.by):
         paths = ", ".join(path for updatable in missing for path in updatable.paths)
         managers = f" ({both(dict.fromkeys(updatable.subject for updatable in missing))})" if named else ""
@@ -95,9 +95,7 @@ def _judged(found: tuple[Updatable, ...], configured: Configured, what: str, *, 
 
 
 def judge_updates(answer: UpdatesAnswer, *, allow_unknown: bool) -> Result:
-    """Every manifest an updater can update is updated: passes; one is not: warns, naming its manager and how to update
-    it. A unit that declares nothing, or only what no updater can update, is skipped. An unknown answer is an error
-    unless `allow_unknown`."""
+    """Pass when every updatable manifest is updated; else warn. Skip a unit with nothing updatable."""
     if not answer.declared:
         return Result.skipped("no dependencies are declared, so there are none to update")
     settled = skipped_or_unknown(
@@ -113,8 +111,7 @@ def judge_updates(answer: UpdatesAnswer, *, allow_unknown: bool) -> Result:
 
 
 def judge_reused(answer: ReusedAnswer, *, allow_unknown: bool) -> Result:
-    """The references of one kind are updated wherever they are read from: passes; somewhere not: warns, naming where
-    and how to update them. An unknown answer is an error unless `allow_unknown`."""
+    """Pass when references of one kind are updated wherever they are read from; else warn."""
     settled = skipped_or_unknown(
         answer.answer,
         answer.configured.unknowns,

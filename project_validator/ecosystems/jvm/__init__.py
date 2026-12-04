@@ -1,8 +1,8 @@
 """Java and Kotlin on the JVM: built with Maven or Gradle, judged by the JDK versions CI runs.
 
-Maven and Gradle projects wire their tools into the build: a Maven plugin binds a goal to a lifecycle phase
-(`<goal>check</goal>` runs in `mvn verify`), and a Gradle plugin adds its task to `check`. So the build files count as
-CI configuration when CI runs the build far enough to run them."""
+Build plugins wire tools into the build (a Maven goal bound to `verify`, a Gradle task added to `check`), so build
+files count as CI configuration when CI runs the build that far.
+"""
 
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ JAVA = "Java"
 KOTLIN = "Kotlin"
 
 
-# Groovy compiles to JVM classes as Java and Kotlin do; its code is most often tests (Spock specifications).
+# Groovy is most often tests (Spock).
 GROOVY = "Groovy"
 
 
@@ -74,7 +74,7 @@ GRADLE = BuildSystem(
 )
 
 
-# How far CI runs the build: a phase or task that compiles, and one that also runs the verification plugins.
+# Maven and Gradle commands, and the phases or tasks that compile.
 MAVEN_COMMAND = r"(?<![\w-])(?:\./)?mvnw?(?:\.cmd)?\b"
 
 
@@ -99,7 +99,7 @@ GRADLE_PLUGIN = r"""(?:id\s*\(?\s*|apply\s+plugin:\s*|plugins\.apply\s*\(\s*)["'
 SOURCE_SUFFIXES = (".java", ".kt")
 
 
-# Options of mvn and gradle that take a value, so that their values are not taken for goals or tasks.
+# mvn and gradle options that take a value, so values are not taken for goals or tasks.
 _MAVEN_VALUES = frozenset(
     {
         "-f",
@@ -138,7 +138,7 @@ _GRADLE_VALUES = frozenset(
 
 
 def build_steps(command: Command) -> tuple[str, list[str]] | None:
-    """Whether a command runs Maven or Gradle, and the goals, phases or tasks it runs."""
+    """For a Maven or Gradle command, its kind and the goals, phases or tasks it runs."""
     argv = resolved(command)
     name = program(argv)
     if name in ("mvn", "mvnw"):
@@ -148,7 +148,7 @@ def build_steps(command: Command) -> tuple[str, list[str]] | None:
     return None
 
 
-# A bare `mvn` runs the POM's `<defaultGoal>` (commons-lang's `verify checkstyle:check`).
+# A bare `mvn` runs the POM's `<defaultGoal>`.
 _DEFAULT_GOAL = re.compile(r"<defaultGoal>\s*([^<]+?)\s*</defaultGoal>")
 
 
@@ -168,21 +168,20 @@ MAVEN_DEFAULT_GOAL = CommandExpander(name="Maven's default goal", expand=_maven_
 
 
 def _verifies(kind: str, steps: list[str]) -> bool:
-    """Whether the build runs as far as the plugins that verify it: Maven's verify phase, Gradle's check task."""
+    """Whether the build reaches Maven's verify phase or Gradle's check task."""
     return bool(set(steps) & ({"verify", "install", "deploy"} if kind == "maven" else {"build", "check"}))
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Wiring:
-    """How a JVM tool runs: a goal or task that runs it (`report`), or a Maven plugin (with a goal matching
-    `bound_goal`, when given) or Gradle plugin or linked task that the verification CI runs brings in."""
+    """How a JVM tool runs: directly by a goal or task (`report`), or through a Maven plugin (bound to `bound_goal`
+    if given), Gradle plugin or linked task during verification."""
 
     report: re.Pattern[str]
     maven_plugin: str
     bound_goal: re.Pattern[str] | None
     gradle_plugin: str | None = None
-    # Whether Maven finds the plugin by its prefix without the POM declaring it: Apache's own (`maven-*-plugin`) are;
-    # this says so for another of its default groups' (codehaus mojo's).
+    # Whether Maven finds the plugin by prefix undeclared; `maven-*-plugin` always are, this marks others (codehaus).
     found_by_prefix: bool = False
 
     @property
@@ -205,8 +204,8 @@ def _wired(wiring: Wiring, kind: str, facts: Facts) -> list[Setting]:
 
 
 def wired_run(wiring: Wiring, command: Command, facts: Facts) -> tuple[Setting, ...] | None:
-    """Whether a Maven or Gradle command runs the wiring's goal or task: directly (reading no settings), or through a
-    plugin its verification brings in (reading the settings that wire it). None when it does not."""
+    """The settings read if a command runs the wiring's tool: () when run directly, the wiring settings when through
+    verification; None when not run."""
     found = build_steps(command)
     if found is None:
         return None
@@ -219,10 +218,10 @@ def wired_run(wiring: Wiring, command: Command, facts: Facts) -> tuple[Setting, 
 
 
 def undeclared(wiring: Wiring, command: Command, facts: Facts) -> str:
-    """Why a Maven command's goal of the wiring's plugin, given by the plugin's prefix (`jacoco:report`), fails: no POM
-    declares the plugin, so Maven can't find it (upstream #476); "" when it runs, or may. A full name
-    (`org.jacoco:jacoco-maven-plugin:0.8.12:report`) needs no declaration, nor does a plugin Maven finds by itself
-    (see `Wiring.maven_s_own`); a parent POM from outside the repository may declare it."""
+    """Why a prefixed goal (`jacoco:report`) fails: no POM declares the plugin (upstream #476); "" if it runs or may.
+
+    Full names and plugins Maven finds itself need no declaration; an external parent POM may declare it.
+    """
     found = build_steps(command)
     if found is None or found[0] != "maven" or wiring.maven_s_own:
         return ""
@@ -236,8 +235,7 @@ def undeclared(wiring: Wiring, command: Command, facts: Facts) -> str:
 
 
 def plugin_run(wiring: Wiring, made: Callable[[tuple[Setting, ...]], Run]) -> Claim:
-    """The claim of a Maven or Gradle command that runs the wiring's tool (see `wired_run`): what `made` makes of the
-    settings it read; inert when it can't run (see `undeclared`)."""
+    """Claims a command running the wiring's tool (see `wired_run`), inert if it cannot run (see `undeclared`)."""
 
     def claims(command: Command, facts: Facts) -> Run | None:
         read = wired_run(wiring, command, facts)
@@ -249,7 +247,7 @@ def plugin_run(wiring: Wiring, made: Callable[[tuple[Setting, ...]], Run]) -> Cl
 
 
 def plugin_definition(maven_plugin: str, gradle_plugin: str | None = None) -> Definition:
-    """A tool a build plugin runs is defined where the build declares the plugin."""
+    """A plugin-run tool is defined where the build declares the plugin."""
 
     def found(facts: Facts) -> Iterator[str]:
         yield from (setting.path for setting in facts.where(Setting, tool="Maven", key=f"plugin.{maven_plugin}"))
@@ -287,7 +285,6 @@ GRADLE_DEPENDENCIES = manifest_reader(
 )
 
 
-# Gradle's dependency verification metadata, or its lockfile.
 GRADLE_LOCKFILES = lockfile_reader(manager="Gradle", files=GRADLE_LOCKS)
 
 
@@ -319,7 +316,7 @@ CLASS_FILES = BuildOutput(
     paths=("App.class",),
     hint="consider ignoring *.class",
     artifacts=("*.class",),
-    # Maven and Gradle compile into target/ and build/, outputs of their own.
+    # Inside Maven's target/ and Gradle's build/, which are outputs of their own.
     contained_by=frozenset({"Maven", "Gradle"}),
 )
 
@@ -329,7 +326,7 @@ _JDK = r"(\d+(?:\.\d+)*)"
 
 JDK_VERSIONS = (
     re.compile(rf"\bjava-version\W+{_JDK}"),
-    # coursier/setup-action installs the JDK its `jvm` input names: `jvm: 21`, `jvm: temurin:21`.
+    # coursier/setup-action's `jvm` input: `jvm: 21`, `jvm: temurin:21`.
     re.compile(rf"\bjvm:\s*(?:[\w-]+:)?{_JDK}\b"),
     re.compile(rf"\b(?:eclipse-temurin|openjdk|amazoncorretto|sapmachine|azul/zulu-openjdk\w*):{_JDK}"),
     re.compile(rf"\bmaven:[\d.]+-[a-z-]+?-{_JDK}\b"),
@@ -337,8 +334,7 @@ JDK_VERSIONS = (
 )
 
 
-# The JDK a build's tests run on, chosen through a toolchain property over the JDK the build runs on: mockito's
-# `-Pmockito.test.java=11`, okhttp's `-Ptest.java.version=11`, Maven surefire's `-Dsurefire.toolchain.version=11`.
+# A test JDK chosen by a toolchain property (`-Ptest.java.version=11`, `-Dsurefire.toolchain.version=11`).
 TEST_JDK = re.compile(
     r"(?<!\S)-[PD](?=[\w.-]*(?:test|toolchain))(?=[\w.-]*(?:java|jdk|toolchain))[\w.-]+=[\"']?(\d+)\b"
 )
@@ -355,7 +351,7 @@ JVM = Ecosystem(
     languages=JVM_LANGUAGES,
     build_systems=(MAVEN, GRADLE),
     source_suffixes={".java": JAVA, ".kt": KOTLIN, ".groovy": GROOVY},
-    # Kotlin scripts and `.gradle` files are mostly Gradle builds and their helpers, which name no language.
+    # Kotlin scripts and `.gradle` files are mostly Gradle builds, with no language.
     ambiguous_suffixes={".kts": None, ".gradle": None},
     toolchain=replace(
         toolchain_patterns(

@@ -20,8 +20,7 @@ def _at(value: object, keys: tuple[str, ...]) -> object | None:
 
 
 def json_value(context: Context, path: str, *keys: str, comments: bool = False) -> object | None:
-    """The value at `keys` in the JSON file `path` (with `comments`, JSON with comments and trailing commas); None
-    when the file, or the value, is missing or does not parse."""
+    """The value at `keys` in JSON file `path` (JSONC with `comments`); None if missing or unparsable."""
     if not context.project.exists(path):
         return None
     text = context.project.read_text(path)
@@ -32,15 +31,14 @@ def json_value(context: Context, path: str, *keys: str, comments: bool = False) 
     return _at(value, keys)
 
 
-# pre-commit's configuration: a hook it runs counts as evidence much as a CI step does.
+# pre-commit's configuration: a hook it runs counts as evidence like a CI step.
 PRE_COMMIT_CONFIGURATION = (".pre-commit-config.yaml", ".pre-commit-config.yml")
-# devenv's module, whose `git-hooks` (named `pre-commit` before devenv 1.4) are pre-commit hooks: devenv writes the
-# configuration from them when its shell starts.
+# devenv's module: its `git-hooks` (`pre-commit` before devenv 1.4) become pre-commit hooks when its shell starts.
 DEVENV = "devenv.nix"
 DEVENV_HOOKS = frozenset({"git-hooks", "pre-commit"})
 
 
-# Where GitHub, GitLab and other forges look for a project's community documents (SECURITY.md, ...).
+# Where forges look for community documents (SECURITY.md, ...).
 DOCUMENT_DIRECTORIES = ("", ".github", "docs")
 
 

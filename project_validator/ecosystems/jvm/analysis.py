@@ -1,5 +1,5 @@
-"""The JVM static analyzers: SpotBugs, PMD and Checkstyle (Java), detekt (Kotlin), run by their goals and tasks or by
-the plugins a build's verification brings in, and Error Prone, which the compiler runs on every build that compiles."""
+"""JVM static analyzers: SpotBugs, PMD, Checkstyle and detekt, run by goals, tasks or build plugins, and Error Prone,
+which runs on every compiling build."""
 
 from __future__ import annotations
 
@@ -39,7 +39,7 @@ def _wired(wiring: Wiring) -> Claim:
 
 
 def _goal(plugin: str, goal: str = "check") -> re.Pattern[str]:
-    """`plugin:goal`, as Maven runs it by prefix (`pmd:check`) or by coordinates."""
+    """`plugin:goal`, by Maven prefix (`pmd:check`) or coordinates."""
     return re.compile(rf"(?:[\w.-]+:)?(?:maven-)?{plugin}(?:-maven-plugin)?(?::[^:]+)?:{goal}")
 
 
@@ -79,8 +79,7 @@ PMD = analyzer(
 
 
 def _read_checkstyle(path: str, text: str) -> Iterator[Fact]:
-    """The modules (checks) a Checkstyle configuration names, and their properties, keyed `module.property`
-    (`MethodLength.max`)."""
+    """A Checkstyle configuration's modules, and their properties keyed `module.property` (`MethodLength.max`)."""
     root = xml_root("Checkstyle", path, text)
     if isinstance(root, Unknown):
         yield root
@@ -98,8 +97,7 @@ def _read_checkstyle(path: str, text: str) -> Iterator[Fact]:
 CHECKSTYLE_SETTINGS = SettingsReader(
     name="Checkstyle", files=("*checkstyle*.xml", "*Checkstyle*.xml"), read=_read_checkstyle
 )
-# Modules that analyse no code: the configuration's structure, its filters, and spring's nohttp, which flags http://
-# URLs in any file.
+# Modules that analyse no code: structure, filters, and nohttp (which flags http:// URLs).
 _NOT_ANALYSIS = frozenset(
     {"Checker", "TreeWalker", "SuppressionFilter", "SuppressWarningsFilter", "SuppressWarningsHolder"}
     | {"SuppressionCommentFilter", "SuppressWithNearbyCommentFilter", "BeforeExecutionExclusionFileFilter"}
@@ -116,8 +114,7 @@ _CHECKSTYLE_RUNS = _wired(
 
 
 def _checkstyle_analyses(command: Command, facts: Facts) -> Run | None:
-    """A Checkstyle run, unless every configuration the project has holds only modules that analyse no code
-    (spring-petclinic's, with NoHttpCheck alone)."""
+    """A Checkstyle run, unless every configuration holds only modules that analyse no code."""
     configurations = [setting.value for setting in facts.where(Setting, tool="Checkstyle", key="modules")]
     if configurations and all(_analyses_nothing(modules) for modules in configurations):
         return None
@@ -125,7 +122,7 @@ def _checkstyle_analyses(command: Command, facts: Facts) -> Run | None:
 
 
 def _analyses_nothing(modules: object) -> bool:
-    """Whether a configuration's modules (named in full or by class, `com.puppycrawl...Checker`) analyse no code."""
+    """Whether a configuration's modules (by short or full name) analyse no code."""
     return isinstance(modules, tuple) and {str(name).rpartition(".")[2] for name in modules} <= _NOT_ANALYSIS
 
 
@@ -162,7 +159,7 @@ DETEKT = analyzer(
                 gradle_plugin="io.gitlab.arturbosch.detekt",
             )
         ),
-        # detekt's command-line runner, as its release and setup actions install it (`detekt-cli`, upstream #471).
+        # detekt's command-line runner (`detekt-cli`, upstream #471).
         when(starts(("detekt",), ("detekt-cli",)), analysed),
     ),
     rules=defined_by(files=("detekt",)),
@@ -179,8 +176,7 @@ def _names(setting: Setting) -> tuple[object, ...]:
 
 
 def _long_method(facts: Facts, *, on: bool) -> list[Setting]:
-    """The detekt settings that turn LongMethod off (it or its rule set inactive), or, unless they do, on (its
-    settings)."""
+    """The detekt settings that turn LongMethod off, or (if none do) its settings when `on`."""
     found = facts.settings("detekt")
     off = [setting for setting in found if setting.key in _LONG_METHOD_OFF and setting.value is False]
     if not on or off:
@@ -219,8 +215,8 @@ LONG_METHOD = limiter(
 # lizard measures Java and Kotlin, not Groovy.
 FUNCTION_LENGTH_LIMITERS = (METHOD_LENGTH, LONG_METHOD, *function_length_limiters(frozenset({JAVA, KOTLIN})))
 
-# Error Prone is a compiler plugin: on a Maven compiler's processor path or arguments, or the net.ltgt.errorprone
-# Gradle plugin. Matched in the build files until they are read structurally.
+# Error Prone, a compiler plugin: on Maven's processor path or arguments, or the net.ltgt.errorprone Gradle plugin.
+# Matched by regex until build files are parsed.
 _ERROR_PRONE_GRADLE = GRADLE_PLUGIN.format(re.escape("net.ltgt.errorprone"))
 _ERROR_PRONE = re.compile(rf"\berror_prone_core\b|-Xplugin:ErrorProne\b|{_ERROR_PRONE_GRADLE}")
 _COMPILES = {
@@ -255,8 +251,7 @@ ERROR_PRONE = analyzer(
     reads=("Error Prone",),
 )
 
-# The security rules of SpotBugs and PMD, configured in the build files: matched in their text until they are read
-# structurally.
+# SpotBugs and PMD security rules, matched by regex until build files are parsed.
 _FIND_SECURITY_BUGS = re.compile(r"\bfindsecbugs-plugin\b|\bcom\.h3xstream\.findsecbugs\b")
 _PMD_SECURITY_RULES = re.compile(r"\bcategory/java/security\.xml\b")
 JVM_SECURITY_SETTINGS = SettingsReader(

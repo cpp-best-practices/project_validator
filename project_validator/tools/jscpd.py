@@ -1,6 +1,7 @@
-"""jscpd's settings, in its `.jscpd.json`, a `--config` file its command names, or package.json's `jscpd` key.
-copy-paste-detection finds jscpd by name in what CI runs (`checks.copy_paste_detection`); an `ignore` that matches every
-path leaves it nothing to compare, and with no threshold it exits 0 whatever it finds (upstream #477)."""
+"""jscpd settings (`.jscpd.json`, a `--config` file, or package.json's `jscpd` key) and why a run cannot fail.
+
+An `ignore` that matches every path leaves nothing to compare; with no threshold jscpd always exits 0 (upstream #477).
+"""
 
 from __future__ import annotations
 
@@ -16,15 +17,14 @@ from project_validator.facts.expansion import joined
 from project_validator.facts.settings import SettingsReader, json_settings
 from project_validator.facts.tools import BY_SETTINGS, runs_nothing
 
-# The globs that match every path, as jscpd reads them (fast-glob's).
+# Globs that match every path in fast-glob, which jscpd uses.
 _EVERYTHING = frozenset({"**", "**/*", "**/**", "**/*.*"})
-# jscpd as a word of a command line, with the version `npx` is told to run (`jscpd@4.3.0`).
+# jscpd on a command line, optionally with a version (`jscpd@4.3.0`).
 _JSCPD = re.compile(r"jscpd(?:@\S+)?")
 
 
 def arguments(command: Command) -> tuple[str, ...] | None:
-    """The words of `command` from where it runs jscpd (`npx --yes jscpd@4.3.0 .` from `jscpd@4.3.0`); None when it runs
-    none, or only prints its name (`echo jscpd`)."""
+    """The words of `command` from jscpd on; None if it does not run jscpd (`echo jscpd` does not)."""
     words = resolved(command)
     if runs_nothing(command):
         return None
@@ -32,7 +32,7 @@ def arguments(command: Command) -> tuple[str, ...] | None:
 
 
 def _configurations(command: Command) -> list[str]:
-    """The settings files a command that runs jscpd names (`--config ci/cpd.json`), relative to the project."""
+    """The settings files a jscpd command names with `--config`, relative to the project."""
     argv = arguments(command)
     return [joined(command.directory, path) for path in option_values(argv, "--config", "-c")] if argv else []
 
@@ -51,7 +51,7 @@ JSCPD_IN_PACKAGE_JSON = SettingsReader(
 
 
 def ignores_everything(facts: Facts) -> str:
-    """Why jscpd compares nothing: its settings ignore every path (`"ignore": ["**/*"]`); else ""."""
+    """Why jscpd compares nothing (its `ignore` matches every path); else ""."""
     for setting in facts.settings("jscpd"):
         patterns = setting.value if isinstance(setting.value, tuple) else (setting.value,)
         if setting.key == "ignore" and _EVERYTHING & {str(pattern) for pattern in patterns}:
@@ -61,9 +61,10 @@ def ignores_everything(facts: Facts) -> str:
 
 
 def cannot_fail(facts: Facts) -> str:
-    """Why jscpd can't fail CI: its `threshold` is past any share of duplicated code, or its `minLines` or `minTokens`
-    past any clone, in its settings or on its command line, or nothing makes it fail at all (policy/thresholds.toml's
-    `copy_paste`); else "" (upstream #477)."""
+    """Why jscpd can't fail CI: limits too high to catch anything, or no threshold at all; else "" (upstream #477).
+
+    The limits are policy/thresholds.toml's `copy_paste`.
+    """
     table = policy_tables.load("thresholds")["copy_paste"]
     runs = [argv for command in facts.of(Command) if (argv := arguments(command))]
     if _unread(facts):
@@ -72,15 +73,14 @@ def cannot_fail(facts: Facts) -> str:
 
 
 def _unread(facts: Facts) -> bool:
-    """Whether a run of jscpd names a configuration the project does not hold (`--config missing.json`): jscpd then
-    fails whatever it finds, and super-linter gives it its own, whose threshold is 0 (see `tools.super_linter`); so
-    the run is no advisory one."""
+    """Whether a jscpd run names a missing configuration; jscpd then fails on any finding (super-linter supplies one
+    with threshold 0, see `tools.super_linter`)."""
     read = {found.path for found in facts.of(ConfigurationFile) if found.reader == JSCPD_SETTINGS.name}
     return any(path not in read for command in facts.of(Command) for path in _configurations(command))
 
 
 def _past_limits(facts: Facts, runs: list[tuple[str, ...]], table: Mapping[str, Any]) -> str:
-    """Why jscpd's settings, or the options of one of its `runs`, let everything through, else ""."""
+    """Why jscpd's settings or the options of a run let everything through; else ""."""
     limits = {
         "threshold": table["no_threshold_from"],
         "minLines": table["no_clone_from_lines"],
@@ -107,8 +107,7 @@ def _number(value: str) -> float:
 
 
 def _ungated(facts: Facts, runs: list[tuple[str, ...]], table: Mapping[str, Any]) -> str:
-    """Why jscpd exits 0 whatever it finds: CI runs it (on command lines that are read), and neither its settings nor
-    one of its `runs` gives it a gate (policy/thresholds.toml's `copy_paste.gates`); else ""."""
+    """Why jscpd always exits 0: CI runs it, but no setting or option gives it a gate; else ""."""
     gates, no_gate = table["gates"], table["no_gate"]
     if not runs or any(_gated(argv, gates, no_gate) for argv in runs):
         return ""
@@ -119,7 +118,7 @@ def _ungated(facts: Facts, runs: list[tuple[str, ...]], table: Mapping[str, Any]
 
 
 def _gated(argv: tuple[str, ...], gates: Mapping[str, list[str]], no_gate: Mapping[str, str]) -> bool:
-    """Whether a run of jscpd is given one of the `gates` on its command line, with a value that sets one."""
+    """Whether a jscpd command line sets one of the `gates` to a gating value."""
     return any(
         has_option(argv, *options) and no_gate.get(key) not in option_values(argv, *options)
         for key, options in gates.items()

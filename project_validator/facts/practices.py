@@ -1,12 +1,8 @@
-"""Practices that ask for settings: the strict warning set (`compiler-warnings`) and warnings that fail the build
-(`warnings-as-errors`).
+"""Practices that ask for settings, such as `compiler-warnings` and `warnings-as-errors`.
 
-A `Practice`, a component of the profile that knows the language, lists the `Requirement`s it asks for: all of them
-(the warning set), or any one (warnings as errors). A requirement is met by a command CI runs (`runs`, matched in the
-command as run, with the variables it is given), by the profile's settings files (a `requirement_reader` matches the
-same pattern in them, heuristically, until they are read structurally), or by facts its `found` picks out: for C and
-C++, the `CompilerOption`s that apply to the compiler being judged. A practice judged per compiler names the
-`compilers` CI builds with.
+A `Practice`, defined by the language's profile, asks for all of its `Requirement`s or any one. A requirement is met
+by a CI command (`runs`, matched with its environment), by settings files (`requirement_reader`, heuristic), or by
+facts its `found` picks out (for C and C++, the `CompilerOption`s of the compiler being judged).
 """
 
 from __future__ import annotations
@@ -26,7 +22,7 @@ from project_validator.text import Pattern
 
 
 class PracticeName(enum.StrEnum):
-    """The practices that ask for settings, as the checks are called."""
+    """The practices that ask for settings, named as their checks."""
 
     WARNINGS = "compiler-warnings"
     WARNINGS_AS_ERRORS = "warnings-as-errors"
@@ -44,7 +40,7 @@ class Evidence:
 
     where: str
     requires: frozenset[str] = frozenset()
-    # What was found, when it says more than the requirement's name (`c_std=c11` for a standard `c_std`).
+    # What was found, when it says more than the requirement's name (`c_std=c11`).
     shown: str | None = None
 
     def __str__(self) -> str:
@@ -64,31 +60,30 @@ def _kept(_setting: Setting, _facts: Facts) -> str:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Requirement:
-    """A setting a practice asks for, `name`d as messages give it: met by a CI command (or a reusable step, with its
-    inputs) `runs` matches, by a run of one of its `tools`, by the settings files a `requirement_reader` matches
-    `pattern` in (by default the same as `runs`), or by the facts `found` returns for a compiler (None: the language
-    has no compilers to tell apart)."""
+    """A setting a practice asks for, `name`d as messages show it.
+
+    Met by a CI command or reusable step `runs` matches, a run of one of `tools`, settings files where a
+    `requirement_reader` matches `pattern` (default: `runs`), or the facts `found` returns for a compiler (None when
+    the language has no compilers to tell apart)."""
 
     name: str
     runs: re.Pattern[str] | None = None
     pattern: re.Pattern[str] | None = None
     found: Found = _nothing
-    # Tools whose runs meet it (RuboCop, however CI runs it: directly, through a Rake task or an action).
+    # Tools whose runs meet it, however CI runs them (directly, via a Rake task or an action).
     tools: tuple[str, ...] = ()
-    # Text one of which a command `runs` matches holds: the commands without any are not searched.
+    # Commands holding none of these texts are not searched with `runs`.
     hints: tuple[str, ...] = ()
-    # Where it is missing, as a result names it when it is not met (the modules that lack it), upstream #248.
+    # Where it is missing (the modules that lack it), named when not met (upstream #248).
     lacking: Callable[[Facts], Iterable[str]] | None = None
-    # Why a setting that meets it in a settings file is cancelled by another in scope (`<RunAnalyzers>false
-    # </RunAnalyzers>` beside `<AnalysisMode>All</AnalysisMode>`), else "": it is in place but not enforced (upstream
-    # #477, #481).
+    # Why another setting in scope cancels a settings-file match (`<RunAnalyzers>false</RunAnalyzers>`), else "":
+    # in place but not enforced (upstream #477, #481).
     cancelled: Callable[[Setting, Facts], str] = _kept
-    # What narrows a setting that meets it in a settings file without cancelling it (an analyzer category turned off
-    # beside `<AnalysisMode>All</AnalysisMode>`), else "": the result says it beside the requirement (upstream #477).
+    # What narrows a settings-file match without cancelling it (an analyzer category turned off), else "": shown beside
+    # the requirement (upstream #477).
     noted: Callable[[Setting, Facts], str] = _kept
-    # Whether a run of its tools must fail on every finding (shellcheck's warnings as errors): a run that fails only on
-    # the findings a change adds (Differential ShellCheck, see `new_findings_only`) meets it only where CI can't fail
-    # on the others, so it is in place but not enforced (upstream #487).
+    # Whether a tool run must fail on every finding; a run failing only on new findings (see `new_findings_only`) is
+    # then in place but not enforced (upstream #487).
     every_finding: bool = False
 
     @property
@@ -104,9 +99,8 @@ def required(
     cancelled: Callable[[Setting, Facts], str] = _kept,
     noted: Callable[[Setting, Facts], str] = _kept,
 ) -> Requirement:
-    """A requirement a named pattern recognises in CI commands and (unless not `in_files`) in settings files, or that
-    a run of one of `tools` meets; `cancelled` says why a settings file's is cancelled, and `noted` what narrows it
-    (see `Requirement.cancelled` and `Requirement.noted`)."""
+    """A requirement a named pattern matches in CI commands and, if `in_files`, settings files, or a run of `tools`
+    meets (see `Requirement` for `cancelled` and `noted`)."""
     return Requirement(
         name=pattern.name,
         runs=pattern.regex,
@@ -129,9 +123,8 @@ _ASSIGNMENT = re.compile(r"^(?:-D)?[\w:]+=(?P<value>.+)$")
 
 
 def command_text(command: Command, without: frozenset[int] = frozenset()) -> str:
-    """A command as run, with the variables it is given (`RUSTFLAGS=-D warnings cargo build`), and the values it
-    assigns standing on their own (`-DCMAKE_CXX_FLAGS=-Werror` sets `-Werror`); but the words at the positions
-    `without` (those a later word undoes: see `undone`)."""
+    """A command as run, with its environment (`RUSTFLAGS=-D warnings cargo build`) and assigned values repeated alone
+    (`-DCMAKE_CXX_FLAGS=-Werror` adds `-Werror`), minus the words at positions `without` (see `undone`)."""
     argv = (word for at, word in enumerate(resolved(command)) if at not in without)
     words = (*(f"{name}={value}" for name, value in command.env.items()), *argv)
     values = (match["value"] for word in words if (match := _ASSIGNMENT.match(word)))
@@ -149,9 +142,9 @@ def requirement_reader(
     *,
     code: Callable[[str, str], str] = _as_written,
 ) -> SettingsReader:
-    """A reader of the settings `files` that records each requirement whose pattern it matches, as a `Setting` of the
-    tool `name` keyed by the requirement's name; heuristic, as the files are not parsed. `code` gives the text the
-    patterns search (a file's text without its comments)."""
+    """A heuristic reader of `files` recording each requirement whose pattern matches as a `Setting` of tool `name`.
+
+    `code` gives the text searched (such as the file without comments)."""
     patterns = [
         (requirement.name, found)
         for requirement in requirements
@@ -169,13 +162,12 @@ def requirement_reader(
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Wording:
-    """How a practice's findings are worded, for the policy: what the profile knows about the language that the
-    policy's sentences need. `kind` names the requirements ("compiler warning flags"; listed joined by `separator`),
-    `hint` says how to meet them, and `searched` where they are looked for. The rest replaces a policy sentence where
-    it would not fit the practice: `passed` (with `{found}`, the requirements met) and `failed` (met in nothing),
-    `question` (what an unknown answer leaves open), and the `preferred` requirements of a practice met by any one,
-    with the `preference` advice when only others are met. A practice that `warns` when not met is advice, not a
-    requirement."""
+    """The language-specific words the policy uses to describe a practice's findings.
+
+    `kind` names the requirements ("compiler warning flags", joined by `separator`), `hint` says how to meet them and
+    `searched` where they are looked for. `passed` (with `{found}`), `failed` and `question` replace policy sentences
+    that would not fit. For an any-one practice, `preference` advises when none of the `preferred` is met. A practice
+    that `warns` is advice, not a requirement."""
 
     kind: str
     hint: str = ""
@@ -191,11 +183,11 @@ class Wording:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Practice:
-    """What a practice (`WARNINGS`, `WARNINGS_AS_ERRORS`) asks of `languages`: `requirements` (which may depend on
-    the facts: C# asks for other settings than F#), all of them or, with `any_one`, one. The settings the readers it
-    `reads` record under a requirement's name meet it (see `requirement_reader`), and their unknowns may hide it. A
-    practice judged per compiler names the `compilers` CI builds with. A practice that `forbids` its requirements is
-    met when none of them is found. How its findings are worded is `words`, apart from what it asks."""
+    """What a practice asks of `languages`: all its `requirements`, or one with `any_one`.
+
+    Requirements may depend on the facts (C# asks other settings than F#). Settings recorded by the readers it `reads`
+    meet them. A practice judged per compiler names the `compilers` CI builds with; one that `forbids` is met when no
+    requirement is found."""
 
     name: str
     languages: frozenset[str]
@@ -206,15 +198,15 @@ class Practice:
     compilers: Callable[[Facts], Sequence[str]] | None = None
     # Settings that must not be found (`-Ounchecked`), rather than settings that must.
     forbids: bool = False
-    # Why the practice does not apply to the project (a Go library builds no binary to harden); None when it does.
+    # Why the practice does not apply (a Go library has no binary to harden); None when it does.
     skipped: Callable[[Facts], str | None] = lambda _facts: None
-    # The parts of a requirement that asks several settings at once (PHPUnit's failOnWarning, failOnNotice and
-    # failOnDeprecation): when the practice is not met, those found are named beside those missing.
+    # Parts of a requirement asking several settings at once (PHPUnit's failOnWarning, failOnNotice…): when not met,
+    # those found are named beside those missing.
     parts: tuple[Requirement, ...] = ()
 
 
 def known_practices() -> tuple[Practice, ...]:
-    """Every practice defined by a module of the shared build systems, the shared tools or a profile."""
+    """Every practice defined by a build system, tool or profile module."""
     return known(Practice)
 
 
@@ -224,8 +216,7 @@ def practices_of(name: str, language: str) -> tuple[Practice, ...]:
 
 @dataclass(frozen=True, slots=True)
 class Texts:
-    """Every CI command and reusable step, with its text as requirements are matched in it; what each pattern
-    matches is kept, as practices judged per language and per compiler ask for the same requirements again."""
+    """Every CI command and reusable step with its matchable text; matches are cached, as many practices repeat them."""
 
     found: tuple[tuple[Fact, str], ...]
     matched: dict[tuple[str, int, tuple[str, ...]], tuple[Fact, ...]] = field(default_factory=dict)
@@ -240,9 +231,9 @@ class Texts:
 
 
 def ci_texts(facts: Facts) -> Texts:
-    """The texts requirements are matched in: every command (see `command_text`) that can fail CI, but those that run
-    nothing with their words (`echo jscpd`: see `runs_nothing`) or check no code (`g++ -Werror /dev/null`: see
-    `checks_nothing`), and every reusable step; made once for the facts."""
+    """The texts requirements are matched in: every reusable step, and every command that can fail CI except those
+    that run nothing (`echo jscpd`, see `runs_nothing`) or check no code (`g++ -Werror /dev/null`, see
+    `checks_nothing`)."""
     commands = (
         found
         for found in facts.of(Command)
@@ -257,15 +248,14 @@ def ci_texts(facts: Facts) -> Texts:
 
 
 def not_enforced(command: Command) -> str:
-    """Why what `command` meets is in place but not enforced: it can't fail CI whatever it finds (see `advisory_of`), or
-    a later flag undoes one it gives (see `undone`: what the earlier flag meets is not enforced); else ""."""
+    """Why what `command` meets is not enforced: it can't fail CI (see `advisory_of`), or a later flag undoes an
+    earlier one (see `undone`); else ""."""
     return advisory_of(command) or undone(command)[1]
 
 
 def advisory_texts(facts: Facts) -> Texts:
-    """The commands that can't fail CI whatever they find (see `advisory_of`), or whose later flags undo earlier ones
-    (see `undone`), whole, as `ci_texts` holds the others: what only they meet is in place but not enforced (upstream
-    #479, #477)."""
+    """The commands `ci_texts` leaves out because `not_enforced` says why: what only they meet is not enforced
+    (upstream #479, #477)."""
     commands = (
         found
         for found in facts.of(Command)
@@ -279,11 +269,11 @@ def advisory_texts(facts: Facts) -> Texts:
 def met(
     practice: Practice, requirement: Requirement, facts: Facts, compiler: str | None, texts: Texts | None = None
 ) -> tuple[Evidence, ...]:
-    """Where a requirement is met: the CI commands and steps it `runs` matches (`texts`, by default all of them), the
-    runs of its tools, the settings files the practice's readers matched it in, and the facts its `found` picks out."""
+    """Where a requirement is met: matching CI commands and steps (`texts`, default all), tool runs, settings files,
+    and the facts `found` picks out."""
     searched = ci_texts(facts) if texts is None else texts
     matched = searched.matching(requirement.runs, requirement.hints) if requirement.runs is not None else ()
-    # A command whose run of one of its tools checks nothing (eslint whose ignores cover every file) meets nothing.
+    # A tool run that checks nothing (eslint ignoring every file) meets nothing.
     inert = {(run.origin, run.job) for run in facts.of(InertRun) if run.tool in requirement.tools}
     commands = (
         Evidence(f"CI ({fact.origin.path})")
@@ -309,8 +299,8 @@ def _meeting(reads: tuple[str, ...], requirement: Requirement, facts: Facts) -> 
 
 
 def notes(practice: Practice, requirement: Requirement, facts: Facts) -> tuple[str, ...]:
-    """What narrows each setting that meets `requirement` in a settings file, and is not cancelled (see
-    `Requirement.noted`), each said with the requirement's name."""
+    """What narrows each uncancelled settings-file match of `requirement` (see `Requirement.noted`), prefixed with its
+    name."""
     found = (
         why
         for setting in _meeting(practice.reads, requirement, facts)
@@ -320,9 +310,8 @@ def notes(practice: Practice, requirement: Requirement, facts: Facts) -> tuple[s
 
 
 def advised(requirement: Requirement, facts: Facts, reads: tuple[str, ...] = ()) -> str:
-    """Why a requirement is met only where CI can't fail (`|| true`, `--exit-zero`: see `advisory_of`), or only in
-    settings files (those the readers `reads` matched) where another setting cancels it (see
-    `Requirement.cancelled`), else ""."""
+    """Why a requirement is met only where CI can't fail (`|| true`, see `advisory_of`), only in cancelled settings
+    (see `Requirement.cancelled`), or only by runs that fail on new findings; else ""."""
     if requirement.runs is not None:
         matched = advisory_texts(facts).matching(requirement.runs, requirement.hints)
         if found := next((fact for fact in matched if isinstance(fact, Command)), None):
@@ -339,22 +328,20 @@ def advised(requirement: Requirement, facts: Facts, reads: tuple[str, ...] = ())
 
 
 def _partly(requirement: Requirement, run: ToolRun, facts: Facts) -> str:
-    """Why `run` meets `requirement` only in part, when the requirement asks for every finding to fail and the run
-    fails only on those a change adds (see `new_findings_only`); else ""."""
+    """Why `run` meets `requirement` only in part: every finding must fail, but the run fails on new ones only."""
     return new_findings_only(run, facts) if requirement.every_finding else ""
 
 
 def new_findings_only(run: ToolRun, facts: Facts) -> str:
-    """Why `run` fails only on the findings a change adds, not on those already there: the action that runs it is one
-    policy/inert_commands.toml's `new_findings_only` names (Differential ShellCheck, upstream #487); else ""."""
+    """Why `run` fails only on findings a change adds: its action is listed in policy/inert_commands.toml's
+    `new_findings_only` (Differential ShellCheck, upstream #487); else ""."""
     table = policy_tables.load("inert_commands")["new_findings_only"]
     steps = (step for step in facts.of(ActionStep) if (step.origin, step.job) == (run.origin, run.job))
     return next((str(table[name]) for step in steps if (name := action_repository(step.uses)) in table), "")
 
 
 def advised_names(facts: Facts, patterns: Iterable[Pattern]) -> tuple[tuple[str, str], ...]:
-    """The names of the `patterns` a CI command matches only where it can't fail CI (see `advisory_of`), each with why,
-    as `named` gives those that can (upstream #479)."""
+    """The `patterns` matched only by CI commands that can't fail CI, each with why (upstream #479); see `named`."""
     found = advisory_texts(facts).found
     return tuple(
         dict.fromkeys(
@@ -367,15 +354,14 @@ def advised_names(facts: Facts, patterns: Iterable[Pattern]) -> tuple[tuple[str,
 
 
 def named(facts: Facts, patterns: Iterable[Pattern]) -> list[str]:
-    """The names of the `patterns` a CI command or reusable step, or a pre-commit hook, matches, in order: a tool that
-    either runs is run."""
+    """The names of the `patterns` a CI command, reusable step or pre-commit hook matches, in order."""
     hooks = (str(setting.value) for setting in facts.where(Setting, tool="pre-commit", key="hook"))
     texts = (*(text for _, text in ci_texts(facts).found), *hooks)
     return list(dict.fromkeys(pattern.name for pattern in patterns for text in texts if pattern.regex.search(text)))
 
 
 def _steps(facts: Facts) -> Iterator[tuple[ActionStep, str]]:
-    """Each reusable step CI uses, as `uses: owner/repo@ref` and its inputs (`ini-values: error_reporting=E_ALL`)."""
+    """Each reusable step CI uses, as `uses: owner/repo@ref` and its inputs, one per line."""
     for step in facts.of(ActionStep):
         yield step, "\n".join((f"uses: {step.uses}", *(f"{name}: {value}" for name, value in step.inputs.items())))
 

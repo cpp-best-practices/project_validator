@@ -1,9 +1,8 @@
-"""How a C or C++ build is laid out for the people and tools that use it: in-source builds are prevented
-(`out-of-source-build`), `compile_commands.json` is exported for clang-based tooling (`compile-commands`), and the tests
-and developer-only settings are guarded for a consumer that builds the project as a subproject (`top-level-guard`).
-Each is read from the build files: what an `if()` guards on is a `guard` setting the evaluators record, as written.
-Meson needs no guard against in-source builds and always writes `compile_commands.json`; a Meson project passes
-both."""
+"""C and C++ build layout: in-source builds prevented (`out-of-source-build`), `compile_commands.json` exported
+(`compile-commands`), and tests and developer-only settings guarded for subproject use (`top-level-guard`).
+
+Read from the build files; an `if()` condition is recorded as a `guard` setting, as written. Meson passes the first
+two by design."""
 
 from __future__ import annotations
 
@@ -23,7 +22,7 @@ BUILD_SYSTEMS = ("CMake", "Meson")
 _TRUE = r"(?i:ON|TRUE|YES|Y|1)\b"
 _DIRECTORY = r"(?:CMAKE(?:_CURRENT)?|PROJECT)"
 _COMPARED = r"\W+(?:STREQUAL|PATH_EQUAL)\W+\$?\{?"
-# The idioms: the source and binary directories compared (in-source builds); the project's being top level.
+# Idioms: source vs binary directory (in-source builds); the project being top level.
 _IN_SOURCE = re.compile(
     rf"{_DIRECTORY}_SOURCE_DIR{_COMPARED}{_DIRECTORY}_BINARY_DIR|{_DIRECTORY}_BINARY_DIR{_COMPARED}{_DIRECTORY}_SOURCE_DIR"
 )
@@ -32,7 +31,7 @@ _TOP_LEVEL_DIRECTORIES = re.compile(
     rf"CMAKE(?:_CURRENT)?_SOURCE_DIR{_COMPARED}(?:PROJECT|CMAKE(?:_CURRENT)?)_SOURCE_DIR"
     rf"|PROJECT_SOURCE_DIR{_COMPARED}CMAKE_SOURCE_DIR"
 )
-# The pre-3.21 idioms that compare names: the project's name against the top-level project's, or no project yet.
+# Pre-3.21 idioms: the project's name vs the top-level project's, or no project defined yet.
 _TOP_LEVEL_NAMES = re.compile(
     rf"\bCMAKE_PROJECT_NAME{_COMPARED}PROJECT_NAME\b|\bPROJECT_NAME{_COMPARED}CMAKE_PROJECT_NAME\b"
     r"|\bNOT\s+DEFINED\s+PROJECT_NAME\b"
@@ -52,7 +51,7 @@ def _guards(build_system: str, pattern: re.Pattern[str]) -> Found:
 
 
 def _on(name: str, *, preset: bool | None = None) -> Found:
-    """CMake's variable `name` set to a true value for the whole build, in a preset or not."""
+    """CMake variable `name` set true for the whole build, in a preset or not."""
 
     def found(facts: Facts, _compiler: str | None) -> Iterator[Evidence]:
         for setting in facts.where(BuildSetting, build_system="CMake", name=name, target=None):
@@ -64,12 +63,12 @@ def _on(name: str, *, preset: bool | None = None) -> Found:
 
 
 def _meson_build(facts: Facts, _compiler: str | None) -> Iterator[Evidence]:
-    """A Meson build, which needs no telling: it builds out of source and writes compile_commands.json."""
+    """A Meson build: always out of source, always writes compile_commands.json."""
     yield from (Evidence(build.origin.path) for build in facts.where(BuildFile, build_system="Meson"))
 
 
 def _no_build_files(facts: Facts) -> str | None:
-    """A project with no CMake or Meson build file (header-only, built by its users) has no build to lay out."""
+    """Skip projects with no CMake or Meson build file (such as header-only ones)."""
     if any(build.build_system in BUILD_SYSTEMS for build in facts.of(BuildFile)):
         return None
     return "no CMake or Meson build files"

@@ -1,5 +1,4 @@
-"""Size: each language's lines of code, by role, with its tests' share of the product's and how much of it an outside
-generator wrote (upstream #412)."""
+"""Size: each language's lines of code by role, the test-to-product ratio and generated lines (upstream #412)."""
 
 from __future__ import annotations
 
@@ -29,8 +28,8 @@ def _where(lines: Counter[str]) -> str:
 
 
 def _words(lines: Counter[str], generated: Counter[str]) -> str:
-    """`15 lines: 10 in the product, 5 in tests (0.5 times the product's lines); 3 of them generated (protoc)`, the
-    times written with the multiplication sign."""
+    """`15 lines: 10 in the product, 5 in tests (0.5 times the product's lines); 3 of them generated (protoc)`, with
+    the multiplication sign for "times"."""
     words = f"{_total(lines)}: {_by_role(lines)}"
     if lines["product"] and lines["test"]:
         words += f" ({lines['test'] / lines['product']:.1f}\N{MULTIPLICATION SIGN} the product's lines)"
@@ -52,8 +51,7 @@ def _counted(found: list[tuple[str, int, str]]) -> tuple[Counter[str], Counter[s
 
 
 def size(facts: Facts) -> Iterator[Detail]:
-    """The lines of code of each language of the product, by role; then, together, the languages found only outside
-    it (a test suite's samples in other languages)."""
+    """Lines of code per product language, by role; then the languages found only outside the product."""
     by_language: dict[str, list[tuple[str, int, str]]] = {}
     for source in own_code(facts):
         if source.lines:

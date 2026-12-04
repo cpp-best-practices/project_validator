@@ -1,5 +1,4 @@
-"""The dependency management policy: dependencies are declared for a package manager and, where a lock is asked for,
-locked."""
+"""Dependency management policy: dependencies are declared for a package manager and locked where a lock is asked."""
 
 from __future__ import annotations
 
@@ -14,8 +13,7 @@ def _declared(answer: DependencyAnswer) -> str:
 
 
 def judge_dependencies(answer: DependencyAnswer, *, allow_unknown: bool) -> Result:
-    """Declared and locked (or a lock not asked for) passes, as does nothing declared; declared but not locked warns.
-    A language no known package manager handles is skipped. An unknown answer is an error unless `allow_unknown`."""
+    """Pass when declared and locked (or no lock asked), or nothing declared; declared but not locked warns."""
     settled = skipped_or_unknown(
         answer.answer,
         answer.unknowns,

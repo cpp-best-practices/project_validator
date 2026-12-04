@@ -1,5 +1,7 @@
-"""The wellformed policy: every data file of the product (its docs' and tooling's too) parses; a test suite's
-malformed data and files too large to read are reported, not judged."""
+"""Wellformed policy: every data file (docs' and tooling's too) parses.
+
+Malformed test data and files too large to read are reported, not judged.
+"""
 
 from __future__ import annotations
 
@@ -15,8 +17,7 @@ def _files(count: int, format_: str) -> str:
 
 
 def _unread(unread: Mapping[str, str], format_: str) -> Iterator[str]:
-    """Why files were not parsed: a file alone is named, the files that share a reason (a chart's templates) are
-    counted."""
+    """Why files were not parsed: named when alone, counted when several share a reason."""
     by_reason: dict[str, list[str]] = {}
     for path, why in unread.items():
         by_reason.setdefault(why, []).append(path)
@@ -28,8 +29,7 @@ def _unread(unread: Mapping[str, str], format_: str) -> Iterator[str]:
 
 
 def judge_wellformed(answer: WellformedAnswer, *, allow_unknown: bool) -> Result:
-    """Every judged file must parse. Nothing is unknown here (the validator reads the files itself), so
-    `allow_unknown` changes nothing."""
+    """Every judged file must parse; never unknown, since the files are read here."""
     noted = (
         *(reworded(f"test data, not judged: {problem}", problem) for problem in answer.test_problems),
         *_unread(answer.unread, answer.language),

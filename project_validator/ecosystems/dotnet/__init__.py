@@ -1,7 +1,8 @@
 """.NET (C# and F#): built with MSBuild and the dotnet CLI, judged by the .NET SDK versions CI runs.
 
-A .NET build reads its settings (analyzers, warnings, coverage, auditing) from the project files and
-Directory.Build.props, so those count as CI configuration when CI builds the project."""
+The build reads analyzer, warning, coverage and audit settings from project files and Directory.Build.props, so they
+count as CI configuration when CI builds the project.
+"""
 
 from __future__ import annotations
 
@@ -67,8 +68,7 @@ _BUILDS = frozenset({"build", "test", "pack", "publish", "run", "msbuild"})
 
 
 def builds_project(command: Command) -> bool:
-    """Whether a command builds a project, and so runs the analyzers it references; `--no-build` runs what an
-    earlier step built."""
+    """Whether a command builds a project, so runs its analyzers; `--no-build` does not."""
     argv = resolved(command)
     return program(argv) in ("msbuild", "MSBuild") or (
         program(argv) == "dotnet" and argv[1:2] != () and argv[1] in _BUILDS and "--no-build" not in argv
@@ -76,8 +76,7 @@ def builds_project(command: Command) -> bool:
 
 
 def _set_to(facts: Facts, table: Mapping[str, str]) -> list[Setting]:
-    """The MSBuild properties set to the value `table` gives each, compared without case; a list (`NoWarn`'s
-    `$(NoWarn);nullable`) holds it among its items."""
+    """The MSBuild properties set to `table`'s value for them, case-insensitively, also as a list item."""
     return [
         found
         for found in facts.settings("MSBuild")
@@ -93,17 +92,15 @@ def _csharp_projects(facts: Facts) -> set[str]:
 
 
 def analyzers_off(_command: Command, facts: Facts) -> str:
-    """Why a build runs no analyzer: every C# project, or a Directory.Build.props above it, sets a property that turns
-    them all off (policy/inert_commands.toml's `msbuild_analyzers_off`: `RunAnalyzers` false); else ""."""
+    """Why a build runs no analyzer: every C# project has `msbuild_analyzers_off` set in scope; else ""."""
     return _off_everywhere(
         facts, policy_tables.load("inert_commands")["msbuild_analyzers_off"], "turn every analyzer off"
     )
 
 
 def category_off(tool: str) -> Callable[[Command, Facts], str]:
-    """Why the analyzers of `tool` check nothing: an .editorconfig in scope of every C# project sets their category's
-    severity to none (policy/inert_commands.toml's `msbuild_categories_off`: the Security category, for the .NET
-    security analyzers); else "" (upstream #477)."""
+    """Why `tool`'s analyzers check nothing: every C# project's .editorconfig sets their category (from
+    `msbuild_categories_off`) to none; else "" (upstream #477)."""
 
     def why(_command: Command, facts: Facts) -> str:
         category = policy_tables.load("inert_commands")["msbuild_categories_off"][tool]
@@ -113,13 +110,12 @@ def category_off(tool: str) -> Callable[[Command, Facts], str]:
 
 
 def _category(name: str) -> str:
-    """The setting that gives an analyzer category's severity (see `ecosystems.dotnet.tools.ANALYZER_SETTINGS`)."""
+    """The setting for an analyzer category's severity (see `dotnet.tools.ANALYZER_SETTINGS`)."""
     return f"dotnet_analyzer_diagnostic.category-{name}.severity"
 
 
 def _off_everywhere(facts: Facts, table: Mapping[str, str], what: str) -> str:
-    """Why every C# project has a setting in scope set to what `table` gives it (see `_set_to`), saying `what` that
-    does, else ""."""
+    """Why every C# project has a setting from `table` in scope, saying `what` it does; else ""."""
     off = _set_to(facts, table)
     projects = _csharp_projects(facts)
     if not off or not projects or not all(any(_covers(found.path, project) for found in off) for project in projects):
@@ -129,14 +125,13 @@ def _off_everywhere(facts: Facts, table: Mapping[str, str], what: str) -> str:
     )
 
 
-# One analyzer category's severity (see `_category`), the category its group.
+# An analyzer category's severity setting (see `_category`).
 _CATEGORY = re.compile(r"dotnet_analyzer_diagnostic\.category-([\w-]+)\.severity")
 
 
 def categories_off(setting: Setting, facts: Facts) -> str:
-    """What narrows the analyzers' settings met in `setting` without cancelling them: the analyzer categories an
-    .editorconfig in scope of a project the setting applies to turns off (`category-Style.severity = none`); else ""
-    (upstream #477: one category off leaves AnalysisMode All on for the others)."""
+    """The analyzer categories turned off for projects `setting` applies to, which narrow it without cancelling it;
+    else "" (upstream #477)."""
     projects = [project for project in _csharp_projects(facts) if _covers(setting.path, project)]
     return "; ".join(
         dict.fromkeys(
@@ -150,9 +145,8 @@ def categories_off(setting: Setting, facts: Facts) -> str:
 
 
 def cancelled_by(requirement: str) -> Callable[[Setting, Facts], str]:
-    """Why the MSBuild setting a practice credits as `requirement`, met in a settings file, is cancelled: every C#
-    project the file applies to has a property in scope set to what turns it off (policy/inert_commands.toml's
-    `msbuild_cancels`: `RunAnalyzers` false cancels `AnalysisMode` All), named; else "" (upstream #477, #481)."""
+    """Why a setting met for `requirement` is cancelled: every C# project it applies to has a property from
+    `msbuild_cancels` in scope (`RunAnalyzers` false cancels `AnalysisMode` All); else "" (upstream #477, #481)."""
 
     def why(setting: Setting, facts: Facts) -> str:
         off = _set_to(facts, policy_tables.load("inert_commands")["msbuild_cancels"].get(requirement, {}))
@@ -170,13 +164,12 @@ def cancelled_by(requirement: str) -> Callable[[Setting, Facts], str]:
     return why
 
 
-# The files whose settings apply to every project below their folder: MSBuild's, and the analyzers' (upstream #477).
+# Files whose settings apply to every project below their folder (upstream #477).
 _ABOVE = frozenset({"Directory.Build.props", ".editorconfig", ".globalconfig"})
 
 
 def _covers(path: str, project: str) -> bool:
-    """Whether MSBuild settings in `path` apply to `project`: they are its own, or a Directory.Build.props (or an
-    .editorconfig, for the analyzers' settings) above it."""
+    """Whether settings in `path` apply to `project`: its own file, or one of `_ABOVE` above it."""
     if path == project:
         return True
     folder = PurePosixPath(path).parent
@@ -184,7 +177,7 @@ def _covers(path: str, project: str) -> bool:
 
 
 def _analyzer_package(prefix: str) -> Claim:
-    """An analyzer a NuGet package adds to the compiler, which runs on every build of a project that references it."""
+    """An analyzer NuGet package, which runs on every build of a project referencing it."""
 
     def analyses(command: Command, facts: Facts) -> Run | None:
         references = facts.where(Setting, tool="MSBuild", key="PackageReference")
@@ -202,7 +195,7 @@ def _analyzer_definition(prefix: str) -> Definition:
     return Definition(found=found)
 
 
-# The SDK's own analyzers are judged by compiler-warnings; static analysis asks for a package beyond them.
+# The SDK's own analyzers count as compiler warnings; static analysis needs an extra package.
 DOTNET_ANALYZERS = tuple(
     analyzer(
         name=name,
@@ -264,7 +257,7 @@ BUILD_OUTPUT = BuildOutput(
     globs=ignored_at_top_level(r"\[Bb\]in|\[Oo\]bj|bin|obj"),
     paths=directories("bin", "obj"),
     hint="consider ignoring bin/ and obj/ (the dotnet new gitignore template does)",
-    # bin/ is a common name for scripts too; obj/ and compiled assemblies are .NET's own.
+    # bin/ often holds scripts; obj/ and assemblies are .NET's own.
     artifacts=("obj/", "*.dll", "*.pdb", "*.nupkg"),
 )
 
@@ -282,7 +275,7 @@ DOTNET = Ecosystem(
     languages=frozenset({CSHARP, FSHARP}),
     build_systems=(MSBUILD,),
     source_suffixes={".cs": CSHARP, ".fs": FSHARP, ".fsi": FSHARP},
-    # F# scripts and Razor views belong to .NET projects, but name no language on their own.
+    # F# scripts and Razor views belong to .NET but name no language.
     ambiguous_suffixes={".fsx": None, ".razor": None, ".cshtml": None},
     toolchain=toolchain_patterns(
         ".NET SDK",

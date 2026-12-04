@@ -1,7 +1,7 @@
-"""How the outputs address what they show (upstream #550): one stable id for each check, place, next step and language,
-built here and nowhere else, so that the JSON, the HTML report, the Markdown and the project reports' pages name a thing
-alike, and a link built in one view finds it in another. The file and line a detail is about are its own
-(`core.Detail`), given where it is written.
+"""Stable ids for checks, places, next steps and languages, built only here (upstream #550).
+
+Every output (JSON, HTML, Markdown, project report pages) names a thing alike, so a link from one view finds it in
+another. A detail's file and line are its own (`core.Detail`).
 
 The ids (`docs/architecture.md`, "Ids and locations"):
 
@@ -13,14 +13,13 @@ The ids (`docs/architecture.md`, "Ids and locations"):
     language-<language>                    a language's or format's view: language-cpp, language-csharp
     loss-<cause>                           a cause of lost points: loss-failing
 
-The documentation site (`SITE`) addresses a check on its Checks page by the check's id (`checks_url`), and what an
-ecosystem accepts for a check on that ecosystem's page by the check's name, its heading there (`ecosystem_url`).
+The site (`SITE`) anchors a check on its Checks page by its id (`checks_url`), and on an ecosystem's page by its
+name (`ecosystem_url`).
 
-Each part is a `key`: lower case, `+` as `p` and `#` as `sharp` (C++ is `cpp`, C# `csharp`), a leading `.` as `dot`
-(.NET is `dotnet`), and every other run of characters but letters, digits and `_` as one `-`, so that `--` only ever
-separates parts. The root unit is `root`; the whole project's unit leaves its part out, and an ecosystem of "" (the
-whole project's own gates) is `project`. The keys of the ecosystems, languages and formats are distinct (a test says
-so); two directories that differ only in their separators or case would share one, which no project's units do.
+Each part is a `key`: lower case, `+` as `p`, `#` as `sharp`, a leading `.` as `dot`, and any other run of
+non-word characters as one `-`, so `--` only separates parts. The root unit is `root`; the whole project's unit is
+left out, and its ecosystem "" is `project`. Ecosystem, language and format keys are distinct (tested); directories
+differing only in separators or case would collide, which no project's units do.
 """
 
 from __future__ import annotations
@@ -28,8 +27,7 @@ from __future__ import annotations
 import re
 
 ROOT = "root"  # the root unit's key
-# Where the documentation site is published: the reports link its Checks page and ecosystem pages, and the site
-# itself makes those links relative (`tests/build_site.py`).
+# The documentation site that reports link to; the site itself makes these links relative (`tests/build_site.py`).
 SITE = "https://cpp-best-practices.github.io/project_validator/"
 CHECKS_PAGE = f"{SITE}docs/checks.html"
 PROJECT = "project"  # the key of the whole project's own gates, which no ecosystem's are
@@ -59,33 +57,32 @@ def check_id(check: str) -> str:
 
 
 def place_id(check: str, ecosystem: str, unit: str) -> str:
-    """`check-coverage--cpp--root`: where a check's result for an ecosystem in a unit is ("" for the whole project's
-    ecosystem or unit)."""
+    """`check-coverage--cpp--root`: a check's result for an ecosystem in a unit ("" for the whole project)."""
     return f"{check_id(check)}--{_where(ecosystem, unit)}"
 
 
 def step_id(check: str, ecosystem: str, unit: str) -> str:
-    """`step-coverage--cpp--root`: where the next step of a check's slot for an ecosystem in a unit is."""
+    """`step-coverage--cpp--root`: the next step for a check's place."""
     return f"step-{key(check)}--{_where(ecosystem, unit)}"
 
 
 def language_id(language: str) -> str:
-    """`language-cpp`: where a language's or format's own view is."""
+    """`language-cpp`: a language's or format's view."""
     return f"language-{key(language)}"
 
 
 def loss_id(cause: str) -> str:
-    """`loss-failing`: where the points a cause costs are said."""
+    """`loss-failing`: the points a cause costs."""
     return f"loss-{key(cause)}"
 
 
 def checks_url(check: str) -> str:
-    """Where the site's Checks page says what `check` looks for, why, and what each ecosystem accepts for it."""
+    """`check`'s section on the site's Checks page."""
     return f"{CHECKS_PAGE}#{check_id(check)}"
 
 
 def ecosystem_url(page: str, check: str = "") -> str:
-    """The site's page of the ecosystem whose profile is `page` (`cpp`), at what it accepts for `check` if given."""
+    """The site's page for ecosystem profile `page` (`cpp`), at `check`'s section if given."""
     return f"{SITE}docs/ecosystems/{page}.html" + (f"#{key(check)}" if check else "")
 
 

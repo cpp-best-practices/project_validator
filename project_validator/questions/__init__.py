@@ -1,10 +1,7 @@
-"""Questions: queries over the fact database, each answering one thing about the project per language (or format: a
-format is asked what its tools can answer, and is a language to every question), in each unit of the project that
-has the language.
+"""Questions: queries over the fact database, each answering one thing per language (or format) in each unit.
 
 Answers are the stable, machine-readable interface (`--answers`); checks judge them by a policy and never read
-extractors (see docs/architecture.md). What every question needs (the units of a language, the runs of an aspect in
-a unit, the unknowns that matter to some tools) is here, once.
+extractors (see docs/architecture.md). Helpers every question needs live here.
 """
 
 from __future__ import annotations
@@ -41,23 +38,21 @@ class Answered(Protocol):
 @runtime_checkable
 class RanTools(Protocol):
     def tools_ran(self) -> tuple[str, ...]:
-        """The names of every tool CI ran for the practice in this unit, each once, in order."""
+        """Every tool CI ran for the practice in this unit, each once, in order."""
         ...
 
 
 @runtime_checkable
 class InertTools(Protocol):
     def inert_tools(self) -> tuple[tuple[str, str], ...]:
-        """The tools CI names for the practice in this unit in commands that check no code, each with why
-        (`("ruff check", "it only prints its version")`: see `facts.tools.InertRun`)."""
+        """Tools CI names for the practice only in commands that check no code, with why (see `InertRun`)."""
         ...
 
 
 @runtime_checkable
 class AdvisedTools(Protocol):
     def advised(self) -> tuple[tuple[str, str], ...]:
-        """The tools CI runs for the practice in this unit only where they cannot fail the pipeline, each with why
-        (`("clang-format", "allow_failure")`)."""
+        """Tools CI runs for the practice only where they cannot fail the pipeline, with why (`"allow_failure"`)."""
         ...
 
 
@@ -71,9 +66,11 @@ class UnitAnswer(Answered, Protocol):
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class LanguageAnswers[A: UnitAnswer]:
-    """A question's answers for one language, one per unit of the project that has it; when no unit has the language
-    as the product's, one per unit whose auxiliary code (what `--auxiliary` named) is written in it, and `auxiliary`
-    says what named that code by unit, for the judging layer to make the answers advisory."""
+    """A question's answers for one language, one per unit that has it.
+
+    When only `--auxiliary` code has the language, there is one answer per unit with such code, and `auxiliary` maps
+    each unit to what named it, so the judging layer makes the answers advisory.
+    """
 
     language: str
     units: tuple[A, ...]
@@ -88,10 +85,11 @@ class LanguageAnswers[A: UnitAnswer]:
 
 
 def units_of(language: str, facts: Facts) -> tuple[str, ...]:
-    """The units of the project whose own code has `language` (or whose own files are in that format): every unit
-    but the vendored ones, whatever its role (a `tools/` module is held to every practice as the product is), until
-    `--auxiliary` names its code; none when the language is only in code `--auxiliary` names. A project with no
-    units is one, its root."""
+    """The units whose own (not vendored, not `--auxiliary`) code has `language` or format.
+
+    Role does not matter: a `tools/` unit is held to every practice, like the product. A project with no units is one
+    unit, its root.
+    """
     units = facts.of(Unit)
     if not units:
         return (".",)
@@ -99,9 +97,7 @@ def units_of(language: str, facts: Facts) -> tuple[str, ...]:
 
 
 def auxiliary_units_of(language: str, facts: Facts) -> dict[str, tuple[str, ...]]:
-    """The units whose auxiliary code (what `--auxiliary` named; never other projects' vendored code) is written in
-    `language`, each with what named that code: what a practice holds a language to when no unit has it as the
-    product's, as advisory."""
+    """The units whose `--auxiliary` code (never vendored code) is in `language`, each with what named that code."""
     units = [found.directory for found in facts.of(Unit)] or ["."]
     named = selectors(facts)
     found: dict[str, set[str]] = {}
@@ -114,9 +110,10 @@ def auxiliary_units_of(language: str, facts: Facts) -> dict[str, tuple[str, ...]
 def per_unit[A: UnitAnswer](
     language: str, facts: Facts, answer: Callable[[str, tuple[str, ...]], A]
 ) -> LanguageAnswers[A]:
-    """The answer for `language` in each unit that has it, or, when no unit has it as the product's, in each unit
-    whose auxiliary code is written in it. `answer` is given the unit and what named the auxiliary code the answer is
-    about (nothing for the product's code)."""
+    """The answer for `language` in each unit that has it, else in each unit whose auxiliary code is in it.
+
+    `answer` gets the unit and what named the auxiliary code (empty for the product's code).
+    """
     if units := units_of(language, facts):
         return LanguageAnswers(language=language, units=tuple(answer(unit, ()) for unit in units))
     auxiliary = auxiliary_units_of(language, facts)
@@ -125,8 +122,10 @@ def per_unit[A: UnitAnswer](
 
 
 def language_wide[A: UnitAnswer](language: str, facts: Facts, answer: Callable[[], A | None]) -> LanguageAnswers[A]:
-    """A language-wide question's answer (about the whole project, as the root unit's; None when the question does not
-    apply to the language). When only auxiliary code is written in the language, the answer is about that code."""
+    """A whole-project answer, as the root unit's (`answer` returns None when it does not apply to the language).
+
+    When only auxiliary code is in the language, the answer is about that code.
+    """
     found = answer()
     units = () if found is None else (found,)
     if found is None or units_of(language, facts):
@@ -136,8 +135,7 @@ def language_wide[A: UnitAnswer](language: str, facts: Facts, answer: Callable[[
 
 
 def _auxiliary(run: ToolRun, language: str, concerns: frozenset[str], named: Selectors) -> bool:
-    """Whether a run is only in auxiliary code (tsc in `examples/app`, with `--auxiliary example`) the answer is not
-    about (`concerns`: what named the code it is about), which says nothing about the code it is."""
+    """Whether a run is only in auxiliary code the answer is not about (`concerns`: what named the code it is about)."""
     by = {named.matching(scope, language, directory=True) for scope in run.scope}
     return bool(by) and "" not in by and not (by & concerns)
 
@@ -145,8 +143,7 @@ def _auxiliary(run: ToolRun, language: str, concerns: frozenset[str], named: Sel
 def inert_runs(
     known: Iterable[Tool], language: str, facts: Facts, running: Iterable[str]
 ) -> tuple[tuple[str, str], ...]:
-    """The `known` tools CI names for `language` only in commands that check no code (see `InertRun`), with why: not
-    those among the tools `running`, which run elsewhere."""
+    """The `known` tools CI names for `language` only in commands that check no code, with why; not those `running`."""
     names, ran = {tool.name for tool in known}, set(running)
     return tuple(
         dict.fromkeys(
@@ -160,9 +157,11 @@ def inert_runs(
 def runs_of(
     aspect: str, language: str, unit: str, facts: Facts, *, auxiliary: Iterable[str] = (), advisory: bool = False
 ) -> tuple[ToolRun, ...]:
-    """The runs CI makes of tools that provide `aspect` for `language` in `unit` (see `ToolRun.covers`), but runs
-    only in auxiliary code `--auxiliary` names, unless the answer is about that code (`auxiliary`: what named it).
-    Runs that cannot fail the pipeline enforce nothing: they are left out, or, with `advisory`, are all there is."""
+    """CI runs of tools providing `aspect` for `language` in `unit`.
+
+    Runs only in `--auxiliary` code are left out unless the answer is about that code (`auxiliary`: what named it).
+    Runs that cannot fail the pipeline are left out, or, with `advisory`, are the only ones returned.
+    """
     units = [found.directory for found in facts.of(Unit)] or ["."]
     concerns, named = frozenset(auxiliary), selectors(facts)
     in_test_unit = tests_unit(facts) if aspect == TEST else None
@@ -178,8 +177,7 @@ def runs_of(
 
 
 def _in_test_unit(run: ToolRun, unit: str, in_test_unit: Callable[[str, str], bool] | None) -> bool:
-    """Whether a test run is in a unit of tests (serde's test_suite) that tests `unit`: it runs the tests it has for
-    that unit (see `project_validator.facts.structure.Unit.tests`)."""
+    """Whether a test run is in a separate unit of tests that tests `unit` (see `facts.structure.Unit.tests`)."""
     return in_test_unit is not None and any(in_test_unit(scope, unit) for scope in run.scope)
 
 
@@ -191,9 +189,10 @@ def unknowns_for(
     reads: Iterable[str] = (),
     language: str | None = None,
 ) -> tuple[str, ...]:
-    """What was not read that may hide a run (a job or a command), or the settings the `tools` read (or those of
-    `reads`, for a question that reads settings without a tool), as `subject: reason (origin)`; only what may hide one
-    of `hiding`, and, for a question about one `language`, only what may hide that language's."""
+    """What was not read that may hide one of `hiding` (a job, a command, or settings of `tools` or `reads`).
+
+    With `language`, only what may hide that language's. Each is `subject: reason (origin)`.
+    """
     read = {name for tool in tools for name in (tool.name, *tool.reads)} | set(reads)
     kinds = frozenset(hiding)
     return tuple(
@@ -206,12 +205,12 @@ def unknowns_for(
 
 
 def unread(fact: Unknown) -> Detail:
-    """What was not read, `subject: reason (origin)`, as a detail about where it was found."""
+    """What was not read, as a `subject: reason (origin)` detail at its origin."""
     return Detail.at(f"{fact.subject}: {fact.reason} ({fact.origin})", fact.origin)
 
 
 def answer_dict(answer: UnitAnswer, verdict: Answer | None = None, /, **fields: object) -> dict[str, object]:
-    """An answer as JSON-ready data: its language and unit, its verdict when it has one, then its own `fields`."""
+    """An answer as JSON-ready data: language, unit, verdict if any, then `fields`."""
     found: dict[str, object] = {"language": answer.language, "unit": answer.unit}
     if verdict is not None:
         found["answer"] = str(verdict)
@@ -225,10 +224,11 @@ EVERY_KIND: frozenset[Kind] = LANGUAGES | FORMATS
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Question:
-    """A question about the project, answered per language from the facts, for the `kinds` of ecosystem it is about:
-    languages (the default), formats (what parses), or both (what is formatted, linted, scanned, tested, built and
-    validated: a format's hygiene, listed for a format only where some tool could provide it). Questions are found,
-    never listed."""
+    """A question about the project, answered per language from the facts.
+
+    `kinds` says whether it is about languages (default), formats, or both (hygiene such as formatting and linting).
+    Questions are discovered, never listed.
+    """
 
     name: str
     description: str

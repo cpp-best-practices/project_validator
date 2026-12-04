@@ -1,7 +1,7 @@
-"""Why each check matters, in a sentence or two, and its category, for the reports to explain a result and for
-`--explain CHECK`. What a check looks for is its description; the tools it recognises are the support matrix's.
+"""Why each check matters, and its category, for the reports and `--explain CHECK`.
 
-A plugin's check without an explanation is explained by its description alone.
+What a check looks for is its description; its tools come from the support matrix. A plugin check without an entry
+here is explained by its description alone.
 """
 
 from __future__ import annotations
@@ -271,7 +271,7 @@ class Explanation:
 
     @property
     def scoring(self) -> str:
-        """`Category: Tests. Priority: each slot weighs 1.5.`: its category, and how the score counts it."""
+        """Its category and how the score counts it: `Category: Tests. Priority: each slot weighs 1.5.`"""
         scored = f". Priority: each slot weighs {self.priority:g}" if self.scored else "; reported but not scored"
         if self.name in FINDINGS:
             scored = f"; {FINDING_NOTE}"

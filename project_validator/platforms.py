@@ -21,18 +21,17 @@ OPERATING_SYSTEMS = (
 )
 
 COMPILERS = (
-    # Not a cross compiler's name (`arm-linux-gnueabihf-gcc`, a linker variable's value).
-    # Nor the 32-bit libraries a clang job installs (`gcc-multilib`).
-    # MSYS2's MINGW64, MINGW32 and UCRT64 environments build with gcc (its CLANG64 with clang).
+    # Not a cross compiler (`arm-linux-gnueabihf-gcc`) nor `gcc-multilib`, which clang jobs install.
+    # MSYS2's MINGW64, MINGW32 and UCRT64 environments use gcc (CLANG64 uses clang).
     pattern("gcc", r"(?<![\w-])gcc\b(?!-multilib)|(?<![\w-])g\+\+(?!-multilib)|\bmingw|\bucrt64\b|\bgfortran\b"),
-    # setup-cpp names clang `llvm` (`compiler: llvm-19.1.1`, `--compiler llvm`). Emscripten's emcc is clang.
+    # setup-cpp calls clang `llvm` (`compiler: llvm-19.1.1`). Emscripten's emcc is clang.
     pattern(
         "clang",
         r"\bclang(?![-_]?(tidy|format|d|-apply-replacements)(?:\b|_))|\bllvm-\d|\bcompiler\W+llvm\b"
         r"|\bemsdk\b|\bemcmake\b|\bemcc\b|(?<![\w-])em\+\+",
     ),
     pattern("appleclang", r"\bapple-?clang\b"),
-    # MSVC's compiler is `cl` where a build names its compiler (`-DCMAKE_C_COMPILER=cl`, `CC=cl`).
+    # MSVC's compiler is `cl` when a build names it (`-DCMAKE_C_COMPILER=cl`, `CC=cl`).
     pattern("msvc", r"\bmsvc|visual studio|\bvs20\d\d\b|\bcl\.exe\b|\bvcvars|(?:_COMPILER|\bCC|\bCXX)(?::\w+)?=cl\b"),
     # fortran-lang/setup-fortran names Intel's compilers `intel` and `intel-classic`.
     pattern("intel", r"\bicp?x\b|\bicp?c\b|\bifx\b|\bifort\b|intel-oneapi|\bcompiler\W+intel\b"),
@@ -40,17 +39,15 @@ COMPILERS = (
 )
 
 RUNNER_DEFAULT_COMPILERS = {"linux": "gcc", "macos": "appleclang", "windows": "msvc"}
-# The system compiler (`cc`) of the BSDs vmactions boots (upstream #224): clang on FreeBSD and OpenBSD, gcc on NetBSD
-# and DragonFly.
+# The system `cc` of the BSDs vmactions boots (upstream #224).
 RUNNER_DEFAULT_COMPILERS |= {"freebsd": "clang", "openbsd": "clang", "netbsd": "gcc", "dragonflybsd": "gcc"}
-# The ecosystems whose jobs compile with the runner's default compiler when they name none.
+# Ecosystems whose jobs use the runner's default compiler when they name none.
 COMPILING_ECOSYSTEMS = frozenset({"C", "C++", "Fortran"})
 
 
-# A runner's architecture, by what its labels say (`ubuntu-24.04-arm`, a self-hosted runner's `ARM64`), else by
-# GitHub's hosted images: their Linux and Windows runners are x64 unless named `-arm`; macOS runners are Apple silicon
-# from macos-14 on, and Intel up to macos-13 and in the `-large` sizes (`-xlarge` is Apple silicon). Another
-# provider's labels that merely contain an image's name (`buildjet-4vcpu-ubuntu-2204`) don't say.
+# A runner's architecture from its labels (`ubuntu-24.04-arm`, `ARM64`), else from GitHub's hosted images: Linux and
+# Windows are x64 unless `-arm`; macOS is Apple silicon from macos-14, Intel up to macos-13 and in `-large` sizes
+# (`-xlarge` is Apple silicon). Labels merely containing an image name (`buildjet-4vcpu-ubuntu-2204`) don't say.
 _ARCHITECTURES = (
     ("arm64", re.compile(r"\b(?:arm64|aarch64|arm)\b|-xlarge\b")),
     ("x64", re.compile(r"\b(?:x64|x86_64|amd64)\b|(?<!\S)macos-(?:1[0-3]|10\.15)(?:\.\d+)?\b|-large\b")),
@@ -60,8 +57,7 @@ _ARCHITECTURES = (
 
 
 def runner_architecture(labels: str) -> str:
-    """The architecture (`arm64`, `x64`) of the runner `labels` (as written, space-separated) select; `""` when they
-    don't say."""
+    """The architecture (`arm64`, `x64`) the space-separated runner `labels` select, or `""` if they don't say."""
     text = labels.lower()
     return next((architecture for architecture, regex in _ARCHITECTURES if regex.search(text)), "")
 
@@ -78,12 +74,12 @@ DEFAULT_VERSION = "default"
 
 
 def toolchains() -> dict[str, ToolchainPatterns]:
-    """Language -> how a job names the versions it runs, and how a job that names none shows it uses the language."""
+    """Language -> how a job names its versions, or shows it uses the language without naming one."""
     return {ecosystem.toolchain.language: ecosystem.toolchain for ecosystem in registered() if ecosystem.toolchain}
 
 
 def _chosen_versions(patterns: ToolchainPatterns, texts: tuple[str, ...]) -> set[str]:
-    """The versions the first text that names any chooses over the one set up (see `ToolchainPatterns.chosen_by`)."""
+    """The versions the first naming text chooses over the one set up (see `ToolchainPatterns.chosen_by`)."""
     found = ({match[1] for regex in patterns.chosen_by for match in regex.finditer(text)} for text in texts)
     return next((versions for versions in found if versions), set())
 
@@ -94,8 +90,7 @@ def _named_versions(patterns: ToolchainPatterns, text: str) -> set[str]:
 
 
 def _step_versions(patterns: ToolchainPatterns, steps: Iterable[ActionStep]) -> set[str]:
-    """The versions the setup actions' inputs name, read by the patterns' readers of each action; a reader may name
-    several, one per line (setup-dotnet installs every version of a `dotnet-version: |` block)."""
+    """The versions the setup actions' inputs name, one per line (setup-dotnet's `dotnet-version: |` block)."""
     readers = dict(patterns.steps)
     found = (read(step.inputs) for step in steps if (read := readers.get(step.uses.partition("@")[0])) is not None)
     return {
@@ -122,8 +117,8 @@ def _language_toolchains(
     steps: Iterable[ActionStep] = (),
     pinned: str | None = None,
 ) -> set[Toolchain]:
-    """The versions a build option chooses, else those named by the first text that names any and by the setup
-    actions' inputs, or, when the language is only used, the version the project pins, else the runner's default."""
+    """The versions a build option chooses; else those the first naming text and setup actions name; else, if the
+    language is only used, the pinned version or the default."""
     if chosen := _chosen_versions(patterns, texts):
         return {Toolchain(language=language, version=version) for version in chosen}
     versions = next((found for text in texts if (found := _named_versions(patterns, text))), set())
@@ -133,13 +128,12 @@ def _language_toolchains(
     return {Toolchain(language=language, version=version) for version in versions}
 
 
-# The commands a job runs, each its words.
+# The commands a job runs, each as its words.
 type Commands = tuple[tuple[str, ...], ...]
 
 
 def detect_ecosystems(texts: Iterable[str], commands: Commands) -> frozenset[str]:
-    """The labels of the registered ecosystems a CI job with `texts` (its matrix values, its evidence) that runs
-    `commands` builds with or runs."""
+    """The registered ecosystems a CI job uses, from its `texts` (matrix values, evidence) and `commands`."""
     texts = tuple(texts)
     return frozenset(ecosystem.label for ecosystem in registered() if ecosystem.used_by(texts, commands))
 
@@ -147,8 +141,7 @@ def detect_ecosystems(texts: Iterable[str], commands: Commands) -> frozenset[str
 def detect_toolchains(
     texts: Iterable[str], commands: Commands, steps: Iterable[ActionStep] = (), pinned: Mapping[str, str] | None = None
 ) -> frozenset[Toolchain]:
-    """The toolchains a CI job with `texts` that runs `commands` and uses the actions `steps` names, or uses without
-    naming a version (then the version `pinned` names for the language, if any; see `pinned_versions`)."""
+    """The toolchains a CI job names or uses; one used without a version gets `pinned`'s (see `pinned_versions`)."""
     texts, steps, pinned = tuple(texts), tuple(steps), pinned or {}
     return frozenset(
         toolchain

@@ -1,10 +1,8 @@
 """Whether a GitLab job runs, by its `rules:` (or `only:`/`except:`), as far as the pipeline shows (upstream #361).
 
-A rule's `if:` is evaluated with the variables the pipeline sets. GitLab's own predefined variables (`CI_*`,
-`GITLAB_*`) say which run it is (the branch, the tag, the pipeline's source), and so do `changes:` and `exists:`: a
-condition on them holds in the runs CI makes it hold in. Any other variable the pipeline does not set may be set by
-the project's settings, which the checkout does not show: a condition on one is required. The first rule that
-matches decides, by its `when:` (`never`: the job does not run; `manual`: someone has to start it).
+A rule's `if:` uses the pipeline's variables. Conditions on predefined variables (`CI_*`, `GITLAB_*`), `changes:` and
+`exists:` depend on the run, so they hold in some runs. Other unset variables may come from project settings the
+checkout does not show, so a condition on one is a requirement. The first matching rule decides by its `when:`.
 """
 
 from __future__ import annotations
@@ -12,7 +10,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Mapping
 
-# A job that runs, in the runs CI makes.
+# A job that runs in the runs CI makes.
 RUNS = True
 # What a manual job requires.
 MANUAL = "someone starts it"
@@ -162,7 +160,7 @@ def _when(when: object) -> Outcome:
 
 
 def _rules(rules: list[object], variables: Mapping[str, str]) -> Outcome:
-    """The first rule that matches decides; a rule on the run lets the runs it does not hold in go on to the next."""
+    """The first matching rule decides; runs a run-dependent rule does not match go on to the next rule."""
     for index, rule in enumerate(rules):
         if not isinstance(rule, Mapping):
             continue
@@ -191,7 +189,7 @@ def _variables_truth(expressions: object, variables: Mapping[str, str]) -> tuple
 
 
 def _only_except(job: Mapping[str, object], variables: Mapping[str, str]) -> Outcome:
-    """`only:` and `except:`: their refs and changes say which runs; their variables are settled as rules' are."""
+    """`only:` and `except:`: refs and changes depend on the run; variables are settled as in rules."""
     outcome: Outcome = RUNS
     for key in ("only", "except"):
         found = job.get(key)
@@ -210,7 +208,7 @@ def _only_except(job: Mapping[str, object], variables: Mapping[str, str]) -> Out
 
 
 def job_requirement(job: Mapping[str, object], variables: Mapping[str, str]) -> Outcome:
-    """Whether a job runs: `RUNS` (in the runs CI makes), False (never), or what it requires, as written."""
+    """Whether a job runs: `RUNS`, False (never), or what it requires, as written."""
     rules = job.get("rules")
     if isinstance(rules, list):
         return _rules(rules, variables)

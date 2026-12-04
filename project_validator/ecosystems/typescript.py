@@ -1,7 +1,5 @@
-"""TypeScript: JavaScript's platform (package.json or deno.json, the Node.js, Deno and Bun runtimes, and their tools,
-in the JavaScript profile), with type checking (tsc, deno check) as its defining gate, which JavaScript is not asked
-for. A package.json's `main` names the JavaScript a TypeScript package publishes, which makes it no JavaScript
-project."""
+"""TypeScript: shares the JavaScript profile's platform and tools, plus type checking (tsc, deno check). A
+package.json `main` naming published JavaScript does not make it a JavaScript project."""
 
 from __future__ import annotations
 

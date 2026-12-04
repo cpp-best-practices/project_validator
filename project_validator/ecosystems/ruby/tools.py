@@ -1,5 +1,4 @@
-"""Ruby's tools: what runs its tests, measures coverage, formats, analyses, scans and audits, and the
-settings each reads (see `project_validator.facts.tools`)."""
+"""Ruby tools: test runners, coverage, formatters, analysers, scanners and auditors, and the settings they read."""
 
 from __future__ import annotations
 
@@ -49,8 +48,7 @@ _TEST_TASK = re.compile(
 
 
 def _read_rake_tasks(path: str, text: str) -> Iterator[Setting]:
-    """The RuboCop, Standard and test tasks a Rakefile defines, and its default task's prerequisites: matched in its
-    code."""
+    """The RuboCop, Standard and test tasks a Rakefile defines, and its default task's prerequisites (regex)."""
     rubocop = (match[1] or "rubocop" for match in _RUBOCOP_TASK.finditer(text))
     standard = ("standard" for _ in _STANDARD_TASK.finditer(text))
     tests = (match[2] or ("spec" if match[1].startswith("RSpec") else "test") for match in _TEST_TASK.finditer(text))
@@ -65,7 +63,7 @@ RAKE_TASKS = SettingsReader(name="Rake", files=(*RAKEFILES, "*.rake"), read=_rea
 
 
 def _rake_tasks(command: Command, facts: Facts, tool: str) -> list[Setting]:
-    """The tasks of `tool` a Rakefile defines that `rake` runs: those it names, or its default task's."""
+    """The Rakefile's `tool` tasks that `rake` runs: those named, or the default task's."""
     argv = resolved(command)
     if program(argv) != "rake":
         return []
@@ -77,7 +75,7 @@ def _rake_tasks(command: Command, facts: Facts, tool: str) -> list[Setting]:
 
 
 def _rake_task(tool: str) -> Claim:
-    """`rake rubocop`, or `rake` whose default task runs it: the task a Rakefile defines for `tool` checks."""
+    """`rake <task>`, or `rake` with that default, running the Rakefile's task for `tool`."""
 
     def formats(command: Command, facts: Facts) -> Run | None:
         read = _rake_tasks(command, facts, tool)
@@ -87,7 +85,7 @@ def _rake_task(tool: str) -> Claim:
 
 
 def _lints(program_name: str, autocorrects: frozenset[str], tool: str) -> Claim:
-    """A linter run that reports what it finds, rather than correcting it, or the Rake task that runs it."""
+    """A linter run that reports rather than corrects, or the Rake task that runs it."""
 
     def analyses(command: Command, facts: Facts) -> Run | None:
         argv = resolved(command)
@@ -110,7 +108,7 @@ STANDARD_FILES = file_reader("Standard", (".standard.yml",))
 SYNTAX_TREE_FILES = file_reader("syntax_tree", (".streerc",))
 
 
-# RuboCop and Standard have a default style; syntax_tree's is its own.
+# RuboCop, Standard and syntax_tree all work without configuration. Options that correct rather than report:
 _RUBOCOP_CORRECTS = frozenset({"-a", "-A", "--autocorrect", "--autocorrect-all", "-x", "--fix-layout"})
 
 
@@ -177,7 +175,7 @@ RUBY_TEST_FILES = TestFiles(
 _RUBY_RUNNERS = frozenset({"rspec", "m", "turbo_tests", "parallel_rspec"})
 
 
-# A project's own runner (puma's `test/runner`): a Ruby script without a suffix that loads a test framework.
+# A project's own runner (`test/runner`): a suffixless Ruby script that loads a test framework.
 _RUNNER_SCRIPT = "test runner script"
 _LOADS_TESTS = re.compile(r"""^\s*require\s*\(?\s*["'](?:minitest/autorun|test/unit|rspec/autorun)["']""", re.MULTILINE)
 
@@ -194,15 +192,14 @@ RUNNER_SCRIPTS = SettingsReader(name="Ruby test runner scripts", files=(), read_
 
 
 def _rails_tests(argv: tuple[str, ...]) -> bool:
-    """`rails test` or one of its `test:*` tasks (`test:system`, `test:all`) but `test:prepare`, which runs none;
-    through the app's binstub too (`bin/rails test`, upstream #482)."""
+    """`rails test` or a `test:*` task except `test:prepare`, also via `bin/rails` (upstream #482)."""
     task = argv[1] if program(argv) == "rails" and len(argv) > 1 else ""
     return (task == "test" or task.startswith("test:")) and task != "test:prepare"
 
 
 def _ruby_tests(command: Command, facts: Facts) -> Run | None:
-    """rspec and the like, `rails test`, `ruby -Itest` or ruby running a test file (`ruby test/test_x.rb`), `rake
-    test` or `rake spec`, the test task of a Rakefile that rake runs, or the project's own runner script."""
+    """rspec and similar, `rails test`, ruby running tests (`ruby -Itest`, a test file), `rake test`/`spec` or a
+    Rakefile test task, or the project's runner script."""
     argv = resolved(command)
     name = program(argv)
     ruby_runs_tests = name == "ruby" and ("-Itest" in argv or any(RUBY_TEST_FILES.path.search(word) for word in argv))
@@ -225,7 +222,7 @@ RUBY_TESTS = test_runner(
     reads=("Rake",),
 )
 
-# Cucumber's features: Gherkin files under `features/`, whose steps the Ruby step definitions beside them implement.
+# Cucumber features: Gherkin files under `features/`, implemented by Ruby step definitions.
 CUCUMBER_FEATURES = "Cucumber features (features/**/*.feature)"
 _GHERKIN = re.compile(r"^\s*(?:Feature|Scenario(?: Outline)?):", re.MULTILINE)
 
@@ -245,7 +242,7 @@ CUCUMBER = test_runner(
 )
 
 
-# The commands that run Ruby tests, and so the test helpers that start SimpleCov.
+# Commands that run Ruby tests, and so the helpers that start SimpleCov.
 _TEST_RUNNERS = frozenset({"rspec", "rake", "rails", "ruby", "cucumber", "parallel_rspec", "turbo_tests", "m"})
 
 
@@ -256,8 +253,7 @@ SIMPLECOV_BRANCHES = re.compile(r"\b(?:enable|primary)_coverage\s*\(?\s*:branch\
 
 
 def _read_simplecov_settings(path: str, text: str) -> Iterator[Setting]:
-    """Whether a test helper (or .simplecov, which SimpleCov loads when it starts) starts SimpleCov, and whether it
-    counts branches: matched in Ruby code."""
+    """Whether a test helper (or .simplecov) starts SimpleCov, and whether it counts branches (regex)."""
     started = SIMPLECOV_STARTED.search(text) or path.endswith(".simplecov")
     patterns = {"enable_coverage": (SIMPLECOV_BRANCHES, "branch")}
     yield from settings("SimpleCov", path, (("start", True),) if started else (), heuristic=True)
@@ -270,8 +266,7 @@ SIMPLECOV_SETTINGS = SettingsReader(
 
 
 def _simplecov(command: Command, facts: Facts) -> Run | None:
-    """SimpleCov, started by .simplecov or a test helper when CI runs the tests; it counts lines unless told to count
-    branches too."""
+    """SimpleCov, started by .simplecov or a test helper when CI runs tests; lines, plus branches if enabled."""
     argv = resolved(command)
     if program(argv) not in _TEST_RUNNERS or (program(argv) == "rails" and argv[1:2] != ("test",)):
         return None
@@ -296,7 +291,7 @@ _RUBY_OPTIONS_WITH_VALUES = frozenset({"-I", "-r", "-E", "-C", "-x", "-0", "-F",
 
 
 def _ruby_s(command: Command, _: Context) -> list[Expansion] | None:
-    """`ruby -S bundle exec cucumber`: ruby runs the script it finds on the PATH (jekyll), after its own options."""
+    """`ruby -S bundle exec cucumber`: ruby runs a script from the PATH, after its own options."""
     argv = resolved(command)
     if program(argv) not in ("ruby", "jruby") or "-S" not in argv:
         return None
@@ -326,7 +321,6 @@ AUDITORS = (
 )
 
 
-# RuboCop's Security cops are on by default.
 def _rubocop_security(command: Command, facts: Facts) -> Run | None:
     """RuboCop linting, whose Security cops are on by default."""
     linted = _lints("rubocop", _RUBOCOP_CORRECTS, "RuboCop")(command, facts)
@@ -344,8 +338,7 @@ _METHOD_LENGTH = "Metrics/MethodLength"
 
 
 def _method_length(facts: Facts, *, on: bool) -> list[Setting]:
-    """The RuboCop settings that turn Metrics/MethodLength on (setting its Max, or enabling it), or off (disabling it,
-    or every Metrics cop)."""
+    """RuboCop settings that turn Metrics/MethodLength on (Max, or enabled) or off (it, or all Metrics, disabled)."""
     if on:
         keys = {f"{_METHOD_LENGTH}.Max": None, f"{_METHOD_LENGTH}.Enabled": True}
     else:
@@ -375,7 +368,7 @@ METHOD_LENGTH = limiter(
 
 
 FUNCTION_LENGTH_LIMITERS = (METHOD_LENGTH, *function_length_limiters(RUBY_ONLY))
-# `AllCops: Exclude:` keeps every cop off the files it matches, relative to the configuration's folder.
+# `AllCops: Exclude:` exempts matching files (relative to the configuration's folder) from every cop.
 RUBOCOP_SCOPE = Scoping(
     tools=("RuboCop", METHOD_LENGTH.name, "RuboCop Security cops"),
     settings="RuboCop",

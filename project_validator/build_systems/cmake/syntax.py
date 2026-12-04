@@ -1,5 +1,5 @@
-"""The CMake language (see cmake-language(7)): a file is a sequence of command invocations, and the block commands
-(`if`, `foreach`, `while`, `function`, `macro`, `block`) nest them. Parsing evaluates nothing."""
+"""The CMake language (cmake-language(7)): command invocations, nested by block commands (`if`, `foreach`, ...).
+Parsing evaluates nothing."""
 
 from __future__ import annotations
 
@@ -26,8 +26,7 @@ class Argument:
 
 @dataclass(frozen=True, slots=True)
 class Invocation:
-    """A command invocation: its name (in lower case, as CMake compares them), arguments, and where it is written,
-    from its name to past its closing parenthesis."""
+    """A command invocation: its lower-case name, arguments, and span from its name to past its `)`."""
 
     name: str
     arguments: tuple[Argument, ...]
@@ -40,8 +39,7 @@ class Invocation:
 
 @dataclass(slots=True)
 class Block:
-    """A block command: `opening` and the commands in each of its branches, each branch opened by its invocation
-    (`if`, then each `elseif` and `else`)."""
+    """A block command: `opening` and each branch's commands, each branch opened by an invocation (`if`, `elseif`)."""
 
     branches: list[tuple[Invocation, list[Node]]] = field(default_factory=list)
 
@@ -119,8 +117,7 @@ def _argument(kind: str, text: str) -> Argument:
 
 
 def _arguments(tokens: Iterator[tuple[str, str, int]], line: int) -> tuple[tuple[Argument, ...], int]:
-    """The arguments up to the closing parenthesis, and the offset after it; nested parentheses are arguments of their
-    own (`if((A))`)."""
+    """The arguments up to the closing `)` and the offset after it; nested parentheses are arguments (`if((A))`)."""
     found: list[Argument] = []
     depth = 0
     for kind, text, offset in tokens:

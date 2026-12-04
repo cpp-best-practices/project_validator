@@ -1,8 +1,7 @@
-"""The pinning question: which reusable steps does the CI configuration refer to, and what is each pinned to?
+"""The pinning question: which reusable steps does CI refer to, and what is each pinned to?
 
-Answered for the project as a whole: a reference is a property of the file, whether or not the step runs. Local
-steps (`./.github/actions/x`) are the project's own and are not references. The answer is yes when every reference is
-pinned to a full commit; what the policy allows besides (tags of GitHub's own actions) is the policy's.
+Answered for the whole project, whether or not a step runs. Local steps (`./.github/actions/x`) are not references.
+Yes when every reference is pinned to a full commit; the policy decides any exceptions (tags of GitHub's own actions).
 """
 
 from __future__ import annotations
@@ -26,12 +25,12 @@ BRANCH = "pinned to a branch"
 TAG = "pinned to a tag"
 SHORT = "pinned to an abbreviated commit"
 MADE_UP = "pinned to a made-up commit: its SHA repeats a pattern"
-# A commit's SHA repeats no pattern this short (one digit, `0123456789` again): the odds are 16**-20 for a real one.
+# A real commit's SHA repeats no pattern this short (one digit, `0123456789`): the odds are 16**-20.
 _LONGEST_PATTERN = 20
 
 
-# An action or reusable workflow of the same repository (`./.github/actions/x`, `$/.github/workflows/w.yml`) runs at
-# the triggering commit: there is no reference to pin.
+# A same-repository action or workflow (`./.github/actions/x`, `$/.github/workflows/w.yml`) runs at the triggering
+# commit: nothing to pin.
 LOCAL_PREFIXES = ("./", "$/")
 
 
@@ -52,15 +51,17 @@ def pinning(reference: str) -> str | None:
 
 
 def _repeats(sha: str) -> bool:
-    """Whether `sha` repeats a pattern of at most `_LONGEST_PATTERN` characters (upstream #480: `0000…`, `0123…`);
-    whether a SHA is a commit of the action's repository needs the network."""
+    """Whether `sha` repeats a pattern of at most `_LONGEST_PATTERN` characters (upstream #480: `0000…`, `0123…`).
+
+    Checking the SHA really exists would need the network.
+    """
     return any(sha[period:] == sha[:-period] for period in range(1, _LONGEST_PATTERN + 1))
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Reference:
-    """A reference in the CI file `path`, `how` loosely it is pinned (None: to a commit), and whether it is to an
-    action GitHub itself publishes; where the file first writes it (`origin`)."""
+    """A step reference in CI file `path`: `how` loosely it is pinned (None: to a commit), whether GitHub publishes
+    it, and where the file first writes it."""
 
     path: str
     reference: str
@@ -71,8 +72,7 @@ class Reference:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class PinningAnswer:
-    """Impossible when no CI provider the project uses has reusable steps; yes when every reference is pinned to a
-    commit."""
+    """Yes when every reference is pinned to a commit; impossible when no CI provider used has reusable steps."""
 
     language: str = ""
     unit: str = "."
@@ -99,10 +99,10 @@ def _has_reusable_steps(facts: Facts) -> bool:
 
 
 def pinning_answer(facts: Facts, language: str = "") -> PinningAnswer:
-    """What the CI configuration's reusable steps are pinned to, by the facts."""
+    """What CI's reusable steps are pinned to."""
     if not _has_reusable_steps(facts):
         return PinningAnswer(language=language, answer=Answer.IMPOSSIBLE)
-    # A local composite action's references are recorded for each job that uses it, but are counted once.
+    # A local composite action's references are recorded per job using it; count them once.
     written: dict[tuple[str, str], Origin] = {}
     for fact in facts.of(StepReference):
         written.setdefault((fact.origin.path, fact.reference), fact.origin)

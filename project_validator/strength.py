@@ -1,16 +1,14 @@
-"""A tool's strength (upstream #295): how much of it is left on, from 0 to 1, after what its configuration turns off
-(`Disabled`) and the suppressions written in the code (`Suppressions`). The score counts a gate only when its
-strongest tool is at least `COVERED` strong, and scales its extra credit by its tools' strength.
+"""A tool's strength (upstream #295): how much of it is left on, 0 to 1, after configuration and code suppressions.
 
-    strength = max(0, 1 - the weights of what is turned off - the density of the suppressions)
+    strength = max(0, 1 - weights of what the configuration turns off - density of suppressions in the code)
 
-A diagnostic turned off weighs by its kind, its scope and whether a comment says why (`WEIGHTS`): turned off
-everywhere, everything (`-*`, `ALL`, `-w`) leaves nothing; for one file, half. The suppressions in the code that turn
-off rules that find bugs weigh by their density in the product's code of the tool's languages: `DENSITY` per
-unjustified suppression per thousand lines (`JUSTIFIED_DENSITY` per justified one), at most `MOST_DENSITY`; those that
-turn off only lint rules that find no bugs weigh nothing. Each rule's comments are held below `BELOW` times what
-turning the rule off weighs, for their file and everywhere. A file turned off whole weighs as a blanket for one file.
-The numbers are in `policy/strength.toml` (upstream #440)."""
+A gate counts only if its strongest tool is at least `COVERED` strong; its extra credit scales with strength.
+A turned-off diagnostic weighs by kind, scope and whether a comment says why (`WEIGHTS`); turning everything off
+everywhere (`-*`, `ALL`, `-w`) leaves nothing. Code suppressions of bug-finding rules weigh `DENSITY` per thousand
+product lines of the tool's languages (`JUSTIFIED_DENSITY` if justified), at most `MOST_DENSITY`; suppressing only
+rules that find no bugs weighs nothing. Each rule's comments weigh below `BELOW` times turning the rule off, per file
+and everywhere. A file suppressed whole weighs as a one-file blanket. Numbers: `policy/strength.toml` (upstream #440).
+"""
 
 from __future__ import annotations
 
@@ -26,7 +24,7 @@ from project_validator.facts.tools import known_tools
 _TABLE = policy_tables.load("strength")  # its comments say why each number is what it is
 # The strength a gate's strongest tool needs for the gate to count.
 COVERED: float = _TABLE["covered"]
-# (kind, scope, justified) -> weight; a global blanket leaves nothing, and a lint rule that finds no bugs nothing.
+# (kind, scope, justified) -> weight.
 WEIGHTS: Mapping[tuple[str, str, bool], float] = {
     (kind, scope, justified): weights["justified" if justified else "unjustified"]
     for kind, scopes in _TABLE["weights"].items()
@@ -49,13 +47,13 @@ def _weights(facts: Facts) -> dict[str, float]:
 
 
 def _held(justified: list[bool], rule: str, scope: str, thousands: float) -> float:
-    """What comments turning off `rule` weigh (each `justified` or not), held below turning it off in `scope`."""
+    """The weight of comments turning off `rule`, capped below turning it off in `scope`."""
     weighed = sum(JUSTIFIED_DENSITY if each else DENSITY for each in justified) / thousands
     return min(weighed, BELOW * WEIGHTS[BLANKET if rule == "*" else KEY, scope, all(justified)])
 
 
 def _comments(facts: Facts) -> dict[tuple[str, str], dict[str, list[bool]]]:
-    """Each (tool, rule that finds bugs) the code's comments turn off: in each file, whether each comment says why."""
+    """Per (tool, bug-finding rule) the code's comments turn off: per file, whether each comment is justified."""
     found: dict[tuple[str, str], dict[str, list[bool]]] = {}
     for suppressions in facts.of(Suppressions):
         for each in suppressions.found:
@@ -66,7 +64,7 @@ def _comments(facts: Facts) -> dict[tuple[str, str], dict[str, list[bool]]]:
 
 
 def _densities(facts: Facts) -> dict[str, float]:
-    """Each tool's suppressions in the code, weighed by their density in its languages' product lines."""
+    """Each tool's code suppressions, weighed by density in its languages' product lines."""
     languages = {tool.name: tool.languages for tool in known_tools()}
     sources = [source for source in facts.of(SourceFile) if source.role == "product"]
 
@@ -89,18 +87,17 @@ def _densities(facts: Facts) -> dict[str, float]:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class TurnedOff:
-    """A diagnostic that finds bugs, turned off for `tool` in the file at `path`, and what it weighs: turning it back
-    on, and fixing what it finds, is a next step worth the strength it restores."""
+    """A bug-finding diagnostic turned off for `tool` in `path`; its weight is what re-enabling it restores."""
 
     tool: str
     diagnostic: str
     path: str
     weight: float
-    why: str = ""  # what the diagnostic guards against, where it is known
+    why: str = ""  # what the diagnostic guards against, if known
 
 
 def turned_off(facts: Facts) -> tuple[TurnedOff, ...]:
-    """What the tools' configuration turns off that finds bugs (blanket or key), the heaviest first."""
+    """Bug-finding diagnostics the tools' configuration turns off (blanket or key), heaviest first."""
     found = (
         TurnedOff(
             tool=disabled.tool,
@@ -116,14 +113,13 @@ def turned_off(facts: Facts) -> tuple[TurnedOff, ...]:
 
 
 def causes(facts: Facts) -> dict[str, tuple[float, float]]:
-    """What weakens each tool something turns off: (what its configuration turns off, what the comments in the code
-    do), each as the strength it takes."""
+    """Per weakened tool: (strength its configuration takes, strength code comments take)."""
     weights, densities = _weights(facts), _densities(facts)
     return {tool: (weights.get(tool, 0.0), densities.get(tool, 0.0)) for tool in {*weights, *densities}}
 
 
 def strengths(facts: Facts) -> dict[str, float]:
-    """The strength of each tool something turns off (a tool nothing turns off is at full strength, 1)."""
+    """The strength of each weakened tool; others are at full strength, 1."""
     return {
         tool: round(max(0.0, 1.0 - configuration - comments), 6)
         for tool, (configuration, comments) in causes(facts).items()

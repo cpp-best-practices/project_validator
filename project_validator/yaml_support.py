@@ -1,4 +1,4 @@
-"""PyYAML support; it is required, but imported here so a missing install is reported cleanly instead of crashing."""
+"""PyYAML support: required, but imported here so a missing install is reported cleanly, not a crash."""
 
 from __future__ import annotations
 
@@ -44,8 +44,8 @@ class Tagged:
 
 @cache
 def _escape_safe() -> type:
-    """The safe loader, where an escape past the last character (`"\\U99999999"`, which PyYAML hands to chr()) is a
-    scanner error at its scalar, not the ValueError chr() raises (an OverflowError before Python 3.13)."""
+    """The safe loader, where an escape naming no character (`"\\U99999999"`) is a scanner error, not chr()'s
+    ValueError (OverflowError before Python 3.13)."""
     yaml: Any = _yaml
 
     class Loader(yaml.SafeLoader):  # type: ignore[misc]
@@ -61,9 +61,10 @@ def _escape_safe() -> type:
 
 @cache
 def _tabs_white() -> type:
-    """The safe loader (see `_escape_safe`), where a tab is white space (`s-white`) as YAML 1.2 has it, everywhere but
-    in indentation: between a plain scalar's words here, and between tokens in `_tabs_separate`. PyYAML reads only
-    spaces there."""
+    """`_escape_safe`, where a tab is white space outside indentation as in YAML 1.2; PyYAML accepts only spaces.
+
+    Here: between a plain scalar's words. `_tabs_separate`: between tokens.
+    """
 
     class Loader(_escape_safe()):  # type: ignore[misc]
         def white(self) -> int:
@@ -74,7 +75,7 @@ def _tabs_white() -> type:
             return length
 
         def scan_plain_spaces(self, indent: int, start_mark: Any) -> list[str] | None:
-            """The white space after a plain scalar's word: a tab is kept between words like a space."""
+            """The white space after a plain scalar's word, a tab kept like a space."""
             white = self.prefix(self.white())
             self.forward(len(white))
             if not white or self.peek() in _LINE_ENDS[1:]:
@@ -86,8 +87,8 @@ def _tabs_white() -> type:
 
 @cache
 def _tabs_separate() -> type:
-    """The loader of `_tabs_white`, where a tab separates tokens: after a value (`kind: Service<TAB>`), before a
-    comment, and on a line that holds nothing else, but not as indentation."""
+    """`_tabs_white`, where a tab separates tokens (`kind: Service<TAB>`, before a comment, on an empty line), not as
+    indentation."""
 
     class Loader(_tabs_white()):  # type: ignore[misc]
         def scan_to_next_token(self) -> None:
@@ -97,8 +98,8 @@ def _tabs_separate() -> type:
                 super().scan_to_next_token()
 
         def tab_separates(self) -> bool:
-            """Whether the white space here separates rather than indents: in a flow collection, after something
-            written on the line, or before nothing but a comment or the line's end."""
+            """Whether the white space here separates rather than indents: in a flow collection, after text on the
+            line, or before only a comment or the line's end."""
             written = self.buffer[self.pointer - self.column : self.pointer].strip(" \t")
             return bool(self.flow_level or written) or self.peek(self.white()) in _LINE_ENDS + "#"
 
@@ -110,13 +111,13 @@ _LINE_ENDS = "\0\r\n\x85\u2028\u2029"
 
 @cache
 def _yaml_1_2() -> type:
-    """The safe loader (see `_tabs_separate`), reading a plain scalar that starts with `:` in a flow collection (`[:a,
-    :b]`) as YAML 1.2 does: `:` starts a scalar when what follows it is not a space or a flow indicator."""
+    """`_tabs_separate`, where `:` starts a plain scalar in a flow collection (`[:a, :b]`) as in YAML 1.2: when not
+    followed by a space or flow indicator."""
 
     class Loader(_tabs_separate()):  # type: ignore[misc]
         def colon_scalar(self) -> bool:
-            """Whether the `:` here starts a plain scalar: in a flow collection, at the start of an entry (after `[`,
-            `{` or `,`, so not the value of a JSON-like key, `{"a":1}`), and followed by a safe character."""
+            """Whether the `:` here starts a plain scalar: in a flow collection, at an entry's start (after `[`, `{` or
+            `,`, so not `{"a":1}`), followed by a safe character."""
             if not self.flow_level or self.peek() != ":" or self.peek(1) in _NOT_PLAIN_SAFE:
                 return False
             at = self.pointer - 1
@@ -143,8 +144,10 @@ def _loader() -> type:
 
     class Loader(_yaml_1_2()):  # type: ignore[misc]
         def construct_mapping(self, node: Any, deep: bool = False) -> dict[object, object]:
-            """A mapping, where a key that is a tagged collection (`? !t {a: 1}`) is unhashable, as an untagged one
-            is: a `Tagged` passes the loader's own check for a hashable key, and hashing its value fails."""
+            """A mapping where a tagged collection key (`? !t {a: 1}`) is unhashable like an untagged one.
+
+            A `Tagged` passes the loader's hashable-key check, so hashing its value raises TypeError here.
+            """
             try:
                 return super().construct_mapping(node, deep=deep)  # type: ignore[no-any-return]
             except TypeError as error:
@@ -164,7 +167,7 @@ def _loader() -> type:
 
 
 def _position(error: Exception) -> tuple[int, int] | tuple[()]:
-    """Where PyYAML says the error is (line and column, from 1): the problem's mark, else its context's."""
+    """The error's line and column (from 1): the problem's mark, else its context's."""
     mark = getattr(error, "problem_mark", None) or getattr(error, "context_mark", None)
     return () if mark is None else (mark.line + 1, mark.column + 1)
 
@@ -182,8 +185,8 @@ def load(text: str) -> object:
 
 
 def load_pairs(text: str) -> object:
-    """The YAML document of `text`, its top-level mapping as a list of (key, value) pairs in order, each key kept as
-    often as it is written (Cirrus CI's repeated `task:`); a document that is no mapping is as `load` gives it."""
+    """`load`, but a top-level mapping is an ordered list of (key, value) pairs keeping repeated keys (Cirrus CI's
+    `task:`)."""
     if _yaml is None:
         raise YamlError(MISSING_MESSAGE)
     loader = _loader()(text)
@@ -205,16 +208,17 @@ def load_pairs(text: str) -> object:
 
 
 type Place = tuple[str | int, ...]
-# At most this deep, and this many places, are recorded of one document.
+# Most depth and places recorded per document.
 _DEEPEST_PLACE: int = policy_tables.load("limits")["yaml"]["deepest_place"]
 _MOST_PLACES: int = policy_tables.load("limits")["yaml"]["most_places"]
 
 
 def places(text: str) -> Callable[[Place], Span | None]:
-    """Where each place of the YAML document of `text` is (`("jobs", "test", "steps", 3, "run")`, as the readers name
-    the place of what they find): a key from itself through its value, a sequence's item from its start to its end.
-    A key a mapping merges in (`<<: *defaults`) is placed where it is written, unless the mapping has its own. A place
-    the document does not have, or a document that does not parse, has no span."""
+    """The span of each place (`("jobs", "test", "steps", 3, "run")`) in the YAML document of `text`.
+
+    A key spans itself through its value; an item, itself. A merged key (`<<: *defaults`) is placed where written,
+    unless the mapping has its own. A missing place, or a document that does not parse, has no span.
+    """
     found: dict[Place, Span] = {}
     if _yaml is not None:
         try:
@@ -234,7 +238,7 @@ def places(text: str) -> Callable[[Place], Span | None]:
 
 
 def _children(node: Any, place: Place) -> Iterator[tuple[Place, Any, Any]]:
-    """Each place under `node`, with where it starts and its node: a mapping's own keys before those it merges in."""
+    """Each place under `node` with its start and node; a mapping's own keys before merged ones."""
     yaml: Any = _yaml
     if isinstance(node, yaml.SequenceNode):
         yield from (((*place, index), item.start_mark, item) for index, item in enumerate(node.value))
@@ -257,8 +261,7 @@ def _pairs(node: Any) -> list[tuple[Any, Any]]:
 
 
 def check_documents(text: str) -> None:
-    """Parse every document of `text` without constructing values, so any tag (`!reference`, `!Ref`) is accepted:
-    only whether the text is well-formed YAML is judged."""
+    """Check every document of `text` is well-formed YAML, without constructing values, so any tag is accepted."""
     if _yaml is None:
         raise YamlError(MISSING_MESSAGE)
     try:

@@ -1,11 +1,9 @@
 """Conditions: the builds something applies to, as a multi-valued decision diagram.
 
-A build is described by its value of each dimension (compiler, platform, configuration, language; see `DIMENSIONS`)
-and by whether each requirement the build system cannot decide holds (`ENABLE_WARNINGS`, a compiler check). A
-`Condition` is a set of builds, kept as a reduced, shared decision diagram over those variables: the dimensions first,
-each with one branch per value, then the requirements, true or false. Two conditions are equal exactly when they hold
-in the same builds, and negating, joining and intersecting them stays cheap however many branches a build file has.
-`disjuncts` writes a condition out as the `Applies` facts hold.
+A build is its value of each dimension (compiler, platform, configuration, language; see `DIMENSIONS`) plus whether
+each requirement the build system cannot decide holds (`ENABLE_WARNINGS`, a compiler check). A `Condition` is a set of
+builds, kept as a reduced, shared decision diagram: dimensions first, one branch per value, then requirements. Equal
+conditions are the same node, and negation, union and intersection stay cheap however many branches a build file has.
 """
 
 from __future__ import annotations
@@ -18,9 +16,8 @@ from itertools import groupby
 from project_validator import policy_tables
 from project_validator.build_configurations import BUILD_TYPE_KINDS
 
-# The values each dimension starts with; "other" stands for every value not named. The dimensions are open: a profile
-# adds its compiler (GHC) or language (Haskell) with `extend`, when its module is imported, so that every run knows
-# the same values; a condition made before a value was added holds for it as it holds for "other".
+# Each dimension's starting values; "other" stands for every value not named. A profile adds its compiler or language
+# with `extend` at import; a condition made before a value was added treats it as "other".
 OTHER = "other"
 COMPILERS = ("gcc", "clang", "appleclang", "msvc", "intel", "flang", OTHER)
 PLATFORMS = ("linux", "macos", "windows", "emscripten", OTHER)
@@ -32,7 +29,7 @@ _VALUES: dict[str, list[str]] = {
     "configurations": list(CONFIGURATIONS),
     "languages": list(LANGUAGES),
 }
-# Where "other" is among each dimension's values: values named later come after it.
+# Index of "other" in each dimension; values added later come after it.
 _OTHER_INDEX = {name: values.index(OTHER) for name, values in _VALUES.items()}
 
 
@@ -60,9 +57,8 @@ NOT = "NOT "
 # At most this many disjuncts are written out for one condition.
 MOST_DISJUNCTS: int = policy_tables.load("limits")["conditions"]["most_disjuncts"]
 
-# While conditions are `bounded`, the operations of one step of a reader (a command of a build file) add at most this
-# many nodes: a diagram can grow exponentially in the requirements it tests, when they are named in a bad order
-# (upstream #469).
+# While `bounded`, one reader step (a build file command) adds at most this many nodes: a diagram can grow
+# exponentially with badly ordered requirements (upstream #469).
 MOST_NODES: int = policy_tables.load("limits")["conditions"]["most_nodes"]
 
 _FALSE, _TRUE = 0, 1
@@ -79,8 +75,8 @@ class _Diagram:
         self.requirements: dict[str, int] = {}
         self.names: list[str] = []
         self.memo: dict[tuple[str, int, int], int] = {}
-        # While bounded (see `bounded`), where the reader is, how many nodes there may be until its step ends, and
-        # whether an operation is being made; and how many operations have gone past the bound.
+        # While `bounded`: the reader's place, the node limit for its step, whether an operation is running, and how
+        # many operations went past the limit.
         self.where: list[Callable[[], str]] = []
         self.limit: int | None = None
         self.operating = False
@@ -90,8 +86,7 @@ class _Diagram:
         return DIMENSIONS[_DIMENSION_NAMES[variable]] if variable < len(_DIMENSION_NAMES) else _BOOLEAN
 
     def canonical(self, variable: int, children: tuple[int, ...]) -> tuple[int, ...]:
-        """A dimension's children without the trailing values that branch as "other" does, so that a node made
-        before a value was named and one made after are the same node."""
+        """Drop trailing children equal to "other"'s, so nodes made before and after a value was added match."""
         if variable >= len(_DIMENSION_NAMES):
             return children
         other = _OTHER_INDEX[_DIMENSION_NAMES[variable]]
@@ -153,8 +148,7 @@ class _Diagram:
         return self.memo[key]
 
     def operation(self, run: Callable[[], int]) -> Condition:
-        """The condition `run` makes; while bounded, one that would take its reader's step past `MOST_NODES` new
-        nodes is a requirement of its own instead, the builds at the reader's place, not known."""
+        """The condition `run` makes; while bounded, one past `MOST_NODES` becomes an unknown requirement instead."""
         if self.limit is None or self.operating:
             return Condition(run())
         self.operating = True
@@ -223,11 +217,10 @@ def negated(condition: Condition) -> Condition:
 
 @contextmanager
 def bounded(where: Callable[[], str]) -> Iterator[None]:
-    """Within, the operations on conditions of one step of the reader (from here, or from its last `step()`) add at
-    most `MOST_NODES` nodes: one that would add more makes a requirement of its own instead, the builds at `where()`
-    (the reader's place: `CMakeLists.txt:2197`), not known, and `approximations` counts it, for the reader to note what
-    it could not follow. A diagram can grow exponentially in the requirements it tests (upstream #469), so a build
-    file's evaluation is bounded."""
+    """Limit each reader step (since entry or the last `step()`) to `MOST_NODES` new nodes (upstream #469).
+
+    An operation past the limit yields an unknown requirement, "the builds at `where()`" (`CMakeLists.txt:2197`),
+    counted by `approximations` so the reader can note what it could not follow."""
     outer = _DIAGRAM.limit
     _DIAGRAM.where.append(where)
     step()
@@ -239,7 +232,7 @@ def bounded(where: Callable[[], str]) -> Iterator[None]:
 
 
 def step() -> None:
-    """While bounded, start a step of the reader: its operations may add `MOST_NODES` nodes more."""
+    """While bounded, start a reader step with a fresh `MOST_NODES` allowance."""
     if _DIAGRAM.where:
         _DIAGRAM.limit = len(_DIAGRAM.nodes) + MOST_NODES
 
@@ -321,9 +314,10 @@ def paths(condition: Condition) -> list[Path]:
 
 @dataclass(frozen=True, slots=True)
 class Dimension:
-    """How a build system names the values of a dimension (CMake's `GNU`, Meson's `gcc`): by identifiers, each
-    known one standing for one value or several (Meson's `clang` is Clang or Apple Clang); any other identifier, such
-    as those in `others`, stands for OTHER."""
+    """How a build system names a dimension's values (CMake's `GNU`, Meson's `gcc`).
+
+    A known identifier maps to one value or several (Meson's `clang` is Clang or Apple Clang); any other, such as
+    those in `others`, means OTHER."""
 
     name: str
     identifiers: Mapping[str, str | tuple[str, ...]]

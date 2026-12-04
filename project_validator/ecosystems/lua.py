@@ -1,5 +1,4 @@
-"""Lua (and Luau): packaged with LuaRocks, judged by the Lua versions CI runs and by the tools it runs on the code:
-busted, luacov, StyLua, luacheck, selene and the Lua language server."""
+"""Lua and Luau: LuaRocks packaging, the Lua versions CI runs, and its tools (busted, luacov, StyLua, luacheck, ...)."""
 
 from __future__ import annotations
 
@@ -26,7 +25,7 @@ from project_validator.tools.scanners import multi_language_scanners
 
 LUA = frozenset({"Lua"})
 
-# A rockspec names the package; `rockspecs/` keeps the ones of past versions.
+# A rockspec names the package; `rockspecs/` holds past versions'.
 LUAROCKS = BuildSystem(name="LuaRocks", files=("*.rockspec",), languages=LUA)
 
 
@@ -71,14 +70,13 @@ BUSTED_SETTINGS = SettingsReader(name="busted", files=(".busted",), read=_read_b
 
 
 def _luacov(command: Command, facts: Facts) -> Run | None:
-    """luacov counts lines: `busted --coverage` (or `-c`, or `coverage = true` in `.busted`), `luarocks test --
-    --coverage`, or `luacov` itself, which writes the report."""
+    """luacov (line coverage): `busted --coverage`, `coverage = true` in `.busted`, or `luacov` itself."""
     argv = resolved(command)
     if starts_with(argv, ("luacov",)) is not None:
         return reported(Granularity.LINE)
     if not _runs_busted(command):
         return None
-    # Not nvim's `-c <command>` (Plenary's busted runs inside Neovim): busted's own command line.
+    # Under Plenary, `-c` is nvim's `-c <command>`, not busted's coverage flag.
     if not _plenary(command) and has_option(argv, "--coverage", "-c"):
         return reported(Granularity.LINE)
     configured = facts.where(Setting, tool="busted", key="coverage")
@@ -98,8 +96,7 @@ LUACOV = coverage_tool(
 
 STYLUA_SETTINGS = file_reader("StyLua", ("stylua.toml", ".stylua.toml"))
 
-# StyLua has a default style; its settings file is optional. The pre-commit hooks are `stylua` (rewrites) and
-# `stylua-check`.
+# StyLua's settings file is optional. Its pre-commit hooks are `stylua` (rewrites) and `stylua-check`.
 STYLUA = format_tool(
     name="StyLua",
     languages=LUA,
@@ -114,8 +111,8 @@ STYLUA_ACTION = Action(
 
 # --- Warnings, analysis and type checking ----------------------------------------------------------------------------
 
-# The Lua interpreter compiles without warnings; the linters report what other compilers warn about. luacheck exits
-# non-zero on a warning, so running one is the strict set and warnings as errors at once.
+# Lua has no compiler warnings; linters stand in. luacheck fails on any warning, so running it counts as strict
+# warnings treated as errors.
 LUACHECK = pattern("luacheck", r"\bluacheck\b")
 SELENE = pattern("selene", r"\bselene\b")
 
@@ -167,7 +164,7 @@ LUALS = type_checker(
     ),
     configuration=defined_by(files=(LUALS_SETTINGS.name,)),
 )
-# EmmyLua's checker reads the same annotations, configured in `.emmyrc.json` (neovim's `emmylua-check` target).
+# EmmyLua's checker reads the same annotations, configured in `.emmyrc.json`.
 EMMYLUA_SETTINGS = file_reader("emmylua_check", (".emmyrc.json",))
 EMMYLUA_CHECK = type_checker(
     name="emmylua_check",
@@ -184,8 +181,7 @@ LUAU_ANALYZE = type_checker(
 )
 
 
-# Teal, Lua with types: `tl check` type-checks `.tl` sources, and fails on an error; `tl gen --check` checks them as it
-# writes the Lua beside them (luarocks/luarocks).
+# Teal (Lua with types): `tl check`, or `tl gen --check`, which also writes the Lua.
 def _teal_checks(command: Command) -> bool:
     argv = resolved(command)
     return bool(starts_with(argv, ("tl", "check"))) or (bool(starts_with(argv, ("tl", "gen"))) and "--check" in argv)
@@ -232,8 +228,7 @@ _LUA_VERSION = r"(5\.\d(?:\.\d)?|luajit(?:-[\w.-]+)?)"
 
 
 def _setup_neovim(inputs: Mapping[str, str]) -> str | None:
-    """rhysd/action-setup-vim with `neovim: true`: a Neovim plugin's Lua runs in the Neovim its `version` names
-    (`stable`, `nightly`, `v0.10.0`; stable when not given). Without it, the action sets up Vim, which runs no Lua."""
+    """rhysd/action-setup-vim with `neovim: true`: the Neovim `version` (default stable). Plain Vim runs no Lua."""
     if str(inputs.get("neovim", "")).lower() != "true":
         return None
     version = inputs.get("version", "")
@@ -252,7 +247,7 @@ LUA_ECOSYSTEM = Ecosystem(
         version=_LUA_VERSION,
         inputs=("luaVersion", "lua-version"),
         images=("nickblah/lua",),
-        # The tools that run on a Lua interpreter; StyLua, selene and the language server are binaries of their own.
+        # Tools that run on a Lua interpreter (StyLua, selene and the language server are standalone binaries).
         programs=("lua", "busted", "luarocks", "luacheck", "luacov"),
         actions=("gh-actions-lua",),
         steps=(("rhysd/action-setup-vim", _setup_neovim),),

@@ -1,11 +1,9 @@
-"""just: the recipes `just [recipe [argument ...] ...]` runs, dependencies first (cetz, busted, hledger).
+"""just: the recipes `just [recipe [argument ...] ...]` runs, dependencies first.
 
-A justfile's recipes are `name parameters: dependencies` followed by an indented body, each line run by the shell
-(`@` and `-` prefixes dropped, a trailing `\\` continuing a line). `{{name}}` interpolates a variable (`name :=
-"value"`, or one the command line sets: `just name=value recipe`) or a parameter (the command line's arguments, else
-the parameter's default; a `*` or `+` parameter takes the rest). Without a recipe, just runs the first. A recipe
-whose body is a script for another interpreter (a `#!` line other than a shell's), or whose interpolation is
-computed (`env_var(...)`, backticks), is unknown, as is a recipe the justfile does not define.
+A recipe is `name parameters: dependencies` and an indented body run by the shell line by line. `{{name}}`
+interpolates a variable (`name := "value"` or `just name=value`) or a parameter (an argument, else its default; `*`/`+`
+take the rest). Without a recipe, just runs the first. A non-shell `#!` body, a computed interpolation (`env_var()`,
+backticks) or an undefined recipe is unknown.
 """
 
 from __future__ import annotations
@@ -27,7 +25,7 @@ _STRING = re.compile(r"""^(?:"(?P<double>[^"\\]*)"|'(?P<single>[^']*)')\s*(?:#.*
 _OVERRIDE = re.compile(r"[A-Za-z_][\w-]*=.*")
 _INTERPOLATION = re.compile(r"\{\{\s*(?P<expression>[^{}]*?)\s*\}\}")
 _SHELLS = re.compile(r"^#!\s*(?:/usr)?/bin/(?:env\s+)?(?:ba|z|da)?sh\b")
-# The options that print rather than run (`just --list`), and those that take a value.
+# Options that print rather than run (`just --list`), and those taking a value.
 _INFORMATION = frozenset({"-l", "--list", "--summary", "--dump", "--evaluate", "--show", "-s", "--choose", "--fmt"})
 _WITH_VALUES = frozenset({"-f", "--justfile", "-d", "--working-directory", "--shell", "--dotenv-filename"})
 
@@ -43,7 +41,7 @@ class Recipe:
 @dataclass(slots=True)
 class Justfile:
     recipes: dict[str, Recipe] = field(default_factory=dict)
-    # A variable whose value is not a plain string (`env_var(...)`, a backtick) is None.
+    # None for a computed value (`env_var(...)`, a backtick).
     variables: dict[str, str | None] = field(default_factory=dict)
 
 
@@ -153,7 +151,7 @@ def _run(
 
 
 def _invocations(justfile: Justfile, words: list[str]) -> Iterator[tuple[str, list[str]]]:
-    """Each recipe the words name with its arguments: as many words as it has parameters (all, for a variadic one)."""
+    """Each recipe the words name, with as many following words as it has parameters (all, if variadic)."""
     rest = list(words)
     while rest:
         name = rest.pop(0)
@@ -166,7 +164,7 @@ def _invocations(justfile: Justfile, words: list[str]) -> Iterator[tuple[str, li
 
 
 def _justfile(context: Context, command: Command, options: dict[str, str]) -> str | None:
-    """The named justfile, or the first found where just runs or in a directory above it, inside the project."""
+    """The named justfile, else the nearest one up from where just runs, inside the project."""
     directory = posixpath.normpath(
         joined(command.directory, options.get("-d") or options.get("--working-directory") or ".")
     )

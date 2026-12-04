@@ -1,5 +1,7 @@
-"""The dependency audit policy: CI checks the dependencies against known vulnerabilities. An audit passes; none warns
-(dependencies change under a project, so this is advice more than a defect)."""
+"""Dependency audit policy: CI checks dependencies for known vulnerabilities.
+
+None only warns: dependencies change under a project, so this is advice more than a defect.
+"""
 
 from __future__ import annotations
 

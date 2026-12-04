@@ -1,16 +1,12 @@
-"""SQL: dbt projects, migrations and database tests, judged by the tools CI runs on the SQL: sqlfluff (and sqlfmt) for
-formatting and linting, squawk, sqlc and dbt's parser for analysis, dbt test and pgTAP for tests, dbt's packages for
-dependencies, and squawk, `atlas migrate lint` or `liquibase checks run` for the safety of the migrations
-(`migration-safety`: a lock held on a busy table, a column dropped), asked of a project that has migrations.
+"""SQL: dbt projects, migrations and database tests, judged by CI's tools: sqlfluff and sqlfmt (formatting, linting),
+squawk, sqlc and dbt parse (analysis), dbt test and pgTAP (tests), and squawk, `atlas migrate lint` or `liquibase
+checks run` for migration safety (locks on busy tables, dropped columns).
 
-Nearly every service has a schema.sql or a migrations directory, so `.sql` alone is no ecosystem: it counts once the
-project shows it works in SQL (`sql_project`): a dbt project, SQL tooling configured (sqlfluff, sqlfmt, sqlc), a
-migration tool (Flyway, Liquibase, Atlas, a migrations directory of .sql files) or SQL tests (pgTAP). A stray
-schema.sql in a Python project stays what it is.
+Most services have a schema.sql, so `.sql` alone is no ecosystem: it counts once the project works in SQL
+(`sql_project`): dbt, SQL tooling configured, a migration tool or directory, or SQL tests.
 
-dbt is the one build system: its project is a unit, its target/, dbt_packages/ and logs/ are outputs, and its packages
-are dependencies locked by package-lock.yml. The platforms are the database engine versions CI tests against (the
-service containers it runs: `postgres:16`, `mysql:8`), whatever the OS; the compiled-language checks do not apply.
+dbt is the only build system: its project is a unit, target/, dbt_packages/ and logs/ are outputs, and package-lock.yml
+locks its packages. The platforms are the database engine versions CI tests against (`postgres:16`), whatever the OS.
 """
 
 from __future__ import annotations
@@ -68,7 +64,7 @@ SQLFLUFF = "sqlfluff"
 
 
 def _sqlfluff_section(section: str) -> str | None:
-    """`[sqlfluff]` holds the top-level settings, `[sqlfluff:rules:...]` the rules'; other sections are not its."""
+    """`[sqlfluff]` holds top-level settings, `[sqlfluff:rules:...]` the rules'; other sections are not sqlfluff's."""
     if section == SQLFLUFF:
         return ""
     return section.removeprefix(f"{SQLFLUFF}:").replace(":", ".") + "." if section.startswith(f"{SQLFLUFF}:") else None
@@ -83,11 +79,11 @@ def _read_sqlfluff(path: str, text: str) -> Iterator[Fact]:
 SQLFLUFF_SETTINGS = SettingsReader(
     name=SQLFLUFF, files=(".sqlfluff", "pyproject.toml", "setup.cfg", "tox.ini"), read=_read_sqlfluff
 )
-# Where the project configures sqlfluff: its own file, or a `[tool.sqlfluff]` (`[sqlfluff]`) table in a shared one.
+# sqlfluff's configuration: `.sqlfluff`, or a `[tool.sqlfluff]` (`[sqlfluff]`) table in a shared file.
 _SQLFLUFF_CONFIGURATION = defined_by(named=(".sqlfluff",), settings=(SQLFLUFF,))
 
-# `sqlfluff lint` fails on what its rules, the layout rules included, would change; `fix` and `format` rewrite the
-# files. The pre-commit hooks are `sqlfluff-lint` and `sqlfluff-fix`.
+# `sqlfluff lint` fails on what its rules (layout included) would change; `fix` and `format` rewrite. Pre-commit
+# hooks: `sqlfluff-lint`, `sqlfluff-fix`.
 SQLFLUFF_TOOL = combined(
     format_tool(
         name=SQLFLUFF,
@@ -109,7 +105,7 @@ SQLFLUFF_TOOL = combined(
         reads=(SQLFLUFF,),
     ),
 )
-# sqlfmt formats dbt-style SQL; `--check` (or `--diff`) fails on a file it would change.
+# sqlfmt formats dbt SQL; `--check` (or `--diff`) fails on a file it would change.
 SQLFMT = format_tool(
     name="sqlfmt",
     languages=SQL_LANGUAGE,
@@ -120,8 +116,8 @@ SQLFMT = format_tool(
 
 # --- analysis
 
-# squawk lints Postgres migrations for locking and destructive changes: an analysis of the SQL, and the check of the
-# migrations' safety. npm's package is squawk-cli.
+# squawk lints Postgres migrations for locking and destructive changes: both analysis and migration safety. Its npm
+# package is squawk-cli.
 _SQUAWK = starts(("squawk",), ("squawk-cli",))
 SQUAWK = combined(
     analyzer(name="squawk", languages=SQL_LANGUAGE, how="squawk migrations/*.sql", analyses=when(_SQUAWK, analysed)),
@@ -132,8 +128,8 @@ SQUAWK = combined(
         checks=when(_SQUAWK, migrations_linted),
     ),
 )
-# atlas migrate lint analyses the migrations a change adds against a dev database; liquibase checks run runs the
-# policy checks of a changelog.
+# atlas migrate lint checks new migrations against a dev database; liquibase checks run runs a changelog's policy
+# checks.
 ATLAS_LINT = migration_linter(
     name="atlas migrate lint",
     languages=SQL_LANGUAGE,
@@ -149,8 +145,7 @@ LIQUIBASE_CHECKS = migration_linter(
 
 
 def _squawk_action(inputs: Mapping[str, str]) -> tuple[tuple[str, ...], ...]:
-    """`sbdchd/squawk-action` runs squawk on the files its `pattern` (or `files`) names, and fails the job only when
-    `fail-on-violations` is true: by default it comments on the pull request."""
+    """squawk-action runs squawk on its `pattern` (or `files`); it fails the job only with `fail-on-violations`."""
     if inputs.get("fail-on-violations", "false").strip().lower() != "true":
         return ()
     targets = inputs.get("files", "").split() or [inputs.get("pattern", "migrations/*.sql")]
@@ -166,7 +161,7 @@ ATLAS_LINT_ACTION = Action(
 ANALYZERS = (
     analyzer(name="sqlc vet", languages=SQL_LANGUAGE, how="sqlc vet", analyses=when(starts(("sqlc", "vet")), analysed)),
     analyzer(name="tsqllint", languages=SQL_LANGUAGE, how="tsqllint .", analyses=when(starts(("tsqllint",)), analysed)),
-    # dbt parse (and compile) resolve every ref, source and macro, and read the project's YAML.
+    # dbt parse (and compile) resolve every ref, source and macro, and read the YAML.
     analyzer(
         name="dbt parse",
         languages=SQL_LANGUAGE,
@@ -188,7 +183,7 @@ def _declares_tests(value: object) -> bool:
 
 
 def _read_dbt_tests(path: str, text: str) -> Iterator[Fact]:
-    """A dbt YAML file that declares tests of its models, sources, seeds or snapshots is a test file."""
+    """A dbt YAML file declaring tests of models, sources, seeds or snapshots is a test file."""
     try:
         document = yaml_support.load(text)
     except yaml_support.YamlError as error:
@@ -205,7 +200,7 @@ DBT_SCHEMA_TEST_FILES = SettingsReader(
     ),
     read=_read_dbt_tests,
 )
-# A singular test is a query under tests/ selecting the rows that must not exist, written against refs or sources.
+# A singular test: a query under tests/ selecting rows that must not exist.
 DBT_SINGULAR_TESTS = TestFiles(
     name="dbt singular tests (tests/*.sql)",
     languages=SQL_LANGUAGE,
@@ -218,7 +213,7 @@ DBT_TEST = test_runner(
     how="dbt test (dbt build runs the tests too)",
     runs=when(starts(("dbt", "test"), ("dbt", "build")), tested),
     tests=tests_of(DBT_SCHEMA_TESTS, DBT_SINGULAR_TESTS.name),
-    # A models' YAML file that does not parse may declare tests: the answer is unknown.
+    # An unparsable models YAML file may declare tests, so the answer is unknown.
     reads=("dbt",),
 )
 PGTAP_TESTS = TestFiles(
@@ -227,11 +222,9 @@ PGTAP_TESTS = TestFiles(
     path=re.compile(r"(?:^|/)tests?/(?:.*/)?[^/]+\.sql$"),
     contains=re.compile(r"\bSELECT\s+plan\s*\(", re.IGNORECASE),
 )
-# A PostgreSQL extension's tests run against the extension built and installed, so they test its C (or C++) code
-# as well as its SQL (upstream #276): pgvector's and pgaudit's C has no tests of its own.
+# A PostgreSQL extension's tests run against the installed build, so they also test its C or C++ (upstream #276).
 COMPILED_INTO_EXTENSIONS = frozenset({"C", "C++"})
-# Its pg_regress tests: `test/sql/*.sql` with their expected output, which PGXS's `make installcheck` runs (pgvector,
-# pgaudit).
+# Its pg_regress tests: `test/sql/*.sql` with expected output, run by PGXS's `make installcheck`.
 PG_REGRESS_TESTS = TestFiles(
     name="pg_regress tests (test/sql/*.sql)",
     languages=SQL_LANGUAGE,
@@ -244,8 +237,8 @@ PG_REGRESS = test_runner(
     runs=when(starts(("make", "installcheck"), ("make", "check")), tested),
     tests=tests_of(PG_REGRESS_TESTS.name),
 )
-# Its TAP tests: Perl scripts under `t/` (`test/t/`) that start a server (PostgreSQL::Test::Cluster), which PGXS's
-# `make prove_installcheck` runs with prove where the Makefile sets `TAP_TESTS = 1` (pgvector).
+# Its TAP tests: Perl scripts under `t/` that start a server, run by `make prove_installcheck` when the Makefile sets
+# `TAP_TESTS = 1`.
 PG_TAP_TESTS = TestFiles(
     name="PostgreSQL TAP tests (t/*.pl)",
     languages=SQL_LANGUAGE,
@@ -306,7 +299,7 @@ _SHARED_CONFIGURATION = {"pyproject.toml": "[tool.sqlfluff", "setup.cfg": "[sqlf
 
 
 def _tooling_configured(project: Project) -> bool:
-    """A SQL tool's own configuration file, or its table in a shared one."""
+    """A SQL tool's configuration file, or its table in a shared one."""
     if any(project.exists(name) for name in _TOOL_FILES):
         return True
     return any(
@@ -326,8 +319,7 @@ def _has_pgtap_tests(project: Project, sql: list[str]) -> bool:
 
 
 def sql_project(project: Project) -> frozenset[str]:
-    """Whether the project works in SQL: SQL tooling configured, a migration tool or a migrations directory, or SQL
-    tests. A dbt project is recognised by its build file before this is asked."""
+    """Whether the project works in SQL: SQL tooling, migrations, or SQL tests (dbt is found by its build file)."""
     if _tooling_configured(project) or _postgresql_extension(project):
         return SQL_LANGUAGE
     sql = [path for path in project.files() if path.endswith(".sql")]
@@ -338,13 +330,12 @@ _CONTROL = re.compile(r"^\s*(?:default_version|module_pathname)\s*=", re.MULTILI
 
 
 def _postgresql_extension(project: Project) -> bool:
-    """A PostgreSQL extension (pgvector, pgaudit): a `*.control` file that declares it, beside its SQL scripts."""
+    """A PostgreSQL extension: a top-level `*.control` file beside its SQL scripts."""
     controls = (path for path in project.files() if "/" not in path and path.endswith(".control"))
     return any(_CONTROL.search(project.read_head(path)) for path in controls)
 
 
-# What shows a CI job works on the SQL.
-# The programs a CI job runs SQL with: dbt, the linters and formatters, the test runner, the migration tools.
+# Programs that show a CI job works on SQL: dbt, linters, formatters, test runners, migration tools.
 CI_PROGRAMS = (
     *subcommands("dbt", "build", "test", "run", "compile", "parse", "deps", "seed"),
     ("sqlfluff",),
@@ -361,7 +352,7 @@ CI_PROGRAMS = (
 
 # --- platforms: the database engines CI tests against
 
-# Image name (the registry path, without a tag) -> the engine; the tag's leading version is the engine's.
+# Image name (without tag) -> engine; the tag's leading version is the engine's.
 _ENGINES = {
     "postgres": "PostgreSQL",
     "cimg/postgres": "PostgreSQL",
@@ -381,9 +372,8 @@ _TAG_VERSION = re.compile(r"v?(\d+(?:\.\d+)*)")
 
 
 def engine_version(image: str) -> str | None:
-    """The database engine and version an image runs (`postgres:16` is "PostgreSQL 16", `mysql:8.4` "MySQL 8.4",
-    `mcr.microsoft.com/mssql/server:2022-latest` "SQL Server 2022"); None for an image of no known engine, and the
-    engine alone for one without a version in its tag (`postgres:latest`)."""
+    """The engine and version an image runs (`postgres:16` is "PostgreSQL 16"); the engine alone without a tag
+    version; None for an unknown engine."""
     match = _IMAGE.match(image.strip())
     if match is None or (engine := _ENGINES.get(match["name"])) is None:
         return None
@@ -404,7 +394,7 @@ SQL_ECOSYSTEM = Ecosystem(
     links={SQL: "https://en.wikipedia.org/wiki/SQL"},
     languages=SQL_LANGUAGE,
     build_systems=(DBT,),
-    # An extension's control file is the SQL ecosystem's, with no language of its own.
+    # An extension's control file adds no language.
     ambiguous_suffixes={".sql": SQL, ".control": None},
     detect=sql_project,
     ci_programs=CI_PROGRAMS,

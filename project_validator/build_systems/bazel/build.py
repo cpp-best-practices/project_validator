@@ -1,11 +1,10 @@
-"""Bazel as a build system (upstream #207): a project with a `MODULE.bazel`, `WORKSPACE` or `BUILD.bazel` file builds
-with Bazel. Its BUILD files (`BUILD`, `BUILD.bazel`) are read for the rules they call (`syntax`): the kinds of rule each
-uses, and the test rules (`cc_test`, `swift_test`, `sh_test`, any `*_test`) it defines, which `bazel test` (or
-`bazel coverage`) runs. A test rule tests the language of the sources it lists or, when they say none, the language
-its kind tests (`cc_test` C and C++); a macro whose sources are not written out tests a language not known.
+"""Bazel as a build system (upstream #207), recognised by `MODULE.bazel`, `WORKSPACE` or `BUILD.bazel`.
 
-A command's `--compilation_mode` (`-c`) is its build type: `dbg` is Debug, `opt` Release, and the default,
-`fastbuild`, neither. Bazel's output directories (`bazel-bin`, `bazel-out`, `bazel-<workspace>`) are build trees.
+BUILD files are read for their rule kinds and test rules (any `*_test`), which `bazel test`/`coverage` runs. A test
+rule tests the language of its sources, else its kind's (`cc_test`: C and C++), else an unknown one.
+
+`--compilation_mode` (`-c`) is the build type: `dbg` Debug, `opt` Release, `fastbuild` (default) neither. `bazel-*`
+output directories are build trees.
 """
 
 from __future__ import annotations
@@ -26,15 +25,14 @@ from project_validator.parsing import ParseError
 
 BAZEL_NAME = "Bazel"
 _PROGRAMS = frozenset({"bazel", "bazelisk"})
-# The commands that build, and so have a compilation mode.
+# Subcommands that build, and so have a compilation mode.
 _BUILDING = frozenset({"build", "test", "run", "coverage"})
 _TESTING = frozenset({"test", "coverage"})
 _MODES = {"dbg": "debug", "opt": "release"}
 
 
 def bazel_command(argv: tuple[str, ...]) -> tuple[str, tuple[str, ...]] | None:
-    """A bazel (or bazelisk) command's subcommand and the words after it, past its startup options (`--batch`); None
-    for another program, or a bazel command with no subcommand."""
+    """A bazel (or bazelisk) command's subcommand and later words, past startup options; None if there is none."""
     if not argv or Path(argv[0]).name not in _PROGRAMS:
         return None
     for index, word in enumerate(argv[1:], start=1):
@@ -56,7 +54,7 @@ WORKSPACE_FILES = ("MODULE.bazel", "WORKSPACE", "WORKSPACE.bazel")
 
 
 def _is_build_tree(directory: Path) -> bool:
-    """Bazel's output directories, which it links at the top of the workspace (`bazel-bin`, `bazel-<workspace>`)."""
+    """Bazel's output directory links at the workspace top (`bazel-bin`, `bazel-<workspace>`)."""
     return directory.name.startswith("bazel-") and any((directory.parent / name).exists() for name in WORKSPACE_FILES)
 
 
@@ -68,8 +66,7 @@ BAZEL = BuildSystem(
 )
 
 
-# The languages Bazel's own and common rules test; the test rule of another kind (a macro, `api_cc_test`) tests the
-# language of the sources it lists.
+# The languages common test rules test; other kinds (a macro, `api_cc_test`) go by their sources.
 _KIND_LANGUAGES: dict[str, frozenset[str]] = {
     "cc_test": frozenset({"C", "C++"}),
     "swift_test": frozenset({"Swift"}),
@@ -83,8 +80,7 @@ _KIND_LANGUAGES: dict[str, frozenset[str]] = {
 
 
 def _sources(build_file: str, rule: Rule) -> tuple[str, ...]:
-    """The files a rule's `srcs` lists, from the top of the workspace; not its labels (`:gen`, `//lib:a`), nor
-    sources it computes (`glob()`)."""
+    """The files a rule's `srcs` lists, from the workspace top; labels (`:gen`) and computed sources are left out."""
     listed = rule.attributes.get("srcs")
     if not isinstance(listed, list):
         return ()
@@ -97,7 +93,7 @@ def _sources(build_file: str, rule: Rule) -> tuple[str, ...]:
 
 
 def _test_rule(path: str, rule: Rule, name: str) -> Iterator[Fact]:
-    """A test rule, as its kind and the sources it lists; unknown when neither tells the language it tests."""
+    """A test rule's kind and sources; unknown when neither tells its language."""
     sources = _sources(path, rule)
     origin = Origin(path=path, at=(name,))
     yield Setting(origin=Origin(path=path), tool=BAZEL_NAME, key=f"test.{name}", value=(rule.kind, *sources))
@@ -127,8 +123,7 @@ BAZEL_BUILD_FILES = SettingsReader(name=BAZEL_NAME, files=("BUILD", "BUILD.bazel
 
 
 def _tests_of(language: str) -> Callable[[Facts], Iterator[str]]:
-    """The BUILD files that define a test rule of `language`: one whose sources are of it, or, when the sources it
-    lists say no language, whose kind tests it."""
+    """The BUILD files defining a test rule of `language`, by its sources, else by its kind."""
 
     def found(facts: Facts) -> Iterator[str]:
         from project_validator.facts.structure import SourceFile  # structure reads the profiles, which define runners
@@ -150,7 +145,7 @@ def _bazel_test(command: Command, _facts: Facts) -> Run | None:
     return tested() if found is not None and found[0] in _TESTING else None
 
 
-# `bazel test` of each language a Bazel project builds: it runs the test rules of that language.
+# `bazel test` per language: it runs that language's test rules.
 BAZEL_TEST = tuple(
     test_runner(
         name="bazel test",

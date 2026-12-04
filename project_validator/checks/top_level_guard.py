@@ -1,5 +1,5 @@
-"""Tests and developer-only settings are conditioned on the project being built on its own (PROJECT_IS_TOP_LEVEL;
-Meson's meson.is_subproject()), so that it works as a subproject through FetchContent, CPM or add_subdirectory."""
+"""Tests and developer-only settings are guarded by PROJECT_IS_TOP_LEVEL (Meson: meson.is_subproject()), so the
+project works as a subproject."""
 
 from __future__ import annotations
 

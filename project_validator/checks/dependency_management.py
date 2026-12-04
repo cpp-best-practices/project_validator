@@ -34,12 +34,12 @@ def _vendored(context: Context) -> list[str]:
     return [*vendored, *((f"git submodules ({SUBMODULES})",) if _submodules(context) else ())]
 
 
-# What third-party code ships beside it that is not code: notices, licenses and readmes.
+# Non-code files third-party code ships with.
 _NOTICES = re.compile(r"(?:LICEN[CS]E|COPYING|NOTICE|README|AUTHORS|PATENTS)(?:[-._].*)?", re.IGNORECASE)
 
 
 def _holds_code(context: Context, directory: str) -> bool:
-    """Whether a vendor directory holds more than notices (golangci-lint's third_party/ of license files does not)."""
+    """Whether a vendor directory holds more than license, readme and similar notices."""
     inside = (path for path in context.tracked_files if path.startswith(f"{directory}/"))
     return any(not _NOTICES.fullmatch(PurePosixPath(path).name) for path in inside)
 
@@ -56,8 +56,8 @@ def _owner(url: str) -> tuple[str, str] | None:
 
 
 def _submodules(context: Context) -> bool:
-    """Whether `.gitmodules` declares a submodule of another's (kubespray's is empty): one whose URL is relative, or
-    of the same host and owner as the checkout's origin, is the project's own (xmlunit's test-resources)."""
+    """Whether `.gitmodules` declares another project's submodule; a relative URL or the origin's host and owner is
+    the project's own."""
     if not context.project.exists(SUBMODULES):
         return False
     own = _owner(origin) if (origin := context.project.origin_url()) else None
@@ -69,14 +69,14 @@ def _submodules(context: Context) -> bool:
 
 
 def _with_vendored(managed: Check) -> Check:
-    """`managed`, warning besides about third-party code committed to the repository."""
+    """`managed`, also warning about committed third-party code."""
 
     def run(context: Context) -> Result:
         result = managed.run(context)
         # An unknown answer stays an error, whatever is vendored.
         if not (vendored := _vendored(context)) or result.status is Status.ERROR:
             return result
-        # Each language's judgement passes or warns, so vendored code makes the result a warning.
+        # Judgements only pass or warn here, so vendored code makes it a warning.
         return Result.warned(
             f"third-party code is committed ({', '.join(vendored)}); {result.message}", *result.details, VENDOR_HINT
         )

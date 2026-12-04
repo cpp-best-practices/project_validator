@@ -1,5 +1,4 @@
-"""CI validates each format's documents against their schemas: JSON Schema instances with check-jsonschema or ajv,
-Kubernetes manifests with kubeconform."""
+"""CI validates each format's documents against their schemas (e.g. check-jsonschema, kubeconform)."""
 
 from __future__ import annotations
 

@@ -1,7 +1,8 @@
-"""Misconfiguration scanners of infrastructure files (Terraform, Dockerfiles, Kubernetes manifests): checkov, trivy and
-KICS read the configuration for insecure settings, which is static analysis and security scanning at once. Each profile
-makes them its own for its languages (`misconfiguration_scanners`), adding the commands of its own that run them
-(pre-commit-terraform's hooks). trivy's action is `project_validator.tools.audits.TRIVY_ACTION`."""
+"""Misconfiguration scanners (checkov, trivy, KICS) of infrastructure files such as Terraform and Dockerfiles.
+
+They count as both static analysis and security scanning. Profiles add them via `misconfiguration_scanners`, with their
+own commands that run them. trivy's action is `project_validator.tools.audits.TRIVY_ACTION`.
+"""
 
 from __future__ import annotations
 
@@ -19,8 +20,7 @@ _TRIVY_FILESYSTEM = (("trivy", "fs"), ("trivy", "filesystem"), ("trivy", "repo")
 
 
 def trivy_misconfiguration(command: Command, *also: tuple[str, ...]) -> bool:
-    """`trivy config` (or one of the `also` commands, a profile's own that run it), or a filesystem scan whose
-    `--scanners` include misconfigurations."""
+    """`trivy config`, an `also` command, or a filesystem scan whose `--scanners` include misconfigurations."""
     argv = resolved(command)
     if starts_with(argv, ("trivy", "config"), *also) is not None:
         return True
@@ -30,8 +30,7 @@ def trivy_misconfiguration(command: Command, *also: tuple[str, ...]) -> bool:
 
 
 def misconfiguration_scanner(name: str, languages: frozenset[str], how: str, runs: Condition) -> Tool:
-    """A misconfiguration scanner of `languages`, which analyses the configuration and scans it for security
-    problems: the commands `runs` matches do both."""
+    """A tool that both analyses and security-scans `languages` in the commands `runs` matches."""
     return combined(
         analyzer(name=name, languages=languages, how=how, analyses=when(runs, analysed)),
         scanner(name=name, languages=languages, how=how, scans=when(runs, scanned)),
@@ -41,8 +40,7 @@ def misconfiguration_scanner(name: str, languages: frozenset[str], how: str, run
 def misconfiguration_scanners(
     languages: frozenset[str], *, checkov: Iterable[tuple[str, ...]] = (), trivy: Iterable[tuple[str, ...]] = ()
 ) -> tuple[Tool, ...]:
-    """checkov, trivy and KICS as misconfiguration scanners of `languages`; `checkov` and `trivy` name the profile's
-    own commands that run each (`("terraform_checkov",)`)."""
+    """checkov, trivy and KICS for `languages`; `checkov` and `trivy` add the profile's own commands that run each."""
     trivy_also = tuple(trivy)
     return (
         misconfiguration_scanner("checkov", languages, "checkov -d .", starts(("checkov",), *checkov)),

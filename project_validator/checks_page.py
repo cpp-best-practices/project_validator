@@ -1,10 +1,8 @@
-"""The site's Checks page (upstream #551 L1, D2): the one place that says, for each check, what it looks for and when it
-passes, why it matters, how the score counts it, and what each ecosystem accepts for it, with an anchor per check
-(`check_id`) that every report links a check's name to (`addresses.checks_url`).
+"""The site's Checks page (upstream #551 L1, D2): per check, what it looks for, when it passes, why, how it scores.
 
-Its source is `docs/checks.md`, whose table says when each check passes; the page replaces that table with a section
-per check, by category, from the registry: `explanations.explain` for the rest. Each ecosystem links to what its page
-says of the check, its fix: the tools and settings it accepts.
+Each check has an anchor (`check_id`) that reports link to (`addresses.checks_url`). The page is `docs/checks.md`
+with its table of checks replaced by a section per check, by category, from the registry and
+`explanations.explain`; each ecosystem links to its page's fix for the check.
 """
 
 from __future__ import annotations
@@ -17,7 +15,7 @@ from project_validator.core import Check
 from project_validator.ecosystems import page_of
 from project_validator.explanations import CATEGORIES, Explanation, explain
 
-# The source's table of every check: its heading, its head, then a row per check.
+# The source's table of every check: heading, table head, then a row per check.
 _ROW = re.compile(r"^\| `(?P<check>[a-z0-9-]+)` \| (?P<passes>.*) \|$", re.MULTILINE)
 _TABLE = re.compile(r"^## Every check\n\n\| Check \| Passes when \|\n\| --- \| --- \|\n(?:\|.*\|\n)*", re.MULTILINE)
 

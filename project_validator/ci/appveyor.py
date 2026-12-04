@@ -1,14 +1,11 @@
 """AppVeyor: `appveyor.yml` read as its build matrix and the commands of each job's phases (upstream #223).
 
-The matrix is every combination of `image`, `platform`, `configuration` and the `environment: matrix:` entries,
-without those `matrix: exclude:` names; a job `matrix: allow_failures:` names cannot fail the build. A `for:` entry
-whose `matrix: only:` (or `except:`) conditions name a job gives it the keys it sets. A job runs with the global
-environment, its matrix entry's and the `CONFIGURATION` and `PLATFORM` AppVeyor sets; `%NAME%` and `$NAME` are
-replaced by their values. The OS is the image's (an entry's `APPVEYOR_BUILD_WORKER_IMAGE` over the job's; Visual
-Studio 2015, on Windows, without one). Each script line runs on its own, in cmd on Windows and in bash elsewhere, or
-in the shell its entry names (`cmd:`, `ps:`, `pwsh:`, `sh:`); the lines of `on_success`, `on_failure` and `on_finish`
-cannot fail the build. On Windows, a job without a `build_script` builds with MSBuild: the `build: project:` it
-names, or else the solution it finds, which is not read.
+The matrix combines `image`, `platform`, `configuration` and `environment: matrix:` entries, minus `matrix: exclude:`;
+`allow_failures:` jobs cannot fail the build. `for:` entries add keys to the jobs their `only:`/`except:` select. Jobs
+get the global and matrix environment plus `CONFIGURATION` and `PLATFORM`; `%NAME%` and `$NAME` are substituted. The
+OS is the image's (default: Visual Studio 2015, Windows). Each script line runs alone, in cmd on Windows, bash
+elsewhere, or the shell its entry names (`ps:`, `sh:`); `on_*` lines cannot fail the build. On Windows, a job with no
+`build_script` builds with MSBuild.
 """
 
 from __future__ import annotations
@@ -71,8 +68,7 @@ def _sections(root: Mapping[str, object], job: _Job, env: Mapping[str, str]) -> 
 
 
 def _jobs(root: Mapping[str, object]) -> Iterator[tuple[_Job, dict[str, str], dict[str, str], str]]:
-    """Each job of the matrix, its variables, its environment matrix entry and why it cannot fail the build ("" when
-    it can)."""
+    """Each matrix job, its variables, its environment entry and why it cannot fail the build ("" when it can)."""
     global_env, entries = _environment(root)
     found = root.get("matrix")
     matrix: Mapping[str, object] = found if isinstance(found, Mapping) else {}

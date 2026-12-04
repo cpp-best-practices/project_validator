@@ -1,6 +1,8 @@
-"""Cake (`build.cake`): the .NET build scripts CI runs by target (nunit's `dotnet tool run dotnet-cake --target=Test`,
-upstream #482). A target runs the tasks it depends on (`.IsDependentOn`), then its own; a task's code calls Cake's
-aliases, of which those that run a .NET command are read as that command. The rest of a task's C# is not read."""
+"""Cake (`build.cake`) .NET build scripts, run by target (upstream #482).
+
+A target runs its dependencies (`.IsDependentOn`), then itself. Aliases that run a .NET command are read as that
+command; the rest of a task's C# is not read.
+"""
 
 from __future__ import annotations
 
@@ -14,21 +16,20 @@ from project_validator.facts.expansion import CommandExpander, Expansion, Invoca
 # `dotnet tool run dotnet-cake`: a local tool runs as its own command.
 DOTNET_TOOL_RUN = launcher("dotnet tool run", (("dotnet", "tool", "run"),))
 
-# Cake.Tool, globally or as a local tool; `cake` alone is CoffeeScript's build tool too.
+# Cake.Tool, global or local; bare `cake` is also CoffeeScript's build tool.
 _CAKE = (("dotnet-cake",), ("dotnet", "cake"))
 _SCRIPT = "build.cake"
 _OPTIONS = frozenset({"--target", "-t", "--script"})
 _TASK = re.compile(r"\bTask\(\s*\"([^\"]+)\"\s*\)")
 _DEPENDENCY = re.compile(r"\.IsDependentOn\(\s*\"([^\"]+)\"\s*\)")
 _DEFAULT_TARGET = re.compile(r"\bArgument(?:<\w+>)?\(\s*\"target\"\s*,\s*\"([^\"]+)\"")
-# The aliases that run a .NET command (DotNetCoreTest is DotNetTest's name before Cake 2).
+# Aliases that run a .NET command (DotNetCoreTest is the pre-Cake 2 name).
 _ALIASES = {"DotNetTest": ("dotnet", "test"), "DotNetCoreTest": ("dotnet", "test")}
 _CALL = re.compile(rf"\b({'|'.join(_ALIASES)})\s*\(")
 
 
 def _tasks(text: str) -> dict[str, tuple[list[str], list[str]]]:
-    """Each task of a Cake script, with the tasks it depends on and the aliases its code calls, in order: a task's
-    text runs to the next task."""
+    """Each task, with its dependencies and the aliases it calls; a task's text runs to the next task."""
     starts = list(_TASK.finditer(text))
     ends = [found.start() for found in starts[1:]] + [len(text)]
     return {
@@ -53,7 +54,7 @@ def _run_order(tasks: dict[str, tuple[list[str], list[str]]], target: str) -> li
 
 
 def _cake(command: Command, context: Context) -> list[Expansion] | None:
-    """The commands the tasks of the target a Cake run names (or the script's default target) run."""
+    """The commands run by the tasks of the named (or default) target."""
     argv = resolved(command)
     if (prefix := starts_with(argv, *_CAKE)) is None:
         return None

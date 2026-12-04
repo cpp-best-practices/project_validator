@@ -1,9 +1,7 @@
-"""C: built with CMake, Meson, Bazel, Autotools or a hand-written makefile, judged by its compilers. C and C++ are
-separate languages and separate ecosystems, which share their build systems, CI programs and tools
-(`project_validator.c_family`); C is judged on its own, with C's flags (`CMAKE_C_FLAGS`, `c_std`), never C++'s. A
-project with none of its build systems is judged as a CMake project.
+"""C, and the shape of a C-family ecosystem (`c_family_ecosystem`) that C++ also uses.
 
-The shape of a C-family ecosystem (`c_family_ecosystem`) is here, and the C++ profile builds its ecosystem with it.
+C and C++ are separate ecosystems sharing build systems, CI programs and tools (`c_family`). C is judged on its own
+flags (`CMAKE_C_FLAGS`, `c_std`), never C++'s. A project with none of its build systems is judged as CMake.
 """
 
 from __future__ import annotations
@@ -19,13 +17,12 @@ from project_validator.build_systems.meson.build import MESON
 from project_validator.build_systems.plain_make import MAKE
 from project_validator.ecosystems.model import Ecosystem
 
-# Building C or C++, as opposed to running another ecosystem's tools on a runner that has a C or C++ compiler.
-# The build tools a CI job builds C or C++ with, and what else in a job shows it does: a source file, a compiler.
+# What shows a CI job builds C or C++ (not just runs on a runner with a compiler): build tools, sources, compilers.
 CI_PROGRAMS = tuple(
     (program,)
     for program in (
-        # Not make, which runs whatever a Makefile says (`make lint` in a Python project), nor devenv alone, which is
-        # Nix's devenv too: Visual Studio's names a solution (see CI_USAGE).
+        # Not make, which runs anything (`make lint` in a Python project), nor bare devenv, which is also Nix's;
+        # Visual Studio's names a solution (see CI_USAGE).
         *("cmake", "ctest", "meson", "ninja", "msbuild", "bazel", "bazelisk", "conan", "vcpkg"),
         *("xmake", "premake", "premake4", "premake5", "scons"),
     )
@@ -39,9 +36,8 @@ CI_USAGE = re.compile(
 # The suffixes only one of the two languages uses.
 C_SOURCES = {".c": "C"}
 CXX_SOURCES = dict.fromkeys((".cpp", ".cc", ".cxx", ".hpp", ".hh", ".hxx", ".ixx", ".cppm"), "C++")
-# Headers (and included .inc files) do not tell C from C++: each is the language of the sources around it (see
-# `facts.structure`). CMake modules belong to a C or C++ project only once it is recognised, as other ecosystems use
-# some of these suffixes too, and the C++ template files to a C++ one.
+# Headers and .inc files take the language of the sources around them (see `facts.structure`). Other ecosystems
+# use some of these suffixes, so they count only once the project is recognised as C or C++.
 SHARED_HEADERS = (".h", ".inc")
 CXX_TEMPLATES = dict.fromkeys((".inl", ".ipp", ".tpp", ".txx"), "C++")
 
@@ -49,8 +45,7 @@ CXX_TEMPLATES = dict.fromkeys((".inl", ".ipp", ".tpp", ".txx"), "C++")
 def c_family_ecosystem(
     language: str, link: str, sources: Mapping[str, str], ambiguous: Mapping[str, str] = MappingProxyType({})
 ) -> Ecosystem:
-    """The ecosystem of C or C++ (`language`, whose page is `link`): its own `sources`, the shared headers, CMake
-    modules, and any more `ambiguous` suffixes of its own."""
+    """The ecosystem of C or C++: its `sources`, the shared headers, and any more `ambiguous` suffixes."""
     return Ecosystem(
         label=language,
         links={language: link},

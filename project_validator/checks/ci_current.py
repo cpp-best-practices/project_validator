@@ -1,5 +1,4 @@
-"""Every CI configuration of the project is in use: one left from a CI the project moved away from misleads its
-readers about what is tested (see `project_validator.ci.defunct`)."""
+"""Every CI configuration is in use: a leftover from an abandoned CI misleads readers about what is tested."""
 
 from __future__ import annotations
 

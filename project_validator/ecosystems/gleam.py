@@ -1,6 +1,5 @@
-"""Gleam: packages described by `gleam.toml` (`.gleam` sources, compiled to Erlang or JavaScript), judged by what CI
-runs: `gleam test` over the test modules (`tests-run`) and `gleam format --check` (`code-formatting`); `gleam build`
-writes its output to `build/`, which is ignored and never committed (upstream #264)."""
+"""Gleam: `gleam.toml` packages, judged by `gleam test` and `gleam format --check` in CI; `build/` stays ignored
+(upstream #264)."""
 
 from __future__ import annotations
 
@@ -38,7 +37,7 @@ GLEAM_ECOSYSTEM = Ecosystem(
     ),
 )
 
-# gleeunit's (or startest's) test modules under test/, whose `pub fn …_test()` functions are the tests.
+# gleeunit or startest modules under test/; each `pub fn …_test()` is a test.
 GLEAM_TESTS = TestFiles(
     name="test modules under test/ (gleeunit)",
     languages=GLEAM_ONLY,
@@ -52,7 +51,7 @@ GLEAM_TEST = test_runner(
     runs=when(starts(("gleam", "test")), tested),
     tests=tests_of(GLEAM_TESTS.name),
 )
-# Gleam has one style, its formatter's.
+# Gleam's formatter has no settings.
 GLEAM_FORMAT = format_tool(
     name="gleam format",
     languages=GLEAM_ONLY,

@@ -1,20 +1,17 @@
-# How much work a reader spends on one thing before it says it could not follow it: past a limit, what it could not
-# follow is noted or unknown, never left out in silence.
+# How much work a reader spends on one thing. Past a limit, the rest is noted or unknown, never silently dropped.
 
-# The builds a CMake value or `if()` holds in are kept as decision diagrams (see `facts.conditions`). A diagram can grow
-# exponentially in the requirements it tests (curl's loop over its optional libraries, each tested with
-# `if(TARGET ...)`: upstream #469). The operations of one command of a build file may add at most this many nodes;
-# past it, a condition is a requirement of its own, the builds at that command, not known, and the file is noted as read
-# in part. No other CMake project of the corpus reaches it, and curl's evaluation stays within half a gigabyte.
+# CMake conditions are decision diagrams (see `facts.conditions`), which can grow exponentially (curl's loop of
+# `if(TARGET ...)`: upstream #469). One command may add at most `most_nodes` nodes; past it, the condition becomes an
+# opaque requirement and the file is noted as read in part. Only curl reaches it, and stays under half a gigabyte.
 [conditions]
 most_nodes = 10000
 # At most this many disjuncts are written out for one condition.
 most_disjuncts = 64
-# At most this many values of one thing (a variable set in branches) are followed; the rest are left out.
+# At most this many values of one thing (a variable set in branches) are followed.
 most_choices = 32
 
-# How many levels deep a reader follows a chain before what lies deeper is unknown, saying why (see `limits.Limit`;
-# each is tested at its value and one past it in tests/test_limits.py).
+# How deep a reader follows a chain before the rest is unknown (see `limits.Limit`; tests/test_limits.py tests each
+# at its value and one past).
 [nesting]
 # CMake functions and macros calling each other, include() and add_subdirectory().
 cmake = 24
@@ -22,45 +19,43 @@ cmake = 24
 gitlab_includes = 10
 gitlab_extends = 10
 gitlab_references = 10
-# The rc files a .bazelrc imports, and those they import in turn.
+# Nested .bazelrc imports.
 bazelrc_imports = 10
 # Azure Pipelines nests templates at most this deep (its documented limit).
 azure_templates = 100
-# The makefiles a makefile includes, and those they include in turn.
+# Nested makefile includes.
 make_includes = 10
 # GitHub runs at most this many levels of reusable workflows; composite actions are followed as deep.
 reusable_workflows = 4
 composite_actions = 4
-# The local tsconfig files a configuration extends, followed for its strictness.
+# Local tsconfig `extends` chains, followed for strictness.
 tsconfig_extends = 4
 # GitHub's runner rejects an expression whose tree is deeper (its MaxDepth); parentheses are held to it too.
 github_expression = 50
-# Command substitutions inside command substitutions, as deep as a shell script is split.
+# Nested shell command substitutions.
 shell_substitutions = 50
-# Compound commands ({ }, ( ), if, while, until, for, case, functions) inside each other in one script, read past this
-# without nesting further. With the substitutions, it holds the reader's recursion well inside Python's stack.
+# Nested shell compound commands ({ }, if, for, functions, ...); deeper ones are read flat. Keeps recursion well inside
+# Python's stack.
 shell_compounds = 30
-# Quotes and parameter expansions (`"${a"${b…`) inside each other, through every substitution they are in; past this
-# one opens nothing and is text of the word. It too holds the reader's recursion well inside Python's stack.
+# Nested quotes and parameter expansions (`"${a"${b…`), across substitutions; deeper ones are plain text. Keeps
+# recursion well inside Python's stack.
 shell_quoting = 50
-# Deeper than this, JSON is read without recursion: how deep Python's own decoder goes depends on the interpreter, and
-# a report must not (JSONTestSuite's 100000-deep arrays).
+# Deeper JSON is read without recursion: Python's decoder depth limit varies by interpreter, and reports must not.
 json = 500
 
-# How much of a CMake project is evaluated (how deep calls and includes nest is `nesting.cmake`).
+# How much of a CMake project is evaluated (nesting depth is `nesting.cmake`).
 [cmake]
-# How many items a loop runs for, and how many commands are evaluated in all.
+# Items per loop, and commands evaluated in total.
 most_iterations = 64
 most_commands = 250_000
-# A function or macro called again with the same arguments sets the same things again: it is not followed again. Nor
-# is it after its first calls, which show what it sets (on which targets is not asked).
+# Calls followed per function or macro; repeat calls with the same arguments are never followed again.
 most_calls = 64
-# At most this many values of one argument are followed; the rest are left out.
+# At most this many values of one argument are followed.
 most_values = 32
 
 # How much of a Meson project is evaluated.
 [meson]
-# How many items a loop runs for, and how many statements are evaluated in all.
+# Items per loop, and statements evaluated in total.
 most_iterations = 64
 most_statements = 250_000
 
@@ -70,30 +65,28 @@ most_statements = 250_000
 most_bytes = 5_242_880
 # Larger data files are not parsed, and are recorded as unread.
 most_parsed_bytes = 5_242_880
-# How much an archive or a compressed stream is decompressed to check it: past this, what was read is taken as sound.
+# How much of an archive or compressed stream is decompressed to check it; past this it is taken as sound.
 most_decompressed = 67_108_864
-# How much of a license file is read: every known license is recognised by its first few paragraphs.
+# How much of a license file is read; known licenses are recognised by their opening paragraphs.
 license_head = 16_384
 
-# How much of one YAML document's places (the key path of each value) is recorded.
+# How many of a YAML document's places (each value's key path) are recorded.
 [yaml]
 deepest_place = 64
 most_places = 100_000
 
-# A configure.ac's macros it defines itself (`AC_DEFUN`) are run where they are called, through the macros their bodies
-# call, at most this deep; deeper, the call is noted and not followed.
+# How deep a configure.ac's own macros (`AC_DEFUN`) are expanded where called; deeper calls are noted, not followed.
 [autoconf]
 most_defined_calls = 8
 
-# How deep a Makefile.am's reference to a variable (`$(WARN_CFLAGS)`) is followed through the references in its value.
+# How deep a Makefile.am variable reference (`$(WARN_CFLAGS)`) is followed through its value.
 [automake]
 most_references = 8
-# A shell script's variable may hold several values at a command, one for each assignment that reaches it (pi-hole's
-# container runtime, docker or podman: upstream #482); each is followed as a command of its own. Past this many values
-# of a variable, or combinations of them in one command, what it holds is not known.
+# A shell variable may hold several values at a command, one per reaching assignment (docker or podman: upstream
+# #482); each is followed as its own command. Past this many values or combinations, the value is unknown.
 [shell]
 most_values = 8
-# How many times a loop's body is followed before what still changes is unknown.
+# Passes over a loop body before what still changes is unknown.
 loop_passes = 4
-# How many sets of values a function's body is followed with; past them, what it sets is not known.
+# Argument sets a function body is followed with; past them, what it sets is unknown.
 function_calls = 4

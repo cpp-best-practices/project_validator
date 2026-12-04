@@ -1,17 +1,15 @@
-# ci-current: what a CI service no longer runs (upstream #488). A configuration that asks for it doesn't run, which its
-# own file shows: a shallow checkout (the corpus's, CI's own `actions/checkout`, a downloaded archive) has no history to
-# tell when it was left behind.
+# ci-current: what a CI service no longer runs (upstream #488). A configuration asking for it doesn't run. This is read
+# from the file itself because a shallow checkout has no history to show when it was abandoned.
 
 [travis]
-# Linux build environments (`dist:`) Travis CI has discontinued: "Travis CI discontinued support for the Precise
-# (Trusty, Xenial) build environment" (https://docs.travis-ci.com/user/reference/precise/, .../trusty/, .../xenial/).
-# Bionic only has a "deprecation warning" (https://docs.travis-ci.com/user/reference/overview/), so it isn't listed.
+# Linux build environments (`dist:`) Travis CI has discontinued (https://docs.travis-ci.com/user/reference/precise/,
+# .../trusty/, .../xenial/). Bionic only has a deprecation warning, so it isn't listed.
 dist = ["precise", "trusty", "xenial"]
 dist_why = "is a build environment Travis CI has discontinued"
-# Operating systems (`os:`) Travis CI no longer runs: "Travis CI will stop support for macOS starting March 31st, 2025"
-# (https://docs.travis-ci.com/user/reference/osx/). An `osx_image:` asks for macOS too, whatever its Xcode.
+# Operating systems (`os:`) Travis CI no longer runs (https://docs.travis-ci.com/user/reference/osx/). An `osx_image:`
+# asks for macOS too.
 os = ["osx"]
 os_why = "Travis CI stopped running macOS jobs on March 31st, 2025"
-# Why a Travis CI configuration runs only where something shows it does (a travis-ci.com badge, or a history that
-# keeps it current beside another provider): with nothing either way, whether it runs is unknown.
+# Why a Travis CI configuration counts as running only with evidence (a travis-ci.com badge, or history keeping it
+# current beside another provider); without evidence, whether it runs is unknown.
 unproven = "travis-ci.org shut down in June 2021, and travis-ci.com builds open-source projects only on credits"

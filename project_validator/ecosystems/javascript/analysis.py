@@ -1,5 +1,4 @@
-"""JavaScript and TypeScript's static analyzers (eslint, xo, standard, biome, oxlint, deno lint) and type checkers
-(tsc, deno check), with the configuration that defines their rules and strictness."""
+"""JavaScript and TypeScript static analyzers and type checkers, with the configuration behind their rules."""
 
 from __future__ import annotations
 
@@ -35,7 +34,7 @@ from project_validator.tools.scanners import multi_language_scanners
 ESLINT_FILES = file_reader("eslint", ESLINT_CONFIG_FILES)
 OXLINT_FILES = file_reader("oxlint", (".oxlintrc.json",))
 TSCONFIG_FILES = ("tsconfig.json", "jsconfig.json")
-# A JSON Schema so named (SchemaStore's schemas of tsconfig files) is no configuration.
+# A JSON Schema with this name (SchemaStore's) is not configuration.
 TYPESCRIPT_SETTINGS = SettingsReader(
     name="TypeScript",
     files=(*TSCONFIG_FILES, "tsconfig.*.json"),
@@ -47,8 +46,7 @@ TYPESCRIPT_SCOPE = Scoping(
 DENO_SETTINGS = SettingsReader(
     name="Deno", files=DENO_CONFIG_FILES, read=lambda path, text: json_settings("Deno", path, text, comments=True)
 )
-# Published bases that turn on strict: @tsconfig/strictest (and more), @tsconfig's recommended and runtime bases,
-# @sindresorhus/tsconfig, @vue/tsconfig and @total-typescript/tsconfig.
+# Published tsconfig bases that turn on strict.
 _STRICTEST = re.compile(
     r"@tsconfig/(?:strictest|recommended|node[\w-]*|bun|deno|svelte)\b|@sindresorhus/tsconfig\b|@vue/tsconfig\b"
     r"|@total-typescript/tsconfig\b"
@@ -66,7 +64,7 @@ ESLINT = analyzer(
     analyses=_analyses(starts(("eslint",), ("next", "lint"))),
     rules=defined_by(files=("eslint",)),
 )
-# xo runs ESLint with its own configuration (package.json's `xo` key, or none: its defaults).
+# xo runs ESLint with its own configuration (package.json's `xo` key, or its defaults).
 XO = analyzer(
     name="xo",
     languages=JS_LANGUAGES,
@@ -74,8 +72,8 @@ XO = analyzer(
     analyses=_analyses(starts(("xo",))),
     rules=defined_by(),
 )
-# standard runs ESLint with its own rules, formatting rules among them, and no configuration (koa, upstream #486): it
-# fails on what it finds, and `--fix` rewrites the code instead. It reads JavaScript only (ts-standard is another tool).
+# standard runs ESLint with fixed rules, formatting included (upstream #486); `--fix` rewrites instead of failing.
+# JavaScript only (ts-standard is another tool).
 _JAVASCRIPT_ONLY = frozenset({JAVASCRIPT})
 STANDARD = combined(
     format_tool(
@@ -108,7 +106,7 @@ DENO_LINT = analyzer(
     rules=defined_by(settings=("Deno",)),
     reads=("Deno",),
 )
-# biome formats and lints: `biome lint` lints, `biome check` and `biome ci` do both.
+# `biome lint` lints; `biome check` and `biome ci` also format.
 BIOME = combined(
     format_tool(
         name="biome",
@@ -133,7 +131,7 @@ BIOME = combined(
 
 
 def _strict(setting: Setting) -> bool:
-    """Whether a TypeScript setting turns on strict checking: `"strict": true`, or extending a strict published base."""
+    """Whether a setting turns on strict: `"strict": true`, or extending a strict published base."""
     if setting.key == "extends":
         return any(_STRICTEST.search(str(base)) for base in _bases(setting.value))
     return setting.key == "compilerOptions.strict" and setting.value is True
@@ -144,16 +142,17 @@ def _bases(value: object) -> tuple[object, ...]:
 
 
 def _tsconfig(command: Command) -> str:
-    """The configuration tsc reads: the one `-p`/`--project` names (a file, or a directory holding tsconfig.json), or
-    the tsconfig.json where it runs."""
+    """The configuration tsc reads: `-p`/`--project`'s file or directory, else tsconfig.json where it runs."""
     named = option_values(resolved(command), "-p", "--project", "-b", "--build")
     path = joined(command.directory, named[0]) if named else joined(command.directory, "tsconfig.json")
     return path if path.endswith(".json") else joined(path, "tsconfig.json")
 
 
 def _strict_settings(path: str, facts: Facts, chain: Chain | None = None) -> list[Setting]:
-    """The settings of the configuration `path`, and of the local ones it extends, that make tsc strict. A base past
-    the limit, or one extended again on the way, is not read; a run has no way yet to say so."""
+    """The settings that make tsc strict in `path` and the local configurations it extends.
+
+    A base past the limit, or a cycle, is not read, and nothing reports it yet.
+    """
     chain = chain or Chain.start(path)
     own = facts.settings("TypeScript", paths=[path])
     found = [setting for setting in own if _strict(setting)]
@@ -175,7 +174,7 @@ def _tsc(command: Command, facts: Facts) -> Run | None:
 
 
 def _deno_check(command: Command, facts: Facts) -> Run | None:
-    """`deno check`, or `deno test`, which type checks the code it runs; Deno is strict unless told not to."""
+    """`deno check`, or `deno test`, which also type checks; Deno is strict by default."""
     if not starts(("deno", "check"), ("deno", "test"))(command):
         return None
     lax = facts.setting("Deno", "compilerOptions.strict")
@@ -202,14 +201,13 @@ DENO_CHECK = type_checker(
     reads=("Deno",),
 )
 
-# The eslint rules other practices ask for, matched where eslint reads its configuration, which is code:
-# eslint-plugin-security (or Microsoft's SDL rules), and max-lines-per-function, whose options are "off", 0, or
-# anything else (a severity, or a severity and its limit).
+# eslint rules other practices ask for, matched by regex since eslint configuration is code: the security plugin
+# (or Microsoft's SDL), and max-lines-per-function unless "off" or 0.
 _SECURITY_PLUGIN = re.compile(r"\beslint-plugin-security\b|@microsoft/eslint-plugin-sdl\b|\bplugin:security/")
 _MAX_LINES_PER_FUNCTION = re.compile(
     r"""["']?max-lines-per-function["']?\s*:(?!\s*\[?\s*(?:["']off["']|0\b))""", re.IGNORECASE
 )
-# Its limit: the number after the severity, or the `max` of the options object there.
+# Its limit: the number after the severity, or the options object's `max`.
 _MAX_LINES_LIMIT = re.compile(
     r"""["']?max-lines-per-function["']?\s*:\s*\[\s*(?:["']\w+["']|\d)\s*,\s*(?:\{[^}]*?\bmax["']?\s*:\s*)?(\d+)""",
     re.IGNORECASE,
@@ -261,7 +259,7 @@ MAX_LINES_PER_FUNCTION = limiter(
 )
 FUNCTION_LENGTH_LIMITERS = (MAX_LINES_PER_FUNCTION, *function_length_limiters(JS_LANGUAGES))
 
-# The flags `strict` turns on, which tsconfig may turn off one by one: each lets bugs through.
+# Flags `strict` turns on; turning any off lets bugs through.
 STRICT_FLAGS = (
     *("noImplicitAny", "strictNullChecks", "strictFunctionTypes", "strictBindCallApply"),
     *("strictPropertyInitialization", "noImplicitThis", "alwaysStrict", "useUnknownInCatchVariables"),

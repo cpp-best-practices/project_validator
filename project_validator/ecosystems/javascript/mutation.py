@@ -23,7 +23,7 @@ STRYKER_JS = mutation_tool(
     name="StrykerJS",
     languages=JS_LANGUAGES,
     how="stryker run",
-    # `npx stryker run`, and a package script running it, are expanded to `stryker run` by the profile.
+    # The profile expands `npx stryker run` and package scripts to `stryker run`.
     runs=incremental_when("stryker", "run", options=("--incremental",)),
     defined=defined_by(files=(STRYKER_SETTINGS.name,)),
     incremental_how="stryker run --incremental",

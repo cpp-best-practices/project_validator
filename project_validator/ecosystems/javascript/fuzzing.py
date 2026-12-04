@@ -27,12 +27,12 @@ _SCRIPTS = (".js", ".mjs", ".cjs", ".ts", ".mts")
 
 
 def _jest_fuzzing(command: Command) -> bool:
-    """jest with `JAZZER_FUZZ` on: its `it.fuzz` tests then fuzz, rather than run their seed inputs."""
+    """jest with `JAZZER_FUZZ` on, so `it.fuzz` tests fuzz instead of only running their seed inputs."""
     return starts(("jest",))(command) and env_enabled(command, "JAZZER_FUZZ")
 
 
 def _jazzer_cli(command: Command) -> bool:
-    """The `jazzer` CLI given a JavaScript or TypeScript target file (the JVM's is given a class or a jar)."""
+    """The `jazzer` CLI given a JavaScript or TypeScript file (the JVM one takes a class or jar)."""
     return starts(("jazzer",))(command) and any(word.endswith(_SCRIPTS) for word in resolved(command)[1:])
 
 

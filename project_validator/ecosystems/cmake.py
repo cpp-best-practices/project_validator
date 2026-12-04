@@ -1,7 +1,7 @@
-"""CMake: the project's CMake code (`CMakeLists.txt`, `*.cmake`), a format judged beside the language it builds. The
-build system itself is read by `project_validator.build_systems.cmake` for the C and C++ profiles; what is asked of
-the CMake code here is hygiene: it is formatted (`code-formatting`: gersemi, cmake-format), linted (`static-analysis`:
-cmake-lint, cmakelint), and CMake's own warnings about it fail CI (`warnings-as-errors`: `cmake -Werror=dev`)."""
+"""CMake code, judged as a format: formatted, linted, and CMake's own warnings fail CI (`cmake -Werror=dev`).
+
+The build system itself is read by `build_systems.cmake`.
+"""
 
 from __future__ import annotations
 
@@ -29,8 +29,7 @@ CMAKE_ECOSYSTEM = Ecosystem(
 
 # --- formatting -----------------------------------------------------------------------------------------------------
 
-# gersemi (fmt-adjacent projects, the CMake community's formatter): `--check` or `--diff` fails on a file it would
-# change, `-i` rewrites them; `.gersemirc` sets its style.
+# gersemi: `--check` or `--diff` checks, `-i` rewrites; `.gersemirc` holds its settings.
 GERSEMI_SETTINGS = file_reader("gersemi", (".gersemirc",))
 GERSEMI = format_tool(
     name="gersemi",
@@ -39,8 +38,7 @@ GERSEMI = format_tool(
     formats=flagged(("gersemi",), checks=("--check", "--diff"), applies=("-i", "--in-place")),
     style=defined_by(files=(GERSEMI_SETTINGS.name,)),
 )
-# cmake-format (cmakelang; fmt, cmake_template): `--check` fails on a file it would change, `-i` rewrites them; its
-# configuration (`.cmake-format.yaml`, `.json`, `.py`) sets the style cmake-lint checks too.
+# cmake-format (cmakelang): `--check` checks, `-i` rewrites; cmake-lint reads the same configuration.
 CMAKE_FORMAT_SETTINGS = file_reader(
     "cmake-format",
     (".cmake-format", ".cmake-format.yaml", ".cmake-format.yml", ".cmake-format.json", ".cmake-format.py"),
@@ -55,7 +53,7 @@ CMAKE_FORMAT = format_tool(
 
 # --- linting --------------------------------------------------------------------------------------------------------
 
-# cmake-lint (cmakelang), configured as cmake-format is; cmakelint (`.cmakelintrc`).
+# cmake-lint (configured like cmake-format) and cmakelint (`.cmakelintrc`).
 CMAKE_LINT = analyzer(
     name="cmake-lint",
     languages=CMAKE_ONLY,
@@ -75,8 +73,7 @@ CMAKELINT = analyzer(
 
 # --- warnings as errors ---------------------------------------------------------------------------------------------
 
-# `cmake -Werror=dev` makes CMake's warnings for the project's own code (deprecated commands, policy warnings) errors
-# when CI configures the build; a configure preset says so with `errors: {dev: true}`.
+# `cmake -Werror=dev` makes CMake's warnings about the project's code errors; a preset says `errors: {dev: true}`.
 WERROR_DEV = Requirement(
     name="cmake -Werror=dev",
     runs=re.compile(r"(?<![\w-])cmake\b.*\s-Werror=dev\b"),

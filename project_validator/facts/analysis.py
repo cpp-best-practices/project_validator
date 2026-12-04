@@ -1,9 +1,7 @@
-"""The static analysis and type checking aspects of tools (see `project_validator.facts.tools`).
+"""Static analysis and type checking as tool aspects.
 
-An analyzer's run provides `analysis`; how much it finds depends on the checks the project defines for it (a
-`.clang-tidy`), which is its `Definition`. A type checker's run provides `type-check` at `checks`, or also at `strict`
-when it runs in its strict mode. Analyzers and type checkers are ordinary `Tool`s; `analyzer`, `analysed`,
-`type_checker` and `type_checked` only spell them.
+An analyzer's `Definition` is where the project defines its checks (a `.clang-tidy`). A type checker provides
+`type-check` at `checks`, and also at `strict` in its strict mode.
 """
 
 from __future__ import annotations
@@ -38,8 +36,8 @@ def analyzer(
     reads: tuple[str, ...] = (),
     required: bool = False,
 ) -> Tool:
-    """A static analyzer: `how` to run it, and `rules`, where the project defines its checks (a tool without a
-    default worth running needs them). A `required` analyzer finds what the others do not, so it must run too."""
+    """A static analyzer: `how` to run it and `rules`, where the project defines its checks (needed when its defaults
+    are not worth running). A `required` analyzer finds what others miss, so it must run too."""
     return Tool(
         name=name,
         languages=languages,
@@ -52,7 +50,7 @@ def analyzer(
 
 
 def analysed(*, read: Iterable[Setting | str] = (), heuristic: bool = False, advisory: str = "") -> Run:
-    """A static analyzer's run; an `advisory` one only reports, whatever it finds (see `Run.advisory`)."""
+    """A static analyzer's run; an `advisory` one never fails (see `Run.advisory`)."""
     return replace(provided(ANALYSIS, CHECKS, read=read, heuristic=heuristic), advisory=advisory)
 
 
@@ -65,8 +63,7 @@ def type_checker(
     configuration: Definition | None = None,
     reads: tuple[str, ...] = (),
 ) -> Tool:
-    """A type checker: `can` maps each strictness to how to ask for it; `configuration`, where the project configures
-    it."""
+    """A type checker: `can` maps each strictness to how to ask for it; `configuration` is where it is configured."""
     return Tool(
         name=name,
         languages=languages,

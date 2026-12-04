@@ -1,19 +1,14 @@
 """CircleCI: `.circleci/config.yml` read as the jobs its workflows run and the commands of their steps (upstream #223).
 
-A workflow's job entry runs a job of `jobs:` once, or once per combination of its `matrix: parameters:` (named
-`job-value-...`), with its parameters: the job's defaults under the entry's own and the combination's; a config with
-no workflows runs each job once. `<< parameters.x >>` and `<< pipeline.parameters.x >>` are replaced by their values.
-The runner is the job's `docker` images (the first runs the steps; the others are its services), `machine` or
-`macos` executor, or the named executor of `executors:` it uses. A `run` step runs in `/bin/bash -eo pipefail` (in
-PowerShell on Windows) unless it names a `shell`; a step that runs in the `background` cannot fail the job. A command
-of `commands:` is expanded with its parameters (a `steps` step runs the steps a parameter is given), `when` and
-`unless` steps run the steps they hold unless their condition is known to say otherwise, and the built-in steps
-(`checkout`, the caches, the workspace, the artifacts) run nothing of the project's.
+A workflow entry runs a job once, or per `matrix: parameters:` combination (`job-value-...`), with the job's defaults
+under the entry's and combination's parameters; without workflows each job runs once. `<< parameters.x >>` and
+`<< pipeline.parameters.x >>` are substituted. The runner is the `docker` images (the first runs steps, the rest are
+services), `machine`, `macos`, or a named executor. `run` steps use `/bin/bash -eo pipefail` (PowerShell on Windows)
+unless they name a `shell`; `background` steps cannot fail the job. `commands:` are expanded with parameters;
+`when`/`unless` run their steps unless known otherwise; built-in steps (`checkout`, caches) run nothing.
 
-An orb's executors, commands and jobs are read as if the config defined them, under the orb's alias
-(`python/default`), from the orb's definition: written inline in the config, or, for an orb of the registry, as
-`policy/circleci_orbs.toml` holds it (upstream #478, #486, #489). What they run is placed at the step or the workflow
-entry that uses them. A part of an orb that neither holds is not read: it is unknown.
+Orb executors, commands and jobs are read under the orb's alias (`python/default`) from an inline definition or
+`policy/circleci_orbs.toml` (upstream #478, #486, #489), placed where used. Other orb parts are unknown.
 """
 
 from __future__ import annotations
@@ -39,14 +34,14 @@ _BUILT_IN_STEPS = frozenset(
     {"checkout", "setup_remote_docker", "save_cache", "restore_cache", "store_artifacts", "store_test_results"}
     | {"persist_to_workspace", "attach_workspace", "add_ssh_keys"}
 )
-# The keys of a workflow's job entry that are not the job's parameters.
+# Workflow job entry keys that are not job parameters.
 _ENTRY_KEYS = frozenset(
     {"name", "requires", "context", "filters", "matrix", "type", "pre-steps", "post-steps", "serial-group"}
 )
 _PARAMETER = re.compile(r"<<\s*(pipeline\.)?parameters\.([\w-]+)\s*>>")
-# The orbs of the registry the validator knows, by `namespace/orb`.
+# Known registry orbs, by `namespace/orb`.
 _KNOWN_ORBS: Mapping[str, object] = policy_tables.load("circleci_orbs")["orbs"]
-# The kinds of part an orb defines, each used under the orb's alias.
+# The kinds of part an orb defines.
 _ORB_PARTS = ("commands", "executors", "jobs")
 
 
@@ -65,8 +60,8 @@ def _defaults(definition: Mapping[str, object]) -> dict[str, object]:
 
 @dataclass(frozen=True, slots=True)
 class _Scope:
-    """What a definition's `<< ... >>` references name: its parameters and the pipeline's. A reference that is the
-    whole of a value is the parameter's steps (or other list or mapping) where it has some; any other is its text."""
+    """The values `<< ... >>` references name: the definition's and the pipeline's parameters. A whole-value reference
+    keeps a list or mapping (steps); any other is text."""
 
     parameters: Mapping[str, object]
     pipeline: Mapping[str, object]
@@ -114,7 +109,7 @@ def _images(docker: object) -> list[str]:
 
 
 def _executor(job: Mapping[str, object], config: _Config) -> Mapping[str, object] | None:
-    """The executor's keys a job runs on: its own, or those of the named executor it uses; None for an orb's."""
+    """The executor keys of a job: its own or its named executor's; None for an orb's."""
     if not any(key in job for key in ("docker", "machine", "macos")) and "executor" in job:
         named = job["executor"]
         name = named.get("name") if isinstance(named, Mapping) else named
@@ -202,7 +197,7 @@ def _run_facts(config: _Config, job: _Job, at: _Path, run: object, env: Mapping[
 
 
 def _pinned(facts: Iterator[Fact], at: _Path) -> Iterator[Fact]:
-    """The facts of an orb's part, placed where the config uses it: the orb's definition is not the config's."""
+    """The facts of an orb's part, placed where the config uses it."""
     for fact in facts:
         yield replace(fact, origin=replace(fact.origin, at=at))
 
@@ -210,8 +205,7 @@ def _pinned(facts: Iterator[Fact], at: _Path) -> Iterator[Fact]:
 def _command_facts(
     config: _Config, job: _Job, at: _Path, name: str, given: object, env: Mapping[str, str], stack: tuple[str, ...]
 ) -> Iterator[Fact]:
-    """The steps of the config's (or an orb's) command `name`, with its parameters (the defaults under those
-    `given`)."""
+    """The steps of the command `name`, with its defaults under the `given` parameters."""
     if name in stack:
         yield Unknown(origin=Origin(path=config.path, at=at), subject=f"the command {name}", reason="it runs itself")
         return
@@ -249,16 +243,15 @@ def _step_facts(
 
 
 def _runs(name: str, step: Mapping[str, object]) -> bool:
-    """Whether a `when` (or `unless`) step runs its steps: unless its condition is known not to hold (to hold)."""
+    """Whether a `when` (or `unless`) step runs its steps: yes unless its condition is known otherwise."""
     if "condition" not in step:
         return True
     return _holds(step["condition"]) is not (name == "unless")
 
 
 def _holds(condition: object) -> bool | None:
-    """Whether a condition holds, once the parameters are in: a value (false, null, 0 and "" do not, nor a boolean
-    parameter that is false), or `equal`, `and`, `or` or `not` of others; None when it names a value not known (a
-    pipeline value) or matches a pattern."""
+    """Whether a condition holds after substitution: a value's truth, or `equal`/`and`/`or`/`not`; None for unknown
+    values (a pipeline value) or `matches`."""
     if isinstance(condition, Mapping):
         return _operation(condition)
     if isinstance(condition, list):
@@ -307,7 +300,7 @@ def _steps_facts(
 
 
 def _job_facts(config: _Config, name: str, entry: Mapping[str, object], at: _Path, run: _Run) -> Iterator[Fact]:
-    """The facts of a run of the config's (or an orb's) job `name`, written at `at`: an orb's are placed there."""
+    """The facts of a run of job `name`, placed at `at`."""
     if _orb(name, config) is None:
         yield from _run_facts_of_job(config, name, entry, ("jobs", name), run)
     else:
@@ -315,8 +308,7 @@ def _job_facts(config: _Config, name: str, entry: Mapping[str, object], at: _Pat
 
 
 def _run_facts_of_job(config: _Config, name: str, entry: Mapping[str, object], at: _Path, run: _Run) -> Iterator[Fact]:
-    """The facts of a run of job `name`, defined at `at`: the parameters are its defaults under the workflow entry's
-    own and the run's matrix combination."""
+    """The facts of a run of job `name`, defined at `at`, with its defaults under the entry's and matrix parameters."""
     identity, shown, matrix = run.identity, run.shown, run.matrix
     definition = config.jobs[name]
     if not isinstance(definition, Mapping):
@@ -348,7 +340,7 @@ def _list(value: object) -> list[object]:
 
 
 def _combinations(entry: Mapping[str, object]) -> list[dict[str, str]]:
-    """The parameter values of each run of a workflow entry's `matrix`, without those it `exclude`s."""
+    """The parameter values of each run of a workflow entry's `matrix`, minus `exclude`."""
     matrix = entry.get("matrix")
     parameters = matrix.get("parameters") if isinstance(matrix, Mapping) else None
     if not isinstance(parameters, Mapping):
@@ -361,7 +353,7 @@ def _combinations(entry: Mapping[str, object]) -> list[dict[str, str]]:
 
 
 def _entries(document: Mapping[str, object]) -> Iterator[tuple[str, str, Mapping[str, object], _Path]]:
-    """Each job entry of each workflow: the workflow, the job it runs, its configuration, where it is written."""
+    """Each workflow job entry: the workflow, the job, its configuration and location."""
     workflows = document.get("workflows")
     for workflow, definition in workflows.items() if isinstance(workflows, Mapping) else ():
         jobs = definition.get("jobs") if isinstance(definition, Mapping) else None
@@ -394,16 +386,15 @@ def _mapping(value: object) -> Mapping[str, object]:
 
 
 def _orb_definition(orb: object) -> Mapping[str, object]:
-    """An orb's definition: written inline, or that of the known orb its reference (`circleci/python@4.0.0`) names;
-    empty for an orb the validator does not know."""
+    """An orb's definition: inline, or the known orb its reference (`circleci/python@4.0.0`) names; else empty."""
     if isinstance(orb, Mapping):
         return _mapping(orb)
     return _mapping(_KNOWN_ORBS.get(str(orb).partition("@")[0].lower()))
 
 
 def _orb_parts(orbs: Mapping[str, object]) -> dict[str, dict[str, object]]:
-    """Each kind of part the config's orbs define, by its name under the orb's alias (`python/install-packages`), each
-    naming the orb's own parts under the alias too."""
+    """Each kind of orb part, by name under the alias (`python/install-packages`), its references to the orb's own
+    parts qualified too."""
     parts: dict[str, dict[str, object]] = {kind: {} for kind in _ORB_PARTS}
     for alias, orb in orbs.items():
         definition = _orb_definition(orb)
@@ -414,8 +405,8 @@ def _orb_parts(orbs: Mapping[str, object]) -> dict[str, dict[str, object]]:
 
 
 def _qualified(part: object, alias: str, own: Mapping[str, Mapping[str, object]]) -> object:
-    """An orb's part (or a `when` step's body) with the orb's own executor and commands named under its alias, as the
-    config names them: within the orb, they are named without it."""
+    """An orb's part (or a `when` step's body) with references to the orb's own executors and commands qualified by
+    its alias."""
     if not isinstance(part, Mapping):
         return part
     found = dict(part)
@@ -427,7 +418,7 @@ def _qualified(part: object, alias: str, own: Mapping[str, Mapping[str, object]]
 
 
 def _qualified_name(named: object, alias: str, own: Mapping[str, object]) -> object:
-    """A name (or an executor's `name:`) under the orb's alias, when it is one of the orb's `own` parts."""
+    """A name (or an executor's `name:`) qualified by the orb's alias, when it is one of its `own` parts."""
     if isinstance(named, Mapping):
         return {**named, "name": _qualified_name(named.get("name"), alias, own)}
     return f"{alias}/{named}" if isinstance(named, str) and named in own else named
@@ -445,11 +436,11 @@ def _qualified_step(step: object, alias: str, own: Mapping[str, Mapping[str, obj
 
 
 def circleci_facts(path: str, document: object, _load: Load) -> Iterator[Fact]:
-    """The jobs the config's workflows run (each job once, without workflows), with the commands of their steps."""
+    """The jobs the config's workflows run, with the commands of their steps."""
     if not isinstance(document, Mapping):
         return
     orbs = _mapping(document.get("orbs"))
-    # An orb of the registry is reused at its version (`circleci/node@5.1`); one written inline is the config's own.
+    # A registry orb is referenced at its version (`circleci/node@5.1`); an inline one is the config's own.
     for alias, orb in orbs.items():
         if isinstance(orb, str) and "@" in orb:
             yield Reused(origin=Origin(path=path, at=("orbs", str(alias))), kind=CIRCLECI_ORBS, reference=orb)

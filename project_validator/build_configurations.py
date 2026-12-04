@@ -1,5 +1,4 @@
-"""Build configurations: the build types a CI job builds (each build system reads its own commands), and whether
-sanitizers are on."""
+"""Build configurations a CI job builds: the build type, and whether sanitizers are on."""
 
 from __future__ import annotations
 
@@ -34,7 +33,9 @@ def build_type_kinds(*values: str) -> frozenset[str]:
 
 
 def sanitizers_enabled(texts: Iterable[str]) -> bool:
-    """Sanitizer flags (`-fsanitize=address`; Zig's `-fsanitize-thread`; SwiftPM's `--sanitize=address`, Xcode's
-    `-enableAddressSanitizer YES`) or options, or cmake_template's packaging
-    maintainer mode being off (which enables them)."""
+    """Whether any text enables sanitizers.
+
+    By a flag (`-fsanitize=address`, SwiftPM's `--sanitize=address`, Xcode's `-enableAddressSanitizer YES`), a
+    sanitizer option, or cmake_template's packaging maintainer mode being off.
+    """
     return any(_SANITIZERS_ENABLED.search(text) for text in texts)

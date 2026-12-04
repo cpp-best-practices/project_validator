@@ -1,5 +1,4 @@
-"""Every data file parses: real validation, since a broken data file is a bug. Judged per format (the registry's
-formats with a parser) in each unit of the project whose files are in it."""
+"""Every data file parses (a broken one is a bug); judged per parsed format, in each unit holding its files."""
 
 from __future__ import annotations
 

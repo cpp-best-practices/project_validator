@@ -1,19 +1,17 @@
-# Plain Make as a C and C++ build system (upstream #470): a hand-written makefile (Stockfish's src/Makefile, kilo's)
-# that compiles C or C++, the compiler options it passes, and the goals of a makefile that run tests.
+# Plain Make as a C/C++ build system (upstream #470): hand-written makefiles, their compiler options, and test goals.
 
-# The variables that hold compiler options, and the languages each is passed to the compiler of. A makefile that sets
-# one of them builds C or C++ (make's own rules pass them); LDFLAGS alone does not (Go makefiles set it for go build).
+# Compiler-option variables and the languages each applies to. Setting one means the makefile builds C or C++;
+# LDFLAGS alone does not (Go makefiles set it for go build).
 [flags]
 CFLAGS = ["C"]
 CPPFLAGS = ["C", "C++"]
 CXXFLAGS = ["C++"]
 
-# The variable that holds the linker's options, passed when make links what it compiled.
+# The linker-option variable.
 [linking]
 variables = ["LDFLAGS"]
 
-# The compilers a recipe may run, and the language each compiles: a makefile whose recipe runs one builds C or C++,
-# and the options the recipe gives it are the build's.
+# Compilers a recipe may run, and their language. A recipe running one builds C or C++ with the options it passes.
 [compilers]
 "c++" = "C++"
 cc = "C"
@@ -22,14 +20,11 @@ cc = "C"
 "g++" = "C++"
 gcc = "C"
 
-# The goals that run tests when CI makes them: a goal named with one of these words (`test`, `check`, `test-unit`,
-# `regress`). What the goal's recipe runs decides: a recipe that runs no test (only echo, or another language's test
-# runner) is no run of the tests.
+# Words that name a test goal (`test`, `check`, `test-unit`, `regress`). The recipe still decides: one that runs no
+# test (only echo, or another language's runner) is not a test run.
 [tests]
 goal_words = ["check", "regress", "test", "tests", "unittest", "unittests"]
-# The directories whose makefile runs tests whatever goal CI makes (tmux's regress/, whose default goal runs its
-# scripts), besides those the project map names tests.
+# Directories whose makefile runs tests whatever the goal (tmux's regress/), besides the project map's test folders.
 directories = ["regress", "regression", "regressions"]
-# The interpreters a recipe runs a test script with (`sh -x regress/a.sh`, `python3 tests/run.py`): the script is
-# the program.
+# Interpreters a recipe runs a test script with (`sh -x regress/a.sh`); the script is then the program.
 interpreters = ["bash", "dash", "ksh", "lua", "node", "perl", "python", "python3", "ruby", "sh", "tclsh", "zsh"]

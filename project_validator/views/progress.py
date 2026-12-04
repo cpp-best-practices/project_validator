@@ -1,6 +1,5 @@
-"""Progress while the validator works, on a terminal's stderr (with rich): the extraction stage being read, then the
-checks being run, so that a large project never looks like it hangs. The finished stages are listed as they end,
-with what each found."""
+"""Progress on a terminal's stderr (rich): the current extraction stage or check, and each finished stage with what it
+found, so a large project never looks hung."""
 
 from __future__ import annotations
 

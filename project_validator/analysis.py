@@ -1,9 +1,6 @@
-"""One analysis of a project: what was detected and how it was read, each check's result and the score. Every view
-(plain text, the console, markdown, JSON, the HTML report, the TUI) renders an `Analysis`, so they all tell the same
-story.
+"""One analysis of a project: what was detected, each check's result and the score.
 
-`analyse` runs the extraction and the checks, telling the context's observers what it does (`Progress`), so a view
-can show it while it works.
+Every view renders an `Analysis`, so they all agree. `analyse` reports its progress to the context's observers.
 """
 
 from __future__ import annotations
@@ -48,8 +45,7 @@ class Stage:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class RoleSummary:
-    """The project's own sources in one role (product, test, example, docs, tooling, benchmark, vendored): the
-    top-level directories they are in, how many files, in which languages, and whether `--auxiliary` names the role."""
+    """The project's sources in one role: top directories, file count, languages, whether `--auxiliary` names it."""
 
     role: str
     directories: tuple[str, ...]
@@ -115,8 +111,7 @@ class Analysis:
 
     @property
     def display_name(self) -> str:
-        """What the views title the project by: its repository's name (`DaveGamble/cJSON`) when its remote is known,
-        else its directory's name."""
+        """The project's title: its repository name (`DaveGamble/cJSON`) when known, else its directory name."""
         return self.git.repository or self.name
 
     def as_dict(self) -> dict[str, object]:
@@ -143,8 +138,7 @@ def _top(path: str) -> str:
 
 
 def roles(facts: Facts, named: Iterable[str] = ()) -> tuple[RoleSummary, ...]:
-    """The project's sources by role (its code, not its data files), the product first; `named` are the roles
-    `--auxiliary` names."""
+    """The project's code (not data files) by role, product first; `named` are the roles `--auxiliary` names."""
     by_role: dict[str, list[SourceFile]] = {}
     known = formats()
     for source in facts.of(SourceFile):
@@ -238,15 +232,14 @@ def analyse(
     scored: bool = True,
     progress: Observer | None = None,
 ) -> Analysis:
-    """Extract the facts about the project `context` reads and run `checks` on it, telling `progress` (and the
-    context's other observers) what it does, and score it unless `scored` is false."""
+    """Extract the facts, run `checks` and score unless `scored` is false, reporting to `progress` and the observers."""
     stages: list[Stage] = []
     context.observe(lambda event: _record(event, stages))
     if progress is not None:
         context.observe(progress)
     started = time.perf_counter()
     with contextlib.suppress(ExtractionError):
-        _ = context.facts  # first, so that the stages are told before the checks; a failure is kept for the checks
+        _ = context.facts  # first, so stages report before checks; a failure is kept for the checks
     reports = tuple(run_checks(checks, context))
     return _finished(context, reports, tuple(stages), scored=scored, started=started)
 
@@ -259,7 +252,7 @@ def _finished(
     scored: bool,
     started: float,
 ) -> Analysis:
-    """The analysis of a run: scored, unless `scored` is false."""
+    """The analysis of a run, scored unless `scored` is false."""
     error = context.extraction_error
     facts = Facts(()) if error is not None else context.facts
     return Analysis(
@@ -283,7 +276,7 @@ def _finished(
 
 
 def from_reports(context: Context, reports: Sequence[Report]) -> Analysis:
-    """The analysis of reports already run on `context` (the stages are not known then)."""
+    """The analysis of reports already run on `context`, without stages."""
     return _finished(context, tuple(reports), (), scored=True, started=time.perf_counter())
 
 

@@ -1,9 +1,9 @@
 """tox: the commands `tox -e <envs>` runs, from tox.ini, tox.toml or `[tool.tox]` in pyproject.toml.
 
-An environment runs the commands of its own section (`[testenv:lint]`), or of `[testenv]`, whose lines may be
-conditional on the environment's factors (`mypy: mypy src` runs in `3.12-mypy`). Section names and env lists expand
-braces (`3.1{0-3}-tests`, `typing-{pyright,ty}`). A factor tox would take from a variable CI sets (`$PYTHON-mypy`) is
-not known; the others still choose the lines. `tox` with no `-e` runs its `env_list`.
+An environment runs its own section's commands (`[testenv:lint]`) or `[testenv]`'s, whose lines may depend on
+factors (`mypy: mypy src` runs in `3.12-mypy`). Section names and env lists expand braces (`3.1{0-3}-tests`). A
+factor from a CI variable (`$PYTHON-mypy`) is unknown; the others still choose lines. `tox` without `-e` runs
+`env_list`.
 """
 
 from __future__ import annotations
@@ -48,13 +48,12 @@ _OPTIONS = frozenset(
 )
 _RANGE = re.compile(r"^(\d+)-(\d+)$")
 _BRACES = re.compile(r"\{([^{}]*)\}")
-# A tox substitution with a default (`{posargs:-n auto}`) becomes its default; others (`{toxinidir}`) become ".".
-# A substitution (`{posargs}`, `{env:NAME:default}`... `{name:default}`), replaced by its default, else `.`.
+# A tox substitution becomes its default (`{posargs:-n auto}`), else "." (`{toxinidir}`).
 _SUBSTITUTION = Syntax(re.compile(r"\{(?P<name>\w+)(?::(?P<default>[^{}]*))?\}"))
 
 
 def braces(text: str) -> list[str]:
-    """`text` with each brace group expanded: `{a,b}` into alternatives, `{0-3}` into a range of numbers."""
+    """`text` with brace groups expanded: `{a,b}` into alternatives, `{0-3}` into a number range."""
     match = _BRACES.search(text)
     if match is None:
         return [text]
@@ -90,8 +89,8 @@ def _top_level_split(line: str) -> list[str]:
 
 
 def _holds(condition: str, factors: set[str]) -> bool:
-    """Whether a factor condition holds: alternatives separated by commas, each all of its `-`-joined factors, `!`
-    negating one. A factor tox takes from a variable is unknown, and does not decide."""
+    """Whether a factor condition holds: comma-separated alternatives of `-`-joined factors, `!` negating one.
+    A factor from a variable is unknown and does not decide."""
     for alternative in (option for part in _top_level_split(condition) for option in braces(part.strip())):
         wanted = [factor for factor in alternative.split("-") if factor]
         if all((factor[1:] not in factors) if factor.startswith("!") else factor in factors for factor in wanted):
@@ -100,7 +99,7 @@ def _holds(condition: str, factors: set[str]) -> bool:
 
 
 def _commands(lines: str, factors: set[str]) -> Iterator[str]:
-    """The command lines of an INI `commands` value that run in an environment with `factors`."""
+    """The lines of an INI `commands` value that run in an environment with `factors`."""
     for raw in lines.replace("\\\n", " ").splitlines():
         line = raw.strip()
         condition, colon, rest = line.partition(":")
@@ -121,15 +120,14 @@ def _ini(text: str) -> configparser.ConfigParser | None:
 
 
 def _pattern(name: str) -> re.Pattern[str]:
-    """An environment name as a pattern: a part tox takes from a variable (`$PYTHON-tests`) matches any."""
+    """An environment name as a pattern, where a variable part (`$PYTHON-tests`) matches anything."""
     return re.compile(
         "".join(".+" if part.startswith("$") else re.escape(part) for part in re.split(r"(\$\{?\w+\}?)", name))
     )
 
 
 def _ini_envs(parser: configparser.ConfigParser, name: str) -> list[tuple[str, str]]:
-    """The sections that define the commands of the environment `name` (each one its name may be), with those
-    commands; `[testenv]` when none does."""
+    """The sections defining environment `name`'s commands (each name it may be), with them; else `[testenv]`."""
     wanted = _pattern(name)
     own = [
         (section, parser.get(section, "commands"))
@@ -155,7 +153,7 @@ def _toml_tables(path: str, text: str) -> Mapping[str, object] | None:
 
 
 def _toml_env(tables: Mapping[str, object], name: str) -> tuple[str, list[str]] | None:
-    """The table that defines environment `name`'s commands (each a list of arguments), and those commands."""
+    """The table defining environment `name`'s commands (each a list of arguments), and those commands."""
     envs = tables.get("env")
     own = envs.get(name) if isinstance(envs, Mapping) else None
     for key, table in ((f"env.{name}", own), ("env_run_base", tables.get("env_run_base"))):
@@ -172,7 +170,7 @@ def _substituted(line: str) -> str:
 def _env_commands(
     found: configparser.ConfigParser | None, tables: Mapping[str, object] | None, name: str
 ) -> list[tuple[str, list[str]]]:
-    """The command lines environment `name` runs, by the section or table that defines them."""
+    """The command lines environment `name` runs, with the section or table defining them."""
     if found is not None:
         return [(section, list(_commands(lines, set(name.split("-"))))) for section, lines in _ini_envs(found, name)]
     defined = _toml_env(tables, name) if tables is not None else None
@@ -186,8 +184,7 @@ def _env_list(found: configparser.ConfigParser | None, tables: Mapping[str, obje
 
 
 def _env_scripts(path: str, text: str, names: list[str] | None, factors: list[str]) -> Iterator[Expansion]:
-    """The commands of the environments `names` (by default, the env list; with `factors`, those of its environments
-    that have them all)."""
+    """The commands of environments `names` (default: the env list; with `factors`, its envs having them all)."""
     directory = str(PurePosixPath(path).parent)
     found = _ini(text) if path.endswith(".ini") else None
     tables = None if found is not None else _toml_tables(path, text)
@@ -206,10 +203,8 @@ def _env_scripts(path: str, text: str, names: list[str] | None, factors: list[st
 def _change_dir(
     found: configparser.ConfigParser | None, tables: Mapping[str, object] | None, section: str, directory: str
 ) -> str:
-    """Where the commands of `section` (an ini section, or a TOML table's key) run: its `changedir` (`change_dir`),
-    or its base's (`[testenv]`, `env_run_base`), relative to the tox file's directory; that directory itself by
-    default, or where it names a place outside the project or one built from substitutions. `{toxinidir}` is that
-    directory (upstream #575: pytest's `plugins` environment runs in testing/plugins_integration)."""
+    """Where `section`'s commands run: its or its base's `changedir`, relative to the tox file's directory
+    (`{toxinidir}`). That directory if unset, outside the project, or built from substitutions (upstream #575)."""
     written = _ini_change_dir(found, section) if found is not None else _toml_change_dir(tables or {}, section)
     relative = (written or "").strip().replace("{toxinidir}", ".").replace("{tox_root}", ".")
     if not relative or relative.startswith("/") or "{" in relative:
@@ -241,13 +236,13 @@ def _toml_change_dir(tables: Mapping[str, object], section: str) -> str | None:
 
 
 def _selected(options: Mapping[str, str], command: Command) -> str | None:
-    """The environments `-e` names, or, as tox 4 reads its options from TOX_<OPTION>, TOX_ENV (or TOXENV)."""
+    """The environments `-e` names, else TOX_ENV (tox 4 reads options from TOX_<OPTION>) or TOXENV."""
     named = options.get("-e") or options.get("--env")
     return named or command.env.get("TOX_ENV") or command.env.get("TOXENV")
 
 
 def _tox(command: Command, context: Context) -> Iterator[Expansion] | None:
-    """`tox -e lint`, `tox run -e 3.12-mypy`, `tox p`, or `tox` (its env_list): the commands each environment runs."""
+    """The commands of each environment `tox -e lint`, `tox run -e ...`, `tox p` or `tox` (env_list) runs."""
     argv = resolved(command)
     if program(argv) != "tox":
         return None

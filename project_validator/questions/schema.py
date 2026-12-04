@@ -1,6 +1,5 @@
-"""The schema questions: for each format, in each unit of the project that has it, does CI validate its documents
-against their schemas, does CI check the examples that come with the schemas, and does CI check the schemas for
-breaking changes?"""
+"""The schema questions, per format and unit: does CI validate documents against their schemas, check the schemas'
+examples, and check the schemas for breaking changes?"""
 
 from __future__ import annotations
 

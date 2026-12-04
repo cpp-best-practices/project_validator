@@ -1,5 +1,4 @@
-"""The code security scanning question: for each language, in each unit of the project that has it, does CI scan the
-code for security problems?"""
+"""The security-scanning question: does CI scan the code for security problems, per language and unit?"""
 
 from __future__ import annotations
 

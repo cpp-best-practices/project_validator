@@ -1,10 +1,7 @@
-"""The Cabal file format, shared by package descriptions (`*.cabal`) and project files (`cabal.project`): fields
-(`name: value`, continued on more indented lines) and sections (`library`, `executable app`, `common warnings`,
-`package *`, `if flag(dev)`), nested by indentation or by braces (`library {` … `}`, `} else {`). Comments are lines
-starting with `--`.
+"""The Cabal file format of `*.cabal` and `cabal.project`: fields and sections, nested by indentation or braces.
 
-A component's fields include those of the `common` stanzas it imports, and those under conditions (`if`, `elif`,
-`else`), each with the conditions it needs. Nothing is evaluated: a condition is kept as written.
+A component's fields include imported `common` stanzas and conditional branches, each with its conditions kept as
+written, never evaluated.
 """
 
 from __future__ import annotations
@@ -17,7 +14,7 @@ from typing import NamedTuple
 from project_validator.parsing import ParseError, Span
 
 _FIELD = re.compile(r"(?P<name>[A-Za-z][\w-]*)\s*:(?P<value>.*)$")
-# The sections that are components of a package, or of a project the options apply to.
+# Sections that are components of a package, or that project options apply to.
 COMPONENTS = frozenset({"library", "executable", "test-suite", "benchmark", "foreign-library", "package"})
 COMPONENTS |= {"program-options"}
 
@@ -27,8 +24,7 @@ class CabalSyntaxError(ParseError):
 
 
 class Field(NamedTuple):
-    """A field (its name in lower case), its value (its continuation lines joined by newlines), and where it is
-    written, from its name to the end of its last line."""
+    """A field: lower-cased name, value with continuation lines joined by newlines, and its span."""
 
     name: str
     value: str
@@ -37,8 +33,7 @@ class Field(NamedTuple):
 
 @dataclass(slots=True)
 class Section:
-    """A section: its kind (`executable`, `if`), the rest of its header (`app`, `flag(dev)`), where its header is,
-    and what it holds."""
+    """A section: its kind (`executable`, `if`), the rest of its header (`app`, `flag(dev)`), and its contents."""
 
     kind: str
     name: str
@@ -47,16 +42,15 @@ class Section:
     sections: list[Section] = field(default_factory=list)
 
 
-# The kinds of section, which braces may enclose (`library {`); a `{` ending any other line is text.
+# Section kinds braces may enclose (`library {`); a `{` ending any other line is text.
 _SECTIONS = COMPONENTS | {"common", "flag", "source-repository", "source-repository-package", "custom-setup"}
 _SECTIONS |= {"if", "elif", "else"}
-# Braces nest as deep as indentation would: a line inside n pairs of braces is as indented as n of these, plus its own.
+# Each enclosing brace pair adds this much indentation.
 _BRACED = 10_000
 
 
 def _lines(text: str) -> Iterator[tuple[Span, int, str]]:
-    """(where its content is, indentation, content) of each line that is not blank or a comment; a section's braces
-    are taken as indentation (see `_BRACED`), and the lines that only open or close them are left out."""
+    """(span, indentation, content) of each content line; braces count as indentation (see `_BRACED`)."""
     depth = 0
     for number, raw in enumerate(text.splitlines(), start=1):
         stripped = raw.strip()
@@ -78,7 +72,7 @@ def _lines(text: str) -> Iterator[tuple[Span, int, str]]:
 def parse(text: str) -> Section:
     """The file as a section of kind "" holding its top-level fields and sections."""
     root = Section(kind="", name="", span=Span(0))
-    # The open sections, with the indentation of their header; the field being read, with its indentation.
+    # Open sections with their header's indentation; the current field with its indentation.
     stack: list[tuple[int, Section]] = [(-1, root)]
     current: tuple[int, Section, int] | None = None
     for span, indent, content in _lines(text):
@@ -105,7 +99,7 @@ def parse(text: str) -> Section:
 
 @dataclass(frozen=True, slots=True)
 class Value:
-    """A field's value in a component, and the conditions it needs (as written: `flag(dev)`, `not impl(ghc < 9)`)."""
+    """A field's value in a component, and the conditions it needs, as written."""
 
     value: str
     requires: frozenset[str] = frozenset()
@@ -113,7 +107,7 @@ class Value:
 
 
 def _conditional(section: Section, requires: frozenset[str], previous: list[str]) -> frozenset[str]:
-    """The conditions a branch needs: its own, and the negation of the branches before it in its chain."""
+    """A branch's conditions: its own, and the negations of earlier branches in its chain."""
     negated = frozenset(f"not {condition}" for condition in previous)
     own = frozenset() if section.kind == "else" else frozenset({section.name})
     return requires | negated | own
@@ -122,7 +116,7 @@ def _conditional(section: Section, requires: frozenset[str], previous: list[str]
 def _values(
     section: Section, name: str, requires: frozenset[str], commons: dict[str, Section], seen: set[str]
 ) -> Iterator[Value]:
-    """The values of field `name` in `section`, its conditional branches and the common stanzas it imports."""
+    """The values of field `name` in `section`, its branches and its imported common stanzas."""
     for found, value, span in section.fields:
         if found == name:
             yield Value(value, requires, span)

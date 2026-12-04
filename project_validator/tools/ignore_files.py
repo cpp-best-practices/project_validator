@@ -1,7 +1,8 @@
-"""Ignore files that follow .gitignore (`.eslintignore`, `.prettierignore`): the files a tool's own settings keep it
-off (upstream #333, #477). A pattern with no slash but at its end matches a name anywhere below the file; others are
-anchored where it is. A negated pattern (`!keep.js`) puts back what another left out, so it is not read as leaving
-anything out."""
+"""Tool ignore files in .gitignore syntax (`.eslintignore`, `.prettierignore`) (upstream #333, #477).
+
+A pattern with no slash except a trailing one matches anywhere below the file; others are anchored at it. Negated
+patterns (`!keep.js`) are skipped: they exclude nothing.
+"""
 
 from __future__ import annotations
 
@@ -11,13 +12,12 @@ from project_validator.facts import Setting
 from project_validator.facts.settings import SettingsReader, settings
 from project_validator.facts.tools import ANCHORED, GLOB, Scoping
 
-# The keys of their settings: the patterns that match a name anywhere below, and those anchored where the file is.
+# Setting keys: patterns that match anywhere below, and patterns anchored at the file.
 ANYWHERE, HERE = "anywhere", "here"
 
 
 def split_patterns(patterns: Iterator[str], *, gitignore: bool) -> Iterator[tuple[str, tuple[str, ...]]]:
-    """The patterns as (key, patterns) settings: `**/` and, in an ignore file (`gitignore`), slash-free ones match
-    anywhere."""
+    """The patterns as (key, patterns); `**/` ones, and with `gitignore` slash-free ones, match anywhere."""
     anywhere: list[str] = []
     here: list[str] = []
     for pattern in patterns:
@@ -36,7 +36,7 @@ def split_patterns(patterns: Iterator[str], *, gitignore: bool) -> Iterator[tupl
 
 
 def ignore_file(reader: str, file: str, name: str) -> SettingsReader:
-    """The reader `reader` of the ignore file `file`, whose patterns are settings named `name` (see `ignored_by`)."""
+    """A reader of the ignore file `file`, giving its patterns as settings `name` (see `ignored_by`)."""
 
     def read(path: str, text: str) -> Iterator[Setting]:
         return settings(name, path, split_patterns(iter(text.splitlines()), gitignore=True))
@@ -45,7 +45,7 @@ def ignore_file(reader: str, file: str, name: str) -> SettingsReader:
 
 
 def ignored_by(name: str, tools: tuple[str, ...]) -> tuple[Scoping, Scoping]:
-    """How the patterns of the settings `name` (see `split_patterns`) scope the runs of `tools`."""
+    """How the patterns in settings `name` scope runs of `tools`."""
     return (
         Scoping(tools=tools, settings=name, excludes=(ANYWHERE,), how=GLOB),
         Scoping(tools=tools, settings=name, excludes=(HERE,), how=ANCHORED),

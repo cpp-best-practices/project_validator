@@ -9,24 +9,21 @@ C# and F#, recognised by `.cs` and `.fs` sources and MSBuild project and solutio
 ## `tests-run`
 
 A test project referencing `Microsoft.NET.Test.Sdk` (or `MSTest.Sdk`) with `[Fact]`, `[Test]` or `[TestMethod]`
-tests, run by `dotnet test`, in CI or in the Cake tasks it runs: `dotnet cake` (or `dotnet-cake`, or `dotnet tool
-run dotnet-cake`) with `--target`, or the script's default target, runs that task's dependencies and then its own
-code, whose `DotNetTest` runs `dotnet test`. A `--filter` that no test's name matches (`--filter NoSuchTest`, or one
-condition such as `Name=NoSuchTest`) selects no test: the run is no test run, and the coverage it measures is of
-nothing.
+tests, run by `dotnet test` in CI or in a Cake task CI runs (`dotnet cake`, `dotnet-cake` or
+`dotnet tool run dotnet-cake`, with `--target` or the default target, whose `DotNetTest` runs `dotnet test`). A
+`--filter` no test name matches (`--filter NoSuchTest`, `Name=NoSuchTest`) runs no test.
 
 ## `fuzz-testing`
 
-SharpFuzz targets (`.cs` or `.fs` files that call `Fuzzer.Run`, `Fuzzer.OutOfProcess.Run` or `Fuzzer.LibFuzzer.Run`),
-run by a CI step `libfuzzer-dotnet`, or `afl-fuzz` whose target (the words after `--`) is `dotnet` or a `.dll`
-(`sharpfuzz` only instruments an assembly, so it is not a run). FsCheck tests alone warn: they are
-property-based tests, not fuzz targets.
+SharpFuzz targets (`.cs` or `.fs` files calling `Fuzzer.Run`, `Fuzzer.OutOfProcess.Run` or `Fuzzer.LibFuzzer.Run`) run
+in CI by `libfuzzer-dotnet`, or by `afl-fuzz` with `dotnet` or a `.dll` after `--`. `sharpfuzz` only instruments, so
+it is not a run. FsCheck tests alone warn: they are property-based tests.
 
 ## `coverage`
 
-coverlet (`dotnet test --collect "XPlat Code Coverage"`, `CollectCoverage=true` on the command line or in the MSBuild
-settings `dotnet test` builds with, a `.runsettings` file it is given that adds the collector, or the `coverlet`
-console tool), `dotnet-coverage collect` or `dotnet test --coverage`.
+coverlet (`dotnet test --collect "XPlat Code Coverage"`, `CollectCoverage=true` on the command line or in MSBuild
+settings, a `.runsettings` file adding the collector, or the `coverlet` console tool), `dotnet-coverage collect` or
+`dotnet test --coverage`.
 
 ## `platform-matrix`
 
@@ -34,11 +31,10 @@ The toolchains are .NET SDK versions.
 
 ## `compiler-warnings`
 
-C# projects set `AnalysisMode` (or `AnalysisLevel`) to Recommended or All, `EnforceCodeStyleInBuild` and `Nullable`
-`enable` in a project file or `Directory.Build.props`; F#-only projects turn on more compiler warnings (`<WarnOn>`,
-`--warnon:`). An `.editorconfig` (or `.globalconfig`) in scope of every C# project that sets
-`dotnet_analyzer_diagnostic.severity = none` leaves `AnalysisMode` and `EnforceCodeStyleInBuild` in place but not
-enforced, as `RunAnalyzers` false does; one category's line (`category-Style`) is said beside them, which still count.
+C#: `AnalysisMode` (or `AnalysisLevel`) Recommended or All, `EnforceCodeStyleInBuild`, and `Nullable` `enable`, in a
+project file or `Directory.Build.props`. F#-only: more compiler warnings (`<WarnOn>`, `--warnon:`). An `.editorconfig`
+or `.globalconfig` covering every C# project with `dotnet_analyzer_diagnostic.severity = none`, or `RunAnalyzers`
+false, counts as not enforced; a single category's line (`category-Style`) is noted, and the settings still count.
 
 ## `warnings-as-errors`
 
@@ -51,39 +47,35 @@ counts as running on the changes only.
 
 ## `code-formatting`
 
-`dotnet format --verify-no-changes` (style in `.editorconfig`) and `csharpier check` (or `--check`) for C#;
-`fantomas --check` for F#; run directly or as `dotnet` local tools. They have a default style, so CI enforcement alone
-passes.
+C#: `dotnet format --verify-no-changes` (settings in `.editorconfig`) or `csharpier check` (or `--check`). F#:
+`fantomas --check`. Directly or as `dotnet` local tools. CI enforcement alone passes.
 
 ## `function-limits`
 
-lizard runs in CI with a length limit. lizard does not measure F#, and no known tool limits the length of F#
-functions, so F# is skipped.
+lizard in CI with a length limit. F# is skipped: no known tool limits F# function length.
 
 ## `static-analysis`
 
-For C#, an analyzer package beyond the SDK's own (Roslynator, SonarAnalyzer, StyleCop.Analyzers or
-Meziantou.Analyzer) referenced by a project or `Directory.*.props`, which runs when CI builds (`dotnet build`, `test`,
-`pack`, `publish`, `msbuild`); for F#, FSharpLint (`dotnet fsharplint lint`). `<RunAnalyzers>false</RunAnalyzers>`,
-`<EnableNETAnalyzers>false</EnableNETAnalyzers>` or `<AnalysisMode>None</AnalysisMode>`, in every C# project or a
-`Directory.Build.props` above it, turns every analyzer off: the build runs none, and the result says CI runs the
-analyzer, but its settings leave it nothing to check. The same goes for the .NET security analyzers. A `NoWarn` list
-turns off the rules it names, one by one.
+C#: an analyzer package beyond the SDK's (Roslynator, SonarAnalyzer, StyleCop.Analyzers or Meziantou.Analyzer)
+referenced by a project or `Directory.*.props`, with CI building (`dotnet build`, `test`, `pack`, `publish`,
+`msbuild`). F#: FSharpLint (`dotnet fsharplint lint`). `<RunAnalyzers>false</RunAnalyzers>`,
+`<EnableNETAnalyzers>false</EnableNETAnalyzers>` or `<AnalysisMode>None</AnalysisMode>` in every C# project (or a
+`Directory.Build.props` above it) turns all analyzers off, the security analyzers too: the result says they check
+nothing. `NoWarn` turns off only the rules it names.
 
 ## `security-scanning`
 
 The analyzers' Security category (`AnalysisModeSecurity`, or `category-Security` severity warning or error in
-`.editorconfig` or `.globalconfig`), or Security Code Scan, when CI builds. In CI, where the tool runs (a setting alone,
-which nothing CI runs reads, does not count); CodeQL, GitLab SAST or semgrep count too.
+`.editorconfig` or `.globalconfig`), or Security Code Scan, with CI building; a setting nothing in CI reads does not
+count. CodeQL, GitLab SAST or semgrep count too.
 
 ## `dependency-management`
 
-NuGet `PackageReference`s are locked by committed `packages.lock.json` files.
+Committed `packages.lock.json` files lock NuGet `PackageReference`s.
 
 ## `dependency-audit`
 
-`NuGetAuditMode` `all` in the MSBuild files, when CI restores or builds (restoring then audits transitive packages
-too), or `dotnet list package --vulnerable`.
+`NuGetAuditMode` `all` in the MSBuild files, with CI restoring or building, or `dotnet list package --vulnerable`.
 
 ## `license`
 

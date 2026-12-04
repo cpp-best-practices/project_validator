@@ -1,6 +1,7 @@
-"""The migration-safety policy: a project with database migrations has CI check them for changes that are unsafe to
-apply to a live database (a lock held on a busy table, a column dropped); none warns, as the migrations may be run
-against a copy first, which the validator cannot see. A project without migrations has nothing to judge."""
+"""Migration-safety policy: CI checks database migrations for changes unsafe on a live database (a dropped column).
+
+None only warns: migrations may be tried on a copy first, which the validator cannot see.
+"""
 
 from __future__ import annotations
 
@@ -12,8 +13,7 @@ from project_validator.questions.tooling import ToolAnswer
 
 
 def judge_migration_safety(answer: ToolAnswer, *, allow_unknown: bool) -> Result:
-    """Migrations must be checked by a migration linter CI runs; none warns. An unknown answer is an error unless
-    `allow_unknown`."""
+    """Pass when CI runs a migration linter; warn when it does not; skip without migrations."""
     if answer.answer is Answer.IMPOSSIBLE:
         return Result.skipped(f"no known tool checks {answer.language} migrations")
     migrations = answer.definitions()

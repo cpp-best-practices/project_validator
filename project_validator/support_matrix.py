@@ -1,7 +1,4 @@
-"""The support matrix: what each check recognises for each ecosystem, generated from the registry.
-
-It is printed by `--support-matrix`.
-"""
+"""The support matrix (`--support-matrix`): what each check recognises per ecosystem, from the registry."""
 
 from __future__ import annotations
 
@@ -22,7 +19,7 @@ applies without naming tools; `—` means it does not apply. A tool several ecos
 lizard) is listed once below the table with the ecosystems it reads, and `↓` stands for it in a cell it alone fills.
 """
 
-# A tool in the cells of this many ecosystems is shared: listed once below the table.
+# A tool in this many ecosystems' cells is shared: listed once below the table.
 SHARED_FROM = 3
 
 
@@ -43,7 +40,7 @@ class SupportMatrix:
     everywhere: tuple[str, ...]  # checks of every project, in the order given
 
     def shared(self, row: Row) -> Shared:
-        """The tools of `row` that several ecosystems (`SHARED_FROM` or more) share, each with those ecosystems."""
+        """The tools of `row` shared by `SHARED_FROM` or more ecosystems, each with those ecosystems."""
         counted: dict[str, list[str]] = {}
         for label, cell in zip(self.ecosystems, row.cells, strict=True):
             for tool in cell or ():
@@ -91,7 +88,7 @@ def _render_row(matrix: SupportMatrix, row: Row) -> str:
 
 
 def _render_shared(matrix: SupportMatrix) -> str:
-    """The shared tools of each row, each with the ecosystems whose cells it fills."""
+    """Each row's shared tools, with their ecosystems."""
     lines = []
     for row in matrix.rows:
         if shared := matrix.shared(row):

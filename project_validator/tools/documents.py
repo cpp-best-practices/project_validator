@@ -1,5 +1,5 @@
-"""The project's documents, read as `ProjectDocument` facts: its changelog (with the latest version an entry names),
-CONTRIBUTING, CODEOWNERS, issue and pull request templates, and Doxygen's configuration (upstream #412)."""
+"""`ProjectDocument` facts: changelog (with its latest version), CONTRIBUTING, CODEOWNERS, issue and pull request
+templates, Doxyfile (upstream #412)."""
 
 from __future__ import annotations
 
@@ -19,14 +19,13 @@ from project_validator.facts.documents import (
 )
 from project_validator.facts.settings import SettingsReader
 
-# A changelog entry's heading that names a version: Markdown's `## [1.2.0] - 2026-01-01`, `# v1.2.0`, or
-# reStructuredText's `1.2.0 (2026-01-01)` above its underline.
+# A versioned changelog heading: Markdown `## [1.2.0] - 2026-01-01`, or reStructuredText `1.2.0` over an underline.
 _MARKDOWN_ENTRY = re.compile(r"^#{1,6}\s*\[?v?(?P<version>\d+\.\d+(?:\.\d+)?[\w.+-]*)", re.MULTILINE)
 _RST_ENTRY = re.compile(r"^v?(?P<version>\d+\.\d+(?:\.\d+)?[\w.+-]*)[^\n]*\n[=~^-]{3,}\s*$", re.MULTILINE)
 
 
 def _latest(text: str) -> str:
-    """The version the first entry that names one is of; "" when none does."""
+    """The first version a changelog heading names; "" if none."""
     found = [match for pattern in (_MARKDOWN_ENTRY, _RST_ENTRY) if (match := pattern.search(text))]
     return min(found, key=lambda match: match.start())["version"] if found else ""
 
@@ -41,7 +40,7 @@ def _document(kind: str, *, latest: Callable[[str], str] | None = None) -> Calla
 
 
 def _cases(*names: str) -> tuple[str, ...]:
-    """Each name as written, in upper, lower and title case."""
+    """Each name as written and in upper, lower and title case."""
     return tuple(dict.fromkeys(form for name in names for form in (name, name.upper(), name.lower(), name.title())))
 
 

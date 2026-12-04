@@ -1,9 +1,7 @@
-"""Haskell: built with Cabal (package descriptions `*.cabal`, project files `cabal.project`), Stack (`stack.yaml`) or
-hpack (`package.yaml`, which generates the `.cabal` file), judged by the GHC versions CI runs.
+"""Haskell: built with Cabal, Stack or hpack, judged by the GHC versions CI runs.
 
-The profile's modules: `cabal` reads the Cabal file format, `options` GHC's options wherever a project sets them,
-`practices` the strict warning set and warnings as errors over them, `tools` the test runners, coverage, formatters,
-linters, dependency managers and build outputs.
+Modules: `cabal` parses Cabal files, `options` reads GHC options, `practices` judges warnings, `tools` holds the
+tools and build outputs.
 """
 
 from __future__ import annotations
@@ -21,8 +19,7 @@ from project_validator.facts.axes import versions_axis
 
 
 def _project_packages(text: str) -> tuple[str, ...]:
-    """The package directories a `cabal.project` lists in `packages:` (directories, `.cabal` files, or globs of
-    either), as globs relative to it."""
+    """The package directories in a `cabal.project`'s `packages:`, as globs relative to it."""
     try:
         listed = top_level(parse(text), "packages") or ""
     except CabalSyntaxError:
@@ -59,7 +56,7 @@ def _is_build_tree(directory: Path) -> bool:
 
 
 def _hpack_languages(text: str) -> frozenset[str]:
-    """An hpack `package.yaml` builds Haskell (pnpm reads a `package.yaml` too, without hpack's keys)."""
+    """Haskell if a `package.yaml` has hpack's keys (pnpm also reads `package.yaml`)."""
     return (
         HASKELL_LANGUAGE if re.search(r"^\s*(?:source-dirs|ghc-options|main)\s*:", text, re.MULTILINE) else frozenset()
     )

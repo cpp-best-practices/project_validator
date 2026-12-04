@@ -1,4 +1,4 @@
-"""A version control ignore file keeps the build outputs out of version control."""
+"""An ignore file keeps build outputs out of version control."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ IGNORE_FILE_NAMES = ", ".join(IGNORE_FILES)
 
 
 def _needing_an_ignore_file(ignored: Check) -> Check:
-    """`ignored`, failing first when the project has no ignore file at all; one with no patterns is none."""
+    """`ignored`, but failing when there is no ignore file with patterns."""
 
     def run(context: Context) -> Result:
         if ignore_files(context.facts):

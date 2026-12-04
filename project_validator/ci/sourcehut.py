@@ -1,15 +1,11 @@
 """sourcehut builds (builds.sr.ht): `.build.yml`, or each of `.builds/*.yml`, read as a job (upstream #472).
 
-A manifest is one job, named after its file, on its `image` (`alpine/edge`, `freebsd/latest`): the BSDs' images run
-their own OS, the others Linux. Before the tasks, builds.sr.ht installs `packages` with the image's package manager,
-which is read as that command. `environment` is every task's environment. Each of `tasks`, a list of one-key mappings
-(`name: script`), runs as a script of its own under `set -xe`: a failing command stops the build, a pipeline fails by
-its last command.
+A manifest is one job on its `image` (`alpine/edge`; BSD images run their BSD, the rest Linux). `packages` are
+installed first with the image's package manager. `environment` applies to every task. Each task (`name: script`)
+runs as its own script under `set -xe`.
 
-Each task starts in the home directory, into which each of `sources` is cloned, in a directory named after its
-repository. The project is the source its checkout's origin remote names, else the only one, else the first; a task
-that changes into it runs in the project, and one that changes into another source runs outside it. `triggers` only
-say whom to notify of the result, and `secrets` only what the build may read: neither changes what runs.
+Tasks start in the home directory, where each of `sources` is cloned under its repository name. The project is the
+source the checkout's origin names, else the only or first one. `triggers` and `secrets` do not change what runs.
 """
 
 from __future__ import annotations
@@ -24,9 +20,9 @@ from project_validator.facts.exit_status import ERREXIT
 from project_validator.facts.expansion import OUTSIDE, script_facts
 from project_validator.text import pattern
 
-# Where a task starts, relative to the project: the home directory the sources are cloned into.
+# Where a task starts, relative to the project.
 _HOME = ".."
-# The images whose OS is not Linux, by the distribution an image names before its release (`freebsd/14.x`).
+# Non-Linux images, by the distribution before the release (`freebsd/14.x`).
 _OPERATING_SYSTEMS = {"freebsd": "freebsd", "openbsd": "openbsd", "netbsd": "netbsd"}
 # The Linux distributions builds.sr.ht has images of.
 _LINUX = frozenset({"alpine", "archlinux", "debian", "fedora", "guix", "nixos", "rockylinux", "ubuntu"})
@@ -61,7 +57,7 @@ def _source_name(source: object) -> str:
 
 
 def _project_source(sources: list[object], load: Load) -> str | None:
-    """The name of the source that is the project: the one the checkout's origin names, else the only or first."""
+    """The name of the source that is the project."""
     names = [_source_name(source) for source in sources]
     origin = load(REPOSITORY)
     if isinstance(origin, str) and (own := origin.rsplit("/", 1)[-1]) in names:
@@ -78,7 +74,7 @@ def _in_project(directory: str | None, source: str | None) -> str | None:
 
 
 def _installed(path: str, identity: str, image: str, packages: object, env: Mapping[str, str]) -> Iterator[Fact]:
-    """The command that installs `packages`, as the image's distribution does."""
+    """The command that installs `packages` on the image."""
     names = [str(package) for package in packages] if isinstance(packages, list) else []
     if names and (installer := _INSTALLERS.get(_distribution(image))):
         argv = (*installer, *names)

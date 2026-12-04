@@ -1,17 +1,11 @@
-"""What the project's source-control host says of its repository (upstream #385): whether the default branch is
-protected, with which required status checks and how many required reviews, and which of the host's security features
-are on. It is shown with what was detected (`views.common.host_summary`), never judged: it depends on who asks, with
-which token, so no check scores it. None of it is in the checkout: it is asked of the host's API, for the repository the
-`origin` remote names, with a token the user has (an environment variable, or the `gh` CLI's login for GitHub).
+"""Repository settings from the source-control host's API (upstream #385): branch protection and security features.
 
-Without an origin remote, a host the validator does not read, a token, or the token's access, the settings are not read,
-and `HostAccess` says why; the views say so. `--offline` (or `PROJECT_VALIDATOR_OFFLINE`) never asks; the test suite and
-the corpus run offline, so that what they record does not depend on the network.
+Shown, never judged: the answer depends on the token. It is read for the `origin` remote with the user's token (an
+environment variable, or `gh`'s login). When it cannot be read, `HostAccess` says why. `--offline` (or
+`PROJECT_VALIDATOR_OFFLINE`) never asks; tests and the corpus run offline so results do not depend on the network.
 
-GitHub's branch rules (rulesets) are readable with any token that reads the repository; its classic branch
-protection and its security settings need admin access, and are read where the token has it. GitLab's protected
-branches and approval rules, Gitea's and Forgejo's branch protections (Codeberg), and Bitbucket Cloud's branch
-restrictions are read where the token allows.
+GitHub rulesets need only read access; classic protection and security settings need admin. GitLab, Gitea/Forgejo
+and Bitbucket Cloud are read as far as the token allows.
 """
 
 from __future__ import annotations
@@ -46,16 +40,18 @@ class Remote:
 
 
 def remote_of(url: str) -> Remote | None:
-    """The host and repository path of a git remote's URL (`git@github.com:o/r.git` is github.com, o/r)."""
+    """The host and path of a remote URL (`git@github.com:o/r.git` is github.com, o/r)."""
     found = _SSH.match(url) or _HTTPS.match(url)
     return Remote(found["host"].lower(), found["path"]) if found else None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class HostSettings(Fact):
-    """What the host says of the repository: its default `branch`; whether it is `protected` (None: not read); the
-    status checks it requires and the reviews it requires before a merge (None: not read); and each security feature
-    the host has, on or off (one missing was not read). `unread` says what could not be read, and why."""
+    """The host's settings for the repository: default branch protection, required checks and reviews, and security
+    features.
+
+    None, or a missing security feature, means not read; `unread` says what was not read, and why.
+    """
 
     host: str
     repository: str
@@ -69,15 +65,13 @@ class HostSettings(Fact):
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class HostAccess(Fact):
-    """Why the host's settings were not read: no origin remote, a host the validator does not read, no token, or a
-    host that refused."""
+    """Why the host's settings were not read: no origin remote, an unsupported host, no token, or a refusal."""
 
     reason: str
 
 
 class Refused(Exception):
-    """The host answered with an error (`status`), or not at all (0); `detail` is what its answer said of the error
-    (GitHub's `message`: "Dependabot alerts are disabled for this repository."), if anything."""
+    """The host answered with an error `status`, or not at all (0); `detail` is the API's error message, if any."""
 
     def __init__(self, status: int, message: str, detail: str = "") -> None:
         super().__init__(message)
@@ -89,13 +83,13 @@ type Get = Callable[[str], object]
 
 
 class Ask(Protocol):
-    """A GET of a URL, or a POST of a JSON `body` to it (a GraphQL query), answered with the JSON the host sends."""
+    """GET a URL, or POST a JSON `body` (a GraphQL query); returns the JSON answer."""
 
     def __call__(self, url: str, body: Mapping[str, object] | None = None, /) -> object: ...
 
 
 def _said(error: urllib.error.HTTPError) -> str:
-    """The `message` an API's error answer holds, if it is JSON that has one."""
+    """The `message` of a JSON error answer, or ""."""
     try:
         answer = json.loads(error.read() or b"null")
     except (ValueError, OSError):
@@ -104,8 +98,7 @@ def _said(error: urllib.error.HTTPError) -> str:
 
 
 def fetch(url: str, headers: Mapping[str, str], body: Mapping[str, object] | None = None) -> object:
-    """The JSON a GET of `url` answers, or a POST of `body` (None for an empty answer); `Refused` for an error status
-    or no answer."""
+    """The JSON answer to a GET of `url`, or a POST of `body` (None if empty); raises `Refused` on failure."""
     data = None if body is None else json.dumps(body).encode()
     sent = dict(headers) | ({} if data is None else {"Content-Type": "application/json"})
     request = urllib.request.Request(url, data=data, headers=sent)  # noqa: S310 - an https API
@@ -120,8 +113,7 @@ def fetch(url: str, headers: Mapping[str, str], body: Mapping[str, object] | Non
 
 
 class _Asked:
-    """`fetch` with the host's headers, each URL (and body) asked once in a run: the settings and the details share
-    the repository's answer. A refusal is remembered too, and raised again."""
+    """`fetch` with the host's headers, caching each answer (refusals included) for the run."""
 
     def __init__(self, headers: Mapping[str, str]) -> None:
         self._headers = headers
@@ -147,7 +139,7 @@ def _environment_token(*names: str) -> str | None:
 
 
 def _gh_token() -> str | None:
-    """The token the `gh` CLI is logged in with, if it is installed and logged in."""
+    """The `gh` CLI's token, if logged in."""
     if shutil.which("gh") is None:
         return None
     try:
@@ -165,7 +157,7 @@ def _gh_token() -> str | None:
 
 # --- GitHub ----------------------------------------------------------------------------------------------------------
 
-# The security settings GitHub reports to an admin (`security_and_analysis`), by what each is called here.
+# Our name -> GitHub's `security_and_analysis` key (admin only).
 _GITHUB_SECURITY = {
     "secret scanning": "secret_scanning",
     "secret scanning push protection": "secret_scanning_push_protection",
@@ -174,7 +166,7 @@ _GITHUB_SECURITY = {
 
 
 def _github_rules(rules: object) -> tuple[bool, tuple[str, ...], int]:
-    """Whether a branch's rules protect it, the status checks they require, and the reviews they require."""
+    """Whether a branch's rules protect it, and the checks and reviews they require."""
     listed = [rule for rule in rules if isinstance(rule, dict)] if isinstance(rules, list) else []
     checks: list[str] = []
     reviews = 0
@@ -198,8 +190,7 @@ def _github_protection(protection: object) -> tuple[tuple[str, ...], int]:
 
 
 def _github_classic(get: Get, url: str, unread: list[str]) -> tuple[tuple[str, ...], int] | None:
-    """What classic branch protection requires; None when the branch has none, or the token cannot read it (said in
-    `unread`)."""
+    """What classic protection requires; None when absent or unreadable (noted in `unread`)."""
     try:
         return _github_protection(get(url))
     except Refused as error:
@@ -209,7 +200,7 @@ def _github_classic(get: Get, url: str, unread: list[str]) -> tuple[tuple[str, .
 
 
 def _github_security(repository: Mapping[str, object], unread: list[str]) -> dict[str, bool]:
-    """Each security setting GitHub reports, on or off; none when the token cannot read them (said in `unread`)."""
+    """Each GitHub security setting, on or off; empty when unreadable (noted in `unread`)."""
     analysis = repository.get("security_and_analysis")
     found = analysis if isinstance(analysis, dict) else {}
     security = {
@@ -223,7 +214,7 @@ def _github_security(repository: Mapping[str, object], unread: list[str]) -> dic
 
 
 def github_api(remote: Remote) -> str:
-    """The root of GitHub's REST API for `remote`: api.github.com, or a GitHub Enterprise server's /api/v3."""
+    """GitHub's REST API root: api.github.com, or a GitHub Enterprise server's /api/v3."""
     return "https://api.github.com" if remote.host == "github.com" else f"https://{remote.host}/api/v3"
 
 
@@ -397,7 +388,7 @@ _ORIGIN = Origin(path=".git/config")
 
 
 def offline(requested: bool) -> bool:
-    """Whether the host is never asked: `--offline`, or `PROJECT_VALIDATOR_OFFLINE` set to anything but empty."""
+    """Whether the host is never asked: `--offline`, or `PROJECT_VALIDATOR_OFFLINE` non-empty."""
     return requested or bool(os.environ.get(OFFLINE_VARIABLE))
 
 
@@ -407,8 +398,8 @@ type Details = Callable[[Remote, Ask, Origin], Iterator[Fact]]
 def host_facts(
     url: str | None, *, requested_offline: bool = False, details: Mapping[str, Details] = NOTHING
 ) -> Iterator[Fact]:
-    """What the host of the `origin` remote at `url` says of the repository, or why it was not asked: its settings,
-    then what the reader of `details` for the host (by its name: `host_details.DETAILS`) reads, asking each URL once."""
+    """The host's settings for the `origin` remote at `url` (or why not read), then the facts of its `details` reader
+    (`host_details.DETAILS`)."""
     if offline(requested_offline):
         yield HostAccess(origin=_ORIGIN, reason="the source-control host is not asked offline (--offline)")
         return

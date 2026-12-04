@@ -1,11 +1,11 @@
-"""Reading a command's arguments: its program, its options and their values, and its positional arguments."""
+"""Reading a command's program, options, option values and positional arguments."""
 
 from __future__ import annotations
 
 import re
 from collections.abc import Iterator
 
-# The C and C++ compilers' programs, whose command lines say which warnings they turn off and what they compile.
+# C and C++ compiler programs.
 COMPILERS = re.compile(
     r"^(?:.*/)?(?:gcc|g\+\+|cc|c\+\+|clang|clang\+\+|clang-cl|cl|icc|icpc|icx|icpx|nvcc|emcc|em\+\+)"
     r"(?:-\d+(?:\.\d+)*)?(?:\.exe)?$",
@@ -14,8 +14,8 @@ COMPILERS = re.compile(
 
 
 def program(argv: tuple[str, ...]) -> str:
-    """The name of the program `argv` runs, without its directory or a Windows suffix (`./vendor/bin/phpunit`). An npm
-    package with a scope (`@redocly/cli`, which `npx` runs) is one name, not a directory and a program."""
+    """The program `argv` runs, without directory or Windows suffix. A scoped npm package (`@redocly/cli`) stays
+    whole."""
     word = argv[0] if argv else ""
     if word.startswith("@") and word.count("/") == 1:
         return word
@@ -26,9 +26,10 @@ def program(argv: tuple[str, ...]) -> str:
 
 
 def starts_with(argv: tuple[str, ...], *prefixes: tuple[str, ...]) -> tuple[str, ...] | None:
-    """The first of `prefixes` that `argv` starts with: a program, by name (`./vendor/bin/phpunit` is `phpunit`; a
-    scoped npm package by its full name or its own, `@biomejs/biome` is `biome` too), and the subcommands right after
-    it (`("cargo", "test")`); None when it starts with none."""
+    """The first of `prefixes` (program name, then subcommands: `("cargo", "test")`) that `argv` starts with, or None.
+
+    A scoped npm package matches by full or short name: `@biomejs/biome` is `biome` too.
+    """
     name = program(argv)
     names = (name, name.rpartition("/")[2]) if name.startswith("@") else (name,)
     return next(
@@ -42,8 +43,8 @@ def has_option(argv: tuple[str, ...], *names: str) -> bool:
 
 
 def given_options(argv: tuple[str, ...]) -> Iterator[str]:
-    """A command's options, a value given apart joined to its option (`--exit-code 0` as `--exit-code=0`) as well as
-    alone, up to `--`."""
+    """A command's options up to `--`; a separate value is also yielded joined (`--exit-code 0` as
+    `--exit-code=0`)."""
     words = argv[: argv.index("--")] if "--" in argv else argv
     for word, after in zip(words, (*words[1:], ""), strict=True):
         if word.startswith("-"):
@@ -70,7 +71,7 @@ def _value(word: str, following: str | None, name: str) -> str | None:
 
 
 def option_values(argv: tuple[str, ...], *names: str) -> list[str]:
-    """The values of options `names` in `argv`, written `--name value`, `--name=value` or (one letter) `-Cvalue`."""
+    """The values of options `names`: `--name value`, `--name=value` or (one letter) `-Cvalue`."""
     following = [*argv[1:], None][: len(argv)]
     return [
         value

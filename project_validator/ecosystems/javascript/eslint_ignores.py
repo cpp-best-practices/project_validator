@@ -1,11 +1,13 @@
-"""The files ESLint's own settings keep it off (upstream #333): `.eslintignore`, the `ignorePatterns` of an eslintrc
-(or of package.json's `eslintConfig`), and a flat config's global ignores, `globalIgnores([...])` or an object that
-holds `ignores` alone. An `ignores` beside other keys only keeps that object's rules off its files, so it leaves the
-run's reach as it is.
+"""The files ESLint's own settings exclude (upstream #333).
 
-ESLint's ignore files follow .gitignore: a pattern with no slash but at its end matches a name anywhere below the
-file; others are anchored where it is. A flat config's patterns are anchored where it is, but `**/` ones, and those of
-`--ignore-pattern` where eslint runs."""
+Read from `.eslintignore`, an eslintrc's (or package.json `eslintConfig`'s) `ignorePatterns`, and a flat config's
+global ignores: `globalIgnores([...])` or an object holding only `ignores`. An `ignores` beside other keys only
+scopes that object's rules, so it does not narrow the run.
+
+Ignore files follow .gitignore: a pattern with no slash except a trailing one matches anywhere below the file; others
+are anchored at the file. Flat config patterns are anchored at the config (except `**/` ones); `--ignore-pattern`
+ones where eslint runs.
+"""
 
 from __future__ import annotations
 
@@ -60,8 +62,8 @@ def _document_patterns(name: str, text: str) -> Iterator[str]:
 
 ESLINT_IGNORE_FILE = ignore_file(".eslintignore", ".eslintignore", _TOOL)
 ESLINT_IGNORES = SettingsReader(name=_TOOL, files=(*ESLINT_CONFIG_FILES, PACKAGE_JSON), read=_read_config)
-# What eslint's ignores keep it off, its rules that other practices ask for don't look at either.
+# Files eslint ignores are also outside its rules that other practices ask for.
 _ESLINT_RUNS = ("eslint", "eslint's max-lines-per-function", "eslint-plugin-security")
 ESLINT_IGNORED_ANYWHERE, ESLINT_IGNORED_HERE = ignored_by(_TOOL, _ESLINT_RUNS)
-# `--ignore-pattern` patterns are anchored where eslint runs, as a flat config's are where it is.
+# `--ignore-pattern` patterns are anchored where eslint runs.
 ESLINT_IGNORE_PATTERN = Scoping(tools=_ESLINT_RUNS, settings=_TOOL, options=("--ignore-pattern",), how=ANCHORED)

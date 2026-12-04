@@ -1,8 +1,4 @@
-"""Licenses: the license files of the project and the licenses they hold, and the license each manifest declares.
-
-The license files are read by a shared reader (see `project_validator.tools.licenses`); a profile reads the license
-its manifests declare (`declared_license_reader`).
-"""
+"""License files and the licenses they hold, and the licenses manifests declare (`declared_license_reader`)."""
 
 from __future__ import annotations
 
@@ -14,18 +10,18 @@ from dataclasses import dataclass
 from project_validator.facts import Fact, Origin
 from project_validator.facts.settings import SettingsReader
 
-# A REUSE-style header naming a file's license (`SPDX-License-Identifier: MIT`), in a license file or a source.
+# A REUSE-style header (`SPDX-License-Identifier: MIT`) in a license file or a source.
 SPDX_IDENTIFIER = re.compile(r"SPDX-License-Identifier:\s*([^\n*]+?)\s*(?:\*/|-->)?\s*$", re.MULTILINE)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class LicenseFile(Fact):
-    """A license file, and the SPDX identifiers of the licenses it holds: none when it is not recognised. A `note`
-        holds no license but says something of the license files beside it (CRAN's `YEAR:`/`COPYRIGHT HOLDER:` stub, a
-        short file saying which of them apply). An unrecognised text `named` licenses by name ("distributed under the
-        Apache 2.0 and MIT licenses", pointing to their texts elsewhere). A `declaration` names its licenses (an SPDX
-        line, `MIT License`) without holding their text (upstream #480). A `preface` of the project's comes before the
-    text of the license it holds (pi-hole's, before the EUPL's, upstream #595)."""
+    """A license file and the SPDX identifiers of the licenses it holds (none when unrecognised).
+
+    `note`: holds no license but says something about the license files beside it (CRAN's stub). `named`: licenses
+    an unrecognised text names. `declaration`: names its licenses without their text (upstream #480). `preface`: the
+    project's own text comes before the license (upstream #595).
+    """
 
     licenses: frozenset[str]
     note: bool = False
@@ -36,29 +32,28 @@ class LicenseFile(Fact):
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class VendoredLicenseFile(Fact):
-    """A license file of another project vendored into this one, and the licenses it holds (shown, never judged)."""
+    """A vendored project's license file and the licenses it holds (shown, never judged)."""
 
     licenses: frozenset[str]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class LicenseLink(Fact):
-    """The project's README links to the license file at `target` (frog's badge, to `frog/LICENSE`)."""
+    """A link from the project's README to its license file."""
 
     target: str
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class ReadmeLicense(Fact):
-    """The project's README says which license the project is under (biblatex's "distributed and/or modified under
-    the conditions of the LaTeX Project Public License", upstream #595): the `licenses` it names."""
+    """The licenses the project's README says it is under (upstream #595)."""
 
     licenses: frozenset[str]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class DeclaredLicense(Fact):
-    """A manifest of `languages` (`Cargo.toml`, a `.csproj`) that declares the license as an SPDX expression."""
+    """A manifest (`Cargo.toml`, a `.csproj`) that declares the license as an SPDX expression."""
 
     expression: str
     languages: frozenset[str]
@@ -67,8 +62,8 @@ class DeclaredLicense(Fact):
 def declared_license_reader(
     *, name: str, files: tuple[str, ...], languages: frozenset[str], declared: Callable[[str], str | None]
 ) -> SettingsReader:
-    """A reader of the manifests `files`, of `languages`, whose license `declared` reads from their text as an SPDX
-    expression (None when they declare none, or do not parse: their package manager says so)."""
+    """A reader of the SPDX license expression in manifests `files`; None when there is none or the file does not
+    parse (its package manager reports that)."""
 
     def read(path: str, text: str) -> Iterator[Fact]:
         try:
@@ -82,8 +77,8 @@ def declared_license_reader(
 
 
 def toml_license(table: str) -> Callable[[str], str | None]:
-    """The license declared as `license = "<SPDX expression>"` in `table` of a TOML manifest; the older table form
-    (`license = {text = ...}`) names no SPDX expression."""
+    """The `license = "<SPDX expression>"` string in a TOML manifest's `table`; the older `{text = ...}` form is no
+    SPDX expression."""
 
     def declared(text: str) -> str | None:
         found = tomllib.loads(text).get(table)

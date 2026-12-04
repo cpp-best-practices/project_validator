@@ -1,8 +1,7 @@
-"""Checks made of a question and its policy: each language (or format) the project uses is judged in each unit that
-has it, and the results are named by language, by unit, or by both, as far as they differ.
+"""Checks built from a question and its policy, judged per language and unit.
 
-One result stands for several (`combined`): what was skipped is left out unless everything was, one result is
-said once when all agree, and otherwise each is labelled and the worst status wins.
+Results are labelled by language, unit or both, as far as they differ. `combined` folds several into one: skips drop
+out unless all skip, agreeing results are said once, otherwise each is labelled and the worst status wins.
 """
 
 from __future__ import annotations
@@ -25,7 +24,7 @@ from project_validator.words import folder
 
 
 def labelled(results: Mapping[str, Result]) -> Result:
-    """One result for several subjects, each named by its label: the worst status wins, and the least share."""
+    """One result for several labelled subjects: the worst status and least share win."""
     return Result(
         status=max((result.status for result in results.values()), key=lambda status: status.severity),
         message="; ".join(f"{label}: {result.message}" for label, result in results.items()),
@@ -37,9 +36,10 @@ def labelled(results: Mapping[str, Result]) -> Result:
 
 
 def combined[K](results: Mapping[K, Result], *, label: Callable[[K, tuple[K, ...]], str], none: str) -> Result:
-    """One result for several subjects: skipped with `none` when there are none; the skipped ones left out, unless
-    all are; the one result when all agree; otherwise each labelled (`label` is given the subject and every subject
-    kept, to name it as far as it differs from the others) and the worst status wins."""
+    """One result for several subjects (see the module docstring); skipped with `none` when there are none.
+
+    `label` gets each subject and all kept subjects, to name it as far as it differs.
+    """
     if not results:
         return Result.skipped(none)
     if judged_ := {key: result for key, result in results.items() if result.status is not Status.SKIP}:
@@ -51,7 +51,7 @@ def combined[K](results: Mapping[K, Result], *, label: Callable[[K, tuple[K, ...
 
 
 def _auxiliary_only(result: Result) -> tuple[str, ...]:
-    """What named the auxiliary code a result is about, when every place of it is auxiliary code; else nothing."""
+    """The `--auxiliary` names when every place of the result is auxiliary code; else empty."""
     if not result.places or not all(place.auxiliary for place in result.places):
         return ()
     return tuple(sorted({name for place in result.places for name in place.auxiliary}))
@@ -65,9 +65,7 @@ _COMPANION = "a warning, not a failure: the {label} is not the product"
 
 
 def _companions(results: Mapping[Ecosystem, Result], facts: Facts) -> dict[Ecosystem, Result]:
-    """The results with a companion ecosystem's failure (a documentation site's) a warning that says so, when a
-    language with sources other than the companions' own configuration (a site's conf.py) is judged: the product's
-    results decide the project."""
+    """Downgrade a companion ecosystem's (a docs site's) failure to a warning when a product language is judged."""
     companions = [ecosystem.companion for ecosystem in results if ecosystem.companion is not None]
     products = {
         source.language
@@ -88,7 +86,7 @@ def _companions(results: Mapping[Ecosystem, Result], facts: Facts) -> dict[Ecosy
 
 
 def _warned(result: Result, *why: str) -> Result:
-    """A failure as a warning that says `why` (if anything), its places' failures too; any other result as it is."""
+    """A failure, and its places' failures, as a warning with `why`; other results unchanged."""
     if result.status is not Status.FAIL:
         return result
     places = tuple(replace(place, result=_warned(place.result, *why)) for place in result.places)
@@ -96,8 +94,7 @@ def _warned(result: Result, *why: str) -> Result:
 
 
 def by_ecosystem(results: Mapping[Ecosystem, Result]) -> Result:
-    """One result for several ecosystems, labelled by ecosystem where they differ; a result about an ecosystem's
-    auxiliary code alone is always labelled, with what named that code."""
+    """One result for several ecosystems, labelled where they differ; auxiliary-only results are always labelled."""
     folded = combined(
         results,
         label=lambda ecosystem, _: _ecosystem_label(ecosystem, results[ecosystem]),
@@ -117,15 +114,13 @@ def by_ecosystem(results: Mapping[Ecosystem, Result]) -> Result:
 def check_each_ecosystem[Rules](
     context: Context, rules: Mapping[Ecosystem, Rules], judge: Callable[[Rules, Context], Result]
 ) -> Result:
-    """Judge each ecosystem the project uses by its rules: the worst result wins, and findings are labelled. A
-    companion ecosystem's failure beside a product language is a warning (`_companions`)."""
+    """Judge each ecosystem the project uses by its rules; the worst result wins (see `_companions`)."""
     used = ecosystems_for(context.structure.languages_and_formats, rules)
     results = {ecosystem: judge(rules[ecosystem], context) for ecosystem in used}
     return by_ecosystem(_companions(results, context.facts))
 
 
-# The gates of the product alone, which auxiliary code (tests, examples, scripts) is not asked for: the score does
-# not count them for it, and an answer about a unit the map names auxiliary is not judged for them.
+# Product-only gates: auxiliary code (tests, examples, scripts) is neither judged nor scored for them.
 NOT_FOR_AUXILIARY = frozenset(
     {
         "coverage",
@@ -139,13 +134,13 @@ NOT_FOR_AUXILIARY = frozenset(
         "platform-matrix",
         "ci-build-types",
         "security-scanning",
-        # A template's or a test's migrations change no deployed database (koyo's blueprints).
+        # Template or test migrations change no deployed database.
         "migration-safety",
     }
 )
 
-# The checks of a C or C++ build of its own, which C and C++ code another ecosystem's build compiles skips (upstream
-# #186): that build is judged as its ecosystem's.
+# Native-build checks, skipped for C/C++ compiled by another ecosystem's build, which is judged as that ecosystem's
+# (upstream #186).
 OF_A_NATIVE_BUILD = frozenset(
     {
         "ci-build-types",
@@ -159,13 +154,12 @@ OF_A_NATIVE_BUILD = frozenset(
 )
 
 type _Place = tuple[str, str]  # (language, unit)
-type _Auxiliary = Mapping[_Place, tuple[str, ...]]  # what named the auxiliary code a place's answer is about
-type _Found[A] = list[tuple[A, tuple[str, ...]]]  # each answer with what named its code (nothing: the product's)
+type _Auxiliary = Mapping[_Place, tuple[str, ...]]  # the --auxiliary names of a place's code
+type _Found[A] = list[tuple[A, tuple[str, ...]]]  # each answer with its --auxiliary names (empty: product)
 
 
 def _label(place: _Place, places: tuple[_Place, ...], auxiliary: _Auxiliary) -> str:
-    """How a result is named among the others: by language, by unit, or by both, as far as they differ; and by what
-    named the auxiliary code it is about, when it is."""
+    """A result's label: language, unit or both, as far as they differ, plus any auxiliary names."""
     language, unit = place
     languages, units = {language for language, _ in places}, {unit for _, unit in places}
     where = folder(unit, slash=False)
@@ -174,7 +168,7 @@ def _label(place: _Place, places: tuple[_Place, ...], auxiliary: _Auxiliary) -> 
 
 
 def _named(name: str, auxiliary: tuple[str, ...]) -> str:
-    """`Python (tests only)`: a name with what named the auxiliary code it is about, when it is."""
+    """`Python (tests only)`: a name with its auxiliary label, if any."""
     return f"{name} ({auxiliary_label(auxiliary)})" if auxiliary else name
 
 
@@ -182,8 +176,7 @@ _AUXILIARY_UNIT = "a warning, not a failure: {unit} is {role} code, not the prod
 
 
 def auxiliary_unit_roles(facts: Facts) -> dict[str, str]:
-    """The units the map names test, benchmark, example, docs or tooling code, or a template, with that role, when the
-    project has a product unit with code of its own (a project of benchmarks alone is judged as it is)."""
+    """Auxiliary units (tests, examples, docs, ...) -> role, only when a product unit has code of its own."""
     units = facts.of(Unit)
     if not any(unit.role == "product" and (unit.languages or unit.formats) for unit in units):
         return {}
@@ -192,10 +185,10 @@ def auxiliary_unit_roles(facts: Facts) -> dict[str, str]:
 
 @dataclass(frozen=True, slots=True)
 class Advised:
-    """The tools a check that answers no question runs where CI can't fail, each with why (see `not_enforced`)."""
+    """For a check without a question: the tools CI runs that cannot fail it, with why (see `not_enforced`)."""
 
     tools: tuple[tuple[str, str], ...]
-    # The tools it runs that check nothing, each with why (see `InertTools`).
+    # Tools run that check nothing, with why (see `InertTools`).
     inert: tuple[tuple[str, str], ...] = ()
 
     def advised(self) -> tuple[tuple[str, str], ...]:
@@ -206,10 +199,11 @@ class Advised:
 
 
 def not_enforced(result: Result, answer: object) -> Result:
-    """A result that did not pass says which tools CI runs for the practice where they cannot fail the pipeline: they
-    run, but enforce nothing (`continue-on-error`, `allow_failure`, a tool that only reports). A failure where such a
-    tool runs is a warning: an advisory tool is half the gate (upstream #282). It also says which tools CI names only
-    in commands that check no code (`ruff check --version`, upstream #476): they earn nothing."""
+    """Add to a non-passing result the tools CI runs that cannot fail it, and those that check nothing.
+
+    Advisory tools (`continue-on-error`, `allow_failure`) turn a failure into a warning: half the gate (upstream
+    #282). Inert commands (`ruff check --version`, upstream #476) earn nothing.
+    """
     if result.status is Status.PASS:
         return result
     if isinstance(answer, InertTools) and (inert := answer.inert_tools()):
@@ -224,16 +218,15 @@ def not_enforced(result: Result, answer: object) -> Result:
 
 
 _ADVISED = "{tool} runs in CI but cannot fail it ({why})"
-# A command that names the tool but checks no code (upstream #476): said, so that it is not taken for a gate.
+# A command naming the tool that checks no code (upstream #476).
 _INERT = "{tool} runs in CI but checks nothing ({why})"
-# A tool CI runs whose own settings leave it nothing to check (upstream #477): said first, not "CI does not run it".
+# A tool whose own settings leave it nothing to check (upstream #477); replaces "CI does not run it".
 _SETTLED = "CI runs {tools}, but its settings leave it nothing to check"
 
 
 def _reached(result: Result, answer: object, *, allow_unknown: bool) -> Result:
-    """A result that passes while its tools reach only part of the product's code is filled by the share they reach,
-    and says which folders they miss (upstream #333). Where what they reach is not known (`Reach.unread`), it is an
-    error unless `allow_unknown`, which takes it as reached."""
+    """A pass whose tools reach only part of the code fills by that share and names missed folders (upstream #333).
+    Unknown reach is an error unless `allow_unknown`, which counts it as reached."""
     found = getattr(answer, "reach", None)
     if result.status is not Status.PASS or not isinstance(found, Reach):
         return result
@@ -269,11 +262,11 @@ def judged[A: UnitAnswer](
     answers: Callable[[str, Facts], LanguageAnswers[A]],
     judge: Judge[A],
 ) -> Result:
-    """The policy's judgement of each of `languages` the project uses, in each unit that has it; one result when they
-    agree. A language the practice does not apply to (C in a C++ project) says nothing beside those it does. A result
-    about auxiliary code alone (what `--auxiliary` named) is a warning, labelled with what named the code where
-    results are labelled (`by_ecosystem` labels an ecosystem's result about auxiliary code alone always).
-    Places are named by `by_ecosystem`; a result returned from here alone has unnamed places."""
+    """The policy's judgement of each of `languages` in each unit; one result when they agree.
+
+    A language the practice skips (C in a C++ project) is left out beside judged ones. Failures of auxiliary code are
+    warnings, labelled. Places get their ecosystem names from `by_ecosystem`.
+    """
     found = _found(languages, context, answers)
     auxiliary: _Auxiliary = {(answer.language, answer.unit): named for answer, named in found if named}
     results: dict[_Place, Result] = {}
@@ -285,7 +278,7 @@ def judged[A: UnitAnswer](
         )
         if (role := roles.get(answer.unit)) and not named:
             result = _warned(result, _AUXILIARY_UNIT.format(unit=answer.unit, role=role))
-        # A failure of auxiliary code alone is a warning; its label says why (upstream #549), no detail repeats it.
+        # Auxiliary code failures are warnings; the label says why (upstream #549).
         results[(answer.language, answer.unit)] = _warned(result) if named else result
     none = "no unit of the project is written in these languages"
     merged, named_merged = _merged(results, auxiliary)
@@ -295,8 +288,8 @@ def judged[A: UnitAnswer](
 
 
 def _merged(results: Mapping[_Place, Result], auxiliary: _Auxiliary) -> tuple[dict[_Place, Result], _Auxiliary]:
-    """The results with the languages of one unit that have the same result (and the same auxiliary code) as one
-    place (`JavaScript and TypeScript`), so that what they share is said once; and what named each place's code."""
+    """Merge a unit's languages with equal results and auxiliary names into one place (`JavaScript and TypeScript`);
+    also returns each place's auxiliary names."""
     groups: dict[tuple[str, Result, tuple[str, ...]], list[str]] = {}
     for (language, unit), result in results.items():
         groups.setdefault((unit, result, auxiliary.get((language, unit), ())), []).append(language)
@@ -307,15 +300,14 @@ def _merged(results: Mapping[_Place, Result], auxiliary: _Auxiliary) -> tuple[di
 
 
 def _tools_ran(answer: object) -> tuple[str, ...]:
-    """The tools CI ran for an answer, when it says (not every answer is about tools)."""
+    """The tools CI ran for an answer, if it is about tools."""
     return answer.tools_ran() if isinstance(answer, RanTools) else ()
 
 
 def _placed[A: UnitAnswer](
     unit: str, results: Mapping[_Place, Result], found: _Found[A], auxiliary: _Auxiliary
 ) -> Placed:
-    """One unit's result across the languages judged there, with the tools that ran for the practice in it, and what
-    named the auxiliary code the result is about, when it is."""
+    """One unit's result across its languages, with the tools that ran and any auxiliary names."""
     here = {language: result for (language, where), result in results.items() if where == unit}
     named = sorted({name for (_, where), found_ in auxiliary.items() if where == unit for name in found_})
     return Placed(
@@ -330,8 +322,7 @@ def _placed[A: UnitAnswer](
 def _asked[A: UnitAnswer](
     name: str, answers: Callable[[str, Facts], LanguageAnswers[A]], auxiliary_unit: Callable[[A], bool] | None
 ) -> Callable[[str, Facts], LanguageAnswers[A]]:
-    """`answers`, but for those about units the map names auxiliary that the check does not ask (see
-    `answered_check`), beside a product unit."""
+    """`answers` without the auxiliary units the check does not judge (see `answered_check`)."""
     if auxiliary_unit is None and name not in NOT_FOR_AUXILIARY:
         return answers
     keep = auxiliary_unit or (lambda _answer: False)
@@ -344,7 +335,7 @@ def _asked[A: UnitAnswer](
 
 
 def _hosted[A: UnitAnswer](judge: Judge[A], facts: Facts) -> Judge[A]:
-    """`judge`, but for C and C++ code another ecosystem's build compiles, which it skips (see `OF_A_NATIVE_BUILD`)."""
+    """`judge`, skipping C/C++ code another ecosystem's build compiles (see `OF_A_NATIVE_BUILD`)."""
     hosts = host_built(facts)
 
     def judging(answer: A, *, allow_unknown: bool) -> Result:
@@ -361,8 +352,7 @@ def _runner[A: UnitAnswer](
     answers: Callable[[str, Facts], LanguageAnswers[A]],
     judge: Judge[A],
 ) -> Callable[[Context], Result]:
-    """How an answered check runs: each ecosystem's languages it handles judged by `judge` (C and C++ code another
-    ecosystem's build compiles skipped, for the checks of a native build)."""
+    """Run an answered check: judge each ecosystem's handled languages by `judge`."""
 
     def run(context: Context) -> Result:
         now = handled()
@@ -386,10 +376,11 @@ def answered_check[A: UnitAnswer](
     aliases: tuple[str, ...] = (),
     auxiliary_unit: Callable[[A], bool] | None = None,
 ) -> Check:
-    """A check that judges a question's answers by a policy, for each ecosystem the project uses (its findings
-    labelled by ecosystem as other checks' are). It applies to the languages its known tools handle (`aspect`), or to
-    `languages`. An answer about a unit the map names auxiliary (a cargo-fuzz crate, a benchmark package) is judged
-    when `auxiliary_unit` says so; by default unless the check is a gate of the product alone (`NOT_FOR_AUXILIARY`)."""
+    """A check judging a question's answers by a policy, per ecosystem.
+
+    It applies to the languages its `aspect`'s tools handle, or to `languages`. Auxiliary units (a cargo-fuzz crate)
+    are judged when `auxiliary_unit` says so; by default unless the check is in `NOT_FOR_AUXILIARY`.
+    """
     if languages is None:
         if aspect is None:
             raise TypeError("answered_check needs an aspect or languages")

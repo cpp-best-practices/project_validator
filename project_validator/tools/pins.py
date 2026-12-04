@@ -1,6 +1,7 @@
-"""The versions the project's files pin its tools at, read as `PinnedTool` facts (upstream #412): pre-commit's hooks
-at their repository's `rev:` (or the version a `# frozen:` comment names beside a commit), exact requirements in a
-requirements file, and exact dependencies in package.json."""
+"""Pinned tool versions in pre-commit config, requirements and package.json, as `PinnedTool` facts (upstream #412).
+
+A pre-commit hook takes its repository's `rev:`, or the version a `# frozen:` comment names beside a commit.
+"""
 
 from __future__ import annotations
 

@@ -1,14 +1,9 @@
-"""XML schemas and stylesheets: two formats recognised by intent. XML Schema holds the schemas (`.xsd`, RELAX NG's
-`.rng` and `.rnc`, Schematron's `.sch`), whose documents CI validates (`schema-validation`: `xmllint --schema`,
-`--relaxng` or `--schematron`, jing, SchXslt). XSLT holds the stylesheets (`.xsl`, `.xslt`), whose XSpec suites CI
-runs (`tests-run`). Both are formatted with prettier and its XML plugin (`code-formatting`). The files are XML, the
-Data format's, whose parser never fetches an external DTD or entity; `.rnc`, RELAX NG's compact syntax, is accounted
-for without being XML. An XSD declares its `targetNamespace`, and each document of one of the project's XSDs (its
-root element in the schema's namespace, or a global element of a schema with none) names the schema's location
-(`xsi:schemaLocation`, `xsi:noNamespaceSchemaLocation`, or an `xml-model` processing instruction), so that an editor
-or a validator finds it (`schema-declared`); RELAX NG and Schematron schemas name no namespace of their own and are
-not asked, and `elementFormDefault` is a choice with a defined default, not a declaration. A validator run on an
-`examples` directory checks the schemas' examples (`schema-examples`)."""
+"""XML schemas (`.xsd`, RELAX NG, Schematron) and XSLT stylesheets, recognised by suffix.
+
+Asked: CI validates documents against the schemas (xmllint, jing, SchXslt) and runs the stylesheets' XSpec suites;
+both are formatted with prettier's XML plugin. An XSD declares its `targetNamespace`, and each of its documents names
+the schema's location (`xsi:schemaLocation` or an `xml-model` instruction); RELAX NG and Schematron are not asked.
+A validator run on an `examples` directory checks the examples. The XML parser never fetches external entities."""
 
 from __future__ import annotations
 
@@ -39,7 +34,7 @@ _SUFFIXES = {XML_SCHEMA: frozenset({".xsd", ".rng", ".rnc", ".sch", ".nvdl"}), X
 
 
 def xml_schema_files(project: Project) -> Iterator[tuple[str, str]]:
-    """(path, format) of each of the project's schemas, by its suffix, and stylesheets, by theirs."""
+    """(path, format) of each schema and stylesheet, by suffix."""
     for path in project.files():
         suffix = PurePosixPath(path).suffix.lower()
         yield from ((path, name) for name, own in _SUFFIXES.items() if suffix in own)
@@ -50,10 +45,8 @@ XML_SCHEMAS_ECOSYSTEM = Ecosystem(
     links={"XML Schema": "https://www.w3.org/XML/Schema", "XSLT": "https://www.w3.org/TR/xslt-30/"},
     kind="format",
     languages=XML_FORMATS,
-    # RELAX NG's compact syntax and DTDs are not XML; they belong to the schemas without being formats of their own.
-    # A DTD (with its entity files and the modules of declarations it includes, docbook's `dbpoolx.mod`) is a schema
-    # project's; alone it describes a program's own configuration (glib's gschema.dtd, dbus-broker's config.dtd),
-    # which makes no schema project. `.mod` is also a compiled Fortran module, or Modula-2, so it is never told alone.
+    # RELAX NG compact syntax and DTDs (with their `.ent` and `.mod` files) belong to a schema project without being
+    # formats. A DTD alone often describes a program's configuration, and `.mod` is also Fortran or Modula-2.
     ambiguous_suffixes={".rnc": None, ".dtd": None, ".ent": None, ".mod": None},
     locate=xml_schema_files,
     ci_programs=(("xmllint",), ("jing",), ("onvdl",), ("schxslt",), ("xspec",), ("xspec.sh",), ("xspec.bat",)),
@@ -71,8 +64,7 @@ def xsd_files(project: Project) -> Iterator[str]:
 
 
 def _read_xsd(text: str) -> Declaration | None:
-    """What an XSD declares: the `targetNamespace` of its `schema` element; a file with no such element declares
-    nothing that can be read."""
+    """An XSD's `targetNamespace`; None without a `schema` element."""
     element = _SCHEMA_ELEMENT.search(text)
     if element is None:
         return None
@@ -87,8 +79,7 @@ _XML_MODEL = re.compile(r"<\?xml-model\b[^>]*?\bhref\s*=\s*[\"']([^\"']+)[\"']")
 
 
 def _root(text: str) -> ElementTree.Element | None:
-    """The root element of an XML document, with its attributes, read no further; None when it does not parse (the
-    parser fetches nothing: no external entity is read)."""
+    """An XML document's root element and attributes, reading no further (and no external entity); None if it fails."""
     try:
         events = ElementTree.iterparse(io.StringIO(text), events=("start",))  # noqa: S314
         root: ElementTree.Element | None = next((element for _, element in events), None)
@@ -98,8 +89,7 @@ def _root(text: str) -> ElementTree.Element | None:
 
 
 def _schema_targets(project: Project) -> tuple[frozenset[str], frozenset[str]]:
-    """What the project's XSDs describe: the namespaces of those with a `targetNamespace`, and the global elements of
-    those without one, which a document of theirs has as its root."""
+    """The XSDs' target namespaces, and the global elements (possible roots) of XSDs without one."""
     namespaces: set[str] = set()
     elements: set[str] = set()
     for path in xsd_files(project):
@@ -117,8 +107,7 @@ def _schema_targets(project: Project) -> tuple[frozenset[str], frozenset[str]]:
 
 
 def schema_documents(project: Project) -> Iterator[str]:
-    """The XML documents of the project's XSDs: each `.xml` file whose root element is in a schema's namespace, or is
-    a global element of a schema with none. Other XML (a build file, a stylesheet) is of other schemas."""
+    """`.xml` files whose root is in an XSD's namespace, or a global element of one without a namespace."""
     namespaces, elements = _schema_targets(project)
     if not namespaces and not elements:
         return
@@ -131,9 +120,8 @@ def schema_documents(project: Project) -> Iterator[str]:
 
 
 def _read_document(text: str) -> Declaration | None:
-    """Where a document says its schema is: `xsi:schemaLocation` (or `xsi:noNamespaceSchemaLocation`) on its root
-    element, or an `xml-model` processing instruction before it. One that does not parse in full declares nothing that
-    can be read (`data-wellformed` says so)."""
+    """Where a document says its schema is (`xsi:*SchemaLocation` on the root, or `xml-model`); None if it does not
+    parse (`data-wellformed` reports that)."""
     try:
         root = ElementTree.fromstring(text)  # noqa: S314 - the project's own files, parsed without fetching anything
     except ElementTree.ParseError:
@@ -152,8 +140,7 @@ _XMLLINT_SCHEMAS = ("--schema", "--relaxng", "--schematron", "--dtdvalid", "--va
 
 
 def _xmllint_with_schema(command: Command) -> bool:
-    """xmllint validates when given a schema (`--schema x.xsd`, `--relaxng x.rng`, `--schematron x.sch`); alone it
-    only parses."""
+    """xmllint given a schema (`--schema`, `--relaxng`, `--schematron`); without one it only parses."""
     argv = resolved(command)
     return program(argv) == "xmllint" and has_option(argv, *_XMLLINT_SCHEMAS)
 
@@ -187,14 +174,14 @@ JING = combined(
         checks=when(all_of(starts(("jing",)), names_examples), examples_checked),
     ),
 )
-# onvdl, jing's NVDL validator: an NVDL script dispatches each part of a document to the schema for its namespace.
+# onvdl, jing's NVDL validator, validates each part of a document against its namespace's schema.
 ONVDL = validator(
     name="onvdl",
     languages=XML_SCHEMA_ONLY,
     how="onvdl <script.nvdl> <documents>",
     validates=when(starts(("onvdl",)), validated),
 )
-# Norm Walsh's RELAX NG validation plugin for Gradle (docbook's build): its validation tasks run in the build.
+# Norm Walsh's RELAX NG validation plugin for Gradle, whose tasks run in the build.
 _RELAXNG_PLUGIN = Wiring(
     report=re.compile(r"\w*[Rr]elax[Nn][Gg]\w*"),
     maven_plugin="relaxng-maven-plugin",

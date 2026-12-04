@@ -1,14 +1,11 @@
-"""GitHub Action repositories: a repository whose product is a reusable action (`action.yml` or `action.yaml` at its
-root), a format recognised by content. The action's definition is YAML, the Data format's, and a JavaScript or Docker
-action's code is judged by its own profile. What is asked of the repository is that a workflow of its own uses the
-action (`uses: ./`), the self-test that is its `tests-run`; that actionlint lints its workflows (`static-analysis`);
-and that zizmor audits them and the action (`security-scanning`). Every repository's workflows get `ci-lint` and
-`action-pinning` already; this profile asks more of one whose product is an action.
+"""GitHub Action repositories: the product is a reusable action (`action.yml` at the root).
 
-Left for the checks they belong to: every `uses:` pinned to a commit with no tag allowance (`action-pinning`),
-`action.yml`'s name, description, branding and `runs.using` on a supported runtime (`packaging`, #30), and a
-self-test on more than one OS: the action's code's platform axis (a JavaScript action's self-test runs on the Node its
-`runs.using` names, upstream #227), which the format itself has no toolchain to carry."""
+Asks that a workflow uses the action (`uses: ./`) as its self-test, actionlint lints the workflows, and zizmor audits
+them and the action. The action's YAML and code are judged by their own profiles.
+
+Left to other checks: strict pinning (`action-pinning`), `action.yml` metadata (`packaging`, #30), and multi-OS
+self-tests (upstream #227).
+"""
 
 from __future__ import annotations
 
@@ -30,10 +27,8 @@ GITHUB_ACTION_ONLY = frozenset({GITHUB_ACTION})
 YAML = frozenset({"YAML"})
 
 
-# The manifests of a package of another ecosystem, or of a workspace of packages, at the root: the repository's product
-# is that package, and its action a convenience beside it (psf/black's pyproject.toml, lunarmodules/busted's rockspec,
-# graphql-inspector's pnpm workspace). A JavaScript action's package.json and a Docker action's go.mod are the
-# action's own.
+# Root manifests of another package or workspace: the repository's product is that package, the action a side
+# feature. A JavaScript action's package.json and a Docker action's go.mod are the action's own.
 _OTHER_PACKAGES = re.compile(
     r"pyproject\.toml|setup\.py|Cargo\.toml|composer\.json|pom\.xml|build\.gradle(?:\.kts)?|CMakeLists\.txt|meson\.build"
     r"|Package\.swift|mix\.exs|.+\.(?:rockspec|gemspec|cabal|csproj|nimble)|pnpm-workspace\.yaml|lerna\.json"
@@ -41,7 +36,7 @@ _OTHER_PACKAGES = re.compile(
 
 
 def _beside_a_package(project: Project) -> bool:
-    """Whether the root holds another package's manifest (see `_OTHER_PACKAGES`), or a package.json of workspaces."""
+    """Whether the root holds another package's manifest, or a package.json with workspaces."""
     if any(_OTHER_PACKAGES.fullmatch(path) for path in project.files() if "/" not in path):
         return True
     if not project.exists("package.json"):
@@ -54,8 +49,7 @@ def _beside_a_package(project: Project) -> bool:
 
 
 def action_repository(project: Project) -> frozenset[str]:
-    """Whether the repository's product is an action: its definition at the root (one in a subdirectory is a local
-    action of the repository's own workflows), and no other package beside it (upstream #183)."""
+    """Whether the product is an action: defined at the root, with no other package beside it (upstream #183)."""
     defined = any(project.exists(name) for name in ACTION_FILES)
     return GITHUB_ACTION_ONLY if defined and not _beside_a_package(project) else frozenset()
 
@@ -68,16 +62,15 @@ GITHUB_ACTION_ECOSYSTEM = Ecosystem(
     kind="format",
     languages=GITHUB_ACTION_ONLY,
     detect=action_repository,
-    # actionlint and zizmor are every repository's hygiene (`ci-lint`), so running them shows no job to be the
-    # action's: nothing in CI does, and a lint job of a C++ project stays that project's.
+    # No ci_programs: actionlint and zizmor run in every repository (`ci-lint`), so they show nothing.
 )
 
 
 # --- The self-test: a workflow of the repository uses the action -----------------------------------------------------
 
-# The step `uses: ./` runs the action from the checkout; a path below (`./.github/actions/x`) is a local action.
+# `uses: ./` runs the action from the checkout; a deeper path (`./.github/actions/x`) is a local action.
 _USES_ITSELF = re.compile(r"^\s*-?\s*uses:\s*['\"]?\./['\"]?\s*(?:#.*)?$", re.MULTILINE)
-# What the step is expanded into, so that the test runner can claim it: a workflow's `uses: ./` is not a command.
+# The pseudo-command `uses: ./` expands to, so the test runner can claim it.
 USES_ITSELF = "uses-the-action-itself"
 
 SELF_TESTS = TestFiles(
@@ -109,7 +102,7 @@ ACTIONLINT = analyzer(
 )
 ACTIONLINT_ACTION = Action(name="rhysd/actionlint", runs=lambda _inputs: (("actionlint",),))
 ZIZMOR_SETTINGS = file_reader("zizmor", ("zizmor.yml", ".github/zizmor.yml"))
-# zizmor audits the workflows and the action's definition for template injection, unpinned uses and the like.
+# zizmor audits workflows and the action for template injection, unpinned uses and the like.
 ZIZMOR = scanner(
     name="zizmor",
     languages=GITHUB_ACTION_ONLY,

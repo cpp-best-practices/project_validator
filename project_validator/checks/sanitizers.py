@@ -1,6 +1,5 @@
-"""Sanitizers are used: AddressSanitizer and UndefinedBehaviorSanitizer in some configuration of a C or C++ build (one
-of the two warns, neither fails), Miri or `-Zsanitizer` for Rust, the race detector (`go test -race`) for Go. Which
-sanitizers, where `ci-build-types` asks that each platform builds with and without any."""
+"""Sanitizers are used in some configuration: ASan and UBSan for C and C++ (one warns, neither fails), Miri or
+`-Zsanitizer` for Rust, `go test -race` for Go. `ci-build-types` asks for builds with and without them."""
 
 from __future__ import annotations
 

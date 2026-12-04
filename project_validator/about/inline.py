@@ -1,7 +1,6 @@
-"""Inline comments: the comments in the product's code that turn rules off, for each tool CI runs (and the
-compiler's), counted by whether the rules they turn off find bugs (upstream #295). Those that turn off only lint rules
-that find no bugs cost a tool's strength nothing, so this is where they show; those that find bugs are counted beside
-them, as the score weighs them."""
+"""Inline comments: suppression comments in the product's code for each tool CI runs (and the compiler), split by
+whether the rules turned off find bugs (upstream #295). Non-bug lint suppressions cost no score, so they show only
+here."""
 
 from __future__ import annotations
 
@@ -14,7 +13,7 @@ from project_validator.facts import Facts
 from project_validator.facts.suppressions import Suppressions, finding_bugs
 from project_validator.facts.tools import ToolRun
 
-# The tool whose comments count without CI naming it: every C and C++ build runs a compiler.
+# Counted without CI naming it: every C and C++ build runs a compiler.
 _ALWAYS = frozenset({"compiler"})
 
 
@@ -45,7 +44,7 @@ class _Tally:
 
 
 def _counted(facts: Facts) -> dict[str, tuple[_Tally, _Tally]]:
-    """For each tool CI runs, its comments that turn off only lint rules that find no bugs, and those that don't."""
+    """Per tool CI runs: its non-bug lint suppressions, and its bug-finding ones."""
     running = {run.tool for run in facts.of(ToolRun)} | _ALWAYS
     found: dict[str, tuple[_Tally, _Tally]] = {}
     for suppressions in facts.of(Suppressions):

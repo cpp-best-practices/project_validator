@@ -1,23 +1,17 @@
-"""The syntax of the shell scripts CI runs: text to a tree whose nodes say where they are.
+"""Parse the shell scripts CI runs into a tree whose nodes know their position.
 
 Parsing never interprets a command; `project_validator.facts.shell` derives the simple commands from the tree. The
-tree has a POSIX shell's structure: a script is a list of items (`;`, `&`, a newline), an item an and-or list of
-pipelines (`&&`, `||`), a pipeline commands joined by `|`, and a command a simple command or a compound one (a
-subshell, a group, `if`, `while`/`until`, `for`/`select`, `case`, a `[[ ]]` test, an arithmetic command, a function
-definition). Words keep their command substitutions, parsed in turn (to `SHELL_NESTING` deep).
+tree follows POSIX: a script is items (ended by `;`, `&` or a newline), an item is pipelines joined by `&&`/`||`, a
+pipeline is commands joined by `|`, and a command is simple or compound (subshell, group, `if`, loop, `case`, `[[ ]]`,
+`(( ))`, function). Command substitutions in words are parsed too, up to `SHELL_NESTING` deep.
 
-A script with errors still yields all it can: each error is reported in `Script.errors`, with where it is, and the
-parser goes on past it. An unclosed quote (or `$'…'`, `${…}`) ends with the line it opened on; an unclosed substitution
-is text; a substitution nested past `SHELL_NESTING` is kept as written, not parsed; a quote or `${` nested past
-`SHELL_QUOTING` is text; a compound command that is never closed ends with the script; and a closing word that closes
-nothing is skipped.
+Errors go to `Script.errors` and parsing continues: an unclosed quote or `${` ends at the end of its line, an unclosed
+substitution is text, nesting past `SHELL_NESTING` or `SHELL_QUOTING` is kept as text, an unclosed compound command
+ends with the script, and a stray closing word is skipped.
 
-How a script is read is its shell's `Dialect`. A POSIX shell's (`POSIX`) is the structure above. PowerShell's
-(`POWERSHELL`) has the backquote as its escape character and none of the POSIX shell's compound commands: its lines are
-lists of pipelines of simple commands, keywords and braces included as words. Windows's cmd (`CMD`) is read so too, with
-its own escape (`^`), quoting (only `"`, in which `^` is text), comments (`REM`, `::`) and operators (no `;`); its
-parentheses hold blocks where cmd opens one (where a command starts, after an `if`'s test, `else` or `do`), and each
-block's commands are lines of their own.
+`Dialect` sets how a shell reads a script. `POWERSHELL` has the backquote escape and no compound commands (keywords
+and braces are plain words). `CMD` is read the same way, with `^` as escape, only `"` quotes, `REM`/`::` comments, no
+`;`, and parenthesised blocks whose commands are separate lines.
 """
 
 from __future__ import annotations
@@ -33,14 +27,12 @@ from project_validator.parsing import ParseError, Span
 
 @dataclass(frozen=True, slots=True)
 class Dialect:
-    """How a shell reads a script:
-    - its `escape` character, which also continues a line, and whether it escapes in double quotes;
-    - whether it has the POSIX shell's compound commands (`if`, `while`, `for`, `case`, …: `compounds`), its other
-      quoting (`$'…'` and backquoted command substitution: `posix_quoting`), single quotes, and the substitutions `$`
-      starts (`$(…)`, `${…}`, `$((…))`, and the process substitutions `<(…)`, `>(…)`);
-    - the characters that end an unquoted word, where its operators start (`breaks`);
-    - what starts a comment (`comment`), anywhere a word could start or only where a command does;
-    - whether parentheses hold blocks of commands (`blocks`, cmd's: see the module's documentation)."""
+    """How a shell reads a script.
+
+    `escape` also continues a line. `compounds`: POSIX compound commands. `posix_quoting`: `$'…'` and backquotes.
+    `substitutions`: `$(…)`, `${…}`, `$((…))`, `<(…)`, `>(…)`. `breaks`: characters that end an unquoted word.
+    `comment` starts a comment where a word may start, or only where a command may (`comments_start_commands`).
+    `blocks`: parentheses hold blocks of commands, as in cmd."""
 
     name: str
     escape: str
@@ -68,14 +60,14 @@ CMD = Dialect(
     comments_start_commands=True,
     blocks=True,
 )
-# What separates commands, so that the next word starts one (as cmd's comments need).
+# Operators after which the next word starts a command (cmd's comments need this).
 _SEPARATORS = frozenset({"&&", "||", "&", "|", ";"})
-# The words after which, in cmd, a parenthesis opens a block (and an `if`'s, after its test).
+# Words after which a cmd parenthesis opens a block (as does one after an `if`'s test).
 _BLOCK_OPENERS = frozenset({"else", "do"})
 
 
 class ShellSyntaxError(ParseError):
-    """What is wrong in a script (an unclosed quote, an `if` without its `fi`), and where: `offset` in the text."""
+    """A syntax error in a script, at `offset` in the text."""
 
     def __init__(self, message: str, line: int | None = None, column: int | None = None, offset: int = 0) -> None:
         super().__init__(message, line, column)
@@ -83,7 +75,7 @@ class ShellSyntaxError(ParseError):
 
 
 class _Unclosed(ShellSyntaxError):
-    """A quote (or `${`) still open where the text being read ends."""
+    """A quote or `${` still open at the end of the text being read."""
 
 
 # --- the tree
@@ -301,9 +293,10 @@ class Item:
 
 @dataclass(frozen=True, slots=True)
 class Script:
-    """Items in order; `lines` are the script's logical lines (offsets: a quoted string, a substitution or a line
-    continuation may make one span several physical lines), those that hold anything but a comment; `errors` are what
-    is wrong in it (on the script of a whole text or a substitution: the scripts of compound commands have none)."""
+    """A list of items.
+
+    `lines`: (start, end) offsets of the logical lines that hold more than a comment; one may span several physical
+    lines. `errors` is set only on the script of a whole text or a substitution, not on compound command bodies."""
 
     items: tuple[Item, ...]
     lines: tuple[tuple[int, int], ...]
@@ -337,19 +330,18 @@ class _Token:
 
 
 def _is(token: _Token | None, *operators: str) -> bool:
-    """Whether `token` is one of `operators` (not a word that reads the same, such as a quoted `'>'`)."""
+    """Whether `token` is one of `operators`, not a word with the same text (a quoted `'>'`)."""
     return token is not None and token.kind == "operator" and token.text in operators
 
 
 class _Source:
-    """The whole script, and positions in it as lines and columns."""
+    """The whole script, with offset to line and column conversion."""
 
     def __init__(self, text: str, opaque: re.Pattern[str] | None, dialect: Dialect) -> None:
         self.text, self.dialect, self.escape = text, dialect, dialect.escape
         self.newlines = [index for index, character in enumerate(text) if character == "\n"]
         self.opaque = {match.start(): match.end() for match in opaque.finditer(text)} if opaque else {}
-        # The quoted parts being read, one inside the other, through every substitution (see `SHELL_QUOTING`), and
-        # whether passing the limit has been said (once).
+        # Current quote nesting across substitutions (see `SHELL_QUOTING`), and whether the limit was reported.
         self.quoting, self.too_deep = 0, False
 
     def position(self, offset: int) -> tuple[int, int]:
@@ -364,8 +356,8 @@ class _Source:
 
 
 def _closing(text: str, start: int, end: int, escape: str = "\\") -> int | None:
-    """Just after the parenthesis that closes the one at `start + 1` (in `$(`, `$((` or `<(`), or None when none does
-    before `end`. A parenthesis that is quoted or escaped does not count (`$(printf ')')`)."""
+    """The offset after the parenthesis closing the one at `start + 1`, or None before `end`; quoted or escaped
+    parentheses do not count."""
     depth, quote, index = 0, "", start + 1
     ansi = False  # in `$'…'`, where a backslash escapes
     while index < end:
@@ -390,7 +382,7 @@ def _closing(text: str, start: int, end: int, escape: str = "\\") -> int | None:
 
 
 class _Lexer:
-    """The tokens of `text[start:end]`, one level of substitution deep (`depth`)."""
+    """Tokens of `text[start:end]` at substitution `depth`."""
 
     def __init__(self, source: _Source, start: int, end: int, depth: int) -> None:
         self.source, self.text, self.position, self.end = source, source.text, start, end
@@ -398,15 +390,14 @@ class _Lexer:
         self.dialect = source.dialect
         self.blocks_open = 0
         self.tokens: list[_Token] = []
-        self.heredocs: list[tuple[str, _Token]] = []  # delimiters waiting for the next newline, with their token
-        self.bodies: dict[int, str] = {}  # a here-document's body by its delimiter word's offset
+        self.heredocs: list[tuple[str, _Token]] = []  # delimiters waiting for the next newline
+        self.bodies: dict[int, str] = {}  # here-document bodies by delimiter word offset
         self.errors: list[ShellSyntaxError] = []
-        # Where a quoted part was read to an end without being closed, by (where it starts, that end, the quoting it
-        # is in): why, so that it is not read to that end again (see `_WordReader.bounded`).
+        # Unclosed quoted parts by (start, end read to, enclosing quote), so none is read twice (see `bounded`).
         self.unclosed: dict[tuple[int, int, str], _Unclosed] = {}
 
     def at_continuation(self, position: int) -> int:
-        """The length of the line continuation at `position` (escape, newline), or 0."""
+        """The length of a line continuation at `position`, or 0."""
         escape = self.source.escape
         if self.text.startswith(escape + "\n", position):
             return 2
@@ -435,14 +426,13 @@ class _Lexer:
                 self.tokens.append(self.word())
 
     def at_comment(self) -> bool:
-        """Whether a comment starts here: where a word could, or, in a dialect whose comments are commands (cmd's
-        `REM`), where a command could."""
+        """Whether a comment starts here (in cmd, only where a command could start)."""
         if not self.dialect.comment.match(self.text, self.position, self.end):
             return False
         return not self.dialect.comments_start_commands or not self.command_words()
 
     def command_words(self) -> list[_Token]:
-        """The tokens of the command being read, since the line, block or operator before it."""
+        """The tokens of the command being read so far."""
         found: list[_Token] = []
         for token in reversed(self.tokens):
             if token.kind == "newline" or (token.kind == "operator" and token.text in _SEPARATORS):
@@ -451,9 +441,7 @@ class _Lexer:
         return found[::-1]
 
     def block(self, character: str) -> bool:
-        """In a dialect with blocks, whether a parenthesis opens one (where a command starts, after an `if`'s test,
-        `else` or `do`) or closes the one open; each is a line break, so that a block's commands are lines of their own.
-        Any other parenthesis is text."""
+        """Whether a parenthesis opens or closes a cmd block; if so it becomes a line break. Others are text."""
         if not self.dialect.blocks or character not in "()":
             return False
         if character == ")":
@@ -489,7 +477,7 @@ class _Lexer:
         return token
 
     def read_heredocs(self) -> None:
-        """Skip the bodies of the here-documents opened on the line just ended: the lines up to each delimiter."""
+        """Read the bodies of the here-documents opened on the line just ended."""
         while self.heredocs:
             delimiter, token = self.heredocs.pop(0)
             body_start = self.position
@@ -506,7 +494,7 @@ class _Lexer:
 
 
 class _WordReader:
-    """One word: its parts, from unquoted, single-quoted and double-quoted text, substitutions and opaque text."""
+    """Reads one word into its parts."""
 
     def __init__(self, lexer: _Lexer, start: int) -> None:
         self.lexer, self.source, self.text, self.start = lexer, lexer.source, lexer.text, start
@@ -543,7 +531,7 @@ class _WordReader:
         return character in dialect.breaks and position not in self.source.opaque
 
     def step(self, quote: str) -> None:
-        """Read what starts at the lexer's position, inside `quote` ("", or `"`)."""
+        """Read what starts at the lexer's position, inside `quote` ("" or `"`)."""
         lexer, position = self.lexer, self.lexer.position
         character = self.text[position]
         if position in self.source.opaque:
@@ -560,8 +548,7 @@ class _WordReader:
             lexer.position += 1
 
     def quoting(self, character: str, position: int, quote: str) -> Callable[[int], None] | None:
-        """The reader of the quoted part that starts at `position`, outside quotes, in the dialect's quoting; None
-        where none starts."""
+        """The reader for a quoted part starting at `position` outside quotes, or None."""
         dialect = self.source.dialect
         if quote:
             return None
@@ -572,11 +559,10 @@ class _WordReader:
         return self.double_quoted if character == '"' else None
 
     def bounded(self, reader: Callable[[int], None], position: int, quote: str) -> None:
-        """Read a quoted part with `reader`, inside `quote`; when it is never closed, report it, and read it again to
-        the end of the line it opened on, where it is taken to close. Read already to that end (inside another such
-        part), it is not read again: that would read the same, and each level of nesting would double the work. Nor
-        is one found unclosed before, read to the same end from an earlier line: it is unclosed again, and each line
-        of them would double the work."""
+        """Read a quoted part with `reader`; if never closed, report it and re-read it up to the end of its line.
+
+        A part already re-read to that end, or already found unclosed at it, is not read again: each nesting level or
+        line would otherwise double the work."""
         source = self.source
         if not SHELL_QUOTING.allows(source.quoting + 1):
             self.too_deep(position)
@@ -588,7 +574,7 @@ class _WordReader:
             source.quoting -= 1
 
     def too_deep(self, position: int) -> None:
-        """A quoted part nested past `SHELL_QUOTING`: its opening is text of the word (the limit says so once)."""
+        """Past `SHELL_QUOTING`, keep the quote's opening as text and report the limit once."""
         if not self.source.too_deep:
             self.source.too_deep = True
             self.lexer.errors.append(self.source.error(SHELL_QUOTING.reason, position))
@@ -661,8 +647,7 @@ class _WordReader:
         lexer.position += 1
 
     def ansi_c_quoted(self, position: int) -> None:
-        """`$'…'`: single-quoted, except that a backslash escapes (`\\'` is a quote); escapes other than of a quote
-        or a backslash are kept as written."""
+        """`$'…'`: `\\'` and `\\\\` are unescaped; other escapes are kept as written."""
         self.quoted = True
         lexer = self.lexer
         lexer.position = position + 2
@@ -690,7 +675,7 @@ class _WordReader:
         lexer.position += 1
 
     def expansion(self, position: int, quote: str) -> bool:
-        """Read an arithmetic expansion or a command substitution starting at `position`; whether one does."""
+        """Read an expansion or substitution at `position`; return whether there was one."""
         lexer, text = self.lexer, self.text
         if (
             text.startswith("$((", position)
@@ -715,8 +700,7 @@ class _WordReader:
         return True
 
     def parameter(self, position: int, quote: str) -> None:
-        """`${…}`, up to its closing brace, as written; quotes and substitutions in it are read as anywhere else (a
-        substitution runs: `${JOBS:-$(nproc)}`), by the quoting it is in (`quote`)."""
+        """`${…}` as written; quotes and substitutions inside are parsed, since they run (`${JOBS:-$(nproc)}`)."""
         lexer, depth = self.lexer, 0
         self.literal.append("${")
         lexer.position = position + 2
@@ -737,7 +721,7 @@ class _WordReader:
         return position == self.start and self.text.startswith(("<(", ">("), position)
 
     def unclosed(self, position: int) -> bool:
-        """A substitution that is never closed: reported, and its opening read as text of the word."""
+        """Report an unclosed substitution and keep its opening as text."""
         self.lexer.errors.append(self.source.error("the command substitution is never closed", position))
         opening = 1 if self.text.startswith("`", position) else 2
         self.literal.append(self.text[position : position + opening])
@@ -745,8 +729,7 @@ class _WordReader:
         return True
 
     def substitution(self, start: int, end: int, inner_start: int, inner_end: int) -> None:
-        """The substitution `text[start:end]`, its script parsed from `text[inner_start:inner_end]`; kept as written
-        when it is nested deeper than `SHELL_NESTING`."""
+        """Add the substitution `text[start:end]` with its inner script parsed, or as written past `SHELL_NESTING`."""
         depth = self.lexer.depth + 1
         if not SHELL_NESTING.allows(depth):
             self.lexer.errors.append(self.source.error(SHELL_NESTING.reason, start))
@@ -760,7 +743,7 @@ class _WordReader:
         )
 
     def quoted_delimiter_ok(self, word: Word) -> bool:
-        """Whether a word after `<<` delimits a here-document (a name, quoted or not)."""
+        """Whether a word after `<<` is a here-document delimiter (a name, quoted or not)."""
         return _HEREDOC_DELIMITER.fullmatch(word.value) is not None
 
 
@@ -783,16 +766,14 @@ class _Parser:
         self.stops: list[frozenset[str]] = []
         self.open_subshells = 0
         self.errors: list[ShellSyntaxError] = []
-        # Where a condition was read to the end without finding its body: (token index, stop words, open subshells).
+        # Conditions that reached the end without a body: (token index, stop words, open subshells).
         self.unfinished: set[tuple[int, frozenset[str], int]] = set()
-        # The compound commands being read, one inside the other; once that passes `SHELL_COMPOUNDS`, the rest of the
-        # script is read `flat`: its commands without their structure.
+        # Compound nesting depth; past `SHELL_COMPOUNDS` the rest is read `flat`, without structure.
         self.compounds = 0
         self.flat = False
 
     def problem(self, message: str, offset: int) -> None:
-        """Report what is wrong at `offset`; a dialect read without compound commands is not judged by them, nor a
-        script read flat past `SHELL_COMPOUNDS`, whose structure is no longer followed (its limit says so once)."""
+        """Report an error at `offset`, unless the dialect has no compound commands or the script is read flat."""
         if self.compounds_read and not self.flat:
             self.errors.append(self.source.error(message, offset))
 
@@ -808,7 +789,7 @@ class _Parser:
         return token
 
     def reserved(self, *words: str) -> bool:
-        """Whether the next token is one of the reserved `words`, as written (unquoted)."""
+        """Whether the next token is one of the reserved `words`, unquoted."""
         token = self.peek()
         return (
             self.compounds_read
@@ -836,8 +817,7 @@ class _Parser:
     # lists
 
     def script(self, start: int, stop: frozenset[str] = frozenset(), *, line: bool = False) -> Script:
-        """Items up to a word in `stop` (or a stop of an enclosing command), the `)` of an open subshell, or the end;
-        with `line`, only to the end of the line."""
+        """Items up to a stop word (here or enclosing), an open subshell's `)`, or the end; with `line`, the line's."""
         items: list[Item] = []
         self.stops.append(stop)
         while True:
@@ -914,12 +894,11 @@ class _Parser:
             self.compounds -= 1
 
     def nests(self) -> bool:
-        """Whether a compound command that holds commands starts here (a `[[ ]]` test holds none)."""
+        """Whether a compound command that holds commands (not `[[ ]]`) starts here."""
         return self.operator("(") or self.reserved(*(_COMPOUNDS.keys() - {"[["})) or self.function_name()
 
     def flatten(self) -> None:
-        """Past `SHELL_COMPOUNDS`, skip the words and parentheses that open compound commands, so that what follows is
-        read as the commands it holds, without nesting further (the closing words close nothing, unreported)."""
+        """Past `SHELL_COMPOUNDS`, skip compound openers so the inner commands are read unnested."""
         while self.peek() is not None:
             if self.function_name():
                 self.index += 3
@@ -940,7 +919,7 @@ class _Parser:
         return None
 
     def adjacent(self, text: str) -> bool:
-        """Whether the token after the next is `text`, written right after it (`((`)."""
+        """Whether the second token is `text` with no space before it (`((`)."""
         first, second = self.peek(), self.peek(1)
         return first is not None and _is(second, text) and second.start == first.end  # type: ignore[union-attr]
 
@@ -974,8 +953,7 @@ class _Parser:
         return Simple(tuple(assignments), tuple(words), tuple(redirections), start, end, self.span(start, end))
 
     def stray_parenthesis(self) -> bool:
-        """Whether a `)` closes nothing: no subshell is open (see `subshell`). Read flat, a `)` (a `case` pattern's)
-        ends the command instead, its structure no longer followed."""
+        """Whether a `)` closes nothing; read flat, a `)` (from a `case` pattern) ends the command instead."""
         return self.open_subshells == 0 and not self.flat
 
     def assignment(self) -> Assignment:
@@ -989,7 +967,7 @@ class _Parser:
         return Assignment(name, word)
 
     def opens_array(self, token: _Token) -> bool:
-        """Whether `token` starts an array (`NAME=(`), as an assignment or a declaration's argument."""
+        """Whether `token` starts an array (`NAME=(`)."""
         following = self.peek(1)
         return (
             token.kind == "word"
@@ -1000,7 +978,7 @@ class _Parser:
         )
 
     def array_elements(self) -> tuple[Word, ...]:
-        """The elements of an array, from its `(` (the next token) to its `)`, over as many lines as they take."""
+        """The elements of an array from the next token `(` to its `)`, across lines."""
         self.index += 1
         elements: list[Word] = []
         while (element := self.peek()) is not None and not _is(element, ")"):
@@ -1012,7 +990,7 @@ class _Parser:
         return tuple(elements)
 
     def array_argument(self) -> Word:
-        """An array given to a declaration (`declare -a V=(a b)`): one word, `V=(a b)`, its elements' parts kept."""
+        """An array argument (`declare -a V=(a b)`) as one word `V=(a b)`."""
         name = self.take()
         elements = self.array_elements()
         parts: list[Part] = [Text(name.text + "(")]
@@ -1061,12 +1039,10 @@ class _Parser:
         return self.script(start, frozenset(stop))
 
     def condition(self, start: int, *stop: str) -> Script | None:
-        """A condition up to the word that opens its body; None, with nothing read, when the script ends before that
-        word (a fragment, or another shell's `if`): the caller reads only the rest of the line as the condition.
+        """A condition up to the word that opens its body, or None (nothing consumed) if the script ends first.
 
-        Where a search ran out is remembered, so a condition nested in one that is read again (`if|if|…`) never
-        searches twice, and what the abandoned search reported is dropped, to be reported once by the reading that
-        stands."""
+        Failed searches are remembered so nested conditions (`if|if|…`) never search twice, and their errors are
+        dropped so the caller's re-read reports them once."""
         mark, reported, flat = self.index, len(self.errors), self.flat
         search = (mark, self.stopping() | frozenset(stop), self.open_subshells)
         if search in self.unfinished:
@@ -1095,7 +1071,7 @@ class _Parser:
         return Subshell(body, start, end, self.span(start, end))
 
     def arithmetic(self, start: int) -> Arithmetic:
-        """`(( … ))`, read to its balancing parentheses; `for (` cut short has only the one it opened."""
+        """`(( … ))` up to its balancing parentheses (a truncated `for (` has only one)."""
         depth = 0
         while depth < 2 and self.operator("("):
             self.index += 1
@@ -1205,7 +1181,7 @@ class _Parser:
                 break
             before = self.index
             item = self.item()
-            if self.index == before:  # nothing read (a `)` read flat ends the command): pass it, so the item moves on
+            if self.index == before:  # nothing read (a flat `)`): skip it to make progress
                 self.index += 1
                 continue
             items.append(item)
@@ -1259,7 +1235,7 @@ _COMPOUNDS: dict[str, Callable[[_Parser, int], Compound]] = {
 
 
 def _lines(tokens: list[_Token], end: int) -> list[tuple[int, int]]:
-    """The logical lines that hold tokens: from the first token after a newline to that newline (comments included)."""
+    """The logical lines that hold tokens, from their first token to the newline."""
     lines: list[tuple[int, int]] = []
     line_start: int | None = None
     for token in tokens:
@@ -1275,7 +1251,7 @@ def _lines(tokens: list[_Token], end: int) -> list[tuple[int, int]]:
 
 
 def _parse(source: _Source, start: int, end: int, depth: int) -> Script:
-    """The tree of `text[start:end]`, `depth` substitutions deep, with what is wrong in it."""
+    """The tree and errors of `text[start:end]` at substitution `depth`."""
     lexer = _Lexer(source, start, end, depth)
     lexer.run()
     parser = _Parser(source, lexer.tokens, lexer.bodies)
@@ -1285,6 +1261,5 @@ def _parse(source: _Source, start: int, end: int, depth: int) -> Script:
 
 
 def parse(script: str, *, opaque: re.Pattern[str] | None = None, dialect: Dialect = POSIX) -> Script:
-    """The tree of `script`. Text matching `opaque` (a CI expression the CI service evaluates first) is kept as
-    written, quotes and all, inside the word it is part of."""
+    """The tree of `script`; text matching `opaque` (a CI expression) is kept verbatim inside its word."""
     return _parse(_Source(script, opaque, dialect), 0, len(script), 0)

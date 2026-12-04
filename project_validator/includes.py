@@ -1,16 +1,12 @@
-"""Following one file into another: an include, an `extends`, a reusable workflow, a subdirectory.
+"""Following one file into another (an include, an `extends`, a reusable workflow, a subdirectory).
 
-Every reader that follows files asks the same three questions before reading the next one, answered here in one
-place so that each reader says the same thing for the same reason: has this file been reached already on the way here
-(a cycle), is the chain as deep as the reader's limit allows (`project_validator.limits`), and does the project hold
-the file at all. The `Chain` that reached a file is its provenance: which file pulled in which, outermost first.
+Before reading the next file, every reader asks the same questions here: is it a cycle, is the chain within the
+reader's limit (`project_validator.limits`), and does the project hold the file. A `Chain` is a file's provenance,
+outermost first; a refusal says why (`Refused.reason`), to be reported as unknown.
 
-A refusal says why (`Refused.reason`), for the reader to report as unknown rather than cut off silently.
-
-CMake keeps its own stack (`build_systems.cmake.evaluation`): its limit counts function calls with files, and a file
-that includes itself is passed over, not reported, since its guard (`include_guard()`, or `if(DEFINED …) return()`)
-may be one the evaluation cannot decide. Meson reads each `meson.build` once, from the directory tree, which cannot
-cycle.
+CMake keeps its own stack (`build_systems.cmake.evaluation`): its limit also counts function calls, and a file that
+includes itself is skipped, not reported, since the evaluation may not decide its guard. Meson reads each
+`meson.build` once from the directory tree, which cannot cycle.
 """
 
 from __future__ import annotations
@@ -33,7 +29,7 @@ class Chain:
 
     @property
     def depth(self) -> int:
-        """How many files were followed from the first: none for a chain that only started."""
+        """How many files were followed after the first."""
         return len(self.paths) - 1
 
     def __str__(self) -> str:
@@ -42,8 +38,11 @@ class Chain:
 
 @dataclass(frozen=True, slots=True)
 class Refused:
-    """Why a file is not followed; `missing` when the project does not hold it, which a reader may expect (a generated
-    file it includes) where a cycle or a chain too deep is always worth reporting."""
+    """Why a file is not followed.
+
+    `missing` means the project does not hold it, which a reader may expect (a generated file), unlike a cycle or a
+    chain too deep, which are always worth reporting.
+    """
 
     reason: str
     missing: bool = False
@@ -56,10 +55,10 @@ def _held(_path: str) -> bool:
 def follow(
     chain: Chain, path: str, limit: Limit, exists: Callable[[str], bool] = _held, *, verb: str = "includes"
 ) -> Chain | Refused:
-    """The chain that reaches `path` from `chain`, or why it is not followed: `path` is already on the way (a cycle,
-    said with the reader's `verb`: a workflow `calls` itself, an action `uses` itself), following it would pass
-    `limit`, or the project does not hold it (`exists`; left out by a reader
-    whose loader says what it cannot read)."""
+    """`chain` extended to `path`, or why not: a cycle (worded with `verb`), past `limit`, or not held (`exists`).
+
+    Readers whose loader reports what it cannot read leave `exists` out.
+    """
     if path in chain.paths:
         return Refused(f"{path} {verb} itself, through {chain}")
     if not limit.allows(chain.depth + 1):

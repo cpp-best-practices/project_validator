@@ -1,7 +1,7 @@
-"""Where a score loses its points (upstream #295): what each slot lacks, split by cause, the heaviest first. The next
-steps say what would add points; this says what is costing them, so a project knows what to correct: a gate that
-fails, an answer the validator could not read, a step that can't fail CI, a tool that reaches part of the code, or
-rules turned off in a tool's configuration or by comments in the code."""
+"""Where a score loses its points (upstream #295): what each slot lacks, by cause, heaviest first.
+
+Next steps say what would add points; this says what costs them (`CAUSES`), so a project knows what to correct.
+"""
 
 from __future__ import annotations
 
@@ -94,8 +94,7 @@ class Losses:
 
 
 def in_points(value: float) -> str:
-    """Points as the report says them: whole points from ten, a tenth from one, a hundredth below, and never a
-    loss rounded away to nothing."""
+    """Points as reported, with fewer decimals for bigger values; a loss is never rounded to nothing."""
     if value >= 10:
         return f"{value:.0f}"
     if value >= 1:
@@ -104,12 +103,12 @@ def in_points(value: float) -> str:
 
 
 def _strength(value: float) -> str:
-    """A strength, or what takes it, to three significant digits: a small cost is not rounded away."""
+    """A strength or cost to three significant digits, so a small cost is not rounded away."""
     return f"{value:.3g}"
 
 
 def _detail(cell: Cell, cause: str, weakened: dict[str, tuple[float, float]]) -> str:
-    """For a tool weakened by what is turned off: its strength, and how much its configuration and comments take."""
+    """For a weakened tool: its strength, and how much its configuration and code comments take."""
     if cause != "turned-off" or not cell.strengths:
         return ""
     tool, strength = max(zip(cell.tools, cell.strengths, strict=True), key=lambda pair: pair[1])
@@ -124,7 +123,7 @@ def _detail(cell: Cell, cause: str, weakened: dict[str, tuple[float, float]]) ->
 
 
 def losses(scored: Score) -> tuple[Losses, ...]:
-    """Where `scored` loses its points: each cause with the slots it costs, heaviest first; nothing for a full score."""
+    """Each cause with the slots it costs in `scored`, heaviest first; empty for a full score."""
     weakened = dict(scored.weakened)
     by_cause: dict[str, list[Lost]] = {}
     for cell in scored.cells:

@@ -1,5 +1,4 @@
-"""JVM's tools: what runs its tests, measures coverage, formats, analyses, scans and audits, and the
-settings each reads (see `project_validator.facts.tools`)."""
+"""JVM tools: test runners, coverage, formatters and auditors, and the build settings they read."""
 
 from __future__ import annotations
 
@@ -39,8 +38,8 @@ JVM_TEST_FILES = TestFiles(
         "test source set)"
     ),
     languages=JVM_LANGUAGES,
-    # src/test/java (or groovy), a Kotlin multiplatform source set (src/jvmTest/kotlin, core/jvm/test), or a test
-    # directory a build names as its test sources (guava's `<testSourceDirectory>test</testSourceDirectory>`).
+    # src/test/java (or groovy), a Kotlin multiplatform test source set, or a `test` directory a build names as its
+    # test sources (`<testSourceDirectory>test</testSourceDirectory>`).
     path=re.compile(r"(?:^|/)(?:src/\w*[Tt]est/(?:java|kotlin|groovy)|test)/.+\.(?:java|kt|groovy)$"),
     contains=re.compile(
         r"@(?:org\.junit\.(?:jupiter\.api\.)?)?(?:Test|TestFactory|ParameterizedTest|RepeatedTest|TestTemplate)\b"
@@ -82,8 +81,7 @@ _GOAL = re.compile(r"<goal>\s*([\w.:-]+)\s*</goal>")
 
 
 def _read_maven_plugins(path: str, text: str) -> Iterator[Setting]:
-    """Each plugin a POM declares, with the goals its executions bind (`plugin.<artifactId>`); matched in its text
-    when it does not parse."""
+    """Each plugin a POM declares with its bound goals (`plugin.<artifactId>`); regex-matched if the POM won't parse."""
     root = xml_root("Maven", path, text)
     if isinstance(root, Unknown):
         blocks = ((_ARTIFACT.search(block), _GOAL.findall(block)) for block in _PLUGIN_BLOCK.findall(text))
@@ -94,8 +92,7 @@ def _read_maven_plugins(path: str, text: str) -> Iterator[Setting]:
         artifact = (plugin.findtext("artifactId") or "").strip()
         goals = tuple((goal.text or "").strip() for goal in plugin.iter("goal"))
         yield from settings("Maven", path, ((f"plugin.{artifact}", goals),))
-    # The POM's own artifact and its parent's, by which a parent from outside the repository is told (it may declare
-    # plugins: see `jvm.undeclared`).
+    # The POM's artifact and its parent's, to spot an external parent that may declare plugins (`jvm.undeclared`).
     ids = (("artifact", root.findtext("artifactId")), ("parent", root.findtext("parent/artifactId")))
     yield from settings("Maven", path, ((key, value.strip()) for key, value in ids if value and value.strip()))
 
@@ -110,13 +107,13 @@ _GRADLE_TASK_LINK = re.compile(r"\b(?:finalizedBy|dependsOn)\b\s*\(?\s*(?:tasks\
 
 
 def _read_gradle_settings(path: str, text: str) -> Iterator[Setting]:
-    """The plugins a Gradle build applies, and the tasks it links to others (`finalizedBy`): matched in its code."""
+    """The plugins a Gradle build applies and the tasks it links (`finalizedBy`), regex-matched."""
     yield from matched_settings(
         "Gradle", path, text, {"plugin": (_GRADLE_PLUGIN_ID, None), "task": (_GRADLE_TASK_LINK, None)}
     )
 
 
-# Every Gradle script: a convention plugin (`buildSrc/src/main/kotlin/conventions.gradle.kts`) applies plugins too.
+# Every Gradle script: convention plugins under buildSrc apply plugins too.
 GRADLE_SETTINGS = SettingsReader(name="Gradle", files=("*.gradle", "*.gradle.kts"), read=_read_gradle_settings)
 
 
@@ -162,8 +159,7 @@ KOVER = coverage_tool(
 
 
 def _build_formatter(check: Wiring, apply: re.Pattern[str]) -> Claim:
-    """A formatter a Maven or Gradle build runs: its check goal or task, directly or bound to the verification the
-    build runs; or its apply goal or task."""
+    """A formatter run by Maven or Gradle: its check goal or task (direct or bound to verification), or its apply."""
 
     def formats(command: Command, facts: Facts) -> Run | None:
         read = wired_run(check, command, facts)
@@ -215,8 +211,8 @@ FMT_MAVEN_PLUGIN = format_tool(
 )
 
 
-# Spring Java Format: the Maven plugin's `validate` goal (bound to the build: spring-petclinic binds it to the
-# `validate` phase) or the Gradle plugin's `checkFormat` task, which `check` runs; `apply` rewrites the sources.
+# Spring Java Format: the Maven `validate` goal (often bound to the build) or Gradle's `checkFormat`, which `check`
+# runs; `apply` rewrites the sources.
 SPRING_JAVA_FORMAT = format_tool(
     name="Spring Java Format",
     languages=frozenset({JAVA}),
@@ -281,7 +277,7 @@ KTLINT = format_tool(
 
 
 def _dependency_check(command: Command, facts: Facts) -> Run | None:
-    """OWASP dependency-check: its goal or task, the plugin a build's verification brings in, or its CLI."""
+    """OWASP dependency-check: its goal or task, its plugin bound to verification, or its CLI."""
     if starts(("dependency-check",), ("dependency-check.sh",))(command):
         return audited()
     wiring = Wiring(

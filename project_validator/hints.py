@@ -1,11 +1,9 @@
-"""Next-step hints (upstream #484): the detail of a result that says what to do, and its words fitted to the project.
+"""Next-step hints (upstream #484): a result's first detail that says what to do, fitted to the project.
 
-A next step's hint is the first detail of its result that says what to do (`hint`), rather than what was found. The
-policies word their advice for every project; before a result is reported, the advice is fitted to the one at hand
-(`fitted`), by the table `policy/hints.toml`: a placeholder for a file the project chooses (`<your .asd file>`) becomes
-the project's own file where it has exactly one that fits, a phrase becomes its own tool's where it uses one (Eldev
-rather than Eask), and an alternative for a build system it does not use (`(Meson: …)`) is left out. A hint so never
-names an invented file, or a build system or tool the project does not have.
+Policies word advice generically; `fitted` adapts it using `policy/hints.toml`: a placeholder (`<your .asd file>`)
+becomes the project's file when exactly one fits, a phrase becomes its own tool's (Eldev, not Eask), and an
+alternative for a build system it lacks (`(Meson: …)`) is dropped. So a hint never names an invented file, or a
+build system or tool the project lacks.
 """
 
 from __future__ import annotations
@@ -23,7 +21,7 @@ from project_validator.facts.structure import BuildFile, Unit
 
 _TABLE = policy_tables.load("hints")
 ADVICE: frozenset[str] = frozenset(_TABLE["advice"])
-# The label of one of several languages or CI providers a detail is about (`Elixir: `, `GitHub Actions: `).
+# A detail's language or CI provider label (`Elixir: `).
 _LABEL = re.compile(r"^[^:]{1,40}: ")
 _WORD = re.compile(r"[A-Za-z]+")
 
@@ -41,13 +39,12 @@ def hint(details: Sequence[str]) -> str:
     return next((detail for detail in details if says_what_to_do(detail)), "")
 
 
-# What a build system's setting is, in a hint: anything but parentheses and semicolons, and parenthesised parts.
+# A build system's setting in a hint: text without parentheses or semicolons, plus parenthesised parts.
 _SETTING = r"[^();]*(?:\([^()]*\)[^();]*)*"
 
 
 def _alternative(system: str) -> re.Pattern[str]:
-    """The setting of a build system a hint gives in parentheses, after the advice for every build: alone in them
-    (`(Meson: …)`), first (`(CMake: …; `) or after another (`; Meson: …`)."""
+    """A build system's parenthesised alternative in a hint: `(Meson: …)`, `(CMake: …; ` or `; Meson: …`."""
     said = rf"{re.escape(system)}: {_SETTING}"
     return re.compile(rf"\s*\({said}\)|(?<=\(){said};\s*|;\s*{said}(?=[;)])")
 
@@ -62,7 +59,7 @@ def _fits(context: Context, path: str, rule: Mapping[str, str]) -> bool:
 
 
 def _filled(context: Context, placeholder: str) -> str:
-    """The project's one file a placeholder stands for, or the placeholder (none fits, or several)."""
+    """The project's one file fitting a placeholder, else the placeholder."""
     rule = _TABLE["placeholders"][placeholder]
     found = [path for path in context.project.tracked_files() if _fits(context, path, rule)]
     if len(found) != 1:
@@ -71,13 +68,13 @@ def _filled(context: Context, placeholder: str) -> str:
 
 
 def _has(context: Context, name: str) -> bool:
-    """Whether a unit of the project has the file `name` at its top."""
+    """Whether any unit has file `name` at its top."""
     units = {fact.directory for fact in context.facts.of(Unit)} | {"."}
     return any(context.project.exists(str(PurePosixPath(unit, name))) for unit in units)
 
 
 def _fitter(context: Context) -> Callable[[str], str]:
-    """How a piece of advice is said in the project's words (see the module's description), made once a run."""
+    """The function that fits advice to the project, made once a run."""
     return context.facts.shared("hints.fitter", lambda: _new_fitter(context))
 
 
@@ -111,8 +108,7 @@ def _refitted(result: Result, fit: Callable[[str], str]) -> Result:
 
 
 def fitted(result: Result, context: Context) -> Result:
-    """`result` with its advice, and its places' advice, said in the project's words; as it is, when the facts
-    could not be extracted (a check that reads none still judges)."""
+    """`result` with its and its places' advice fitted; unchanged if the facts could not be extracted."""
     try:
         fit = _fitter(context)
     except ExtractionError:

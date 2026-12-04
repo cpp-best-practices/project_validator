@@ -1,6 +1,7 @@
-"""The link-check policy: CI checks the documentation's links and fails on a broken one; none warns, as a broken link
-misleads a reader without breaking a build, and a site may be checked on a schedule rather than on every change (a
-scheduled job's run counts)."""
+"""Link-check policy: CI checks the documentation's links (a scheduled job counts).
+
+None only warns: a broken link misleads a reader but breaks no build.
+"""
 
 from __future__ import annotations
 

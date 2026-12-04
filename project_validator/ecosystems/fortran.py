@@ -1,9 +1,7 @@
-"""Fortran: built with CMake, Meson or fpm (the Fortran Package Manager), judged by its compilers (gfortran, Intel's
-ifx and ifort, LLVM's flang).
+"""Fortran: built with CMake, Meson or fpm, judged by its compilers (gfortran, ifx and ifort, flang).
 
-Everything else Fortran shares: CMake's and Meson's facts (which already scope options by language and compiler), the
-test runners ctest and `meson test`, gcov and the reports built on it, lizard. What this profile adds is recognition,
-fpm, and the Fortran compilers' flags for the practices.
+The build systems, test runners and coverage are shared with C; this profile adds recognition, fpm, and the Fortran
+compilers' flags.
 """
 
 from __future__ import annotations
@@ -40,7 +38,7 @@ FORTRAN_LANGUAGE = frozenset({FORTRAN})
 # --- fpm
 
 FPM_MANIFEST = "fpm.toml"
-# The fpm commands that build, and the profile each builds when given none.
+# fpm commands that build.
 _FPM_BUILDS = frozenset({"build", "test", "run", "install"})
 
 
@@ -70,8 +68,8 @@ FPM_SETTINGS = SettingsReader(
     name="fpm", files=(FPM_MANIFEST,), read=lambda path, text: toml_settings("fpm", path, text)
 )
 
-# The flags fpm's built-in profiles pass each compiler, when a command gives no flags of its own (`--flag`, or the
-# FPM_FFLAGS environment variable; with a `--profile`, those are added to the profile's).
+# The flags fpm's built-in profiles pass each compiler, unless a command gives its own (`--flag`, FPM_FFLAGS) without
+# `--profile`.
 _FPM_PROFILE_FLAGS = {
     ("debug", "gcc"): (
         *("-Wall", "-Wextra", "-Wimplicit-interface", "-Wno-unused-dummy-argument", "-fPIC", "-fmax-errors=1"),
@@ -84,7 +82,7 @@ _FPM_PROFILE_FLAGS = {
 
 
 def _fpm_flags(command: Command, compiler: str) -> tuple[str, ...]:
-    """The flags of its profile an fpm command passes `compiler`."""
+    """The profile flags an fpm command passes `compiler`."""
     argv = resolved(command)
     if _fpm_command(argv) is None:
         return ()
@@ -98,7 +96,7 @@ def _fpm_test(command: Command, _facts: Facts) -> Run | None:
     return tested() if _fpm_command(resolved(command)) == "test" else None
 
 
-# A test program or module in a test directory (fpm's `test/`, and the conventional `tests/`), or a pFUnit test.
+# A test program or module under `test/` or `tests/`, or a pFUnit test.
 FORTRAN_TEST_FILES = TestFiles(
     name="Fortran test programs in test/",
     languages=FORTRAN_LANGUAGE,
@@ -124,11 +122,9 @@ FPM_MANAGER = PackageManager(name="fpm", languages=FORTRAN_LANGUAGE, lock=Lock.N
 
 # --- compilers
 
-# The compilers that compile Fortran, by the family CI and the build systems name them by.
+# Fortran compilers, by family.
 FORTRAN_COMPILERS = frozenset({"gcc", "intel", "flang"})
-# What shows a CI job builds Fortran.
-# A job builds Fortran when it runs fpm, or names a compiler (in its environment as much as in a command), the setup
-# action or a source file.
+# A job builds Fortran when it runs fpm, or names a compiler (also in its environment), the setup action or a source.
 CI_PROGRAMS = (("fpm",),)
 CI_USAGE = re.compile(
     r"\bgfortran\b|\bifx\b|\bifort\b|\b(?:llvm-)?flang(?:-new)?\b|\blfortran\b|\bsetup-fortran\b"
@@ -137,7 +133,7 @@ CI_USAGE = re.compile(
 
 
 def builds_fortran(job: Job) -> bool:
-    """A job builds Fortran when it is seen doing so, or building with the tools Fortran shares with C and C++."""
+    """Whether a job builds Fortran, or uses build tools shared with C and C++."""
     return not job.ecosystems or bool({FORTRAN, "C", "C++"} & job.ecosystems)
 
 
@@ -159,7 +155,7 @@ FORTRAN_COMPILERS_AXIS = ToolchainAxis(
 
 
 def ci_compilers(facts: Facts) -> tuple[str, ...]:
-    """The Fortran compilers CI builds with; gfortran's flags are asked for when CI names none."""
+    """The Fortran compilers CI builds with; gfortran when it names none."""
     found = {compiler for job in facts.of(Job) for compiler in _compilers(job)}
     return tuple(sorted(found)) or ("gcc",)
 
@@ -186,14 +182,13 @@ _STANDARDS = {
     "intel": Flag("-stand f18", r"-stand[\s:]f(?:95|03|08|18|23)|/stand:f(?:95|03|08|18|23)"),
     "flang": Flag("-std=f2018", r"-std=f(?:95|2003|2008|2018|2023)"),
 }
-# The stack and control-flow protections GCC's (and so gfortran's) back end adds; library-call checks and assertions
-# are C's and C++'s. Intel's LLVM-based ifx takes the first two.
+# GCC's back-end stack and control-flow protections (library checks are C-only); ifx takes the first two.
 _PROTECTIONS = ("-fstack-protector-strong", "-fcf-protection", "-fstack-clash-protection")
 _HARDENING = {"gcc": hardening_flags("gcc", _PROTECTIONS), "intel": hardening_flags("intel", _PROTECTIONS[:2])}
 
 
 def _fpm_profile_flags(flag: Flag) -> Found:
-    """The flags of the fpm profile a CI command builds with that set `flag` for the compiler judged."""
+    """CI commands whose fpm profile sets `flag` for the judged compiler."""
 
     def found(facts: Facts, compiler: str | None) -> Iterator[Evidence]:
         for command in facts.of(Command):
@@ -204,7 +199,7 @@ def _fpm_profile_flags(flag: Flag) -> Found:
 
 
 def _in_fpm_profiles(flag: Flag) -> tuple[Found, ...]:
-    """Besides a command line and the build files, a Fortran flag is set by the fpm profile a command builds with."""
+    """A Fortran flag may also come from the fpm profile a command builds with."""
     return (_fpm_profile_flags(flag),)
 
 
@@ -288,7 +283,7 @@ PROGRAM = re.compile(r"^\s*program\s+\w", re.MULTILINE | re.IGNORECASE)
 
 
 def _read_programs(context: Context) -> Iterator[Fact]:
-    """Whether a Fortran program is built, outside the tests: a library has no binary to harden."""
+    """Whether a non-test Fortran program is built: a library has no binary to harden."""
     project = context.project
     sources = (
         path for path in project.files() if FORTRAN_SOURCE.search(path) and not FORTRAN_TEST_FILES.path.search(path)
@@ -298,7 +293,7 @@ def _read_programs(context: Context) -> Iterator[Fact]:
         yield Setting(origin=Origin(path=program), tool="Fortran programs", key="program", value=True)
 
 
-# Read in a project with a build file Fortran is built with.
+# Read when a Fortran build file exists.
 FORTRAN_PROGRAMS = SettingsReader(
     name="Fortran programs",
     files=(FPM_MANIFEST, "CMakeLists.txt", "meson.build", "Makefile", "makefile", "GNUmakefile"),
@@ -363,14 +358,13 @@ BUILD_OUTPUTS = BuildOutput(
     paths=directories("build", "_build"),
     hint="consider ignoring the build directory (fpm and CMake build in build/) and compiled module files (*.mod)",
     artifacts=("*.o", "*.obj", "*.a", "*.so", "*.dll", "*.exe", "*.mod", "*.smod", "/build/"),
-    # Go's module file, in a project that has Go too.
+    # Go's module file.
     not_artifacts=("go.mod",),
 )
 
 # --- recognition
 
-# Fixed form (.f, .for), free form (.f90 and the later standards' suffixes), and preprocessed sources (.F90, .fpp, and
-# fypp templates).
+# Fixed form (.f), free form (.f90 and later), and preprocessed sources (.F90, .fpp, fypp).
 FORTRAN_SUFFIXES = (
     *(f".{form}" for form in ("f", "F", "for", "FOR", "ftn", "FTN", "f77", "F77", "fpp", "FPP", "fypp")),
     *(f".{f}{standard}" for f in ("f", "F") for standard in ("90", "95", "03", "08", "18")),
@@ -386,6 +380,6 @@ FORTRAN_ECOSYSTEM = Ecosystem(
     ci_programs=CI_PROGRAMS,
     ci_usage=CI_USAGE,
     source_suffixes=dict.fromkeys(FORTRAN_SUFFIXES, FORTRAN),
-    # pFUnit's test files are Fortran with directives, once the project is known to be Fortran.
+    # pFUnit test files, once the project is Fortran.
     ambiguous_suffixes={".pf": FORTRAN},
 )

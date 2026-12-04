@@ -1,10 +1,8 @@
 """mise: the tasks `mise run <task> [argument ...]` runs, dependencies first (CPM.cmake, upstream #486).
 
-A task is defined in `[tasks]` of mise.toml (or .mise.toml, .config/mise.toml, .config/mise/config.toml or
-mise/config.toml, where mise runs): a command, or a table with its `run` (a command, or a list of them), the tasks it
-`depends` on (a name, or a list), and the `dir` it runs in (from the configuration's directory). A file task is an
-executable script in mise-tasks/ or .mise/tasks/ (`fmt:check` is `mise-tasks/fmt/check`). A task takes the command
-line's arguments after its command; one no configuration defines is unknown.
+A task in mise.toml's `[tasks]` is a command, or a table with `run` (one or more commands), `depends` and `dir`
+(relative to the configuration). A file task is a script in mise-tasks/ or .mise/tasks/ (`fmt:check` is
+`mise-tasks/fmt/check`). Arguments after the task name are appended to its commands; an undefined task is unknown.
 """
 
 from __future__ import annotations

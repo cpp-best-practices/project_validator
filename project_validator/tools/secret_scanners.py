@@ -1,5 +1,4 @@
-"""Secret scanners, which look through a repository of any language for committed credentials: how CI or a pre-commit
-hook runs each, and the configuration files that show one is meant to run."""
+"""Secret scanners for committed credentials: how each is run, and the configuration files that show it is meant to."""
 
 from __future__ import annotations
 
@@ -14,7 +13,7 @@ SECRET_SCANNERS = (
     pattern("Nosey Parker", r"\bnoseyparker\b|\bnosey-parker\b"),
 )
 
-# Configuration files that show a scanner is meant to run, recorded as the files a reader named after the scanner read.
+# Configuration files showing a scanner is meant to run, read by a reader named after it.
 GITLEAKS_FILES = file_reader("gitleaks", (".gitleaks.toml", ".gitleaksignore"))
 DETECT_SECRETS_FILES = file_reader("detect-secrets", (".secrets.baseline",))
 GGSHIELD_FILES = file_reader("ggshield", (".gitguardian.yaml", ".gitguardian.yml"))

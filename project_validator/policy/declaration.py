@@ -1,6 +1,7 @@
-"""The schema-declared policy: every schema of the product (its docs' and tooling's too) declares its dialect and
-identifier; one that declares a superseded dialect warns; a test suite's undeclared schemas are reported, not
-judged."""
+"""Schema-declared policy: every schema (docs' and tooling's too) declares its dialect and identifier.
+
+A superseded dialect warns; test-suite schemas are reported, not judged.
+"""
 
 from __future__ import annotations
 
@@ -19,8 +20,7 @@ def _own(count: int) -> str:
 
 
 def judge_schema_declared(answer: DeclarationAnswer, *, allow_unknown: bool) -> Result:
-    """Every judged schema must declare what its format asks (`what`). Nothing is unknown here (the validator reads
-    the schemas itself), so `allow_unknown` changes nothing."""
+    """Every judged schema declares what its format asks (`what`); never unknown, since the schemas are read here."""
     if answer.answer is Answer.IMPOSSIBLE:
         return Result.skipped(f"no {answer.language} file declares anything")
     noted = tuple(f"test data, not judged: {problem}" for problem in answer.test_problems)

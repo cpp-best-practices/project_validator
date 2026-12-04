@@ -2,38 +2,36 @@
 
 Learn more: [Jupyter](https://jupyter.org/).
 
-A format, recognised by `.ipynb` notebooks. Notebooks in a Python project make it use both ecosystems; their results
-are combined and labelled like any other mixed project's. A CI job works with the ecosystem when it runs `jupyter`,
-`papermill`, `nbqa` or `nbstripout`.
+A format, recognised by `.ipynb` notebooks. In a Python project, both ecosystems apply. A CI job works with notebooks
+when it runs `jupyter`, `papermill`, `nbqa` or `nbstripout`.
 
 ## `data-wellformed`
 
-Every notebook parses: JSON with an integer `nbformat` and a list of `cells`.
+Every notebook is JSON with an integer `nbformat` and a list of `cells`.
 
 ## `tests-run`
 
-The notebooks run as tests: `pytest --nbmake` (or `--nbval`, `--nbval-lax`), `jupyter nbconvert --execute`,
-`jupyter execute`, or papermill. The notebooks themselves are what defines the tests.
+The notebooks run: `pytest --nbmake` (or `--nbval`, `--nbval-lax`), `jupyter nbconvert --execute`, `jupyter execute`,
+or papermill.
 
 ## `code-formatting`
 
-`ruff format --check`, which reads notebooks, or nbQA running black or ruff on the cells (`nbqa black --check`,
-`nbqa ruff format --check`); ruff's settings where the Python profile reads them (`ruff.toml`, `pyproject.toml`).
+`ruff format --check`, or nbQA running black or ruff (`nbqa black --check`, `nbqa ruff format --check`); ruff settings
+from `ruff.toml` or `pyproject.toml`.
 
 ## `static-analysis`
 
-`ruff check`, which lints notebooks, or nbQA running ruff, flake8, pylint or mypy on the cells.
+`ruff check`, or nbQA running ruff, flake8, pylint or mypy.
 
 ## `vcs-ignore`
 
-Jupyter's `.ipynb_checkpoints/` directories are ignored.
+`.ipynb_checkpoints/`.
 
 ## `committed-artifacts`
 
-A checkpoint is a build output, never committed.
+No checkpoint directories.
 
 ## Not judged
 
-Whether notebooks are committed without their outputs (nbstripout as a pre-commit hook or a git filter, or
-`nbstripout --verify` in CI) is a later rule of `committed-artifacts` (#56). The other checks have no tool for
-notebooks and are skipped.
+Committing notebooks without outputs (nbstripout) is a planned `committed-artifacts` rule (#56). Checks with no
+notebook tool are skipped.

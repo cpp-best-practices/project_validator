@@ -1,6 +1,5 @@
-"""CI checks each format's schemas for breaking changes against what was published before (the main branch, a
-registry): `buf breaking`, `oasdiff breaking`, json-schema-diff. A schema is a contract; a change that breaks its
-consumers should be seen before it is merged."""
+"""CI checks each format's schemas for breaking changes against the main branch or a registry (e.g. `buf breaking`):
+a schema is a contract."""
 
 from __future__ import annotations
 

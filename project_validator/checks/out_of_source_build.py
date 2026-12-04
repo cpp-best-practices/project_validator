@@ -1,5 +1,5 @@
-"""In-source builds are prevented: a CMake file compares the source and binary directories and stops when they are
-equal, or CMAKE_DISABLE_IN_SOURCE_BUILD is set; Meson builds out of source by itself."""
+"""In-source builds are prevented: CMake stops when source and binary directories are equal, or
+CMAKE_DISABLE_IN_SOURCE_BUILD is set; Meson always builds out of source."""
 
 from __future__ import annotations
 

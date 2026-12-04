@@ -1,11 +1,9 @@
 """Meson values, each in the builds it is in.
 
-A Meson value is a string, a number, a boolean, an array, a dictionary or an object (a compiler, a target). What
-the build decides (the compiler, the host system, the build type, an option) is not known: a boolean is a `Truth`,
-the builds it is true in; `cc.get_id()` is a `Symbol` that comparing with a name turns into one; anything else is
-`Unknown`, as written. An expression takes several values when the variables it reads were set in branches:
-`Choices` are those values, each with the builds it takes it in. An array's elements carry their own builds too, so
-that `flags += ['-Wall']` in a branch adds one element rather than doubling the choices.
+What the build decides (compiler, host, build type, options) is not known statically: a boolean is a `Truth` (the
+builds it is true in), `cc.get_id()` is a `Symbol` that a comparison turns into a `Truth`, and anything else is
+`Unknown`. Variables set in branches give `Choices`, each value with its builds. Array elements carry their own builds,
+so `flags += ['-Wall']` in a branch adds one element instead of doubling the choices.
 """
 
 from __future__ import annotations
@@ -91,8 +89,7 @@ def holds(choices: Choices) -> Condition:
 
 
 def elements(choices: Choices) -> Iterator[tuple[Value, Condition]]:
-    """The elements of an expression's values, flattened (Meson flattens nested arrays in arguments), each in its
-    builds."""
+    """The elements of an expression's values, flattened as Meson does in arguments, each in its builds."""
     for value, when in choices:
         if isinstance(value, Array):
             yield from elements([(item, both(when, held)) for item, held in value.items])

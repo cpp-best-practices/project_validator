@@ -1,13 +1,9 @@
-"""OpenAPI and AsyncAPI descriptions, two formats recognised by intent: a YAML or JSON file whose top-level key is
-`openapi` (or `swagger`, the 2.0 name) or `asyncapi`. The files stay YAML or JSON, the Data format's. What is asked is
-that CI lints the description against its specification (`schema-validation`, and `static-analysis` for the same
-run: spectral with a ruleset, redocly, vacuum, swagger-cli, openapi-generator's validate; the AsyncAPI CLI), and that
-each description declares its version and `info.version` (`schema-declared`; Swagger 2.0 warns), and that the
-description's examples are checked (`schema-examples`: spectral's, redocly's and vacuum's rules validate them; or
-contract tests with schemathesis or dredd; or the AsyncAPI CLI run over an examples directory), and that an OpenAPI
-description is checked for breaking changes against the main branch's (`schema-compatibility`: `oasdiff breaking`, its
-action, openapi-diff; the AsyncAPI CLI's `diff` reports breaking changes without failing on them, so AsyncAPI is not
-asked)."""
+"""OpenAPI and AsyncAPI descriptions: YAML or JSON files whose top-level key is `openapi`, `swagger` or `asyncapi`.
+
+Asked: CI lints each description against its specification (spectral, redocly, vacuum, ...); it declares its
+specification and `info.version` (Swagger 2.0 warns); its examples are checked (by lint rules or contract tests); and
+OpenAPI descriptions are checked for breaking changes (`oasdiff breaking`). AsyncAPI's `diff` never fails, so
+compatibility is not asked of it."""
 
 from __future__ import annotations
 
@@ -47,9 +43,8 @@ OPENAPI, ASYNCAPI = "OpenAPI", "AsyncAPI"
 OPENAPI_ONLY, ASYNCAPI_ONLY = frozenset({OPENAPI}), frozenset({ASYNCAPI})
 API_FORMATS = OPENAPI_ONLY | ASYNCAPI_ONLY
 
-# The top-level key with its version, in YAML (`openapi: 3.1.0`, at the first column) or JSON (`"openapi": "3.1.0"`,
-# indented once): not a property a schema about descriptions names (`"openapi": {"type": …}`), nor Redocly's
-# `openapi:` theme section.
+# The top-level key with a version: YAML at column one (`openapi: 3.1.0`) or JSON indented once. Not a schema
+# property named `openapi`, nor Redocly's `openapi:` theme section.
 _VERSIONED = r"\s*:\s*['\"]?\d"
 _DESCRIBES = {
     OPENAPI: re.compile(
@@ -61,8 +56,7 @@ _DESCRIPTION_SUFFIXES = (".yaml", ".yml", ".json")
 
 
 def _described(project: Project) -> Iterator[tuple[str, str]]:
-    """(path, format) of each of the project's YAML and JSON files that is an API description, by its top-level
-    key."""
+    """(path, format) of each YAML or JSON file that is an API description, by its top-level key."""
     for path in project.files():
         if PurePosixPath(path).suffix in _DESCRIPTION_SUFFIXES:
             head = project.read_head(path)
@@ -102,9 +96,7 @@ _SUPERSEDED = {"swagger": "Swagger 2.0 is superseded by OpenAPI 3.0"}
 
 
 def _read_description(*keys: str) -> Callable[[str], Declaration | None]:
-    """What a description declares: its specification version (the top-level `openapi`, `swagger` or `asyncapi`) and
-    its own version (`info.version`). One that does not parse as a YAML or JSON object declares nothing that can be
-    read."""
+    """A description's specification version (top-level key) and `info.version`; nothing if it does not parse."""
 
     def read(text: str) -> Declaration | None:
         try:
@@ -147,8 +139,7 @@ def _linter(
     *,
     examples: bool = False,
 ) -> Tool:
-    """A linter of API descriptions, which validates them against the specification and lints them at once; one
-    whose rules validate the description's `examples` against their schemas checks those too."""
+    """A linter that validates and lints API descriptions, and checks their `examples` when its rules do."""
     tools = [
         validator(name=name, languages=languages, how=how, validates=when(runs, validated)),
         analyzer(name=name, languages=languages, how=how, analyses=when(runs, analysed), rules=rules),
@@ -190,7 +181,7 @@ OPENAPI_GENERATOR = _linter(
     starts(("openapi-generator", "validate"), ("openapi-generator-cli", "validate")),
 )
 _ASYNCAPI_VALIDATE = starts(("asyncapi", "validate"))
-# Run over an examples directory, the AsyncAPI CLI checks the examples that come with the specification.
+# Run over an examples directory, the AsyncAPI CLI checks the examples.
 ASYNCAPI_CLI = combined(
     _linter("asyncapi", ASYNCAPI_ONLY, "asyncapi validate <description>", _ASYNCAPI_VALIDATE),
     example_checker(
@@ -201,7 +192,7 @@ ASYNCAPI_CLI = combined(
     ),
 )
 
-# Contract tests run the described API against its description: every example, and more, is checked for real.
+# Contract tests run the real API against its description, checking every example and more.
 SCHEMATHESIS = example_checker(
     name="schemathesis",
     languages=OPENAPI_ONLY,
@@ -217,8 +208,7 @@ DREDD = example_checker(
 
 # --- Compatibility --------------------------------------------------------------------------------------------------
 
-# `oasdiff breaking` fails on breaking changes (`--fail-on ERR` by default in CI use); `diff` and `changelog` only
-# report. openapi-diff fails only when told to.
+# `oasdiff breaking` fails on breaking changes; `diff` and `changelog` only report. openapi-diff fails only when told.
 OASDIFF = compatibility_checker(
     name="oasdiff",
     languages=OPENAPI_ONLY,

@@ -1,6 +1,5 @@
-"""CI checks the examples that come with each format's schemas: valid examples that must pass and invalid ones that
-must fail (`ajv test --valid`, `--invalid`), a validator run on an `examples` directory, a linter whose rules validate
-a description's examples (spectral, redocly, vacuum), or contract tests (schemathesis, dredd)."""
+"""CI checks the examples of each format's schemas: valid ones pass and invalid ones fail (e.g. `ajv test`,
+spectral, schemathesis)."""
 
 from __future__ import annotations
 

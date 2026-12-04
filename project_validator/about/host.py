@@ -1,6 +1,5 @@
-"""Host: what the source-control host says of the repository beyond its settings (`host_details`, upstream #412): its
-metadata, activity, security alerts, latest release and default-branch CI. Read online, with the host's token; what
-was not read is said, and offline (or without a token) the Host line says why, so nothing is shown here."""
+"""Host: what the source-control host says beyond settings (`host_details`, upstream #412): metadata, activity,
+security alerts, latest release and default-branch CI. Read online with a token; items not read say why."""
 
 from __future__ import annotations
 
@@ -114,7 +113,7 @@ def host(facts: Facts) -> Iterator[Detail]:
     yield from _shown(facts, HostSecurity, "security", lambda found: _security(found, unread))
     yield from _shown(facts, HostRelease, "releases", _release)
     yield from _shown(facts, HostCi, "default-branch CI", _ci)
-    # The items not read at all (the security alerts are said with the security item).
+    # Items not read at all (security alerts are reported with the security item).
     for item, reason in unread.items():
         if item not in SECURITY_ITEMS:
             yield Detail(group=GROUP, subject=item, text=f"not read: {reason}", data={"unread": reason})

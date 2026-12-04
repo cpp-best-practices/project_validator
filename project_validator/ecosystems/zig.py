@@ -1,7 +1,5 @@
-"""Zig: built with `zig build` (`build.zig`, with `build.zig.zon` for the dependencies), judged by the Zig versions CI
-runs, by the optimize modes it builds (Debug, and a release mode; ReleaseSafe keeps the safety checks) and by the tools
-it runs: `zig build test`, kcov, `zig fmt` and lizard. Zig has no warnings (an unused variable is an error), so the
-warning practices have no rule."""
+"""Zig (`zig build`): the Zig versions CI runs, the optimize modes it builds (ReleaseSafe keeps safety checks), and
+its tools (`zig build test`, kcov, `zig fmt`, lizard). Zig has no warnings (they are errors), so no warning rule."""
 
 from __future__ import annotations
 
@@ -29,7 +27,7 @@ from project_validator.tools.limits import function_length_limiters
 
 ZIG = frozenset({"Zig"})
 BUILD_FILE = "build.zig"
-# The optimize modes: Debug, and the release modes, of which only ReleaseSafe keeps the safety checks.
+# Optimize mode -> build type.
 _OPTIMIZE_MODES = {"Debug": "debug", "ReleaseSafe": "release", "ReleaseFast": "release", "ReleaseSmall": "release"}
 _BUILDS = (("zig", "build"), ("zig", "test"))
 
@@ -39,8 +37,7 @@ def _zig_builds(argv: tuple[str, ...]) -> bool:
 
 
 def zig_build_types(command: Command) -> frozenset[str]:
-    """The build type a `zig build` (or `zig test`) builds: its optimize mode (`-Doptimize=ReleaseSafe` to the build,
-    `-O ReleaseSafe` to the compiler), Debug by default."""
+    """The build type of `zig build` (`-Doptimize=`) or `zig test` (`-O`); Debug by default."""
     argv = resolved(command)
     if not _zig_builds(argv):
         return frozenset()
@@ -72,7 +69,7 @@ ZIG_TEST_FILES = TestFiles(
 )
 
 
-# Integration tests the build defines: run steps that check what the program does (zigup's 30+ cases, upstream #482).
+# Integration tests the build defines: run steps that check what the program does (upstream #482).
 ZIG_BUILD_TESTS = TestFiles(
     name="run steps with checks in build.zig",
     languages=ZIG,
@@ -85,8 +82,7 @@ _DEPENDS = re.compile(r"\b(\w+)\.dependOn\(\s*&?(\w+)(?:\.step)?\s*\)")
 
 
 def _read_test_steps(path: str, text: str) -> Iterator[Setting]:
-    """The steps of a build that run its `test` step (or a `test-*` one), by depending on it, at any remove (zigup's
-    `ci`); the test steps themselves are what `zig build test` names."""
+    """Build steps that depend, at any depth, on the `test` (or a `test-*`) step."""
     steps = dict(_STEP.findall(text))
     edges = _DEPENDS.findall(text)
     running = {variable for variable, name in steps.items() if re.fullmatch(r"test(?:[-_].*)?", name)}
@@ -108,7 +104,7 @@ def _runs_tests(command: Command) -> bool:
 
 
 def _zig_tests(command: Command, facts: Facts) -> Run | None:
-    """What `_runs_tests` says runs the tests, or `zig build` of a step that runs the `test` step."""
+    """`_runs_tests`, or `zig build` of a step that runs the `test` step."""
     if _runs_tests(command):
         return tested()
     argv = resolved(command)
@@ -128,7 +124,7 @@ ZIG_TEST = test_runner(
 
 
 def _under_kcov(command: Command) -> bool:
-    """`zig test --test-cmd kcov …` runs the test binary under kcov (kcov run on the binary is kcov's own command)."""
+    """`zig test --test-cmd kcov …` runs the test binary under kcov."""
     return "kcov" in option_values(resolved(command), "--test-cmd") and _runs_tests(command)
 
 
@@ -139,7 +135,7 @@ KCOV = kcov_tool(
 
 # --- Formatting -----------------------------------------------------------------------------------------------------
 
-# zig fmt has one style: `--check` fails on a file it would change, without it the file is rewritten.
+# zig fmt is not configurable: `--check` fails on a file it would change; without it the file is rewritten.
 ZIG_FMT = format_tool(
     name="zig fmt",
     languages=ZIG,
@@ -161,13 +157,12 @@ PROGRAMS = "Zig programs"
 _EXECUTABLE = re.compile(r"\baddExecutable\s*\(")
 
 
-# The source an addExecutable builds, in the text after it (`.root_source_file = b.path("examples/x.zig")`).
+# The source an addExecutable builds (`.root_source_file = b.path("examples/x.zig")`).
 _ROOT_SOURCE = re.compile(r'\.root_source_file\s*=\s*b\.path\(\s*"([^"]+)"')
 
 
 def _read_programs(path: str, text: str) -> Iterator[Setting]:
-    """Whether the build defines an executable other than an example (http.zig's examples/*.zig): a library has no
-    binary to harden."""
+    """Whether the build defines a non-example executable (a library has no binary to harden)."""
     for match in _EXECUTABLE.finditer(text):
         source = _ROOT_SOURCE.search(text, match.end(), match.end() + 400)
         if source is None or role(source[1]) != "example":
@@ -184,8 +179,8 @@ def _no_program(facts: Facts) -> str | None:
     return "no Zig executable is built (no addExecutable in build.zig); a library has no binary"
 
 
-# Zig's safety checks (bounds, overflow, null and undefined behaviour) are on in Debug and ReleaseSafe; ReleaseFast
-# and ReleaseSmall drop them. A release build that keeps them is the hardened one.
+# Zig's safety checks (bounds, overflow, null, undefined behaviour) are on in Debug and ReleaseSafe only; a
+# ReleaseSafe build is hardened.
 HARDENING = Practice(
     name=PracticeName.HARDENING,
     languages=ZIG,
@@ -226,9 +221,8 @@ OUT_DIRECTORY = BuildOutput(
 
 # --- Recognition and toolchains -------------------------------------------------------------------------------------
 
-# A version (`0.14.1`, a dev build `0.15.0-dev.351+64ef45eb0`) or `master`. The setup actions' input is `version`
-# (mlugg/setup-zig, goto-bus-stop/setup-zig), which every action has: it counts after their own `uses:` line only;
-# korandoru/setup-zig's is `zig-version`.
+# A version (`0.14.1`, `0.15.0-dev.351+64ef45eb0`) or `master`. The setup actions' generic `version` input counts only
+# after their `uses:` line; korandoru/setup-zig's is `zig-version`.
 _ZIG_VERSION = r"(\d+\.\d+\.\d+(?:-dev\.\d+\+\w+)?|master|latest)"
 
 ZIG_ECOSYSTEM = Ecosystem(
@@ -237,7 +231,7 @@ ZIG_ECOSYSTEM = Ecosystem(
     languages=ZIG,
     build_systems=(ZIG_BUILD,),
     source_suffixes={".zig": "Zig"},
-    # A `build.zig.zon` manifest is a file of the ecosystem with no language of its own.
+    # A `build.zig.zon` manifest adds no language.
     ambiguous_suffixes={".zon": None},
     toolchain=toolchain_patterns(
         "Zig",
@@ -258,8 +252,7 @@ ZIG_ECOSYSTEM = Ecosystem(
 ZIG_VERSIONS = versions_axis("Zig version", "Zig", ZIG, compiled=True)
 
 
-# --- Fuzzing: std.testing.fuzz in a test block, run by `zig build test --fuzz`, or a `fuzz` step build.zig defines,
-# run by `zig build fuzz` (tigerbeetle).
+# --- Fuzzing: std.testing.fuzz in a test block (`zig build test --fuzz`), or a build.zig `fuzz` step.
 ZIG_FUZZ_TARGETS = FuzzTargets(
     name="std.testing.fuzz tests (or a fuzz step in build.zig)",
     languages=ZIG,

@@ -1,5 +1,5 @@
-"""Licences: what the license files hold beside what the manifests declare, how many sources carry an SPDX header,
-and the licenses of vendored code (upstream #412)."""
+"""Licences: license files beside manifest declarations, SPDX headers, and vendored code's licenses (upstream
+#412)."""
 
 from __future__ import annotations
 

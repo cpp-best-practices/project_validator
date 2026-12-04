@@ -1,16 +1,10 @@
-"""Templates: text with references to values (`$CC`, `$(CFLAGS)`, `{posargs}`, `${{ matrix.os }}`), substituted by one
-rule.
+"""Templates: text with references to values (`$CC`, `$(CFLAGS)`, `{posargs}`), substituted by one rule.
 
-Each language writes its references its own way, as a `Syntax`: a pattern whose `name` group (or groups starting
-`name`, one per way of writing it) names the value and whose optional `default` group holds what the reference falls
-back to (tox's `{posargs:tests}`). The syntax parses text to a `Template`, literal parts and `Reference`s, and
-substitutes it with a lookup: a reference whose value the lookup does not know stays as written, for the reader to
-decide what an unknown value means where it is (a command whose program is unknown, an argument left as written).
-`SHELL` is the shell's own (`$NAME`, `${NAME}`), which GitLab CI and GitHub's `env` share; the others live with their
-readers.
-
-CMake's references, which nest (`${a_${b}}`) and whose values may each hold in only some builds, are read by its own
-`build_systems.cmake.values`.
+Each language's reference form is a `Syntax`: a pattern whose `name` group (or groups starting `name`) names the
+value, with an optional `default` group (tox's `{posargs:tests}`). It parses text into a `Template` of literals and
+`Reference`s. An unknown reference stays as written, for the reader to interpret. `SHELL` (`$NAME`, `${NAME}`) is
+shared by GitLab CI and GitHub's `env`; other syntaxes live with their readers. CMake's nested, per-build references
+are read by `build_systems.cmake.values`.
 """
 
 from __future__ import annotations
@@ -22,7 +16,7 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True, slots=True)
 class Reference:
-    """A reference: the name it refers to, the text it was written as, and the default it names, if any."""
+    """A reference: its name, the text as written, and its default, if any."""
 
     name: str
     written: str
@@ -43,16 +37,16 @@ class Template:
 
     @property
     def whole(self) -> Reference | None:
-        """The reference that is the whole of the text, if one is."""
+        """The reference that is the whole text, if any."""
         return self.leading if len(self.parts) == 1 else None
 
     @property
     def leading(self) -> Reference | None:
-        """The reference the text starts with, if it does (a command whose program is a variable)."""
+        """The reference the text starts with, if any (a command whose program is a variable)."""
         return self.parts[0] if self.parts and isinstance(self.parts[0], Reference) else None
 
     def substituted(self, lookup: Lookup) -> str:
-        """The text with each reference replaced by its value; one whose value is not known stays as written."""
+        """The text with each known reference replaced by its value."""
         return "".join(part if isinstance(part, str) else _value(part, lookup) for part in self.parts)
 
 
@@ -85,8 +79,7 @@ class Syntax:
         return Reference(name, match[0], groups.get("default"))
 
     def substituted(self, text: str, lookup: Lookup, *, rounds: int = 1) -> str:
-        """`text` with its references replaced by their values, again in each value, `rounds` times at most: the
-        values of a language that substitutes in values too (make's `A = $(B)`) refer on."""
+        """`text` substituted up to `rounds` times, for languages whose values hold references (make's `A = $(B)`)."""
         for _ in range(rounds):
             expanded = self.parse(text).substituted(lookup)
             if expanded == text:
@@ -96,7 +89,7 @@ class Syntax:
 
 
 def known(values: Mapping[str, str]) -> Lookup:
-    """A lookup of the values `values` holds, by name."""
+    """A lookup of `values` by name."""
     return lambda reference: values.get(reference.name)
 
 

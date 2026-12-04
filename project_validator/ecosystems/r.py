@@ -1,9 +1,8 @@
-"""R: packages described by a `DESCRIPTION` file, judged by the R versions CI runs and by the R code CI runs on the
-package: `R CMD check` and rcmdcheck, testthat, covr, lintr, styler and air.
+"""R packages (`DESCRIPTION`): the R versions CI runs, and the R code it runs (`R CMD check`, testthat, covr, lintr,
+styler, air).
 
-CI runs R code in three ways, which `r_code` reads alike: `Rscript -e "covr::codecov()"` (or `R -e`), a step whose
-`shell: Rscript {0}` runs its script (the GitHub Actions layer makes it one `Rscript` command given the script), and the
-r-lib/actions, whose `check-r-package` runs rcmdcheck with its inputs."""
+`r_code` reads R code from `Rscript -e` (or `R -e`) and from `shell: Rscript {0}` steps; r-lib/actions'
+`check-r-package` runs rcmdcheck with its inputs."""
 
 from __future__ import annotations
 
@@ -35,7 +34,7 @@ _PACKAGE_FIELD = re.compile(r"^Package:\s*\S", re.MULTILINE)
 
 
 def _package_languages(_path: str, text: str) -> frozenset[str]:
-    """A `DESCRIPTION` with a `Package:` field describes an R package; another file so named is not one."""
+    """A `DESCRIPTION` describes an R package only if it has a `Package:` field."""
     return R if _PACKAGE_FIELD.search(text) else frozenset()
 
 
@@ -50,8 +49,7 @@ R_PACKAGE = BuildSystem(
 
 
 def r_code(command: Command) -> str:
-    """The R code a command runs: the expressions `Rscript -e` or `R -e` is given, or the script `Rscript` runs
-    (its text, for a step with `shell: Rscript {0}`); "" for another command."""
+    """The R code a command runs (`Rscript -e`/`R -e` expressions, or an `Rscript {0}` step's script); else ""."""
     argv = resolved(command)
     name = program(argv)
     if name not in ("Rscript", "R"):
@@ -76,7 +74,7 @@ R_TEST_FILES = TestFiles(
     contains=re.compile(r"\b(?:test_that|describe|it|expect_\w+)\s*\("),
 )
 
-# What runs the tests: `R CMD check` (which runs them), rcmdcheck, devtools, testthat and tinytest called from R.
+# What runs the tests: `R CMD check`, or rcmdcheck, devtools, testthat or tinytest called from R.
 _TEST_CALLS = _calls(
     r"rcmdcheck::rcmdcheck|devtools::(?:test|check)|testthat::test_(?:dir|local|package|check|file)"
     r"|tinytest::(?:test_package|run_test_dir)|test_check"
@@ -88,7 +86,7 @@ def _runs_tests(command: Command) -> bool:
     return starts_with(argv, ("R", "CMD", "check")) is not None or _TEST_CALLS.search(r_code(command)) is not None
 
 
-# R CMD check runs every script in tests/ (data.table's base-R tests, which stop on a failed check).
+# R CMD check runs every script in tests/ (base-R tests that stop on a failed check).
 R_TEST_SCRIPTS = TestFiles(
     name="test scripts (tests/*.R)",
     languages=R,
@@ -101,14 +99,12 @@ R_TESTS = test_runner(
     runs=lambda command, _facts: tested() if _runs_tests(command) else None,
     tests=tests_of(R_TEST_FILES.name, R_TEST_SCRIPTS.name),
 )
-# R CMD check builds the package with its src/ compiled in, and the tests call that code: they test its C, C++ or
-# Fortran too (upstream #276).
+# R CMD check compiles src/ into the package, so the tests also test its C, C++ or Fortran (upstream #276).
 R_COMPILED_CODE_TESTS = of_the_compiled_code(R_TESTS, frozenset({"C", "C++", "Fortran"}))
 
 
 def _rcmdcheck(inputs: Mapping[str, str]) -> tuple[tuple[str, ...], ...]:
-    """What r-lib/actions/check-r-package runs: rcmdcheck with the action's inputs (its `error-on` is `"warning"` by
-    default)."""
+    """r-lib/actions/check-r-package runs rcmdcheck with its inputs (`error-on` defaults to `"warning"`)."""
     args = inputs.get("args", 'c("--no-manual", "--as-cran")')
     error_on = inputs.get("error-on", '"warning"')
     return (("Rscript", "-e", f"rcmdcheck::rcmdcheck(args = ({args}), error_on = ({error_on}))"),)
@@ -116,7 +112,7 @@ def _rcmdcheck(inputs: Mapping[str, str]) -> tuple[tuple[str, ...], ...]:
 
 CHECK_R_PACKAGE = Action(name="r-lib/actions/check-r-package", runs=_rcmdcheck)
 
-# covr counts lines, the finest R has: a package's coverage, or the report uploads.
+# covr counts lines (the finest R has): package coverage, or report uploads.
 _COVR = _calls(r"covr::(?:package_coverage|codecov|coveralls|report|to_cobertura|file_coverage|azure|gitlab)")
 
 COVR = coverage_tool(
@@ -133,8 +129,7 @@ _STYLER = _calls(r"styler::style_(?:pkg|dir|file)")
 
 
 def _styler(command: Command, facts: Facts) -> Run | None:
-    """styler rewrites the files (from R, or as the `style-files` pre-commit hook): it enforces the style where the
-    job fails on the diff or commits it."""
+    """styler rewrites files (from R, or via the `style-files` hook); it enforces when the job fails on the diff."""
     argv = resolved(command)
     if _STYLER.search(r_code(command)) or starts_with(argv, ("style-files",)) is not None:
         return formatted(command, facts, checks=False)
@@ -148,7 +143,7 @@ STYLER = format_tool(
     formats=_styler,
     style=defined_by(),
 )
-# air has a default style; `air.toml` is optional.
+# air's `air.toml` is optional.
 AIR = format_tool(
     name="air",
     languages=R,
@@ -160,8 +155,8 @@ AIR = format_tool(
 
 # --- Warnings and analysis ------------------------------------------------------------------------------------------
 
-# R has no compiler warnings; lintr's lints stand in. `lintr::lint_package()` only prints them unless
-# `LINTR_ERROR_ON_LINT` (or `error_on_lint`) is set; the pre-commit hook fails on them by itself.
+# R has no compiler warnings; lintr stands in. `lintr::lint_package()` only prints unless `LINTR_ERROR_ON_LINT` (or
+# `error_on_lint`) is set; the pre-commit hook fails on its own.
 LINTR = pattern("lintr", r"\blintr::lint(?:_package|_dir)?\s*\(|\Alintr(?:\s|\Z)")
 LINTR_FAILS = pattern(
     "failing on lints (LINTR_ERROR_ON_LINT)",
@@ -178,7 +173,7 @@ WARNINGS = Practice(
     ),
 )
 
-# rcmdcheck (and r-lib/actions/check-r-package, by default) fails the check on a WARNING or a NOTE.
+# With this, rcmdcheck (and check-r-package by default) fails on a WARNING or NOTE.
 ERROR_ON_WARNING = pattern('rcmdcheck error_on = "warning"', r"""\berror_on\s*=\s*\(?\s*["'](?:warning|note)["']""")
 WARNINGS_AS_ERRORS = Practice(
     name=PracticeName.WARNINGS_AS_ERRORS,
@@ -240,7 +235,7 @@ CHECK_DIRECTORY = BuildOutput(
 
 # --- Recognition and toolchains -------------------------------------------------------------------------------------
 
-# r-lib/actions/setup-r's `r-version`: a version, or `release`, `devel`, `next`, `oldrel-1`; the rocker images.
+# setup-r's `r-version` (a version, `release`, `devel`, `next`, `oldrel-1`), and the rocker images.
 _R_VERSION = r"(\d+\.\d+(?:\.\d+)?|release|devel|next|oldrel(?:-\d+)?)"
 
 R_ECOSYSTEM = Ecosystem(
@@ -249,9 +244,8 @@ R_ECOSYSTEM = Ecosystem(
     languages=R,
     build_systems=(R_PACKAGE,),
     source_suffixes={".R": "R"},
-    # `.r` is REBOL's too; R Markdown, Quarto, Sweave, Rd documentation, RStudio project files, data.table's `.Rraw`
-    # test scripts and the `.Rout.save` output R CMD check compares a test's with are files of the ecosystem with no
-    # language of their own.
+    # `.r` is also REBOL; R Markdown, Quarto, Sweave, Rd, RStudio projects, `.Rraw` test scripts and `.Rout.save`
+    # expected outputs add no language.
     ambiguous_suffixes={
         ".r": "R",
         **dict.fromkeys((".Rmd", ".qmd", ".Rnw", ".Rd", ".Rproj", ".Rraw", ".save")),
@@ -270,8 +264,8 @@ R_ECOSYSTEM = Ecosystem(
 R_VERSIONS = versions_axis("R version", "R", R)
 
 
-# --- Dependencies: a DESCRIPTION's Imports, Depends (beyond R itself) and LinkingTo; renv.lock pins an analysis
-# project's, while a package's users resolve them.
+# --- Dependencies: a DESCRIPTION's Imports, Depends (beyond R) and LinkingTo; renv.lock pins an analysis project's,
+# while a package's users resolve them.
 _DEPENDENCY_FIELDS = re.compile(r"^(?:Imports|Depends|LinkingTo):(?P<packages>(?:.*\n?)(?:[ \t].*\n?)*)", re.MULTILINE)
 
 
@@ -294,8 +288,8 @@ R_DEPENDENCIES = manifest_reader(
 RENV_LOCK = lockfile_reader(manager="R packages", files=("renv.lock",))
 
 
-# --- License: a DESCRIPTION's `License:`, in R's names (`GPL-3`, `MIT + file LICENSE`), as SPDX expressions
-# (upstream #487: ropensci/skimr declares GPL-3 there, as R packages do, and holds no license file).
+# --- License: a DESCRIPTION's `License:` in R's names (`GPL-3`, `MIT + file LICENSE`), as SPDX; R packages often
+# have no license file (upstream #487).
 _LICENSE_FIELD = re.compile(r"^License:(?P<value>.*(?:\n[ \t].*)*)", re.MULTILINE)
 _R_LICENSES = {
     "GPL-2": "GPL-2.0-only",
@@ -317,8 +311,8 @@ _R_LICENSES = {
 
 
 def _r_license(text: str) -> str | None:
-    """The SPDX expression of a DESCRIPTION's `License:` (its alternatives, `|`, each without `+ file LICENSE`);
-    None when it names a license R's names do not map (`file LICENSE` alone)."""
+    """The SPDX expression of a DESCRIPTION's `License:` (`|` alternatives, without `+ file LICENSE`); None when a
+    name does not map (`file LICENSE` alone)."""
     field = _LICENSE_FIELD.search(text)
     if field is None:
         return None
@@ -333,7 +327,7 @@ DESCRIPTION_LICENSE = declared_license_reader(
 
 
 def _renv_project(path: str, text: str) -> Iterator[Fact]:
-    """A project whose .Rprofile activates renv is an analysis that restores its packages from renv.lock."""
+    """A project whose .Rprofile activates renv is an analysis restoring its packages from renv.lock."""
     if "renv/activate.R" in text:
         yield Application(origin=Origin(path=path), manager="R packages")
 

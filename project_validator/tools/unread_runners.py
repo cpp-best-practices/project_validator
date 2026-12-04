@@ -1,7 +1,7 @@
-"""Runners of other commands: `docker run img make test` runs `make test` in a container of the image, read as a
-command of the job in the container (`CONTAINER`: a directory it moves to by an absolute path is the container's,
-upstream #482); an Earthly target (`earthly +test`) runs the RUN commands of the target in the
-Earthfile (upstream #264)."""
+"""Runners of other commands: `docker run` and `podman run`, and Earthly targets (upstream #264).
+
+A container's command is marked `CONTAINER`: absolute directories it moves to are the container's (upstream #482).
+"""
 
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ from project_validator.facts.expansion import (
 )
 from project_validator.facts.shell import command_line, split_words
 
-# `docker run` (and `podman run`) options that take a value, as their own word unless written `--name=value`.
+# `docker run` options that take a value, as the next word unless written `--name=value`.
 _WITH_VALUE = frozenset(
     {
         *("-v", "--volume", "-e", "--env", "--env-file", "-w", "--workdir", "--name", "-p", "--publish"),
@@ -60,8 +60,10 @@ def _options(words: tuple[str, ...]) -> tuple[int, str | None, dict[str, str]]:
 
 
 def _docker_run(command: Command, _context: Context) -> list[Expansion] | None:
-    """The command a `docker run` runs in its image: the `--entrypoint` with the words after the image, or those words
-    when they are a command (none, or options of the image's own program, run nothing to read)."""
+    """The command `docker run` runs: `--entrypoint` plus the words after the image, or those words alone.
+
+    No words, or only options for the image's program, mean nothing to read.
+    """
     argv = resolved(command)
     if len(argv) < 2 or argv[0] not in _ENGINES or argv[1] != "run":
         return None
@@ -76,13 +78,13 @@ def _docker_run(command: Command, _context: Context) -> list[Expansion] | None:
     return [Launched(argv=inner, env=contained)] if inner and index < len(words) else None
 
 
-# A target of an Earthfile: its name at the start of a line, then its indented commands.
+# An Earthfile target: its name at the start of a line, then indented commands.
 _TARGET = re.compile(r"^(?P<name>[A-Za-z][\w.-]*):\s*$")
 _RUN_OPTIONS = re.compile(r"^(?:--[\w-]+(?:=\S+)?\s+)*")
 
 
 def _target_lines(text: str, target: str) -> list[str] | None:
-    """The commands of `target` in an Earthfile, each on one line (continuations joined); None without the target."""
+    """The commands of `target` in an Earthfile, continuations joined; None without the target."""
     lines = text.replace("\\\n", " ").splitlines()
     for index, line in enumerate(lines):
         if (match := _TARGET.match(line)) is not None and match["name"] == target:
@@ -96,7 +98,7 @@ def _target_lines(text: str, target: str) -> list[str] | None:
 
 
 def _run_text(arguments: str) -> str:
-    """The shell text of a RUN: its shell form, without RUN's own options, or its exec form's words."""
+    """The shell text of a RUN, without its options, from shell or exec form."""
     arguments = _RUN_OPTIONS.sub("", arguments)
     if arguments.startswith("["):
         try:
@@ -119,8 +121,7 @@ def _earthfile_expansions(path: str, target: str, lines: list[str]) -> Iterator[
 
 
 def _earthly(command: Command, context: Context) -> list[Expansion] | None:
-    """`earthly +target` (or `./dir+target`): the RUN commands of the target in its Earthfile, and the targets it
-    BUILDs; a target of another repository, or one that is not defined, is unknown."""
+    """`earthly +target`: the target's RUN commands and the targets it BUILDs; remote or undefined ones are unknown."""
     argv = resolved(command)
     if argv[:1] != ("earthly",):
         return None

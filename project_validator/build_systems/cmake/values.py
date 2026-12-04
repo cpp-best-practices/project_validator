@@ -1,9 +1,8 @@
 """CMake values: what a variable holds, and what an argument expands to.
 
-A variable set under a condition holds its value only in the builds that condition names, so a value is a sequence
-of `Item`s, each with the builds it is in. Expanding `${NAME}` gives each value it can take, with the builds it takes
-it in; a variable the project never sets (an option, a cache variable, one the build defines) is kept as written,
-`${NAME}`, for the conditions that read it to name.
+A value is a sequence of `Item`s, each with the builds it is in (variables set under conditions). Expanding `${NAME}`
+gives each possible value with its builds. A variable the project never sets (an option, a cache variable) stays
+`${NAME}`, so conditions can name it.
 """
 
 from __future__ import annotations
@@ -17,7 +16,7 @@ from project_validator import policy_tables
 from project_validator.facts import Origin
 from project_validator.facts.conditions import ALWAYS, Condition, both, either, negated
 
-# At most this many values of one argument are followed; the rest are left out.
+# The most values followed per argument; the rest are dropped.
 MOST_VALUES: int = policy_tables.load("limits")["cmake"]["most_values"]
 
 
@@ -36,19 +35,19 @@ type Lookup = Callable[[str], tuple[Item, ...] | None]
 
 @dataclass(frozen=True, slots=True)
 class Value:
-    """A value an argument takes, in the builds `when` names, and where the variable it came from was set; `choice`
-    counts the values the argument takes before it (0: the first, where the project sets what it references)."""
+    """A value an argument takes, in the builds `when` names, and where its variable was set; `choice` is its index
+    among the argument's values (0: the one the project sets)."""
 
     text: str
     when: Condition = ALWAYS
     origin: Origin | None = None
     choice: int = 0
-    # The quoted argument it is a value of (its index), which is one argument whatever value it takes; -1 for others.
+    # Index of the quoted argument it belongs to (always one argument); -1 for unquoted ones.
     argument: int = -1
 
 
 _ESCAPES = {"t": "\t", "n": "\n", "r": "\r", "0": "\0"}
-# `\;` keeps a semicolon from separating list elements; it stands in for that semicolon until the list is split.
+# Stands in for an escaped `\;`, which does not separate list elements, until the list is split.
 ESCAPED_SEMICOLON = ""
 _START = re.compile(r"\$(?:ENV|CACHE)?\{|\\.", re.DOTALL)
 
@@ -93,8 +92,7 @@ def _variable(name: str, kind: str, lookup: Lookup) -> list[Value]:
 
 
 def _origin(prefix: Value, suffix: Value) -> Origin | None:
-    """Where a value was set: a variable's value taken whole was set where the variable was; one joined to more text
-    is set where it is joined (None: where the command is)."""
+    """Where a value was set: the variable's place if taken whole, else where it is joined (None: the command)."""
     if not suffix.text:
         return prefix.origin
     return suffix.origin if not prefix.text else None
@@ -143,8 +141,7 @@ def _escaped(character: str) -> str:
 
 
 def elements(text: str) -> Iterator[str]:
-    """The elements of a list, separated by semicolons outside generator expressions (`$<...>`); empty ones are left
-    out, as CMake leaves them out of unquoted arguments."""
+    """The non-empty elements of a list, split at semicolons outside generator expressions (`$<...>`)."""
     depth, start = 0, 0
     for position, character in enumerate(text):
         if text.startswith("$<", position):

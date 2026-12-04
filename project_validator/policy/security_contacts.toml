@@ -1,10 +1,9 @@
-# How a security policy's way to report is read (upstream #454), so that an address written out is one.
+# How a security policy's reporting address is read (upstream #454).
 
-# security-policy: an email address written out to keep it from address harvesters is a way to report (vernemq's
-# `contact @ octavolabs com`, filp/whoops's `denis` at `sokolov` dot `cc`). These are the spellings of `@` and `.`: a
-# word, set apart by spaces, or a word in brackets (spaces allowed inside); `@` and `.` themselves are always read.
-# An address whose `@` is a bare word (`at`), or a spaced `@`, must end in one of `top_level_domains`, so that a
-# sentence (`look at the docs`) is no address; English words are left out of them (`in`, `is`, `it`, `me`, `no`).
+# security-policy: an email address spelled out against harvesters (`contact @ octavolabs com`) counts as a way to
+# report. These are the spellings of `@` and `.`: a spaced word, or a word in brackets; `@` and `.` always count.
+# An address whose `@` is a bare word (`at`) or a spaced `@` must end in one of `top_level_domains`, so a sentence
+# (`look at the docs`) is no address. English words (`in`, `is`, `it`, `me`, `no`) are left out of the list.
 [written_addresses]
 at = ["(at)", "<at>", "[at]", "at", "{at}"]
 dot = ["(dot)", "<dot>", "[dot]", "dot", "{dot}"]

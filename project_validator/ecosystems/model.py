@@ -1,7 +1,6 @@
-"""The model of a language ecosystem: how it is recognised and what its CI toolchains are. Judging per ecosystem is
-`project_validator.judging`'s.
+"""The model of an ecosystem: how it is recognised and what its CI toolchains are.
 
-Everything the validator knows about one ecosystem lives in that ecosystem's profile module next to this one.
+Each ecosystem's knowledge lives in its profile module beside this one; judging is in `project_validator.judging`.
 """
 
 from __future__ import annotations
@@ -49,16 +48,18 @@ def toml_members(*table: str) -> Callable[[str], tuple[str, ...]]:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class ToolchainPatterns:
-    """How a CI job names the versions of a language toolchain, and how a job that names none shows it uses one: it
-    runs one of the toolchain's `programs` (each a program and the subcommands after it, matched against each command
-    the job runs: `raco cover` is Racket's, `cover` alone Perl's), or a program from one of its `directories`
-    (`vendor/bin/`), or its text matches `usage` (a setup action). `labelled` patterns name a toolchain by something
-    other than its version, written with their label: a Stackage snapshot pins a GHC (a resolver `lts-22` is
-    "Stackage lts-22"). `steps` read a version from a setup action's inputs, structurally: the action's repository
-    (`subosito/flutter-action`) and a reader of its inputs, which returns the version named (or None). `pinned_by`
-    names the files at the project's root that pin the version a job runs when it names none (`rust-toolchain.toml`),
-    each with the pattern of that version (its first group). `chosen_by` patterns name the version the job's code runs
-    on over the one set up (a Gradle toolchain property: `-Pmockito.test.java=11` on a JDK 17 build)."""
+    """How a CI job names a language toolchain's versions, and how a job that names none shows it uses one.
+
+    - `versions`: patterns whose first group is a version named in the job's text.
+    - `programs`: a program plus subcommands, matched per command (`raco cover` is Racket's, `cover` alone Perl's);
+      `directories`: programs run from there (`vendor/bin/`); `usage`: text such as a setup action.
+    - `labelled`: patterns naming a toolchain by something else, with their label (resolver `lts-22` is
+      "Stackage lts-22").
+    - `steps`: a setup action's repository and a reader of its inputs that returns the version (or None).
+    - `pinned_by`: root files that pin the version when the job names none (`rust-toolchain.toml`), with the
+      version's pattern (first group).
+    - `chosen_by`: patterns naming the version the code runs on over the one set up (`-Pmockito.test.java=11`).
+    """
 
     language: str
     versions: tuple[re.Pattern[str], ...]
@@ -71,7 +72,7 @@ class ToolchainPatterns:
     chosen_by: tuple[re.Pattern[str], ...] = ()
 
     def used_by(self, texts: Iterable[str], commands: Iterable[tuple[str, ...]]) -> bool:
-        """Whether a job with `texts` that runs `commands` (each its words) uses the toolchain, without naming it."""
+        """Whether a job with `texts` running `commands` (each a word tuple) uses the toolchain without naming it."""
         return runs(commands, self.programs, self.directories) or (
             self.usage is not None and any(self.usage.search(text) for text in texts)
         )
@@ -80,14 +81,13 @@ class ToolchainPatterns:
 def runs(
     commands: Iterable[tuple[str, ...]], programs: Iterable[tuple[str, ...]], directories: Iterable[str] = ()
 ) -> bool:
-    """Whether one of `commands` (each its words) runs one of `programs` (a program by name, with the subcommands
-    after it: `("go", "test")`), or a program from one of `directories`."""
+    """Whether a command runs one of `programs` (name plus subcommands: `("go", "test")`) or one from `directories`."""
     programs, directories = tuple(programs), tuple(directories)
     return any(starts_with(argv, *programs) or _from(argv, directories) for argv in commands)
 
 
 def subcommands(program: str, *verbs: str) -> tuple[tuple[str, str], ...]:
-    """`program` run with each of `verbs` (`subcommands("go", "build", "test")`: `go build`, `go test`)."""
+    """`program` with each of `verbs`: `subcommands("go", "build", "test")` is `go build`, `go test`."""
     return tuple((program, verb) for verb in verbs)
 
 
@@ -100,18 +100,17 @@ VERSION = r"(\d+\.\d+(?:\.\d+)?)"
 """A version as most toolchains are named: `1.22`, `3.13.1`."""
 
 
-# The suffix of the input that holds the contents of the file a setup action's `*-version-file` input names (the CI
-# layer attaches it to the step, for a reader of the version the file pins).
+# Suffix of the input the CI layer adds to hold the contents of the file a `*-version-file` input names.
 VERSION_FILE_CONTENTS = "@contents"
-# The repository's own action's definition (`action.yml` or `action.yaml` at the root), which the CI layer attaches to a
-# step `uses: ./` that runs it from the checkout, under this input: for a reader of the runtime it names (`runs.using`).
+# The repository's own action definition; the CI layer attaches it to a `uses: ./` step, so a reader can see the
+# runtime it names (`runs.using`).
 ACTION_FILES = ("action.yml", "action.yaml")
 OWN_ACTION = "./"
 OWN_ACTION_DEFINITION = f"action{VERSION_FILE_CONTENTS}"
 
 
 def input_named(name: str) -> Callable[[Mapping[str, str]], str | None]:
-    """A reader of a setup action's input `name`, as written (one version, or several one per line)."""
+    """A reader of a setup action's input `name`, as written (one version, or one per line)."""
     return lambda inputs: inputs.get(name) or None
 
 
@@ -131,8 +130,7 @@ def toolchain_patterns(
     steps: Iterable[tuple[str, Callable[[Mapping[str, str]], str | None]]] = (),
     pinned_by: Iterable[tuple[str, re.Pattern[str]]] = (),
 ) -> ToolchainPatterns:
-    """How CI names a `language` toolchain (a one-group `version` in setup `inputs`, `images` tags, `more`, `steps`,
-    files `pinned_by`) and shows one is used (`programs`, `directories`, `setup`, `actions`); see ToolchainPatterns."""
+    """ToolchainPatterns for `language`; `version` (one group) is matched in setup `inputs` and `images` tags."""
     by_input = (rf"\b{re.escape(name)}[^\w@/<>]+{version}" for name in inputs)  # not a ref (`@17d8`) or range
     by_image = (rf"\b{re.escape(image)}:{image_version or version}" for image in images)
     return ToolchainPatterns(
@@ -148,8 +146,7 @@ def toolchain_patterns(
 
 
 def _usage(setup: Iterable[str], actions: Iterable[str]) -> re.Pattern[str] | None:
-    """What in a job's text, besides a command, shows a toolchain is used: a `setup-<name>` action, an action of the
-    ecosystem's (after its owner: `leafo/gh-actions-lua`); None when the toolchain has neither."""
+    """A pattern for a `setup-<name>` action or one of `actions` (after the owner); None when there are neither."""
     used = (
         *(rf"\bsetup-{re.escape(name)}\b" for name in setup),
         *(rf"(?<![\w-]){re.escape(action)}" for action in actions),
@@ -163,30 +160,24 @@ type Kind = Literal["language", "format"]
 # Ecosystems are registry singletons: they compare and hash by identity.
 @dataclass(frozen=True, slots=True, kw_only=True, eq=False)
 class Ecosystem:
-    """An ecosystem: how it is recognised. What it is judged by are components of its profile (tools, practices,
-    questions' declarations), found rather than listed.
+    """An ecosystem and how it is recognised; what it is judged by is found in its profile module.
 
-    Its `kind` is `language` (its files are programs: it has toolchains, tests, coverage) or `format` (its files
-    are data, not programs: JSON, YAML, a Dockerfile; what is asked of them is hygiene: they parse, validate, are
-    formatted and linted). `languages` holds the names of its languages, or of its formats: the one key every tool,
-    question and policy uses. A format has no toolchain.
+    `kind` is `language` (programs: toolchains, tests, coverage) or `format` (data such as JSON or a Dockerfile, judged
+    on hygiene: parsing, validation, formatting, linting; no toolchain). `languages` names its languages or formats:
+    the key every tool, question and policy uses.
 
-    It is recognised by its build systems' files, its `source_suffixes`, its `source_names` (the names, or name
-    patterns, of sources with no telling suffix: `Dockerfile`, `Dockerfile.*`), and `detect`, a probe that reads the
-    project (with `Project.read_head`) and returns the ecosystem's languages it finds, for intent that file names
-    cannot show; `locate`, when the probe can say where it found each (the path of each file, with its language),
-    lets the unit that holds the files have them rather than the root unit. `ambiguous_suffixes` count only once the
-    ecosystem is recognised one of those ways, because another ecosystem uses them too (`.pl`: Perl or Prolog) or
-    they do not tell its languages apart (`.h`: C or C++); each maps to the language it adds, or to None for a file
-    of the ecosystem that adds no language.
+    Recognition: its build systems' files, `source_suffixes`, `source_names` (names or patterns such as
+    `Dockerfile.*`), and `detect`, a probe that reads the project (`Project.read_head`) for what names cannot show.
+    `locate` says where the probe found each file, so the unit holding it gets it rather than the root.
+    `ambiguous_suffixes` count only once the ecosystem is recognised otherwise, as they are shared (`.pl`: Perl or
+    Prolog) or do not tell its languages apart (`.h`); each maps to a language, or None to add none.
 
-    A project using none of its `build_systems` is taken to use `default_build_system`.
+    A project using none of its `build_systems` uses `default_build_system`.
 
-    Ecosystems of one `family` (C and C++; JavaScript and TypeScript) are separate languages that share build files
-    and tools, so what only says "this family" gives way to the sources: a build file that declares a language of the
-    family (CMake's default C and C++, package.json's `main`) adds it only where no source of the family says
-    otherwise, and a source whose name matches `tool_configuration` (`eslint.config.js`) is tool configuration, not
-    a source of its language, where the family's other languages have sources.
+    Ecosystems of one `family` (C and C++; JavaScript and TypeScript) share build files and tools, so sources win: a
+    language a build file declares (CMake's default C and C++) counts only where no family source says otherwise, and
+    a source matching `tool_configuration` (`eslint.config.js`) is configuration where the family's other languages
+    have sources.
     """
 
     label: str
@@ -199,45 +190,39 @@ class Ecosystem:
     detect: Callable[[Project], frozenset[str]] | None = None
     locate: Callable[[Project], Iterable[tuple[str, str]]] | None = None
     toolchain: ToolchainPatterns | None = None
-    # How a CI job shows it builds with the ecosystem, besides naming or using its toolchain: the programs it runs
-    # (`cmake`, `("dbt", "build")`), and a pattern for what else its text shows (a source suffix, a compiler it names).
+    # How a CI job shows it builds with the ecosystem besides its toolchain: programs it runs (`("dbt", "build")`),
+    # and a pattern for its text (a source suffix, a compiler).
     ci_programs: tuple[tuple[str, ...], ...] = ()
     ci_usage: re.Pattern[str] | None = None
     default_build_system: BuildSystem | None = None
     family: str | None = None
     tool_configuration: tuple[str, ...] = ()
-    # Set when the ecosystem accompanies a product rather than being one (a documentation site): the paths of its own
-    # configuration (a site's conf.py). Beside a language with sources other than those, its failures are warnings
-    # that say so (see `project_validator.judging.check_each_ecosystem`).
+    # For an ecosystem that accompanies a product (a documentation site): its configuration paths. Beside another
+    # language's sources, its failures become warnings (`project_validator.judging.check_each_ecosystem`).
     companion: re.Pattern[str] | None = None
-    # The directories the ecosystem's own build generates and builds, by what the project shows (Flutter's android/
-    # and ios/ runners beside a pubspec with a `flutter:` section): their code is that build's, not sources or builds
-    # of other languages (see `project_validator.facts.structure`).
+    # Directories the ecosystem's build generates (Flutter's android/ and ios/): their code belongs to that build, not
+    # to other languages (`project_validator.facts.structure`).
     generated_directories: Callable[[Project], frozenset[str]] | None = None
-    # The files that only set up a developer's environment, by what they hold (a flake whose only outputs are
-    # development shells, a shell.nix): beside the sources of other languages they are no build and no source of the
-    # ecosystem's (see `project_validator.facts.structure`).
+    # Files that only set up a developer environment (a shell.nix, a flake of dev shells): beside other languages'
+    # sources they are neither a build nor sources (`project_validator.facts.structure`).
     environment_files: Callable[[Project], frozenset[str]] | None = None
-    # The units of tests, by what their build files say rather than their directories' names (Racket's X-test
-    # package, in the `tests` collection): a unit of tests (see `project_validator.facts.roles`).
+    # Test units known from their build files rather than directory names (Racket's X-test package); see
+    # `project_validator.facts.roles`.
     test_units: Callable[[Project], frozenset[str]] | None = None
-    # The units whose build files take all their code from elsewhere in the project, by what they say (a Polylith
-    # project's pyproject.toml packages the workspace's bricks, in components/ and bases/): directory -> the directories
-    # the code is taken from. Such a unit that holds no source of its own has no code to test (see
-    # `project_validator.facts.structure.CodeElsewhere`).
+    # Units whose build takes all code from elsewhere in the project (Polylith's components/ and bases/): directory ->
+    # source directories. Without sources of its own, such a unit has no code to test
+    # (`project_validator.facts.structure.CodeElsewhere`).
     code_elsewhere: Callable[[Project], Mapping[str, tuple[str, ...]]] | None = None
-    # The units of tests by what CI does with them, once its commands are read (a private workspace package that no
-    # other depends on and that CI runs only by its test scripts): a unit of tests too, with the units it tests (the
-    # packages it depends on; none: every unit).
+    # Test units known from CI commands (a private package CI runs only through its test scripts), each with the
+    # units it tests (its dependencies; empty: every unit).
     ci_test_units: Callable[[Project, Facts], Mapping[str, tuple[str, ...]]] | None = None
-    # The official page, or a Wikipedia entry, of each of its languages or formats, and of the ecosystem itself when
-    # its label names something else (BEAM, the JVM): name -> https URL (upstream #411).
+    # Name -> https URL of the official page or Wikipedia entry for each language or format, and for the ecosystem
+    # when its label differs (BEAM, the JVM) (upstream #411).
     links: Mapping[str, str] = field(default_factory=dict)
-    # Its formats whose files hold no lines (an image, an archive): their size never weighs a language's share of the
-    # code (see `project_validator.score.sizes`).
+    # Formats without lines (images, archives): never counted in a language's share of code (`score.sizes`).
     unlined: frozenset[str] = frozenset()
-    # Set when its files are ones any project may commit beside its code (an image, an archive, an INI file): they say
-    # nothing of which build wrote the directory that holds them (see `project_validator.facts.repository`).
+    # Set when any project may commit its files (images, INI files): they say nothing of which build wrote their
+    # directory (`project_validator.facts.repository`).
     incidental: bool = False
 
     def __post_init__(self) -> None:
@@ -248,8 +233,7 @@ class Ecosystem:
         return f"Ecosystem({self.label})"
 
     def used_by(self, texts: Iterable[str], commands: Iterable[tuple[str, ...]]) -> bool:
-        """Whether a CI job with `texts` (its matrix values, its evidence) that runs `commands` (each its words)
-        builds with the ecosystem or runs its toolchain."""
+        """Whether a CI job with `texts` (matrix values, evidence) running `commands` uses the ecosystem."""
         texts, commands = tuple(texts), tuple(commands)
         if runs(commands, self.ci_programs) or (self.ci_usage and any(map(self.ci_usage.search, texts))):
             return True

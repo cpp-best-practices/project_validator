@@ -1,5 +1,5 @@
-"""History and Releases: the repository's age, its last year's commits and authors, its signed commits, its tags and
-how often they come, and the version its manifests say it is (upstream #412)."""
+"""History and Releases: commits, authors and signing; version tags, their cadence and the manifests' versions
+(upstream #412)."""
 
 from __future__ import annotations
 
@@ -57,8 +57,7 @@ def _cadence(tags: list[Tag], last: str) -> tuple[int, int | None]:
 
 
 def _manifests(facts: Facts, latest: str | None) -> list[str]:
-    """What the top manifests say the version is (those nearest the root: a monorepo's packages below them are
-    counted), beside the latest version tag's."""
+    """The versions the top manifests say, beside the latest tag's; a monorepo's packages below them are counted."""
     versions = in_product(facts.of(PackageVersion))
     top = top_manifests(versions)
     words = []

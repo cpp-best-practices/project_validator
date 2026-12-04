@@ -1,13 +1,8 @@
-"""Ansible: playbooks, roles and collections, a format recognised by content: a collection's `galaxy.yml`, a role's
-`meta/main.yml` with `galaxy_info`, an `ansible.cfg`, a molecule scenario, or a playbook (YAML whose plays name
-`hosts` and `tasks` or `roles`). Its files are YAML, the Data format's; its Jinja templates (`.j2`) belong to it
-without being a format. What is asked of it is hygiene: ansible-lint lints it (`static-analysis`, and
-`security-scanning` with its risky-command and no-log rules, beside checkov and KICS), and its tests run
-(`tests-run`): molecule scenarios, or a collection's ansible-test integration targets.
+"""Ansible playbooks, roles and collections, a format recognised by content.
 
-Left for the checks they belong to: ansible-lint's `production` profile or `--strict` as warnings-as-errors (a format
-has no compiler warnings), and the target platforms and ansible-core versions as a platform axis (a format has no
-toolchain)."""
+Asks that ansible-lint lints it (also for security, beside checkov and KICS) and that its molecule or ansible-test
+tests run. Not yet judged: ansible-lint `--strict` as warnings-as-errors, and target platforms as a platform axis.
+"""
 
 from __future__ import annotations
 
@@ -31,7 +26,7 @@ from project_validator.tools.misconfiguration import misconfiguration_scanner
 
 ANSIBLE = "Ansible"
 ANSIBLE_ONLY = frozenset({ANSIBLE})
-# What the playbooks, roles and tests are written in.
+# The language of playbooks, roles and tests.
 YAML = frozenset({"YAML"})
 
 
@@ -68,7 +63,7 @@ ANSIBLE_ECOSYSTEM = Ecosystem(
     links={"Ansible": "https://docs.ansible.com/"},
     kind="format",
     languages=ANSIBLE_ONLY,
-    # A role's Jinja templates (`templates/*.j2`) belong to it without being a format of their own.
+    # Jinja templates (`.j2`) belong to Ansible but are not a format.
     ambiguous_suffixes={".j2": None},
     detect=ansible_project,
     ci_programs=(
@@ -115,15 +110,14 @@ MOLECULE_SETTINGS = SettingsReader(name="molecule", files=("molecule.yml", "mole
 
 
 def _testinfra(command: Command, facts: Facts) -> Run | None:
-    """`molecule test` where a scenario's verifier is testinfra: it runs the scenario's `tests/test_*.py` with pytest
-    against the instances it created."""
+    """`molecule test` with the testinfra verifier, which runs the scenario's pytest tests."""
     if not starts(("molecule", "test"))(command):
         return None
     read = [setting for setting in facts.settings("molecule") if setting.key == "name" and setting.value == "testinfra"]
     return tested(read=read) if read else None
 
 
-# The Python tests of a scenario with the testinfra verifier, which molecule runs (kubespray's roles).
+# Python tests run by molecule's testinfra verifier.
 TESTINFRA = test_runner(
     name="molecule's testinfra verifier",
     languages=PYTHON_ONLY,
@@ -155,7 +149,7 @@ ANSIBLE_LINT_SETTINGS = file_reader(
     ),
 )
 _ANSIBLE_LINT_RUNS = starts(("ansible-lint",))
-# ansible-lint's rules include security ones: no shell for what a module does (risky-shell-pipe), no_log on secrets.
+# ansible-lint's rules include security ones (risky-*, no-log), so it is also a scanner.
 ANSIBLE_LINT = combined(
     analyzer(
         name="ansible-lint",
@@ -175,15 +169,14 @@ ANSIBLE_LINT_ACTION = Action(name="ansible/ansible-lint", runs=lambda _inputs: (
 ANSIBLE_LINT_COMMUNITY_ACTION = Action(
     name="ansible-community/ansible-lint-action", runs=lambda _inputs: (("ansible-lint",),)
 )
-# Of the misconfiguration scanners, checkov and KICS read Ansible; trivy does not.
+# checkov and KICS read Ansible; trivy does not.
 CHECKOV = misconfiguration_scanner("checkov", ANSIBLE_ONLY, "checkov -d . --framework ansible", starts(("checkov",)))
 KICS = misconfiguration_scanner("KICS", ANSIBLE_ONLY, "kics scan -p .", starts(("kics", "scan")))
 
 
 # --- antsibull-nox (#261) -------------------------------------------------------------------------------------------
 
-# antsibull-nox, the CI driver of the ansible-collections organisation: `nox` runs the sessions `antsibull-nox.toml`
-# configures (community.general runs them through antsibull-nox's reusable workflow).
+# antsibull-nox: `nox` runs the sessions `antsibull-nox.toml` configures, also via its reusable workflow.
 ANTSIBULL_NOX_WORKFLOW = Action(
     name="ansible-community/antsibull-nox/.github/workflows/reusable-nox-matrix.yml", runs=lambda _inputs: (("nox",),)
 )
@@ -218,7 +211,7 @@ def _lint_commands(path: str, lint: Mapping[str, object]) -> Iterator[Invocation
 
 
 def _antsibull_nox_sessions(command: Command, context: Context) -> list[Expansion] | None:
-    """The sessions `nox` runs, as `antsibull-nox.toml` configures them: those `-e`/`-s` names, or all of them."""
+    """The commands of the `antsibull-nox.toml` sessions `nox` runs: those named by `-e`/`-s`, or all."""
     argv = resolved(command)
     if program(argv) != "nox" or (path := found_at(context, command.directory, _ANTSIBULL_NOX)) is None:
         return None

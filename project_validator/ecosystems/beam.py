@@ -1,10 +1,8 @@
-"""Elixir and Erlang on the BEAM: built with Mix or rebar3, judged by the Erlang/OTP and Elixir versions CI runs and by
-the Mix and rebar3 tasks CI runs on the code.
+"""Elixir and Erlang on the BEAM: built with Mix or rebar3, judged by the OTP and Elixir versions and the tasks CI runs.
 
-Both build tools run tasks: `mix test --cover`, `rebar3 ct`, and several at once (`mix do format --check-formatted,
-credo --strict`; `rebar3 do eunit, ct, cover`; `rebar3 as test cover`). Every tool here is one of those tasks, so
-the tasks a command runs are read once (`mix_tasks`, `rebar3_tasks`) and each tool asks for its own. A Mix alias
-(`aliases: [ci: ["format --check-formatted", "test"]]` in `mix.exs`) runs other tasks, as a package script does."""
+Every tool here is a Mix or rebar3 task, so `mix_tasks` and `rebar3_tasks` split a command (including `do` chains)
+into tasks once. Mix aliases in `mix.exs` expand like package scripts.
+"""
 
 from __future__ import annotations
 
@@ -50,18 +48,17 @@ _APPS_PATH = re.compile(r"\bapps_path:\s*\"([^\"]+)\"")
 
 
 def _umbrella_members(text: str) -> tuple[str, ...]:
-    """The applications of an umbrella project (`apps_path: "apps"`), each a unit of its own."""
+    """The applications of an umbrella project (`apps_path: "apps"`), each its own unit."""
     found = _APPS_PATH.search(text)
     return (f"{found[1].strip('/')}/*",) if found else ()
 
 
-# A Mix project compiles the Erlang sources in `src/` too; an umbrella's applications are the units.
+# Mix also compiles Erlang sources in `src/`.
 MIX = BuildSystem(
     name="Mix", files=(MIX_FILE,), languages=ELIXIR_ONLY, members=_umbrella_members, standalone=standalone_package
 )
 REBAR3 = BuildSystem(name="rebar3", files=(REBAR_CONFIG, "rebar.config.script"), languages=ERLANG_ONLY)
-# erlang.mk, the build tool of cowboy, ranch and gun: a Makefile includes the committed `erlang.mk`, which writes a
-# rebar.config for Hex beside it (upstream #264).
+# erlang.mk: a Makefile includes the committed `erlang.mk`, which writes a rebar.config for Hex (upstream #264).
 ERLANG_MK = BuildSystem(name="erlang.mk", files=("erlang.mk",), languages=ERLANG_ONLY, generates=(REBAR_CONFIG,))
 
 
@@ -72,7 +69,7 @@ type Tasks = tuple[tuple[str, ...], ...]
 
 
 def _split_tasks(words: tuple[str, ...], separators: frozenset[str]) -> Tasks:
-    """`words` split into tasks at `separators` (`,` or `+`), standing alone or ending a word (`eunit,`)."""
+    """`words` split into tasks at `separators`, alone or ending a word (`eunit,`)."""
     tasks: list[list[str]] = [[]]
     for word in words:
         if word in separators:
@@ -86,8 +83,7 @@ def _split_tasks(words: tuple[str, ...], separators: frozenset[str]) -> Tasks:
 
 
 def mix_tasks(argv: tuple[str, ...]) -> Tasks:
-    """The tasks a `mix` command runs: one (`mix test --cover`), or several with `mix do`, separated by `,` or `+`
-    (`mix do format --check-formatted, credo --strict`)."""
+    """The tasks a `mix` command runs: one, or several with `mix do` separated by `,` or `+`."""
     if program(argv) != "mix" or len(argv) < 2:
         return ()
     if argv[1] == "do":
@@ -96,8 +92,7 @@ def mix_tasks(argv: tuple[str, ...]) -> Tasks:
 
 
 def rebar3_tasks(argv: tuple[str, ...]) -> Tasks:
-    """The tasks a `rebar3` command runs: one (`rebar3 ct`), several with `rebar3 do` separated by `,` (`rebar3 do
-    eunit, ct`), either under a profile (`rebar3 as test cover`)."""
+    """The tasks a `rebar3` command runs: one, or several with `do`, optionally under `as <profile>`."""
     if program(argv) != "rebar3":
         return ()
     words = argv[1:]
@@ -109,7 +104,7 @@ def rebar3_tasks(argv: tuple[str, ...]) -> Tasks:
 
 
 def _runs(tasks: Callable[[tuple[str, ...]], Tasks], *names: str, options: tuple[str, ...] = ()) -> Condition:
-    """Whether a command runs a task called one of `names`, given one of `options` when any are named."""
+    """Whether a command runs a task in `names`, with one of `options` if given."""
 
     def matches(command: Command) -> bool:
         return any(
@@ -129,8 +124,8 @@ def rebar3(*names: str, options: tuple[str, ...] = ()) -> Condition:
 
 
 def _available(package: str, command: Command, facts: Facts) -> bool:
-    """Whether a Mix task of `package` is there for `command` to run: mix.exs depends on it (or its dependencies
-    can't be listed), CI installs it as an archive or escript in the job, or an action that brings it runs it."""
+    """Whether `package`'s Mix task is available: a mix.exs dependency (or unknown deps), installed in the job, or
+    run by an action."""
     if command.line.startswith("uses: "):
         return True
     declared = facts.where(Declared, manager="Mix")
@@ -145,8 +140,7 @@ def _available(package: str, command: Command, facts: Facts) -> bool:
 
 
 def needs_package(package: str, task: str, claim: Claim) -> Claim:
-    """`claim`, but inert when the task's `package` isn't there to run (see `_available`): mix finds no such task
-    (upstream #476)."""
+    """`claim`, inert when `package` is not available, since mix then has no such task (upstream #476)."""
 
     def claims(command: Command, facts: Facts) -> Run | None:
         run = claim(command, facts)
@@ -167,7 +161,7 @@ _STRING = re.compile(r"\"([^\"]*)\"")
 
 
 def _bracketed(text: str, start: int) -> str:
-    """The text of the list that opens at `start` (a `[`), with its nested lists; to the end when it never closes."""
+    """The list opening at `start` (a `[`), nested lists included; to the end if unclosed."""
     depth = 0
     for index in range(start, len(text)):
         depth += {"[": 1, "]": -1}.get(text[index], 0)
@@ -177,8 +171,7 @@ def _bracketed(text: str, start: int) -> str:
 
 
 def mix_aliases(text: str) -> dict[str, tuple[str, ...]]:
-    """The aliases a `mix.exs` defines (in `aliases/0` or inline under `aliases:`): alias -> the task lines it runs.
-    An alias that runs functions (`&do_it/1`) runs no task line for them."""
+    """A `mix.exs`'s aliases -> the task lines each runs (function entries like `&do_it/1` are skipped)."""
     found: dict[str, tuple[str, ...]] = {}
     for start in _ALIASES_START.finditer(text):
         for alias in _ALIAS.finditer(_bracketed(text, start.end() - 1)):
@@ -187,7 +180,7 @@ def mix_aliases(text: str) -> dict[str, tuple[str, ...]]:
 
 
 def _mix_alias_tasks(command: Command, context: Context) -> Iterator[Expansion] | None:
-    """`mix ci`, where `ci` is an alias in the `mix.exs` the command runs with: the task lines the alias runs."""
+    """The task lines of a `mix.exs` alias the command runs (`mix ci`)."""
     argv = resolved(command)
     if program(argv) != "mix" or len(argv) < 2:
         return None
@@ -205,7 +198,7 @@ def _mix_alias_tasks(command: Command, context: Context) -> Iterator[Expansion] 
 MIX_ALIASES = CommandExpander(name="mix.exs aliases", expand=_mix_alias_tasks)
 
 
-# The licenses a package/0 declares for Hex (`licenses: ["MIT"]`), upstream #487.
+# The Hex licenses in package/0 (`licenses: ["MIT"]`), upstream #487.
 _MIX_LICENSES = re.compile(r"\blicenses:\s*\[(?P<names>[^\]]*)\]")
 
 
@@ -226,8 +219,7 @@ FORMATTER_SETTINGS = file_reader("mix format", (".formatter.exs",))
 
 
 def _mix_format(command: Command, facts: Facts) -> Run | None:
-    """`mix format --check-formatted` fails on a file it would change; `mix format` rewrites it; `--dry-run` alone
-    only lists."""
+    """`mix format --check-formatted` checks; `mix format` rewrites; `--dry-run` alone only lists."""
     for task in mix_tasks(resolved(command)):
         if task[0] == "format":
             if "--check-formatted" in task:
@@ -246,14 +238,14 @@ MIX_FORMAT = format_tool(
 
 
 def _rebar3_fmt(command: Command, facts: Facts) -> Run | None:
-    """`rebar3 fmt --check` (the erlfmt plugin) fails on a file it would change; `rebar3 fmt` rewrites it."""
+    """`rebar3 fmt --check` (erlfmt) checks; `rebar3 fmt` rewrites."""
     for task in rebar3_tasks(resolved(command)):
         if task[0] == "fmt":
             return formatted(command, facts, checks="--check" in task or "-c" in task)
     return None
 
 
-# erlfmt is opinionated: one style, no settings worth the name.
+# erlfmt has no real settings.
 ERLFMT = format_tool(
     name="erlfmt",
     languages=ERLANG_ONLY,
@@ -284,10 +276,10 @@ COMMON_TEST_SUITES = TestFiles(
     contains=re.compile(r"^all\(\)\s*->", re.MULTILINE),
 )
 
-# excoveralls' tasks run the tests and measure them.
+# excoveralls' tasks run the tests with coverage.
 _COVERALLS_TASKS = ("coveralls", "coveralls.json", "coveralls.lcov", "coveralls.github", "coveralls.html")
 
-# A Mix project's tests, coverage, Dialyzer and audit cover the Erlang modules it compiles from `src/` too.
+# Mix's tools also cover the Erlang modules it compiles from `src/`.
 MIX_TEST = test_runner(
     name="mix test",
     languages=BEAM_LANGUAGES,
@@ -303,7 +295,7 @@ REBAR3_TEST = test_runner(
     tests=tests_of(EUNIT_TEST_FILES.name, COMMON_TEST_SUITES.name),
 )
 
-# The BEAM's cover tool counts lines; nothing on the BEAM measures branches.
+# The BEAM's cover tool measures lines; nothing on the BEAM measures branches.
 MIX_COVER = coverage_tool(
     name="mix test --cover",
     languages=BEAM_LANGUAGES,
@@ -335,9 +327,9 @@ def _setting(name: str, regex: str) -> Pattern:
     return Pattern(name, re.compile(regex, re.MULTILINE))
 
 
-# Elixir's compiler warns about everything it knows, without options; the strict set is Credo's.
+# Elixir's compiler has no optional warnings; Credo `--strict` is the strict set.
 CREDO_STRICT = _setting("mix credo --strict", r"\bcredo\b[^\n,+]*--strict\b|\bstrict:\s*true\b")
-# The Erlang compiler warns by default; `erl_opts` turns on the optional warnings, and elvis lints the style.
+# `erl_opts` turns on Erlang's optional warnings; elvis adds coding-convention lints.
 ERL_WARNINGS = _setting("warn_* erl_opts", r"\bwarn_\w+")
 ELVIS = _setting("elvis", r"\belvis\b|\brebar3\b[^\n]*\blint\b")
 
@@ -414,7 +406,7 @@ CREDO = analyzer(
     analyses=needs_package("credo", "credo", when(mix("credo"), analysed)),
     rules=defined_by(files=(CREDO_CONFIGURATION.name,)),
 )
-# Recode (fredwu/crawler's): `mix recode` exits with the issues its checks find (each task's `exit_code`).
+# `mix recode` fails on the issues its checks find.
 RECODE = analyzer(
     name="Recode",
     languages=ELIXIR_ONLY,
@@ -436,8 +428,7 @@ XREF = analyzer(
     analyses=when(rebar3("xref"), analysed),
 )
 
-# Dialyzer's optional warnings (`dialyzer: [flags: [:underspecs, ...]]` in mix.exs, `{dialyzer, [{warnings, [...]}]}`
-# in rebar.config) are its strict mode.
+# Dialyzer's optional warnings, in mix.exs or rebar.config, are its strict mode.
 _DIALYZER_WARNING = re.compile(
     r":?\b(underspecs|overspecs|specdiffs|unmatched_returns|error_handling|unknown|missing_return|extra_return)\b"
 )
@@ -475,7 +466,7 @@ EQWALIZER = type_checker(
     checks=when(starts(("elp", "eqwalize-all"), ("elp", "eqwalize")), lambda: type_checked(strict=False)),
 )
 
-# Sobelow finds the security issues of Phoenix applications; nothing scans Erlang, and CodeQL reads neither language.
+# Sobelow scans Phoenix applications; nothing scans Erlang, and CodeQL reads neither language.
 SOBELOW = scanner(
     name="Sobelow",
     languages=ELIXIR_ONLY,
@@ -488,13 +479,12 @@ SECURITY_SCANNERS = (
 )
 SOBELOW_ACTION = Action(name="sobelow/action", runs=lambda _inputs: (("mix", "sobelow", "--exit"),))
 
-# mix_audit knows the advisories of Hex packages; `mix hex.audit` only the retired ones.
-# mix_audit audits a Mix project's deps (Elixir's); nothing audits a rebar3 project's rebar.lock.
+# mix_audit checks Hex advisories (`mix hex.audit` only retired packages); nothing audits rebar.lock.
 MIX_AUDIT = auditor(
     name="mix_audit",
     languages=ELIXIR_ONLY,
     how="mix deps.audit (mix_audit)",
-    # hex.audit is Hex's own; deps.audit is mix_audit's.
+    # hex.audit is built in; deps.audit needs mix_audit.
     audits=either(
         when(mix("hex.audit"), audited), needs_package("mix_audit", "deps.audit", when(mix("deps.audit"), audited))
     ),
@@ -510,7 +500,7 @@ _MIX_DEPENDENCY = re.compile(r"\{:(\w+),\s*(?:\"|git:|github:|path:|hex:)")
 
 
 def _mix_dependencies(_path: str, text: str) -> tuple[list[str], list[str]]:
-    """The packages a mix.exs depends on, by name (`{:credo, "~> 1.7", only: [:dev, :test]}`)."""
+    """The packages a mix.exs depends on, by name."""
     return _MIX_DEPENDENCY.findall(text), []
 
 
@@ -568,8 +558,7 @@ CRASH_DUMPS = BuildOutput(
 
 # --- Recognition and toolchains -----------------------------------------------------------------------------------
 
-# Mix's own tasks (an alias, `mix ci`, is known by the setup action or version the job also names).
-# The mix tasks CI runs; `mix` alone is Laravel Mix as well (`npx mix --production`).
+# Mix's own tasks; bare `mix` is also Laravel Mix. An alias (`mix ci`) is recognised by the job's setup or version.
 _MIX_TASKS = (
     *("do", "test", "compile", "format", "credo", "dialyzer", "sobelow", "xref", "docs", "release", "run", "new"),
     *("clean", "cmd", "coveralls", "coveralls.github", "coveralls.json", "coveralls.html", "coveralls.lcov"),
@@ -580,10 +569,9 @@ _MIX_TASKS = (
 _OTP = r"(\d+(?:\.\d+)*)"
 _ELIXIR = r"(\d+\.\d+(?:\.\d+)?(?:-rc\.\d+)?)"
 
-# A job names an Erlang/OTP version, an Elixir version or both: `otp-version` and `elixir-version` of
-# erlef/setup-beam, the `erlang` and `elixir` images (`elixir:1.18.3-otp-27`, `hexpm/elixir:1.18.3-erlang-27.3`).
+# OTP and Elixir versions from erlef/setup-beam inputs and the `erlang` and `elixir` images.
 _BEAM_VERSIONS = (
-    # The input's value, not a range spec (`otp-version: '> 0'`, setup-beam's latest).
+    # A version, not a range (`otp-version: '> 0'`).
     (re.compile(rf"\botp-version[^\w@/<>]+{_OTP}"), "OTP {}"),
     (re.compile(rf"\belixir-version[^\w@/<>]+{_ELIXIR}"), "Elixir {}"),
     (re.compile(rf"\berlang:{_OTP}"), "OTP {}"),
@@ -603,8 +591,7 @@ BEAM = Ecosystem(
     languages=BEAM_LANGUAGES,
     build_systems=(MIX, REBAR3, ERLANG_MK),
     source_suffixes={".ex": ELIXIR, ".exs": ELIXIR, ".erl": ERLANG, ".hrl": ERLANG},
-    # Erlang terms: an application resource file (`ebin/app.app`), relx's or sys's `.config` and a Common Test spec
-    # (`test/app.spec`), files of the ecosystem that add no language.
+    # Erlang term files (`.app`, `.config`, `.spec`) add no language.
     ambiguous_suffixes={".app": None, ".config": None, ".spec": None},
     toolchain=toolchain_patterns(
         "BEAM",
@@ -616,7 +603,7 @@ BEAM = Ecosystem(
 
 
 def _beam_versions(job: Job) -> frozenset[str]:
-    """A job's BEAM versions: each Elixir version paired with each OTP version it runs on, when it names both."""
+    """A job's BEAM versions, pairing each Elixir with each OTP version when both are named."""
     found = toolchain_versions(job.toolchains, "BEAM")
     elixir = sorted(version for version in found if version.startswith("Elixir "))
     otp = sorted(version for version in found if version.startswith("OTP "))

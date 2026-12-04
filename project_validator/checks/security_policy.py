@@ -8,16 +8,16 @@ from project_validator import policy_tables
 from project_validator.core import Context, Result, check
 from project_validator.evidence import documents
 
-# SECURITY.md, and the Kubernetes organisation's SECURITY_CONTACTS (whose header links its reporting process).
+# SECURITY.md, and Kubernetes' SECURITY_CONTACTS (whose header links its reporting process).
 SECURITY_POLICY = re.compile(r"SECURITY(?:\.(?:md|markdown|rst|txt|adoc)|_CONTACTS)?", re.IGNORECASE)
 # GitHub's SECURITY.md template (upstream #480): its instructions, and its sample versions as table cells.
 _TEMPLATE = policy_tables.load("placeholders")["security_policy"]
-# How an email address is written out (policy/security_contacts.toml, see `_written_addresses`).
+# Spelled-out email address words (policy/security_contacts.toml).
 _WRITTEN = policy_tables.load("security_contacts")["written_addresses"]
 
 
 def _spelled(spellings: list[str]) -> tuple[str, str]:
-    """`@` or `.` as `spellings` write it out: in brackets (`[at]`, `( dot )`), and as a word set apart by spaces."""
+    """Regexes for `@` or `.` spelled in brackets (`[at]`) and as a spaced word."""
     bracketed = [
         rf"\s*{re.escape(s[0])}\s*{re.escape(s[1:-1])}\s*{re.escape(s[-1])}\s*" for s in spellings if not s.isalpha()
     ]
@@ -26,12 +26,11 @@ def _spelled(spellings: list[str]) -> tuple[str, str]:
 
 
 def _written_addresses(table: dict[str, list[str]]) -> str:
-    """An email address written out (policy/security_contacts.toml): `name [at] host [dot] com` or `name [at] host.com`,
-    whose bracketed `@` is no prose; `name at host dot com`, whose `.` is spelled out too, and `name @ host com`, each
-    ending in a known top-level domain. Each part may be quoted as code (`` `name` at `host` dot `cc` ``)."""
+    """A spelled-out email address: `name [at] host.com`, or `name at host dot com` and `name @ host com` ending in a
+    known top-level domain. Parts may be quoted as code."""
     at_bracketed, at_word = _spelled(table["at"])
     dot_bracketed, dot_word = _spelled(table["dot"])
-    # The name starts a word (so that a run of dotted words is tried once, not from each of its words).
+    # The name starts a word, so a run of dotted words is tried once.
     local, label = r"(?<![\w.+`-])`?[\w.+-]+`?", r"`?[\w-]+`?"
     domain = rf"`?(?:{'|'.join(map(re.escape, table['top_level_domains']))})\b`?"
     spelled_dot, any_dot = f"(?:{dot_bracketed}|{dot_word})", rf"(?:{dot_bracketed}|{dot_word}|\.)"
@@ -43,8 +42,7 @@ def _written_addresses(table: dict[str, list[str]]) -> str:
     return rf"{local}(?:{'|'.join(hosts)})"
 
 
-# A way to report: an email address (also written out, see `_written_addresses`), a link, or a forge's private
-# vulnerability reporting.
+# A way to report: an email address (also spelled out), a link, or private vulnerability reporting.
 REPORTING = re.compile(
     r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+|https?://\S+|private vulnerability report|security advisor(?:y|ies)"
     rf"|{_written_addresses(_WRITTEN)}",
@@ -58,7 +56,7 @@ HINT = (
 
 
 def _template_left(text: str) -> str | None:
-    """How `text` is GitHub's template rather than a policy, when it keeps a section as the template wrote it."""
+    """Why `text` is still GitHub's template, if it is."""
     words = " ".join(text.split()).casefold()
     if kept := [line for line in _TEMPLATE["instructions"] if line.casefold() in words]:
         return f'it still says "{kept[0]}"'

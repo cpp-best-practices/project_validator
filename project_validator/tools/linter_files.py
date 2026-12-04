@@ -1,6 +1,8 @@
-"""The files each linter of a runner of many linters reads (super-linter, MegaLinter: upstream #565), as a selection of
-the project's files (see `Command.included`): the file types `policy/linter_files.toml` gives it, narrowed by the
-runner's filters. A run is credited only for the languages of the files it selects (see `facts.tools`)."""
+"""The files each linter of super-linter or MegaLinter reads (upstream #565), as a `Command.included` selection.
+
+File types come from `policy/linter_files.toml`, narrowed by the runner's filters. A run is credited only for the
+languages it selects (see `facts.tools`).
+"""
 
 from __future__ import annotations
 
@@ -27,7 +29,7 @@ def _checked(pattern: str, name: str) -> str:
 
 
 def _types(entry: Mapping[str, Any]) -> Selection:
-    """The files of the types `entry` gives: a glob of each extension, and the names, matched in full."""
+    """The files of `entry`'s types: a glob per extension, plus its names matched in full."""
     extensions = tuple((".", f"*{found}", GLOB) for found in entry.get("extensions", ()))
     names = "|".join(f"(?:{found})" for found in entry.get("names", ()))
     return (*extensions, *(((".", f"(?:^|/)(?:{names})$", REGEX),) if names else ()))
@@ -36,10 +38,11 @@ def _types(entry: Mapping[str, Any]) -> Selection:
 def selection(
     entry: Mapping[str, Any] | None, *, include: Iterable[tuple[str, str]] = (), exclude: Iterable[tuple[str, str]] = ()
 ) -> tuple[Selection, Selection]:
-    """The files a linter reads, as (included, excluded): those of the types `entry` gives (all, for no entry) that
-    every filter of `include` matches, but those a filter of `exclude` matches. Each filter is (its setting's name,
-    its regular expression), which matches anywhere in a file's path; one that does not compile is unreadable. A
-    filter of `include` excludes what it does not match, as the types alone include."""
+    """The files a linter reads, as (included, excluded).
+
+    Included are `entry`'s types (all if None). Filters are (setting name, regex) searched anywhere in the path; an
+    `include` filter excludes what it does not match. A regex that does not compile raises `UnreadableInput`.
+    """
     unmatched = tuple((".", f"^(?!.*?(?:{_checked(pattern, name)}))", REGEX) for name, pattern in include if pattern)
     excluded = tuple((".", _checked(pattern, name), REGEX) for name, pattern in exclude if pattern)
     return (_types(entry) if entry is not None else ()), (*unmatched, *excluded)

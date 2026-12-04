@@ -1,11 +1,7 @@
-"""Automated dependency updates: what an update bot (Dependabot, Renovate, Scala Steward) is configured to update, and
-the versioned references a project reuses that an update bot can update (a CircleCI orb, a GitLab component, a
-pre-commit hook's `rev:`, a Dockerfile's base image; GitHub's `uses:` are `StepReference`s, and the images CI jobs
-run in are their `CiJob`s').
+"""Automated dependency updates: what update bots (Dependabot, Renovate) are configured to update, and the versioned
+references a project reuses that they can update (a CircleCI orb, a pre-commit hook's `rev:`, a base image).
 
-What updates what is policy (policy/dependency_updates.toml), by the names each updater gives it: a Dependabot
-`package-ecosystem`, a Renovate manager. The readers of the updaters' files are in `project_validator.tools.updaters`;
-the references are read where their files are (the CI readers; pre-commit's by `tools.updaters`).
+Which updater covers which reference is policy (policy/dependency_updates.toml).
 """
 
 from __future__ import annotations
@@ -14,7 +10,7 @@ from dataclasses import dataclass
 
 from project_validator.facts import Fact
 
-# What the references are, as the policy table names them.
+# Reference kinds, as the policy table names them.
 GITHUB_ACTIONS = "GitHub Actions"
 CIRCLECI_ORBS = "CircleCI orbs"
 GITLAB_PROJECT_INCLUDES = "GitLab includes"
@@ -22,7 +18,7 @@ GITLAB_COMPONENTS = "GitLab components"
 AZURE_REPOSITORIES = "Azure Pipelines repositories"
 AZURE_TASKS = "Azure Pipelines tasks"
 PRE_COMMIT_HOOKS = "pre-commit hooks"
-# The container images what reuses them names at a version (`postgres:16`, `python:3.13-slim@sha256:…`).
+# Container images named at a version (`postgres:16`, `python:3.13-slim@sha256:…`).
 GITHUB_IMAGES = "GitHub Actions images"
 GITLAB_IMAGES = "GitLab images"
 CIRCLECI_IMAGES = "CircleCI images"
@@ -32,8 +28,8 @@ COMPOSE_IMAGES = "Compose images"
 
 
 def versioned_image(reference: str) -> bool:
-    """Whether a container image reference names a version an updater can move: a tag other than `latest`, or a
-    digest; not one built from variables (`${BASE}`), which the reference alone does not settle."""
+    """Whether an image reference has a version an updater can move: a digest or a tag other than `latest`; not one
+    built from variables (`${BASE}`)."""
     if "$" in reference or not reference.strip():
         return False
     if "@sha256:" in reference:
@@ -44,10 +40,11 @@ def versioned_image(reference: str) -> bool:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Updates(Fact):
-    """An updater's configuration. A Dependabot file records one per entry of `updates`: the `ecosystem` it updates
-    in `directories` (project directories, "." for the root, or globs of them), placed where the file has it. Another
-    updater's file records one for the whole file, with what its settings say of the managers it runs (Renovate's):
-    those turned `on` and `off`, `only` those (`enabledManagers`), or none at all (not `enabled`)."""
+    """An update bot's configuration of what it updates.
+
+    Dependabot gives one per `updates` entry: its `ecosystem` and `directories` ("." for the root, or globs). Other
+    updaters (Renovate) give one per file, with managers turned `on`, `off`, `only` those, or none (not `enabled`).
+    """
 
     updater: str
     ecosystem: str = ""
@@ -60,16 +57,14 @@ class Updates(Fact):
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class UpdatesNothing(Fact):
-    """An updater's configuration with nothing to update (a Dependabot file with no `updates` entries, upstream #480:
-    clip, underscore and click earned the check with one)."""
+    """An update bot's configuration that updates nothing, such as an empty Dependabot file (upstream #480)."""
 
     updater: str
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Reused(Fact):
-    """A versioned reference the project reuses (`circleci/node@5.1`, a pre-commit hook repository at its `rev:`), of
-    the `kind` the policy table names."""
+    """A versioned reference the project reuses, such as `circleci/node@5.1`."""
 
     kind: str
     reference: str

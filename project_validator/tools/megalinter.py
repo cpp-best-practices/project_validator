@@ -1,19 +1,18 @@
-"""MegaLinter (oxsecurity/megalinter, formerly megalinter/megalinter and nvuillam/mega-linter: its action, its Docker
-image, or `mega-linter-runner`): one step that runs many linters, each over the files of its kind (upstream #486).
+"""MegaLinter (action, Docker image or `mega-linter-runner`): one step running many linters (upstream #486).
 
-Which linters run is MegaLinter's decision, from its settings: those of `.mega-linter.yml` (or the file
-`MEGALINTER_CONFIG` names), under the step's environment, or the runner's `-e NAME=value`. Of the linters its flavor's
-image holds (`policy/megalinter.toml`), it runs, as `Linter.manage_activation` decides: those `ENABLE_LINTERS` names
-(unless `DISABLE_LINTERS` names them too and `ENABLE_DISABLE_LINTERS_PRIORITY` is DISABLE), not those
-`DISABLE_LINTERS` names, not those of a descriptor (`CPP`) `DISABLE` names, those of one `ENABLE` names, then as the
-older `VALIDATE_<linter>` and `VALIDATE_<descriptor>` say; any other runs when none of `ENABLE`, `ENABLE_LINTERS` or
-a `VALIDATE_<…>` set true is given. A linter's findings fail the step unless MegaLinter is told to only report them:
-`DISABLE_ERRORS`, a formatter's (unless `FORMATTERS_DISABLE_ERRORS` is false), `DISABLE_ERRORS_LINTERS`, those
-`ENABLE_ERRORS_LINTERS` leaves out, `<linter>_DISABLE_ERRORS`, `<descriptor>_DISABLE_ERRORS`.
+Settings come from `.mega-linter.yml` (or `MEGALINTER_CONFIG`), the step's environment, or the runner's `-e`. Of the
+linters the flavor's image holds (`policy/megalinter.toml`), MegaLinter runs, as `Linter.manage_activation` does:
+those `ENABLE_LINTERS` names (unless also in `DISABLE_LINTERS` with `ENABLE_DISABLE_LINTERS_PRIORITY` DISABLE); not
+those in `DISABLE_LINTERS` or of a descriptor (`CPP`) in `DISABLE`; those of a descriptor in `ENABLE`; then as
+`VALIDATE_<linter>` / `VALIDATE_<descriptor>` say. Others run only when no `ENABLE`, `ENABLE_LINTERS` or true
+`VALIDATE_<…>` is set.
 
-Each linter is run as the command MegaLinter runs it with, so the checks judge it as they would that tool's own run,
-over the files of its descriptor's kind (`policy/linter_files.toml`) that `FILTER_REGEX_INCLUDE` and the descriptor's
-and linter's own `<…>_FILTER_REGEX_INCLUDE` match, but those a `…FILTER_REGEX_EXCLUDE` matches (upstream #565).
+Findings fail the step unless reports-only is set: `DISABLE_ERRORS`, formatters (unless `FORMATTERS_DISABLE_ERRORS`
+is false), `DISABLE_ERRORS_LINTERS`, linters missing from `ENABLE_ERRORS_LINTERS`, `<linter>_DISABLE_ERRORS`,
+`<descriptor>_DISABLE_ERRORS`.
+
+Each linter becomes the command MegaLinter runs, judged like that tool's own run, over its descriptor's files
+(`policy/linter_files.toml`) filtered by the `…FILTER_REGEX_INCLUDE` / `…_EXCLUDE` settings (upstream #565).
 """
 
 from __future__ import annotations
@@ -39,7 +38,7 @@ from project_validator.facts.shell import command_line
 from project_validator.tools.linter_files import MEGALINTER_FILES, selection
 
 _TABLE = policy_tables.load("megalinter")
-# Each linter MegaLinter has that a tool here knows, by MegaLinter's name, and the command it runs.
+# MegaLinter's linters that a tool here knows, by MegaLinter's name, with the command each runs.
 LINTERS: Mapping[str, tuple[str, ...]] = {name: tuple(spec["runs"]) for name, spec in _TABLE["linters"].items()}
 # The linters MegaLinter counts as formatters.
 FORMATTERS = frozenset(name for name, spec in _TABLE["linters"].items() if spec.get("formatter"))
@@ -47,7 +46,7 @@ FORMATTERS = frozenset(name for name, spec in _TABLE["linters"].items() if spec.
 FLAVORS: Mapping[str, frozenset[str]] = {name: frozenset(linters) for name, linters in _TABLE["flavors"].items()}
 _ALL = "all"
 _RUNNER = "mega-linter-runner"
-# Where MegaLinter looks for its configuration, in order, when MEGALINTER_CONFIG names none (`megalinter/config.py`).
+# MegaLinter's configuration files, in search order, when MEGALINTER_CONFIG names none (`megalinter/config.py`).
 _CONFIGURATIONS = (
     ".mega-linter.yml",
     ".megalinter.yml",
@@ -64,7 +63,7 @@ _CONFIGURATIONS = (
 )
 # The names MegaLinter's action has had.
 _OWNERS = ("oxsecurity/megalinter", "megalinter/megalinter", "nvuillam/mega-linter")
-# The settings that decide which linters run and which fail the step, as the action's environment gives them.
+# Environment settings that decide which linters run and which fail the step.
 _SETTING = re.compile(
     r"(?:ENABLE|DISABLE|VALIDATE|FORMATTERS|MEGALINTER_CONFIG|EXTENDS)\w*|\w+_DISABLE_ERRORS\w*|(?:\w+_)?FILTER_REGEX_\w+"
 )
@@ -87,14 +86,13 @@ def _names(settings: _Settings, name: str) -> list[str]:
 
 
 def _validated(settings: _Settings, name: str) -> bool | None:
-    """What the older `VALIDATE_<linter>` and `VALIDATE_<descriptor>` say of a linter, false first; None when
-    neither is set."""
+    """What `VALIDATE_<linter>` / `VALIDATE_<descriptor>` say, false winning; None if neither is set."""
     said = {_text(settings, f"VALIDATE_{key}") for key in (name, name.partition("_")[0])}
     return False if "false" in said else True if "true" in said else None
 
 
 def _active(settings: _Settings, name: str, default: bool) -> bool:
-    """Whether MegaLinter runs the linter `name`, of those its image holds (see the module's description)."""
+    """Whether MegaLinter runs the linter `name` (see the module docstring)."""
     descriptor = name.partition("_")[0]
     disabled = name in _names(settings, "DISABLE_LINTERS")
     if name in _names(settings, "ENABLE_LINTERS"):
@@ -108,13 +106,13 @@ def _active(settings: _Settings, name: str, default: bool) -> bool:
 
 
 def _by_default(settings: _Settings) -> bool:
-    """Whether a linter no setting names runs: not when any is enabled by name."""
+    """Whether unnamed linters run: not when any linter is enabled explicitly."""
     validating = any(key.startswith("VALIDATE_") and _text(settings, key) == "true" for key in settings)
     return not (_names(settings, "ENABLE") or _names(settings, "ENABLE_LINTERS") or validating)
 
 
 def _reports_only(settings: _Settings, name: str) -> str:
-    """Why MegaLinter does not fail on the linter `name`'s findings: the setting that says so; "" when it fails."""
+    """The setting that makes `name`'s findings report-only; "" if they fail the step."""
     if settings.get(f"{name}_DISABLE_ERRORS_IF_LESS_THAN") is not None:
         return ""
     if name in _names(settings, "DISABLE_ERRORS_LINTERS"):
@@ -143,8 +141,7 @@ def _given(command: Command) -> dict[str, str]:
 def _configuration(
     command: Command, context: Context, given: Mapping[str, str]
 ) -> tuple[str | None, _Settings] | Unknown:
-    """The configuration file MegaLinter reads, and its settings (none where it finds no file), or why they are
-    unknown."""
+    """MegaLinter's configuration file and settings (None, {} if there is none), or why they are unknown."""
     named = given.get("MEGALINTER_CONFIG")
     if named and named.startswith("https://"):
         return _unknown(command, f"its configuration {named} is not read")
@@ -165,8 +162,7 @@ def _unknown(command: Command, reason: str) -> Unknown:
 
 
 def _linters(command: Command, context: Context) -> Iterator[Expansion] | None:
-    """`mega-linter-runner [--flavor F] [-e NAME=value …]`: the linters MegaLinter runs, each with why it only
-    reports, when it does."""
+    """`mega-linter-runner [--flavor F] [-e NAME=value …]` expanded into the linters it runs."""
     if command.argv[:1] != (_RUNNER,):
         return None
     flavor = next(iter(option_values(command.argv, "-f", "--flavor")), _ALL)
@@ -189,8 +185,7 @@ def _linters(command: Command, context: Context) -> Iterator[Expansion] | None:
 def _scripts(
     command: Command, path: str | None, settings: _Settings, selected: Mapping[str, tuple[Selection, Selection]]
 ) -> Iterator[Script]:
-    """Each linter `selected` as MegaLinter runs it over its files, with why it only reports, when it does; where no
-    configuration chooses the linters, the command itself runs them."""
+    """Each `selected` linter as a script over its files; with no configuration file, inline in the command."""
     origin = command.origin if path is None else Origin(path=path)
     for name, (included, excluded) in selected.items():
         text = command_line(LINTERS[name])
@@ -201,14 +196,13 @@ def _scripts(
 
 
 def _chosen(settings: _Settings, held: Iterable[str]) -> dict[str, tuple[Selection, Selection]]:
-    """The linters MegaLinter runs, of those its image holds, each with the files it runs them over."""
+    """The linters MegaLinter runs of those `held`, each with its files."""
     default, chosen = _by_default(settings), frozenset(held)
     return {name: _files(settings, name) for name in LINTERS if name in chosen and _active(settings, name, default)}
 
 
 def _files(settings: _Settings, name: str) -> tuple[Selection, Selection]:
-    """The files MegaLinter runs the linter `name` over: those of its kind the filters leave (see the module's
-    description)."""
+    """The files of `name`'s kind that the filters leave (see the module docstring)."""
     keys = [f"{key}FILTER_REGEX_" for key in ("", f"{name.partition('_')[0]}_", f"{name}_")]
     return selection(
         MEGALINTER_FILES.get(name),
@@ -221,7 +215,7 @@ MEGALINTER = CommandExpander(name="MegaLinter", expand=_linters)
 
 
 def _runner(flavor: str, inputs: Mapping[str, str]) -> tuple[tuple[str, ...], ...]:
-    """The action (or image) of `flavor`, as the runner it is: its settings are its environment's."""
+    """The action or image of `flavor` as a runner command, with its environment's settings."""
     settings = (
         ("-e", f"{name.removeprefix(ENVIRONMENT_INPUT)}={value}")
         for name, value in inputs.items()
@@ -230,7 +224,7 @@ def _runner(flavor: str, inputs: Mapping[str, str]) -> tuple[tuple[str, ...], ..
     return ((_RUNNER, "--flavor", flavor, *(word for pair in settings for word in pair)),)
 
 
-# The action and the image of each flavor, under each name MegaLinter has had.
+# Each flavor's action and image, under every name MegaLinter has had.
 MEGALINTER_ACTIONS = tuple(
     Action(name=name, runs=partial(_runner, flavor), environment=True)
     for flavor in (_ALL, *FLAVORS)

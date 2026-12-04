@@ -1,11 +1,10 @@
-"""The syntax of CMake `if()` (and `elseif()`, `while()`) arguments: operands to a tree, by CMake's precedence.
+"""CMake `if()`/`elseif()`/`while()` arguments parsed into a tree, by CMake's precedence.
 
-CMake recognizes keywords after it expands the arguments, so the tree is built from the expanded operands; it never
-consults a variable (`project_validator.build_systems.cmake.conditions` evaluates it). Precedence is CMake's:
-parentheses, unary tests, binary tests, NOT, AND, then OR. A quoted operand is never a keyword.
+The tree is built from expanded operands, as CMake recognizes keywords after expansion; `conditions` evaluates it.
+Precedence: parentheses, unary tests, binary tests, NOT, AND, OR. A quoted operand is never a keyword.
 
-Malformed arguments, which CMake would reject, parse as far as they go: a missing operand is empty, a missing `)` is
-assumed, and what follows a complete condition is ignored.
+Malformed arguments parse as far as they go: a missing operand is empty, a missing `)` is assumed, and trailing text
+is ignored.
 """
 
 from __future__ import annotations

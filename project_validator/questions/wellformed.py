@@ -1,5 +1,5 @@
-"""The wellformed question: for each format, in each unit of the project whose files are in it, which data files parse
-and which do not, where and why. A test suite's malformed data and files too large to read are told apart."""
+"""The wellformed question: per format and unit, which data files parse and where and why the others do not. A test
+suite's data and files too large to read are reported apart."""
 
 from __future__ import annotations
 
@@ -16,17 +16,18 @@ from project_validator.questions import FORMATS, Answer, LanguageAnswers, Questi
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class WellformedAnswer:
-    """Whether the data files of one format in one unit ("." for the project's root unit) parse: `parsed`, the judged
-    files that do; `problems`, where and why each judged file does not (`path:line:column: why`); `test_problems`,
-    the same for a test suite's data files, which may be malformed on purpose; `test_data`, the test suite's data
-    files that were parsed; `unread`, why each file that was not parsed was not (path -> why)."""
+    """Whether one format's data files in one unit parse.
+
+    `parsed`: judged files that parse; `problems`: `path:line:column: why` for each judged file that does not;
+    `test_problems`: the same for test data, which may be malformed on purpose; `unread`: path -> why it was not read.
+    """
 
     language: str
     unit: str = "."
     parsed: tuple[str, ...] = ()
     problems: tuple[str, ...] = ()
     test_problems: tuple[str, ...] = ()
-    # The test suite's data files that were parsed, which are not judged.
+    # Test data files that parsed; not judged.
     test_data: tuple[str, ...] = ()
     unread: Mapping[str, str]
 
@@ -47,7 +48,7 @@ class WellformedAnswer:
 
 
 def located(file: DataFile) -> str:
-    """Where and why a file does not parse, as compilers write it: `path:line:column: why`, about that line."""
+    """Where and why a file does not parse, as compilers write it: `path:line:column: why`."""
     where = f":{file.line}:{file.column}" if file.line is not None and file.column is not None else ""
     return Detail(f"{file.path}{where}: {file.problem}", file=file.path, line=file.line)
 
@@ -62,7 +63,7 @@ def _problems(files: Iterable[DataFile]) -> tuple[str, ...]:
 
 
 def wellformed_answer(format_: str, facts: Facts, unit: str = ".") -> WellformedAnswer:
-    """How the files of `format_` in `unit` parse, by the facts."""
+    """How the files of `format_` in `unit` parse."""
     files = _data_files(facts, format_, unit)
     judged = [file for file in files if file.role != "test" and file.unread is None]
     return WellformedAnswer(

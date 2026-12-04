@@ -1,8 +1,7 @@
-"""Ruby: managed with Bundler, judged by the Ruby versions and implementations CI runs.
+"""Ruby: Bundler, and the Ruby versions and implementations CI runs.
 
-Ruby projects run their tools through Rake (`bundle exec rake`): the Rakefile defines the test and lint tasks
-(`RSpec::Core::RakeTask`, `RuboCop::RakeTask`) and the default task that runs them. So the Rakefile counts as CI
-configuration when CI runs rake."""
+Ruby projects run their tools through Rake, whose Rakefile defines the test, lint and default tasks; so the Rakefile
+counts as CI configuration when CI runs rake."""
 
 from __future__ import annotations
 
@@ -42,13 +41,12 @@ GEMSPEC_DEPENDENCY = re.compile(r"\.add_(?:runtime_|development_)?dependency\b")
 _GEM_NAME = re.compile(r"""^\s*gem\s+["'](?P<name>[^"']+)["'](?P<rest>[^\n]*)""", re.MULTILINE)
 _GROUP = re.compile(r"^\s*group\b(?P<groups>[^\n]*?)\bdo\b", re.MULTILINE)
 _END = re.compile(r"^\s*end\b", re.MULTILINE)
-# The groups only a project's development installs.
+# Development-only Gemfile groups.
 _DEVELOPMENT = re.compile(r":(?:development|test)\b|\b(?:development|test):")
 
 
 def _gemfile_dependencies(_path: str, text: str) -> Dependencies:
-    """The gems a Gemfile names; those in a development or test group (a `group ... do` block, or a `group:` option)
-    are its development's."""
+    """The gems a Gemfile names; those in a development or test group (block or `group:` option) are development's."""
     direct: list[str] = []
     development: list[str] = []
     groups: list[bool] = []
@@ -106,7 +104,7 @@ GEMSPEC_LICENSES = re.compile(r"""\.licenses?\s*=\s*(?:\[(?P<list>[^\]]*)\]|["']
 
 
 def _gemspec_license(text: str) -> str | None:
-    """A gemspec's licenses are a choice, as an SPDX expression joins them with OR."""
+    """A gemspec's licenses, joined with OR (they are a choice)."""
     match = GEMSPEC_LICENSES.search(text)
     if match is None:
         return None
@@ -138,7 +136,7 @@ RUBY = Ecosystem(
     languages=RUBY_ONLY,
     build_systems=(BUNDLER,),
     source_suffixes={".rb": RUBY_LANGUAGE, ".rake": RUBY_LANGUAGE},
-    # Rack configuration and ERB templates belong to Ruby projects, but name no language on their own.
+    # Rack configuration, ERB templates and Cucumber features add no language.
     ambiguous_suffixes={".ru": None, ".erb": None, ".feature": None},
     toolchain=toolchain_patterns(
         RUBY_LANGUAGE,

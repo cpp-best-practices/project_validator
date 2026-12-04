@@ -1,6 +1,5 @@
-"""The mutation aspect of tools (see `project_validator.facts.tools`): a run mutates the project's code and runs its
-tests against the mutants, and incrementally when it can run only the code that changed. Mutation tools are ordinary
-`Tool`s; `mutation_tool` and `mutated` only spell them."""
+"""Mutation testing as a tool aspect: a run tests the mutants of the code, incrementally when only changed code is
+mutated."""
 
 from __future__ import annotations
 
@@ -25,7 +24,7 @@ def mutation_tool(
     defined: Definition | None = None,
     incremental_how: str = "",
 ) -> Tool:
-    """A mutation tool of `languages`: `how` to run it, and `incremental_how` to run it on the changed code only."""
+    """A mutation tool for `languages`: `how` to run it, and `incremental_how` to run it on changed code only."""
     levels = {RUNS: how, **({INCREMENTAL: incremental_how} if incremental_how else {})}
     return Tool(
         name=name,
@@ -42,8 +41,8 @@ def mutated(*, incremental: bool = False, read: Iterable[Setting | str] = (), he
 
 
 def incremental_when(*prefix: str, options: tuple[str, ...]) -> Claim:
-    """A claim of the commands that start with `prefix`: a run, incrementally when one of `options` is given, alone,
-    with a value (`--name=value`) or as `--name:value`."""
+    """Claim commands starting with `prefix`; incremental when one of `options` is given (alone, `=value` or
+    `:value`)."""
     starting = starts(prefix)
 
     def claim(command: Command, _facts: Facts) -> Run | None:

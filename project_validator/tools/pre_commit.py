@@ -1,12 +1,10 @@
-"""pre-commit (and prek, which reads the same configuration): the hooks `pre-commit run` runs.
+"""pre-commit and prek (same configuration): the hooks `pre-commit run` runs.
 
-A local hook (`repo: local`) runs its `entry` with its `args`. A hook from another repository runs an entry defined
-in that repository, which is not read; it is recorded by its id, which by convention names its tool (`ruff`,
-`clang-format`), with its args.
+A local hook runs its `entry` with its `args`. A remote hook's entry is not read; it runs as its id (which by
+convention names its tool) with its args.
 
-devenv writes the configuration from the hooks `devenv.nix` enables (`git-hooks.hooks.rustfmt.enable = true;`, named
-`pre-commit` before devenv 1.4) when its shell starts, and ignores the file it writes: where no configuration is
-committed, those hooks are what `pre-commit run` runs, each by its id.
+devenv generates an uncommitted configuration from the hooks `devenv.nix` enables; with no committed configuration,
+those hooks are what `pre-commit run` runs.
 """
 
 from __future__ import annotations
@@ -62,8 +60,10 @@ def _expansion(
 
 
 def _selection(document: Mapping[str, object], hook: Mapping[str, object]) -> tuple[Selection, Selection]:
-    """The files a hook is not given, and is given alone: the regular expressions of its own and the configuration's
-    `exclude:` and `files:`, matched against paths from the repository's root. A file must match both `files:`."""
+    """(excluded, included) from the hook's and configuration's `exclude:` and `files:` regexes, from the root.
+
+    A file must match both `files:`.
+    """
     excluded = tuple(
         (".", str(found), REGEX) for found in (document.get("exclude"), hook.get("exclude")) if _set(found)
     )
@@ -74,7 +74,7 @@ def _selection(document: Mapping[str, object], hook: Mapping[str, object]) -> tu
 
 
 def _set(pattern: object) -> bool:
-    """Whether a `files:` or `exclude:` selects anything: pre-commit's defaults, `''` and `^$`, do not."""
+    """Whether a `files:` or `exclude:` selects anything (pre-commit's defaults `''` and `^$` do not)."""
     return isinstance(pattern, str) and pattern not in ("", "^$")
 
 
@@ -83,9 +83,7 @@ def _invocation(hook: str, words: tuple[str, ...], repo: str, origin: Origin) ->
     return Invocation(argv=(*command, *words), line=f"the {hook} hook of {repo}", origin=origin)
 
 
-# Hooks whose id is not the command they run: the command the repository's hook runs (hadolint's `hadolint-docker`
-# runs hadolint in its image; keith/pre-commit-buildifier's hooks run buildifier in a mode; PlasmaFAIR's fortitude
-# hook runs its `check`).
+# Hooks whose id is not the command they run.
 _COMMANDS_OF_HOOKS = {
     "hadolint-docker": ("hadolint",),
     "buildifier": ("buildifier", "-mode=fix", "-lint=fix"),
@@ -112,7 +110,7 @@ _OPTIONS = frozenset(
 
 
 def _devenv_hooks(path: str, context: Context) -> dict[str, Origin]:
-    """The ids of the hooks the `devenv.nix` at `path` enables, each where it does."""
+    """The ids of the hooks the `devenv.nix` at `path` enables, with where."""
     return {
         found[2]: Origin(path=path, at=found[:3])
         for found, value in attributes(context.project.read_text(path))
@@ -122,15 +120,14 @@ def _devenv_hooks(path: str, context: Context) -> dict[str, Origin]:
 
 
 def _devenv_run(path: str, enabled: dict[str, Origin], words: list[str], skipped: set[str]) -> Iterator[Expansion]:
-    """The hooks a `devenv.nix` enables that `pre-commit run` runs: those it names, if any, but those SKIP names."""
+    """The enabled devenv hooks `pre-commit run` runs: those named (or all), minus SKIP."""
     for hook, origin in enabled.items():
         if (not words or hook in words) and hook not in skipped:
             yield _invocation(hook, (), path, origin)
 
 
 def _configuration(command: Command, context: Context, options: dict[str, str]) -> tuple[str, object] | Unknown:
-    """The parsed configuration `pre-commit run` reads (the hooks a `devenv.nix` enables, where none is committed),
-    or why it cannot be read."""
+    """The configuration `pre-commit run` reads (else devenv's enabled hooks), parsed, or why it cannot be read."""
     named = options.get("--config") or options.get("-c")
     path = found_at(context, command.directory, [named] if named else PRE_COMMIT_CONFIGURATION)
     if path is None and not named and (devenv := found_at(context, command.directory, [DEVENV])) is not None:
@@ -144,7 +141,7 @@ def _configuration(command: Command, context: Context, options: dict[str, str]) 
 
 
 def _pre_commit_hooks(command: Command, context: Context) -> Iterator[Expansion] | None:
-    """`pre-commit run`, `pre-commit run ruff --all-files`: the configured hooks it runs."""
+    """The configured hooks `pre-commit run` runs."""
     if command.argv[:2] not in {(program, "run") for program in _PROGRAMS}:
         return None
     words, options = positional(command.argv[1:], _OPTIONS)
@@ -175,8 +172,7 @@ _EXPRESSION = re.compile(r"\$\{\{.*?\}\}", re.DOTALL)
 
 
 def _action_arguments(value: str) -> list[str]:
-    """The words of an action's extra arguments, without the expressions in them: Bash-it's chooses the refs to check
-    (`--from-ref …` or `--last-commit`), which select no hook."""
+    """An action's extra arguments as words, dropping `${{ }}` expressions (they choose refs, not hooks)."""
     return list(split_words(_EXPRESSION.sub(" ", value)))
 
 
@@ -188,8 +184,7 @@ PRE_COMMIT_ACTION = Action(
     ),
 )
 
-# clowdhaus' composite action for Terraform installs the hooks' tools and runs `pre-commit run` with its `args`
-# (terraform-aws-modules' CI).
+# clowdhaus' Terraform action installs the hooks' tools and runs `pre-commit run` with its `args`.
 TERRAFORM_PRE_COMMIT_ACTION = Action(
     name="clowdhaus/terraform-composite-actions/pre-commit",
     runs=lambda inputs: (
@@ -201,7 +196,7 @@ TERRAFORM_PRE_COMMIT_ACTION = Action(
     ),
 )
 
-# prek's action runs every hook the same way, with its own name for the arguments.
+# prek's action, with its own name for the arguments.
 PREK_ACTION = Action(
     name="j178/prek-action",
     runs=lambda inputs: (
@@ -211,8 +206,7 @@ PREK_ACTION = Action(
 
 
 def _read_hooks(path: str, text: str) -> Iterator[Fact]:
-    """Each hook a pre-commit configuration defines, as its repository, id, entry and arguments: a hook runs before
-    each commit wherever it is installed, whether or not CI runs it too."""
+    """Each configured hook as a setting (repository, id, entry, arguments): it runs on commit, even if CI does not."""
     try:
         document = yaml_support.load(text)
     except yaml_support.YamlError as error:

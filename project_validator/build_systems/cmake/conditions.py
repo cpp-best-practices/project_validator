@@ -1,8 +1,8 @@
 """CMake conditions as the builds they hold in: `if()` arguments, and the boolean generator expressions.
 
-What the build decides by its compiler, platform, configuration or language becomes the values it allows of that
-dimension (`if(MSVC)`, `CMAKE_CXX_COMPILER_ID MATCHES "Clang"`, `$<CONFIG:Debug>`). Anything else the project does not
-set itself (an option, a compiler check, `EXISTS`) is a requirement that is not understood, as written.
+Tests of compiler, platform, configuration or language become the dimension values they allow (`if(MSVC)`,
+`$<CONFIG:Debug>`). Anything else the project does not set (an option, a compiler check, `EXISTS`) is a requirement
+kept as written.
 """
 
 from __future__ import annotations
@@ -36,7 +36,7 @@ from project_validator.facts.conditions import (
     requiring,
 )
 
-# The identifiers CMake gives each dimension's values, and the value each is; any other identifier is OTHER.
+# CMake identifier -> dimension value; any other identifier is OTHER.
 COMPILER_IDS = {"GNU": "gcc", "Clang": "clang", "AppleClang": "appleclang", "MSVC": "msvc", "Intel": "intel"}
 COMPILER_IDS |= {"IntelLLVM": "intel", "LLVMFlang": "flang", "Flang": "flang"}
 _OTHER_COMPILER_IDS = ("ARMClang", "XLClang", "IBMClang", "NVHPC", "PGI", "XL", "SunPro", "Cray", "NVIDIA", "TI")
@@ -52,7 +52,7 @@ PLATFORM = Dimension("platforms", SYSTEM_NAMES, _OTHER_SYSTEM_NAMES)
 CONFIGURATION = Dimension("configurations", BUILD_TYPES, ("Coverage", "Profile"), case_sensitive=False)
 LANGUAGE = Dimension("languages", LANGUAGE_NAMES, ("HIP", "ISPC", "Swift", "CSharp", "Java"))
 
-# The variables that name a dimension's value, compared to identifiers.
+# Variables holding a dimension's value, compared to identifiers.
 DIMENSION_VARIABLES = {
     **{f"CMAKE_{language}_COMPILER_ID": COMPILER for language in LANGUAGE_NAMES},
     "CMAKE_SYSTEM_NAME": PLATFORM,
@@ -60,7 +60,7 @@ DIMENSION_VARIABLES = {
     "CMAKE_BUILD_TYPE": CONFIGURATION,
 }
 _NOT_WINDOWS = ("linux", "macos", "emscripten", OTHER)
-# The variables CMake sets true for some compilers or platforms.
+# Variables CMake sets true for some compilers or platforms.
 FLAG_VARIABLES: Mapping[str, Condition] = {
     "MSVC": only("compilers", ["msvc"]),
     "CMAKE_COMPILER_IS_GNUCC": only("compilers", ["gcc"]),
@@ -93,8 +93,7 @@ def constant(text: str) -> bool | None:
 
 @dataclass(frozen=True, slots=True)
 class Variables:
-    """What conditions read: variable values, and how to describe a variable the project does not set (a compiler
-    check's result is described by the check)."""
+    """What conditions read: variable values, and how to describe variables the project does not set."""
 
     value: Lookup
     describe: Callable[[str], str]
@@ -124,7 +123,7 @@ def _value_truth(item: Item, variables: Variables) -> Condition:
 
 
 def truth(operand: Operand, variables: Variables) -> Condition:
-    """The builds in which a lone operand is true: a constant, else (unquoted) the variable it names."""
+    """The builds in which a lone operand is true: a constant, else the variable an unquoted operand names."""
     if (name := referenced(operand.text)) is not None:
         return _named(name, variables)
     if (known := constant(operand.text)) is not None:

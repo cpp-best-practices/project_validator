@@ -1,11 +1,9 @@
 """Google Cloud Build: a build config read as one job of steps, each a command in its own image (upstream #223).
 
-A config is `cloudbuild.yaml` (or `.yml`) at the top of the project, or a `*.cloudbuild.yaml` there or in `build/`,
-where the Cloud Foundation Toolkit's repositories keep theirs (`build/int.cloudbuild.yaml`); a trigger may name any
-other file, which is not found. Every step runs on Linux. A step runs its `script` (a shell script), or else its
-`entrypoint` with its `args`, or else, for one of Google's builders (`gcr.io/cloud-builders/go`), the builder's tool
-with its `args`, or else its `args` as the command. `$_NAME` and `${_NAME}` take the defaults of `substitutions:`, and
-`$$` is a `$`; a step that `allowFailure`s cannot fail the build.
+Configs are `cloudbuild.yaml` (or `.yml`) at the top, or `*.cloudbuild.yaml` there or in `build/`; other files a
+trigger names are not found. Steps run on Linux. A step runs its `script`, else `entrypoint` + `args`, else a Google
+builder's tool (`gcr.io/cloud-builders/go`) + `args`, else `args`. `$_NAME`/`${_NAME}` take `substitutions:`
+defaults; `$$` is `$`. An `allowFailure` step cannot fail the build.
 """
 
 from __future__ import annotations
@@ -38,7 +36,7 @@ def _list(value: object) -> list[object]:
 
 
 def _words(step: Mapping[str, object], substitutions: Mapping[str, str]) -> list[str]:
-    """The command a step without a script runs: its entrypoint, or its builder's tool, then its args."""
+    """The command of a step without a script."""
     args = [_substituted(str(arg), substitutions) for arg in _list(step.get("args")) if isinstance(arg, (str, int))]
     if isinstance(step.get("entrypoint"), str):
         return [_substituted(str(step["entrypoint"]), substitutions), *args]

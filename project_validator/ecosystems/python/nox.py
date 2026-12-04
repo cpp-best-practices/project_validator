@@ -1,11 +1,10 @@
 """nox: the commands `nox -s <sessions>` runs, from the sessions of noxfile.py (upstream #486).
 
-noxfile.py is Python, read with the standard library's parser and never run. A session is a function decorated with
-`@nox.session` (or `session` imported from nox), named by the function or the decorator's `name=`; one with several
-Pythons is also each `<name>-<python>`. It runs the commands of its `session.run(...)` and `session.run_always(...)`
-calls, and those of the noxfile's functions it calls in turn. An argument that is not a string is written as a
-variable (`$SOURCES`), and `*session.posargs` adds nothing; a program that is not a string is unknown. `nox` with no
-`-s` runs `nox.options.sessions`, or every session.
+noxfile.py is parsed with `ast`, never run. A session is a function decorated with `@nox.session`, named by the
+function or `name=` (and `<name>-<python>` per Python). Its commands are its `session.run(...)` and
+`session.run_always(...)` calls, including in noxfile functions it calls. A non-string argument becomes a variable
+(`$SOURCES`), `*session.posargs` adds nothing, and a non-string program is unknown. `nox` without `-s` runs
+`nox.options.sessions`, or every session.
 """
 
 from __future__ import annotations
@@ -24,7 +23,7 @@ NOXFILE = "noxfile.py"
 _RUNS = frozenset({"run", "run_always"})
 _SESSION_OPTIONS = frozenset({"-s", "-e", "--session", "--sessions"})
 _UNREAD_OPTIONS = frozenset({"-k", "--keywords", "-t", "--tags"})
-# antsibull-nox's configuration, whose sessions the Ansible profile reads.
+# antsibull-nox's configuration; the Ansible profile reads its sessions.
 _ANTSIBULL_NOX = "antsibull-nox.toml"
 # Options that list or explain rather than run a session.
 _LISTING = frozenset({"-l", "--list", "--list-sessions", "--json", "--help", "-h", "--version"})
@@ -53,7 +52,7 @@ def _session_name(function: ast.FunctionDef, decorator: ast.expr) -> str:
 
 
 def _default_sessions(statement: ast.stmt) -> list[str] | None:
-    """`nox.options.sessions = ["lint"]`: the sessions nox runs when not told which."""
+    """`nox.options.sessions = ["lint"]`: the sessions nox runs by default."""
     if not isinstance(statement, ast.Assign) or ast.unparse(statement.targets[0]) != "nox.options.sessions":
         return None
     value = statement.value
@@ -87,7 +86,7 @@ def _word(node: ast.expr) -> str | None:
 
 
 def _call(noxfile: _Noxfile, name: str, call: ast.Call) -> Expansion | None:
-    """What a call in a session runs: a command, or that its program is unknown; None for any other call."""
+    """The command a `session.run` call runs, or an unknown program; None for any other call."""
     if not (isinstance(call.func, ast.Attribute) and call.func.attr in _RUNS and call.args):
         return None
     origin = Origin(
@@ -104,7 +103,7 @@ def _call(noxfile: _Noxfile, name: str, call: ast.Call) -> Expansion | None:
 
 
 def _commands(noxfile: _Noxfile, name: str, function: ast.FunctionDef, seen: set[str]) -> Iterator[Expansion]:
-    """The commands a session's function runs, and those of the noxfile's functions it calls, each once."""
+    """The commands a session function runs, including via noxfile functions it calls (each once)."""
     seen.add(function.name)
     for node in ast.walk(function):
         if not isinstance(node, ast.Call):
@@ -120,14 +119,14 @@ def _commands(noxfile: _Noxfile, name: str, function: ast.FunctionDef, seen: set
 
 
 def _chosen(noxfile: _Noxfile, wanted: str) -> str | None:
-    """The session a name chooses: its own, or one of its Pythons' (`tests-3.12`) or parameters' (`tests(a=1)`)."""
+    """The session a name chooses: by name, Python (`tests-3.12`) or parameters (`tests(a=1)`)."""
     return next(
         (name for name in noxfile.sessions if wanted == name or wanted.startswith((f"{name}-", f"{name}("))), None
     )
 
 
 def _session_names(argv: tuple[str, ...]) -> list[str] | None:
-    """The sessions `-s`/`--session` name (each option takes the words after it), or None when none does."""
+    """The sessions `-s`/`--session` name (all words after it), or None."""
     names: list[str] | None = None
     taking = False
     for word in argv[1:]:
@@ -156,7 +155,7 @@ def _sessions(noxfile: _Noxfile, names: list[str], command: Command) -> Iterator
 
 
 def _nox(command: Command, context: Context) -> Iterator[Expansion] | None:
-    """`nox -s lint tests-3.12`, `nox --session=lint`, or `nox` (its default sessions, or all of them)."""
+    """`nox -s lint tests-3.12`, `nox --session=lint`, or `nox` (default sessions, else all)."""
     argv = resolved(command)
     if program(argv) != "nox":
         return None

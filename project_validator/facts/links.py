@@ -1,7 +1,5 @@
-"""The link aspect of tools (see `project_validator.facts.tools`): a run checks the links of a documentation site and
-fails on a broken one (`links`: lychee on the Markdown sources, Sphinx's `linkcheck` builder, markdown-link-check,
-mdbook-linkcheck, linkinator or muffet on the served site, htmltest or HTMLProofer on the built one, LinkChecker). All
-are ordinary `Tool`s; `link_checker` and `links_checked` only spell them."""
+"""Link checking as a tool aspect: a run fails on a broken link in the documentation (e.g. lychee, Sphinx
+`linkcheck`)."""
 
 from __future__ import annotations
 
@@ -15,7 +13,7 @@ CHECKED = "checked"
 
 
 def link_checker(*, name: str, languages: frozenset[str], how: str, checks: Claim, reads: tuple[str, ...] = ()) -> Tool:
-    """A checker of the links of the documentation of `languages` (the generators' formats): `how` to run it."""
+    """A link checker for documentation in `languages` (generator formats): `how` to run it."""
     return Tool(name=name, languages=languages, can={LINKS: {CHECKED: how}}, claims=checks, reads=reads)
 
 

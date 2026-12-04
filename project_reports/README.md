@@ -1,44 +1,31 @@
 # Project reports
 
-Reports on an opt-in list of open-source projects. Every night, each project with a new commit is scored by the latest
-validator with `--score` (see [docs/score.md](../docs/score.md)), every project is scored each week, and the results
-are published to the [project site](https://cpp-best-practices.github.io/project_validator/project-reports/):
-- a page per project that leads with where it loses points and its next steps, then its history, every gate and its
-  full HTML report;
-- an index of the reports;
+Reports on an opt-in list of open-source projects, scored by the latest validator with `--score`
+([the score](../docs/score.md)) and published on the
+[project site](https://cpp-best-practices.github.io/project_validator/project-reports/) (upstream
+[#295](https://github.com/cpp-best-practices/project_validator/issues/295),
+[#455](https://github.com/cpp-best-practices/project_validator/issues/455)):
+
+- a page per project: where it loses points, its next steps, its history, every gate and its full HTML report;
+- an index, sortable by any column and filtered by language, kind (`library`, `application`, `tool`) and size (the
+  product's lines: small under 10,000, medium under 100,000, large above);
 - a badge per project;
-- `data/latest.json`, every project's numbers for anyone to use: the `project-reports` JSON format, in the
-  `{"format", "version", "project-reports": [...]}` envelope every JSON output has, with the score's version as
-  `score_version`; its schema is
-  [`project_validator/schemas/project-reports.schema.json`](../project_validator/schemas/project-reports.schema.json).
+- `data/latest.json`, every project's numbers in the `project-reports` JSON format
+  ([schema](../project_validator/schemas/project-reports.schema.json)).
 
-The design is upstream issues
-[#295](https://github.com/cpp-best-practices/project_validator/issues/295) and
-[#455](https://github.com/cpp-best-practices/project_validator/issues/455).
-
-The reports are for each project to see where it stands and what to do next. They are not a competition: the index
-has no rank or position, and each row's change is the project's own since its last report.
-- **The index** is sorted by name, and can be sorted by any column: name, language, kind, size, score and the change
-  since the last report.
-- **Tabs filter it** by language, by kind and by size, to find projects:
-  - **kind** is what the entry declares: a `library`, an `application` or a `tool`;
-  - **size** is the product's lines of code, as the validator counts them (tests, tooling, vendored code and data
-    formats apart): small under 10,000 lines, medium under 100,000, large above.
-
-**100% means every quality gate that applies to the project is in place**, and complementary tools earn extra credit
-above it. Every project is scored by the same validator version on the same night, and the page prints the scoring
-version. The score measures tooling coverage, not code quality.
+The reports show each project where it stands and what to do next. They are not a competition: the index has no rank,
+and each change shown is the project's own since its last report.
 
 ## Badge
 
-Each project's page shows its badge and the Markdown for it. The endpoint is
+Each project's page shows its badge's Markdown. The endpoint is
 
 ```text
 https://cpp-best-practices.github.io/project_validator/project-reports/badges/OWNER--REPO.json
 ```
 
-shown with `![project_validator score](https://img.shields.io/endpoint?url=...)`. The pages and badges moved here
-from an earlier address with no redirects: a badge that still points at the old address needs this URL.
+used as `![project_validator score](https://img.shields.io/endpoint?url=...)`. The pages moved here from an earlier
+address with no redirect: update old badges to this URL.
 
 ## Adding your project's report
 
@@ -57,64 +44,34 @@ consent = "https://github.com/owner/repo/issues/123"   # the maintainers' approv
 # license = "MIT"              # when GitHub can not tell which it is
 ```
 
-An entry needs the project's agreement:
-- a pull request by one of its maintainers, linking to itself or to the maintainer's comment;
-- or a link to their approval in an issue or comment.
+`consent` links to a maintainer's approval, or the pull request is by a maintainer and links to itself. The seed
+entries (`consent = "seed"`, one well-known project per language) were listed without asking; a new entry can't be a
+seed.
 
-The seed entries (`consent = "seed"`) are well-known projects listed without asking, one per language, labelled as
-seeds until a maintainer confirms them. Only the seed list is seeded: an entry anyone else adds needs its maintainers'
-consent, and the check fails a new entry that says `consent = "seed"`.
+The `project-reports-check` workflow checks each added or changed entry (a public, unarchived repository with an
+OSI-approved licence, at most 2 GB, a known language and kind, consent, not already listed), scores it, and
+`project-reports-comment` posts the preview on the pull request.
 
 ## Removing your project's report
 
-Maintainers can remove their project's report at any time, seed or not:
-- [open a removal
-  request](https://github.com/cpp-best-practices/project_validator/issues/new?template=project-report-removal.yml), and it
-  is removed with no questions asked;
-- or open a pull request that deletes the entry from `projects.toml`.
-
-Its pages, badge and history leave the site with the next run.
-
-The `project-reports-check` workflow checks each entry the pull request adds or changes:
-- it is a public, unarchived repository;
-- its licence is one GitHub recognises as OSI-approved;
-- it is no larger than 2 GB;
-- its language is a known language, and its kind a known kind;
-- it has consent (a link, never `"seed"` for an entry the seed list did not hold);
-- it is not already listed.
-
-It then scores the project. The `project-reports-comment` workflow posts the preview on the pull request: the score,
-the gates in place, and the top next steps, so the submitter sees the project's report before it joins.
+Maintainers can remove their project at any time: [open a removal
+request](https://github.com/cpp-best-practices/project_validator/issues/new?template=project-report-removal.yml), or a
+pull request deleting the entry. Its pages, badge and history leave the site with the next run.
 
 ## Every night
 
-The `project-reports` workflow runs at 03:17 UTC. On weeknights and Saturdays it scores only the projects with
-something new: a commit at the head of the branch since the last score (asked with `git ls-remote`), no result yet,
-or a result of an earlier score version. On Sundays, and on demand, it scores every project, so that the validator's
-own changes reach them all. A night with nothing new records nothing.
+The `project-reports` workflow runs at 03:17 UTC. Monday to Saturday it scores only projects with a new commit, no
+result, or a result of an earlier score version; on Sundays and on demand, every project.
 
-1. **Score.** One job per project to score. Each job:
-   - shallow-clones the head of the branch;
-   - runs every check with `--allow-unknown`, recording how many checks needed it, which are validator gaps;
-   - scores the project.
+1. **Score**: one job per project shallow-clones it and scores it with `--allow-unknown`, counting the checks that
+   needed it (validator gaps). These jobs have a read-only token and no secrets; evaluating untrusted code is safe
+   because the validator only parses files and `--build` stays off.
+2. **Record**: the only job that can write adds the night to the `project-reports-data` branch (`latest/`,
+   `previous/`, `reports/` and one `history/` line per project per night). The branch is one commit, replaced nightly.
+3. **Publish**: the `pages` workflow builds the site with the reports and deploys it.
 
-   These jobs have a read-only token and no secrets. Evaluating an untrusted repository is safe, because the validator
-   only parses build files and never runs the project's code. `--build` stays off. A project that can not be fetched
-   is recorded, unscored, with why.
-2. **Record.** Adds the night to the `project-reports-data` branch:
-   - `latest/` holds each project's last full results;
-   - `previous/` holds the ones before those;
-   - `reports/` holds each project's full HTML report, tonight's only;
-   - `history/` holds one line per night per project.
-
-   The branch is one commit, replaced each night, so the reports never grow its history; `history/` keeps every
-   night's numbers. This is the only job that can write, and it writes only to that branch.
-3. **Publish.** Calls the `pages` workflow, which builds the documentation site with the project reports
-   (`tests/build_site.py --project-reports DATA`) and deploys it.
-
-A project whose score changes without a new commit was changed by the validator. Its change since the last report says so. A crash, or
-a check judged only with `--allow-unknown`, on a project reported on is a validator bug to file, just as the corpus is
-used.
+A score that changes without a new commit was changed by the validator, and the page says so. A crash, or a check
+judged only with `--allow-unknown`, is a validator bug to file.
 
 ## Running it locally
 

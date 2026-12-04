@@ -2,32 +2,29 @@
 
 Learn more: [TypeScript](https://www.typescriptlang.org/).
 
-Recognised by `.ts`, `.mts`, `.cts` and `.tsx` sources (declarations, `.d.ts`, included), or `deno.json`. TypeScript
-is built on JavaScript's platform: package.json and Deno, the Node.js, Deno and Bun runtimes, and the same tools, so
-everything below but `type-checking` reads as it does for [JavaScript](javascript.md). The package scripts CI runs
-(`npm test`, `npm run typecheck`, Deno tasks) count as CI configuration.
-
-JavaScript tool configuration (`eslint.config.js`, `vite.config.mjs`) in a TypeScript project is configuration, not
-JavaScript code, so it does not make the project a JavaScript one too.
+Recognised by `.ts`, `.mts`, `.cts` and `.tsx` sources (`.d.ts` included), or `deno.json`. Everything but
+`type-checking` works as for [JavaScript](javascript.md). Package scripts CI runs (`npm test`, `npm run typecheck`,
+Deno tasks) count as CI configuration. JavaScript tool configuration (`eslint.config.js`, `vite.config.mjs`) does not
+make the project a JavaScript one too.
 
 ## `tests-run`
 
 `*.test.*`, `*.spec.*`, `*_test.*`, `__tests__/` or top-level `test/` files run by jest, vitest, mocha, ava, borp,
-`node --test` (or node running a runner's entry point, or the test directory), `deno test`, `bun test`, playwright
-or a package script (`npm test`, `nub run test`).
+`node --test` (or node running a runner's entry point or the test directory), `deno test`, `bun test`, playwright or a
+package script (`npm test`, `nub run test`).
 
 ## `fuzz-testing`
 
-Jazzer.js fuzz targets (an exported `fuzz` function, or `it.fuzz(` tests, in `.js`, `.mjs`, `.cjs` or `.ts` files), run
-by a CI step `npx jazzer <target>` or by `jest` with `JAZZER_FUZZ=1` set in the step or job environment. fast-check
-tests alone warn: they are property-based tests, not fuzz targets.
+Jazzer.js fuzz targets (an exported `fuzz` function, or `it.fuzz(` tests, in `.js`, `.mjs`, `.cjs` or `.ts` files) run
+in CI by `npx jazzer <target>`, or by `jest` with `JAZZER_FUZZ=1` in the step or job environment. fast-check tests
+alone warn: they are property-based tests.
 
 ## `coverage`
 
-c8, nyc, Jest (`--coverage`, or `collectCoverage: true` in the configuration it reads, or package.json's `jest`), Vitest
-(`--coverage`, or coverage `enabled: true` in the configuration it reads), `deno test --coverage` or
-`node --test --experimental-test-coverage`, run by CI directly, through `npx` and the other package runners, or
-through the package scripts it runs. `bun test --coverage` counts lines only.
+c8, nyc, Jest (`--coverage`, or `collectCoverage: true` in its configuration or package.json's `jest`), Vitest
+(`--coverage`, or coverage `enabled: true` in its configuration), `deno test --coverage` or
+`node --test --experimental-test-coverage`, run directly, through `npx` or another package runner, or through package
+scripts. `bun test --coverage` counts lines only.
 
 ## `platform-matrix`
 
@@ -35,49 +32,47 @@ The toolchains are Node.js, Deno or Bun versions.
 
 ## `compiler-warnings`
 
-A linter runs: eslint, `biome lint` / `biome ci`, or `deno lint`.
+eslint, `biome lint` / `biome ci`, or `deno lint`.
 
 ## `warnings-as-errors`
 
-A lint warning fails CI: `eslint --max-warnings 0`, `biome ci` or `--error-on-warnings`, or `deno lint`.
+`eslint --max-warnings 0`, `biome ci` or `--error-on-warnings`, or `deno lint`.
 
 ## `type-checking`
 
-TypeScript's defining gate: `tsc` (usually `tsc --noEmit`) or `vue-tsc`, or `deno check` / `deno test`, also through
-the package scripts CI runs. Strict mode is a bonus: `"strict": true` or `@tsconfig/strictest` (and the other strict
-published bases) in a `tsconfig.json`, or Deno, strict by default.
+`tsc` (usually `tsc --noEmit`), `vue-tsc`, `deno check` or `deno test`, also through package scripts. Bonus for strict
+mode: `"strict": true` or `@tsconfig/strictest` (or another strict published base) in `tsconfig.json`, or Deno
+(strict by default).
 
 ## `mutation-testing`
 
-StrykerJS (`stryker run`, also as `npx stryker run` or a package script; settings in `stryker.config.json`,
-`.js`, `.mjs` or `.cjs`, or `stryker.conf.json` or `.js`). `stryker run --incremental` counts as
-running on the changes only.
+StrykerJS (`stryker run`, `npx stryker run` or a package script; settings in `stryker.config.json`, `.js`, `.mjs` or
+`.cjs`, or `stryker.conf.json` or `.js`). `stryker run --incremental` counts as running on the changes only.
 
 ## `code-formatting`
 
-`prettier --check` (or `-l`; settings in a `.prettierrc*`, `prettier.config.*` or the `prettier` key of
-package.json), `biome format`, `biome check` or `biome ci` (without `--write`), `deno fmt --check`, `dprint check` or
-`oxfmt --check`, in CI or the package scripts and Deno tasks it runs. They have a default style, so CI enforcement
-alone passes.
+`prettier --check` or `-l` (settings in `.prettierrc*`, `prettier.config.*` or package.json's `prettier` key),
+`biome format`, `biome check` or `biome ci` (without `--write`), `deno fmt --check`, `dprint check` or
+`oxfmt --check`, in CI or the package scripts and Deno tasks it runs. CI enforcement alone passes.
 
 ## `function-limits`
 
-lizard runs in CI with a length limit, or eslint runs with `max-lines-per-function` on (not `"off"` or `0`) in its
-configuration. The rule on while CI does not run eslint warns.
+lizard in CI with a length limit, or eslint with `max-lines-per-function` on (not `"off"` or `0`). The rule on but
+eslint not run in CI warns.
 
 ## `static-analysis`
 
 eslint (or `next lint`, or xo), oxlint, `biome lint` / `check` / `ci` or `deno lint`, in CI, a pre-commit hook CI runs,
-or the package scripts CI runs.
+or package scripts CI runs.
 
 ## `security-scanning`
 
-eslint with `eslint-plugin-security` (or `@microsoft/eslint-plugin-sdl`) in its configuration. In CI, where the tool
-runs (a setting alone, which nothing CI runs reads, does not count); CodeQL, GitLab SAST or semgrep count too.
+eslint with `eslint-plugin-security` (or `@microsoft/eslint-plugin-sdl`) configured and run in CI. CodeQL, GitLab SAST
+or semgrep count too.
 
 ## `dependency-management`
 
-Dependencies declared in `package.json` (or `imports` in `deno.json`) are locked by a committed `package-lock.json`,
+`package.json` dependencies (or `deno.json` `imports`) locked by a committed `package-lock.json`,
 `npm-shrinkwrap.json`, `pnpm-lock.yaml`, `yarn.lock`, `bun.lock`, `bun.lockb` or `deno.lock`, libraries included.
 
 ## `dependency-audit`

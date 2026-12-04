@@ -1,7 +1,7 @@
-"""pre-commit.ci: a CI service that runs a repository's pre-commit hooks on every pull request.
+"""pre-commit.ci: runs a repository's pre-commit hooks on every pull request.
 
-A `.pre-commit-config.yaml` with a `ci:` section is configured for it. Its one job runs `pre-commit run --all-files`,
-skipping the hooks `ci.skip` names (as pre-commit's SKIP variable does).
+It is configured by a `ci:` section in `.pre-commit-config.yaml`. Its one job runs `pre-commit run --all-files`,
+skipping the hooks in `ci.skip` (as the SKIP variable).
 """
 
 from __future__ import annotations

@@ -1,0 +1,1 @@
+- **Shorter docs and comments**: the README opens with what the project is for and its goals. The docs, ecosystem pages, docstrings and comments are rewritten to the essentials, about a third fewer words. `docs/history.md` and `docs/design/` are removed. No behaviour changes.

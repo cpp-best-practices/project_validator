@@ -1,5 +1,4 @@
-"""What the repository holds: the project's files git does not track, and the tracked files that are build outputs.
-Read once, from git's list of tracked files."""
+"""What git tracks: untracked project files, and tracked files that are build outputs."""
 
 from __future__ import annotations
 
@@ -15,22 +14,25 @@ from project_validator.facts.roles import role
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Untracked(Fact):
-    """A file of the project that git does not track (ignored, or never added), so it is not part of the project
-    others check out; outside a git checkout every file counts as tracked."""
+    """A project file that git does not track, so others who check out the project do not get it.
+
+    Outside a git checkout every file counts as tracked.
+    """
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class RepositoryFiles(Fact):
-    """Every file git tracks in the project (every file, outside a git checkout): what a CI job finds before it writes
-    anything, so that a run given a path that is not among them, nor made by an earlier step, checks nothing (upstream
-    #476)."""
+    """Every file git tracks in the project: what a CI job starts with.
+
+    Outside a git checkout, every file. A run given a path not here, nor made by an earlier step, checks nothing
+    (upstream #476).
+    """
 
     paths: frozenset[str]
 
 
 def repository_facts(project: Project, outputs: Iterable[BuildOutput]) -> Iterator[Fact]:
-    """The files git tracks, those it does not, and each build output that is tracked, once for every output that names
-    it."""
+    """Tracked files, untracked files, and each tracked build output (once per output that names it)."""
     tracked = project.tracked_files()
     yield RepositoryFiles(origin=Origin(path="."), paths=frozenset(tracked))
     tracked_set = set(tracked)
@@ -46,32 +48,30 @@ def repository_facts(project: Project, outputs: Iterable[BuildOutput]) -> Iterat
     yield from (fact for fact in found if judge.output(fact))
 
 
-# Roles whose files are kept on purpose: a test's fixtures (an egg-info, a node_modules tree), docs' samples. (Not
-# examples: a Java package `com/example/` reads as one.)
+# Roles whose files are kept on purpose (test fixtures, docs samples). Not examples: Java's `com/example/` reads as one.
 _KEPT = frozenset({"test", "docs"})
-# Files that only keep a directory in git (an output directory a tool expects to exist).
+# Files that only keep a directory in git.
 _PLACEHOLDERS = frozenset({".keep", ".gitkeep", ".gitignore", ".keepme", ".placeholder", ".empty"})
-# Documents a directory of sources may hold beside them (a packaging directory's README).
+# Documents a source directory may hold (a README).
 _DOCUMENTS = frozenset({".md", ".markdown", ".rst", ".txt", ".adoc"})
-# Outputs that are binaries: a file of one of these that is text (a shell wrapper named dune.exe, a Java module
-# descriptor named module-info.test) is not one.
-# The formats tools write into their outputs (package_config.json, project.assets.json, dbt's manifest.json).
+# Formats tools write into their outputs (package_config.json, project.assets.json).
 _WRITTEN_BY_TOOLS = frozenset({"JSON"})
 _SOURCE_ROOTS = frozenset({"src", "lib", "source", "sources"})
-# Settings a tool keeps in its own directory, committed on purpose (Bundler's `.bundle/config`, Homebrew's).
+# Tool settings committed on purpose in an output-like directory (Bundler's `.bundle/config`).
 _SETTINGS = ("/.bundle/config",)
-# What a build writes into an output directory where that is not the language's sources: `python -m build` writes
-# wheels and sdists into dist/, never a `.py` (ghostty's dist/ of packaging scripts).
+# What a build writes into an output directory when not the language's sources: `python -m build` writes only
+# archives to dist/, never a `.py`.
 _WRITTEN = {("Python", "dist"): (".whl", ".gz", ".zip", ".egg", ".tar")}
 _OWNED, _FOREIGN, _UNKNOWN = "owned", "foreign", "unknown"
-# Media a source directory holds (a book's images, a site's favicon): binary, but no build's output.
+# Media in a source directory: binary, but not build output.
 _MEDIA = frozenset({".png", ".jpg", ".jpeg", ".gif", ".svg", ".ico", ".webp", ".bmp", ".pdf", ".mp4", ".ogv"})
 _MEDIA |= {".woff", ".woff2", ".ttf", ".otf"}
+# Binary output suffixes; a text file with one (a shell wrapper named dune.exe) is not an output.
 _BINARIES = frozenset({".exe", ".test", ".o", ".obj", ".class", ".so", ".dll", ".dylib", ".a", ".lib", ".pyc"})
 
 
 class _Judge:
-    """Whether a tracked path a build output names is one, by what it holds."""
+    """Whether a tracked path a build output names really is one, by its contents."""
 
     def __init__(self, project: Project, tracked: list[str]) -> None:
         from project_validator.ecosystems import registered
@@ -91,8 +91,8 @@ class _Judge:
         return self._generated(path, fact.languages) if directory else self._binary(path)
 
     def _among_sources(self, path: str) -> bool:
-        """Whether a directory output is inside a source tree (drift's lib/src/build/), not beside a build file
-        (.NET's src/App/obj/ beside App.csproj): builds write theirs where the unit is built."""
+        """Whether a directory output sits inside a source tree (lib/src/build/) rather than beside a build file
+        (src/App/obj/ beside App.csproj), where builds write theirs."""
         if not path.endswith("/"):
             return False
         parent = PurePosixPath(path.rstrip("/")).parent
@@ -100,10 +100,11 @@ class _Judge:
         return not beside and any(part in _SOURCE_ROOTS for part in parent.parts)
 
     def _generated(self, directory: str, languages: frozenset[str]) -> bool:
-        """A directory is a build output unless it holds documents or sources of other languages (a bin/ of shell
-        scripts beside a Go module, Cloud Build's build/*.yaml, an mdBook's book/ with its images) and nothing its
-        build writes, or only the placeholders and settings kept in git (cmake_template's out/coverage/.keep,
-        Bundler's .bundle/config). Files of no known language (images, binaries) say neither."""
+        """Whether a directory is a build output.
+
+        It is not if it holds only documents or other-language sources (a bin/ of shell scripts beside a Go module),
+        or only placeholders and committed settings. Files of no known language decide nothing.
+        """
         inside = [path for path in self.tracked if path.startswith(directory)]
         kept = [
             path
@@ -124,7 +125,8 @@ class _Judge:
         return _OWNED in found or _FOREIGN not in found
 
     def _kind(self, path: str, languages: frozenset[str], written: tuple[str, ...] | None) -> str:
-        """Whether a file is what the output's build writes, a document or source of another language, or unknown."""
+        """Whether a file is written by the output's build (owned), a document or other-language source (foreign), or
+        unknown."""
         file = PurePosixPath(path)
         if written is not None and file.name.lower().endswith(written):
             return _OWNED
@@ -138,7 +140,7 @@ class _Judge:
         return _FOREIGN
 
     def _script(self, path: str) -> str | None:
-        """The language of a script without a suffix, by its shebang (fzf's bin/fzf-tmux)."""
+        """The language of a suffixless script, by its shebang."""
         if PurePosixPath(path).suffix:
             return None
         from project_validator.tools.shell_scripts import SHELLS, interpreter

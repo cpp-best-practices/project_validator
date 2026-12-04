@@ -1,11 +1,8 @@
-"""Read the Docs: builds a project's documentation site on its own service, on every push, as `.readthedocs.yaml`
-describes (upstream #280).
+"""Read the Docs: builds a project's documentation site on every push, as `.readthedocs.yaml` says (upstream #280).
 
-The configuration's one job builds nothing of the project's (it is no platform), and runs what Read the Docs runs:
-the configuration's own `build: commands:`, or else `mkdocs build` for an MkDocs site, or `sphinx-build` for a Sphinx
-one (the default), with the commands of each build step's `build: jobs:` around it (a `build: jobs: build: html:` of
-its own replaces it); `fail_on_warning: true` makes the build fail on a warning (`--strict`, `-W`). Its badge is the
-site's build status (devguide); a project set up only in Read the Docs' dashboard has its badge and no file.
+Its one job builds nothing (it is no platform). It runs `build: commands:`, or else `mkdocs build` or `sphinx-build`
+(the default) wrapped in the `build: jobs:` steps; a `build: jobs: build: html:` replaces the default build.
+`fail_on_warning: true` adds `--strict` or `-W`. A project set up only in the dashboard has a badge and no file.
 """
 
 from __future__ import annotations
@@ -31,7 +28,7 @@ def _settings(document: Mapping[str, object], key: str) -> tuple[bool, str | Non
 
 
 def _generator(document: Mapping[str, object]) -> tuple[str, tuple[str, ...]]:
-    """The key of the generator the configuration builds with, and the command line Read the Docs runs for it."""
+    """The generator's key and the command line Read the Docs runs for it."""
     if isinstance(document.get("mkdocs"), Mapping):
         strict, configuration = _settings(document, "mkdocs")
         named = ("--config-file", configuration) if configuration else ()
@@ -42,7 +39,7 @@ def _generator(document: Mapping[str, object]) -> tuple[str, tuple[str, ...]]:
 
 
 def _lines(path: str, lines: object, at: tuple[str, ...]) -> Iterator[Fact]:
-    """The facts of a list of command lines, each where the configuration has it under `at`."""
+    """The facts of a list of command lines under `at`."""
     if isinstance(lines, list):
         for number, line in enumerate(lines):
             if isinstance(line, str):
@@ -50,8 +47,8 @@ def _lines(path: str, lines: object, at: tuple[str, ...]) -> Iterator[Fact]:
 
 
 def _jobs(path: str, jobs: Mapping[str, object]) -> Iterator[Fact]:
-    """The facts of the command lines each build step's `jobs:` runs (`pre_build:`), and the build step's own, by the
-    format they build (`build: html:`), which replace Read the Docs' own build of that format (upstream #487)."""
+    """The facts of each `jobs:` step (`pre_build:`), and of `build:` per format (`html:`), which replaces the default
+    build of that format (upstream #487)."""
     for step, lines in jobs.items():
         if step == "build" and isinstance(lines, Mapping):
             for built, own in lines.items():

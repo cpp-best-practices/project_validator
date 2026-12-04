@@ -1,13 +1,11 @@
-"""What a project turns off in its tools (upstream #295): the diagnostics their configuration disables (`Disabled`), and
-the suppressions written in the code (`Suppressions`, counted per file and tool). The score weighs a tool's strength
-by them; nothing here judges.
+"""What a project turns off in its tools (upstream #295): diagnostics disabled in configuration (`Disabled`) and
+suppressions in the code (`Suppressions`, per file and tool). The score uses them; nothing here judges.
 
-A disabled diagnostic is `BLANKET` (everything: clang-tidy's `-*` with nothing enabled after it, ruff's `ALL`,
-pylint's `all`, mypy's `ignore_errors`), `KEY` (a diagnostic that finds bugs: clang-tidy's `bugprone-*`, a compiler's
-`-Wconversion`, ruff's bugbear `B` and bandit `S` codes, mypy's error codes, clippy's correctness lints) or `STYLISTIC`
-(any other: one not known to find bugs weighs as style). Its scope is `GLOBAL` (the whole configuration) or `FILE`
-(per-file ignores). It is justified when its line, or the line above it, carries a comment: any reason text, or a
-link. An inline suppression is justified likewise by any text or link after it (`# noqa: E501 - a long URL`)."""
+A disabled diagnostic is `BLANKET` (everything: ruff's `ALL`), `KEY` (bug-finding: clang-tidy's `bugprone-*`) or
+`STYLISTIC` (a lint rule not known to find bugs). Its scope is `GLOBAL` or `FILE` (per-file ignores). It is justified
+by a comment with a reason or link on its line or the line above; an inline suppression by text after it
+(`# noqa: E501 - a long URL`).
+"""
 
 from __future__ import annotations
 
@@ -29,21 +27,22 @@ GLOBAL, FILE = "global", "file"
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Disabled(Fact):
-    """A diagnostic the configuration of `tool` turns off (see the module)."""
+    """A tool diagnostic that the project's configuration turns off."""
 
     tool: str
     diagnostic: str
     kind: str
     scope: str = GLOBAL
     justified: bool = False
-    why: str = ""  # what the diagnostic guards against, where the validator says so
+    why: str = ""  # what the diagnostic guards against, if known
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Suppression:
-    """One suppression written in the code: the diagnostics it names (none: every one), whether text or a link after
-    it says why, and its kind: `KEY` when it turns off a diagnostic that finds bugs (or names none), `STYLISTIC` when
-    every one it names is a lint rule that finds no bugs."""
+    """One suppression in the code: the diagnostics it names (none: all), whether it says why, and its kind.
+
+    `KEY` when it turns off a bug-finding diagnostic (or names none); `STYLISTIC` when all it names find no bugs.
+    """
 
     rules: tuple[str, ...] = ()
     justified: bool = False
@@ -52,9 +51,10 @@ class Suppression:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Suppressions(Fact):
-    """The suppressions of `tool`'s diagnostics written in one file, each with what it names (`found`), and whether
-    one turns off every diagnostic of the file (`# mypy: ignore-errors`, `/* eslint-disable */`,
-    `#![allow(warnings)]`)."""
+    """The suppressions of one tool's diagnostics written in one source file.
+
+    `blanket`: one turns off every diagnostic in the file (`/* eslint-disable */`).
+    """
 
     tool: str
     found: tuple[Suppression, ...] = ()
@@ -71,8 +71,8 @@ class Suppressions(Fact):
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Diagnostics:
-    """Which of a tool's diagnostics turn everything off (`blanket`) and which find bugs (`key`, globs), and what some
-    of them guard against (`reasons`: glob, why), as `policy/diagnostics.toml` says (upstream #440)."""
+    """A tool's `blanket` and bug-finding (`key`, globs) diagnostics, and `reasons` (glob, why), from
+    `policy/diagnostics.toml` (upstream #440)."""
 
     blanket: tuple[str, ...] = ()
     key: tuple[str, ...] = ()
@@ -90,8 +90,8 @@ class Diagnostics:
 
 @cache
 def diagnostics(tool: str) -> Diagnostics:
-    """What `policy/diagnostics.toml` says of `tool`'s diagnostics: a table may take its key diagnostics from another
-    tool's (`key_of`). Every diagnostic of a tool it doesn't name finds bugs, until a table says which don't."""
+    """`policy/diagnostics.toml`'s entry for `tool` (`key_of` borrows another tool's key list). An unlisted tool's
+    diagnostics all count as bug-finding."""
     table = policy_tables.load("diagnostics")
     entry = table.get(tool, {"key": ["*"]})
     return Diagnostics(
@@ -103,9 +103,8 @@ def diagnostics(tool: str) -> Diagnostics:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Disabler:
-    """How the settings of `settings` (a reader's name) turn off diagnostics of `tool`: `disabled` gives each
-    (diagnostic, scope) a setting turns off. Which of them turn everything off or find bugs is policy
-    (`diagnostics`)."""
+    """How a settings reader's settings turn off `tool` diagnostics: `disabled` yields (diagnostic, scope) per
+    setting."""
 
     tool: str
     settings: str
@@ -120,27 +119,26 @@ class Disabler:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Marker:
-    """An inline suppression of `tool`'s diagnostics in sources of `languages`: `pattern` finds one, its `codes`
-    group the diagnostics it names (none: every one), and the text after it says why; `blanket` finds one that turns
-    off a whole file."""
+    """An inline suppression syntax: `pattern` (with `codes` and `reason` groups) finds one; `blanket` finds a
+    whole-file one."""
 
     tool: str
     languages: frozenset[str]
     pattern: re.Pattern[str]
     blanket: re.Pattern[str] | None = None
-    prefix: str = ""  # what each code starts with that the policy's names leave out (`-W`, `clippy::`)
+    prefix: str = ""  # code prefix the policy's names omit (`-W`, `clippy::`)
 
     def rules(self, codes: str | None) -> tuple[str, ...]:
-        """The diagnostics a suppression's `codes` name, as the policy names them."""
+        """The diagnostics `codes` name, as the policy names them."""
         return tuple(code.removeprefix(self.prefix) for code in _CODE.findall(codes or ""))
 
 
-# A diagnostic's name in a suppression's codes: not the quotes, commas and brackets around it.
+# A diagnostic name in a suppression's codes, without surrounding quotes, commas and brackets.
 _CODE = re.compile(r"[\w@/.:-]+")
 
 
 def finding_bugs(tool: str, rules: tuple[str, ...]) -> tuple[str, ...]:
-    """Which of `rules` (a suppression's) find bugs, as the policy says; every one (`*`) when it names none."""
+    """Which of `rules` find bugs per policy; `("*",)` when none are named."""
     if not rules:
         return ("*",)
     return tuple(rule for rule in rules if diagnostics(tool).kind(rule) != STYLISTIC)
@@ -154,8 +152,7 @@ def listed(value: object) -> tuple[str, ...]:
 
 
 def keyed(*keys: str, per_file: tuple[str, ...] = ()) -> Callable[[Setting], Iterator[tuple[str, str]]]:
-    """The diagnostics listed under `keys` (globally) and under the tables `per_file` (per-file ignores, keyed
-    `<table>.<glob>`)."""
+    """Diagnostics listed under `keys` (global) and the `per_file` tables (keyed `<table>.<glob>`)."""
 
     def disabled(setting: Setting) -> Iterator[tuple[str, str]]:
         if setting.key in keys:
@@ -170,25 +167,24 @@ def keyed(*keys: str, per_file: tuple[str, ...] = ()) -> Callable[[Setting], Ite
     return disabled
 
 
-# A comment's text: after `#`, `//` or `;`.
+# Comment text after `#`, `//` or `;`.
 _COMMENT = re.compile(r"(?:#|//|;)\s*(?P<text>.*)$")
 _REASON = re.compile(r"\w{2,}|https?://")
 
 
-# A glob of diagnostics a comment may name for several (`cppcoreguidelines-pro-bounds-*`).
+# A diagnostic glob (`cppcoreguidelines-pro-bounds-*`).
 _GLOB = re.compile(r"(?<![\w*-])[\w.-]*\*[\w.*-]*")
 
 
 def _named(line: str, diagnostic: str) -> str | None:
-    """How `line` names `diagnostic`: as itself, or by a glob that covers it; None where it does not."""
+    """How `line` names `diagnostic`: itself or a covering glob; None if not."""
     if re.search(rf"(?<!\w){re.escape(diagnostic)}(?![\w-])", line):
         return diagnostic
     return next((glob for glob in _GLOB.findall(line) if glob != "*" and fnmatchcase(diagnostic, glob)), None)
 
 
 def _justified(text: str, diagnostic: str) -> bool:
-    """Whether the configuration says why it turns `diagnostic` off: a comment on a line naming it (or a glob that
-    covers it), or on the line above."""
+    """Whether a comment on the line naming `diagnostic`, or the line above, gives a reason."""
     lines = text.splitlines()
     for number, line in enumerate(lines):
         if (name := _named(line, diagnostic)) is None:
@@ -201,7 +197,7 @@ def _justified(text: str, diagnostic: str) -> bool:
 
 
 def disabled_facts(project: Project, facts: Facts, disablers: Iterable[Disabler]) -> Iterator[Disabled]:
-    """Each diagnostic the tools' settings turn off, kind and scope, and whether a comment says why."""
+    """Each diagnostic the tools' settings turn off, with kind, scope and justification."""
     texts: dict[str, str] = {}
     for disabler in disablers:
         for setting in facts.where(Setting, tool=disabler.settings):
@@ -219,14 +215,13 @@ def disabled_facts(project: Project, facts: Facts, disablers: Iterable[Disabler]
                 )
 
 
-# A compiler's warnings turned off on a command line: every one (`-w`, MSVC's `/W0`), or one (`-Wno-conversion`,
-# `-Wno-error=shadow`, MSVC's `/wd4244`).
+# Compiler warnings turned off on a command line: all (`-w`, `/W0`) or one (`-Wno-conversion`, `/wd4244`).
 _COMPILER_OFF = re.compile(r"^(?:-w|/w|/W0|-Wno-(?:error=)?(?P<gnu>[\w=+-]+)|/wd(?P<msvc>\d+))$")
 
 
 def compiler_disabled(commands: Iterable[Command]) -> Iterator[Disabled]:
-    """The compiler warnings CI's compiler command lines turn off, every one (`-w`) or each (`-Wno-shadow`): `-w`
-    means something else to other programs (`grep -w`, Go's `-ldflags "-s -w"`)."""
+    """Compiler warnings turned off on CI compiler command lines; only compilers, as `-w` means other things
+    elsewhere (`grep -w`)."""
     for command in commands:
         if not command.argv or not COMPILERS.match(command.argv[0]):
             continue
@@ -241,7 +236,7 @@ def compiler_disabled(commands: Iterable[Command]) -> Iterator[Disabled]:
 
 
 def _found(text: str, marker: Marker) -> tuple[tuple[Suppression, ...], bool]:
-    """Each suppression of `marker` in `text`, and whether one turns off the whole file."""
+    """Each `marker` suppression in `text`, and whether one covers the whole file."""
     found = []
     for match in marker.pattern.finditer(text):
         rules = marker.rules(match.groupdict().get("codes"))
@@ -252,7 +247,7 @@ def _found(text: str, marker: Marker) -> tuple[tuple[Suppression, ...], bool]:
 
 
 def suppression_facts(project: Project, facts: Facts, markers: Iterable[Marker]) -> Iterator[Suppressions]:
-    """The suppressions written in each of the product's source files, counted per tool."""
+    """The suppressions in each product source file, per tool."""
     from project_validator.facts.structure import SourceFile  # structure reads the profiles, which define markers
 
     markers = tuple(markers)

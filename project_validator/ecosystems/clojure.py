@@ -1,9 +1,8 @@
-"""Clojure (and ClojureScript): built with the Clojure CLI (`deps.edn`), Leiningen (`project.clj`), Babashka (`bb.edn`)
-or shadow-cljs, judged by the JDK versions CI runs (the JVM profile's) and by the tools it runs on the code: the test
-runners, cloverage, clj-kondo, cljfmt and its kin, and nvd-clojure.
+"""Clojure and ClojureScript: built with the Clojure CLI, Leiningen, Babashka or shadow-cljs, judged by the JDK
+versions CI runs and the tools it runs.
 
-The Clojure CLI runs aliases: `clojure -M:test`, `clojure -X:test`, `clojure -T:build test`. A tool is known by its
-alias when it is the alias's name (`:test`, `:kaocha`, `:cloverage`), and by its program when CI runs it directly."""
+A tool run through a Clojure CLI alias (`clojure -M:test`) is recognised by the alias's name (`:test`, `:kaocha`).
+"""
 
 from __future__ import annotations
 
@@ -67,8 +66,7 @@ _ALIAS = re.compile(r"^-[MXTA]:(?P<names>[\w.:-]+)$")
 
 
 def cli_aliases(argv: tuple[str, ...]) -> frozenset[str]:
-    """The aliases a Clojure CLI command runs (`clojure -M:test:dev` runs `test` and `dev`); none for another
-    command."""
+    """The aliases a Clojure CLI command runs (`clojure -M:test:dev` runs `test` and `dev`)."""
     if program(argv) not in ("clojure", "clj"):
         return frozenset()
     found = (match["names"].split(":") for word in argv[1:] if (match := _ALIAS.match(word)))
@@ -121,7 +119,7 @@ _CLOVERAGE_ALIAS = re.compile(r"cloverage|coverage|^cov$")
 
 
 def _cloverage(command: Command, _facts: Facts) -> Run | None:
-    """cloverage counts the forms (and lines) the tests run: `lein cloverage`, or the CLI alias that runs it."""
+    """cloverage form coverage: `lein cloverage`, or a CLI alias running it."""
     argv = resolved(command)
     if "cloverage" in argv or _alias_matches(command, _CLOVERAGE_ALIAS):
         return reported(Granularity.STATEMENT)
@@ -140,7 +138,7 @@ CLOVERAGE = coverage_tool(
 
 
 def _cli_formatter(name: str, command: Command, facts: Facts) -> Run | None:
-    """A formatter run through its CLI alias (`clojure -M:cljfmt check`): the word after the alias says what."""
+    """A formatter run through its CLI alias (`clojure -M:cljfmt check`); `check` or `fix` says how."""
     argv = resolved(command)
     if not any(alias == name for alias in cli_aliases(argv)):
         return None
@@ -150,8 +148,7 @@ def _cli_formatter(name: str, command: Command, facts: Facts) -> Run | None:
     return formatted(command, facts, checks=False) if "fix" in words else None
 
 
-# Leiningen's `with-profile P <task>` runs the task under the profiles, and an alias in project.clj's `:aliases`
-# (`"test-all" ["with-profile" "default:+1.12" "test"]`, compojure) runs the task it names.
+# `lein with-profile P <task>` runs the task; a project.clj `:aliases` entry runs the task it names.
 _LEIN_ALIAS = re.compile(r'"([\w.-]+)"\s*\[((?:\s*"[^"]*")+)\s*\]')
 
 
@@ -177,8 +174,7 @@ def _lein_tasks(command: Command, context: Context) -> list[Expansion] | None:
 LEIN_TASKS = CommandExpander(name="Leiningen profiles and aliases", expand=_lein_tasks)
 
 
-# cljfmt (`cljfmt check`/`fix`, `lein cljfmt check`), cljstyle (`cljstyle check`/`fix`) and zprint (`-c`/`--check`
-# checks, `-w`/`--write` rewrites) all have a default style; `.cljfmt.edn`, `.cljstyle` and `.zprintrc` pick another.
+# cljfmt, cljstyle and zprint have defaults; `.cljfmt.edn`, `.cljstyle` and `.zprintrc` change them.
 CLJFMT_SETTINGS = file_reader("cljfmt", (".cljfmt.edn", ".cljfmt.clj", "cljfmt.edn"))
 CLJFMT = format_tool(
     name="cljfmt",
@@ -208,9 +204,8 @@ ZPRINT = format_tool(
 
 # --- Lints and warnings ---------------------------------------------------------------------------------------------
 
-# clj-kondo's lints stand in for compiler warnings (the compiler has one, reflection, which `*warn-on-reflection*`
-# turns on). clj-kondo exits non-zero on a warning unless told `--fail-level error`; installing it (setup-clj-kondo, or
-# setup-clojure's `clj-kondo:` input) is not running it.
+# clj-kondo stands in for compiler warnings (the compiler only warns on reflection). It fails on warnings unless
+# `--fail-level error`. Installing it (`setup-clj-kondo`, `clj-kondo:` input) is not running it.
 _KONDO = r"(?<![\w/-])clj-kondo\b(?![\w-]*:)"
 CLJ_KONDO = pattern("clj-kondo", rf"{_KONDO}|\blein\s+clj-kondo\b|-[MX]:clj-kondo\b")
 KONDO_FAILS = pattern(
@@ -259,7 +254,7 @@ CLJ_KONDO_ANALYZER = analyzer(
 # semgrep reads Clojure; CodeQL and GitLab SAST do not.
 SECURITY_SCANNERS = multi_language_scanners(CLOJURE)
 
-# nvd-clojure (OWASP dependency-check over the classpath) and clj-watson audit the dependencies.
+# nvd-clojure and clj-watson audit the dependencies.
 _NVD_ALIAS = re.compile(r"^nvd(?:-clojure)?$")
 DEPENDENCY_AUDITORS = (
     auditor(
@@ -283,7 +278,7 @@ DEPENDENCY_AUDITORS = (
 
 
 def _directory(name: str, hint: str, *, written_by: frozenset[str]) -> BuildOutput:
-    """A directory the build systems `written_by` write at the top of the project (none: the language's own)."""
+    """A top-level directory written by the build systems `written_by` (none: any)."""
     return BuildOutput(
         languages=CLOJURE,
         build_systems=written_by,
@@ -300,8 +295,7 @@ TARGET_DIRECTORY = _directory(
     "target", "consider ignoring target/", written_by=frozenset({CLOJURE_CLI.name, LEININGEN.name})
 )
 SHADOW_CACHE = _directory(".shadow-cljs", "consider ignoring .shadow-cljs/", written_by=frozenset({SHADOW_CLJS.name}))
-# The REPL's port file, for projects of any build system and for plain sources alike (an output tied to a used build
-# system hides the language-wide ones).
+# The REPL's port file, both tied to the build systems and for plain sources (a tied output hides language-wide ones).
 NREPL_PORT, NREPL_PORT_OF_SOURCES = (
     BuildOutput(
         languages=CLOJURE,
@@ -318,15 +312,14 @@ NREPL_PORT, NREPL_PORT_OF_SOURCES = (
 
 # --- Recognition and toolchains -------------------------------------------------------------------------------------
 
-# Clojure runs on the JDK the JVM profile recognises; the Clojure version is the dependency deps.edn names, not a CI
-# toolchain. A job shows it runs Clojure by its tools.
+# Clojure runs on the JVM profile's JDK; its version is a dependency, not a CI toolchain.
 CLOJURE_ECOSYSTEM = Ecosystem(
     label="Clojure",
     links={"Clojure": "https://clojure.org/"},
     languages=CLOJURE,
     build_systems=(CLOJURE_CLI, LEININGEN, BABASHKA, SHADOW_CLJS),
     source_suffixes={".clj": "Clojure", ".cljs": "Clojure", ".cljc": "Clojure"},
-    # EDN data is a file of the ecosystem with no language of its own; Babashka scripts are Clojure.
+    # EDN files have no language; Babashka scripts are Clojure.
     ambiguous_suffixes={".edn": None, ".bb": "Clojure"},
     toolchain=toolchain_patterns(
         "Clojure",
@@ -341,7 +334,7 @@ CLOJURE_ECOSYSTEM = Ecosystem(
 
 
 def _clojure_platforms(job: Job) -> frozenset[str]:
-    """A Clojure job's toolchains: the JDKs it names; its runner's default JDK when it names none."""
+    """A Clojure job's JDKs, else its Clojure toolchain."""
     return toolchain_versions(job.toolchains, "JDK") or toolchain_versions(job.toolchains, "Clojure")
 
 

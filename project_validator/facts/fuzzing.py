@@ -1,10 +1,7 @@
-"""The fuzz aspect of tools (see `project_validator.facts.tools`): a fuzzer's run fuzzes the project's code.
+"""Fuzzing as a tool aspect.
 
-Fuzz targets (a libFuzzer `LLVMFuzzerTestOneInput`, a Go `FuzzXxx`, an atheris or cargo-fuzz harness) and property-based
-tests (Hypothesis, proptest, fast-check) are kinds of test file: a `FuzzTargets` or `PropertyTests` component says so,
-and each file it matches is a `TestFile` fact. A fuzzer's `Definition` is where its fuzz targets are defined: the
-`TestFile` facts of the fuzz-target kinds the profile passes to `fuzzer` (as `test_runner` takes its `tests`). Fuzzers
-are ordinary `Tool`s; `fuzzer` and `fuzzed` only spell them.
+Fuzz targets (libFuzzer, Go `FuzzXxx`) and property-based tests (Hypothesis) are kinds of test file
+(`FuzzTargets`, `PropertyTests`). A fuzzer's `Definition` is the `TestFile` facts of its fuzz-target kinds.
 """
 
 from __future__ import annotations
@@ -32,7 +29,7 @@ class FuzzTargets(TestFiles):
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class PropertyTests(TestFiles):
-    """A kind of test file of property-based tests: properties checked on generated inputs, not fuzzing targets."""
+    """A kind of test file of property-based tests: properties checked on generated inputs, not fuzz targets."""
 
 
 def known_fuzz_targets() -> tuple[FuzzTargets, ...]:
@@ -54,7 +51,7 @@ def property_kinds() -> frozenset[str]:
 
 
 def _fuzz_targets(names: frozenset[str], facts: Facts) -> Iterator[str]:
-    """The paths of the test files of the fuzz-target kinds `names`."""
+    """The paths of test files of the fuzz-target kinds `names`."""
     return (test.origin.path for test in facts.of(TestFile) if test.kind in names)
 
 
@@ -67,8 +64,8 @@ def fuzzer(
     targets: Iterable[FuzzTargets],
     reads: tuple[str, ...] = (),
 ) -> Tool:
-    """A fuzzer of `languages`: `how` to run it, and the fuzz targets it runs are the test files of the fuzz-target
-    kinds `targets`, which the profile passes (the registry is not consulted here: profiles call this at import)."""
+    """A fuzzer for `languages` that runs the test files of kinds `targets` (passed in: profiles call this at import,
+    before the registry is complete)."""
     kinds = tuple(targets)
     names = frozenset(kind.name for kind in kinds)
 
@@ -93,13 +90,12 @@ _FALSE = frozenset({"", "0", "false", "no", "off"})
 
 
 def env_enabled(command: Command, name: str) -> bool:
-    """Whether the command's environment turns the variable `name` on (set to anything but a false value)."""
+    """Whether the command's environment sets `name` to a true value."""
     return command.env.get(name, "0").strip().lower() not in _FALSE
 
 
 def dotnet_target(command: Command) -> bool:
-    """Whether the words after `--` in a command (`afl-fuzz -i in -o out -- dotnet bin/App.Fuzz.dll`) run `dotnet` or
-    name a `.dll`: the fuzzed target is a .NET program, not a native one."""
+    """Whether the words after `--` run `dotnet` or name a `.dll`: the fuzzed target is a .NET program."""
     argv = resolved(command)
     words = argv[argv.index("--") + 1 :] if "--" in argv else ()
     return program(words) == "dotnet" or any(word.lower().endswith(".dll") for word in words)

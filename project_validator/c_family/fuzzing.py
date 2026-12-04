@@ -1,5 +1,4 @@
-"""C and C++ fuzzing: libFuzzer and AFL++ fuzz targets, run as binaries (or by CTest, see the fuzz-testing question),
-and RapidCheck property tests."""
+"""C and C++ fuzzing: libFuzzer and AFL++ fuzz targets (run as binaries or by CTest), and RapidCheck property tests."""
 
 from __future__ import annotations
 
@@ -14,7 +13,7 @@ C_FUZZ_TARGETS = FuzzTargets(
     name="libFuzzer or AFL++ fuzz targets (LLVMFuzzerTestOneInput, __AFL_LOOP)",
     languages=C_FAMILY,
     path=re.compile(r"\.(?:c|cc|cpp|cxx|C)$"),
-    # On a line where no `//` comment comes first (ghostty's shim names __AFL_LOOP in a comment only).
+    # Only where no `//` comment precedes it on the line.
     contains=re.compile(r"^[^/\n]*(?:\bLLVMFuzzerTestOneInput\b|__AFL_LOOP|__AFL_FUZZ_TESTCASE_BUF)", re.MULTILINE),
 )
 C_PROPERTY_TESTS = PropertyTests(
@@ -26,10 +25,10 @@ C_PROPERTY_TESTS = PropertyTests(
 
 
 def _libfuzzer_binary(command: Command, facts: Facts) -> Run | None:
-    """A fuzz target binary run with a libFuzzer option (`./build/fuzz_tester -max_total_time=30`): a heuristic, for
-    a program given as a path or a variable (`for f in bin/fuzz*; do $f -max_total_time=60; done`; a bare program is
-    a launcher's, `npx jazzer`) that is not Swift's product (under `.build/`) and not a known tool (which claims its
-    own commands)."""
+    """Heuristic: a program given as a path or variable, run with a libFuzzer option (`./fuzz -max_total_time=30`).
+
+    Bare names are launchers (`npx jazzer`); Swift products (under `.build/`) and known tools' commands are excluded.
+    """
     argv = resolved(command)
     if not argv or not ("/" in argv[0] or argv[0].startswith("$")) or argv[0].removeprefix("./").startswith(".build/"):
         return None

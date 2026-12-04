@@ -1,8 +1,8 @@
-"""Policy: how answers (see `project_validator.questions`) are judged, one module per practice. Built in, apart from
-`--allow-unknown`; kept apart from the questions so that it can be made configurable without touching extraction.
+"""Policy: how answers (`project_validator.questions`) are judged, one module per practice.
 
-An unknown answer is a gap in the validator's tooling (configuration it cannot read), not a finding about the
-project, so it is an error unless the user allows unknowns; then it is judged by what could be read.
+Kept apart from the questions so it can become configurable without touching extraction. An unknown answer is a gap
+in the validator (configuration it cannot read), not a finding about the project, so it is an error unless
+`--allow-unknown` is given; then only what could be read is judged.
 """
 
 from __future__ import annotations
@@ -15,8 +15,7 @@ from project_validator.questions import Answer
 from project_validator.questions.tooling import ToolAnswer
 
 _ALLOW_UNKNOWN = "pass --allow-unknown to judge only what could be read"
-# What a remote workflow or action not read may already run (upstream #487: bubbletea's reusable workflows run gofmt,
-# go vet, golangci-lint and govulncheck), so it is read before anything is added.
+# An unread remote workflow or action may already run what is missing (upstream #487), so read it before adding.
 _FETCH_REMOTE = "run with --fetch-remote to read the remote workflows and actions CI uses, which may already do this"
 
 
@@ -29,8 +28,8 @@ class Judge[A](Protocol):
 def unknown(
     message: str, unknowns: Iterable[str], *details: str, because: str = "some of what it runs could not be read"
 ) -> Result:
-    """The error an unknown answer is: what could not be read, then what could, and what to do: read the remote
-    workflows and actions first, where some are not read (`--fetch-remote`), then what the policy advises."""
+    """The error for an unknown answer: what could not be read, what could, and what to do (`--fetch-remote` first
+    when remote workflows were not read, then the policy's advice)."""
     unread = tuple(dict.fromkeys(reworded(f"not read: {found}", found) for found in unknowns))
     fetch = (_FETCH_REMOTE,) if any("--fetch-remote" in found for found in unread) else ()
     return Result(
@@ -49,9 +48,10 @@ def skipped_or_unknown(
     hint: str | None = None,
     allow_unknown: bool,
 ) -> Result | None:
-    """What settles an answer before a policy judges it: skipped when no known tool could provide it (`impossible`
-    says so), an error when it is unknown and unknowns are not allowed (`asks` is what is left open, `hint` how to
-    meet it); None when the policy is to judge it."""
+    """Settle an answer before policy: skipped if impossible, an error if unknown and not allowed; else None.
+
+    `impossible` is the skip reason, `asks` what is left open, `hint` how to meet it.
+    """
     if answer is Answer.IMPOSSIBLE:
         return Result.skipped(impossible)
     if answer is Answer.UNKNOWN and not allow_unknown:

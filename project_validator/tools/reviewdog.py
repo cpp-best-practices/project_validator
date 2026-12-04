@@ -1,6 +1,7 @@
-"""The reviewdog actions (`reviewdog/action-eslint`, `reviewdog/action-golangci-lint`, …, upstream #564): each runs
-one linter, as the policy table `reviewdog.toml` says, and only reports what it finds unless its inputs make it fail
-(`fail_level`, or the older `fail_on_error`)."""
+"""The reviewdog actions (upstream #564), each running one linter as `reviewdog.toml` says.
+
+They only report findings unless `fail_level` (or the older `fail_on_error`) makes them fail.
+"""
 
 from __future__ import annotations
 
@@ -13,19 +14,19 @@ from project_validator.facts.shell import split_words
 
 _TABLE = policy_tables.load("reviewdog")
 _LEVELS: list[str] = _TABLE["levels"]["order"]
-# The actions' own defaults: every action listed reports at `error`, and fails on nothing.
+# The actions' defaults: report at `error`, fail on nothing.
 _LEVEL = "error"
 _NONE = "none"
 
 
 def _runs(entry: Mapping[str, Any]) -> Callable[[Mapping[str, str]], Iterator[tuple[str, ...]]]:
-    """The `runs` of an action the table describes by `entry`."""
+    """The `runs` of the action the table `entry` describes."""
     command = tuple(str(word) for word in entry["command"])
     inputs = tuple((str(name), str(default)) for name, default in entry.get("inputs", ()))
     workdir = str(entry.get("workdir", ""))
 
     def runs(given: Mapping[str, str]) -> Iterator[tuple[str, ...]]:
-        """The linter's command, after a `cd` into the directory the action runs in, when one is given."""
+        """The linter's command, after a `cd` into the action's directory if given."""
         if workdir and (directory := given.get(workdir, ".").strip()) not in ("", "."):
             yield ("cd", directory)
         added = (split_words(given.get(name, default)) for name, default in inputs)
@@ -35,8 +36,7 @@ def _runs(entry: Mapping[str, Any]) -> Callable[[Mapping[str, str]], Iterator[tu
 
 
 def advisory(given: Mapping[str, str]) -> str:
-    """Why the action's linter cannot fail the pipeline, else "": its `fail_level` is none (the default) and its
-    `fail_on_error` false, or its `fail_level` is above the `level` it reports findings at."""
+    """Why the action's linter cannot fail the pipeline, else ""."""
     fail_level = given.get("fail_level", _NONE).strip().lower() or _NONE
     level = given.get("level", _LEVEL).strip().lower() or _LEVEL
     if fail_level == _NONE:

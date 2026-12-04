@@ -1,6 +1,5 @@
-"""Typst: documents (`.typ`), judged by what CI does with them: compiles them (`tests-run`: `typst compile`) and
-formats them (`code-formatting`: typstyle, typstfmt). Typst has no lint beyond its compiler, and compiling leaves only
-the PDF, so the other checks have nothing to ask."""
+"""Typst documents: CI compiles them (`typst compile`) and formats them (typstyle, typstfmt). Typst has no linter and
+compiling leaves only the PDF, so nothing else is asked."""
 
 from __future__ import annotations
 
@@ -64,5 +63,5 @@ TYPSTFMT = format_tool(
     formats=flagged(("typstfmt",), checks=("--check",)),
     style=defined_by(),
 )
-# typstyle's action formats the files in place; a later `git diff --exit-code` fails on what it changed.
+# typstyle's action formats in place; a later `git diff --exit-code` fails on changes.
 TYPSTYLE_ACTION = Action(name="typstyle-rs/typstyle-action", runs=lambda _inputs: (("typstyle", "-i", "."),))

@@ -1,6 +1,6 @@
-"""C and C++ mutation testing tools: Mull (`mull-runner` or `mull-cxx`) and dextool mutate.
+"""C and C++ mutation testing: Mull (`mull-runner`, `mull-cxx`) and dextool mutate.
 
-Mull's compiler plugin only embeds the mutants, so a build with it alone is not a run."""
+Mull's compiler plugin only embeds mutants; a build with it is not a run."""
 
 from __future__ import annotations
 

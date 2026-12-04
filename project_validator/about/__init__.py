@@ -1,12 +1,8 @@
-"""What the validator shows of a project without judging it (upstream #412): context for the checks, in the views'
-"About the project" section and under `about` in the JSON. Nothing here counts towards a result or the score; an
-item may become a check once the corpus shows where to draw a line.
+"""Context shown about a project without judging it (upstream #412): the "About the project" section and `about` in
+the JSON. Nothing here affects a result or the score.
 
-Each group reads the facts alone. Those from the checkout are reproducible offline: the same checkout says the same
-thing. The last two read what was asked online: the source-control host's details (`host_details`, unless offline) and
-the outside services' (`services`, only with --ask-services); offline they show nothing, or say they were not asked.
-A group is a function of the facts that yields `Detail`s, in a module of its own; `GROUPS` lists them in the order
-they are shown.
+Each group is a function of the facts yielding `Detail`s. All but the last two read only the checkout; `host` and
+`outside_services` show what was asked online (host details unless offline, services only with --ask-services).
 """
 
 from __future__ import annotations
@@ -27,7 +23,7 @@ from project_validator.about.size import size
 from project_validator.about.versions import versions
 from project_validator.facts import Facts
 
-# The groups shown, in order: each a function of the facts.
+# The groups, in the order shown.
 GROUPS: tuple[Callable[[Facts], Iterable[Detail]], ...] = (
     versions,
     size,

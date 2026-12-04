@@ -16,7 +16,7 @@ HINT = "track large files with Git LFS (git lfs track '*.bin') or DVC (dvc add),
 
 @dataclass(frozen=True, slots=True)
 class _LfsPattern:
-    """A `.gitattributes` pattern that stores files in Git LFS, and the directory of that `.gitattributes`."""
+    """A `.gitattributes` Git LFS pattern and the directory of its `.gitattributes`."""
 
     directory: PurePosixPath
     pattern: str

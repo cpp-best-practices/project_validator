@@ -1,5 +1,4 @@
-"""Policies over the shared tool model (see `project_validator.questions.tooling`) with one level: a run of a tool of
-the aspect passes; none warns (`advised`) or fails (`required`), with how to add one."""
+"""One-level policies over the shared tool model: a tool run passes; none warns (`advised`) or fails (`required`)."""
 
 from __future__ import annotations
 
@@ -12,9 +11,10 @@ from project_validator.questions.tooling import ToolAnswer
 
 
 def advised(*, level: str, impossible: str, passed: str, asks: str, missing: str) -> Judge[ToolAnswer]:
-    """A policy that passes when CI provides `level` (`passed`, with `{tools}` for those that do) and warns when it
-    does not (`missing`), each with how to add a tool. `impossible` (with `{language}`) when no known tool handles
-    the language; `asks` is what an unknown answer leaves open."""
+    """A policy that passes when CI provides `level` and warns otherwise, with a hint to add a tool.
+
+    Messages: `passed` (with `{tools}`), `missing`, `impossible` (with `{language}`), and `asks` for an unknown answer.
+    """
     return _one_level(Result.warned, level=level, impossible=impossible, passed=passed, asks=asks, missing=missing)
 
 

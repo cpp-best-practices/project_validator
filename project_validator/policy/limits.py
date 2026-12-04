@@ -1,5 +1,4 @@
-"""The function length policy: CI runs a tool that fails when a function is longer than a limit, lizard told a limit
-or a linter whose rule is on."""
+"""Function length policy: CI runs a tool that fails on a function over a limit (lizard, or a linter rule)."""
 
 from __future__ import annotations
 
@@ -15,13 +14,12 @@ def _hint(answer: ToolAnswer) -> str:
 
 
 def _turned_off(answer: ToolAnswer) -> tuple[str, ...]:
-    """The settings that turn a rule off on purpose, each with its fix: turning it back on, with a limit, rather than
-    adding another tool beside it (upstream #596: sinatra's `.rubocop.yml` turns Metrics/MethodLength off)."""
+    """Settings that turn the rule off on purpose, each advised to turn it back on rather than add a tool (#596)."""
     return tuple(f"{what}: turn it back on, with a limit" for what in answer.placeholders)
 
 
 def _limited(answer: ToolAnswer) -> Result:
-    # Each tool with the files that define its limit (a `.clang-tidy`), not those that only run it (a Rakefile).
+    # Name the files that define a limit (`.clang-tidy`), not those that only run the tool (a Rakefile).
     tools = (
         f"{name} ({files_listed(defined)})" if (defined := answer.definitions((name,))) else name
         for name in answer.providing()
@@ -30,9 +28,8 @@ def _limited(answer: ToolAnswer) -> Result:
 
 
 def _not_enabled(name: str) -> str:
-    """`eslint's max-lines-per-function` as "eslint, but its max-lines-per-function rule is off or has no limit" (the
-    host tool runs, its rule does not limit); a limiter of its own (lizard) as "lizard, but without a function length
-    limit"."""
+    """Why a running tool does not limit: "eslint, but its max-lines-per-function rule is off or has no limit", or
+    "lizard, but without a function length limit"."""
     host, separator, rule = name.partition("'s ")
     return (
         f"{host}, but its {rule} rule is off or has no limit"
@@ -42,15 +39,14 @@ def _not_enabled(name: str) -> str:
 
 
 def _without_limits(answer: ToolAnswer, running: tuple[str, ...]) -> Result:
-    """CI runs the tools that could limit function length, but none with its limit on."""
+    """Fail: CI runs tools that could limit function length, but none with its limit on."""
     how = either(tuple(tool.describe for tool in answer.known if tool.name in running))
     message = f"CI runs {'; '.join(_not_enabled(name) for name in running)}; set {how}"
     return Result.failed(message, *(_turned_off(answer) or (f"set {how}",)))
 
 
 def judge_limits(answer: ToolAnswer, *, allow_unknown: bool) -> Result:
-    """A limit CI enforces passes; a limit defined that CI does not run warns; none fails. A language no known tool
-    measures is skipped. An unknown answer is an error unless `allow_unknown`."""
+    """Pass on a limit CI enforces; warn on one defined but not run; fail on none."""
     settled = skipped_or_unknown(
         answer.answer,
         answer.unknowns,

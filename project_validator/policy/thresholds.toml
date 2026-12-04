@@ -1,27 +1,25 @@
-# Thresholds past any real value are no thresholds (upstream #477): a tool told such a limit runs, but can fail on
-# nothing, so the gate is in place but not enforced, and the finding names the setting.
+# Thresholds past any real value are no thresholds (upstream #477): the tool runs but can fail on nothing, so the
+# gate is not enforced, and the finding names the setting.
 
 [function_length]
-# A function length limit of this many lines (or statements) or more lets every function through: a function that
-# long is not written by hand. lizard's own default is 1000, which its documentation gives as the limit when none is
-# set: a limit of 1000 or more is no limit, as lizard without one is none (see `tools.limits`).
+# A function length limit (lines or statements) at or above this lets every function through. It matches lizard's
+# documented default when no limit is set (see `tools.limits`).
 no_limit_from = 1000
 
 [coverage]
-# A coverage floor (a percentage) at or below this fails no run: `--fail-under=0` passes whatever the tests cover.
+# A coverage floor (percent) at or below this fails nothing (`--fail-under=0`).
 no_floor_at_or_below = 0
 
 [copy_paste]
-# jscpd fails a run only when the share of duplicated code (a percentage) passes its `threshold`: at this or more,
-# no share passes it.
+# jscpd fails when the duplicated share (percent) exceeds `threshold`; at or above this, nothing can.
 no_threshold_from = 100
-# jscpd finds only clones of at least `minTokens` tokens and `minLines` lines (50 and 5 by default): a clone that long
-# is not copied by hand, as a function that long (see `function_length`) is not written by hand.
+# jscpd only finds clones of at least `minTokens` tokens and `minLines` lines (defaults 50 and 5). Minimums this
+# large find nothing real.
 no_clone_from_lines = 1000
 no_clone_from_tokens = 10000
 
 [copy_paste.options]
-# The options that set those settings on jscpd's command line (jscpd 4 and 5: `--threshold 100`).
+# jscpd 4 and 5 command-line options for those settings.
 "--threshold" = "threshold"
 "-t" = "threshold"
 "--min-lines" = "minLines"
@@ -29,10 +27,9 @@ no_clone_from_tokens = 10000
 "--min-tokens" = "minTokens"
 "-k" = "minTokens"
 
-# What makes jscpd fail a run at all (upstream #477, the maintainer's call): without one of these it exits 0 whatever
-# it finds, so it runs but cannot fail CI. Each setting (in .jscpd.json, a `--config` file, or package.json's `jscpd`)
-# with the options that give it on the command line; jscpd 4 writes `--exitCode`, jscpd 5 `--exit-code`, and a
-# boundary rule fails the run too.
+# Settings that make jscpd fail a run at all (upstream #477); without one it always exits 0. Each maps to its
+# command-line options (jscpd 4 `--exitCode`, jscpd 5 `--exit-code`). Settings may also come from .jscpd.json, a
+# `--config` file or package.json's `jscpd`.
 [copy_paste.gates]
 threshold = ["--threshold", "-t"]
 exitCode = ["--exitCode", "--exit-code"]
@@ -40,5 +37,5 @@ failOnNewClones = ["--fail-on-new-clones"]
 boundaries = []
 
 [copy_paste.no_gate]
-# The values of those settings that set no gate: an exit code of 0 is what jscpd returns anyway.
+# Values that set no gate: exit code 0 is jscpd's default.
 exitCode = "0"

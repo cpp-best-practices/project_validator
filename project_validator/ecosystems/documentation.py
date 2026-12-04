@@ -1,15 +1,10 @@
-"""Documentation sites: MkDocs, Sphinx, Docusaurus, mdBook, Hugo, Jekyll and VitePress, one format each, recognised by
-content (the generator's configuration: `mkdocs.yml`, a Sphinx `conf.py`, `docusaurus.config.*`, `book.toml`,
-`hugo.toml`, a Jekyll `_config.yml`, `.vitepress/config.*`). Prose itself (Markdown in every repository) makes no
-documentation site, but a root docs/ of Markdown no generator renders is plain Markdown documentation, judged by its
-links and its prose linters only (upstream #271). The site's files are Markdown, and its configuration is YAML, TOML,
-Python or JavaScript, judged by their own profiles; what is asked of the site is that CI builds it (`tests-run`), that
-the build fails on a warning (`warnings-as-errors`: `mkdocs build --strict`, `sphinx-build -W`, `onBrokenLinks:
-'throw'`, `hugo --panicOnWarning`, `jekyll build --strict_front_matter`; mdBook and VitePress have no such switch), that
-the prose is linted (`static-analysis`: markdownlint, vale, sphinx-lint, codespell), and that the built site is ignored
-and never committed (`vcs-ignore`, `committed-artifacts`), and that CI checks the site's links and fails on a broken one
-(`link-check`: lychee, Sphinx's `linkcheck` builder, markdown-link-check, mdbook-linkcheck, MkDocs' htmlproofer plugin,
-linkinator, muffet, htmltest, HTMLProofer, LinkChecker; a scheduled run counts)."""
+"""Documentation sites (MkDocs, Sphinx, Docusaurus, mdBook, Hugo, Jekyll, VitePress), one format each, recognised by
+the generator's configuration.
+
+CI should build the site, fail on warnings (mdBook and VitePress cannot), lint the prose, check links, and keep the
+built site out of git. A root docs/ of Markdown no generator renders is plain Markdown documentation, judged only on
+links and prose linting (upstream #271).
+"""
 
 from __future__ import annotations
 
@@ -35,8 +30,7 @@ from project_validator.facts.tools import Run, Tool, defined_by, starts, when
 MKDOCS, SPHINX, DOCUSAURUS, MDBOOK, HUGO, JEKYLL = "MkDocs", "Sphinx", "Docusaurus", "mdBook", "Hugo", "Jekyll"
 VITEPRESS = "VitePress"
 GENERATORS = frozenset({MKDOCS, SPHINX, DOCUSAURUS, MDBOOK, HUGO, JEKYLL, VITEPRESS})
-# Plain Markdown documentation: a docs/ of Markdown no generator renders (upstream #271), judged like a site's prose
-# (its links checked, its prose linted) but built by nothing.
+# A docs/ of Markdown no generator renders (upstream #271): links and prose judged, nothing built.
 MARKDOWN_DOCS = "Markdown documentation"
 PROSE = GENERATORS | {MARKDOWN_DOCS}
 
@@ -56,17 +50,16 @@ _CONFIGURATION = {
     JEKYLL: re.compile(r"(?:^|/)_config\.ya?ml$"),
     VITEPRESS: re.compile(r"(?:^|/)\.vitepress/config\.[cm]?[jt]s$"),
 }
-# A conf.py is Sphinx's when it sets up Sphinx; a _config.yml is Jekyll's when it says so, or the site has its layouts,
-# and the site has a page to render (#483: a theme alone, for GitHub's rendering of a README, is no site).
+# A conf.py is Sphinx's if it sets Sphinx up; a _config.yml is Jekyll's if it says so or has layouts, and the site has a
+# page (#483: a theme alone is no site).
 _SPHINX_SETTINGS = re.compile(r"^\s*(?:extensions|html_theme|master_doc|root_doc|project)\s*=", re.MULTILINE)
 _JEKYLL_SETTINGS = re.compile(r"jekyll|^\s*(?:theme|remote_theme|markdown|permalink|baseurl):", re.MULTILINE | re.I)
 _JEKYLL_DIRECTORIES = ("_posts/", "_layouts/", "_includes/")
-# A Jekyll page: the site's index file, or a Markdown or HTML file that starts with front matter, outside the
-# directories of what pages are made with (layouts, includes, data) and of the built site. An index.html deeper down
-# without front matter is a static file, copied as it is (a Flutter example's web/index.html).
+# A Jekyll page: the root index, or a Markdown or HTML file starting with front matter, outside layout, include, data
+# and output directories. Other files are copied as they are.
 _JEKYLL_PAGES = (".md", ".markdown", ".html")
 _JEKYLL_NOT_PAGES = frozenset({"_layouts", "_includes", "_sass", "_data", "_site"})
-# What each generator's configuration is written in: the format or language its file is a source of.
+# The language of each generator's configuration file.
 _WRITTEN_IN = {
     MKDOCS: frozenset({"YAML"}),
     SPHINX: frozenset({"Python"}),
@@ -87,8 +80,7 @@ def _configures(project: Project, generator: str, path: str, files: list[str]) -
 
 
 def _jekyll_site(project: Project, path: str, files: list[str]) -> bool:
-    """Whether the _config.yml at `path` configures a Jekyll site: it says so, or the site has its layouts, and the
-    site has a page."""
+    """Whether the _config.yml at `path` configures a Jekyll site (see `_JEKYLL_SETTINGS`)."""
     base = str(PurePosixPath(path).parent)
     prefix = "" if base == "." else f"{base}/"
     site = [other[len(prefix) :] for other in files if other.startswith(prefix)]
@@ -99,7 +91,7 @@ def _jekyll_site(project: Project, path: str, files: list[str]) -> bool:
 
 
 def _jekyll_page(project: Project, prefix: str, path: str) -> bool:
-    """Whether `path`, in the site at `prefix`, is a page Jekyll renders (see `_JEKYLL_PAGES`)."""
+    """Whether `path`, in the site at `prefix`, is a page Jekyll renders."""
     relative = PurePosixPath(path)
     if not relative.name.endswith(_JEKYLL_PAGES) or _JEKYLL_NOT_PAGES.intersection(relative.parts):
         return False
@@ -108,11 +100,11 @@ def _jekyll_page(project: Project, prefix: str, path: str) -> bool:
     return project.read_head(f"{prefix}{path}", 64).partition("\n")[0].rstrip() == "---"
 
 
-# VitePress keeps its configuration in a hidden directory of the site (`docs/.vitepress/config.ts`).
+# VitePress's configuration is in a hidden directory (`docs/.vitepress/config.ts`).
 _HIDDEN = frozenset({"**/.vitepress"})
 
 
-# The directories plain documentation is kept in, at the root.
+# Root directories of plain documentation.
 _DOCS_DIRECTORIES = ("docs", "doc", "documentation")
 _MARKDOWN = (".md", ".markdown")
 
@@ -127,8 +119,7 @@ def _sites(project: Project, files: list[str]) -> list[tuple[str, str]]:
 
 
 def _plain_docs(files: list[str], sites: list[tuple[str, str]]) -> Iterator[tuple[str, str]]:
-    """(path, MARKDOWN_DOCS) of a Markdown file of each root docs directory no site's generator renders (one at the
-    root, or in the directory, renders it)."""
+    """(path, MARKDOWN_DOCS) of the first Markdown file in each root docs directory no site renders."""
     rendered = [str(PurePosixPath(path).parent) for path, _ in sites]
     for directory in _DOCS_DIRECTORIES:
         if any(site in (".", directory) or site.startswith(f"{directory}/") for site in rendered):
@@ -139,8 +130,7 @@ def _plain_docs(files: list[str], sites: list[tuple[str, str]]) -> Iterator[tupl
 
 
 def site_configurations(project: Project) -> Iterator[tuple[str, str]]:
-    """(path, generator) of each site's configuration file: the site is where it is. Plain Markdown documentation is
-    where its first file is (see `_plain_docs`)."""
+    """(path, generator) of each site's configuration file, then of plain Markdown documentation."""
     files = project.files(hidden=_HIDDEN)
     sites = _sites(project, files)
     yield from sites
@@ -197,7 +187,7 @@ DOCUMENTATION = Ecosystem(
 
 
 def _site(generator: str, how: str, runs: Callable[[Command, Facts], Run | None]) -> tuple[TestFiles, Tool]:
-    """The generator's configuration, as the file that defines its site, and the build that renders it."""
+    """The generator's configuration as the site's test file, and its build as the test runner."""
     files = TestFiles(
         name=f"the {generator} site's configuration",
         languages=_only(generator),
@@ -211,7 +201,7 @@ def _site(generator: str, how: str, runs: Callable[[Command, Facts], Run | None]
 
 
 def _hugo_builds(command: Command, _facts: Facts) -> Run | None:
-    """`hugo` alone, or `hugo build`, renders the site; its other subcommands do not."""
+    """`hugo` alone or `hugo build` renders the site."""
     argv = resolved(command)
     if program(argv) != "hugo":
         return None
@@ -243,8 +233,7 @@ VITEPRESS_SITE, VITEPRESS_BUILD = _site(VITEPRESS, "vitepress build docs", when(
 
 
 def _vitepress_sites(context: Context) -> Iterator[Fact]:
-    """A VitePress site's configuration, as the file that defines its site. It is in a hidden directory, whose files
-    are not the project's sources (the site's theme code adds no language), so it is found here."""
+    """VitePress configurations as test files, found here since hidden directories are not sources."""
     for path, generator in site_configurations(context.project):
         if generator == VITEPRESS:
             yield TestFile(origin=Origin(path=path), language=VITEPRESS, kind=VITEPRESS_SITE.name)
@@ -339,7 +328,7 @@ MARKDOWNLINT = analyzer(
     name="markdownlint",
     languages=PROSE,
     how="markdownlint-cli2 (or DavidAnson/markdownlint-cli2-action)",
-    # markdownlint-cli is the package `npm exec` names (mkdocs: `npm exec --yes -- markdownlint-cli docs/`).
+    # markdownlint-cli is the package name `npm exec` uses.
     analyses=when(starts(("markdownlint",), ("markdownlint-cli",), ("markdownlint-cli2",)), analysed),
     rules=defined_by(files=(MARKDOWNLINT_SETTINGS.name,)),
 )
@@ -351,16 +340,14 @@ VALE = analyzer(
     analyses=when(starts(("vale",)), analysed),
     rules=defined_by(files=(VALE_SETTINGS.name,), default=False),
 )
-# sphinx-lint, the reStructuredText linter Sphinx sites run (devguide, scikit-learn, CPython's docs); it has its
-# checks without configuration.
+# sphinx-lint, a reStructuredText linter with no configuration.
 SPHINX_LINT = analyzer(
     name="sphinx-lint",
     languages=_only(SPHINX),
     how="sphinx-lint docs",
     analyses=when(starts(("sphinx-lint",)), analysed),
 )
-# codespell (mkdocs) and aspell (rust-lang/book's spellcheck script) check the prose's spelling; recognised where a
-# site runs them, not suggested.
+# codespell and aspell check spelling; recognised, not suggested.
 CODESPELL = analyzer(
     name="codespell",
     languages=PROSE,
@@ -384,12 +371,12 @@ VALE_ACTION = Action(name="errata-ai/vale-action", runs=lambda inputs: (("vale",
 
 
 def _link_checker(name: str, how: str, *prefixes: tuple[str, ...]) -> Tool:
-    """A link checker any site's CI may run, told by its program."""
+    """A link checker recognised by its program."""
     return link_checker(name=name, languages=PROSE, how=how, checks=when(starts(*prefixes), links_checked))
 
 
 def _lychee(command: Command, _facts: Facts) -> Run | None:
-    """lychee checks the links of the files it is given and fails on a broken one; `--dump` only lists them."""
+    """lychee checks links; `--dump` only lists them."""
     argv = resolved(command)
     if program(argv) != "lychee" or has_option(argv, "--dump", "--dump-inputs"):
         return None
@@ -415,9 +402,8 @@ LINKCHECKER = _link_checker("LinkChecker", "linkchecker site/index.html", ("link
 
 
 def _sphinx_linkcheck(command: Command, _facts: Facts) -> Run | None:
-    """Sphinx's `linkcheck` builder (`sphinx-build -b linkcheck`, `-M linkcheck`) checks the links of the sources;
-    `make linkcheck` runs it through the Makefile sphinx-quickstart writes (a pattern rule, which the Make reader does
-    not follow), so the target is taken at its word."""
+    """Sphinx's `linkcheck` builder, or `make linkcheck` (taken at its word: the Make reader does not follow
+    sphinx-quickstart's pattern rule)."""
     argv = resolved(command)
     if program(argv) in ("sphinx-build", "sphinx") and "linkcheck" in option_values(argv, "-b", "-M", "--builder"):
         return links_checked()
@@ -431,8 +417,7 @@ SPHINX_LINKCHECK = link_checker(
     checks=_sphinx_linkcheck,
 )
 
-# mdBook runs mdbook-linkcheck as a backend when book.toml has an `[output.linkcheck]` table; the backend alone checks
-# too. MkDocs checks links with the htmlproofer plugin named in mkdocs.yml.
+# mdBook checks links with `[output.linkcheck]` in book.toml; MkDocs with the htmlproofer plugin in mkdocs.yml.
 MDBOOK_SETTINGS = SettingsReader(
     name="mdbook",
     files=("book.toml",),
@@ -453,7 +438,7 @@ MKDOCS_PLUGINS = SettingsReader(
 
 
 def _with_setting(build: Callable[[Command], bool], tool: str, key: str) -> Callable[[Command, Facts], Run | None]:
-    """A build that checks links when the generator's configuration turns the checker on."""
+    """A build that checks links when the configuration turns the checker on."""
 
     def claims(command: Command, facts: Facts) -> Run | None:
         if not build(command):
@@ -487,8 +472,7 @@ MKDOCS_HTMLPROOFER = link_checker(
 
 
 def _lychee_action(inputs: Mapping[str, str]) -> tuple[tuple[str, ...], ...]:
-    """`lycheeverse/lychee-action` runs lychee with its `args` (the Markdown, HTML and reStructuredText files by
-    default) and fails the job on a broken link unless `fail` is false, when it only reports."""
+    """lychee-action runs lychee with its `args`; with `fail: false` it only reports."""
     if inputs.get("fail", "true").strip().lower() == "false":
         return ()
     args = inputs.get("args", "--verbose --no-progress './**/*.md' './**/*.html' './**/*.rst'")
@@ -526,7 +510,7 @@ def _built_site(generator: str, *names: str) -> tuple[BuildOutput, ...]:
 
 
 MKDOCS_OUTPUT = _built_site(MKDOCS, "site")
-# sphinx-quickstart's separate layout (`--sep`) builds from source/ into the build/ beside it; make fills its html/.
+# sphinx-quickstart's `--sep` layout builds into build/html/.
 SPHINX_OUTPUT = tuple(replace(output, separate_build=("build/html/",)) for output in _built_site(SPHINX, "_build"))
 DOCUSAURUS_OUTPUT = _built_site(DOCUSAURUS, "build", ".docusaurus")
 MDBOOK_OUTPUT = _built_site(MDBOOK, "book")

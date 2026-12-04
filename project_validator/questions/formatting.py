@@ -1,5 +1,4 @@
-"""The formatting question: for each language, in each unit of the project that has it, does CI enforce the
-formatting (a formatter run that checks it), and where is it defined?"""
+"""Formatting question: per language and unit, does CI run a formatter check, and where is formatting defined?"""
 
 from __future__ import annotations
 

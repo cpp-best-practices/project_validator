@@ -1,5 +1,5 @@
-"""The shells' tools: the test runners (bats, shellspec, shunit2; Pester), kcov and Pester's code coverage, shfmt,
-shellcheck and PSScriptAnalyzer. A PowerShell cmdlet is matched without regard to case, as PowerShell reads it."""
+"""Shell tools: test runners (bats, shellspec, shunit2; Pester), coverage (kcov, Pester), shfmt, shellcheck and
+PSScriptAnalyzer. PowerShell cmdlets match case-insensitively, as PowerShell reads them."""
 
 from __future__ import annotations
 
@@ -69,9 +69,8 @@ ZUNIT = test_runner(
     runs=when(starts(("zunit",)), tested),
     tests=tests_of(ZUNIT_TESTS.name),
 )
-# urchin runs every script under the directory it is given (`urchin test/fast`): nvm's tests are shell scripts without a
-# suffix under test/, but their setup and teardown hooks. A suffix-less script under test/ is a helper as often, so they
-# are urchin's tests only where something runs urchin.
+# urchin runs every script under the directory it is given (`urchin test/fast`), except setup and teardown hooks.
+# Suffixless scripts under test/ are often helpers, so they count as tests only where something runs urchin.
 URCHIN_TESTS = "urchin tests (shell scripts without a suffix under test/)"
 _URCHIN_HOOKS = frozenset({"setup", "teardown", "setup_dir", "teardown_dir"})
 
@@ -108,7 +107,7 @@ SHELLSPEC = test_runner(
 
 
 def _runs_shunit2(command: Command, _facts: Facts) -> Run | None:
-    """shunit2 run over a test script, or a `*_test.sh` script (which sources shunit2) run directly or with a shell."""
+    """shunit2 over a test script, or a `*_test.sh` script (which sources shunit2) run directly or by a shell."""
     argv = resolved(command)
     if program(argv) == "shunit2":
         return tested()
@@ -141,7 +140,7 @@ _COVERAGE_ENABLED = re.compile(
 
 
 def _read_pester(path: str, text: str) -> Iterator[Setting]:
-    """Whether a script or data file turns Pester's code coverage on; heuristic, as the script is not run."""
+    """Whether a script or data file turns on Pester's code coverage (heuristic: the script is not run)."""
     if _COVERAGE_ENABLED.search(text):
         yield from settings(PESTER_NAME, path, (("CodeCoverage.Enabled", True),), heuristic=True)
 
@@ -158,8 +157,7 @@ def _pester_tests(command: Command, _facts: Facts) -> Run | None:
 
 
 def _pester_coverage(command: Command, facts: Facts) -> Run | None:
-    """Pester counts the commands run: with `-CodeCoverage <scripts>` (or `-CI`, which turns it on), or when the
-    configuration a script builds enables it."""
+    """Pester's command coverage: `-CodeCoverage <scripts>`, `-CI`, or enabled in the configuration a script builds."""
     argv = resolved(command)
     if not _cmdlet(argv, "invoke-pester"):
         return None
@@ -194,7 +192,7 @@ PESTER = combined(
 
 # --- Formatting -----------------------------------------------------------------------------------------------------
 
-# shfmt has a default style and reads the project's from .editorconfig; `-d` (or `-l`) fails on a file it would change.
+# shfmt reads its settings from .editorconfig; `-d` (or `-l`) fails on a file it would change.
 SHFMT = format_tool(
     name="shfmt",
     languages=SHELL_ONLY,
@@ -215,7 +213,7 @@ SHELLCHECK = analyzer(
     rules=defined_by(files=(SHELLCHECK_SETTINGS.name,)),
 )
 SHELLCHECK_ACTION = Action(name="ludeeus/action-shellcheck", runs=lambda _inputs: (("shellcheck",),))
-# Runs shellcheck on the scripts a change touches, failing on the defects it adds (rbenv, bash-it).
+# Runs shellcheck on the scripts a change touches, failing on new defects.
 DIFFERENTIAL_SHELLCHECK_ACTION = Action(
     name="redhat-plumbers-in-action/differential-shellcheck", runs=lambda _inputs: (("shellcheck",),)
 )

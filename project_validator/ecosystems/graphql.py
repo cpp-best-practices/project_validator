@@ -1,13 +1,9 @@
-"""GraphQL: schemas in the schema definition language (`.graphqls`; or `.graphql` and `.gql` files holding type
-definitions, or named `schema.graphql`) and the operations written against them, a format recognised by intent: a
-`.graphql` file of operations alone (a client's queries) counts once a schema, or a GraphQL Config file
-(`.graphqlrc`, `graphql.config.*`), shows the project is a GraphQL one. What is asked is that CI builds the schema and
-validates the operations against it (`schema-validation`: `graphql-inspector validate`, or GraphQL Code Generator,
-which fails on an invalid document), lints the schema (`static-analysis`: graphql-schema-linter, or eslint with
-`@graphql-eslint/eslint-plugin`), formats it (`code-formatting`: prettier) and checks it for breaking changes against
-the main branch or a registry (`schema-compatibility`: `graphql-inspector diff`, its action, or Apollo's `rover graph
-check`). A GraphQL schema names no dialect or identifier, so `schema-declared` does not ask; nothing checks examples
-of a schema, so `schema-examples` does not either."""
+"""GraphQL schemas and operations, judged as a format.
+
+Operations-only `.graphql` files count once a schema or GraphQL Config file shows the project uses GraphQL. CI should
+validate operations against the schema, lint and format it, and check it for breaking changes. `schema-declared` and
+`schema-examples` do not apply: a schema names no dialect, and nothing checks examples.
+"""
 
 from __future__ import annotations
 
@@ -32,8 +28,8 @@ GRAPHQL_ONLY = frozenset({GRAPHQL})
 _SUFFIXES = (".graphql", ".gql", ".graphqls")
 _SCHEMA_NAMES = frozenset({"schema.graphql", "schema.gql"})
 _CONFIG = re.compile(r"^(?:\.graphqlrc(?:\.\w+)?|graphql\.config\.\w+)$")
-# A type system definition at the start of a line: what a schema holds and an operations document does not (a field
-# named `type` or `schema` is followed by a colon, a brace, an argument list or a line end, never by a name).
+# A type system definition at a line start: in schemas, not operations (a field named `type` is never followed by a
+# name).
 _DEFINITION = re.compile(
     r"^\s*(?:extend\s+)?(?:(?:scalar|type|interface|union|enum|input)\s+[A-Za-z_]\w*|schema\s*[{@]|directive\s*@)",
     re.MULTILINE,
@@ -41,8 +37,7 @@ _DEFINITION = re.compile(
 
 
 def graphql_project(project: Project) -> frozenset[str]:
-    """Whether the project holds a GraphQL schema: a `.graphqls` file, a `schema.graphql`, a `.graphql` or `.gql` file
-    with type definitions, or a GraphQL Config file naming one."""
+    """Whether the project holds a GraphQL schema or a GraphQL Config file."""
     for path in project.files():
         name = PurePosixPath(path).name
         if name in _SCHEMA_NAMES or name.endswith(".graphqls") or _CONFIG.match(name):
@@ -58,7 +53,7 @@ GRAPHQL_ECOSYSTEM = Ecosystem(
     kind="format",
     languages=GRAPHQL_ONLY,
     source_suffixes={".graphqls": GRAPHQL},
-    # Operations documents are the format's too, once a schema shows the project is a GraphQL one.
+    # Operations documents count once a schema is found.
     ambiguous_suffixes={".graphql": GRAPHQL, ".gql": GRAPHQL},
     detect=graphql_project,
     ci_programs=(
@@ -85,8 +80,8 @@ def _inspector(*subcommands: str) -> tuple[tuple[str, ...], ...]:
     return tuple((*program, subcommand) for program in _INSPECTOR for subcommand in subcommands)
 
 
-# `validate` checks the operations against the schema; `introspect` and `diff` build the schema, which an invalid one
-# fails; `diff` also fails on a breaking change against the schema it is given (the main branch's, a registry's).
+# `validate` checks operations against the schema; `introspect` and `diff` fail on an invalid schema; `diff` also
+# fails on a breaking change.
 GRAPHQL_INSPECTOR = combined(
     validator(
         name="graphql-inspector",
@@ -101,14 +96,14 @@ GRAPHQL_INSPECTOR = combined(
         checks=when(starts(*_inspector("diff")), compatibility_checked),
     ),
 )
-# GraphQL Code Generator builds the schema and the documents' types; an invalid document fails it.
+# GraphQL Code Generator fails on an invalid document.
 GRAPHQL_CODEGEN = validator(
     name="graphql-codegen",
     languages=GRAPHQL_ONLY,
     how="graphql-codegen --config codegen.ts",
     validates=when(starts(("graphql-codegen",), ("@graphql-codegen/cli",), ("gql-gen",)), validated),
 )
-# rover checks a schema against the graph Apollo Studio holds and the operations it has seen.
+# rover checks a schema against Apollo Studio's graph and the operations it has seen.
 ROVER = compatibility_checker(
     name="rover",
     languages=GRAPHQL_ONLY,
@@ -118,9 +113,7 @@ ROVER = compatibility_checker(
 
 
 def _graphql_inspector_action(inputs: Mapping[str, str]) -> tuple[tuple[str, ...], ...]:
-    """`graphql-hive/graphql-inspector` (once `kamilkisiela/graphql-inspector`) diffs the pull request's schema against
-    the one its `schema` input names (`main:schema.graphql`) and fails on a breaking change unless `fail-on-breaking`
-    is false, when it only annotates."""
+    """The action diffs against its `schema` input; with `fail-on-breaking: false` it only annotates."""
     if inputs.get("fail-on-breaking", "true").strip().lower() == "false":
         return ()
     return (("graphql-inspector", "diff", *inputs.get("schema", "").split()),)
@@ -132,8 +125,7 @@ GRAPHQL_INSPECTOR_ACTION_OLD = Action(name="kamilkisiela/graphql-inspector", run
 
 # --- Analysis -------------------------------------------------------------------------------------------------------
 
-# graphql-schema-linter has every rule on by default; `.graphql-schema-linterrc` (or package.json's
-# `graphql-schema-linter` key) chooses.
+# graphql-schema-linter enables every rule by default; `.graphql-schema-linterrc` chooses.
 GRAPHQL_SCHEMA_LINTER = analyzer(
     name="graphql-schema-linter",
     languages=GRAPHQL_ONLY,
@@ -142,8 +134,7 @@ GRAPHQL_SCHEMA_LINTER = analyzer(
     rules=defined_by(files=(GRAPHQL_SCHEMA_LINTER_SETTINGS.name,)),
 )
 
-# eslint lints GraphQL with @graphql-eslint/eslint-plugin, named where eslint reads its configuration or in
-# package.json.
+# eslint lints GraphQL with @graphql-eslint/eslint-plugin, named in its configuration or package.json.
 _GRAPHQL_PLUGIN = re.compile(r"@graphql-eslint/(?:eslint-plugin|[\w-]+)\b|\bplugin:@graphql-eslint/")
 GRAPHQL_ESLINT_RULES = SettingsReader(
     name="graphql-eslint",
@@ -170,5 +161,5 @@ GRAPHQL_ESLINT = analyzer(
 
 # --- Formatting -----------------------------------------------------------------------------------------------------
 
-# prettier formats GraphQL; its configuration is the JavaScript profile's to read.
+# prettier formats GraphQL; the JavaScript profile reads its configuration.
 PRETTIER = prettier_tool(GRAPHQL_ONLY)

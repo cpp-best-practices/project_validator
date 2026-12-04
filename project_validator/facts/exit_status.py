@@ -1,9 +1,8 @@
-"""Whether a command's failure fails the script it is in, or the script throws its exit status away (upstream #334).
+"""Whether a command's failure fails its script, or the script ignores its exit status (upstream #334).
 
-A shell keeps going after a failing command unless errexit (`set -e`) is on, and even then it ignores a failure that
-a condition tests (`if A`), that a `||` fallback answers, or that comes before `&&`; a pipeline's status is its last
-command's unless pipefail is on. A command whose status is thrown away runs, but cannot fail CI: it is advisory (see
-`Command.advisory`), with the reason.
+Without errexit (`set -e`) a shell continues after a failure; even with it, failures in a condition, before `||` or
+before `&&` are ignored, and a pipeline's status is its last command's unless pipefail is on. A command whose status
+is ignored cannot fail CI: it is advisory (see `Command.advisory`).
 """
 
 from __future__ import annotations
@@ -17,8 +16,7 @@ from project_validator.facts.shell import ShellCommand
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Shell:
-    """How a shell treats a failing command: errexit (`-e`) stops the script at it; pipefail makes a pipeline fail
-    when any of its commands does, not only its last."""
+    """A shell's errexit (`-e`, stop on failure) and pipefail (any failing pipeline command fails it) options."""
 
     errexit: bool = False
     pipefail: bool = False
@@ -36,8 +34,7 @@ _OPTIONS = {"e": "errexit"}
 
 
 def shell_of(command_line: str) -> Shell | None:
-    """The options a shell's command line sets (`bash -eo pipefail {0}`), up to its first word that is not an option;
-    None for a program that is not a POSIX shell."""
+    """The options a shell command line sets (`bash -eo pipefail {0}`); None if it is not a POSIX shell."""
     words = command_line.split()
     if not words or PurePosixPath(words[0]).name not in _SHELLS:
         return None
@@ -45,8 +42,8 @@ def shell_of(command_line: str) -> Shell | None:
 
 
 def set_options(shell: Shell, words: Sequence[str]) -> Shell:
-    """`shell` after the options `words` set or unset, as `set` and a shell's command line have them (`-eu`, `+e`,
-    `-o pipefail`, `-euo pipefail`); long options (`--norc`) are passed over, and a word that is no option ends them."""
+    """`shell` after `set`-style options `words` (`-eu`, `+e`, `-euo pipefail`); long options are skipped and a
+    non-option ends them."""
     rest = iter(words)
     for word in rest:
         if word == "--" or len(word) < 2 or word[0] not in "-+":
@@ -62,16 +59,17 @@ def set_options(shell: Shell, words: Sequence[str]) -> Shell:
 
 
 def masked(commands: Sequence[ShellCommand], shell: Shell, *, followed: bool = False) -> list[str]:
-    """For each of a script's `commands`, in order, why its failure cannot fail the script, or "" when it can; the
-    script runs in `shell`, whose options its `set` commands change as it goes (a `set` itself is never reported:
-    it is no step whose failure matters). `followed`: more of the script comes after these commands (a GitLab job's
-    next script line), so none of them ends it."""
+    """For each command, why its failure cannot fail the script, or "" when it can.
+
+    `set` commands update `shell` as the script goes and are never reported. `followed`: more script comes after (a
+    GitLab job's next line), so none of these commands ends it.
+    """
     last = -1 if followed else max((index for index, command in enumerate(commands) if not command.nested), default=-1)
     reasons = []
     for index, command in enumerate(commands):
         reasons.append("" if command.nested or command.argv[0] == "set" else _reason(commands, index, shell, last))
         shell = after((command,), shell)
-    # A substitution's commands come before the command they are part of, whose status is theirs (upstream #479).
+    # A substitution's commands precede their enclosing command and share its status (upstream #479).
     for index in reversed(range(len(commands) - 1)):
         if commands[index].nested:
             reasons[index] = reasons[index + 1]
@@ -79,7 +77,7 @@ def masked(commands: Sequence[ShellCommand], shell: Shell, *, followed: bool = F
 
 
 def after(commands: Sequence[ShellCommand], shell: Shell) -> Shell:
-    """`shell` once `commands` have run: as their `set` commands leave its options."""
+    """`shell` after the `set` commands in `commands`."""
     for command in commands:
         if command.argv[0] == "set" and not command.nested:
             shell = set_options(shell, command.argv[1:])
@@ -98,7 +96,7 @@ _JOINS = frozenset({"&&", "||", *_PIPES})
 
 
 def _end(commands: Sequence[ShellCommand], index: int, joined: frozenset[str]) -> int:
-    """The last command of what `commands[index]` begins, where `joined` operators go on to the next command."""
+    """The last command of the chain starting at `index`, following `joined` operators."""
     while commands[index].operator in joined and index + 1 < len(commands) and not commands[index + 1].nested:
         index += 1
     return index

@@ -1,6 +1,7 @@
-"""C and C++ compiled as standardised, without the compilers' extensions (`-std=c++20`, not `-std=gnu++20`): with
-CMake, `CMAKE_<LANG>_EXTENSIONS` off for the whole build (in the CMake files, a preset or on the command line) or a
-target's `<LANG>_EXTENSIONS` off; with Meson, a standard `cpp_std` (`c_std`)."""
+"""C and C++ compiled without compiler extensions (`-std=c++20`, not `-std=gnu++20`).
+
+CMake: `CMAKE_<LANG>_EXTENSIONS` off (CMake files, preset or command line) or a target's `<LANG>_EXTENSIONS` off.
+Meson: a standard `cpp_std` (`c_std`)."""
 
 from __future__ import annotations
 
@@ -20,8 +21,8 @@ _FALSE = r"(?i:OFF|FALSE|NO|N|0)\b"
 
 
 def _settings(build_system: str, name: str, *, target: bool, preset: bool | None = None, value: str = "") -> Found:
-    """The build settings called `name` of `build_system`, on a target or the whole build (in a preset or not), whose
-    value is false (by default) or matches `value`."""
+    """`build_system` settings called `name`, on a target or the whole build (in a preset or not), whose value is false
+    or, if given, matches `value`."""
 
     def found(facts: Facts, _compiler: str | None) -> Iterator[Evidence]:
         for setting in facts.where(BuildSetting, build_system=build_system, name=name):
@@ -36,7 +37,7 @@ def _settings(build_system: str, name: str, *, target: bool, preset: bool | None
 
 
 def _sources_of(language: str) -> Callable[[Facts], str | None]:
-    """A project whose C-family sources are all in the other language does not compile `language`."""
+    """Skip `language` when all C-family sources are in the other language."""
 
     def skipped(facts: Facts) -> str | None:
         languages = {source.language for source in facts.of(SourceFile)} & C_FAMILY
@@ -46,8 +47,7 @@ def _sources_of(language: str) -> Callable[[Facts], str | None]:
 
 
 def _requirements(cmake: str, std: str, standard: str, example: str) -> tuple[Requirement, ...]:
-    """CMake's settings, for the whole build (in its files, on the command line, in a preset) or a target, and Meson's
-    standard option."""
+    """CMake settings (whole build via files, command line or preset; or a target) and Meson's standard option."""
     return (
         Requirement(
             name=f"set(CMAKE_{cmake}_EXTENSIONS OFF)",
@@ -70,8 +70,8 @@ def _requirements(cmake: str, std: str, standard: str, example: str) -> tuple[Re
 
 
 def _practice(language: str, cmake: str, std: str, standard: str, example: str) -> Practice:
-    """The practice for `language`: CMake's `cmake` language name (CXX), Meson's `std` option (cpp_std), the
-    `standard` values of it that name no extensions, and an `example` of one."""
+    """The practice for `language`, given CMake's language name (CXX), Meson's `std` option (cpp_std), a regex of its
+    `standard` values without extensions, and an `example` value."""
     global_setting = f"set(CMAKE_{cmake}_EXTENSIONS OFF)"
     requirements = _requirements(cmake, std, standard, example)
     return Practice(

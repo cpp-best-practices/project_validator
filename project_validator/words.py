@@ -1,10 +1,10 @@
-"""The wording messages and views share, so that a count or a folder reads the same everywhere."""
+"""Shared wording, so a count or a folder reads the same in every message and view."""
 
 from __future__ import annotations
 
 import re
 
-# A span of code, as Markdown marks it in the validator's own wording: `|| true`.
+# A Markdown code span in the validator's wording: `|| true`.
 CODE = re.compile(r"`([^`\n]+)`")
 
 
@@ -14,15 +14,14 @@ def counted(count: int, noun: str, plural: str | None = None) -> str:
 
 
 def folder(directory: str, *, slash: bool = True) -> str:
-    """How a folder of the project ("." for the root) is named: `the root`, else `src/app/` (`src/app` for a unit,
-    which messages name without the slash)."""
+    """A folder's name: `the root` for ".", else `src/app/` (`src/app` with `slash=False`, as units are named)."""
     if directory == ".":
         return "the root"
     return f"{directory}/" if slash else directory
 
 
 def plain(text: str) -> str:
-    """`text` with Markdown's code marks dropped, for the views that show plain text: `|| true` reads || true."""
+    """`text` without Markdown code marks, for plain-text views."""
     return CODE.sub(r"\1", text)
 
 

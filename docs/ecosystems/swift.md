@@ -2,9 +2,9 @@
 
 Learn more: [Swift](https://www.swift.org/).
 
-Recognised by `.swift` sources, SwiftPM (`Package.swift`), Xcode projects or Bazel (whose Swift test rules,
-`swift_test` or a rule listing Swift sources, `bazel test` runs, as for [C++](cpp.md)). `Package.swift` and the Xcode
-build settings and schemes count as CI configuration.
+Recognised by `.swift` sources, SwiftPM (`Package.swift`), Xcode projects or Bazel (Swift test rules, `swift_test` or
+a rule listing Swift sources, run by `bazel test`, as for [C++](cpp.md)). `Package.swift` and Xcode build settings and
+schemes count as CI configuration.
 
 ## `tests-run`
 
@@ -12,15 +12,14 @@ build settings and schemes count as CI configuration.
 
 ## `fuzz-testing`
 
-libFuzzer targets (`.swift` files with `@_cdecl("LLVMFuzzerTestOneInput")`, built with `-sanitize=fuzzer`), run by a CI
-step that runs a product under `.build/` with a libFuzzer option (`.build/debug/AppFuzz -max_total_time=30`, a
-heuristic); the `swift build` step alone is not a run. SwiftCheck tests alone warn: they are property-based tests, not
-fuzz targets.
+libFuzzer targets (`.swift` files with `@_cdecl("LLVMFuzzerTestOneInput")`, built with `-sanitize=fuzzer`), run in CI
+as a product under `.build/` with a libFuzzer option (`.build/debug/AppFuzz -max_total_time=30`); `swift build` alone
+is not a run. SwiftCheck tests alone warn: they are property-based tests.
 
 ## `coverage`
 
-Swift's coverage counts regions, not branches, so Swift needs region coverage: `swift test --enable-code-coverage`,
-or `xcodebuild test` with `-enableCodeCoverage YES` or a scheme (or test plan) that turns code coverage on.
+Region coverage (Swift measures no branches): `swift test --enable-code-coverage`, or `xcodebuild test` with
+`-enableCodeCoverage YES` or a scheme or test plan with coverage on.
 
 ## `platform-matrix`
 
@@ -28,17 +27,17 @@ The toolchains are Swift or Xcode versions.
 
 ## `ci-build-types`
 
-Every OS/toolchain combination builds debug and release (SwiftPM's `-c release` or its debug default, or
-xcodebuild's `-configuration`), each with and without sanitizers.
+Every OS/toolchain combination builds debug and release (SwiftPM's `-c release` or its debug default, or xcodebuild's
+`-configuration`), each with and without sanitizers.
 
 ## `sanitizers`
 
-A CI job runs SwiftPM with a sanitizer (`swift test --sanitize=address`, or `thread`, `undefined`), or xcodebuild with
-`-enableAddressSanitizer YES` (or `-enableThreadSanitizer YES`). `ci-build-types` counts those builds as sanitized.
+SwiftPM with a sanitizer (`swift test --sanitize=address`, `thread` or `undefined`), or xcodebuild with
+`-enableAddressSanitizer YES` or `-enableThreadSanitizer YES`.
 
 ## `compiler-warnings`
 
-SwiftLint runs and concurrency is checked completely: Swift 6 language mode, `-strict-concurrency=complete`,
+SwiftLint running, and complete concurrency checking: Swift 6 language mode, `-strict-concurrency=complete`,
 `StrictConcurrency`, or Xcode's `SWIFT_STRICT_CONCURRENCY = complete`.
 
 ## `warnings-as-errors`
@@ -47,7 +46,7 @@ SwiftLint runs and concurrency is checked completely: Swift 6 language mode, `-s
 
 ## `hardening`
 
-Releases keep the language's runtime safety checks: no build uses `-Ounchecked` or unchecked exclusivity.
+No build uses `-Ounchecked` or unchecked exclusivity.
 
 ## `mutation-testing`
 
@@ -55,25 +54,23 @@ Muter (`muter`, settings in `muter.conf.yml`).
 
 ## `code-formatting`
 
-`swift format lint --strict` (or `swift-format lint -s`; plain `lint` only warns) or `swiftformat --lint`.
-They have a default style, so CI enforcement alone passes; `swift format -i` and `swiftformat` only rewrite files.
+`swift format lint --strict` (or `swift-format lint -s`; plain `lint` only warns) or `swiftformat --lint`. CI
+enforcement alone passes; `swift format -i` and `swiftformat` only rewrite files.
 
 ## `security-scanning`
 
-No security lints of its own here: CodeQL, GitLab SAST or semgrep in CI.
+CodeQL, GitLab SAST or semgrep in CI.
 
 ## `function-limits`
 
-lizard runs in CI with a length limit, or SwiftLint runs with `function_body_length` on (it is on by default;
-`disabled_rules` naming it, or `only_rules` leaving it out, turns it off). A limit of 1000 lines or more
-(`function_body_length: 100000`, `policy/thresholds.toml`) lets every function through: the rule is in place but not
-enforced.
+lizard in CI with a length limit, or SwiftLint with `function_body_length` on (the default; naming it in
+`disabled_rules`, or leaving it out of `only_rules`, turns it off). A limit of 1000 or more (`policy/thresholds.toml`)
+counts as not enforced.
 
 ## `static-analysis`
 
-SwiftLint (`swiftlint`, not fixing), or its build tool plugin when CI builds the package. `only_rules: []` runs no
-rule: the run checks nothing. A `disabled_rules` list that names every rule is not told apart, as the validator does
-not hold SwiftLint's list of rules.
+SwiftLint (`swiftlint`, not fixing), or its build tool plugin when CI builds the package. `only_rules: []` checks
+nothing. A `disabled_rules` list naming every rule is not detected.
 
 ## `dependency-management`
 
@@ -81,7 +78,7 @@ An application (an Xcode project, or a package with an executable) commits `Pack
 
 ## `dependency-audit`
 
-Swift has no audit tool of its own, so only the multi-ecosystem scanners (osv-scanner, `trivy fs`, `snyk test`) count.
+Only multi-ecosystem scanners: osv-scanner, `trivy fs`, `snyk test`.
 
 ## `committed-artifacts`
 

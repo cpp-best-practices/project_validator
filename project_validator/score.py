@@ -1,29 +1,21 @@
 """The tooling score (upstream #295), version 1: how many of the quality gates that apply to a project are in place.
 
-**100% means every gate that applies to each part of the project is in place.** A part is a language in a unit (one
-check's result there is a *slot*); the gates of the whole project (a licence, CI) are one slot each.
+**100% means every applicable gate is in place for every part of the project.** A *slot* is one check's result for
+a language in a unit; whole-project gates (a licence, CI) are one slot each.
 
-- **Fill.** A passing slot is filled, a warning half filled, anything else empty. A skip is not a slot (the gate does
-  not apply), and an error stays one: hiding something never helps. An error fills what the facts that were read
-  earn (`Result.floor`, upstream #478), so deleting what could not be read never raises the score. A slot whose tools
-  reach only part of the product's code (`Result.share`, upstream #333) is filled by the share of its lines they
-  reach.
-- **Weight.** A check's priority (`PRIORITY`, upstream #492) multiplies its slots' weight: the gates that find
-  defects most directly weigh most, the ones that find none least. A language's core slots weigh its share of its
-  unit's product lines (`sizes`), at least `FLOOR` (upstream #331); every language is still asked for every gate.
-  Every slot of a unit also weighs the unit's share of the whole project's product lines (`unit_sizes`), at least
-  `FLOOR` too (upstream #483), so a 6-line helper unit weighs a tenth of the product, not as much. Auxiliary code
-  (`--auxiliary`) weighs half, never more than its language's core slots, and is not asked for the gates of the
-  product alone (`NOT_FOR_AUXILIARY`: fuzzing tests, measuring their coverage, ...). Cosmetic checks (`COSMETIC`)
-  are reported, not scored. The defects the validator finds itself (`FINDINGS`) only take points away: only the
-  processes a project puts in place earn them.
-- **Pooled.** `percent = 100 * filled / slots`: a folder of data files with one gate weighs one slot.
-- **Extra credit**, only for gates where more tools find more (`EXTRA_CREDIT`: analysers, scanners, auditors,
-  fuzzers, sanitizers, type checkers): a second distinct tool in a slot earns a quarter slot more, a third a tenth;
-  tools of one family (ruff and flake8; golangci-lint and the linters it bundles) count once. It is **held** until
-  every slot is filled, so passing 100% always means every gate is in place.
+- **Fill.** Pass fills a slot, a warning half, anything else nothing. A skip is no slot; an error stays one and fills
+  what the facts read earn (`Result.floor`, upstream #478), so hiding files never helps. Tools reaching only part of
+  the code fill by that share of lines (`Result.share`, upstream #333).
+- **Weight.** A check's priority (`PRIORITY`, upstream #492) multiplies its slots. A language's core slots weigh its
+  share of its unit's product lines (`sizes`, upstream #331), and each unit's slots its share of the project's
+  (`unit_sizes`, upstream #483), both at least `FLOOR`. Auxiliary code (`--auxiliary`) weighs half, never more than
+  core, and skips product-only gates (`NOT_FOR_AUXILIARY`). `COSMETIC` checks are not scored; `FINDINGS` (defects the
+  validator finds itself) only take points away.
+- **Pooled.** `percent = 100 * filled / slots`.
+- **Extra credit**, only where more tools find more (`EXTRA_CREDIT`): a second distinct tool family earns a quarter
+  slot, a third a tenth. It is **held** until every slot is filled, so 100% always means every gate is in place.
 
-A next step is every slot not filled, with the points filling it is worth: the most first.
+Next steps are the unfilled slots, most points first.
 """
 
 from __future__ import annotations
@@ -46,26 +38,19 @@ from project_validator.strength import COVERED, TurnedOff
 if TYPE_CHECKING:
     from project_validator.losses import Losses
 
-# 2: each language's slots weigh its share of its unit's code (upstream #331).
-# 3: what the validator finds itself (`FINDINGS`) earns nothing; 4: tools' strength weighs their slots.
-# 5: style disables cost nothing; 6: ruff's linter and flake8 are one family, as `FAMILIES` meant (upstream #440).
-# 7: a comment turning off lint rules that find no bugs costs nothing, each rule's comments are held below turning the
-# rule off, and a slot is filled as far as its strongest tool is strong (upstream #295).
-# 8: levels are gone; a check's priority weighs its slots (upstream #492).
-# 9: the gates that find defects outweigh formatting, and a language with no product lines weighs the floor.
-# 10: an unknown gate fills what the facts that were read earn (upstream #478).
-# 11: mutation testing weighs as the other gates that find what the tests miss.
-# 12: a unit's slots weigh its share of the project's product lines (upstream #483).
-# 13: jscpd with no threshold exits 0 whatever it finds, so copy-paste detection by it is a warning (upstream #477).
+# Versions: 2 language share of unit (upstream #331); 3 `FINDINGS` earn nothing; 4 tool strength; 5 formatting-rule
+# disables are free; 6 ruff and flake8 one family (upstream #440); 7 disabling non-bug lint rules is free, slots fill
+# by strongest tool (upstream #295); 8 priorities replace levels (upstream #492); 9 defect-finding gates outweigh
+# formatting; 10 unknowns fill their floor (upstream #478); 11 mutation testing reweighed; 12 unit share of project
+# (upstream #483); 13 jscpd without a threshold only warns (upstream #477).
 SCORE_VERSION = "13"
-# The digest of the scored policy files (`policy_tables.SCORED`) this version stands for: a test fails when they change
-# without a new SCORE_VERSION, and gives the new digest to put here.
+# Digest of the scored policy files (`policy_tables.SCORED`): a test fails if they change without a new SCORE_VERSION
+# and prints the new digest.
 POLICY_DIGEST = "1d1091eeb912dce7"
 
-# The tables are policy, with the comments that say why: policy/score.toml (upstream #440).
+# The policy tables, with their reasons: policy/score.toml (upstream #440).
 _TABLE = policy_tables.load("score")
-# What each check in a priority group has its slots multiplied by: its group's weight. Every other check's weigh
-# `DEFAULT_PRIORITY`.
+# Check -> its priority group's weight; other checks weigh `DEFAULT_PRIORITY`.
 PRIORITY: Mapping[str, float] = {
     check: group["weight"] for group in _TABLE["priority"]["groups"].values() for check in group["checks"]
 }
@@ -75,39 +60,37 @@ DEFAULT_PRIORITY: float = _TABLE["priority"]["default"]
 COSMETIC = frozenset(_TABLE["unscored"]["cosmetic"])
 # Defects the validator finds itself: they can take points away but never add them.
 FINDINGS = frozenset(_TABLE["unscored"]["findings"])
-# The checks that never earn points: the cosmetic ones are not scored at all.
+# Checks that never earn points.
 UNSCORED = COSMETIC | FINDINGS
-# The gates where each more tool finds more, and the extra credit of the 2nd, 3rd, ... distinct tool family in a slot.
+# Gates where more tools find more, and the credit for the 2nd, 3rd, ... distinct tool family in a slot.
 EXTRA_CREDIT = frozenset(_TABLE["extra_credit"]["checks"])
 EXTRA: tuple[float, ...] = tuple(_TABLE["extra_credit"]["steps"])
-# Tools that are one tool for the extra credit: reimplementations of each other's rules.
+# Tools counted as one for extra credit: reimplementations of each other's rules.
 FAMILIES: Mapping[str, str] = dict(_TABLE["families"])
 
 CORE, AUXILIARY, PROJECT = "core", "auxiliary", "project"
 _WEIGHT: Mapping[str, float] = dict(_TABLE["tiers"])
-# The least a language's core slots weigh, whatever its share of its unit's code, and the least a unit's slots weigh,
-# whatever its share of the project's: a gap in a small language, or a small unit, still costs.
+# The least a language's or unit's slots weigh, so a gap in a small one still costs.
 FLOOR: float = _TABLE["weights"]["floor"]
 
-# Each language's (an ecosystem's, by its label) share of its unit's product lines: (label, unit) -> share.
+# (ecosystem label, unit) -> share of the unit's product lines.
 type Sizes = Mapping[tuple[str, str], float]
-# Each unit's share of the whole project's product lines: unit -> share.
+# unit -> share of the project's product lines.
 type UnitSizes = Mapping[str, float]
 
 
 def weight_of(tier: str) -> float:
-    """What a slot of `tier` (`CORE`, `AUXILIARY`, `PROJECT`) weighs, before its language's share."""
+    """A slot's weight for `tier` (`CORE`, `AUXILIARY`, `PROJECT`), before language share."""
     return _WEIGHT[tier]
 
 
 def priority_of(check: str) -> float:
-    """What `check`'s slots are multiplied by (see `PRIORITY`)."""
+    """`check`'s slot multiplier (see `PRIORITY`)."""
     return PRIORITY.get(check, DEFAULT_PRIORITY)
 
 
 def family(tool: str) -> str:
-    """The family a tool counts in for the extra credit: a bundled linter's bundle (`golangci-lint's gosec`), a
-    reimplementation's original, else the tool itself."""
+    """A tool's extra-credit family: its bundle (`golangci-lint's gosec`), its original, or itself."""
     bundle, separator, _ = tool.partition("'s ")
     return bundle if separator else FAMILIES.get(tool, tool)
 
@@ -124,38 +107,36 @@ class Cell:
     tools: tuple[str, ...]
     message: str = ""
     hint: str = ""
-    # The share of the gate's code its tools reach (see `Result.share`), which fills a passing slot that far.
+    # See `Result.share`.
     share: float = 1.0
-    # For an unknown slot, what the known facts alone fill (see `Result.floor`).
+    # See `Result.floor`.
     floor: float = 0.0
-    # The language's share of its unit's product lines (see `sizes`), which a core slot weighs, at least `FLOOR`.
+    # The language's share of its unit's product lines (see `sizes`).
     size: float = 1.0
-    # The unit's share of the project's product lines (see `unit_sizes`), which its slots weigh, at least `FLOOR`.
+    # The unit's share of the project's product lines (see `unit_sizes`).
     unit_size: float = 1.0
-    # Each of its tools' strength (see `project_validator.strength`), in the order of `tools`: none when nothing weakens
-    # them.
+    # Each tool's strength (see `project_validator.strength`), in `tools` order; empty when none is weakened.
     strengths: tuple[float, ...] = ()
 
     @property
     def strength(self) -> float:
-        """Its strongest tool's strength: the slot is filled only when it is at least `COVERED`."""
+        """The strongest tool's strength; the slot fills only at `COVERED` or above."""
         return max(self.strengths, default=1.0)
 
     @property
     def passes(self) -> bool:
-        """Whether the gate is in place: it passes, and its strongest tool is strong enough (see `COVERED`)."""
+        """Whether it passes with a strong enough tool (see `COVERED`)."""
         return self.status is Status.PASS and self.strength >= COVERED
 
     @property
     def power(self) -> float:
-        """Its tools' mean strength, by which its extra credit is scaled."""
+        """The tools' mean strength, which scales extra credit."""
         return sum(self.strengths) / len(self.strengths) if self.strengths else 1.0
 
     @property
     def weight(self) -> float:
-        """Its tier's weight by its priority; a core slot's by its language's size and its unit's too, and an
-        auxiliary slot's never more than the same language's core slot would weigh, so naming code auxiliary never
-        makes its gaps cost more."""
+        """Tier weight times priority, and for core slots language and unit size. An auxiliary slot never weighs more
+        than a core one, so naming code auxiliary never makes gaps cost more."""
         size = max(FLOOR, self.size)
         if self.tier == CORE:
             tier = weight_of(CORE) * size
@@ -167,16 +148,14 @@ class Cell:
 
     @property
     def reach(self) -> float:
-        """How far the gate is in place, before its tools' strength: a finding's (`FINDINGS`) slot, there only when it
-        found a defect, never; nor one whose strongest tool is turned off more than half (see `COVERED`)."""
+        """How far the gate is in place, before tool strength; 0 for `FINDINGS` and tools below `COVERED`."""
         if self.check in FINDINGS or self.strength < COVERED:
             return 0.0
         return filled_by(self.status, self.share, self.floor)
 
     @property
     def fill(self) -> float:
-        """How much of the slot is filled: as far as the gate is in place, and as far as its strongest tool is strong,
-        so that whatever turns a tool off shows in the score."""
+        """Reach times strength, so turning a tool off shows in the score."""
         return self.reach * self.strength
 
     @property
@@ -184,8 +163,7 @@ class Cell:
         return self.weight * self.fill
 
     def lacks(self) -> Iterator[tuple[str, float]]:
-        """What the slot lacks, in slots, by cause (see `project_validator.losses`): together, its weight less what it
-        fills."""
+        """What the slot lacks, in slots, by cause (see `project_validator.losses`); sums to weight minus filled."""
         found = FILLS.get(self.status, 0.0)
         if self.check in FINDINGS:
             yield "found", self.weight
@@ -207,8 +185,7 @@ class Cell:
 
     @property
     def extra(self) -> float:
-        """The extra credit the slot earns, in slots: for each distinct tool family past the first, in a gate where
-        more tools find more."""
+        """Extra credit in slots, for each tool family past the first in an `EXTRA_CREDIT` gate."""
         if self.check not in EXTRA_CREDIT or not self.reach:
             return 0.0
         return sum(EXTRA[: max(0, len(self.families) - 1)]) * self.weight * self.reach * self.power
@@ -227,12 +204,12 @@ class Cell:
 
 
 def slot_dict(check: str, ecosystem: str, unit: str) -> dict[str, object]:
-    """A slot's check, ecosystem and unit as the JSON holds them, with the id of the place whose result it is."""
+    """A slot's JSON identity, with its place id."""
     return {"check": check, "ecosystem": ecosystem, "unit": unit, "place": place_id(check, ecosystem, unit)}
 
 
 def where(ecosystem: str, unit: str) -> str:
-    """`C++ in lib`: a slot's language and unit, leaving out the project's root and the whole project's own gates."""
+    """`C++ in lib`; the root and whole-project units are left out."""
     return " in ".join(part for part in (ecosystem, {"": "", ".": ""}.get(unit, unit)) if part)
 
 
@@ -254,8 +231,7 @@ class NextStep:
         return where(self.ecosystem, self.unit)
 
     def describe(self, *, worth: bool = True) -> str:
-        """`coverage (C++ in lib): +4.2 points; consider running gcovr in CI`; without what it is `worth` for a view
-        that shows the points beside it, `coverage (C++ in lib): consider running gcovr in CI`."""
+        """`coverage (C++ in lib): +4.2 points; consider running gcovr in CI`; the points only when `worth`."""
         where = f"{self.check} ({self.where})" if self.where else self.check
         said: list[str] = []
         if worth:
@@ -288,8 +264,7 @@ class Score:
     extra_slots: float
     cells: tuple[Cell, ...]
     next_steps: tuple[NextStep, ...] = field(default=())
-    # What weakens each tool: (what its configuration turns off, what the comments in the code do), as
-    # `project_validator.strength.causes` says.
+    # Tool -> (config turn-off, suppression-comment turn-off), from `project_validator.strength.causes`.
     weakened: Mapping[str, tuple[float, float]] = field(default_factory=dict)
 
     @property
@@ -303,12 +278,12 @@ class Score:
 
     @property
     def extra(self) -> float:
-        """The extra credit, in percent: counted once every slot is filled."""
+        """Extra credit in percent, counted once every slot is filled."""
         return 100.0 * self.extra_slots / self.slots if self.slots and self.complete else 0.0
 
     @property
     def held(self) -> float:
-        """The extra credit earned but held until every slot is filled, in percent."""
+        """Extra credit in percent, held until every slot is filled."""
         return 100.0 * self.extra_slots / self.slots if self.slots and not self.complete else 0.0
 
     @property
@@ -342,8 +317,7 @@ class Score:
         return self._tally(lambda cell: cell.ecosystem)
 
     def units(self) -> dict[str, tuple[float, float]]:
-        """Unit -> (filled, slots), for a project of several (upstream #295); the whole project's own gates are under
-        ""."""
+        """Unit -> (filled, slots) (upstream #295); whole-project gates are under ""."""
         return self._tally(lambda cell: cell.unit)
 
     @property
@@ -351,8 +325,8 @@ class Score:
         return len({cell.unit for cell in self.cells} - {""}) > 1
 
     def losses(self) -> tuple[Losses, ...]:
-        """Where the score loses its points, by cause, the heaviest first (see `project_validator.losses`)."""
-        from project_validator.losses import losses  # it reads the cells this module defines
+        """Lost points by cause, heaviest first (see `project_validator.losses`)."""
+        from project_validator.losses import losses  # imports this module
 
         return losses(self)
 
@@ -379,12 +353,12 @@ def _number(value: float) -> float | int:
 
 
 def floor_percent(value: float) -> int:
-    """A percent as the score shows it: whole points, rounded down (99.9999999 is 100)."""
+    """Whole points, rounded down (99.9999999 is 100)."""
     return math.floor(round(value, 6))
 
 
 def _credit(value: float) -> str:
-    """Extra credit, in percent: a tenth below one point, whole points above."""
+    """Extra credit: tenths below one point, whole points above."""
     return f"{value:.1f}" if value < 1 else str(floor_percent(value))
 
 
@@ -393,9 +367,7 @@ def _points(value: float) -> str:
 
 
 def _product_lines(facts: Facts) -> tuple[dict[tuple[str, str], int], dict[str, int]]:
-    """The product lines of each ecosystem in each unit it is in ((label, unit) -> lines), and of each unit (every
-    unit, with none for a unit of no product's code), by the source files' lines; test, tooling, example and vendored
-    code count for none."""
+    """Product lines per (label, unit) and per unit; test, tooling, example and vendored code count as 0."""
     from project_validator.ecosystems import registered
     from project_validator.facts.roles import role
     from project_validator.facts.structure import ContentLanguages, SourceFile, Unit
@@ -413,7 +385,7 @@ def _product_lines(facts: Facts) -> tuple[dict[tuple[str, str], int], dict[str, 
         counted = source.lines if source.role == "product" else 0
         lines[key] = lines.get(key, 0) + counted
         totals[unit] = totals.get(unit, 0) + counted
-    # What an ecosystem's probe finds outside the product's folders (XSLT among test data) is no product line of its.
+    # Content found outside product folders (XSLT test data) adds no product lines.
     for content in facts.of(ContentLanguages):
         if role(content.origin.path, directory=True) != "product":
             lines.setdefault((content.ecosystem, owner(content.origin.path, units)), 0)
@@ -421,25 +393,22 @@ def _product_lines(facts: Facts) -> tuple[dict[tuple[str, str], int], dict[str, 
 
 
 def sizes(facts: Facts) -> dict[tuple[str, str], float]:
-    """Each ecosystem's share of the product lines of each unit it is in (its languages' and formats' together), by
-    the source files' lines; test, tooling, example and vendored code count for none, so a language of only those
-    (pandas' XSLT test data, which its probe finds) has a share of 0 and weighs the floor. A unit with no product
-    lines has no shares."""
+    """Each ecosystem's share of its units' product lines; a language with only non-product code gets 0 (the floor).
+    A unit with no product lines has no shares."""
     lines, totals = _product_lines(facts)
     return {key: count / totals[key[1]] for key, count in lines.items() if totals.get(key[1])}
 
 
 def unit_sizes(facts: Facts) -> dict[str, float]:
-    """Each unit's share of the whole project's product lines, counted as `sizes` counts them: a unit of only tests,
-    tooling or examples has a share of 0 and weighs the floor. A project with no product lines has no shares."""
+    """Each unit's share of the project's product lines, counted as in `sizes`; none if there are no product lines."""
     _, totals = _product_lines(facts)
     whole = sum(totals.values())
     return {unit: count / whole for unit, count in totals.items()} if whole else {}
 
 
 def _report_cells(report: Report, sizes_: Sizes, units: UnitSizes) -> Iterator[Cell]:
-    """The report's slots: one per place that does not skip, or one for a check of the whole project; auxiliary
-    places of the product's own gates, and unscored checks, are left out."""
+    """The report's slots: one per non-skipped place, or one for a whole-project check; excludes unscored checks and
+    auxiliary places of product-only gates."""
     name = report.check.name
     if name in COSMETIC or (name in FINDINGS and report.result.status is Status.PASS):
         return
@@ -475,7 +444,7 @@ def _cell(check: str, ecosystem: str, unit: str, tier: str, result: Result, tool
 
 
 def _rank(step: NextStep) -> tuple[float, str, str, str]:
-    """The most points first; steps worth as much by check, then language, then unit."""
+    """Most points first, then by check, language, unit."""
     return (-round(step.points, 6), step.check, step.ecosystem, step.unit)
 
 
@@ -501,7 +470,7 @@ def _next_steps(cells: Sequence[Cell], slots: float) -> Iterator[NextStep]:
 
 
 def _weighed(cells: Iterable[Cell], strengths: Mapping[str, float]) -> tuple[Cell, ...]:
-    """The cells, each with its tools' `strengths` (a tool not given is at full strength)."""
+    """The cells with their tools' `strengths` (missing tools at full strength)."""
     return tuple(
         replace(cell, strengths=tuple(strengths.get(tool, 1.0) for tool in cell.tools))
         if any(tool in strengths for tool in cell.tools)
@@ -515,7 +484,7 @@ SMALLEST_STEP: float = _TABLE["next_steps"]["smallest_step"]
 
 
 def _restored(cell: Cell, off: TurnedOff) -> Cell:
-    """`cell` with what `off` turns off of its tool turned back on."""
+    """`cell` with `off` turned back on."""
     found = cell.strengths or (1.0,) * len(cell.tools)
     strengths = (
         min(1.0, strength + off.weight) if tool == off.tool else strength
@@ -525,8 +494,7 @@ def _restored(cell: Cell, off: TurnedOff) -> Cell:
 
 
 def _reenabled(cells: Sequence[Cell], slots: float, turned: Iterable[TurnedOff]) -> Iterator[NextStep]:
-    """A next step for each diagnostic that finds bugs a tool's configuration turns off, where turning it back on
-    restores points: the slots of the tool's gates filled again, or their extra credit."""
+    """A next step for each disabled bug-finding diagnostic whose re-enabling restores points or extra credit."""
     for off in turned:
         found = [cell for cell in cells if off.tool in cell.tools and cell.status is Status.PASS]
         restored = (_restored(cell, off) for cell in found)
@@ -554,11 +522,10 @@ def score(
     weakened: Mapping[str, tuple[float, float]] | None = None,
     units: UnitSizes | None = None,
 ) -> Score:
-    """The score of a run, from its reports. Each check's slots weigh its priority (see `PRIORITY`); each language's
-    core slots weigh its `sizes` share (see `sizes`), at least `FLOOR`, and a language with no share given weighs in
-    full; each unit's slots weigh its `units` share (see `unit_sizes`), at least `FLOOR`, and a unit with no share
-    given weighs in full. Each tool's `strengths` (see `project_validator.strength`) weigh the slots it fills: a tool
-    not given is at full strength."""
+    """The score of a run's reports, weighed by priority, `sizes`, `units` and tool `strengths`.
+
+    Missing sizes, unit shares and strengths count in full; given shares count at least `FLOOR`.
+    """
     found = (cell for report in reports for cell in _report_cells(report, sizes or {}, units or {}))
     cells = _weighed(found, strengths or {})
     slots = sum(cell.weight for cell in cells)
@@ -574,8 +541,7 @@ def score(
 
 
 def _not_in_place(found: Score, check: str) -> str | None:
-    """`tests-run: 2 of 5 slots not in place`: how far `check` is from every slot of it passing; None when none falls
-    short, or it has no slot (it does not apply)."""
+    """`tests-run: 2 of 5 slots not in place`, or None when every slot (or no slot) passes."""
     slots = [cell for cell in found.cells if cell.check == check]
     if missing := sum(1 for cell in slots if not cell.passes):
         return f"{check}: {missing} of {len(slots)} slots not in place"
@@ -583,9 +549,11 @@ def _not_in_place(found: Score, check: str) -> str | None:
 
 
 def shortfalls(found: Score, *, require: Iterable[str] = (), min_completeness: float | None = None) -> list[str]:
-    """How the score falls short of the floors `--require` and `--min-completeness` set (none when it meets them, or
-    none is set). A required check needs every slot of it to pass (see `Cell.passes`); one with no slot is met.
-    Completeness is the share of the gates in place: extra credit is no completeness."""
+    """How the score misses `--require` and `--min-completeness`; empty when met.
+
+    A required check needs every slot to pass (see `Cell.passes`); one with no slot is met. Completeness excludes extra
+    credit.
+    """
     short = [reason for check in require if (reason := _not_in_place(found, check)) is not None]
     if min_completeness is not None and found.base < min_completeness:
         short.append(

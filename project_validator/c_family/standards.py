@@ -1,6 +1,6 @@
-"""The C and C++ standards a build sets (upstream #412): CMake's `CMAKE_CXX_STANDARD` (`CMAKE_C_STANDARD`), a target's
-`CXX_STANDARD` or `target_compile_features(... cxx_std_20)`, and Meson's `cpp_std` (`c_std`). Shown as the versions of
-the language the project supports, beside the compilers CI builds with; never judged."""
+"""The C and C++ standards a build sets (upstream #412), shown as supported language versions; never judged.
+
+Sources: CMake's `CMAKE_CXX_STANDARD`, a target's `CXX_STANDARD` (and C equivalents), and Meson's `cpp_std`/`c_std`."""
 
 from __future__ import annotations
 
@@ -10,8 +10,7 @@ from project_validator.facts import Facts
 from project_validator.facts.build import BuildSetting
 from project_validator.facts.versions import DeclaredVersion, VersionsDeclared
 
-# The settings that name a standard: the language, and whether the value is the standard's number (CMake's `20`) or
-# its name (Meson's `c++20`).
+# Setting name -> (language, whether the value is a number like CMake's `20` rather than a name like Meson's `c++20`).
 _STANDARDS = {
     "CMAKE_CXX_STANDARD": ("C++", True),
     "CXX_STANDARD": ("C++", True),

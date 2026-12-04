@@ -1,10 +1,8 @@
-"""Jupyter notebooks (`.ipynb`), a format: a notebook is JSON with `nbformat` and `cells`, which its parser checks
-(`data-wellformed`). What is asked is that CI runs the notebooks as tests (`tests-run`: `pytest --nbmake` or
-`--nbval`, `jupyter nbconvert --execute`, `jupyter execute`, papermill), formats them (`code-formatting`: `ruff format`,
-which reads notebooks, or nbQA with black or ruff) and lints them (`static-analysis`: `ruff check`, or nbQA with ruff,
-flake8 or pylint), and that `.ipynb_checkpoints/` is ignored (`vcs-ignore`) and never committed. Notebooks in a Python
-project make it use both ecosystems. Whether notebooks are committed without their outputs (nbstripout) is a later
-rule of `committed-artifacts`."""
+"""Jupyter notebooks (`.ipynb`), judged as a format.
+
+A notebook must parse as JSON with `nbformat` and `cells`. CI should run notebooks as tests, format and lint them,
+and `.ipynb_checkpoints/` stays ignored. A Python project with notebooks uses both ecosystems.
+"""
 
 from __future__ import annotations
 
@@ -103,8 +101,7 @@ _NBQA_LINTERS = frozenset({"ruff", "flake8", "pylint", "mypy"})
 
 
 def _lints_notebooks(command: Command) -> bool:
-    """`ruff check` (ruff reads notebooks), or nbQA running a linter on the cells (`nbqa ruff`, not `nbqa ruff
-    format`)."""
+    """`ruff check`, or nbQA running a linter on the cells (`nbqa ruff`, not `nbqa ruff format`)."""
     argv = resolved(command)
     if starts_with(argv, ("ruff", "check")) is not None:
         return True

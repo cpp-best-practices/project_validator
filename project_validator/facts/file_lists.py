@@ -1,7 +1,8 @@
-"""The files a command lists for another to be given (upstream #333): `git ls-files` and `find`, as xargs, `find -exec`
-or a command substitution (`$(git ls-files '*.sh')`) pass them on. What they list is read as the globs it matches, and
-what `find` leaves out (`-not -path`) as what is excluded; a listing that cannot be followed (`git diff --name-only`,
-`find -newer`) says why, so that what it reaches is unknown, never taken as all of the code or none of it."""
+"""The files `git ls-files` or `find` list for another command, via xargs, `-exec` or `$(...)` (upstream #333).
+
+A listing becomes globs plus exclusions (`-not -path`). One that cannot be followed (`find -newer`) says why, so its
+reach is unknown rather than all or none.
+"""
 
 from __future__ import annotations
 
@@ -13,32 +14,31 @@ from project_validator.facts.shell import ShellCommand, split_script
 
 @dataclass(frozen=True, slots=True)
 class Listed:
-    """What a listing command lists, from where it runs: the globs or paths it matches (none: every file there), the
-    path patterns it leaves out, or why it cannot be followed (`unread`)."""
+    """What a listing command lists: matched globs (none: everything), excluded patterns, or why it is `unread`."""
 
     paths: tuple[str, ...] = ()
     excluded: tuple[str, ...] = ()
     unread: str = ""
-    # The paths a command names that hold none of the files it is about (a folder that isn't there, `/dev/null`, a
-    # licence): see `facts.tools._Sources.named`.
+    # Named paths that hold none of the relevant files (a missing folder, `/dev/null`): see
+    # `facts.tools._Sources.named`.
     missed: tuple[str, ...] = ()
 
 
-# The options of `git ls-files` that list the tracked files as they are, and how many values each takes.
+# `git ls-files` options that list tracked files unchanged, with their value counts.
 _LS_FILES = {"-z": 0, "--cached": 0, "-c": 0, "--full-name": 0, "--": 0, "--exclude-standard": 0}
-# The tests of `find` that leave the files it lists as they are (or only say how to print them), with their values.
+# `find` tests that do not filter by name or path, with their value counts.
 _FIND_NEUTRAL = {"-type": 1, "-print": 0, "-print0": 0, "-maxdepth": 1, "-mindepth": 1, "-xtype": 1, "-follow": 0}
 _FIND_NAMES = frozenset({"-name", "-iname"})
 _FIND_PATHS = frozenset({"-path", "-wholename", "-ipath"})
 
 
-# Commands that pass on the lines piped into them as they are, but for their order (or repeats).
+# Commands that only reorder or deduplicate piped lines.
 _ORDERING = frozenset({"sort", "uniq"})
 
 
 def source(piped: tuple[tuple[str, ...], ...]) -> tuple[str, ...]:
-    """The command whose output a pipeline passes on (`find . -name '*.sh'` in `find … | sort`), through commands that
-    only order it; `()` when there is none, or it is a compound command."""
+    """The command a pipeline's output comes from, skipping ordering commands (`find …` in `find … | sort`); `()` if
+    none or compound."""
     for before in reversed(piped):
         if before[:1] and before[0] in _ORDERING:
             continue
@@ -51,7 +51,7 @@ def _unread(argv: tuple[str, ...]) -> Listed:
 
 
 def _joined(directory: str, path: str) -> str:
-    """`path` from where the listing runs, relative to the project ("." for its root)."""
+    """`path` relative to the project root ("." for the root)."""
     found = str(PurePosixPath(directory) / path.removeprefix("./")).removeprefix("./")
     return found if found not in ("", ".") else "."
 
@@ -62,12 +62,12 @@ def _ls_files(argv: tuple[str, ...], directory: str) -> Listed:
         if word in _LS_FILES:
             continue
         if word.startswith("-"):
-            return _unread(argv)  # `-m`, `--others`, `--deleted`: some files, by what git knows of them
+            return _unread(argv)  # `-m`, `--others`, `--deleted`: a subset by git state
         patterns.append(_joined(directory, word))
     return Listed(paths=tuple(dict.fromkeys(patterns)) if "." not in patterns else ())
 
 
-# The words of a `find` expression that only group or join its tests.
+# `find` words that only group or join tests.
 _FIND_GROUPING = frozenset({"(", ")", "-o", "-or", "-a", "-and"})
 
 
@@ -88,8 +88,7 @@ def _find(argv: tuple[str, ...], directory: str) -> Listed:
 
 
 def _find_tests(words: list[str]) -> tuple[list[str], list[str]] | None:
-    """The names a `find` expression lists (`-name '*.sh'`, joined by `-o`) and the paths it leaves out (`-not -path
-    './vendor/*'`); None for any other test (`-newer`, `-mtime`, `-prune`, a negated name), which is not followed."""
+    """The `-name` globs and `-not -path` exclusions of a `find` expression; None for any other test (`-newer`)."""
     names: list[str] = []
     excluded: list[str] = []
     negated = False
@@ -113,7 +112,7 @@ def _find_tests(words: list[str]) -> tuple[list[str], list[str]] | None:
 
 
 def _excluded(patterns: list[str], directory: str) -> tuple[str, ...]:
-    """`find`'s `-path` patterns as project path patterns: `*/x/*` also at the top (find prints `./x/…`)."""
+    """`-path` patterns as project patterns; `*/x/*` also matches at the top (find prints `./x/…`)."""
     found: list[str] = []
     for pattern in patterns:
         found.append(_joined(directory, pattern))
@@ -123,8 +122,7 @@ def _excluded(patterns: list[str], directory: str) -> tuple[str, ...]:
 
 
 def listed(argv: tuple[str, ...], directory: str = ".") -> Listed:
-    """What the command `argv`, run in `directory`, lists: `git ls-files` and `find` are followed; any other command
-    lists files that are not known."""
+    """What `argv` run in `directory` lists; only `git ls-files` and `find` are followed."""
     if argv[:2] == ("git", "ls-files"):
         return _ls_files(argv, directory)
     if argv[:1] == ("find",):
@@ -133,8 +131,7 @@ def listed(argv: tuple[str, ...], directory: str = ".") -> Listed:
 
 
 def substituted(word: str, directory: str = ".") -> Listed | None:
-    """What a word that is a command substitution (`$(git ls-files '*.sh')`, `$(find … | sort)`, backquotes) lists;
-    None for a word that is not one."""
+    """What a command substitution word (`$(git ls-files '*.sh')`, backquotes) lists; None if not one."""
     if word.startswith("$(") and word.endswith(")") and not word.startswith("$(("):
         inner = word[2:-1]
     elif len(word) > 1 and word.startswith("`") and word.endswith("`"):
@@ -143,7 +140,7 @@ def substituted(word: str, directory: str = ".") -> Listed | None:
         return None
     commands = [found for found in split_script(inner) if isinstance(found, ShellCommand) and not found.nested]
     if len(commands) != 1 + len(commands[-1].piped if commands else ()):
-        return Listed(unread=f"the files `{inner}` lists")  # not one pipeline: what it prints is not followed
+        return Listed(unread=f"the files `{inner}` lists")  # not a single pipeline: not followed
     last = commands[-1]
     return listed(source((*last.piped, last.argv)), directory)
 

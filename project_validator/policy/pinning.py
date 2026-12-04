@@ -1,5 +1,7 @@
-"""The pinning policy: every reusable step is pinned to a full commit, so a moved tag or a pushed branch cannot change
-it; with `allow_official_tags`, GitHub's own actions may be pinned to tags."""
+"""Pinning policy: every reusable step is pinned to a full commit, so a moved tag or branch cannot change it.
+
+With `allow_official_tags`, GitHub's own actions may be pinned to tags.
+"""
 
 from __future__ import annotations
 
@@ -14,8 +16,8 @@ HINT = (
 
 
 def judge_pinning(answer: PinningAnswer, *, allow_unknown: bool, allow_official_tags: bool = False) -> Result:
-    """Unpinned, branch-following or made-up pins fail; tags warn (unless allowed for official actions); none loose
-    passes. Nothing here is ever unknown: a reference is read from the file as written."""
+    """Unpinned, branch or made-up pins fail; tags warn; all commits pass. Never unknown: references are read as
+    written."""
     del allow_unknown
     if answer.answer is Answer.IMPOSSIBLE:
         return Result.skipped("no CI configuration with reusable steps")
@@ -34,7 +36,7 @@ def judge_pinning(answer: PinningAnswer, *, allow_unknown: bool, allow_official_
 
 
 def _steps(references: tuple[Reference, ...]) -> str:
-    """What the references are: actions, reusable workflows (`owner/repo/.github/workflows/w.yml@ref`), or both."""
+    """Name the references: actions, reusable workflows (`owner/repo/.github/workflows/w.yml@ref`), or both."""
     workflows = [_WORKFLOW in found.reference.partition("@")[0] for found in references]
     if all(workflows) and workflows:
         return "reusable workflows"

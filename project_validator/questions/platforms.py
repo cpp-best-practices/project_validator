@@ -1,5 +1,5 @@
-"""The platform questions: for each language, which OSes and toolchains (compilers, or toolchain versions) its CI jobs
-run on, and which build configurations each of those builds."""
+"""The platforms question: per language, which OSes and toolchains (compilers or versions) CI runs on, and which build
+configurations each builds."""
 
 from __future__ import annotations
 
@@ -20,9 +20,8 @@ type Platform = tuple[str, str]
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class PlatformAnswer:
-    """The language's CI jobs (each described), the platforms (OS, toolchain) they run on with the build
-    configurations each builds, the OSes of the jobs that name no toolchain, how many jobs name one on a runner of
-    unknown OS, and what of CI was read only heuristically."""
+    """A language's CI jobs, the (OS, toolchain) platforms they run on with their build configurations, OSes of jobs
+    naming no toolchain, jobs on a runner of unknown OS, and notes on CI read only heuristically."""
 
     language: str
     unit: str
@@ -50,8 +49,8 @@ class PlatformAnswer:
 def _placed(
     jobs: tuple[Job, ...], axis: ToolchainAxis, facts: Facts
 ) -> tuple[dict[Platform, set[BuildConfiguration]], set[str], int]:
-    """The configurations each platform builds, the OSes of the jobs that name no toolchain, and how many jobs run on
-    a runner of unknown OS (ghostty's namespace-profile runners, with a toolchain or without)."""
+    """The configurations each platform builds, OSes of jobs naming no toolchain, and how many jobs run on a runner
+    of unknown OS."""
     found: defaultdict[Platform, set[BuildConfiguration]] = defaultdict(set)
     unversioned: set[str] = set()
     unplaced = 0
@@ -68,16 +67,14 @@ def _placed(
 
 
 def _of_language(job: Job, language: str, axis: ToolchainAxis, facts: Facts) -> bool:
-    """Whether a job is one of the language's: it builds with or runs an ecosystem of the language, or sets up one of
-    its toolchains. A housekeeping job (a labeler, an artifact cleanup) is no platform of any language (upstream
-    #227)."""
+    """Whether a job uses one of the language's ecosystems or toolchains; housekeeping jobs belong to no language
+    (upstream #227)."""
     labels = {ecosystem.label for ecosystem in registered() if language in ecosystem.languages}
     return bool(job.ecosystems & labels) or bool(axis.toolchains(job, facts))
 
 
 def platform_answer(language: str, facts: Facts) -> PlatformAnswer | None:
-    """Where CI runs `language`, in the language's own jobs; None when no axis covers it. No CI at all is the answer
-    NO."""
+    """Where CI runs `language`'s own jobs; None when no axis covers it, NO when there is no CI."""
     axis = axis_of(language, facts)
     if axis is None:
         return None

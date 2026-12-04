@@ -1,5 +1,5 @@
-"""The shells' practices: the lints stand for the compiler warnings a shell does not have. shellcheck fails on any
-finding, so running it treats warnings as errors; PSScriptAnalyzer does with `-EnableExit`."""
+"""The shells' practices: lints stand in for compiler warnings. shellcheck fails on any finding, so it treats warnings
+as errors; PSScriptAnalyzer does with `-EnableExit`."""
 
 from __future__ import annotations
 

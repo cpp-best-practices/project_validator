@@ -1,5 +1,5 @@
-"""The settings questions: for each language, which of the settings a practice asks for (the strict warning set,
-warnings as errors) are met, and where; for each compiler CI builds with, where a practice is judged per compiler."""
+"""The settings questions: per language (and per compiler, where a practice is judged so), which settings a practice
+asks for (strict warnings, warnings as errors) are met, and where."""
 
 from __future__ import annotations
 
@@ -31,13 +31,12 @@ from project_validator.questions import (
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Compiled:
-    """For one compiler (None: the language has none to tell apart), the requirements met (each with where) and those
-    missing."""
+    """For one compiler (None: none to tell apart), the requirements met (each with where) and those missing."""
 
     compiler: str | None
     found: tuple[tuple[str, tuple[str, ...]], ...]
     missing: tuple[str, ...]
-    # What was found for a requirement, when the evidence says more than its name (requirement -> what).
+    # Requirement -> what was found, when the evidence says more than its name.
     shown: tuple[tuple[str, str], ...] = ()
 
     def as_dict(self) -> dict[str, object]:
@@ -53,26 +52,26 @@ class PracticeAnswer:
     compiled: tuple[Compiled, ...]
     unknowns: tuple[str, ...] = ()
     skipped: str | None = None
-    # When the practice is not met, which of its parts (see `Practice.parts`) are found, and which are not.
+    # When not met: which parts (`Practice.parts`) are found and which are not.
     parts_found: tuple[str, ...] = ()
     parts_missing: tuple[str, ...] = ()
-    # When it is not met, where each missing requirement is missing (requirement -> paths), and the tools that would
-    # meet one that are configured but never run (tool -> the files that configure it), upstream #248.
+    # When not met: requirement -> paths where it is missing, and tool -> its configuration files for tools that would
+    # meet one but never run (upstream #248).
     lacking: tuple[tuple[str, tuple[str, ...]], ...] = ()
     idle: tuple[tuple[str, tuple[str, ...]], ...] = ()
-    # When it is not met, the missing requirements met where CI can't fail, each with why (see `advised`).
+    # When not met: missing requirements met only where CI can't fail, each with why.
     advisory: tuple[tuple[str, str], ...] = ()
-    # When it is not met, the tools that would meet a missing requirement whose runs check nothing, each with why.
+    # When not met: tools that would meet a missing requirement but whose runs check nothing, each with why.
     inert: tuple[tuple[str, str], ...] = ()
-    # What narrows the settings that meet its requirements without cancelling them (see `Requirement.noted`).
+    # What narrows the settings that meet requirements without cancelling them (`Requirement.noted`).
     notes: tuple[str, ...] = ()
 
     def advised(self) -> tuple[tuple[str, str], ...]:
-        """What meets the practice in this unit only where CI can't fail, each with why (upstream #479)."""
+        """What meets the practice only where CI can't fail, each with why (upstream #479)."""
         return self.advisory
 
     def inert_tools(self) -> tuple[tuple[str, str], ...]:
-        """The tools that would meet the practice whose runs check nothing, each with why (upstream #476, #477)."""
+        """Tools that would meet the practice but whose runs check nothing, each with why (upstream #476, #477)."""
         return self.inert
 
     def found(self) -> tuple[str, ...]:
@@ -80,7 +79,7 @@ class PracticeAnswer:
         return tuple(dict.fromkeys(name for compiled in self.compiled for name, _ in compiled.found))
 
     def shown(self) -> tuple[str, ...]:
-        """What meets each requirement met, as found where the evidence says (`c_std=c11`), else its name."""
+        """What meets each met requirement as the evidence shows it (`c_std=c11`), else its name."""
         return tuple(
             dict.fromkeys(
                 dict(compiled.shown).get(name, name) for compiled in self.compiled for name, _ in compiled.found
@@ -120,7 +119,7 @@ def _met(practice: Practice, compiled: tuple[Compiled, ...]) -> bool:
 
 
 def _answer(practice: Practice, met: bool, unknown: bool) -> Answer:
-    """What was not read may hide a requirement met, or (for a practice that forbids them) one that is not."""
+    """Unknown when what was not read may hide a missing requirement met (or, for a forbidding practice, one found)."""
     in_doubt = met if practice.forbids else not met
     if in_doubt and unknown:
         return Answer.UNKNOWN
@@ -128,7 +127,7 @@ def _answer(practice: Practice, met: bool, unknown: bool) -> Answer:
 
 
 def _configured(tool: str, facts: Facts) -> tuple[str, ...]:
-    """The files that define how the known tool named `tool` runs, if any."""
+    """The files that configure the known tool `tool`."""
     known = (found for found in known_tools() if found.name == tool)
     return tuple(
         sorted(
@@ -140,8 +139,8 @@ def _configured(tool: str, facts: Facts) -> tuple[str, ...]:
 def _lacking(
     practice: Practice, facts: Facts, compiled: tuple[Compiled, ...]
 ) -> tuple[tuple[tuple[str, tuple[str, ...]], ...], tuple[tuple[str, tuple[str, ...]], ...]]:
-    """Where each requirement missing for some compiler is missing, as its `lacking` says; and each tool that meets
-    one, configured but never run, with the files that configure it."""
+    """Where each missing requirement is missing, and each tool that would meet one, configured but never run, with
+    its configuration files."""
     missing = {name for compiled_for in compiled for name in compiled_for.missing}
     lacking: dict[str, tuple[str, ...]] = {}
     idle: dict[str, tuple[str, ...]] = {}
@@ -155,9 +154,8 @@ def _lacking(
 
 
 def _short_of(answer: PracticeAnswer, facts: Facts, texts: Texts) -> PracticeAnswer:
-    """A practice not met, with what it falls short of: which of its parts are found and, when any is, which are not;
-    and (but for a practice that forbids settings) where each missing requirement is missing, and the tools that would
-    meet one configured but idle."""
+    """A practice not met, with what it falls short of: parts found and missing, and (unless it forbids settings)
+    where requirements are missing and which tools are configured but idle."""
     practice = answer.practice
     found = tuple(part.name for part in practice.parts if met(practice, part, facts, None, texts))
     missing = tuple(part.name for part in practice.parts if found and part.name not in found)
@@ -172,8 +170,7 @@ def _short_of(answer: PracticeAnswer, facts: Facts, texts: Texts) -> PracticeAns
 
 
 def _advisory(answer: PracticeAnswer, facts: Facts, absent: set[str]) -> tuple[tuple[str, str], ...]:
-    """The `absent` requirements met only where CI can't fail, or where another setting cancels them, each with why
-    (see `advised`)."""
+    """The `absent` requirements met only where CI can't fail or another setting cancels them, each with why."""
     practice = answer.practice
     requirements = (
         requirement for compiled in answer.compiled for requirement in practice.requirements(facts, compiled.compiler)
@@ -188,15 +185,13 @@ def _advisory(answer: PracticeAnswer, facts: Facts, absent: set[str]) -> tuple[t
 
 
 def _inert(practice: Practice, facts: Facts, absent: set[str]) -> tuple[tuple[str, str], ...]:
-    """The tools that would meet one of the `absent` requirements whose runs check nothing (see `InertRun`), each with
-    why: said, rather than that they do not run."""
+    """Tools that would meet an `absent` requirement but whose runs check nothing (`InertRun`), each with why."""
     tools = {tool for found in practice.requirements(facts, None) if found.name in absent for tool in found.tools}
     return tuple(dict.fromkeys((run.tool, run.reason) for run in facts.of(InertRun) if run.tool in tools))
 
 
 def practice_answer(name: str, language: str, facts: Facts) -> PracticeAnswer | None:
-    """Whether CI (or the build) meets the practice called `name` for `language`; None when nothing asks it of
-    `language`."""
+    """Whether CI or the build meets practice `name` for `language`; None when it does not apply."""
     practices = practices_of(name, language)
     if not practices:
         return None

@@ -1,4 +1,4 @@
-"""CI providers that are detected by their configuration files and scanned heuristically."""
+"""CI providers detected by their configuration files and scanned heuristically."""
 
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ WOODPECKER = CiProvider(
     directories=(".woodpecker",),
     badges=(pattern("Woodpecker", r"/api/badges/\d+/status\.svg"),),
 )
-# OCaml-CI builds and tests every opam package of a GitHub repository that installs its app, with no configuration.
+# OCaml-CI tests every opam package of a GitHub repository that installs its app; it has no configuration file.
 OCAML_CI = CiProvider(
     name="OCaml-CI",
     badges=(pattern("OCaml-CI", r"ocaml\.ci\.dev/badge/|ci\.ocamllabs\.io/badge/"),),

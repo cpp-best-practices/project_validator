@@ -1,6 +1,7 @@
-"""kcov: the line coverage of whatever runs under it, without instrumentation (`kcov <report directory> <command>`): a
-shell script, through bash's debug trap, or a compiled test binary, through its debug information. Shared by the
-languages whose tests run under it (Shell, Zig); each profile says how its tests get there."""
+"""kcov: line coverage, without instrumentation, of what runs under it (`kcov <report directory> <command>`).
+
+Covers shell scripts (via bash's debug trap) and compiled binaries (via debug info); used by Shell and Zig.
+"""
 
 from __future__ import annotations
 
@@ -14,8 +15,10 @@ from project_validator.facts.tools import Run, Tool
 
 
 def kcov_tool(languages: frozenset[str], *, how: str, wrapped: Callable[[Command], bool] | None = None) -> Tool:
-    """kcov for `languages`: `how` to run their tests under it, and `wrapped`, the language's own commands that run
-    kcov in turn (`zig test --test-cmd kcov`, `shellspec --kcov`). kcov reports lines; it gates nothing."""
+    """kcov for `languages`; `wrapped` matches commands that run kcov themselves (`shellspec --kcov`).
+
+    kcov reports lines and gates nothing.
+    """
 
     def measures(command: Command, _facts: Facts) -> Run | None:
         runs = program(resolved(command)) == "kcov" or (wrapped is not None and wrapped(command))
@@ -24,6 +27,5 @@ def kcov_tool(languages: frozenset[str], *, how: str, wrapped: Callable[[Command
     return coverage_tool(name="kcov", languages=languages, can={Granularity.LINE: how}, measures=measures)
 
 
-# kcov runs the command after its options and the report directory (`kcov --include-path=src coverage bats tests`),
-# so what runs under it is a command of its own.
+# kcov runs the command after its options and report directory (`kcov --include-path=src coverage bats tests`).
 KCOV_LAUNCHER = launcher("kcov", (("kcov",),), positionals=1)

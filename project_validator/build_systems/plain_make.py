@@ -1,19 +1,12 @@
-"""Plain Make as a C and C++ build system (upstream #470): a hand-written makefile that compiles C or C++ (Stockfish's
-src/Makefile, kilo's, cJSON's), read as make reads it (see `project_validator.build_systems.make`), never run.
+"""Plain Make as a C and C++ build system (upstream #470): a hand-written makefile, parsed by `make`, never run.
 
-A makefile builds C or C++ when it sets a variable of the compiler's options (`CFLAGS`, `CXXFLAGS`), when a rule
-builds from C or C++ sources (`kilo: kilo.c`, `%.o: %.cpp`, `.c.o:`) or when a recipe runs a compiler (`$(CC)`,
-`g++`): one that only runs other tools (`make lint`, `make docs`) is no build of C. Its compiler options are facts (see
-`project_validator.facts.build`), each in the builds make reads it in: the words of the flags variables
-(`policy/make.toml`), however they are set (`=`, `:=`, `?=`, `+=`, in a conditional's branch), those a target sets for
-itself (`usan: CFLAGS = -fsanitize=undefined`), and the options of the compiler commands its recipes run. What a
-`$(shell …)` prints is not known: it is noted, and the rest is kept.
+A makefile builds C or C++ when it sets a flags variable (`CFLAGS`), has a rule from C/C++ sources (`%.o: %.cpp`), or
+a recipe runs a compiler; one that only runs other tools is not a C build. Its compiler options, each with its
+builds, come from the flags variables (`policy/make.toml`) however set, target-specific assignments
+(`usan: CFLAGS = -fsanitize=undefined`), and recipe compiler commands. `$(shell …)` output is unknown and noted.
 
-`make test` (any goal named with a word of `policy/make.toml`'s `[tests]`, or any goal of a makefile kept with the
-tests, tmux's regress/) runs tests when what its recipe runs does: a test script of the project (see
-`project_validator.c_family.test_scripts`), or a program named for tests (cJSON's `./cJSON_test`, redis's
-`./runtest`). A test goal whose recipe runs nothing that tests (`@echo no tests`, another language's runner) is no
-run of the tests.
+A test goal (named per `policy/make.toml`'s `[tests]`, or any goal of a makefile among the tests) runs tests only if
+its recipe runs a project test script or a program named for tests (`./runtest`).
 """
 
 from __future__ import annotations
@@ -39,20 +32,20 @@ from project_validator.facts.tools import Definition, Run
 
 BUILD_SYSTEM = "Make"
 _TABLE = policy_tables.load("make")
-# The variables of the compiler's options, with the languages each is passed for; the linker's.
+# Compiler and linker flag variables, with the languages each is passed for.
 FLAG_VARIABLES = {name: frozenset(languages) for name, languages in _TABLE["flags"].items()}
 LINK_VARIABLES = frozenset(_TABLE["linking"]["variables"])
-# The compilers a recipe may run, with the language each compiles.
+# Compilers a recipe may run, with their language.
 COMPILERS: dict[str, str] = dict(_TABLE["compilers"])
 _GOAL_WORDS = frozenset(_TABLE["tests"]["goal_words"])
 _SOURCE = re.compile(r"\.(?:c|cc|cpp|cxx)$")
 # A suffix rule that compiles C or C++ (`.c.o:`).
 _SUFFIX_RULE = re.compile(r"\.(?:c|cc|cpp|cxx)\.o(?:bj)?")
-# What a recipe line starts with before its program: make's prefixes, and references left unexpanded (`$(Q)`).
+# What precedes a recipe line's program: make's prefixes and unexpanded references (`$(Q)`).
 _PREFIXES = re.compile(r"^(?:[@+\-\s]|\$[({][^)}]*[)}])+")
-# A reference make would expand that the makefile does not settle (one level of nesting: `$(shell $(CC) -v)`).
+# An unsettled reference (one level of nesting: `$(shell $(CC) -v)`).
 _UNEXPANDED = re.compile(r"\$[({](?:[^(){}]|[({][^(){}]*[)}])*[)}]")
-# The compiler's options that name what it writes or does, not how it builds.
+# Compiler options that say what it does, not how it builds.
 _NOT_BUILD_OPTIONS = frozenset({"-o", "-c"})
 
 
@@ -63,7 +56,7 @@ def _program(text: str) -> str:
 
 
 def _compiler_lines(makefile: Makefile) -> Iterator[tuple[str, Condition, str]]:
-    """Each recipe line that runs a compiler, as expanded in each build it is read in, with the language compiled."""
+    """Each recipe line that runs a compiler, expanded per build, with the language compiled."""
     for rule in makefile.rules.values():
         for step in rule.recipe:
             for text, when in values(makefile, step.text):
@@ -76,8 +69,7 @@ def _compiles(target: str, prerequisites: Iterable[str]) -> bool:
 
 
 def builds_c_or_cxx(_path: str, text: str) -> bool:
-    """Whether a makefile builds C or C++: it sets a flags variable, a rule builds from C or C++ sources, or a recipe
-    runs a compiler."""
+    """Whether a makefile builds C or C++ (see the module)."""
     makefile = parse_makefile(text)
     if FLAG_VARIABLES.keys() & makefile.variables.keys():
         return True
@@ -89,8 +81,8 @@ def builds_c_or_cxx(_path: str, text: str) -> bool:
 
 MAKE = BuildSystem(name=BUILD_SYSTEM, files=MAKEFILES, recognised=builds_c_or_cxx, deferring=True)
 
-# What a hand-written makefile writes: object files beside the sources (by make's own rules), and the libraries and
-# programs it links; no build/ directory (see `project_validator.c_family.build`, upstream #484).
+# A hand-written makefile writes objects beside the sources and links libraries and programs; no build/ directory
+# (upstream #484).
 OBJECT_FILES = BuildOutput(
     name="the object files (*.o)",
     languages=C_FAMILY,
@@ -105,8 +97,7 @@ OBJECT_FILES = BuildOutput(
 def _options(
     origin: Origin, texts: Choices[str], languages: frozenset[str], target: str | None = None, *, linking: bool = False
 ) -> Iterator[Fact]:
-    """The options among the words of `texts`, each in the builds a text that holds it is in; a `$(shell …)` among
-    them noted."""
+    """The options in `texts`, each with its text's builds; a `$(shell …)` is noted."""
     held: dict[str, Condition] = {}
     for text, when in texts:
         if any(found.startswith(("$(shell", "${shell")) for found in _UNEXPANDED.findall(text)):
@@ -132,8 +123,7 @@ def _variable_options(origin: Origin, name: str, texts: Choices[str], target: st
 
 
 def _targeted(origin: Origin, makefile: Makefile) -> Iterator[Fact]:
-    """The options the targets set for themselves (`usan: CFLAGS = -fsanitize=undefined`), in the builds each
-    assignment is read in."""
+    """The options targets set for themselves (`usan: CFLAGS = -fsanitize=undefined`), each with its builds."""
     for targets, assignment, when in makefile.targeted:
         texts = [(text, held) for text, other in values(makefile, assignment.value) if (held := both(when, other))]
         for target in targets:
@@ -182,8 +172,7 @@ def _children(command: Command, facts: Facts) -> Iterator[Command]:
 
 
 def _named_for_tests(command: Command) -> bool:
-    """Whether the program (or script) a command runs is named for tests (cJSON's `./cJSON_test`, redis's
-    `./runtest`)."""
+    """Whether the program a command runs is named for tests (`./cJSON_test`, `./runtest`)."""
     path = script(command)
     return path is not None and "test" in posixpath.basename(path).lower()
 

@@ -1,18 +1,14 @@
-# The GitHub Actions known to run none of the project's code (upstream #273).
+# GitHub Actions known to run none of the project's code (upstream #273).
 #
-# A job whose only work is an action of another repository that the validator does not read may run any tool, so what
-# it runs is unknown (an error under --strict) until --fetch-remote reads its action.yml. Most such actions do nothing
-# of the kind: they label, comment, merge, release, notify or harden the runner, through GitHub's API or the runner
-# alone. Those are listed here, by what they do, so that their jobs are known to run nothing the checks look for.
+# An unread third-party action may run any tool, so its job is unknown (an error under --strict) until --fetch-remote
+# reads its action.yml. Most only label, comment, merge, release, notify or harden the runner; listing them makes
+# their jobs known to run nothing the checks look for.
 #
-# To add an action: put its `owner/repo` (or `owner/repo/path` for one action of a repository holding several) in the
-# group that says what it does, in alphabetical order, lower case. An entry covers the actions under its path too
-# (`mitchellh/vouch` covers `mitchellh/vouch/action/check-pr`). An action belongs here only when it runs none of the
-# project's code or tools: one that builds, tests, lints, formats or spell-checks the project, or runs a command it is
-# given (`nick-fields/retry`), does not, and is better modelled as an `Action` with the commands it runs.
+# To add one: put `owner/repo` (or `owner/repo/path`) in the right group, sorted, lower case. An entry covers actions
+# below its path. Actions that build, test, lint, format or spell-check the project, or run a given command
+# (`nick-fields/retry`), don't belong here; model them as an `Action` with their commands.
 
-# The owners of GitHub's own actions (checkout, caches, artifacts, Pages, CodeQL): none runs a tool of the project's
-# that the validator does not know.
+# Owners of GitHub's own actions (checkout, cache, CodeQL, ...), none of which runs an unknown project tool.
 official_owners = ["actions/", "github/"]
 
 [[groups]]

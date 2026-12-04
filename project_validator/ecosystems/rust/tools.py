@@ -1,5 +1,4 @@
-"""Rust's tools: what runs its tests, measures coverage, formats, analyses, scans and audits, and the
-settings each reads (see `project_validator.facts.tools`)."""
+"""Rust tools: test runners, coverage, formatters, analysers, scanners and auditors, and the settings they read."""
 
 from __future__ import annotations
 
@@ -54,7 +53,7 @@ RUSTFMT_ACTION = Action(name="actions-rust-lang/rustfmt", runs=lambda _inputs: (
 
 
 def _cargo(command: Command, name: str) -> tuple[str, ...] | None:
-    """The arguments after `cargo [+toolchain] name`, when the command runs that cargo subcommand."""
+    """The arguments after `cargo [+toolchain] name`, if the command runs that subcommand."""
     argv = tuple(word for word in resolved(command) if not word.startswith("+"))
     return argv[1:] if argv[:2] == ("cargo", name) else None
 
@@ -127,7 +126,7 @@ RUSTC_MCDC = coverage_tool(
 )
 
 
-# `#[test]`, an async runtime's (`#[tokio::test]`), and wasm-bindgen's, run on WebAssembly (`#[wasm_bindgen_test]`).
+# `#[test]`, async runtimes' (`#[tokio::test]`) and wasm-bindgen's (`#[wasm_bindgen_test]`).
 RUST_TEST_FILES = TestFiles(
     name="#[test] functions",
     languages=RUST_LANGUAGE,
@@ -137,8 +136,7 @@ RUST_TEST_FILES = TestFiles(
 
 
 def _cargo_test(command: Command, _facts: Facts) -> Run | None:
-    """`cargo test`, and the cargo tools that run the tests: nextest, llvm-cov and tarpaulin (any toolchain); and
-    `wasm-pack test`, which runs them on WebAssembly (ast-grep's crates/wasm: upstream #482)."""
+    """`cargo test`, nextest, llvm-cov or tarpaulin (any toolchain), or `wasm-pack test` (upstream #482)."""
     argv = tuple(word for word in resolved(command) if not word.startswith("+"))
     runs = starts_with(argv, ("cargo", "test"), ("cargo", "nextest"), ("cargo", "llvm-cov"), ("cargo", "tarpaulin"))
     runs = runs or starts_with(argv, ("wasm-pack", "test"))
@@ -150,8 +148,8 @@ CARGO_TEST = test_runner(
 )
 
 
-# Forbidding unsafe code crate-wide makes the compiler reject the code whose memory safety it cannot check: in the
-# manifest's lints table, as a crate attribute, or on the command line.
+# Forbidding unsafe code crate-wide (manifest lints, crate attribute or command line) makes the compiler reject code
+# whose memory safety it cannot check.
 _FORBIDS_UNSAFE = re.compile(r"#!\[\s*(?:forbid|deny)\s*\([^)]*\bunsafe_code\b")
 
 
@@ -166,7 +164,7 @@ def _flags(value: object) -> str:
 
 
 def _cargo_configuration(path: str, text: str) -> Iterator[Fact]:
-    """The rustflags of Cargo's configuration, when they forbid unsafe code."""
+    """Cargo configuration rustflags that forbid unsafe code."""
     for fact in toml_settings("Rust lints", path, text, "build"):
         if not isinstance(fact, Setting):
             yield fact
@@ -175,7 +173,7 @@ def _cargo_configuration(path: str, text: str) -> Iterator[Fact]:
 
 
 def _read_unsafe_code(path: str, text: str) -> Iterator[Fact]:
-    """Unsafe code forbidden: in a manifest's lints, a crate attribute, or the rustflags of Cargo's configuration."""
+    """Where unsafe code is forbidden: manifest lints, a crate attribute, or Cargo configuration rustflags."""
     if PurePosixPath(path).parent.name == ".cargo":
         yield from _cargo_configuration(path, text)
     elif PurePosixPath(path).name == "Cargo.toml":
@@ -197,7 +195,7 @@ _CARGO_COMPILES = frozenset({"build", "check", "test", "clippy", "run", "rustc",
 
 
 def _unsafe_forbidden(command: Command, facts: Facts) -> Run | None:
-    """A cargo build that compiles the crate with unsafe code forbidden, by its settings or flags."""
+    """A cargo build with unsafe code forbidden by settings or flags."""
     argv = cargo_argv(resolved(command))
     if not starts_with(argv, *(("cargo", compiles) for compiles in _CARGO_COMPILES)):
         return None
@@ -208,8 +206,8 @@ def _unsafe_forbidden(command: Command, facts: Facts) -> Run | None:
 
 
 def _covers_every_crate(forbidding: list[Setting], facts: Facts) -> bool:
-    """Whether the settings forbid unsafe code in the whole build: one at the top (the root manifest, Cargo's
-    configuration), or one in every crate (ruff's one forbidding member crate does not cover the others)."""
+    """Whether unsafe code is forbidden build-wide: at the top (root manifest, Cargo configuration) or in every
+    crate (one member crate does not cover the others)."""
     from project_validator.facts.structure import SourceFile  # structure reads the profiles
 
     if any(_top_level(setting.path) for setting in forbidding):
@@ -229,7 +227,7 @@ def _top_level(path: str) -> bool:
 
 
 def _crate_of(path: str) -> str:
-    """The crate a file belongs to: the directory above its src/ (or its manifest's directory)."""
+    """A file's crate: the directory above its src/ (or its manifest's directory)."""
     parts = PurePosixPath(path).parts
     if "src" in parts:
         return "/".join(parts[: parts.index("src")]) or "."
@@ -252,7 +250,7 @@ _DENY_CHECKS = frozenset({"advisories", "bans", "licenses", "sources"})
 
 
 def _cargo_deny(command: Command, _facts: Facts) -> Run | None:
-    """`cargo deny check`, which checks advisories unless told to run only its other checks."""
+    """`cargo deny check`, which checks advisories unless limited to other checks."""
     argv = tuple(word for word in resolved(command) if not word.startswith("+"))
     if not starts_with(argv, ("cargo", "deny"), ("cargo-deny",)) or "check" not in argv:
         return None
@@ -260,7 +258,7 @@ def _cargo_deny(command: Command, _facts: Facts) -> Run | None:
     return audited() if not checks or "advisories" in checks else None
 
 
-# Rust has no function length limit of its own here (clippy's too_many_lines counts lines, but is off by default).
+# No Rust-specific function length limiter here (clippy's too_many_lines is off by default).
 FUNCTION_LENGTH_LIMITERS = function_length_limiters(RUST_LANGUAGE)
 
 
@@ -276,15 +274,13 @@ AUDITORS = (
 )
 
 
-# PyO3/maturin-action runs maturin (`build` unless its `command` input says otherwise) with its `args`: it builds the
-# crate's Python wheels.
+# PyO3/maturin-action runs maturin `command` (default `build`) with its `args`, building Python wheels.
 MATURIN_ACTION = Action(
     name="PyO3/maturin-action",
     runs=lambda inputs: (("maturin", inputs.get("command") or "build", *split_words(inputs.get("args", ""))),),
 )
 
-# Release actions that build the crate: katyo/publish-crates publishes it, taiki-e/upload-rust-binary-action builds its
-# binary for a release (ast-grep's release.yml).
+# Release actions that build the crate: katyo/publish-crates publishes it, upload-rust-binary-action builds a binary.
 PUBLISH_CRATES_ACTION = Action(name="katyo/publish-crates", runs=lambda _inputs: (("cargo", "publish"),))
 UPLOAD_RUST_BINARY_ACTION = Action(
     name="taiki-e/upload-rust-binary-action", runs=lambda _inputs: (("cargo", "build", "--release"),)
@@ -299,7 +295,7 @@ CARGO_DENY_ACTION = Action(
 
 
 def _read_lints(path: str, text: str) -> Iterator[Fact]:
-    """clippy's settings: clippy.toml, or the `[lints.clippy]` (or `[workspace.lints.clippy]`) table of Cargo.toml."""
+    """clippy's settings: clippy.toml, or Cargo.toml's `[lints.clippy]` or `[workspace.lints.clippy]`."""
     if PurePosixPath(path).name != "Cargo.toml":
         return toml_settings("clippy", path, text)
     return (

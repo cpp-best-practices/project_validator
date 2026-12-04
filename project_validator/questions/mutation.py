@@ -1,5 +1,5 @@
-"""The mutation testing question: for each language, in each unit of the project that has it, does CI run a mutation
-testing tool (on the changes of a pull request only, as a bonus)?"""
+"""The mutation-testing question: does CI run mutation testing, per language and unit (bonus: on a pull request's
+changes only)?"""
 
 from __future__ import annotations
 

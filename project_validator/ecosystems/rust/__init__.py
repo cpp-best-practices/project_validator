@@ -32,8 +32,7 @@ _CARGO_BUILDS = (("build",), ("test",), ("run",), ("nextest", "run"))
 
 
 def cargo_build_types(command: Command) -> frozenset[str]:
-    """The profile `cargo build`, `test`, `run` or `nextest run` builds: release with `--release` or
-    `--profile release`, debug without either, and neither with another profile."""
+    """The profile cargo build, test, run or nextest uses: release (`--release`), else debug; none for another."""
     argv = [word for word in resolved(command) if not word.startswith("+")]
     if argv[:1] != ["cargo"] or not any(tuple(argv[1 : 1 + len(sub)]) == sub for sub in _CARGO_BUILDS):
         return frozenset()
@@ -44,8 +43,7 @@ def cargo_build_types(command: Command) -> frozenset[str]:
 
 
 def cargo_profile_build_types(command: Command, read: Callable[[str], str | None]) -> frozenset[str]:
-    """The build type of a custom profile (`cargo build --profile fast`): the one of the built-in profile it
-    inherits from, through Cargo.toml's `[profile.<name>] inherits` (ripgrep's release-lto)."""
+    """A custom profile's build type (`--profile fast`): that of the built-in profile it `inherits` in Cargo.toml."""
     argv = [word for word in resolved(command) if not word.startswith("+")]
     if argv[:1] != ["cargo"] or not any(tuple(argv[1 : 1 + len(sub)]) == sub for sub in _CARGO_BUILDS):
         return frozenset()
@@ -68,15 +66,14 @@ def cargo_profile_build_types(command: Command, read: Callable[[str], str | None
 _BUILT_IN_PROFILES = {"release": "release", "bench": "release", "dev": "debug", "test": "debug"}
 RUST_LANGUAGE = frozenset({"Rust"})
 
-# cargo's toolchain and the global options it takes before its subcommand, as a regular expression of one of them.
+# One of cargo's toolchain or global options before its subcommand.
 CARGO_OPTIONS = r"(?:\+\S+|--config[=\s]\S+|-Z\s*\S+|-C\s+\S+|--color[=\s]\S+|--locked|--frozen|--offline|-[qv]+)"
 _CARGO_OPTION = re.compile(CARGO_OPTIONS)
 _CARGO_VALUED = frozenset({"--config", "-Z", "-C", "--color"})
 
 
 def cargo_argv(argv: tuple[str, ...]) -> tuple[str, ...]:
-    """A cargo command without its toolchain and the global options before its subcommand (`cargo +nightly --config
-    ci.toml clippy -D warnings` is `cargo clippy -D warnings`); any other command as it is."""
+    """A cargo command without toolchain and global options (`cargo +nightly --config x clippy` is `cargo clippy`)."""
     if argv[:1] != ("cargo",):
         return argv
     words = list(argv[1:])
@@ -90,19 +87,18 @@ def cargo_argv(argv: tuple[str, ...]) -> tuple[str, ...]:
 
 
 def _cargo_package(text: str) -> bool:
-    """Whether a Cargo.toml below another is a project of its own: a package, or a workspace (not a manifest that
-    only sets a virtual workspace's members' shared settings)."""
+    """Whether a nested Cargo.toml is its own project (a package or workspace), not just shared member settings."""
     return bool(re.search(r"^\[(package|workspace)\]", text, re.MULTILINE))
 
 
 def _scopes(manifest: dict[str, object]) -> list[object]:
-    """Where a Cargo.toml's dependency tables are: at its top, and in each `[target.'cfg(...)']`."""
+    """Where a Cargo.toml's dependency tables are: the top, and each `[target.'cfg(...)']`."""
     targets = manifest.get("target")
     return [manifest, *targets.values()] if isinstance(targets, dict) else [manifest]
 
 
 def _path_dependencies(text: str) -> tuple[str, ...]:
-    """The directories of the crates a Cargo.toml depends on by path, in any of its dependency tables."""
+    """The directories of path dependencies in any of a Cargo.toml's dependency tables."""
     try:
         manifest = tomllib.loads(text)
     except tomllib.TOMLDecodeError:
@@ -143,8 +139,7 @@ CARGO_AUDIT_ACTIONS = tuple(
 
 
 def _cargo_action(inputs: Mapping[str, str]) -> tuple[tuple[str, ...], ...]:
-    """actions-rs/cargo runs cargo's `command` with its `args`, on the `toolchain` it names (`cargo +nightly`), or
-    through cross with `use-cross`; without a command it fails before running anything."""
+    """actions-rs/cargo runs `cargo +<toolchain> <command> <args>` (or cross with `use-cross`); no command, no run."""
     command = inputs.get("command", "")
     if not command:
         return ()
@@ -178,8 +173,7 @@ RUST_VERSION = declared_version_reader(
 
 
 def _crate_name(text: str) -> Iterator[tuple[str, bool]]:
-    """The name a Cargo.toml publishes its crate under on crates.io: none for `publish = false`, or a list of
-    registries without crates.io."""
+    """The crates.io name a Cargo.toml publishes; none if `publish` is false or excludes crates.io."""
     package = tomllib.loads(text).get("package")
     found = package if isinstance(package, dict) else {}
     publish = found.get("publish", True)
@@ -197,8 +191,7 @@ _TOOLCHAIN_CHANNEL = toml_version(("toolchain", "channel"), pinned=True)
 
 
 def _rust_toolchain(text: str) -> Iterator[tuple[str, bool]]:
-    """`rust-toolchain`: a `[toolchain]` table, like `rust-toolchain.toml`, or the older file that holds only the
-    channel."""
+    """`rust-toolchain`: a `[toolchain]` table, or (older form) the channel alone."""
     try:
         yield from _TOOLCHAIN_CHANNEL(text)
     except ValueError:
@@ -214,7 +207,7 @@ DEPENDENCY_TABLES = ("dependencies", "dev-dependencies", "build-dependencies")
 
 
 def _cargo_declares(_path: str, text: str) -> bool:
-    """Cargo manages the dependencies a crate (or its workspace) declares in Cargo.toml."""
+    """Whether a Cargo.toml (crate or workspace) declares dependencies."""
     manifest = tomllib.loads(text)
     workspace = manifest.get("workspace")
     tables = [manifest.get(table) for table in DEPENDENCY_TABLES]
@@ -222,14 +215,14 @@ def _cargo_declares(_path: str, text: str) -> bool:
 
 
 def _named(table: object) -> Iterator[str]:
-    """The dependencies a table names, but the project's own (`path = ...`)."""
+    """The dependencies a table names, except path dependencies."""
     for name, value in table.items() if isinstance(table, dict) else ():
         if not (isinstance(value, dict) and "path" in value):
             yield name
 
 
 def _cargo_dependencies(_path: str, text: str) -> Dependencies:
-    """A crate's (and its workspace's) dependencies, for every target; its dev-dependencies are its development's."""
+    """A crate's and workspace's dependencies for every target; dev-dependencies are development ones."""
     manifest = tomllib.loads(text)
     direct: list[str] = []
     development: list[str] = []
@@ -265,7 +258,7 @@ CARGO_BINARIES = manifest_reader(
 
 
 def _pyo3_builds(text: str) -> bool:
-    """Whether a crate (not a workspace's table of shared versions) depends on PyO3: it builds a Python module."""
+    """Whether a crate (not a workspace's shared versions) depends on PyO3, so builds a Python module."""
     manifest = tomllib.loads(text)
     names = (
         name for scope in _scopes(manifest) if isinstance(scope, dict) for name in _named(scope.get("dependencies"))
@@ -274,7 +267,7 @@ def _pyo3_builds(text: str) -> bool:
 
 
 def _pyo3_module(text: str) -> str | None:
-    """The module a PyO3 crate builds: its library's name, else its package's with `-` as `_`, as Cargo names it."""
+    """The module a PyO3 crate builds: its library name, else its package name with `-` as `_`."""
     manifest = tomllib.loads(text)
     library, package = manifest.get("lib"), manifest.get("package")
     name = library.get("name") if isinstance(library, dict) else None
@@ -283,8 +276,7 @@ def _pyo3_module(text: str) -> str | None:
     return name if isinstance(name, str) else None
 
 
-# A crate that depends on PyO3 is a Python module (maturin builds it): the Python tests that import it test its Rust
-# (ast-grep's crates/pyo3, upstream #526).
+# A PyO3 crate is a Python module, so the Python tests importing it test its Rust (upstream #526).
 PYO3 = Binder(manager="Cargo", language="Rust", host="Python", builds=_pyo3_builds, module=_pyo3_module)
 
 
@@ -324,7 +316,7 @@ RUST = Ecosystem(
             rf"\brustup\s+(?:default|toolchain\s+install|install)\s+{_RUST_VERSION}",
         ),
         programs=("cargo", "rustup", "rustc"),
-        # rustup runs the toolchain these name for every cargo in the project that names none.
+        # rustup uses the toolchain these name for any cargo command that names none.
         pinned_by=(
             ("rust-toolchain.toml", re.compile(r"^\s*channel\s*=\s*[\"']([^\"']+)[\"']", re.MULTILINE)),
             ("rust-toolchain", re.compile(r"^\s*(?:channel\s*=\s*[\"'])?([\w.-]+)", re.MULTILINE)),

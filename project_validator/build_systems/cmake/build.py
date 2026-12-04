@@ -1,4 +1,4 @@
-"""CMake as a build system: its build files, its build trees, and the build types its commands build."""
+"""CMake: its build files, build trees, and the build types its commands build."""
 
 from __future__ import annotations
 
@@ -17,8 +17,8 @@ _BUILD_TYPE_DEFINITION = re.compile(r"^(?:-D\s*)?CMAKE_BUILD_TYPE(?::\w+)?=(.*)$
 
 
 def cmake_build_types(command: Command) -> frozenset[str]:
-    """The build types a cmake or ctest command builds or tests: `-DCMAKE_BUILD_TYPE=` (or the `CMAKE_BUILD_TYPE`
-    environment variable) when configuring, `--config` when building or installing, `-C` when testing."""
+    """The build types a cmake or ctest command builds or tests: `-DCMAKE_BUILD_TYPE=` (or the environment variable)
+    when configuring, `--config` when building or installing, `-C` when testing."""
     argv = resolved(command)
     name = program(argv)
     if name == "ctest":
@@ -33,7 +33,7 @@ def cmake_build_types(command: Command) -> frozenset[str]:
 
 
 def definitions(argv: tuple[str, ...]) -> dict[str, str]:
-    """The variables a cmake command defines (`-D name[:type]=value`, or `-D` then `name=value`), by name."""
+    """The variables a cmake command defines with `-D`, by name."""
     found: dict[str, str] = {}
     words = iter(argv[1:])
     for word in words:
@@ -44,10 +44,8 @@ def definitions(argv: tuple[str, ...]) -> dict[str, str]:
 
 
 def cmake_compiler_evidence(argv: tuple[str, ...]) -> tuple[str, ...]:
-    """The words of a cmake command that show the compiler it builds with. Its generator picks the compiler unless
-    the command names one (MinGW Makefiles builds with gcc, Visual Studio with MSVC); where it names one, by a
-    compiler variable (`-DCMAKE_CXX_COMPILER=icx`) or a toolset (`-T ClangCL`), the generator shows nothing:
-    llama.cpp's MinGW Makefiles build is Intel's `icx`."""
+    """The words of a cmake command that show its compiler: the generator (MinGW Makefiles means gcc), unless a
+    compiler variable (`-DCMAKE_CXX_COMPILER=icx`) or toolset (`-T ClangCL`) names one."""
     names = any(name.endswith("_COMPILER") for name in definitions(argv)) or option_values(argv, "-T", "--toolset")
     if program(argv) != "cmake" or not names:
         return argv
@@ -71,13 +69,12 @@ def is_cmake_build_tree(directory: Path) -> bool:
     return (directory / "CMakeCache.txt").is_file()
 
 
-# The keywords of project() that take a value; the languages are listed after the name or after LANGUAGES.
+# project() keywords taking a value; languages follow the name or LANGUAGES.
 _PROJECT_KEYWORDS = frozenset({"VERSION", "DESCRIPTION", "HOMEPAGE_URL", "COMPAT_VERSION", "SPDX_LICENSE"})
 
 
 def _project_languages(invocation: Invocation) -> frozenset[str] | None:
-    """The languages a project() call enables: those it lists, C and C++ when it lists none, nothing for NONE; None
-    when it names one with a variable, which is not evaluated here."""
+    """The languages a project() call enables (C and C++ by default, nothing for NONE); None if one is a variable."""
     words = [argument.text for argument in invocation.arguments[1:] if argument.kind is not Kind.BRACKET]
     if any("${" in word for word in words):
         return None
@@ -107,9 +104,11 @@ def _enabled(invocation: Invocation) -> frozenset[str] | None:
 
 
 def cmake_declared_languages(path: str, text: str) -> frozenset[str]:
-    """The languages a CMake file enables, with project() and enable_language(). The top-level file always has a
-    project: CMake adds `project(Project)`, which enables C and C++, when it calls none. A file that cannot be parsed,
-    or that names a language with a variable, enables C and C++ as far as recognition can tell."""
+    """The languages a CMake file enables with project() and enable_language().
+
+    A top-level file without project() gets CMake's implicit one (C and C++). A file that does not parse, or names a
+    language with a variable, counts as C and C++.
+    """
     try:
         calls = [call for call in invocations(text) if call.name in ("project", "enable_language")]
     except CMakeSyntaxError:
@@ -132,8 +131,7 @@ CMAKE = BuildSystem(
 )
 
 
-# The dependency managers of CMake itself, for whatever it builds. Neither has a lockfile; each is suggested to a
-# project that declares no dependencies.
+# CMake's own dependency managers: no lockfile; suggested to projects declaring no dependencies.
 CMAKE_PACKAGE_MANAGERS = tuple(
     PackageManager(name=name, languages=frozenset(LANGUAGE_NAMES.values()), lock=Lock.NEVER, suggested=True)
     for name in ("CPM", "FetchContent")

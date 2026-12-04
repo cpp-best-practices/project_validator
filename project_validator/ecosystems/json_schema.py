@@ -1,12 +1,8 @@
-"""JSON Schema: schemas (`*.schema.json`, or JSON whose top-level `$schema` names json-schema.org) and the documents
-they describe, a format recognised by intent, never by plain `.json` files. The schemas are JSON, the Data format's,
-so `data-wellformed` already covers one that does not parse. What is asked is that CI validates the documents against
-the schemas (`schema-validation`: check-jsonschema, ajv, the `jsonschema` CLI, jv), that the schemas are formatted
-(`code-formatting`: prettier, biome), that each names its dialect and `$id` (`schema-declared`; a dialect older than
-2019-09 warns) and that CI checks the examples that come with the schemas (`schema-examples`: `ajv test` with
-`--valid` and `--invalid`, or a validator run on an `examples` directory) and the schemas for breaking changes against
-the main branch's (`schema-compatibility`: json-schema-diff, Sentry's Rust crate or, for draft-07 and before, the npm
-package)."""
+"""JSON Schema: `*.schema.json` files, or JSON whose top-level `$schema` names json-schema.org, judged as a format.
+
+CI should validate documents against the schemas, format them, check their examples and check them for breaking
+changes. Each schema should name its dialect and `$id`; a dialect older than 2019-09 warns.
+"""
 
 from __future__ import annotations
 
@@ -38,20 +34,17 @@ JSON_SCHEMA = "JSON Schema"
 JSON_SCHEMA_ONLY = frozenset({JSON_SCHEMA})
 
 _SCHEMA_NAME = re.compile(r"\.schema\.json$")
-# A top-level `$schema` (indented once at most, or on the opening line); a nested one (a schema quoted inside another
-# document) makes nothing.
+# A top-level `$schema` (indented once at most, or on the opening line); a nested one does not count.
 _SCHEMA_DIALECT = re.compile(r'^(?:\{\s*)?\s{0,4}"\$schema"\s*:\s*"https?://json-schema\.org/', re.MULTILINE)
 
 
 def is_json_schema(text: str) -> bool:
-    """Whether a JSON file's top-level `$schema` names a JSON Schema dialect: the file is a schema, whatever its name
-    (SchemaStore's `tsconfig.json` is the schema of tsconfig files, not one)."""
+    """Whether a JSON file's top-level `$schema` names a JSON Schema dialect, making it a schema whatever its name."""
     return _SCHEMA_DIALECT.search(text) is not None
 
 
 def json_schemas(project: Project) -> Iterator[str]:
-    """The project's JSON Schemas: each `*.schema.json`, and each JSON file whose `$schema` is a JSON Schema dialect.
-    A `$schema` naming another schema (a tool's configuration, a Compose file) is an instance, not a schema."""
+    """The project's JSON Schemas; a `$schema` naming another schema (a tool's configuration) marks an instance."""
     for path in project.files():
         name = PurePosixPath(path).name
         if _SCHEMA_NAME.search(name) or (name.endswith(".json") and is_json_schema(project.read_head(path))):
@@ -70,13 +63,12 @@ JSON_SCHEMA_ECOSYSTEM = Ecosystem(
 
 # --- Declaration ----------------------------------------------------------------------------------------------------
 
-# The drafts before 2019-09, which the current dialects supersede.
+# Drafts before 2019-09.
 _OLD_DRAFT = re.compile(r"draft-0[3467]\b")
 
 
 def _read_schema(text: str) -> Declaration | None:
-    """What a JSON Schema declares: its dialect (`$schema`) and its `$id` (`id`, in draft-04 and before). A schema
-    that is not a JSON object, or does not parse, declares nothing that can be read."""
+    """A schema's dialect (`$schema`) and `$id` (`id` in draft-04 and before); None unless it parses as an object."""
     try:
         schema = json.loads(text)
     except (json.JSONDecodeError, RecursionError):
@@ -101,15 +93,14 @@ JSON_SCHEMA_DECLARES = Declares(
 
 
 def _validator(name: str, how: str, validates: Condition, how_examples: str, checks: Condition) -> Tool:
-    """A validator of the documents against the schemas, which checks the schemas' examples when run on them."""
+    """A validator of documents, which also checks the schemas' examples when run on them."""
     return combined(
         validator(name=name, languages=JSON_SCHEMA_ONLY, how=how, validates=when(validates, validated)),
         example_checker(name=name, languages=JSON_SCHEMA_ONLY, how=how_examples, checks=when(checks, examples_checked)),
     )
 
 
-# A validator run on an `examples` directory checks the examples; `ajv test` asserts that each file is valid
-# (`--valid`) or invalid (`--invalid`), which is what an example is for.
+# A validator run on an `examples` directory checks examples; `ajv test` asserts each is `--valid` or `--invalid`.
 CHECK_JSONSCHEMA = _validator(
     "check-jsonschema",
     "check-jsonschema --schemafile <schema> <documents>",
@@ -117,8 +108,7 @@ CHECK_JSONSCHEMA = _validator(
     "check-jsonschema --schemafile <schema> examples/valid/*.json",
     all_of(starts(("check-jsonschema",)), names_examples),
 )
-# `ajv validate` and `ajv test` check documents; `ajv compile` only compiles the schema. npx runs the package as
-# ajv-cli.
+# `ajv validate` and `ajv test` check documents; `ajv compile` does not. npx runs it as ajv-cli.
 _AJV_TEST = starts(("ajv", "test"), ("ajv-cli", "test"))
 _AJV_VALIDATE = starts(("ajv", "validate"), ("ajv-cli", "validate"))
 AJV = _validator(
@@ -146,17 +136,15 @@ JV = _validator(
 
 # --- Compatibility --------------------------------------------------------------------------------------------------
 
-# Two tools are called json-schema-diff: the npm package, which reads draft-07 and before and fails when the destination
-# schema accepts less, and Sentry's Rust crate (getsentry/json-schema-diff), which reads Draft 2020-12 and prints each
-# change as a JSON line with `is_breaking`, for CI to fail on. Both are run against the main branch's copy of the
-# schema (`git show origin/main:<schema>`). How the job brings it tells them apart: cargo install, cargo binstall or a
-# Rust tool-installing action bring the crate; anything else (npx, npm, package.json, or nothing said) is the package.
+# Two tools are called json-schema-diff: the npm package (draft-07 and before) and Sentry's Rust crate (Draft
+# 2020-12). The job's install tells them apart: cargo or a Rust install action means the crate; anything else the npm
+# package.
 _DIFF = "json-schema-diff"
 _RUST_INSTALLS = (("cargo", "install"), ("cargo", "binstall"), ("cargo-binstall",))
 _RUST_ACTIONS = ("taiki-e/install-action",)
-# The runners of an npm package's command: what they run is the npm json-schema-diff, whatever else the job installs.
+# npm package runners: these always run the npm json-schema-diff.
 _NPM_RUNNERS = frozenset({"npx", "pnpx", "bunx"})
-# The dialects the npm package cannot read: it stops at their `$schema`.
+# Dialects the npm package cannot read.
 _NPM_UNREADABLE = re.compile(r"json-schema\.org/draft/(2019-09|2020-12)/")
 
 
@@ -165,8 +153,7 @@ def _names_diff(words: Iterable[str]) -> bool:
 
 
 def _rust_crate(command: Command, facts: Facts) -> bool:
-    """Whether `command`'s json-schema-diff is Sentry's crate: its job installs it with cargo or a Rust action, and
-    no npm runner runs it."""
+    """Whether `command`'s json-schema-diff is Sentry's crate: installed by cargo or a Rust action, not run by npm."""
     job = facts.where(Command, job=command.job)
     if any(other.origin in command.via and program(other.argv) in _NPM_RUNNERS for other in job):
         return False
@@ -188,8 +175,7 @@ def _npm_unreadable(facts: Facts) -> list[str]:
 
 
 def _npm_diff(command: Command, facts: Facts) -> Run | None:
-    """The npm json-schema-diff: it checks the schemas it can read; on a Draft 2019-09 or 2020-12 schema it stops at
-    the dialect, so it runs but checks nothing there."""
+    """The npm json-schema-diff; inert if a schema uses Draft 2019-09 or 2020-12, which it cannot read."""
     if starts_with(resolved(command), (_DIFF,)) is None or _rust_crate(command, facts):
         return None
     run = compatibility_checked()
@@ -217,7 +203,7 @@ JSON_SCHEMA_DIFF = compatibility_checker(
 
 # --- Formatting -----------------------------------------------------------------------------------------------------
 
-# prettier and biome format JSON; their configuration is the JavaScript profile's to read (`prettier`, `biome`).
+# prettier and biome format JSON; the JavaScript profile reads their configuration.
 PRETTIER = prettier_tool(JSON_SCHEMA_ONLY)
 BIOME = format_tool(
     name="biome",

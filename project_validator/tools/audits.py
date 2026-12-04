@@ -1,7 +1,7 @@
-"""Dependency auditors of many ecosystems at once: osv-scanner, trivy, snyk, GitLab Dependency Scanning and GitHub's
-dependency review. Each knows the languages whose lockfiles it reads (`OSV_SCANNER_LANGUAGES`, ...); a profile asks for
-the auditors of its languages (`multi_ecosystem_audits`) and gets those that read one of them, for those languages
-only."""
+"""Multi-ecosystem dependency auditors: osv-scanner, trivy, snyk, GitLab Dependency Scanning, GitHub dependency review.
+
+Each auditor covers only the languages whose lockfiles it reads (`multi_ecosystem_audits`).
+"""
 
 from __future__ import annotations
 
@@ -30,10 +30,9 @@ def _gitlab_dependency_scanning(command: Command, _facts: Facts) -> Run | None:
     return audited() if template else None
 
 
-# The languages whose lockfiles each auditor reads: npm's, pip's and poetry's, go.sum, Cargo.lock, Maven's and Gradle's,
-# NuGet's, Composer's, Bundler's, Swift's. pubspec.lock is read by osv-scanner and trivy; mix.lock by those and snyk; an
-# sbt build by snyk and GitLab only (and GitHub's dependency graph, which dependency review reads); nothing reads
-# rebar.lock.
+# The languages whose lockfiles each auditor reads. All read the common ones; pubspec.lock (Dart) only osv-scanner,
+# trivy and GitHub's dependency graph; mix.lock (Elixir) osv-scanner, trivy and snyk; sbt (Scala) snyk, GitLab and
+# GitHub; nothing reads rebar.lock.
 _LOCKFILE_LANGUAGES = frozenset(
     {"JavaScript", "TypeScript", "Python", "Go", "Rust", "Java", "Kotlin", "C#", "F#", "PHP", "Ruby", "Swift"}
 )
@@ -44,8 +43,8 @@ GITLAB_DEPENDENCY_SCANNING_LANGUAGES = _LOCKFILE_LANGUAGES | {"Scala"}
 DEPENDENCY_GRAPH_LANGUAGES = _LOCKFILE_LANGUAGES | {"Dart", "Scala"}
 
 
-# actions/dependency-review-action fails a pull request that adds a dependency with a known vulnerability, of any
-# severity unless `fail-on-severity` says (upstream #486); with `warn-only` it only reports. It runs as this command.
+# actions/dependency-review-action fails a pull request that adds a vulnerable dependency (upstream #486); with
+# `warn-only` it only reports. It runs as this command.
 DEPENDENCY_REVIEW = "dependency-review-action"
 
 
@@ -98,8 +97,7 @@ _AUDITORS: tuple[tuple[frozenset[str], Callable[[frozenset[str]], Tool]], ...] =
 
 
 def multi_ecosystem_audits(languages: frozenset[str]) -> tuple[Tool, ...]:
-    """GitLab Dependency Scanning, osv-scanner, trivy (of the file system), snyk and dependency review, each as an
-    auditor of those of `languages` whose lockfiles it reads; an auditor that reads none of them is left out."""
+    """The auditors that read lockfiles of `languages`, each limited to those languages."""
     return tuple(make(read) for reads, make in _AUDITORS if (read := languages & reads))
 
 
@@ -120,8 +118,7 @@ _TRIVY_SCAN_TYPES = {
 
 
 def _trivy_action(inputs: Mapping[str, str]) -> tuple[tuple[str, ...], ...]:
-    """`aquasecurity/trivy-action`: `trivy <scan-type> [--scanners …] <ref>`, an image scan (of `image-ref`) unless
-    told the scan type, which scans `scan-ref`."""
+    """`aquasecurity/trivy-action` as `trivy <scan-type> [--scanners …] <ref>`; the default scan type is image."""
     words = _TRIVY_SCAN_TYPES.get(inputs.get("scan-type", "image"))
     if words is None:
         return ()

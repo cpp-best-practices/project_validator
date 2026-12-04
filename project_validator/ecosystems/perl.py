@@ -1,6 +1,5 @@
-"""Perl: distributions built with ExtUtils::MakeMaker, Module::Build or Dist::Zilla (and a `cpanfile` of
-dependencies), judged by the Perl versions CI runs, by the pragmas every module starts with and by the tools CI runs on
-the code: prove, Devel::Cover, perltidy, perlcritic and cpan-audit."""
+"""Perl: MakeMaker, Module::Build or Dist::Zilla distributions, the Perl versions CI runs, strict/warnings pragmas,
+and CI's tools (prove, Devel::Cover, perltidy, perlcritic, cpan-audit)."""
 
 from __future__ import annotations
 
@@ -40,7 +39,7 @@ PERL = frozenset({"Perl"})
 MAKEMAKER = BuildSystem(name="ExtUtils::MakeMaker", files=("Makefile.PL",), languages=PERL)
 MODULE_BUILD = BuildSystem(name="Module::Build", files=("Build.PL",), languages=PERL)
 DIST_ZILLA = BuildSystem(name="Dist::Zilla", files=("dist.ini",), languages=PERL)
-# A cpanfile declares the dependencies (for cpanm, cpm or Carton), with or without a distribution around it.
+# A cpanfile declares dependencies (for cpanm, cpm or Carton), with or without a distribution.
 CPANFILE = BuildSystem(name="cpanfile", files=("cpanfile",), languages=PERL)
 
 # dist.ini's `license` names a Software::License class, from which `dzil build` writes LICENSE.
@@ -83,8 +82,7 @@ BUILD_SYSTEMS = DISTRIBUTIONS | {CPANFILE.name}
 
 # --- Tests and coverage ---------------------------------------------------------------------------------------------
 
-# A test module's tests, or a script that prints TAP itself, its plan or a result (exiftool's `print "1..54\n"`,
-# upstream #482).
+# A test module's tests, or a script printing TAP itself (`print "1..54\n"`, upstream #482).
 PERL_TEST_FILES = TestFiles(
     name="Test::More, Test2 or plain TAP tests in t/*.t",
     languages=PERL,
@@ -98,8 +96,7 @@ PERL_TEST_FILES = TestFiles(
 
 
 def _runs_tests(command: Command) -> bool:
-    """prove, the build systems' `test` targets, Dist::Zilla's and Minilla's `test`, Test2's yath, or Devel::Cover's
-    `cover -test`, which runs the tests instrumented."""
+    """prove, a build system's or dzil/Minilla's `test`, yath, or `cover -test` (tests run instrumented)."""
     argv = resolved(command)
     prefixes = (("prove",), ("make", "test"), ("Build", "test"), ("perl", "Build", "test"), ("dzil", "test"))
     if starts_with(argv, *prefixes, ("minil", "test"), ("yath", "test")) is not None:
@@ -107,8 +104,7 @@ def _runs_tests(command: Command) -> bool:
     return program(argv) == "cover" and "-test" in argv
 
 
-# A Module::Build subclass's action that runs the tests first (Perl-Critic's `ACTION_authortest`, which
-# `depends_on('test')`), as `./Build authortest` runs it.
+# A Module::Build subclass action that `depends_on('test')` (`./Build authortest`).
 ACTIONS = "Module::Build actions"
 _ACTION = re.compile(r"^sub\s+ACTION_(\w+)\s*\{(.*?)^\}", re.MULTILINE | re.DOTALL)
 _DEPENDS_ON_TEST = re.compile(r"depends_on\(\s*['\"]test['\"]")
@@ -141,8 +137,7 @@ _WITH_DEVEL_COVER = re.compile(r"-MDevel::Cover\b")
 
 
 def _devel_cover(command: Command, _facts: Facts) -> Run | None:
-    """Devel::Cover counts statements, branches and conditions (the bonus): `cover -test` (and `cover -report`), or
-    the tests run with `HARNESS_PERL_SWITCHES=-MDevel::Cover`."""
+    """Devel::Cover (statements, branches, conditions): `cover -test`, or `HARNESS_PERL_SWITCHES=-MDevel::Cover`."""
     argv = resolved(command)
     instrumented = _WITH_DEVEL_COVER.search(command.env.get("HARNESS_PERL_SWITCHES", "")) and _runs_tests(command)
     if program(argv) == "cover" or instrumented:
@@ -166,7 +161,7 @@ DEVEL_COVER = coverage_tool(
 
 PERLTIDY_SETTINGS = file_reader("perltidy", (".perltidyrc", "perltidyrc", ".perltidyrc.toml"))
 
-# perltidy has a default style; `.perltidyrc` holds the project's. tidyall runs it (and perlcritic) over the project.
+# `.perltidyrc` holds the project's perltidy settings. tidyall runs perltidy (and perlcritic) over the project.
 PERLTIDY = format_tool(
     name="perltidy",
     languages=PERL,
@@ -196,8 +191,7 @@ _IMPLIES_BOTH = re.compile(
 _IMPLIES_STRICT = re.compile(rf"{_USE}v5\.(?:1[2-9]|[2-9]\d)\b", re.MULTILINE)
 
 
-# Directories of modules that are not the product's: Dist::Zilla's test distributions (corpus/) and bundled build
-# code (inc/).
+# Not product code: Dist::Zilla test distributions (corpus/) and bundled build code (inc/).
 _NOT_THE_PRODUCTS = frozenset({"corpus", "inc"})
 
 
@@ -209,9 +203,8 @@ BUNDLE, USES = "bundle", "uses"
 
 
 def _read_modules(path: str, text: str) -> Iterator[Setting]:
-    """Whether a module (or script) of the product starts with `use strict` and `use warnings`, or something that
-    implies them, the modules it uses, and the package it is when it imports both into its user (a pragma bundle);
-    not a test module, nor one under corpus/ or inc/."""
+    """For a product module or script: whether it uses strict and warnings (or implies them), the modules it uses,
+    and its package if it is a pragma bundle. Skips tests, corpus/ and inc/."""
     if PurePosixPath(path).parts[0] in _NOT_THE_PRODUCTS or role(path) == "test":
         return iter(())
     both = _IMPLIES_BOTH.search(text) is not None
@@ -229,8 +222,8 @@ PERL_MODULES = SettingsReader(name=MODULES, files=("*.pm", "*.pl", "*.psgi"), re
 
 
 def _pragmas(facts: Facts) -> tuple[set[str], list[str]]:
-    """The modules read, and those that do not use strict and warnings, themselves or through a pragma bundle of the
-    project's, each with the pragmas it lacks (`lib/X.pm (use warnings)`)."""
+    """The modules read, and those lacking strict or warnings (directly or via a project bundle), with what each
+    lacks (`lib/X.pm (use warnings)`)."""
     found = facts.where(Setting, tool=MODULES)
     bundles = {setting.value for setting in found if setting.key == BUNDLE}
     bundled = {
@@ -249,7 +242,7 @@ def _pragmas(facts: Facts) -> tuple[set[str], list[str]]:
 
 
 def _every_module(facts: Facts, _compiler: str | None) -> Iterator[Evidence]:
-    """Every module read uses strict and warnings: one that does not fails all of them."""
+    """Every module read uses strict and warnings; one that does not fails them all."""
     paths, lax = _pragmas(facts)
     if paths and not lax:
         yield Evidence(f"{len(paths)} module(s), every one")
@@ -272,7 +265,7 @@ TEST_WARNINGS = Requirement(
     name="Test::Warnings in the tests",
     pattern=re.compile(rf"{_USE}Test::(?:Warnings|NoWarnings|FailWarnings)\b", re.MULTILINE),
 )
-# A test class under t/lib that uses Test::Warnings fails every test that loads it on a warning (perl-code-tidyall).
+# A test class under t/lib that uses Test::Warnings fails every test that loads it on a warning.
 PERL_PRAGMAS = requirement_reader("Perl pragmas", ("*.pm", "*.pl", "*.psgi"), (FATAL_WARNINGS, TEST_WARNINGS))
 PERL_TEST_SETTINGS = requirement_reader("Perl tests", ("*.t",), (PERLCRITIC, TEST_WARNINGS))
 
@@ -304,7 +297,7 @@ WARNINGS_AS_ERRORS = Practice(
 
 
 def _runs_perlcritic(command: Command, facts: Facts) -> bool:
-    """perlcritic or tidyall, or prove running a test that uses Test::Perl::Critic (an author test in xt/)."""
+    """perlcritic, tidyall, or prove running a test that uses Test::Perl::Critic (an author test in xt/)."""
     if starts(("perlcritic",), ("tidyall",))(command):
         return True
     argv = resolved(command)
@@ -351,7 +344,7 @@ def _output(
     )
 
 
-# Dist::Zilla builds and tests in its build directory (.build/, Name-1.0/): its blib/ and MYMETA files are there.
+# Dist::Zilla builds in its build directory (.build/, Name-1.0/), so blib/ and MYMETA files are there.
 BLIB = _output(
     "the blib build directory",
     "blib",
@@ -384,7 +377,7 @@ CARTON_LOCAL = _output(
     ("/local/",),
     frozenset({CPANFILE.name}),
 )
-# Devel::Cover's database, for distributions (whose outputs hide the language-wide ones) and for plain scripts alike.
+# Devel::Cover's database, for distributions (whose outputs hide language-wide ones) and plain scripts.
 COVER_DB, COVER_DB_OF_SCRIPTS = (
     _output(
         "Devel::Cover's database",
@@ -408,7 +401,7 @@ PERL_ECOSYSTEM = Ecosystem(
     languages=PERL,
     build_systems=(MAKEMAKER, MODULE_BUILD, DIST_ZILLA, CPANFILE),
     source_suffixes={".pm": "Perl"},
-    # `.pl` is Prolog's too and `.t` OCaml's cram tests; POD and XS files belong to a distribution without being Perl.
+    # `.pl` is also Prolog and `.t` OCaml cram tests; POD and XS files add no language.
     ambiguous_suffixes={".pl": "Perl", ".t": "Perl", ".psgi": "Perl", ".pod": None, ".xs": None, ".PL": None},
     toolchain=toolchain_patterns(
         "Perl",
@@ -416,7 +409,7 @@ PERL_ECOSYSTEM = Ecosystem(
         inputs=("perl-version",),
         images=("perl",),
         more=(rf"\bperlbrew\s+(?:install|use|switch)\s+(?:perl-)?{_PERL_VERSION}",),
-        # Devel::Cover's `cover` is a program of its own: `raco cover` and `go tool cover` are other languages'.
+        # Devel::Cover's `cover` alone; `raco cover` and `go tool cover` are other languages'.
         programs=("perl", "prove", "cpanm", "cpm", "carton", "dzil", "perltidy", "perlcritic", "cover"),
         setup=("perl",),
     ),

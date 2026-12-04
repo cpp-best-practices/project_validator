@@ -1,8 +1,8 @@
-"""Whether a Dockerfile is well formed: the instructions it is made of, each one known and given arguments, and a
-`FROM` first (after the `ARG`s it may use), read as BuildKit reads them: comments, line continuations (with the
-`# escape=` directive's character), the flags of the instructions that take them (`COPY --from=build`, `RUN
---mount=…`), and heredocs (`RUN <<EOF … EOF`), whose bodies are kept with their instruction, never read as
-instructions. Each instruction spans the lines it was written on, continuations and heredocs included."""
+"""Whether a Dockerfile is well formed, read as BuildKit reads it.
+
+Handles comments, continuations (with the `# escape=` character), instruction flags (`COPY --from=build`), and
+heredocs, whose bodies belong to their instruction. Each instruction spans its continuations and heredocs.
+"""
 
 from __future__ import annotations
 
@@ -36,12 +36,12 @@ INSTRUCTIONS = frozenset(
         "WORKDIR",
     }
 )
-# A parser directive, in the comments before the first instruction: `# syntax=docker/dockerfile:1`, `# escape=\``.
+# A parser directive before the first instruction: `# syntax=docker/dockerfile:1`, `# escape=\``.
 _DIRECTIVE = re.compile(r"^#\s*(?P<key>\w+)\s*=\s*(?P<value>\S+)\s*$")
 _HEREDOC = re.compile(r"<<-?\s*(?:\"(?P<quoted>\w+)\"|'(?P<single>\w+)'|(?P<bare>\w+))")
 
 
-# The instructions that take flags (`--name=value`, or `--name`) before their arguments.
+# Instructions that take flags before their arguments.
 _FLAGGED = frozenset({"ADD", "COPY", "FROM", "HEALTHCHECK", "RUN"})
 
 
@@ -55,7 +55,7 @@ class Flag:
 
 @dataclass(frozen=True, slots=True)
 class Heredoc:
-    """A heredoc an instruction opens (`<<EOF`, `<<-EOT` strips leading tabs): the lines up to its delimiter."""
+    """A heredoc (`<<EOF`; `<<-EOT` strips leading tabs): the lines up to its delimiter."""
 
     delimiter: str
     body: str
@@ -64,8 +64,7 @@ class Heredoc:
 
 @dataclass(frozen=True, slots=True)
 class Instruction:
-    """One instruction, its continuations joined: the keyword as written (upper-cased), its flags, its arguments, and
-    the bodies of the heredocs it opens."""
+    """One instruction, continuations joined, keyword upper-cased."""
 
     line: int
     keyword: str
@@ -80,7 +79,7 @@ def _comment(text: str) -> bool:
 
 
 def _escape_character(lines: list[str]) -> str:
-    """The continuation character the leading `# escape=` directive sets; a backslash without one."""
+    """The continuation character set by `# escape=`, else a backslash."""
     for text in lines:
         stripped = text.strip()
         if stripped and not _comment(stripped):
@@ -91,13 +90,13 @@ def _escape_character(lines: list[str]) -> str:
 
 
 def _skipped(line: str) -> bool:
-    """Whether BuildKit passes over a line between continuations: a blank one, or a comment."""
+    """Whether BuildKit skips a line between continuations: blank or a comment."""
     stripped = line.strip()
     return not stripped or _comment(stripped)
 
 
 def _flags(keyword: str, rest: str) -> tuple[tuple[Flag, ...], str]:
-    """The flags written first, for an instruction that takes them, and the arguments after them."""
+    """The leading flags, for instructions that take them, and the remaining arguments."""
     flags = []
     while keyword in _FLAGGED and rest.startswith("--"):
         word, _, rest = rest.partition(" ")
@@ -108,8 +107,7 @@ def _flags(keyword: str, rest: str) -> tuple[tuple[Flag, ...], str]:
 
 
 def _heredocs(lines: list[str], index: int, arguments: str) -> tuple[tuple[Heredoc, ...], int]:
-    """The heredocs `arguments` open (`<<EOF`), each the lines up to one of its delimiter alone, and the index after
-    them; one never closed runs to the end of the file."""
+    """The heredocs `arguments` open, and the index after them; an unclosed one runs to the end of the file."""
     found = []
     for opened in _HEREDOC.finditer(arguments):
         word = opened["quoted"] or opened["single"] or opened["bare"]
@@ -122,10 +120,10 @@ def _heredocs(lines: list[str], index: int, arguments: str) -> tuple[tuple[Hered
 
 
 def instructions(text: str) -> Iterator[Instruction]:
-    """The instructions of a Dockerfile, in order; the keyword of each is upper-cased, known or not."""
+    """The instructions of a Dockerfile, in order, keywords upper-cased."""
     lines = text.splitlines()
     escape = _escape_character(lines)
-    # BuildKit continues a line whose escape is followed by spaces; a heredoc body keeps its own (`lines`).
+    # BuildKit continues a line even with spaces after the escape; heredoc bodies keep theirs (`lines`).
     trimmed = [line.rstrip() for line in lines]
     index = 0
     while index < len(lines):
@@ -145,8 +143,7 @@ def instructions(text: str) -> Iterator[Instruction]:
 
 
 def parse(_path: str, data: bytes) -> None:
-    """A Dockerfile is well formed when it has instructions, each known and with arguments, and the first one that
-    is not an `ARG` is a `FROM`."""
+    """Well formed: known instructions, each with arguments, and the first non-`ARG` one is `FROM`."""
     found = list(instructions(decoded(data)))
     if not found:
         raise ParseError("no instructions: a Dockerfile starts with FROM")
