@@ -219,7 +219,7 @@ class DartTests(unittest.TestCase):
 
 # --- Go (#259) -------------------------------------------------------------------------------------------------------
 
-GO_TEST_FILE = {"app_test.go": 'package app\n\nimport "testing"\n\nfunc TestAdd(t *testing.T) {}\n'}
+GO_TEST_FILE = {"app_test.go": 'package app\n\nimport "testing"\n\nfunc TestAdd(t *testing.T) { t.Helper() }\n'}
 
 
 class GoTests(unittest.TestCase):

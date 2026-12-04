@@ -188,7 +188,9 @@ class JvmBuildSettingTests(unittest.TestCase):
         (apache/commons-lang)."""
         files = {
             "pom.xml": POM_WITH_DEFAULT_GOAL,
-            "src/test/java/AppTest.java": "import org.junit.jupiter.api.Test;\nclass AppTest { @Test void a() {} }\n",
+            "src/test/java/AppTest.java": (
+                "import org.junit.jupiter.api.Test;\nclass AppTest { @Test void a() { assert true; } }\n"
+            ),
             **github_job(CI, "mvn -B"),
         }
         for check in (TESTS_RUN, STATIC_ANALYSIS):

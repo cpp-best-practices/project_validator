@@ -96,7 +96,10 @@ class ToolTests(unittest.TestCase):
                 "XCTestCase classes or Swift Testing @Test functions: 1 file(s), run by swift test or xcodebuild test"
             ),
         )
-        xcode = {"AppTests/Tests.swift": "@Test func adds() {}\n", **_ci("xcodebuild -scheme App test")}
+        xcode = {
+            "AppTests/Tests.swift": "@Test func adds() { #expect(1 + 1 == 2) }\n",
+            **_ci("xcodebuild -scheme App test"),
+        }
         self.assertEqual(run_in_layout(self, XCODE, TESTS_RUN, xcode).status, Status.PASS)
         self.assertEqual(run_in_layout(self, SWIFTPM, TESTS_RUN, {}).status, Status.FAIL)
 

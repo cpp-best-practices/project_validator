@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import posixpath
 import re
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 
@@ -41,10 +41,13 @@ class CMakeProject:
     targets: Mapping[str, tuple[CustomTarget, ...]]
 
 
-def _evaluated(files: Mapping[str, str]) -> CMakeProject:
+def _evaluated(files: Mapping[str, str], source: Callable[[str], str | None] = lambda _path: None) -> CMakeProject:
+    """What the CMake `files` set; `source` reads a source file the tests are built from, if it can (a CTest test whose
+    sources' tests are all empty registers none: upstream #583)."""
     collector = Collector()
     evaluation = Evaluation(files=frozenset(files), read=files.__getitem__, observer=collector)
     evaluation.evaluate()
+    collector.empty_registrations(source)
     targets = {
         name: tuple(
             CustomTarget(
@@ -86,7 +89,12 @@ def _files(project: Project, patterns: Iterable[str]) -> dict[str, str]:
 
 def cmake_project(context: Context) -> CMakeProject:
     """The evaluation of the project's CMake files, made once."""
-    return context.shared("CMake", lambda: _evaluated(_untemplated(_files(context.project, CMAKE_FILES))))
+    project = context.project
+
+    def source(path: str) -> str | None:
+        return project.read_text(path) if project.exists(path) else None
+
+    return context.shared("CMake", lambda: _evaluated(_untemplated(_files(project, CMAKE_FILES)), source))
 
 
 def _untemplated(files: Mapping[str, str]) -> dict[str, str]:

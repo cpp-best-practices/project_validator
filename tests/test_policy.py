@@ -210,12 +210,14 @@ class PlaceholdersTableTests(unittest.TestCase):
         """What a placeholder runs (upstream #480): the lists are read as sets, so order is only for review."""
         table = policy_tables.load("placeholders")
         self.assertEqual(sorted(table), ["ci", "security_policy", "tests"])
-        self.assertEqual(sorted(table["ci"]), ["actions"])
+        self.assertEqual(sorted(table["ci"]), ["action_globs", "actions", "programs", "version_queries"])
         self.assertEqual(sorted(table["tests"]), ["cmake_modes"])
         for section in (table["ci"], table["tests"]):
             for name, entries in section.items():
                 with self.subTest(name=name):
-                    self.assertEqual(entries, sorted({entry.lower() for entry in entries}))
+                    # An option is matched as written (`-V` is not `-v`); every other entry in lower case.
+                    expected = set(entries) if name == "version_queries" else {entry.lower() for entry in entries}
+                    self.assertEqual(entries, sorted(expected))
 
     def test_the_security_policy_template_is_githubs_wording(self) -> None:
         """GitHub's SECURITY.md template (upstream #480): its sentences as written, each on one line, so that they
@@ -294,9 +296,22 @@ class TestsTableTests(unittest.TestCase):
         """What an option says to ask an executable built with the product's sources for its tests (upstream #482):
         it is matched in lower case."""
         table = policy_tables.load("tests")
-        self.assertEqual((sorted(table), sorted(table["test_executables"])), (["test_executables"], ["option_words"]))
+        self.assertEqual(
+            (sorted(table), sorted(table["test_executables"])),
+            (["test_declarations", "test_executables"], ["option_words"]),
+        )
         words = table["test_executables"]["option_words"]
         self.assertEqual(words, sorted({word.lower() for word in words}))
+
+
+class TestDeclarationsTableTests(unittest.TestCase):
+    def test_each_framework_names_its_languages_and_a_declaration_that_compiles(self) -> None:
+        """How each framework declares a test (upstream #583): a regular expression, or Python's own parser."""
+        for found in policy_tables.load("tests")["test_declarations"]:
+            with self.subTest(framework=found["framework"]):
+                self.assertTrue(found["languages"])
+                self.assertEqual(found["languages"], sorted(set(found["languages"]), key=found["languages"].index))
+                self.assertTrue(found.get("python") or re.compile(found["declaration"]))
 
 
 # Each limit of policy/limits.toml, as the reader that uses it holds it.

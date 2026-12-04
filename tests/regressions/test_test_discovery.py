@@ -15,21 +15,28 @@ from tests.support import checks_named, github_job, run_in_layout
 
 STATIC_ANALYSIS, TESTS_RUN, TYPE_CHECKING = checks_named("static-analysis", "tests-run", "type-checking")
 CI = "ubuntu-latest"
-JUNIT_5_IMPORT = "import org.junit.jupiter.api.{annotation};\nclass ATest {{ @{annotation} void t() {{}} }}\n"
-JUNIT_3_CASE = "import junit.framework.TestCase;\npublic class FooTest extends TestCase { public void testX() {} }\n"
+JUNIT_5_IMPORT = (
+    "import org.junit.jupiter.api.{annotation};\nclass ATest {{ @{annotation} void t() {{ assert true; }} }}\n"
+)
+JUNIT_3_CASE = (
+    "import junit.framework.TestCase;\npublic class FooTest extends TestCase { public void testX() { assert true; } }\n"
+)
 SPOCK_SPEC = "import spock.lang.Specification\nclass FooSpec extends Specification { def 'x'() { expect: true } }\n"
 MAVEN_TEST_DIRECTORY = "<project><build><testSourceDirectory>test</testSourceDirectory></build></project>\n"
-KOTLIN_TEST = "import kotlin.test.Test\nclass FooTest { @Test fun x() {} }\n"
-FACT = "public class AddTests { [Fact] public void Adds() {} }\n"
+KOTLIN_TEST = "import kotlin.test.Test\nclass FooTest { @Test fun x() { check(true) } }\n"
+FACT = "public class AddTests { [Fact] public void Adds() { assert true; } }\n"
 TEST_CSPROJ = "tests/App.Tests/App.Tests.csproj"
 MTP_RUNNER = (
     "<PropertyGroup><UseMicrosoftTestingPlatformRunner>true</UseMicrosoftTestingPlatformRunner></PropertyGroup>"
 )
 ARCADE_PROPS = '<Project><Import Project="Sdk.props" Sdk="Microsoft.DotNet.Arcade.Sdk" /></Project>\n'
-MOCHA_TEST = "describe('app', function () { it('works', function () {}) })\n"
+MOCHA_TEST = "describe('app', function () { it('works', function () { assert.ok(app) }) })\n"
 NODE_ASSERT_TEST = "import { strict } from 'assert';\nstrict.equal(typeof validate, 'function');\n"
 JEST_THROUGH_NODE = "node --experimental-vm-modules {path}jest/bin/jest.js"
-UNITTEST_CASE = "import unittest\n\nclass BuildTests(unittest.TestCase):\n    def test_x(self) -> None: ...\n"
+UNITTEST_CASE = (
+    "import unittest\n\nclass BuildTests(unittest.TestCase):\n"
+    "    def test_x(self) -> None:\n        self.assertTrue(build())\n"
+)
 RT_SYSTEM = (
     '(defsystem "shop")\n(defsystem "shop/tests" :depends-on ("shop" "rt")\n'
     '  :perform (test-op (o s) (or (funcall (intern "DO-TESTS" (find-package "RTEST"))) (error "failed")))\n'

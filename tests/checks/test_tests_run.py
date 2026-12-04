@@ -216,7 +216,10 @@ class PythonTestsRunTests(unittest.TestCase):
 
     def test_unittest_test_cases_in_files_of_other_names_are_tests(self) -> None:
         """microblog's tests are `tests.py`, a `unittest.TestCase` module run as a script (upstream #482)."""
-        case = "import unittest\n\nclass UserModelCase(unittest.TestCase):\n    def test_x(self): ...\n"
+        case = (
+            "import unittest\n\nclass UserModelCase(unittest.TestCase):\n"
+            "    def test_x(self):\n        self.assertTrue(User())\n"
+        )
         for runner in ("python tests.py", "python3 -W error tests.py", "python -m unittest"):
             with self.subTest(runner=runner):
                 result = self._run({"tests.py": case, **github_job("x", runner)})
@@ -267,7 +270,10 @@ class RustTestsRunTests(unittest.TestCase):
         return run_as(self, tests_run, files, RUST)
 
     def test_passes_when_tests_exist_and_any_ci_runs_them(self) -> None:
-        sources = {"src/lib.rs": "#[test]\nfn unit() {}\n", "tests/api.rs": "#[tokio::test]\nasync fn api() {}\n"}
+        sources = {
+            "src/lib.rs": "#[test]\nfn unit() { assert!(true); }\n",
+            "tests/api.rs": "#[tokio::test]\nasync fn api() { assert!(true); }\n",
+        }
         for provider in CI_FILES:
             for runner in ("cargo test", "cargo +nightly nextest run", "cargo llvm-cov --branch"):
                 with self.subTest(ci=provider, runner=runner):
@@ -275,12 +281,12 @@ class RustTestsRunTests(unittest.TestCase):
                     self.assertEqual(result, Result.passed("#[test] functions: 2 file(s), run by cargo test"))
 
     def test_fails_without_tests(self) -> None:
-        result = self._run({"src/lib.rs": "pub fn testing() {}\n", **github_job("x", "cargo test")})
+        result = self._run({"src/lib.rs": "pub fn testing() { assert!(true); }\n", **github_job("x", "cargo test")})
         hint = "add tests (#[test] functions), and run them in CI with cargo test"
         self.assertEqual(result, Result.failed("no tests found (#[test] functions)", hint))
 
     def test_warns_when_ci_never_runs_the_tests(self) -> None:
-        result = self._run({"src/lib.rs": "#[test]\nfn unit() {}\n", **github_job("x", "cargo build")})
+        result = self._run({"src/lib.rs": "#[test]\nfn unit() { assert!(true); }\n", **github_job("x", "cargo build")})
         warned = Result.warned(
             "#[test] functions: 1 file(s), but no CI configuration runs cargo test", "run them in CI with cargo test"
         )
@@ -289,16 +295,23 @@ class RustTestsRunTests(unittest.TestCase):
     def test_wasm_bindgen_tests_run_by_wasm_pack(self) -> None:
         """ast-grep's crates/wasm: `#[wasm_bindgen_test]` functions in tests/web.rs, which CI runs with `wasm-pack test
         --node` through `yarn test` (#482)."""
-        web = '#![cfg(target_arch = "wasm32")]\nuse wasm_bindgen_test::*;\n\n#[wasm_bindgen_test]\nfn find() {}\n'
+        web = (
+            '#![cfg(target_arch = "wasm32")]\nuse wasm_bindgen_test::*;\n\n'
+            "#[wasm_bindgen_test]\nfn find() { assert!(true); }\n"
+        )
         result = self._run(
-            {"src/lib.rs": "pub fn find() {}\n", "tests/web.rs": web, **github_job("x", "wasm-pack test --node")}
+            {
+                "src/lib.rs": "pub fn find() { assert!(true); }\n",
+                "tests/web.rs": web,
+                **github_job("x", "wasm-pack test --node"),
+            }
         )
         self.assertEqual(result, Result.passed("#[test] functions: 1 file(s), run by cargo test"))
 
     def test_maturins_action_builds_a_wheel_and_runs_no_tests(self) -> None:
         """ast-grep's pyo3.yml builds with PyO3/maturin-action: it runs `maturin build`, so no unread action hides
         whether the tests run (#482)."""
-        files = {"src/lib.rs": "#[test]\nfn unit() {}\n", **github_job("x", "cargo test")}
+        files = {"src/lib.rs": "#[test]\nfn unit() { assert!(true); }\n", **github_job("x", "cargo test")}
         files.update(
             {
                 ".github/workflows/wheels.yml": json.dumps(
@@ -336,7 +349,10 @@ class RustTestsRunTests(unittest.TestCase):
                 ("changelog", "heinrichreimer/action-github-changelog-generator@v2.4"),
             )
         }
-        files = {"src/lib.rs": "#[test]\nfn unit() {}\n", ".github/workflows/release.yml": json.dumps({"jobs": jobs})}
+        files = {
+            "src/lib.rs": "#[test]\nfn unit() { assert!(true); }\n",
+            ".github/workflows/release.yml": json.dumps({"jobs": jobs}),
+        }
         with temp_project(files) as root:
             facts = make_context(root).facts
         argvs = [command.argv for command in facts.of(Command)]
@@ -507,7 +523,7 @@ class FixtureTestFilesTests(unittest.TestCase):
             "shop/Cargo.toml": lib.format("shop"),
             "shop/src/lib.rs": "",
             "test_suite/Cargo.toml": lib.format("test_suite"),
-            "test_suite/fixtures/golden/a.rs": "#[test]\nfn a() {}\n",
+            "test_suite/fixtures/golden/a.rs": "#[test]\nfn a() { assert!(true); }\n",
             **github_job("x", "cargo test --workspace"),
         }
         self.assertEqual(_places(files)["shop"].status, Status.FAIL)
