@@ -9,7 +9,9 @@ them.
 
 from __future__ import annotations
 
+import ast
 import re
+import warnings
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, replace
 from functools import cache
@@ -51,6 +53,126 @@ class TestFile(Fact):
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class EmptyTests(Fact):
+    """A file that would be a test file of the kind `kind`, but whose tests all have empty bodies (see `only_empty`):
+    it holds no test (upstream #583)."""
+
+    language: str
+    kind: str
+
+
+# A body that holds nothing but white space and comments, from its `{`.
+# A line comment runs to its line's end (`// }` closes nothing).
+_EMPTY_BODY = re.compile(r"\{(?:\s|//[^\n]*+|/\*.*?\*/)*\}", re.DOTALL)
+# What may stand between a test's parameters and its body: the rest of the signature, but no `=` (an expression body),
+# `;` or another block.
+_TO_BODY = re.compile(r"[^{};=]*")
+
+
+@dataclass(frozen=True, slots=True)
+class _Declaration:
+    """How a framework declares a test (policy/tests.toml's `test_declarations`): None, Python's parser reads them;
+    `follows`, the body is the block the declaration ends at, not after its parameters."""
+
+    languages: frozenset[str]
+    pattern: re.Pattern[str] | None
+    follows: bool
+
+
+@cache
+def _declarations() -> tuple[_Declaration, ...]:
+    return tuple(
+        _Declaration(
+            frozenset(found["languages"]),
+            None if found.get("python") else re.compile(found["declaration"]),
+            bool(found.get("body_follows")),
+        )
+        for found in policy_tables.load("tests")["test_declarations"]
+    )
+
+
+def test_bodies(language: str, text: str) -> list[bool]:
+    """Whether each test the source `text`, of `language`, declares has an empty body (`#[test] fn t() {}`, `def
+    test_t(): pass`; policy/tests.toml's `test_declarations`)."""
+    return [
+        empty
+        for declaration in _declarations()
+        if language in declaration.languages
+        for empty in (_python_bodies(text) if declaration.pattern is None else _braced_bodies(declaration, text))
+    ]
+
+
+def only_empty(language: str, text: str) -> bool:
+    """Whether the source `text`, of `language`, declares tests and every one has an empty body (see `test_bodies`);
+    false when no test is found in it."""
+    bodies = test_bodies(language, text)
+    return bool(bodies) and all(bodies)
+
+
+def _braced_bodies(declaration: _Declaration, text: str) -> Iterator[bool]:
+    """Whether the body of each test `declaration` finds in `text` is empty; one with no block right after its
+    signature (`fun t() = runTest { … }`, `it("x", () => check())`) has a body."""
+    for found in declaration.pattern.finditer(text) if declaration.pattern else ():
+        if declaration.follows:
+            yield _EMPTY_BODY.match(text, found.end()) is not None
+            continue
+        signature = _signature_end(text, found.end())
+        if signature is None:
+            yield False
+            continue
+        between = _TO_BODY.match(text, signature)
+        at = between.end() if between else signature
+        yield text.startswith("{", at) and _EMPTY_BODY.match(text, at) is not None
+
+
+def _signature_end(text: str, start: int) -> int | None:
+    """Where the parameters a declaration opens (its last `(` is at `start - 1`, or the next one) close; None when
+    they don't."""
+    at = text.find("(", start - 1)
+    depth = 0
+    for index in range(at, len(text)) if at >= 0 else ():
+        depth += {"(": 1, ")": -1}.get(text[index], 0)
+        if depth == 0:
+            return index + 1
+    return None
+
+
+def _python_bodies(text: str) -> Iterator[bool]:
+    """Whether the body of each pytest or unittest test in the Python source `text` is empty: only `pass`, `...` or
+    a docstring. Source that doesn't parse declares none that can be read."""
+    try:
+        with warnings.catch_warnings():  # the project's own code's warnings (an invalid escape) are not the validator's
+            warnings.simplefilter("ignore")
+            tree = ast.parse(text)
+    except (SyntaxError, ValueError):
+        return
+    for node in tree.body:
+        if isinstance(node, ast.ClassDef) and (
+            node.name.startswith("Test") or any(_test_case(base) for base in node.bases)
+        ):
+            yield from (_empty(found) for found in node.body if _test_function(found))
+        elif _test_function(node):
+            yield _empty(node)
+
+
+def _test_case(base: ast.expr) -> bool:
+    return (base.attr if isinstance(base, ast.Attribute) else getattr(base, "id", "")).endswith("TestCase")
+
+
+def _test_function(node: ast.stmt) -> bool:
+    return isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef) and node.name.startswith("test")
+
+
+def _empty(function: ast.stmt) -> bool:
+    body = function.body if isinstance(function, ast.FunctionDef | ast.AsyncFunctionDef) else []
+    return all(
+        isinstance(statement, ast.Pass)
+        or (isinstance(statement, ast.Expr) and isinstance(statement.value, ast.Constant))
+        for statement in body
+    )
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class Probe:
     """An extraction that runs the project's own tools, only when asked to (`--build`): `run` returns facts."""
 
@@ -66,8 +188,9 @@ def known_probes() -> tuple[Probe, ...]:
     return known(Probe)
 
 
-def test_file_facts(project: Project, facts: Facts, kinds: Iterable[TestFiles]) -> Iterator[TestFile]:
-    """The source files (outside vendored code) that each kind of test file matches."""
+def test_file_facts(project: Project, facts: Facts, kinds: Iterable[TestFiles]) -> Iterator[TestFile | EmptyTests]:
+    """The source files (outside vendored code) that each kind of test file matches; one whose tests all have empty
+    bodies is `EmptyTests` (upstream #583)."""
     from project_validator.facts.structure import SourceFile  # structure reads the profiles, which define test files
 
     kinds = tuple(kinds)
@@ -77,9 +200,11 @@ def test_file_facts(project: Project, facts: Facts, kinds: Iterable[TestFiles]) 
         for kind in kinds:
             if source.language not in (kind.written_in or kind.languages) or not kind.path.search(source.path):
                 continue
-            if kind.contains is None or kind.contains.search(project.read_text(source.path)):
+            text = project.read_text(source.path)
+            if kind.contains is None or kind.contains.search(text):
                 language = source.language if source.language in kind.languages else min(kind.languages)
-                yield TestFile(origin=source.origin, language=language, kind=kind.name)
+                found = EmptyTests if only_empty(source.language, text) else TestFile
+                yield found(origin=source.origin, language=language, kind=kind.name)
 
 
 def tests_of(*kinds: str) -> Definition:
@@ -90,7 +215,21 @@ def tests_of(*kinds: str) -> Definition:
     def found(facts: Facts) -> Iterator[str]:
         return (test.origin.path for test in facts.of(TestFile) if test.kind in names)
 
-    return Definition(found=found, default=False, describe=" or ".join(kinds), kinds=tuple(kinds), from_test_units=True)
+    def empty(facts: Facts) -> Iterator[tuple[str, str]]:
+        return (
+            (test.origin.path, f"{test.origin.path}: its tests have empty bodies")
+            for test in facts.of(EmptyTests)
+            if test.kind in names
+        )
+
+    return Definition(
+        found=found,
+        default=False,
+        describe=" or ".join(kinds),
+        kinds=tuple(kinds),
+        from_test_units=True,
+        placeholders=empty,
+    )
 
 
 def test_runner(

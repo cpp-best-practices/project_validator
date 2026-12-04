@@ -133,14 +133,14 @@ class UnitTests(unittest.TestCase):
         one that has tests is judged for them."""
         files = {
             "Cargo.toml": "[package]\nname = 'app'\n",
-            "src/lib.rs": "#[test]\nfn t() {}\n",
+            "src/lib.rs": "#[test]\nfn t() { assert!(true); }\n",
             "fuzz/Cargo.toml": "[package]\nname = 'app-fuzz'\n",
             "fuzz/fuzz_targets/a.rs": "",
             **_workflow(("cargo test", None)),
         }
         result = _check("tests-run", files)
         self.assertEqual((result.status, [place.unit for place in result.places]), (Status.PASS, ["."]), result)
-        files["fuzz/src/lib.rs"] = "#[test]\nfn t() {}\n"
+        files["fuzz/src/lib.rs"] = "#[test]\nfn t() { assert!(true); }\n"
         self.assertEqual([place.unit for place in _check("tests-run", files).places], [".", "fuzz"])
 
     def test_a_template_or_benchmark_unit_is_not_asked_for_the_products_gates(self) -> None:

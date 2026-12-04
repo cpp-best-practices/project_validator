@@ -23,7 +23,10 @@ from tests.layouts.openapi import OPENAPI
 from tests.layouts.xml_schemas import XSD
 from tests.support import GITHUB_WORKFLOW, ci_jobs, github_job, github_steps, make_context, temp_project
 
-RUST = {"Cargo.toml": '[package]\nname = "shop"\nversion = "0.1.0"\n', "src/lib.rs": "#[test]\nfn t() {}\n"}
+RUST = {
+    "Cargo.toml": '[package]\nname = "shop"\nversion = "0.1.0"\n',
+    "src/lib.rs": "#[test]\nfn t() { assert!(true); }\n",
+}
 PYTHON = {"pyproject.toml": "[project]\nname = 'x'\n", "src/x.py": "", "Makefile": "lint:\n\truff check .\n"}
 JAVA = {"pom.xml": "<project/>\n", "src/main/java/Main.java": "class Main {}\n"}
 MAVEN_TEST_RESOURCE = "src/test/resources/broken.json"
@@ -31,11 +34,13 @@ MAVEN_TEST_RESOURCE = "src/test/resources/broken.json"
 FLUTTER = {
     "pubspec.yaml": "name: shop\nenvironment:\n  sdk: ^3.5.0\ndependencies:\n  flutter:\n    sdk: flutter\nflutter:\n"
     "  uses-material-design: true\n",
-    "lib/main.dart": "void main() {}\n",
+    "lib/main.dart": "void main() { assert true; }\n",
     "linux/CMakeLists.txt": "cmake_minimum_required(VERSION 3.13)\nproject(runner LANGUAGES CXX)\n",
     "linux/flutter/generated_plugin_registrant.cc": '#include "generated_plugin_registrant.h"\n',
     "ios/Runner.xcodeproj/project.pbxproj": "// !$*UTF8*$!\n",
-    "ios/RunnerTests/RunnerTests.swift": "import XCTest\nclass RunnerTests: XCTestCase { func testExample() {} }\n",
+    "ios/RunnerTests/RunnerTests.swift": (
+        "import XCTest\nclass RunnerTests: XCTestCase { func testExample() { XCTAssertTrue(true) } }\n"
+    ),
     "android/app/src/main/kotlin/com/example/shop/MainActivity.kt": "package com.example.shop\nclass MainActivity\n",
 }
 # http4s's flake: a developer shell for sbt, with no `packages` or `checks` output.
@@ -110,14 +115,14 @@ class AuxiliaryLanguageTests(unittest.TestCase):
         """A root helper script, a bash completion file or a packaging formula beside a Rust crate is no product
         language (golang-migrate's and dbt-utils' root scripts, busted's completions/bash): a language of at most 3
         files and under 2% of the lines, none in a source folder, is auxiliary by default (upstream #182)."""
-        crate = {**RUST, "src/lib.rs": "fn f() {}\n" * 200}
+        crate = {**RUST, "src/lib.rs": "fn f() { assert!(true); }\n" * 200}
         stray = {**crate, "install.sh": "#!/bin/sh\ncargo install --path .\n", "completions/bash/x": ""}
         self.assertEqual(_root_unit_languages(stray), frozenset({"Rust"}))
         result = _result(tests_run, {**stray, **github_job("ubuntu-latest", "cargo test")})
         self.assertIn("Shell (only in a few stray files)", result.message)
 
     def test_a_language_of_more_files_or_lines_or_in_a_source_folder_is_the_products(self) -> None:
-        crate = {**RUST, "src/lib.rs": "fn f() {}\n" * 200}
+        crate = {**RUST, "src/lib.rs": "fn f() { assert!(true); }\n" * 200}
         cases = {
             "four files": {f"script{index}.sh": "true\n" for index in range(4)},
             "2% of the lines": {"install.sh": "true\n" * 5},
@@ -130,7 +135,7 @@ class AuxiliaryLanguageTests(unittest.TestCase):
     def test_a_stray_language_s_tests_are_auxiliary_too_and_count_for_nothing(self) -> None:
         """Only the product's files are counted: three test scripts beside one root script leave Shell stray, and the
         test scripts are auxiliary with it."""
-        crate = {**RUST, "src/lib.rs": "fn f() {}\n" * 200, "install.sh": "true\n"}
+        crate = {**RUST, "src/lib.rs": "fn f() { assert!(true); }\n" * 200, "install.sh": "true\n"}
         tests = {f"tests/run{index}.sh": "true\n" * 20 for index in range(3)}
         self.assertEqual(_root_unit_languages({**crate, **tests}), frozenset({"Rust"}))
         stray = Selectors.parse((), (), (), {"Shell"})
@@ -138,7 +143,7 @@ class AuxiliaryLanguageTests(unittest.TestCase):
         self.assertEqual(stray.matching("tests/run0.sh", "Shell"), "only in test code")
 
     def test_a_language_a_build_declares_or_of_the_products_ecosystem_or_alone_is_not_stray(self) -> None:
-        crate = {**RUST, "src/lib.rs": "fn f() {}\n" * 200}
+        crate = {**RUST, "src/lib.rs": "fn f() { assert!(true); }\n" * 200}
         cpp = {"CMakeLists.txt": "project(app CXX)\n", "src/main.cpp": "int f();\n" * 200}
         cases = {
             "declared by a build file": ({**crate, "pyproject.toml": "[project]\nname = 'x'\n", "x.py": ""}, "Python"),
@@ -150,7 +155,7 @@ class AuxiliaryLanguageTests(unittest.TestCase):
                 self.assertIn(language, _root_unit_languages(files))
 
     def test_primary_keeps_a_stray_language_the_products(self) -> None:
-        crate = {**RUST, "src/lib.rs": "fn f() {}\n" * 200, "install.sh": "true\n"}
+        crate = {**RUST, "src/lib.rs": "fn f() { assert!(true); }\n" * 200, "install.sh": "true\n"}
         with temp_project(crate) as root:
             context = make_context(root, primary=("rust", "shell"))
             self.assertEqual(context.facts.of(AuxiliaryCode)[0].stray, ())
@@ -279,7 +284,7 @@ class TestUnitRunTests(unittest.TestCase):
             "serde/Cargo.toml": lib.format("serde"),
             "serde/src/lib.rs": "",
             "test_suite/Cargo.toml": lib.format("test_suite"),
-            "test_suite/tests/test_de.rs": "#[test]\nfn de() {}\n",
+            "test_suite/tests/test_de.rs": "#[test]\nfn de() { assert!(true); }\n",
             **github_job(
                 "ubuntu-latest", "cd test_suite && cargo test", "cd test_suite && cargo clippy -- -D warnings"
             ),
@@ -305,7 +310,7 @@ class TestUnitCreditTests(unittest.TestCase):
             **{f"{name}/Cargo.toml": lib.format(name) for name in ("tokio", "benches", "other")},
             **{f"{name}/src/lib.rs": "" for name in ("tokio", "benches", "other")},
             "tests-integration/Cargo.toml": lib.format("ti") + "\n[dependencies]\ntokio = { path = '../tokio' }\n",
-            "tests-integration/tests/a.rs": "#[test]\nfn a() {}\n",
+            "tests-integration/tests/a.rs": "#[test]\nfn a() { assert!(true); }\n",
             **github_job("ubuntu-latest", "cargo test --workspace"),
         }
         places = {place.unit: place.result.status for place in _result(tests_run, files).places}
@@ -319,7 +324,7 @@ class TestUnitCreditTests(unittest.TestCase):
             "web/web.cabal": "name: web\n",
             "web/static/app.js": "",
             "web/test/browser/package.json": json.dumps({"name": "e2e", "devDependencies": {"@playwright/test": "1"}}),
-            "web/test/browser/a.spec.js": "test('a', () => {})\n",
+            "web/test/browser/a.spec.js": "test('a', () => { expect(1).toBe(1) })\n",
         }
         self.assertEqual(_root_unit_tests(files, "JavaScript"), ())
 
@@ -329,7 +334,7 @@ class TestsCountedPerUnitTests(unittest.TestCase):
         """The root unit, which owns no tests, has none: a child package's test files are its own (bloc, drift,
         Pluto.jl). (A separate test project's tests count for the units it tests: see `TestUnitCreditTests`.)"""
         dart = {
-            "tool/gen.dart": "void main() {}\n",
+            "tool/gen.dart": "void main() { assert true; }\n",
             "packages/a/pubspec.yaml": "name: a\nenvironment:\n  sdk: ^3.5.0\n",
             "packages/a/lib/a.dart": "",
             "packages/a/test/a_test.dart": DART_TEST,

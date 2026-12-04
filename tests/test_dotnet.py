@@ -51,7 +51,7 @@ def _props(*properties: str, items: str = "") -> dict[str, str]:
 
 TEST_PROJECT = {
     "tests/App.Tests/App.Tests.csproj": '<PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />',
-    "tests/App.Tests/AddTests.cs": "public class AddTests { [Fact] public void Adds() {} }\n",
+    "tests/App.Tests/AddTests.cs": "public class AddTests { [Fact] public void Adds() { assert true; } }\n",
 }
 CAKE_SCRIPT = """\
 var target = Argument("target", "Build");
@@ -139,7 +139,7 @@ class TestAndCoverageTests(unittest.TestCase):
                 "(one referencing the test SDK or a test framework): 1 file(s), run by dotnet test"
             ),
         )
-        no_sdk = {"tests/AddTests.cs": "[Fact] void Adds() {}"}
+        no_sdk = {"tests/AddTests.cs": "[Fact] void Adds() { assert true; }"}
         self.assertIn("no tests found", run_in_layout(self, CSHARP, TESTS_RUN, no_sdk).message)
         no_tests = {"tests/App.Tests/App.Tests.csproj": '<Project Sdk="MSTest.Sdk/3.9.3" />'}
         self.assertIn("no tests found", run_in_layout(self, CSHARP, TESTS_RUN, no_tests).message)

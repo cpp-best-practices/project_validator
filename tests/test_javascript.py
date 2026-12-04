@@ -140,7 +140,7 @@ class JavaScriptTests(unittest.TestCase):
             ({}, "pnpm exec vp test --run --shard=1/2"),
         ):
             with self.subTest(command=command):
-                files = {"test/arrays.js": "QUnit.test('x', () => {});\n", **scripts, **_ci(command)}
+                files = {"test/arrays.js": "QUnit.test('x', () => { expect(1).toBe(1) });\n", **scripts, **_ci(command)}
                 self.assertEqual(self._run(tests_run, files).status, Status.PASS)
         self.assertEqual(self._run(tests_run, {"a.test.js": "", **_ci("vp build")}).status, Status.WARN)
 

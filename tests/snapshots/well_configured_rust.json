@@ -21,13 +21,13 @@
       "data": {
         "generated": {},
         "lines": {
-          "product": 5,
+          "product": 7,
           "test": 7
         }
       },
       "group": "Size",
       "subject": "Rust",
-      "text": "12 lines: 5 in the product, 7 in tests (1.4\u00d7 the product's lines)"
+      "text": "14 lines: 7 in the product, 7 in tests (1.0\u00d7 the product's lines)"
     },
     {
       "data": {

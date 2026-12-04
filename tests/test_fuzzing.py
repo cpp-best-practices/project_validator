@@ -318,8 +318,8 @@ class RustFuzzingTests(unittest.TestCase):
     def test_fuzz_target_macro_is_a_target(self) -> None:
         files = {
             "fuzz/fuzz_targets/parse.rs": "fuzz_target!(|data: &[u8]| {});\n",
-            "src/lib.rs": "pub fn f() {}\n",
-            "tests/p.rs": "proptest! { #[test] fn a() {} }\n",
+            "src/lib.rs": "pub fn f() { assert!(true); }\n",
+            "tests/p.rs": "proptest! { #[test] fn a() { assert!(true); } }\n",
         }
         kinds = _kinds(files)
         self.assertIn(("fuzz/fuzz_targets/parse.rs", RUST_FUZZ_TARGETS.name), kinds)
@@ -342,21 +342,26 @@ class RustFuzzingTests(unittest.TestCase):
 class GoFuzzingTests(unittest.TestCase):
     def test_fuzz_functions_are_targets_and_tests(self) -> None:
         files = {
-            "app_test.go": "func FuzzParse(f *testing.F) {}\nfunc TestA(t *testing.T) {}\n",
+            "app_test.go": "func FuzzParse(f *testing.F) { f.Add(1) }\nfunc TestA(t *testing.T) { t.Helper() }\n",
             "go.mod": "module a\n",
         }
         kinds = _kinds(files)
         self.assertIn(("app_test.go", GO_FUZZ_TARGETS.name), kinds)
         self.assertIn(("app_test.go", GO_TEST_FILES.name), kinds)
         self.assertNotIn(("app_test.go", GO_PROPERTY_TESTS.name), kinds)
-        plain = _kinds({"b_test.go": "func TestA(t *testing.T) {}\n", "go.mod": "module a\n"})
+        plain = _kinds({"b_test.go": "func TestA(t *testing.T) { t.Helper() }\n", "go.mod": "module a\n"})
         self.assertNotIn(("b_test.go", GO_FUZZ_TARGETS.name), plain)
 
     def test_a_fixture_under_testdata_is_no_test_of_the_module(self) -> None:
         """The go tool ignores testdata/: golangci-lint's only Fuzz functions are a linter's input and expected output
         under pkg/golinters/modernize/testdata/ (#184)."""
         fixture = "pkg/lint/testdata/fix/in/ctx_test.go"
-        kinds = _kinds({fixture: "func FuzzX(f *testing.F) {}\nfunc TestY(t *testing.T) {}\n", "go.mod": "module a\n"})
+        kinds = _kinds(
+            {
+                fixture: "func FuzzX(f *testing.F) { f.Add(1) }\nfunc TestY(t *testing.T) { t.Helper() }\n",
+                "go.mod": "module a\n",
+            }
+        )
         self.assertEqual([kind for path, kind in kinds if path == fixture], [])
 
     def test_plain_go_test_does_not_fuzz(self) -> None:
@@ -375,7 +380,7 @@ class JvmFuzzingTests(unittest.TestCase):
         self.assertEqual(_marks("src/test/java/T.java", target, JVM_FUZZ_TARGETS, JVM_PROPERTY_TESTS), [True, False])
         classic = "class T { static void fuzzerTestOneInput(byte[] b) {} }\n"
         self.assertEqual(_marks("src/T.kt", classic, JVM_FUZZ_TARGETS), [True])
-        prop = "import net.jqwik.api.*;\nclass P { @Property void p() {} }\n"
+        prop = "import net.jqwik.api.*;\nclass P { @Property void p() { assert true; } }\n"
         self.assertEqual(_marks("src/test/java/P.java", prop, JVM_FUZZ_TARGETS, JVM_PROPERTY_TESTS), [False, True])
         self.assertEqual(_marks("notes.txt", target, JVM_FUZZ_TARGETS), [False])
 

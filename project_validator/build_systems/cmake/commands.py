@@ -22,7 +22,7 @@ from project_validator.facts.build import BuildSetting, CompilerOption, disjunct
 from project_validator.facts.conditions import ALWAYS, Condition, both
 from project_validator.facts.dependencies import Declared
 from project_validator.facts.roles import role
-from project_validator.facts.testing import NativeModule
+from project_validator.facts.testing import NativeModule, test_bodies
 from project_validator.tools.toolchains import WARNINGS_AS_ERRORS_BY_COMPILER
 
 BUILD_SYSTEM = "CMake"
@@ -122,11 +122,13 @@ class Collector:
     resolved: dict[str, str] = field(default_factory=dict)
     # The commands `execute_process()` runs (a script run with `cmake -P` runs them).
     processes: list[tuple[tuple[str, ...], Origin]] = field(default_factory=list)
-    # The executables `add_executable()` defines, each with where and whether each of its sources is a test's.
-    executables: dict[str, tuple[Origin, list[bool]]] = field(default_factory=dict)
+    # The executables `add_executable()` defines, each with where, and each of its sources with whether it is a test's.
+    executables: dict[str, tuple[Origin, list[tuple[str, bool]]]] = field(default_factory=dict)
     # The executables CTest tests run (`add_test`'s command, by its name without its directory, `${dir}/test_x` as
     # cJSON writes it; a `*_discover_tests` call's target).
     registered: set[str] = field(default_factory=set)
+    # Each registration of CTest tests (`add_test`, a `*_discover_tests` call): its fact, and the executables it runs.
+    registrations: list[tuple[Setting, tuple[str, ...]]] = field(default_factory=list)
 
     def invoked(self, frame: Frame, invocation: Invocation, words: list[Value]) -> None:
         if (handler := _COMMANDS.get(invocation.name)) is not None:
@@ -142,7 +144,10 @@ class Collector:
             if named:
                 self.ctest(frame, invocation, "test", registered)
             command = registered[1:2] if invocation.name == "add_test" else tuple(word.text for word in words[:1])
-            self.registered.update(PurePosixPath(target_of(word)).name for word in command)
+            executables = tuple(PurePosixPath(target_of(word)).name for word in command)
+            self.registered.update(executables)
+            if not placeholder and isinstance(fact := self.facts[-2 if named else -1], Setting):
+                self.registrations.append((fact, executables))
         elif invocation.name in _DEPENDENCY_MANAGERS:
             manager = _DEPENDENCY_MANAGERS[invocation.name]
             self.facts.append(Declared(origin=frame.origin(invocation), manager=manager))
@@ -163,8 +168,18 @@ class Collector:
             isinstance(fact, Setting) and fact.tool == "CTest" and fact.key == "enables" for fact in self.facts
         )
         for name, (origin, sources) in self.executables.items():
-            if any(sources) and not (enabled and name in self.registered):
-                yield Setting(origin=origin, tool="CMake", key="test executable", value=(name, all(sources)))
+            tests = [test for _path, test in sources]
+            if any(tests) and not (enabled and name in self.registered):
+                yield Setting(origin=origin, tool="CMake", key="test executable", value=(name, all(tests)))
+
+    def empty_registrations(self, read: Callable[[str], str | None]) -> None:
+        """Make each CTest registration whose executables are all built from sources whose tests all have empty bodies
+        (`TEST(A, B) {}`: `facts.testing.only_empty`) a placeholder, which registers no test (upstream #583)."""
+        for fact, executables in self.registrations:
+            built = [self.executables.get(name) for name in executables]
+            sources = [path for found in built if found is not None for path, _test in found[1]]
+            if built and None not in built and (declaring := _only_empty(sources, read)):
+                self.facts[self.facts.index(fact)] = replace(fact, key="empty", value=(executables[0], *declaring))
 
     def _variable(self, frame: Frame, name: str, item: Item, origin: Origin) -> None:
         self.facts += variable_facts(origin, name, item.text, both(frame.condition, item.when))
@@ -472,15 +487,34 @@ def target_of(program: str) -> str:
     return found[1] if found is not None else program
 
 
-def _sources(frame: Frame, words: Iterable[Value]) -> Iterator[bool]:
-    """Whether each source of `words` is a test's: one in a test directory, or whose name says so (`test_ban.cpp`).
-    An object library's objects (`$<TARGET_OBJECTS:...>`) are no source of their own."""
+def _sources(frame: Frame, words: Iterable[Value]) -> Iterator[tuple[str, bool]]:
+    """Each source of `words`, with whether it is a test's: one in a test directory, or whose name says so
+    (`test_ban.cpp`). An object library's objects (`$<TARGET_OBJECTS:...>`) are no source of their own."""
     for word in words:
         for text in elements(word.text):
             if text in _SOURCE_KEYWORDS or text.startswith("$<"):
                 continue
-            path = posixpath.join(frame.directory, text)
-            yield role(path) == "test" or bool(_TEST_SOURCE.fullmatch(PurePosixPath(text).stem))
+            path = posixpath.normpath(posixpath.join(frame.directory, text))
+            yield path, role(path) == "test" or bool(_TEST_SOURCE.fullmatch(PurePosixPath(text).stem))
+
+
+def _only_empty(sources: Iterable[str], read: Callable[[str], str | None]) -> tuple[str, ...]:
+    """The `sources` that declare tests, when some do and every test of each has an empty body; () when one has a
+    test with a body, or none declares a test, or one can't be read (it may hold any test)."""
+    declaring: list[str] = []
+    for path in sources:
+        bodies = _bodies(path, read(path))
+        if bodies is None or not all(bodies):
+            return ()
+        declaring += [path] if bodies else []
+    return tuple(declaring)
+
+
+def _bodies(path: str, text: str | None) -> list[bool] | None:
+    """Whether each test the C or C++ source at `path` declares has an empty body; None when it can't be read."""
+    if text is None:
+        return None
+    return test_bodies("C" if path.endswith(".c") else "C++", text)
 
 
 def _add_executable(collector: Collector, frame: Frame, invocation: Invocation, words: list[Value]) -> None:
