@@ -3663,7 +3663,8 @@
       ],
       "named": [],
       "note": false,
-      "origin": "LICENSE"
+      "origin": "LICENSE",
+      "preface": false
     },
     {
       "kind": "ConfigurationFile",
@@ -3718,7 +3719,7 @@
     {
       "kind": "ConfigurationFile",
       "origin": "README.md",
-      "reader": "license links"
+      "reader": "README license links and statements"
     },
     {
       "kind": "ConfigurationFile",
