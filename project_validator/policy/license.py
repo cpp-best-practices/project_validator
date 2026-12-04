@@ -57,8 +57,30 @@ def _declared_alone(answer: LicenseAnswer) -> Result:
     )
 
 
+def _readme_alone(answer: LicenseAnswer) -> Result:
+    """A license only the README names, with no license file (upstream #595: biblatex's README names the LPPL): the
+    project says which license it means, but not its text."""
+    said = "; ".join(f"{path} says the project is under {', '.join(sorted(found))}" for path, found in answer.readme)
+    return Result.warned(
+        f"no license file; {said}, without its text", HINT, *(Detail.whole(path) for path, _ in answer.readme)
+    )
+
+
+def _licensed(answer: LicenseAnswer) -> Result:
+    """Passes, naming the license files, and those whose license text comes after a preface of the project's."""
+    return Result.passed(
+        f"the project is licensed under {', '.join(sorted(answer.licenses()))}",
+        *(Detail.whole(path) for path, _ in answer.files),
+        *(
+            Detail(f"{path} has a preface of the project's before the license text", file=path)
+            for path in answer.prefaced
+        ),
+    )
+
+
 def judge_license(answer: LicenseAnswer, *, allow_unknown: bool) -> Result:
-    """No license file fails, unless the project's packages each have one (a monorepo), which warns; one not
+    """No license file fails, unless the project's packages each have one (a monorepo), or a manifest or the README
+    names the license, which warns; one not
     recognised, one that only names a license whose text no other holds, or a manifest that declares another
     license, warns. Nothing here is unknown: license files are
     read as written."""
@@ -74,6 +96,8 @@ def judge_license(answer: LicenseAnswer, *, allow_unknown: bool) -> Result:
         return Result.warned(f"no license file; the manifest declares {', '.join(sorted(answer.in_place))}", HINT)
     if not answer.files and answer.declarations:
         return _declared_alone(answer)
+    if not answer.files and answer.readme:
+        return _readme_alone(answer)
     if not answer.files:
         return Result.failed("no license file", HINT)
     if answer.unrecognised():
@@ -82,10 +106,7 @@ def judge_license(answer: LicenseAnswer, *, allow_unknown: bool) -> Result:
         return _names_only(answer)
     if answer.mismatches:
         return _mismatched(answer)
-    return Result.passed(
-        f"the project is licensed under {', '.join(sorted(answer.licenses()))}",
-        *(Detail.whole(path) for path, _ in answer.files),
-    )
+    return _licensed(answer)
 
 
 __all__ = ["HINT", "judge_license"]

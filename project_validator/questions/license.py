@@ -12,10 +12,11 @@ from __future__ import annotations
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import PurePosixPath
+from typing import Any
 
 from project_validator.facts import Facts
 from project_validator.facts.auxiliary import selectors
-from project_validator.facts.licenses import DeclaredLicense, LicenseFile, LicenseLink
+from project_validator.facts.licenses import DeclaredLicense, LicenseFile, LicenseLink, ReadmeLicense
 from project_validator.facts.roles import role
 from project_validator.facts.structure import Unit
 from project_validator.questions import Answer, LanguageAnswers, Question, answer_dict
@@ -60,6 +61,10 @@ class LicenseAnswer:
     # Each manifest at the root that declares a license, with its expression (`DESCRIPTION`, `GPL-3.0-only`): the
     # project's own declaration, as the root's license files are its own.
     declarations: tuple[tuple[str, str], ...] = ()
+    # The README that says which licenses the project is under, with them (upstream #595).
+    readme: tuple[tuple[str, frozenset[str]], ...] = ()
+    # The project's license files whose license text comes after a preface of the project's (upstream #595).
+    prefaced: tuple[str, ...] = ()
 
     def licenses(self) -> frozenset[str]:
         """The licenses of the license files, each as a manifest refines it (`GPL-2.0-or-later`) where one does."""
@@ -153,8 +158,6 @@ def license_answer(facts: Facts, language: str | None = None) -> LicenseAnswer:
     )
     names_only = _names_only(own_files)
     licensed = bool(own) and all(licenses for _, licenses in own) and not mismatches and not names_only
-    declared = _declared(facts, lambda path: True)
-    in_place = _declared(facts, lambda path: PurePosixPath(path).name in DECLARED_IN_PLACE_OF_A_FILE)
     return LicenseAnswer(
         language=language or "",
         answer=Answer.YES if licensed else Answer.NO,
@@ -162,12 +165,22 @@ def license_answer(facts: Facts, language: str | None = None) -> LicenseAnswer:
         mismatches=mismatches,
         names_only=names_only,
         packages=_packages(facts, files, own),
-        declared=declared,
-        in_place=in_place,
-        declarations=tuple(
+        prefaced=tuple(file.origin.path for file in own_files if file.preface),
+        **_said(facts),
+    )
+
+
+def _said(facts: Facts) -> dict[str, Any]:
+    """What the project says of its license besides its license files: the licenses its manifests declare, those
+    declared in place of a license file, each root manifest's declaration, and the README's."""
+    return {
+        "declared": _declared(facts, lambda path: True),
+        "in_place": _declared(facts, lambda path: PurePosixPath(path).name in DECLARED_IN_PLACE_OF_A_FILE),
+        "declarations": tuple(
             (fact.origin.path, fact.expression) for fact in _compared(facts, None) if "/" not in fact.origin.path
         ),
-    )
+        "readme": tuple((fact.origin.path, fact.licenses) for fact in facts.of(ReadmeLicense)),
+    }
 
 
 def _declared(facts: Facts, where: Callable[[str], bool]) -> frozenset[str]:
