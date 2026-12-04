@@ -31,8 +31,8 @@ class DetailTests(unittest.TestCase):
         self.assertEqual(Detail.at("x", Origin(path="ci.yml", at=("jobs",))).where, "ci.yml")
         self.assertEqual(Detail("x").where, "")
 
-    def test_an_origin_that_is_no_file_of_the_project_gives_none(self) -> None:
-        for path in ("", ".", "remote:v1/o/r/action.yml"):
+    def test_an_origin_that_is_no_file_gives_none(self) -> None:
+        for path in ("", "."):
             with self.subTest(path):
                 self.assertEqual(Detail.at("x", Origin(path=path, span=Span(1))).file, None)
 

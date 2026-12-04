@@ -104,7 +104,6 @@ def _parser() -> argparse.ArgumentParser:
         "--plugin-dir", action="append", default=[], type=Path, metavar="DIR", help="load extra plugins from DIR/*.py"
     )
     _add_check_options(parser)
-    _add_network_options(parser)
     return parser
 
 
@@ -222,27 +221,6 @@ def _add_comparison_options(parser: argparse.ArgumentParser) -> None:
     )
 
 
-def _add_network_options(parser: argparse.ArgumentParser) -> None:
-    """Options allowing network access."""
-    parser.add_argument(
-        "--fetch-remote",
-        action="store_true",
-        help="read the reusable workflows and actions of other repositories CI uses, fetched at their pinned ref",
-    )
-    parser.add_argument(
-        "--offline",
-        action="store_true",
-        help="never ask the source-control host (GitHub, GitLab, ...) for the repository's settings and details, "
-        "nor the outside services",
-    )
-    parser.add_argument(
-        "--ask-services",
-        action="store_true",
-        help="ask outside services (the OpenSSF Scorecard, PyPI, crates.io, npm) what they say of the project, "
-        "shown in About the project and never judged",
-    )
-
-
 def _add_check_options(parser: argparse.ArgumentParser) -> None:
     """Options changing what some checks do (see `Options`)."""
     parser.add_argument(
@@ -273,9 +251,6 @@ def _options(arguments: argparse.Namespace) -> Options:
         allow_official_tags=arguments.allow_official_tags,
         allow_unknown=arguments.allow_unknown,
         local_checks=arguments.local_checks,
-        offline=arguments.offline,
-        fetch_remote=arguments.fetch_remote,
-        ask_services=arguments.ask_services,
     )
 
 
@@ -314,8 +289,8 @@ def _detail_dicts(details: Sequence[str]) -> list[dict[str, object]]:
 # Each JSON output's format version (upstream #337). A format change bumps its version and is noted in the changelog;
 # schemas are in `project_validator/schemas` (upstream #467).
 JSON_FORMATS = {
-    "results": "2",
-    "facts": "1",
+    "results": "3",
+    "facts": "2",
     "answers": "1",
     "map": "1",
     "checks": "1",

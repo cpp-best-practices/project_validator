@@ -1,8 +1,8 @@
 """GitHub Actions known to run none of the project's code (upstream #273), listed in
 `project_validator/policy/inert_actions.toml` (upstream #440).
 
-An unread remote action may run any tool, so its job's work is unknown until --fetch-remote reads its action.yml. A
-job using only listed actions is known to run nothing the checks look for."""
+An unread remote action may run any tool, so its job's work is unknown. A job using only listed actions is known to
+run nothing the checks look for."""
 
 from __future__ import annotations
 

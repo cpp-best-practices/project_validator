@@ -863,15 +863,8 @@ def _package_version(text: str) -> Iterator[tuple[str, bool]]:
         yield version, False
 
 
-def _published_name(text: str) -> Iterator[tuple[str, bool]]:
-    """The package's published name; none if `private`."""
-    manifest = json.loads(text)
-    if isinstance(manifest, dict) and isinstance(name := manifest.get("name"), str) and not manifest.get("private"):
-        yield name, False
-
-
 PACKAGE_JSON_VERSION = package_version_reader(
-    name="package.json version", files=(PACKAGE_JSON,), declares=_package_version, named=_published_name
+    name="package.json version", files=(PACKAGE_JSON,), declares=_package_version
 )
 ENGINES = declared_version_reader(
     name="package.json engines", files=(PACKAGE_JSON,), language=JAVASCRIPT, declares=_engines

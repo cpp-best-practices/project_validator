@@ -14,6 +14,6 @@
 - **Code that is not the product** (scripts, examples, docs): name it with `--auxiliary`, or the product with
   `--primary`. Its failures become warnings.
 - **An unknown answer** (`ERROR`): something that decides it could not be read, such as a matrix computed by an
-  expression or a reusable workflow in another repository (`--fetch-remote` reads those). `--allow-unknown` judges by
-  what could be read; an issue lets the gap be fixed.
+  expression or a reusable workflow in another repository. `--allow-unknown` judges by what could be read; an issue
+  lets the gap be fixed.
 - **A tool the validator does not know**: a [plugin](plugins.md) can teach it, and an issue can add it for everyone.

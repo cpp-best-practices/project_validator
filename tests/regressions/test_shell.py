@@ -174,8 +174,8 @@ class UnknownCommandTests(unittest.TestCase):
         )
 
     def test_an_unknown_composite_action_that_is_the_whole_job_is_unknown(self) -> None:
-        """A job that is one unknown composite action may run anything: it is unknown until --fetch-remote reads it
-        (terraform-aws-modules, upstream #273)."""
+        """A job that is one unknown composite action may run anything: it is unknown (terraform-aws-modules,
+        upstream #273)."""
         for steps in (
             ("uses: some-org/composite-actions/lint@v1",),
             ("uses: actions/checkout@v4", "uses: some-org/composite-actions/lint@v1"),
@@ -186,7 +186,7 @@ class UnknownCommandTests(unittest.TestCase):
                     [(unknown.subject, unknown.hides) for unknown in unknowns],
                     [("the action some-org/composite-actions/lint@v1", "commands")],
                 )
-                self.assertIn("run with `--fetch-remote` to read", unknowns[0].reason)
+                self.assertIn("its action.yml is not read", unknowns[0].reason)
 
     def test_an_action_beside_the_jobs_own_commands_or_one_the_validator_knows_is_no_unknown(self) -> None:
         """A job's own commands, and modelled, official or toolchain-setup actions, are known."""

@@ -66,7 +66,7 @@ class RemoteWorkflowsTests(unittest.TestCase):
         )
         for check in ("code-formatting", "static-analysis", "dependency-audit"):
             with self.subTest(check=check):
-                self.assertTrue(found[(check, "Go")].startswith("run with --fetch-remote"), found[(check, "Go")])
+                self.assertTrue(found[(check, "Go")].startswith("check the reusable workflows"), found[(check, "Go")])
 
 
 class MavenTests(unittest.TestCase):

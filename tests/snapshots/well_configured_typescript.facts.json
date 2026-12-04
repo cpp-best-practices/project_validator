@@ -3090,11 +3090,6 @@
       "reader": "package.json version"
     },
     {
-      "kind": "PackageName",
-      "name": "app",
-      "origin": "package.json"
-    },
-    {
       "kind": "PackageVersion",
       "origin": "package.json",
       "version": "0.1.0"
@@ -5086,11 +5081,6 @@
       "ungated": "",
       "unread": "",
       "via": []
-    },
-    {
-      "kind": "HostAccess",
-      "origin": ".git/config",
-      "reason": "the source-control host is not asked offline (--offline)"
     }
   ],
   "map": {

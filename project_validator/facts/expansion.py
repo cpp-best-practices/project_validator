@@ -584,10 +584,7 @@ def _expanded(
                 if isinstance(found, Command):
                     working.add(fact.job)
                     yield from expand_command(found, context, expanders, platforms.get(fact.job, ALWAYS))
-    from project_validator.hosting import offline
-
-    if not (context.options.fetch_remote and not offline(context.options.offline)):  # else read where it is used
-        yield from (_unread_action(step) for step in unread if step.job not in working)
+    yield from (_unread_action(step) for step in unread if step.job not in working)
 
 
 def _unread_action(step: ActionStep) -> Unknown:
@@ -595,7 +592,7 @@ def _unread_action(step: ActionStep) -> Unknown:
 
     The reason says what the project can do (upstream #478). Actions the validator should know go in its tables
     (see `policy/inert_actions.toml`)."""
-    reason = "run with `--fetch-remote` to read its action.yml, or run the tool it runs in a plain `run:` step"
+    reason = "its action.yml is not read: run the tool it runs in a plain `run:` step"
     return Unknown(origin=step.origin, subject=f"the action {step.uses}", reason=reason, hides="commands")
 
 

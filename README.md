@@ -13,7 +13,7 @@ Its goals:
 - **Meaningful and actionable.** Every point lost names what to do next.
 - **Hard to game.** A tool counts only if CI runs it on the product's code and it can fail the build; rules turned
   off, suppressions and exclusions subtract.
-- **Judges only the files presented.** It never runs the project's code and needs no token or network to judge.
+- **Judges only the files presented.** It never runs the project's code and needs no token or network.
 - **Keeps LLMs (and people) in check.** Comparing the scores of two commits shows what a change weakened.
 - **Every language counts.** Each language in the repository is judged, weighted by its share of the product.
 - **For humans too.** Terminal, TUI and HTML views.

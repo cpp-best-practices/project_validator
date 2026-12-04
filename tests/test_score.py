@@ -663,7 +663,7 @@ class UnitSizeTests(unittest.TestCase):
 
     def test_the_run_weighs_each_units_slots_by_its_size(self) -> None:
         with temp_project(TWO_UNITS) as root:
-            _, output, _ = run_cli("--offline", "--score", "--format", "json", str(root))
+            _, output, _ = run_cli("--score", "--format", "json", str(root))
         cells = [cell for cell in json.loads(output)["score"]["cells"] if cell["tier"] == "core"]
         weights = {(cell["ecosystem"], cell["unit"]): cell["weight"] / priority_of(cell["check"]) for cell in cells}
         self.assertAlmostEqual(weights[("JavaScript", "web")], 0.5 * FLOOR)  # half of a unit of 2 of 101 lines
@@ -696,7 +696,7 @@ class UnknownFloorTests(unittest.TestCase):
 
     def _scored(self, files: dict[str, str]) -> dict[str, Any]:
         with temp_project(files) as root:
-            _, output, _ = run_cli("--offline", "--score", "--format", "json", str(root))
+            _, output, _ = run_cli("--score", "--format", "json", str(root))
         found: dict[str, Any] = json.loads(output)["score"]
         return found
 

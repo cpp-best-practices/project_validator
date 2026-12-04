@@ -29,7 +29,7 @@ findings](fixing.md).
 | learn about the checks | `--explain CHECK`, `--list`, `--support-matrix` |
 | choose what is judged | `--only`, `--skip`, `--exclude`, `--auxiliary`, `--primary`, `--local-checks`, `--max-file-size`, `--allow-official-tags` |
 | gate CI | `--strict`, `--require`, `--min-completeness` ([gates](score.md#gates)); `--compare`, `--no-regression` ([since an earlier score](score.md#since-an-earlier-score)) |
-| choose what is read | `--allow-unknown`, `--fetch-remote`, `--offline`, `--ask-services`, `--plugin-dir` ([plugins](plugins.md)) |
+| choose what is read | `--allow-unknown`, `--plugin-dir` ([plugins](plugins.md)) |
 | see the validator's own view | `--map`, `--facts`, `--answers` ([the architecture](architecture.md)) |
 
 What `--help` leaves out:
@@ -45,19 +45,14 @@ What `--help` leaves out:
   failing.
 - **Unknown answers.** An answer that depends on something unread is an `ERROR`: a gap in the validator, not a finding
   about the project. `--allow-unknown` judges by what could be read.
-- **Online**, the host's settings are shown, never scored. The token comes from `GH_TOKEN`, `GITHUB_TOKEN` or `gh`
-  (`GITLAB_TOKEN`, `GITEA_TOKEN`, `BITBUCKET_TOKEN`); `PROJECT_VALIDATOR_OFFLINE` is `--offline`. What the token
-  cannot read (Dependabot and code scanning alerts need access to the repository's security alerts) is said, not
-  guessed.
-- **Other repositories' workflows and actions.** Without `--fetch-remote`, a job that calls another repository's
-  reusable workflow, or only an action the validator does not know, is unknown. Files it reads at a full commit are
-  cached under `$XDG_CACHE_HOME/project_validator/remote`; nothing is fetched offline.
+- **Other repositories' workflows and actions** are not read: a job that calls another repository's reusable
+  workflow, or only an action the validator does not know, is unknown.
 - **Exit codes:** `0` everything passed, `1` a check failed or errored, `2` usage error.
 
 ## JSON outputs
 
 Every JSON output (`--format json`, `--map`, `--facts`, `--answers`, and `--list` or `--support-matrix` with `--format
-json`) is an envelope naming its format and version, `{"format": "results", "version": "2", "results": [...]}`, with a
+json`) is an envelope naming its format and version, `{"format": "results", "version": "3", "results": [...]}`, with a
 JSON Schema in `project_validator/schemas`. In `results`, each check, place and next step has a stable `id`, and each
 detail the `file` and `line` it is about ([Ids and locations](architecture.md#ids-and-locations)); `about` holds what is
 shown without being judged.

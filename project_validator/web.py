@@ -12,10 +12,10 @@ from project_validator.cli import main
 
 
 def report(path: str, *arguments: str) -> tuple[int, str]:
-    """Run `project_validator PATH --format html --offline *arguments`: the exit code and HTML ("" on usage error)."""
+    """Run `project_validator PATH --format html *arguments`: the exit code and HTML ("" on usage error)."""
     printed = io.StringIO()
     with contextlib.redirect_stdout(printed), contextlib.redirect_stderr(io.StringIO()):
-        code = main([path, "--format", "html", "--offline", *arguments])
+        code = main([path, "--format", "html", *arguments])
     return code, printed.getvalue()
 
 

@@ -15,7 +15,7 @@ CAUSES: dict[str, tuple[str, str]] = {
     "failing": ("Gates that fail", "put the gate in place in CI (each is a next step)"),
     "unknown": (
         "Gates whose answer is not known",
-        "make what CI runs readable (each check's details say what could not be read), or pass --fetch-remote",
+        "make what CI runs readable (each check's details say what could not be read)",
     ),
     "warning": (
         "Gates in place but not enforced",

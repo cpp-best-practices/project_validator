@@ -7,6 +7,7 @@ in the validator (configuration it cannot read), not a finding about the project
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable
 from typing import Protocol
 
@@ -15,8 +16,9 @@ from project_validator.questions import Answer
 from project_validator.questions.tooling import ToolAnswer
 
 _ALLOW_UNKNOWN = "pass --allow-unknown to judge only what could be read"
-# An unread remote workflow or action may already run what is missing (upstream #487), so read it before adding.
-_FETCH_REMOTE = "run with --fetch-remote to read the remote workflows and actions CI uses, which may already do this"
+# An unread reusable workflow or action may already run what is missing (upstream #487), so check it before adding.
+_UNREAD_CI = re.compile(r"reusable workflow .* is not read|action\.yml is not read: ")
+_CHECK_UNREAD = "check the reusable workflows and actions CI uses, which may already do this"
 
 
 class Judge[A](Protocol):
@@ -28,14 +30,14 @@ class Judge[A](Protocol):
 def unknown(
     message: str, unknowns: Iterable[str], *details: str, because: str = "some of what it runs could not be read"
 ) -> Result:
-    """The error for an unknown answer: what could not be read, what could, and what to do (`--fetch-remote` first
-    when remote workflows were not read, then the policy's advice)."""
+    """The error for an unknown answer: what could not be read, what could, and what to do (checking unread
+    reusable workflows and actions first, then the policy's advice)."""
     unread = tuple(dict.fromkeys(reworded(f"not read: {found}", found) for found in unknowns))
-    fetch = (_FETCH_REMOTE,) if any("--fetch-remote" in found for found in unread) else ()
+    check = (_CHECK_UNREAD,) if any(_UNREAD_CI.search(found) for found in unread) else ()
     return Result(
         status=Status.ERROR,
         message=f"{message} is unknown: {because}",
-        details=(*unread, *fetch, *details, _ALLOW_UNKNOWN),
+        details=(*unread, *check, *details, _ALLOW_UNKNOWN),
     )
 
 

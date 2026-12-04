@@ -25,7 +25,6 @@ from project_validator.facts.repository import RepositoryFiles
 from project_validator.facts.shell import ShellCommand, Unsplittable, split_script
 from project_validator.facts.structure import SourceFile, Unit
 from project_validator.facts.wellformed import DataFile
-from project_validator.hosting import HostAccess
 from project_validator.parsing import Span
 from tests.support import GITHUB_WORKFLOW, make_context, temp_project
 
@@ -254,7 +253,6 @@ class GitHubActionsFactTests(unittest.TestCase):
                 "the matrix of job computed": "it is computed by an expression",
                 "job reuse": (
                     "it calls the reusable workflow org/repo/.github/workflows/build.yml@v1, which is not read"
-                    " (--fetch-remote reads it)"
                 ),
             },
         )
@@ -400,10 +398,10 @@ class OtherProviderFactTests(unittest.TestCase):
         facts = _facts({GITHUB_WORKFLOW: workflow, ".github/workflows/list.yml": "- a\n", ".gitlab-ci.yml": "- a\n"})
         self.assertEqual(_argvs(facts), [("ctest",)])
         # ctest has no language to test here, so there is no test run; the job builds on Linux. Order: structure
-        # facts, data files, repository files, then why the host was not asked (the suite runs offline).
+        # facts, data files, repository files.
         found = [type(fact) for fact in facts if not isinstance(fact, CiConfiguration)]
         yaml, data = [SourceFile] * 3, [DataFile] * 3
-        self.assertEqual(found, [*yaml, AuxiliaryCode, Unit, *data, RepositoryFiles, CiJob, Command, Job, HostAccess])
+        self.assertEqual(found, [*yaml, AuxiliaryCode, Unit, *data, RepositoryFiles, CiJob, Command, Job])
 
     def test_invalid_yaml_is_unknown(self) -> None:
         facts = _facts({GITHUB_WORKFLOW: "jobs: [\n"})
