@@ -124,6 +124,25 @@ class SettingTests(unittest.TestCase):
         missing = run_as(self, COMPILER_WARNINGS, _ci("bundle exec rubocop"), RUBY)
         self.assertEqual(missing.message, "missing Ruby warning settings: Ruby warnings")
 
+    def test_a_disabled_method_length_names_the_setting_and_asks_for_a_limit(self) -> None:
+        """sinatra's `.rubocop.yml` turns Metrics/MethodLength off on purpose: still a failure, but the fix is to turn
+        it back on with a limit, not to add lizard beside it (upstream #596)."""
+        config = {".rubocop.yml": "Metrics/MethodLength:\n  Enabled: false\n"}
+        turned_off = (
+            ".rubocop.yml turns RuboCop's Metrics/MethodLength off (Metrics/MethodLength.Enabled: false): turn it back"
+            " on, with a limit"
+        )
+        running = run_as(self, FUNCTION_LIMITS, {**config, **_ci("bundle exec rubocop")}, RUBY)
+        self.assertEqual(running.status, Status.FAIL)
+        self.assertEqual(running.details, (turned_off,))
+        not_running = run_as(self, FUNCTION_LIMITS, {**config, **_ci("bundle exec rspec")}, RUBY)
+        self.assertEqual(not_running.message, "function length is never limited")
+        self.assertEqual(not_running.details[0], turned_off)
+        every_metric = run_as(
+            self, FUNCTION_LIMITS, {".rubocop.yml": "Metrics:\n  Enabled: false\n", **_ci("rubocop")}, RUBY
+        )
+        self.assertIn("(Metrics.Enabled: false)", every_metric.details[0])
+
     def test_method_length_is_limited_by_rubocop_unless_disabled(self) -> None:
         expected = Result.passed("function length is limited with RuboCop's Metrics/MethodLength")
         self.assertEqual(run_as(self, FUNCTION_LIMITS, _ci("bundle exec rubocop --parallel"), RUBY), expected)

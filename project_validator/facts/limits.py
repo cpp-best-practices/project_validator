@@ -85,11 +85,32 @@ def unlimited(tool: str, limits: Mapping[str, int | None]) -> Callable[[Facts], 
     return why
 
 
+def _written(value: object) -> str:
+    """A setting's value as its file writes it: `false`, not Python's `False`; a list as `[a, b]`."""
+    if isinstance(value, tuple):
+        return f"[{', '.join(map(_written, value))}]"
+    return str(value).lower() if isinstance(value, bool) else str(value)
+
+
 def _number(value: object) -> int | None:
     try:
         return int(str(value))
     except ValueError:
         return None
+
+
+def _definition(name: str, rule: Rule) -> Definition:
+    """Where the project turns `rule` on; a setting that turns it off defines no limit, and the findings name it
+    (upstream #596)."""
+    return Definition(
+        found=lambda facts: (setting.path for setting in rule.enabled(facts)),
+        default=rule.default,
+        describe=rule.describe,
+        placeholders=lambda facts: (
+            (setting.path, f"{setting.path} turns {name} off ({setting.key}: {_written(setting.value)})")
+            for setting in rule.disabled(facts)
+        ),
+    )
 
 
 def limiter(
@@ -107,11 +128,7 @@ def limiter(
         read: tuple[Setting | str, ...] = (*run.read, *(on or off))
         return limited(active=active, read=read, heuristic=run.heuristic, unlimited=rule.unlimited(facts))
 
-    definition = Definition(
-        found=lambda facts: (setting.path for setting in rule.enabled(facts)),
-        default=rule.default,
-        describe=rule.describe,
-    )
+    definition = _definition(name, rule)
     return Tool(
         name=name,
         languages=languages,

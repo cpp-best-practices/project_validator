@@ -190,6 +190,17 @@ class SafetyTests(unittest.TestCase):
                 self.assertEqual(run_as(self, FUNCTION_LIMITS, files, SWIFT).status, Status.FAIL)
         self.assertEqual(run_as(self, FUNCTION_LIMITS, {}, SWIFT).status, Status.FAIL)
 
+    def test_a_disabled_function_body_length_names_the_setting(self) -> None:
+        """A rule the settings turn off is named, with its fix, for every linter (upstream #596)."""
+        files = {".swiftlint.yml": "disabled_rules:\n  - line_length\n  - function_body_length\n", **_ci("swiftlint")}
+        self.assertEqual(
+            run_as(self, FUNCTION_LIMITS, files, SWIFT).details,
+            (
+                ".swiftlint.yml turns SwiftLint's function_body_length off (disabled_rules: [line_length,"
+                " function_body_length]): turn it back on, with a limit",
+            ),
+        )
+
 
 class DependencyAndOutputTests(unittest.TestCase):
     PACKAGE = '.package(url: "https://github.com/apple/swift-log", from: "1.6.0")'
