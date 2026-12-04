@@ -199,7 +199,45 @@ def _env_scripts(path: str, text: str, names: list[str] | None, factors: list[st
     for name in dict.fromkeys(names):
         for section, lines in _env_commands(found, tables, name):
             origin = Origin(path=path, at=(section, "commands"))
-            yield from (Script(text=_substituted(line), origin=origin, directory=directory) for line in lines)
+            where = _change_dir(found, tables, section, directory)
+            yield from (Script(text=_substituted(line), origin=origin, directory=where) for line in lines)
+
+
+def _change_dir(
+    found: configparser.ConfigParser | None, tables: Mapping[str, object] | None, section: str, directory: str
+) -> str:
+    """Where the commands of `section` (an ini section, or a TOML table's key) run: its `changedir` (`change_dir`),
+    or its base's (`[testenv]`, `env_run_base`), relative to the tox file's directory; that directory itself by
+    default, or where it names a place outside the project or one built from substitutions. `{toxinidir}` is that
+    directory (upstream #575: pytest's `plugins` environment runs in testing/plugins_integration)."""
+    written = _ini_change_dir(found, section) if found is not None else _toml_change_dir(tables or {}, section)
+    relative = (written or "").strip().replace("{toxinidir}", ".").replace("{tox_root}", ".")
+    if not relative or relative.startswith("/") or "{" in relative:
+        return directory
+    return str(PurePosixPath(directory) / relative)
+
+
+def _ini_change_dir(found: configparser.ConfigParser, section: str) -> str | None:
+    names = (name for name in (section, "testenv") if found.has_section(name))
+    return next(
+        (
+            value
+            for name in names
+            for key in ("changedir", "change_dir")
+            if (value := found.get(name, key, fallback=None))
+        ),
+        None,
+    )
+
+
+def _toml_change_dir(tables: Mapping[str, object], section: str) -> str | None:
+    envs = tables.get("env")
+    own = envs.get(section.removeprefix("env.")) if isinstance(envs, Mapping) and section != "env_run_base" else None
+    for table in (own, tables.get("env_run_base")):
+        value = table.get("change_dir") if isinstance(table, Mapping) else None
+        if isinstance(value, str):
+            return value
+    return None
 
 
 def _selected(options: Mapping[str, str], command: Command) -> str | None:

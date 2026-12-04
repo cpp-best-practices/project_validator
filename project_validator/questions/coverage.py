@@ -10,7 +10,16 @@ from project_validator.facts import ActionStep, Command, Facts, resolved
 from project_validator.facts.arguments import program
 from project_validator.facts.coverage import COVERAGE, Granularity, Rung, level, rung_of
 from project_validator.facts.tools import Tool, ToolRun, known_tools
-from project_validator.questions import Answer, LanguageAnswers, Question, answer_dict, per_unit, runs_of, unknowns_for
+from project_validator.questions import (
+    Answer,
+    LanguageAnswers,
+    Question,
+    answer_dict,
+    inert_runs,
+    per_unit,
+    runs_of,
+    unknowns_for,
+)
 from project_validator.tools.coverage_services import CODECOV, CODECOV_TARGET, UPLOAD_ACTIONS, UPLOADERS
 
 
@@ -42,9 +51,15 @@ class CoverageAnswer:
     unknowns: tuple[str, ...] = ()
     # The runs given a threshold that gates nothing (`--fail-under=0`): (tool, why), see `ToolRun.ungated`.
     ungated: tuple[tuple[str, str], ...] = ()
+    # The coverage tools CI names only in commands that check no code (`pytest --cov gone/`), each with why (see
+    # `InertTools`, upstream #575).
+    inert: tuple[tuple[str, str], ...] = ()
 
     def __getitem__(self, granularity: Granularity) -> GranularityAnswer:
         return self.granularities[granularity]
+
+    def inert_tools(self) -> tuple[tuple[str, str], ...]:
+        return self.inert
 
     def possible(self) -> tuple[Granularity, ...]:
         """The granularities a known tool can measure for the language, coarsest first."""
@@ -70,6 +85,7 @@ class CoverageAnswer:
             },
             unknowns=list(self.unknowns),
             **({"ungated": [list(found) for found in self.ungated]} if self.ungated else {}),
+            **({"inert": [list(found) for found in self.inert]} if self.inert else {}),
         )
 
 
@@ -145,6 +161,7 @@ def coverage_answer(
         granularities={granularity: _answer(granularity, runs, known, bool(unknowns)) for granularity in Granularity},
         unknowns=unknowns,
         ungated=tuple(dict.fromkeys((run.tool, run.ungated) for run in runs if run.ungated)),
+        inert=inert_runs(known, language, facts, (run.tool for run in runs)),
     )
 
 

@@ -8,6 +8,7 @@ import unittest
 from collections.abc import Mapping
 
 from project_validator.checks.copy_paste_detection import copy_paste_detection
+from project_validator.checks.coverage import coverage
 from project_validator.checks.static_analysis import static_analysis
 from project_validator.checks.tests_run import tests_run
 from project_validator.core import Check, Result, Status
@@ -179,6 +180,42 @@ class TestPathsNothingMakesTests(unittest.TestCase):
         ):
             with self.subTest(line=line):
                 self.assertEqual(self._inert(line), (("pytest", f"{_MADE}: {named}"),))
+
+    def test_a_coverage_plugin_or_launcher_on_a_run_that_checks_nothing_earns_nothing(self) -> None:
+        """pytest-cov rides on pytest's run, and launchers (`python -m`, `coverage run -m`, `uv run`) run it: each
+        checks what the runner it runs is given (upstream #575)."""
+        for line, tools in (
+            ("pytest --cov --cov-branch --cov-fail-under=80 gone/", ("pytest-cov", "pytest")),
+            ("python -m pytest gone/", ("pytest",)),
+            ("coverage run --branch -m pytest gone/", ("coverage.py", "pytest")),
+            ("python -m coverage run --branch -m pytest gone/", ("coverage.py", "pytest")),
+            ("uv run pytest gone/", ("pytest",)),
+            ("poetry run pytest --cov --cov-branch gone/", ("pytest-cov", "pytest")),
+            ("uv run coverage run --branch -m pytest gone/", ("coverage.py", "pytest")),
+        ):
+            project = {**PYTHON, "tests/test_app.py": "def test_x():\n    pass\n", **_workflow(line)}
+            with self.subTest(line=line), temp_project(project) as root:
+                context = make_context(root)
+                self.assertEqual(context.facts.of(ToolRun), ())
+                inert = {(run.tool, run.reason) for run in context.facts.of(InertRun)}
+                self.assertEqual(inert, {(tool, f"{_MADE}: gone/") for tool in tools})
+                # Each check a tool on the line would earn says why it earns nothing.
+                for check in (tests_run, coverage) if len(tools) > 1 else (tests_run,):
+                    result = check.run(context)
+                    self.assertNotEqual(result.status, Status.PASS, result)
+                    self.assertTrue(any("gone/" in detail for detail in result.details), result)
+
+    def test_a_launched_runner_given_a_path_of_the_repository_runs(self) -> None:
+        for line, tools in (
+            ("python -m pytest tests/", ("pytest",)),
+            ("coverage run --branch -m pytest tests/", ("coverage.py", "pytest")),
+            ("python3 -m coverage run --branch -m pytest tests/", ("coverage.py", "pytest")),
+            ("uv run pytest tests/", ("pytest",)),
+            # A script given to `python` is no launcher of a test runner: what it is given is its own.
+            ("python run_tests.py -m gone/", ()),
+        ):
+            with self.subTest(line=line):
+                self.assertEqual(sorted(self._runs(line)), sorted(tools))
 
     def test_a_path_of_the_repository_is_a_run(self) -> None:
         for line in ("pytest tests", "pytest tests/test_app.py::test_x", "pytest 'tests/*.py'", "pytest . -k x"):

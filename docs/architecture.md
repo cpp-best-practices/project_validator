@@ -341,7 +341,10 @@ and checks nothing, and why. That is a command with an option that only prints a
 (`policy/inert_commands.toml`); a run of an aspect of the files it is given (`facts.tools.pathed`) whose named paths
 all hold none of its languages' files (`Listed.missed`); and a run its claim says can't happen (`Run.inert`: a Maven
 goal of a plugin no POM declares, `jvm.undeclared`; a Mix task of a package mix.exs doesn't list,
-`beam.needs_package`). A command that selects no test (upstream #477) is no run of its test runner, nor of the coverage
+`beam.needs_package`). A run of tests, or of a coverage tool on them (pytest-cov on `pytest --cov`), checks the paths
+its test runner is given, through the launchers that run it (`python -m pytest`, `coverage run -m pytest`, `uv run
+pytest`: `facts.expansion.launcher`), which make none of them (upstream #575). A command that selects no test
+(upstream #477) is no run of its test runner, nor of the coverage
 tools that measure it (`NoTestSelected`, a stage before the tool runs, `facts/testing.py`): a skip flag (`mvn test
 -DskipTests`, `go test -run '^$'`: `inert_commands.toml`'s `selects_no_test`), or a test filter of one word that no
 source file of the project's languages holds, in any case (`phpunit --filter NoSuchTest`, `cargo test no_such_test`:

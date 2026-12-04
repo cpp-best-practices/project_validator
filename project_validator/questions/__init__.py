@@ -21,7 +21,7 @@ from project_validator.facts import Facts, Unknown
 from project_validator.facts.auxiliary import Selectors, selectors
 from project_validator.facts.structure import SourceFile, Unit, tests_unit
 from project_validator.facts.testing import TEST
-from project_validator.facts.tools import Tool, ToolRun, owner
+from project_validator.facts.tools import InertRun, Tool, ToolRun, owner
 
 
 class Answer(enum.StrEnum):
@@ -142,6 +142,21 @@ def _auxiliary(run: ToolRun, language: str, concerns: frozenset[str], named: Sel
     return bool(by) and "" not in by and not (by & concerns)
 
 
+def inert_runs(
+    known: Iterable[Tool], language: str, facts: Facts, running: Iterable[str]
+) -> tuple[tuple[str, str], ...]:
+    """The `known` tools CI names for `language` only in commands that check no code (see `InertRun`), with why: not
+    those among the tools `running`, which run elsewhere."""
+    names, ran = {tool.name for tool in known}, set(running)
+    return tuple(
+        dict.fromkeys(
+            (run.tool, run.reason)
+            for run in facts.of(InertRun)
+            if run.tool in names and run.tool not in ran and language in run.languages
+        )
+    )
+
+
 def runs_of(
     aspect: str, language: str, unit: str, facts: Facts, *, auxiliary: Iterable[str] = (), advisory: bool = False
 ) -> tuple[ToolRun, ...]:
@@ -240,6 +255,7 @@ __all__ = [
     "UnitAnswer",
     "answer_dict",
     "auxiliary_units_of",
+    "inert_runs",
     "known_questions",
     "language_wide",
     "per_unit",
