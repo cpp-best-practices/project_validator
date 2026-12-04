@@ -97,9 +97,11 @@ class RakeTests(unittest.TestCase):
 class SettingTests(unittest.TestCase):
     def test_simplecov_must_count_branches(self) -> None:
         branch = {".simplecov": "SimpleCov.start do\n  enable_coverage(:branch)\nend\n"}
+        # The folder a run of the tests names must be there for it to run any (upstream #575).
+        specs = {"spec/models/user_spec.rb": "describe 'user' do\nend\n"}
         for command in ("bundle exec rake", "bin/rails test", "bundle exec rspec spec/models"):
             with self.subTest(command=command):
-                result = run_as(self, COVERAGE, {**branch, **_ci(command)}, RUBY)
+                result = run_as(self, COVERAGE, {**branch, **specs, **_ci(command)}, RUBY)
                 self.assertEqual(
                     result,
                     Result.passed(
