@@ -4,8 +4,28 @@
 # is a placeholder, not CI. A step that runs anything else, or that the validator cannot read, is work. Its commands are
 # inert_commands.toml's `programs_that_do_nothing`.
 [ci]
-# Actions, by what `uses:` names before its `@ref` (`owner/repo`, lower case).
-actions = ["actions/checkout"]
+# ci-present: the steps that build, test and check nothing, so that CI of only these is a placeholder (upstream #480,
+# #584): a CI counts once any step does more. Beside inert_commands.toml's `programs_that_do_nothing`, the steps that
+# only get the job ready or look at the runner.
+#
+# Actions, by what `uses:` names before its `@ref` (`owner/repo`, lower case): the checkout, and those that set a
+# toolchain up, cache or move files between jobs.
+actions = [
+    "actions/cache", "actions/checkout", "actions/download-artifact", "actions/upload-artifact",
+    "dtolnay/rust-toolchain", "ilammy/msvc-dev-cmd", "jwlawson/actions-setup-cmake", "lukka/get-cmake",
+    "swatinem/rust-cache",
+]
+# Globs of the same: an action that sets a toolchain up by its name (`actions/setup-python`, `ruby/setup-ruby`,
+# `astral-sh/setup-uv`, `pnpm/action-setup`).
+action_globs = ["*/*-setup", "*/*-setup-*", "*/setup-*"]
+# Programs that only look at the runner or the checkout, or set the shell up (`ls -la`, `env`, `cd build`).
+programs = [
+    "cat", "cd", "date", "df", "du", "env", "export", "free", "hostname", "id", "ls", "lscpu", "mkdir", "nproc",
+    "printenv", "pwd", "set", "sleep", "tree", "uname", "unset", "which", "whoami",
+]
+# A command whose only words after its program are one of these asks the program its version or its help
+# (`python --version`, `node -v`, `cmake --help`), which checks nothing.
+version_queries = ["--help", "--version", "-V", "-h", "-v", "-version", "help", "version"]
 
 # tests-run: the test commands that test nothing, since they cannot fail. A CTest test that runs one of these is no test:
 # a program of inert_commands.toml's `programs_that_do_nothing` (`/bin/true` is `true`), or one of these `cmake -E` modes.

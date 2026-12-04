@@ -64,8 +64,31 @@ class CiPresentTests(unittest.TestCase):
             "the CI (GitHub Actions) runs no build, test or check step: a placeholder is no CI",
         )
 
+    def test_ci_of_setup_and_listing_steps_only_is_none(self) -> None:
+        """Checking out, setting a toolchain up, caching and looking at the runner build nothing (upstream #584)."""
+        setup = github_steps(
+            "uses: actions/checkout@v4",
+            "uses: actions/setup-python@v5",
+            "uses: astral-sh/setup-uv@v6",
+            "uses: actions/cache@v4",
+            "run: ls -la",
+            "run: python --version",
+            "run: env",
+        )
+        self.assertEqual(
+            self._run(setup).message,
+            "the CI (GitHub Actions) runs no build, test or check step, only actions/cache, actions/checkout, "
+            "actions/setup-python, astral-sh/setup-uv, env, ls, python: a placeholder is no CI",
+        )
+
     def test_one_step_that_does_work_is_ci(self) -> None:
-        for step in ("run: make test", "uses: github/codeql-action/analyze@v3", "uses: ./.github/actions/build"):
+        for step in (
+            "run: make test",
+            "uses: github/codeql-action/analyze@v3",
+            "uses: ./.github/actions/build",
+            "run: python -m pytest",
+            "run: python --version --verbose",
+        ):
             with self.subTest(step=step):
                 result = self._run(github_steps("uses: actions/checkout@v4", "run: echo building", step))
                 self.assertEqual(result.status, Status.PASS)
