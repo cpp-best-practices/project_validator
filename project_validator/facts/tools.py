@@ -609,6 +609,28 @@ def _path_options() -> Mapping[str, frozenset[str]]:
     return {found["program"]: frozenset(found["options"]) for found in table}
 
 
+@functools.cache
+def _valued_options() -> Mapping[str, frozenset[str]]:
+    """The options of each program that take a value (policy/inert_commands.toml's `valued_options`)."""
+    table = policy_tables.load("inert_commands")["valued_options"]
+    return {name: frozenset(options) for name, options in table.items()}
+
+
+def option_value(argv: tuple[str, ...], before: str) -> bool:
+    """Whether the word after `before` in `argv` is the value of the option `before` (upstream #574): an option of
+    `argv`'s program that takes one (or a prefix of one, for a program that takes prefixes), or, for a program the
+    table does not list, any option written without `=`."""
+    if not before.startswith("-") or "=" in before:
+        return False
+    name = program(argv)
+    options = _valued_options().get(name)
+    if options is None or before in options:
+        return True
+    # An unambiguous prefix of a long option is that option, where the program's parser says so.
+    abbreviates = name in policy_tables.load("inert_commands")["abbreviated_options"]["programs"]
+    return abbreviates and before.startswith("--") and any(found.startswith(before) for found in options)
+
+
 def _given(argv: tuple[str, ...], start: int) -> Iterator[tuple[str, str]]:
     """The words of `argv` from `start` that may name paths, each with the word before it; the value of an option that
     gives a program the files it checks (policy/command_lines.toml) is its paths, split at commas, and no option's
@@ -622,11 +644,11 @@ def _given(argv: tuple[str, ...], start: int) -> Iterator[tuple[str, str]]:
             yield before, word
 
 
-def _listing(before: str, word: str, directory: str) -> tuple[Listed, ...]:
+def _listing(valued: bool, word: str, directory: str) -> tuple[Listed, ...]:
     """What a word that is still a variable gives a command (see `_variable`): what its command substitution lists,
     or files that are not known; nothing when it is an option (`--ignore=$WARNINGS`), or the value of the option
-    before it (`--config $FILE`)."""
-    if word.startswith("-") or (before.startswith("-") and "=" not in before):
+    before it (`valued`: `--config $FILE`)."""
+    if word.startswith("-") or valued:
         return ()
     return (substituted(word, directory) or Listed(unread=f"`{word}`"),)
 
@@ -687,7 +709,7 @@ def _read_paths(argv: tuple[str, ...]) -> Iterator[str]:
     _, writes, reads = runner
     at = 0
     for before, word in _given(words, _first_word(words)):
-        if word.startswith("-") or (before.startswith("-") and "=" not in before):
+        if word.startswith("-") or option_value(words, before):
             continue
         if reads is not None and at >= writes + reads:
             return
@@ -748,8 +770,9 @@ class _Sources:
         start = _first_word(argv)
         listings = [] if command.fed is None else [listed(command.fed, directory) if command.fed else _UNFED]
         for before, word in _given(argv, start):
+            valued = option_value(argv, before)
             if _variable(word):
-                listings.extend(_listing(before, word, directory))
+                listings.extend(_listing(valued, word, directory))
                 continue
             # Go's `./...` (and `./cmd/...`) is a folder and everything below it.
             path = _joined(directory, word.removesuffix("/...").rstrip("/") or ".")
@@ -757,7 +780,7 @@ class _Sources:
                 return Listed()
             if self._holds(path, languages):
                 found.append(path)
-            elif word not in self.written.get(command.job, ()) and self._missing(before, word, path, languages):
+            elif word not in self.written.get(command.job, ()) and self._missing(valued, word, path, languages):
                 missed.append(word)  # a file the job writes is there when it runs (see `foreign`)
         return replace(_with_listings(found, listings), missed=tuple(missed))
 
@@ -767,17 +790,18 @@ class _Sources:
             return self.of_path.get(path) in languages
         return path in self.directories or bool(_GLOB.search(path) and self.matches(path))
 
-    def _missing(self, before: str, word: str, path: str, languages: frozenset[str]) -> bool:
+    def _missing(self, valued: bool, word: str, path: str, languages: frozenset[str]) -> bool:
         """Whether a word a command is given, that is no file or folder of `languages`' (see `named`), is a path that
         holds none of their files: a file of the project's in another language, or what looks like a path (a `/` in
         it, or a file's suffix: `LICENSE.md`) and isn't one of theirs. Not an option, nor what may be the value of
-        the option before it, unless it has a suffix of theirs (`--output-file reports/out.txt` is a value; `--check
-        missing.py` is not); a word without either (`app`) may be a module or a target, so it says nothing."""
+        the option before it (`valued`, see `option_value`), unless it has a suffix of theirs (`--output-file
+        reports/out.txt` is a value; `--check missing.py` is not); a word without either (`app`) may be a module or a
+        target, so it says nothing."""
         if languages.isdisjoint(self.languages.values()):
             return False  # no source file of theirs is recorded (a docs site's Markdown): what holds them is not known
         suffix = PurePosixPath(word).suffix
         ours = bool(suffix) and self.languages.get(suffix) in languages
-        if word.startswith("-") or "://" in word or (before.startswith("-") and "=" not in before and not ours):
+        if word.startswith("-") or "://" in word or (valued and not ours):
             return False
         return path in self.paths or "/" in word or bool(suffix)
 
