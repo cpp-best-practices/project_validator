@@ -18,8 +18,16 @@ from project_validator.facts.auxiliary import selectors
 from project_validator.facts.roles import role
 from project_validator.facts.structure import Unit, tests_unit
 from project_validator.facts.testing import TEST
-from project_validator.facts.tools import InertRun, Tool, known_tools, owner, within
-from project_validator.questions import Answer, LanguageAnswers, answer_dict, per_unit, runs_of, unknowns_for
+from project_validator.facts.tools import Tool, known_tools, owner, within
+from project_validator.questions import (
+    Answer,
+    LanguageAnswers,
+    answer_dict,
+    inert_runs,
+    per_unit,
+    runs_of,
+    unknowns_for,
+)
 from project_validator.questions.reach import PATHED, Reach, reach
 
 
@@ -202,19 +210,6 @@ def _advisory(
     return tuple(dict.fromkeys((run.tool, run.advisory) for run in found if run.tool not in gating))
 
 
-def _inert(known: tuple[Tool, ...], language: str, facts: Facts, ran: Iterable[Ran]) -> tuple[tuple[str, str], ...]:
-    """The `known` tools CI names for `language` only in commands that check no code (see `InertRun`), with why."""
-    names, running = {tool.name for tool in known}, {found.name for found in ran}
-    found = facts.of(InertRun)
-    return tuple(
-        dict.fromkeys(
-            (run.tool, run.reason)
-            for run in found
-            if run.tool in names and run.tool not in running and language in run.languages
-        )
-    )
-
-
 def _known(tool: Tool, aspect: str) -> KnownTool:
     definition = tool.definitions.get(aspect)
     return KnownTool(
@@ -308,7 +303,7 @@ def tool_answer(
         unknowns=unknowns,
         unknown_definitions=unknowns_for(known, facts, hiding=("settings",), language=language),
         advisory=_advisory(aspect, language, unit, facts, auxiliary, runs),
-        inert=_inert(known, language, facts, runs),
+        inert=inert_runs(known, language, facts, (found.name for found in runs)),
     )
 
 

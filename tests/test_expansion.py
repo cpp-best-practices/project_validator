@@ -687,6 +687,29 @@ class ToxTests(unittest.TestCase):
         toml = '[env_run_base]\ncommands = [["pytest", "{posargs}"]]\n'
         self.assertIn(("pytest", "."), _tox({"tox.toml": toml}, "tox -e py"))
 
+    def test_an_environment_s_commands_run_where_its_changedir_says(self) -> None:
+        """pytest's `plugins` environment: `changedir = testing/plugins_integration`, then `pytest --cov=.
+        simple_integration.py`, a file of that directory (upstream #575)."""
+
+        def directories(files: dict[str, str], line: str) -> list[str | None]:
+            found = _facts({**files, **github_job("ubuntu-latest", line)}).of(Command)
+            return [command.directory for command in found if command.via and command.argv[0] == "pytest"]
+
+        ini = "[testenv]\ncommands = pytest\n[testenv:plugins]\nchangedir = testing/plugins\ncommands = pytest\n"
+        self.assertEqual(directories({"tox.ini": ini}, "tox -e plugins"), ["testing/plugins"])
+        self.assertEqual(directories({"tox.ini": ini}, "tox -e py"), ["."])
+        based = "[testenv]\nchange_dir = {toxinidir}/tests\ncommands = pytest\n"
+        self.assertEqual(directories({"tox.ini": based}, "tox -e py"), ["tests"])
+        toml = (
+            '[env_run_base]\nchange_dir = "tests"\ncommands = [["pytest"]]\n'
+            '[env.a]\nchange_dir = "a"\ncommands = [["pytest"]]\n'
+        )
+        self.assertEqual(directories({"tox.toml": toml}, "tox -e py"), ["tests"])
+        self.assertEqual(directories({"tox.toml": toml}, "tox -e a"), ["a"])
+        # A place outside the project, or built from a substitution the reader does not settle, is left as it is.
+        outside = "[testenv]\nchangedir = {envtmpdir}\ncommands = pytest\n"
+        self.assertEqual(directories({"tox.ini": outside}, "tox -e py"), ["."])
+
     def test_what_cannot_be_read_is_unknown(self) -> None:
         for files in ({}, {"pyproject.toml": "[project]\n"}, {"tox.ini": "[tox\n"}, {"tox.toml": "env = ["}):
             with self.subTest(files=files):

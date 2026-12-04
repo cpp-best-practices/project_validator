@@ -259,10 +259,11 @@ def _missed(tool: Tool, command: Command, run: Run, named: Listed) -> str:
 
 
 def _unmade(tool: Tool, command: Command, run: Run, sources: _Sources) -> str | Unknown:
-    """Why a run of tests (see `tested`) checks nothing: no path it reads is in the repository or made by an earlier
-    step of its job (see `_Sources.unmade`); unknown when that can't be known; else "". Only a tool run as its own
-    program is judged (see `_own_program`)."""
-    if not set(run.provides) <= tested() or not _own_program(tool, command):
+    """Why a run of tests (see `tested`) checks nothing: no path its test runner reads is in the repository or made by
+    an earlier step of its job (see `_Sources.unmade`); unknown when that can't be known; else "". The runner may be
+    run through a launcher (`python -m pytest`), and the run may be another tool's that rides on it (pytest-cov's
+    coverage on `pytest --cov`): it checks what the runner runs (upstream #575)."""
+    if not set(run.provides) <= tested():
         return ""
     return sources.unmade(command, tool)
 
@@ -698,6 +699,16 @@ def _test_run_paths() -> tuple[tuple[tuple[str, ...], int, int | None], ...]:
     return tuple((tuple(found["program"]), found.get("writes", 0), found.get("reads")) for found in table)
 
 
+def _launches(launcher: Command, command: Command) -> bool:
+    """Whether `launcher` runs `command` in turn as a launcher does, in its own words (see `facts.expansion.launcher`):
+    `command` is placed where `launcher` is, and was run by it."""
+    return (
+        launcher is not command
+        and launcher.origin == command.origin
+        and launcher.origin in command.via[len(launcher.via) :]
+    )
+
+
 def _read_paths(argv: tuple[str, ...]) -> Iterator[str]:
     """The words of a run of tests that may be paths it reads: the positional arguments before `--` of a runner that
     reads paths (see `_test_run_paths`), but an option's value, and but those it writes or does not read; none for
@@ -754,6 +765,22 @@ class _Sources:
             self.written.setdefault(command.job, set()).update(_WRITES.findall(command.line))
             self.jobs.setdefault(command.job, []).append(command)
         self.tracked = _Tracked(facts)
+
+    def runner(self, command: Command) -> Command:
+        """The command that `command` runs in the end through launchers (`coverage run -m pytest tests/` runs `pytest
+        tests/`, `uv run python -m pytest` runs `pytest`: see `facts.expansion.launcher`); `command` itself when it
+        launches none. A coverage tool riding on a test run checks what the runner is given (upstream #575)."""
+        launched = (found for found in self.jobs.get(command.job, []) if _launches(command, found))
+        return max(launched, key=lambda found: len(found.via), default=command)
+
+    def _runner_paths(self, command: Command) -> Iterator[str]:
+        """The words that may name paths a run of tests reads: its runner's (see `runner`), and the runner's program
+        itself where a launcher runs it (`kcov out/ build/run_tests` runs `build/run_tests`)."""
+        runner = self.runner(command)
+        argv = resolved(runner)
+        if runner is not command and argv:
+            yield argv[0]
+        yield from _read_paths(argv)
 
     def named(self, command: Command, languages: frozenset[str]) -> Listed:
         """The project paths a command names, from where it runs (upstream #333): the folders and files of `languages`
@@ -812,9 +839,7 @@ class _Sources:
         (`"$@"`, `$TESTS`) is not judged: a run given only such words is kept as it is."""
         if not self.tracked.known:
             return ""
-        found = [
-            (word, state) for word in _read_paths(resolved(command)) if (state := self._there(command, word, tool))
-        ]
+        found = [(word, state) for word in self._runner_paths(command) if (state := self._there(command, word, tool))]
         if not found or any(state == _THERE for _, state in found):
             return ""
         if unknown := [word for word, state in found if state == _UNKNOWN]:
@@ -854,7 +879,9 @@ class _Sources:
         it (`mkdir -p build`, `cmake -B build`, `g++ -o build/tests`), or it is a build, which may make any path but
         what builds read (see `_builds`)."""
         job = self.jobs.get(command.job, [])
-        earlier = job[: next((at for at, found in enumerate(job) if found is command), len(job))]
+        before = job[: next((at for at, found in enumerate(job) if found is command), len(job))]
+        # A launcher that runs the command (`python -m pytest gone/` runs `pytest gone/`) makes nothing it names.
+        earlier = [found for found in before if not _launches(found, command)]
         if any(_builds(found) for found in earlier) and not self._read_by_builds(path):
             return True
         made = (found for before in earlier for found in _named_paths(before) if not self.tracked.holds(found))
