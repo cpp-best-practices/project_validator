@@ -1,4 +1,4 @@
-"""Validate a project's build, CI and tooling against best practices."""
+"""Score how well a project's engineering practices are enforced, from its build, CI and tool configuration."""
 
 from __future__ import annotations
 

@@ -11,7 +11,8 @@ project's `scripts/release.py` makes Python one of its languages. A *format* (JS
 [Data](ecosystems/data.md), [File formats](ecosystems/file_formats.md)) is judged for hygiene only and makes no language
 the project's. Vendored code is not judged; `--auxiliary` code is, with its failures as warnings. [The ecosystem
 pages](ecosystems/) say what each check accepts per language, and a per-language check with no section on
-a page is not asked of that ecosystem; `--support-matrix` prints the grid.
+a page is not asked of that ecosystem; `--support-matrix` prints the grid. A check's status is the worst of its languages'
+and units'.
 
 ## Every check
 
@@ -20,7 +21,7 @@ a page is not asked of that ecosystem; `--support-matrix` prints the grid.
 | `ci-present` | at least one live CI configuration is found. A defunct one (see `ci-current`) is no CI, and no check counts what it runs. Without CI, the project's local checks are read as the pipeline (`--local-checks`): this check warns and the project is judged at an entry level. Fails on placeholder CI, whose steps only `echo`, check out, set a toolchain up or ask a version (`policy/placeholders.toml`) |
 | `tests-run` | each language's tests exist in each unit (a separate test project's count for all of them) and CI runs them. Warns when CI never runs them. A test that cannot fail (a CTest command `true` or `echo`) or whose body is empty is no test (`policy/tests.toml`). `ctest-runs` is its old name |
 | `fuzz-testing` | each language with a fuzzer has fuzz targets in each unit and CI runs them (ClusterFuzzLite and CIFuzz count). Warns when CI never runs them, or only property-based tests exist |
-| `coverage` | A coverage tool CI runs measures branch coverage, or the finest coverage any known tool measures for the language. The result says how far CI takes it (measured, reported, gated by a threshold) and the next rung; path or MC/DC coverage is a bonus |
+| `coverage` | A coverage tool CI runs measures branch coverage, or the finest coverage any known tool measures for the language. The result says how far CI takes it and the next rung: measured, reported (a report, or an upload to Codecov or Coveralls) or gated (a threshold, or a Codecov status target); path or MC/DC coverage is a bonus |
 | `platform-matrix` | CI covers at least 2 operating systems, 2 toolchains (compilers or language versions) and 3 OS/toolchain combinations, counting only jobs that may build or test the project. SQL needs 2 database engine versions; browser JavaScript 2 browser engines its tests run in. A vmactions virtual machine counts as the system it boots |
 | `ci-build-types` | every OS/toolchain combination in CI builds Debug and Release, each with and without sanitizers |
 | `sanitizers` | sanitizers run in some configuration |
@@ -32,14 +33,14 @@ a page is not asked of that ecosystem; `--support-matrix` prints the grid.
 | `top-level-guard` | tests and developer-only settings are built only when the project is the top level, so it works as a subproject. Warns otherwise |
 | `hardening` | binary hardening (exploit mitigations the build inserts) is enabled. Warns listing what is missing |
 | `code-formatting` | CI enforces each language's formatting in each unit: a formatter that fails on unformatted code, or one whose rewrite fails the job (`git diff --exit-code`) or is committed. Warns when the formatting is defined but not enforced |
-| `function-limits` | function length is limited: lizard with a length limit (`-L`, `--length`, `-T length=`, `-T nloc=`), or the ecosystem's own rule. A rule the settings turn off fails |
+| `function-limits` | function length is limited: lizard with a length limit (`-L`, `--length`, `-T length=`, `-T nloc=`), or the ecosystem's own rule. A rule the settings turn off (RuboCop's `Metrics/MethodLength: Enabled: false`) fails |
 | `static-analysis` | CI runs a static analyzer on each language in each unit (every one a language requires), with its checks defined where it has no useful defaults. Warns when one is configured but not run, or runs short |
 | `type-checking` | CI runs a static type checker on each dynamically typed language in each unit; strict mode is a bonus. Warns when one is configured but not run |
 | `mutation-testing` | CI runs a mutation testing tool on each language in each unit; running it on a pull request's changes only is a bonus. Warns otherwise |
 | `action-pinning` | every action, reusable workflow and `docker://` image CI uses from elsewhere is pinned to a full commit SHA or digest. Fails on a branch, a made-up SHA or no pin; warns on a tag (`--allow-official-tags` accepts tags for `actions/` and `github/`). Skipped without GitHub Actions |
 | `ci-current` | every CI configuration is in use. Fails when one is certainly defunct (Travis CI with travis-ci.org badges only, or a retired build environment); a `.travis.yml` nothing settles is unknown; warns when one last changed more than two years before another provider's. Skipped without CI |
-| `ci-lint` | CI (or a pre-commit hook) lints each CI provider's configuration: actionlint or zizmor for GitHub Actions, `glab ci lint` for GitLab, `circleci config validate`. Warns otherwise |
-| `copy-paste-detection` | CI runs a duplicate code detector (PMD CPD, jscpd, Duplo, Simian, ...). Warns otherwise |
+| `ci-lint` | CI (or a pre-commit hook) lints each CI provider's configuration: actionlint or zizmor for GitHub Actions, `glab ci lint` or `gitlab-ci-local --preview` for GitLab, `circleci config validate`. Warns otherwise |
+| `copy-paste-detection` | CI runs a duplicate code detector (PMD CPD, jscpd, Duplo, Simian, ...). Warns otherwise, and for jscpd with no `threshold`, which exits 0 whatever it finds |
 | `security-scanning` | CI scans each language's code in each unit for security problems: CodeQL, GitLab SAST or semgrep where they read the language, or its own security lints. Warns otherwise |
 | `secret-scanning` | CI or a pre-commit hook runs a secret scanner (gitleaks, TruffleHog, detect-secrets, ...). Warns otherwise. GitHub's own secret scanning is a setting a checkout cannot show |
 | `dependency-management` | dependencies come from a package manager and are locked where the ecosystem expects it, in each unit. Warns when they are not locked or third-party code is committed (`third_party/`, `vendor/`, submodules) |
@@ -52,7 +53,7 @@ a page is not asked of that ecosystem; `--support-matrix` prints the grid.
 | `migration-safety` | CI checks database migrations in each unit for changes unsafe on a live database. Warns otherwise; skipped without migrations |
 | `data-wellformed` | every data file of a format with a parser (JSON, TOML, YAML, XML, or a plugin's) parses, configuration directories included; files over 5 MiB are not parsed. Fails listing each file with line and column; test data is only reported |
 | `large-files` | no committed file is larger than 5 MiB (`--max-file-size`) unless Git LFS or DVC stores it. Warns listing the largest |
-| `file-soundness` | where the project holds images, PDFs, fonts, media, archives or glTF models, CI runs a tool that checks them (ClamAV, YARA, or one that decodes the kind). Warns naming the kinds no tool checks |
+| `file-soundness` | where the project holds images, PDFs, fonts, media, archives or glTF models, CI runs a tool that checks them (ClamAV or YARA for every kind, or one that decodes the kind: `identify -regard-warnings`, pngcheck, jpeginfo, `qpdf --check`, veraPDF, fontbakery, ffprobe, gltf_validator; none decodes archives). Warns naming the kinds no tool checks |
 | `repository-hygiene` | no Trojan Source characters or merge-conflict markers in code, paths differing only by case, names Windows can't check out, broken symlinks, or stray Git LFS pointers. Fails naming each; warns when only test code holds one |
 | `security-policy` | a `SECURITY.md` (root, `.github/` or `docs/`) says how to report a vulnerability: an email, a link, or private vulnerability reporting. Warns otherwise, or when it is GitHub's unedited template |
 | `license` | a license file holds a recognised license (an SPDX line, or a standard text). Warns when it is not recognised, only names its license, disagrees with a manifest, or only a manifest or the README names it. Fails with no license file and none named |
@@ -72,7 +73,11 @@ A job is judged by what it runs: its commands, the commands those run in turn (s
 tox environments, launchers such as `npx` and `uv run`), its image, environment and actions. A step whose `if:` is false
 for a matrix combination does not run in it. A pre-commit hook counts only where CI runs it (pre-commit.ci, `pre-commit
 run`, `pre-commit/action`). super-linter, MegaLinter and reviewdog count as the linters they run, on the files those
-read. A job that names no compiler uses its runner's default (gcc on Linux, AppleClang on macOS, MSVC on Windows).
+read; they only report where errors are off: `DISABLE_ERRORS`, MegaLinter's formatters unless
+`FORMATTERS_DISABLE_ERRORS: false`, a reviewdog action without `fail_level` or `fail_on_error`. A job that names no
+compiler counts as a C or C++ build with its runner's default (gcc on Linux, AppleClang on macOS, MSVC on Windows),
+unless it runs only another ecosystem's tools (pytest, but no CMake, Meson or compiler); `--map` lists each job's
+ecosystems.
 
 ## What counts, for every ecosystem
 
@@ -84,6 +89,9 @@ The ecosystem pages name tools and settings; these rules apply to all of them an
 - **It must check something.** A run that checks nothing does not count, and the result names why: `--version`; a test
   filter matching no test (`pytest -k no_such_test`) or skipped tests (`-DskipTests`); every rule turned off; an
   exclusion matching every file (`policy/inert_commands.toml`).
+- **It must reach the code.** A formatter, analyser or type checker given paths or exclusions counts for the share of
+  the unit's product lines it reaches. Leaving out auxiliary code, or what an outside generator wrote (protoc, SWIG,
+  bison, Cython, ...), costs nothing; leaving out the project's own generator's output does.
 - **A threshold must be able to fail.** A coverage floor of 0 gates nothing, and a function length limit of 1000 or
   more is no limit (`policy/thresholds.toml`).
 - **A formatter must check, not rewrite** (`black --check`, not `black .`), unless the job then fails on the change or

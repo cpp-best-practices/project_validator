@@ -22,6 +22,7 @@ project (licence, CI) is one slot. The score is the weighted share of slots fill
 | warn (in place, not enforced) | half |
 | fail | nothing |
 | skip | no slot |
+| pass, by tools that reach part of the code | that share of the slot ([what counts](checks.md#what-counts-for-every-ecosystem)) |
 | error (not known) | what the runs that were read earn, so deleting an unreadable workflow never raises the score |
 
 Weights (`project_validator/policy/score.toml`):
@@ -29,7 +30,10 @@ Weights (`project_validator/policy/score.toml`):
 - **Priority**: see [below](#priority).
 - **Size**: a language's slots weigh its share of its unit's product lines, and a unit's slots its share of the
   project's, each at least 10%. Test, tooling, example and vendored code count for no language's size.
-- **Auxiliary code** weighs half, and is not asked for product-only gates such as coverage, fuzzing and sanitizers.
+- **Auxiliary code** weighs half, never more than its language would as the product, and is not asked for the product's
+  own gates: `coverage`, `fuzz-testing`, `mutation-testing`, `sanitizers`, `hardening`, `platform-matrix`,
+  `ci-build-types`, `security-scanning`, `migration-safety`, `dependency-management`, `dependency-audit` and
+  `dependency-updates`.
 - **Not scored**: `status-badges`.
 - **Defects the validator finds itself** (`data-wellformed`, `repository-hygiene`, `committed-artifacts`, `large-files`,
   `ci-current`) only take points away: passing, they are no slot.
@@ -60,7 +64,11 @@ strong.
 A suppression comment in the product's code (`NOLINT`, `# noqa`, `eslint-disable`, ...) that turns off a bug-finding
 rule, or names none, weighs 0.02 per thousand lines of the tool's languages (0.005 with a reason after it). Comments
 weigh at most 0.5 together, and at most 0.8 of turning the same rule off. Which diagnostics find bugs is in
-`policy/diagnostics.toml`; the weights in `policy/strength.toml`.
+`policy/diagnostics.toml` (every rule of a tool it does not name does); the weights in `policy/strength.toml`.
+
+clang-tidy's checks against undefined behaviour (`cppcoreguidelines-pro-bounds-*`, `pro-type-reinterpret-cast`,
+`pro-type-union-access`, `hicpp-no-array-decay`, `hicpp-signed-bitwise`) find bugs. A comment naming a glob that covers
+a check (`# cppcoreguidelines-pro-bounds-*: parsers index by design`) is the reason for each check it covers.
 
 ## Extra credit
 

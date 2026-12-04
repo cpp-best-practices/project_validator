@@ -37,14 +37,22 @@ What `--help` leaves out:
 
 - **Product and auxiliary code.** Every source outside vendored directories is the product's, except a language found
   only in a few stray files (at most 3, under 2% of the product's lines, none in a source folder or declared by a build
-  file). `--auxiliary` code is still judged, but its failures are warnings labelled `(auxiliary: tooling)`.
-- **Without CI**, the checks only CI can meet warn instead of failing when a local `check` script is read as the
-  pipeline.
+  file); `--primary` naming it keeps it the product's. `--auxiliary` code is still judged, but its failures are warnings
+  labelled `(auxiliary: tooling)`.
+- **Without CI**, the local checks are read as the pipeline: the script `--local-checks` names, else each of `check.sh`,
+  `check`, `check.ps1` or `check.py` (at the root or in `scripts/`, `tools/` or `bin/`), a `check` target of make or
+  just, a `check` script of `package.json` or `composer.json`, and pre-commit's hooks. The checks only CI can meet
+  (`ci-present`, `ci-current`, `ci-lint`, `action-pinning`, `platform-matrix`, `ci-build-types`) then warn instead of
+  failing.
 - **Unknown answers.** An answer that depends on something unread is an `ERROR`: a gap in the validator, not a finding
   about the project. `--allow-unknown` judges by what could be read.
 - **Online**, the host's settings are shown, never scored. The token comes from `GH_TOKEN`, `GITHUB_TOKEN` or `gh`
-  (`GITLAB_TOKEN`, `GITEA_TOKEN`, `BITBUCKET_TOKEN`); `PROJECT_VALIDATOR_OFFLINE` is `--offline`. Files `--fetch-remote`
-  reads at a pinned commit are cached under `$XDG_CACHE_HOME/project_validator/remote`.
+  (`GITLAB_TOKEN`, `GITEA_TOKEN`, `BITBUCKET_TOKEN`); `PROJECT_VALIDATOR_OFFLINE` is `--offline`. What the token
+  cannot read (Dependabot and code scanning alerts need access to the repository's security alerts) is said, not
+  guessed.
+- **Other repositories' workflows and actions.** Without `--fetch-remote`, a job that calls another repository's
+  reusable workflow, or only an action the validator does not know, is unknown. Files it reads at a full commit are
+  cached under `$XDG_CACHE_HOME/project_validator/remote`; nothing is fetched offline.
 - **Exit codes:** `0` everything passed, `1` a check failed or errored, `2` usage error.
 
 ## JSON outputs

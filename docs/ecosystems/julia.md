@@ -4,7 +4,7 @@ Learn more: [Julia](https://julialang.org/).
 
 Recognised by `.jl` sources and a Pkg `Project.toml` (or `JuliaProject.toml`). CI's Julia is read from `julia -e '…'`, a
 step with `shell: julia {0}`, and julia-actions (`julia-runtest` is `Pkg.test()` with coverage). A command Julia code
-runs (``run(`npm run test`)``) counts as the job's.
+runs (``run(`npm run test`)``), or the program of a JLL package it uses (`biome_jll.biome()`), counts as the job's.
 
 ## `tests-run`
 

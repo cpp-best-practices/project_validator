@@ -43,8 +43,9 @@ Build files are read, never run.
 
 libFuzzer (`LLVMFuzzerTestOneInput`) or AFL++ (`__AFL_LOOP`) targets, run by a binary given a libFuzzer option
 (`./fuzz_tester -max_total_time=30`), by `afl-fuzz`, or by `ctest` when an `add_test` command passes a libFuzzer option.
-Replaying crash files is no run. A fuzz test behind a CMake option CI never sets still counts. Property-based:
-RapidCheck.
+Replaying crash files is no run. `ctest`'s `-R`/`-L` and `-E`/`-LE` filters must keep the fuzz test; all four are
+matched against its name, as labels are not read. A fuzz test behind a CMake option CI never sets still counts.
+Property-based: RapidCheck.
 
 ## `coverage`
 
@@ -68,7 +69,8 @@ Counted per OS/compiler combination.
 AddressSanitizer and UndefinedBehaviorSanitizer (one alone warns): `-fsanitize=address,undefined` (MSVC
 `/fsanitize=address`) in build files or a CI command; cmake_template's `ENABLE_SANITIZER_ADDRESS` and
 `ENABLE_SANITIZER_UNDEFINED_BEHAVIOR` on by default or set by CI; Meson's `b_sanitize`; or an R sanitizer image
-(`rocker/r-devel-san`). ThreadSanitizer and MemorySanitizer are not asked.
+(`r-devel-san`, `r-devel-gcc-san`, `r-devel-clang-san`: both; `r-devel-ubsan-clang`: UBSan only). ThreadSanitizer and
+MemorySanitizer are not asked.
 
 ## `compiler-warnings`
 
@@ -103,7 +105,8 @@ or `_LIBCPP_HARDENING_MODE` (or GCC's `-fhardened`), plus `/sdl /guard:cf /DYNAM
 
 ## `mutation-testing`
 
-Mull (`mull-runner`; `mull.yml`) or dextool (`dextool mutate`; `.dextool_mutate.toml`). Neither has a changes-only mode.
+Mull (`mull-runner`; `mull.yml`; building with its compiler plugin is no run) or dextool (`dextool mutate`;
+`.dextool_mutate.toml`). Neither has a changes-only mode.
 
 ## `code-formatting`
 

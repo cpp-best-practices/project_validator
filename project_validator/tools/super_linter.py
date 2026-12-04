@@ -104,7 +104,8 @@ def _selected(switch: str, inputs: Mapping[str, str]) -> Selected:
 def _jscpd(inputs: Mapping[str, str]) -> tuple[str, ...]:
     """jscpd with `$LINTER_RULES_PATH/$JSCPD_CONFIG_FILE` (upstream #477).
 
-    Without that file super-linter uses its own `threshold: 0` config, so jscpd is a gate (see `tools.jscpd`).
+    Without that file super-linter uses its own `threshold: 0` config (checked in v7.0.0 to v9.0.0), so jscpd is a gate
+    (see `tools.jscpd`).
     """
     rules = inputs.get(f"{ENVIRONMENT_INPUT}LINTER_RULES_PATH", ".github/linters").strip("/") or "."
     name = inputs.get(f"{ENVIRONMENT_INPUT}JSCPD_CONFIG_FILE", ".jscpd.json")

@@ -26,7 +26,9 @@ only.
 ## `platform-matrix`
 
 The toolchains are Node.js, Deno or Bun versions. A JavaScript action's self-test (`uses: ./`) runs on the Node its
-`action.yml` names.
+`action.yml` names. Browser code (a page loads a product source, or `package.json` names `browser` or `browserslist`;
+and it has no `bin`) needs 2 browser engines (Chromium, Firefox, WebKit) instead, from the browsers its tests run in:
+Playwright, Cypress, Karma, Web Test Runner, Vitest's browser mode or TestCafe.
 
 ## `compiler-warnings`
 

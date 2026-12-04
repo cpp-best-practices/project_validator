@@ -16,7 +16,8 @@ rackunit tests (in `(module+ test …)` or a module requiring rackunit), run by 
 ## `platform-matrix`
 
 The toolchains are Racket versions and variants: Bogdanp/setup-racket's `version` and `variant` (`CS`, `BC`), a matrix
-key `racket-version` or `racket`, or a `racket/racket` image.
+key `racket-version` or `racket`, or a `racket/racket` image. A version's default variant (CS from 8.0, BC before) adds
+no toolchain: `8.14` and `8.14 CS` are one.
 
 ## `code-formatting`
 

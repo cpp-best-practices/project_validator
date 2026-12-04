@@ -14,7 +14,8 @@ Every file parses, per format in each unit. Accepted:
 - comments and trailing commas in JSON that tools read with comments: `*.jsonc`, `tsconfig*.json`, `jsconfig.json`,
   `devcontainer.json`, `.vscode/*.json`, `pyrightconfig.json`, `turbo.json`, `.luarc.json`, `asv.conf.json`,
   `.eslintrc.json`, `biome.json`, `deno.json`, Nerdbank.GitVersioning's `version.json`;
-- any tool's YAML tags (GitLab's `!reference`); YAML is 1.2.
+- any tool's YAML tags (GitLab's `!reference`); YAML is 1.2: a tab is accepted anywhere but in
+  indentation (`kind: Service<TAB>`).
 
 A file that does not parse is reported as a template, not failed, when it holds `@NAME@` placeholders, a word of its
 name after the first says so (`Dockerfile.template`, `config.tmpl.yaml`, `*.j2`), or a line opens a template block (`{%`

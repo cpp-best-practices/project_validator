@@ -3,8 +3,9 @@
 [![ci](https://github.com/cpp-best-practices/project_validator/actions/workflows/ci.yml/badge.svg)](https://github.com/cpp-best-practices/project_validator/actions/workflows/ci.yml)
 [![codecov](https://codecov.io/gh/cpp-best-practices/project_validator/graph/badge.svg)](https://codecov.io/gh/cpp-best-practices/project_validator)
 
-project_validator reads a project's build, CI and tool configuration and says which quality gates are in place, which
-are missing, and what to do next, judging each language by its own ecosystem's tools.
+project_validator scores how well a project's engineering practices are actually enforced — tests, analysis,
+formatting, coverage, dependency checks — by reading its build, CI and tool configuration. It is strict and hard to
+game, so it can hold people and LLM agents to a real bar: comparing two commits shows exactly what a change weakened.
 
 Its goals:
 
@@ -52,6 +53,7 @@ Also at [cpp-best-practices.github.io/project_validator](https://cpp-best-practi
 
 ## Stability
 
-At 0.x, results change with every release. A flag is removed only after a release that deprecates it. Each JSON
-output has a `version` and a schema in [`project_validator/schemas`](project_validator/schemas); format changes are
-in [CHANGELOG.md](CHANGELOG.md). The score's `version` changes whenever the same results would score differently.
+At 0.x, results change with every release. A flag is removed only after a release that deprecates it; the command's old
+name, `project-validator`, still runs for one release. Each JSON output has a `version` and a schema in
+[`project_validator/schemas`](project_validator/schemas); format changes are in [CHANGELOG.md](CHANGELOG.md). The
+score's `version` changes whenever the same results would score differently.

@@ -55,6 +55,17 @@ program and subcommand (`facts/arguments.py`), never by searching a line for a f
 - **Unknowns.** An `Unknown` says what it may hide (`jobs`, a job's `commands`, `matrix` values, named tools'
   `settings`), so a question counts only the unknowns that matter to it. A command that runs only under a secret or
   repository variable is unknown.
+- **CI conditions** (`Command.requires`). A GitHub `if:` left unknown either rests on the run alone (event, branch,
+  outputs) and holds in some runs, or on what the checkout does not show (a secret, a repository variable,
+  `hashFiles()`), which the command then requires (`ci/github_expressions.py`). An unset `env.X` is empty unless an
+  earlier step may write it to `$GITHUB_ENV`. GitLab `rules:` and `only:`/`except:` are settled the same way
+  (`ci/gitlab_rules.py`). A makefile is read in a GitHub job's environment, which is all the job sets
+  (`whole_environment`).
+- **Command expansion** (`facts/expansion.py`). Launchers (`tools/wrappers.py`) and `docker run` or `podman run`
+  (`tools/unread_runners.py`) yield the command they run; a directory a container's command moves to by an absolute
+  path is the container's. A script's variables are substituted where every assignment reaching the command is known,
+  and `"$@"` is what the script was run with (`facts/shell_values.py`); a variable of several values makes a command
+  for each, up to `policy/limits.toml`'s `most_values`.
 - **Build conditions.** A `Condition` (`facts/conditions.py`) is a set of builds (compiler, platform, configuration,
   language). CMake, Meson and Autotools are evaluated along every branch, so a flag under `if(MSVC)` applies to MSVC
   builds only.
@@ -62,9 +73,11 @@ program and subcommand (`facts/arguments.py`), never by searching a line for a f
   has a role (`product`, `test`, `example`, `docs`, `tooling`, `benchmark`, `template`, `vendored`) from its directories
   (`facts/roles.py`, `facts/auxiliary.py`).
 - **Inert and advisory runs.** A command that checks nothing is an `InertRun`; one whose failure cannot fail CI is
-  advisory (`policy/inert_commands.toml`, `policy/placeholders.toml`).
+  advisory (`policy/inert_commands.toml`, `policy/placeholders.toml`). A job using only actions that run none of the
+  project's code (`policy/inert_actions.toml`) builds nothing; one using only an unread action is unknown.
 - **Reach.** A run records the paths it is given and those its settings exclude, so a question can say what share of the
-  product's lines it reaches (`questions/reach.py`).
+  product's lines it reaches (`questions/reach.py`). Auxiliary code and an outside generator's output
+  (`SourceFile.generator`) are not counted; the project's own generator's output is.
 - **Suppressions.** Rules a configuration turns off and suppression comments feed the score's strength
   (`facts/suppressions.py`).
 

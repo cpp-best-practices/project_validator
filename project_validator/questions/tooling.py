@@ -133,7 +133,8 @@ class ToolAnswer:
 
     def how(self, level: str | None = None, *, besides: Iterable[str] = ()) -> tuple[str, ...]:
         """How each known tool except `besides` provides `level` (default: the answer's); a tool with no way given
-        is never suggested (it is recognised but another is recommended)."""
+        is never suggested: it provides the level only as part of something else (molecule's testinfra verifier), or
+        another is recommended (uncrustify beside clang-format)."""
         wanted = self.level if level is None else level
         left_out = frozenset(besides)
         return tuple(tool.can[wanted] for tool in self.known if tool.can.get(wanted) and tool.name not in left_out)
