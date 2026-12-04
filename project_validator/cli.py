@@ -242,9 +242,6 @@ def _add_network_options(parser: argparse.ArgumentParser) -> None:
 
 def _add_check_options(parser: argparse.ArgumentParser) -> None:
     """Options changing what some checks do (see `Options`)."""
-    parser.add_argument("--build", action="store_true", help="configure and build the project to list its tests")
-    parser.add_argument("--cmake", default="cmake", help="cmake executable used by --build")
-    parser.add_argument("--ctest", default="ctest", help="ctest executable used by --build")
     parser.add_argument(
         "--max-file-size",
         type=_mebibytes,
@@ -269,9 +266,6 @@ def _add_check_options(parser: argparse.ArgumentParser) -> None:
 
 def _options(arguments: argparse.Namespace) -> Options:
     return Options(
-        build=arguments.build,
-        cmake=arguments.cmake,
-        ctest=arguments.ctest,
         max_file_size=arguments.max_file_size,
         allow_official_tags=arguments.allow_official_tags,
         allow_unknown=arguments.allow_unknown,

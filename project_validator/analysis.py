@@ -216,7 +216,6 @@ def folder_url(git: Git, directory: str) -> str | None:
 def _options(context: Context) -> dict[str, object]:
     options = context.options
     return {
-        "build": options.build,
         "allow_unknown": options.allow_unknown,
         "allow_official_tags": options.allow_official_tags,
         "max_file_size": options.max_file_size,

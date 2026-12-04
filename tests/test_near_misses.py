@@ -6,13 +6,9 @@ import re
 import unittest
 from collections.abc import Mapping
 from dataclasses import replace
-from pathlib import Path
-from unittest import mock
 
-from project_validator.build_systems.cmake import ctest
 from project_validator.ci.github_actions import _own
 from project_validator.ci.github_expressions import Known, evaluate
-from project_validator.core import Options, Project
 from project_validator.ecosystems.beam import MIX_FORMAT
 from project_validator.ecosystems.clojure import CLJFMT
 from project_validator.ecosystems.dotnet.tools import _security_analysis
@@ -34,7 +30,7 @@ from project_validator.facts.tools import Run, defined_by
 from project_validator.tools.audits import _gitlab_dependency_scanning
 from project_validator.tools.coverage import _GCOVR, _named
 from project_validator.tools.scanners import multi_language_scanners
-from tests.support import command, temp_project
+from tests.support import command
 
 CHECKS = {FORMAT: frozenset({str(Enforcement.CHECK)})}
 APPLIES = {FORMAT: frozenset({str(Enforcement.APPLY)})}
@@ -319,42 +315,6 @@ class TomlDocumentShapeTests(unittest.TestCase):
         for path, text, expected in cases:
             with self.subTest(path=path, text=text):
                 self.assertEqual(_toml_tables(path, text), expected)
-
-
-class BuiltTestsProbeTests(unittest.TestCase):
-    def test_ctest_runs_only_with_build_options_and_a_cmake_project(self) -> None:
-        cases: list[tuple[dict[str, str], Options | None, int]] = [
-            ({"CMakeLists.txt": "project(x)\n"}, Options(build=True), 1),
-            ({"main.c": ""}, Options(build=True), 0),
-            ({"CMakeLists.txt": "project(x)\n"}, None, 0),
-        ]
-        for files, options, built in cases:
-            with self.subTest(files=list(files), options=options), temp_project(files) as root:
-                with mock.patch.object(ctest, "count_built_tests", return_value=3) as count:
-                    found = list(ctest._built_tests(Project(root), options))
-                self.assertEqual(count.call_count, built)
-                self.assertEqual(len(found), built)
-
-    def test_the_build_configures_builds_and_lists_in_one_build_tree(self) -> None:
-        calls: list[list[str]] = []
-
-        def run(argv: list[str]) -> str:
-            calls.append(argv)
-            return '{"tests": [{"name": "a"}, {"name": "b"}]}'
-
-        with mock.patch.object(ctest, "_run", side_effect=run):
-            count = ctest.count_built_tests(Path("/src"), Options(build=True, cmake="cm", ctest="ct"))
-        build = calls[0][4]
-        self.assertTrue(Path(build).name.startswith("project_validator_"))
-        self.assertEqual(count, 2)
-        self.assertEqual(
-            calls,
-            [
-                ["cm", "-S", str(Path("/src")), "-B", build, "-DCMAKE_BUILD_TYPE=Debug"],
-                ["cm", "--build", build, "--config", "Debug"],
-                ["ct", "--test-dir", build, "-C", "Debug", "--show-only=json-v1"],
-            ],
-        )
 
 
 class OwnReusableWorkflowTests(unittest.TestCase):

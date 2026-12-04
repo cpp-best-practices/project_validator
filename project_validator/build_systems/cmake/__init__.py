@@ -14,7 +14,7 @@ from pathlib import PurePosixPath
 from project_validator.build_systems.cmake.build import CMAKE as CMAKE_BUILD_SYSTEM
 from project_validator.build_systems.cmake.build import CMAKE_PACKAGE_MANAGERS, definitions
 from project_validator.build_systems.cmake.commands import Collector, CustomTarget
-from project_validator.build_systems.cmake.ctest import BUILT_TESTS, CTEST, TEST_EXECUTABLES
+from project_validator.build_systems.cmake.ctest import CTEST, TEST_EXECUTABLES
 from project_validator.build_systems.cmake.evaluation import Evaluation
 from project_validator.build_systems.cmake.presets import PRESET_FILES, preset_facts
 from project_validator.build_systems.cmake.run_cmake import RUN_CMAKE_ACTION
@@ -195,7 +195,6 @@ def _scripts_run(command: Command, context: Context) -> list[Expansion] | None:
 SCRIPTS = CommandExpander(name="CMake scripts", expand=_scripts_run)
 
 __all__ = [
-    "BUILT_TESTS",
     "CMAKE",
     "CMAKE_BUILD_SYSTEM",
     "CMAKE_FILES",

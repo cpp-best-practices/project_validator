@@ -1,11 +1,7 @@
 from __future__ import annotations
 
 import json
-import os
-import shutil
-import subprocess
 import unittest
-from unittest import mock
 
 from project_validator.checks.tests_run import tests_run
 from project_validator.core import Options, Result, Status
@@ -20,11 +16,9 @@ from project_validator.questions.tooling import tool_answer
 from tests.support import (
     BARE_PROJECT,
     CI_FILES,
-    FIXTURES,
     NON_CMAKE_C_FAMILY_LAYOUTS,
     UNSTRUCTURED_CI_FILES,
     WELL_CONFIGURED,
-    WELL_CONFIGURED_PYTHON,
     c_family_layouts_built_with,
     ci_running,
     github_job,
@@ -116,44 +110,6 @@ class CtestRunsTests(unittest.TestCase):
             for command in ("ctest --test-dir build", "cmake --build build --target test", "cmake --workflow ci"):
                 with self.subTest(ci=provider, command=command):
                     self.assertEqual(self._run({**cmake, **ci_running(provider, command)}).status, Status.PASS)
-
-    @unittest.skipUnless(shutil.which("cmake") and shutil.which("ctest"), "cmake is not installed")
-    def test_build_mode_counts_the_tests_ctest_finds(self) -> None:
-        result = tests_run.run(make_context(FIXTURES / "buildable", Options(build=True)))
-        self.assertEqual(
-            result,
-            Result.warned(f"{CTEST_TESTS}: 1 file(s), {NOT_RUN_C}", RUN_C),
-        )
-
-    @unittest.skipUnless(shutil.which("cmake") and shutil.which("ninja"), "cmake or ninja is not installed")
-    def test_build_mode_finds_tests_with_multi_config_generators(self) -> None:
-        with mock.patch.dict(os.environ, {"CMAKE_GENERATOR": "Ninja Multi-Config"}):
-            result = tests_run.run(make_context(FIXTURES / "buildable", Options(build=True)))
-        self.assertIn(f"{CTEST_TESTS}: 1 file(s)", result.message)
-
-    def test_build_mode_counts_what_ctest_lists(self) -> None:
-        cmake = {"CMakeLists.txt": "enable_testing()\nadd_test(NAME t COMMAND t)\n", **github_job("x", "ctest")}
-        with mock.patch("project_validator.build_systems.cmake.ctest.count_built_tests", return_value=0):
-            self.assertEqual(self._run(cmake, Options(build=True)), Result.failed(NO_C_TESTS, ADD_C))
-        with mock.patch("project_validator.build_systems.cmake.ctest.count_built_tests", return_value=3):
-            self.assertEqual(self._run(cmake, Options(build=True)).status, Status.PASS)
-
-    def test_a_build_that_fails_is_unknown(self) -> None:
-        failed = subprocess.CompletedProcess(args=[], returncode=1, stdout="", stderr="CMake Error: boom\n")
-        cmake = {"CMakeLists.txt": "enable_testing()\n", **github_job("x", "ctest")}
-        with (
-            mock.patch("project_validator.build_systems.cmake.ctest.subprocess.run", return_value=failed),
-            temp_project(cmake) as root,
-        ):
-            result = tests_run.run(make_context(root, Options(build=True)))
-        self.assertEqual(result.status, Status.ERROR)
-        self.assertIn("CMake Error: boom", result.details[0])
-
-    def test_a_build_that_cannot_run_is_unknown(self) -> None:
-        options = Options(build=True, cmake="no-such-cmake-binary")
-        result = tests_run.run(make_context(FIXTURES / "buildable", options))
-        self.assertEqual(result.status, Status.ERROR)
-        self.assertIn("could not run no-such-cmake-binary", result.details[0])
 
 
 class MesonTestsTests(unittest.TestCase):
@@ -258,10 +214,6 @@ class PythonTestsRunTests(unittest.TestCase):
                 self.assertEqual(
                     result.message, "whether CI runs the tests is unknown: some of what it runs could not be read"
                 )
-
-    def test_build_mode_does_not_need_cmake(self) -> None:
-        result = self._run(dict(WELL_CONFIGURED_PYTHON), Options(build=True, cmake="no-such-cmake-binary"))
-        self.assertEqual(result.status, Status.PASS)
 
 
 class RustTestsRunTests(unittest.TestCase):

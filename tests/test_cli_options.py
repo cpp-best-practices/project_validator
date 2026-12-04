@@ -41,9 +41,6 @@ DEFAULTS = {
     "auxiliary": [],
     "strict": False,
     "plugin_dir": [],
-    "build": False,
-    "cmake": "cmake",
-    "ctest": "ctest",
     "max_file_size": DEFAULT_MAX_FILE_SIZE,
     "allow_official_tags": False,
     "allow_unknown": False,
@@ -72,16 +69,13 @@ class ParserDefaultsTests(unittest.TestCase):
     def test_each_check_option_reaches_the_options(self) -> None:
         arguments = _parser().parse_args(
             [
-                *("--build", "--cmake", "my-cmake", "--ctest", "my-ctest", "--max-file-size", "2"),
+                *("--max-file-size", "2"),
                 *("--allow-official-tags", "--allow-unknown"),
             ]
         )
         self.assertEqual(
             _options(arguments),
             Options(
-                build=True,
-                cmake="my-cmake",
-                ctest="my-ctest",
                 max_file_size=2 * 1024 * 1024,
                 allow_official_tags=True,
                 allow_unknown=True,

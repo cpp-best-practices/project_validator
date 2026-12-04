@@ -12,7 +12,7 @@ files ──► readers/extractors ──► facts ──► questions ──►
 ## Rules
 
 - **Files are read, never run.** Build files, CI configuration and scripts are parsed and evaluated as their tools
-  would; only `--build` runs anything.
+  would.
 - **Readers are hand-written** (CMake, Meson, shell, GitHub expressions, ...); Python's `ast` reads Python-syntax files.
   No tree-sitter.
 - **Unknown is not "no".** What could not be read is a fact too. An answer that depends on it is `unknown`, which a

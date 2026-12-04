@@ -3,7 +3,7 @@
 1. Structure: source files, languages and formats, build files, units (`facts.structure`).
 2. Data files parsed (`facts.wellformed`); schemas read for what they declare (`facts.declaration`).
 3. Repository: untracked files and committed build outputs of the project's languages (`facts.repository`).
-4. Test files (`facts.testing`); with `--build`, what build probes find.
+4. Test files (`facts.testing`).
 5. CI files, jobs, and the commands and steps they run, expanded (`ci`, `facts.expansion`).
 6. What each job builds with and on (`ci.job_facts`).
 7. Configuration settings (`facts.settings`); then other languages' tests of native modules the project builds.
@@ -70,7 +70,7 @@ def _data_facts(project: Project, found: Facts) -> Facts:
 
 
 def _project_facts(context: Context) -> Facts:
-    """The stages that read the project's own files: structure, data, repository, history, tests, build probes."""
+    """The stages that read the project's own files: structure, data, repository, history, tests."""
     project = context.project
     found = _stage(context, "the project's structure", lambda: Facts(structure.structure_facts(project)))
     found = _stage(context, "the data files", lambda: _data_facts(project, found), before=found)
@@ -85,9 +85,6 @@ def _project_facts(context: Context) -> Facts:
         lambda: found + testing.test_file_facts(project, found, testing.known_test_files()),
         before=found,
     )
-    if context.options.build:
-        probed = (fact for probe in testing.known_probes() for fact in probe.run(project, context.options))
-        found = _stage(context, "the build probes", lambda: found + probed, before=found)
     return found
 
 
