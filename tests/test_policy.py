@@ -210,12 +210,14 @@ class PlaceholdersTableTests(unittest.TestCase):
         """What a placeholder runs (upstream #480): the lists are read as sets, so order is only for review."""
         table = policy_tables.load("placeholders")
         self.assertEqual(sorted(table), ["ci", "security_policy", "tests"])
-        self.assertEqual(sorted(table["ci"]), ["actions"])
+        self.assertEqual(sorted(table["ci"]), ["action_globs", "actions", "programs", "version_queries"])
         self.assertEqual(sorted(table["tests"]), ["cmake_modes"])
         for section in (table["ci"], table["tests"]):
             for name, entries in section.items():
                 with self.subTest(name=name):
-                    self.assertEqual(entries, sorted({entry.lower() for entry in entries}))
+                    # An option is matched as written (`-V` is not `-v`); every other entry in lower case.
+                    expected = set(entries) if name == "version_queries" else {entry.lower() for entry in entries}
+                    self.assertEqual(entries, sorted(expected))
 
     def test_the_security_policy_template_is_githubs_wording(self) -> None:
         """GitHub's SECURITY.md template (upstream #480): its sentences as written, each on one line, so that they
