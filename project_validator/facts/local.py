@@ -183,9 +183,14 @@ def local_commands(context: Context, facts: Facts) -> list[Command]:
     ]
 
 
-def local_runs(found: Iterable[Fact]) -> Iterator[LocalRun]:
-    """The commands local automation runs, expanded; what could not be read hides nothing, since none of it gates."""
-    return (LocalRun(origin=fact.origin, command=fact) for fact in found if isinstance(fact, Command))
+def local_runs(found: Iterable[Fact], facts: Facts) -> Iterator[LocalRun]:
+    """The commands local automation runs, expanded, once each and only those CI does not run itself: a target that
+    runs the test suite CI runs adds nothing. What could not be read hides nothing, since none of it gates."""
+    seen = {(resolved(command), command.directory) for command in facts.of(Command)}
+    for fact in found:
+        if isinstance(fact, Command) and (key := (resolved(fact), fact.directory)) not in seen:
+            seen.add(key)
+            yield LocalRun(origin=fact.origin, command=fact)
 
 
 __all__ = ["LOCAL", "LocalRun", "local_commands", "local_runs"]

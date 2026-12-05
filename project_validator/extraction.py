@@ -116,7 +116,7 @@ def _local(
 ) -> Facts:
     """Local automation CI never runs, expanded, without what could not be read (`facts.local`)."""
     commands = local.local_commands(context, found)
-    return Facts(tuple(local.local_runs(expansion.expanded(commands, context, expanders, actions))))
+    return Facts(tuple(local.local_runs(expansion.expanded(commands, context, expanders, actions), found)))
 
 
 def _configured(context: Context, found: Facts) -> Facts:
