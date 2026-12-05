@@ -194,7 +194,7 @@ class Advised:
         return self.inert
 
 
-def not_enforced(result: Result, answer: object) -> Result:
+def not_enforced(result: Result, answer: object, check: str = "") -> Result:
     """Add to a non-passing result the tools CI runs that cannot fail it, and those that check nothing.
 
     Advisory tools (`continue-on-error`, `allow_failure`) turn a failure into a warning: half the gate (upstream
@@ -208,8 +208,20 @@ def not_enforced(result: Result, answer: object) -> Result:
             result = replace(result, message=_SETTLED.format(tools=" and ".join(settled)))
     if not isinstance(answer, AdvisedTools) or not (advised := answer.advised()):
         return result
-    # The ladder: a run that cannot fail is nothing in effect, so the result stays a failure.
-    return result.with_details(*(reworded(_ADVISED.format(tool=tool, why=why), why) for tool, why in advised))
+    # The ladder: a run that cannot fail is nothing in effect, so the result stays a failure; a run only after merge
+    # is in effect but late, so it warns (rule 5), and fully counts where a schedule is accepted.
+    details = tuple(reworded(_ADVISED.format(tool=tool, why=why), why) for tool, why in advised)
+    if result.status is Status.FAIL and all(why.startswith(_AFTER_MERGE) for _, why in advised):
+        tools = ", ".join(dict.fromkeys(tool for tool, _ in advised))
+        if check in SCHEDULE_ACCEPTED:
+            return Result.passed(f"{tools} runs after merge, which counts for this check", *details)
+        return replace(result, status=Status.WARN, message=f"{tools} runs only after merge").with_details(*details)
+    return result.with_details(*details)
+
+
+_AFTER_MERGE = "it runs only after merge"
+# Checks a scheduled run fully meets (ground-truth rule 5).
+SCHEDULE_ACCEPTED = frozenset({"fuzz-testing", "mutation-testing", "dependency-audit", "link-check"})
 
 
 _ADVISED = "{tool} runs in CI but cannot fail it ({why})"
@@ -256,6 +268,7 @@ def judged[A: UnitAnswer](
     context: Context,
     answers: Callable[[str, Facts], LanguageAnswers[A]],
     judge: Judge[A],
+    check: str = "",
 ) -> Result:
     """The policy's judgement of each of `languages` in each unit; one result when they agree.
 
@@ -269,7 +282,9 @@ def judged[A: UnitAnswer](
     for answer, named in found:
         allow_unknown = context.options.allow_unknown
         result = _reached(
-            not_enforced(judge(answer, allow_unknown=allow_unknown), answer), answer, allow_unknown=allow_unknown
+            not_enforced(judge(answer, allow_unknown=allow_unknown), answer, check),
+            answer,
+            allow_unknown=allow_unknown,
         )
         if (role := roles.get(answer.unit)) and not named:
             result = _warned(result, _AUXILIARY_UNIT.format(unit=answer.unit, role=role))
@@ -359,7 +374,7 @@ def _runner[A: UnitAnswer](
         by_ecosystem_ = {e: e.languages & now for e in registered() if e.languages & now}
         judging = _hosted(judge, context.facts) if name in OF_A_NATIVE_BUILD else judge
         return check_each_ecosystem(
-            context, by_ecosystem_, lambda judged_languages, found: judged(judged_languages, found, answers, judging)
+            context, by_ecosystem_, lambda judged_languages, found: judged(judged_languages, found, answers, judging, name)
         )
 
     return run

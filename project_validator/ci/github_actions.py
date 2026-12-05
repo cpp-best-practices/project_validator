@@ -594,6 +594,42 @@ _CONVERSATION_EVENTS = frozenset(
 )
 
 
+# When a job runs (ground-truth rule 5): before merge counts; after merge only warns; by hand only counts for nothing.
+AFTER_MERGE = "it runs only after merge"
+BY_HAND = "it runs only by hand"
+_BEFORE_MERGE_EVENTS = frozenset({"pull_request", "pull_request_target", "merge_group"})
+_BY_HAND_EVENTS = frozenset({"workflow_dispatch", "repository_dispatch"})
+# Branch names that are the default or a release line: a push only to them runs after merge.
+_MERGED_BRANCH = re.compile(r"^(main|master|trunk|develop|development|dev|stable|next|default|gh-pages|"
+                            r"(release|releases|rel|support|maint|maintenance|hotfix|v?\d)[\w./*-]*)$")
+
+
+def _branches_merged(push: object) -> bool:
+    """Whether a `push` trigger runs only on the default or release branches, or only on tags."""
+    if not isinstance(push, Mapping):
+        return False
+    branches = push.get("branches")
+    if branches is None:
+        return "tags" in push and "branches-ignore" not in push
+    names = [branches] if isinstance(branches, str) else branches if isinstance(branches, list) else []
+    return bool(names) and all(_MERGED_BRANCH.match(str(name).strip()) for name in names)
+
+
+def timing(document: Mapping[object, object]) -> str:
+    """Why a workflow's steps run only after merge or by hand (`AFTER_MERGE`, `BY_HAND` with the events); "" when it
+    runs before merge (a pull request, merge queue, push to any branch) or on another workflow (`workflow_run`)."""
+    triggers = document.get("on", document.get(True))
+    names = _triggers(document)
+    if not names or set(names) & _BEFORE_MERGE_EVENTS or "workflow_run" in names or "workflow_call" in names:
+        return ""
+    if "push" in names and not _branches_merged(triggers.get("push") if isinstance(triggers, Mapping) else None):
+        return ""
+    if set(names) <= _BY_HAND_EVENTS:
+        return f"{BY_HAND} (on: {', '.join(names)})"
+    after = [name for name in names if name not in _BY_HAND_EVENTS]
+    return f"{AFTER_MERGE} (on: {', '.join(after)})"
+
+
 def _conversational(document: Mapping[object, object]) -> str:
     """Why no step can fail a push or pull request when the workflow runs only on comments and issues, else ""."""
     names = _triggers(document)
@@ -630,6 +666,7 @@ def workflow_facts(
     caller: str = "",
     inputs: Mapping[str, str] = NOTHING,
     chain: Chain | None = None,
+    inherited: str = "",
 ) -> Iterator[Fact]:
     """The jobs of a workflow, one per matrix combination, with their commands and actions.
 
@@ -642,14 +679,16 @@ def workflow_facts(
         return  # its jobs run where another workflow calls it
     if not caller and (events := _triggers(document)):
         yield CiTriggers(origin=Origin(path=path, at=("on",)), provider=GITHUB_ACTIONS.name, events=tuple(events))
-    advisory = "" if caller else _conversational(document)
+    advisory = inherited or ("" if caller else _conversational(document) or timing(document))
     for job_id, job in jobs.items():
         if not isinstance(job, Mapping):
             continue
         if "uses" not in job:
             yield from _job_facts(path, str(job_id), job, document, caller, load, inputs, advisory)
         else:
-            yield from _reusable_facts(path, str(job_id), job, load, caller, inputs, chain or Chain.start(path))
+            yield from _reusable_facts(
+                path, str(job_id), job, load, caller, inputs, chain or Chain.start(path), advisory
+            )
 
 
 def _reusable_facts(
@@ -660,6 +699,7 @@ def _reusable_facts(
     caller: str,
     inputs: Mapping[str, str],
     chain: Chain,
+    inherited: str = "",
 ) -> Iterator[Fact]:
     """The jobs of the reusable workflow `job_id` calls, per call (`_calls`); unknown if unread, unless a known action
     models it, making the call a step."""
@@ -676,7 +716,7 @@ def _reusable_facts(
     reached, target = found
     for label, passed in _calls(job, target, inputs):
         identity = f"{caller}{path}:{job_id}{label} → "
-        yield from workflow_facts(reached.paths[-1], target, load, identity, passed, reached)
+        yield from workflow_facts(reached.paths[-1], target, load, identity, passed, reached, inherited)
 
 
 def _modelled_call(path: str, job_id: str, job: Mapping[str, object], identity: str, uses: str) -> Iterator[Fact]:
