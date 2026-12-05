@@ -15,9 +15,10 @@ from project_validator.ecosystems.shell import POWERSHELL, SHELL, SHELL_LANGUAGE
 from project_validator.facts import Fact, Facts, Origin
 from project_validator.facts.roles import role
 from project_validator.facts.settings import SettingsReader
-from project_validator.facts.structure import Unit
+from project_validator.facts.structure import CONFIGURATION_DIRECTORIES, Unit
 from project_validator.facts.tools import owner
-from project_validator.questions import LanguageAnswers
+from project_validator.facts.auxiliary import selectors
+from project_validator.questions import LanguageAnswers, units_of
 from project_validator.tools.shell_scripts import interpreter
 
 # What each shell needs set: bash and zsh need pipefail too; POSIX sh has none to set.
@@ -69,7 +70,7 @@ def _powershell_lacks(text: str) -> str:
 
 def _read(context: Context) -> Iterator[Fact]:
     project = context.project
-    for path in project.files():
+    for path in project.files(hidden=CONFIGURATION_DIRECTORIES):
         if role(path) == "vendored":
             continue
         suffix = PurePosixPath(path).suffix.lower()
@@ -108,11 +109,20 @@ def strict_mode_answers(language: str, facts: Facts) -> LanguageAnswers[StrictMo
     for found in facts.of(StrictMode):
         if found.language == language:
             by_unit.setdefault(owner(found.origin.path, units), []).append((found.origin.path, found.lacks))
+    named = selectors(facts)
+    auxiliary: dict[str, set[str]] = {}
+    for found in facts.of(StrictMode):
+        if found.language == language and (by := named.matching(found.origin.path, language)):
+            auxiliary.setdefault(owner(found.origin.path, units), set()).add(by)
     answers = tuple(
         StrictModeAnswer(language=language, unit=unit, scripts=tuple(sorted(scripts)))
         for unit, scripts in sorted(by_unit.items())
     )
-    return LanguageAnswers(language=language, units=answers)
+    if units_of(language, facts):  # product code has the language: judge its units at full strength
+        return LanguageAnswers(language=language, units=answers)
+    return LanguageAnswers(
+        language=language, units=answers, auxiliary={unit: tuple(sorted(by)) for unit, by in auxiliary.items()}
+    )
 
 
 def judge_strict_mode(answer: StrictModeAnswer, *, allow_unknown: bool) -> Result:

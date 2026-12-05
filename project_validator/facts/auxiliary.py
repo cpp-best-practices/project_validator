@@ -12,7 +12,7 @@ from dataclasses import dataclass
 
 from project_validator.ecosystems import formats, registered
 from project_validator.facts import Fact, Facts
-from project_validator.facts.roles import AUXILIARY, DEFAULT_AUXILIARY, ROLE_NAMES, fixture_data, loose_example, role
+from project_validator.facts.roles import AUXILIARY, AUXILIARY_UNITS, DEFAULT_AUXILIARY, ROLE_NAMES, fixture_data, loose_example, role
 from project_validator.facts.tools import within
 
 
@@ -127,7 +127,7 @@ class Selectors:
             return self.primary
         if language in self.stray:  # the whole language is auxiliary, tests and tools too
             return implied(purpose) if purpose in AUXILIARY else STRAY
-        return implied(purpose) if language in self.implied and purpose in AUXILIARY else ""
+        return implied(purpose) if language in self.implied and purpose in AUXILIARY_UNITS else ""
 
     def is_primary(self, path: str, language: str | None) -> bool:
         """Whether code is in `--primary`'s languages and directories (each when given). Formats and files of no

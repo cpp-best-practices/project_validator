@@ -20,7 +20,7 @@ from project_validator.ecosystems.model import C_FAMILY
 from project_validator.facts import Fact, Facts, Origin
 from project_validator.facts.auxiliary import AuxiliaryCode, Selectors
 from project_validator.facts.licenses import SPDX_IDENTIFIER
-from project_validator.facts.roles import AUXILIARY, fixture_data, in_source_root, role
+from project_validator.facts.roles import AUXILIARY, AUXILIARY_UNITS, fixture_data, in_source_root, role
 from project_validator.facts.tools import owner, within
 
 # Suffixes of files that are never source code (documents, media, archives, binaries, plain data). They, and editor
@@ -423,7 +423,6 @@ def _sources(project: Project, generated: frozenset[str]) -> Iterator[SourceFile
             found = named[1:]
         if (
             found is not None
-            and (found[1] == "format" or not _configuration(path))
             and not _binary(project, path, found[0])
         ):
             purpose, lines = _role_and_lines(project, path, found[0])
@@ -605,7 +604,7 @@ def _languages_by_purpose(facts: Facts) -> tuple[set[str], set[str]]:
     auxiliary: set[str] = set()
     for source in facts.of(SourceFile):
         if source.language is not None and not source.vendored:
-            (auxiliary if source.role in AUXILIARY else product).add(source.language)
+            (auxiliary if source.role in AUXILIARY_UNITS else product).add(source.language)
     return product, auxiliary
 
 
@@ -807,8 +806,8 @@ def structure_facts(project: Project) -> Iterator[Fact]:
     accounted = {*(path for _, path in found), *(source.path for source in sources), *located}
     yield from _unrecognised(files, accounted, recognised)
     every = Facts((*plain, *ambiguous))
-    # Ground-truth rule 1: no language is auxiliary for being only in auxiliary code or a few stray files.
-    implied: frozenset[str] = frozenset()
+    # Ground-truth rule 1: a language only in tests or CI folders is auxiliary; none for being in a few stray files.
+    implied = _auxiliary_languages(every)
     named = Selectors.parse(project.auxiliary, implied, project.primary, ())
     yield AuxiliaryCode(
         origin=Origin(path="."),
