@@ -9,6 +9,8 @@ jobs on that platform or an unknown one.
 
 from __future__ import annotations
 
+from project_validator import policy_tables
+
 import posixpath
 import re
 from collections.abc import Callable, Iterable, Iterator, Mapping
@@ -585,7 +587,14 @@ def _expanded(
                 if isinstance(found, Command):
                     working.add(fact.job)
                     yield from expand_command(found, context, expanders, platforms.get(fact.job, ALWAYS))
-    yield from (_unread_action(step) for step in unread if step.job not in working)
+    # An unread action is unknown in a job that runs nothing else, or when its inputs are command lines: what it does
+    # with a failing command is not in the repository.
+    yield from (_unread_action(step) for step in unread if step.job not in working or _runs_commands(step))
+
+
+def _runs_commands(step: ActionStep) -> bool:
+    starts = frozenset(policy_tables.load("command_lines")["command_starts"])
+    return any(str(value).split(maxsplit=1)[:1] and str(value).split()[0] in starts for value in step.inputs.values())
 
 
 def _unread_action(step: ActionStep) -> Unknown:

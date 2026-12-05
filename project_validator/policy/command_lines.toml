@@ -7,6 +7,14 @@ programs_with_subcommands = [
     "hatch", "mix", "nox", "npm", "pdm", "pnpm", "poetry", "ruff", "swift", "uv", "yarn",
 ]
 
+# Words that start a command line, so an unread action given one as an input runs commands, and may hide what they
+# check even in a job that runs others (upstream #587; lerna's parallel-bash-commands `cmd1: npx nx format:check`).
+command_starts = [
+    "npx", "npm", "pnpm", "yarn", "bun", "bunx", "node", "deno", "cargo", "go", "make", "cmake", "ctest", "ninja",
+    "meson", "bazel", "python", "python3", "pip", "uv", "uvx", "tox", "nox", "pytest", "poetry", "dotnet", "mvn",
+    "gradle", "./gradlew", "./mvnw", "bash", "sh", "pwsh", "swift", "mix", "nx", "turbo",
+]
+
 # Programs given their files as a comma-separated option value (detekt's `--input src/main/kotlin,src/test/kotlin`).
 # A variable in that value (the changed files) leaves the run's reach unknown; after any other option it is just
 # that option's value.
