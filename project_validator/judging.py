@@ -246,7 +246,11 @@ def _reached(result: Result, answer: object, *, allow_unknown: bool) -> Result:
     unread = tuple(_lines(_UNREAD, place, lines, found.lines, language) for place, lines in found.unread)
     if unread and not allow_unknown:
         return unknown(f"what its runs reach of the {language} code", found.reasons, *unread, *missed)
-    return replace(result.with_details(*missed, *unread), share=found.share)
+    result = replace(result.with_details(*missed, *unread), share=found.share)
+    # Rule 10: a tool that misses product code is in effect but short of the bar.
+    if missed and found.share <= 0:  # it reaches none of the unit's code: nothing in effect
+        return replace(result, status=Status.FAIL, message=f"{result.message}, but on none of this code")
+    return replace(result, status=Status.WARN, message=f"{result.message}, but not on all the code") if missed else result
 
 
 def _lines(template: str, place: str, lines: int, total: int, language: str) -> str:
