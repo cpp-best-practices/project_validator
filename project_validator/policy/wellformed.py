@@ -47,7 +47,22 @@ def judge_wellformed(answer: WellformedAnswer, *, allow_unknown: bool) -> Result
     if not answer.parsed:
         return Result.passed(f"no {answer.language} file to parse", *noted)
     count = len(answer.parsed)
-    return Result.passed(f"{_files(count, answer.language)} parse{'s' * (count == 1)}", *noted)
+    parsed = f"{_files(count, answer.language)} parse{'s' * (count == 1)}"
+    if answer.language not in _HINTS:  # other formats (images, INI) have no checker asked here
+        return Result.passed(parsed, *noted)
+    if answer.checked_by:
+        return Result.passed(f"{parsed}, and CI checks them with {', '.join(answer.checked_by)}", *noted)
+    # Rule 12: parsing here is a snapshot; nothing stops the next commit from breaking a file.
+    hint = _HINTS.get(answer.language, "parse these files in CI")
+    return Result.warned(f"{parsed} today, but nothing in CI checks them", *noted, hint)
+
+
+_HINTS = {
+    "JSON": "check them in CI: the check-json pre-commit hook, check-jsonschema or prettier --check",
+    "YAML": "check them in CI: the check-yaml pre-commit hook, yamllint or check-jsonschema",
+    "TOML": "check them in CI: the check-toml pre-commit hook or taplo check",
+    "XML": "check them in CI: the check-xml pre-commit hook or xmllint --noout",
+}
 
 
 __all__ = ["judge_wellformed"]

@@ -7,7 +7,8 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
 from project_validator.core import Detail
-from project_validator.facts import Facts
+from project_validator.facts import Command, Facts, resolved
+from project_validator.facts.arguments import program
 from project_validator.facts.structure import Unit
 from project_validator.facts.tools import owner
 from project_validator.facts.wellformed import DataFile
@@ -30,6 +31,8 @@ class WellformedAnswer:
     # Test data files that parsed; not judged.
     test_data: tuple[str, ...] = ()
     unread: Mapping[str, str]
+    # The CI commands or pre-commit hooks that parse this format (rule 12: a parse today is a snapshot, not a gate).
+    checked_by: tuple[str, ...] = ()
 
     @property
     def answer(self) -> Answer:
@@ -44,6 +47,7 @@ class WellformedAnswer:
             test_problems=list(self.test_problems),
             test_data=list(self.test_data),
             unread=dict(self.unread),
+            checked_by=list(self.checked_by),
         )
 
 
@@ -62,6 +66,31 @@ def _problems(files: Iterable[DataFile]) -> tuple[str, ...]:
     return tuple(located(file) for file in files if file.problem is not None)
 
 
+# Programs and pre-commit hook ids that parse each format, and those that do with a given word (`prettier --check`).
+_PARSERS = {
+    "JSON": ("check-json", "pretty-format-json", "jsonlint", "check-jsonschema", "jq"),
+    "YAML": ("check-yaml", "yamllint", "check-jsonschema", "yq"),
+    "TOML": ("check-toml", "taplo", "tombi"),
+    "XML": ("check-xml", "xmllint"),
+}
+_WITH_WORD = {"prettier": ("--check", "-c", "--list-different"), "biome": ("check", "ci", "format", "lint")}
+_PRETTIER_FORMATS = frozenset({"JSON", "YAML"})
+
+
+def checked_by(format_: str, facts: Facts) -> tuple[str, ...]:
+    """The programs or hooks CI runs that parse `format_` files."""
+    names = set(_PARSERS.get(format_, ()))
+    found: dict[str, None] = {}
+    for command in facts.of(Command):
+        argv = resolved(command)
+        name = program(argv)
+        if name in names:
+            found[name] = None
+        elif format_ in _PRETTIER_FORMATS and name in _WITH_WORD and set(argv[1:]) & set(_WITH_WORD[name]):
+            found[name] = None
+    return tuple(found)
+
+
 def wellformed_answer(format_: str, facts: Facts, unit: str = ".") -> WellformedAnswer:
     """How the files of `format_` in `unit` parse."""
     files = _data_files(facts, format_, unit)
@@ -74,6 +103,7 @@ def wellformed_answer(format_: str, facts: Facts, unit: str = ".") -> Wellformed
         test_problems=_problems(file for file in files if file.role == "test"),
         test_data=tuple(file.path for file in files if file.role == "test" and file.unread is None),
         unread={file.path: file.unread for file in files if file.unread is not None},
+        checked_by=checked_by(format_, facts),
     )
 
 
