@@ -10,6 +10,7 @@ from collections.abc import Callable, Iterable
 
 from project_validator.about.ci import ci_shape, tools
 from project_validator.about.dependencies import dependencies
+from project_validator.about.discovery import discovery
 from project_validator.about.detail import Detail
 from project_validator.about.documents import documents
 from project_validator.about.history import history
@@ -32,6 +33,7 @@ GROUPS: tuple[Callable[[Facts], Iterable[Detail]], ...] = (
     ci_shape,
     publishing,
     documents,
+    discovery,
 )
 
 

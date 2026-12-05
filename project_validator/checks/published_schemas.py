@@ -4,6 +4,7 @@ check-jsonschema or a tool that refuses an invalid file (ground-truth rule 12). 
 from __future__ import annotations
 
 from dataclasses import dataclass
+from fnmatch import fnmatchcase
 from pathlib import PurePosixPath
 
 from project_validator import policy_tables
@@ -35,9 +36,9 @@ def _entries() -> tuple[_Entry, ...]:
 
 
 def _matches(path: str, names: tuple[str, ...]) -> bool:
-    return path in names or ("/" not in path or not path.startswith(".")) and PurePosixPath(path).name in [
-        name for name in names if "/" not in name
-    ]
+    """A name with a folder matches the whole path (globs allowed); a bare name matches any folder's file."""
+    base = PurePosixPath(path).name
+    return any(fnmatchcase(path, name) if "/" in name else base == name for name in names)
 
 
 def _starts(argv: tuple[str, ...], prefix: tuple[str, ...]) -> bool:
@@ -49,13 +50,12 @@ def _starts(argv: tuple[str, ...], prefix: tuple[str, ...]) -> bool:
 def published(context: Context) -> Placed | None:
     """One place for the project: each published-schema file and whether CI validates it; None when there is none."""
     entries = _entries()
-    files = [
-        (path, entry)
+    found = (
+        (path, next((entry for entry in entries if _matches(path, entry.names)), None))
         for path in context.project.files(hidden=CONFIGURATION_DIRECTORIES)
         if role(path) not in ("vendored", "test")
-        for entry in entries
-        if _matches(path, entry.names)
-    ]
+    )
+    files = [(path, entry) for path, entry in found if entry is not None]
     if not files:
         return None
     commands = [resolved(command) for command in context.facts.of(Command)]

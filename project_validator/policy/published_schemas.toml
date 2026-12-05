@@ -4,7 +4,7 @@
 #   programs: commands whose run validates the file because the tool refuses an invalid one (pre-commit, tsc);
 #   builtin: check-jsonschema's --builtin-schema name, used in the hint.
 # A check-jsonschema run naming the file (with --schemafile or --builtin-schema) always counts. CI configurations
-# are left to ci-lint.
+# are left to ci-lint. The first entry a file matches is its schema.
 
 [[file]]
 names = [".github/dependabot.yml", ".github/dependabot.yaml"]
@@ -89,3 +89,20 @@ builtin = "https://json.schemastore.org/clang-format.json"
 names = ["mkdocs.yml"]
 programs = [["mkdocs", "build", "--strict"]]
 builtin = "https://json.schemastore.org/mkdocs-1.6.json"
+
+[[file]]
+names = [".github/ISSUE_TEMPLATE/config.yml", ".github/ISSUE_TEMPLATE/config.yaml"]
+builtin = "https://json.schemastore.org/github-issue-config.json"
+
+[[file]]
+names = [".github/ISSUE_TEMPLATE/*.yml", ".github/ISSUE_TEMPLATE/*.yaml"]
+builtin = "https://json.schemastore.org/github-issue-forms.json"
+
+[[file]]
+names = [".github/FUNDING.yml"]
+builtin = "https://json.schemastore.org/github-funding.json"
+
+[[file]]
+names = [".devcontainer/devcontainer.json", ".devcontainer.json", ".devcontainer/*/devcontainer.json"]
+programs = [["devcontainer", "build"], ["devcontainer", "up"]]
+builtin = "https://raw.githubusercontent.com/devcontainers/spec/main/schemas/devContainer.schema.json"

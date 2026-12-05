@@ -1,0 +1,30 @@
+# Tools for practices no check asks for, shown under "You could also use" when CI runs none of them (ground-truth
+# rule 13). Nothing here affects a result or the score; a tool that checks files the project has belongs in a check.
+#   tools: programs or pre-commit hook ids, any of which counts as doing it;
+#   when: files the suggestion needs (globs on the path); empty means every project;
+#   why: one line on what it catches; how: the command to start with.
+
+[[tool]]
+practice = "spelling in code and comments"
+tools = ["typos", "codespell"]
+why = "finds misspelt identifiers, comments and strings, which ordinary linters skip"
+how = "typos (or codespell)"
+
+[[tool]]
+practice = "licence and copyright headers"
+tools = ["reuse", "reuse-lint-file", "licensecheck", "license-eye", "addlicense"]
+why = "every file says its licence and copyright, so reusing a file keeps its terms"
+how = "reuse lint"
+
+[[tool]]
+practice = ".editorconfig enforcement"
+tools = ["editorconfig-checker", "ec", "eclint"]
+when = [".editorconfig", "**/.editorconfig"]
+why = "keeps every file to the whitespace and line-ending settings the .editorconfig declares"
+how = "editorconfig-checker"
+
+[[tool]]
+practice = "commit message lint"
+tools = ["commitlint", "gitlint", "conventional-pre-commit", "commitizen", "cz"]
+why = "commit messages follow one convention, which changelog and release tools rely on"
+how = "gitlint (or commitlint)"

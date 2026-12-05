@@ -122,7 +122,8 @@ def check_each_ecosystem[Rules](
 
 # The checks auxiliary code is asked (ground-truth rule 1); for every other check it is neither judged nor scored.
 FOR_AUXILIARY = frozenset(
-    {"code-formatting", "static-analysis", "type-checking", "compiler-warnings", "warnings-as-errors", "security-scanning"}
+    {"code-formatting", "static-analysis", "type-checking", "compiler-warnings", "warnings-as-errors", "security-scanning",
+     "data-wellformed"}
 )
 
 
