@@ -211,6 +211,9 @@ def not_enforced(result: Result, answer: object, check: str = "") -> Result:
     # The ladder: a run that cannot fail is nothing in effect, so the result stays a failure; a run only after merge
     # is in effect but late, so it warns (rule 5), and fully counts where a schedule is accepted.
     details = tuple(reworded(_ADVISED.format(tool=tool, why=why), why) for tool, why in advised)
+    if result.status is Status.FAIL and all(why.startswith(_UNMAINTAINED) for _, why in advised):
+        tools = ", ".join(dict.fromkeys(tool for tool, _ in advised))
+        return replace(result, status=Status.WARN, message=f"{tools} runs, but is unmaintained").with_details(*details)
     if result.status is Status.FAIL and all(why.startswith(_AFTER_MERGE) for _, why in advised):
         tools = ", ".join(dict.fromkeys(tool for tool, _ in advised))
         if check in SCHEDULE_ACCEPTED:
@@ -220,6 +223,7 @@ def not_enforced(result: Result, answer: object, check: str = "") -> Result:
 
 
 _AFTER_MERGE = "it runs only after merge"
+_UNMAINTAINED = "it is unmaintained"
 # Checks a scheduled run fully meets (ground-truth rule 5).
 SCHEDULE_ACCEPTED = frozenset({"fuzz-testing", "mutation-testing", "dependency-audit", "link-check"})
 

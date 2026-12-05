@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import re
 
+from dataclasses import replace
+
 from project_validator.ecosystems.model import Ecosystem
 from project_validator.facts.analysis import analysed, analyzer
 from project_validator.facts.formatting import Enforcement, flagged, format_tool
@@ -38,6 +40,18 @@ GERSEMI = format_tool(
     formats=flagged(("gersemi",), checks=("--check", "--diff"), applies=("-i", "--in-place")),
     style=defined_by(files=(GERSEMI_SETTINGS.name,)),
 )
+# cmakelang (cmake-format, cmake-lint) was last released in 2020: a run warns, naming the replacement.
+UNMAINTAINED = "it is unmaintained (cmakelang, last released 2020)"
+
+
+def _unmaintained(claim, replacement: str):  # type: ignore[no-untyped-def]
+    def claims(command, facts):  # type: ignore[no-untyped-def]
+        found = claim(command, facts)
+        return None if found is None else replace(found, advisory=f"{UNMAINTAINED}; use {replacement}")
+
+    return claims
+
+
 # cmake-format (cmakelang): `--check` checks, `-i` rewrites; cmake-lint reads the same configuration.
 CMAKE_FORMAT_SETTINGS = file_reader(
     "cmake-format",
@@ -47,7 +61,7 @@ CMAKE_FORMAT = format_tool(
     name="cmake-format",
     languages=CMAKE_ONLY,
     can={Enforcement.CHECK: "cmake-format --check CMakeLists.txt", Enforcement.APPLY: "cmake-format -i CMakeLists.txt"},
-    formats=flagged(("cmake-format",), checks=("--check",), applies=("-i", "--in-place")),
+    formats=_unmaintained(flagged(("cmake-format",), checks=("--check",), applies=("-i", "--in-place")), "gersemi"),
     style=defined_by(files=(CMAKE_FORMAT_SETTINGS.name,)),
 )
 
@@ -58,7 +72,7 @@ CMAKE_LINT = analyzer(
     name="cmake-lint",
     languages=CMAKE_ONLY,
     how="cmake-lint CMakeLists.txt",
-    analyses=when(starts(("cmake-lint",)), analysed),
+    analyses=when(starts(("cmake-lint",)), lambda: analysed(advisory=f"{UNMAINTAINED}; use cmakelint")),
     rules=defined_by(files=(CMAKE_FORMAT_SETTINGS.name,)),
 )
 CMAKELINT_SETTINGS = file_reader("cmakelint", (".cmakelintrc",))
