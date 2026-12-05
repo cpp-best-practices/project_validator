@@ -2,10 +2,8 @@
 
 from __future__ import annotations
 
-import sys
 import unittest
 
-from project_validator.build_systems.cmake.ctest import BuildError, _run
 from project_validator.build_systems.meson.syntax import MesonSyntaxError
 from project_validator.build_systems.meson.syntax import parse as parse_meson
 from project_validator.ecosystems.docker.dockerfile import parse as parse_dockerfile
@@ -80,24 +78,6 @@ class OtherReaderErrorTests(unittest.TestCase):
         with self.assertRaises(CabalSyntaxError) as raised:
             parse_cabal("name: x\n\nlibrary\n\tbuild-depends: base\n")
         self.assertEqual(str(raised.exception), "line 4: tab in indentation")
-
-
-class BuildCommandErrorTests(unittest.TestCase):
-    def test_a_missing_program_is_named(self) -> None:
-        with self.assertRaises(BuildError) as raised:
-            _run(["/nonexistent/ctest-for-a-test", "--version"])
-        self.assertTrue(str(raised.exception).startswith("could not run /nonexistent/ctest-for-a-test: "))
-
-    def test_a_failing_command_reports_its_last_five_lines_of_errors(self) -> None:
-        script = "import sys\nfor i in range(8): print(f'line {i}', file=sys.stderr)\nsys.exit(3)"
-        command = [sys.executable, "-c", script]
-        with self.assertRaises(BuildError) as raised:
-            _run(command)
-        message = str(raised.exception)
-        self.assertEqual(message, f"`{' '.join(command)}` failed: line 3 | line 4 | line 5 | line 6 | line 7")
-
-    def test_a_succeeding_command_returns_its_output_as_text(self) -> None:
-        self.assertEqual(_run([sys.executable, "-c", "print('ok')"]), "ok\n")
 
 
 if __name__ == "__main__":

@@ -162,9 +162,6 @@ DEFAULT_MAX_FILE_SIZE: int = policy_tables.load("limits")["files"]["most_bytes"]
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Options:
-    build: bool = False
-    cmake: str = "cmake"
-    ctest: str = "ctest"
     # Committed files larger than this, in bytes, belong in Git LFS or DVC.
     max_file_size: int = DEFAULT_MAX_FILE_SIZE
     # Actions published by GitHub (actions/, github/) may be pinned to tags.

@@ -15,7 +15,6 @@ STAGE_NAMES = {
     "the repository": "Reading what the repository tracks and ignores",
     "the history": "Reading the repository's history and tags",
     "the test files": "Finding the tests",
-    "the build probes": "Building the project (--build)",
     "the CI configuration": "Reading the CI configuration",
     "the CI commands": "Expanding what each CI job runs",
     "the CI jobs": "Working out what each CI job builds, and on what",

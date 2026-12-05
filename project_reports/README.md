@@ -59,8 +59,7 @@ The `project-reports` workflow runs at 03:17 UTC. Monday to Saturday it scores o
 result, or a result of an earlier score version; on Sundays and on demand, every project.
 
 1. **Score**: one job per project shallow-clones it and scores it with `--allow-unknown`, counting the checks that
-   needed it. These jobs have a read-only token and no secrets: the validator only parses files, and `--build` stays
-   off.
+   needed it. These jobs have a read-only token and no secrets: the validator only parses files.
 2. **Record**: the only job that can write adds the night to the `project-reports-data` branch (`latest/`, `previous/`,
    `reports/`, and one `history/` line per project per night). The branch is one commit, replaced nightly.
 3. **Publish**: the `pages` workflow builds and deploys the site.

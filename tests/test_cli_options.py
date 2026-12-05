@@ -41,9 +41,6 @@ DEFAULTS = {
     "auxiliary": [],
     "strict": False,
     "plugin_dir": [],
-    "build": False,
-    "cmake": "cmake",
-    "ctest": "ctest",
     "max_file_size": DEFAULT_MAX_FILE_SIZE,
     "allow_official_tags": False,
     "allow_unknown": False,
@@ -72,16 +69,13 @@ class ParserDefaultsTests(unittest.TestCase):
     def test_each_check_option_reaches_the_options(self) -> None:
         arguments = _parser().parse_args(
             [
-                *("--build", "--cmake", "my-cmake", "--ctest", "my-ctest", "--max-file-size", "2"),
+                *("--max-file-size", "2"),
                 *("--allow-official-tags", "--allow-unknown"),
             ]
         )
         self.assertEqual(
             _options(arguments),
             Options(
-                build=True,
-                cmake="my-cmake",
-                ctest="my-ctest",
                 max_file_size=2 * 1024 * 1024,
                 allow_official_tags=True,
                 allow_unknown=True,
@@ -118,7 +112,10 @@ class HelpTests(unittest.TestCase):
         code, output, _ = _run("--help")
         self.assertEqual(code, 0)
         self.assertTrue(output.startswith("usage: project_validator"))
-        self.assertIn("Validate a project's build, CI and tooling against best practices.", _normalised(output))
+        self.assertIn(
+            "Score how well a project's engineering practices are enforced, from its build, CI and tool configuration.",
+            _normalised(output),
+        )
 
     def test_the_help_describes_every_option(self) -> None:
         parser = _parser()

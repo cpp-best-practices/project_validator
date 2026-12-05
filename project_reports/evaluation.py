@@ -1,10 +1,10 @@
 """Scoring a project of the project reports: fetch its branch as it is now (shallowly), run every check on it, and
 keep the score and what each check said.
 
-The validator parses build files and never runs the project's code, so evaluating an untrusted repository is safe;
-`--build` stays off. The results are judged with `--allow-unknown`, so a construct the validator can not read yet does
-not cost the project points; how many checks only that saved is recorded as `unknowns`, a validator gap to fix (as
-the corpus records it). A crash is recorded, not raised: its report shows it, and it is a validator bug to file.
+The validator parses build files and never runs the project's code, so evaluating an untrusted repository is safe. The
+results are judged with `--allow-unknown`, so a construct the validator can not read yet does not cost the project
+points; how many checks only that saved is recorded as `unknowns`, a validator gap to fix (as the corpus records it). A
+crash is recorded, not raised: its report shows it, and it is a validator bug to file.
 """
 
 from __future__ import annotations

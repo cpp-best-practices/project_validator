@@ -9,7 +9,6 @@ findings](fixing.md).
   (`python3-yaml`, `python3-pathspec` on Ubuntu). A checkout then runs as `python3 -m project_validator <path>`.
 - Optional: [rich](https://github.com/Textualize/rich) 13.0+ for the console report (`project_validator[pretty]`),
   [textual](https://github.com/Textualize/textual) for the TUI (`[tui]`; `[all]` for both).
-- CMake and CTest, only for `--build`.
 
 ## What you see
 
@@ -30,7 +29,7 @@ findings](fixing.md).
 | learn about the checks | `--explain CHECK`, `--list`, `--support-matrix` |
 | choose what is judged | `--only`, `--skip`, `--exclude`, `--auxiliary`, `--primary`, `--local-checks`, `--max-file-size`, `--allow-official-tags` |
 | gate CI | `--strict`, `--require`, `--min-completeness` ([gates](score.md#gates)); `--compare`, `--no-regression` ([since an earlier score](score.md#since-an-earlier-score)) |
-| choose what is read | `--allow-unknown`, `--fetch-remote`, `--offline`, `--ask-services`, `--build`, `--plugin-dir` ([plugins](plugins.md)) |
+| choose what is read | `--allow-unknown`, `--fetch-remote`, `--offline`, `--ask-services`, `--plugin-dir` ([plugins](plugins.md)) |
 | see the validator's own view | `--map`, `--facts`, `--answers` ([the architecture](architecture.md)) |
 
 What `--help` leaves out:

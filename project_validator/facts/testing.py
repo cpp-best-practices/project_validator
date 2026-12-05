@@ -160,20 +160,8 @@ def _empty(function: ast.stmt) -> bool:
     )
 
 
-@dataclass(frozen=True, slots=True, kw_only=True)
-class Probe:
-    """An extraction that runs the project's own tools, only with `--build`."""
-
-    name: str
-    run: Callable[[Project, object], Iterable[Fact]]
-
-
 def known_test_files() -> tuple[TestFiles, ...]:
     return known(TestFiles)
-
-
-def known_probes() -> tuple[Probe, ...]:
-    return known(Probe)
 
 
 def test_file_facts(project: Project, facts: Facts, kinds: Iterable[TestFiles]) -> Iterator[TestFile | EmptyTests]:
@@ -391,12 +379,10 @@ __all__ = [
     "Binder",
     "NativeModule",
     "NoTestSelected",
-    "Probe",
     "TestFile",
     "TestFiles",
     "TestedThrough",
     "known_binders",
-    "known_probes",
     "known_test_files",
     "native_module_tests",
     "of_the_compiled_code",
