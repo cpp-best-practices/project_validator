@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from project_validator.ecosystems.shebangs import by_shebang
+
 import posixpath
 import re
 import tomllib
@@ -672,6 +674,7 @@ CONDA_PACKAGES = PackageManager(
 )
 
 PYTHON = Ecosystem(
+    locate=by_shebang({"python": "Python"}, ("",)),
     label="Python",
     links={"Python": "https://www.python.org/"},
     languages=PYTHON_ONLY,

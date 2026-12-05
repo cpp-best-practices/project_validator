@@ -3,6 +3,8 @@ and CI's tools (prove, Devel::Cover, perltidy, perlcritic, cpan-audit)."""
 
 from __future__ import annotations
 
+from project_validator.ecosystems.shebangs import by_shebang
+
 import re
 from collections.abc import Iterator
 from pathlib import PurePosixPath
@@ -396,6 +398,7 @@ COVER_DB, COVER_DB_OF_SCRIPTS = (
 _PERL_VERSION = r"(5\.\d+(?:\.\d+)?|latest)"
 
 PERL_ECOSYSTEM = Ecosystem(
+    locate=by_shebang({"perl": "Perl"}, ("", ".pl")),
     label="Perl",
     links={"Perl": "https://www.perl.org/"},
     languages=PERL,

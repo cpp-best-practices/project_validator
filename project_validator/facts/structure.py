@@ -52,7 +52,12 @@ BUILT_LANGUAGE_SUFFIXES = {
 }
 # Hidden top-level configuration directories. Format files there count; language files do not (a script in
 # `.github/scripts` makes no language the project's).
-CONFIGURATION_DIRECTORIES = frozenset({".github", ".gitlab", ".circleci", ".buildkite", ".devcontainer", ".vscode"})
+CONFIGURATION_DIRECTORIES = frozenset(
+    {".github", ".gitlab", ".gitlab-ci", ".circleci", ".azure-pipelines", ".buildkite", ".ci", ".devcontainer",
+     ".vscode", ".idea", ".husky"}
+)
+# Hidden directories holding product code (rule 1): a VitePress site's theme, ClusterFuzzLite's build, Storybook.
+PRODUCT_HIDDEN = frozenset({"**/.vitepress", ".clusterfuzzlite", "**/.storybook"})
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -415,7 +420,7 @@ def _sources(project: Project, generated: frozenset[str]) -> Iterator[SourceFile
     """The project's sources (formats also in configuration directories), minus editor and tool settings and
     `generated` code."""
     known, settings = _source_suffixes(), _settings(project)
-    for path in _outside(project.files(hidden=CONFIGURATION_DIRECTORIES), generated):
+    for path in _outside(project.files(hidden=CONFIGURATION_DIRECTORIES | PRODUCT_HIDDEN), generated):
         if PurePosixPath(path).name in _EDITOR_SETTINGS or path in settings:
             continue
         found = known.get(PurePosixPath(path).suffix)
