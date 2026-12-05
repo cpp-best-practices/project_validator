@@ -1,0 +1,2013 @@
+{
+  "checks": [
+    {
+      "check": "action-pinning",
+      "message": "44 of 44 actions are pinned to a tag rather than a commit",
+      "status": "WARN"
+    },
+    {
+      "check": "ci-build-types",
+      "message": "C: 5 of 5 OS/compiler combination(s) do not build Debug and Release, each with and without sanitizers; C++ (auxiliary: only in test code): 5 of 5 OS/compiler combination(s) do not build Debug and Release, each with and without sanitizers; Fortran: 5 of 5 OS/compiler combination(s) do not build Debug and Release, each with and without sanitizers",
+      "status": "FAIL"
+    },
+    {
+      "check": "ci-current",
+      "message": "no CI configuration is known to be defunct",
+      "status": "PASS"
+    },
+    {
+      "check": "ci-lint",
+      "message": "CI does not lint its GitHub Actions configuration",
+      "status": "WARN"
+    },
+    {
+      "check": "ci-present",
+      "message": "CI configuration found for GitHub Actions",
+      "status": "PASS"
+    },
+    {
+      "check": "code-formatting",
+      "message": "C: no clang-format configuration found; formatting is not defined; CMake: CI never runs gersemi or cmake-format; its formatting is not enforced; C++ (auxiliary: only in test code): no clang-format configuration found; formatting is not defined; Fortran: CI never runs fprettify; its formatting is not enforced; Python (auxiliary: only in a few stray files, only in docs code): CI never runs ruff format, black, autopep8 or yapf; its formatting is not enforced",
+      "status": "FAIL"
+    },
+    {
+      "check": "committed-artifacts",
+      "message": "no build outputs are committed",
+      "status": "PASS"
+    },
+    {
+      "check": "compile-commands",
+      "message": "compile_commands.json is not exported",
+      "status": "WARN"
+    },
+    {
+      "check": "compiler-extensions",
+      "message": "C: C compiler extensions are never disabled; C++ (auxiliary: only in test code): C++ compiler extensions are disabled with set(CMAKE_CXX_EXTENSIONS OFF); Fortran: Fortran is never compiled to a standard; the compilers' extensions are allowed",
+      "status": "FAIL"
+    },
+    {
+      "check": "compiler-warnings",
+      "message": "C: missing compiler warning flags: -Wpedantic, -Wshadow, -Wconversion; C++ (auxiliary: only in test code): missing compiler warning flags: -Wpedantic, -Wshadow, -Wconversion; Fortran: missing Fortran compiler warning flags: -pedantic for flang; -Wpedantic for gcc; -warn all for intel; Python (auxiliary: only in a few stray files, only in docs code): no Python warning settings found; enable at least warnings as errors",
+      "status": "WARN"
+    },
+    {
+      "check": "copy-paste-detection",
+      "message": "no copy-paste detection found in CI configuration",
+      "status": "WARN"
+    },
+    {
+      "check": "coverage",
+      "message": "C: no branch coverage measurement found in what CI runs; C++ (auxiliary: only in test code): no branch coverage measurement found in what CI runs; Fortran: no branch coverage measurement found in what CI runs; Python (auxiliary: only in a few stray files, only in docs code): no branch coverage measurement found in what CI runs",
+      "status": "FAIL"
+    },
+    {
+      "check": "data-wellformed",
+      "message": "Data: TOML: 1 TOML file parses; YAML: 18 YAML files parse; File formats: CSV: 1 CSV file parses; ICO: 1 ICO file parses; INI: 1 INI file parses",
+      "status": "PASS"
+    },
+    {
+      "check": "dependency-audit",
+      "message": "Python (auxiliary: only in a few stray files, only in docs code): no dependency vulnerability audit found in CI configuration",
+      "status": "WARN"
+    },
+    {
+      "check": "dependency-management",
+      "message": "C: dependencies are declared in config/cmake/Findtest-drive.cmake (FetchContent); C++ (auxiliary: only in test code): dependencies are declared in config/cmake/Findtest-drive.cmake (FetchContent); Fortran: dependencies are declared in config/cmake/Findtest-drive.cmake, fpm.toml (FetchContent, fpm); Python (auxiliary: only in a few stray files, only in docs code): dependencies are declared in config/requirements.txt, doc/requirements.txt (Python packages) but not locked",
+      "status": "WARN"
+    },
+    {
+      "check": "dependency-updates",
+      "message": "no automated dependency updates configured",
+      "status": "WARN"
+    },
+    {
+      "check": "file-soundness",
+      "message": "no tool checks the image files (doc/media/favicon.ico)",
+      "status": "WARN"
+    },
+    {
+      "check": "function-limits",
+      "message": "C: function length is never limited; C++ (auxiliary: only in test code): function length is never limited; Fortran: function length is never limited; Python (auxiliary: only in a few stray files, only in docs code): function length is never limited",
+      "status": "FAIL"
+    },
+    {
+      "check": "fuzz-testing",
+      "message": "C: no fuzz targets found (libFuzzer or AFL++ fuzz targets (LLVMFuzzerTestOneInput, __AFL_LOOP)); C++ (auxiliary: only in test code): no fuzz targets found (libFuzzer or AFL++ fuzz targets (LLVMFuzzerTestOneInput, __AFL_LOOP)); Python (auxiliary: only in a few stray files, only in docs code): no fuzz targets found (atheris fuzz targets (atheris.Setup or atheris.Fuzz))",
+      "status": "FAIL"
+    },
+    {
+      "check": "hardening",
+      "message": "C: no hardening options found; enable _FORTIFY_SOURCE, -fstack-protector-strong, -fcf-protection, -fstack-clash-protection; C++ (auxiliary: only in test code): no hardening options found; enable _FORTIFY_SOURCE, -fstack-protector-strong, -fcf-protection, -fstack-clash-protection, _GLIBCXX_ASSERTIONS or _LIBCPP_HARDENING_MODE; Fortran: no hardening options found; enable -fstack-protector-strong, -fcf-protection, -fstack-clash-protection",
+      "status": "FAIL"
+    },
+    {
+      "check": "large-files",
+      "message": "no committed file is larger than 5 MiB",
+      "status": "PASS"
+    },
+    {
+      "check": "license",
+      "message": "the project is licensed under MIT",
+      "status": "PASS"
+    },
+    {
+      "check": "link-check",
+      "message": "no link check found in CI configuration",
+      "status": "WARN"
+    },
+    {
+      "check": "migration-safety",
+      "message": "not applicable to C, C++, Fortran, Python",
+      "status": "SKIP"
+    },
+    {
+      "check": "mutation-testing",
+      "message": "C: no mutation testing runs; C++ (auxiliary: only in test code): no mutation testing runs; Python (auxiliary: only in a few stray files, only in docs code): no mutation testing runs",
+      "status": "WARN"
+    },
+    {
+      "check": "out-of-source-build",
+      "message": "in-source builds are not prevented",
+      "status": "WARN"
+    },
+    {
+      "check": "platform-matrix",
+      "message": "C: CI covers 3 OS(es) (linux, macos, windows), 3 compiler(s) (flang, gcc, intel), 5 combination(s); C++ (auxiliary: only in test code): CI covers 3 OS(es) (linux, macos, windows), 3 compiler(s) (flang, gcc, intel), 5 combination(s); Fortran: CI covers 3 OS(es) (linux, macos, windows), 3 compiler(s) (flang, gcc, intel), 5 combination(s); Python (auxiliary: only in a few stray files, only in docs code): CI covers 2 OS(es) (linux, macos), 1 Python version(s) (3.x), 2 combination(s); expected at least 2 Python versions (found 1), at least 3 OS/Python version combinations (found 2)",
+      "status": "WARN"
+    },
+    {
+      "check": "repository-hygiene",
+      "message": "no conflict markers, control characters, unportable paths or broken links",
+      "status": "PASS"
+    },
+    {
+      "check": "sanitizers",
+      "message": "C: no sanitizers found; enable AddressSanitizer, UndefinedBehaviorSanitizer; C++ (auxiliary: only in test code): no sanitizers found; enable AddressSanitizer, UndefinedBehaviorSanitizer",
+      "status": "FAIL"
+    },
+    {
+      "check": "schema-compatibility",
+      "message": "not applicable to C, C++, Fortran, Python",
+      "status": "SKIP"
+    },
+    {
+      "check": "schema-declared",
+      "message": "not applicable to C, C++, Fortran, Python",
+      "status": "SKIP"
+    },
+    {
+      "check": "schema-examples",
+      "message": "not applicable to C, C++, Fortran, Python",
+      "status": "SKIP"
+    },
+    {
+      "check": "schema-validation",
+      "message": "not applicable to C, C++, Fortran, Python",
+      "status": "SKIP"
+    },
+    {
+      "check": "secret-scanning",
+      "message": "no secret scanning found in CI configuration",
+      "status": "WARN"
+    },
+    {
+      "check": "security-policy",
+      "message": "no security policy",
+      "status": "WARN"
+    },
+    {
+      "check": "security-scanning",
+      "message": "C: no code security scanning found in CI configuration; C++ (auxiliary: only in test code): no code security scanning found in CI configuration; Python (auxiliary: only in a few stray files, only in docs code): no code security scanning found in CI configuration",
+      "status": "WARN"
+    },
+    {
+      "check": "static-analysis",
+      "message": "C: no static analyzer runs; CMake: no static analyzer runs; C++ (auxiliary: only in test code): no static analyzer runs; Documentation site: no static analyzer runs; Fortran: no static analyzer runs; Python (auxiliary: only in a few stray files, only in docs code): no static analyzer runs",
+      "status": "FAIL"
+    },
+    {
+      "check": "status-badges",
+      "message": "README.md shows a CI badge (GitHub Actions) but no quality badge",
+      "status": "WARN"
+    },
+    {
+      "check": "tests-run",
+      "message": "C: tests registered with CTest (enable_testing(), then add_test or a *_discover_tests call): 1 file(s), run by ctest; C++ (auxiliary: only in test code): tests registered with CTest (enable_testing(), then add_test or a *_discover_tests call): 1 file(s), run by ctest; Documentation site: the Sphinx site's configuration: 1 file(s), run by Sphinx build; Fortran: tests registered with CTest (enable_testing(), then add_test or a *_discover_tests call) and Fortran test programs in test/: 93 file(s), run by ctest and fpm test; Python (auxiliary: only in a few stray files, only in docs code): no tests found (test_*.py, *_test.py or tests/*_tests.py files)",
+      "status": "WARN"
+    },
+    {
+      "check": "top-level-guard",
+      "message": "nothing is guarded for use as a subproject",
+      "status": "WARN"
+    },
+    {
+      "check": "type-checking",
+      "message": "Python (auxiliary: only in a few stray files, only in docs code): no type checker runs",
+      "status": "WARN"
+    },
+    {
+      "check": "vcs-ignore",
+      "message": "C: .gitignore ignores build/; C++: .gitignore ignores build/; Documentation site: .gitignore ignores doc/_build/; Fortran: .gitignore ignores build/; Python: .gitignore does not ignore Python bytecode",
+      "status": "WARN"
+    },
+    {
+      "check": "warnings-as-errors",
+      "message": "C: warnings are not treated as errors in CI configuration or the build files (CMake files, presets, meson.build); CMake: warnings are not treated as errors in CI configuration and CMakePresets.json; C++ (auxiliary: only in test code): warnings are not treated as errors in CI configuration or the build files (CMake files, presets, meson.build); Documentation site: warnings are treated as errors with sphinx-build -W; Fortran: warnings are not treated as errors in CI configuration or the build files (CMake files, presets, meson.build, fpm flags)",
+      "status": "FAIL"
+    }
+  ],
+  "commit": "3d2bd883539f1def6f8d2601d2ffc57d5729702a",
+  "evaluated": "2026-12-01T21:22:03Z",
+  "kind": "library",
+  "language": "Fortran",
+  "lines": 650351,
+  "name": "fortran-lang/stdlib",
+  "score": {
+    "base": 43.83,
+    "breakdown": {
+      "": [
+        6,
+        9.5
+      ],
+      "C": [
+        0.85,
+        2.6
+      ],
+      "C++": [
+        0.88,
+        1.4
+      ],
+      "CMake": [
+        0,
+        0.45
+      ],
+      "Documentation site": [
+        0.6,
+        0.75
+      ],
+      "Fortran": [
+        5.47,
+        16.9
+      ],
+      "Python": [
+        0.48,
+        0.95
+      ]
+    },
+    "cells": [
+      {
+        "check": "action-pinning",
+        "ecosystem": "",
+        "extra": 0,
+        "filled": 0.5,
+        "status": "WARN",
+        "strength": 1,
+        "tier": "project",
+        "tools": [],
+        "unit": "",
+        "weight": 1.0
+      },
+      {
+        "check": "ci-build-types",
+        "ecosystem": "C",
+        "extra": 0,
+        "filled": 0.0,
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.1
+      },
+      {
+        "check": "ci-build-types",
+        "ecosystem": "Fortran",
+        "extra": 0,
+        "filled": 0.0,
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.9940486580007043
+      },
+      {
+        "check": "ci-lint",
+        "ecosystem": "",
+        "extra": 0,
+        "filled": 0.5,
+        "status": "WARN",
+        "strength": 1,
+        "tier": "project",
+        "tools": [],
+        "unit": "",
+        "weight": 1.0
+      },
+      {
+        "check": "ci-present",
+        "ecosystem": "",
+        "extra": 0,
+        "filled": 2.0,
+        "status": "PASS",
+        "strength": 1,
+        "tier": "project",
+        "tools": [],
+        "unit": "",
+        "weight": 2.0
+      },
+      {
+        "check": "code-formatting",
+        "ecosystem": "C",
+        "extra": 0,
+        "filled": 0.0,
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.05
+      },
+      {
+        "check": "code-formatting",
+        "ecosystem": "CMake",
+        "extra": 0,
+        "filled": 0.0,
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.05
+      },
+      {
+        "check": "code-formatting",
+        "ecosystem": "C++",
+        "extra": 0,
+        "filled": 0.025,
+        "status": "WARN",
+        "strength": 1,
+        "tier": "auxiliary",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.05
+      },
+      {
+        "check": "code-formatting",
+        "ecosystem": "Fortran",
+        "extra": 0,
+        "filled": 0.0,
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.49702432900035215
+      },
+      {
+        "check": "code-formatting",
+        "ecosystem": "Python",
+        "extra": 0,
+        "filled": 0.025,
+        "status": "WARN",
+        "strength": 1,
+        "tier": "auxiliary",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.05
+      },
+      {
+        "check": "compile-commands",
+        "ecosystem": "C",
+        "extra": 0,
+        "filled": 0.05,
+        "status": "WARN",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.1
+      },
+      {
+        "check": "compile-commands",
+        "ecosystem": "C++",
+        "extra": 0,
+        "filled": 0.05,
+        "status": "WARN",
+        "strength": 1,
+        "tier": "auxiliary",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.1
+      },
+      {
+        "check": "compiler-extensions",
+        "ecosystem": "C",
+        "extra": 0,
+        "filled": 0.0,
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.1
+      },
+      {
+        "check": "compiler-extensions",
+        "ecosystem": "C++",
+        "extra": 0,
+        "filled": 0.1,
+        "status": "PASS",
+        "strength": 1,
+        "tier": "auxiliary",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.1
+      },
+      {
+        "check": "compiler-extensions",
+        "ecosystem": "Fortran",
+        "extra": 0,
+        "filled": 0.0,
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.9940486580007043
+      },
+      {
+        "check": "compiler-warnings",
+        "ecosystem": "C",
+        "extra": 0,
+        "filled": 0.1,
+        "status": "WARN",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.2
+      },
+      {
+        "check": "compiler-warnings",
+        "ecosystem": "C++",
+        "extra": 0,
+        "filled": 0.1,
+        "status": "WARN",
+        "strength": 1,
+        "tier": "auxiliary",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.2
+      },
+      {
+        "check": "compiler-warnings",
+        "ecosystem": "Fortran",
+        "extra": 0,
+        "filled": 0.9940486580007043,
+        "status": "WARN",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 1.9880973160014086
+      },
+      {
+        "check": "compiler-warnings",
+        "ecosystem": "Python",
+        "extra": 0,
+        "filled": 0.1,
+        "status": "WARN",
+        "strength": 1,
+        "tier": "auxiliary",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.2
+      },
+      {
+        "check": "copy-paste-detection",
+        "ecosystem": "",
+        "extra": 0,
+        "filled": 0.5,
+        "status": "WARN",
+        "strength": 1,
+        "tier": "project",
+        "tools": [],
+        "unit": "",
+        "weight": 1.0
+      },
+      {
+        "check": "coverage",
+        "ecosystem": "C",
+        "extra": 0,
+        "filled": 0.0,
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [
+          "lcov"
+        ],
+        "unit": ".",
+        "weight": 0.2
+      },
+      {
+        "check": "coverage",
+        "ecosystem": "Fortran",
+        "extra": 0,
+        "filled": 0.0,
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [
+          "lcov"
+        ],
+        "unit": ".",
+        "weight": 1.9880973160014086
+      },
+      {
+        "check": "dependency-management",
+        "ecosystem": "C",
+        "extra": 0,
+        "filled": 0.1,
+        "status": "PASS",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.1
+      },
+      {
+        "check": "dependency-management",
+        "ecosystem": "Fortran",
+        "extra": 0,
+        "filled": 0.9940486580007043,
+        "status": "PASS",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.9940486580007043
+      },
+      {
+        "check": "dependency-updates",
+        "ecosystem": "",
+        "extra": 0,
+        "filled": 0.5,
+        "status": "WARN",
+        "strength": 1,
+        "tier": "project",
+        "tools": [],
+        "unit": "",
+        "weight": 1.0
+      },
+      {
+        "check": "file-soundness",
+        "ecosystem": "",
+        "extra": 0,
+        "filled": 0.5,
+        "status": "WARN",
+        "strength": 1,
+        "tier": "project",
+        "tools": [],
+        "unit": "",
+        "weight": 1.0
+      },
+      {
+        "check": "function-limits",
+        "ecosystem": "C",
+        "extra": 0,
+        "filled": 0.0,
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.1
+      },
+      {
+        "check": "function-limits",
+        "ecosystem": "C++",
+        "extra": 0,
+        "filled": 0.05,
+        "status": "WARN",
+        "strength": 1,
+        "tier": "auxiliary",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.1
+      },
+      {
+        "check": "function-limits",
+        "ecosystem": "Fortran",
+        "extra": 0,
+        "filled": 0.0,
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.9940486580007043
+      },
+      {
+        "check": "function-limits",
+        "ecosystem": "Python",
+        "extra": 0,
+        "filled": 0.05,
+        "status": "WARN",
+        "strength": 1,
+        "tier": "auxiliary",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.1
+      },
+      {
+        "check": "fuzz-testing",
+        "ecosystem": "C",
+        "extra": 0,
+        "filled": 0.0,
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.15000000000000002
+      },
+      {
+        "check": "hardening",
+        "ecosystem": "C",
+        "extra": 0,
+        "filled": 0.0,
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.1
+      },
+      {
+        "check": "hardening",
+        "ecosystem": "Fortran",
+        "extra": 0,
+        "filled": 0.0,
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.9940486580007043
+      },
+      {
+        "check": "license",
+        "ecosystem": "",
+        "extra": 0,
+        "filled": 0.5,
+        "status": "PASS",
+        "strength": 1,
+        "tier": "project",
+        "tools": [],
+        "unit": "",
+        "weight": 0.5
+      },
+      {
+        "check": "link-check",
+        "ecosystem": "Documentation site",
+        "extra": 0,
+        "filled": 0.05,
+        "status": "WARN",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.1
+      },
+      {
+        "check": "mutation-testing",
+        "ecosystem": "C",
+        "extra": 0,
+        "filled": 0.07500000000000001,
+        "status": "WARN",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.15000000000000002
+      },
+      {
+        "check": "out-of-source-build",
+        "ecosystem": "C",
+        "extra": 0,
+        "filled": 0.05,
+        "status": "WARN",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.1
+      },
+      {
+        "check": "out-of-source-build",
+        "ecosystem": "C++",
+        "extra": 0,
+        "filled": 0.05,
+        "status": "WARN",
+        "strength": 1,
+        "tier": "auxiliary",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.1
+      },
+      {
+        "check": "platform-matrix",
+        "ecosystem": "C",
+        "extra": 0,
+        "filled": 0.1,
+        "status": "PASS",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.1
+      },
+      {
+        "check": "platform-matrix",
+        "ecosystem": "Fortran",
+        "extra": 0,
+        "filled": 0.9940486580007043,
+        "status": "PASS",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.9940486580007043
+      },
+      {
+        "check": "sanitizers",
+        "ecosystem": "C",
+        "extra": 0,
+        "filled": 0.0,
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.15000000000000002
+      },
+      {
+        "check": "secret-scanning",
+        "ecosystem": "",
+        "extra": 0,
+        "filled": 0.5,
+        "status": "WARN",
+        "strength": 1,
+        "tier": "project",
+        "tools": [],
+        "unit": "",
+        "weight": 1.0
+      },
+      {
+        "check": "security-policy",
+        "ecosystem": "",
+        "extra": 0,
+        "filled": 0.5,
+        "status": "WARN",
+        "strength": 1,
+        "tier": "project",
+        "tools": [],
+        "unit": "",
+        "weight": 1.0
+      },
+      {
+        "check": "security-scanning",
+        "ecosystem": "C",
+        "extra": 0,
+        "filled": 0.07500000000000001,
+        "status": "WARN",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.15000000000000002
+      },
+      {
+        "check": "static-analysis",
+        "ecosystem": "C",
+        "extra": 0,
+        "filled": 0.0,
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.2
+      },
+      {
+        "check": "static-analysis",
+        "ecosystem": "CMake",
+        "extra": 0,
+        "filled": 0.0,
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.2
+      },
+      {
+        "check": "static-analysis",
+        "ecosystem": "C++",
+        "extra": 0,
+        "filled": 0.1,
+        "status": "WARN",
+        "strength": 1,
+        "tier": "auxiliary",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.2
+      },
+      {
+        "check": "static-analysis",
+        "ecosystem": "Documentation site",
+        "extra": 0,
+        "filled": 0.1,
+        "status": "WARN",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.2
+      },
+      {
+        "check": "static-analysis",
+        "ecosystem": "Fortran",
+        "extra": 0,
+        "filled": 0.0,
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 1.9880973160014086
+      },
+      {
+        "check": "static-analysis",
+        "ecosystem": "Python",
+        "extra": 0,
+        "filled": 0.1,
+        "status": "WARN",
+        "strength": 1,
+        "tier": "auxiliary",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.2
+      },
+      {
+        "check": "tests-run",
+        "ecosystem": "C",
+        "extra": 0,
+        "filled": 0.2,
+        "status": "PASS",
+        "strength": 1,
+        "tier": "core",
+        "tools": [
+          "ctest"
+        ],
+        "unit": ".",
+        "weight": 0.2
+      },
+      {
+        "check": "tests-run",
+        "ecosystem": "C++",
+        "extra": 0,
+        "filled": 0.2,
+        "status": "PASS",
+        "strength": 1,
+        "tier": "auxiliary",
+        "tools": [
+          "ctest"
+        ],
+        "unit": ".",
+        "weight": 0.2
+      },
+      {
+        "check": "tests-run",
+        "ecosystem": "Documentation site",
+        "extra": 0,
+        "filled": 0.2,
+        "status": "PASS",
+        "strength": 1,
+        "tier": "core",
+        "tools": [
+          "Sphinx build"
+        ],
+        "unit": ".",
+        "weight": 0.2
+      },
+      {
+        "check": "tests-run",
+        "ecosystem": "Fortran",
+        "extra": 0,
+        "filled": 1.9880973160014086,
+        "status": "PASS",
+        "strength": 1,
+        "tier": "core",
+        "tools": [
+          "ctest",
+          "fpm test"
+        ],
+        "unit": ".",
+        "weight": 1.9880973160014086
+      },
+      {
+        "check": "tests-run",
+        "ecosystem": "Python",
+        "extra": 0,
+        "filled": 0.1,
+        "status": "WARN",
+        "strength": 1,
+        "tier": "auxiliary",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.2
+      },
+      {
+        "check": "top-level-guard",
+        "ecosystem": "C",
+        "extra": 0,
+        "filled": 0.05,
+        "status": "WARN",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.1
+      },
+      {
+        "check": "top-level-guard",
+        "ecosystem": "C++",
+        "extra": 0,
+        "filled": 0.05,
+        "status": "WARN",
+        "strength": 1,
+        "tier": "auxiliary",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.1
+      },
+      {
+        "check": "type-checking",
+        "ecosystem": "Python",
+        "extra": 0,
+        "filled": 0.07500000000000001,
+        "status": "WARN",
+        "strength": 1,
+        "tier": "auxiliary",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.15000000000000002
+      },
+      {
+        "check": "vcs-ignore",
+        "ecosystem": "C",
+        "extra": 0,
+        "filled": 0.05,
+        "status": "PASS",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.05
+      },
+      {
+        "check": "vcs-ignore",
+        "ecosystem": "C++",
+        "extra": 0,
+        "filled": 0.05,
+        "status": "PASS",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.05
+      },
+      {
+        "check": "vcs-ignore",
+        "ecosystem": "Documentation site",
+        "extra": 0,
+        "filled": 0.05,
+        "status": "PASS",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.05
+      },
+      {
+        "check": "vcs-ignore",
+        "ecosystem": "Fortran",
+        "extra": 0,
+        "filled": 0.49702432900035215,
+        "status": "PASS",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.49702432900035215
+      },
+      {
+        "check": "vcs-ignore",
+        "ecosystem": "Python",
+        "extra": 0,
+        "filled": 0.025,
+        "status": "WARN",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.05
+      },
+      {
+        "check": "warnings-as-errors",
+        "ecosystem": "C",
+        "extra": 0,
+        "filled": 0.0,
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.2
+      },
+      {
+        "check": "warnings-as-errors",
+        "ecosystem": "CMake",
+        "extra": 0,
+        "filled": 0.0,
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.2
+      },
+      {
+        "check": "warnings-as-errors",
+        "ecosystem": "C++",
+        "extra": 0,
+        "filled": 0.1,
+        "status": "WARN",
+        "strength": 1,
+        "tier": "auxiliary",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.2
+      },
+      {
+        "check": "warnings-as-errors",
+        "ecosystem": "Documentation site",
+        "extra": 0,
+        "filled": 0.2,
+        "status": "PASS",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.2
+      },
+      {
+        "check": "warnings-as-errors",
+        "ecosystem": "Fortran",
+        "extra": 0,
+        "filled": 0.0,
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 1.9880973160014086
+      }
+    ],
+    "extra": 0.0,
+    "filled": 14.27,
+    "held": 0.0,
+    "losses": [
+      {
+        "cause": "failing",
+        "correct": "put the gate in place in CI (each is a next step)",
+        "points": 37.6,
+        "slots": [
+          {
+            "check": "coverage",
+            "detail": "",
+            "ecosystem": "Fortran",
+            "points": 6.11,
+            "unit": "."
+          },
+          {
+            "check": "static-analysis",
+            "detail": "",
+            "ecosystem": "Fortran",
+            "points": 6.11,
+            "unit": "."
+          },
+          {
+            "check": "warnings-as-errors",
+            "detail": "",
+            "ecosystem": "Fortran",
+            "points": 6.11,
+            "unit": "."
+          },
+          {
+            "check": "ci-build-types",
+            "detail": "",
+            "ecosystem": "Fortran",
+            "points": 3.05,
+            "unit": "."
+          },
+          {
+            "check": "compiler-extensions",
+            "detail": "",
+            "ecosystem": "Fortran",
+            "points": 3.05,
+            "unit": "."
+          },
+          {
+            "check": "function-limits",
+            "detail": "",
+            "ecosystem": "Fortran",
+            "points": 3.05,
+            "unit": "."
+          },
+          {
+            "check": "hardening",
+            "detail": "",
+            "ecosystem": "Fortran",
+            "points": 3.05,
+            "unit": "."
+          },
+          {
+            "check": "code-formatting",
+            "detail": "",
+            "ecosystem": "Fortran",
+            "points": 1.53,
+            "unit": "."
+          },
+          {
+            "check": "coverage",
+            "detail": "",
+            "ecosystem": "C",
+            "points": 0.61,
+            "unit": "."
+          },
+          {
+            "check": "static-analysis",
+            "detail": "",
+            "ecosystem": "C",
+            "points": 0.61,
+            "unit": "."
+          },
+          {
+            "check": "static-analysis",
+            "detail": "",
+            "ecosystem": "CMake",
+            "points": 0.61,
+            "unit": "."
+          },
+          {
+            "check": "warnings-as-errors",
+            "detail": "",
+            "ecosystem": "C",
+            "points": 0.61,
+            "unit": "."
+          },
+          {
+            "check": "warnings-as-errors",
+            "detail": "",
+            "ecosystem": "CMake",
+            "points": 0.61,
+            "unit": "."
+          },
+          {
+            "check": "fuzz-testing",
+            "detail": "",
+            "ecosystem": "C",
+            "points": 0.46,
+            "unit": "."
+          },
+          {
+            "check": "sanitizers",
+            "detail": "",
+            "ecosystem": "C",
+            "points": 0.46,
+            "unit": "."
+          },
+          {
+            "check": "ci-build-types",
+            "detail": "",
+            "ecosystem": "C",
+            "points": 0.31,
+            "unit": "."
+          },
+          {
+            "check": "compiler-extensions",
+            "detail": "",
+            "ecosystem": "C",
+            "points": 0.31,
+            "unit": "."
+          },
+          {
+            "check": "function-limits",
+            "detail": "",
+            "ecosystem": "C",
+            "points": 0.31,
+            "unit": "."
+          },
+          {
+            "check": "hardening",
+            "detail": "",
+            "ecosystem": "C",
+            "points": 0.31,
+            "unit": "."
+          },
+          {
+            "check": "code-formatting",
+            "detail": "",
+            "ecosystem": "C",
+            "points": 0.15,
+            "unit": "."
+          },
+          {
+            "check": "code-formatting",
+            "detail": "",
+            "ecosystem": "CMake",
+            "points": 0.15,
+            "unit": "."
+          }
+        ],
+        "title": "Gates that fail"
+      },
+      {
+        "cause": "warning",
+        "correct": "let the step fail CI: no `|| true`, `continue-on-error` or pipe without pipefail, and warnings as errors",
+        "points": 18.57,
+        "slots": [
+          {
+            "check": "compiler-warnings",
+            "detail": "",
+            "ecosystem": "Fortran",
+            "points": 3.05,
+            "unit": "."
+          },
+          {
+            "check": "action-pinning",
+            "detail": "",
+            "ecosystem": "",
+            "points": 1.54,
+            "unit": ""
+          },
+          {
+            "check": "ci-lint",
+            "detail": "",
+            "ecosystem": "",
+            "points": 1.54,
+            "unit": ""
+          },
+          {
+            "check": "copy-paste-detection",
+            "detail": "",
+            "ecosystem": "",
+            "points": 1.54,
+            "unit": ""
+          },
+          {
+            "check": "dependency-updates",
+            "detail": "",
+            "ecosystem": "",
+            "points": 1.54,
+            "unit": ""
+          },
+          {
+            "check": "file-soundness",
+            "detail": "",
+            "ecosystem": "",
+            "points": 1.54,
+            "unit": ""
+          },
+          {
+            "check": "secret-scanning",
+            "detail": "",
+            "ecosystem": "",
+            "points": 1.54,
+            "unit": ""
+          },
+          {
+            "check": "security-policy",
+            "detail": "",
+            "ecosystem": "",
+            "points": 1.54,
+            "unit": ""
+          },
+          {
+            "check": "compiler-warnings",
+            "detail": "",
+            "ecosystem": "C",
+            "points": 0.31,
+            "unit": "."
+          },
+          {
+            "check": "compiler-warnings",
+            "detail": "",
+            "ecosystem": "C++",
+            "points": 0.31,
+            "unit": "."
+          },
+          {
+            "check": "compiler-warnings",
+            "detail": "",
+            "ecosystem": "Python",
+            "points": 0.31,
+            "unit": "."
+          },
+          {
+            "check": "static-analysis",
+            "detail": "",
+            "ecosystem": "C++",
+            "points": 0.31,
+            "unit": "."
+          },
+          {
+            "check": "static-analysis",
+            "detail": "",
+            "ecosystem": "Documentation site",
+            "points": 0.31,
+            "unit": "."
+          },
+          {
+            "check": "static-analysis",
+            "detail": "",
+            "ecosystem": "Python",
+            "points": 0.31,
+            "unit": "."
+          },
+          {
+            "check": "tests-run",
+            "detail": "",
+            "ecosystem": "Python",
+            "points": 0.31,
+            "unit": "."
+          },
+          {
+            "check": "warnings-as-errors",
+            "detail": "",
+            "ecosystem": "C++",
+            "points": 0.31,
+            "unit": "."
+          },
+          {
+            "check": "mutation-testing",
+            "detail": "",
+            "ecosystem": "C",
+            "points": 0.23,
+            "unit": "."
+          },
+          {
+            "check": "security-scanning",
+            "detail": "",
+            "ecosystem": "C",
+            "points": 0.23,
+            "unit": "."
+          },
+          {
+            "check": "type-checking",
+            "detail": "",
+            "ecosystem": "Python",
+            "points": 0.23,
+            "unit": "."
+          },
+          {
+            "check": "compile-commands",
+            "detail": "",
+            "ecosystem": "C",
+            "points": 0.15,
+            "unit": "."
+          },
+          {
+            "check": "compile-commands",
+            "detail": "",
+            "ecosystem": "C++",
+            "points": 0.15,
+            "unit": "."
+          },
+          {
+            "check": "function-limits",
+            "detail": "",
+            "ecosystem": "C++",
+            "points": 0.15,
+            "unit": "."
+          },
+          {
+            "check": "function-limits",
+            "detail": "",
+            "ecosystem": "Python",
+            "points": 0.15,
+            "unit": "."
+          },
+          {
+            "check": "link-check",
+            "detail": "",
+            "ecosystem": "Documentation site",
+            "points": 0.15,
+            "unit": "."
+          },
+          {
+            "check": "out-of-source-build",
+            "detail": "",
+            "ecosystem": "C",
+            "points": 0.15,
+            "unit": "."
+          },
+          {
+            "check": "out-of-source-build",
+            "detail": "",
+            "ecosystem": "C++",
+            "points": 0.15,
+            "unit": "."
+          },
+          {
+            "check": "top-level-guard",
+            "detail": "",
+            "ecosystem": "C",
+            "points": 0.15,
+            "unit": "."
+          },
+          {
+            "check": "top-level-guard",
+            "detail": "",
+            "ecosystem": "C++",
+            "points": 0.15,
+            "unit": "."
+          },
+          {
+            "check": "code-formatting",
+            "detail": "",
+            "ecosystem": "C++",
+            "points": 0.08,
+            "unit": "."
+          },
+          {
+            "check": "code-formatting",
+            "detail": "",
+            "ecosystem": "Python",
+            "points": 0.08,
+            "unit": "."
+          },
+          {
+            "check": "vcs-ignore",
+            "detail": "",
+            "ecosystem": "Python",
+            "points": 0.08,
+            "unit": "."
+          }
+        ],
+        "title": "Gates in place but not enforced"
+      }
+    ],
+    "next_steps": [
+      {
+        "check": "coverage",
+        "ecosystem": "Fortran",
+        "hint": "",
+        "message": "no branch coverage measurement found in what CI runs",
+        "points": 6.11,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "."
+      },
+      {
+        "check": "static-analysis",
+        "ecosystem": "Fortran",
+        "hint": "consider running fortitude check in CI",
+        "message": "no static analyzer runs",
+        "points": 6.11,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "."
+      },
+      {
+        "check": "warnings-as-errors",
+        "ecosystem": "Fortran",
+        "hint": "add -Werror (gfortran, flang), -warn errors (ifx) or set CMAKE_COMPILE_WARNING_AS_ERROR (Meson: werror=true), at least as an option",
+        "message": "warnings are not treated as errors in CI configuration or the build files (CMake files, presets, meson.build, fpm flags)",
+        "points": 6.11,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "."
+      },
+      {
+        "check": "ci-build-types",
+        "ecosystem": "Fortran",
+        "hint": "",
+        "message": "5 of 5 OS/compiler combination(s) do not build Debug and Release, each with and without sanitizers",
+        "points": 3.05,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "."
+      },
+      {
+        "check": "compiler-extensions",
+        "ecosystem": "Fortran",
+        "hint": "",
+        "message": "Fortran is never compiled to a standard; the compilers' extensions are allowed",
+        "points": 3.05,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "."
+      },
+      {
+        "check": "compiler-warnings",
+        "ecosystem": "Fortran",
+        "hint": "",
+        "message": "missing Fortran compiler warning flags: -pedantic for flang; -Wpedantic for gcc; -warn all for intel",
+        "points": 3.05,
+        "status": "WARN",
+        "tier": "core",
+        "unit": "."
+      },
+      {
+        "check": "function-limits",
+        "ecosystem": "Fortran",
+        "hint": "consider running in CI: lizard --length 30",
+        "message": "function length is never limited",
+        "points": 3.05,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "."
+      },
+      {
+        "check": "hardening",
+        "ecosystem": "Fortran",
+        "hint": "enable -fhardened (GCC 14+) or -fstack-protector-strong, -fcf-protection, -fstack-clash-protection",
+        "message": "no hardening options found; enable -fstack-protector-strong, -fcf-protection, -fstack-clash-protection",
+        "points": 3.05,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "."
+      },
+      {
+        "check": "action-pinning",
+        "ecosystem": "",
+        "hint": "pin each action to the full commit of its release, e.g. actions/checkout@<40-character SHA> # v4.2.2; Dependabot and Renovate keep such pins up to date",
+        "message": "44 of 44 actions are pinned to a tag rather than a commit",
+        "points": 1.54,
+        "status": "WARN",
+        "tier": "project",
+        "unit": ""
+      },
+      {
+        "check": "ci-lint",
+        "ecosystem": "",
+        "hint": "",
+        "message": "CI does not lint its GitHub Actions configuration",
+        "points": 1.54,
+        "status": "WARN",
+        "tier": "project",
+        "unit": ""
+      },
+      {
+        "check": "copy-paste-detection",
+        "ecosystem": "",
+        "hint": "consider adding jscpd (npx jscpd .), which reads most languages, or PMD CPD, Duplo or Simian",
+        "message": "no copy-paste detection found in CI configuration",
+        "points": 1.54,
+        "status": "WARN",
+        "tier": "project",
+        "unit": ""
+      },
+      {
+        "check": "dependency-updates",
+        "ecosystem": "",
+        "hint": "consider adding .github/dependabot.yml or a Renovate configuration (renovate.json)",
+        "message": "no automated dependency updates configured",
+        "points": 1.54,
+        "status": "WARN",
+        "tier": "project",
+        "unit": ""
+      },
+      {
+        "check": "file-soundness",
+        "ecosystem": "",
+        "hint": "run ClamAV (clamscan -r .) over the repository, or a tool that decodes each kind of file (magick identify -regard-warnings, pngcheck, qpdf --check, fontbakery, ffprobe -v error, gltf_validator)",
+        "message": "no tool checks the image files (doc/media/favicon.ico)",
+        "points": 1.54,
+        "status": "WARN",
+        "tier": "project",
+        "unit": ""
+      },
+      {
+        "check": "secret-scanning",
+        "ecosystem": "",
+        "hint": "consider running gitleaks, TruffleHog (trufflesecurity/trufflehog) or detect-secrets in CI or as a pre-commit hook; GitHub's secret scanning and push protection are repository settings, which cannot be seen from here",
+        "message": "no secret scanning found in CI configuration",
+        "points": 1.54,
+        "status": "WARN",
+        "tier": "project",
+        "unit": ""
+      },
+      {
+        "check": "security-policy",
+        "ecosystem": "",
+        "hint": "add a SECURITY.md that says how to report a vulnerability privately: an email address, or GitHub's private vulnerability reporting (Settings > Code security, then link to /security/advisories/new)",
+        "message": "no security policy",
+        "points": 1.54,
+        "status": "WARN",
+        "tier": "project",
+        "unit": ""
+      },
+      {
+        "check": "code-formatting",
+        "ecosystem": "Fortran",
+        "hint": "consider a CI job that runs fprettify --diff --recursive .",
+        "message": "CI never runs fprettify; its formatting is not enforced",
+        "points": 1.53,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "."
+      },
+      {
+        "check": "coverage",
+        "ecosystem": "C",
+        "hint": "",
+        "message": "no branch coverage measurement found in what CI runs",
+        "points": 0.61,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "."
+      },
+      {
+        "check": "static-analysis",
+        "ecosystem": "C",
+        "hint": "consider running clang-tidy (CMAKE_CXX_CLANG_TIDY, checks chosen in a .clang-tidy), cppcheck (CMAKE_CXX_CPPCHECK) or scan-build --status-bugs (the Clang Static Analyzer) in CI",
+        "message": "no static analyzer runs",
+        "points": 0.61,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "."
+      },
+      {
+        "check": "static-analysis",
+        "ecosystem": "CMake",
+        "hint": "consider running cmake-lint CMakeLists.txt or cmakelint CMakeLists.txt in CI",
+        "message": "no static analyzer runs",
+        "points": 0.61,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "."
+      },
+      {
+        "check": "warnings-as-errors",
+        "ecosystem": "C",
+        "hint": "add -Werror (GCC/Clang), /WX (MSVC) or set CMAKE_COMPILE_WARNING_AS_ERROR (Meson: werror=true), at least as an option",
+        "message": "warnings are not treated as errors in CI configuration or the build files (CMake files, presets, meson.build)",
+        "points": 0.61,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "."
+      },
+      {
+        "check": "warnings-as-errors",
+        "ecosystem": "CMake",
+        "hint": "",
+        "message": "warnings are not treated as errors in CI configuration and CMakePresets.json",
+        "points": 0.61,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "."
+      },
+      {
+        "check": "fuzz-testing",
+        "ecosystem": "C",
+        "hint": "consider adding a fuzz target binary with -max_total_time= (or ClusterFuzzLite or CIFuzz) or afl-fuzz -i <corpus> -o <findings> -- <target>",
+        "message": "no fuzz targets found (libFuzzer or AFL++ fuzz targets (LLVMFuzzerTestOneInput, __AFL_LOOP))",
+        "points": 0.46,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "."
+      },
+      {
+        "check": "sanitizers",
+        "ecosystem": "C",
+        "hint": "",
+        "message": "no sanitizers found; enable AddressSanitizer, UndefinedBehaviorSanitizer",
+        "points": 0.46,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "."
+      },
+      {
+        "check": "ci-build-types",
+        "ecosystem": "C",
+        "hint": "",
+        "message": "5 of 5 OS/compiler combination(s) do not build Debug and Release, each with and without sanitizers",
+        "points": 0.31,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "."
+      },
+      {
+        "check": "compiler-extensions",
+        "ecosystem": "C",
+        "hint": "",
+        "message": "C compiler extensions are never disabled",
+        "points": 0.31,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "."
+      },
+      {
+        "check": "compiler-warnings",
+        "ecosystem": "C",
+        "hint": "",
+        "message": "missing compiler warning flags: -Wpedantic, -Wshadow, -Wconversion",
+        "points": 0.31,
+        "status": "WARN",
+        "tier": "core",
+        "unit": "."
+      },
+      {
+        "check": "compiler-warnings",
+        "ecosystem": "C++",
+        "hint": "",
+        "message": "missing compiler warning flags: -Wpedantic, -Wshadow, -Wconversion",
+        "points": 0.31,
+        "status": "WARN",
+        "tier": "auxiliary",
+        "unit": "."
+      },
+      {
+        "check": "compiler-warnings",
+        "ecosystem": "Python",
+        "hint": "",
+        "message": "no Python warning settings found; enable at least warnings as errors",
+        "points": 0.31,
+        "status": "WARN",
+        "tier": "auxiliary",
+        "unit": "."
+      },
+      {
+        "check": "function-limits",
+        "ecosystem": "C",
+        "hint": "consider running in CI: clang-tidy with readability-function-size and a LineThreshold in .clang-tidy or lizard --length 30",
+        "message": "function length is never limited",
+        "points": 0.31,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "."
+      },
+      {
+        "check": "hardening",
+        "ecosystem": "C",
+        "hint": "enable -fhardened (GCC 14+) or _FORTIFY_SOURCE, -fstack-protector-strong, -fcf-protection, -fstack-clash-protection; for MSVC /sdl, /guard:cf, /DYNAMICBASE, /CETCOMPAT",
+        "message": "no hardening options found; enable _FORTIFY_SOURCE, -fstack-protector-strong, -fcf-protection, -fstack-clash-protection",
+        "points": 0.31,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "."
+      },
+      {
+        "check": "static-analysis",
+        "ecosystem": "C++",
+        "hint": "consider running clang-tidy (CMAKE_CXX_CLANG_TIDY, checks chosen in a .clang-tidy), cppcheck (CMAKE_CXX_CPPCHECK) or scan-build --status-bugs (the Clang Static Analyzer) in CI",
+        "message": "no static analyzer runs",
+        "points": 0.31,
+        "status": "WARN",
+        "tier": "auxiliary",
+        "unit": "."
+      },
+      {
+        "check": "static-analysis",
+        "ecosystem": "Documentation site",
+        "hint": "consider running markdownlint-cli2 (or DavidAnson/markdownlint-cli2-action), vale docs (or errata-ai/vale-action) or sphinx-lint docs in CI",
+        "message": "no static analyzer runs",
+        "points": 0.31,
+        "status": "WARN",
+        "tier": "core",
+        "unit": "."
+      },
+      {
+        "check": "static-analysis",
+        "ecosystem": "Python",
+        "hint": "consider running ruff check, pylint or flake8 in CI",
+        "message": "no static analyzer runs",
+        "points": 0.31,
+        "status": "WARN",
+        "tier": "auxiliary",
+        "unit": "."
+      },
+      {
+        "check": "tests-run",
+        "ecosystem": "Python",
+        "hint": "",
+        "message": "no tests found (test_*.py, *_test.py or tests/*_tests.py files)",
+        "points": 0.31,
+        "status": "WARN",
+        "tier": "auxiliary",
+        "unit": "."
+      },
+      {
+        "check": "warnings-as-errors",
+        "ecosystem": "C++",
+        "hint": "add -Werror (GCC/Clang), /WX (MSVC) or set CMAKE_COMPILE_WARNING_AS_ERROR (Meson: werror=true), at least as an option",
+        "message": "warnings are not treated as errors in CI configuration or the build files (CMake files, presets, meson.build)",
+        "points": 0.31,
+        "status": "WARN",
+        "tier": "auxiliary",
+        "unit": "."
+      },
+      {
+        "check": "mutation-testing",
+        "ecosystem": "C",
+        "hint": "consider running mull-runner or dextool mutate in CI",
+        "message": "no mutation testing runs",
+        "points": 0.23,
+        "status": "WARN",
+        "tier": "core",
+        "unit": "."
+      },
+      {
+        "check": "security-scanning",
+        "ecosystem": "C",
+        "hint": "consider running in CI: CodeQL (github/codeql-action), GitLab SAST (Security/SAST.gitlab-ci.yml) or semgrep ci",
+        "message": "no code security scanning found in CI configuration",
+        "points": 0.23,
+        "status": "WARN",
+        "tier": "core",
+        "unit": "."
+      },
+      {
+        "check": "type-checking",
+        "ecosystem": "Python",
+        "hint": "consider running a type checker in CI: mypy, pyright (or basedpyright), pyrefly check or ty check",
+        "message": "no type checker runs",
+        "points": 0.23,
+        "status": "WARN",
+        "tier": "auxiliary",
+        "unit": "."
+      },
+      {
+        "check": "code-formatting",
+        "ecosystem": "C",
+        "hint": "consider a CI job that runs clang-format --dry-run -Werror",
+        "message": "no clang-format configuration found; formatting is not defined",
+        "points": 0.15,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "."
+      },
+      {
+        "check": "code-formatting",
+        "ecosystem": "CMake",
+        "hint": "consider a CI job that runs gersemi --check . (or cmake-format --check CMakeLists.txt)",
+        "message": "CI never runs gersemi or cmake-format; its formatting is not enforced",
+        "points": 0.15,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "."
+      },
+      {
+        "check": "compile-commands",
+        "ecosystem": "C",
+        "hint": "",
+        "message": "compile_commands.json is not exported",
+        "points": 0.15,
+        "status": "WARN",
+        "tier": "core",
+        "unit": "."
+      },
+      {
+        "check": "compile-commands",
+        "ecosystem": "C++",
+        "hint": "",
+        "message": "compile_commands.json is not exported",
+        "points": 0.15,
+        "status": "WARN",
+        "tier": "auxiliary",
+        "unit": "."
+      },
+      {
+        "check": "function-limits",
+        "ecosystem": "C++",
+        "hint": "consider running in CI: clang-tidy with readability-function-size and a LineThreshold in .clang-tidy or lizard --length 30",
+        "message": "function length is never limited",
+        "points": 0.15,
+        "status": "WARN",
+        "tier": "auxiliary",
+        "unit": "."
+      },
+      {
+        "check": "function-limits",
+        "ecosystem": "Python",
+        "hint": "consider running in CI: lizard --length 30",
+        "message": "function length is never limited",
+        "points": 0.15,
+        "status": "WARN",
+        "tier": "auxiliary",
+        "unit": "."
+      },
+      {
+        "check": "link-check",
+        "ecosystem": "Documentation site",
+        "hint": "consider running in CI: lychee --no-progress 'docs/**/*.md' (or lycheeverse/lychee-action), markdown-link-check docs/*.md (or gaurav-nelson/github-action-markdown-link-check), linkinator site --recurse, muffet http://localhost:8000 (the served site), htmltest site, htmlproofer ./_site, linkchecker site/index.html or sphinx-build -b linkcheck docs docs/_build/linkcheck",
+        "message": "no link check found in CI configuration",
+        "points": 0.15,
+        "status": "WARN",
+        "tier": "core",
+        "unit": "."
+      },
+      {
+        "check": "out-of-source-build",
+        "ecosystem": "C",
+        "hint": "compare CMAKE_SOURCE_DIR with CMAKE_BINARY_DIR and message(FATAL_ERROR) when they are equal (cmake_template's PreventInSourceBuilds.cmake)",
+        "message": "in-source builds are not prevented",
+        "points": 0.15,
+        "status": "WARN",
+        "tier": "core",
+        "unit": "."
+      },
+      {
+        "check": "out-of-source-build",
+        "ecosystem": "C++",
+        "hint": "compare CMAKE_SOURCE_DIR with CMAKE_BINARY_DIR and message(FATAL_ERROR) when they are equal (cmake_template's PreventInSourceBuilds.cmake)",
+        "message": "in-source builds are not prevented",
+        "points": 0.15,
+        "status": "WARN",
+        "tier": "auxiliary",
+        "unit": "."
+      },
+      {
+        "check": "top-level-guard",
+        "ecosystem": "C",
+        "hint": "condition the tests and developer-only options on PROJECT_IS_TOP_LEVEL (Meson: meson.is_subproject()), so that the project works as a subproject through FetchContent, CPM or add_subdirectory",
+        "message": "nothing is guarded for use as a subproject",
+        "points": 0.15,
+        "status": "WARN",
+        "tier": "core",
+        "unit": "."
+      },
+      {
+        "check": "top-level-guard",
+        "ecosystem": "C++",
+        "hint": "condition the tests and developer-only options on PROJECT_IS_TOP_LEVEL (Meson: meson.is_subproject()), so that the project works as a subproject through FetchContent, CPM or add_subdirectory",
+        "message": "nothing is guarded for use as a subproject",
+        "points": 0.15,
+        "status": "WARN",
+        "tier": "auxiliary",
+        "unit": "."
+      },
+      {
+        "check": "code-formatting",
+        "ecosystem": "C++",
+        "hint": "consider a CI job that runs clang-format --dry-run -Werror",
+        "message": "no clang-format configuration found; formatting is not defined",
+        "points": 0.08,
+        "status": "WARN",
+        "tier": "auxiliary",
+        "unit": "."
+      },
+      {
+        "check": "code-formatting",
+        "ecosystem": "Python",
+        "hint": "consider a CI job that runs ruff format --check (or black --check, autopep8 --diff --exit-code or yapf --diff)",
+        "message": "CI never runs ruff format, black, autopep8 or yapf; its formatting is not enforced",
+        "points": 0.08,
+        "status": "WARN",
+        "tier": "auxiliary",
+        "unit": "."
+      },
+      {
+        "check": "vcs-ignore",
+        "ecosystem": "Python",
+        "hint": "consider ignoring __pycache__/ and *.py[cod]",
+        "message": ".gitignore does not ignore Python bytecode",
+        "points": 0.08,
+        "status": "WARN",
+        "tier": "core",
+        "unit": "."
+      }
+    ],
+    "percent": 43.83,
+    "slots": 32.55,
+    "summary": "43% · 47 of 68 gates in place",
+    "units": {
+      "": [
+        6,
+        9.5
+      ],
+      ".": [
+        8.27,
+        23.05
+      ]
+    },
+    "version": "12"
+  },
+  "seed": true,
+  "unknowns": 18,
+  "validator": "e4b03c0159b5c2dea69127057be93016858c7f8c"
+}
