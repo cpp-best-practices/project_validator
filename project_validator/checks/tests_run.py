@@ -65,7 +65,8 @@ def _answers(language: str, facts: Facts) -> LanguageAnswers:  # type: ignore[ty
                     by = tuple(hosted.providing())
                     answer = HostTested(language=language, unit=answer.unit, host=host, host_language=host_language, by=by)  # type: ignore[assignment]
                     break
-                if hosted is not None and getattr(hosted, "unknowns", ()):
+                # The code has no tests of its own; the host has, and whether CI runs them is unknown.
+                if hosted is not None and hosted.unknowns and getattr(hosted, "defined", None) and not getattr(answer, "defined", None):
                     # Whether the host's tests run is unknown, so whether they exercise this code is too.
                     answer = replace(hosted, language=language)
                     break
