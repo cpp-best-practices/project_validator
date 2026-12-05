@@ -4,15 +4,16 @@ suite's data and files too large to read are reported apart."""
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from project_validator.core import Detail
-from project_validator.facts import Command, Facts, resolved
+from project_validator.facts import NOTHING, CiJob, Command, Facts, resolved
 from project_validator.facts.arguments import program
 from project_validator.facts.structure import Unit
 from project_validator.facts.tools import owner
 from project_validator.facts.wellformed import DataFile
-from project_validator.questions import FORMATS, Answer, LanguageAnswers, Question, answer_dict, per_unit
+from project_validator.questions.published import commands, entries, entry_for, validated
+from project_validator.questions import FORMATS, Answer, LanguageAnswers, Question, answer_dict, language_wide
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -33,6 +34,9 @@ class WellformedAnswer:
     unread: Mapping[str, str]
     # The CI commands or pre-commit hooks that parse this format (rule 12: a parse today is a snapshot, not a gate).
     checked_by: tuple[str, ...] = ()
+    # Parsed files a program CI runs must read, which refuses them when invalid: path -> program (cargo for
+    # Cargo.toml).
+    read_by: Mapping[str, str] = NOTHING
 
     @property
     def answer(self) -> Answer:
@@ -57,9 +61,14 @@ def located(file: DataFile) -> str:
     return Detail(f"{file.path}{where}: {file.problem}", file=file.path, line=file.line)
 
 
-def _data_files(facts: Facts, format_: str, unit: str) -> list[DataFile]:
+def _data_files(facts: Facts, format_: str, unit: str | None) -> list[DataFile]:
+    """`format_`'s files in `unit`, or in the whole project when None."""
     units = [found.directory for found in facts.of(Unit)] or ["."]
-    return [file for file in facts.of(DataFile) if file.format == format_ and owner(file.path, units) == unit]
+    return [
+        file
+        for file in facts.of(DataFile)
+        if file.format == format_ and (unit is None or owner(file.path, units) == unit)
+    ]
 
 
 def _problems(files: Iterable[DataFile]) -> tuple[str, ...]:
@@ -91,13 +100,28 @@ def checked_by(format_: str, facts: Facts) -> tuple[str, ...]:
     return tuple(found)
 
 
-def wellformed_answer(format_: str, facts: Facts, unit: str = ".") -> WellformedAnswer:
-    """How the files of `format_` in `unit` parse."""
+def _read_by(paths: Iterable[str], facts: Facts) -> dict[str, str]:
+    known, ran = entries(), commands(facts)
+    # A CI configuration that does not parse runs nothing, so its CI reads it on every run (ci-lint judges it).
+    ci = {job.origin.path: job.provider for job in facts.of(CiJob)}
+    found = {path: ci[path] for path in paths if path in ci}
+    for path in paths:
+        if (entry := entry_for(path, known)) is not None and (by := validated(path, entry, ran)):
+            found[path] = by
+    return found
+
+
+def wellformed_answer(format_: str, facts: Facts, unit: str | None = None) -> WellformedAnswer:
+    """How the files of `format_` in `unit` (the whole project when None) parse."""
     files = _data_files(facts, format_, unit)
+    read_by = _read_by([file.path for file in files if file.unread is None and file.problem is None], facts)
+    # A file a tool CI runs reads is no test data, wherever it is (fuzz/Cargo.toml).
+    files = [replace(file, role="product") if file.path in read_by and file.role == "test" else file for file in files]
     judged = [file for file in files if file.role != "test" and file.unread is None]
     return WellformedAnswer(
         language=format_,
-        unit=unit,
+        unit=unit or ".",
+        read_by=read_by,
         parsed=tuple(file.path for file in judged if file.problem is None),
         problems=_problems(judged),
         test_problems=_problems(file for file in files if file.role == "test"),
@@ -108,7 +132,8 @@ def wellformed_answer(format_: str, facts: Facts, unit: str = ".") -> Wellformed
 
 
 def wellformed_files(language: str, facts: Facts) -> LanguageAnswers[WellformedAnswer]:
-    return per_unit(language, facts, lambda unit, _: wellformed_answer(language, facts, unit))
+    """One answer per format for the whole project: per-unit answers said the same thing once per unit."""
+    return language_wide(language, facts, lambda: wellformed_answer(language, facts))
 
 
 WELLFORMED_QUESTION = Question(

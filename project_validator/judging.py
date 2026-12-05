@@ -328,7 +328,9 @@ def _placed[A: UnitAnswer](
 ) -> Placed:
     """One unit's result across its languages, with the tools that ran and any auxiliary names."""
     here = {language: result for (language, where), result in results.items() if where == unit}
-    named = sorted({name for (_, where), found_ in auxiliary.items() if where == unit for name in found_})
+    # The place is auxiliary only when all its languages are; otherwise each language says so itself.
+    every = all(auxiliary.get((language, unit)) for language in here)
+    named = sorted({name for (_, where), found_ in auxiliary.items() if where == unit for name in found_}) if every else []
     return Placed(
         ecosystem="",
         unit=unit,

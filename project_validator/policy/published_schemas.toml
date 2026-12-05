@@ -3,6 +3,7 @@
 #   hooks: pre-commit hook ids (check-jsonschema's own hooks, validate-pyproject, ...);
 #   programs: commands whose run validates the file because the tool refuses an invalid one (pre-commit, tsc);
 #   builtin: check-jsonschema's --builtin-schema name, used in the hint.
+# A file a program CI runs refuses when invalid also counts as parsed for data-wellformed.
 # A check-jsonschema run naming the file (with --schemafile or --builtin-schema) always counts. CI configurations
 # are left to ci-lint. The first entry a file matches is its schema.
 
@@ -56,13 +57,18 @@ programs = [["validate-pyproject"]]
 builtin = "validate-pyproject (the validate-pyproject hook)"
 
 [[file]]
+names = ["Cargo.toml"]
+programs = [["cargo"]]
+builtin = "https://json.schemastore.org/cargo.json"
+
+[[file]]
 names = ["tsconfig.json"]
 programs = [["tsc"], ["vue-tsc"]]
 builtin = "https://json.schemastore.org/tsconfig.json"
 
 [[file]]
 names = ["package.json"]
-hooks = []
+programs = [["npm"], ["yarn"], ["pnpm"], ["bun"]]
 builtin = "https://json.schemastore.org/package.json"
 
 [[file]]
@@ -106,3 +112,45 @@ builtin = "https://json.schemastore.org/github-funding.json"
 names = [".devcontainer/devcontainer.json", ".devcontainer.json", ".devcontainer/*/devcontainer.json"]
 programs = [["devcontainer", "build"], ["devcontainer", "up"]]
 builtin = "https://raw.githubusercontent.com/devcontainers/spec/main/schemas/devContainer.schema.json"
+
+# Tool settings their tool refuses when invalid; no schema asked of them, but they count as parsed in CI.
+[[file]]
+names = ["rustfmt.toml", ".rustfmt.toml"]
+programs = [["cargo", "fmt"], ["rustfmt"]]
+
+[[file]]
+names = ["clippy.toml", ".clippy.toml"]
+programs = [["cargo", "clippy"]]
+
+[[file]]
+names = ["ruff.toml", ".ruff.toml"]
+programs = [["ruff"]]
+
+[[file]]
+names = ["deny.toml"]
+programs = [["cargo", "deny"], ["cargo-deny"]]
+
+# Lock files, read by the package manager that installs from them.
+[[file]]
+names = ["package-lock.json", "npm-shrinkwrap.json"]
+programs = [["npm"]]
+
+[[file]]
+names = ["pnpm-lock.yaml", "pnpm-workspace.yaml"]
+programs = [["pnpm"]]
+
+[[file]]
+names = ["Cargo.lock"]
+programs = [["cargo"]]
+
+[[file]]
+names = ["uv.lock"]
+programs = [["uv"]]
+
+[[file]]
+names = ["poetry.lock"]
+programs = [["poetry"]]
+
+[[file]]
+names = ["composer.json", "composer.lock"]
+programs = [["composer"]]

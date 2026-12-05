@@ -52,9 +52,24 @@ def judge_wellformed(answer: WellformedAnswer, *, allow_unknown: bool) -> Result
         return Result.passed(parsed, *noted)
     if answer.checked_by:
         return Result.passed(f"{parsed}, and CI checks them with {', '.join(answer.checked_by)}", *noted)
+    readers = sorted(set(answer.read_by.values()))
+    unchecked = [path for path in answer.parsed if path not in answer.read_by]
+    if not unchecked:
+        return Result.passed(f"{parsed}, and CI reads them with {', '.join(readers)}", *noted)
     # Rule 12: parsing here is a snapshot; nothing stops the next commit from breaking a file.
     hint = _HINTS.get(answer.language, "parse these files in CI")
-    return Result.warned(f"{parsed} today, but nothing in CI checks them", *noted, hint)
+    read = f" ({len(answer.read_by)} more are read by {', '.join(readers)})" if readers else ""
+    return Result.warned(
+        f"{_files(len(unchecked), answer.language)} parse{'s' * (len(unchecked) == 1)} today, but nothing in CI "
+        f"checks {'it' if len(unchecked) == 1 else 'them'}{read}",
+        *(Detail(path, file=path) for path in unchecked[:_LISTED]),
+        *([f"and {len(unchecked) - _LISTED} more"] if len(unchecked) > _LISTED else []),
+        *noted,
+        hint,
+    )
+
+
+_LISTED = 5
 
 
 _HINTS = {
