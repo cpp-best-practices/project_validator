@@ -580,7 +580,7 @@ def _expanded(
             platforms[fact.id] = _platform(fact)
         elif isinstance(fact, Command):
             working.add(fact.job)
-            yield from expand_command(fact, context, expanders, platforms.get(fact.job, ALWAYS))
+            yield from _of_job(expand_command(fact, context, expanders, platforms.get(fact.job, ALWAYS)), fact.job)
         elif isinstance(fact, ActionStep):
             # A step that cannot fail the pipeline hides no gate (upstream #587).
             unread += [fact] if not known_action(fact.uses) and not fact.advisory else []
@@ -593,8 +593,14 @@ def _expanded(
                 yield found
                 if isinstance(found, Command):
                     working.add(fact.job)
-                    yield from expand_command(found, context, expanders, platforms.get(fact.job, ALWAYS))
+                    yield from _of_job(expand_command(found, context, expanders, platforms.get(fact.job, ALWAYS)), fact.job)
     yield from (_unread_action(step) for step in unread if step.job not in working)
+
+
+def _of_job(found: Iterable[Fact], job: str) -> Iterator[Fact]:
+    """`found`, each unknown in it marked with the job whose commands led to it."""
+    for fact in found:
+        yield replace(fact, job=job) if isinstance(fact, Unknown) and not fact.job else fact
 
 
 def _input_commands(step: ActionStep) -> Iterator[Command]:

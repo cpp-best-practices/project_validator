@@ -161,10 +161,14 @@ def _eval(command: Command, _context: Context) -> list[Expansion] | None:
     if not argv or argv[0] != "eval" or len(argv) == 1:
         return None
     text = " ".join(argv[1:])
+    if text.split(maxsplit=1)[0].strip("'\"") in _RUNS_NOTHING:
+        return []  # `eval "set -- $(…)"` (gradlew) only rearranges the arguments
     if "$" in text:
         reason = "it runs text built at run time, whose value is not known"
         return [Unknown(origin=command.origin, subject=f"the command {command.line!r}", reason=reason)]
     return [Script(text=text, origin=command.origin, shell=shell_of("sh"), inline=True)]
 
 
+# Builtins that set variables or arguments and run no program.
+_RUNS_NOTHING = frozenset({"set", "export", "local", "declare", "typeset", "readonly", "unset", "shift", ":"})
 EVAL = CommandExpander(name="eval", expand=_eval, anywhere=True)

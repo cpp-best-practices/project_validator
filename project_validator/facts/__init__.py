@@ -193,6 +193,9 @@ class Unknown(Fact):
     tools: tuple[str, ...] = ()
     # Languages whose questions it counts for (upstream #273); empty means every language.
     languages: frozenset[str] = frozenset()
+    # The CI job whose commands led to it, when it was found following them (a script the job runs): see
+    # `containment`.
+    job: str = ""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

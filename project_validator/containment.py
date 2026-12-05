@@ -3,6 +3,7 @@
 - An unknown in a workflow that cannot gate a change hides nothing (dropped where workflows are read).
 - An unknown in a job hides only the languages of the ecosystems the job uses (`Job.ecosystems`, from its setup
   actions, toolchains and commands); a job that shows none may run anything, so its unknown hides every language.
+- An unknown found following a job's commands (in a script it runs) is that job's (`Unknown.job`).
 - An unknown that names no job (a whole unreadable workflow, a script outside CI) hides every language, as before.
 """
 
@@ -43,7 +44,7 @@ def contain(facts: Facts) -> Facts:
             kept.append(fact)
             continue
         key = _job_key(fact.origin)
-        used = by_key.get(key, set()) if key is not None else set()
+        used = set(ecosystems_by_id.get(fact.job, ())) if fact.job else by_key.get(key, set()) if key is not None else set()
         languages = frozenset().union(*(languages_of.get(label, frozenset()) for label in used))
         if languages and not fact.languages:
             fact = replace(fact, languages=languages)
