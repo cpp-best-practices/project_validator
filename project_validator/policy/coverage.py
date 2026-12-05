@@ -19,7 +19,7 @@ def required_coverage(answer: CoverageAnswer) -> Granularity | None:
 
 
 def _missing(answer: CoverageAnswer, required: Granularity, *, allow_unknown: bool) -> Result:
-    coarser = (
+    coarser = tuple(
         _reached(granularity, answer[granularity])
         for granularity in answer.possible()
         if granularity.rank < required.rank and answer[granularity].answer is Answer.YES
@@ -28,6 +28,8 @@ def _missing(answer: CoverageAnswer, required: Granularity, *, allow_unknown: bo
     known = f"consider measuring {required} coverage in CI" + (f": {', '.join(tools)}" if tools else "")
     if answer[required].answer is Answer.UNKNOWN and not allow_unknown:
         return unknown(f"whether CI measures {required} coverage", answer.unknowns, *coarser, known)
+    if coarser:  # rule 8: measured, but coarser than required
+        return Result.warned(f"coverage is measured, but not {required} coverage", *coarser, known)
     return Result.failed(f"no {required} coverage measurement found in what CI runs", *coarser, known)
 
 
