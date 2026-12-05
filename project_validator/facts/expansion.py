@@ -578,7 +578,8 @@ def _expanded(
             working.add(fact.job)
             yield from expand_command(fact, context, expanders, platforms.get(fact.job, ALWAYS))
         elif isinstance(fact, ActionStep):
-            unread += [fact] if not known_action(fact.uses) else []
+            # A step that cannot fail the pipeline hides no gate (upstream #587).
+            unread += [fact] if not known_action(fact.uses) and not fact.advisory else []
             for found in action_commands(fact, actions):
                 yield found
                 if isinstance(found, Command):

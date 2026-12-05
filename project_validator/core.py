@@ -483,8 +483,10 @@ class Context:
     def _extract(self) -> Facts | ExtractionError:
         from project_validator.extraction import extract_facts
 
+        from project_validator.containment import contain
+
         try:
-            return extract_facts(self)
+            return contain(extract_facts(self))
         except ExtractionError as error:
             return error
         except Exception as error:  # noqa: BLE001 - any failure of an extractor is kept, to be reported once

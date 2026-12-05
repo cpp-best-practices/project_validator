@@ -684,11 +684,18 @@ def workflow_facts(
         if not isinstance(job, Mapping):
             continue
         if "uses" not in job:
-            yield from _job_facts(path, str(job_id), job, document, caller, load, inputs, advisory)
+            found = _job_facts(path, str(job_id), job, document, caller, load, inputs, advisory)
         else:
-            yield from _reusable_facts(
+            found = _reusable_facts(
                 path, str(job_id), job, load, caller, inputs, chain or Chain.start(path), advisory
             )
+        # What a workflow that cannot gate a change runs hides no gate (upstream #587).
+        yield from (
+            fact for fact in found if not (advisory and isinstance(fact, Unknown) and fact.hides in _GATE_HIDING)
+        )
+
+
+_GATE_HIDING = ("jobs", "commands")
 
 
 def _reusable_facts(
