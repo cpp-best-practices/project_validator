@@ -319,7 +319,11 @@ def _plain(value: object) -> object:
         return value.as_dict()  # e.g. an `Applies`
     if dataclasses.is_dataclass(value) and not isinstance(value, type):
         # A nested dataclass value: its non-empty fields.
-        fields = ((item.name, getattr(value, item.name)) for item in dataclasses.fields(value))
+        fields = (
+            (item.name, getattr(value, item.name))
+            for item in dataclasses.fields(value)
+            if not item.metadata.get("derived")  # as for a fact's own fields (`as_dict`)
+        )
         return {name: _plain(item) for name, item in fields if item is not None and item != frozenset()}
     if isinstance(value, Mapping):
         return {str(key): _plain(item) for key, item in value.items()}

@@ -418,13 +418,20 @@ CONTAINER = "container"
 IN_CONTAINER = "$(container)"
 
 
+MOST_WRITTEN: int = policy_tables.load("limits")["conditions"]["most_written"]
+
+
 def requirements(condition: Condition) -> str:
     """What `condition` requires beyond build dimensions (`$(X) == true`): "" if some build needs nothing, else the
     ways it may hold, joined."""
     ways = disjuncts(condition)
     if any(way.unconditional for way in ways):
         return ""
-    return " or ".join(" and ".join(sorted(way.requires)) for way in ways)
+    written = [" and ".join(sorted(way.requires)) for way in ways]
+    if len(written) <= MOST_WRITTEN:
+        return " or ".join(written)
+    # Past the limit only the first way is written, and the others counted.
+    return f"{written[0]} (or {len(written) - 1} other combinations of these conditions)"
 
 
 def _joined(*requirements: str) -> str:
@@ -593,7 +600,9 @@ def _expanded(
                 yield found
                 if isinstance(found, Command):
                     working.add(fact.job)
-                    yield from _of_job(expand_command(found, context, expanders, platforms.get(fact.job, ALWAYS)), fact.job)
+                    yield from _of_job(
+                        expand_command(found, context, expanders, platforms.get(fact.job, ALWAYS)), fact.job
+                    )
     yield from (_unread_action(step) for step in unread if step.job not in working)
 
 
