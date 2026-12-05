@@ -109,7 +109,7 @@ def judge_any_one(answer: PracticeAnswer, *, allow_unknown: bool) -> Result:
     hint = words.hint or f"enable {either(_required(answer))}"
     if answer.answer is Answer.UNKNOWN and not allow_unknown:
         return unknown(words.question or "whether warnings are treated as errors", answer.unknowns, hint)
-    missed = Result.warned if words.warns else Result.failed
+    missed = Result.failed  # the ladder: nothing in effect fails
     if answer.parts_found:
         found, missing = both(answer.parts_found), both(answer.parts_missing)
         verb = "is" if len(answer.parts_found) == 1 else "are"

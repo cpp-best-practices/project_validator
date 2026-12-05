@@ -807,8 +807,9 @@ def structure_facts(project: Project) -> Iterator[Fact]:
     accounted = {*(path for _, path in found), *(source.path for source in sources), *located}
     yield from _unrecognised(files, accounted, recognised)
     every = Facts((*plain, *ambiguous))
-    implied = _auxiliary_languages(every)
-    named = Selectors.parse(project.auxiliary, implied, project.primary, _stray_languages(every))
+    # Ground-truth rule 1: no language is auxiliary for being only in auxiliary code or a few stray files.
+    implied: frozenset[str] = frozenset()
+    named = Selectors.parse(project.auxiliary, implied, project.primary, ())
     yield AuxiliaryCode(
         origin=Origin(path="."),
         named=tuple(project.auxiliary),

@@ -69,12 +69,12 @@ def _template_left(text: str) -> str | None:
 def security_policy(context: Context) -> Result:
     policies = documents(context, SECURITY_POLICY)
     if not policies:
-        return Result.warned("no security policy", HINT)
+        return Result.failed("no security policy", HINT)
     texts = {path: context.project.read_text(path) for path in policies}
     templates = {path: why for path, text in texts.items() if (why := _template_left(text))}
     if reporting := [path for path, text in texts.items() if path not in templates and REPORTING.search(text)]:
         return Result.passed(f"{reporting[0]} says how to report a vulnerability")
     if templates:
         path, why = next(iter(templates.items()))
-        return Result.warned(f"{path} is GitHub's template, not a policy: {why}", HINT)
+        return Result.failed(f"{path} is GitHub's template, not a policy: {why}", HINT)
     return Result.warned(f"{policies[0]} does not say how to report a vulnerability", HINT)

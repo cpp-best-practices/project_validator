@@ -120,24 +120,20 @@ def check_each_ecosystem[Rules](
     return by_ecosystem(_companions(results, context.facts))
 
 
-# Product-only gates: auxiliary code (tests, examples, scripts) is neither judged nor scored for them.
-NOT_FOR_AUXILIARY = frozenset(
-    {
-        "coverage",
-        "dependency-management",
-        "dependency-updates",
-        "fuzz-testing",
-        "mutation-testing",
-        "sanitizers",
-        "hardening",
-        "dependency-audit",
-        "platform-matrix",
-        "ci-build-types",
-        "security-scanning",
-        # Template or test migrations change no deployed database.
-        "migration-safety",
-    }
+# The checks auxiliary code is asked (ground-truth rule 1); for every other check it is neither judged nor scored.
+FOR_AUXILIARY = frozenset(
+    {"code-formatting", "static-analysis", "type-checking", "compiler-warnings", "warnings-as-errors", "security-scanning"}
 )
+
+
+class _NotForAuxiliary:
+    """The checks auxiliary code is not asked: all but `FOR_AUXILIARY`."""
+
+    def __contains__(self, name: object) -> bool:
+        return name not in FOR_AUXILIARY
+
+
+NOT_FOR_AUXILIARY = _NotForAuxiliary()
 
 # Native-build checks, skipped for C/C++ compiled by another ecosystem's build, which is judged as that ecosystem's
 # (upstream #186).
@@ -212,8 +208,7 @@ def not_enforced(result: Result, answer: object) -> Result:
             result = replace(result, message=_SETTLED.format(tools=" and ".join(settled)))
     if not isinstance(answer, AdvisedTools) or not (advised := answer.advised()):
         return result
-    if result.status is Status.FAIL:
-        result = replace(result, status=Status.WARN)
+    # The ladder: a run that cannot fail is nothing in effect, so the result stays a failure.
     return result.with_details(*(reworded(_ADVISED.format(tool=tool, why=why), why) for tool, why in advised))
 
 
@@ -329,7 +324,12 @@ def _asked[A: UnitAnswer](
 
     def asked(language: str, facts: Facts) -> LanguageAnswers[A]:
         found, roles = answers(language, facts), auxiliary_unit_roles(facts)
-        return replace(found, units=tuple(answer for answer in found.units if answer.unit not in roles or keep(answer)))
+        kept = tuple(
+            answer
+            for answer in found.units
+            if (answer.unit not in roles and not found.auxiliary.get(answer.unit)) or keep(answer)
+        )
+        return replace(found, units=kept)
 
     return asked
 

@@ -61,7 +61,7 @@ def _found(answer: ToolAnswer, files: tuple[str, ...], *, allow_unknown: bool) -
         return Result.passed(f"{found}, run by {both(answer.providing())}")
     if answer.answer is Answer.UNKNOWN and not allow_unknown:
         return unknown("whether CI runs the tests", answer.unknowns, _run(answer))
-    return Result.warned(f"{found}, but no CI configuration runs {either(answer.how(RUNS))}", _run(answer))
+    return Result.failed(f"{found}, but no CI configuration runs {either(answer.how(RUNS))}", _run(answer))
 
 
 def _lent(answer: ToolAnswer) -> str:

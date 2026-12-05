@@ -45,6 +45,12 @@ _ROLES = {
     # An IDE's alternative build beside the project's own.
     "visual_studio": "tooling",
     **dict.fromkeys(("bench", "benches", "benchmark", "benchmarks"), "benchmark"),
+    # Dev-environment and CI-service folders: auxiliary without a flag (ground-truth rule 1).
+    **dict.fromkeys(
+        (".github", ".gitlab", ".gitlab-ci", ".circleci", ".azure-pipelines", ".buildkite", ".ci", ".devcontainer",
+         ".vscode", ".idea", ".husky"),
+        "ci",
+    ),
     # Files rendered before use (Helm manifests, Jinja pages): not well formed as they are.
     **dict.fromkeys(("template", "templates", "blueprint", "blueprints"), "template"),
 }
@@ -60,9 +66,12 @@ _WORDS = {
 }
 _WORD_BREAK = re.compile(r"[-_]")
 # Roles `--auxiliary` may name (see `project_validator.facts.auxiliary`); vendored code is never judged.
-AUXILIARY = frozenset({"test", "example", "docs", "tooling", "benchmark"})
-# Roles of units that are not the product's: the auxiliary ones and project templates (a generator's scaffold).
-AUXILIARY_UNITS = AUXILIARY | {"template"}
+AUXILIARY = frozenset({"test", "example", "docs", "tooling", "benchmark", "ci"})
+# Roles auxiliary without a flag (ground-truth rule 1): dev-environment and CI-service folders. Tests are auxiliary
+# as test units; examples, docs, tooling and benchmarks are product.
+DEFAULT_AUXILIARY = frozenset({"ci"})
+# Roles of units that are not the product's: tests, CI folders and project templates (a generator's scaffold).
+AUXILIARY_UNITS = frozenset({"test", "ci", "template"})
 
 
 # Source root directories: below them, directory names are the code's own (`com/example/App.java`), except test
@@ -169,6 +178,7 @@ ROLE_NAMES = {
     "docs": "documentation",
     "tooling": "tooling",
     "benchmark": "benchmarks",
+    "ci": "CI and dev-environment code",
     "template": "templates",
     "vendored": "vendored code",
 }
@@ -177,6 +187,7 @@ ROLE_NAMES = {
 __all__ = [
     "AUXILIARY",
     "AUXILIARY_UNITS",
+    "DEFAULT_AUXILIARY",
     "ROLE_NAMES",
     "VENDOR_DIRECTORIES",
     "fixture_data",

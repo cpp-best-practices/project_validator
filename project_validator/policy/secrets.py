@@ -19,10 +19,10 @@ def judge_secret_scanning(answer: SecretScanningAnswer, *, allow_unknown: bool) 
         return Result.passed(f"secrets are scanned for with {', '.join(answer.scanners)}")
     if configured := answer.configured:
         verb, runs = ("is", "runs it") if len(configured) == 1 else ("are", "runs them")
-        return Result.warned(
+        return Result.failed(
             f"{', '.join(configured)} {verb} configured, but neither CI nor a pre-commit hook {runs}", HINT
         )
-    return Result.warned("no secret scanning found in CI configuration", HINT)
+    return Result.failed("no secret scanning found in CI configuration", HINT)
 
 
 __all__ = ["HINT", "judge_secret_scanning"]

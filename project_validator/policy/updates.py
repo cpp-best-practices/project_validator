@@ -77,11 +77,23 @@ def _not_updated(message: str, missing: tuple[Updatable, ...], found: Configured
         _hint(subject, tuple(dict.fromkeys(item.directory for item in missing if item.subject == subject)), found)
         for subject in subjects
     )
-    return Result.warned(message, *nothing, *hints, *found.files())
+    without = Result.warned if found.updaters else Result.failed  # no updater at all: nothing in effect
+    return without(message, *nothing, *hints, *found.files())
+
+
+_COOLDOWN_HINT = (
+    "wait before adopting a release, so a compromised one can be caught first: Dependabot `cooldown` "
+    "(default-days), Renovate `minimumReleaseAge`"
+)
 
 
 def _updated(found: tuple[Updatable, ...], configured: Configured, what: str) -> Result:
     by = both(dict.fromkeys(name for updatable in found for name in updatable.by))
+    hasty = tuple(
+        dict.fromkeys(why for item in found for why in configured.without_cooldown(item.subject, item.directory))
+    )
+    if hasty:
+        return Result.warned(f"{what} updated by {by}, but releases are adopted at once", *hasty, _COOLDOWN_HINT)
     return Result.passed(f"{what} updated by {by}", *configured.files())
 
 

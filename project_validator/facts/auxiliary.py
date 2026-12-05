@@ -12,7 +12,7 @@ from dataclasses import dataclass
 
 from project_validator.ecosystems import formats, registered
 from project_validator.facts import Fact, Facts
-from project_validator.facts.roles import AUXILIARY, ROLE_NAMES, fixture_data, loose_example, role
+from project_validator.facts.roles import AUXILIARY, DEFAULT_AUXILIARY, ROLE_NAMES, fixture_data, loose_example, role
 from project_validator.facts.tools import within
 
 
@@ -89,7 +89,7 @@ class Selectors:
         cls, named: Iterable[str], implied_: Iterable[str] = (), primary: Iterable[str] = (), stray: Iterable[str] = ()
     ) -> Selectors:
         """Resolve the names; `ValueError` for an unknown name or a role given to `--primary`."""
-        roles: dict[str, str] = {}
+        roles: dict[str, str] = {name: name for name in DEFAULT_AUXILIARY}
         languages: dict[str, str] = {}
         directories: dict[str, str] = {}
         for name in named:

@@ -20,7 +20,7 @@ def judge_ci_lint(answer: CiLintAnswer, *, allow_unknown: bool) -> Result:
         return Result.skipped(f"no configuration linter is known for {names}")
     if missing := [found for found in answer.lintable() if not found.linters]:
         names = ", ".join(found.provider for found in missing)
-        return Result.warned(f"CI does not lint its {names} configuration", *(found.hint for found in missing))
+        return Result.failed(f"CI does not lint its {names} configuration", *(found.hint for found in missing))
     listed = "; ".join(f"{found.provider}: {', '.join(found.linters)}" for found in answer.lintable())
     return Result.passed(f"CI lints its configuration ({listed})")
 

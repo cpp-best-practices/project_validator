@@ -53,7 +53,7 @@ def judge_analysis(answer: ToolAnswer, *, allow_unknown: bool) -> Result:
             return Result.warned(f"{tools_ran(answer)}, but {'; '.join(problems)}", *hints)
         return Result.passed(tools_ran(answer))
     if configured := [name for name, _ in answer.defined]:
-        return Result.warned("; ".join(_idle(answer, tuple(configured))), *hints)
+        return Result.failed("; ".join(_idle(answer, tuple(configured))), *hints)
     return Result.failed("no static analyzer runs", *hints)
 
 
@@ -78,7 +78,7 @@ def judge_type_checking(answer: ToolAnswer, *, allow_unknown: bool) -> Result:
             tools_ran(answer), f"consider enabling strict mode: {either(answer.how(Strictness.STRICT))}"
         )
     if configured := [name for name, _ in answer.defined]:
-        return Result.warned("; ".join(_idle(answer, tuple(configured))), hint)
+        return Result.failed("; ".join(_idle(answer, tuple(configured))), hint)
     return Result.failed("no type checker runs", hint)
 
 

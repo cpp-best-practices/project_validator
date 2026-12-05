@@ -146,6 +146,23 @@ class Configured:
         """The labels of the updaters that update `subject` in `directory`, each once."""
         return tuple(dict.fromkeys(found.label for found in self.updaters if found.updates(subject, directory)))
 
+    def without_cooldown(self, subject: str, directory: str) -> tuple[str, ...]:
+        """Why each updater of `subject` in `directory` adopts releases at once: "" when it waits.
+
+        Empty when any updater of it waits, or none can (pre-commit.ci, Scala Steward)."""
+        found = [updater for updater in self.updaters if updater.updates(subject, directory)]
+        able = [updater for updater in found if updater.fact is not None]
+        if not able or any(updater.fact is not None and updater.fact.cooldown == "yes" for updater in able):
+            return ()
+        return tuple(
+            dict.fromkeys(
+                f"{updater.label}: cooldown {updater.fact.cooldown}"
+                if updater.fact is not None and updater.fact.cooldown
+                else f"{updater.label}: no cooldown"
+                for updater in able
+            )
+        )
+
     def configures(self, updater: str) -> bool:
         return any(found.name == updater for found in self.updaters)
 
