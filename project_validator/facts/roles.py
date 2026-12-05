@@ -28,6 +28,8 @@ _ROLES = {
         ("test", "tests", "testing", "testdata", "spec", "specs", "__tests__", "__test__", "fixtures", "t", "xt"),
         "test",
     ),
+    # Jest's spellings: `__fixtures__` is test data; `__mocks__` is test code (module mocks), judged as tests.
+    **dict.fromkeys(("__fixtures__", "__mocks__"), "test"),
     # Projects and inputs a test suite runs on; a corpus is code a tool is tested on (upstream #235).
     **dict.fromkeys(("playground", "playgrounds", "inputs", "integration_test", "corpus"), "test"),
     **dict.fromkeys(
@@ -79,12 +81,17 @@ AUXILIARY_UNITS = frozenset({"test", "ci", "template"})
 _SOURCE_ROOTS = frozenset({"src", "lib", "source", "sources", "main", "include", "pkg", "internal", "app"})
 # Includes Gradle's `src/testFixtures`; parts are compared in lower case.
 _TESTS_BELOW_SOURCE_ROOTS = frozenset(
-    {"test", "tests", "testdata", "test-data", "test_data", "__tests__", "__test__", "fixtures", "testfixtures"}
+    {
+        "test", "tests", "testdata", "test-data", "test_data", "__tests__", "__test__", "fixtures", "testfixtures",
+        "__fixtures__", "__mocks__",
+    }
 )
 
 
 # Test data directories: projects in them are test inputs, not the repository's projects.
-_FIXTURE_DIRECTORIES = frozenset({"fixtures", "testdata", "test-data", "test_data", "inputs", "corpus"})
+_FIXTURE_DIRECTORIES = frozenset(
+    {"fixtures", "__fixtures__", "testdata", "test-data", "test_data", "inputs", "corpus"}
+)
 
 
 def in_source_root(path: str) -> bool:
