@@ -1,0 +1,134 @@
+"""Shell strict mode (ground-truth rule 1): the shells' `compiler-warnings` is strict mode in every script with a
+shebang (PowerShell: every `.ps1`): `set -euo pipefail` (bash, zsh, ksh), `set -eu` (sh, dash), shebang flags
+counting; `Set-StrictMode -Version Latest` and `$ErrorActionPreference = 'Stop'` (PowerShell). A later `set +e` or
+`set +u` undoes it."""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Iterator
+from dataclasses import dataclass
+from pathlib import PurePosixPath
+
+from project_validator.core import Context, Result
+from project_validator.ecosystems.shell import POWERSHELL, SHELL, SHELL_LANGUAGES
+from project_validator.facts import Fact, Facts, Origin
+from project_validator.facts.roles import role
+from project_validator.facts.settings import SettingsReader
+from project_validator.facts.structure import Unit
+from project_validator.facts.tools import owner
+from project_validator.questions import LanguageAnswers
+from project_validator.tools.shell_scripts import interpreter
+
+# What each shell needs set: bash and zsh need pipefail too; POSIX sh has none to set.
+_NEEDS = {"bash": "euo pipefail", "zsh": "euo pipefail", "ksh": "euo pipefail", "sh": "eu", "dash": "eu"}
+_SET = re.compile(r"^[ \t]*set[ \t]+((?:[-+][A-Za-z]+(?:[ \t]+(?:pipefail|errexit|nounset))?[ \t]*)+)", re.M)
+_SHEBANG_FLAGS = re.compile(r"\A#!.*?[ \t](-[A-Za-z]+)")
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class StrictMode(Fact):
+    """A script with a shebang (or a `.ps1`), its language, and what of strict mode it lacks ("" when strict)."""
+
+    language: str
+    lacks: str
+
+
+def _posix_lacks(text: str, shell: str) -> str:
+    needs = _NEEDS.get(shell, "eu")
+    on: set[str] = set()
+    if match := _SHEBANG_FLAGS.match(text):
+        on |= set(match[1][1:])
+    for found in _SET.finditer(text):
+        words = found[1].split()
+        for index, word in enumerate(words):
+            if word in ("-o", "+o") and index + 1 < len(words):
+                name = {"pipefail": "pipefail", "errexit": "e", "nounset": "u"}.get(words[index + 1])
+                if name:
+                    (on.add if word == "-o" else on.discard)(name)
+            elif word.startswith("-"):
+                on |= set(word[1:]) - {"o"}
+            elif word.startswith("+"):
+                on -= set(word[1:]) - {"o"}
+    missing = [flag for flag in ("e", "u") if flag in needs and flag not in on]
+    if "pipefail" in needs and "pipefail" not in on:
+        missing.append("-o pipefail")
+    return " ".join(f"-{flag}" if len(flag) == 1 else flag for flag in missing)
+
+
+def _powershell_lacks(text: str) -> str:
+    missing = []
+    if not re.search(r"(?im)^\s*Set-StrictMode\s+-Version\s+(Latest|[3-9])", text):
+        missing.append("Set-StrictMode -Version Latest")
+    if not re.search(r"(?im)^\s*\$ErrorActionPreference\s*=\s*['\"]Stop['\"]", text):
+        missing.append("$ErrorActionPreference = 'Stop'")
+    return ", ".join(missing)
+
+
+def _read(context: Context) -> Iterator[Fact]:
+    project = context.project
+    for path in project.files():
+        if role(path) == "vendored":
+            continue
+        suffix = PurePosixPath(path).suffix.lower()
+        if suffix == ".ps1":
+            text = project.read_text(path)
+            yield StrictMode(origin=Origin(path=path), language=POWERSHELL, lacks=_powershell_lacks(text))
+            continue
+        if suffix not in ("", ".sh", ".bash", ".zsh", ".ksh"):
+            continue
+        head = project.read_head(path, 160)
+        shell = interpreter(head)
+        if shell not in _NEEDS:
+            continue
+        text = project.read_text(path)
+        yield StrictMode(origin=Origin(path=path), language=SHELL, lacks=_posix_lacks(text, shell))
+
+
+STRICT_MODE_READER = SettingsReader(name="shell strict mode", files=(), read_project=_read)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class StrictModeAnswer:
+    """The scripts of `language` in `unit`, each with what of strict mode it lacks."""
+
+    language: str
+    unit: str
+    scripts: tuple[tuple[str, str], ...]
+
+    def as_dict(self) -> dict[str, object]:
+        return {"language": self.language, "unit": self.unit, "scripts": [list(found) for found in self.scripts]}
+
+
+def strict_mode_answers(language: str, facts: Facts) -> LanguageAnswers[StrictModeAnswer]:
+    units = tuple(unit.directory for unit in facts.of(Unit)) or (".",)
+    by_unit: dict[str, list[tuple[str, str]]] = {}
+    for found in facts.of(StrictMode):
+        if found.language == language:
+            by_unit.setdefault(owner(found.origin.path, units), []).append((found.origin.path, found.lacks))
+    answers = tuple(
+        StrictModeAnswer(language=language, unit=unit, scripts=tuple(sorted(scripts)))
+        for unit, scripts in sorted(by_unit.items())
+    )
+    return LanguageAnswers(language=language, units=answers)
+
+
+def judge_strict_mode(answer: StrictModeAnswer, *, allow_unknown: bool) -> Result:
+    del allow_unknown
+    if not answer.scripts:
+        return Result.skipped("no script with a shebang")
+    lax = [(path, lacks) for path, lacks in answer.scripts if lacks]
+    count = len(answer.scripts)
+    mode = "Set-StrictMode and $ErrorActionPreference = 'Stop'" if answer.language == POWERSHELL else "set -euo pipefail"
+    if not lax:
+        return Result.passed(f"strict mode is on in all {count} script(s)")
+    details = [f"{path}: lacks {lacks}" for path, lacks in lax[:20]]
+    if len(lax) > 20:
+        details.append(f"and {len(lax) - 20} more")
+    hint = f"start each script with {mode}"
+    if len(lax) == count:
+        return Result.failed(f"strict mode is off in all {count} script(s)", *details, hint)
+    return Result.warned(f"strict mode is off in {len(lax)} of {count} script(s)", *details, hint)
+
+
+__all__ = ["STRICT_MODE_READER", "SHELL_LANGUAGES", "StrictMode", "judge_strict_mode", "strict_mode_answers"]

@@ -113,7 +113,7 @@ def judge_any_one(answer: PracticeAnswer, *, allow_unknown: bool) -> Result:
     if answer.parts_found:
         found, missing = both(answer.parts_found), both(answer.parts_missing)
         verb = "is" if len(answer.parts_found) == 1 else "are"
-        return missed(f"warnings are only partly treated as errors: {found} {verb} set, not {missing}", hint)
+        return Result.warned(f"warnings are only partly treated as errors: {found} {verb} set, not {missing}", hint)
     return missed(words.failed or f"warnings are not treated as errors in {words.searched}", hint)
 
 
