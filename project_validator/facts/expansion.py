@@ -9,6 +9,8 @@ jobs on that platform or an unknown one.
 
 from __future__ import annotations
 
+import shlex
+
 from project_validator import policy_tables
 
 import posixpath
@@ -582,19 +584,33 @@ def _expanded(
         elif isinstance(fact, ActionStep):
             # A step that cannot fail the pipeline hides no gate (upstream #587).
             unread += [fact] if not known_action(fact.uses) and not fact.advisory else []
-            for found in action_commands(fact, actions):
+            found_commands = tuple(action_commands(fact, actions))
+            if not found_commands and unread and unread[-1] is fact:
+                found_commands = tuple(_input_commands(fact))
+                if found_commands:
+                    unread.pop()  # its commands are read; only whether their failure fails the step is not
+            for found in found_commands:
                 yield found
                 if isinstance(found, Command):
                     working.add(fact.job)
                     yield from expand_command(found, context, expanders, platforms.get(fact.job, ALWAYS))
-    # An unread action is unknown in a job that runs nothing else, or when its inputs are command lines: what it does
-    # with a failing command is not in the repository.
-    yield from (_unread_action(step) for step in unread if step.job not in working or _runs_commands(step))
+    yield from (_unread_action(step) for step in unread if step.job not in working)
 
 
-def _runs_commands(step: ActionStep) -> bool:
+def _input_commands(step: ActionStep) -> Iterator[Command]:
+    """An unread action's inputs that are command lines (`cmd1: npx nx format:check`), as commands that run only if
+    the action fails the step when they fail: each tool they run is unknown, other tools stay judged (upstream #587)."""
     starts = frozenset(policy_tables.load("command_lines")["command_starts"])
-    return any(str(value).split(maxsplit=1)[:1] and str(value).split()[0] in starts for value in step.inputs.values())
+    requires = f"{step.uses.split('@')[0]} fails the step when it fails (its action.yml is not read)"
+    for value in step.inputs.values():
+        line = str(value).strip()
+        if "\n" in line or not line.split()[:1] or line.split()[0] not in starts:
+            continue
+        try:
+            argv = tuple(shlex.split(line))
+        except ValueError:
+            continue
+        yield Command(origin=step.origin, job=step.job, argv=argv, line=line, env=step.env, requires=requires)
 
 
 def _unread_action(step: ActionStep) -> Unknown:

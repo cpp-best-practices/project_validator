@@ -706,9 +706,10 @@ class UnknownFloorTests(unittest.TestCase):
         without = self._scored(files)
         with_labeller = self._scored({**files, ".github/workflows/label.yml": _LABELLER})
         cells = {cell["check"]: cell for cell in with_labeller["cells"]}
-        self.assertEqual(cells["static-analysis"]["status"], "ERROR")  # what the labeller runs is not known
-        self.assertGreater(cells["static-analysis"]["filled"], 0)  # but the advisory ruff run is: half the slot
-        self.assertGreaterEqual(with_labeller["percent"], without["percent"])
+        # A labeller (only on labelling) checks no change, so what it runs hides nothing (upstream #587): the gate is
+        # judged on the advisory ruff run, which is not in effect.
+        self.assertEqual(cells["static-analysis"]["status"], "FAIL")
+        self.assertEqual(with_labeller["percent"], without["percent"])
 
     def test_an_unknown_slot_fills_its_floor_and_lacks_the_rest_as_unknown(self) -> None:
         unknown = Result(status=ERROR, message="not known", floor=0.5)

@@ -1,0 +1,35 @@
+# Nx targets a monorepo's `nx run-many -t <target>` runs, beyond package.json scripts: read from project.json and
+# nx.json structurally, never run. A target defined by an executor or plugin not listed here is unknown.
+
+# Built-in nx commands and the command each runs.
+[builtin]
+"format:check" = ["prettier", "--check", "."]
+
+# project.json executors and what each runs in the project's folder.
+[executors]
+"@nx/vite:test" = ["vitest", "run"]
+"@nx/vitest:test" = ["vitest", "run"]
+"@nx/jest:jest" = ["jest"]
+"@nx/eslint:lint" = ["eslint", "."]
+"@nx/linter:eslint" = ["eslint", "."]
+
+# nx.json plugins: the options naming the targets each infers, and what such a target runs in the project's folder.
+[plugins."@nx/vitest"]
+targets = ["testTargetName", "ciTargetName"]
+argv = ["vitest", "run"]
+
+[plugins."@nx/vite/plugin"]
+targets = ["testTargetName"]
+argv = ["vitest", "run"]
+
+[plugins."@nx/jest/plugin"]
+targets = ["targetName", "ciTargetName"]
+argv = ["jest"]
+
+[plugins."@nx/eslint/plugin"]
+targets = ["targetName"]
+argv = ["eslint", "."]
+
+[plugins."@nx/oxlint"]
+targets = ["targetName"]
+argv = ["oxlint"]

@@ -13,11 +13,11 @@ import json
 import posixpath
 import re
 from collections.abc import Callable, Iterable, Iterator, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from fnmatch import fnmatchcase
 from pathlib import PurePosixPath
 
-from project_validator import yaml_support
+from project_validator import policy_tables, yaml_support
 from project_validator.core import Context, Project
 from project_validator.ecosystems.model import (
     OWN_ACTION,
@@ -39,6 +39,7 @@ from project_validator.facts.exit_status import POSIX
 from project_validator.facts.expansion import (
     CommandExpander,
     Expansion,
+    Invocation,
     Launched,
     Script,
     found_at,
@@ -368,12 +369,67 @@ def _tasks(runner: str, words: list[str], options: dict[str, str]) -> list[str]:
 
 
 def _workspace_tasks(command: Command, context: Context) -> list[Expansion] | None:
-    """Each workspace package's script for each task a monorepo task runner runs."""
+    """Each workspace package's script for each task a monorepo task runner runs; for nx, also its project.json
+    targets and the targets its nx.json plugins infer (`policy/nx.toml`)."""
     argv = resolved(command)
     if (runner := program(argv)) not in _TASK_RUNNERS:
         return None
     words, options = positional(argv, _TASK_OPTIONS)
-    return [found for task in _tasks(runner, words, options) for found in _in_workspaces(command, context, task)]
+    nx = policy_tables.load("nx") if runner == "nx" else None
+    if nx is not None and words[:1] and (builtin := nx["builtin"].get(words[0])) is not None:
+        # Its own origin, so the expansion is not taken for the command running itself.
+        origin = replace(command.origin, at=(*command.origin.at, f"nx {words[0]}"))
+        return [Invocation(argv=tuple(builtin), line=" ".join(builtin), origin=origin)]
+    found: list[Expansion] = []
+    for task in _tasks(runner, words, options):
+        scripts = _in_workspaces(command, context, task)
+        found += scripts
+        if nx is not None:
+            have = {script.directory for script in scripts if isinstance(script, Script)}
+            for member in _selected(command, context, workspace_members(context, command.directory)):
+                if member not in have:
+                    found += _nx_target(command, context, nx, member, task)
+    return found
+
+
+def _nx_target(command: Command, context: Context, nx: Mapping[str, object], member: str, task: str) -> list[Expansion]:
+    """What nx target `task` runs in project `member`: its project.json definition, else a plugin's inferred one;
+    nothing when neither defines it (nx skips such a project)."""
+    path = joined(member, "project.json")
+    target = json_value(context, path, "targets", task)
+    origin = Origin(path=path, at=("targets", task))
+    if isinstance(target, dict):
+        executor = str(target.get("executor", ""))
+        given = target.get("options", {}) if isinstance(target.get("options"), dict) else {}
+        if executor == "nx:run-commands":
+            lines = given.get("commands") or ([given["command"]] if "command" in given else [])
+            texts = [_task(line) for line in lines if _task(line)]
+            return [Script(text=text, origin=origin, directory=member, shell=POSIX) for text in texts]
+        if (argv := nx["executors"].get(executor)) is not None:
+            return [Invocation(argv=tuple(argv), line=" ".join(argv), origin=origin)]
+        reason = f"its executor {executor or '(none)'} is not read"
+        return [Unknown(origin=origin, subject=f"the nx target {task} of {member}", reason=reason)]
+    plugins = json_value(context, "nx.json", "plugins")
+    for index, plugin in enumerate(plugins if isinstance(plugins, list) else []):
+        name = plugin if isinstance(plugin, str) else plugin.get("plugin") if isinstance(plugin, dict) else None
+        settings = plugin if isinstance(plugin, dict) else {}
+        known = nx["plugins"].get(name)
+        if known is None or not _nx_includes(settings, member):
+            continue
+        named = settings.get("options", {}) if isinstance(settings.get("options"), dict) else {}
+        if task in {named.get(option) for option in known["targets"]}:
+            argv = tuple(known["argv"])
+            where = Origin(path="nx.json", at=("plugins", index))
+            return [Invocation(argv=argv, line=" ".join(argv), origin=where)]
+    return []
+
+
+def _nx_includes(plugin: Mapping[str, object], member: str) -> bool:
+    """Whether an nx.json plugin entry's `include`/`exclude` globs take in project `member`."""
+    probe = f"{member}/project.json"
+    include, exclude = plugin.get("include"), plugin.get("exclude")
+    inside = not include or any(fnmatchcase(probe, glob) for glob in include if isinstance(glob, str))
+    return inside and not any(fnmatchcase(probe, glob) for glob in (exclude or []) if isinstance(glob, str))
 
 
 WORKSPACE_TASKS = CommandExpander(name="workspace task runners", expand=_workspace_tasks)
@@ -665,7 +721,7 @@ NODE_TEST = _reports_branches("node --test", "node --test --experimental-test-co
 BUN_TEST = coverage_tool(
     name="bun test", languages=JS_LANGUAGES, can={Granularity.LINE: "bun test --coverage"}, measures=_bun
 )
-# Commands that run a package's binary (`npx c8`).
+# Commands that run a package's binary (`npx c8`), or another command (`nx-cloud record -- nx test`).
 PACKAGE_RUNNERS = launcher(
     "package runners",
     (
@@ -678,6 +734,8 @@ PACKAGE_RUNNERS = launcher(
         ("yarn", "exec"),
         ("yarn", "dlx"),
         ("bun", "x"),
+        # Nx Cloud records the command after `--` and runs it.
+        ("nx-cloud", "record", "--"),
     ),
     with_values=frozenset({"-p", "--package", "-c", "--call"}),
 )

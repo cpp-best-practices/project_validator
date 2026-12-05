@@ -630,10 +630,32 @@ def timing(document: Mapping[object, object]) -> str:
     return f"{AFTER_MERGE} (on: {', '.join(after)})"
 
 
+# Pull request activity that changes no code (upstream #587): a workflow run only on it checks no change.
+_PULL_REQUEST_EVENTS = frozenset({"pull_request", "pull_request_target"})
+_CODELESS_ACTIVITY = frozenset(
+    {
+        "labeled", "unlabeled", "assigned", "unassigned", "review_requested", "review_request_removed",
+        "milestoned", "demilestoned", "locked", "unlocked", "closed",
+    }
+)
+
+
+def _codeless(name: str, triggers: object) -> bool:
+    """Whether trigger `name` fires only on activity that changes no code (`pull_request_target: types: [labeled]`)."""
+    if name not in _PULL_REQUEST_EVENTS or not isinstance(triggers, Mapping):
+        return False
+    found = triggers.get(name)
+    types = found.get("types") if isinstance(found, Mapping) else None
+    listed = [types] if isinstance(types, str) else types if isinstance(types, list) else []
+    return bool(listed) and {str(kind) for kind in listed} <= _CODELESS_ACTIVITY
+
+
 def _conversational(document: Mapping[object, object]) -> str:
-    """Why no step can fail a push or pull request when the workflow runs only on comments and issues, else ""."""
-    names = _triggers(document)
-    return f"on: {', '.join(names)}" if names and set(names) <= _CONVERSATION_EVENTS else ""
+    """Why no step can fail a push or pull request when the workflow runs only on comments, issues, or pull request
+    activity that changes no code, else ""."""
+    names, triggers = _triggers(document), document.get("on", document.get(True))
+    quiet = names and all(name in _CONVERSATION_EVENTS or _codeless(name, triggers) for name in names)
+    return f"on: {', '.join(names)}" if quiet else ""
 
 
 def _computed_directory(origin: Origin, directory: str | None) -> Iterator[Unknown]:
