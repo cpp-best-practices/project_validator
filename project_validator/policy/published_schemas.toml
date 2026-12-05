@@ -1,0 +1,91 @@
+# Data files with a published schema (SchemaStore's catalog, https://www.schemastore.org), which CI should validate
+# (ground-truth rule 12). Each entry: the file names or paths it matches, and what validates it:
+#   hooks: pre-commit hook ids (check-jsonschema's own hooks, validate-pyproject, ...);
+#   programs: commands whose run validates the file because the tool refuses an invalid one (pre-commit, tsc);
+#   builtin: check-jsonschema's --builtin-schema name, used in the hint.
+# A check-jsonschema run naming the file (with --schemafile or --builtin-schema) always counts. CI configurations
+# are left to ci-lint.
+
+[[file]]
+names = [".github/dependabot.yml", ".github/dependabot.yaml"]
+hooks = ["check-dependabot"]
+builtin = "vendor.dependabot"
+
+[[file]]
+names = [".readthedocs.yaml", ".readthedocs.yml"]
+hooks = ["check-readthedocs"]
+builtin = "vendor.readthedocs"
+
+[[file]]
+names = ["renovate.json", "renovate.json5", ".github/renovate.json", ".github/renovate.json5", ".renovaterc", ".renovaterc.json"]
+hooks = ["check-renovate"]
+programs = [["renovate-config-validator"]]
+builtin = "vendor.renovate"
+
+[[file]]
+names = ["docker-compose.yml", "docker-compose.yaml", "compose.yml", "compose.yaml"]
+hooks = ["check-compose-spec"]
+programs = [["docker", "compose", "config"]]
+builtin = "vendor.compose-spec"
+
+[[file]]
+names = [".pre-commit-config.yaml"]
+programs = [["pre-commit"], ["prek"]]
+builtin = "https://json.schemastore.org/pre-commit-config.json"
+
+[[file]]
+names = [".pre-commit-hooks.yaml"]
+programs = [["pre-commit", "try-repo"]]
+builtin = "https://json.schemastore.org/pre-commit-hooks.json"
+
+[[file]]
+names = ["CITATION.cff"]
+hooks = ["validate-cff", "cffconvert"]
+programs = [["cffconvert", "--validate"]]
+builtin = "https://citation-file-format.github.io/1.2.0/schema.json"
+
+[[file]]
+names = ["codecov.yml", ".codecov.yml", "codecov.yaml", ".codecov.yaml"]
+programs = [["codecov", "validate"]]
+builtin = "https://json.schemastore.org/codecov.json"
+
+[[file]]
+names = ["pyproject.toml"]
+hooks = ["validate-pyproject"]
+programs = [["validate-pyproject"]]
+builtin = "validate-pyproject (the validate-pyproject hook)"
+
+[[file]]
+names = ["tsconfig.json"]
+programs = [["tsc"], ["vue-tsc"]]
+builtin = "https://json.schemastore.org/tsconfig.json"
+
+[[file]]
+names = ["package.json"]
+hooks = []
+builtin = "https://json.schemastore.org/package.json"
+
+[[file]]
+names = ["vcpkg.json"]
+programs = [["vcpkg", "install"], ["vcpkg", "format-manifest"]]
+builtin = "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json"
+
+[[file]]
+names = ["CMakePresets.json", "CMakeUserPresets.json"]
+programs = [["cmake", "--preset"], ["cmake", "--workflow"], ["ctest", "--preset"]]
+builtin = "https://cmake.org/cmake/help/latest/_downloads/3e2d73bff478d88a7de0de736ba5e361/schema.json"
+
+[[file]]
+names = [".markdownlint.json", ".markdownlint.yaml", ".markdownlint.yml", ".markdownlint-cli2.yaml"]
+programs = [["markdownlint"], ["markdownlint-cli2"]]
+builtin = "https://json.schemastore.org/markdownlint.json"
+
+[[file]]
+names = [".clang-format"]
+programs = [["clang-format"]]
+builtin = "https://json.schemastore.org/clang-format.json"
+
+[[file]]
+names = ["mkdocs.yml"]
+programs = [["mkdocs", "build", "--strict"]]
+builtin = "https://json.schemastore.org/mkdocs-1.6.json"
