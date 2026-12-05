@@ -1695,11 +1695,6 @@
       "via": [
         ".github/workflows/ci.yml:31:9 (jobs.lint.steps[3].run)"
       ]
-    },
-    {
-      "kind": "HostAccess",
-      "origin": ".git/config",
-      "reason": "the source-control host is not asked offline (--offline)"
     }
   ],
   "map": {

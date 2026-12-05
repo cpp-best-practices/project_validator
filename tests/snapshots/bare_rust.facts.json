@@ -105,11 +105,6 @@
       "reader": "Cargo.toml version"
     },
     {
-      "kind": "PackageName",
-      "name": "app",
-      "origin": "Cargo.toml"
-    },
-    {
       "kind": "PackageVersion",
       "origin": "Cargo.toml",
       "version": "0.1.0"
@@ -187,11 +182,6 @@
       "kind": "ConfigurationFile",
       "origin": "src/main.rs",
       "reader": "Rust lints"
-    },
-    {
-      "kind": "HostAccess",
-      "origin": ".git/config",
-      "reason": "the source-control host is not asked offline (--offline)"
     }
   ],
   "map": {

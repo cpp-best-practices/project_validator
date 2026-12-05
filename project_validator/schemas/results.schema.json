@@ -9,7 +9,7 @@
       "const": "results"
     },
     "version": {
-      "const": "2"
+      "const": "3"
     },
     "results": {
       "type": "array",

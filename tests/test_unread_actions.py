@@ -39,17 +39,16 @@ def _runs(uses: str, **inputs: str) -> list[tuple[str, ...]]:
 
 class UnreadActionHintTests(unittest.TestCase):
     def test_the_unknown_says_what_the_project_can_do_not_where_the_validator_keeps_its_tables(self) -> None:
-        """The hint names a plain `run:` step and `--fetch-remote`, not the validator's own tables (upstream #478)."""
+        """The hint names a plain `run:` step, not the validator's own tables (upstream #478)."""
         [unknown] = project_facts(github_steps("uses: some-org/lint-action@v1")).of(Unknown)
         self.assertIn("run the tool it runs in a plain `run:` step", unknown.reason)
-        self.assertIn("--fetch-remote", unknown.reason)
         self.assertNotIn("inert_actions", unknown.reason)
         self.assertNotIn("project_validator", unknown.reason)
 
-    def test_the_hint_is_short_and_leads_with_how_to_read_it(self) -> None:
-        """The hint repeats for every use, so it is one short sentence, leading with how to read it (upstream #549)."""
+    def test_the_hint_is_short_and_says_what_is_not_read(self) -> None:
+        """The hint repeats for every use, so it is one short sentence, leading with what is unread (upstream #549)."""
         [unknown] = project_facts(github_steps("uses: some-org/lint-action@v1")).of(Unknown)
-        self.assertTrue(unknown.reason.startswith("run with `--fetch-remote` to read its action.yml"), unknown.reason)
+        self.assertTrue(unknown.reason.startswith("its action.yml is not read"), unknown.reason)
         self.assertLess(len(unknown.reason), 100)
         self.assertNotIn("(", unknown.reason)
 

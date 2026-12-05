@@ -10,7 +10,7 @@ from pathlib import Path
 
 from project_validator import web
 from project_validator.cli import EXIT_FAILURE, EXIT_SUCCESS
-from tests.support import FIXTURES, temp_project
+from tests.support import FIXTURES
 
 PAGE = Path(__file__).resolve().parent.parent / "web"
 
@@ -22,12 +22,6 @@ class ReportTests(unittest.TestCase):
         self.assertTrue(report.startswith("<!DOCTYPE html>"), report[:80])
         self.assertIn("well_configured_python", report)
         self.assertEqual(web.report(str(FIXTURES / "bare_python"))[0], EXIT_FAILURE)
-
-    def test_the_host_is_never_asked(self) -> None:
-        """A page has no token and no `origin`: the host settings say they were not read, offline."""
-        with temp_project({"main.py": "print(1)\n"}) as root:
-            _, report = web.report(str(root))
-        self.assertIn("offline", report)
 
     def test_a_folder_that_is_not_one_is_a_usage_error(self) -> None:
         code, report = web.report("/no/such/folder")

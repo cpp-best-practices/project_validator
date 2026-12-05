@@ -87,11 +87,11 @@ class JsonIdTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         with temp_project(PROJECT) as root:
-            _, printed, _ = run_cli("--format", "json", "--score", "--offline", str(root))
+            _, printed, _ = run_cli("--format", "json", "--score", str(root))
         cls.output = json.loads(printed)
 
-    def test_the_format_is_version_2(self) -> None:
-        self.assertEqual((self.output["format"], self.output["version"]), ("results", "2"))
+    def test_the_format_is_version_3(self) -> None:
+        self.assertEqual((self.output["format"], self.output["version"]), ("results", "3"))
 
     def test_each_check_and_place_has_its_id(self) -> None:
         for result in self.output["results"]:

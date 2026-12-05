@@ -172,20 +172,10 @@ RUST_VERSION = declared_version_reader(
 )
 
 
-def _crate_name(text: str) -> Iterator[tuple[str, bool]]:
-    """The crates.io name a Cargo.toml publishes; none if `publish` is false or excludes crates.io."""
-    package = tomllib.loads(text).get("package")
-    found = package if isinstance(package, dict) else {}
-    publish = found.get("publish", True)
-    if isinstance(name := found.get("name"), str) and (publish is True or "crates-io" in (publish or ())):
-        yield name, False
-
-
 CARGO_VERSION = package_version_reader(
     name="Cargo.toml version",
     files=("Cargo.toml",),
     declares=toml_version(("package", "version"), ("workspace", "package", "version")),
-    named=_crate_name,
 )
 _TOOLCHAIN_CHANNEL = toml_version(("toolchain", "channel"), pinned=True)
 

@@ -1057,11 +1057,6 @@
       "via": [
         ".github/workflows/ci.yml:13:9 (jobs.validate.steps[7].run)"
       ]
-    },
-    {
-      "kind": "HostAccess",
-      "origin": ".git/config",
-      "reason": "the source-control host is not asked offline (--offline)"
     }
   ],
   "map": {

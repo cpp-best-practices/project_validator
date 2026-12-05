@@ -137,11 +137,6 @@
       "origin": "pom.xml:artifact",
       "tool": "Maven",
       "value": "app"
-    },
-    {
-      "kind": "HostAccess",
-      "origin": ".git/config",
-      "reason": "the source-control host is not asked offline (--offline)"
     }
   ],
   "map": {

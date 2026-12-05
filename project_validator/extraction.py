@@ -8,9 +8,6 @@
 6. What each job builds with and on (`ci.job_facts`).
 7. Configuration settings (`facts.settings`); then other languages' tests of native modules the project builds.
 8. Tool runs and what each provides (`facts.tools`).
-9. Unless offline, the source-control host: branch protection, security features (`hosting`), metadata, activity,
-   alerts, releases, default-branch CI (`host_details`).
-10. With --ask-services and online, outside services: Scorecard, published package versions (`services`).
 
 Plugins add components to a stage but never change the order. Each stage asks its module for components
 (`tools.known_tools()`), so tests can substitute them.
@@ -22,7 +19,7 @@ import time
 from collections.abc import Callable, Sized
 from typing import TYPE_CHECKING
 
-from project_validator import ci, host_details, hosting, services
+from project_validator import ci
 from project_validator.core import ExtractionError, Progress
 from project_validator.facts import (
     Facts,
@@ -92,10 +89,7 @@ def extract_facts(context: Context) -> Facts:
     """Every fact about the project, by the stages above; raises `ExtractionError` when a stage fails."""
     project = context.project
     found = _project_facts(context)
-    fetches = context.options.fetch_remote and not hosting.offline(context.options.offline)
-    jobs = _stage(
-        context, "the CI configuration", lambda: ci.ci_facts(project, context.live_ci_files, fetch_remote=fetches)
-    )
+    jobs = _stage(context, "the CI configuration", lambda: ci.ci_facts(project, context.live_ci_files))
     expanders, actions = expansion.known_expanders(), expansion.known_actions()
     found = _stage(
         context, "the CI commands", lambda: found + expansion.expanded(jobs, context, expanders, actions), before=found
@@ -109,8 +103,7 @@ def extract_facts(context: Context) -> Facts:
     used = tuple(tool for tool in tools.known_tools() if tool.languages & names)
     found = _stage(context, "the tests CI selects", lambda: found + testing.unselected(project, found), before=found)
     found = _stage(context, "the tool runs", lambda: found + tools.tool_runs(found, used), before=found)
-    found = _stage(context, "what the tools turn off", lambda: found + suppressions(project, found), before=found)
-    return _online_facts(context, found)
+    return _stage(context, "what the tools turn off", lambda: found + suppressions(project, found), before=found)
 
 
 def _configured(context: Context, found: Facts) -> Facts:
@@ -122,15 +115,6 @@ def _configured(context: Context, found: Facts) -> Facts:
         return configured + testing.native_module_tests(context.project, configured, binders)
 
     return _stage(context, "the settings", read, before=found)
-
-
-def _online_facts(context: Context, found: Facts) -> Facts:
-    """Online facts: the source-control host unless offline; outside services only when asked."""
-    options, url = context.options, context.project.origin_url()
-    asked = hosting.host_facts(url, requested_offline=options.offline, details=host_details.DETAILS)
-    found = _stage(context, "the source-control host", lambda: found + asked, before=found)
-    said = services.service_facts(url, found, ask=options.ask_services, requested_offline=options.offline)
-    return _stage(context, "the outside services", lambda: found + said, before=found)
 
 
 __all__ = ["extract_facts"]

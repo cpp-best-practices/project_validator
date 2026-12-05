@@ -1,8 +1,8 @@
 # GitHub Actions known to run none of the project's code (upstream #273).
 #
-# An unread third-party action may run any tool, so its job is unknown (an error under --strict) until --fetch-remote
-# reads its action.yml. Most only label, comment, merge, release, notify or harden the runner; listing them makes
-# their jobs known to run nothing the checks look for.
+# An unread third-party action may run any tool, so its job is unknown (an error under --strict). Most only label,
+# comment, merge, release, notify or harden the runner; listing them makes their jobs known to run nothing the checks
+# look for.
 #
 # To add one: put `owner/repo` (or `owner/repo/path`) in the right group, sorted, lower case. An entry covers actions
 # below its path. Actions that build, test, lint, format or spell-check the project, or run a given command

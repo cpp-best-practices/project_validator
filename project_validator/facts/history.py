@@ -54,26 +54,14 @@ class PackageVersion(Fact):
     version: str
 
 
-@dataclass(frozen=True, slots=True, kw_only=True)
-class PackageName(Fact):
-    """The name a manifest publishes its package under; not recorded for unpublished packages."""
-
-    name: str
-
-
-def package_version_reader(
-    *, name: str, files: tuple[str, ...], declares: Declares, named: Declares | None = None
-) -> SettingsReader:
-    """A reader of package version (`declares`) and published name (`named`) from manifests `files`; nothing from
-    one that does not parse."""
+def package_version_reader(*, name: str, files: tuple[str, ...], declares: Declares) -> SettingsReader:
+    """A reader of package version (`declares`) from manifests `files`; nothing from one that does not parse."""
 
     def read(path: str, text: str) -> Iterator[Fact]:
         try:
             found = [version for version, _pinned in declares(text)]
-            names = [package for package, _pinned in named(text)] if named is not None else []
         except ValueError:  # TOML and JSON errors are ValueErrors
             return
-        yield from (PackageName(origin=Origin(path=path), name=package) for package in names[:1] if package)
         yield from (PackageVersion(origin=Origin(path=path), version=version) for version in found if version)
 
     return SettingsReader(name=name, files=files, read=read)
@@ -135,7 +123,6 @@ def history_facts(project: Project) -> Iterator[Fact]:
 __all__ = [
     "YEAR",
     "History",
-    "PackageName",
     "PackageVersion",
     "Tag",
     "history_facts",

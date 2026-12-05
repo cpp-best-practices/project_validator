@@ -130,7 +130,7 @@ class ProgressTests(unittest.TestCase):
             context.observe(events.append)
             _ = context.facts
             _ = context.facts
-        self.assertEqual(sum(1 for event in events if event.kind == "stage" and not event.done), 15)
+        self.assertEqual(sum(1 for event in events if event.kind == "stage" and not event.done), 13)
 
 
 def _git(root: Path, *arguments: str) -> None:
@@ -167,6 +167,9 @@ class GitTests(unittest.TestCase):
 
         self.assertEqual(web_url("https://github.com/o/r.git"), "https://github.com/o/r")
         self.assertEqual(web_url("https://gitlab.com/g/p"), "https://gitlab.com/g/p")
+        for remote in ("git@github.com:o/r.git", "ssh://git@GitHub.com/o/r.git"):
+            self.assertEqual(web_url(remote), "https://github.com/o/r")
+        self.assertEqual(web_url("https://gitlab.com/group/sub/r.git"), "https://gitlab.com/group/sub/r")
         self.assertIsNone(web_url("/local/path"))
         analysis = analyse(make_context(FIXTURES / "well_configured_python", Options()), ())
         self.assertEqual(analysis.name, "well_configured_python")
