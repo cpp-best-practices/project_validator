@@ -1,0 +1,53 @@
+# Local automation CI never runs (facts/local.py): which package.json scripts and Make targets are read as checking
+# code, and which git hooks run on developers' machines. A script or target named otherwise (build, start, release)
+# is not reported.
+
+# Regular expression a package.json script name must contain.
+script_names = "lint|format|fmt|prettier|eslint|biome|check|test|typecheck|type-check|types|tsc|coverage|audit|spell"
+
+# Regular expression a Make target must match whole.
+target_names = "(?:lint|format|fmt|check|test|tests|tidy|typecheck|vet|coverage|cover|audit|style-check|format-check|lint-[\\w-]+|check-[\\w-]+|test-[\\w-]+)"
+
+# Git hooks that run checks before code leaves the machine.
+git_hooks = ["pre-commit", "pre-push", "commit-msg", "pre-merge-commit"]
+
+# How to automate each kind of local or advisory run: the first entry whose `contains` is in the reason is the hint.
+[[hints]]
+contains = "|| true"
+hint = "remove `|| true` so that its failure fails CI"
+
+[[hints]]
+contains = "continue-on-error"
+hint = "remove `continue-on-error` so that its failure fails CI"
+
+[[hints]]
+contains = "allow_failure"
+hint = "remove `allow_failure` so that its failure fails CI"
+
+[[hints]]
+contains = "only by hand"
+hint = "run it on pull requests too"
+
+[[hints]]
+contains = "script in"
+hint = "run that script in CI"
+
+[[hints]]
+contains = "from make"
+hint = "run that make target in CI"
+
+[[hints]]
+contains = "from tox"
+hint = "run tox in CI"
+
+[[hints]]
+contains = "from nox"
+hint = "run nox in CI"
+
+[[hints]]
+contains = "pre-commit.ci"
+hint = "run pre-commit in CI (pre-commit run --all-files) or enable pre-commit.ci"
+
+[[hints]]
+contains = "git hook"
+hint = "run the same command in CI: a git hook can be skipped and runs only where it is installed"

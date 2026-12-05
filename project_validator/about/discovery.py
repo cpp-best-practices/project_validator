@@ -17,6 +17,8 @@ def _ran(facts: Facts) -> set[str]:
     """Each program CI runs, and each pre-commit hook id (a hook's argv is its id)."""
     found: set[str] = set()
     for command in facts.of(Command):
+        if command.advisory:
+            continue  # only on developers' machines, or unable to fail CI: still worth suggesting
         argv = resolved(command)
         if argv:
             found |= {argv[0], program(argv)}

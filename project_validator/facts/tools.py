@@ -972,8 +972,11 @@ def tool_runs(facts: Facts, tools: Iterable[Tool]) -> Iterator[ToolRun | InertRu
     tools = tuple(tools)
     sources = _Sources(facts)
     scopes = functools.cache(lambda name: _scoped(name, facts))
+    from project_validator.facts.local import LOCAL, LocalRun
+
     selects = {(found.origin, found.job, found.words): found for found in facts.of(NoTestSelected)}
-    for command in facts.of(Command):
+    # Local automation's commands too (`facts.local`): detected, though they cannot gate.
+    for command in (*facts.of(Command), *(found.command for found in facts.of(LocalRun))):
         if runs_nothing(command):
             continue  # a tool it only names is not run
         inert = _inert(command)
@@ -981,7 +984,8 @@ def tool_runs(facts: Facts, tools: Iterable[Tool]) -> Iterator[ToolRun | InertRu
         for tool in tools:
             run = _claimed(tool, command, facts)
             if isinstance(run, Unknown):
-                yield run
+                if command.job != LOCAL:  # what local automation runs hides nothing
+                    yield run
             elif run is not None and any(run.provides.values()):
                 why = inert or (nothing.reason if nothing and set(run.provides) <= nothing.aspects else "")
                 yield from _judged(tool, command, run, why, sources, scopes(tool.name))

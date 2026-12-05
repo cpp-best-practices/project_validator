@@ -12,8 +12,8 @@ from project_validator.facts.arguments import program
 from project_validator.facts.structure import Unit
 from project_validator.facts.tools import owner
 from project_validator.facts.wellformed import DataFile
-from project_validator.questions.published import commands, entries, entry_for, validated
 from project_validator.questions import FORMATS, Answer, LanguageAnswers, Question, answer_dict, language_wide
+from project_validator.questions.published import commands, entries, entry_for, validated
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -91,11 +91,12 @@ def checked_by(format_: str, facts: Facts) -> tuple[str, ...]:
     names = set(_PARSERS.get(format_, ()))
     found: dict[str, None] = {}
     for command in facts.of(Command):
+        if command.advisory:
+            continue
         argv = resolved(command)
         name = program(argv)
-        if name in names:
-            found[name] = None
-        elif format_ in _PRETTIER_FORMATS and name in _WITH_WORD and set(argv[1:]) & set(_WITH_WORD[name]):
+        prettier = format_ in _PRETTIER_FORMATS and name in _WITH_WORD and set(argv[1:]) & set(_WITH_WORD[name])
+        if name in names or prettier:
             found[name] = None
     return tuple(found)
 

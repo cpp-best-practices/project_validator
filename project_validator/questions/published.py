@@ -43,7 +43,8 @@ def entry_for(path: str, known: Iterable[Entry]) -> Entry | None:
 
 
 def commands(facts: Facts) -> tuple[tuple[str, ...], ...]:
-    return tuple(argv for argv in (resolved(command) for command in facts.of(Command)) if argv)
+    """What CI runs that can fail it: local and advisory commands validate nothing in CI."""
+    return tuple(argv for argv in (resolved(c) for c in facts.of(Command) if not c.advisory) if argv)
 
 
 def _starts(argv: tuple[str, ...], prefix: tuple[str, ...]) -> bool:
