@@ -1,18 +1,90 @@
+"""Tests exist and CI runs them. C or C++ another ecosystem's build compiles (a Python extension) is tested by that
+ecosystem's tests (ground-truth rule 11)."""
+
 from __future__ import annotations
 
+from dataclasses import dataclass
+
+from project_validator.core import Result
+from project_validator.ecosystems import registered
+from project_validator.facts import Facts
+from project_validator.facts.structure import Unit, host_built
 from project_validator.facts.testing import TEST
 from project_validator.judging import answered_check
 from project_validator.policy.testing import judge_tests
+from project_validator.questions import Answer, LanguageAnswers
 from project_validator.questions.testing import tests
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class HostTested:
+    """C or C++ in `unit` built by `host`'s build, whose `language` tests CI runs (`by`)."""
+
+    language: str
+    unit: str
+    host: str
+    host_language: str
+    by: tuple[str, ...]
+
+    def as_dict(self) -> dict[str, object]:
+        return {"language": self.language, "unit": self.unit, "host": self.host, "by": list(self.by)}
+
+
+def _host_languages(systems: str) -> tuple[str, ...]:
+    names = {name.strip() for name in systems.split(",")}
+    return tuple(
+        sorted(
+            language
+            for ecosystem in registered()
+            if names & {system.name for system in ecosystem.build_systems}
+            for language in ecosystem.languages
+        )
+    )
+
+
+def _answers(language: str, facts: Facts) -> LanguageAnswers:  # type: ignore[type-arg]
+    found = tests(language, facts)
+    hosts = host_built(facts)
+    # A unit a C build and another ecosystem's build share (meson-python, scikit-build): its C or C++ is built into
+    # that ecosystem's package (an approximation until the readers model `py.extension_module`).
+    natives = {"CMake", "Meson", "Make", "Automake", "Autotools", "Bazel", "Ninja", "MSBuild"}
+    for unit in facts.of(Unit):
+        others = [system for system in unit.build_systems if system not in natives]
+        if others and set(unit.build_systems) & natives:
+            for native in ("C", "C++"):
+                hosts.setdefault((unit.directory, native), ", ".join(others))
+    units = []
+    for answer in found.units:
+        host = hosts.get((answer.unit, language))
+        if host is not None and answer.answer is not Answer.YES:
+            for host_language in _host_languages(host):
+                hosted = next((a for a in tests(host_language, facts).units if a.unit == answer.unit), None)
+                if hosted is not None and hosted.answer is Answer.YES:
+                    by = tuple(hosted.providing())
+                    answer = HostTested(language=language, unit=answer.unit, host=host, host_language=host_language, by=by)  # type: ignore[assignment]
+                    break
+        units.append(answer)
+    from dataclasses import replace
+
+    return replace(found, units=tuple(units))
+
+
+def _judge(answer: object, *, allow_unknown: bool) -> Result:
+    if isinstance(answer, HostTested):
+        by = " and ".join(answer.by) or "its tests"
+        return Result.passed(f"built into the {answer.host_language} package ({answer.host}), which {by} exercises")
+    return judge_tests(answer, allow_unknown=allow_unknown)  # type: ignore[arg-type]
+
 
 tests_run = answered_check(
     name="tests-run",
     description="Tests exist (registered with CTest or Meson for C and C++) and CI runs them",
     aspect=TEST,
-    answers=tests,
-    judge=judge_tests,
+    answers=_answers,
+    judge=_judge,
     aliases=("ctest-runs",),
     # An auxiliary unit (e.g. a cargo-fuzz crate) is judged only if it has tests (upstream #230) or fixture test
     # files, to say so (upstream #482).
-    auxiliary_unit=lambda answer: bool(answer.definitions() or answer.unknown_definitions or answer.fixtures),
+    auxiliary_unit=lambda answer: isinstance(answer, HostTested)
+    or bool(answer.definitions() or answer.unknown_definitions or answer.fixtures),
 )
