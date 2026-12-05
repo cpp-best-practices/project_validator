@@ -1,5 +1,4 @@
-"""A test with an empty body is no test (upstream #583): a unit whose only tests have empty bodies has none, and the
-finding says which files hold them; a test with one statement still counts."""
+"""A test with an empty body is no test (upstream #583); one statement is enough to count."""
 
 from __future__ import annotations
 
@@ -94,7 +93,7 @@ class EmptyBodyTests(unittest.TestCase):
         self.assertEqual(_run(files, "pytest").status, Status.PASS)
 
     def test_a_ctest_executable_with_any_source_that_can_t_be_read_keeps_its_tests(self) -> None:
-        # tests/generated.cpp is written by the build: it may hold any test.
+        # The build writes tests/generated.cpp, so it may hold any test.
         cmake = CMAKE["CMakeLists.txt"].replace("tests/unit.cpp)", "tests/unit.cpp tests/generated.cpp)")
         files = {**CMAKE, "CMakeLists.txt": cmake, "tests/unit.cpp": "TEST(A, B) {}\n"}
         self.assertEqual(_run(files, "ctest").status, Status.PASS)

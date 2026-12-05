@@ -1,6 +1,7 @@
-"""Which of a language's files each tool run reaches (upstream #333): a run covers the paths its command names, or
-its whole directory when it names none; a gate whose runs reach only part of the product's code is filled by the
-share of its lines they reach, and says which folders they miss."""
+"""Which files each tool run reaches (upstream #333): the paths its command names, else its whole directory.
+
+A gate whose runs reach only part of the product's code is filled by that share and names the folders missed.
+"""
 
 from __future__ import annotations
 
@@ -62,7 +63,7 @@ class PathTests(unittest.TestCase):
             ("ruff check .", (".",)),  # its whole directory
             ("ruff check", ()),
             ("ruff check --config ruff.toml", ()),
-            ("ruff check pyproject.toml", ()),  # a file of another language: what it names is not told
+            ("ruff check pyproject.toml", ()),  # another language's file: reaches none of these
         ):
             with self.subTest(line=line):
                 with temp_project({**PYTHON, **github_job("ubuntu-latest", line)}) as root:
@@ -71,8 +72,7 @@ class PathTests(unittest.TestCase):
 
 
 class FileListTests(unittest.TestCase):
-    """The files a run is given by a command that lists them (upstream #333): `find` and `git ls-files`, through xargs,
-    `find -exec` or a command substitution, reach what they list."""
+    """Files listed by `find` or `git ls-files` (via xargs, `-exec` or substitution) are what a run reaches (#333)."""
 
     def test_a_listing_command_names_the_paths_it_lists(self) -> None:
         for line, expected in (
@@ -109,7 +109,7 @@ class FileListTests(unittest.TestCase):
         for line in (
             "find . -newer stamp -name '*.py' | xargs ruff check",
             "git ls-files -m | xargs ruff check",
-            "ruff check $(cd app; ls)",  # not one pipeline: what it prints is not followed
+            "ruff check $(cd app; ls)",  # not one pipeline: its output is not followed
         ):
             with self.subTest(line=line):
                 self.assertEqual(_run(line).status, Status.ERROR)
@@ -119,8 +119,7 @@ class FileListTests(unittest.TestCase):
         self.assertEqual(_run("ruff check --output-format=$FORMAT $FILES").status, Status.ERROR)
 
     def test_what_the_corpus_showed_is_no_file_list(self) -> None:
-        """Options that carry a variable (`--ignore=$warnings`, `-DCMAKE_CXX_CLANG_TIDY=$tidy`), and a `$` that is no
-        variable (the end of a regular expression), say nothing of the files a run is given."""
+        """Options holding a variable (`--ignore=$warnings`) and a non-variable `$` say nothing of a run's files."""
         for line in (
             "ruff check --ignore=$WARNINGS app plugins",
             "ruff check -DX=${{ github.repository == 'a/b' }} .",
@@ -130,7 +129,7 @@ class FileListTests(unittest.TestCase):
                 self.assertEqual(_run(line).status, Status.PASS)
 
     def test_an_option_before_the_subcommand_keeps_its_value(self) -> None:
-        """nushell's `cargo --config "${{ github.workspace }}/.cargo/ci.toml" clippy`: the variable is the option's."""
+        """In `cargo --config "${{ github.workspace }}/.cargo/ci.toml" clippy` the variable belongs to the option."""
         files = {"Cargo.toml": "[package]\nname = 'app'\nversion = '0.1.0'\n", "src/lib.rs": "pub fn a() {}\n" * 10}
         line = 'cargo --config "${{ github.workspace }}/ci.toml" clippy -- -D warnings'
         self.assertEqual(_run(line, files=files).status, Status.PASS)
@@ -168,11 +167,11 @@ class ShareTests(unittest.TestCase):
         self.assertEqual((result.share, result.details), (1.0, ()))
 
     def test_auxiliary_code_it_skips_takes_nothing_off(self) -> None:
-        """tests/ is test code and scripts/ tooling: a run that skips them misses none of the product's."""
+        """A run that skips tests/ and scripts/ misses none of the product's code."""
         self.assertEqual(_run("ruff check app plugins").share, 1.0)
 
     def test_paths_that_are_not_known_are_an_error_unless_unknowns_are_allowed(self) -> None:
-        """What a run given a variable reaches is not known: never taken as all of the code, nor as none of it."""
+        """What a run given a variable reaches is unknown: neither all of the code nor none."""
         for line, why in (
             ("ruff check $CHANGED_FILES", "`$CHANGED_FILES`"),
             ("git diff --name-only HEAD~1 | xargs ruff check", "the files `git diff --name-only HEAD~1` lists"),
@@ -189,13 +188,13 @@ class ShareTests(unittest.TestCase):
         self.assertEqual(_run("ruff check .", "ruff check $CHANGED_FILES").status, Status.PASS)
 
     def test_code_a_run_of_unknown_reach_could_not_reach_is_missed(self) -> None:
-        """mypy's settings exclude plugins/: whatever files it is given, it does not check those."""
+        """mypy's settings exclude plugins/, whatever files it is given."""
         files = {**PYTHON, "mypy.ini": "[mypy]\nexclude = ^plugins/\n"}
         result = _run("mypy $FILES", files=files, check=type_checking, allow_unknown=True)
         self.assertEqual(result.share, 0.75)
 
     def test_a_build_file_in_the_language_takes_nothing_off(self) -> None:
-        """setup.py is the build's, not the product's code a linter is pointed at."""
+        """setup.py is build code, not product code."""
         files = {**PYTHON, "setup.py": "from setuptools import setup\nsetup()\n"}
         self.assertEqual(_run("ruff check app plugins", files=files).share, 1.0)
 
@@ -216,7 +215,7 @@ class ShareTests(unittest.TestCase):
         self.assertEqual(folded.share, 0.5)
 
     def test_a_subcommand_is_no_path(self) -> None:
-        """deno's std has a fmt/ folder; `deno fmt --check` formats all of it."""
+        """In `deno fmt --check`, `fmt` is the subcommand, not the fmt/ folder."""
         files = {"deno.json": "{}", "fmt/a.ts": LINES * 5, "lib/b.ts": LINES * 5}
         self.assertEqual(_run("deno fmt --check", files=files, check=code_formatting).share, 1.0)
 
@@ -231,8 +230,7 @@ def _configured(config: dict[str, str], line: str, check: Check = static_analysi
 
 
 class ExcludeTests(unittest.TestCase):
-    """A tool's own settings scope it too (upstream #333): what they exclude is not reached, and what they include alone
-    is. Product code alone counts: excluding tests, tooling or examples takes nothing off."""
+    """A tool's own settings scope its runs too (upstream #333); excluding non-product code takes nothing off."""
 
     def test_ruff_excludes_by_glob(self) -> None:
         for setting in ('exclude = ["plugins"]', 'extend-exclude = ["plugins/*"]', 'extend-exclude = ["extra.py"]'):
@@ -264,7 +262,7 @@ class ExcludeTests(unittest.TestCase):
                 self.assertEqual(result.share, 0.75, result)
 
     def test_code_an_outside_generator_writes_may_be_excluded(self) -> None:
-        """protoc's, SWIG's, bison's output is not the project's to fix; a file its own generator wrote is."""
+        """Output of outside generators (protoc, SWIG) may be excluded; the project's own generator's may not."""
         generated = {
             "app/api_pb2.py": "# Generated by the protocol buffer compiler.  DO NOT EDIT!\n" + LINES * 9,
             "ruff.toml": 'exclude = ["app/api_pb2.py"]\n',
@@ -279,8 +277,7 @@ class ExcludeTests(unittest.TestCase):
         self.assertEqual(result.share, 0.75, result)  # app/__init__.py is not below plugins/
 
     def test_a_name_alone_matches_anywhere_for_ruff_but_only_where_it_is_for_tsconfig(self) -> None:
-        """ruff's `exclude = ["build"]` excludes every build/, but `plugins/x` that one; tsconfig's `"exclude":
-        ["types/"]` excludes ./types alone (prettier's src/language-js/types/ is still checked)."""
+        """ruff's bare `exclude` names match at any depth, paths only that one; tsconfig's `exclude` is anchored."""
         nested = {"app/plugins/deep.py": LINES * 10, "ruff.toml": 'exclude = ["plugins"]\n'}
         self.assertEqual(_configured(nested, "ruff check .").share, 0.6)  # both plugins/ folders
         anchored = {**nested, "ruff.toml": 'exclude = ["app/plugins"]\n'}
@@ -296,8 +293,7 @@ class ExcludeTests(unittest.TestCase):
         self.assertEqual(result.share, 0.8, result)
 
     def test_golangci_lints_exclusions_by_path(self) -> None:
-        """v2's `linters.exclusions.paths`, v1's `issues.exclude-dirs` and `issues.exclude-files`, and the older
-        `run.skip-dirs`: regular expressions of the paths whose findings it drops."""
+        """golangci-lint's path exclusions, in every config version, are regular expressions of paths to drop."""
         files = {
             "go.mod": "module example.com/app\n\ngo 1.22\n",
             "main.go": "package main\n" + "var a = 1\n" * 29,
@@ -322,8 +318,7 @@ JAVASCRIPT = {
 
 
 class ToolSettingsTests(unittest.TestCase):
-    """More tools' own settings scope their runs (upstream #333): ESLint's ignores and pre-commit's `files` and
-    `exclude` patterns."""
+    """ESLint's ignores and pre-commit's `files` and `exclude` scope their runs (upstream #333)."""
 
     def test_eslints_ignores(self) -> None:
         for config in (
@@ -340,7 +335,7 @@ class ToolSettingsTests(unittest.TestCase):
                 self.assertEqual(result.share, 0.75, result)
 
     def test_an_eslint_ignores_beside_other_keys_scopes_only_that_object(self) -> None:
-        """`{ files: [...], ignores: [...] }` keeps that object's rules off those files, not ESLint off them."""
+        """`{ files: [...], ignores: [...] }` keeps only that object's rules off those files."""
         config = {"eslint.config.js": 'export default [{ files: ["**/*.js"], ignores: ["legacy/**"], rules: {} }];\n'}
         self.assertEqual(_run("npx eslint .", files={**JAVASCRIPT, **config}).share, 1.0)
 
@@ -363,7 +358,7 @@ class ToolSettingsTests(unittest.TestCase):
 
 
 class DetectedTests(unittest.TestCase):
-    """The Detected view says, folder by folder, which tools reach a language's product code (upstream #333)."""
+    """The Detected view shows which tools reach each folder of a language's product code (upstream #333)."""
 
     @staticmethod
     def _analysis(*steps: str, files: dict[str, str] | None = None) -> Analysis:

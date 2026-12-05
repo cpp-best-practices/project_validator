@@ -1,4 +1,4 @@
-"""Static analyzers (linters) are configured and run, so the bugs they find are found before review."""
+"""Static analyzers are configured and run, so they find bugs before review."""
 
 from __future__ import annotations
 

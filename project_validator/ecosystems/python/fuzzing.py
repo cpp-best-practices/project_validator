@@ -27,8 +27,7 @@ PYTHON_PROPERTY_TESTS = PropertyTests(
 
 
 def _script(argv: tuple[str, ...]) -> str | None:
-    """The script `python` runs: its first argument that is not an option (or an option's value); None when it
-    runs a module or a command (`-m`, `-c`) instead."""
+    """The script `python` runs: its first non-option argument; None for `-m` or `-c`."""
     words = iter(argv[1:])
     for word in words:
         if word in _INTERPRETER_VALUES:
@@ -52,8 +51,7 @@ _COVERAGE_VALUES = frozenset(
 
 
 def _script_run(argv: tuple[str, ...]) -> str | None:
-    """The script a command runs with Python: `python <script>`, or `coverage run <script>` (black's fuzz
-    environment), which runs it with Python under coverage."""
+    """The script a command runs with Python: `python <script>` or `coverage run <script>`."""
     if argv and _PYTHON.fullmatch(program(argv)):
         return _script(argv)
     if argv[:2] != ("coverage", "run"):
@@ -70,9 +68,7 @@ def _script_run(argv: tuple[str, ...]) -> str | None:
 
 
 def _runs_target(command: Command, facts: Facts) -> Run | None:
-    """`python <fuzz target>.py ...` (or `coverage run <fuzz target>.py`): the script is a fuzz target's file. A path
-    holding an expression the validator cannot evaluate is taken to be one, as a heuristic, only when it names
-    fuzzing (`fuzz` in the path)."""
+    """`python <fuzz target>.py` (or `coverage run ...`); an unresolved path counts, heuristically, if it says fuzz."""
     script = _script_run(resolved(command))
     if script is None:
         return None

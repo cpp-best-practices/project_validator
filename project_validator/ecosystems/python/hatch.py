@@ -1,6 +1,5 @@
-"""Hatch: the scripts `hatch run <env>:<script>` (or `hatch run <script>`, of the default environment) runs, as
-`[tool.hatch.envs.<env>.scripts]` of pyproject.toml or `[envs.<env>.scripts]` of hatch.toml defines them. A script
-is a command or a list of commands; one may name another script of its environment, which is not followed."""
+"""Hatch: the scripts `hatch run [<env>:]<script>` runs, from pyproject.toml or hatch.toml. A script is a command or
+a list of them; a script that names another script is not followed."""
 
 from __future__ import annotations
 
@@ -16,7 +15,7 @@ _FILES = ("hatch.toml", "pyproject.toml")
 
 
 def _environments(path: str, text: str) -> Mapping[str, object]:
-    """The `envs` table of a hatch.toml, or `tool.hatch.envs` of a pyproject.toml; empty when it does not parse."""
+    """hatch.toml's `envs` or pyproject.toml's `tool.hatch.envs`; empty when it does not parse."""
     try:
         document: Mapping[str, object] = tomllib.loads(text)
     except tomllib.TOMLDecodeError:
@@ -38,7 +37,7 @@ def _script(envs: Mapping[str, object], env: str, name: str) -> list[str] | None
 
 
 def _hatch_run(command: Command, context: Context) -> Iterator[Expansion] | None:
-    """`hatch run lint:check`, `hatch run +py=3.12 test:cov`, `hatch run test`: the commands of the script."""
+    """The commands of the script `hatch run` names (`hatch run +py=3.12 test:cov`)."""
     argv = resolved(command)
     if not starts_with(argv, ("hatch", "run")):
         return None

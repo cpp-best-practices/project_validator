@@ -1,11 +1,8 @@
-"""A score against an earlier one (upstream #295, `--compare BEFORE.json`): slot by slot, what a change loses, then
-what it gains, in points of the score now. A pull request's comment leads with what it loses, and `--no-regression`
-refuses any loss: an optimiser that raises the score in one place must not lower it in another.
+"""A score against an earlier one (upstream #295, `--compare BEFORE.json`): losses, then gains, slot by slot.
 
-A slot regresses when it fills less (it stops passing, its tools reach less, a tool is weakened), when its answer is
-no longer known, when it no longer runs a tool it ran (even one whose loss costs only extra credit), and when it is new
-and not filled (new code with no gate). A slot that is gone is neither: the code it judged is gone with it. Numbers of
-different score versions are never compared."""
+`--no-regression` refuses any loss, so raising the score in one place cannot hide lowering it in another. A slot
+regresses when it fills less, becomes unknown, stops running a tool (even an extra-credit one), or is new and unfilled.
+A slot that is gone is neither: its code went with it. Different score versions are never compared."""
 
 from __future__ import annotations
 
@@ -44,8 +41,7 @@ class _Earlier:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Change:
-    """How one slot changed: its status before (None for a new slot) and now, its points in the score now, and the
-    tools it no longer runs or runs now."""
+    """How one slot changed: status before (None: new) and now, points in today's score, and tools lost or gained."""
 
     check: str
     ecosystem: str
@@ -95,7 +91,7 @@ class Comparison:
         return round(self.after.percent - self.before_percent, 4)
 
     def lines(self, name: str, *, markdown: bool = False) -> list[str]:
-        """The comparison as the text or markdown report shows it: the change of the score, then the regressions."""
+        """The comparison for the text or Markdown report: the score's change, then regressions and gains."""
         head = (
             f"{floor_percent(self.before_percent)}% → {floor_percent(self.after.percent)}% "
             f"({_signed(self.percent_delta)} points)"
@@ -117,7 +113,7 @@ class Comparison:
 
 
 def earlier(path: Path) -> Mapping[str, object]:
-    """The score an earlier run's JSON (`--format json --score`) holds, or that a file holds alone."""
+    """The score in an earlier run's JSON (`--format json --score`), or in a file of its own."""
     try:
         document = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
@@ -129,7 +125,7 @@ def earlier(path: Path) -> Mapping[str, object]:
 
 
 def check_version(before: Mapping[str, object]) -> None:
-    """Raise unless the earlier score is of this score version: numbers of different versions are not compared."""
+    """Raise unless the earlier score has this score version."""
     if before.get("version") != SCORE_VERSION:
         raise ComparisonError(
             f"the earlier score is score version {before.get('version')}, not {SCORE_VERSION}: numbers of different "
@@ -181,9 +177,10 @@ def _earlier_slots(cells: object) -> dict[_Key, _Earlier]:
 
 
 def _change(cell: Cell, before: _Earlier | None, slots: float) -> Change | None:
-    """How `cell` changed from the slot it was `before` (None: it is new); None when it did not. Its points are the
-    change of what it fills, at its weight now, in points of the score now: extra credit, held until every slot is
-    filled, is not in them, but a tool it no longer runs is a change."""
+    """How `cell` changed from `before` (None: new), or None if unchanged.
+
+    Points are the change in fill at today's weight; extra credit is not counted, but a lost tool is still a change.
+    """
     fill = cell.fill
     was = before or _Earlier(status=cell.status, fill=1.0, tools=cell.tools)
     points = (fill - was.fill) * cell.weight * 100.0 / slots if slots else 0.0
@@ -192,7 +189,7 @@ def _change(cell: Cell, before: _Earlier | None, slots: float) -> Change | None:
     if before is not None and abs(points) < 1e-9 and was.status is cell.status and not lost and not gained:
         return None
     if before is None and fill >= 1.0:
-        return None  # a new slot, filled: nothing lost, and the gate is where the code is
+        return None  # a new, filled slot: nothing lost
     return Change(
         check=cell.check,
         ecosystem=cell.ecosystem,
@@ -207,7 +204,7 @@ def _change(cell: Cell, before: _Earlier | None, slots: float) -> Change | None:
 
 
 def _regressed(change: Change, before: _Earlier | None) -> bool:
-    """Whether the change is a loss: a new slot not filled, less filled or earned, no longer known, or a tool gone."""
+    """Whether the change is a loss: new and unfilled, less filled, now unknown, or a tool gone."""
     if before is None:
         return True
     became_unknown = change.after is Status.ERROR and change.before is not Status.ERROR

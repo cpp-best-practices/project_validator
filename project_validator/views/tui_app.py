@@ -33,8 +33,8 @@ from project_validator.views.tui import (
 
 
 class NavTree(Tree[Any]):
-    """The navigation tree, walked with the arrow keys as trees are elsewhere (upstream #389): Right expands a node,
-    or moves to its first child once it is expanded; Left collapses it, or moves to its parent."""
+    """The navigation tree with the usual arrow keys (upstream #389): Right expands or enters a node, Left collapses it
+    or moves to its parent."""
 
     BINDINGS: ClassVar[list[BindingType]] = [
         Binding("right", "expand_or_enter", "Expand", show=False),
@@ -61,7 +61,7 @@ class NavTree(Tree[Any]):
 
 
 def _add_results(results: TreeNode[Any], analysis: Analysis) -> None:
-    """The results, a branch per category, and the checks that do not apply."""
+    """A branch per category of results, and one for the checks that do not apply."""
     for group in grouped(analysis.reports):
         branch = results.add(f"{group.category} [dim]{len(group.reports)}[/]", data=("overview", None))
         for report in group.reports:
@@ -76,14 +76,14 @@ def _add_results(results: TreeNode[Any], analysis: Analysis) -> None:
 
 
 def _add_jumps(branch: TreeNode[Any], entries: Sequence[tuple[str, str]], analysis: Analysis) -> None:
-    """A leaf per entry (a next step, a slot that loses points) that shows its check when selected (#551 N9)."""
+    """A leaf per entry (a next step or a losing slot) that shows its check when selected (#551 N9)."""
     reports = {report.check.name: report for report in analysis.reports}
     for label, check in entries:
         branch.add_leaf(label, data=("report", reports[check]))
 
 
 class HelpScreen(ModalScreen[None]):
-    """Every key the TUI answers to (`?`), over the app until escape closes it."""
+    """The key help (`?`), over the app until Escape closes it."""
 
     CSS = """
     HelpScreen { align: center middle; }
@@ -99,7 +99,7 @@ class HelpScreen(ModalScreen[None]):
 
 
 class Validator(App[int]):
-    """Analyses the project in a worker, telling each stage as it finishes, then shows the analysis."""
+    """Analyses the project in a worker, logging each finished stage, then shows the analysis."""
 
     CSS = """
     #loading { height: 1fr; border: round $accent; padding: 1 2; }

@@ -1,21 +1,17 @@
-# The options that make a command name a tool but check no code with it (upstream #476): the tool prints something
-# about itself, or lists what it would do, and stops. Such a command is no run of the tool: it earns nothing, and a
-# check the tool could meet says it runs in CI but checks nothing, and why.
+# Commands that name a tool but check no code with it (upstream #476): the tool prints something or lists what it would
+# do, then stops. Such a command earns nothing, and the check says it runs in CI but checks nothing, and why.
 #
-# An option counts anywhere before `--` (after which the words are the program's own arguments). Each says, as the
-# check prints it, why the command checks nothing.
+# An option counts anywhere before `--`. Each value is the reason the check prints.
 
-# Programs that only print their words, or do nothing with them (`echo gitleaks actionlint`): a tool named in such a
-# command is not run, so the checks that look for a tool's name in what CI runs don't look there. These succeed: CI
-# whose every step is one of them is a placeholder, and so is a test that runs one (placeholders.toml, upstream #480).
+# Programs that only print or ignore their words (`echo gitleaks`), so a tool named there is not run. They succeed: CI
+# made only of them is a placeholder, and so is a test that runs one (placeholders.toml, upstream #480).
 programs_that_do_nothing = [":", "echo", "printf", "true"]
-# Programs that do nothing but fail: they run no tool either, but a step or test that runs one is no placeholder.
+# Programs that only fail: they run no tool, but are no placeholder.
 programs_that_only_fail = ["false"]
 
-# The builds, for a test or coverage run's paths (see `test_run_paths` below, upstream #476): a build writes what it
-# makes without naming it (`make` writes the test binary `./test`), so after one, in the same job, any path may have
-# been made, but a source file or build file of the project's (`dotnet test missing.csproj`), which a build reads. Each
-# is a program and its subcommands as run.
+# Builds, for `test_run_paths` (upstream #476): a build writes outputs without naming them (`make` writing `./test`), so
+# after one in the same job any path may exist, except a project source or build file (`dotnet test missing.csproj`),
+# which a build only reads. Each is a program and its subcommands.
 builds = [
     ["make"], ["gmake"], ["ninja"], ["cmake"], ["meson"], ["scons"], ["bazel"], ["bazelisk"], ["xcodebuild"],
     ["gcc"], ["g++"], ["clang"], ["clang++"], ["cc"], ["c++"], ["cl"], ["rustc"], ["javac"], ["tsc"],
@@ -24,16 +20,15 @@ builds = [
     ["npm", "run"], ["yarn"], ["pnpm"], ["pip", "install"], ["pip3", "install"], ["python", "setup.py"],
 ]
 
-# Options that stop any tool. Short options mean other things to other tools (ctest's `-V` is verbose, `sort -h`
-# sorts sizes), so they are not here.
+# Options that stop any tool. Short options are left out: they mean other things elsewhere (ctest's `-V` is verbose).
 [options]
 "--version" = "it only prints its version"
 "-version" = "it only prints its version"
 "--help" = "it only prints its help"
 "-help" = "it only prints its help"
 
-# Options that stop one program alone, by the program and its subcommands as run: another reads them otherwise
-# (`lcov --list` reads a coverage report, and can fail CI on it).
+# Options that stop one program only (by program and subcommands); others read them differently (`lcov --list` reads a
+# coverage report and can fail CI).
 [[programs]]
 program = ["cargo", "mutants"]
 options = { "--list" = "it only lists the mutants", "--list-files" = "it only lists the files it would mutate" }
@@ -42,7 +37,7 @@ options = { "--list" = "it only lists the mutants", "--list-files" = "it only li
 program = ["pytest"]
 options = { "--collect-only" = "it only lists the tests", "--co" = "it only lists the tests" }
 
-# A baseline accepts every finding it records: writing one is not running the gate (upstream #477).
+# A baseline accepts every finding it records, so writing one does not run the gate (upstream #477).
 [[programs]]
 program = ["phpstan"]
 options = { "--generate-baseline" = "it only writes a baseline of what it finds" }
@@ -64,9 +59,8 @@ options = { "--create-baseline" = "it only writes a baseline of what it finds" }
 program = ["cppcheck"]
 options = { "--suppress=*" = "it suppresses every finding (--suppress=*)" }
 
-# Options that turn every rule of one program off (upstream #477), as `value` among their comma-separated values,
-# unless one of `unless` turns some on again (`pylint --disable=all --enable=E`): the run checks nothing, and the
-# finding says `why`, naming the option.
+# Options that turn every rule off (upstream #477) when `value` is among their comma-separated values, unless an
+# `unless` option turns some back on (`pylint --disable=all --enable=E`). The finding gives `why` and the option.
 [[every_rule_off]]
 program = ["pylint"]
 options = ["--disable", "-d"]
@@ -74,9 +68,8 @@ value = "all"
 unless = ["--enable", "-e"]
 why = "it turns every message off"
 
-# Flags that make one program never fail, whatever it finds (upstream #477): it runs, but enforces nothing, as a step
-# whose exit status is thrown away (`|| true`) does; the check says so. A flag with a value is written `--flag=value`,
-# and matches `--flag value` too.
+# Flags that make a program never fail (upstream #477), like `|| true`: it runs but enforces nothing. `--flag=value`
+# also matches `--flag value`.
 [[never_fails]]
 program = ["pylint"]
 options = ["--exit-zero"]
@@ -109,16 +102,14 @@ options = ["--exit-code=0"]
 program = ["golangci-lint"]
 options = ["--issues-exit-code=0"]
 
-# Actions that run a tool on what a change touches, and fail only on the findings the change adds (upstream #487): the
-# findings already there never fail CI, so a gate that asks the tool to fail on every finding (shellcheck's warnings as
-# errors) is in place but not enforced, and the finding says why. By `owner/repo`, lower case, as `uses:` names it.
+# Actions that fail only on findings a change adds (upstream #487), so existing findings never fail CI and a
+# fail-on-everything gate is not enforced. Keyed by lower-case `owner/repo`.
 [new_findings_only]
 "redhat-plumbers-in-action/differential-shellcheck" = "on the findings already there: Differential ShellCheck fails only on those a change adds"
 
-# Options that make a test run select no test (upstream #477): no test runs, so the command is no run of the test
-# runner, and the coverage it measures is of nothing (see `facts.testing.NoTestSelected`). Each says why, and the
-# finding names the option as written here. An option with a value is written `--flag=value`, and matches `--flag
-# value` too, as for `never_fails`.
+# Options that select no test (upstream #477): the command is no test run and measures no coverage (see
+# `facts.testing.NoTestSelected`). The finding names the option as written here; `--flag=value` also matches
+# `--flag value`.
 [[selects_no_test]]
 program = ["mvn"]
 options = ["-DskipTests", "-DskipTests=true", "-Dmaven.test.skip", "-Dmaven.test.skip=true"]
@@ -145,12 +136,10 @@ program = ["go", "test"]
 options = ["-run=^$"]
 why = "it selects no test"
 
-# A test runner's filter selects the tests whose names it matches. A filter `pattern` reads (one word, its group 1:
-# `phpunit --filter NoSuchTest`) matches only names that hold the word, and a test's name is written in the project's
-# files: when no source file holds the word, in any case, no test runs. A filter the pattern does not read (`-k 'not
-# slow'`, a regular expression) may match any test, so the run is taken as it is, and is no unknown. The filter is
-# the value of `option`, or, with none, the first positional argument before `--` (`cargo test NAME`), the options
-# `with_values` taking a value.
+# Test name filters. When `pattern` matches the filter (group 1 is a word, `phpunit --filter NoSuchTest`) and no source
+# file contains that word in any case, no test runs. Filters the pattern doesn't match (`-k 'not slow'`) are taken as
+# selecting tests. The filter is `option`'s value, or else the first positional argument before `--`
+# (`cargo test NAME`), skipping the values of `with_values` options.
 [[test_filters]]
 program = ["phpunit"]
 option = "--filter"
@@ -166,14 +155,14 @@ program = ["pytest"]
 option = "-k"
 pattern = '^(\w+)$'
 
-# `-run` is a regular expression; a word, anchored or not, is read.
+# `-run` is a regex; a plain word, anchored or not, is read.
 [[test_filters]]
 program = ["go", "test"]
 option = "-run"
 pattern = '^\^?(\w+)\$?$'
 
-# A bare word is `FullyQualifiedName~word`; one condition on one property (`Name=word`, `Category~word`) is read too,
-# but not a negation (`Name!=word`) or several (`A|B`).
+# A bare word means `FullyQualifiedName~word`; a single `Name=word` or `Category~word` is read too, but not `!=` or
+# `A|B`.
 [[test_filters]]
 program = ["dotnet", "test"]
 option = "--filter"
@@ -187,13 +176,11 @@ with_values = [
 ]
 pattern = '^(\w+)$'
 
-# The test and coverage runners whose positional arguments are the paths they read (upstream #476, the maintainer's
-# call): a run given only paths that are neither in the repository nor made by an earlier step of its job checks
-# nothing (see `facts.tools`). Every positional argument before `--` is one, but that a runner here writes its first
-# `writes` (kcov's report directory), and reads only the `reads` after them (the command kcov runs, whose own arguments
-# follow). Runners not here are not judged so: what a build tool is given is its tasks (`sbt core/testOnly`, `dune
-# build @test/runtest`, `nix build .#checks`), Go's are packages (`github.com/a/b`), jest's and vitest's are patterns
-# of names, and llvm-cov's and gcov's are what a build makes, which it does not name.
+# Test and coverage runners whose positional arguments are paths they read (upstream #476). A run given only paths that
+# neither exist nor were made earlier in the job checks nothing (see `facts.tools`). The first `writes` arguments are
+# outputs (kcov's report directory) and only the next `reads` are read (kcov's command; its arguments follow).
+# Other runners take tasks (`sbt core/testOnly`), packages (Go), name patterns (jest) or build outputs (gcov), so they
+# are not judged this way.
 [[test_run_paths]]
 program = ["pytest"]
 
@@ -226,10 +213,9 @@ program = ["kcov"]
 writes = 1
 reads = 1
 
-# Flags a later flag on the same command undoes (upstream #477): the tool reads the last flag for a setting, so an
-# earlier one that a later one undoes is in place but not enforced (`cargo clippy -- -D warnings -A warnings`), and
-# the finding names both. `levels` are options that take a value and set its level (a lint's, for rustc and clippy,
-# also after `--`, and written together, `-Dwarnings`); `flags` set a setting to a state alone, as [setting, state].
+# Flags undone by a later flag on the same command (upstream #477): the last one wins, so the earlier one is not
+# enforced (`cargo clippy -- -D warnings -A warnings`); the finding names both. `levels` take a value and set its
+# level (for rustc and clippy also after `--`, and joined: `-Dwarnings`); `flags` map to [setting, state].
 [[later_flag_wins]]
 program = ["cargo", "clippy"]
 levels = { "-A" = "allow", "-W" = "warn", "-D" = "deny", "--allow" = "allow", "--warn" = "warn", "--deny" = "deny" }
@@ -256,30 +242,24 @@ program = ["flutter", "analyze"]
 "--fatal-warnings" = ["warnings", "fatal"]
 "--no-fatal-warnings" = ["warnings", "not fatal"]
 
-# MSBuild properties that turn every analyzer of a build off (upstream #477, the maintainer's call): a build that would
-# run the analyzers a project references, or the SDK's, runs none. Set in a project file, or in a Directory.Build.props
-# above it; an analyzer runs nowhere when every project has one. Values are compared without case. A NoWarn list
-# turns off the rules it names, one by one, and is not here.
+# MSBuild properties that turn off every analyzer, referenced or from the SDK (upstream #477). Set in a project file or
+# a Directory.Build.props above it; analyzers run nowhere when every project has one. Values ignore case. NoWarn turns
+# rules off one by one, so it is not here.
 [msbuild_analyzers_off]
 RunAnalyzers = "false"
 EnableNETAnalyzers = "false"
 AnalysisMode = "none"
 
-# MSBuild properties that cancel a setting compiler-warnings credits in a settings file (upstream #477, #481), by the
-# setting's name as the check gives it: set to the value here (compared without case; in a list such as NoWarn's,
-# among its items) in the same project file, or in a Directory.Build.props above it, for every C# project the credited
-# setting applies to, the setting is in place but not enforced, and the finding names the property.
+# MSBuild properties that cancel a compiler-warnings setting (upstream #477, #481), keyed by the check's name for it.
+# Set to this value (ignoring case; for lists like NoWarn, as an item) in the same project file or a
+# Directory.Build.props above, for every C# project the setting covers, the setting is not enforced.
 #
-# Analyzers turned off (`RunAnalyzers`) run none of the rules AnalysisMode turns up, nor the code-style rules
-# EnforceCodeStyleInBuild runs; `EnableNETAnalyzers` false drops the SDK's analyzers, which AnalysisMode configures,
-# but not the code-style ones. NoWarn names diagnostics by ID, one by one: `nullable` is the one name the C# compiler
-# reads as all of its nullable warnings, so it is the one NoWarn item that cancels `Nullable` enable.
+# `RunAnalyzers` false disables both AnalysisMode's rules and EnforceCodeStyleInBuild's IDE rules;
+# `EnableNETAnalyzers` false drops only the SDK analyzers AnalysisMode configures. `nullable` is the one NoWarn item
+# meaning all nullable warnings, so it alone cancels `Nullable` enable.
 #
-# An .editorconfig (or a .globalconfig) in scope that sets every analyzer diagnostic's severity to none cancels
-# AnalysisMode too (the maintainer's call on #477), as `RunAnalyzers` false does, and EnforceCodeStyleInBuild, whose
-# IDE rules are analyzer diagnostics as well (the maintainer's later call on #477); it applies to the projects
-# below its folder, and only from a section that matches every C# file. One category's severity cancels only that
-# category: see `msbuild_categories_off`.
+# An .editorconfig or .globalconfig setting every analyzer diagnostic to none cancels both too (#477), for projects
+# below its folder, and only from a section matching every C# file. A single category: see `msbuild_categories_off`.
 [msbuild_cancels."AnalysisMode Recommended or All"]
 RunAnalyzers = "false"
 EnableNETAnalyzers = "false"
@@ -292,17 +272,14 @@ RunAnalyzers = "false"
 [msbuild_cancels."Nullable enable"]
 NoWarn = "nullable"
 
-# An analyzer category whose diagnostics an .editorconfig in scope sets to severity none, for every C# project, by the
-# tools whose diagnostics are that category (upstream #477): the .NET security analyzers report in the Security
-# category, so with it off they check nothing. A category no tool here is (Style, Performance) is said beside the
-# AnalysisMode it narrows, which still counts.
+# Tools whose diagnostics are one analyzer category; an .editorconfig setting it to none for every C# project leaves
+# the tool checking nothing (upstream #477). Other categories (`Performance`, ...) are reported beside the AnalysisMode
+# they narrow, which still counts.
 [msbuild_categories_off]
 ".NET security analyzers" = "Security"
 
-# The options that take a value, by program (upstream #574): the word after one of these is its value, and the word
-# after any other option of the program is a path it is given (`shellcheck -x /dev/null` names /dev/null). For a program
-# not listed, the word after any option may be that option's value, so it names no path. An option written
-# `--option=value` holds its value, whatever the program.
+# Options that take a value, by program (upstream #574). After any other option of a listed program, the next word is
+# a path (`shellcheck -x /dev/null`). For unlisted programs, a word after any option may be its value, so is no path.
 [valued_options]
 shellcheck = [
     "-e", "--exclude", "-f", "--format", "-i", "--include", "-o", "--enable", "-P", "--source-path", "-s", "--shell",
@@ -327,7 +304,7 @@ mypy = [
     "--xml-report", "--linecount-report", "--linecoverage-report", "--memory-xml-report", "--cobertura-xml-report",
     "--lineprecision-report", "--any-exprs-report",
 ]
-# `--cov` takes its value optionally, and argparse gives it the next word when that is no option (`--cov src tests`).
+# `--cov`'s value is optional; argparse takes the next word when it is no option (`--cov src tests`).
 pytest = [
     "--cov", "--cov-report", "--cov-config", "--cov-fail-under", "--cov-context", "-k", "-m", "-p", "-c",
     "--config-file", "--rootdir", "--basetemp", "-o", "--override-ini", "--junitxml", "--junit-xml", "--junit-prefix",
@@ -336,15 +313,13 @@ pytest = [
     "--import-mode", "--capture", "-r", "--color", "--reruns", "--rootdir",
 ]
 
-# The programs of `valued_options` whose parser takes an unambiguous prefix of a long option as that option (argparse's
-# default, Haskell's GetOpt): `mypy --config mypy.ini` gives `--config-file` its value (jupyter/docker-stacks). pytest
-# turns them off (`allow_abbrev=False`), and ruff's and shfmt's parsers have none.
+# Programs of `valued_options` that accept unambiguous long-option prefixes (argparse's default, Haskell's GetOpt):
+# `mypy --config mypy.ini` sets `--config-file`. pytest disables this (`allow_abbrev=False`); ruff and shfmt lack it.
 [abbreviated_options]
 programs = ["mypy", "fprettify", "shellcheck"]
 
-# The options of a C or C++ compiler (gcc, clang and their drivers) that take the next word as their value, when it is
-# written apart (`-o build/app`, `-x c++`, `-include config.h`): every other word that is no option is an input, which
-# must be there for the command to compile anything (upstream #576: `g++ -Werror /dev/null` compiles nothing).
+# C/C++ compiler options (gcc, clang) that take the next word as their value (`-o build/app`). Every other non-option
+# word is an input, which must exist for anything to compile (upstream #576: `g++ -Werror /dev/null`).
 [compiler_valued_options]
 options = [
     "-o", "-x", "-include", "-imacros", "-isystem", "-iquote", "-idirafter", "-iprefix", "-iwithprefix", "-isysroot",

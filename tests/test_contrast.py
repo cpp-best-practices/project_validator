@@ -1,6 +1,7 @@
-"""The HTML report's and the site's colours (`views/assets/theme.css`) are readable in both themes (upstream #467): each
-text colour on each background it is drawn on reaches WCAG 2.2's 4.5:1 for normal text. No dependency: the relative
-luminance and the contrast ratio are WCAG's own formulas."""
+"""The report's and site's colours reach WCAG 2.2's 4.5:1 text contrast in both themes (upstream #467).
+
+The luminance and contrast formulas are WCAG's own, so no dependency is needed.
+"""
 
 from __future__ import annotations
 
@@ -11,8 +12,7 @@ from pathlib import Path
 THEME = Path(__file__).resolve().parent.parent / "project_validator" / "views" / "assets" / "theme.css"
 NORMAL_TEXT = 4.5
 STATUSES = ("pass", "warn", "fail", "error", "skip")
-# Every colour text is drawn in, on every surface of the page; each status on its own soft background (a pill, a
-# matrix cell); the text and links in a highlighted box (`.why`); the active tab's and the logo's text on the accent.
+# Each text colour on each surface; each status on its soft background; text and links in `.why`; text on the accent.
 PAIRS = (
     *(
         (text, ground)

@@ -1,7 +1,6 @@
-"""Structure facts: the project's source files and their languages (or formats), its build files, and what its
-content shows.
+"""Structure facts: source files and their languages or formats, build files, units, and what content shows.
 
-The project map (`--map`, `project_validator.project_map`) is a view over these facts.
+The project map (`--map`) is a view over these facts.
 """
 
 from __future__ import annotations
@@ -24,9 +23,8 @@ from project_validator.facts.licenses import SPDX_IDENTIFIER
 from project_validator.facts.roles import AUXILIARY, fixture_data, in_source_root, role
 from project_validator.facts.tools import owner, within
 
-# Suffixes of files that are not source code of any language: documents, styles, media, archives, binaries and plain
-# data or configuration no format ecosystem claims. They, and editor backups (`main.cpp~`), are never reported as
-# unrecognised.
+# Suffixes of files that are never source code (documents, media, archives, binaries, plain data). They, and editor
+# backups (`main.cpp~`), are never reported as unrecognised.
 NOT_SOURCE_SUFFIXES = frozenset(
     {
         *(".md", ".markdown", ".rst", ".txt", ".adoc", ".dox", ".pdf", ".html", ".htm"),
@@ -37,47 +35,42 @@ NOT_SOURCE_SUFFIXES = frozenset(
         *(".exe", ".dll", ".so", ".dylib", ".a", ".o", ".obj", ".lib", ".pdb", ".class", ".pyc"),
         *(".ini", ".cfg", ".conf", ".csv", ".tsv", ".lock", ".env"),
         *(".log", ".diff", ".patch", ".orig", ".bak", ".swp"),
-        # Templates (config.h.in, MANIFEST.in) can belong to any language.
+        # Templates (config.h.in) can belong to any language.
         ".in",
-        # Lock files, test plans and data the profiles' tools write or read (cabal.project.freeze, Package.resolved,
-        # Xcode test plans, R's data and Windows Makevars), templates (EEx, Terraform's templatefile, `.tpl`),
-        # cheatsheets and AsciiDoc.
+        # Lock files, test plans and data tools write or read; templates; cheatsheets and AsciiDoc.
         *(".freeze", ".resolved", ".xctestplan", ".rda", ".rds", ".rdata", ".win"),
         *(".eex", ".heex", ".leex", ".tftpl", ".tpl", ".cheatmd", ".asciidoc"),
     }
 )
 # Java's service-provider files are named after the interface they implement (`com.example.Spi`).
 _SERVICE_PROVIDERS = "META-INF/services/"
-# The suffixes of the languages build files name that no profile reads (CMake's `LANGUAGES CUDA OBJC`).
+# Suffixes of languages build files name but no profile reads (CMake's `LANGUAGES CUDA OBJC`).
 BUILT_LANGUAGE_SUFFIXES = {
     "CUDA": (".cu", ".cuh"),
     "Objective-C": (".m",),
     "Objective-C++": (".mm",),
 }
-# Hidden top-level directories that hold configuration. A format's files are read there too (CI workflows and
-# editor settings are data); a language's are not (a helper script in `.github/scripts` makes no language the
-# project's).
+# Hidden top-level configuration directories. Format files there count; language files do not (a script in
+# `.github/scripts` makes no language the project's).
 CONFIGURATION_DIRECTORIES = frozenset({".github", ".gitlab", ".circleci", ".buildkite", ".devcontainer", ".vscode"})
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class SourceFile(Fact):
-    """A source file, its language or format (None for a file of an ecosystem that adds no language, such as a `.h`
-    file of a C++ project) and its `role` (see `role`). `ambiguous` files count once their ecosystem is recognised
-    another way; vendored files (other projects' code, minified bundles) are recorded but make no language the
-    project's."""
+    """A source file, with its language or format and its role.
+
+    `language` is None for a file that adds no language (a `.h` in a C++ project). `ambiguous` files count once their
+    ecosystem is recognised another way; vendored files make no language the project's."""
 
     language: str | None
     ambiguous: bool = False
     role: str = "product"
-    # How many lines it holds, by which a language's share of what a tool reaches is weighed (upstream #333); none
-    # counted for vendored code.
+    # Line count, to weigh a language's share of what a tool reaches (upstream #333); 0 for vendored code.
     lines: int = 0
-    # The outside generator that wrote it, when its first lines say so (protoc, SWIG, bison): its code is not the
-    # project's to fix, so a tool's settings may exclude it (upstream #333); "" for code written by hand, or by a
-    # generator of the project's own.
+    # The outside generator (protoc, SWIG) its first lines name; a tool may exclude such code (upstream #333). "" for
+    # hand-written code or the project's own generator.
     generator: str = ""
-    # The license its SPDX header names (`SPDX-License-Identifier: MIT`), "" when it has none (upstream #412).
+    # The license its SPDX header names, or "" (upstream #412).
     license: str = ""
 
     @property
@@ -91,7 +84,7 @@ class SourceFile(Fact):
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class BuildFile(Fact):
-    """A build file (or build directory, whose path ends in `/`) of a build system, and the languages it builds."""
+    """A build file (or build directory, ending in `/`) of a build system, and the languages it builds."""
 
     build_system: str
     languages: frozenset[str]
@@ -99,8 +92,7 @@ class BuildFile(Fact):
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class ContentLanguages(Fact):
-    """Languages (or formats) an ecosystem's probe found in the project's content, for intent that file names cannot
-    show."""
+    """Languages or formats an ecosystem's probe found in file content, where file names cannot show them."""
 
     ecosystem: str
     languages: frozenset[str]
@@ -108,24 +100,19 @@ class ContentLanguages(Fact):
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Unit(Fact):
-    """A unit of the project: a directory ("." for the root) that is built on its own, with its build systems and
-    the languages, and the formats, of the sources in it (outside the units below it).
+    """A part of the project built on its own ("." for the root), with its build systems, languages and formats.
 
-    A unit is the outermost directory with a build system's files (a CMake project's subdirectories, a Maven
-    project's modules belong to it), or a member of a workspace a build file declares (npm workspaces, Cargo and uv
-    workspaces, go.work). Sources outside every unit, and languages only content shows, belong to the root unit. A
-    unit's languages are those of its own code, whatever its role: vendored code adds none, and the code
-    `--auxiliary` names adds none (it is judged apart, as advisory). A project with one unit is judged as before; a
-    monorepo or a mixed-language project is judged unit by unit.
+    A unit is the outermost directory with a build system's files, or a workspace member a build file declares (npm,
+    Cargo, uv, go.work). Sources outside every unit, and languages only content shows, belong to the root unit.
+    Vendored code and code `--auxiliary` names add no language. Each unit is judged on its own.
     """
 
     build_systems: tuple[str, ...]
     languages: frozenset[str]
     formats: frozenset[str] = frozenset()
-    # What the unit is for, by its directory (see `role`); a name, not a judgement.
+    # What the unit is for, by its directory (see `role`).
     role: str = "product"
-    # For a unit of tests, the units it tests: those it depends on by path and the unit it is in (upstream #230);
-    # none: every unit (see `tests_unit`).
+    # For a test unit, the units it tests (path dependencies and its enclosing unit; upstream #230); empty: all.
     tests: tuple[str, ...] = ()
 
     @property
@@ -135,9 +122,9 @@ class Unit(Fact):
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class CodeElsewhere(Fact):
-    """A unit whose own directory holds no source of a language, while its build files take all their code from
-    elsewhere in the project (a Polylith project's bricks, in components/ and bases/: see `Ecosystem.code_elsewhere`).
-    Its code is tested where it is, so the unit has no code to test of its own."""
+    """A unit with no sources of its own, whose build files take all their code from elsewhere in the project.
+
+    Example: a Polylith project's bricks (see `Ecosystem.code_elsewhere`). The code is tested where it lives."""
 
     # The directories its code is taken from.
     taken_from: tuple[str, ...]
@@ -149,19 +136,18 @@ class CodeElsewhere(Fact):
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class UnrecognisedSuffix(Fact):
-    """A suffix of source-like files no ecosystem accounts for, and how many files have it."""
+    """A suffix of source-like files that no ecosystem accounts for, and how many files have it."""
 
     suffix: str
     files: int
 
 
 def _build_files(project: Project, files: list[str]) -> Iterator[tuple[BuildFile | None, str]]:
-    """For each project file that belongs to a build system: the build file it shows (None when already shown, as
-    for the second file of a build directory), and the project file."""
+    """For each build-system file: its build file (None if already shown) and the file's path."""
     from project_validator.project_map import build_files
 
     known, seen = build_files(), set()
-    # Build files a build system beside them generates (erlang.mk's rebar.config) belong to it, and show no build.
+    # Build files another build system generates (erlang.mk's rebar.config) show no build.
     generated = {
         posixpath.join(posixpath.dirname(path), name)
         for path in files
@@ -185,7 +171,7 @@ def _build_files(project: Project, files: list[str]) -> Iterator[tuple[BuildFile
 
 
 def _source_suffixes() -> dict[str, tuple[str, Kind]]:
-    """Suffix -> the language or format its files are sources of, and which of the two it is."""
+    """Suffix -> (language or format, kind)."""
     return {
         suffix: (name, ecosystem.kind)
         for ecosystem in registered()
@@ -194,7 +180,7 @@ def _source_suffixes() -> dict[str, tuple[str, Kind]]:
 
 
 def _source_names() -> tuple[tuple[str, str, Kind], ...]:
-    """(file name pattern, the language or format, which of the two) of the sources with no telling suffix."""
+    """(file name pattern, language or format, kind) for sources recognised by name."""
     return tuple(
         (pattern, name, ecosystem.kind)
         for ecosystem in registered()
@@ -203,13 +189,13 @@ def _source_names() -> tuple[tuple[str, str, Kind], ...]:
 
 
 def _by_name(path: str) -> tuple[str, str, Kind] | None:
-    """The name pattern that recognises the file at `path` as a source, with its language or format."""
+    """The name pattern entry matching `path`, or None."""
     name = PurePosixPath(path).name
     return next((found for found in _source_names() if fnmatchcase(name, found[0])), None)
 
 
 def source_languages() -> Callable[[str], str | None]:
-    """A lookup of the language or format the file at a path is a source of (by suffix, else by name), or None."""
+    """A lookup of a path's language or format (by suffix, else by name), or None."""
     suffixes = _source_suffixes()
 
     def language(path: str) -> str | None:
@@ -222,8 +208,7 @@ def source_languages() -> Callable[[str], str | None]:
 
 
 def source_signal(path: str) -> str:
-    """What recognises the source at `path`: its suffix, or, for a source with no telling suffix, the name pattern
-    (`Dockerfile.*`)."""
+    """What recognises the source at `path`: its suffix, or else its name pattern (`Dockerfile.*`)."""
     suffix = PurePosixPath(path).suffix
     if suffix in _source_suffixes() or (found := _by_name(path)) is None:
         return suffix
@@ -237,8 +222,9 @@ def _ambiguous(
     sources: Iterable[SourceFile],
     declared: frozenset[str],
 ) -> Iterator[SourceFile]:
-    """The sources with a suffix the `confirmed` ecosystems claim ambiguously. A file several of them claim for
-    different languages (a `.h` header, C's or C++'s) is the language of the sources around it (see `_neighbours`)."""
+    """Sources with a suffix the `confirmed` ecosystems claim ambiguously.
+
+    A file claimed for several languages (a `.h`) takes the language of the sources around it."""
     claims: dict[str, list[str | None]] = {}
     for ecosystem in confirmed:
         for suffix, language in sorted((ecosystem.ambiguous_suffixes or {}).items()):
@@ -261,7 +247,7 @@ def _ambiguous(
 
 
 class _Neighbours:
-    """How many of the project's own sources of each language are below each directory."""
+    """Counts of the project's own sources of each language below each directory."""
 
     def __init__(self, sources: Iterable[SourceFile]) -> None:
         self._below: dict[str, Counter[str]] = {}
@@ -271,9 +257,9 @@ class _Neighbours:
                     self._below.setdefault(directory, Counter())[source.language] += 1
 
     def language(self, path: str, candidates: list[str], declared: frozenset[str]) -> str:
-        """Of `candidates`, the language of most sources below the nearest ancestor of `path` that has any of them
-        (the first candidate on a tie); with none anywhere, the one candidate the build files `declared`, else the
-        first."""
+        """The candidate with most sources under the nearest ancestor that has any (first on a tie).
+
+        With none anywhere: the one candidate the build files `declared`, else the first."""
         for directory in _ancestors(path):
             counts = self._below.get(directory, Counter())
             if found := [language for language in candidates if counts[language]]:
@@ -283,7 +269,7 @@ class _Neighbours:
 
 
 def _ancestors(path: str) -> Iterator[str]:
-    """The directories `path` is in, nearest first, ending with the project's root (".")."""
+    """The directories containing `path`, nearest first, ending with "."."""
     parent = PurePosixPath(path).parent
     while str(parent) != ".":
         yield str(parent)
@@ -292,14 +278,12 @@ def _ancestors(path: str) -> Iterator[str]:
 
 
 def _own_sources(facts: Facts) -> Iterator[str]:
-    """The language or format of each of the project's own sources. Vendored code (other projects' code, minified
-    bundles) adds none."""
+    """The language or format of each non-vendored source."""
     return (source.language for source in facts.of(SourceFile) if source.language is not None and not source.vendored)
 
 
 def project_languages(facts: Facts) -> frozenset[str]:
-    """The languages the project uses: those its build files build, its own sources are written in, or its content
-    shows; not its formats."""
+    """The project's languages (not formats): from build files, own sources and content."""
     known = formats()
     own = {name for name in _own_sources(facts) if name not in known}
     built = {language for build in facts.of(BuildFile) for language in build.languages}
@@ -307,10 +291,10 @@ def project_languages(facts: Facts) -> frozenset[str]:
 
 
 def given_way(declared: Iterable[str], sources: Iterable[str]) -> set[str]:
-    """The languages build files `declared`, but the languages of a family give way to the `sources` when there are
-    sources of the family (see `Ecosystem.family`): CMake's project() enables C and C++ unless told otherwise, and a
-    package.json's `main` names the JavaScript a TypeScript package publishes, neither of which says which language
-    the code is written in."""
+    """The `declared` languages, with a family's languages giving way to its `sources` when there are any.
+
+    CMake's project() enables C and C++ by default, and a TypeScript package.json's `main` names JavaScript; neither
+    says what the code is written in."""
     declared, sources = set(declared), set(sources)
     for family in families():
         if sources & family:
@@ -319,8 +303,8 @@ def given_way(declared: Iterable[str], sources: Iterable[str]) -> set[str]:
 
 
 def _tool_configuration(sources: list[SourceFile]) -> Iterator[SourceFile]:
-    """`sources`, with the tool configuration of a family's language (`eslint.config.js`) adding no language where
-    the family's other languages have sources of their own (a TypeScript project's)."""
+    """`sources`, where a tool config in a family language (`eslint.config.js`) adds no language if another language
+    of the family has sources (TypeScript)."""
     patterns = {
         language: (ecosystem.tool_configuration, family)
         for ecosystem in registered()
@@ -347,7 +331,7 @@ def _content_names(facts: Facts) -> Iterator[str]:
 
 
 def project_formats(facts: Facts) -> frozenset[str]:
-    """The formats the project's own files are in, or that its content shows (a Kubernetes manifest is YAML)."""
+    """The formats of the project's own files or content."""
     known = formats()
     return frozenset(name for name in (*_own_sources(facts), *_content_names(facts)) if name in known)
 
@@ -356,16 +340,14 @@ def _configuration(path: str) -> bool:
     return PurePosixPath(path).parts[0] in CONFIGURATION_DIRECTORIES
 
 
-# Editor settings written in a language's syntax (Emacs' per-directory variables): settings, not sources.
+# Editor settings in a language's syntax (Emacs): settings, not sources.
 _EDITOR_SETTINGS = frozenset({".dir-locals.el", ".dir-locals-2.el"})
-# markdownlint's (mdl) `.mdlrc` names its style file, written in Ruby's syntax (kubespray's `.md_style.rb`), where
-# `#{File.dirname(__FILE__)}` is the directory of the `.mdlrc`.
+# mdl's `.mdlrc` names its rules file, written in Ruby; `#{File.dirname(__FILE__)}` is the `.mdlrc`'s directory.
 _MDL_STYLE = re.compile(r"""^\s*style\s+["'](?:#\{File\.dirname\(__FILE__\)\}/)?([^"'#{}]+)["']""", re.MULTILINE)
 
 
 def _settings(project: Project) -> frozenset[str]:
-    """The files a tool's configuration names as its settings, written in a language's syntax: the style file the
-    root `.mdlrc` names. (Editor settings are told by their names: `_EDITOR_SETTINGS`.)"""
+    """Settings files written in a language's syntax that a tool's config names: the root `.mdlrc`'s rules file."""
     styles = _MDL_STYLE.findall(project.read_text(".mdlrc")) if project.exists(".mdlrc") else []
     return frozenset(posixpath.normpath(style.removeprefix("./")) for style in styles)
 
@@ -381,8 +363,7 @@ def _generated(project: Project) -> frozenset[str]:
 
 
 def _environments(project: Project, sources: list[SourceFile]) -> frozenset[str]:
-    """The files that only set up a developer's environment (see `Ecosystem.environment_files`), when the sources
-    of other languages are the project's; none when the environment's language is all there is."""
+    """Developer-environment files (see `Ecosystem.environment_files`), unless their language is the only one."""
     found = {
         (path, language)
         for ecosystem in registered()
@@ -401,7 +382,7 @@ def _environments(project: Project, sources: list[SourceFile]) -> frozenset[str]
 
 
 def _test_units(project: Project) -> frozenset[str]:
-    """The units an ecosystem's build files say are units of tests (see `Ecosystem.test_units`)."""
+    """The units an ecosystem's build files mark as test units (see `Ecosystem.test_units`)."""
     return frozenset(
         directory
         for ecosystem in registered()
@@ -411,8 +392,7 @@ def _test_units(project: Project) -> frozenset[str]:
 
 
 def _with_code_elsewhere(project: Project, facts: Facts, units: tuple[Unit, ...]) -> Iterator[Fact]:
-    """The `units`, and which of them hold no source of a language of their own while an ecosystem's build files
-    take all their code from elsewhere (see `CodeElsewhere`)."""
+    """The `units`, plus a `CodeElsewhere` for each that takes all its code from elsewhere."""
     yield from units
     directories, known = tuple(unit.directory for unit in units), formats()
     holding = {
@@ -432,9 +412,8 @@ def _outside(paths: Iterable[str], directories: frozenset[str]) -> list[str]:
 
 
 def _sources(project: Project, generated: frozenset[str]) -> Iterator[SourceFile]:
-    """The sources of each language among the project's files, and of each format among those and the configuration
-    directories' files; not editor settings, nor a tool's settings (see `_settings`), nor what an ecosystem's
-    build generates (`generated`)."""
+    """The project's sources (formats also in configuration directories), minus editor and tool settings and
+    `generated` code."""
     known, settings = _source_suffixes(), _settings(project)
     for path in _outside(project.files(hidden=CONFIGURATION_DIRECTORIES), generated):
         if PurePosixPath(path).name in _EDITOR_SETTINGS or path in settings:
@@ -454,9 +433,9 @@ def _sources(project: Project, generated: frozenset[str]) -> Iterator[SourceFile
 
 
 def _binary(project: Project, path: str, language: str | None) -> bool:
-    """Whether a file of a language that is text holds bytes no text does (a NUL in its first kilobyte): exiftool's
-    `MPEG.mts`, a video, is no TypeScript module (upstream #483). A format of no lines (an image) is binary anyway; a
-    UTF-16 file (its byte order mark, which no UTF-8 text starts with, read as two replacement characters) is text."""
+    """Whether a text-language file has a NUL in its first kilobyte (a `.mts` video; upstream #483).
+
+    UTF-16 files (their byte order mark reads as two replacement characters) are text."""
     if language is None or any(language in ecosystem.unlined for ecosystem in registered()):
         return False
     head = project.read_head(path, 1024)
@@ -464,14 +443,14 @@ def _binary(project: Project, path: str, language: str | None) -> bool:
 
 
 def _role_and_lines(project: Project, path: str, language: str | None) -> tuple[str, int]:
-    """A source's role, and its lines (none counted for vendored code, nor for a format that holds none: an image)."""
+    """A source's role and line count (0 for vendored code and line-less formats)."""
     purpose = role(path)
     unlined = any(language in ecosystem.unlined for ecosystem in registered())
     return purpose, 0 if purpose == "vendored" or unlined else _lines(project, path)
 
 
-# What the outside generators write at the top of their output, by generator (Go's convention, `Code generated by X.
-# DO NOT EDIT.`, names the generator; one that names a path is the project's own).
+# Headers outside generators write atop their output. Go's `Code generated by X. DO NOT EDIT.` names X; an X that
+# is a path is the project's own generator.
 _GENERATED = (
     ("protoc", re.compile(r"generated by the protocol buffer compiler|Code generated by protoc-gen-\w+", re.I)),
     ("gRPC", re.compile(r"generated by the gRPC", re.I)),
@@ -495,8 +474,7 @@ class _Head(TypedDict):
 
 
 def _head(project: Project, path: str, lines: int) -> _Head:
-    """What the first lines of a source say, when it has any: the outside generator that wrote it, and the license its
-    SPDX header names ("" for each that they do not say)."""
+    """The outside generator and SPDX license a source's first lines name ("" when absent)."""
     if not lines:
         return {"generator": "", "license": ""}
     head = project.read_head(path, 1024)
@@ -508,13 +486,13 @@ def _head(project: Project, path: str, lines: int) -> _Head:
 
 
 def _lines(project: Project, path: str) -> int:
-    """The lines of a file: its newlines, and a last line without one."""
+    """A file's line count, including a last line without a newline."""
     data = project.read_bytes(path)
     return data.count(b"\n") + (1 if data and not data.endswith(b"\n") else 0)
 
 
 def _located(ecosystem: Ecosystem, found: Iterable[tuple[str, str]]) -> Iterator[ContentLanguages]:
-    """What a probe found, by the directory that holds it."""
+    """What a probe found, grouped by directory."""
     directories: dict[str, set[str]] = {}
     for path, language in found:
         directories.setdefault(str(PurePosixPath(path).parent), set()).add(language)
@@ -523,8 +501,7 @@ def _located(ecosystem: Ecosystem, found: Iterable[tuple[str, str]]) -> Iterator
 
 
 def _content(project: Project) -> tuple[list[ContentLanguages], set[str]]:
-    """What each ecosystem's probe finds, where it says (each directory holding what it found) or for the project,
-    and the files it says it found (which no suffix needs to account for)."""
+    """What each ecosystem's probe finds (by directory, or for the whole project), and the files it found."""
     content: list[ContentLanguages] = []
     paths: set[str] = set()
     for ecosystem in registered():
@@ -538,13 +515,14 @@ def _content(project: Project) -> tuple[list[ContentLanguages], set[str]]:
 
 
 def _version(path: PurePosixPath, suffix: str) -> bool:
-    """Whether `suffix` is the end of a version the file is named for (pyenv's `3.12.0`, `3.13.0t`, `3.4-dev`), not a
-    file type: all digits, or a digit after a name that ends in one (`.4th` after `words` is a file type)."""
+    """Whether `suffix` ends a version in the file name (pyenv's `3.12.0`), not a file type.
+
+    True if all digits, or starting with a digit after a stem ending in one (`words.4th` is a file type)."""
     return suffix[1:].isdigit() or (suffix[1:2].isdigit() and path.stem[-1:].isdigit())
 
 
 def _unrecognised(files: list[str], accounted: set[str], recognised: set[str]) -> Iterator[UnrecognisedSuffix]:
-    """The suffixes of the source-like files no ecosystem accounts for, most common first."""
+    """Suffixes of source-like files no ecosystem accounts for, most common first."""
     counts = Counter(
         suffix
         for path in files
@@ -561,7 +539,7 @@ def _unrecognised(files: list[str], accounted: set[str], recognised: set[str]) -
 
 
 def _directory(build: BuildFile) -> str:
-    """The directory a build file (or build directory, `App.xcodeproj/`) belongs to."""
+    """The directory a build file (or build directory) is in."""
     return str(PurePosixPath(build.origin.path.rstrip("/")).parent)
 
 
@@ -579,8 +557,8 @@ def _members(project: Project, build: BuildFile) -> list[str]:
 
 
 def _standalone(project: Project, builds: list[BuildFile]) -> set[str]:
-    """The directories of `builds` (of one build system) whose build file is a project of its own wherever it is (a
-    nested Package.swift: see `BuildSystem.standalone`), but for test suites' data (`tests/fixtures/`)."""
+    """Directories of `builds` whose build file is a standalone project (see `BuildSystem.standalone`), except
+    test fixtures."""
     system = next((found for found in build_systems() if found.name == builds[0].build_system), None)
     if system is None or system.standalone is None:
         return set()
@@ -589,8 +567,7 @@ def _standalone(project: Project, builds: list[BuildFile]) -> set[str]:
 
 
 def _workspace_members(project: Project, builds: list[BuildFile], workspaces: set[str]) -> list[str]:
-    """The workspace members `builds` declare; the directories of those that declare one are added to
-    `workspaces`."""
+    """The workspace members `builds` declare; adds the declaring directories to `workspaces`."""
     members: list[str] = []
     for build in builds:
         if declared := _members(project, build):
@@ -600,9 +577,9 @@ def _workspace_members(project: Project, builds: list[BuildFile], workspaces: se
 
 
 def _unit_roots(project: Project, builds: tuple[BuildFile, ...]) -> tuple[dict[str, list[str]], set[str]]:
-    """Unit directory -> its build systems (each build system's outermost directories, workspace members, and the
-    projects of their own below them: upstream #188), and the directories of the build files that declare a
-    workspace."""
+    """Unit directory -> build systems, and the directories of workspace-declaring build files.
+
+    Units are each build system's outermost directories, workspace members and standalone projects (upstream #188)."""
     roots: dict[str, list[str]] = {}
     workspaces: set[str] = set()
     deferring = {system.name for system in build_systems() if system.deferring}
@@ -623,7 +600,7 @@ def _unit_roots(project: Project, builds: tuple[BuildFile, ...]) -> tuple[dict[s
 
 
 def _languages_by_purpose(facts: Facts) -> tuple[set[str], set[str]]:
-    """The languages and formats of the project's own sources in product code, and those in auxiliary code."""
+    """The languages and formats of own sources in product code, and in auxiliary code."""
     product: set[str] = set()
     auxiliary: set[str] = set()
     for source in facts.of(SourceFile):
@@ -633,12 +610,10 @@ def _languages_by_purpose(facts: Facts) -> tuple[set[str], set[str]]:
 
 
 def _auxiliary_languages(facts: Facts) -> frozenset[str]:
-    """The languages (and formats) written only in auxiliary code (upstream #182): a test fixture in C, a docs
-    theme's script, a maintainer's script under `hack/`, a formatter's test notebooks, that no build file outside
-    auxiliary code builds, and of an ecosystem none of whose languages is the product's (a Java project's tests in
-    Kotlin are its own); none when the project has no product language left (a project of examples alone is judged
-    as it is). The product left is its languages and the content the probes find (a Helm chart): a format's files
-    alone (CI's YAML, a `renovate.json`) leave no product."""
+    """Languages and formats found only in auxiliary code (upstream #182), such as a C test fixture.
+
+    Excluded: languages a non-auxiliary build file builds, or of an ecosystem the product uses (Kotlin tests in a
+    Java project). Empty when no product would be left; plain format files (CI YAML) are no product."""
     product, auxiliary = _languages_by_purpose(facts)
     product |= _built(facts, product)
     product |= set(_content_names(facts))
@@ -649,25 +624,24 @@ def _auxiliary_languages(facts: Facts) -> frozenset[str]:
 
 
 def _built(facts: Facts, sources: set[str]) -> set[str]:
-    """The languages build files outside auxiliary code declare (see `given_way`)."""
+    """The languages non-auxiliary build files declare (see `given_way`)."""
     built = (build for build in facts.of(BuildFile) if role(_directory(build), directory=True) not in AUXILIARY)
     return given_way((language for build in built for language in build.languages), sources)
 
 
-# A language of at most this many of the product's files, holding under this share of their lines, none in a source
-# folder, is written only in a few stray files (see `_stray_languages`).
+# A language with at most this many product files, under this share of lines and none in a source folder, is stray.
 STRAY_FILES = 3
 STRAY_SHARE = 0.02
 
 
 def _few_and_small(found: list[SourceFile], total: int) -> bool:
-    """Whether a language's sources are few, small and outside the source folders (see `_stray_languages`)."""
+    """Whether a language's sources are few, small and outside source folders."""
     small = sum(source.lines for source in found) < STRAY_SHARE * total
     return len(found) <= STRAY_FILES and small and not any(in_source_root(source.path) for source in found)
 
 
 def _product_sources(facts: Facts) -> dict[str, list[SourceFile]]:
-    """The project's own sources outside auxiliary code, by language."""
+    """Own non-auxiliary sources, by language."""
     by_language: dict[str, list[SourceFile]] = {}
     for source in facts.of(SourceFile):
         if source.language and not source.vendored and source.role not in AUXILIARY:
@@ -676,16 +650,16 @@ def _product_sources(facts: Facts) -> dict[str, list[SourceFile]]:
 
 
 def _kin(languages: set[str]) -> set[str]:
-    """The languages of the ecosystems and families (C beside C++) of `languages`."""
+    """All languages sharing an ecosystem or family with `languages`."""
     groups = (*(ecosystem.languages for ecosystem in registered()), *families())
     return {language for group in groups if group & languages for language in group}
 
 
 def _stray_languages(facts: Facts) -> frozenset[str]:
-    """The languages written only in a few stray files outside auxiliary code (upstream #182): a root helper script, a
-    bash completion file, a packaging formula. Each has at most `STRAY_FILES` files with under `STRAY_SHARE` of the
-    product's lines, none in a source folder, no build file declares it, and no other language of its ecosystem or
-    family is the product's; none when no product language would be left."""
+    """Languages in only a few stray product files, such as a root helper script (upstream #182).
+
+    Stray: at most `STRAY_FILES` files, under `STRAY_SHARE` of lines, none in a source folder, not declared by a build
+    file, and no kin language in the product. Empty when no product language would be left."""
     by_language = _product_sources(facts)
     total = sum(source.lines for found in by_language.values() for source in found)
     ruled_out = _built(facts, set(by_language)) | set(formats())
@@ -699,13 +673,12 @@ def _stray_languages(facts: Facts) -> frozenset[str]:
 
 
 def _plain_formats(facts: Facts) -> set[str]:
-    """The formats that are no product on their own: every format but the content a probe found (a Helm chart)."""
+    """Formats that are no product on their own: all but those a content probe found (a Helm chart)."""
     return set(formats()) - set(_content_names(facts))
 
 
 def _own(languages: Iterable[str], path: str, named: Selectors, *, directory: bool = False) -> set[str]:
-    """The languages of `languages` that the code at `path` (a file, or a `directory`) has as the product's: those
-    `--auxiliary` does not name it in."""
+    """The `languages` that `--auxiliary` does not name for `path`."""
     return {language for language in languages if not named.matching(path, language, directory=directory)}
 
 
@@ -713,8 +686,7 @@ type _ByUnit = dict[str, set[str]]
 
 
 def _sources_by_unit(facts: Facts, roots: Iterable[str], named: Selectors) -> tuple[_ByUnit, _ByUnit]:
-    """Unit -> the languages, and unit -> the formats, of the sources in it (outside the units below it). Vendored
-    code is in no unit of its own; the code `--auxiliary` names adds no language (or format) to its unit."""
+    """Unit -> languages and unit -> formats of its sources. Vendored and `--auxiliary` code add none."""
     known, roots = formats(), tuple(roots)
     languages: _ByUnit = {".": set(), **{root: set() for root in roots}}
     formats_: _ByUnit = {}
@@ -728,7 +700,7 @@ def _sources_by_unit(facts: Facts, roots: Iterable[str], named: Selectors) -> tu
 def _units(project: Project, facts: Facts, named: Selectors) -> Iterator[Unit]:
     roots, workspaces = _unit_roots(project, facts.of(BuildFile))
     languages, formats_ = _sources_by_unit(facts, roots, named)
-    # What a build file builds counts for its unit too, unless the build file only declares a workspace.
+    # A build file's languages count for its unit, unless it only declares a workspace.
     for build in facts.of(BuildFile):
         if (directory := _directory(build)) not in workspaces or languages.get(directory):
             unit = languages.setdefault(owner(directory, roots), set())
@@ -755,8 +727,7 @@ def _units(project: Project, facts: Facts, named: Selectors) -> Iterator[Unit]:
 
 
 def _tested(project: Project, facts: Facts, directory: str, units: tuple[str, ...]) -> tuple[str, ...]:
-    """The units a unit of tests at `directory` tests: those its build files depend on by path, and the unit it is in
-    but for the root (hledger-web/test/browser tests hledger-web); none when neither is known (it tests every unit)."""
+    """The units a test unit tests: its path dependencies and its enclosing non-root unit; empty means all."""
     others = tuple(unit for unit in units if unit != directory)
     found = [owner(path, others) for path in _path_dependencies(project, facts, directory)]
     if directory != "." and (parent := owner(str(PurePosixPath(directory).parent), others)) != ".":
@@ -765,7 +736,7 @@ def _tested(project: Project, facts: Facts, directory: str, units: tuple[str, ..
 
 
 def _path_dependencies(project: Project, facts: Facts, directory: str) -> Iterator[str]:
-    """The project paths of the packages the build files at `directory` depend on by path."""
+    """Project paths of the path dependencies of the build files at `directory`."""
     systems = {system.name: system for system in build_systems()}
     for build in facts.of(BuildFile):
         system = systems.get(build.build_system)
@@ -776,7 +747,7 @@ def _path_dependencies(project: Project, facts: Facts, directory: str) -> Iterat
 
 
 def ci_test_units(project: Project, facts: Facts) -> Facts:
-    """`facts`, with the product units that an ecosystem's CI shows are units of tests made so (see
+    """`facts`, with product units an ecosystem's CI shows to be test units marked so (see
     `Ecosystem.ci_test_units`)."""
     tests = {
         directory: tested
@@ -794,7 +765,7 @@ def ci_test_units(project: Project, facts: Facts) -> Facts:
 
 
 def tests_unit(facts: Facts) -> Callable[[str, str], bool]:
-    """Whether a path is in a unit of tests (a separate test project) that tests a unit (see `Unit.tests`)."""
+    """Whether a path is in a test unit that tests a given unit (see `Unit.tests`)."""
     units = {found.directory: found for found in facts.of(Unit)}
 
     def tests(path: str, unit: str) -> bool:
@@ -810,8 +781,7 @@ type _Found = list[tuple[BuildFile | None, str]]
 def _builds_and_sources(
     project: Project, files: list[str], generated: frozenset[str]
 ) -> tuple[_Found, list[SourceFile]]:
-    """The build files and the sources among `files` (see `_build_files`, `_sources`); a developer environment's
-    files (see `_environments`) are neither builds nor sources of a language."""
+    """The build files and sources among `files`; developer-environment files count as neither."""
     sources = list(_tool_configuration(list(_sources(project, generated))))
     environments = _environments(project, sources)
     found = [(build, path) for build, path in _build_files(project, files) if path not in environments]
@@ -819,8 +789,7 @@ def _builds_and_sources(
 
 
 def structure_facts(project: Project) -> Iterator[Fact]:
-    """The build files, the source files with their languages, what the content shows, the ambiguous sources of the
-    ecosystems those show, and the unrecognised suffixes."""
+    """All structure facts: build files, sources, content, ambiguous sources, unrecognised suffixes, units."""
     generated = _generated(project)
     files = _outside(project.files(), generated)
     found, found_sources = _builds_and_sources(project, files, generated)
@@ -851,9 +820,9 @@ def structure_facts(project: Project) -> Iterator[Fact]:
 
 
 def host_built(facts: Facts) -> dict[tuple[str, str], str]:
-    """The C and C++ code another ecosystem's build compiles (upstream #186), by (unit, language): the build systems of
-    a unit that has none of C's or C++'s (an R package's src/, a gem's ext/, a SwiftPM C target, OCaml stubs, cgo).
-    A unit with no build system at all (a header-only library, a makefile) is not one: its code is judged as it is."""
+    """(unit, language) -> the non-C build systems that compile a unit's C or C++ code (upstream #186).
+
+    Examples: an R package's src/, cgo. A unit with no build system (header-only) is not included."""
     builders = {
         system.name
         for ecosystem in registered()

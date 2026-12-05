@@ -1,7 +1,7 @@
-"""A later flag that undoes an earlier one wins, as the tool reads it (upstream #477): `cargo clippy -- -D warnings -A
-warnings` allows the warnings it denied, so warnings-as-errors is in place but not enforced, naming both flags; and
-`dart analyze --no-fatal-infos --fatal-infos` makes infos fatal, as its last flag says. The pairs per tool are in
-policy/inert_commands.toml."""
+"""A later flag that undoes an earlier one wins (upstream #477); the pairs are in policy/inert_commands.toml.
+
+`cargo clippy -- -D warnings -A warnings` leaves warnings-as-errors in place but not enforced, naming both flags.
+"""
 
 from __future__ import annotations
 
@@ -64,7 +64,7 @@ class LaterFlagWinsTests(unittest.TestCase):
                 self.assertEqual(_result(name, files, kept).status, Status.PASS)
 
     def test_the_last_flag_is_the_one_the_tool_reads(self) -> None:
-        """flutter_expandable_table: `--no-fatal-infos --fatal-infos` makes infos fatal."""
+        """`--no-fatal-infos --fatal-infos` makes infos fatal."""
         result = _result("warnings-as-errors", DART, "flutter analyze --no-fatal-infos --fatal-infos")
         self.assertEqual(result.status, Status.PASS, result)
         result = _result("warnings-as-errors", RUST, "cargo clippy -- -A warnings -D warnings")
@@ -84,8 +84,7 @@ def _dotnet(props: str = "", project: str = "", other: str | None = None) -> dic
 
 
 class AnalyzersTurnedOffTests(unittest.TestCase):
-    """satrapu: analyzers enabled, then turned off for the whole build. `RunAnalyzers`, `EnableNETAnalyzers` false and
-    `AnalysisMode` None turn every analyzer off, so a build that would run them runs none (NoWarn stays per rule)."""
+    """`RunAnalyzers` or `EnableNETAnalyzers` false, or `AnalysisMode` None, turn every .NET analyzer off."""
 
     def test_a_build_whose_settings_turn_every_analyzer_off_runs_none(self) -> None:
         for setting in (

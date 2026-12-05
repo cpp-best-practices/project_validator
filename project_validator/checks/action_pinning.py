@@ -1,4 +1,4 @@
-"""The reusable CI steps a project runs are pinned to commits, so a moved tag or a pushed branch cannot change them."""
+"""Reused CI steps are pinned to commits, so a moved tag or branch cannot change them."""
 
 from __future__ import annotations
 

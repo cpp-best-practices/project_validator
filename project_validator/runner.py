@@ -26,7 +26,7 @@ def _names_of(candidate: Check) -> set[str]:
 
 
 def select(available: Iterable[Check], only: Iterable[str] = (), skip: Iterable[str] = ()) -> list[Check]:
-    """The checks named by `only` (every one if empty), minus those named by `skip`; former names count too."""
+    """The checks named by `only` (all if empty), minus those in `skip`; former names count too."""
     available = list(available)
     only, skip = set(only), set(skip)
     if unknown := sorted((only | skip) - set().union(*map(_names_of, available))):
@@ -40,14 +40,14 @@ def _skipped(selected: Check, context: Context) -> Result | None:
     structure = context.structure
     if selected.applies_to(structure.languages_and_formats):
         return None
-    # Only the project's own languages are named (not its formats: every project has data files), so that adding a
-    # language changes no other project's results; `--list` shows what each check applies to.
+    # Name only languages, not formats (every project has data files), so adding a language changes no other
+    # project's results.
     found = ", ".join(sorted(structure.languages)) or "a project of no recognised language"
     return Result.skipped(f"not applicable to {found}")
 
 
 def _entry_level(result: Result) -> Result:
-    """A CI-only check's result when the pipeline is the local checks: a failure warns, saying why (upstream #384)."""
+    """A CI-only check's result when the pipeline is local checks: a failure becomes a warning (upstream #384)."""
     if result.status is not Status.FAIL:
         return result
     places = tuple(replace(place, result=_entry_level(place.result)) for place in result.places)
@@ -55,8 +55,7 @@ def _entry_level(result: Result) -> Result:
 
 
 def run_check(selected: Check, context: Context) -> Result:
-    """The check's result; an error when the check raises, or when the facts it needs could not be extracted (said
-    the same way by every check that needs them: the one cause is `Context.extraction_error`)."""
+    """The check's result; an error if it raises or its facts could not be extracted (`Context.extraction_error`)."""
     try:
         if skipped := _skipped(selected, context):
             return skipped
@@ -81,8 +80,7 @@ def _where(place: Placed) -> tuple[str, str, tuple[str, ...]]:
 
 
 def _floored(result: Result, known: Result) -> Result:
-    """`result` with each unknown place's floor (see `Result.floor`): what the same place fills in `known`, the
-    check's result when what may hide a run is left out (see `Context.known_only`)."""
+    """`result` with each unknown place's floor (`Result.floor`): its fill in `known` (`Context.known_only`)."""
     fills = {_where(place): place.result.fill for place in known.places}
     places = tuple(
         replace(place, result=replace(place.result, floor=fills.get(_where(place), 0.0)))
@@ -94,7 +92,7 @@ def _floored(result: Result, known: Result) -> Result:
 
 
 def run_checks(selected: Iterable[Check], context: Context) -> list[Report]:
-    """Each check's report, in order; each check's start and end are told to the context's observers."""
+    """Each check's report, in order, notifying observers as each starts and ends."""
     selected = list(selected)
     reports = []
     for index, chosen in enumerate(selected, 1):

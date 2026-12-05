@@ -92,8 +92,8 @@ BLACK = format_tool(
     style=defined_by(settings=("black",)),
     reads=("black",),
 )
-# autopep8 and yapf, the other common formatters (pre-commit/pre-commit formats with autopep8): pycodestyle's or
-# yapf's settings, or their default style. autopep8 fails on a change with --exit-code; `yapf --diff` fails on one.
+# autopep8 and yapf, with pycodestyle's or yapf's settings. autopep8 fails on a change with --exit-code; so does
+# `yapf --diff`.
 AUTOPEP8 = format_tool(
     name="autopep8",
     languages=PYTHON_ONLY,
@@ -108,7 +108,7 @@ YAPF = format_tool(
     formats=flagged(("yapf",), checks=("-d", "--diff"), applies=("-i", "--in-place")),
     style=defined_by(),
 )
-# The black action checks (`--check --diff`) unless its options say otherwise; ruff's action runs ruff's `args`.
+# The black action checks (`--check --diff`) unless its options differ; ruff's action runs ruff's `args`.
 BLACK_ACTION = Action(
     name="psf/black",
     runs=lambda inputs: (
@@ -171,8 +171,8 @@ PYTEST_SETTINGS = SettingsReader(
 
 
 def _coverage_settings(command: Command, facts: Facts, named: str | None, key: str = "run.branch") -> Setting | None:
-    """coverage.py's `key` setting in the file it reads: the one it is given, else .coveragerc, else the first of
-    setup.cfg, tox.ini and pyproject.toml with coverage settings."""
+    """coverage.py's `key` setting in the file it reads: as given, else .coveragerc, else the first of setup.cfg,
+    tox.ini and pyproject.toml with coverage settings."""
     candidates = [named] if named else [joined(command.directory, name) for name in COVERAGE_FILES]
     configuration = facts.configured("coverage.py", candidates)
     return facts.setting("coverage.py", key, paths=[configuration]) if configuration else None
@@ -183,8 +183,8 @@ def _branches(setting: Setting | None) -> bool:
 
 
 def _lines_and(branch: bool, *read: Setting | None, reports: bool, gate: tuple[bool, str] = (False, "")) -> Run:
-    """Line coverage, and branch coverage when `branch`: measured, reported when `reports`, gated when `gate` says
-    so (on the one figure coverage.py blends them into), and why its threshold gates nothing when it doesn't."""
+    """Line (and, with `branch`, branch) coverage, reported when `reports`, gated per `gate` (on coverage.py's one
+    blended figure), with why the threshold gates nothing when it doesn't."""
     found = (Granularity.LINE, Granularity.BRANCH if branch else None)
     settings = [setting for setting in read if setting is not None]
     if reports:
@@ -194,8 +194,7 @@ def _lines_and(branch: bool, *read: Setting | None, reports: bool, gate: tuple[b
 
 
 def _gate(words: tuple[str, ...], option: str, threshold: Setting | None) -> tuple[bool, str]:
-    """Whether coverage.py's threshold gates (see `floors`), and why not: the option given, which wins, else the
-    `fail_under` setting."""
+    """Whether coverage.py's threshold gates (see `floors`), and why not: the option wins over `fail_under`."""
     given = thresholds(words, option)
     if not given and threshold is not None:
         given = [(f"{threshold.key}: {threshold.value}", threshold.value)]
@@ -203,8 +202,8 @@ def _gate(words: tuple[str, ...], option: str, threshold: Setting | None) -> tup
 
 
 def _coverage_py(command: Command, facts: Facts) -> Run | None:
-    """`coverage run` measures; `coverage report` (`xml`, `json`, `html`, `lcov`) reports what the job's runs
-    measured, and gates on it with `--fail-under` or the `fail_under` setting."""
+    """`coverage run` measures; `coverage report` (or `xml`, `json`, ...) reports, gating on `--fail-under` or
+    `fail_under`."""
     argv = resolved(command)
     if starts_with(argv, ("coverage", "run")):
         branch = has_option(argv, "--branch") or _branches(_coverage_setting(command, facts, "run.branch"))
@@ -265,8 +264,7 @@ _INTERPRETER_VALUES = frozenset({"-W", "-X", "--check-hash-based-pycs"})
 
 
 def _after_options(argv: tuple[str, ...]) -> tuple[str, ...]:
-    """What a Python interpreter runs, after its own options: `-m module …`, a script and its arguments, or `-c`'s
-    code; nothing for a command that runs no interpreter."""
+    """What a Python interpreter runs after its options (`-m module …`, a script, `-c` code); () if not Python."""
     if not _PYTHON.fullmatch(program(argv)):
         return ()
     index = 1
@@ -279,7 +277,7 @@ def _after_options(argv: tuple[str, ...]) -> tuple[str, ...]:
 
 
 def _python_module(command: Command, _: Context) -> list[Expansion] | None:
-    """`python -m module`: the module runs as its command does (`python -m pytest` as `pytest`)."""
+    """`python -m module` runs as the module's command (`python -m pytest` as `pytest`)."""
     run = _after_options(resolved(command))
     if not run[:1] or not run[0].startswith("-m"):
         return None
@@ -295,7 +293,7 @@ _COVERAGE_RUN_VALUES = frozenset(
 
 
 def _coverage_run(command: Command, _: Context) -> list[Expansion] | None:
-    """`coverage run -m module`: coverage.py runs the module as `python -m` does (`coverage run -m pytest`)."""
+    """`coverage run -m module` runs the module as `python -m` does."""
     argv = resolved(command)
     if argv[:2] != ("coverage", "run"):
         return None
@@ -340,13 +338,12 @@ PYTHON_RUNNERS = launcher(
 PYTHON_TEST_FILES = TestFiles(
     name="test_*.py, *_test.py or tests/*_tests.py files",
     languages=PYTHON_ONLY,
-    # `*_tests.py` only under a tests directory, where unittest's `discover -p "*tests.py"` finds them (mkdocs).
+    # `*_tests.py` only under a tests directory, where `discover -p "*tests.py"` finds them.
     path=re.compile(r"(?:^|/)(?:test_[^/]*|[^/]*_test)\.py$|(?:^|/)tests?/(?:[^/]+/)*[^/]*_tests\.py$"),
 )
 _PYTHON_TESTS = tests_of(PYTHON_TEST_FILES.name)
-# A module of another name whose classes are unittest's test cases (microblog's `tests.py`, which `python tests.py`
-# runs through `unittest.main()`, and unittest's default `test*.py` discovery finds; upstream #482). The file names
-# above are left out: they are tests already.
+# Other modules whose classes are unittest test cases (a `tests.py` run via `unittest.main()`; upstream #482). Names
+# matched above are excluded: they are tests already.
 UNITTEST_CASES = TestFiles(
     name="unittest.TestCase classes in other .py files",
     languages=PYTHON_ONLY,
@@ -361,7 +358,7 @@ def _runs_tests(*programs: str, heuristic: bool = False) -> Claim:
 
 
 def _runs_test_file(command: Command, facts: Facts) -> Run | None:
-    """The interpreter running a test file as a script (`python tests.py`), which runs its tests."""
+    """The interpreter running a test file as a script (`python tests.py`)."""
     script = _after_options(resolved(command))[:1]
     path = joined(command.directory, script[0]) if script and not script[0].startswith("-") else None
     found = any(test.origin.path == path for test in facts.of(TestFile) if test.kind in _TEST_KINDS)
@@ -379,8 +376,7 @@ UNITTEST = test_runner(
     runs=either(_runs_tests("unittest"), _runs_test_file),
     tests=_PYTHON_TESTS,
 )
-# What defines the tests of the modules of other names, which unittest runs (a tool never suggested: the names above
-# are what to give tests).
+# unittest running UNITTEST_CASES (never suggested: better to use the test file names above).
 UNITTEST_MODULES = test_runner(
     name="unittest's test cases",
     languages=PYTHON_ONLY,
@@ -388,7 +384,7 @@ UNITTEST_MODULES = test_runner(
     runs=lambda _command, _facts: None,
     tests=tests_of(UNITTEST_CASES.name),
 )
-# nox's sessions are Python code, which is not read: a nox run is taken to run the tests.
+# nox sessions are Python code we do not read: a nox run is taken to run the tests.
 NOX = test_runner(
     name="nox", languages=PYTHON_ONLY, how="nox", runs=_runs_tests("nox", heuristic=True), tests=_PYTHON_TESTS
 )
@@ -400,8 +396,8 @@ def _setting(name: str, regex: str) -> Pattern:
 
 WARNING_SETTINGS_FILES = ("pyproject.toml", "setup.cfg", "tox.ini", "pytest.ini")
 
-# Python reports problems such as deprecations as warnings; the strict setting turns every one into an error, however
-# it is spelled (`-W error`, PYTHONWARNINGS, pytest's filterwarnings), so it is named for what it does.
+# Python reports problems such as deprecations as warnings; the strict setting makes them errors, however spelled
+# (`-W error`, PYTHONWARNINGS, pytest's filterwarnings).
 PYTHON_WARNINGS = (
     _setting(
         "warnings as errors",
@@ -427,7 +423,7 @@ WARNINGS = Practice(
     ),
 )
 
-# Python builds no binary, so it has no hardening rule: its interpreter is hardened by whoever builds it.
+# Python builds no binary, so no hardening rule applies.
 _BANDIT_RULES = re.compile(r"S\d*|ALL")
 _RULE_SELECTIONS = ("lint.select", "lint.extend-select", "select", "extend-select")
 
@@ -464,7 +460,7 @@ SECURITY_SCANNERS = (
     ),
     *multi_language_scanners(PYTHON_ONLY),
 )
-# py-actions/flake8 runs flake8 over its `path` (the root by default) with its `args` (llama.cpp).
+# py-actions/flake8 runs flake8 over its `path` (default: the root) with its `args`.
 FLAKE8_ACTION = Action(
     name="py-actions/flake8",
     runs=lambda inputs: (("flake8", *split_words(inputs.get("args", "")), inputs.get("path", ".")),),
@@ -531,7 +527,7 @@ def _pyproject_declares(_path: str, text: str) -> bool:
 
 # A requirement's name (PEP 508): `requests>=2`, `rich[jupyter]; python_version < "3.12"`.
 REQUIREMENT_NAME = re.compile(r"^\s*(?P<name>[A-Za-z0-9](?:[\w.-]*[A-Za-z0-9])?)")
-# A requirements file only a project's development installs, by its name.
+# A development-only requirements file, by its name.
 _DEVELOPMENT_FILE = re.compile(r"dev|test|lint|doc|\bci\b|typing|check", re.IGNORECASE)
 
 
@@ -560,8 +556,8 @@ def _groups(table: object) -> Iterable[object]:
 
 
 def _pyproject_dependencies(_path: str, text: str) -> Dependencies:
-    """`[project]`'s dependencies and extras, and Poetry's; the dependency groups (PEP 735, Poetry's, uv's and PDM's
-    dev-dependencies) are its development's."""
+    """`[project]`'s and Poetry's dependencies and extras; dependency groups (PEP 735, Poetry, uv, PDM) are
+    development ones."""
     manifest = tomllib.loads(text)
     direct = _names(_table(manifest, "project", "dependencies"))
     for extra in _groups(_table(manifest, "project", "optional-dependencies")):
@@ -580,9 +576,8 @@ def _pyproject_dependencies(_path: str, text: str) -> Dependencies:
 
 
 def _taken_from(directory: str, manifest: object) -> tuple[str, ...]:
-    """The project directories a pyproject.toml at `directory` takes its packages' code from: those of Poetry's
-    `packages` (by `from`, else its own) and the keys of Polylith's `[tool.polylith.bricks]` (Hatch, PDM and uv
-    projects); none when it names none."""
+    """Directories a pyproject.toml at `directory` takes code from: Poetry's `packages` (by `from`, else its own)
+    and the keys of Polylith's `[tool.polylith.bricks]`."""
     poetry = _table(manifest, "tool", "poetry", "packages")
     entries = poetry if isinstance(poetry, list) else []
     found = [str(entry.get("from", ".")) if isinstance(entry, dict) else "." for entry in entries]
@@ -592,8 +587,8 @@ def _taken_from(directory: str, manifest: object) -> tuple[str, ...]:
 
 
 def _code_elsewhere(project: Project) -> dict[str, tuple[str, ...]]:
-    """The directories of the pyproject.toml files that take all their packages' code from outside their directory (a
-    Polylith project's bricks), with where; a pyproject.toml that does not parse says nothing."""
+    """Directories whose pyproject.toml takes all code from elsewhere (Polylith bricks), with where; unparsable ones
+    are skipped."""
     found: dict[str, tuple[str, ...]] = {}
     for path in project.files():
         if PurePosixPath(path).name != "pyproject.toml":
@@ -609,8 +604,8 @@ def _code_elsewhere(project: Project) -> dict[str, tuple[str, ...]]:
 
 
 def _requirements_dependencies(path: str, text: str) -> Dependencies:
-    """A requirements file's packages, but its options (`-r base.txt`, `-e .`) and URLs; a file named for development
-    (`requirements-dev.txt`, `requirements/test.txt`) lists its development's."""
+    """A requirements file's packages, without options (`-r`, `-e`) and URLs; development ones if its name says so
+    (`requirements-dev.txt`)."""
     lines = (line.split("#", 1)[0] for line in text.splitlines())
     found = [match["name"] for line in lines if (match := REQUIREMENT_NAME.match(line)) and "://" not in line]
     return ([], found) if _DEVELOPMENT_FILE.search(PurePosixPath(path).name) else (found, [])
@@ -632,8 +627,7 @@ SETUP_PY_DEPENDENCIES = manifest_reader(
 
 
 def _read_requirements(path: str, text: str) -> Iterator[Fact]:
-    """A requirements file declares dependencies, but CI's own (in `.github`, which pin the tools it installs); one
-    that pins them by hash locks them."""
+    """A requirements file declares dependencies (except CI's own, in `.github`); pinned by hash, it locks them."""
     origin = Origin(path=path)
     if not path.startswith("."):
         yield declared(origin, PYTHON_PACKAGES, text, _requirements_dependencies)
@@ -659,8 +653,7 @@ CONDA = "conda packages"
 
 
 def _conda_declares(_path: str, text: str) -> bool:
-    """A conda environment file declares dependencies in its `dependencies` list (one that does not parse raises a
-    `YamlError`, a ValueError, which makes the manifest unknown)."""
+    """A conda environment file's `dependencies` list is non-empty (a `YamlError` makes the manifest unknown)."""
     environment = yaml_support.load(text)
     return isinstance(environment, dict) and bool(environment.get("dependencies"))
 
@@ -671,7 +664,7 @@ CONDA_ENVIRONMENT = manifest_reader(
     files=("environment.yml", "environment.yaml"),
     declares=_conda_declares,
 )
-# conda-lock's unified lockfile (`conda-lock.yml`, or `<name>.conda-lock.yml`), and its explicit per-platform ones.
+# conda-lock's unified lockfiles and its explicit per-platform ones.
 CONDA_LOCKFILES = lockfile_reader(manager=CONDA, files=("conda-lock.yml", "*.conda-lock.yml", "conda-*.lock"))
 CONDA_PACKAGES = PackageManager(
     name=CONDA,
@@ -688,7 +681,7 @@ PYTHON = Ecosystem(
     source_suffixes={".py": "Python", ".pyi": "Python"},
     toolchain=toolchain_patterns(
         "Python",
-        # `3.14t` is the free-threaded build, a toolchain of its own.
+        # `3.14t` is the free-threaded build, a separate toolchain.
         version=r"(\d+(?:\.(?:\d+|x))*t?|pypy[\d.]*)",
         inputs=("python-version",),
         images=("python",),

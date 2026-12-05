@@ -1,6 +1,7 @@
-"""Expected failures for the ecosystem gaps the corpus audit found (upstream #256 to #264): R, Ruby, Dart, Go,
-Docker, Ansible and Kubernetes, Terraform, Typst and the BEAM. Each test asserts the behaviour the issue asks for; it
-starts passing (an "unexpected success") when the gap is closed, and its decorator goes."""
+"""Expected failures for ecosystem gaps (upstream #256 to #264).
+
+Each test asserts the behaviour the issue asks for; when the gap closes it passes unexpectedly and its decorator goes.
+"""
 
 from __future__ import annotations
 
@@ -33,7 +34,7 @@ CODE_FORMATTING, COMPILER_WARNINGS, PLATFORM_MATRIX, SANITIZERS, SECURITY_SCANNI
     )
 )
 CI = "ubuntu-latest"
-# A case: the layout to judge in, the check, and the files added to the layout's.
+# A case: the layout, the check, and the files added to the layout's.
 Case = tuple[str, Check, dict[str, str]]
 
 
@@ -47,12 +48,12 @@ def _facts_of(files: Mapping[str, str]) -> Facts:
 
 
 def _workflow(document: dict[str, object]) -> dict[str, str]:
-    """A GitHub workflow that is `document` as a whole (its triggers, its jobs' `if:` and `uses:`)."""
+    """A GitHub workflow whose whole content is `document`."""
     return {GITHUB_WORKFLOW: json.dumps(document)}
 
 
 def _gitlab(*lines: str, image: str | None = None) -> dict[str, str]:
-    """A GitLab CI pipeline with one job that runs `lines`, in the container `image` if given."""
+    """A GitLab CI job that runs `lines`, in `image` if given."""
     job: dict[str, object] = {"script": list(lines)}
     if image is not None:
         job["image"] = image
@@ -65,7 +66,7 @@ def _facts(files: dict[str, str]) -> Facts:
 
 
 def _all_pass(test: unittest.TestCase, cases: Mapping[str, Case]) -> None:
-    """Each of `cases` passes its check in its layout, as a sub-test."""
+    """Each case passes its check in its layout."""
     for name, (layout, check, files) in cases.items():
         with test.subTest(case=name):
             result = run_in_layout(test, layout, check, files)
@@ -76,7 +77,7 @@ def _all_pass(test: unittest.TestCase, cases: Mapping[str, Case]) -> None:
 
 R_PACKAGE = "R package"
 CHECK_R_PACKAGE = github_action("r-lib/actions/check-r-package@v2")
-# r-lib's pr-commands.yaml: styler runs only when a maintainer comments `/style` on a pull request.
+# r-lib's pr-commands.yaml: styler runs only on a `/style` pull request comment.
 STYLE_ON_COMMENT: dict[str, object] = {
     "on": {"issue_comment": {"types": ["created"]}},
     "jobs": {
@@ -97,12 +98,11 @@ class RTests(unittest.TestCase):
         self.assertEqual(result.status, Status.PASS, result)
 
     def test_sanitizer_images_sanitize(self) -> None:
-        """A job in a `rocker/r-devel-san` image, or a project's own `r-devel-<compiler>-san` image, runs under ASan
-        and UBSan (data.table)."""
+        """A job in a `rocker/r-devel-san` or `r-devel-<compiler>-san` image runs under ASan and UBSan (data.table)."""
         for image in ("rocker/r-devel-san", "registry.gitlab.com/rdatatable/dockerfiles/r-devel-clang-san"):
             files = {"src/shop.c": "", **_gitlab("R CMD build .", "R CMD check shop_0.1.0.tar.gz", image=image)}
             _all_pass(self, {image: (R_PACKAGE, SANITIZERS, files)})
-        # The plain image builds without sanitizers; the UBSan image with UBSan alone.
+        # The plain image has no sanitizers; the UBSan image has UBSan alone.
         for image, status in (("rocker/r-devel", Status.FAIL), ("rocker/r-devel-ubsan-clang", Status.WARN)):
             with self.subTest(image=image):
                 plain = {"src/shop.c": "", **_gitlab("R CMD check .", image=image)}
@@ -125,7 +125,7 @@ MINITEST = {
 }
 # fluentd's Rakefile: the test task runs Ruby with warnings on.
 WARNING_TASK = {"Rakefile": 'require "rake/testtask"\n\nRake::TestTask.new(:test) do |t|\n  t.warning = true\nend\n'}
-# puma's test/runner: the project's own Minitest runner script.
+# puma's test/runner: its own Minitest runner script.
 RUNNER = {
     "test/runner": '#!/usr/bin/env ruby\nrequire "minitest/autorun"\n'
     'Dir["test/test_*.rb"].each { |f| require_relative f }\n'
@@ -135,8 +135,8 @@ FEATURE = {"features/shop.feature": "Feature: totals\n  Scenario: adds\n    Then
 
 class RubyTests(unittest.TestCase):
     def test_rakefile_warnings_count_and_ruby_runs_a_test_file(self) -> None:
-        """A `Rake::TestTask`'s `warning = true` is the Ruby warning setting when CI runs `rake test` (fluentd);
-        `ruby test/test_x.rb` runs Minitest (fzf)."""
+        """`warning = true` in a `Rake::TestTask` run by CI sets Ruby warnings (fluentd); `ruby test/x.rb` runs Minitest
+        (fzf)."""
         _all_pass(
             self,
             {
@@ -150,15 +150,14 @@ class RubyTests(unittest.TestCase):
         )
 
     def test_cucumber_features_are_tests_cucumber_runs(self) -> None:
-        """Cucumber features under `features/` are tests, and `cucumber` runs them (rspec); a `.feature` file elsewhere
-        is not one."""
+        """Cucumber features under `features/` are tests that `cucumber` runs (rspec); elsewhere they are not."""
         _all_pass(self, {"cucumber": (BUNDLER, TESTS_RUN, {**FEATURE, **_ci("bundle exec cucumber")})})
         stray = {"docs/shop.feature": FEATURE["features/shop.feature"], **_ci("bundle exec cucumber")}
         result = run_in_layout(self, BUNDLER, TESTS_RUN, stray)
         self.assertEqual(result.status, Status.FAIL, result)
 
     def test_a_runner_script_runs_the_tests(self) -> None:
-        """`test/runner` (puma), a Ruby script that requires minitest/autorun and the test files, runs Minitest."""
+        """A runner script that requires minitest/autorun runs Minitest (puma)."""
         _all_pass(self, {"test/runner": (BUNDLER, TESTS_RUN, {**RUNNER, **MINITEST, **_ci("test/runner --verbose")})})
 
 
@@ -170,7 +169,7 @@ STRICT_MODES = (
     "analyzer:\n  language:\n    strict-casts: true\n    strict-inference: true\n    strict-raw-types: true\n"
 )
 LINT_OPTIONS = {
-    # dart-lang/http: the team lint set, which itself includes lints/recommended.
+    # dart-lang/http: the team lint set, which includes lints/recommended.
     "team lints": "include: package:dart_flutter_team_lints/analysis_options.yaml\n" + STRICT_MODES,
     # felangel/bloc's packages: the Dart 3 list form of `include:`.
     "list include": "include:\n  - package:lints/recommended.yaml\n",
@@ -188,8 +187,8 @@ EMULATOR_SCRIPT = github_action(
 
 class DartTests(unittest.TestCase):
     def test_every_include_form_is_a_lint_set_and_integration_tests_are_tests(self) -> None:
-        """A lint set is one however it is included (dart-lang/http, bloc); `example/integration_test/*_test.dart`
-        run by `flutter test integration_test/`, in an emulator action's `script:` or not, are tests (http)."""
+        """A lint set counts however it is included (http, bloc); integration tests run by `flutter test`, in an
+        emulator action or not, are tests (http)."""
         analysed = {
             name: (
                 DART_PACKAGE,
@@ -209,8 +208,7 @@ class DartTests(unittest.TestCase):
         _all_pass(self, {**analysed, **tested})
 
     def test_an_emulator_scripts_cd_holds_to_its_lines_end(self) -> None:
-        """Each line of the emulator's script runs in a shell of its own: a `cd` on one line leaves the next where the
-        step is, so `example/`'s integration tests are only run where the line that runs them changes to it."""
+        """Each line of the emulator's script runs in its own shell, so a `cd` does not carry to the next line."""
         script = "cd example && flutter build apk\nflutter test integration_test/"
         files = {**INTEGRATION_TEST, **github_action("reactivecircus/android-emulator-runner@v2", script=script)}
         result = run_in_layout(self, FLUTTER_APPLICATION, TESTS_RUN, files)
@@ -224,7 +222,7 @@ GO_TEST_FILE = {"app_test.go": 'package app\n\nimport "testing"\n\nfunc TestAdd(
 
 class GoTests(unittest.TestCase):
     def test_richgo_test_is_go_test(self) -> None:
-        """`richgo test ./...` is `go test` with coloured output, run directly or through a Makefile target (cobra)."""
+        """`richgo test` is `go test`, run directly or through a Makefile target (cobra)."""
         _all_pass(
             self,
             {
@@ -240,12 +238,11 @@ class GoTests(unittest.TestCase):
 
 class MoleculeVerifierTests(unittest.TestCase):
     def test_molecule_runs_its_scenarios_testinfra_tests(self) -> None:
-        """A molecule scenario whose verifier is testinfra has its `tests/test_*.py` run by `molecule test` (kubespray);
-        with molecule's default verifier (Ansible), nothing runs them."""
+        """`molecule test` runs a scenario's testinfra tests (kubespray); the default verifier runs none."""
         testinfra = {"molecule/default/molecule.yml": SCENARIO_TEXT + "verifier:\n  name: testinfra\n"}
         result = run_in_layout(self, ANSIBLE_PLAYBOOK, TESTS_RUN, {**testinfra, **VERIFIER, **_ci("molecule test")})
         self.assertEqual(result.status, Status.PASS, result)
-        # A molecule.yml outside molecule/<scenario>/ is no scenario's.
+        # A molecule.yml outside molecule/<scenario>/ is no scenario.
         stray = {"docs/molecule.yml": "verifier:\n  name: testinfra\n"}
         result = run_in_layout(
             self, ANSIBLE_PLAYBOOK, TESTS_RUN, {**SCENARIO, **stray, **VERIFIER, **_ci("molecule test")}
@@ -261,8 +258,8 @@ class AntsibullNoxTests(unittest.TestCase):
         self.assertEqual(result.status, Status.PASS, result)
 
     def test_antsibull_nox_runs_the_lints_its_lint_session_switches_on_and_the_sessions_named(self) -> None:
-        """community.general's lint session runs ruff, yamllint and mypy (with its configuration); `nox -e` runs the
-        sessions it names; the reusable workflow's call is no longer unknown."""
+        """antsibull-nox's lint session runs ruff, yamllint and mypy; `nox -e` runs the sessions named; the reusable
+        workflow is known (community.general)."""
         lint = (
             '[sessions.lint]\nrun_ruff_check = true\nrun_yamllint = true\nrun_mypy = true\nmypy_config = ".mypy.ini"\n'
         )
@@ -294,8 +291,7 @@ HADOLINT_HOOK = {
 
 class DockerTests(unittest.TestCase):
     def test_the_hadolint_docker_hook_runs_hadolint(self) -> None:
-        """The `hadolint-docker` hook of hadolint's own pre-commit repo runs hadolint on the Dockerfiles, so hadolint
-        lints and scans when CI runs pre-commit (jupyter/docker-stacks)."""
+        """hadolint's `hadolint-docker` pre-commit hook runs hadolint (jupyter/docker-stacks)."""
         files = {**HADOLINT_HOOK, **_ci("pre-commit run --all-files")}
         with self.subTest(check=STATIC_ANALYSIS.name):
             result = run_in_layout(self, "Dockerfile", STATIC_ANALYSIS, files)
@@ -325,7 +321,7 @@ COLLECTION = {
     "antsibull-nox.toml": "[sessions.ansible_test_integration]\n",
     "tests/integration/targets/shop/tasks/main.yml": "- name: Check\n  ansible.builtin.ping:\n",
 }
-# community.general: the whole CI is antsibull-nox's reusable workflow, driven by the repository's own configuration.
+# community.general: all CI is antsibull-nox's reusable workflow, driven by the repository's configuration.
 NOX_WORKFLOW: dict[str, object] = {
     "jobs": {"nox": {"uses": "ansible-community/antsibull-nox/.github/workflows/reusable-nox-matrix.yml@main"}}
 }
@@ -333,8 +329,7 @@ NOX_WORKFLOW: dict[str, object] = {
 
 class AnsibleKubernetesTests(unittest.TestCase):
     def test_helm_unittest_suites_are_tests_run(self) -> None:
-        """`charts/*/unittests/*_test.yaml`, run by `helm unittest` or chart-testing's `additional-commands`, are tests
-        (prometheus helm-charts)."""
+        """`charts/*/unittests/*_test.yaml` run by `helm unittest` or chart-testing are tests (helm-charts)."""
         _all_pass(
             self,
             {
@@ -352,8 +347,7 @@ class AnsibleKubernetesTests(unittest.TestCase):
         )
 
     def test_a_script_of_each_chart_that_chart_testing_runs_is_not_missing(self) -> None:
-        """prometheus helm-charts runs `bash '{{ .Path }}/ci/lint.sh'` where a chart has one: `{{ .Path }}` is each
-        chart chart-testing lints, so the script is no file of the top of the project, and none is missing."""
+        """`{{ .Path }}` in chart-testing commands is each chart, so `{{ .Path }}/ci/lint.sh` is not missing."""
         guarded = "sh -ec \"if [ -f '{{ .Path }}/ci/lint.sh' ]; then bash '{{ .Path }}/ci/lint.sh'; fi\""
         files = {
             **UNITTESTS,
@@ -368,7 +362,7 @@ class AnsibleKubernetesTests(unittest.TestCase):
 # --- Terraform (#262) ------------------------------------------------------------------------------------------------
 
 TERRAFORM = "Terraform configuration"
-# terraform-aws-modules: the Terraform versions tested are the min and max of `required_version`, from an action.
+# terraform-aws-modules: an action tests the min and max Terraform of `required_version`.
 MIN_MAX_WORKFLOW: dict[str, object] = {
     "jobs": {
         "min": {
@@ -405,8 +399,7 @@ def _chdir_pipeline(cli: str) -> dict[str, str]:
 
 class TerraformTests(unittest.TestCase):
     def test_chdir_before_the_subcommand_and_templates_are_read(self) -> None:
-        """`tofu -chdir=dir validate` validates and `fmt -check` checks (kubespray); `.tftpl` and `.tpl` are Terraform
-        templates (terraform-google-kubernetes-engine, terraform-aws-eks)."""
+        """`tofu -chdir=dir validate` and `fmt -check` count (kubespray); `.tftpl` and `.tpl` are templates."""
         _all_pass(
             self,
             {
@@ -422,9 +415,7 @@ class TerraformTests(unittest.TestCase):
             self.assertEqual(make_context(root).structure.unrecognised_suffixes, ())
 
     def test_terraform_min_max_versions_are_two_versions(self) -> None:
-        """clowdhaus/terraform-min-max's `minVersion` and `maxVersion` outputs, given to setup-terraform or to the
-        clowdhaus pre-commit composite action, are the oldest Terraform the `required_version` constraint allows and
-        the latest: two versions, not none (terraform-aws-vpc)."""
+        """terraform-min-max's `minVersion` and `maxVersion` outputs are two Terraform versions (terraform-aws-vpc)."""
         result = run_in_layout(self, TERRAFORM, PLATFORM_MATRIX, _workflow(MIN_MAX_WORKFLOW))
         self.assertIn("2 Terraform version(s) (latest required_version, oldest required_version)", result.message)
 
@@ -438,8 +429,8 @@ TYPSTYLE_ACTION = github_steps("uses: typstyle-rs/typstyle-action@v1", "run: git
 
 class TypstTests(unittest.TestCase):
     def test_tytanic_runs_the_tests_and_the_typstyle_action_formats(self) -> None:
-        """`tt run` (tytanic) compiles every `tests/**/test.typ` against its reference, so it runs the tests (cetz,
-        fletcher, touying); typstyle's action followed by `git diff --exit-code` enforces the style (touying)."""
+        """`tt run` (tytanic) runs the tests (cetz); typstyle's action then `git diff --exit-code` enforces formatting
+        (touying)."""
         _all_pass(
             self,
             {
@@ -475,9 +466,8 @@ EARTHLY = {
 
 class BeamTests(unittest.TestCase):
     def test_gleam_is_a_language_erlang_mk_a_build_system_and_earthly_targets_are_read(self) -> None:
-        """`.gleam` sources with `gleam.toml` are a Gleam project whose `gleam test` runs the tests (gleam-lang/stdlib);
-        a Makefile including erlang.mk is the build system, not its generated rebar.config (cowboy); an Earthly target
-        is read or unknown, never silent (ecto)."""
+        """`gleam test` runs a Gleam project's tests (stdlib); erlang.mk, not its generated rebar.config, is the build
+        system (cowboy); an Earthly target is read or unknown (ecto)."""
         with (
             self.subTest(case="gleam"),
             temp_project({**GLEAM, **_ci("gleam test", "gleam format --check src test")}) as root,

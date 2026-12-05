@@ -1,5 +1,4 @@
-"""The CI lint policy: each CI provider with a known configuration linter has it run; a provider none is known for is
-not judged."""
+"""CI lint policy: each CI provider with a known configuration linter has it run."""
 
 from __future__ import annotations
 
@@ -10,8 +9,7 @@ from project_validator.questions.ci_lint import CiLintAnswer
 
 
 def judge_ci_lint(answer: CiLintAnswer, *, allow_unknown: bool) -> Result:
-    """Every lintable provider linted passes; one not warns, with how to lint it; no lintable provider is skipped.
-    No linter found where a command could not be read is unknown, an error unless `allow_unknown`."""
+    """Pass when every lintable provider is linted; warn with a hint for one that is not; skip when none is lintable."""
     if answer.answer is Answer.UNKNOWN and not allow_unknown:
         hints = [found.hint for found in answer.lintable() if not found.linters]
         return unknown("whether CI lints its configuration", answer.unknowns, *hints)

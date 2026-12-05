@@ -15,7 +15,7 @@ class AttributeTests(unittest.TestCase):
         self.assertEqual(_found(text), {("a", "b"): "true", ("c", "d"): "1", ("c", "e", "f"): '"x"'})
 
     def test_a_let_before_an_attribute_set_is_passed_over(self) -> None:
-        """cachix/devenv's `git-hooks = let modulePath = "^src/modules/"; in { ... }`."""
+        """`git-hooks = let modulePath = "^src/modules/"; in { ... }` (devenv)."""
         text = (
             '{\n  git-hooks =\n    let\n      modulePath = "^src/modules/";\n    in\n'
             "    {\n      hooks.x.enable = true;\n    };\n}\n"

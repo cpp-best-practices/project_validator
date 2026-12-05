@@ -2,24 +2,21 @@
 
 Learn more: [Go](https://go.dev/).
 
-Recognised by `.go` sources and Go modules (`go.mod`).
+Recognised by `.go` sources and `go.mod`.
 
 ## `tests-run`
 
-`Test` functions in `*_test.go` files run by `go test`; not those under `testdata/`, which the go tool ignores (a
-linter's fixtures). `go test -run '^$'` selects no test, and a `-run` word no test's name holds (`-run NoSuchTest`) none
-either: such a run is no test run, and the coverage it measures is of nothing.
+`Test` functions in `*_test.go` files outside `testdata/`, run by `go test`.
 
 ## `fuzz-testing`
 
-Fuzz functions (`func FuzzXxx(f *testing.F)` in `_test.go` files), run by a CI step `go test -fuzz=<pattern>`; a plain
-`go test` runs only their seed corpus, which is not fuzzing. rapid and gopter tests alone warn: they are
-property-based tests, not fuzz targets.
+`func FuzzXxx(f *testing.F)` run by `go test -fuzz=<pattern>`; plain `go test` runs only the seed corpus.
+Property-based: rapid, gopter.
 
 ## `coverage`
 
-Go's tools measure statements only, so Go needs statement coverage: `go test` (or `go build`) with `-cover`,
-`-coverprofile`, `-covermode` or `-coverpkg`.
+Statements (Go measures nothing finer): `go test` or `go build` with `-cover`, `-coverprofile`, `-covermode` or
+`-coverpkg`.
 
 ## `platform-matrix`
 
@@ -27,8 +24,7 @@ The toolchains are Go versions.
 
 ## `sanitizers`
 
-CI runs the race detector, `go test -race` (Go's ThreadSanitizer); `-asan` and `-msan`, the C sanitizers for cgo,
-count too, with advice to run the race detector as well. Fails when none runs.
+`go test -race`. `-asan` and `-msan` (for cgo) count, with advice to add `-race`.
 
 ## `compiler-warnings`
 
@@ -36,48 +32,37 @@ count too, with advice to run the race detector as well. Fails when none runs.
 
 ## `hardening`
 
-Programs are built as position-independent executables (`-buildmode=pie`, not the default on Linux); a module with no
-`package main` is skipped.
+Programs built with `-buildmode=pie`. A module with no `package main` is skipped.
 
 ## `mutation-testing`
 
-gremlins (`gremlins unleash`, also as `go run github.com/go-gremlins/gremlins/cmd/gremlins@v0.5.0 unleash`; settings in
-`.gremlins.yaml`) or go-mutesting. `gremlins unleash --diff <branch>` counts as running on the changes only.
+gremlins (`gremlins unleash`; `.gremlins.yaml`) or go-mutesting. Changes only: `gremlins unleash --diff <branch>`.
 
 ## `code-formatting`
 
-gofmt, gofumpt or goimports listing what they would change (`-l` or `-d`, which CI fails on:
-`test -z "$(gofmt -l .)"`), or `golangci-lint fmt --diff`. They have one style, so CI enforcement alone passes;
-`gofmt -w` and `go fmt` only rewrite files.
+gofmt, gofumpt or goimports with `-l` or `-d` and CI failing on output (`test -z "$(gofmt -l .)"`), or `golangci-lint
+fmt --diff`. `go fmt` rewrites.
 
 ## `function-limits`
 
-lizard runs in CI with a length limit, or golangci-lint runs with `funlen` enabled in its configuration (in
-`linters.enable`, or all linters, and not in `linters.disable`). `funlen` enabled while CI does not run golangci-lint
-warns. `funlen`'s `lines` and `statements` (60 and 40 unless set) both at 1000 or more (`policy/thresholds.toml`) let
-every function through: the rule is in place but not enforced.
+lizard, or golangci-lint with `funlen` enabled (its `lines` and `statements` both at 1000 or more is no limit).
 
 ## `static-analysis`
 
-golangci-lint (`golangci-lint run`, `go run …/golangci-lint@v… run`, or the `golangci/golangci-lint-action`
-action), go vet or staticcheck. The Go compiler has no warnings, and go vet and staticcheck report what other
-compilers warn about, so they count for `compiler-warnings` and for `static-analysis` alike. golangci-lint runs both
-by default, and a `.golangci.yml`, `.toml` or `.json` may enable more (`linters.enable`, `enable-all` or
-`default: all`). One that turns the defaults off (`linters: default: none`, `disable-all: true`) and enables no linter
-leaves golangci-lint nothing to run: the run checks nothing, and the result names the setting.
+golangci-lint (`golangci-lint run`, or `golangci/golangci-lint-action`; `.golangci.yml`, `.toml` or `.json`), go vet or
+staticcheck. `linters: default: none` (`disable-all: true`) with none enabled checks nothing.
 
 ## `security-scanning`
 
-gosec, or golangci-lint with gosec enabled in its configuration. In CI, where the tool runs (a setting alone, which
-nothing CI runs reads, does not count); CodeQL, GitLab SAST or semgrep count too.
+gosec, or golangci-lint with gosec enabled; CodeQL, GitLab SAST or semgrep.
 
 ## `dependency-management`
 
-A module that requires others commits `go.sum`. `go mod vendor` output is not third-party code committed by hand.
+A module that requires others commits `go.sum`. `go mod vendor` output is not hand-committed third-party code.
 
 ## `dependency-audit`
 
-govulncheck, run directly, as `go run golang.org/x/vuln/cmd/govulncheck@…`, or as `golang/govulncheck-action`.
+govulncheck (or `golang/govulncheck-action`).
 
 ## `committed-artifacts`
 

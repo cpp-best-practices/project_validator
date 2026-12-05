@@ -124,9 +124,8 @@ class ZigTests(unittest.TestCase):
         self.assertEqual(self._run(tests_run, _ci("zig build test")).status, Status.FAIL)
 
     def test_a_step_that_depends_on_the_test_step_runs_the_tests(self) -> None:
-        """zigup's CI runs `zig build ci`, whose step depends on the `test` step that runs 30+ integration cases: run
-        steps with checks, defined in build.zig itself (upstream #482). A step that does not lead to `test` runs
-        none."""
+        """A build.zig step that depends on the `test` step runs the tests (zigup's `zig build ci`, upstream #482); a
+        step that does not lead to `test` runs none."""
         build = {"build.zig": ZIGUP_BUILD}
         for line in ("zig build ci --summary all", "zig build release", "zig build test"):
             with self.subTest(line=line):

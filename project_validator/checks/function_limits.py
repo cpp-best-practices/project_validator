@@ -1,5 +1,4 @@
-"""CI limits function length: with lizard told a limit, or with a linter's rule that limits it (clang-tidy's
-readability-function-size, RuboCop's Metrics/MethodLength)."""
+"""CI limits function length, with lizard or a linter rule (e.g. clang-tidy's readability-function-size)."""
 
 from __future__ import annotations
 

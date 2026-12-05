@@ -1,6 +1,7 @@
-"""Expected failures for GitHub Actions (and GitLab CI) reading bugs the corpus audit found (upstream #209 to #215).
-Each test asserts the correct behaviour; it starts passing (an "unexpected success") when the bug is fixed, and its
-decorator goes."""
+"""Expected failures for GitHub Actions and GitLab CI reading bugs (upstream #209 to #215).
+
+Each test asserts the correct behaviour; when the bug is fixed it passes unexpectedly and its decorator goes.
+"""
 
 from __future__ import annotations
 
@@ -36,7 +37,7 @@ GIT_CONFIG = (
 )
 UBUNTU = "ubuntu-latest"
 
-# A caller job's matrix and `with:`, the called workflow's job, the inputs it declares, and the OSes its jobs run on.
+# Caller matrix and `with:`, callee job, declared inputs, and the OSes the jobs run on.
 INPUT_VARIANTS: tuple[tuple[str, Job, Job, Job, list[str]], ...] = (
     (  # googletest: `with: os:` per matrix entry; `container:` whose image is empty off linux
         "google/googletest",
@@ -82,7 +83,7 @@ BREW_AUDIT: Job = {
     "steps": [],
 }
 
-# felangel/bloc: a composite action run in each package of a matrix computed by an expression.
+# bloc: a composite action run in each package of a computed matrix.
 DART_PACKAGE_ACTION = (
     "inputs:\n  working_directory:\n    default: .\nruns:\n  using: composite\n  steps:\n"
     "    - run: dart test --coverage=coverage\n      shell: bash\n"
@@ -100,7 +101,7 @@ BLOC = {
     "packages/a/test/a_test.dart": "import 'package:test/test.dart';\nvoid main() { test('x', () {}); }\n",
 }
 
-# An expression, the matrix combination it is rendered in, and the text GitHub puts in its place.
+# An expression, its matrix combination, and what GitHub renders.
 RENDERED: tuple[tuple[str, Mapping[str, object], str], ...] = (
     ("matrix.a || 'x'", {"a": 1.2}, "1.2"),  # mkdocs: hatch run +py=${{ matrix.py || matrix.python-version }}
     ("matrix.os || 'ubuntu-latest'", {"os": "windows-latest"}, "windows-latest"),  # flask's runs-on
@@ -142,15 +143,13 @@ def _workflow(**jobs: object) -> str:
 
 
 def _calling(caller: Job, callee: Job, inputs: Job = NOTHING) -> dict[str, str]:
-    """ci.yml whose job `m` calls the local reusable workflow w.yml with `caller`'s matrix and `with:`; w.yml declares
-    `inputs` and has the one job `callee`."""
+    """ci.yml's job `m` calls local w.yml with `caller`'s matrix and `with:`; w.yml declares `inputs`, job `callee`."""
     called = {"on": {"workflow_call": {"inputs": inputs}}, "jobs": {"build": callee}}
     return {GITHUB_WORKFLOW: _workflow(m={"uses": f"./{CALLED}", **caller}), CALLED: json.dumps(called)}
 
 
 def _npm_test_in(directory: str, level: str) -> dict[str, str]:
-    """A workflow running `npm test` with `defaults.run.working-directory: <directory>` at the workflow or job level,
-    and the package.json there (none at the root)."""
+    """A workflow running `npm test` with `defaults.run.working-directory` at `level`, and package.json there only."""
     job: dict[str, object] = {"runs-on": UBUNTU, "steps": [{"run": "npm test"}]}
     document: dict[str, object] = {"jobs": {"build": job}}
     (document if level == "workflow" else job)["defaults"] = {"run": {"working-directory": directory}}
@@ -161,7 +160,7 @@ def _npm_test_in(directory: str, level: str) -> dict[str, str]:
 
 
 def _facts(files: Mapping[str, str]) -> tuple[list[tuple[tuple[str, ...], str | None]], list[str], list[str]]:
-    """What a project of `files` shows: its commands (argv, directory), its unknowns' subjects, and its jobs' OSes."""
+    """The commands (argv, directory), unknown subjects and job OSes of `files`."""
     with temp_project(files) as root:
         facts = make_context(root).facts
     commands = [(command.argv, command.directory) for command in facts.of(Command)]
@@ -173,15 +172,14 @@ def _oses(files: Mapping[str, str]) -> list[str]:
 
 
 def _run(check: Check, files: Mapping[str, str]) -> Result:
-    """The result of `check` in a throw-away project of `files`, judged strictly (unknown is an error)."""
+    """`check` on `files`, judged strictly (unknown is an error)."""
     with temp_project(files) as root:
         return check.run(make_context(root))
 
 
 class SameRepositoryReferenceTests(unittest.TestCase):
     def test_references_with_the_dollar_prefix_have_nothing_to_pin(self) -> None:
-        """`$/.github/actions/x` and `$/.github/workflows/w.yml` run at the triggering commit, like `./`: they are no
-        references to pin, so a workflow with only them passes (junit5, koreader, pytest, poetry, vite, rspec)."""
+        """`$/.github/...` references run at the triggering commit, like `./`, so need no pin (junit5, pytest, ...)."""
         action = _workflow(build={"runs-on": UBUNTU, "steps": [{"uses": "$/.github/actions/x"}]})
         workflow = _workflow(call={"uses": f"$/{CALLED}"})
         for uses, ci in (("$/.github/actions/x", action), (f"$/{CALLED}", workflow)):
@@ -191,8 +189,7 @@ class SameRepositoryReferenceTests(unittest.TestCase):
                 self.assertEqual(result.status, Status.PASS, result)
 
     def test_the_repositorys_own_action_is_read(self) -> None:
-        """`uses: ./` runs the root action.yml: a composite action's steps are the job's commands and a JavaScript
-        action has nothing to read; neither is unknown (actions/checkout, lychee-action, pre-commit/action)."""
+        """`uses: ./` runs the root action.yml; composite or JavaScript, it is not unknown (actions/checkout, ...)."""
         workflow = {GITHUB_WORKFLOW: _workflow(test={"runs-on": UBUNTU, "steps": [{"uses": "./"}]})}
         for action, commands in ((COMPOSITE.format("shellcheck x.sh"), {("shellcheck", "x.sh")}), (NODE_ACTION, set())):
             with self.subTest(using=action.splitlines()[1].strip()):
@@ -201,8 +198,7 @@ class SameRepositoryReferenceTests(unittest.TestCase):
                 self.assertLessEqual(commands, {argv for argv, _ in found})
 
     def test_a_same_repository_workflow_referenced_by_its_full_name_is_read(self) -> None:
-        """`uses: me/repo/.github/workflows/w.yml@main` names a file of this checkout, whose origin is me/repo: it is
-        read like `./.github/workflows/w.yml` (swift-nio, ruff, dune)."""
+        """A reusable workflow of this repository by its full name is read like `./` (swift-nio, ruff, dune)."""
         caller = _workflow(ci={"uses": f"me/repo/{CALLED}@main"})
         commands, unknowns, oses = _facts({GITHUB_WORKFLOW: caller, CALLED: CALLED_WORKFLOW, ".git/config": GIT_CONFIG})
         self.assertEqual(unknowns, [])
@@ -212,8 +208,8 @@ class SameRepositoryReferenceTests(unittest.TestCase):
 
 class CalledWorkflowInputTests(unittest.TestCase):
     def test_inputs_come_from_the_caller_and_an_empty_container_is_none(self) -> None:
-        """`inputs.*` take the caller's `with:` values, per matrix combination, or the declared defaults; `container:`
-        means linux only when its image is not empty (googletest, poetry, devenv, grafana/helm-charts, Homebrew)."""
+        """`inputs.*` take the caller's `with:` per combination, or defaults; an empty `container:` image is not linux
+        (googletest, poetry, Homebrew, ...)."""
         for project, caller, callee, inputs, expected in INPUT_VARIANTS:
             with self.subTest(project=project):
                 self.assertEqual(_oses(_calling(caller, callee, inputs)), expected)
@@ -223,9 +219,8 @@ class CalledWorkflowInputTests(unittest.TestCase):
 
 class WorkingDirectoryTests(unittest.TestCase):
     def test_the_default_working_directory_and_a_composite_actions_directory_input_apply(self) -> None:
-        """A workflow's or job's `defaults.run.working-directory` resolves `npm test` against sub/package.json
-        (CycloneDX/specification, devenv); a composite action run in `packages/${{ matrix.package }}` of a computed
-        matrix does not make a package definitely untested (felangel/bloc)."""
+        """`defaults.run.working-directory` locates package.json (devenv); a composite action over a computed matrix
+        leaves no package definitely untested (bloc)."""
         for level in ("workflow", "job"):
             with self.subTest(level=level):
                 commands, unknowns, _ = _facts(_npm_test_in("sub", level))
@@ -238,8 +233,7 @@ class WorkingDirectoryTests(unittest.TestCase):
 
 class CompositeInputTests(unittest.TestCase):
     def test_an_input_the_caller_leaves_out_is_empty(self) -> None:
-        """A composite action's `${{ inputs.<name> }}` is the caller's value, and empty when the caller gives none
-        and the action declares no default (upstream #302)."""
+        """A composite action's `inputs.<name>` is the caller's value, else the default, else empty (upstream #302)."""
         action = (
             "inputs:\n  flags:\n    required: false\nruns:\n  using: composite\n  steps:\n"
             "    - run: ctest ${{ inputs.flags }} --test-dir build\n      shell: bash\n"
@@ -258,8 +252,7 @@ class CompositeInputTests(unittest.TestCase):
 
 class ExpressionOperandTests(unittest.TestCase):
     def test_and_and_or_yield_the_deciding_operand(self) -> None:
-        """GitHub's `a && b` is `b` when `a` is truthy, and `a || b` is `a` or else `b`: a ternary renders its branch,
-        a `runs-on` fallback picks the OS, and the sanitizer flags reach cmake (fmt, mkdocs, flask, vapor)."""
+        """GitHub's `&&` and `||` yield the deciding operand, as in JavaScript (fmt, flask, ...)."""
         for expression, matrix, expected in RENDERED:
             with self.subTest(expression=expression, matrix=dict(matrix)):
                 self.assertEqual(rendered(expression, Known(os="linux", matrix=matrix, env={})), expected)
@@ -272,8 +265,8 @@ class ExpressionOperandTests(unittest.TestCase):
 
 class AdvisoryStepTests(unittest.TestCase):
     def test_a_step_that_cannot_fail_the_pipeline_is_no_gate(self) -> None:
-        """A step with `continue-on-error: true` (GitHub) or a job with `allow_failure: true` (GitLab) never fails the
-        pipeline: link-check warns and code-formatting does not pass on it alone (python/devguide, GNOME/glib)."""
+        """`continue-on-error: true` or GitLab's `allow_failure: true` never fails the pipeline, so gates nothing
+        (python/devguide, GNOME/glib)."""
         with self.subTest(provider="GitHub Actions"):
             makefile = {"Makefile": "linkcheck:\n\tsphinx-build -b linkcheck docs docs/_build/linkcheck\n"}
             result = _run(link_check, {**SPHINX, **makefile, GITHUB_WORKFLOW: _workflow(docs=LINKCHECK_ADVISORY)})

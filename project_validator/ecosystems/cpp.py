@@ -1,6 +1,4 @@
-"""C++: built with CMake or Meson, judged by its compilers. C++ is judged on its own, with C++'s flags
-(`CMAKE_CXX_FLAGS`, `cpp_std`), never C's; what the two share is in `project_validator.c_family`, and the shape of
-their ecosystems in the C profile."""
+"""C++, judged on its own C++ flags (`CMAKE_CXX_FLAGS`, `cpp_std`), never C's; shared code is in `c_family`."""
 
 from __future__ import annotations
 

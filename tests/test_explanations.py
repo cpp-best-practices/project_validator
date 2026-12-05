@@ -1,5 +1,4 @@
-"""Every check explains why it matters, and `--explain CHECK` prints that with what it looks for and the tools it
-recognises for each language."""
+"""Every check explains why it matters; `--explain CHECK` prints that, what it looks for and its tools per language."""
 
 from __future__ import annotations
 

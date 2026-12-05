@@ -1,5 +1,4 @@
-"""Racket: packages described by `info.rkt`, judged by the Racket versions and variants (CS, BC) CI runs and by the raco
-commands it runs: `raco test`, `raco cover` and `raco fmt`."""
+"""Racket packages (`info.rkt`): the versions and variants (CS, BC) CI runs, and `raco test`, `cover` and `fmt`."""
 
 from __future__ import annotations
 
@@ -58,7 +57,7 @@ RACKET_TEST_FILES = TestFiles(
 
 
 def _package_ci(inputs: Mapping[str, str]) -> tuple[tuple[str, ...], ...]:
-    """jackfirth/racket-package-ci-action installs the package (`name`, in `directory`) linked and runs its tests."""
+    """racket-package-ci-action installs the package (`name`, in `directory`) linked and runs its tests."""
     name, directory = inputs.get("name", ""), inputs.get("directory", ".")
     source = () if directory == "." else (directory,)
     return (
@@ -90,8 +89,8 @@ RACO_COVER = coverage_tool(
 
 # --- Formatting -----------------------------------------------------------------------------------------------------
 
-# `raco fmt -i` rewrites the files (and enforces the style where the job fails on the diff); without `-i` it only
-# prints the formatted code. The formatter has one style, with `.fmt.rkt` for options.
+# `raco fmt -i` rewrites files (enforcing if the job fails on the diff); without `-i` it only prints. `.fmt.rkt` holds
+# options.
 RACO_FMT = format_tool(
     name="raco fmt",
     languages=RACKET,
@@ -103,9 +102,8 @@ RACO_FMT = format_tool(
 
 # --- Static analysis ------------------------------------------------------------------------------------------------
 
-# Resyntax, the Racket refactoring linter (`racket -l- resyntax/cli analyze`, or `raco resyntax`): typed-racket and
-# scribble run it on every pull request, as a review, and a scheduled job opens a pull request of its fixes. It reports
-# and never fails the build, so it is an advisory analyser (upstream #278).
+# Resyntax, a refactoring linter, typically run as a PR review or a scheduled fix PR. It never fails the build, so it
+# is an advisory analyser (upstream #278).
 RESYNTAX = analyzer(
     name="Resyntax",
     languages=RACKET,
@@ -131,25 +129,23 @@ COMPILED_DIRECTORIES = BuildOutput(
 
 # --- Recognition and toolchains -------------------------------------------------------------------------------------
 
-# Bogdanp/setup-racket's `version` (`8.14`, `stable`, `current`) and `variant` (`CS`, `BC`): a `version` input is
-# any action's, so both count after setup-racket's own `uses:` line only; a matrix key `racket-version` or `racket`;
-# the racket/racket images (`8.14-full`).
+# setup-racket's `version` and `variant` (counted only after its `uses:` line, as `version` is a common input name),
+# matrix keys `racket-version` or `racket`, and racket/racket images (`8.14-full`).
 _RACKET_VERSION = r"(\d+(?:\.\d+)*|stable|current|pre-release)"
 _SETUP_RACKET = r"\buses: [\w-]+/setup-racket@[^\n]*\n(?:(?!uses:)[^\n]*\n)*?"
 
-# The variant rides along as a labelled toolchain ("variant CS"), paired with the versions by the axis.
+# The variant is a labelled toolchain ("variant CS"); the axis pairs it with the versions.
 _VARIANTS = (
     (re.compile(rf"{_SETUP_RACKET}variant:\s*[\"']?(CS|BC)\b"), "variant {}"),
     (re.compile(r"\"variant\":\s*\"(CS|BC)\""), "variant {}"),
 )
 
-# A package of tests, as Racket's multi-package convention writes it: in the `tests` collection (koyo-test), or
-# described as tests for another package (typed-racket-test, scribble-test).
+# A test package in Racket's multi-package convention: in the `tests` collection, or described as "tests for" another.
 _TEST_PACKAGE = re.compile(r'\(define\s+collection\s+"tests"\s*\)|\(define\s+pkg-desc\s+"tests\s+for\b')
 
 
 def _test_packages(project: Project) -> frozenset[str]:
-    """The directories of the project's Racket packages of tests."""
+    """The directories of the project's Racket test packages."""
     return frozenset(
         str(PurePosixPath(path).parent)
         for path in project.files()
@@ -164,7 +160,7 @@ RACKET_ECOSYSTEM = Ecosystem(
     build_systems=(RACO_PKG,),
     test_units=_test_packages,
     source_suffixes={".rkt": "Racket"},
-    # Scribble documents and `.rktd` data are files of the ecosystem with no language of their own; `.rktl` is Racket.
+    # Scribble documents and `.rktd` data add no language; `.rktl` is Racket.
     ambiguous_suffixes={".rktl": "Racket", ".scrbl": None, ".rktd": None},
     toolchain=toolchain_patterns(
         "Racket",
@@ -186,16 +182,14 @@ RACKET_ECOSYSTEM = Ecosystem(
 
 
 def _default_variant(version: str) -> str:
-    """The variant setup-racket installs for `version` when told none: CS from Racket 8.0 on (and for `stable`,
-    `current` and `pre-release`), BC before."""
+    """setup-racket's default variant: CS from 8.0 (and `stable`, `current`, `pre-release`), BC before."""
     major = version.partition(".")[0]
     return "BC" if major.isdigit() and int(major) < 8 else "CS"
 
 
 def _racket_platforms(job: Job) -> frozenset[str]:
-    """A job's toolchains: each Racket version it names with the variant it names (`8.14 BC`), or the version alone;
-    a version's default variant is not named (`8.14 CS` is `8.14`), so a job that names it and one that does not run
-    one version."""
+    """A job's toolchains: each Racket version with its variant (`8.14 BC`); the default variant is omitted
+    (`8.14 CS` is `8.14`), so naming it or not gives the same toolchain."""
     found = toolchain_versions(job.toolchains, "Racket")
     variants = {name.removeprefix("variant ") for name in found if name.startswith("variant ")}
     versions = found - {f"variant {variant}" for variant in variants}

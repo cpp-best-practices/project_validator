@@ -1,5 +1,4 @@
-"""The documentation-site profile: six generators, each a format recognised by its configuration; the build as its
-tests, the strict build as warnings as errors, the prose linters, and the built site as an output."""
+"""The documentation-site profile: six generators, the build as tests, the strict build, prose linters, outputs."""
 
 from __future__ import annotations
 
@@ -34,8 +33,7 @@ def _ci(*steps: str) -> dict[str, str]:
 
 
 def _run_on(selected: Check, files: Mapping[str, str]) -> Result:
-    """The result of `selected` for the documentation site in a project of `files`: a generator whose configuration
-    is also a language (Sphinx's conf.py, Docusaurus's config) is judged beside that language."""
+    """`selected` for the documentation site in a project of `files`, beside any language its configuration is."""
     with temp_project(files) as root:
         result = selected.run(make_context(root))
     place = next((found for found in result.places if found.ecosystem == DOCUMENTATION.label), None)
@@ -59,7 +57,7 @@ class RecognitionTests(unittest.TestCase):
                 structure = make_context(root).structure
                 self.assertIn(generator, structure.formats)
                 self.assertEqual(structure.recognised_by["Documentation site"], ("content",))
-        # Prose alone, a conf.py that is not Sphinx's, and a _config.yml that is not a site's are no documentation site.
+        # Prose alone, or a conf.py or _config.yml of something else, is no documentation site.
         not_sites = (
             {"README.md": "# Shop\n", "docs/guide.md": "# Guide\n"},
             {"conf.py": "DEBUG = False\n"},
@@ -71,9 +69,10 @@ class RecognitionTests(unittest.TestCase):
         self.assertEqual((DOCUMENTATION.kind, DOCUMENTATION.toolchain), ("format", None))
 
     def test_a_jekyll_site_needs_a_page_besides_its_configuration(self) -> None:
-        """flutter_expandable_table: a theme-only _config.yml (for GitHub's rendering of the README) with no page is no
-        site, though issue templates have front matter, a layout is there and its example app has a web/index.html. A
-        page is the site's index file, or a Markdown or HTML file with front matter in the site."""
+        """A theme-only _config.yml with no page is no site (flutter_expandable_table).
+
+        A page is the site's index file, or a Markdown or HTML file with front matter in the site.
+        """
         theme = {"_config.yml": "theme: jekyll-theme-hacker\n", "README.md": "# Table\n", "docs/notes.md": "# Notes\n"}
         not_sites = (
             theme,
@@ -144,8 +143,7 @@ class MkDocsTests(unittest.TestCase):
         self.assertEqual(self._run(static_analysis, _ci("mkdocs build")).status, Status.FAIL)
 
     def test_vitepress_builds_its_site_and_leaves_its_output(self) -> None:
-        """`vitepress build` (here through the docs package's script) renders a VitePress site, whose output and
-        cache under .vitepress/ are to be ignored (vite)."""
+        """`vitepress build` renders a VitePress site, whose output and cache under .vitepress/ are to be ignored."""
         built = _run_on(tests_run, {**VITEPRESS, **_ci("cd docs && npm run docs-build")})
         self.assertEqual(built.status, Status.PASS, built)
         unbuilt = _run_on(tests_run, {**VITEPRESS, **_ci("echo docs")})
@@ -154,8 +152,7 @@ class MkDocsTests(unittest.TestCase):
         self.assertIn(".vitepress/dist", " ".join((ignored.message, *ignored.details)))
 
     def test_a_vitepress_theme_is_the_sites_code_not_the_products(self) -> None:
-        """The TypeScript of a VitePress site's theme (`.vitepress/theme/*.ts`) is docs code: beside a Python product,
-        its missing type checker does not fail the project (sqlfluff)."""
+        """A VitePress theme's TypeScript is docs code: beside a Python product, it needs no type checker."""
         files = {
             "pyproject.toml": "[project]\nname = 'shop'\n",
             "shop.py": "",
@@ -169,11 +166,10 @@ class MkDocsTests(unittest.TestCase):
         self.assertNotEqual(result.status, Status.FAIL, result)
 
     def test_spell_checkers_and_sphinx_lint_analyse(self) -> None:
-        """codespell (mkdocs) checks the prose's spelling, markdownlint-cli runs through `npm exec` (mkdocs), and
-        sphinx-lint, the reStructuredText linter, checks a Sphinx site (devguide, scikit-learn) (upstream #280)."""
+        """codespell, markdownlint-cli via `npm exec`, and sphinx-lint on a Sphinx site lint prose (upstream #280)."""
         for files, tool in (
             (_ci("codespell docs README.md"), "codespell"),
-            # rust-lang/book's ci/spellcheck.sh runs aspell over its chapters.
+            # A script running aspell over the chapters.
             (_ci("aspell --lang=en_US --mode=markdown list < src/ch01.md"), "aspell"),
             (_ci("npm exec --yes -- markdownlint-cli README.md docs/"), "markdownlint"),
         ):
@@ -185,9 +181,7 @@ class MkDocsTests(unittest.TestCase):
         self.assertEqual(self._run(static_analysis, _ci("sphinx-lint docs")).status, Status.FAIL)
 
     def test_read_the_docs_builds_the_site_its_configuration_describes(self) -> None:
-        """bats-core's and flask's sites are built on Read the Docs, set up in `.readthedocs.yaml`: Sphinx (with `-W`
-        when `fail_on_warning` is set), MkDocs (`--strict`), or the configuration's own `build: commands:`
-        (upstream #280)."""
+        """`.readthedocs.yaml` builds Sphinx (`-W` with `fail_on_warning`), MkDocs, or `build: commands:` (#280)."""
         sphinx = "version: 2\nsphinx:\n  configuration: docs/conf.py\n  fail_on_warning: true\n"
         self.assertEqual(_run_on(tests_run, {**SPHINX, ".readthedocs.yaml": sphinx}).status, Status.PASS)
         self.assertEqual(
@@ -205,8 +199,7 @@ class MkDocsTests(unittest.TestCase):
         self.assertEqual(self._run(tests_run, {".readthedocs.yaml": commands}).status, Status.PASS)
 
     def test_read_the_docs_runs_the_jobs_of_its_build_steps(self) -> None:
-        """click's and cabal's sites build with their own `build: jobs: build: html:` line, `sphinx-build -W`
-        (upstream #487): it replaces Read the Docs' own build, and the other steps' jobs run as well."""
+        """A `build: jobs: build: html:` line replaces Read the Docs' build; other jobs still run (upstream #487)."""
         html = "uv run --group docs sphinx-build -W -b dirhtml docs $READTHEDOCS_OUTPUT/html"
         steps = f"    install:\n      - pip install sphinx\n      - 42\n    build:\n      html:\n        - {html}\n"
         jobs = f"version: 2\nbuild:\n  jobs:\n{steps}"
@@ -214,7 +207,7 @@ class MkDocsTests(unittest.TestCase):
             _run_on(warnings_as_errors, {**SPHINX, ".readthedocs.yaml": jobs}),
             Result.passed("warnings are treated as errors with sphinx-build -W"),
         )
-        # Only the formats a build step of its own names are replaced: the HTML is still Read the Docs' build.
+        # Only formats with their own build step are replaced: the HTML is still Read the Docs' build.
         pdf = "    build:\n      pdf:\n        - make latexpdf\n"
         strict = f"version: 2\nsphinx:\n  fail_on_warning: true\nbuild:\n  jobs:\n    pre_build: make api\n{pdf}"
         self.assertEqual(_run_on(warnings_as_errors, {**SPHINX, ".readthedocs.yaml": strict}).status, Status.PASS)

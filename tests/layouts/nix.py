@@ -1,4 +1,4 @@
-"""Kinds of Nix project, for tests that run a check in every layout: a flake, and plain expressions."""
+"""Kinds of Nix project (a flake, plain expressions), for tests that run a check in every layout."""
 
 from __future__ import annotations
 

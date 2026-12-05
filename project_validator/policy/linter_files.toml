@@ -1,18 +1,14 @@
-# The files each linter of a runner of many linters reads (upstream #565): it is credited only for the languages of
-# those files, and for none of a language whose files its runner gives it none of (a C++-only linter in a C and C++
-# project checks no C). A linter not listed reads the whole project.
+# Which files each linter of a multi-linter runner reads (upstream #565). It is credited only for those files'
+# languages (a C++-only linter checks no C). An unlisted linter reads the whole project.
 #
-# Each entry has the `extensions` of the files it reads (with their dot), and the `names` of files it reads whatever
-# their extension, as regular expressions a file's name must match in full. The runner's own filters
-# (`FILTER_REGEX_INCLUDE`, `FILTER_REGEX_EXCLUDE`) narrow these further.
+# `extensions` include the dot; `names` are regexes a file name must match in full. The runner's own
+# `FILTER_REGEX_INCLUDE`/`FILTER_REGEX_EXCLUDE` narrow these further.
 
-# MegaLinter's linters (`policy/megalinter.toml`), by its name, as MegaLinter 10.2.0's descriptors give their
-# `file_extensions` and `file_names_regex` (oxsecurity/megalinter, the `megalinter/descriptors/` files).
-# Extensions match case-sensitively, as MegaLinter matches them. Not read: `file_contains_regex`, which keeps only the
-# files whose text matches (a shell script's shebang), and Perl's files without an extension it reads by their
-# shebang. So a linter may be credited for a file it skips, never denied one it reads but those Perl scripts. A linter
-# that lints the whole project (its `cli_lint_mode`, golangci-lint's) runs when the filters leave it some file of its
-# kind, and then reads them all: it is taken to read only those, which credits the same languages.
+# MegaLinter 10.2.0's linters (`policy/megalinter.toml`), from `file_extensions` and `file_names_regex` in its
+# `megalinter/descriptors/`. Extensions match case-sensitively, as in MegaLinter. Not modelled: `file_contains_regex`
+# (shebang filters) and extensionless Perl scripts, so a linter may be credited for a file it skips, but is never
+# denied one it reads (bar those Perl scripts). Project-mode linters (golangci-lint) run when a matching file is left,
+# so treating them as reading only those credits the same languages.
 [megalinter]
 ACTION_ACTIONLINT = { extensions = [".yml", ".yaml"] }
 ACTION_ZIZMOR = { extensions = [".yml", ".yaml"] }
@@ -88,10 +84,9 @@ TYPESCRIPT_PRETTIER = { extensions = [".ts"] }
 VBDOTNET_DOTNET_FORMAT = { extensions = [".vb"] }
 YAML_PRETTIER = { extensions = [".yml", ".yaml"] }
 
-# super-linter's linters (`tools/super_linter.py`), by their `VALIDATE_<switch>`, as super-linter v9.0.0 sorts the files
-# it lints (super-linter/super-linter, `lib/functions/buildFileList.sh`). Not read: the shell scripts without an
-# extension it finds by their shebang. It matches extensions and names regardless of case, and these match them as
-# written, which differs only for a file whose extension is written in capitals.
+# super-linter v9.0.0's linters (`tools/super_linter.py`) by `VALIDATE_<switch>`, from its
+# `lib/functions/buildFileList.sh`. Not modelled: extensionless shell scripts found by shebang. super-linter ignores
+# case; these match as written, which differs only for capitalised extensions.
 [super_linter]
 BASH = { extensions = [".sh", ".bash", ".bats", ".dash", ".ksh"] }
 SHELL_SHFMT = { extensions = [".sh", ".bash", ".bats", ".dash", ".ksh"] }

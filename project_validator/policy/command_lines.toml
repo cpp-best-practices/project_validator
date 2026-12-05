@@ -1,16 +1,15 @@
-# How a tool's command line names the files it checks (upstream #471), so that what a run reaches (`ToolRun.paths`,
-# upstream #333) is read from it.
+# How a tool's command line names the files it checks (upstream #471), giving `ToolRun.paths` (upstream #333).
 
-# Programs whose first word is a subcommand, never a path (`deno fmt` in deno's std, which has a fmt/ folder), so that
-# the words that may name the files a run checks start after it (`ruff --config ruff.toml check`: after `check`).
+# Programs whose first word is a subcommand, never a path (`deno fmt`, even beside a fmt/ folder). Paths start after
+# it (`ruff --config ruff.toml check`: after `check`).
 programs_with_subcommands = [
     "bazel", "biome", "buf", "bun", "cargo", "deno", "dotnet", "dprint", "dune", "go", "golangci-lint", "gradle",
     "hatch", "mix", "nox", "npm", "pdm", "pnpm", "poetry", "ruff", "swift", "uv", "yarn",
 ]
 
-# Programs that are given the files they check as an option's value, comma-separated, rather than as their arguments
-# (detekt's `--input src/main/kotlin,src/test/kotlin`). The value is the run's paths; a variable there (the changed
-# files) leaves what the run reaches unknown, where a variable after another option is taken as that option's value.
+# Programs given their files as a comma-separated option value (detekt's `--input src/main/kotlin,src/test/kotlin`).
+# A variable in that value (the changed files) leaves the run's reach unknown; after any other option it is just
+# that option's value.
 [[path_options]]
 program = "detekt"
 options = ["--input", "-i"]

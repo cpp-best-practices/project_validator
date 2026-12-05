@@ -1,8 +1,6 @@
-"""Publishing: where CI publishes a release (PyPI, crates.io, npm, a container registry…), whether it does so by
-trusted publishing or with provenance, and whether it attaches an SBOM or a provenance attestation (upstream #412).
-
-`DESTINATIONS` says how each destination is published to: by the actions that publish there, and by the commands
-(their program and subcommands). This is knowledge of the tools, not a judgement; nothing here is scored.
+"""Publishing: where CI publishes a release (PyPI, npm…), how (trusted publishing, provenance), and any SBOM or
+provenance attestation (upstream #412). `DESTINATIONS` maps each destination to the actions and commands that publish
+there.
 """
 
 from __future__ import annotations
@@ -23,8 +21,7 @@ def _unsaid(_step: Step) -> str:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Destination:
-    """Where a release is published: the actions (their repositories) and commands (program and subcommands) that
-    publish there, whether an action's step publishes (`publishes`), and what is said of how (`how`)."""
+    """Where a release is published, and the actions and commands (program and subcommands) that publish there."""
 
     name: str
     actions: tuple[str, ...] = ()
@@ -105,7 +102,7 @@ DESTINATIONS = (
         commands=(("gh", "release", "create"),),
     ),
 )
-# What attaches an SBOM or a provenance attestation to a release: by action, and by the program that writes it.
+# Actions and programs that attach an SBOM or provenance attestation.
 ATTESTATIONS = (
     Destination(
         name="an SBOM",

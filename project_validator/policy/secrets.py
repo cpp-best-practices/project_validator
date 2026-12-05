@@ -1,4 +1,4 @@
-"""The secret scanning policy: CI or a pre-commit hook runs a secret scanner; one configured but not run warns."""
+"""Secret scanning policy: CI or a pre-commit hook runs a secret scanner."""
 
 from __future__ import annotations
 
@@ -13,9 +13,8 @@ HINT = (
 
 
 def judge_secret_scanning(answer: SecretScanningAnswer, *, allow_unknown: bool) -> Result:
-    """A scanner run passes; one configured but not run warns, as does none at all (advice: the forge's own scanning
-    cannot be seen)."""
-    del allow_unknown  # the scanners are searched for in the configuration text itself: nothing is hidden
+    """Pass when a scanner runs; otherwise warn, since the forge's own scanning cannot be seen."""
+    del allow_unknown  # scanners are found in the configuration text: nothing is hidden
     if answer.answer is Answer.YES:
         return Result.passed(f"secrets are scanned for with {', '.join(answer.scanners)}")
     if configured := answer.configured:

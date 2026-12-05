@@ -1,5 +1,4 @@
-"""EditorConfig (`.editorconfig`): the file the formatters of several languages read their style from (dotnet format,
-shfmt), so a project that has one defines its style there."""
+"""EditorConfig (`.editorconfig`), which several formatters read (dotnet format, shfmt)."""
 
 from __future__ import annotations
 

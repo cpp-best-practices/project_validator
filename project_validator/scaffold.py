@@ -2,17 +2,15 @@
 the ecosystem contract asks for (see tests/test_ecosystem_contract.py), so that only the language's knowledge is
 left to write:
 
-- the profile, a package `project_validator/ecosystems/<module>/`: `__init__.py` with the ecosystem, recognised by
-  its source suffixes and its CI toolchain (guessed from the module name: a `setup-<module>` action with a
-  `<module>-version` input, a `<module>` container image), and `tools.py` and `practices.py` for its components;
-- the project layouts the checks are run in, `tests/layouts/<module>.py`;
-- the fixtures: `tests/fixtures/well_configured_<module>`, from the files every project has (a license, a security
-  policy, Dependabot, CI that lints itself and detects copy-paste), and `tests/fixtures/bare_<module>`;
+- the profile package `project_validator/ecosystems/<module>/` (`__init__.py`, `tools.py`, `practices.py`), its CI
+  toolchain patterns guessed from the module name;
+- the test layouts, `tests/layouts/<module>.py`;
+- the fixtures `tests/fixtures/well_configured_<module>` (with the language-neutral files of the Go fixture) and
+  `tests/fixtures/bare_<module>`;
 - the documentation page, `docs/ecosystems/<module>.md`.
 
-Nothing is overwritten. Then: fix the toolchain's patterns, add the language's components, its source files and CI to
-the fixtures, a section of the page for each check that applies to it, and the snapshots (`UPDATE_SNAPSHOTS=1
-python -m unittest tests.test_snapshots`).
+Nothing is overwritten. Then fix the toolchain patterns, add the components, the fixtures' sources and CI, a page
+section per check, and the snapshots (`UPDATE_SNAPSHOTS=1 python -m unittest tests.test_snapshots`).
 """
 
 from __future__ import annotations
@@ -23,7 +21,7 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
-# The files of a well-configured project that are not about its language, from the Go fixture.
+# Language-neutral files of a well-configured project, copied from the Go fixture.
 _SHARED = (
     "LICENSE",
     "README.md",
@@ -120,7 +118,7 @@ def _files(module: str, label: str, suffixes: Sequence[str]) -> dict[str, str]:
 
 
 def scaffold(root: Path, module: str, label: str, suffixes: Sequence[str]) -> list[Path]:
-    """Write the new ecosystem's files under `root` (a checkout of the project); the paths written."""
+    """Write the new ecosystem's files under `root` (a project checkout) and return their paths."""
     if not re.fullmatch(r"[a-z][a-z0-9_]*", module) or not suffixes or not all(s.startswith(".") for s in suffixes):
         raise ValueError("expected a module name (lower case) and source suffixes starting with '.'")
     written: list[Path] = []

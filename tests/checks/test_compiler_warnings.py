@@ -38,7 +38,7 @@ class CompilerWarningsTests(unittest.TestCase):
         }
     )
 
-    # Meson passes -Wall unless told otherwise (its warning_level is 1), so Meson projects are judged on their own.
+    # Meson passes -Wall by default (warning_level 1), so Meson projects are judged separately.
     def _run(self, files: dict[str, str]) -> Result:
         return run_in_every_layout(
             self, compiler_warnings, files, c_family_layouts_built_with(compiler_warnings, "CMake")
@@ -204,7 +204,7 @@ class PythonCompilerWarningsTests(unittest.TestCase):
         }
         for spelling, files in spellings.items():
             with self.subTest(spelling):
-                # Named for what it does, not as one spelling: httpx's filterwarnings is no -W error (#248).
+                # Named for what it does, not by one spelling: filterwarnings is no -W error (#248).
                 expected = Result.passed("strict Python warning settings are enabled: warnings as errors")
                 self.assertEqual(self._run(files), expected)
 

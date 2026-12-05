@@ -1,4 +1,4 @@
-"""The Lua profile's rules, judged by the generic checks in the LuaRocks package and plain Lua layouts."""
+"""The Lua profile's rules, as the generic checks apply them."""
 
 from __future__ import annotations
 
@@ -140,8 +140,8 @@ class LuaTests(unittest.TestCase):
         self.assertEqual(self._run(type_checking, _ci("luau-analyze .")).status, Status.PASS)
 
     def test_emmylua_check_type_checks_annotations(self) -> None:
-        """neovim checks its Lua with emmylua_check, configured in `.emmyrc.json` (upstream #282)."""
-        # Given every layout's files: a folder that isn't there is checked by no run (upstream #476).
+        """emmylua_check, configured in `.emmyrc.json`, type-checks (neovim, upstream #282)."""
+        # A folder that is not there is checked by no run (upstream #476).
         configured = {".emmyrc.json": '{"runtime": {"version": "LuaJIT"}}\n', **_ci("emmylua_check .")}
         self.assertEqual(self._run(type_checking, configured).message, "emmylua_check (.emmyrc.json) runs")
         self.assertEqual(self._run(type_checking, _ci("luacheck .")).status, Status.FAIL)
@@ -153,7 +153,7 @@ class LuaTests(unittest.TestCase):
         self.assertEqual(self._run(security_scanning, codeql).status, Status.WARN)
 
     def test_the_rocks_tree_and_luacov_output_must_be_ignored(self) -> None:
-        # The rocks tree is a rock's (upstream #484): LuaRocks writes it for a project with a rockspec.
+        # LuaRocks writes the rocks tree only for a project with a rockspec (upstream #484).
         rock = {"x-scm-1.rockspec": 'package = "x"\n'}
         self.assertEqual(
             self._run(vcs_ignore, {**rock, ".gitignore": "lua_modules/\nluacov.*.out\n"}).status, Status.PASS
@@ -166,13 +166,13 @@ class LuaTests(unittest.TestCase):
     def test_the_platform_matrix_counts_lua_versions_and_implementations(self) -> None:
         result = self._run(platform_matrix, {GITHUB_WORKFLOW: LUA_MATRIX})
         self.assertIn("3 Lua version(s) (5.1, 5.4, luajit-2.1)", result.message)
-        # StyLua and the language server need no Lua interpreter: a job running only them names no Lua version.
+        # StyLua needs no Lua interpreter, so a job running only it names no Lua version.
         self.assertIn("0 Lua version(s)", self._run(platform_matrix, _ci("stylua --check .")).message)
         self.assertIn("(default)", self._run(platform_matrix, _ci("busted")).message)
 
     def test_a_neovim_plugin_runs_on_the_neovim_its_setup_names(self) -> None:
-        """rhysd/action-setup-vim with `neovim: true` names the Neovim the plugin's Lua runs in (stable when no
-        version is given); without it, the action sets up Vim, which names no Lua at all."""
+        """rhysd/action-setup-vim with `neovim: true` names the Neovim version (default stable); without it, Vim
+        names no Lua."""
         cases = (
             ({"neovim": True, "version": "v0.10.0"}, "(Neovim v0.10.0)"),
             ({"neovim": True}, "(Neovim stable)"),

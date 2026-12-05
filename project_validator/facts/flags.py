@@ -1,9 +1,8 @@
-"""Compiler flags as practice requirements, for any compiled language: a flag is met by a CI command line that sets
-it, by the build files' options that set it for the language and the compiler judged (`CompilerOption` facts, with
-the conditions they need), or by whatever else a profile knows sets it (the flags of fpm's profiles).
+"""Compiler flags as practice requirements, met by a CI command line, a build file option (`CompilerOption`), or
+something else a profile knows (fpm profiles).
 
-A requirement only searches the commands that hold one of its hints: the literal start of each of the flag's
-spellings, unless the flag names its own, and those of the build system settings that set it (`--werror`).
+A requirement searches only commands containing a hint: a literal start of the flag's spellings, or of a build
+setting that sets it (`--werror`).
 """
 
 from __future__ import annotations
@@ -22,13 +21,13 @@ from project_validator.tools.toolchains import (
     warning_level_settings,
 )
 
-# What ends the literal start of a spelling.
+# Regex metacharacters that end a spelling's literal start.
 _SPECIAL = re.compile(r"[\\()\[\]{}?*+|^$.]")
 
 
 def literal_starts(spellings: str) -> tuple[str, ...] | None:
-    """The literal start of each alternative of `spellings` (`-std=f` of `-std=f(?:2008|2018)`), or None when one
-    has none to search for (`[/-]WX`)."""
+    """The literal start of each alternative of `spellings` (`-std=f` of `-std=f(?:2008|2018)`); None if one has
+    none (`[/-]WX`)."""
     starts = []
     for alternative in _alternatives(spellings):
         start = alternative[: match.start()] if (match := _SPECIAL.search(alternative)) else alternative
@@ -62,8 +61,7 @@ def flag_hints(flag: Flag) -> tuple[str, ...] | None:
 
 
 def _taking_back(flag: Flag) -> frozenset[str]:
-    """The options that take `flag` back project-wide: its `-Wno-` form, or one that silences every warning (`-w`;
-    MSVC's `/w` and `/W0`), which leaves no warning to enable or to treat as an error."""
+    """Options that undo `flag` project-wide: its `-Wno-` form, or one that silences all warnings (`-w`, `/W0`)."""
     if flag.name.startswith("-W"):
         return frozenset({f"-Wno-{flag.name[2:]}", "-w"})
     if flag.name.startswith("-pedantic"):
@@ -74,8 +72,8 @@ def _taking_back(flag: Flag) -> frozenset[str]:
 
 
 def build_options(flag: Flag, languages: frozenset[str]) -> Found:
-    """The build files' options that set `flag` for a build of one of `languages` with the compiler judged, unless
-    they also take it back project-wide (`-Wno-pedantic` after Meson's `warning_level=3`, or `-w`)."""
+    """Build file options that set `flag` for `languages` and the judged compiler, unless also undone project-wide
+    (`-w`)."""
 
     taking_back = _taking_back(flag)
 
@@ -93,7 +91,7 @@ def build_options(flag: Flag, languages: frozenset[str]) -> Found:
 
 
 def _sets(option: CompilerOption, compiler: str | None, languages: frozenset[str]) -> bool:
-    """Whether `option` is passed when one of `languages` is compiled with `compiler` (any, when None)."""
+    """Whether `option` applies to `languages` compiled with `compiler` (any when None)."""
     applies = option.applies
     return (compiler is None or compiler in applies.allowed("compilers")) and bool(
         applies.allowed("languages") & languages
@@ -116,9 +114,8 @@ def flag_requirement(
     configured_hints: Iterable[str] = (),
     also: Iterable[Found] = (),
 ) -> Requirement:
-    """`flag` for `languages`: on a command line (alone, or as an option's value: `--ghc-options=-Wall`), set by a
-    build system setting a command line gives (`configured`, patterns, found by `configured_hints`), in the build
-    files' options, or by what `also` finds."""
+    """A requirement for `flag`: on a command line (also as an option's value, `--ghc-options=-Wall`), via a build
+    setting on a command line (`configured`, searched by `configured_hints`), in build files, or found by `also`."""
     configured, configured_hints = tuple(configured), tuple(configured_hints)
     if configured and not configured_hints:
         raise ValueError(f"{flag.name}: the settings that set it need hints to be searched for")
@@ -148,8 +145,7 @@ def flag_requirements(
     configured_hints: Iterable[str] = (),
     also: Also = _nothing,
 ) -> tuple[Requirement, ...]:
-    """A requirement for each of `flags` (see `flag_requirement`), `configured` giving the build system settings
-    that set each, and `also` what else finds it."""
+    """A `flag_requirement` for each of `flags`."""
     return tuple(
         flag_requirement(
             flag, languages, configured=configured(flag), configured_hints=configured_hints, also=also(flag)
@@ -161,8 +157,7 @@ def flag_requirements(
 def warning_requirements(
     flags: Iterable[Flag], languages: frozenset[str], *, also: Also = _nothing
 ) -> tuple[Requirement, ...]:
-    """A compiler's strict warning set as requirements: each flag on a command line, in the build files, or set by
-    the Meson warning level that passes it."""
+    """A compiler's strict warning flags as requirements, also met by the Meson warning level that passes them."""
     return flag_requirements(
         flags, languages, configured=warning_level_settings, configured_hints=WARNING_LEVEL_HINTS, also=also
     )
@@ -171,8 +166,8 @@ def warning_requirements(
 def errors_requirements(
     flag: Flag | None, languages: frozenset[str], *, also: Also = _nothing
 ) -> tuple[Requirement, ...]:
-    """Warnings as errors as a requirement: the compiler's `flag` (None when its flag is not known), or the build
-    systems' settings that pass it (`--werror`, `COMPILE_WARNING_AS_ERROR`)."""
+    """Warnings-as-errors as a requirement: the compiler's `flag` (None if unknown) or a build setting that passes it
+    (`--werror`)."""
     if flag is None:
         return ()
     return flag_requirements(

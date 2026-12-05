@@ -1,6 +1,8 @@
-"""Haskell's practices: GHC's strict warning set and warnings as errors, met on a command line
-(`--ghc-options=-Werror`), by `ghc-options` wherever a project sets them (see `options`), or by Stack's
-`--pedantic`, which turns on -Wall and -Werror."""
+"""Haskell's practices: GHC's strict warnings and warnings as errors.
+
+Met by a command line (`--ghc-options=-Werror`), by `ghc-options` (see `options`), or by Stack's `--pedantic`
+(-Wall and -Werror).
+"""
 
 from __future__ import annotations
 
@@ -21,7 +23,7 @@ _PEDANTIC = (r"\bstack\b[^\n]*\s--pedantic\b",)
 
 
 def _pedantic(flag: Flag) -> tuple[str, ...]:
-    """The build system setting that sets `flag` from a command line: Stack's `--pedantic`, for -Wall and -Werror."""
+    """The command-line setting that sets `flag`: Stack's `--pedantic`, for -Wall and -Werror."""
     return _PEDANTIC if flag.name in ("-Wall", "-Werror") else ()
 
 

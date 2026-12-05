@@ -1,5 +1,4 @@
-"""CI builds each platform of a compiled language in Debug and Release, with and without sanitizers. Interpreted
-languages such as Python have no build types."""
+"""CI builds compiled languages on each platform in Debug and Release, with and without sanitizers."""
 
 from __future__ import annotations
 

@@ -2,20 +2,16 @@
 
 Learn more: [PHP](https://www.php.net/).
 
-Recognised by `.php` sources and Composer (`composer.json`). The Composer scripts CI runs (`composer test`) count as
-CI configuration.
+Recognised by `.php` sources and `composer.json`. Composer scripts CI runs (`composer test`) are read.
 
 ## `tests-run`
 
-`*Test.php` files with PHPUnit test cases or Pest tests, run by phpunit, pest, paratest, Laravel's `php artisan
-test` or `composer test`, in CI or the Composer scripts it runs. A `--filter` word that no test's name holds
-(`--filter NoSuchTest`) selects no test: the run is no test run, and the coverage it measures is of nothing.
+`*Test.php` files with PHPUnit or Pest tests, run by phpunit, pest, paratest, `php artisan test` or `composer test`.
 
 ## `coverage`
 
-PHPUnit (or Pest, or ParaTest) reporting coverage with `--path-coverage` (or `pathCoverage="true"` in the
-configuration it reads, with a report), which reports branch and path coverage together, so it also earns the path
-bonus. Line coverage alone counts no branches.
+PHPUnit, Pest or ParaTest with `--path-coverage` (or `pathCoverage="true"` in the configuration, with a report):
+branches and paths, so the path bonus too. Line coverage alone does not count.
 
 ## `platform-matrix`
 
@@ -23,33 +19,28 @@ The toolchains are PHP versions.
 
 ## `compiler-warnings`
 
-Every error is reported while testing: `error_reporting` `-1` or `E_ALL` in `phpunit.xml`, `php.ini` or CI.
+`error_reporting` `-1` or `E_ALL` while testing, in `phpunit.xml`, `php.ini` or CI.
 
 ## `warnings-as-errors`
 
-PHPUnit's `failOnWarning`, `failOnNotice` and `failOnDeprecation` (or `failOnAllIssues`), in phpunit.xml or as
-`--fail-on-*` options. All three are asked: where only some are set, the failure names those set and those missing.
+PHPUnit's `failOnWarning`, `failOnNotice` and `failOnDeprecation`, all three (or `failOnAllIssues`), in `phpunit.xml` or
+as `--fail-on-*` options.
 
 ## `type-checking`
 
-PHPStan or Psalm, also through the Composer scripts CI runs. Strict mode is a bonus: PHPStan `level` 8 or higher
-(in its configuration or `--level`), or Psalm `errorLevel` 1 or 2.
+PHPStan or Psalm. Strict mode: PHPStan `level` 8 or higher, or Psalm `errorLevel` 1 or 2.
 
 ## `mutation-testing`
 
-Infection (`infection` or `vendor/bin/infection`, also through a Composer script; settings in `infection.json5`,
-`infection.json`, or either with a `.dist` suffix). `--git-diff-filter` or `--git-diff-lines` counts as running on the
-changes only.
+Infection (`infection.json5` or `infection.json`). Changes only: `--git-diff-filter` or `--git-diff-lines`.
 
 ## `code-formatting`
 
-`php-cs-fixer check` (or `fix --dry-run`), phpcs or `pint --test`, in CI or the Composer scripts it runs; phpcbf
-and `php-cs-fixer fix` only rewrite files. They have a default style, so CI enforcement alone passes.
+`php-cs-fixer check` (or `fix --dry-run`), phpcs or `pint --test`.
 
 ## `function-limits`
 
-lizard runs in CI with a length limit, or PHPMD runs with its `codesize` rules (`ExcessiveMethodLength`), named on
-the command line or used by its rule set (`phpmd.xml`, or the rule set the command names) without excluding the rule.
+lizard, or PHPMD's `codesize` rule `ExcessiveMethodLength`.
 
 ## `static-analysis`
 
@@ -57,19 +48,16 @@ PHPStan, Psalm, PHPMD or Phan.
 
 ## `security-scanning`
 
-Psalm's taint analysis (`--taint-analysis`, or `runTaintAnalysis` in `psalm.xml`), or phpcs with phpcs-security-audit.
-CodeQL does not analyse PHP. In CI, where the tool runs (a setting alone, which nothing CI runs reads, does not count);
-CodeQL, GitLab SAST or semgrep count too.
+Psalm's taint analysis (`--taint-analysis`, or `runTaintAnalysis` in `psalm.xml`), or phpcs with phpcs-security-audit;
+GitLab SAST or semgrep.
 
 ## `dependency-management`
 
-Dependencies required in `composer.json` (besides `php` and extensions) are locked by a committed `composer.lock`,
-unless the package is a `"type": "library"`.
+A committed `composer.lock`, unless the package is a `"type": "library"`.
 
 ## `dependency-audit`
 
-`composer audit`, or `roave/security-advisories` required where CI installs the packages (`composer install` or
-`update`), since it stops Composer installing a vulnerable version.
+`composer audit`, or `roave/security-advisories` required where CI installs packages.
 
 ## `license`
 

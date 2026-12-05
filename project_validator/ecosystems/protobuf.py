@@ -1,10 +1,7 @@
-"""Protobuf: `.proto` schemas (and the gRPC services they define), a format judged by buf, or protoc: the schemas
-compile (`schema-validation`: `buf build`, `protoc`, or a Bazel build of `proto_library` rules), lint
-(`static-analysis`: `buf lint`, with the rules `buf.yaml` sets) and are formatted (`code-formatting`: `buf format
---diff --exit-code`). `bufbuild/buf-action` builds, lints, formats and checks breaking changes unless told otherwise.
-Each file declares its `syntax` (or `edition`) and its `package` (`schema-declared`), and CI checks them for breaking
-changes (`schema-compatibility`: `buf breaking`, which the action runs unless told otherwise). `buf.lock` beside a
-`buf.yaml` with `deps` is a dependency rule (#24)."""
+"""Protobuf `.proto` schemas, judged by buf or protoc: they compile (`buf build`, `protoc`, Bazel `proto_library`),
+lint (`buf lint`), are formatted (`buf format --diff --exit-code`), declare `syntax` (or `edition`) and `package`, and
+are checked for breaking changes (`buf breaking`). `bufbuild/buf-action` does all four unless told otherwise.
+`buf.lock` as a dependency rule waits for #24."""
 
 from __future__ import annotations
 
@@ -44,7 +41,7 @@ BUF_SETTINGS = SettingsReader(
 
 
 def _lint_section(facts: Facts) -> Iterator[str]:
-    """The buf configurations with a `lint` section: those that set the rules (without one, buf lint's defaults)."""
+    """The buf configurations with a `lint` section, which sets the rules (else buf lint's defaults apply)."""
     for setting in facts.where(Setting, tool="buf"):
         if setting.key == "lint" or setting.key.startswith("lint."):
             yield setting.path
@@ -63,8 +60,7 @@ def proto_files(project: Project) -> Iterator[str]:
 
 
 def _read_proto(text: str) -> Declaration:
-    """What a `.proto` file declares: its `syntax` (`proto3`; or its `edition`), without which protoc reads it as
-    proto2 with a warning, and its `package`, without which its messages are in the global namespace."""
+    """A `.proto` file's `syntax` or `edition` (without it, proto2 with a warning) and `package` (else global)."""
     syntax, package = _SYNTAX.search(text), _PACKAGE.search(text)
     names = {
         syntax[1] if syntax else "syntax": syntax[2] if syntax else None,
@@ -109,8 +105,7 @@ def _words(value: object) -> frozenset[str]:
 
 
 def _package_waived(project: Project, path: str) -> Iterator[str]:
-    """`package`, when the buf module of `path` does not lint with `PACKAGE_DEFINED`: its `lint.use` names neither the
-    rule nor a category that holds it, or its `lint.except` names the rule."""
+    """`package`, when `path`'s buf module does not lint with `PACKAGE_DEFINED` (not in `lint.use`, or excepted)."""
     found = _module_configuration(project, path)
     lint = _lint(found[1], found[0], path) if found is not None else None
     if not isinstance(lint, Mapping):
@@ -144,7 +139,7 @@ PROTOC = validator(
 
 
 def _bazel_proto(command: Command, facts: Facts) -> Run | None:
-    """`bazel build` (or test) where the BUILD files define proto_library rules, whose schemas protoc compiles."""
+    """`bazel build` (or test) where BUILD files define proto_library rules, which protoc compiles."""
     found = bazel_command(resolved(command))
     if found is None or found[0] not in ("build", "test", "coverage"):
         return None
@@ -152,7 +147,7 @@ def _bazel_proto(command: Command, facts: Facts) -> Run | None:
     return validated() if any(isinstance(kinds, tuple) and "proto_library" in kinds for kinds in rules) else None
 
 
-# Bazel's proto_library compiles its schemas with protoc as the build does (grpc-proto, envoy's data-plane-api).
+# Bazel's proto_library compiles its schemas with protoc during the build.
 BAZEL_PROTO_LIBRARY = validator(
     name="Bazel proto_library",
     languages=PROTOBUF_ONLY,
@@ -160,7 +155,7 @@ BAZEL_PROTO_LIBRARY = validator(
     validates=_bazel_proto,
     reads=(BAZEL_NAME,),
 )
-# `buf breaking` compares the module with what it is told (`--against .git#branch=main`, or the registry).
+# `buf breaking` compares the module with `--against` (`.git#branch=main`, or the registry).
 BUF_BREAKING = compatibility_checker(
     name="buf breaking",
     languages=PROTOBUF_ONLY,
@@ -175,7 +170,7 @@ BUF_LINT = analyzer(
     analyses=when(starts(("buf", "lint")), analysed),
     rules=_LINT_RULES,
 )
-# `buf format --diff` prints what it would change; only `--exit-code` fails on it. `-w` rewrites the files.
+# `buf format --diff` only prints; `--exit-code` makes it fail. `-w` rewrites the files.
 BUF_FORMAT = format_tool(
     name="buf format",
     languages=PROTOBUF_ONLY,

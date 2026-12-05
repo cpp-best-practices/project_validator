@@ -1,5 +1,4 @@
-"""JVM fuzzing: Jazzer fuzz tests (JUnit `@FuzzTest` or `fuzzerTestOneInput`), and jqwik and junit-quickcheck property
-tests."""
+"""JVM fuzzing: Jazzer fuzz tests, and jqwik and junit-quickcheck property tests."""
 
 from __future__ import annotations
 
@@ -28,8 +27,7 @@ _TEST_STEPS = {"maven": {"test", "verify", "install"}, "gradle": {"test", "check
 
 
 def _names_a_class_or_jar(command: Command) -> bool:
-    """Whether a `jazzer` command is the JVM one: it names a target class or classpath, or a jar (Jazzer.js is given
-    a JavaScript file)."""
+    """Whether a `jazzer` command is the JVM one: it names a class, classpath or jar (Jazzer.js takes a JS file)."""
     argv = resolved(command)
     return has_option(argv, "--target_class", "--cp", "-cp", "--classpath") or any(
         word.endswith(".jar") for word in argv[1:]
@@ -37,8 +35,7 @@ def _names_a_class_or_jar(command: Command) -> bool:
 
 
 def _jazzer(command: Command, _facts: Facts) -> Run | None:
-    """The `jazzer` CLI, or a Maven or Gradle command that runs tests with `JAZZER_FUZZ` on (Jazzer's JUnit
-    integration then fuzzes its `@FuzzTest` methods, which otherwise run their seed inputs only)."""
+    """The `jazzer` CLI, or Maven or Gradle tests run with `JAZZER_FUZZ` on (else `@FuzzTest` runs seed inputs only)."""
     if starts(("jazzer",))(command):
         return fuzzed() if _names_a_class_or_jar(command) else None
     steps = build_steps(command)

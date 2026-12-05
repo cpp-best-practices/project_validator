@@ -77,8 +77,7 @@ class PipelineJobTests(unittest.TestCase):
         self.assertEqual(lines, ["echo gcc} ${CC"])
 
     def test_a_variable_naming_another_jobs_image_says_nothing_of_this_ones_compiler(self) -> None:
-        """glib's global MINGW_IMAGE, the image of its cross-mingw64 job only, made every job a gcc job: its macOS
-        job (appleclang), its vs2019 jobs (msvc) and its clang64 job (clang) (#228)."""
+        """A global image variable used by one job does not make every job a gcc job (glib, #228)."""
         pipeline = {
             "variables": {"MINGW_IMAGE": "registry.gitlab.gnome.org/gnome/glib/mingw:v41.4"},
             "cross-mingw64": {"image": "${MINGW_IMAGE}", "script": ["meson setup _build"]},

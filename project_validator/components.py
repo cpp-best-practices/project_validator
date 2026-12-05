@@ -1,10 +1,7 @@
-"""Components (command expanders, actions, settings readers, tools, questions) are found in the modules that define
-them, never listed.
+"""Components (command expanders, actions, settings readers, tools, questions), found in their modules, never listed.
 
-A built-in component lives in a module of the shared build systems (`project_validator.build_systems`), the C family
-(`project_validator.c_family`: what C and C++ share), the shared tools (`project_validator.tools`), the questions
-(`project_validator.questions`), or the profile of the only language that uses it (see docs/architecture.md). A plugin's
-components live in its own module (see `add_plugin_modules`).
+Built-in ones live in `_PACKAGES` or in the profile of the only language that uses them (docs/architecture.md);
+a plugin's live in its own module (`add_plugin_modules`).
 """
 
 from __future__ import annotations
@@ -45,34 +42,32 @@ def _built_in_modules() -> Iterator[ModuleType]:
             yield importlib.import_module(f"{profile.__name__}.{info.name}")
 
 
-# Every cache of what is computed from the known components, cleared together (see `component_cache`).
+# Every cache computed from the known components, cleared together (see `component_cache`).
 _caches: weakref.WeakSet[Any] = weakref.WeakSet()
 
 
 def component_cache[**P, R](compute: Callable[P, R]) -> Callable[P, R]:
-    """`functools.cache` for what is computed from the known components or ecosystems (the tools of an aspect, the
-    languages a check judges, the ecosystems it applies to): computed once, until they change (a plugin is loaded,
-    an ecosystem is registered, a test isolates them), when `forget` clears every such cache."""
+    """`functools.cache` for values computed from the known components or ecosystems; `forget` clears them all."""
     cached = cache(compute)
     _caches.add(cached)
     return cast("Callable[P, R]", cached)
 
 
 def forget() -> None:
-    """Forget everything computed from the known components and ecosystems: they have changed."""
+    """Clear every `component_cache`, after the components or ecosystems change."""
     for cached in _caches:
         cached.cache_clear()
 
 
 def add_plugin_modules(modules: Iterable[ModuleType]) -> None:
-    """Make the components the plugin `modules` define known, alongside the built-in ones."""
+    """Make the components that plugin `modules` define known."""
     _plugins.update((module.__name__, module) for module in modules)
     forget()
 
 
 @contextmanager
 def isolated_plugins() -> Iterator[None]:
-    """Undo, on leaving, every plugin module added inside (for tests)."""
+    """Undo on exit every plugin module added inside (for tests)."""
     saved = dict(_plugins)
     try:
         yield
@@ -84,7 +79,7 @@ def isolated_plugins() -> Iterator[None]:
 
 @component_cache
 def known[T](kind: type[T]) -> tuple[T, ...]:
-    """Every component of type `kind` a built-in module or a plugin module defines."""
+    """Every component of type `kind` that a built-in or plugin module defines."""
     modules = (*_built_in_modules(), *_plugins.values())
     # A module may define a family of components as a tuple (one analyzer per NuGet package).
     found = (

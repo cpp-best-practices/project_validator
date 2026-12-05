@@ -1,6 +1,5 @@
-"""What CI builds with: each CI job as it would run, with the OS, compilers, toolchains and build configurations it
-uses. The CI layer records these from the `CiJob` and `Command` facts; the platform questions and the profiles' axes
-read them."""
+"""What each CI job builds with: OS, compilers, toolchains and build configurations, derived from `CiJob` and
+`Command` facts."""
 
 from __future__ import annotations
 
@@ -23,8 +22,10 @@ class Toolchain:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Job(Fact):
-    """One CI job (the `CiJob` whose id is `job`) as it would run: a single OS, plus every compiler, toolchain and
-    build configuration it uses. A compiler is the runner's default (`default_compiler`) when the job names none."""
+    """One CI job as it runs, with its OS, compilers, toolchains and build configurations.
+
+    `job` is the `CiJob` id. `default_compiler` marks a job that names no compiler and gets the runner's default.
+    """
 
     job: str
     name: str
@@ -32,10 +33,9 @@ class Job(Fact):
     compilers: frozenset[str]
     configurations: frozenset[BuildConfiguration] = frozenset()
     toolchains: frozenset[Toolchain] = frozenset()
-    # The labels of the ecosystems the job is seen building with or running (see `Ecosystem.used_by`).
+    # Labels of the ecosystems the job builds with or runs (see `Ecosystem.used_by`).
     ecosystems: frozenset[str] = frozenset()
-    # The images of the service containers the job runs beside itself (`postgres:16`): what a database project is
-    # tested against.
+    # Service container images (`postgres:16`): what a database project is tested against.
     services: frozenset[str] = frozenset()
     default_compiler: bool = False
     heuristic: bool = False

@@ -1,13 +1,10 @@
-"""Evaluating `configure.ac` as configuring would, without running it: the shell variables it sets (the compiler
-flags, `CFLAGS="$CFLAGS -Wall"`), each value in the builds it holds in; the variables it substitutes into the
-makefiles (`AC_SUBST`); and its Automake conditionals (`AM_CONDITIONAL`).
+"""Evaluating `configure.ac` without running it: shell variables (`CFLAGS="$CFLAGS -Wall"`) per build, `AC_SUBST`
+variables, and `AM_CONDITIONAL`s.
 
-Every branch is followed in the builds its test names: a test of the compiler (`test "x$GCC" = xyes`, true for the
-GCC-like compilers) decides the compiler, and any other is a requirement as written. What a macro runs is read where
-the macro says: `AS_IF` and `AS_CASE` branch; `AC_ARG_ENABLE` and `AC_ARG_WITH` run one action when the option is
-given and the other when it is not; a compiler flag check (`AX_CHECK_COMPILE_FLAG`, `AX_APPEND_COMPILE_FLAGS`,
-`gl_WARN_ADD`) adds its flag where the compiler accepts it; a macro the file defines runs its body. Another macro's
-arguments are read as code it may run, each behind a requirement of its own. A loop's body is read once.
+Every branch is followed in the builds its test names: a compiler test (`test "x$GCC" = xyes`) decides the compiler;
+any other test is a requirement. `AS_IF`/`AS_CASE` branch; `AC_ARG_ENABLE`/`AC_ARG_WITH` run one action or the other;
+flag checks (`AX_CHECK_COMPILE_FLAG`, `gl_WARN_ADD`) add flags where the compiler accepts them; the file's own macros
+run their body. Other macros' arguments are read as code behind a requirement each. Loop bodies are read once.
 """
 
 from __future__ import annotations
@@ -37,18 +34,17 @@ from project_validator.facts.conditions import (
 from project_validator.parsing import Problem
 from project_validator.tools.toolchains import GCC_LIKE
 
-# A macro the file defines is followed at most this deep, through the macros its body calls.
+# How deep calls to the file's own macros are followed.
 MOST_DEFINED_CALLS: int = policy_tables.load("limits")["autoconf"]["most_defined_calls"]
-# The flags variable a flag macro adds to by default, by the language the file is testing (`AC_LANG_PUSH([C++])`).
+# Language under test (`AC_LANG_PUSH([C++])`) -> the flags variable a flag macro adds to by default.
 _FLAGS_OF = {"C": "CFLAGS", "C++": "CXXFLAGS"}
 _LANGUAGES = {"C": "C", "C++": "C++", "CXX": "C++"}
 _DEFINITIONS = frozenset({"AC_DEFUN", "AC_DEFUN_ONCE", "AU_DEFUN", "m4_define", "m4_defun", "define"})
-# A test whose outcome is the compiler's kind: the shell variables autoconf sets to `yes` for a GCC-like compiler.
+# A compiler-kind test: autoconf sets these to `yes` for a GCC-like compiler.
 _GCC_TEST = re.compile(
     r'^"?x?"?\$\{?(?:GCC|GXX|ac_cv_c_compiler_gnu|ac_cv_cxx_compiler_gnu)\}?"?\s*(=|!=)\s*"?x?yes"?$'
 )
-# The keywords that open, continue or close an `if` or a `case`, and those that lead a statement and change nothing
-# (a loop's body is read once).
+# Keywords of `if` and `case`, and those that change nothing (loop bodies are read once).
 _BRANCHING = frozenset({"if", "elif", "else", "fi", "case", "esac", ";;"})
 _LEADING = frozenset({"then", "do", "done", "else", "{", "}"})
 _PATTERN = re.compile(r"^\(?(?P<pattern>[^()\s][^()]*)\)(?P<command>.*)$")
@@ -58,8 +54,7 @@ _REFERENCE = re.compile(r"^\$(?:\{(?P<braced>[A-Za-z_]\w*)\}|(?P<bare>[A-Za-z_]\
 
 @dataclass(slots=True)
 class Configure:
-    """What a configure.ac sets: its variables, those it substitutes into the makefiles, its Automake conditionals by
-    name, and what it could not follow."""
+    """What a configure.ac sets: variables, substitutions, Automake conditionals, and what it could not follow."""
 
     path: str
     variables: Scope = field(default_factory=Scope)
@@ -70,8 +65,8 @@ class Configure:
 
 @dataclass(slots=True)
 class _Branch:
-    """An `if` or `case` being read: the builds it is read in, those its branches so far leave, and those of the
-    branch being read; for a `case`, the word it matches."""
+    """An `if` or `case` being read: its builds, those left by earlier branches, the current branch's, and a `case`'s
+    word."""
 
     base: Condition
     remaining: Condition
@@ -80,7 +75,7 @@ class _Branch:
 
 
 def evaluate(path: str, text: str) -> Configure:
-    """The evaluation of the configure.ac at `path`, whose text is `text`."""
+    """The evaluation of the configure.ac at `path`."""
     evaluation = _Evaluation(path, Source.of(text))
     for node in parse(evaluation.source, 0, len(text)).nodes:
         if isinstance(node, Macro) and node.name in _DEFINITIONS:
@@ -123,8 +118,7 @@ class _Evaluation:
     # --- shell
 
     def statement(self, statement: Statement, branches: list[_Branch], when: Condition) -> None:
-        """A shell statement: a keyword of an `if` or `case`, a case's pattern, an assignment, or a command (read for
-        its `&&` and `||` lists of a test and an assignment)."""
+        """A shell statement: an `if`/`case` keyword, a case pattern, an assignment, or a command (`test && X=y`)."""
         keyword, _, rest = statement.text.partition(" ")
         rest = rest.strip()
         if keyword in _BRANCHING:
@@ -147,7 +141,7 @@ class _Evaluation:
         self.assignments(parts[-1], statement, when)
 
     def assignments(self, text: str, statement: Statement, when: Condition) -> None:
-        """`NAME=value ...` alone sets each variable; before a command, the assignments are that command's own."""
+        """`NAME=value ...` alone sets each variable; before a command, they are that command's own."""
         found: list[tuple[str, str]] = []
         position = 0
         while match := _ASSIGNMENT.match(text, position):
@@ -164,7 +158,7 @@ class _Evaluation:
             self.found.variables.assign(name, items, when, append=append)
 
     def expanded(self, value: str, statement: Statement) -> list[Item]:
-        """The words of a value, each reference to a variable (`$CFLAGS`) its items; single quotes expand nothing."""
+        """The words of a value, `$CFLAGS` references expanded; single quotes expand nothing."""
         origin = self.origin(statement.start, statement.end)
         if value.startswith("'"):
             return [Item(word, ALWAYS, origin) for word in value.strip("'").split()]
@@ -173,14 +167,13 @@ class _Evaluation:
             reference = _REFERENCE.match(word)
             name = reference and (reference["braced"] or reference["bare"])
             items = self.found.variables.get(name) if name else None
-            # Where the file does not set it, the variable is what configure is given, kept as written.
+            # Where the file does not set it, the variable is configure's input, kept as written.
             rest = negated(either(*(item.when for item in items or ())))
             found += [*(items or ()), *([Item(word, rest, origin)] if rest else [])]
         return found
 
     def test(self, text: str) -> Condition:
-        """The builds a shell test holds in: a test of the compiler's kind decides the compiler; any other is a
-        requirement as written (one written as a macro call, the test at its line)."""
+        """The builds a shell test holds in: a compiler-kind test decides the compiler; others are requirements."""
         if not text.strip():
             return requiring(f"the test at {self.where()}")
         atoms = re.split(r"\s+(?:&&|-a)\s+", text.strip())
@@ -260,8 +253,7 @@ class _Evaluation:
         self.run_argument(macro, 2, both(when, negated(accepted)))
 
     def append_flags(self, macro: Macro, when: Condition) -> None:
-        """`AX_APPEND_COMPILE_FLAGS([flags], [variable])` and `gl_WARN_ADD([flag], [variable])` add each flag the
-        compiler accepts; `AX_APPEND_FLAG([flag], [variable])` adds it."""
+        """`AX_APPEND_COMPILE_FLAGS` and `gl_WARN_ADD` add each accepted flag; `AX_APPEND_FLAG` adds it always."""
         default = "WARN_CFLAGS" if macro.name == "gl_WARN_ADD" else _FLAGS_OF.get(self.languages[-1], "CFLAGS")
         name = self.argument(macro, 1).strip() or default
         origin = self.origin(macro.start, macro.end)
@@ -277,8 +269,7 @@ class _Evaluation:
             self.assign(name, self.expanded(self.argument(macro, 1), statement), when)
 
     def conditional(self, macro: Macro, when: Condition) -> None:
-        """`AM_CONDITIONAL([NAME], [test])`: true in the builds the test holds in; a test not understood is the
-        conditional's own requirement, `NAME`."""
+        """`AM_CONDITIONAL([NAME], [test])`: true where the test holds; an unclear test is the requirement `NAME`."""
         name, written = self.argument(macro, 0).strip(), self.argument(macro, 1)
         atoms = [_atom(atom) for atom in re.split(r"\s+(?:&&|-a)\s+", written.strip())]
         known = [atom for atom in atoms if atom is not None]
@@ -298,7 +289,7 @@ class _Evaluation:
 
 
 def _pattern(branch: _Branch, pattern: str) -> None:
-    """A case's next pattern: its branch holds where the word matches it and no pattern before; `*` matches all."""
+    """A case's next pattern: it holds where the word matches it and no earlier one; `*` matches all."""
     held = ALWAYS if pattern == "*" else requiring(f"{branch.word} matches {pattern}")
     branch.current = both(branch.remaining, held)
     branch.remaining = both(branch.remaining, negated(held))

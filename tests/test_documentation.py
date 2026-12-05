@@ -45,7 +45,7 @@ class EcosystemPageTests(unittest.TestCase):
                 self.assertEqual(len(headings), len(set(headings)))
                 applying = {found.name for found in checks if ecosystem.label in applies_to(found)}
                 self.assertLessEqual(applying, set(headings))
-                # Checks of every project may say what the ecosystem adds to them (its license field, its lints).
+                # Checks for every project may say what the ecosystem adds (its license field, its lints).
                 self.assertLessEqual(set(headings), {found.name for found in checks})
                 self.assertTrue(text.startswith(f"# {ecosystem.label}\n"))
 

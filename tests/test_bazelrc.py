@@ -1,5 +1,4 @@
-"""`.bazelrc`: a bazel command runs with the options its workspace's rc files give it, written out, so that what they
-set (`--copt=-Werror`, `-c opt`) is seen as the command's own (upstream #207)."""
+"""`.bazelrc` (upstream #207): a bazel command gets the options its rc files give it, as if written on it."""
 
 from __future__ import annotations
 

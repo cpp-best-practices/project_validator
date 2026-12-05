@@ -1,5 +1,4 @@
-"""The Haskell profile: the Cabal file format, GHC's options wherever they are set, and the Haskell tools, judged by
-the generic checks in every Haskell layout."""
+"""The Haskell profile: the Cabal format, GHC options wherever set, and Haskell tools, in every Haskell layout."""
 
 from __future__ import annotations
 
@@ -241,8 +240,7 @@ class HaskellTests(unittest.TestCase):
         self.assertEqual(self._cabal(tests_run, _ci("cabal test")).status, Status.FAIL)
 
     def test_shelltest_runs_the_functional_tests(self) -> None:
-        """hledger's 585 functional tests are shelltestrunner files (`*.test`), run with `stack exec -- shelltest`
-        (upstream #266); a `.test` file that is no shelltest is not one."""
+        """shelltestrunner `*.test` files run by `shelltest` are tests (#266, hledger); other `.test` files are not."""
         shelltest = {"hledger/test/balance.test": "$ hledger -f- balance\n>\n                   1  a\n>= 0\n"}
         result = self._cabal(tests_run, {**shelltest, **_ci("stack exec -- shelltest --execdir -j16 hledger/test")})
         self.assertEqual(result.status, Status.PASS)

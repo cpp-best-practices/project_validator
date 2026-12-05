@@ -1,4 +1,4 @@
-"""The fuzz-testing policy: the project has fuzz targets, and CI runs them."""
+"""Fuzz-testing policy: the project has fuzz targets and CI runs them."""
 
 from __future__ import annotations
 
@@ -10,8 +10,7 @@ from project_validator.questions.fuzzing import FuzzAnswer
 
 
 def _no_targets(answer: FuzzAnswer) -> Result:
-    """The result when no fuzz target is defined: a fuzzer CI runs without any recognised, property-based tests alone,
-    or nothing."""
+    """The result with no fuzz target: a fuzzer CI runs without targets, property-based tests alone, or nothing."""
     hint = f"consider adding {either(answer.tools.how(RUNS))}"
     kinds = dict.fromkeys(kind for tool in answer.tools.known for kind in (tool.kinds or (tool.describe,)) if kind)
     ran = (*answer.tools.providing(), *answer.other_runs)
@@ -26,8 +25,7 @@ def _no_targets(answer: FuzzAnswer) -> Result:
 
 
 def judge_fuzzing(answer: FuzzAnswer, *, allow_unknown: bool) -> Result:
-    """Fuzz targets must exist (as each language's fuzzers define them) and CI must run them; targets CI never runs,
-    or only property-based tests, warn. An unknown answer is an error unless `allow_unknown`."""
+    """Pass when fuzz targets exist and CI runs them; targets CI never runs, or only property-based tests, warn."""
     tools = answer.tools
     if tools.answer is Answer.IMPOSSIBLE:
         return Result.skipped(f"no known fuzzer runs {answer.language}")

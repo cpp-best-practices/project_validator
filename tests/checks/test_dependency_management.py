@@ -98,8 +98,7 @@ class VendoringTests(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("git"), "git is not installed")
     def test_a_submodule_of_the_projects_own_organisation_is_not_third_party(self) -> None:
-        """xmlunit's test-resources and cetz's common are submodules from their own organisation (#246); a relative
-        submodule URL is the project's own too. Another owner's submodule still warns."""
+        """Submodules from the project's own organisation or a relative URL are its own (#246); others still warn."""
         own = '[submodule "r"]\n\tpath = r\n\turl = https://github.com/acme/test-resources.git\n'
         relative = '[submodule "c"]\n\tpath = c\n\turl = ../common.git\n'
         other = '[submodule "x"]\n\tpath = x\n\turl = git@github.com:someone/lib.git\n'
@@ -196,7 +195,7 @@ class PythonTests(unittest.TestCase):
         )
 
     def test_a_conda_environment_declares_conda_packages(self) -> None:
-        """handson-ml3 and PythonDataScienceHandbook declare their environment in environment.yml (upstream #281)."""
+        """An environment.yml declares the environment (upstream #281)."""
         environment = "name: homl3\nchannels:\n  - conda-forge\ndependencies:\n  - python=3.10\n  - numpy\n"
         for name in ("environment.yml", "environment.yaml"):
             with self.subTest(name):
@@ -264,7 +263,7 @@ class RustTests(unittest.TestCase):
     HINT = CARGO_PACKAGES.lock_hint
 
     def _run(self, files: dict[str, str]) -> Result:
-        """Rust layouts build a binary, so these projects are written out whole."""
+        """Rust layouts build a binary, so these projects are written out in full."""
         with temp_project(files) as root:
             context = make_context(root)
             self.assertEqual(context.structure.languages, RUST.languages)

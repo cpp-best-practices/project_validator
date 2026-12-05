@@ -1,6 +1,4 @@
-"""JavaScript that runs in the browser (upstream #127's question): its platforms are the browser engines CI tests it in,
-Chromium, Firefox and WebKit, whatever the OS, as a C++ project's are its compilers. Node versions differ only in what
-they support, and the browser code never runs on them. Code that runs in Node is judged by its runtime versions."""
+"""Browser JavaScript's platforms are the browser engines CI tests it in (upstream #127), not Node versions."""
 
 from __future__ import annotations
 
@@ -57,8 +55,7 @@ class BrowserCodeTests(unittest.TestCase):
         self.assertTrue(self._browser(PAGE))
 
     def test_the_script_a_page_loads_is_one_of_the_project_s_own(self) -> None:
-        """Relative to the page, or to it or the root for a path from the root (a Vite page's `/src/main.ts`); not a
-        build's output, which is not in the repository, nor a template's placeholder (Doxygen's `$relpath^x.js`)."""
+        """Resolved from the page, or the root for `/src/main.ts`; not build outputs or template placeholders."""
         for src, script in (("./app.js?v=2", "web/app.js"), ("/src/main.js", "web/src/main.js"), ("/lib.js", "lib.js")):
             with self.subTest(src=src):
                 files = {"web/index.html": f'<script src="{src}"></script>\n', script: "1;\n"}
@@ -81,14 +78,13 @@ class BrowserCodeTests(unittest.TestCase):
         # A page that loads only another site's scripts runs none of the project's.
         cdn = {"index.html": '<script src="https://cdn.example.com/x.js"></script>\n', "a.js": "1;\n"}
         self.assertFalse(self._browser(cdn))
-        # An example's page, a test's or the docs' runs their own code in the browser, not the product's (express's
-        # examples/search/public/index.html and its client.js).
+        # An example's, test's or docs page runs its own code in the browser, not the product's.
         for page in ("examples/search/public/index.html", "test/fixtures/index.html", "docs/index.html"):
             with self.subTest(page=page):
                 script = page.replace("index.html", "client.js")
                 example = {page: '<script src="client.js"></script>\n', script: "1;\n", "lib/express.js": "1;\n"}
                 self.assertFalse(self._browser(example))
-        # A docs site's package, or an example's, says where the site's code runs, not the product's.
+        # A docs site's or example's package says where its own code runs, not the product's.
         for manifest in ("website/package.json", "examples/app/package.json", "docs/.browserslistrc"):
             with self.subTest(manifest=manifest):
                 site = {manifest: '{"browserslist": ["defaults"]}', "package.json": '{"main": "a.js"}', "a.js": "1;\n"}

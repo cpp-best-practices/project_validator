@@ -224,9 +224,7 @@ class RenderGridTests(unittest.TestCase):
 
 
 class MarkdownScoreTests(unittest.TestCase):
-    """The score leads the Markdown report (upstream #549): `## Score`, its breakdown, the next steps and where points
-    are lost as tables, before the grid and the findings, each table and list after a blank line so GitHub renders
-    it."""
+    """The score and its tables lead the Markdown report, each after a blank line so GitHub renders it (#549)."""
 
     def scored(self) -> Score:
         from tests.test_score import FAIL, WARN, place, report
@@ -290,8 +288,7 @@ class MarkdownScoreTests(unittest.TestCase):
 
 
 class AuxiliaryGridTests(unittest.TestCase):
-    """Auxiliary code is named once per place (upstream #549): in its column's heading, and once for each place in
-    the findings, never on every cell and detail."""
+    """Auxiliary code is named in its column's heading and once per place in the findings, not per cell (#549)."""
 
     REPORT = Report(
         check=cxx("coverage"),

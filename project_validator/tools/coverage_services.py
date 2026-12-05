@@ -1,6 +1,7 @@
-"""The coverage services a job uploads its report to, Codecov and Coveralls, by their actions and their uploaders:
-a measurement uploaded there is reported. Codecov fails a pull request's status under the target its configuration
-sets (`coverage.status.project.<name>.target`), which gates it."""
+"""Coverage services (Codecov, Coveralls): an upload counts as reported.
+
+A Codecov status target (`coverage.status.project.<name>.target`) gates coverage.
+"""
 
 from __future__ import annotations
 

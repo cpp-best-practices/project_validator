@@ -40,8 +40,7 @@ class PinningTests(unittest.TestCase):
             "owner/action@release/v1": BRANCH,
             "owner/action": UNPINNED,
             "owner/action@": UNPINNED,
-            # A SHA that repeats a pattern is made up (upstream #480): underscore's, sampleproject's and
-            # terraform-aws-eks-blueprints' were credited.
+            # A SHA that repeats a pattern is made up (upstream #480).
             f"actions/checkout@{'0' * 40}": MADE_UP,
             f"actions/checkout@{'a' * 40}": MADE_UP,
             f"actions/checkout@{'0123456789abcdef' * 2}01234567": MADE_UP,
@@ -52,7 +51,7 @@ class PinningTests(unittest.TestCase):
                 self.assertEqual(pinning(reference), expected)
 
     def test_official_actions_may_be_pinned_to_tags_when_allowed(self) -> None:
-        """The allowance is the policy's: the reference is still classified as pinned to a tag."""
+        """The allowance is policy: the reference still classifies as a tag."""
         official = {GITHUB_WORKFLOW: _workflow("actions/checkout@v4", "github/codeql-action/init@v3")}
         self.assertEqual(_run(official).status, Status.WARN)
         self.assertEqual(_run(official, allow_official_tags=True).status, Status.PASS)
@@ -82,8 +81,7 @@ class ActionPinningTests(unittest.TestCase):
         self.assertEqual(result, Result.passed("CI uses no actions from other repositories"))
 
     def test_the_actions_a_local_composite_action_uses_are_counted(self) -> None:
-        """fredwu/crawler's: "1 of 1 actions", though its setup action uses three more (#489). Each is counted once,
-        however many jobs use the composite action."""
+        """Each action a local composite action uses counts once, however many jobs use it (fredwu/crawler, #489)."""
         setup = (
             "runs:\n  using: composite\n  steps:\n"
             "    - uses: erlef/setup-beam@v1.24.1\n"

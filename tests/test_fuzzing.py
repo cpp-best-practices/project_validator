@@ -142,8 +142,7 @@ class PythonFuzzingTests(unittest.TestCase):
         self.assertIsNone(ATHERIS.claims(command("ruby tests/fuzz/fuzz_x.py"), facts))
 
     def test_coverage_running_a_fuzz_target_file_is_a_run(self) -> None:
-        """black's tox `fuzz` environment runs `coverage run {toxinidir}/scripts/fuzz.py`: coverage runs the script
-        with Python (#199)."""
+        """`coverage run scripts/fuzz.py` runs the fuzz script with Python (#199, black)."""
         facts = facts_of(PYTHON_PROJECT)
         for line in ("coverage run tests/fuzz/fuzz_x.py", "coverage run --branch ./tests/fuzz/fuzz_x.py"):
             with self.subTest(line=line):
@@ -353,8 +352,7 @@ class GoFuzzingTests(unittest.TestCase):
         self.assertNotIn(("b_test.go", GO_FUZZ_TARGETS.name), plain)
 
     def test_a_fixture_under_testdata_is_no_test_of_the_module(self) -> None:
-        """The go tool ignores testdata/: golangci-lint's only Fuzz functions are a linter's input and expected output
-        under pkg/golinters/modernize/testdata/ (#184)."""
+        """The go tool ignores testdata/, so Fuzz functions there are fixtures, not tests (#184, golangci-lint)."""
         fixture = "pkg/lint/testdata/fix/in/ctx_test.go"
         kinds = _kinds(
             {

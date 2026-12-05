@@ -1,5 +1,4 @@
-"""Where each language's files are (upstream #332): the folders that hold them, how many files each, in which role,
-and the language's share of the project's own files; in the map, its JSON and every view."""
+"""Where each language's files are (upstream #332): folders, file counts, roles and share, in the map and views."""
 
 from __future__ import annotations
 

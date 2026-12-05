@@ -1,14 +1,10 @@
-"""The values a POSIX shell script's variables may hold at each of its commands, read from its syntax tree without
-running it (upstream #482).
+"""The values a POSIX shell script's variables may hold at each command, read from its syntax tree (upstream #482).
 
-A variable's value at a command is the set of values of every assignment that reaches it, along every path the script
-may take: both branches of an `if`, every arm of a `case` and none, a loop's body run any number of times, and a
-function's body where it is called; a path that leaves the script (`exit`) reaches nothing after it. The value is known
-only when every assignment that reaches it is: an assignment of text, of other variables whose values are known, or the
-value the command that runs the script gives it (`Command.env`). Anything else that may set it (a command
-substitution, `read`, `eval`, a `source`d file, an array) leaves it unknown (None), as does a set of more values than
-`policy/limits.toml`'s `most_values`. pi-hole's `test/run.sh` sets its container runtime with `if command -v docker
-…; then RUNTIME="docker"; elif …; then RUNTIME="podman"; else exit 1; fi`: at `"${RUNTIME}" run`, it is docker or
+A variable's value at a command is the union of every assignment reaching it along every path: all `if` branches and
+`case` arms, loop bodies run any number of times, function bodies where called; `exit` ends a path. It is known only
+when each reaching assignment is text, known variables, or the script's given environment (`Command.env`). Anything
+else (`$(…)`, `read`, `eval`, `source`, arrays) or more than `policy/limits.toml`'s `most_values` makes it None.
+Example: after `if …; then RUNTIME="docker"; elif …; then RUNTIME="podman"; else exit 1; fi`, `$RUNTIME` is docker or
 podman.
 """
 
@@ -43,13 +39,13 @@ from project_validator.parsing import Span
 
 _LIMITS = policy_tables.load("limits")["shell"]
 MOST_VALUES: int = _LIMITS["most_values"]
-# The arguments the script was run with (`"$@"`), as one value, joined by `ARGUMENT_SEPARATOR`; `shift` and `set`
-# change them, and a function has its own.
+# The script's arguments (`"$@"`) as one value joined by `ARGUMENT_SEPARATOR`; `shift` and `set` change them, and a
+# function has its own.
 ARGUMENTS = "@"
 ARGUMENT_SEPARATOR = "\x1f"
-# How many times a loop's body is followed before what still changes is unknown.
+# Loop body passes before whatever still changes becomes unknown.
 _PASSES: int = _LIMITS["loop_passes"]
-# How many sets of values a function's body is followed with; past them, what it sets is not known.
+# Distinct inputs a function body is followed with; past that, what it sets is unknown.
 _CALLS: int = _LIMITS["function_calls"]
 
 type Values = frozenset[str] | None
@@ -58,8 +54,8 @@ type Values = frozenset[str] | None
 
 @dataclass(slots=True)
 class _State:
-    """The variables a path has set (those it has not hold what the script was given), and whether something may have
-    set any (`eval`, `source`): then the variables it has not set are unknown too."""
+    """The variables a path has set (others hold the given values), and whether `eval`/`source` may have set any,
+    making the unset ones unknown too."""
 
     variables: dict[str, Values] = field(default_factory=dict)
     opened: bool = False
@@ -76,13 +72,13 @@ def _joined_values(first: Values, second: Values) -> Values:
 
 
 class _Analysis:
-    """One walk of a script's tree, recording the variables' values at each simple command it reaches."""
+    """One walk of a script's tree, recording variable values at each simple command reached."""
 
     def __init__(self, given: Mapping[str, str]) -> None:
         self.given = given
         self.functions: dict[str, Simple | Compounded] = {}
         self.calling: list[str] = []
-        # What each function's body left, by the values it was called with, and how many it has been followed with.
+        # Each function body's result per input state, and how many inputs it has been followed with.
         self.called: dict[tuple[str, tuple[object, ...]], _State | None] = {}
         self.followed: dict[str, int] = {}
         self.returned: list[list[_State]] = []
@@ -101,7 +97,7 @@ class _Analysis:
         return second if first is None else self.extended(first, second)
 
     def extended(self, first: _State, second: _State | None) -> _State:
-        """What holds after `first` or `second` (None, a path that ended, adds nothing)."""
+        """What holds after `first` or `second` (None, an ended path, adds nothing)."""
         if second is None:
             return first
         joined = _State(opened=first.opened or second.opened)
@@ -146,7 +142,7 @@ class _Analysis:
         return state
 
     def pipeline(self, pipeline: Pipeline, state: _State | None, text: str) -> _State | None:
-        """A pipeline of several commands runs each in a subshell of its own, which sets nothing after it."""
+        """In a multi-command pipeline each command runs in a subshell, which sets nothing after it."""
         if state is None:
             return None
         commands = [command for command in pipeline.commands if not _empty(command)]
@@ -190,8 +186,7 @@ class _Analysis:
         return self.joined(ends)
 
     def loop(self, command: Loop | For, state: _State, text: str) -> _State | None:
-        """A loop's body may run any number of times: what it sets is joined with what held before, until nothing
-        changes, or what still changes after `_PASSES` is unknown."""
+        """Join the body's effect with the prior state until stable; what still changes after `_PASSES` is unknown."""
         current = state
         for _ in range(_PASSES):
             start = current.copy()
@@ -223,8 +218,8 @@ class _Analysis:
         return self.substituted(assignment.value.value.split("=", 1)[1], state)
 
     def builtin(self, argv: tuple[str, ...], command: Simple, state: _State, text: str) -> _State | None:
-        """What a command does to the variables: a declaration sets them, a reader makes them unknown, `eval` and
-        `source` may set any, `exit` ends the path, `return` ends the function's, and a function runs its body."""
+        """A command's effect on variables: declarations set, readers make unknown, `eval`/`source` may set any,
+        `exit` ends the path, `return` the function's, and a function call runs its body."""
         name, words = argv[0], command.words[1:]
         if name in _DECLARES:
             self.declared(words, state, text)
@@ -256,9 +251,8 @@ class _Analysis:
                 state.variables[target] = None
 
     def call(self, name: str, state: _State, text: str) -> _State | None:
-        """A function's body where it is called, its `local` variables kept to it. A body is followed once for each
-        set of values it is called with, for at most `_CALLS` of them; past that, and in a function that calls itself,
-        what its body may set is not known."""
+        """Run a function body at its call, keeping `local` variables to it. Each distinct input is followed once, up
+        to `_CALLS`; past that, or under recursion, what it may set is unknown."""
         body, key = self.functions[name], (name, _key(state))
         if key in self.called:
             return _copy(self.called[key])
@@ -284,8 +278,7 @@ class _Analysis:
 
 
 def _sets_arguments(words: tuple[str, ...]) -> bool:
-    """Whether `set` replaces the arguments: with `--`, or a word that is no option (`set -e` and `set -o pipefail`
-    do not)."""
+    """Whether `set` replaces the arguments: `--` or a non-option word (not `set -e` or `set -o pipefail`)."""
     rest = iter(words)
     for word in rest:
         if word == "--" or not word.startswith(("-", "+")):
@@ -304,8 +297,7 @@ def _copy(state: _State | None) -> _State | None:
 
 
 def _unsettled(state: _State, body: Simple | Compounded, text: str) -> _State:
-    """What a function's body may leave, not followed: every variable it assigns is not known, and every one at all
-    when it may set any (`eval`, `source`)."""
+    """An unfollowed function body's effect: what it assigns is unknown, or everything with `eval`/`source`."""
     start, end = (body.start, body.end) if isinstance(body, Simple) else (body.command.start, body.command.end)
     written = text[start:end]
     if re.search(r"(?:^|[;&|]\s*|\s)(?:eval|source|\.)\s", written):
@@ -316,13 +308,13 @@ def _unsettled(state: _State, body: Simple | Compounded, text: str) -> _State:
 
 
 def _empty(command: Simple | Compounded) -> bool:
-    """Whether a command is nothing at all (before a `|` that opens a line)."""
+    """Whether a command is empty (before a `|` that opens a line)."""
     return isinstance(command, Simple) and not (command.words or command.assignments or command.redirections)
 
 
 def _plain(word: Word, text: str) -> bool:
-    """Whether a word is text and variables only: no command substitution, arithmetic or opaque text, and no single
-    quote, inside which a `$` is text."""
+    """Whether a word is only text and variables: no substitution, arithmetic, opaque text or single quote (where `$` is
+    text)."""
     return all(isinstance(part, Text) for part in word.parts) and "'" not in text[word.start : word.end]
 
 
@@ -365,9 +357,9 @@ def _locals(body: Simple | Compounded, text: str) -> list[str]:
 _NAME = re.compile(r"[A-Za-z_]\w*")
 _NAMES = re.compile(r"(?:^|\s)([A-Za-z_]\w*)(?==|\s|$)")
 _LOCAL = re.compile(r"\blocal\b((?:[ \t]+[^\s;&|]+)+)")
-# `$NAME` and `${NAME}`: what a value is put in place of; any other `$` (`$1`, `${X:-y}`, `$(…)`) is not known.
+# `$NAME` and `${NAME}` are substituted; any other `$` (`$1`, `${X:-y}`, `$(…)`) is unknown.
 _REFERENCE = re.compile(r"\$(?:\{([A-Za-z_]\w*)\}|([A-Za-z_]\w*))")
-# What sets a variable while a word is expanded: `${X:=default}`, `$((x = 1))`, `$((i++))`.
+# An expansion that sets a variable: `${X:=default}`.
 _ASSIGNING = re.compile(r"\$\{([A-Za-z_]\w*):?=")
 _ARITHMETIC = re.compile(r"([A-Za-z_]\w*)\s*(?:(?:[-+*/%&|^]|<<|>>)?=(?!=)|\+\+|--)|(?:\+\+|--)\s*([A-Za-z_]\w*)")
 # What sets a shell variable in a script: an assignment (`export NAME=`), a loop (`for NAME in`), `read NAME`.
@@ -395,9 +387,8 @@ def values_at(
     opaque: re.Pattern[str] | None = None,
     arguments: tuple[str, ...] | None = None,
 ) -> dict[Span, dict[str, Values]]:
-    """For each simple command a path through `script` reaches (by where it is), the values of the variables the script
-    sets on the paths to it, and of those it was `given`, and its `arguments` (`ARGUMENTS`) when known; a command no
-    path reaches (in a function never called) is left out."""
+    """For each reachable simple command (by span), the values of the variables set on the paths to it, those `given`,
+    and the `arguments` (`ARGUMENTS`) when known. Unreached commands (in a function never called) are left out."""
     analysis = _Analysis(given)
     start = _State()
     if arguments is not None:

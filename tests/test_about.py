@@ -327,7 +327,7 @@ def _commit(root: Path, date: str, email: str = "a@example.com") -> None:
     _git(root, "commit", "-q", "-m", date, date=date, email=email)
 
 
-# Commits by date and author: the first in 2020, then four in the last year, three of them by one author.
+# Commits: one in 2020, then four in the last year, three by one author.
 COMMITS = (
     ("2020-03-01T12:00:00+00:00", "a@example.com"),
     ("2026-02-01T12:00:00+00:00", "a@example.com"),
@@ -338,7 +338,7 @@ COMMITS = (
 
 
 def _history(files: Mapping[str, str], tags: Mapping[str, int] = {}) -> dict[str, Detail]:
-    """The History and Releases details of a checkout with `files` and `COMMITS`, each tag on the commit it names."""
+    """The History and Releases details of a checkout with `files`, `COMMITS` and their tags."""
     with temp_project(files) as root:
         _git(root, "init", "-q", "-b", "main")
         for index, (date, email) in enumerate(COMMITS):
@@ -444,8 +444,7 @@ class ToolsTest(unittest.TestCase):
 
 
 class InlineCommentsTest(unittest.TestCase):
-    """The comments in the product's code that turn rules off, for each tool CI runs: those that turn off only lint
-    rules that find no bugs cost nothing, so they are shown here, beside those that cost."""
+    """Suppression comments per CI tool; those for non-bug lint rules cost nothing, so they are shown here."""
 
     def _tools(self, files: Mapping[str, str]) -> dict[str, Detail]:
         return _group({**files, **_workflow(["push"], {"run": "ruff check ."})}, "Tools")

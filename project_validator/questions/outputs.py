@@ -1,9 +1,8 @@
-"""The build output questions, for each language: does every version control system the project is set up for
-ignore the language's build outputs, and are none of them committed?
+"""The build output questions, per language: do all the project's ignore files ignore its build outputs, and is none
+committed?
 
-Both are answered for the project as a whole (unit "."): its ignore files are at its root, and an output committed
-anywhere is committed. A language's build outputs are those of the build systems the project uses and the language's
-own (see `project_validator.facts.outputs.outputs_of`).
+Both are answered for the whole project (unit "."): ignore files live at the root, and an output committed anywhere
+counts. Build outputs come from the project's build systems and the language itself (see `outputs_of`).
 """
 
 from __future__ import annotations
@@ -29,7 +28,7 @@ from project_validator.tools.version_control import IGNORE_FILES
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class OutputIgnored:
-    """For the build output `name`: the entry of each ignore file that ignores it, or None where none does."""
+    """For build output `name`: each ignore file's entry that ignores it, or None."""
 
     name: str
     hint: str
@@ -41,7 +40,7 @@ class OutputIgnored:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class IgnoreAnswer:
-    """Whether every ignore file ignores every build output of `language`: impossible when it has none."""
+    """Whether every ignore file ignores every build output of `language`; impossible when it has none."""
 
     language: str
     unit: str = "."
@@ -66,13 +65,13 @@ class CommittedAnswer:
 
 
 def ignore_files(facts: Facts) -> tuple[str, ...]:
-    """The ignore files at the root of the project, but those with no patterns (see `empty_ignore_files`)."""
+    """The project's root ignore files, except those with no patterns."""
     read = {fact.path for fact in facts.of(ConfigurationFile)} - set(empty_ignore_files(facts))
     return tuple(path for path in IGNORE_FILES if path in read)
 
 
 def empty_ignore_files(facts: Facts) -> tuple[str, ...]:
-    """The ignore files at the root of the project that hold only comments and blank lines (upstream #480)."""
+    """The root ignore files that hold only comments and blank lines (upstream #480)."""
     empty = {fact.origin.path for fact in facts.of(EmptyIgnoreFile)}
     return tuple(path for path in IGNORE_FILES if path in empty)
 
@@ -83,8 +82,8 @@ def _outputs(language: str, facts: Facts) -> tuple[BuildOutput, ...]:
 
 
 def _units_writing(output: BuildOutput, language: str, facts: Facts) -> tuple[str, ...]:
-    """The directories of the units that write `output`: those built with one of its build systems (Gradle's build/
-    is not written beside a Maven project), else those with `language` among their languages or formats."""
+    """The units that write `output`: those built with one of its build systems (Gradle's build/ is not beside a Maven
+    project), else those with `language`."""
     units = facts.of(Unit)
     if output.build_systems:
         built = [unit.directory for unit in units if output.build_systems & set(unit.build_systems)]
@@ -94,8 +93,7 @@ def _units_writing(output: BuildOutput, language: str, facts: Facts) -> tuple[st
 
 
 def _own_directories(language: str, facts: Facts) -> tuple[str, ...]:
-    """The directories of `language`'s sources and, for a format, of the files its tools are recognised by (a
-    site's conf.py)."""
+    """The directories of `language`'s files (for a format, the files its tools are recognised by: a site's conf.py)."""
     files = (
         *(source.path for source in facts.of(SourceFile) if source.language == language),
         *(test.origin.path for test in facts.of(TestFile) if test.language == language),
@@ -104,8 +102,8 @@ def _own_directories(language: str, facts: Facts) -> tuple[str, ...]:
 
 
 def _written_at(language: str, facts: Facts, output: BuildOutput) -> tuple[tuple[str, ...], tuple[str, ...]]:
-    """Where `output` is written: in the units that write it, and beside `language`'s own files (for a format, as
-    a unit would: Sphinx's _build next to its conf.py)."""
+    """Where `output` is written: in the units that write it and, for a format, beside its own files (Sphinx's _build
+    next to conf.py)."""
     units, own = _units_writing(output, language, facts), _own_directories(language, facts)
     if any(language in unit.formats for unit in facts.of(Unit)):
         units = tuple(dict.fromkeys((*units, *own)))
@@ -120,13 +118,13 @@ def _below(paths: tuple[str, ...], directory: str) -> tuple[str, ...]:
 
 
 def _ignored(output: BuildOutput, facts: Facts, files: tuple[str, ...], language: str = "") -> OutputIgnored:
-    """For each ignore file at the root, the entry that ignores `output`: its own, or that of an ignore file of the
-    same name in a directory the output is written below (a unit's own .gitignore), which applies there."""
+    """For each root ignore file, the entry that ignores `output`: its own, or one from a same-named file in a
+    directory the output is written below (a unit's .gitignore)."""
     units, sources = _written_at(language, facts, output)
 
     def ignores(fact: IgnoreEntry, name: str) -> bool:
-        # The root file applies at the root wherever it is kept (`.fossil-settings/ignore-glob`); a nested one, named
-        # as a root-level file is (`docs/.gitignore`), applies in its directory.
+        # The root file applies at the root wherever it lives (`.fossil-settings/ignore-glob`); a nested one with a
+        # root file's name (`docs/.gitignore`) applies in its directory.
         if fact.origin.path == name:
             directory = "."
         elif "/" not in name and posixpath.basename(fact.origin.path) == name:
@@ -147,7 +145,7 @@ def _ignored(output: BuildOutput, facts: Facts, files: tuple[str, ...], language
 
 
 def ignored_outputs(language: str, facts: Facts) -> LanguageAnswers[IgnoreAnswer]:
-    """For a language: whether the project's ignore files ignore its build outputs."""
+    """Whether the project's ignore files ignore `language`'s build outputs."""
     outputs = _outputs(language, facts)
     if not outputs:
         answer = IgnoreAnswer(language=language, answer=Answer.IMPOSSIBLE)
@@ -160,7 +158,7 @@ def ignored_outputs(language: str, facts: Facts) -> LanguageAnswers[IgnoreAnswer
 
 
 def committed_outputs(language: str, facts: Facts) -> LanguageAnswers[CommittedAnswer]:
-    """For a language: whether any of its build outputs is committed."""
+    """Whether any of `language`'s build outputs is committed."""
     outputs = _outputs(language, facts)
     if not outputs:
         answer = CommittedAnswer(language=language, answer=Answer.IMPOSSIBLE)
@@ -183,10 +181,11 @@ def _formats_by_unit(facts: Facts) -> dict[str, frozenset[str]]:
 
 
 def _held(path: str, language: str, units: dict[str, frozenset[str]]) -> bool:
-    """Whether a committed directory output is one of `language`'s. A format's output (a documentation site's, where
-    its configuration is) is one only in a unit that has the format: a .NET project's build/ of MSBuild targets is
-    no Docusaurus site's build/ when the site is in website/. A language's output counts wherever it is (a committed
-    node_modules/ beside no JavaScript of the unit's own), as does a file output."""
+    """Whether a committed directory output is `language`'s.
+
+    A format's output counts only in a unit that has the format (a .NET project's build/ is not a Docusaurus site's
+    build/ when the site is in website/). A language's output, and any file output, counts anywhere.
+    """
     if not path.endswith("/") or not any(language in formats for formats in units.values()):
         return True
     return language in units.get(owner(path.rstrip("/"), list(units)), frozenset())

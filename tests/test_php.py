@@ -103,8 +103,8 @@ class TestAndCoverageTests(unittest.TestCase):
         )
 
     def test_laravels_artisan_test_runs_the_tests(self) -> None:
-        """koel's `composer test` runs `@php artisan test --parallel`, Laravel's PHPUnit and Pest runner (upstream
-        #482); `artisan serve` runs none."""
+        """`@php artisan test` (Laravel's PHPUnit and Pest runner) runs the tests (upstream #482); `artisan serve`
+        runs none."""
         scripts = _scripts(test="@php artisan test --parallel")
         result = run_as(self, TESTS_RUN, {**PHPUNIT_TEST, **scripts, **_ci("composer test")}, PHP)
         self.assertEqual(result.status, Status.PASS, result)
@@ -157,8 +157,7 @@ class WarningTests(unittest.TestCase):
         self.assertEqual(run_as(self, WARNINGS_AS_ERRORS, some, PHP).status, Status.FAIL)
 
     def test_what_is_set_of_the_three_is_named(self) -> None:
-        """guzzle sets only failOnWarning, laravel's CI passes only --fail-on-deprecation: the failure says what is set
-        and what is missing (upstream #270)."""
+        """The failure names which of the three settings are set and which are missing (upstream #270)."""
         cases = {
             "failOnWarning": ({"phpunit.xml": '<phpunit failOnWarning="true"/>'}, "failOnNotice and failOnDeprecation"),
             "failOnDeprecation": (_ci("phpunit --fail-on-deprecation"), "failOnWarning and failOnNotice"),

@@ -1,13 +1,9 @@
-"""Kubernetes: Helm charts (`Chart.yaml`), kustomizations (`kustomization.yaml`) and manifests (YAML with `apiVersion`,
-`kind` and `metadata`, under a manifests directory), a format recognised by content: its files are YAML, the Data
-format's, and a chart's templates are templates, rendered before they are read. What is asked of it is hygiene: `helm
-lint`, chart-testing and kube-linter lint it (`static-analysis`); the policy scanners (kube-linter, checkov, `trivy
-config`, KICS, polaris, kyverno, kube-score) scan it (`security-scanning`); and its tests run (`tests-run`):
-helm-unittest's, or the chart's test hooks `helm test` (and `ct install`) runs.
+"""Kubernetes: Helm charts, kustomizations and manifests (YAML with `apiVersion`, `kind` and `metadata` in a
+manifests directory), recognised by content.
 
-kubeconform, kubeval and `helm lint --strict` validate the manifests, and a chart's values, against their schemas
-(`schema-validation`). Left for the checks they belong to: Kubernetes versions as a platform axis (a format has no
-toolchain), and `Chart.lock` as a dependency rule (#24).
+Asked: linting (`helm lint`, chart-testing, kube-linter), policy scanning (kube-linter, checkov, polaris, ...), tests
+(helm-unittest, or chart test hooks via `helm test` / `ct install`) and schema validation (kubeconform, kubeval,
+`helm lint --strict`). Not yet: Kubernetes versions as a platform axis, and `Chart.lock` as a dependency rule (#24).
 """
 
 from __future__ import annotations
@@ -40,8 +36,8 @@ YAML = frozenset({"YAML"})
 
 _CHART_FILES = frozenset({"Chart.yaml", "Chart.yml"})
 _KUSTOMIZATION_FILES = frozenset({"kustomization.yaml", "kustomization.yml", "Kustomization"})
-# A manifest is YAML with these keys at the top level, in a directory that holds manifests; a file with the keys
-# elsewhere may be another tool's (a Backstage catalog, a kind cluster configuration).
+# A manifest has these top-level keys and sits in a manifests directory; elsewhere the keys may be another tool's
+# (a Backstage catalog, a kind cluster configuration).
 _MANIFEST_DIRECTORIES = frozenset(
     {
         "k8s",
@@ -73,8 +69,7 @@ def _is_manifest(project: Project, path: str) -> bool:
 
 
 def kubernetes_project(project: Project) -> frozenset[str]:
-    """Whether the project describes Kubernetes resources: a Helm chart, a kustomization, or manifests in a directory
-    of them."""
+    """Whether the project has a Helm chart, a kustomization, or manifests in a manifests directory."""
     for path in project.files():
         name = PurePosixPath(path).name
         if name in _CHART_FILES or name in _KUSTOMIZATION_FILES:
@@ -89,7 +84,7 @@ KUBERNETES_ECOSYSTEM = Ecosystem(
     links={"Kubernetes": "https://kubernetes.io/"},
     kind="format",
     languages=KUBERNETES_ONLY,
-    # A chart's named templates (`_helpers.tpl`) belong to it without being a format of their own.
+    # A chart's named templates (`_helpers.tpl`) are not a format of their own.
     ambiguous_suffixes={".tpl": None},
     detect=kubernetes_project,
     ci_programs=(
@@ -137,9 +132,8 @@ HELM_UNITTEST = test_runner(
     runs=when(starts(("helm", "unittest")), tested),
     tests=tests_of(HELM_UNITTEST_TESTS.name),
 )
-# chart-testing runs its configuration's `additional-commands` on each chart it lints (prometheus-community's
-# `helm unittest … {{ .Path }}`); `{{ .Path }}` is that chart, a variable here: a file under it
-# (`{{ .Path }}/ci/lint.sh`) is no file of the top of the project.
+# chart-testing runs its configuration's `additional-commands` on each chart it lints. `{{ .Path }}` (the chart) is
+# kept as a variable, so `{{ .Path }}/ci/lint.sh` is not read as a top-level file.
 CT_CONFIGURATION = ("ct.yaml", "ct.yml", ".github/ct.yaml", ".github/ct.yml")
 
 
@@ -192,7 +186,7 @@ KUBEVAL = validator(
     how="kubeval <manifests>",
     validates=when(starts(("kubeval",)), validated),
 )
-# `helm lint --strict` validates the chart's values against its values.schema.json, failing on a warning.
+# Validates the chart's values against values.schema.json and fails on warnings.
 HELM_LINT_STRICT = validator(
     name="helm lint --strict",
     languages=KUBERNETES_ONLY,
@@ -217,7 +211,7 @@ CHART_TESTING = analyzer(
 )
 KUBE_LINTER_SETTINGS = file_reader("kube-linter", (".kube-linter.yaml", ".kube-linter.yml"))
 _KUBE_LINTER_RUNS = starts(("kube-linter", "lint"))
-# kube-linter's checks are security and reliability policies: a non-root user, resource limits, no privileged pods.
+# kube-linter's checks are security and reliability policies (non-root user, resource limits), so it also scans.
 KUBE_LINTER = combined(
     analyzer(
         name="kube-linter",

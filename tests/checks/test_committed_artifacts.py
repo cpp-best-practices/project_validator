@@ -71,8 +71,7 @@ class CommittedArtifactsTests(unittest.TestCase):
                 self.assertEqual(committed_artifacts.run(make_context(FIXTURES / fixture)).status, Status.FAIL)
 
     def test_outside_a_checkout_every_file_counts_as_committed_build_trees_too(self) -> None:
-        """A project that is no git checkout (a tarball, or mutmut's copy inside a checkout that ignores it) has every
-        file counted as committed: a build tree, which the project's files leave out, is among them."""
+        """Outside a git checkout (a tarball, mutmut's copy) every file counts as committed, build trees too."""
         with temp_project({"Cargo.toml": "", "src/main.rs": "", "target/debug/bare": ""}) as root:
             self.assertEqual(committed_artifacts.run(make_context(root)).status, Status.FAIL)
 
@@ -119,8 +118,7 @@ class BinaryOutputTests(unittest.TestCase):
 
 class PlaceholderTests(unittest.TestCase):
     def test_a_directory_holding_only_placeholders_is_no_committed_output(self) -> None:
-        """cmake_template keeps gcovr's report directory with an empty out/coverage/.keep: nothing built is
-        committed (#235). A real output beside the placeholder still is."""
+        """A placeholder like out/coverage/.keep is no committed output (#235); a real output beside it is."""
         sources = {"CMakeLists.txt": "project(x)\n", "a.cpp": ""}
         for placeholder in ("out/coverage/.keep", "build/.gitkeep", "out/.gitignore"):
             with self.subTest(placeholder=placeholder):
@@ -129,8 +127,7 @@ class PlaceholderTests(unittest.TestCase):
         self.assertEqual(result.status, Status.FAIL)
 
     def test_what_a_build_writes_beside_sources_of_other_languages_is_still_an_output(self) -> None:
-        """A wheel in a Python dist/, beside a packaging script, and a binary in a Go bin/, beside a shell script, are
-        what the builds write (#235): the sources of other languages do not make those directories sources."""
+        """Sources of another language in dist/ or bin/ do not make the build's outputs there sources (#235)."""
         python = {"pyproject.toml": "[project]\nname = 'p'\n", "p.py": ""}
         go = {"go.mod": "module example.com/x\n", "main.go": "package main\n"}
         cases = {
@@ -146,8 +143,7 @@ class PlaceholderTests(unittest.TestCase):
 class OwnerUnitTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which("git"), "git is not installed")
     def test_an_output_counts_for_a_language_of_the_unit_that_holds_it(self) -> None:
-        """Humanizer's src/Humanizer.Analyzers/build/ holds NuGet's MSBuild targets in a .NET project: it is not the
-        Docusaurus site's build/, which website/ would write (#235)."""
+        """A build/ counts only for the language of the unit holding it: a .NET project's is not Docusaurus's (#235)."""
         files = {
             "website/docusaurus.config.js": "module.exports = {};\n",
             "website/docs/intro.md": "# Intro\n",
@@ -158,8 +154,7 @@ class OwnerUnitTests(unittest.TestCase):
         }
         result = _run(files)
         self.assertNotIn("src/Foo.Analyzers/build/", " ".join((result.message, *result.details)), result)
-        # A language's output counts wherever it is: tidyall's committed node_modules/ at a Perl root, though its
-        # JavaScript is a vendored PHP tool's.
+        # A language's output counts wherever it is: node_modules/ at a Perl root, for a vendored tool's JavaScript.
         perl = {"Makefile.PL": "", "lib/A.pm": "", "tools/js/package.json": "{}\n", "tools/js/a.js": ""}
         vendored = {**perl, "node_modules/x/index.js": "", "node_modules/x/package.json": "{}\n"}
         committed = _run(vendored, tracked=tuple(vendored))

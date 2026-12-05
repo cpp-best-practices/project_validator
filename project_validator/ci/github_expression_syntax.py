@@ -1,8 +1,7 @@
-"""The syntax of GitHub Actions expressions (`${{ ... }}`): text to a tree whose nodes say where they are.
+"""GitHub Actions expression syntax (`${{ ... }}`): text to a tree with positions; `github_expressions` evaluates it.
 
-Parsing never consults what a checkout shows; `project_validator.ci.github_expressions` evaluates the tree. Precedence
-is GitHub's: `!`, then `<` `<=` `>` `>=`, then `==` `!=`, then `&&`, then `||`. A chain of one `&&` or `||` operator is
-one node, as GitHub's runner builds it, and the tree is held to the runner's depth (`GITHUB_EXPRESSION_NESTING`).
+Precedence: `!`, comparisons, `==` `!=`, `&&`, `||`. A chain of one `&&` or `||` is one node, as in GitHub's runner,
+and depth is limited as the runner does (`GITHUB_EXPRESSION_NESTING`).
 """
 
 from __future__ import annotations
@@ -18,7 +17,7 @@ type Value = str | float | bool | None
 
 
 class ExpressionSyntaxError(ParseError):
-    """An expression that does not parse; the position is in the text as written (with its `${{`, if any)."""
+    """An expression that does not parse; the position is in the text as written (with `${{`, if any)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -257,7 +256,7 @@ def _children(node: Node) -> tuple[Node, ...]:
 
 
 def _check_depth(source: _Source, tree: Node) -> None:
-    """Hold the tree to the runner's depth, counted without recursion (a chain of `==` nests as deep as it is long)."""
+    """Limit the tree to the runner's depth, counted without recursion (a chain of `==` nests as deep as it is long)."""
     pending = [(tree, 1)]
     while pending:
         node, depth = pending.pop()

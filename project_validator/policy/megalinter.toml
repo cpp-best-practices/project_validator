@@ -1,15 +1,12 @@
-# MegaLinter's linters and flavors (upstream #486), as MegaLinter 10.2.0 defines them (oxsecurity/megalinter, the
-# `megalinter/descriptors/*.megalinter-descriptor.yml` files and `megalinter/descriptors/all_flavors.json`).
+# MegaLinter 10.2.0's linters and flavors (upstream #486), from `megalinter/descriptors/*.megalinter-descriptor.yml`
+# and `all_flavors.json`.
 #
-# `linters`: each linter by MegaLinter's name for it (`CPP_CLANG_FORMAT`: its descriptor, `CPP`, then the linter),
-# with the command it runs (`runs`: the descriptor's `cli_executable` and `cli_lint_extra_args`), and whether it is a
-# formatter (`formatter`), whose findings MegaLinter only reports unless `FORMATTERS_DISABLE_ERRORS` is false. Only
-# the linters some tool of the validator knows by that command are listed (and jscpd, which the copy-paste check
-# reads itself; clippy, which MegaLinter runs as `cargo-clippy`, is listed as `cargo clippy`): another counts for
-# nothing, so it is left out.
+# `linters`: by MegaLinter name (descriptor, then linter: `CPP_CLANG_FORMAT`). `runs` is the descriptor's
+# `cli_executable` plus `cli_lint_extra_args`. A `formatter`'s findings only fail when `FORMATTERS_DISABLE_ERRORS` is
+# false. Only linters the validator knows by command are listed, plus jscpd; clippy (`cargo-clippy`) is listed as
+# `cargo clippy`.
 #
-# `flavors`: the linters each flavor's image holds (`oxsecurity/megalinter/flavors/c_cpp`), of those listed above.
-# The image without a flavor holds them all.
+# `flavors`: which listed linters each flavor image holds; the unflavored image holds all.
 
 [linters]
 ACTION_ACTIONLINT = { runs = ["actionlint"] }

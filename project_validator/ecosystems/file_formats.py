@@ -1,13 +1,10 @@
-"""File formats (upstream #383, part A): the images, archives, databases, documents, sounds and the few text formats
-(INI, CSV, PEM, property lists, SVG) a project commits beside its code. A format, not a language: the validator reads
-each file itself, with the standard library only, for `data-wellformed`: it is whole (not truncated), its checksums
-and declared sizes hold, and it is the format its name says. A Git LFS pointer committed in place of the file, an
-HTML error page saved as an archive and a PNG whose line endings a `.gitattributes` text setting translated each say
-so. An archive's members that would be written outside it (`../`, an absolute path) are a problem too.
+"""File formats (upstream #383, part A): images, archives, databases, documents, sounds, and a few text formats.
 
-Decompression is bounded (`MAX_DECOMPRESSED`): past it, what was read is taken as sound, so that a decompression bomb
-costs nothing. A binary file holds no lines (`Ecosystem.lines`): its size never weighs a language's share of the code.
-A fuzz corpus or a test fixture is test data, reported and not judged, as for every format.
+Each file is checked with the standard library: not truncated, checksums and sizes hold, and it is the format its name
+says. Git LFS pointers, HTML error pages, translated line endings and archive members escaping the archive are named.
+
+Decompression stops at `MAX_DECOMPRESSED`, so bombs cost nothing. Binary files hold no lines, so they never weigh a
+language's share.
 """
 
 from __future__ import annotations
@@ -42,13 +39,13 @@ SQLITE, PDF, WAV = "SQLite database", "PDF", "WAV"
 INI, CSV, TSV, PEM, PLIST = "INI", "CSV", "TSV", "PEM", "Property list"
 BINARY = frozenset({PNG, JPEG, GIF, BMP, ICO, WEBP, ZIP, TAR, GZIP, BZIP2, XZ, SQLITE, PDF, WAV})
 
-# How much an archive or a compressed stream is decompressed to check it: past this, what was read is taken as sound.
+# Decompression limit when checking; past it, the file is taken as sound.
 MAX_DECOMPRESSED: int = policy_tables.load("limits")["files"]["most_decompressed"]
 _STEP = 1024 * 1024
 
-# What a Git LFS pointer starts with (https://github.com/git-lfs/git-lfs/blob/main/docs/spec.md).
+# The start of a Git LFS pointer (https://github.com/git-lfs/git-lfs/blob/main/docs/spec.md).
 LFS_POINTER = b"version https://git-lfs.github.com/spec/"
-# What each binary format starts with, and what it is called: to say what a file is when it is not what its name says.
+# Magic bytes, to say what a misnamed file really is.
 _MAGIC: tuple[tuple[bytes, str], ...] = (
     (b"\x89PNG", "a PNG file"),
     (b"\x00\x00\x01\x00", "an ICO file"),
@@ -66,7 +63,7 @@ _HTML = re.compile(rb"^\s*<(?:!doctype\s+html|html)\b", re.IGNORECASE)
 
 
 def _not(name: str, data: bytes) -> ParseError:
-    """Why `data` is not the `name` (`a PNG file`) its suffix says: what it is instead, when that can be told."""
+    """Why `data` is not the `name` (`a PNG file`) its suffix says, naming what it is if known."""
     if not data:
         return ParseError(f"empty, not {name}")
     if data.startswith(LFS_POINTER):
@@ -85,8 +82,7 @@ def _expect(data: bytes, magic: bytes, name: str) -> None:
 
 
 def _unpack(layout: str, data: bytes, at: int, what: str) -> tuple[int, ...]:
-    """The fields `layout` reads from `data` at `at`; `ParseError` that the file is truncated in `what` when it is
-    too short."""
+    """The fields `layout` reads from `data` at `at`; `ParseError` if truncated in `what`."""
     end = at + struct.calcsize(layout)
     if end > len(data):
         raise ParseError(f"truncated in {what}")
@@ -107,7 +103,7 @@ def _png_chunks(data: bytes) -> Iterator[tuple[bytes, bytes]]:
             raise ParseError(f"the {kind.decode('latin-1')} chunk's checksum is wrong{skipped}")
         yield kind, body
         if kind == b"IEND":
-            return  # what follows it (a stray byte some tools append) is no part of the image
+            return  # trailing bytes some tools append are not part of the image
         at += 12 + length
 
 
@@ -127,7 +123,7 @@ def _parse_png(_path: str, data: bytes) -> None:
 
 
 def _segments(data: bytes) -> int:
-    """Where a JPEG's scan starts, its marker segments read up to it."""
+    """Where a JPEG's scan starts, after reading the marker segments."""
     at = 2
     while True:
         marker, kind = _unpack(">BB", data, at, "a marker")
@@ -232,7 +228,7 @@ def _parse_wav(_path: str, data: bytes) -> None:
 
 
 def _inflates(data: bytes) -> bool:
-    """Whether `data`, a zlib stream (a PNG's image data), decompresses whole, or as far as `MAX_DECOMPRESSED`."""
+    """Whether a zlib stream decompresses whole, or up to `MAX_DECOMPRESSED`."""
     decompressor, read = zlib.decompressobj(), 0
     try:
         while data and read <= MAX_DECOMPRESSED:
@@ -251,8 +247,7 @@ _READERS: Mapping[str, Callable[[io.BytesIO], io.BufferedIOBase]] = {
 
 
 def _decompressed(data: bytes, kind: str) -> bytes | None:
-    """`data`, a `kind` stream (or several), decompressed; None when it holds more than `MAX_DECOMPRESSED`, and
-    `ParseError` when it is truncated or corrupt."""
+    """`data` decompressed as `kind`; None past `MAX_DECOMPRESSED`; `ParseError` if truncated or corrupt."""
     try:
         with _READERS[kind](io.BytesIO(data)) as reader:
             out = reader.read(MAX_DECOMPRESSED + 1)
@@ -301,8 +296,7 @@ def _parse_tar_bytes(data: bytes) -> None:
         raise ParseError("truncated: the archive ends inside a member, or not on a 512-byte block")
     _members_inside(member.name for member in members)
     for member in members:
-        # A symbolic link points from its own directory (bin/rbenv -> ../libexec/rbenv stays inside), a hard link
-        # from the archive's root.
+        # A symlink is relative to its directory, a hard link to the archive root.
         target = posixpath.join(posixpath.dirname(member.name), member.linkname) if member.issym() else member.linkname
         if (member.issym() or member.islnk()) and _outside(posixpath.normpath(target)):
             raise ParseError(f"{member.linkname} would be written outside the archive")
@@ -311,8 +305,7 @@ def _parse_tar_bytes(data: bytes) -> None:
 
 
 def _compressed(kind: str, magic: bytes) -> Callable[[str, bytes], None]:
-    """The parser of a compressed stream of `kind`: it decompresses whole, and a `.tar.<suffix>` (`.tgz`) holds a tar
-    archive that parses."""
+    """The parser of a `kind` stream: it decompresses, and a `.tar.<suffix>` (`.tgz`) holds a valid tar."""
 
     def parse(path: str, data: bytes) -> None:
         _expect(data, magic, f"a {kind} stream" if kind != XZ else "an xz stream")
@@ -367,8 +360,7 @@ def _parse_pdf(_path: str, data: bytes) -> None:
 # --- text formats
 
 
-# The INI files whose readers ask for a section before any setting; the others (an .editorconfig's `root = true`,
-# Vale's `StylesPath`) may have settings before their first section.
+# INI files that need a section before any setting; others may start with settings (`root = true`).
 _SECTIONED = frozenset({"setup.cfg", "tox.ini", ".gitmodules"})
 
 
@@ -377,8 +369,7 @@ def _ini_parser(delimiters: tuple[str, ...] = ("=", ":")) -> configparser.RawCon
 
 
 def _read_ini(text: str, path: str) -> None:
-    """Read `text` with `=` or `:` between a key and its value; failing that, with `=` alone, as readers that allow a
-    `:` in a key do (Dist::Zilla's `:version = 0.017`)."""
+    """Read `text` with `=` or `:` delimiters, else with `=` alone, for keys holding `:` (`:version = 0.017`)."""
     try:
         _ini_parser().read_string(text, source=path)
     except configparser.ParsingError:
@@ -399,9 +390,8 @@ def _parse_ini(path: str, data: bytes) -> None:
 
 
 def _delimited(delimiter: str) -> Callable[[str, bytes], None]:
-    """The parser of CSV (or TSV, with `delimiter`): as many fields in each record as in the header. It is read as
-    UTF-8, or, when it is not, as Latin-1: a table may be in a legacy encoding (cp1252, ISO 8859-1), which bytes alone
-    can not tell."""
+    """The CSV or TSV parser: every record has the header's field count. Non-UTF-8 is read as Latin-1, since legacy
+    encodings cannot be told apart."""
 
     def parse(_path: str, data: bytes) -> None:
         try:
@@ -434,7 +424,7 @@ def _parse_pem(_path: str, data: bytes) -> None:
     for block in blocks:
         if not block[0].rstrip().endswith("-----") or "-----END" not in block[0]:
             raise ParseError(f"BEGIN {block[1]} has no END")
-        body = "".join(line for line in block[2].splitlines() if ":" not in line)  # headers (Proc-Type: ...) apart
+        body = "".join(line for line in block[2].splitlines() if ":" not in line)  # skip headers (Proc-Type: ...)
         try:
             base64.b64decode(body, validate=True)
         except binascii.Error as error:
@@ -476,7 +466,7 @@ PARSERS: Mapping[str, Parser] = {
     }.items()
 }
 
-# The parsers, as components are found (see `project_validator.components.known`).
+# The parsers, found as components (see `components.known`).
 FILE_FORMAT_PARSERS = tuple(PARSERS.values())
 
 _SUFFIXES = {
@@ -507,7 +497,7 @@ _NAMES = {".editorconfig": INI, ".gitmodules": INI, "setup.cfg": INI}
 
 
 def format_of(path: str) -> str | None:
-    """The format the file at `path` is in, by its name; None when it is in none of these."""
+    """The format of the file at `path`, by its name, if one of these."""
     name = PurePosixPath(path).name
     return _NAMES.get(name) or _SUFFIXES.get(PurePosixPath(name.lower()).suffix)
 

@@ -1,12 +1,10 @@
 """Travis CI: `.travis.yml` read as its jobs and the commands of their phases (upstream #223).
 
-The build matrix is every combination of the root's expansion keys (`os`, `arch`, `compiler`, `env` and the language
-version keys: `python`, `node_js`, `go`, ...), without the `jobs.exclude` entries; each `jobs.include` entry adds a
-job of its own, with the root's keys under its own and the first value of each expansion key it does not set
-(`matrix:` is the old name of `jobs:`). A job that `jobs.allow_failures` matches cannot fail the build. Each line of
-a phase runs as a script of its own; the build fails on a failing line of `before_install`, `install`,
-`before_script` and `script`, never on one of `after_success`, `after_failure` or `after_script`. A Windows job runs
-its lines in Git Bash. A job with no `script` runs its language's default script, which is not read.
+The matrix combines the root's expansion keys (`os`, `arch`, `compiler`, `env`, language versions such as `python`),
+minus `jobs.exclude`. Each `jobs.include` entry (`matrix:` is the old name) adds a job, inheriting root keys and the
+first value of each expansion key it does not set. `jobs.allow_failures` jobs cannot fail the build. Each phase line
+runs alone; failures in `after_*` phases never fail the build. Windows jobs use Git Bash. A job with no `script` runs
+its language's default, which is not read.
 """
 
 from __future__ import annotations
@@ -26,14 +24,13 @@ from project_validator.platforms import detect_operating_systems
 from project_validator.templates import SHELL, known
 from project_validator.text import pattern
 
-# The keys whose list of values each make a job of the build matrix.
+# Keys whose values each make a matrix job.
 _LANGUAGE_VERSIONS = (
     *("python", "node_js", "go", "rvm", "ruby", "jdk", "php", "perl", "scala", "rust", "dart", "julia"),
     *("elixir", "otp_release", "ghc", "crystal", "d", "dotnet", "mono", "r", "haxe", "smalltalk", "nix"),
 )
 _EXPANSION = ("os", "arch", "compiler", "env", *_LANGUAGE_VERSIONS)
-# A version key as the profiles read a version: under the name of the setup action's input (`python: 3.12` is
-# setup-python's `python-version: 3.12`).
+# Version key -> the setup action input the profiles read (`python` -> `python-version`).
 _VERSION_NAMES = {
     **{key: f"{key}-version" for key in ("python", "go", "php", "perl", "scala", "julia", "elixir", "ghc", "dotnet")},
     "node_js": "node-version",
@@ -44,11 +41,11 @@ _VERSION_NAMES = {
     "r": "r-version",
     "rust": "toolchain",
 }
-# A JDK as Travis names it (`openjdk11`, `oraclejdk8`): its version is the number.
+# A Travis JDK name (`openjdk11`); its version is the number.
 _JDK_VENDOR = re.compile(r"^[a-z]+jdk(?=\d)")
 _FAILING_PHASES = ("before_install", "install", "before_script", "script")
 _IGNORED_PHASES = ("after_success", "after_failure", "after_script")
-# Languages whose default script is nothing a check could read.
+# Languages whose default script runs nothing a check could read.
 _NO_DEFAULT_SCRIPT = frozenset({"generic", "minimal", "shell", "bash", "sh"})
 
 type _Job = dict[str, object]
@@ -59,15 +56,14 @@ def _values(value: object) -> list[object]:
 
 
 def _env_values(value: object) -> tuple[list[object], list[object]]:
-    """The global environment lines and the matrix ones of an `env:` key: a list is the matrix; a mapping holds
-    `global:` and `jobs:` (or `matrix:`)."""
+    """The global and matrix lines of `env:` (a list is the matrix; a mapping has `global:` and `jobs:`)."""
     if isinstance(value, Mapping):
         return _values(value.get("global")), _values(value.get("jobs", value.get("matrix")))
     return [], _values(value)
 
 
 def _assignments(line: object) -> dict[str, str]:
-    """The variables of an env line (`A=1 B="x y"`); an encrypted one (`secure:`) sets none that can be read."""
+    """The variables of an env line (`A=1 B="x y"`); none for an encrypted (`secure:`) one."""
     if not isinstance(line, str):
         return {}
     try:
@@ -83,8 +79,7 @@ def _first(value: object) -> object:
 
 
 def _root_jobs(root: Mapping[str, object], includes: bool) -> list[_Job]:
-    """The jobs of the root's expansion keys: one per combination of the values of those it sets; one with none set,
-    unless the build is only its `jobs.include` entries."""
+    """One job per combination of the root's expansion keys; one if none are set, unless only `jobs.include` builds."""
     _, env = _env_values(root.get("env"))
     keys = [key for key in _EXPANSION if (env if key == "env" else _values(root.get(key)))]
     if not keys and includes:
@@ -94,7 +89,7 @@ def _root_jobs(root: Mapping[str, object], includes: bool) -> list[_Job]:
 
 
 def _matches(job: Mapping[str, object], entry: object) -> bool:
-    """Whether a `jobs.exclude` or `jobs.allow_failures` entry names `job`: every key it sets has the job's value."""
+    """Whether every key a `jobs.exclude` or `jobs.allow_failures` entry sets has `job`'s value."""
     return isinstance(entry, Mapping) and all(job.get(key) == value for key, value in entry.items())
 
 
@@ -107,8 +102,7 @@ def _included(root: Mapping[str, object], entry: Mapping[str, object]) -> _Job:
 
 
 def _jobs(root: Mapping[str, object]) -> Iterator[tuple[_Job, tuple[str | int, ...], frozenset[str]]]:
-    """Each job with where it is written and the keys written there: the root's, then each `jobs.include`
-    entry's."""
+    """Each job with where it is written and its keys: the root's, then each `jobs.include` entry's."""
     section = root.get("jobs", root.get("matrix"))
     section = section if isinstance(section, Mapping) else {}
     key = "jobs" if "jobs" in root else "matrix"
@@ -129,8 +123,7 @@ def _os(job: Mapping[str, object]) -> str:
 
 
 def _matrix(job: Mapping[str, object]) -> dict[str, str]:
-    """The job's values of the expansion keys, as its matrix (the toolchains and compilers it names), each version
-    under the name the profiles read it by."""
+    """The job's expansion key values as its matrix, versions renamed as the profiles read them."""
     return {
         _VERSION_NAMES.get(key, key): _JDK_VENDOR.sub("", str(job[key])) if key == "jdk" else str(job[key])
         for key in _EXPANSION
@@ -139,7 +132,7 @@ def _matrix(job: Mapping[str, object]) -> dict[str, str]:
 
 
 def _name(job: Mapping[str, object], matrix: Mapping[str, str]) -> str:
-    """The name the job is given, else what tells it apart: its OS where it sets one, its matrix values and env."""
+    """The job's name, else its OS, matrix values and env."""
     if isinstance(job.get("name"), str):
         return str(job["name"])
     shown = [
@@ -155,7 +148,7 @@ def _lines(value: object) -> list[str]:
 
 
 def _environment(root: Mapping[str, object], job: _Job) -> dict[str, str]:
-    """The variables a job runs with: the global env lines, then its own line of the matrix."""
+    """The job's variables: the global env lines, then its matrix line."""
     global_env, _ = _env_values(root.get("env"))
     own = job.get("env")
     lines = (*global_env, *([own] if not isinstance(own, (list, Mapping)) else []))
@@ -171,7 +164,7 @@ def _allowed_to_fail(root: Mapping[str, object], job: _Job) -> str:
 def _phase_facts(
     path: str, job: _Job, at: tuple[str | int, ...], own: frozenset[str], identity: str, env: Mapping[str, str]
 ) -> Iterator[Fact]:
-    """The commands of each line of the job's phases, those of the phases after the script cannot fail it."""
+    """The commands of each phase line; those after the script cannot fail the job."""
     for phase in (*_FAILING_PHASES, *_IGNORED_PHASES):
         written = (*at, phase) if phase in own else (phase,)
         ignored = f"in {phase}, whose failure Travis CI ignores" if phase in _IGNORED_PHASES else ""
@@ -204,8 +197,7 @@ def _job_facts(
 
 
 def travis_facts(path: str, document: object, _load: Load) -> Iterator[Fact]:
-    """The jobs of `.travis.yml`, one per combination of its build matrix and one per included job, with the
-    commands each one runs."""
+    """The jobs of `.travis.yml` with the commands each one runs."""
     if not isinstance(document, Mapping):
         return
     root = {str(key): value for key, value in document.items()}
@@ -226,8 +218,7 @@ def _retired_values(job: Mapping[str, object], retired: Mapping[str, Any]) -> It
 
 
 def travis_retired(document: object) -> tuple[str, ...]:
-    """What the jobs of `.travis.yml` ask for that Travis CI has retired (upstream #488): a discontinued `dist`, or
-    macOS, by `os` or `osx_image`."""
+    """What `.travis.yml` jobs ask for that Travis CI has retired (upstream #488): a discontinued `dist`, or macOS."""
     if not isinstance(document, Mapping):
         return ()
     retired = policy_tables.load("retired_ci")["travis"]

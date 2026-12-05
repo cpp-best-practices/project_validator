@@ -71,8 +71,7 @@ class CodeFormattingTests(unittest.TestCase):
                 self.assertEqual(result, Result.passed("_clang-format is defined and CI runs clang-format"))
 
     def test_astyle_and_uncrustify_are_c_formatters(self) -> None:
-        """astyle applies its `.astylerc` style (a later `git diff --exit-code` fails on what it changed); uncrustify
-        `--check` fails on an unformatted file (neovim), `--replace` rewrites them."""
+        """astyle then `git diff --exit-code`, and uncrustify `--check`, fail on unformatted C; `--replace` rewrites."""
         cases = {
             ".astylerc is defined and CI runs astyle": (
                 {".astylerc": "style=allman\n"},
@@ -126,9 +125,8 @@ class CodeFormattingTests(unittest.TestCase):
                 self.assertEqual(self._run({**CLANG_FORMAT, **files}).status, Status.PASS)
 
     def test_a_job_that_only_shows_the_diff_does_not_enforce_it(self) -> None:
-        """Showing what a formatter changed (`DIFF=$(git diff)`) is not failing on it: the job is not taken to enforce
-        the formatting (upstream #285), unless a later step fails on what the diff step's output says (nlohmann/json's
-        "Fail if not amalgamated/formatted")."""
+        """Only showing a formatter's diff does not enforce formatting (upstream #285), unless a later step fails on
+        the diff step's output."""
         shown = {"run": 'clang-format -i src/*.c\nDIFF=$(git diff)\necho "diff=$DIFF" >> $GITHUB_OUTPUT', "id": "f"}
         files = {**CLANG_FORMAT, **_uses(shown, {"run": "echo done"})}
         result = self._run(files)
@@ -260,8 +258,7 @@ class PythonCodeFormattingTests(unittest.TestCase):
         self.assertEqual(self._run(files), expected)
 
     def test_autopep8_and_yapf_are_python_formatters(self) -> None:
-        """pre-commit/pre-commit formats with autopep8 (as a pre-commit hook, which fails when it changes a file);
-        yapf is the other common one (#221). Each enforces when it fails on a change, and only rewrites otherwise."""
+        """autopep8 and yapf enforce formatting when they fail on a change, and only rewrite otherwise (#221)."""
         enforcing = {
             "autopep8": "autopep8 --diff --exit-code -r .",
             "yapf": "yapf --diff --recursive .",
@@ -344,7 +341,7 @@ class UnitCodeFormattingTests(unittest.TestCase):
     }
 
     def _run(self, files: dict[str, str]) -> Result:
-        """The result for exactly `files`: the layouts would add sources to the workspace root."""
+        """The result for exactly `files` (the layouts would add sources to the workspace root)."""
         with temp_project(files) as root:
             return code_formatting.run(make_context(root))
 

@@ -1,6 +1,7 @@
-"""The settings policies: every setting of the strict warning set is on (for each compiler CI builds with), and
-warnings fail the build in at least one configuration. Each is worded as the practice says (`Wording`): what the
-settings are called, how to set them, and the sentences the profile replaces where the policy's do not fit."""
+"""Settings policies: every strict warning is on for each compiler CI uses, and warnings fail at least one build.
+
+Messages follow the practice's `Wording`: what the settings are called, how to set them, and profile overrides.
+"""
 
 from __future__ import annotations
 
@@ -15,8 +16,7 @@ from project_validator.questions.practices import Compiled, PracticeAnswer
 def _described(
     compiled: tuple[Compiled, ...], names: Callable[[Compiled], tuple[str, ...]], joined: Callable[[Iterable[str]], str]
 ) -> str:
-    """The `names` of each compiler, joined; compilers that have the same are named together, and when all of them
-    have the same, none is named."""
+    """The `names` per compiler, joined; compilers with the same names are grouped, and none named if all agree."""
     groups: dict[tuple[str, ...], list[str]] = {}
     for compiled_for in compiled:
         if found := names(compiled_for):
@@ -35,13 +35,13 @@ def _missing(compiled: Compiled) -> tuple[str, ...]:
 
 
 def _why(answer: PracticeAnswer) -> tuple[str, ...]:
-    """Where each missing requirement is missing, and each tool that would meet one configured but never run."""
+    """Where each requirement is missing, and each tool that would meet one that is configured but not run."""
     lacking = (_lacked(name, places) for name, places in answer.lacking)
     return (*lacking, *(configured_idle(tool, paths) for tool, paths in answer.idle))
 
 
 def _lacked(name: str, places: tuple[str, ...]) -> str:
-    """`name: missing in a.pm (use warnings)`, about the one place it names, if one."""
+    """`name: missing in a.pm`, about that file when there is only one."""
     said = f"{name}: missing in {files(places)}"
     return reworded(said, places[0]) if len(places) == 1 else said
 
@@ -51,8 +51,7 @@ def _required(answer: PracticeAnswer) -> dict[str, None]:
 
 
 def judge_warnings(answer: PracticeAnswer, *, allow_unknown: bool) -> Result:
-    """Every setting on passes; some on warns, naming those missing; none fails. Unknown is an error unless
-    `allow_unknown`."""
+    """Pass when every setting is on; warn, naming the missing, when some are; fail when none are."""
     words = answer.practice.words
     joined = words.separator.join
     if answer.answer is Answer.YES:
@@ -70,14 +69,15 @@ def judge_warnings(answer: PracticeAnswer, *, allow_unknown: bool) -> Result:
 
 
 def judge_settings(answer: PracticeAnswer, *, allow_unknown: bool) -> Result:
-    """Every setting on passes (any one, for a practice met by any; or, for a practice that forbids settings, none
-    found); some on warns; none fails. A language the practice skips (one whose project builds no binary) is skipped.
-    Unknown is an error unless `allow_unknown`. The hardening and sanitizers policies."""
+    """The hardening and sanitizers policies: all settings on passes, some warns, none fails.
+
+    A practice that forbids settings passes when none is found.
+    """
     practice, words = answer.practice, answer.practice.words
     joined = words.separator.join
     if answer.skipped is not None:
         return Result.skipped(answer.skipped)
-    # Judged by what could be read, a practice that forbids settings is met when none of them was found.
+    # With unknowns allowed, a forbidding practice is met when none of its settings was found.
     nothing_forbidden = practice.forbids and answer.answer is Answer.UNKNOWN and allow_unknown and not answer.found()
     if answer.answer is Answer.YES or nothing_forbidden:
         found = _described(answer.compiled, _found, joined)
@@ -97,8 +97,7 @@ def judge_settings(answer: PracticeAnswer, *, allow_unknown: bool) -> Result:
 
 
 def judge_any_one(answer: PracticeAnswer, *, allow_unknown: bool) -> Result:
-    """A setting met in some configuration passes (with advice when only one that is not preferred is); none fails,
-    or warns for a practice whose wording `warns`. Unknown is an error unless `allow_unknown`."""
+    """Pass when any configuration meets the setting (advising the preferred one); else fail, or warn if `warns`."""
     words = answer.practice.words
     found = ", ".join(answer.shown())
     if answer.skipped is not None:

@@ -26,7 +26,7 @@ def matching_names(texts: Iterable[str], patterns: Iterable[Pattern]) -> list[st
     return list(dict.fromkeys(found))
 
 
-# A string, a comment, or a comma that only whitespace separates from the closing bracket.
+# A string, a comment, or a trailing comma before a closing bracket.
 _JSONC_TOKENS = re.compile(r'"(?:\\.|[^"\\])*"|//[^\n]*|/\*.*?\*/|,(?=\s*[}\]])', re.DOTALL)
 
 
@@ -36,12 +36,12 @@ def _blank_unless_string(match: re.Match[str]) -> str:
 
 
 def strip_json_comments(text: str) -> str:
-    """JSON with comments and trailing commas as plain JSON; comments become blanks, so positions are kept."""
+    """JSONC as plain JSON; comments become blanks, so positions are kept."""
     return _JSONC_TOKENS.sub(_blank_unless_string, _JSONC_TOKENS.sub(_blank_unless_string, text))
 
 
 class JsonSyntaxError(ParseError):
-    """JSON that is not one value, and where (line and column, from 1) the token that breaks it starts."""
+    """Text that is not one JSON value, located at the breaking token (line and column from 1)."""
 
 
 _JSON_TOKEN = re.compile(
@@ -51,13 +51,13 @@ _JSON_TOKEN = re.compile(
 )
 
 
-# An open container and what may come next in it: "value", "key", "colon", "comma or close" (or "value or close" and
+# Open containers, each with what may come next: "value", "key", "colon", "comma or close" (or "value or close" and
 # "key or close" right after it opens).
 type _Stack = list[list[str]]
 
 
 def _value(stack: _Stack, match: re.Match[str]) -> bool:
-    """A value or an opening bracket: where a value (or, as a key, a string) may come."""
+    """Read a value or opening bracket, valid where a value (or a string key) may come."""
     expecting = (stack[-1][1] if stack else "value").removesuffix(" or close")
     if expecting not in ("value", "key") or (expecting == "key" and not str(match["value"] or "").startswith('"')):
         return False
@@ -92,9 +92,7 @@ _READ = {"open": _value, "value": _value, "close": _close, "colon": _colon, "com
 
 
 def check_json(text: str) -> None:
-    """Whether `text` is one JSON value, read without recursion (so nested deeper than Python's parser recurses, as
-    a JSON parser's test data is): each container on a stack, with what may come next in it. `JsonSyntaxError` where
-    the token that breaks it starts."""
+    """Raise `JsonSyntaxError` unless `text` is one JSON value; reads without recursion, so any depth works."""
     stack: _Stack = []
     position, done = 0, False
     while not done and (match := _JSON_TOKEN.match(text, position)) is not None:

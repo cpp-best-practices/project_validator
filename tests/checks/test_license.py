@@ -104,9 +104,8 @@ class LicenseTests(unittest.TestCase):
         self.assertEqual(result.message, "the license in LICENSE is not recognised (the others hold MIT)")
 
     def test_a_note_about_the_license_files_beside_them_is_no_license(self) -> None:
-        """CRAN's two-line stub for `License: MIT + file LICENSE` beside LICENSE.md's MIT text (dplyr), and a
-        short file saying which of the license files beside it apply (ripgrep's COPYING), hold no license of their
-        own: the project is licensed under what the others hold (#238)."""
+        """A note pointing at the license files beside it (CRAN's `MIT + file LICENSE` stub, a COPYING saying which
+        apply) holds no license itself; the others do (#238)."""
         unlicense = OPENINGS["Unlicense"]
         cran = {"LICENSE": "YEAR: 2026\nCOPYRIGHT HOLDER: dplyr authors\n", "LICENSE.md": MIT}
         self.assert_licensed(cran, "MIT", "LICENSE.md")
@@ -122,8 +121,7 @@ class LicenseTests(unittest.TestCase):
         self.assertEqual(result.message, "the license in LICENSE is not recognised")
 
     def test_a_license_file_that_only_declares_the_license_warns_that_the_text_is_missing(self) -> None:
-        """An SPDX line, or a license's name, declares the license without its text (upstream #480: biblatex's
-        and skimr's one-line LICENSE was credited as the license, crawler's `MIT` half credited)."""
+        """An SPDX line, or a license's name, declares the license without its text (upstream #480)."""
         declarations = {
             "SPDX-License-Identifier: LPPL-1.3c\n": "LPPL-1.3c",
             "SPDX-License-Identifier: GPL-3.0-only\n": "GPL-3.0-only",
@@ -143,7 +141,7 @@ class LicenseTests(unittest.TestCase):
                 )
 
     def test_a_declaration_beside_the_text_of_its_license_is_licensed(self) -> None:
-        """REUSE keeps the texts in `LICENSES/`, and a LICENSE at the root may only declare which apply."""
+        """REUSE keeps the texts in `LICENSES/`; a root LICENSE may only declare which apply."""
         files = {"LICENSE": "SPDX-License-Identifier: MIT\n", "LICENSES/MIT.txt": MIT}
         self.assert_licensed(files, "MIT", "LICENSE", "LICENSES/MIT.txt")
         pointer = {"LICENSE": "See LICENSES/ for the license texts.\n", "LICENSES/MIT.txt": MIT}
@@ -173,7 +171,7 @@ TMUX = (
 
 
 class ReadmeAndPrefaceTests(unittest.TestCase):
-    """A license only the README names warns; a standard text after a preface is recognised (upstream #595)."""
+    """A license named only in the README warns; a standard text after a preface is recognised (upstream #595)."""
 
     def test_a_license_only_the_readme_names_warns(self) -> None:
         readmes = {

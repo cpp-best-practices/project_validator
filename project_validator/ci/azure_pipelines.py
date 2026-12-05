@@ -1,19 +1,16 @@
 """Azure Pipelines: a pipeline read as its jobs and the commands of their steps (upstream #223).
 
-A pipeline is its `stages:`, each of `jobs:`, or its `jobs:`, or one job of its `steps:`; each leg of a job's
-`strategy: matrix:` is a job of its own. A job runs on its pool (its stage's, the pipeline's): the OS its `vmImage`
-names, Microsoft's Ubuntu image when there is no pool, and an unknown OS for a pool of the organisation's own
-agents. `$(name)` and `${{ variables.name }}` are replaced by the values the pipeline's, the stage's, the job's and
-the leg's variables give. A `script:` step runs in bash (in cmd on Windows); `bash:`, `pwsh:` and `powershell:` name
-their shell; the known tasks run their commands (`CmdLine`, `Bash`, `PowerShell`, `DotNetCoreCLI`, `Maven`,
-`Gradle`, `CMake`, `Npm`, `MSBuild`, `VSBuild`) or set up their toolchain (`UseDotNet`, `UsePythonVersion`, `NodeTool`,
-`JavaToolInstaller`, `GoTool`); other tasks run nothing of the project's. A step that continues on error cannot fail
-the job. A template of the repository's own (`template: eng/build.yml`, relative to the file that names it, or to
-the root after `/`) is read where it is named: its parameters take the values passed, over their defaults, and its
-template expressions are evaluated (`project_validator.ci.azure_expressions`); one of another repository, or whose
-expressions cannot be evaluated, is unknown, as is a matrix an expression computes. Deployment jobs, which deploy
-rather than build, are not jobs of the project's. Where no pipeline is at the paths Azure DevOps looks at, a YAML file
-elsewhere that is clearly one is read (`Build/ci-pipeline.yml`, upstream #486).
+A pipeline is `stages:` of `jobs:`, or `jobs:`, or one job of `steps:`; each `strategy: matrix:` leg is a job. The
+OS comes from the pool's `vmImage` (stage or pipeline level too): Ubuntu with no pool, unknown for self-hosted
+agents. `$(name)` and `${{ variables.name }}` take the pipeline's, stage's, job's and leg's variables. `script:` runs
+in bash (cmd on Windows); `bash:`, `pwsh:` and `powershell:` name their shell. Known tasks run commands (`CmdLine`,
+`Maven`, `MSBuild`, ...) or set up toolchains (`UseDotNet`, ...); other tasks run nothing of the project's.
+`continueOnError` steps cannot fail the job.
+
+A local template (`template: eng/build.yml`, relative to the naming file, or the root after `/`) is read in place
+with its parameters and expressions evaluated (`azure_expressions`). Remote templates, unevaluable expressions and
+computed matrices are unknown. Deployment jobs are not the project's jobs. With no pipeline at Azure DevOps' paths, a
+YAML file elsewhere that is clearly one is read (upstream #486).
 """
 
 from __future__ import annotations
@@ -40,7 +37,7 @@ from project_validator.text import pattern
 type _Path = tuple[str | int, ...]
 
 _MACRO = re.compile(r"\$\((\w[\w.]*)\)|\$\{\{\s*variables\.(\w[\w.]*)\s*\}\}")
-# A task's toolchain input, as the profiles read a version: under the name of the GitHub setup action's input.
+# A task's toolchain input, renamed to the GitHub setup action input the profiles read.
 _TOOLCHAIN_TASKS = {
     "usedotnet": ("version", "dotnet-version"),
     "usepythonversion": ("versionSpec", "python-version"),
@@ -55,8 +52,7 @@ def _list(value: object) -> list[object]:
 
 
 def _variables(value: object) -> dict[str, str]:
-    """Variables as a mapping, or as a list of `name:`/`value:` entries (a `group:` or `template:` names none that
-    can be read)."""
+    """Variables from a mapping or a list of `name:`/`value:` entries (`group:` and `template:` entries are unread)."""
     if isinstance(value, Mapping):
         return strings(value)
     entries = (entry for entry in _list(value) if isinstance(entry, Mapping) and "name" in entry)
@@ -65,8 +61,8 @@ def _variables(value: object) -> dict[str, str]:
 
 @dataclass(frozen=True, slots=True)
 class _Reader:
-    """How templates are read: the loader of the project's files, and the templates followed to reach this one, the
-    pipeline first (its jobs are named after it)."""
+    """How templates are read: the file loader, and the chain of templates to this one, pipeline first (jobs are named
+    after it)."""
 
     load: Load
     chain: Chain
@@ -82,8 +78,7 @@ class _Reader:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class _Job:
-    """One leg of a job: where its facts go (the file its steps are written in), its variables, and the OS its steps
-    run on."""
+    """One leg of a job: its steps' file, its variables, and its OS."""
 
     reader: _Reader
     identity: str
@@ -132,7 +127,7 @@ def _msbuild(inputs: Mapping[str, str]) -> tuple[str, ...]:
     return ("msbuild", *_words(inputs.get("solution")), *configuration, *_words(inputs.get("msbuildArgs")))
 
 
-# A task (by its name, without the version) and the command line it runs from its inputs.
+# Task name (no version) -> the command line it runs from its inputs.
 _COMMAND_TASKS = {
     "dotnetcorecli": _dotnet,
     "maven": lambda inputs: ("mvn", *_words(inputs.get("options")), *_words(inputs.get("goals", "package"))),
@@ -146,7 +141,7 @@ _COMMAND_TASKS = {
     "msbuild": _msbuild,
     "vsbuild": _msbuild,
 }
-# A task that runs a script from its inputs: how it is read on Windows, and elsewhere.
+# Script tasks -> how the script is read on Windows and elsewhere.
 _SCRIPT_TASKS: dict[str, tuple[Dialect, Dialect]] = {
     "cmdline": (CMD, POSIX),
     "bash": (POSIX, POSIX),
@@ -187,7 +182,7 @@ def _task_facts(job: _Job, step: Mapping[str, object], at: _Path) -> Iterator[Fa
     name = str(step["task"]).partition("@")[0].lower()
     inputs = {key: job.substituted(value) for key, value in strings(step.get("inputs")).items()}
     origin = Origin(path=job.path, at=(*at, "task"))
-    # A task is reused at its version (`Bash@3`), which an updater can move.
+    # A task is referenced at its version (`Bash@3`), which an updater can move.
     if "@" in str(step["task"]):
         yield Reused(origin=origin, kind=AZURE_TASKS, reference=str(step["task"]))
     if name in _SCRIPT_TASKS:
@@ -223,8 +218,7 @@ def _steps_facts(job: _Job, steps: object, at: _Path) -> Iterator[Fact]:
 
 
 def _toolchains(steps: object, variables: Mapping[str, str]) -> dict[str, str]:
-    """The toolchain versions the job's tasks set up, named as the profiles read them, each under its step (a job
-    may install two .NET SDKs)."""
+    """The toolchain versions the job's tasks set up, renamed for the profiles, per step (a job may set up two)."""
     found: dict[str, str] = {}
     for index, step in enumerate(_list(steps)):
         if isinstance(step, Mapping) and isinstance(step.get("task"), str):
@@ -240,8 +234,7 @@ def _toolchains(steps: object, variables: Mapping[str, str]) -> dict[str, str]:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class _Context:
-    """Where a job is: the file it is written in (with how templates are read), the variables and pool of the levels
-    above it."""
+    """Where a job is: its file (and template reader), and the variables and pool of the levels above it."""
 
     reader: _Reader
     variables: Mapping[str, str]
@@ -291,8 +284,8 @@ def _job_facts(context: _Context, job: Mapping[str, object], at: _Path) -> Itera
 def _template(
     reader: _Reader, entry: Mapping[str, object], at: _Path, hides: str, variables: Mapping[str, str]
 ) -> tuple[_Reader, Mapping[str, object]] | Unknown:
-    """The template an entry names, read with the parameters it passes, and the reader within it; unknown, with why,
-    when it is not read."""
+    """The template an entry names, read with its passed parameters, and the reader within it; unknown, with why, if
+    not read."""
     named = str(entry["template"])
     found = _template_document(reader, named, entry.get("parameters"), variables)
     if isinstance(found, str):
@@ -318,7 +311,7 @@ def _template_document(
         return "it is not a template"
     body = {key: value for key, value in document.items() if key != "parameters"}
     try:
-        # The parameters passed are expanded where they are passed (a template's were already, with it).
+        # Passed parameters are expanded where passed (a template's own already were).
         given = expand(passed, {"variables": variables})
         parameters = {**_defaults(document.get("parameters")), **(given if isinstance(given, Mapping) else {})}
         expanded = expand(body, {"parameters": parameters, "variables": variables})
@@ -328,8 +321,7 @@ def _template_document(
 
 
 def _defaults(declared: object) -> dict[str, object]:
-    """A template's parameters with their defaults: a list of `name:`/`default:` entries, or a mapping of name to
-    default."""
+    """A template's parameter defaults, from a list of `name:`/`default:` entries or a mapping."""
     if isinstance(declared, Mapping):
         return {str(name): default for name, default in declared.items()}
     entries = (entry for entry in _list(declared) if isinstance(entry, Mapping) and "name" in entry)
@@ -363,7 +355,7 @@ def _stages_facts(context: _Context, stages: object) -> Iterator[Fact]:
 
 
 def _templated(context: _Context, entry: Mapping[str, object], at: _Path, kind: str) -> Iterator[Fact]:
-    """The jobs of the template an entry names: of its `jobs:`, its `stages:`, or, for `extends`, the pipeline it is."""
+    """The jobs of the template an entry names (`jobs:`, `stages:`, or a whole pipeline for `extends`)."""
     read = _template(context.reader, entry, at, "jobs", context.variables)
     if isinstance(read, Unknown):
         yield read
@@ -388,8 +380,7 @@ def pipeline_facts(path: str, document: object, load: Load) -> Iterator[Fact]:
 
 
 def _repositories(path: str, document: Mapping[str, object]) -> Iterator[Fact]:
-    """The repositories the pipeline's `resources` name at a `ref` (`refs/tags/v1.2`): their templates are reused at
-    that version."""
+    """The `resources` repositories referenced at a `ref` (`refs/tags/v1.2`), whose templates are used at it."""
     resources = document.get("resources")
     repositories = resources.get("repositories") if isinstance(resources, Mapping) else None
     for index, repository in enumerate(repositories if isinstance(repositories, list) else ()):
@@ -416,16 +407,15 @@ def _document_facts(outer: _Context, document: Mapping[str, object]) -> Iterator
         yield from _job_facts(context, {"job": "job", **document}, ())
 
 
-# The top-level keys only a pipeline has (a template has none), and those that hold its work.
+# Top-level keys only a pipeline has (not a template), and those holding its work.
 _PIPELINE_KEYS = ("trigger", "pr", "pool", "resources", "schedules")
 _PIPELINE_KEY = re.compile(rf"^(?:{'|'.join(_PIPELINE_KEYS)}):", re.MULTILINE)
 _WORK_KEYS = ("stages", "jobs", "steps")
 
 
 def _clearly_a_pipeline(text: str) -> bool:
-    """Whether a YAML file away from where Azure DevOps looks is clearly a pipeline (upstream #486): a trigger, a pool
-    or resources, and a list of stages, jobs or steps, each a mapping. Not a template (parameters and jobs), nor a
-    GitLab file (a job named `pr`, its stages a list of names)."""
+    """Whether a YAML file elsewhere is clearly a pipeline (upstream #486): a trigger, pool or resources, and a list of
+    mappings under stages, jobs or steps; not a template or a GitLab file."""
     if not _PIPELINE_KEY.search(text):
         return False
     try:
@@ -442,7 +432,7 @@ AZURE_PIPELINES = CiProvider(
     name="Azure Pipelines",
     files=(
         *("azure-pipelines.yml", "azure-pipelines.yaml", ".azure-pipelines.yml"),
-        # The ansible collections' standard location, and Azure DevOps' old default name (dotnet/command-line-api).
+        # The Ansible collections' standard location, and Azure DevOps' old default name.
         *(".azure-pipelines/azure-pipelines.yml", ".vsts-ci.yml"),
     ),
     badges=(

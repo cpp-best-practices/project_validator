@@ -1,8 +1,8 @@
-"""The CI lint question: for each CI provider the project uses, does CI (or a pre-commit hook) run a linter of that
-provider's configuration? Answered for the project as a whole. The linters are searched for in the configuration
-text itself, so a provider read only heuristically hides nothing here; but a command that could not be read (a
-reusable workflow of another repository, called by a job named `zizmor`) may run one, so no linter found is then
-unknown."""
+"""CI lint question: for each CI provider used, does CI or a pre-commit hook lint its configuration? Project-wide.
+
+Linters are found in the configuration text, so heuristic reading hides nothing; an unread command (such as another
+repository's reusable workflow) may run one, making "none found" unknown.
+"""
 
 from __future__ import annotations
 
@@ -17,8 +17,7 @@ from project_validator.questions import Answer, LanguageAnswers, Question, answe
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class ProviderLinting:
-    """A CI provider the project uses: the `linters` of its configuration that run, whether any is known for it
-    (`lintable`), and `hint`, how to add one."""
+    """A CI provider used: its `linters` that run, whether any is known (`lintable`), and `hint`, how to add one."""
 
     provider: str
     linters: tuple[str, ...]
@@ -35,7 +34,7 @@ class CiLintAnswer:
     answer: Answer
     providers: tuple[ProviderLinting, ...] = ()
     unknowns: tuple[str, ...] = ()
-    # The linters CI runs only where they can't fail it, each with why (upstream #479).
+    # Linters CI runs only where they can't fail it, with why (upstream #479).
     advisory: tuple[tuple[str, str], ...] = ()
 
     def advised(self) -> tuple[tuple[str, str], ...]:
@@ -58,7 +57,7 @@ _HEURISTIC = "the jobs and commands:"
 
 
 def ci_lint_answer(facts: Facts, language: str = "") -> CiLintAnswer:
-    """Which CI configuration is linted, by the facts and what the known providers say lints theirs."""
+    """Which CI configuration is linted, per the facts and the known providers' linters."""
     providers = {provider.name: provider for provider in known(CiProvider)}
     used = dict.fromkeys(configuration.provider for configuration in facts.of(CiConfiguration))
     found = tuple(
@@ -85,7 +84,7 @@ def ci_lint_answer(facts: Facts, language: str = "") -> CiLintAnswer:
 def _advised(
     lintable: list[ProviderLinting], providers: dict[str, CiProvider], facts: Facts
 ) -> tuple[tuple[str, str], ...]:
-    """The linters of the providers not linted that CI runs only where they can't fail it, each with why (#479)."""
+    """Linters of unlinted providers that CI runs only where they can't fail it, with why (#479)."""
     return tuple(
         linter
         for provider in lintable
@@ -95,8 +94,7 @@ def _advised(
 
 
 def _hidden(facts: Facts) -> tuple[str, ...]:
-    """What could not be read that may run a linter: a job or a command. A provider read only heuristically is
-    searched as text all the same: its "jobs and commands" hide nothing here."""
+    """Unread jobs or commands that may run a linter; heuristic "jobs and commands" unknowns hide nothing here."""
     hidden = unknowns_for((), facts, hiding=("jobs", "commands"))
     return tuple(found for found in hidden if not found.startswith(_HEURISTIC))
 

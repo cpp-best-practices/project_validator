@@ -1,5 +1,4 @@
-"""JVM's practices: the settings it asks for, and how they are worded (see
-`project_validator.facts.practices`)."""
+"""The JVM's practices: the compiler settings asked for, and their wording."""
 
 from __future__ import annotations
 
@@ -23,8 +22,7 @@ KOTLIN_WARNINGS = _setting(
 )
 
 
-# maven-compiler-plugin's own `failOnWarning` (google/gson, upstream #487); maven-dependency-plugin's is about
-# dependencies, not javac's warnings.
+# maven-compiler-plugin's `failOnWarning` (upstream #487); maven-dependency-plugin's is not about javac warnings.
 _FAIL_ON_WARNING = r"<artifactId>maven-compiler-plugin</artifactId>(?:(?!</plugin>).)*?<failOnWarning>\s*true\s*<"
 
 _JVM_WARNINGS_AS_ERRORS = (
@@ -34,8 +32,7 @@ _JVM_WARNINGS_AS_ERRORS = (
 )
 
 
-# Every Gradle script: a convention plugin (`buildSrc/src/main/kotlin/my.java-conventions.gradle.kts`, junit5's
-# `gradle/plugins/`) sets the compiler options of the projects that apply it.
+# Every Gradle script, since convention plugins (e.g. under `buildSrc/`) set compiler options for other projects.
 JVM_WARNING_SETTINGS = requirement_reader(
     "JVM warning settings",
     (POM, "*.gradle", "*.gradle.kts"),
@@ -67,7 +64,7 @@ KOTLIN_WARNINGS_PRACTICE = Practice(
 )
 
 
-# javac's and kotlinc's: groovyc has no way to make its warnings errors.
+# javac and kotlinc only: groovyc cannot make warnings errors.
 WARNINGS_AS_ERRORS = Practice(
     name=PracticeName.WARNINGS_AS_ERRORS,
     languages=frozenset({JAVA, KOTLIN}),

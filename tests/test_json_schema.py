@@ -101,8 +101,8 @@ class JsonSchemaTests(unittest.TestCase):
                 self.assertEqual(self._run(code_formatting, _ci(line)).status, Status.FAIL)
 
     def test_json_schema_diff_checks_the_schemas_for_breaking_changes(self) -> None:
-        """Sentry's json-schema-diff (the Rust crate, which reads Draft 2020-12) as this repository's CI runs it: diffed
-        against the base branch's schema, failing on a breaking change the format's version does not own up to."""
+        """Sentry's json-schema-diff (the Rust crate, which reads Draft 2020-12) as this repository's CI runs it: fails
+        on a breaking change from the base branch's schema that the format's version does not own up to."""
         self.assertEqual(
             self._run(schema_compatibility, _ci(RUST_INSTALL, RUST_DIFF)),
             Result.passed("CI checks the schemas for breaking changes with json-schema-diff (Rust)"),
@@ -110,8 +110,8 @@ class JsonSchemaTests(unittest.TestCase):
         self.assertEqual(self._run(schema_compatibility, _ci(RUST_INSTALL)).status, Status.WARN)
 
     def test_the_rust_crate_is_told_by_how_the_job_installs_it(self) -> None:
-        """cargo install, cargo binstall or a Rust tool-installing action bring Sentry's crate; the job's
-        json-schema-diff is then the crate, which reads the layout's Draft 2020-12 schema."""
+        """cargo install, cargo binstall or a Rust tool-installing action bring Sentry's crate, which reads the
+        layout's Draft 2020-12 schema."""
         action = {
             GITHUB_WORKFLOW: json.dumps(
                 {
@@ -140,8 +140,8 @@ class JsonSchemaTests(unittest.TestCase):
                 )
 
     def test_the_npm_package_earns_nothing_on_draft_2020_12_schemas(self) -> None:
-        """The npm json-schema-diff reads draft-07 and before: on a Draft 2020-12 schema it stops at the dialect, so
-        it checks nothing there. npx, npm and package.json bring it, and so does nothing said at all."""
+        """The npm json-schema-diff reads draft-07 and before, so it checks nothing on a Draft 2020-12 schema. npx,
+        npm, package.json, or no install step at all bring it."""
         package = {"package.json": json.dumps({"devDependencies": {"json-schema-diff": "1.0.0"}})}
         for files in (
             _ci(f"npx json-schema-diff {BASE} schema/catalog.schema.json"),

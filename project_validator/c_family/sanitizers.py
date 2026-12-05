@@ -1,8 +1,8 @@
-"""C and C++ sanitizers: AddressSanitizer and UndefinedBehaviorSanitizer are used in at least one configuration of the
-build, whatever the compiler: `-fsanitize=address,undefined` (MSVC's `/fsanitize=address`) among the build files'
-options, on a CI command line, behind an option CI turns on (cmake_template's `ENABLE_SANITIZER_ADDRESS` and
-`ENABLE_SANITIZER_UNDEFINED_BEHAVIOR`, with or without a project prefix), or Meson's `b_sanitize`. ThreadSanitizer and
-MemorySanitizer are not asked: they exclude the other two in one build."""
+"""C and C++ sanitizers: AddressSanitizer and UndefinedBehaviorSanitizer in at least one build configuration.
+
+Found as `-fsanitize=address,undefined` (MSVC `/fsanitize=address`) in build files or CI commands, an option CI turns on
+(cmake_template's `ENABLE_SANITIZER_*`, optionally prefixed), Meson's `b_sanitize`, or a sanitizer CI image.
+ThreadSanitizer and MemorySanitizer are not asked: they cannot be combined with the other two."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ _TRUE = r"(?i:ON|TRUE|YES|Y|1)\b"
 
 
 def _option_names(sanitizer: str) -> re.Pattern[str]:
-    """cmake_template's option for a sanitizer, with or without the project's prefix (`myproject_`)."""
+    """cmake_template's option for a sanitizer, optionally with a project prefix (`myproject_`)."""
     return re.compile(rf"(?:^|_)ENABLE_SANITIZER_{sanitizer}$")
 
 
@@ -33,14 +33,13 @@ _MESON_VALUES = {ASAN.name: "address", UBSAN.name: "undefined"}
 
 
 def _configured(flag: Flag) -> tuple[str, ...]:
-    """The settings a CI command line sets the sanitizer with: the option (`-Dmyproject_ENABLE_SANITIZER_ADDRESS=ON`)
-    or Meson's `-Db_sanitize=address,undefined`."""
+    """CI command-line settings that turn the sanitizer on: the CMake option or Meson's `-Db_sanitize=...`."""
     option = _OPTIONS[flag.name].pattern.removeprefix("(?:^|_)").removesuffix("$")
     return (rf"\w*{option}(?::BOOL)?={_TRUE}", rf"b_sanitize={_LIST.format(_MESON_VALUES[flag.name])}\b")
 
 
 def _settings(flag: Flag) -> tuple[Found]:
-    """The build settings that turn the sanitizer on: the option defaulting to on, or `b_sanitize` naming it."""
+    """Build settings that turn the sanitizer on: the option defaulting to on, or `b_sanitize` naming it."""
     option, value = _OPTIONS[flag.name], _MESON_VALUES[flag.name]
 
     def found(facts: Facts, _compiler: str | None) -> Iterator[Evidence]:
@@ -55,9 +54,8 @@ def _settings(flag: Flag) -> tuple[Found]:
     return (found,)
 
 
-# The R images whose R and compilers build packages' native code with sanitizers, as CRAN's checks do: rocker's
-# r-devel-san with ASan and UBSan and r-devel-ubsan-clang with UBSan alone, and a project's own built the same way
-# (data.table's `r-devel-clang-san` and `r-devel-gcc-san`).
+# R images that build native code with sanitizers, as CRAN does: rocker's r-devel-san (ASan and UBSan),
+# r-devel-ubsan-clang (UBSan only), and similarly named project images (`r-devel-gcc-san`).
 _IMAGES = {
     ASAN.name: re.compile(r"(?:^|/)r-devel(?:-(?:gcc|clang))?-san(?::|$)"),
     UBSAN.name: re.compile(r"(?:^|/)r-devel(?:-(?:gcc|clang))?-(?:san|ubsan-clang)(?::|$)"),
@@ -65,7 +63,7 @@ _IMAGES = {
 
 
 def _images(flag: Flag) -> Found:
-    """The CI jobs that run in an image whose compilers build with the sanitizer."""
+    """CI jobs running in an image whose compilers build with the sanitizer."""
     image = _IMAGES[flag.name]
 
     def found(facts: Facts, _compiler: str | None) -> Iterator[Evidence]:

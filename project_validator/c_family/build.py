@@ -1,5 +1,4 @@
-"""What C and C++ builds share: the compilers CI builds with (the platform matrix's toolchain axis) and the build
-directory, which is never committed and always ignored."""
+"""The compilers CI builds C and C++ with (the toolchain axis) and the build directory, which must be ignored."""
 
 from __future__ import annotations
 

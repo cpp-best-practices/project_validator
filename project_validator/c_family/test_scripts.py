@@ -1,12 +1,8 @@
-"""Tests of C and C++ code that CI runs as programs or scripts of the project's own (upstream #482): Stockfish's
-`../tests/signature.sh` (its bench, whose node count is checked against the one the last commit message gives) and
-`../tests/perft.sh`, or tmux's `regress/*.sh`, which a makefile runs. A compiled program has no test runner to name:
-a run of a script kept with the tests runs its tests.
+"""C and C++ tests that CI runs as the project's own scripts or programs (upstream #482), such as tmux's `regress/*.sh`.
 
-A command runs a test script when its program, or the script an interpreter it names runs (`sh -x a.sh`, `python3
-tests/instrumented.py`), is a file of the project's tests: below a directory the project map names tests, or one
-`policy/make.toml` names (tmux's `regress/`). A run through a makefile's recipe is the make command's to tell (see
-`project_validator.build_systems.plain_make`).
+A command runs a test script when its program, or the script its interpreter runs (`sh -x a.sh`), is a test file:
+under a directory the project map marks as tests, or one `policy/make.toml` lists. Runs from a makefile recipe are
+left to the make command (`project_validator.build_systems.plain_make`).
 """
 
 from __future__ import annotations
@@ -26,24 +22,22 @@ from project_validator.facts.testing import test_runner, tested
 from project_validator.facts.tools import Definition, Run, owner
 
 _TESTS = policy_tables.load("make")["tests"]
-# The interpreters a script is run with, and the directories of tests the project map does not name so.
+# Script interpreters, and test directories the project map does not mark as tests.
 INTERPRETERS = frozenset(_TESTS["interpreters"])
 TEST_DIRECTORIES = frozenset(_TESTS["directories"])
-# An interpreter's options after which what follows is no script: a module (`python3 -m pytest`), a command string.
+# Interpreter options after which no script follows: a module (`python3 -m pytest`) or a command string.
 _NO_SCRIPT = frozenset({"-m", "-c", "-e"})
 
 
 def of_tests(path: str, *, directory: bool = False) -> bool:
-    """Whether `path` is in the project's tests: the map says so, or a directory above it is one `TEST_DIRECTORIES`
-    names."""
+    """Whether `path` is a test: the project map says so, or a parent directory is in `TEST_DIRECTORIES`."""
     parts = PurePosixPath(path).parts if directory else PurePosixPath(path).parts[:-1]
     return role(path, directory=directory) == "test" or any(part.lower() in TEST_DIRECTORIES for part in parts)
 
 
 def script(command: Command) -> str | None:
-    """The file a command runs, relative to the project: its program when given by its path (`./tests/run`), or the
-    script the interpreter it names runs (`sh a.sh`); None for a program found on the PATH, or an interpreter given
-    no script."""
+    """The project file a command runs: its program given by path (`./tests/run`) or its interpreter's script
+    (`sh a.sh`); None for a program on the PATH or an interpreter without a script."""
     words = command.words
     if not words:
         return None
@@ -59,8 +53,7 @@ def script(command: Command) -> str | None:
 
 
 def test_script(command: Command, facts: Facts) -> str | None:
-    """The project's test script a command runs (see `of_tests`), one of those a glob names (`sh *.sh`); None when it
-    runs none."""
+    """The test script a command runs (see `of_tests`), or one matching its glob (`sh *.sh`); else None."""
     from project_validator.facts.structure import SourceFile  # structure reads the profiles, which use this
 
     if (path := script(command)) is None:
@@ -74,13 +67,13 @@ def _from_makefile(command: Command) -> bool:
 
 
 def _test_script_run(command: Command, facts: Facts) -> Run | None:
-    """A test script CI runs (not through a makefile's recipe, which the make command says for)."""
+    """A test script CI runs, other than from a makefile recipe (the make command covers those)."""
     return tested() if not _from_makefile(command) and test_script(command, facts) else None
 
 
 def _run_scripts(facts: Facts) -> Iterator[str]:
-    """The test scripts CI runs; and, for one kept outside the unit whose code it runs on (Stockfish's tests/, run in
-    src/, where its makefile builds the engine), that unit's build file, which builds what the script tests."""
+    """The test scripts CI runs, plus the build file of the unit each runs in when the script lives outside it (a
+    tests/ script run from src/)."""
     from project_validator.facts.structure import BuildFile, Unit  # structure reads the profiles, which use this
 
     units = [unit.directory for unit in facts.of(Unit)] or ["."]

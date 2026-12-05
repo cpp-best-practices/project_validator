@@ -1,6 +1,6 @@
-"""The registry of ecosystems, of languages and of formats (one profile module each, plus plugins' ones).
+"""The registry of ecosystems (languages and formats): built-in profiles, then plugins'.
 
-Every module of this package except `model` is a profile, defining one ecosystem; they are found, not listed.
+Every module here except `model` is a profile defining one ecosystem; they are discovered, not listed.
 """
 
 from __future__ import annotations
@@ -38,7 +38,7 @@ def _defined_in(module: ModuleType) -> Ecosystem | None:
     return next((value for value in vars(module).values() if isinstance(value, Ecosystem)), None)
 
 
-# The built-in profiles, by module name: a profile's fixtures and documentation are named after its module.
+# Built-in profiles by module name, which also names their fixtures and documentation.
 PROFILES = _profiles()
 BUILT_IN = tuple(PROFILES.values())
 
@@ -50,18 +50,17 @@ class RegistryError(Exception):
 
 
 def registered() -> tuple[Ecosystem, ...]:
-    """Every known ecosystem: the built-in ones, then those registered by plugins, in registration order."""
+    """Every known ecosystem: built-in ones, then plugins' in registration order."""
     return tuple(_registered)
 
 
 def link(name: str) -> str | None:
-    """The page of the language, format or ecosystem `name` (upstream #411); None when no ecosystem links it."""
+    """The web page of the language, format or ecosystem `name`, if any (upstream #411)."""
     return next((ecosystem.links[name] for ecosystem in _registered if name in ecosystem.links), None)
 
 
 def page_of(name: str) -> str | None:
-    """The built-in profile (its module, and its documentation page) of the language, format or ecosystem `name`; None
-    for a plugin's, which has no page on the site."""
+    """The built-in profile module (and documentation page) for `name`; None for plugins, which have no page."""
     return next(
         (module for module, found in PROFILES.items() if name == found.label or name in found.languages),
         None,
@@ -69,7 +68,7 @@ def page_of(name: str) -> str | None:
 
 
 def formats() -> frozenset[str]:
-    """The names of every known format: what the format ecosystems' `languages` hold."""
+    """The names of every known format."""
     return languages_of(ecosystem for ecosystem in _registered if ecosystem.kind == "format")
 
 
@@ -89,9 +88,8 @@ def _suffix_claims(ecosystems: Iterable[Ecosystem]) -> Iterator[tuple[str, bool,
 
 
 def claim_conflicts(ecosystems: Iterable[Ecosystem]) -> list[str]:
-    """Where `ecosystems` claim the same files: a build file of two build systems (sharing one build system is
-    fine), or a source suffix (or source name) one claims outright and another claims too (two may share an
-    ambiguous suffix)."""
+    """Where `ecosystems` claim the same files: a build file of two build systems, or a source suffix or name one
+    claims outright and another claims too (ambiguous suffixes may be shared)."""
     ecosystems = tuple(ecosystems)
     conflicts = []
     build_files: dict[str, BuildSystem] = {}
@@ -116,14 +114,14 @@ def claim_conflicts(ecosystems: Iterable[Ecosystem]) -> list[str]:
 
 
 def _globs_overlap(name: str, other: str) -> bool:
-    """Whether one build file entry matches the other literally (`*.csproj` and `app.csproj`)."""
+    """Whether one build file glob matches the other (`*.csproj` and `app.csproj`)."""
     return fnmatchcase(name, other) or fnmatchcase(other, name)
 
 
 def register(ecosystem: Ecosystem) -> None:
-    """Add a plugin's ecosystem, replacing a plugin ecosystem with the same label (the same plugin, loaded again).
+    """Add a plugin's ecosystem, replacing a plugin one with the same label (a reload).
 
-    A built-in ecosystem is never replaced, and an ecosystem must not claim another one's files.
+    Built-in ecosystems are never replaced, and an ecosystem must not claim another's files.
     """
     if ecosystem in _registered:
         return
@@ -144,7 +142,7 @@ def register(ecosystem: Ecosystem) -> None:
 
 @contextmanager
 def isolated_registry() -> Iterator[None]:
-    """Undo, on leaving, every registration made inside, and every plugin's components (for tests)."""
+    """For tests: undo registrations and plugin components made inside, on exit."""
     saved = list(_registered)
     try:
         with isolated_plugins():
@@ -176,7 +174,7 @@ def applies_to(selected: Check) -> tuple[str, ...]:
 
 
 def is_build_tree(directory: Path) -> bool:
-    """Whether `directory` holds the output of a build, which is never part of the project's sources."""
+    """Whether `directory` holds build output, which is never part of the sources."""
     return any(system.is_build_tree(directory) for system in build_systems() if system.is_build_tree is not None)
 
 

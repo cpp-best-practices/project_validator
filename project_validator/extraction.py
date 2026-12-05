@@ -1,25 +1,19 @@
-"""How the fact database is built: the extractors, in the order each one's facts are needed by the next.
+"""Builds the fact database: the extractors, each in the order its facts are needed by the next.
 
-1. The project's structure: its source files and languages (or formats), build files and units (`facts.structure`).
-2. Its data files, each parsed by its format's parser (`facts.wellformed`), and its schemas, each read for what it
-   declares (`facts.declaration`).
-3. What the repository holds: the files git does not track, and the build outputs it does, of the project's
-   languages only (`facts.repository`).
-4. Its test files, as each language defines them (`facts.testing`); with `--build`, what the probes find by
-   building it.
-5. CI: its files, jobs, and the commands and reusable steps each job runs, each command followed by what it runs
-   in turn (`ci`, `facts.expansion`).
-6. What each job builds with and on, from what it runs (`ci.job_facts`).
-7. The settings the configuration files hold, those the commands name included (`facts.settings`); then the tests
-   of another language that import a native module the project builds (`facts.testing.TestedThrough`).
-8. The tools the commands run, and what each run provides (`facts.tools`).
-9. What the source-control host says of the repository: its default branch's protection and its security features
-   (`hosting`), and its metadata, activity, alerts, releases and default-branch CI (`host_details`), unless offline.
-10. With --ask-services, what outside services say of it: its Scorecard score, its packages' published versions
-    (`services`), unless offline.
+1. Structure: source files, languages and formats, build files, units (`facts.structure`).
+2. Data files parsed (`facts.wellformed`); schemas read for what they declare (`facts.declaration`).
+3. Repository: untracked files and committed build outputs of the project's languages (`facts.repository`).
+4. Test files (`facts.testing`); with `--build`, what build probes find.
+5. CI files, jobs, and the commands and steps they run, expanded (`ci`, `facts.expansion`).
+6. What each job builds with and on (`ci.job_facts`).
+7. Configuration settings (`facts.settings`); then other languages' tests of native modules the project builds.
+8. Tool runs and what each provides (`facts.tools`).
+9. Unless offline, the source-control host: branch protection, security features (`hosting`), metadata, activity,
+   alerts, releases, default-branch CI (`host_details`).
+10. With --ask-services and online, outside services: Scorecard, published package versions (`services`).
 
-A plugin adds components to a stage (an expander, a settings reader, a tool); it never changes the order. The
-components of each stage are asked of its module (`tools.known_tools()`), so that a test may stand others in.
+Plugins add components to a stage but never change the order. Each stage asks its module for components
+(`tools.known_tools()`), so tests can substitute them.
 """
 
 from __future__ import annotations
@@ -50,9 +44,10 @@ if TYPE_CHECKING:
 
 
 def _stage[T](context: Context, name: str, compute: Callable[[], T], before: Facts | None = None) -> T:
-    """What a stage computes, its start and end told to the context's observers (with how long it took and how many
-    facts it found, beyond those it was given, `before`); an extractor that raises makes the whole extraction an
-    `ExtractionError` naming it."""
+    """Run a stage, notifying observers of start and end (time, new facts beyond `before`).
+
+    An extractor that raises makes the whole extraction an `ExtractionError` naming the stage.
+    """
     context.notify(Progress(kind="stage", name=name, done=False))
     started = time.perf_counter()
     try:
@@ -69,18 +64,17 @@ def _stage[T](context: Context, name: str, compute: Callable[[], T], before: Fac
 
 
 def _data_facts(project: Project, found: Facts) -> Facts:
-    """The data files, parsed, and the schemas, read for what they declare."""
+    """The parsed data files and what the schemas declare."""
     found = found + wellformed.data_file_facts(project, found, wellformed.known_parsers())
     return found + declaration.declaration_facts(project, found, declaration.known_declarers())
 
 
 def _project_facts(context: Context) -> Facts:
-    """The stages that read the project's own files: its structure, data, repository, tests (and build probes)."""
+    """The stages that read the project's own files: structure, data, repository, history, tests, build probes."""
     project = context.project
     found = _stage(context, "the project's structure", lambda: Facts(structure.structure_facts(project)))
     found = _stage(context, "the data files", lambda: _data_facts(project, found), before=found)
-    # Only the build outputs of the project's languages, and of its formats (a documentation site's), can be
-    # committed by it.
+    # Only build outputs of the project's languages and formats (a documentation site's) can be committed by it.
     names = structure.project_languages(found) | structure.project_formats(found)
     built = (out for out in outputs.known_build_outputs() if out.languages & names)
     found = _stage(context, "the repository", lambda: found + repository.repository_facts(project, built), before=found)
@@ -98,7 +92,7 @@ def _project_facts(context: Context) -> Facts:
 
 
 def extract_facts(context: Context) -> Facts:
-    """Every fact about the project `context` reads, in the stages above; an `ExtractionError` when a stage fails."""
+    """Every fact about the project, by the stages above; raises `ExtractionError` when a stage fails."""
     project = context.project
     found = _project_facts(context)
     fetches = context.options.fetch_remote and not hosting.offline(context.options.offline)
@@ -112,8 +106,8 @@ def extract_facts(context: Context) -> Facts:
     found = _stage(context, "the CI jobs", lambda: found + ci.job_facts(found, project), before=found)
     found = _stage(context, "the units CI tests", lambda: structure.ci_test_units(project, found), before=found)
     found = _configured(context, found)
-    # Only the tools of the project's languages and formats can run on it: a run of another language's tool answers
-    # nothing a question asks, and would only grow the facts with every profile that shares the tool.
+    # Only tools of the project's languages and formats: another language's tool answers no question and would only
+    # grow the facts.
     names = structure.project_languages(found) | structure.project_formats(found)
     used = tuple(tool for tool in tools.known_tools() if tool.languages & names)
     found = _stage(context, "the tests CI selects", lambda: found + testing.unselected(project, found), before=found)
@@ -123,8 +117,7 @@ def extract_facts(context: Context) -> Facts:
 
 
 def _configured(context: Context, found: Facts) -> Facts:
-    """The settings the configuration files hold, then the tests that import the native modules they build (read in
-    the same stage: a build file's settings say which modules it builds)."""
+    """Configuration settings, then tests importing the native modules they build (one stage: settings name them)."""
     readers, binders = settings.known_settings_readers(), testing.known_binders()
 
     def read() -> Facts:
@@ -135,7 +128,7 @@ def _configured(context: Context, found: Facts) -> Facts:
 
 
 def _online_facts(context: Context, found: Facts) -> Facts:
-    """What is asked online: of the source-control host, unless offline; of the outside services, only when asked."""
+    """Online facts: the source-control host unless offline; outside services only when asked."""
     options, url = context.options, context.project.origin_url()
     asked = hosting.host_facts(url, requested_offline=options.offline, details=host_details.DETAILS)
     found = _stage(context, "the source-control host", lambda: found + asked, before=found)

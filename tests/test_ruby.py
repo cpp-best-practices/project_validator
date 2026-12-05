@@ -68,8 +68,7 @@ class RakeTests(unittest.TestCase):
         )
 
     def test_ruby_s_runs_the_program_it_names(self) -> None:
-        """jekyll's script/cucumber runs `ruby -S bundle exec cucumber`: ruby runs the `bundle` script it finds on
-        the PATH, which runs cucumber (#257)."""
+        """`ruby -S bundle exec cucumber` runs the `bundle` script on the PATH, which runs cucumber (#257)."""
         files = {"features/site.feature": "Feature: site\n", **_ci("time ruby -S bundle exec cucumber --color")}
         self.assertEqual(run_as(self, TESTS_RUN, files, RUBY).status, Status.PASS)
         files = {**SPEC, **_ci("jruby -w -I lib -S rspec spec")}
@@ -127,8 +126,8 @@ class SettingTests(unittest.TestCase):
         self.assertEqual(missing.message, "missing Ruby warning settings: Ruby warnings")
 
     def test_a_disabled_method_length_names_the_setting_and_asks_for_a_limit(self) -> None:
-        """sinatra's `.rubocop.yml` turns Metrics/MethodLength off on purpose: still a failure, but the fix is to turn
-        it back on with a limit, not to add lizard beside it (upstream #596)."""
+        """Metrics/MethodLength turned off still fails, and the fix is to turn it back on with a limit, not to add
+        lizard (upstream #596)."""
         config = {".rubocop.yml": "Metrics/MethodLength:\n  Enabled: false\n"}
         turned_off = (
             ".rubocop.yml turns RuboCop's Metrics/MethodLength off (Metrics/MethodLength.Enabled: false): turn it back"
@@ -270,7 +269,7 @@ class RubyTestRunnerClaimTests(unittest.TestCase):
                 self.assertFalse(run and run.heuristic)
 
     def test_the_apps_rails_binstub_runs_the_tests(self) -> None:
-        """railsdevs.com's CI runs `bin/rails test` and `bin/rails test:system` (upstream #482)."""
+        """`bin/rails test` and `bin/rails test:system` run the tests (upstream #482)."""
         for line in ("bin/rails test --fail-fast", "./bin/rails test:system", "rails test:all"):
             with self.subTest(line=line):
                 self.assertIsNotNone(RUBY_TESTS.claims(shell_command(line), Facts()))

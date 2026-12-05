@@ -96,7 +96,7 @@ class FlutterPlatformTests(unittest.TestCase):
         self.assertEqual(self._languages(files), frozenset({"Dart"}))
 
     def test_an_app_that_depends_on_the_flutter_sdk_is_a_flutter_app(self) -> None:
-        """dart-lang/http's ios_test app: no `flutter:` section, but the Flutter SDK among its dependencies."""
+        """The Flutter SDK among its dependencies is enough, without a `flutter:` section."""
         files = {
             "pubspec.yaml": "name: ios_test\ndependencies:\n  flutter:\n    sdk: flutter\n",
             "lib/main.dart": "",

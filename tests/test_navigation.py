@@ -1,5 +1,6 @@
-"""Navigation between the views and to the docs (upstream #551): every link a report holds finds its target, each check
-links what it means on the site's Checks page, each language its ecosystem's page, and a detail the file it names."""
+"""Navigation between the views and to the docs (upstream #551): every link in a report finds its target.
+
+Checks link the Checks page, languages their ecosystem's page, details the file they name."""
 
 from __future__ import annotations
 
@@ -98,7 +99,7 @@ class HtmlLinkTests(unittest.TestCase):
 
 
 class DetailLinkTests(unittest.TestCase):
-    """A detail links the file and line it points at: only its own `file` and `line` say so (upstream #551 L2)."""
+    """A detail links the file and line from its own `file` and `line` (upstream #551 L2)."""
 
     def test_a_detail_with_a_file_and_line_links_them(self) -> None:
         found = Detail("`x` runs", file=".github/workflows/ci.yml", line=12)
@@ -124,8 +125,9 @@ if __name__ == "__main__":
 
 
 class MarkdownTests(unittest.TestCase):
-    """The Markdown (upstream #551 M2-M4): a grid without empty rows and columns, a table per unit when wide, findings
-    folded, files linked on GitHub Actions, and a summary past what a comment holds."""
+    """The Markdown (upstream #551 M2-M4): compact grid, table per unit when wide, folded findings, linked files.
+
+    A summary is given when the report exceeds a comment's size."""
 
     def test_a_row_or_a_column_that_is_all_dashes_is_left_out(self) -> None:
         both = placed_report(cxx("a"), Placed(ecosystem="C++", unit=".", result=Result.passed("ok")))
@@ -225,8 +227,7 @@ class TuiEntryTests(unittest.TestCase):
 
 
 class SitePageTests(unittest.TestCase):
-    """The documentation site (upstream #551 L4, D3): every page in the navigation, a long page's contents and its
-    sections' links, and links to the published site kept on the site they are read on."""
+    """The documentation site (upstream #551 L4, D3): navigation, page contents, and links kept on the site read."""
 
     SITE = build_site.Site(repository="owner/name", ref="main", revision="0" * 40)
 
@@ -265,8 +266,7 @@ class SitePageTests(unittest.TestCase):
 
 
 class ProjectReportNavigationTests(unittest.TestCase):
-    """A project's page links each gate to its place in the full report and to the Checks page (L3), and the page and
-    the full report lead back (N8)."""
+    """A project's page links each gate to the full report and the Checks page (L3), and both link back (N8)."""
 
     def test_a_gate_links_its_place_in_the_full_report_and_what_it_means(self) -> None:
         slot = {"check": "coverage", "ecosystem": "C++", "unit": ".", "place": "check-coverage--cpp--root"}

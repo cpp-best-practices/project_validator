@@ -1,10 +1,7 @@
-"""Build outputs: what building the project writes into it (`target/`, `__pycache__/`, object files), which version
-control must ignore and never track.
+"""Build outputs (`target/`, `__pycache__/`, object files): what version control must ignore and never track.
 
-A `BuildOutput` is a component of the profile (or build system) whose builds write it. The ignore files' entries are
-read by settings readers (see `project_validator.tools.version_control`) as `IgnoreEntry` facts; the tracked files
-that are build outputs are found once, when the repository is read (see `project_validator.facts.repository`), as
-`CommittedOutput` facts.
+Profiles and build systems define `BuildOutput`s; ignore files give `IgnoreEntry` facts; tracked outputs are
+`CommittedOutput` facts (see `project_validator.facts.repository`).
 """
 
 from __future__ import annotations
@@ -28,8 +25,10 @@ class Syntax(enum.StrEnum):
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class IgnoreEntry(Fact):
-    """An entry of an ignore file (its origin): `written` as it appears there, and the `pattern` it ignores in its
-    `syntax`. A rooted glob `pattern` starts with "/", as in a .gitignore."""
+    """An ignore file entry, as written and as a pattern in its syntax.
+
+    A rooted glob `pattern` starts with "/", as in a .gitignore.
+    """
 
     written: str
     pattern: str
@@ -38,14 +37,15 @@ class IgnoreEntry(Fact):
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class EmptyIgnoreFile(Fact):
-    """An ignore file (its origin) with no patterns, only comments and blank lines: it ignores nothing, so it is no
-    ignore file (upstream #480)."""
+    """An ignore file with no patterns, so it ignores nothing (upstream #480)."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class CommittedOutput(Fact):
-    """A tracked file, or the outermost tracked directory (its path ends in "/"), that is a build output, as the
-    build output of `languages` called `output` names it."""
+    """A tracked file or directory that is a build output.
+
+    A directory's path ends in "/" and is the outermost one tracked.
+    """
 
     output: str
     languages: frozenset[str]
@@ -68,17 +68,13 @@ def _placed(path: str, directory: str) -> str:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class BuildOutput:
-    """The build output called `name` that the builds of `languages` write (with `build_systems`, those of one of
-    them only: an hpack package is built by Stack or Cabal), which must never be committed.
+    """A build output that `languages` (optionally only with `build_systems`) write, and must never be committed.
 
-    A glob ignore entry ignores it when `globs` matches it whole; a regular expression when it matches one of
-    `paths`. `artifacts` recognise it among the tracked files (see `artifact`), except files named one of
-    `not_artifacts` (Go's `go.mod` is not a compiled Fortran module). `hint` says how to ignore it. A build with one of
-    `contained_by` writes it inside an output of its own (Maven compiles classes into target/), which ignores it.
-    A project built with none but the build systems `not_by` does not write it: a hand-written makefile writes where
-    it says, not into build/ (upstream #484).
-    A unit whose sources are a `source/` directory (sphinx-quickstart's separate layout) has its output at
-    `separate_build`, beside that directory (`build/html/`).
+    A glob entry ignores it when `globs` matches it whole; a regex when it matches one of `paths`. `artifacts`
+    recognise it among tracked files, except names in `not_artifacts` (Go's `go.mod` is not a Fortran module).
+    `contained_by` build systems write it inside their own output (Maven: target/). A project built only with
+    `not_by` build systems does not write it (upstream #484). A unit with a `source/` directory (Sphinx's separate
+    layout) has its output at `separate_build` beside it.
     """
 
     name: str
@@ -94,9 +90,8 @@ class BuildOutput:
     separate_build: tuple[str, ...] = ()
 
     def ignored_by(self, entry: IgnoreEntry, units: Iterable[str] = (".",), sources: Iterable[str] = ()) -> bool:
-        """Whether `entry` ignores the output: as the entry the output names (`globs`), or, read as the ignore
-        file reads it, at one of the places it is written: each of the language's `units`, and, for an output that
-        is a file (`*.elc`), each directory of its `sources`."""
+        """Whether `entry` ignores the output: matching `globs`, or ignoring it in one of `units` or, for a file output
+        (`*.elc`), beside one of `sources`."""
         if entry.syntax is Syntax.REGEX:
             return _regex_matches_any(entry.pattern, self.paths)
         if self.globs.fullmatch(entry.pattern) is not None:
@@ -104,8 +99,8 @@ class BuildOutput:
         return any(gitignore.ignores(entry.pattern, path) for path in self._placed(units, sources))
 
     def _placed(self, units: Iterable[str], sources: Iterable[str]) -> list[str]:
-        """The output's paths in each unit, and, for a file output, beside each source directory. A sample inside a
-        directory the output is (`compiled/main_rkt.zo`) is not the output: the directory is."""
+        """The output's paths in each unit and, for a file output, beside each source directory. A path inside an output
+        directory (`compiled/main_rkt.zo`) is skipped: the directory covers it."""
         folders = [path for path in self.paths if path.endswith("/")]
         whole = [
             path for path in self.paths if not any(path != folder and path.startswith(folder) for folder in folders)
@@ -120,7 +115,7 @@ class BuildOutput:
         )
 
     def _beside_sources(self, units: tuple[str, ...]) -> list[str]:
-        """The output's paths beside each unit whose sources are a `source/` directory (see `separate_build`)."""
+        """The output's paths beside each `source/` unit (see `separate_build`)."""
         return [
             _placed(path, str(PurePosixPath(unit).parent))
             for unit in units
@@ -129,11 +124,10 @@ class BuildOutput:
         ]
 
     def artifact(self, path: str) -> str | None:
-        """The build output `path` is, or is inside, as one of `artifacts` names it; None when it is not one.
+        """The build output `path` is or is inside, per `artifacts`; None if none.
 
-        A glob without a slash names a file anywhere; one ending in a slash, a directory anywhere, and one that also
-        starts with a slash, a directory at the top of the project. A file in an output directory is the outermost
-        such directory.
+        A glob without a slash names a file anywhere; ending in a slash, a directory anywhere; also starting with a
+        slash, a top-level directory. A file in an output directory gives the outermost such directory.
         """
         parts = PurePosixPath(path).parts
         directories = [glob for glob in self.artifacts if glob.endswith("/")]
@@ -147,12 +141,12 @@ class BuildOutput:
 
 
 def ignored_at_top_level(names: str) -> re.Pattern[str]:
-    """Globs that ignore one of `names` at the top of the repository, as a directory or with all of its contents."""
+    """Globs that ignore one of `names` at the repository top, as a directory or with its contents."""
     return re.compile(rf"(?:\*\*/|/)?(?:{names})(?:/\**)?", re.IGNORECASE)
 
 
 def directories(*names: str) -> tuple[str, ...]:
-    """The paths of `names` as an ignore rule sees them: the directory itself and what is inside it."""
+    """Each of `names` as a path and as a directory (`name/`)."""
     return tuple(path for name in names for path in (name, f"{name}/"))
 
 
@@ -164,9 +158,8 @@ def directory_output(
     also: tuple[str, ...] = (),
     artifacts: tuple[str, ...] = (),
 ) -> BuildOutput:
-    """The commonest build output: a build system's `directory` at the top of the repository (`target`, `build`,
-    `.scala-build`), ignored as that directory, with `also` the other paths worth ignoring named in the hint, and
-    `artifacts` recognised among the tracked files besides the directory itself."""
+    """The commonest build output: a top-level `directory` (`target`, `build`); `also` extends the hint and
+    `artifacts` the tracked-file patterns."""
     return BuildOutput(
         name=f"the {directory} directory",
         languages=languages,
@@ -179,15 +172,13 @@ def directory_output(
 
 
 def known_build_outputs() -> tuple[BuildOutput, ...]:
-    """Every build output defined by a module of the shared build systems, the shared tools or a profile."""
+    """Every build output defined by the build systems, shared tools or profiles."""
     return known(BuildOutput)
 
 
 def outputs_of(language: str, build_systems: frozenset[str], outputs: Iterable[BuildOutput]) -> tuple[BuildOutput, ...]:
-    """The build outputs of `language` for a project built with `build_systems`: those of the build systems it uses,
-    and the language's own (tied to no build system), which every build of the language writes, but where a build
-    system it uses writes the output inside one of its own (`contained_by`), or where it is built with none but those
-    that do not write it (`not_by`). The two add up: an output tied to a build system hides none."""
+    """The build outputs of `language` with `build_systems`: those of the build systems used, and the language's own,
+    except where `contained_by` or `not_by` rule them out."""
     found = [
         output
         for output in outputs

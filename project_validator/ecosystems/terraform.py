@@ -1,14 +1,12 @@
-"""Terraform and OpenTofu: infrastructure configuration in HCL (`.tf`, `.tofu`, `.tfvars`), judged by the Terraform or
-OpenTofu versions CI runs and by the tools CI runs on the configuration: `fmt`, `validate` and tflint, the
-misconfiguration scanners, and `terraform test`.
+"""Terraform and OpenTofu (HCL): the versions CI runs, and its tools (`fmt`, `validate`, tflint, misconfiguration
+scanners, `terraform test`).
 
-A configuration has no build system: it is a directory of `.tf` files, and the project is one unit (a `modules/` child
-is judged with the root that uses it). Its dependencies are the providers `required_providers` names (and the ones
-`provider` blocks imply), which `terraform init` locks in `.terraform.lock.hcl`; what `init` downloads (`.terraform/`),
-the state and plans are outputs that must never be committed: the state holds secrets.
+There is no build system; the project is one unit (`modules/` children go with their root). Dependencies are the
+providers, locked by `terraform init` in `.terraform.lock.hcl`. `.terraform/`, state and plans are outputs never to be
+committed (state holds secrets).
 
-The misconfiguration scanners (checkov, trivy, KICS, terrascan, tfsec) are both static analysis and security
-scanning: their rules are what static analysis means for infrastructure code, so one of them in CI passes both checks.
+Misconfiguration scanners (checkov, trivy, KICS, terrascan, tfsec) count as both static analysis and security
+scanning, so one in CI passes both checks.
 """
 
 from __future__ import annotations
@@ -42,7 +40,7 @@ def _commands(*words: str) -> tuple[tuple[str, ...], ...]:
     return tuple((cli, *words) for cli in _CLI)
 
 
-# `terraform -chdir=infra validate`: the global option before the subcommand changes the directory it runs in.
+# `terraform -chdir=infra validate`: the global option changes the directory the subcommand runs in.
 def _chdir(command: Command, _context: Context) -> list[Expansion] | None:
     argv = resolved(command)
     if len(argv) < 3 or argv[0] not in _CLI or not argv[1].startswith("-chdir="):
@@ -55,8 +53,7 @@ CHDIR = CommandExpander(name="terraform -chdir", expand=_chdir)
 
 # --- formatting
 
-# `fmt -check` lists the files it would change and fails; plain `fmt` rewrites them. The pre-commit-terraform hook
-# `terraform_fmt` rewrites them too.
+# `fmt -check` fails on files it would change; plain `fmt` and the `terraform_fmt` pre-commit hook rewrite them.
 TERRAFORM_FMT = format_tool(
     name="terraform fmt",
     languages=TERRAFORM_LANGUAGE,
@@ -70,8 +67,7 @@ TERRAFORM_FMT = format_tool(
 
 # --- analysis
 
-# `terraform validate` needs the providers `terraform init` (with `-backend=false`, no backend is needed) downloads;
-# the run is counted as a claim, and a CI that forgets `init` fails on its own.
+# `terraform validate` needs `terraform init` first; a CI that forgets it fails on its own, so the run is counted.
 TERRAFORM_VALIDATE = analyzer(
     name="terraform validate",
     languages=TERRAFORM_LANGUAGE,
@@ -79,7 +75,7 @@ TERRAFORM_VALIDATE = analyzer(
     analyses=when(starts(*_commands("validate"), ("terraform_validate",)), analysed),
 )
 TFLINT_SETTINGS = file_reader("tflint", (".tflint.hcl",))
-# tflint has rules of its own without a configuration; `.tflint.hcl` enables the provider rulesets.
+# tflint has built-in rules; `.tflint.hcl` enables the provider rulesets.
 TFLINT = analyzer(
     name="tflint",
     languages=TERRAFORM_LANGUAGE,
@@ -88,8 +84,7 @@ TFLINT = analyzer(
     rules=defined_by(files=(TFLINT_SETTINGS.name,)),
 )
 
-# --- misconfiguration scanners: static analysis and security scanning at once (see
-# `project_validator.tools.misconfiguration`), with the pre-commit-terraform hooks that run them
+# --- misconfiguration scanners (`project_validator.tools.misconfiguration`) and their pre-commit-terraform hooks
 
 MISCONFIGURATION_SCANNERS = (
     *misconfiguration_scanners(TERRAFORM_LANGUAGE, checkov=(("terraform_checkov",),), trivy=(("terraform_trivy",),)),
@@ -160,19 +155,17 @@ STATE_AND_PLANS = BuildOutput(
 
 # --- recognition
 
-# What shows a CI job works on the configuration, besides running terraform or tofu.
-# The linters and scanners that read Terraform without running it.
+# Besides terraform or tofu, linters and scanners that show a CI job works on the configuration.
 CI_PROGRAMS = (("tflint",), ("checkov",), ("tfsec",), ("terrascan",), ("kics",), ("trivy", "config"))
 _VERBS = ("init", "validate", "plan", "apply", "fmt", "test")
 
-# clowdhaus/terraform-min-max's outputs: the oldest and the latest Terraform the `required_version` constraint allows.
+# terraform-min-max's outputs: the oldest and latest Terraform `required_version` allows.
 _MIN_MAX = re.compile(r"\$\{\{\s*steps\.[\w-]+\.outputs\.(minVersion|maxVersion)\s*\}\}")
 _MIN_MAX_LABELS = {"minVersion": "oldest required_version", "maxVersion": "latest required_version"}
 
 
 def _version_input(name: str) -> Callable[[Mapping[str, str]], str | None]:
-    """A setup action's version input `name`: a terraform-min-max output as what it stands for; another expression is
-    left to the patterns."""
+    """A setup action's version input `name`, resolving terraform-min-max outputs; other expressions go to patterns."""
 
     def read(inputs: Mapping[str, str]) -> str | None:
         value = inputs.get(name, "")
@@ -188,11 +181,10 @@ TERRAFORM_ECOSYSTEM = Ecosystem(
     links={TERRAFORM: "https://www.terraform.io/"},
     languages=TERRAFORM_LANGUAGE,
     source_suffixes={".tf": TERRAFORM, ".tofu": TERRAFORM, ".tfvars": TERRAFORM},
-    # HCL is also Packer's and Nomad's; in a Terraform project, `.hcl` files are its tests and its lockfile.
+    # HCL is also Packer's and Nomad's; in a Terraform project `.hcl` files are its tests and lockfile.
     ambiguous_suffixes={".hcl": TERRAFORM},
     ci_programs=CI_PROGRAMS,
-    # `hashicorp/setup-terraform` takes `terraform_version`, `opentofu/setup-opentofu` `tofu_version`; the images are
-    # `hashicorp/terraform:1.9.8` and `ghcr.io/opentofu/opentofu:1.8.0`.
+    # setup-terraform's `terraform_version`, setup-opentofu's `tofu_version`, and the official images.
     toolchain=toolchain_patterns(
         TERRAFORM,
         inputs=("terraform_version", "tofu_version"),

@@ -1,6 +1,5 @@
-"""Automated dependency updates: an updater (Dependabot, Renovate, Scala Steward, pre-commit.ci) updates everything the
-project depends on that one can update: each unit's dependencies, for the package managers that declare them (upstream
-#581), and the versioned references its CI and pre-commit reuse (upstream #623)."""
+"""An updater (e.g. Dependabot, Renovate) updates each unit's package dependencies (upstream #581) and the
+versioned references CI and pre-commit reuse (upstream #623)."""
 
 from __future__ import annotations
 
@@ -21,15 +20,14 @@ def _languages() -> frozenset[str]:
 
 
 def _nothing_configured(places: tuple[Placed, ...]) -> Result:
-    """One warning for a project that configures no updater, with what each place would need, said once."""
+    """One warning for a project with no updater, listing each place's needs once."""
     judged = [place.result for place in places if place.result.status is not Status.SKIP]
     details = dict.fromkeys(detail for result in judged for detail in result.details)
     return Result.warned(judged[0].message, *details)
 
 
 def _with_reused(packages: Check) -> Check:
-    """`packages`, with each kind of reference CI and pre-commit reuse judged beside the units' dependencies, as one
-    place each (the root's)."""
+    """`packages`, plus each kind of reference CI and pre-commit reuse, judged as one place at the root."""
 
     def run(context: Context) -> Result:
         units = packages.run(context)

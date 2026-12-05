@@ -1,5 +1,4 @@
-"""The link-check question: for each documentation site's format, in each unit of the project that has it, does CI
-check the site's links and fail on a broken one?"""
+"""The link-check question: does CI fail on a broken link in each documentation site, per format and unit?"""
 
 from __future__ import annotations
 

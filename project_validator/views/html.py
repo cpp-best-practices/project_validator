@@ -1,18 +1,9 @@
 """The HTML report: one self-contained file (no network, nothing to install) with everything the analysis knows.
 
-- **Overview**: the score ring, the gates in place, the status counts, each language's share of its gates, the next
-  steps.
-- **Detected**: the languages and formats and what recognised each, the units, the code in each role (and the
-  option that would judge it as auxiliary), the CI jobs with what each runs on, and how the project was read.
-- **Results**: every check, grouped by category and filterable by status or text, each with why it matters and
-  its result in each place (language and unit), with the tools found.
-- **Matrix**: the checks by language and unit, each cell linking to its result.
-- **Facts**: every fact the validator extracted, by kind, searchable, each origin linking to the file on the web when
-  the project is a checkout with a known remote.
-- **Run**: the validator's version, the options and the time each stage took.
+Sections: overview (score, gates, next steps), what was detected, results by category, a check-by-place matrix, points
+lost, next steps, the facts (searchable, linked to the web when the remote is known) and the run.
 
-Everything the project supplies is escaped; the facts travel as JSON in a script element and are rendered by the
-page's own script.
+Everything the project supplies is escaped; the facts travel as JSON in a script element, rendered by the page's script.
 """
 
 from __future__ import annotations
@@ -197,7 +188,7 @@ def _top_steps(scored: Score) -> str:
     )
 
 
-# The report's own words, each defined once on the score's card and linked where the explanation first uses it.
+# The report's terms, defined once on the score's card and linked from the explanation.
 GLOSSARY = (
     ("gate", "a practice the validator checks for, such as tests that run in CI or a static analyser."),
     ("unit", "a part of the project with a build of its own: the root, or a folder with its own build file."),
@@ -253,8 +244,8 @@ def _overview(analysis: Analysis) -> str:
 
 
 def table(headers: Sequence[str], rows: Iterable[Sequence[str]], caption: str, ids: Sequence[str] = ()) -> str:
-    """A table of `rows` under `headers`, which a screen reader announces by its `caption` (a heading shows it); each
-    row with the id of `ids` in its place, when there are ids (see `project_validator.addresses`)."""
+    """A table of `rows` under `headers`, with a screen-reader `caption`; row i gets `ids[i]` when given (see
+    `project_validator.addresses`)."""
     head = "".join(f'<th scope="col">{e(header)}</th>' for header in headers)
     body = "".join(
         _row_start(ids[index] if index < len(ids) else "") + "".join(f"<td>{cell}</td>" for cell in row) + "</tr>"
@@ -271,8 +262,8 @@ def _row_start(row_id: str) -> str:
 
 
 def _ecosystem_page(name: str, check: str = "") -> str | None:
-    """Where the site says what the ecosystem of the language or format `name` accepts (for `check`, if given): its
-    page, or for a plugin's ecosystem, which has none, the official page it links (upstream #411, #551 L1)."""
+    """The site's page on what `name`'s ecosystem accepts (for `check`, if given); for a plugin's ecosystem, which has
+    no page, the official page it links (upstream #411, #551 L1)."""
     page = page_of(name)
     return ecosystem_url(page, check) if page else None if check else link(name)
 
@@ -293,7 +284,7 @@ def _languages_card(analysis: Analysis) -> str:
 
 
 def _linked_folder(analysis: Analysis, directory: str) -> str:
-    """A folder's name, linked to where it can be seen on the web when it can."""
+    """A folder's name, linked to it on the web when possible."""
     name = e(folder(directory))
     url = folder_url(analysis.git, directory)
     return f'<a href="{e(url)}">{name}</a>' if url else name
@@ -318,7 +309,7 @@ def _files_card(analysis: Analysis) -> str:
 
 
 def _reach_card(analysis: Analysis) -> str:
-    """Which tools reach each folder of each language's product code (upstream #333); nothing when no tool runs."""
+    """Which tools reach each product folder of each language (upstream #333); "" when no tool runs."""
     if not (reached := reach_lines(analysis)):
         return ""
     listed = table(
@@ -394,7 +385,7 @@ def _host_card(analysis: Analysis) -> str:
 
 
 def _about_card(analysis: Analysis) -> str:
-    """What is shown of the project without being judged (upstream #412); nothing when there is none."""
+    """What is shown of the project but not judged (upstream #412); "" when there is none."""
     if not (rows := about_rows(analysis)):
         return ""
     return (
@@ -423,8 +414,8 @@ def _accepts(language: str, check: str) -> str:
 
 
 def _language_views(analysis: Analysis) -> str:
-    """Each language's own view (upstream #388): its files and folders, and what each check says of it. A view is
-    shown when its link is followed (`.language-view:target`), so the report needs no script for it."""
+    """Each language's view (upstream #388): its files, folders and what each check says of it. CSS shows a view when
+    its link is followed (`.language-view:target`), without script."""
     views = []
     for view in language_views(analysis):
         places = ", ".join(
@@ -491,15 +482,15 @@ def bullets(items: Iterable[str], kind: str) -> str:
 
 
 def detail(found: str, git: Git) -> str:
-    """A detail as HTML, linked to the file and line it is about on the web when the code that wrote it said which
-    (upstream #551 L2); only the detail's own `file` and `line` say so, never its text."""
+    """A detail as HTML, linked to its file and line on the web (upstream #551 L2); only the detail's own `file` and
+    `line` set the link, never its text."""
     where = Detail.of(found).where
     url = file_url(git, where)
     return with_code(found) + (f' <a class="aside" href="{e(url)}">{e(where)} ↗</a>' if url else "")
 
 
 def _details(details: Sequence[str], git: Git) -> str:
-    """A place's details: the first `DETAILS_SHOWN`, then the rest folded away; nothing when there are none."""
+    """A place's details: the first `DETAILS_SHOWN`, the rest folded away; "" when there are none."""
     if not details:
         return ""
     shown = bullets((detail(found, git) for found in details[:DETAILS_SHOWN]), "details")
@@ -547,8 +538,8 @@ def _check(analysis: Analysis, report: Report) -> str:
 
 
 def _check_links(scored: Score | None, check: str) -> str:
-    """Where else the report speaks of a check (upstream #551 N4): what its next steps are worth and the first of
-    them, the first cause it loses points to, and what the check means, on the site's Checks page."""
+    """Links to where else the report speaks of a check (upstream #551 N4): its next steps and their worth, the first
+    cause it loses points to, and its page on the site."""
     links = []
     steps = [step for step in scored.next_steps if step.check == check] if scored else []
     if steps:
@@ -639,8 +630,7 @@ type Slot = Mapping[str, object]  # a slot of the score as the JSON holds it: a 
 
 
 def slot_place(slot: Slot) -> str:
-    """The id of a slot's place: its JSON `place`, or built from its check, ecosystem and unit for a night recorded
-    before the slots held one."""
+    """The id of a slot's place: its JSON `place`, or for older nights one built from check, ecosystem and unit."""
     found = slot.get("place")
     return str(found) if found else place_id(str(slot["check"]), str(slot["ecosystem"]), str(slot["unit"]))
 
@@ -663,8 +653,8 @@ def _slots(cause: Slot) -> list[Slot]:
 
 
 def losses_table(losses: Sequence[Slot], gate: Callable[[Slot], str], most: int | None = None) -> str:
-    """Where the score loses its points, as the report and the project reports' pages show it (upstream #551 V5): each
-    cause with its id, what corrects it, and its slots (the first `most`), each check as `gate` shows it."""
+    """Where the score loses points, for the report and the project reports (upstream #551 V5): each cause, its fix,
+    and its first `most` slots, each check rendered by `gate`."""
     rows = (
         (
             f'<strong style="color:var(--fail)">-{e(in_points(float(str(each["points"]))))}</strong>',
@@ -678,8 +668,8 @@ def losses_table(losses: Sequence[Slot], gate: Callable[[Slot], str], most: int 
 
 
 def steps_table(steps: Sequence[Slot], gate: Callable[[Slot], str]) -> str:
-    """The next steps, as the report and the project reports' pages show them (upstream #551 V5): each with its id, its
-    points, its check as `gate` shows it, where, its status, and what was found with what to do."""
+    """The next steps, for the report and the project reports (upstream #551 V5): points, check (rendered by `gate`),
+    place, status, and what was found with what to do."""
     rows = (
         (
             f'<strong class="plus">+{float(str(step["points"])):.1f}</strong>',
@@ -701,7 +691,7 @@ def _in_report(slot: Slot) -> str:
 
 
 def _losses(scored: Score | None) -> str:
-    """Where the score loses its points: each cause, what corrects it, and every slot it costs."""
+    """Where the score loses points: each cause, its fix, and every slot it costs."""
     found = scored.losses() if scored is not None else ()
     if not found:
         return ""
@@ -745,7 +735,7 @@ def _facts_data(analysis: Analysis) -> str:
         rows.append({"k": kind, "o": origin, "u": file_url(analysis.git, origin), "f": data})
     documented = {kind: _fact_doc(found) for kind, found in kinds.items()}
     payload = {"facts": rows, "kinds": [[kind, n, documented.get(kind, "")] for kind, n in fact_kinds(analysis)]}
-    # In a script element, "</" would end it early and "<!--" would change how it is parsed: no "<" is left in it.
+    # Escape every "<": in a script element "</" would end it and "<!--" would change its parsing.
     return json.dumps(payload, default=str, separators=(",", ":")).replace("<", "\\u003c")
 
 

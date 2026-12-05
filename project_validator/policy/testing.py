@@ -1,4 +1,4 @@
-"""The tests policy: the project has tests, and CI runs them."""
+"""Tests policy: the project has tests and CI runs them."""
 
 from __future__ import annotations
 
@@ -12,17 +12,13 @@ from project_validator.questions.tooling import ToolAnswer
 
 
 def _suggested_kinds(answer: ToolAnswer) -> list[str]:
-    """The kinds of tests the language's runners run, not the runners' descriptions: two runners of the same kinds say
-    them once. A runner never suggested (the tests of another language's compiled code: pg_regress for an extension's
-    C) names none."""
+    """The kinds of tests the suggestable runners run, each once; runners never suggested (pg_regress) add none."""
     suggested = (tool for tool in answer.known if any(tool.can.values()))
     return list(dict.fromkeys(kind for tool in suggested for kind in (tool.kinds or (tool.describe,)) if kind))
 
 
 def judge_tests(answer: ToolAnswer, *, allow_unknown: bool) -> Result:
-    """Tests must exist (as each language's runners define them) and CI must run them; tests CI never runs warn. An
-    unknown answer is an error unless `allow_unknown`. Fixtures (examples' and test data's files no CI test run runs)
-    are said, never counted."""
+    """Pass when tests exist and CI runs them; tests CI never runs warn. Fixtures are listed, never counted."""
     if answer.answer is Answer.IMPOSSIBLE:
         return Result.skipped(f"no known test runner runs {answer.language}")
     files = answer.definitions()
@@ -34,8 +30,7 @@ def judge_tests(answer: ToolAnswer, *, allow_unknown: bool) -> Result:
 
 
 def _none_found(answer: ToolAnswer) -> Result:
-    """No file defines tests: a unit that holds no code of its own, or that is itself an example or test data with
-    only fixtures, has none to run; any other fails."""
+    """No tests: skipped for a unit with no code or one that is itself fixtures; otherwise fail."""
     if not answer.holds_code:
         return Result.skipped("holds no code to test")
     if answer.fixtures and fixture_directory(answer.unit, directory=True) is not None:
@@ -47,14 +42,14 @@ def _none_found(answer: ToolAnswer) -> Result:
 
 
 def _add(answer: ToolAnswer) -> str:
-    """How to add tests: the kinds the language's runners run, and CI running them."""
+    """Hint to add tests of the runners' kinds and run them in CI."""
     kinds = _suggested_kinds(answer)
     run = _run(answer)
     return f"add tests ({either(kinds)}), and {run}" if kinds else f"add tests, and {run}"
 
 
 def _run(answer: ToolAnswer) -> str:
-    """How CI runs the tests: one of the language's runners."""
+    """Hint to run the tests in CI with one of the language's runners."""
     ways = answer.how(RUNS)
     return f"run them in CI with {either(ways)}" if ways else "run them in CI"
 
@@ -70,13 +65,12 @@ def _found(answer: ToolAnswer, files: tuple[str, ...], *, allow_unknown: bool) -
 
 
 def _lent(answer: ToolAnswer) -> str:
-    """Whose the files are, when units of tests lend them all (tokio's benches have none of their own)."""
+    """The units that lend the test files, when the unit has none of its own."""
     return f" in {', '.join(answer.lent_by)}" if answer.lent_by else ""
 
 
 def _kinds(answer: ToolAnswer) -> str:
-    """What the files found are, as the runners that define tests by them say (`busted specs (spec/**/*_spec.lua)`,
-    the mkdocs site's configuration)."""
+    """What the files found are, as their runners describe them (`busted specs (spec/**/*_spec.lua)`)."""
     defining = {name for name, paths in answer.defined if paths}
     kinds = (kind for tool in answer.known if tool.name in defining for kind in (tool.kinds or (tool.describe,)))
     return both(dict.fromkeys(kind for kind in kinds if kind))

@@ -33,9 +33,8 @@ class RecognitionTests(unittest.TestCase):
             self.assertEqual(make_context(root).structure.languages, frozenset({"Python"}))
 
     def test_an_l3build_package_is_a_latex_project(self) -> None:
-        """A `build.lua` naming its `module` is l3build's configuration: the `.dtx` sources beside it are a LaTeX
-        package, and its `.lvt` tests and `.tlg` logs are files of it (latex3/l3build); a `build.lua` that names no
-        module is only Lua."""
+        """A `build.lua` naming its `module` is l3build's: the `.dtx` sources beside it are a LaTeX package with
+        `.lvt` tests and `.tlg` logs; a `build.lua` naming no module is only Lua."""
         package = {"build.lua": 'module = "shop"\n', "shop.dtx": "", "testfiles/a.lvt": "", "testfiles/a.tlg": ""}
         with temp_project(package) as root:
             structure = make_context(root).structure
@@ -59,8 +58,8 @@ class RecognitionTests(unittest.TestCase):
 
 class L3buildLuaTests(unittest.TestCase):
     def test_l3build_check_tests_the_packages_lua_too(self) -> None:
-        """l3build's regression tests run the package in LuaTeX, so they test its Lua as well as its LaTeX: l3build's
-        own `l3build-*.lua`, not "Lua: no tests found" (upstream #276)."""
+        """l3build's tests run the package in LuaTeX, so they test its Lua too, not "Lua: no tests found" (upstream
+        #276)."""
         package = {
             "build.lua": 'module = "shop"\n',
             "shop.dtx": "",

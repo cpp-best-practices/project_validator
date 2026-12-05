@@ -1,5 +1,6 @@
-"""The reviewdog actions: each runs one linter, as the policy table `reviewdog.toml` says, and only reports what it
-finds unless `fail_level` (or the older `fail_on_error`) makes it fail (upstream #564)."""
+"""The reviewdog actions (upstream #564): each runs one linter (`reviewdog.toml`) and only reports.
+
+`fail_level` (or the older `fail_on_error`) makes it fail."""
 
 from __future__ import annotations
 
@@ -66,8 +67,7 @@ class ReviewdogTests(unittest.TestCase):
         self.assertEqual(advisory({"fail_level": "warning", "level": "error"}), "")
 
     def test_the_lint_counts_only_as_a_gate(self) -> None:
-        """reviewdog/action-shellcheck was read as ShellCheck failing on every finding, though it only reports by
-        default (upstream #487)."""
+        """reviewdog/action-shellcheck only reports by default (upstream #487)."""
         with temp_project({**SCRIPTS, **_workflow("shellcheck")}) as root:
             advisory_only = static_analysis.run(make_context(root))
         self.assertNotEqual(advisory_only.status, Status.PASS)
@@ -81,9 +81,7 @@ class ReviewdogTests(unittest.TestCase):
             self.assertEqual(static_analysis.run(make_context(root)).status, Status.PASS)
 
     def test_the_suggester_makes_a_formatter_s_rewrite_a_check_when_it_can_fail(self) -> None:
-        """usethis and dplyr run `air format .`, then reviewdog/action-suggester with `fail_level: error`: the job
-        fails when the formatter changed a file, as `git diff --exit-code` would make it. Without a fail_level, the
-        suggester only shows the changes."""
+        """action-suggester with `fail_level` fails the job when the formatter changed a file; else it only shows."""
         files = {"R/a.R": "f <- function() 1\n", "DESCRIPTION": "Package: a\nVersion: 0.1\n"}
         steps = [{"uses": "actions/checkout@v5"}, {"run": "air format ."}]
 

@@ -1,15 +1,13 @@
-"""Evaluating the GitHub Actions expressions of `if:` conditions, as far as a checkout shows their values.
+"""Evaluating GitHub Actions expressions, as far as a checkout shows their values.
 
-`runner.os`, `matrix.*` and the workflow's and job's `env.*` are known (a variable they do not set is empty, as
-GitHub's is); everything else (`github.*`, `secrets.*`, `steps.*`, `needs.*`, unknown functions) is not, and makes
-the result unknown (None) unless the rest decides it:
-`false && x` is false and `true || x` is true whatever `x` is. `&&` and `||` yield the operand that decides them, as
-GitHub's do, so `${{ matrix.asan && '-fsanitize=address' || '' }}` renders its branch. Comparisons ignore case, as
-GitHub's do. A step's status functions are judged for a run in which every step succeeds.
+`runner.os`, `matrix.*` and workflow/job `env.*` are known (unset is empty); anything else (`github.*`, `secrets.*`,
+`steps.*`, unknown functions) is unknown (None) unless the rest decides (`false && x`). As in GitHub, `&&`/`||`
+yield the deciding operand (so `${{ a && 'x' || '' }}` renders a branch) and comparisons ignore case. Status
+functions assume every step succeeds.
 
-A condition left unknown either rests on the run alone (the event, the branch, what changed, earlier steps' and
-jobs' outputs, a computed matrix), and CI makes the runs it holds in, or on configuration the checkout does not show
-(a secret, a repository variable, `hashFiles()`), which it then requires (`requirement`, upstream #361).
+An unknown condition rests either on the run alone (event, branch, outputs, a computed matrix), so it holds in some
+runs, or on configuration the checkout does not show (a secret, `hashFiles()`), which it then requires
+(`requirement`, upstream #361).
 """
 
 from __future__ import annotations
@@ -35,14 +33,14 @@ from project_validator.ci.github_expression_syntax import (
 )
 
 _UNKNOWN = object()
-# A value that is not known whose truth is: `x || 'a'` with `x` unknown is `x` or 'a', truthy either way. It decides
-# a condition, but renders, compares and is passed to a function as unknown.
+# An unknown value with known truth (`x || 'a'` is truthy either way): it decides a condition, but is unknown
+# otherwise.
 _SOME_TRUTHY, _SOME_FALSY = object(), object()
 _UNSEEN = (_UNKNOWN, _SOME_TRUTHY, _SOME_FALSY)
 type Maybe = Value | object  # a Value, _UNKNOWN, _SOME_TRUTHY or _SOME_FALSY
 
 _RUNNER_OS = {"linux": "Linux", "windows": "Windows", "macos": "macOS"}
-# The expressions in a value a caller passed: what is inside each `${{ }}`.
+# The expression inside each `${{ }}` of a value a caller passed.
 _PASSED = re.compile(r"\$\{\{(.*?)\}\}")
 _STATUS = {"success": True, "always": True, "failure": False, "cancelled": False}
 
@@ -54,12 +52,12 @@ class Known:
     os: str
     matrix: Mapping[str, object]
     env: Mapping[str, str]
-    # Whether `matrix` is the combination's values; a matrix computed by an expression has values that are not seen.
+    # False when the matrix is computed by an expression, so its values are not seen.
     matrix_known: bool = True
-    # A called workflow's inputs: what its caller passes in `with:`, or the declared defaults.
+    # A called workflow's inputs: its caller's `with:`, or the declared defaults.
     inputs: Mapping[str, str] = field(default_factory=dict)
-    # The variables earlier steps set only sometimes, or to a value not known; and whether an earlier step may have
-    # set any (an action that is not GitHub's own): a variable `env` does not hold is then not known to be unset.
+    # Variables earlier steps set sometimes or to unknown values; and whether a non-GitHub action may have set any,
+    # in which case a variable missing from `env` is not known to be unset.
     set_by_steps: frozenset[str] = frozenset()
     open_env: bool = False
 
@@ -70,7 +68,7 @@ def _text(value: Maybe) -> str:
     if isinstance(value, bool):
         return "true" if value else "false"
     if isinstance(value, float):
-        # As JavaScript writes a number: a whole one without a fraction or an exponent (below 1e21, where it would).
+        # As JavaScript writes numbers: whole ones below 1e21 without a fraction.
         return str(int(value)) if value.is_integer() and abs(value) < 1e21 else repr(value)
     return str(value)
 
@@ -86,9 +84,9 @@ class _Evaluator:
 
     def __init__(self, known: Known) -> None:
         self.known = known
-        # What left a value unknown: a context's name (`github`, `secrets`), or an operation not evaluated.
+        # What left a value unknown: a context name (`github`), or an operation not evaluated.
         self.unseen: set[str] = set()
-        # Whether what is evaluated is an expression an input's caller passed.
+        # Whether evaluating an expression a caller passed.
         self.inside = False
 
     def value(self, node: Node) -> Maybe:
@@ -111,13 +109,12 @@ class _Evaluator:
             found = _function(node.name.lower(), arguments)
             return self.unread(f"{node.name}()", *arguments) if found is _UNKNOWN else found
         if isinstance(node, Index):
-            # An index is not evaluated: unknown, for what what it indexes rests on (`github.event.commits[0]`).
+            # Indexes are not evaluated: unknown, resting on the indexed value (`github.event.commits[0]`).
             return self.unread("an index", self.value(node.target))
         return self.unread("an expression")
 
     def logical(self, node: Logical) -> Maybe:
-        """`&&` or `||`, with what each operand left unknown rests on: a disjunct that rests on the run alone holds in
-        some runs, whatever the others rest on."""
+        """`&&` or `||`; a disjunct resting on the run alone holds in some runs, whatever the others rest on."""
         values: list[Maybe] = []
         sources: list[set[str]] = []
         for operand in node.operands:
@@ -133,7 +130,7 @@ class _Evaluator:
         return found
 
     def unread(self, operation: str, *operands: Maybe) -> Maybe:
-        """An operation not evaluated: unknown, for what its unknown operands rest on, or for itself."""
+        """An operation not evaluated: unknown, resting on its unknown operands, or on itself."""
         if not any(operand in _UNSEEN for operand in operands):
             self.unseen.add(operation)
         return _UNKNOWN
@@ -157,11 +154,10 @@ class _Evaluator:
         return _UNKNOWN
 
     def written(self, value: str) -> Maybe:
-        """An environment variable's or an input's value; unknown when it holds an expression that could not be
-        evaluated where it was written (`${{ startsWith(github.ref, 'refs/tags/') }}`), for what that rests on."""
+        """An environment variable's or input's value; unknown if it holds an expression not evaluable where written."""
         if "${{" not in value:
             return value
-        # The `env` and `inputs` it names are those where it was written, which are not known here.
+        # Its `env` and `inputs` are those where it was written, unknown here.
         self.inside = True
         for inner in _PASSED.findall(value):
             try:
@@ -185,8 +181,8 @@ def _lookup(values: Mapping[str, object], dotted: str) -> Maybe:
 
 
 def _either(_: str, left: Maybe, right: Maybe) -> Maybe:
-    """`a || b` as GitHub evaluates it: `a` when it is truthy, else `b` (the operand itself, not a boolean: a ternary
-    renders its branch). When `a` is unknown only a truthy `b` decides it, and only its truth: `a` or `b`."""
+    """`a || b`: `a` if truthy, else `b` (the operand, not a boolean). With `a` unknown, only a truthy `b` decides its
+    truth."""
     truth = _truthy(left)
     if truth is _UNKNOWN:
         return _SOME_TRUTHY if _truthy(right) is True else _UNKNOWN
@@ -194,8 +190,7 @@ def _either(_: str, left: Maybe, right: Maybe) -> Maybe:
 
 
 def _both(_: str, left: Maybe, right: Maybe) -> Maybe:
-    """`a && b` as GitHub evaluates it: `a` when it is falsy, else `b`. When `a` is unknown only a falsy `b` decides
-    it, and only its truth: `a` or `b`."""
+    """`a && b`: `a` if falsy, else `b`. With `a` unknown, only a falsy `b` decides its truth."""
     truth = _truthy(left)
     if truth is _UNKNOWN:
         return _SOME_FALSY if _truthy(right) is False else _UNKNOWN
@@ -210,13 +205,11 @@ def _compare(operator: str, left: Maybe, right: Maybe) -> Maybe:
 
 
 class _Structured(str):
-    """A JSON list or object `fromJSON` read, as its text: it renders as that text (a runner's labels), but what it
-    holds is not compared or searched as text (`contains(fromJSON('[1]'), 1)` asks about its elements)."""
+    """A JSON list or object from `fromJSON`: it renders as its text, but is not compared or searched as text."""
 
 
 def _from_json(text: str) -> Maybe:
-    """`fromJSON(text)`: a JSON scalar as its value; a list or an object kept as its text, for what it names (a runner's
-    labels); unknown when the text is not JSON."""
+    """`fromJSON(text)`: a scalar's value, a list or object as `_Structured`; unknown for invalid JSON."""
     try:
         value = json.loads(text)
     except ValueError:
@@ -227,7 +220,7 @@ def _from_json(text: str) -> Maybe:
 
 
 def _opaque(value: Maybe) -> bool:
-    """Whether a value's text is not what a test of text can ask about: not known, or a JSON list or object."""
+    """Whether a value cannot be tested as text: unknown, or a JSON list or object."""
     return value in _UNSEEN or isinstance(value, _Structured)
 
 
@@ -247,14 +240,12 @@ def _function(name: str, arguments: list[Maybe]) -> Maybe:
     return tests[name](text, part)
 
 
-# The contexts that differ from one run of a workflow to the next (the inputs a dispatch is given, empty in a push's
-# run), and a matrix an expression computes: a condition on them holds in the runs CI makes it hold in.
+# Contexts that vary between runs (dispatch inputs, a computed matrix): a condition on them holds in some runs.
 _RUNS = frozenset({"github", "steps", "needs", "job", "strategy", "matrix", "inputs"})
 
 
 def requirement(condition: str, known: Known) -> str | None:
-    """What a job or step with `condition` requires that the checkout does not settle: the condition, when it is left
-    unknown by configuration the checkout does not show; None when it is decided, or rests on the run alone."""
+    """The `condition`, when it rests on configuration the checkout does not show; None if decided or run-dependent."""
     evaluator = _Evaluator(known)
     try:
         value = _truthy(evaluator.value(parse(condition)))

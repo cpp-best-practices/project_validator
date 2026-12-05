@@ -1,9 +1,7 @@
-"""The design shared by the HTML report, the documentation site and the project reports: one stylesheet, light and
-dark (following the system, or chosen with the toggle), with the status colours every view uses (`assets/theme.css`),
-and the script that switches the theme and remembers the choice (`assets/theme.js`).
+"""The design shared by the HTML report, the docs site and the project reports.
 
-They are files of the package, read once, so that the HTML report stays one self-contained file and needs nothing
-installed.
+`assets/theme.css` is the light and dark stylesheet with the status colours; `assets/theme.js` switches the theme and
+remembers the choice. Both are package files read once, so the HTML report stays one self-contained file.
 """
 
 from __future__ import annotations

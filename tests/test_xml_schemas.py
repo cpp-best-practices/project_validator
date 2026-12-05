@@ -1,5 +1,4 @@
-"""The XML schemas profile: schemas validated with xmllint, jing or SchXslt; stylesheets tested with XSpec; both
-formatted with prettier."""
+"""The XML schemas profile: schemas validated (xmllint, jing, SchXslt), stylesheets tested (XSpec), prettier."""
 
 from __future__ import annotations
 
@@ -43,7 +42,7 @@ class RecognitionTests(unittest.TestCase):
             ({"schema/catalog.rng": "<grammar xmlns='http://relaxng.org/ns/structure/1.0'/>\n"}, {"XML Schema", "XML"}),
             ({"schema/catalog.rnc": "start = element catalog { empty }\n"}, {"XML Schema"}),
             ({"rules/catalog.sch": "<schema xmlns='http://purl.oclc.org/dsdl/schematron'/>\n"}, {"XML Schema", "XML"}),
-            # docbook's NVDL scripts, and its DTDs and their entity files beside its RELAX NG (upstream #289).
+            # NVDL scripts, and DTDs with entity files beside RELAX NG (upstream #289, docbook).
             ({"schema/catalog.rnc": "start = element catalog { empty }\n", **DTD}, {"XML Schema"}),
             (
                 {"nvdl/catalog.nvdl": "<rules xmlns='http://purl.oclc.org/dsdl/nvdl/ns/structure/1.0'/>\n"},
@@ -59,7 +58,7 @@ class RecognitionTests(unittest.TestCase):
                 self.assertEqual(structure.unrecognised_suffixes, ())
         with temp_project({"data/catalog.xml": "<catalog/>\n"}) as root:
             self.assertEqual(make_context(root).structure.formats, frozenset({"XML"}))
-        # A DTD alone makes no schema project: glib's and dbus-broker's describe their own configuration files.
+        # A DTD alone makes no schema project: it may describe the project's own configuration files.
         with temp_project(
             {"src/main.c": "int main(void) { return 0; }\n", "gio/gschema.dtd": DTD["dtd/catalog.dtd"]}
         ) as root:
@@ -93,7 +92,7 @@ class XmlSchemaTests(unittest.TestCase):
         ):
             with self.subTest(line=line):
                 self.assertEqual(self._run(schema_validation, _ci(line)), Result.passed(VALIDATED.format(tool)))
-        # docbook validates its RELAX NG schemas with Norm Walsh's Gradle plugin, which the build runs.
+        # A Gradle plugin the build runs validates RELAX NG schemas (docbook).
         gradle = {"build.gradle": "plugins {\n  id 'com.nwalsh.gradle.relaxng.validate' version '0.0.8'\n}\n"}
         self.assertEqual(
             self._run(schema_validation, {**gradle, **_ci("./gradlew build")}),

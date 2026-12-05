@@ -1,5 +1,6 @@
-"""The views of an analysis: plain text, the console, the HTML report, the progress shown while working, and the TUI.
-Each says what was detected and how the project was read, every result, and the score."""
+"""The views of an analysis: plain text, console, HTML report, progress, and TUI.
+
+Each shows what was detected, how the project was read, every result, and the score."""
 
 from __future__ import annotations
 
@@ -149,7 +150,7 @@ class CommonTests(unittest.TestCase):
         self.assertEqual((common.ecosystems(unread), common.units(unread)), ([], []))
 
     def test_what_git_ignores_is_said_to_be_left_out(self) -> None:
-        """#316: the files git ignores are not read; the report says how many paths were left out, when any were."""
+        """Files git ignores are not read; the report says how many were left out, if any (#316)."""
         self.assertNotIn("ignore", common.reading(_analysis()))
         left_out = dataclasses.replace(_analysis(), ignored=("generated/", "debug.log"))
         self.assertRegex(common.reading(left_out), r"facts in \d+\.\d\d s; 2 paths git ignores left out$")
@@ -180,8 +181,7 @@ def _hosted(*facts: object) -> Analysis:
 
 
 class HostSummaryTests(unittest.TestCase):
-    """What the source-control host says of the repository (upstream #385): shown where the views say what was
-    detected, never judged."""
+    """What the source-control host says of the repository (upstream #385): shown as detected, never judged."""
 
     ORIGIN = Origin(path=".git/config")
 
@@ -662,7 +662,7 @@ async def _drive_tui() -> list[str]:
 
 
 async def _help_screen() -> tuple[str, str, str]:
-    """Run the TUI on MIXED, open the help with ?, read it, then close it with escape: the screens on top each time."""
+    """Run the TUI on MIXED, open the help with ?, then close it with escape: the top screen each time."""
     async with _analysed_tui() as (app, pilot):
         await pilot.press("question_mark")
         await pilot.pause(0.1)
@@ -675,8 +675,7 @@ async def _help_screen() -> tuple[str, str, str]:
 
 
 async def _arrow_keys() -> list[bool]:
-    """Run the TUI on MIXED and walk its tree with the arrow keys: Left collapses a node, Right expands it, and Right
-    again moves to its first child; Left on a leaf moves to its parent."""
+    """Walk the TUI's tree with arrow keys: Left collapses or goes to the parent, Right expands or enters."""
     async with _analysed_tui() as (app, pilot):
         tree = app.query_one("#nav")
         seen = [tree.root.is_expanded]
@@ -868,8 +867,7 @@ if __name__ == "__main__":
 
 
 class AboutRowTests(unittest.TestCase):
-    """A row of what is shown without judging names its subject only when it says more than its group (upstream
-    #549): `CI`, not `CI (the CI)`."""
+    """An unjudged row names its subject only when it adds to its group (upstream #549): `CI`, not `CI (the CI)`."""
 
     def _rows(self, *details: tuple[str, str]) -> list[tuple[str, str]]:
         from project_validator.about.detail import Detail
@@ -885,8 +883,7 @@ class AboutRowTests(unittest.TestCase):
 
 
 class GlossaryTests(unittest.TestCase):
-    """The HTML report says what its own words mean (upstream #549): a glossary on the score's card, each term
-    linked where the score's explanation first uses it."""
+    """The HTML report defines its terms (upstream #549): a glossary on the score card, linked from first use."""
 
     def test_each_term_is_defined_and_linked_at_its_first_use(self) -> None:
         page = html.render(_analysis())
@@ -898,8 +895,7 @@ class GlossaryTests(unittest.TestCase):
 
 
 class DenseHtmlTests(unittest.TestCase):
-    """The HTML report keeps its prose readable (upstream #549): lines of at most 75 characters, a place's details
-    past the first two folded away, and each cause's slots a list."""
+    """Readable HTML prose (upstream #549): lines of at most 75 characters, details past two folded, slots as lists."""
 
     def test_prose_is_at_most_75_characters_wide(self) -> None:
         self.assertIn("max-width: 75ch", html.render(_analysis()))
@@ -928,8 +924,7 @@ class DenseHtmlTests(unittest.TestCase):
 
 
 class CodeMarkTests(unittest.TestCase):
-    """A detail that marks a command as Markdown code (`uses: ./`) shows it as code in HTML and plain in text
-    (upstream #549)."""
+    """A detail's Markdown `code` shows as code in HTML and plain in text (upstream #549)."""
 
     REPORT = Report(
         check=Check(name="x", description="x", run=lambda _: Result.passed("")),

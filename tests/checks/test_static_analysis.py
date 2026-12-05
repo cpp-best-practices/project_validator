@@ -143,7 +143,7 @@ class PythonTests(unittest.TestCase):
         ):
             with self.subTest(files=files):
                 self.assertEqual(self._run(files), Result.passed("ruff check runs"))
-        # Hooks CI never runs (only contributors, locally, beside a CI that does other things) are not CI's.
+        # Hooks that only contributors run locally do not count for CI.
         never = {".pre-commit-config.yaml": hooks, **github_job("ubuntu-latest", "echo built")}
         self.assertEqual(self._run(never).status, Status.FAIL)
         # pre-commit.ci skips the hooks its ci.skip names.
@@ -196,8 +196,7 @@ class GoTests(unittest.TestCase):
                 self.assertEqual(self._run({**GOLANGCI_CI, path: text}), Result.passed(f"golangci-lint ({path}) runs"))
 
     def test_the_default_linters_are_static_analysis(self) -> None:
-        """golangci-lint's defaults run go vet and staticcheck, which count for static analysis as well as for the
-        warnings (upstream #248)."""
+        """golangci-lint's defaults run go vet and staticcheck, which count for static analysis (upstream #248)."""
         for text in ("linters:\n  enable: []\n", 'version: "2"\nlinters:\n  default: standard\n', None):
             with self.subTest(text):
                 files = GOLANGCI_CI if text is None else {**GOLANGCI_CI, ".golangci.yml": text}

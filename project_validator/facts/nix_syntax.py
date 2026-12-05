@@ -1,7 +1,7 @@
-"""The attributes a Nix module sets, read structurally: each attribute path (`git-hooks.hooks.rustfmt.enable`), through
-nested and dotted attribute sets and past a `let … in` or a function's arguments, with its value when that is one
-word (`true`, `1`, `"x"`). A value that is computed (`lib.mkIf cond { … }`, a list) is no attribute set: what it sets
-is not read.
+"""The attribute paths a Nix module sets (`git-hooks.hooks.rustfmt.enable`), with one-word values.
+
+Reads through nested and dotted sets, `let … in` and function arguments. Computed values (`lib.mkIf cond { … }`, a
+list) are not read into.
 """
 
 from __future__ import annotations
@@ -53,7 +53,7 @@ def _until(tokens: Tokens, start: int, ends: frozenset[str]) -> int:
 
 
 def _body(tokens: Tokens) -> Tokens:
-    """An expression without the `let … in` and the function arguments (`{ pkgs, ... }:`, `pkgs:`) before it."""
+    """An expression without its leading `let … in` and function arguments (`{ pkgs, ... }:`, `pkgs:`)."""
     while tokens:
         if tokens[0] == "let":
             tokens = tokens[_until(tokens, 1, frozenset({"in"})) + 1 :]

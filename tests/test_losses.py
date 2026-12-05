@@ -1,5 +1,4 @@
-"""Where a score loses its points (upstream #295): each slot's shortfall, split by cause, so the report says what to
-correct and not only what would add points."""
+"""Where a score loses its points (upstream #295): each slot's shortfall by cause, so the report says what to fix."""
 
 from __future__ import annotations
 
@@ -160,8 +159,7 @@ class LossViewTests(unittest.TestCase):
 
 
 class LossCodeTests(unittest.TestCase):
-    """What corrects a cause names commands in Markdown's `code` marks: HTML shows them as code, the text views as
-    plain text, never the raw marks (upstream #549)."""
+    """Commands in `code` marks show as code in HTML and plain in text views, never as raw marks (upstream #549)."""
 
     analysis: ClassVar[Analysis]
 
@@ -207,8 +205,7 @@ class LossCodeTests(unittest.TestCase):
 
 
 class ProjectReportLossTests(unittest.TestCase):
-    """The project reports' pages and their preview comment say where a project loses points; a night recorded before
-    there were losses in the score still renders."""
+    """Project report pages and their preview comment show losses; a night recorded before losses existed renders."""
 
     SCORED: ClassVar[dict[str, object]] = score([report("static-analysis", FAIL, place(FAIL))]).as_dict()
 

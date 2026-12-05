@@ -1,17 +1,15 @@
-# What makes a run of an executable a run of its tests (upstream #482), when the executable is built from the product's
-# sources and its tests' together (luanti's engine, which runs its unit tests when asked: `luanti --run-unittests`).
-# An executable built from test sources alone runs its tests whatever it is given.
+# When a run of an executable built from product and test sources together runs its tests (upstream #482), e.g.
+# `app --run-unittests`. An executable built from test sources alone runs its tests whatever it is given.
 [test_executables]
 # An option holding one of these words, in lower case, asks for the tests.
 option_words = ["test"]
 
-# How each test framework declares a test (upstream #583): a file whose tests all have empty bodies holds no test, and
-# a unit whose only tests are such has none. `declaration` matches up to the test's parameters; its body is the `{ }`
-# block right after them (with nothing but the signature's rest between: no `=`, `;` or `}`), and is empty when it
-# holds only white space and comments. Python's tests are read with its own parser (`python = true`): a `test*`
-# function, or a `test*` method of a `Test*` class or a TestCase, whose body is only `pass`, `...` or a docstring.
-# A framework whose test is a call with a function (`it("adds", () => {})`) says `body_follows = true`: the body is
-# the block the declaration ends at. A file in which no declaration is found keeps its tests.
+# How each test framework declares a test (upstream #583): a file whose tests all have empty bodies holds no test.
+# `declaration` matches up to the test's parameters; the body is the next `{ }` block (no `=`, `;` or `}` before it),
+# empty when it holds only white space and comments. With `body_follows = true` (a test that is a call with a function,
+# `it("adds", () => {})`) the body is the block the match ends at. Python is read with its own parser (`python =
+# true`): a `test*` function, or `test*` method of a `Test*` class or TestCase, whose body is only `pass`, `...` or a
+# docstring. A file with no declaration found keeps its tests.
 [[test_declarations]]
 framework = "Rust #[test], and the attributes of test crates (#[tokio::test], #[rstest], #[test_case(…)])"
 languages = ["Rust"]

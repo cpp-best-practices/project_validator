@@ -1,14 +1,11 @@
 """Azure Pipelines template expressions (`${{ }}`), evaluated where a template is expanded, before the pipeline runs.
 
-A template's `${{ parameters.x }}` (and `variables.x`, and an `each` loop's variable) take their values; the
-conditional insertions `${{ if … }}`, `${{ elseif … }}` and `${{ else }}`, and the loop `${{ each x in … }}`, expand
-the mapping or sequence they are keys of. The functions are Azure's: `eq`, `ne`, `not`, `and`, `or`, `in`, `notIn`,
-`gt`, `ge`, `lt`, `le`, `length`, `format`, `coalesce`, `contains`, `startsWith`, `endsWith`, `lower`, `upper`,
-`replace` and `join`; string comparisons ignore case. `${{ variables.name }}` is left as written where the scope
-does not set it, for the reader to substitute the job's; a condition on a variable the pipeline sets as it runs
-(`Build.Reason`) may hold, so its branch is inserted (see `_Insertions`). Anything else (another function, a value
-known only as the pipeline runs, an `${{ insert }}`) is not evaluated: `Unevaluated` says what. Expressions are parsed
-by the GitHub expression parser, whose syntax Azure's shares.
+`parameters.x`, `variables.x` and `each` loop variables take their values; `${{ if }}`/`elseif`/`else` and
+`${{ each x in … }}` expand the mapping or sequence they key. Azure's common functions (`eq`, `and`, `format`,
+`contains`, ...) are supported; string comparisons ignore case. A `${{ variables.name }}` the scope does not set is
+left for the reader to substitute. A condition on a run-time variable (`Build.Reason`) may hold, so its branch is
+inserted (`_Insertions`). Anything else is `Unevaluated`. Parsing reuses the GitHub expression parser, as the syntax
+is shared.
 """
 
 from __future__ import annotations
@@ -124,7 +121,7 @@ def _member(value: object, key: object) -> object:
     return None
 
 
-# The predefined variables that depend on the run (`Build.Reason`, `System.PullRequest.TargetBranch`), by their prefix.
+# Prefixes of predefined variables that depend on the run (`Build.Reason`).
 _RUN_VARIABLES = frozenset({"agent", "build", "checks", "environment", "pipeline", "release", "resources", "system"})
 
 
@@ -134,9 +131,8 @@ def _sets(variables: object, name: object) -> bool:
 
 
 def _variable(variables: object, name: object) -> object:
-    """A variable the pipeline's YAML sets. One of the predefined variables that depend on the run (`Build.Reason`) is
-    not known; another it does not set where the template is expanded (a matrix leg's `_BuildConfig`) is empty, as
-    Azure evaluates it there."""
+    """A variable the pipeline's YAML sets; unknown for a run-dependent predefined one, else empty if unset (as Azure
+    evaluates it at expansion)."""
     if _sets(variables, name):
         return _member(variables, name)
     if _text(name).partition(".")[0].lower() in _RUN_VARIABLES:
@@ -158,7 +154,7 @@ def _referenced(node: Reference, scope: Scope) -> object:
 
 
 def evaluate(node: Node, scope: Scope) -> object:
-    """The value of an expression's tree; `Unevaluated` when it names what is not known before the pipeline runs."""
+    """The value of an expression's tree; `Unevaluated` when it needs what is known only at run time."""
     if isinstance(node, Literal):
         return node.value
     if isinstance(node, Reference):
@@ -180,8 +176,7 @@ def evaluate(node: Node, scope: Scope) -> object:
     return all(values) if node.operator == "&&" else any(values)
 
 
-# `${{ variables.name }}`, left for the job's variables where the scope does not set it (the pipeline reader
-# substitutes them).
+# `${{ variables.name }}`, left for the pipeline reader where the scope does not set it.
 _VARIABLE = re.compile(r"\s*variables\.([\w.]+)\s*")
 
 
@@ -193,7 +188,7 @@ def _value(expression: str, written: str, scope: Scope) -> object:
 
 
 def _scalar(text: str, scope: Scope) -> object:
-    """A string with its expressions evaluated: one that is a whole expression is its value (a list, a mapping)."""
+    """A string with its expressions evaluated; a whole-string expression gives its value (maybe a list or mapping)."""
     whole = _EXPRESSION.fullmatch(text.strip())
     if whole is not None and text.strip().count("${{") == 1:
         return _value(whole[1], text, scope)
@@ -206,14 +201,13 @@ def _iterated(collection: object) -> Iterable[object]:
     return collection if isinstance(collection, list) else ()
 
 
-# Where an `if`'s chain stands: a branch was taken, or none surely was (a condition not decided may have been).
+# An `if` chain's state: a branch was surely taken, or not (an undecided one may have been).
 _TAKEN, _OPEN = "taken", "open"
 
 
 class _Insertions:
-    """The values a sequence of directives inserts, an `if`'s chain followed through its `elseif`s and `else`. A
-    condition that cannot be decided before the pipeline runs (a variable it sets as it runs) inserts its branch as
-    one it may take, and the branches after it as ones it may take too."""
+    """The values a sequence of directives inserts, following `if`/`elseif`/`else` chains. An undecidable condition
+    inserts its branch and every later one as possible."""
 
     def __init__(self, scope: Scope) -> None:
         self.scope = scope

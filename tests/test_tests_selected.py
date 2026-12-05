@@ -1,7 +1,6 @@
-"""Test runs that select no test (upstream #477): a skip flag (`mvn test -DskipTests`, `go test -run '^$'`), or a
-filter that no test's name matches (`phpunit --filter NoSuchTest`), runs no test. The run is no test run, and the
-coverage it measures is of nothing: each is an inert run, which names the setting. A filter the validator can't read,
-or one a test's name may match, leaves the run as it is, and is no unknown."""
+"""Test runs that select no test (upstream #477): a skip flag (`mvn test -DskipTests`) or a filter no test name
+matches (`phpunit --filter NoSuchTest`). Such a run is inert, naming the setting: no test run and no coverage. A
+filter the validator can't read, or one a test name may match, leaves the run as it is and is not unknown."""
 
 from __future__ import annotations
 
@@ -136,7 +135,7 @@ class TestsThatSelectNothingTests(unittest.TestCase):
                 self.assertEqual(_tests_run(files, line).status, Status.PASS)
 
     def test_the_coverage_such_a_run_measures_goes_too(self) -> None:
-        """whoops: `phpunit --filter NoSuchTest --path-coverage` earned path coverage."""
+        """`phpunit --filter NoSuchTest --path-coverage` earns no path coverage."""
         line = "vendor/bin/phpunit --filter NoSuchTest --path-coverage --coverage-clover clover.xml"
         runs, inert = _runs(PHP, line)
         self.assertEqual(runs, set())

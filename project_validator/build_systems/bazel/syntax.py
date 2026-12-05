@@ -1,11 +1,8 @@
 """The Starlark of Bazel's BUILD, MODULE.bazel and WORKSPACE files, read as the rules they call.
 
-A file is a sequence of statements; each top-level call (`cc_test(name = "t", srcs = [...])`, `load(...)`) is a
-`Rule`, with its positional arguments and keyword attributes. A value written as a literal (a string, adjacent strings
-joined, a number, `True`/`False`/`None`, a list, a dict of them) is read as one; anything computed (a name, a call
-such as `glob()` or `select()`, `+`, a comprehension) is `Opaque`, its text kept. Assignments, `def`, `if` and `for`
-call no rule at the top level and are passed over. A statement that does not parse is a `Problem`, and the
-statements after it are still read.
+Each top-level call (`cc_test(name = "t", srcs = [...])`, `load(...)`) is a `Rule`. Literal values are read;
+anything computed (a name, `glob()`, `select()`, `+`) is `Opaque`, its text kept. Assignments, `def`, `if` and `for`
+are skipped. A statement that does not parse is a `Problem`, and reading continues after it.
 """
 
 from __future__ import annotations
@@ -30,8 +27,7 @@ type Value = str | int | float | bool | list[Value] | dict[str, Value] | Opaque 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Rule:
-    """A top-level call: its function (`cc_test`, `native.cc_library`), its positional arguments and keyword
-    attributes, and the line it starts on."""
+    """A top-level call (`cc_test`, `native.cc_library`) with its arguments and the line it starts on."""
 
     kind: str
     arguments: tuple[Value, ...]
@@ -45,19 +41,18 @@ class Rule:
         return name if isinstance(name, str) else None
 
 
-# A statement starts at a line, outside brackets and strings, that is not indented.
+# A statement starts at an unindented line outside brackets and strings.
 _TOKEN = re.compile(
     r'(?P<string>[rRbB]?(?:"""(?:\\[\s\S]|[^\\])*?"""|\'\'\'(?:\\[\s\S]|[^\\])*?\'\'\'|"(?:\\[\s\S]|[^"\\\n])*"|\'(?:\\[\s\S]|[^\'\\\n])*\'))'
     r"|(?P<comment>#[^\n]*)|(?P<open>[(\[{])|(?P<close>[)\]}])|(?P<newline>\n)|(?P<other>[^\s\"'#()\[\]{}]+|[ \t\r]+)"
 )
 _CALL = re.compile(r"^(?P<kind>[A-Za-z_][\w.]*)\s*\(", re.DOTALL)
-# Mark a statement whose brackets the file never closes, and one that closes a bracket it never opened.
+# Markers for a statement with an unclosed bracket, and one closing a bracket it never opened.
 _UNCLOSED, _UNOPENED = "\0", "\1"
 
 
 def _statements(text: str) -> Iterator[tuple[int, str]]:
-    """Each top-level statement, with the line it starts on: the text from an unindented line up to the next newline
-    outside brackets; comments are dropped. An indented line belongs to the block above it (`def`, `for`)."""
+    """Each top-level statement with its first line, comments dropped; indented lines belong to the block above."""
     depth, start_line, line = 0, 1, 1
     parts: list[str] = []
     for match in _TOKEN.finditer(text):
@@ -104,8 +99,7 @@ def _dotted(node: ast.expr) -> str | None:
 
 
 def _rule(statement: str, line: int) -> Rule | None:
-    """The rule a statement calls; None for one that calls none (an assignment, a block, an indented line of one).
-    Raises SyntaxError."""
+    """The rule a statement calls; None for one that calls none. Raises SyntaxError."""
     if not _CALL.match(statement):
         return None
     tree = ast.parse(statement.strip(), mode="eval")

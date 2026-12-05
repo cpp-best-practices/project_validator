@@ -1,5 +1,4 @@
-"""The coverage question: for each language, in each unit of the project that has it, what coverage does CI report,
-at each granularity?"""
+"""Coverage question: per language and unit, what coverage does CI report at each granularity?"""
 
 from __future__ import annotations
 
@@ -25,8 +24,7 @@ from project_validator.tools.coverage_services import CODECOV, CODECOV_TARGET, U
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class GranularityAnswer:
-    """`tools`: those CI runs that measure it (for yes), `reported` and `gated` those that take it to that rung, and
-    `rung` the highest reached. `known`: how the known tools measure it."""
+    """One granularity's answer: tools that measure, report and gate it, the highest `rung`, and the `known` ways."""
 
     answer: Answer
     rung: Rung | None = None
@@ -42,17 +40,16 @@ class GranularityAnswer:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class CoverageAnswer:
-    """The coverage of one language in one unit ("." for the project's root unit)."""
+    """The coverage of one language in one unit ("." is the root)."""
 
     language: str
     unit: str = "."
     granularities: Mapping[Granularity, GranularityAnswer]
-    # What could not be read, for unknown answers: `subject: reason (origin)`.
+    # What was not read, for unknown answers: `subject: reason (origin)`.
     unknowns: tuple[str, ...] = ()
-    # The runs given a threshold that gates nothing (`--fail-under=0`): (tool, why), see `ToolRun.ungated`.
+    # Runs with a threshold that gates nothing (`--fail-under=0`): (tool, why); see `ToolRun.ungated`.
     ungated: tuple[tuple[str, str], ...] = ()
-    # The coverage tools CI names only in commands that check no code (`pytest --cov gone/`), each with why (see
-    # `InertTools`, upstream #575).
+    # Coverage tools named only in commands that check no code, with why (`InertTools`, upstream #575).
     inert: tuple[tuple[str, str], ...] = ()
 
     def __getitem__(self, granularity: Granularity) -> GranularityAnswer:
@@ -66,7 +63,7 @@ class CoverageAnswer:
         return tuple(found for found, answer in self.granularities.items() if answer.answer is not Answer.IMPOSSIBLE)
 
     def tools_ran(self) -> tuple[str, ...]:
-        """The names of every tool CI ran that reports some granularity, each once, in order."""
+        """Every tool CI ran that reports some granularity, each once, in order."""
         return tuple(dict.fromkeys(tool for found in self.granularities.values() for tool in found.tools))
 
     def as_dict(self) -> dict[str, object]:
@@ -130,7 +127,7 @@ def _uploading_jobs(facts: Facts) -> frozenset[str]:
 
 
 def _uploaded(run: ToolRun, rung: Rung) -> ToolRun:
-    """`run` as a run whose report a service shows (and, `rung` gated, gates): its measured granularities raised."""
+    """`run` with its measured granularities raised to `rung`, as a coverage service shows (or gates) them."""
     levels = run.provides.get(COVERAGE, frozenset())
     measured = [found for found in Granularity if str(found) in levels]
     raised = {level(found, step) for found in measured for step in Rung if step.rank <= rung.rank}
@@ -138,8 +135,7 @@ def _uploaded(run: ToolRun, rung: Rung) -> ToolRun:
 
 
 def _with_uploads(runs: tuple[ToolRun, ...], facts: Facts) -> tuple[ToolRun, ...]:
-    """The coverage runs, those of a job that uploads the report to Codecov or Coveralls reported there (and gated,
-    where codecov.yml sets a status target)."""
+    """The runs, raised to reported for jobs uploading to Codecov or Coveralls (gated if codecov.yml sets a target)."""
     jobs = _uploading_jobs(facts)
     if not jobs:
         return runs
@@ -150,8 +146,7 @@ def _with_uploads(runs: tuple[ToolRun, ...], facts: Facts) -> tuple[ToolRun, ...
 def coverage_answer(
     language: str, facts: Facts, tools: Iterable[Tool], unit: str = ".", auxiliary: tuple[str, ...] = ()
 ) -> CoverageAnswer:
-    """What coverage CI reports for `language` in `unit` (for the auxiliary code `auxiliary` names, when the answer
-    is about that), by the facts, and what the known `tools` could report."""
+    """What coverage CI reports for `language` in `unit` (or its `auxiliary` code), and what known `tools` could."""
     known = tuple(tool for tool in tools if measures_coverage(tool) and language in tool.languages)
     runs = _with_uploads(runs_of(COVERAGE, language, unit, facts, auxiliary=auxiliary), facts)
     unknowns = unknowns_for(known, facts, language=language)

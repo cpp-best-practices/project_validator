@@ -1,6 +1,5 @@
-"""Haskell's tools: the test runners (`cabal test`, `stack test`) and the test suites packages declare, HPC
-coverage, the formatters (ormolu, fourmolu, stylish-haskell), the linters (hlint, weeder, stan), cabal-audit, the
-dependency managers (Cabal and Stack) and their lockfiles, the declared license, and the build outputs."""
+"""Haskell's tools: test runners and suites, HPC coverage, formatters, linters, cabal-audit, dependency managers,
+the declared license, and build outputs."""
 
 from __future__ import annotations
 
@@ -27,7 +26,7 @@ from project_validator.facts.tools import Definition, Run, defined_by, starts, w
 
 # --- running the tests
 
-# cabal or stack, by its versioned name too (haskell-ci runs `cabal-3.16.0.0`).
+# cabal or stack, also versioned (haskell-ci runs `cabal-3.16.0.0`).
 _CABAL_OR_STACK = re.compile(r"(?:cabal|stack)(?:-[\d.]+)?")
 
 
@@ -46,7 +45,7 @@ def _runs_tests(command: Command, _facts: Facts) -> Run | None:
 
 
 def _read_test_suites(path: str, text: str) -> Iterator[Fact]:
-    """The test suites a package declares: `test-suite` sections of a `.cabal` file, `tests:` of a `package.yaml`."""
+    """A package's test suites: `.cabal` `test-suite` sections, or `package.yaml` `tests:`."""
     if path.endswith(".cabal"):
         try:
             root = parse(text)
@@ -85,8 +84,8 @@ CABAL_TEST = test_runner(
     reads=("Haskell test suites",),
 )
 
-# shelltestrunner's tests (hledger's 585 functional tests): `*.test` files of commands (`$ cmd`, or `$$$ cmd` and
-# `<<<` in the older formats) and their expected output and exit status (`>`, `>2`, `>= 0`; `>>>`, `>>>2`, `>>>= 0`).
+# shelltestrunner `*.test` files: commands (`$ cmd`, older `$$$ cmd`) with expected output and exit status
+# (`>= 0`, older `>>>= 0`).
 SHELLTEST_TESTS = "shelltestrunner tests (*.test)"
 _SHELLTEST = re.compile(r"^(?:>>>=?|>=|\$\$\$ )|^\$ \S", re.MULTILINE)
 
@@ -104,7 +103,7 @@ SHELLTEST = test_runner(
     runs=when(starts(("shelltest",)), tested),
     tests=tests_of(SHELLTEST_TESTS),
 )
-# `stack exec -- shelltest …` and `cabal exec`: the command after `--` runs with the package's programs on the path.
+# `stack exec -- shelltest …` and `cabal exec` run the command with the package's programs on the path.
 STACK_EXEC = launcher("stack exec", (("stack", "exec"), ("cabal", "exec")))
 
 # --- coverage
@@ -114,8 +113,7 @@ _HPC_PROGRAMS = frozenset({"hpc", "hpc-codecov", "hpc-lcov"})
 
 
 def _hpc(command: Command, _facts: Facts) -> Run | None:
-    """HPC, which counts expressions (regions) and the outcomes of boolean decisions (guards, conditions; branches):
-    `cabal test --enable-coverage`, `stack test --coverage`, GHC's `-fhpc`, or the HPC reports."""
+    """HPC region and branch coverage: `--enable-coverage`, `--coverage`, `-fhpc`, or the HPC report tools."""
     argv = resolved(command)
     instrumented = (_builds(argv, "test", "build", "run") and has_option(argv, "--enable-coverage", "--coverage")) or (
         "-fhpc" in " ".join(argv)
@@ -138,7 +136,7 @@ ORMOLU = format_tool(
     languages=HASKELL_LANGUAGE,
     can={Enforcement.CHECK: "ormolu --mode check $(git ls-files '*.hs')", Enforcement.APPLY: "ormolu --mode inplace"},
     formats=flagged(("ormolu",), checks=("check",), applies=("inplace", "-i")),
-    # ormolu has one style.
+    # ormolu has no settings.
     style=defined_by(),
 )
 FOURMOLU = format_tool(
@@ -219,7 +217,7 @@ CABAL_FREEZE = lockfile_reader(manager="Cabal", files=("cabal.project.freeze",))
 STACK_LOCK = lockfile_reader(manager="Stack", files=("stack.yaml.lock",))
 _LOCK_HINT = "commit cabal.project.freeze (cabal freeze) or stack.yaml.lock, so the executable is always built with "
 _LOCK_HINT += "the dependencies it was tested with"
-# An executable's builds should be reproducible; a library's users resolve its dependencies themselves.
+# Executables should lock dependencies; a library's users resolve them.
 PACKAGE_MANAGERS = tuple(
     PackageManager(
         name=name,
@@ -227,7 +225,7 @@ PACKAGE_MANAGERS = tuple(
         lock=Lock.APPLICATIONS,
         applications_by_default=False,
         lock_hint=_LOCK_HINT,
-        # A freeze file (or stack.yaml.lock) locks the project beside it, not one above it.
+        # A lockfile locks only the project beside it.
         nested_locks=False,
     )
     for name in ("Cabal", "Stack")
@@ -235,7 +233,7 @@ PACKAGE_MANAGERS = tuple(
 
 # --- the declared license
 
-# The license names of `cabal-version` before 2.2, which are not SPDX expressions.
+# Pre-2.2 `cabal-version` license names, mapped to SPDX.
 _LEGACY_LICENSES = {"BSD2": "BSD-2-Clause", "BSD3": "BSD-3-Clause", "BSD4": "BSD-4-Clause", "MIT": "MIT"}
 _LEGACY_LICENSES |= {"ISC": "ISC", "MPL-2.0": "MPL-2.0", "Apache-2.0": "Apache-2.0", "PublicDomain": "Unlicense"}
 _LEGACY_LICENSES |= {"GPL-2": "GPL-2.0-only", "GPL-3": "GPL-3.0-only", "LGPL-2.1": "LGPL-2.1-only"}
@@ -255,7 +253,7 @@ CABAL_LICENSE = declared_license_reader(
 
 DIST_NEWSTYLE = BuildOutput(
     languages=HASKELL_LANGUAGE,
-    # hpack generates the .cabal file Cabal builds.
+    # hpack generates the .cabal file.
     build_systems=frozenset({"Cabal", "hpack"}),
     name="Cabal's build directory",
     globs=ignored_at_top_level(r"dist-newstyle|dist(?:-\*)?"),

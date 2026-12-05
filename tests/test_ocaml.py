@@ -95,9 +95,9 @@ class RecognitionTests(unittest.TestCase):
         self.assertEqual(_stanzas(inline), [("test", "?"), ("inline_tests", True), ("cram", True)])
 
     def test_rules_attached_to_the_runtest_alias_are_tests(self) -> None:
-        """angstrom's `lib_test/dune` runs its test executable from an old-style `(alias (name runtest) …)`; dune 2
-        spells it `(rule (alias runtest) …)` (upstream #482). Another alias, or `runtest` named as a dependency, is
-        none."""
+        """Old `(alias (name runtest) …)` and dune 2 `(rule (alias runtest) …)` are tests (upstream #482, angstrom).
+
+        Another alias, or `runtest` as a dependency, is not."""
         old = "(alias\n (name runtest)\n (deps (:< test_angstrom.exe))\n (action (run %{<})))\n"
         new = "(rule\n (alias runtest)\n (action (run ./test_shop.exe)))\n"
         self.assertEqual(_stanzas(old), [("runtest", True)])
@@ -147,7 +147,7 @@ class OCamlTests(unittest.TestCase):
 
     def test_ocamlformat_needs_its_file_and_a_check(self) -> None:
         style = {".ocamlformat": "version = 0.27.0\n"}
-        # Given every file of each layout: one that isn't there is checked by no run (upstream #476).
+        # Every layout file is given: a missing one is checked by no run (upstream #476).
         for line in ("dune build @fmt", "dune build @lib/fmt", "ocamlformat --check $(git ls-files '*.ml')"):
             with self.subTest(line=line):
                 result = self._run(code_formatting, {**style, **_ci(line)})
@@ -160,8 +160,7 @@ class OCamlTests(unittest.TestCase):
         self.assertEqual(self._run(code_formatting, {**style, **_ci("ocamlformat lib/shop.ml")}).status, Status.WARN)
 
     def test_dune_fmt_preview_checks_the_formatting(self) -> None:
-        """`dune fmt --preview` is `dune build @fmt` without promotion: it fails on an unformatted file (ocaml/dune's
-        `make fmt-preview`)."""
+        """`dune fmt --preview` is `dune build @fmt` without promotion: it fails on unformatted files (ocaml/dune)."""
         result = self._run(code_formatting, {".ocamlformat": "version = 0.27.0\n", **_ci("dune fmt --preview")})
         self.assertEqual(result, Result.passed(".ocamlformat is defined and CI runs ocamlformat"))
 

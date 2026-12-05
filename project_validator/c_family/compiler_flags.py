@@ -1,5 +1,4 @@
-"""C and C++ compiler flags: the strict warning set and warnings as errors, for each compiler CI builds with, and
-security hardening."""
+"""C and C++ compiler flags: strict warnings, warnings as errors and hardening, for each compiler CI builds with."""
 
 from __future__ import annotations
 
@@ -20,8 +19,7 @@ from project_validator.tools.toolchains import (
     warnings_as_errors_flag,
 )
 
-# The flags another ecosystem's build passes to the native code it compiles (upstream #186): an R package's Makevars,
-# a gem's extconf.rb (mkmf), read for the flags GCC and Clang take, as that code is compiled with them.
+# Flags other ecosystems pass to the native code they compile (R's Makevars, a gem's extconf.rb) (upstream #186).
 NATIVE_FLAGS_FILES = ("Makevars", "Makevars.in", "Makevars.win", "Makevars.ucrt", "extconf.rb")
 NATIVE_BUILD_FLAGS = requirement_reader(
     "native build flags",
@@ -32,7 +30,7 @@ NATIVE_BUILD_FLAGS = requirement_reader(
         *flag_requirements(hardening_flags("gcc"), C_FAMILY),
     ),
 )
-# The readers of the build files whose options the compiler flags are found among.
+# Readers of the build files that hold compiler flags.
 BUILD_FILES = ("CMake", "Meson", "Autotools", NATIVE_BUILD_FLAGS.name)
 PRESET_FILES = ("CMakePresets.json", "CMakeUserPresets.json")
 
@@ -41,13 +39,13 @@ PRESET_FILES = ("CMakePresets.json", "CMakeUserPresets.json")
 
 
 def builds_c_or_cxx(job: Job) -> bool:
-    """A job that names a compiler builds C or C++; one that only uses its runner's default compiler builds C or C++
-    unless it is seen using another ecosystem's tools and not C or C++ build tools."""
+    """Whether a job builds C or C++: yes if it names a compiler; with only the runner's default compiler, unless it
+    uses another ecosystem's tools and no C or C++ ones."""
     return not job.default_compiler or not job.ecosystems or bool(C_FAMILY & job.ecosystems)
 
 
 def ci_compilers(facts: Facts) -> tuple[str, ...]:
-    """The compilers CI builds C or C++ with; GCC's flags are asked for when CI names none."""
+    """The compilers CI builds C or C++ with; GCC if CI names none."""
     found = {compiler for job in facts.of(Job) if builds_c_or_cxx(job) for compiler in job.compilers}
     return tuple(sorted(found)) or ("gcc",)
 
@@ -63,8 +61,8 @@ def _errors(language: str) -> Callable[[Facts, str | None], tuple[Requirement, .
 
 
 def _warnings_practice(language: str) -> Practice:
-    """The strict warning set, asked of `language`'s compilations alone: C++'s flags (`CMAKE_CXX_FLAGS`,
-    `$<COMPILE_LANGUAGE:CXX>`) do not warn about C, nor C's about C++."""
+    """Strict warnings for `language` alone: C++ flags (`CMAKE_CXX_FLAGS`, `$<COMPILE_LANGUAGE:CXX>`) do not cover C,
+    nor C flags C++."""
     return Practice(
         name=PracticeName.WARNINGS,
         languages=frozenset({language}),
@@ -102,7 +100,7 @@ C_WARNINGS_AS_ERRORS, CXX_WARNINGS_AS_ERRORS = _errors_practice("C"), _errors_pr
 
 # --- hardening
 
-# The C++ standard library's assertions: hardening of C++ alone.
+# C++ standard library assertions: hardening for C++ only.
 CXX_LIBRARY_HARDENING = frozenset({"_GLIBCXX_ASSERTIONS or _LIBCPP_HARDENING_MODE"})
 
 
@@ -118,7 +116,7 @@ def _hardening(language: str) -> Callable[[Facts, str | None], tuple[Requirement
 
 
 def _hardening_practice(language: str) -> Practice:
-    """Hardening, asked of `language`'s compilations: C is not asked for the C++ standard library's assertions."""
+    """Hardening for `language`; C is not asked for the C++ standard library's assertions."""
     gcc = [flag.name for flag in GCC_HARDENING if language == "C++" or flag.name not in CXX_LIBRARY_HARDENING]
     return Practice(
         name=PracticeName.HARDENING,

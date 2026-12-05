@@ -1,8 +1,7 @@
 """lukka/run-cmake (upstream #478): the CMake commands the action runs, from its inputs.
 
-Since v4 it runs the presets it is given, in order: `cmake --preset` (configure), `cmake --build --preset`, `ctest
---preset` and `cpack --preset`, or `cmake --workflow --preset`, each with the additional arguments its input writes as
-a list (`"['-DX=1', '-DY=2']"`). v3 configures the `CMakeLists.txt` its path names, into its build directory, and
+v4 runs the given presets in order (workflow, configure, build, test, package), each with its additional arguments
+written as a list (`"['-DX=1', '-DY=2']"`). v3 configures the named `CMakeLists.txt` into its build directory and
 builds there when `buildWithCMake` is set.
 """
 
@@ -15,7 +14,7 @@ from collections.abc import Mapping
 from project_validator.facts.expansion import Action
 from project_validator.facts.shell import ShellSyntaxError, split_words
 
-# Each preset input, the command that runs the preset, in the order the action runs them.
+# Each preset input and its command, in the order the action runs them.
 _PRESETS = (
     ("workflowPreset", ("cmake", "--workflow")),
     ("configurePreset", ("cmake",)),
@@ -28,7 +27,7 @@ _ITEM = re.compile(r"\s*(?:'([^']*)'|\"([^\"]*)\")\s*(?:,|$)")
 
 
 def _arguments(written: str) -> tuple[str, ...]:
-    """The words of an additional-arguments input, a list of quoted strings: `"['-DX=1', '-DY=a b']"`."""
+    """The words of an additional-arguments input: `"['-DX=1', '-DY=a b']"`."""
     if not written.strip():
         return ()
     found = _LIST.fullmatch(written)
@@ -53,7 +52,7 @@ def _presets(inputs: Mapping[str, str]) -> tuple[tuple[str, ...], ...]:
 
 
 def _v3(inputs: Mapping[str, str]) -> tuple[tuple[str, ...], ...]:
-    """v3's configure and build of a `CMakeLists.txt` (the build type and appended arguments as given)."""
+    """v3's configure and build commands."""
     source = posixpath.dirname(inputs.get("cmakeListsTxtPath", "")) or "."
     build = inputs.get("buildDirectory")
     directory = ("-B", build) if build else ()
@@ -65,7 +64,7 @@ def _v3(inputs: Mapping[str, str]) -> tuple[tuple[str, ...], ...]:
 
 
 def _run_cmake(inputs: Mapping[str, str]) -> tuple[tuple[str, ...], ...]:
-    """The commands lukka/run-cmake runs: its presets, or v3's configure and build."""
+    """The commands lukka/run-cmake runs."""
     if "cmakeListsOrSettingsJson" in inputs:
         return _v3(inputs)
     return _presets(inputs)

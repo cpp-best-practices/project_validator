@@ -1,5 +1,4 @@
-"""How the outputs address what they show (upstream #550): one id for each check, place, next step and language, and
-the file and line a detail points at."""
+"""How the outputs address what they show (upstream #550): ids for checks, places, steps, languages; detail lines."""
 
 from __future__ import annotations
 
@@ -70,8 +69,7 @@ class IdTests(unittest.TestCase):
         self.assertEqual([language_id(name) for name in ("C++", "C#")], ["language-cpp", "language-csharp"])
 
 
-# A C++ and Python project whose CI pins an action to a tag: a detail that names the workflow, a step to take in each
-# language, and places in two ecosystems.
+# A C++ and Python project whose CI pins an action to a tag: a detail naming the workflow, steps, two ecosystems.
 PROJECT = {
     "CMakeLists.txt": "project(app CXX)\n",
     "src/main.cpp": "",
@@ -82,8 +80,7 @@ PROJECT = {
 
 
 class JsonIdTests(unittest.TestCase):
-    """`--format json` (results version 2): each check, place and next step with its id, each detail with the file
-    and line it names, and each slot with its place."""
+    """`--format json` (version 2): ids for checks, places and next steps; file and line for details; slot places."""
 
     output: ClassVar[dict[str, Any]]
 

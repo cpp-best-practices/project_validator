@@ -1,17 +1,14 @@
-"""The syntax of generator expressions (see cmake-generator-expressions(7)): text to a `Template` of literal parts and
-`Expression`s, without evaluating any (`project_validator.build_systems.cmake.generator_expressions` does).
+"""Generator expression syntax (cmake-generator-expressions(7)): text to a `Template` of text and `Expression`s.
 
-An expression `$<name:rest>` has a name and, after its first colon outside nested expressions, the rest; both are
-templates, since either may hold expressions of its own (`$<$<CONFIG:Debug>:-O0>`). The rest is not split: what a
-comma means is the expression's (`$<IF:c,a,b>` takes three arguments, `$<1:a,b>` the value `a,b`), so its evaluation
-splits it (`split`). A `$<` never closed is text, as CMake keeps it.
+In `$<name:rest>`, name and rest split at the first colon outside nested expressions; both are templates
+(`$<$<CONFIG:Debug>:-O0>`). The rest is not split at commas here, since their meaning depends on the expression
+(`$<IF:c,a,b>` vs `$<1:a,b>`); evaluation calls `split`. An unclosed `$<` is text, as in CMake.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 
-# What opens an expression.
 START = "$<"
 
 

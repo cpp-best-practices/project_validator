@@ -1,8 +1,8 @@
-# Next-step hints (upstream #484): which detail of a result says what to do, and how its words are fitted to the
-# project, so that a hint names only the files, build systems and tools the project has (see `hints`).
+# Next-step hints (upstream #484): which result details are advice, and how they are fitted to name only the project's
+# own files, build systems and tools (see `hints`).
 
-# The first words of a detail that says what to do, rather than what was found (a file, a job). A detail for one of
-# several languages or CI providers (`Elixir: consider …`) is read after its label.
+# First words of a detail that is advice rather than a finding. A labelled detail (`Elixir: consider …`) is read after
+# its label.
 advice = [
   "add",
   "bound",
@@ -39,14 +39,13 @@ advice = [
   "verify",
 ]
 
-# Build systems a hint gives the setting of in parentheses (`compile with -std=c17 (CMake: …; Meson: …)`): each is left
-# out where the project does not build with it.
+# Build systems a hint lists in parentheses (`compile with -std=c17 (CMake: …; Meson: …)`); each is dropped when the
+# project doesn't use it.
 alternatives = ["CMake", "Meson"]
 
-# A hint names a file the project chooses by a plain placeholder. Where the project has exactly one file that fits,
-# the placeholder is that file (or, with `part = "stem"`, its name without the suffix): a file of the product (not a
-# test's, an example's or vendored code's) that matches `glob` by its name and, with `contains`, holds that regular
-# expression. Otherwise the placeholder is kept: an invented name (`main.tex`, `shop.asd`) is never right.
+# Placeholders for a project-chosen file. If exactly one product file matches `glob` (and the `contains` regex, if
+# given), the placeholder becomes that file (or its stem, with `part = "stem"`). Otherwise it stays: an invented name
+# is never right.
 [placeholders."<your .tex document>"]
 glob = "*.tex"
 contains = '\\documentclass'
@@ -65,8 +64,7 @@ part = "stem"
 glob = "*.zig"
 contains = 'pub fn main\b'
 
-# Advice in the project's own tool: where a unit of the project has `file`, each phrase a hint names is said as that
-# tool says it (bbatsov/projectile builds with Eldev, which runs the lints Eask would).
+# Where a unit has `file`, hint phrases are rewritten into that tool's commands (Eldev runs the lints Eask would).
 [[runners]]
 file = "Eldev"
 phrases = [

@@ -1,4 +1,4 @@
-"""clang-format: the C and C++ formatter, with no style but the one a `.clang-format` file defines."""
+"""clang-format, the C and C++ formatter, plus astyle and uncrustify; each takes its rules only from its own file."""
 
 from __future__ import annotations
 
@@ -17,8 +17,8 @@ _CLANG_FORMAT = re.compile(r"clang-format(?:-\d+(?:\.\d+)*)?")
 
 
 def _clang_format(command: Command, facts: Facts) -> Run | None:
-    """`clang-format --dry-run -Werror` checks; `clang-format -i` applies. `git clang-format --diff` (which fails on
-    a difference) and run-clang-format check; `git clang-format` applies to what changed."""
+    """Check: `clang-format --dry-run -Werror`, `git clang-format --diff`, run-clang-format. Apply: `clang-format -i`,
+    `git clang-format` (changed lines)."""
     argv = resolved(command)
     name = program(argv)
     if name in ("run-clang-format", "run-clang-format.py"):
@@ -49,10 +49,9 @@ CLANG_FORMAT_LINT_ACTION = Action(name="DoozyX/clang-format-lint-action", runs=_
 CLANG_FORMAT_ACTION = Action(name="jidicula/clang-format-action", runs=_checks_formatting)
 
 
-# Artistic Style and uncrustify are recognised where a project uses them, never suggested: clang-format is. Each
-# defines its style in its own file.
-# `astyle` rewrites the files with the options of its `.astylerc` (or `--project=<file>`); nothing makes it fail on an
-# unformatted file, so it enforces what a later step fails on or commits (nlohmann/json).
+# Artistic Style and uncrustify are recognised, never suggested (clang-format is).
+# `astyle` only rewrites files (options from `.astylerc` or `--project=<file>`); it cannot fail on unformatted code, so
+# it enforces only if a later step fails on the diff or commits it.
 ASTYLE_FILES = file_reader("astyle", (".astylerc", "_astylerc"))
 
 
@@ -71,8 +70,7 @@ ASTYLE = format_tool(
     style=defined_by(files=("astyle",), default=False),
 )
 
-# uncrustify: `--check` fails on a file its configuration (`-c uncrustify.cfg`) would change, `--replace` rewrites the
-# files (neovim's lint target).
+# uncrustify: `--check` fails on a file it would change; `--replace` rewrites files.
 UNCRUSTIFY_FILES = file_reader("uncrustify", ("uncrustify.cfg", ".uncrustify.cfg"))
 
 

@@ -1,6 +1,6 @@
-"""The files each linter of a runner of many linters reads (upstream #565): a run is credited only for the languages of
-the files what runs it gives it (MegaLinter's descriptor, super-linter's file types, a pre-commit hook's `files:`),
-narrowed by the runner's filters; a filter that leaves it nothing makes it check nothing."""
+"""The files each linter of a multi-linter runner reads (upstream #565): a run counts only for the languages of the
+files it is given (MegaLinter's descriptor, super-linter's file types, a pre-commit hook's `files:`), narrowed by the
+runner's filters; a filter that leaves nothing checks nothing."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ from project_validator.facts.tools import InertRun, ToolRun
 from project_validator.tools import megalinter, super_linter
 from tests.support import GITHUB_WORKFLOW, github_action_env, make_context, project_facts, temp_project
 
-# A C and C++ project with a clang-format style.
+# A C and C++ project with a clang-format configuration.
 C_AND_CPP = {
     ".clang-format": "BasedOnStyle: LLVM\n",
     "src/a.c": "int f(void) { return 0; }\n",

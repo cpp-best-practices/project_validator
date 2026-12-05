@@ -1,10 +1,8 @@
-"""Autotools, read without running autoconf, automake or configure: `configure.ac` is evaluated as configuring would
-evaluate it (see `configure`), and each `Makefile.am` read with the configure.ac above it (see `automake`). What they
-set becomes facts (see `project_validator.facts.build`): the compiler options configure.ac leaves in `CFLAGS`,
-`CXXFLAGS` and `CPPFLAGS`, and those a Makefile.am sets for every target (`AM_CFLAGS`) or for one (`jq_CFLAGS`), each
-for the builds it applies to; and the tests `make check` runs (`TESTS`, `check_PROGRAMS`).
+"""Autotools, read without running it: `configure.ac` is evaluated (`configure`), and each `Makefile.am` read with the
+configure.ac above it (`automake`).
 
-`make check` (or `make distcheck`) where a Makefile.am is, or in a build tree outside the checkout, runs those tests.
+The facts are the compiler options in `CFLAGS`/`CXXFLAGS`/`CPPFLAGS` and in `AM_CFLAGS` or per-target flags
+(`jq_CFLAGS`), each with its builds, and the tests `make check` (or `distcheck`) runs.
 """
 
 from __future__ import annotations
@@ -31,19 +29,18 @@ BUILD_SYSTEM = "Autotools"
 CONFIGURE_FILES = ("configure.ac", "configure.in")
 MAKEFILE_AM = "Makefile.am"
 AUTOTOOLS_FILES = (*CONFIGURE_FILES, MAKEFILE_AM)
-# The targets of Automake's makefiles that run the tests a Makefile.am names.
+# Automake targets that run the Makefile.am's tests.
 TEST_TARGETS = frozenset(policy_tables.load("automake")["targets"]["tests"])
-# The flags variables configure.ac leaves for the makefiles, and the languages each compiles.
+# Flag variables configure.ac leaves for the makefiles, and their languages.
 _CONFIGURED_FLAGS = {"CFLAGS": frozenset({"C"}), "CXXFLAGS": frozenset({"C++"}), "CPPFLAGS": frozenset({"C", "C++"})}
 
 
-# Autotools is a build system where Automake writes the makefiles: configure.ac alone configures many another build
-# (an OCaml project's, a hand-written Makefile.in), which is not a C or C++ build of its own.
+# Recognised by Makefile.am, not configure.ac, which also configures non-C builds (OCaml, a hand-written Makefile.in).
 AUTOTOOLS = BuildSystem(name=BUILD_SYSTEM, files=(MAKEFILE_AM,))
 
 
 def _options(items: list[Item] | tuple[Item, ...], languages: frozenset[str], target: str | None) -> Iterator[Fact]:
-    """The compiler options among `items` (words that are options, not references left as written)."""
+    """The compiler options among `items`, unexpanded references left out."""
     compiled = only("languages", sorted(languages))
     for item in items:
         if item.text.startswith("-") and item.origin is not None:
@@ -73,7 +70,7 @@ def _makefile_facts(found: automake.Automake) -> Iterator[Fact]:
 
 
 def _configure_of(path: str, configured: dict[str, Configure]) -> Configure:
-    """The evaluation of the configure.ac nearest above the Makefile.am at `path` (an empty one when none is)."""
+    """The evaluation of the nearest configure.ac above `path` (empty if none)."""
     directory = posixpath.dirname(path)
     while True:
         for name in CONFIGURE_FILES:

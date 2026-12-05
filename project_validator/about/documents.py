@@ -1,5 +1,5 @@
-"""Documents: the generator the docs are built with, the changelog and its latest entry, CONTRIBUTING, CODEOWNERS,
-and issue and pull request templates (upstream #412)."""
+"""Documents: the docs generator, changelog, CONTRIBUTING, CODEOWNERS and issue and pull request templates
+(upstream #412)."""
 
 from __future__ import annotations
 
@@ -20,9 +20,9 @@ from project_validator.facts.documents import (
 )
 from project_validator.facts.structure import project_formats
 
-# Where a project's own documents are kept: the root, .github/ and docs/ (a subproject's are its own).
+# Folders holding the project's own documents (not a subproject's).
 _PLACES = frozenset({".", ".github", "docs"})
-# The documents said to be missing when a project has none of them.
+# Documents reported as missing.
 _EXPECTED = ((CHANGELOG, "CHANGELOG"), (CONTRIBUTING, "CONTRIBUTING"), (CODEOWNERS, "CODEOWNERS"))
 
 
@@ -42,7 +42,7 @@ def _changelog(changelogs: list[ProjectDocument]) -> str:
 
 
 def documents(facts: Facts) -> Iterator[Detail]:
-    """What documents the project keeps; nothing for a project with none of them."""
+    """The project's documents; nothing if it has none."""
     found = _documents(facts)
     generators = sorted(GENERATORS & project_formats(facts)) + (["Doxygen"] if DOXYGEN in found else [])
     words = [f"docs built with {', '.join(generators)}"] if generators else []

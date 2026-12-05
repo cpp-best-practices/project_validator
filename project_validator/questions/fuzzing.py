@@ -1,5 +1,4 @@
-"""The fuzz-testing question: for each language, in each unit of the project that has it, are there fuzz targets, and
-does CI run them?"""
+"""Fuzz-testing question: per language and unit, are there fuzz targets, and does CI run them?"""
 
 from __future__ import annotations
 
@@ -19,15 +18,13 @@ from project_validator.questions import Answer, LanguageAnswers, Question, answe
 from project_validator.questions.tooling import ToolAnswer, tool_answer
 
 CMAKE_LANGUAGES = frozenset(LANGUAGE_NAMES.values())
-# The actions that build and run a project's fuzzers in CI, whatever their language: ClusterFuzzLite, and OSS-Fuzz's
-# CIFuzz for a project OSS-Fuzz fuzzes.
+# Actions that run a project's fuzzers in CI, for any language: ClusterFuzzLite and OSS-Fuzz's CIFuzz.
 _FUZZING_ACTIONS = {
     "google/clusterfuzzlite/actions/run_fuzzers": "ClusterFuzzLite",
     "google/oss-fuzz/infra/cifuzz/actions/run_fuzzers": "CIFuzz",
 }
-# Their actions are known (upstream #478): each builds the fuzzers in the fuzzing project's own image, from its build
-# script, or runs them, so neither runs a command another check reads; each run_fuzzers step counts as a fuzzing run
-# above.
+# Their actions are known (upstream #478) and run no command another check reads: they build or run fuzzers in their
+# own image. Each run_fuzzers step counts as a fuzzing run.
 FUZZING_ACTIONS = tuple(
     Action(name=f"{actions}/{step}", runs=lambda _inputs: ())
     for actions in ("google/clusterfuzzlite/actions", "google/oss-fuzz/infra/cifuzz/actions")
@@ -37,9 +34,10 @@ FUZZING_ACTIONS = tuple(
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class FuzzAnswer:
-    """Whether fuzz targets exist for one language in one unit and CI runs them. `tools`: what the known fuzzers
-    run and define. `property_files`: the property-based test files (not fuzz targets). `other_runs`: runs of fuzzers
-    that are not tools (a ClusterFuzzLite action), each as written where it runs."""
+    """Whether fuzz targets exist for one language in one unit and CI runs them.
+
+    `tools`: what known fuzzers run and define. `property_files`: property-based test files (not fuzz targets).
+    `other_runs`: fuzzer runs that are not tools (such as a ClusterFuzzLite action), as written."""
 
     tools: ToolAnswer
     property_files: tuple[str, ...]
@@ -60,7 +58,7 @@ class FuzzAnswer:
         return self.tools.answer
 
     def tools_ran(self) -> tuple[str, ...]:
-        """The fuzzers CI ran (runs that are not tools are not named)."""
+        """The fuzzer tools CI ran (other runs are not named)."""
         return self.tools.tools_ran()
 
     def as_dict(self) -> dict[str, object]:
@@ -82,13 +80,12 @@ _EXCLUDING = ("-E", "--exclude-regex", "-LE", "--label-exclude")
 
 def _fuzzes(words: tuple[str, ...]) -> bool:
     """Whether a registered test's command words pass a libFuzzer option (`-max_total_time=10`), or an expression
-    (`${FUZZ_ARGS}` is not one; `-max_total_time=${SECONDS}` and `${max_total_time}` are) that names one."""
+    naming one (`${max_total_time}`, not `${FUZZ_ARGS}`)."""
     return any(LIBFUZZER_OPTION.fullmatch(word) or _LIBFUZZER_EXPRESSION.search(word) for word in words)
 
 
 def _matches(regex: str, name: str) -> bool:
-    """Whether ctest's regular expression finds `name`; one that cannot be read, or that names a variable, is taken
-    to match, as the filter cannot be told."""
+    """Whether ctest's regex finds `name`; an invalid regex or one naming a variable is taken to match."""
     if "$" in regex:
         return True
     try:
@@ -98,8 +95,10 @@ def _matches(regex: str, name: str) -> bool:
 
 
 def _runs_test(command: Command, name: str) -> bool:
-    """Whether a command that runs ctest runs the test `name`: `-R` and `-L` regexes (each) must find its name (the
-    labels are not read, so `-L` is taken to name the test too), and `-E` and `-LE` regexes must not."""
+    """Whether a ctest command runs test `name`: every `-R`/`-L` regex must find it and no `-E`/`-LE` regex may.
+
+    Labels are not read, so `-L` regexes are matched against the name too.
+    """
     argv = resolved(command)
     if not starts_with(argv, ("ctest",)):
         return True  # cmake --build --target test, or a workflow: no filter is read
@@ -116,9 +115,10 @@ def _ctest_commands(facts: Facts) -> tuple[Command, ...]:
 
 
 def _ctest_fuzz_tests(facts: Facts, unit: str) -> Iterator[str]:
-    """The CTest tests (registered by `add_test` in a CMake file of `unit`) that pass a libFuzzer option to their
-    command, when a CI command runs ctest and its filters do not leave the test out. A heuristic: the registration
-    may be behind a CMake option CI does not turn on."""
+    """CTest tests of `unit` passing a libFuzzer option, when a CI ctest command's filters keep them.
+
+    A heuristic: the `add_test` may sit behind a CMake option CI does not turn on.
+    """
     commands = _ctest_commands(facts)
     if not commands:
         return
@@ -134,9 +134,8 @@ def _ctest_fuzz_tests(facts: Facts, unit: str) -> Iterator[str]:
 
 
 def _other_runs(facts: Facts, unit: str, language: str) -> tuple[str, ...]:
-    """The runs of fuzzers that are not tools, each as written where it runs: each ClusterFuzzLite or CIFuzz step CI
-    has (which fuzzes any language, so it filters nothing), and, for a language CMake builds, each CTest fuzz test of
-    `unit`'s CMake files when CI runs ctest (ctest runs the tests of only the languages CMake builds)."""
+    """Fuzzer runs that are not tools, as written: every ClusterFuzzLite or CIFuzz step (any language), and, for a
+    language CMake builds, `unit`'s CTest fuzz tests."""
     found = (
         f"{name} ({step.origin.path})"
         for step in facts.of(ActionStep)

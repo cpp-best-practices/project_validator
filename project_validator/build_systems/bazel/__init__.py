@@ -1,5 +1,5 @@
-"""Bazel, read without running it: its BUILD files are parsed for the rules they call (`syntax`), and its commands
-read for their build type and the tests they run (`build`), with the options their rc files give them (`rc`)."""
+"""Bazel, read without running it: BUILD file rules (`syntax`), commands' build types and tests (`build`), rc options
+(`rc`)."""
 
 from __future__ import annotations
 

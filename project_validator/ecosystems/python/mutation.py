@@ -21,8 +21,7 @@ MUTMUT_SETTINGS = SettingsReader(name="mutmut", files=("pyproject.toml", "setup.
 
 
 def _names_mutants(argv: tuple[str, ...]) -> bool:
-    """Whether `mutmut run`'s arguments name mutants: a word that is neither an option nor the value of the option
-    before it (`--max-children 4`; only that one takes a value in mutmut 3, but any `--opt value` pair is read so)."""
+    """Whether `mutmut run` names mutants: a word that is not an option or a value after one (`--max-children 4`)."""
     words = argv[2:]
     return any(
         not word.startswith("-") and not (index and words[index - 1].startswith("-") and "=" not in words[index - 1])

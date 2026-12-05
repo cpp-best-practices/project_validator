@@ -1,9 +1,8 @@
-"""Whether each schema declares what it is. A schema that names its dialect (a JSON Schema's `$schema`, a
-description's `openapi` version, a `.proto` file's `syntax`) is read as its author meant, and one that names itself
-(an `$id`, a `targetNamespace`, a `package`) can be referred to. A format's profile defines a `Declares` for the
-schemas of the format: which files they are, and what each declares. Every such schema of the project's formats is a
-`SchemaDeclaration` fact, read once at extraction. Nothing here judges: the `schema-declared` question counts, and
-its policy decides."""
+"""Whether each schema declares its dialect (`$schema`, `syntax`) and its own name (`$id`, `package`).
+
+A declared dialect makes the schema read as meant; a declared name lets it be referred to. Each format's profile
+defines a `Declares`; the `schema-declared` question and its policy judge.
+"""
 
 from __future__ import annotations
 
@@ -18,9 +17,8 @@ from project_validator.facts.roles import role
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Declaration:
-    """What one schema declares: `declared`, each declaration by name (`$schema` -> the dialect's URL); `missing`,
-    the names of what it does not declare; `outdated`, why what it declares is superseded (a dialect older than
-    2019-09), when it is."""
+    """What one schema declares (`$schema` -> dialect URL), what it is `missing`, and why it is `outdated` (a dialect
+    older than 2019-09), if so."""
 
     declared: Mapping[str, str]
     missing: tuple[str, ...] = ()
@@ -29,11 +27,12 @@ class Declaration:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Declares:
-    """How the schemas of one format declare themselves: `find(project)` yields the paths of the format's schemas,
-    `read(text)` what one declares (None when the text is not a schema that can be read: `data-wellformed` says so).
-    `what` names the declarations asked for (`dialect ($schema) and $id`), for the policy's messages; `waived(project,
-    path)`, those the file's own configuration does not ask of it (a buf module without `PACKAGE_DEFINED`). A profile
-    defines one per format; they are found, not listed."""
+    """How one format's schemas declare themselves.
+
+    `find` yields schema paths; `read` returns what one declares (None if unreadable: `data-wellformed` reports it).
+    `what` names the declarations for messages; `waived` gives those the file's own configuration does not require (a
+    buf module without `PACKAGE_DEFINED`).
+    """
 
     format: str
     what: str
@@ -44,8 +43,10 @@ class Declares:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class SchemaDeclaration(Fact):
-    """A schema of `format` and what it declares (see `Declaration`). `role` is the file's (see
-    `project_validator.facts.roles`): a test suite's schemas may be undeclared on purpose."""
+    """A schema and what it declares.
+
+    `role` is the file's role: a test suite's schemas may be undeclared on purpose.
+    """
 
     format: str
     what: str
@@ -65,12 +66,12 @@ def known_declarers() -> tuple[Declares, ...]:
 
 
 def declared_formats() -> frozenset[str]:
-    """The formats whose schemas declare themselves (plugins add some, so it is asked when needed)."""
+    """The formats whose schemas declare themselves (computed on demand, as plugins add some)."""
     return frozenset(declares.format for declares in known_declarers())
 
 
 def declaration_facts(project: Project, facts: Facts, declarers: Iterable[Declares]) -> Iterator[SchemaDeclaration]:
-    """Each schema of the project's formats (vendored ones apart), with what it declares."""
+    """Each non-vendored schema of the project's formats, with what it declares."""
     from project_validator.facts.structure import project_formats  # structure reads the profiles, which declare
 
     formats = project_formats(facts)
@@ -97,7 +98,7 @@ def _asked(missing: tuple[str, ...], waived: Iterable[str]) -> tuple[str, ...]:
 
 
 def declaring(names: Mapping[str, object], *, outdated: str | None = None) -> Declaration:
-    """A declaration of `names` (what is asked for -> its value, None or empty when not declared), as strings."""
+    """A declaration from `names` (name -> value; None or empty when not declared)."""
     declared = {name: str(value) for name, value in names.items() if value not in (None, "")}
     return Declaration(
         declared=declared, missing=tuple(name for name in names if name not in declared), outdated=outdated

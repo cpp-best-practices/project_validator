@@ -1,6 +1,6 @@
-"""Repository hygiene (upstream #383): what makes the repository's files unsound whatever tools CI runs: Trojan Source
-characters, merge-conflict markers, paths that collide by case or that Windows can't check out, broken symbolic
-links, and Git LFS pointers committed in place of files. Each fails, but where only a test's data holds it."""
+"""Repository hygiene (upstream #383): Trojan Source characters, conflict markers, unportable paths, broken links.
+
+Also Git LFS pointers committed in place of files. Each fails, except in test data."""
 
 from __future__ import annotations
 
@@ -18,8 +18,7 @@ POINTER = "version https://git-lfs.github.com/spec/v1\noid sha256:" + "0" * 64 +
 
 
 def _held(root: Path, files: Mapping[str, str]) -> None:
-    """Skips the test where the file system can't hold the files' names as given (Windows refuses a colon or a
-    trailing dot; macOS and Windows fold case)."""
+    """Skips the test where the file system can't hold the file names (Windows: colons, trailing dots; case folding)."""
     held = {path.relative_to(root).as_posix() for path in root.rglob("*") if path.is_file()}
     if held != set(files):
         raise unittest.SkipTest(f"this file system holds {sorted(held)}, not {sorted(files)}")
@@ -69,7 +68,7 @@ class RepositoryHygieneTests(unittest.TestCase):
                 self.assertIn(detail, result.details)
 
     def test_prose_and_data_may_hold_markers_and_right_to_left_text(self) -> None:
-        """glib's and pandoc's Arabic translations embed right-to-left text; magit's manual shows a conflict."""
+        """Translations may embed right-to-left text, and a manual may show a conflict marker."""
         files = {
             "po/ar.po": 'msgstr "\u202ba\u202c"\n',
             "docs/merging.md": CONFLICT,

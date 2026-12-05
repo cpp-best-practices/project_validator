@@ -1,4 +1,4 @@
-"""Dynamically typed code is statically type checked, so type errors are found before the code runs."""
+"""Dynamically typed code is statically type checked, catching type errors before it runs."""
 
 from __future__ import annotations
 

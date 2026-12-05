@@ -10,7 +10,7 @@ from project_validator.facts.tools import defined_by
 CARGO_MUTANTS_SETTINGS = file_reader("cargo-mutants", (".cargo/mutants.toml",))
 
 
-# `cargo mutants` mutates the changes in a diff only when given `--in-diff`.
+# `--in-diff` mutates only a diff's changes.
 _CARGO_MUTANTS = incremental_when("cargo", "mutants", options=("--in-diff",))
 
 

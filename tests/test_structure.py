@@ -96,17 +96,17 @@ class ProjectStructureTests(unittest.TestCase):
             self.assertEqual(make_context(root).structure.languages, {"Rust", "Python", "C", "C++"})
 
     def test_a_binary_file_is_no_source_whatever_its_suffix(self) -> None:
-        """exiftool's `t/images/MPEG.mts` is an MPEG transport stream, not a TypeScript module (upstream #483)."""
+        """A binary `.mts` file is an MPEG transport stream, not a TypeScript module (upstream #483)."""
         files: dict[str, str | bytes] = {"src/main.rs": "", "t/images/MPEG.mts": b"G@\x00\x10\x00\x00\xb0\r\x00"}
         with temp_project(files) as root:
             self.assertEqual(make_context(root).structure.languages, {"Rust"})
-        # A UTF-16 source (Windows tools write PowerShell so) holds NULs too, after its byte order mark.
+        # UTF-16 sources (common for PowerShell) hold NULs after the byte order mark.
         utf16: dict[str, str | bytes] = {"src/main.rs": "", "build.ps1": "Write-Host 'hi'\n".encode("utf-16")}
         with temp_project(utf16) as root:
             self.assertEqual(make_context(root).structure.languages, {"Rust", "PowerShell"})
 
     def test_a_build_tool_s_generated_wrapper_is_not_the_project_s_shell(self) -> None:
-        """`mvnw` and `gradlew` are what Maven's and Gradle's wrapper tasks write (upstream #483)."""
+        """`mvnw` and `gradlew` are Maven's and Gradle's wrappers (upstream #483)."""
         files = {"pom.xml": "<project/>", "src/main/java/A.java": "class A {}\n", "mvnw": "#!/bin/sh\necho x\n"}
         files |= {"gradlew": "#!/usr/bin/env sh\nx\n", "gradlew.bat": "@echo off\n", "mvnw.cmd": "@echo off\n"}
         with temp_project(files) as root:
@@ -115,7 +115,7 @@ class ProjectStructureTests(unittest.TestCase):
             self.assertEqual(make_context(root).structure.languages, {"Java", "Shell"})
 
     def test_a_package_of_a_native_binary_alone_is_no_javascript(self) -> None:
-        """ast-grep's per-platform packages hold a prebuilt `.node` addon and its package.json (upstream #483)."""
+        """A per-platform package holding a prebuilt `.node` addon (upstream #483)."""
         stub = '{"name": "@shop/napi-darwin-arm64", "os": ["darwin"], "cpu": ["arm64"], '
         stub += '"main": "shop.darwin-arm64.node"}'
         files = {"Cargo.toml": "[package]\nname = 'shop'\n", "src/lib.rs": "", "npm/darwin-arm64/package.json": stub}
@@ -209,7 +209,7 @@ class LanguageApplicabilityTests(unittest.TestCase):
             with layout_project(self, layout, {".github/workflows/ci.yml": GITHUB_CI}) as root:
                 context = make_context(root)
                 for found in discover().checks:
-                    # A format's check applies wherever its files are: the CI file added here is YAML.
+                    # A format's check applies wherever its files are; the CI file added here is YAML.
                     expected = found.languages
                     outside = bool(expected) and not expected & (layout.languages | context.structure.formats)
                     skipped = outside or found.name in layout.skipped or found.name in CONTENT_CHECKS
@@ -220,7 +220,7 @@ class LanguageApplicabilityTests(unittest.TestCase):
         self.assertEqual(run_check(_check("cpp", frozenset({"C++"})), context).status, Status.PASS)
 
     def test_a_check_of_a_format_runs_in_a_project_of_data_files_alone(self) -> None:
-        """A format's files are judged by the checks of the format; a language's checks skip, naming no format."""
+        """A format's files are judged by the format's checks; language checks skip, naming no format."""
         with isolated_registry(), temp_project({"src/a.wdata": ""}) as root:
             register(FORMAT_ECOSYSTEM)
             context = make_context(root)

@@ -1,10 +1,8 @@
-"""The dependency updates question: is everything the project depends on that an updater can update updated?
+"""The dependency-updates question: does a configured updater update everything it can that the project depends on?
 
-Asked of each language, in each unit that has it as the product's: the dependencies its manifests declare, named by
-their package manager. And of the project as a whole: the versioned references its CI and pre-commit reuse (actions,
-orbs, components, hook repositories), named by what reuses them. Each is updated when a configured updater updates
-it there (upstream #581, #623). Which updater updates what, by which of its names, is policy
-(policy/dependency_updates.toml); what no updater can update is not asked.
+Asked per language and product unit for manifest dependencies (by package manager), and for the whole project for
+the versioned references CI and pre-commit reuse (actions, orbs, hook repositories) (upstream #581, #623). Which
+updater updates what is policy (policy/dependency_updates.toml); what no updater can update is not asked.
 """
 
 from __future__ import annotations
@@ -44,10 +42,10 @@ from project_validator.tools.updaters import (
     SCALA_STEWARD_FILES,
 )
 
-# Where each updater reads its configuration: a file of the same name elsewhere configures nothing.
+# Where updaters read their configuration; a same-named file elsewhere configures nothing.
 _READ_FROM = frozenset((*DEPENDABOT_FILES, *RENOVATE_FILES, *SCALA_STEWARD_FILES))
 PRE_COMMIT_CI = "pre-commit.ci"
-# The configuration pre-commit and pre-commit.ci read: the root's.
+# pre-commit and pre-commit.ci read only the root's configuration.
 _PRE_COMMIT_FILES = frozenset({".pre-commit-config.yaml", ".pre-commit-config.yml"})
 _WORKFLOWS = ".github/workflows/"
 
@@ -61,8 +59,7 @@ def _strings(found: object) -> tuple[str, ...]:
 
 
 def updated_by(subject: str) -> dict[str, tuple[str, ...]]:
-    """The updaters that can update `subject` (a package manager, a kind of reference), each with the names it updates
-    it by; none when no updater can."""
+    """The updaters that can update `subject` (a package manager or reference kind), each with its names for it."""
     found = _table()["updated_by"].get(subject)
     return {str(updater): _strings(names) for updater, names in found.items()} if isinstance(found, Mapping) else {}
 
@@ -77,7 +74,7 @@ def _exact(subject: str) -> bool:
 
 
 def _reaches(pattern: str, directory: str, *, exact: bool) -> bool:
-    """Whether an entry's directory (or glob of directories) is `directory`, or, unless `exact`, above it."""
+    """Whether an entry's directory (or glob) is `directory` or, unless `exact`, above it."""
     if not set("*?[") & set(pattern):
         return pattern == directory if exact else within(directory, pattern)
     parts = directory.split("/") if directory != "." else []
@@ -87,8 +84,7 @@ def _reaches(pattern: str, directory: str, *, exact: bool) -> bool:
 
 @dataclass(frozen=True, slots=True)
 class Updater:
-    """One configured updater, as the facts show it: a Dependabot entry, a Renovate configuration, Scala Steward,
-    pre-commit.ci."""
+    """One configured updater: a Dependabot entry, a Renovate configuration, Scala Steward or pre-commit.ci."""
 
     name: str
     origin: Origin
@@ -116,13 +112,13 @@ class Updater:
 
     @property
     def label(self) -> str:
-        """How the updater is named for what it updates: `Dependabot (pip)`, `Renovate`."""
+        """The updater's display name: `Dependabot (pip)`, `Renovate`."""
         return f"{self.name} ({self.fact.ecosystem})" if self.name == DEPENDABOT and self.fact else self.name
 
 
 def _updaters(facts: Facts) -> Iterator[Updater]:
-    """Every updater the project configures where the updater reads it, the Scala Steward action CI runs, and
-    pre-commit.ci when the project's pre-commit configuration is configured for it."""
+    """Every updater configured where it reads its configuration, the Scala Steward action CI runs, and
+    pre-commit.ci when configured."""
     for fact in facts.of(Updates):
         if fact.origin.path in _READ_FROM:
             yield Updater(name=fact.updater, origin=fact.origin, fact=fact)
@@ -136,19 +132,18 @@ def _updaters(facts: Facts) -> Iterator[Updater]:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Configured:
-    """What the project configures, for every answer: its updaters, the files that update nothing, and what could not
-    be read of them."""
+    """The project's updaters, the configuration files that update nothing, and what could not be read."""
 
     updaters: tuple[Updater, ...]
     empty: tuple[str, ...]
     unknowns: tuple[Detail, ...]
 
     def files(self) -> tuple[Detail, ...]:
-        """The updaters' configuration files, each once, about the file as a whole."""
+        """The updaters' configuration files, each once."""
         return tuple(Detail.whole(path) for path in dict.fromkeys(updater.origin.path for updater in self.updaters))
 
     def updating(self, subject: str, directory: str) -> tuple[str, ...]:
-        """How each updater that updates `subject` in `directory` is named, each once."""
+        """The labels of the updaters that update `subject` in `directory`, each once."""
         return tuple(dict.fromkeys(found.label for found in self.updaters if found.updates(subject, directory)))
 
     def configures(self, updater: str) -> bool:
@@ -156,7 +151,7 @@ class Configured:
 
 
 def configured(facts: Facts) -> Configured:
-    """What the project configures, as the facts show it."""
+    """What the project configures."""
     unknowns = (fact for fact in facts.of(Unknown) if DEPENDABOT in fact.tools and fact.origin.path in DEPENDABOT_FILES)
     return Configured(
         updaters=tuple(_updaters(facts)),
@@ -167,8 +162,8 @@ def configured(facts: Facts) -> Configured:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Updatable:
-    """Something an updater can update (`subject`: a package manager, a kind of reference) in `directory`, written in
-    `paths`, and what updates it there (none: nothing configured does)."""
+    """Something an updater can update (`subject`: a package manager or reference kind) in `directory`, written in
+    `paths`, and what updates it there (`by`; empty when nothing does)."""
 
     subject: str
     directory: str
@@ -185,8 +180,7 @@ def _updatable(subject: str, directory: str, paths: Iterable[str], found: Config
 
 
 def _answer(found: Iterable[Updatable], unknowns: tuple[Detail, ...]) -> Answer:
-    """Yes when everything is updated; no when something is not; unknown when a configuration that could not be read
-    might update it."""
+    """Yes when everything is updated; else unknown when an unread configuration might update it, else no."""
     if all(updatable.by for updatable in found):
         return Answer.YES
     return Answer.UNKNOWN if unknowns else Answer.NO
@@ -194,9 +188,8 @@ def _answer(found: Iterable[Updatable], unknowns: tuple[Detail, ...]) -> Answer:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class UpdatesAnswer:
-    """Whether the dependencies of `language` in `unit` are updated: each manifest an updater can update (`found`,
-    by its manager), and the managers its manifests are declared for (`declared`). Impossible when no updater can
-    update any of them (R packages); yes when nothing is declared."""
+    """Whether `language`'s dependencies in `unit` are updated: `found`, each updatable manifest; `declared`, the
+    managers declared for. Impossible when no updater can update any (R packages); yes when nothing is declared."""
 
     language: str
     unit: str = "."
@@ -234,8 +227,8 @@ def updates_answer(language: str, facts: Facts, unit: str = ".") -> UpdatesAnswe
 
 
 def dependency_updates(language: str, facts: Facts) -> LanguageAnswers[UpdatesAnswer]:
-    """For a language: whether its dependencies are updated automatically in each unit that has it as the product's.
-    Auxiliary code alone (a test's fixture manifests) is not asked: an updater is for what the product depends on."""
+    """Whether `language`'s dependencies are updated automatically in each product unit; auxiliary code alone (test
+    fixtures) is not asked."""
     return LanguageAnswers(
         language=language, units=tuple(updates_answer(language, facts, unit) for unit in units_of(language, facts))
     )
@@ -243,8 +236,8 @@ def dependency_updates(language: str, facts: Facts) -> LanguageAnswers[UpdatesAn
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class ReusedAnswer:
-    """Whether the references of one kind (`language`: GitHub Actions, CircleCI orbs, pre-commit hooks) the project
-    reuses are updated, in each directory an updater reads them from."""
+    """Whether reused references of one kind (`language`: GitHub Actions, pre-commit hooks) are updated, per directory
+    an updater reads them from."""
 
     language: str
     unit: str = "."
@@ -262,11 +255,11 @@ class ReusedAnswer:
 
 
 def _github_directory(path: str) -> str:
-    """Where Dependabot reads a GitHub reference from: `/` for the workflows, a composite action's own directory."""
+    """Where Dependabot reads a GitHub reference from: `/` for workflows, else a composite action's directory."""
     return "." if path.startswith(_WORKFLOWS) else directory_of(path)
 
 
-# The kind of the images each provider's jobs run in and beside (`CiJob.image`, `services`), as updaters read them.
+# The reference kind of each provider's job images (`CiJob.image`, `services`).
 _JOB_IMAGES = {
     "GitHub Actions": GITHUB_IMAGES,
     "GitLab CI": GITLAB_IMAGES,
@@ -276,14 +269,12 @@ _JOB_IMAGES = {
 
 
 def _not_judged(path: str) -> bool:
-    """Whether a reference is in code the project does not run as its own (a test's fixture, a template, an example,
-    vendored code: policy/dependency_updates.toml)."""
+    """Whether a reference is in code the project does not run as its own (fixtures, templates, vendored code)."""
     return role(path) in _strings(_table()["reused"]["not_judged_roles"])
 
 
 def _github_references(facts: Facts) -> Iterator[tuple[str, str, str]]:
-    """GitHub's `uses:`: an action or reusable workflow, or a container image (`docker://`); the project's own are
-    no references."""
+    """GitHub's non-local `uses:`: actions, reusable workflows and container images (`docker://`)."""
     for fact in facts.of(StepReference):
         path, reference = fact.origin.path, fact.reference
         if reference.startswith("docker://"):
@@ -301,9 +292,8 @@ def _job_images(facts: Facts) -> Iterator[tuple[str, str, str]]:
 
 
 def _references(facts: Facts) -> Iterator[tuple[str, str, str]]:
-    """(kind, directory, path) of each versioned reference the project reuses, outside code it does not run as its own:
-    GitHub's `uses:`, the images CI jobs run in, and what the readers recorded as reused. A pre-commit configuration
-    other than the root's is not pre-commit's."""
+    """(kind, directory, path) of each versioned reference the project reuses in code it runs as its own. Only the
+    root's pre-commit configuration counts."""
     found = (
         *_github_references(facts),
         *_job_images(facts),
@@ -317,8 +307,8 @@ def _references(facts: Facts) -> Iterator[tuple[str, str, str]]:
 
 
 def reused_answers(facts: Facts) -> tuple[ReusedAnswer, ...]:
-    """For each kind of reference the project reuses (every kind is one an updater can update: the policy table names
-    them all), whether it is updated, in the order the kinds are first found."""
+    """For each reused reference kind, in order found, whether it is updated (the policy table names only updatable
+    kinds)."""
     found = configured(facts)
     places: dict[str, dict[str, list[str]]] = {}
     for kind, directory, path in _references(facts):

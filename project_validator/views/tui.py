@@ -1,8 +1,7 @@
 """The TUI (`--tui`, with textual: `pip install project_validator[tui]`): browse an analysis in the terminal.
 
-While the project is read, each extraction stage is shown as it finishes. Then a tree on the left holds the
-overview, what was detected, the results by category, the score's next steps and the facts by kind; the pane on the
-right shows what is selected. `/` searches the facts, `q` quits.
+Shows each extraction stage as it finishes, then a navigation tree (overview, detected, results, languages, points
+lost, next steps, facts) beside a pane with the selected page. `/` searches the facts, `q` quits.
 """
 
 from __future__ import annotations
@@ -117,7 +116,7 @@ def detected(analysis: Analysis) -> str:
 
 
 def _reached(analysis: Analysis) -> list[str]:
-    """Which tools reach each folder of each language's code (upstream #333); nothing when no tool runs."""
+    """Which tools reach each folder of each language's code (upstream #333); [] when no tool runs."""
     if not (reached := reach_lines(analysis)):
         return []
     return [
@@ -128,7 +127,7 @@ def _reached(analysis: Analysis) -> list[str]:
 
 
 def _about(analysis: Analysis) -> list[str]:
-    """What is shown of the project without being judged; nothing when there is none."""
+    """What is shown of the project but not judged; [] when there is none."""
     if not (rows := about_rows(analysis)):
         return []
     title = f"[bold]{ABOUT_TITLE}[/] [dim]{ABOUT_NOTE}[/]"
@@ -154,7 +153,7 @@ def report_page(report: Report) -> str:
 
 
 def losses_page(analysis: Analysis) -> str:
-    """Where the score loses its points, by cause, with every slot each costs."""
+    """Where the score loses points, by cause, with every slot each costs."""
     found = analysis.score.losses() if analysis.score is not None else ()
     if not found:
         return "No points are lost."
@@ -179,7 +178,7 @@ def next_steps(analysis: Analysis) -> str:
 
 
 def step_entries(analysis: Analysis) -> list[tuple[str, str]]:
-    """Each next step as the tree lists it under Next steps, with the check selecting it shows (upstream #551 N9)."""
+    """(tree label, check shown when selected) for each next step (upstream #551 N9)."""
     steps = analysis.score.next_steps if analysis.score is not None else ()
     return [
         (
@@ -192,8 +191,7 @@ def step_entries(analysis: Analysis) -> list[tuple[str, str]]:
 
 
 def lost_entries(analysis: Analysis) -> list[tuple[str, str]]:
-    """Each slot that loses points, as the tree lists it under Where points are lost, with the check selecting it
-    shows."""
+    """(tree label, check shown when selected) for each slot that loses points."""
     found = analysis.score.losses() if analysis.score is not None else ()
     return [
         (
@@ -208,7 +206,7 @@ def lost_entries(analysis: Analysis) -> list[tuple[str, str]]:
 
 
 def language_page(analysis: Analysis, language: str) -> str:
-    """One language's view (upstream #388): its files, the folders that hold them, and what each check says of it."""
+    """One language's view (upstream #388): its files, folders and what each check says of it."""
     view = next((found for found in language_views(analysis) if found.language == language), None)
     if view is None:
         return f"No {markup(language)} files were found."
@@ -247,7 +245,7 @@ def facts_page(analysis: Analysis, kind: str | None, search: str = "") -> str:
     return "\n".join([head, "", *lines, *more])
 
 
-# How the help screen names a key textual binds by name.
+# Help-screen names for textual's key names.
 KEY_NAMES = {
     "up": "↑",
     "down": "↓",
@@ -258,7 +256,7 @@ KEY_NAMES = {
     "escape": "Esc",
     "question_mark": "?",
 }
-# Every key the TUI answers to, and what it does: the help screen (upstream #467).
+# Every key and what it does, for the help screen (upstream #467).
 KEYS = (
     (("up", "down"), "move through the pages"),
     (("right",), "open a branch, or go into it once it is open"),
@@ -278,7 +276,7 @@ def help_page() -> str:
 
 
 def build_app(context: Context, checks: Sequence[Check]) -> App[int]:
-    """The TUI's app: it analyses the project in a worker, then shows the analysis. Its return code is the CLI's."""
+    """The TUI's app: analyses the project in a worker, then shows it. Its return code is the CLI's."""
     from project_validator.views.tui_app import Validator
 
     return Validator(context, checks)

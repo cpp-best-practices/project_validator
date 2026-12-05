@@ -1,10 +1,7 @@
-"""Julia: packages described by a `Project.toml`, judged by the Julia versions CI runs and by the Julia code CI runs on
-the package: `Pkg.test()` (or julia-actions/julia-runtest), coverage, JuliaFormatter or Runic, and what the tests run
-on the package itself (Aqua.jl, JET.jl).
+"""Julia: `Project.toml` packages, judged by the Julia versions CI runs and the Julia code it runs on the package.
 
-CI runs Julia code in three ways, which `julia_code` reads alike: `julia -e 'using Pkg; Pkg.test()'`, a step whose
-`shell: julia --color=yes {0}` runs its script (one `julia` command given the script), and the julia-actions, each an
-`Action` that runs the julia command it stands for."""
+`julia_code` reads `julia -e`, `shell: julia {0}` steps and julia-actions alike.
+"""
 
 from __future__ import annotations
 
@@ -37,7 +34,7 @@ _PACKAGE_FIELDS = re.compile(r"^(?:name|uuid)\s*=|^\[deps\]", re.MULTILINE)
 
 
 def _project_languages(_path: str, text: str) -> frozenset[str]:
-    """A `Project.toml` naming a package (or its dependencies) is Pkg's; another file so named is not."""
+    """Julia if a `Project.toml` names a package or dependencies."""
     return JULIA if _PACKAGE_FIELDS.search(text) else frozenset()
 
 
@@ -46,8 +43,7 @@ TEST_FILES = ("runtests.jl", "test/*.jl")
 
 
 def julia_code(command: Command) -> str:
-    """The Julia code a command runs: the expressions `julia -e` (or `-E`, `--eval`) is given, or the script it runs
-    (its text, for a step with `shell: julia {0}`; its path otherwise); "" for another command."""
+    """The Julia code a `julia` command runs: its `-e` expressions, or its script (text or path); else ""."""
     argv = resolved(command)
     if program(argv) != "julia":
         return ""
@@ -55,17 +51,15 @@ def julia_code(command: Command) -> str:
     return "\n".join(expressions or [word for word in argv[1:] if not word.startswith("-")])
 
 
-# Julia code runs a command it writes in backticks: ``run(`npm run test`)`` (Pluto's frontend tests). A JLL package
-# wraps a program built for Julia: `using biome_jll` then ``run(`$(biome_jll.biome()) check`)`` runs Biome
-# (Documenter's `make check-js`).
+# Julia runs backtick commands: ``run(`npm run test`)``. A JLL package wraps a program: `using biome_jll` then
+# ``run(`$(biome_jll.biome()) check`)`` runs Biome.
 _RUN = re.compile(r"\b(?:run|success|read)\(\s*(?:ignorestatus\(\s*)?`([^`$]+)`")
 _JLL_COMMAND = re.compile(r"`\$\(\s*(?:(\w+)_jll\.)?(\w+)\(\)\s*\)([^`]*)`")
 _USING_JLL = re.compile(r"\b(?:using|import)\s+(\w+)_jll\b")
 
 
 def _julia_commands(command: Command, _context: Context) -> list[Expansion] | None:
-    """The commands a `julia` command's code runs: those it passes to `run`, and the programs of the JLL packages it
-    uses that its backtick commands run."""
+    """The commands a `julia` command's code runs, including programs of the JLL packages it uses."""
     code = julia_code(command)
     wrapped = set(_USING_JLL.findall(code))
     runs = [split_words(text) for text in _RUN.findall(code)]
@@ -74,7 +68,7 @@ def _julia_commands(command: Command, _context: Context) -> list[Expansion] | No
         for package, name, rest in _JLL_COMMAND.findall(code)
         if (package or name) in wrapped and (not package or package == name)
     ]
-    # Each is a place of its own in the command's code, so that it is not taken for the command running itself.
+    # Each gets its own origin, so it is not taken for the command running itself.
     place = command.origin
     found: list[Expansion] = [
         Invocation(
@@ -115,15 +109,14 @@ PKG_TEST = test_runner(
 
 
 def _runtest(inputs: Mapping[str, str]) -> tuple[tuple[str, ...], ...]:
-    """What julia-actions/julia-runtest runs: `Pkg.test()` with coverage (its default) and the `depwarn` it is given
-    (`yes` by default)."""
+    """julia-runtest runs `Pkg.test()`, with coverage and `depwarn` (`yes`) by default."""
     coverage = ("--code-coverage=user",) if inputs.get("coverage", "true").lower() != "false" else ()
     depwarn = f"--depwarn={inputs.get('depwarn', 'yes')}"
     return (("julia", "--color=yes", depwarn, *coverage, "-e", "using Pkg; Pkg.test()"),)
 
 
 JULIA_RUNTEST = Action(name="julia-actions/julia-runtest", runs=_runtest)
-# Coverage.jl's process_folder, over the .cov files the tests wrote.
+# Coverage.jl's process_folder over the tests' .cov files.
 JULIA_PROCESSCOVERAGE = Action(
     name="julia-actions/julia-processcoverage",
     runs=lambda _inputs: (("julia", "-e", "using CoverageTools; process_folder()"),),
@@ -132,7 +125,7 @@ _COVERAGE_CODE = re.compile(r"\bcoverage\s*=\s*true\b|\bprocess_folder\s*\(|\bCo
 
 
 def _coverage(command: Command, _facts: Facts) -> Run | None:
-    """Julia counts lines (`--code-coverage`, or `Pkg.test(coverage=true)`); Coverage.jl processes the `.cov` files."""
+    """Julia line coverage: `--code-coverage`, `Pkg.test(coverage=true)`, or Coverage.jl."""
     argv = resolved(command)
     if program(argv) != "julia":
         return None
@@ -147,10 +140,9 @@ CODE_COVERAGE = coverage_tool(
     measures=_coverage,
 )
 
-# A string (whose words are no code), or a comment (`#=` to `=#`, or `#` to the end of the line).
+# A string, or a comment (`#= … =#`, or `#` to the line end).
 _JULIA_TOKENS = re.compile(r'(?P<string>"""(?:\\.|.)*?"""|"(?:\\.|[^"\\])*")|(?P<comment>#=.*?=#|#[^\n]*)', re.DOTALL)
-# The words that open a block `end` closes, `end`, the brackets (inside which `end` is an index and `for` a
-# comprehension), and the block that never runs.
+# Block openers, `end`, brackets (inside which `end` is an index and `for` a comprehension), and `if false`.
 _BLOCKS = re.compile(
     r"\b(?P<dead>if\s+false)\b|\b(?:abstract|primitive)\s+type\b|\b(?P<open>if|for|while|function|begin|let|do|try"
     r"|module|baremodule|struct|quote|macro)\b|\b(?P<end>end)\b|(?P<bracket>[\[\](){}])"
@@ -158,7 +150,7 @@ _BLOCKS = re.compile(
 
 
 def _dead_blocks(masked: str) -> list[tuple[int, int]]:
-    """Where the blocks under `if false` are in code whose strings are masked: from the `if` to its `end`."""
+    """The spans of `if false` blocks, from `if` to `end`, in code with masked strings."""
     dead: list[tuple[int, int]] = []
     depth, brackets, start = 0, 0, None
     for match in _BLOCKS.finditer(masked):
@@ -179,8 +171,7 @@ def _dead_blocks(masked: str) -> list[tuple[int, int]]:
 
 
 def _julia_code(_path: str, text: str) -> str:
-    """Julia code as it runs: without its comments, nor the blocks under `if false` (upstream #476), so that a check
-    a comment or dead code names is not taken for one the tests call."""
+    """Julia code without comments or `if false` blocks, so dead mentions do not count (upstream #476)."""
     code = _JULIA_TOKENS.sub(lambda match: "" if match.lastgroup == "comment" else match[0], text)
     masked = _JULIA_TOKENS.sub(lambda match: "_" * len(match[0]), code)
     for begin, end in reversed(_dead_blocks(masked)):
@@ -188,8 +179,7 @@ def _julia_code(_path: str, text: str) -> str:
     return code
 
 
-# Aqua.jl's checks of the package (ambiguities, stale dependencies, piracy) stand in for compiler warnings; JET.jl
-# checks the types. Both run inside the tests.
+# Aqua.jl's package checks stand in for compiler warnings; JET.jl checks types. Both run inside the tests.
 AQUA = pattern("Aqua.test_all", r"\bAqua\.test_(?:all|\w+)\s*\(")
 JULIA_TEST_SETTINGS = requirement_reader("Julia tests", TEST_FILES, (required(AQUA),), code=_julia_code)
 
@@ -204,7 +194,7 @@ WARNINGS = Practice(
         hint="run Aqua.test_all(YourPackage) in test/runtests.jl",
     ),
 )
-# Deprecations are warnings; `--depwarn=error` makes them errors (julia-runtest's `depwarn: error`).
+# `--depwarn=error` (julia-runtest's `depwarn: error`) makes deprecation warnings errors.
 DEPWARN_ERROR = pattern("--depwarn=error", r"\bdepwarn(?:=|:\s*)error\b")
 WARNINGS_AS_ERRORS = Practice(
     name=PracticeName.WARNINGS_AS_ERRORS,
@@ -228,7 +218,7 @@ JET_SETTINGS = SettingsReader(name="JET", files=TEST_FILES, read=_read_jet)
 
 
 def _jet(command: Command, facts: Facts) -> Run | None:
-    """JET checks the package's types when the tests call it and CI runs the tests."""
+    """JET, when the tests call it and CI runs the tests."""
     configured = facts.where(Setting, tool="JET")
     return type_checked(strict=False, read=configured) if configured and _runs_tests(command) else None
 
@@ -249,24 +239,22 @@ JULIAFORMATTER_SETTINGS = SettingsReader(
     files=(".JuliaFormatter.toml",),
     read=lambda path, text: toml_settings("JuliaFormatter", path, text),
 )
-# `ignore` keeps JuliaFormatter off the files and folders its globs match (upstream #477: `ignore = ["*"]`).
+# `ignore` excludes matching files and folders from JuliaFormatter (upstream #477).
 JULIAFORMATTER_SCOPE = Scoping(tools=("JuliaFormatter",), settings="JuliaFormatter", excludes=("ignore",))
 _FORMAT = re.compile(r"\bJuliaFormatter\b|\bformat(?:_file)?\s*\(")
-# `format(".") || exit(1)`, `@assert format(...)`, or a script that exits non-zero when `git diff` shows a change
-# (JuMP.jl's: read the diff, `exit(1)` unless it is empty).
+# Fails on changes: `format(".") || exit(1)`, `@assert format(...)`, or `exit(1)` after a non-empty `git diff`.
 _FAILS = re.compile(r"\|\|\s*exit\s*\(\s*1\s*\)|@assert\s+format|git diff[\s\S]*\bexit\s*\(\s*1\s*\)")
 
 
 def _juliaformatter(command: Command, facts: Facts) -> Run | None:
-    """JuliaFormatter rewrites (`format(".")`); it checks when the script exits non-zero on a file it changed
-    (`format(".") || exit(1)`, what julia-actions/julia-format does)."""
+    """JuliaFormatter rewrites; it checks when the script fails on a change (`format(".") || exit(1)`)."""
     code = julia_code(command)
     if not _FORMAT.search(code):
         return None
     return formatted(command, facts, checks=_FAILS.search(code) is not None)
 
 
-# JuliaFormatter has a default style; `.JuliaFormatter.toml` picks another. Runic has one style and no settings.
+# JuliaFormatter reads `.JuliaFormatter.toml`; Runic has no settings.
 JULIAFORMATTER = format_tool(
     name="JuliaFormatter",
     languages=JULIA,
@@ -319,9 +307,8 @@ MEMORY_FILES = BuildOutput(
 
 # --- Recognition and toolchains -------------------------------------------------------------------------------------
 
-# julia-actions/setup-julia's `version`: a version or a range (`1`, `1.10`, `^1.6`), `lts`, `pre`, `nightly`, `min`.
-# An input called `version` is any action's, so it counts after setup-julia's `uses:` line only; a matrix key called
-# `julia-version` or `julia` is Julia's.
+# setup-julia's `version` (`1.10`, `^1.6`, `lts`, `nightly`), counted only after its `uses:` line; or a matrix key
+# `julia-version` or `julia`.
 _JULIA_VERSION = r"([~^]?\d+(?:\.\d+){0,2}|lts|pre|nightly|min)"
 
 JULIA_ECOSYSTEM = Ecosystem(
@@ -349,8 +336,7 @@ JULIA_ECOSYSTEM = Ecosystem(
 JULIA_VERSIONS = versions_axis("Julia version", "Julia", JULIA)
 
 
-# --- Dependencies: Pkg reads a Project.toml's [deps]. A package bounds each in [compat] (the General registry asks
-# it of every dependency); an environment (one with no package name) pins them in Manifest.toml.
+# --- Dependencies: a package bounds each [deps] entry in [compat]; an environment pins them in Manifest.toml.
 
 
 def _project(text: str) -> dict[str, object]:
@@ -367,7 +353,7 @@ def _deps(text: str) -> tuple[dict[str, object], dict[str, object]]:
 
 
 def _bounded(path: str, text: str) -> Iterator[Fact]:
-    """A package's Project.toml whose [compat] bounds every dependency it declares: its lock, as Pkg reads it."""
+    """A package Project.toml whose [compat] bounds every dependency counts as locked."""
     deps, compat = _deps(text)
     if deps and "name" in _project(text) and set(deps) <= set(compat):
         yield Locked(origin=Origin(path=path), manager="Pkg")

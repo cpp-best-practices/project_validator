@@ -1,9 +1,7 @@
-"""The repository's history and releases (upstream #412), read from the checkout's git: how old it is, how many
-commits the year before its last commit holds and by how many authors, how many of them are signed, its tags, and the
-version its manifests say it is. Shown, never judged.
+"""The repository's git history, tags and package version (upstream #412). Shown, never judged.
 
-Every window is counted back from the last commit, not from today, so the same checkout always says the same thing.
-A shallow clone holds only part of its history: its age and authors are not known, and are not guessed.
+Windows count back from the last commit, not today, so results are reproducible. A shallow clone's age is unknown,
+not guessed.
 """
 
 from __future__ import annotations
@@ -20,15 +18,16 @@ from project_validator.facts.settings import SettingsReader
 from project_validator.facts.versions import Declares
 
 _ORIGIN = Origin(path=".", at=("git",))
-# The window a project's recent activity is counted in, back from its last commit.
+# The recent-activity window, back from the last commit.
 YEAR = timedelta(days=365)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class History(Fact):
-    """The checkout's history: its commits (those a shallow clone holds), the dates of its first commit ("" in a
-    shallow clone) and its last, and, of the commits in the year before the last, how many there are, by how many
-    authors, the most active author's share, and how many carry a signature."""
+    """The repository's commit history: its age, and its commits, authors and signatures in the last year.
+
+    `first` is "" in a shallow clone. The `recent` fields cover the year before the last commit.
+    """
 
     shallow: bool
     commits: int
@@ -42,7 +41,7 @@ class History(Fact):
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Tag(Fact):
-    """A tag of the checkout, and the date it was made (an annotated tag's, else its commit's)."""
+    """A git tag and its date (an annotated tag's, else its commit's)."""
 
     name: str
     date: str
@@ -50,15 +49,14 @@ class Tag(Fact):
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class PackageVersion(Fact):
-    """The version a manifest says the package is (`version = "1.3.0"` in Cargo.toml)."""
+    """The package version a manifest declares."""
 
     version: str
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class PackageName(Fact):
-    """The name a manifest publishes its package under (`name = "app"` in Cargo.toml): none is recorded for a package
-    it never publishes (a `private` package.json, a crate with `publish = false`)."""
+    """The name a manifest publishes its package under; not recorded for unpublished packages."""
 
     name: str
 
@@ -66,8 +64,8 @@ class PackageName(Fact):
 def package_version_reader(
     *, name: str, files: tuple[str, ...], declares: Declares, named: Declares | None = None
 ) -> SettingsReader:
-    """A reader of the manifests `files`: the package version `declares` reads, and the name it is published under
-    `named` reads; one that does not parse says neither."""
+    """A reader of package version (`declares`) and published name (`named`) from manifests `files`; nothing from
+    one that does not parse."""
 
     def read(path: str, text: str) -> Iterator[Fact]:
         try:
@@ -82,15 +80,14 @@ def package_version_reader(
 
 
 def top_manifests[F: Fact](found: Iterable[F]) -> list[F]:
-    """The facts of the manifests nearest the root: a monorepo's top package's, not those of the packages below it."""
+    """The facts of the manifests nearest the root (a monorepo's top package)."""
     facts = list(found)
     depth = min((fact.origin.path.count("/") for fact in facts), default=0)
     return [fact for fact in facts if fact.origin.path.count("/") == depth]
 
 
 def _recent(project: Project, since: str) -> tuple[int, Counter[str], int]:
-    """The commits since `since`: how many, by author, and how many carry a signature (a `gpgsig` header: signed,
-    whether or not the signature could be checked here)."""
+    """Commits since `since`: the count, per-author counts, and how many carry a `gpgsig` header (unverified)."""
     raw = project.git("log", f"--since={since}", "--pretty=raw", "HEAD") or ""
     authors: Counter[str] = Counter()
     commits = signed = 0
@@ -113,7 +110,7 @@ def _tags(project: Project) -> Iterator[Tag]:
 
 
 def history_facts(project: Project) -> Iterator[Fact]:
-    """The checkout's history and tags; nothing outside a checkout whose root the project is."""
+    """The checkout's history and tags; nothing unless the project root is a git checkout."""
     last = project.git("log", "-1", "--format=%cI", "HEAD")
     if not last:
         return

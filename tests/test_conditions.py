@@ -51,14 +51,13 @@ class ConditionTests(unittest.TestCase):
 
 
 class BoundTests(unittest.TestCase):
-    """A condition over requirements named in a bad order grows exponentially (upstream #469: curl's foreach over its
-    optional libraries, each `if(TARGET ...)`): while bounded, an operation that takes the reader's step past
-    `MOST_NODES` makes a requirement of its own, the builds at the reader's place, and is counted."""
+    """Bounded condition size (upstream #469): an operation past `MOST_NODES` becomes its own requirement, counted.
+
+    Conditions over requirements in a bad order grow exponentially (curl's `if(TARGET ...)` per optional library)."""
 
     @staticmethod
     def _exponential(size: int) -> conditions.Condition:
-        """(A0 and B0) or (A1 and B1) or ...: with every A ordered before every B, each set of the As that hold
-        leaves a different condition on the Bs."""
+        """(A0 and B0) or (A1 and B1) or ..., with every A ordered before every B: exponential in `size`."""
         firsts = [requiring(f"BOUND_A{index}_{size}") for index in range(size)]
         seconds = [requiring(f"BOUND_B{index}_{size}") for index in range(size)]
         return either(*(both(first, second) for first, second in zip(firsts, seconds, strict=True)))
@@ -82,8 +81,7 @@ class BoundTests(unittest.TestCase):
         self.assertEqual(conditions.approximations(), before)
 
     def test_a_step_outside_any_bound_sets_none(self) -> None:
-        """A step started while nothing bounds it leaves the operations after it unbounded, as they were: no requirement
-        of its own, nothing counted."""
+        """A step started while nothing bounds it stays unbounded: no requirement of its own, nothing counted."""
         before = conditions.approximations()
         with mock.patch.object(conditions, "MOST_NODES", 200):
             conditions.step()

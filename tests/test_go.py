@@ -38,8 +38,7 @@ class GoTests(unittest.TestCase):
         self.assertEqual(self._run(code_formatting, _ci("gofmt -w . && go fmt ./...")).status, Status.FAIL)
 
     def test_the_go_linters_are_static_analysis_too(self) -> None:
-        """go vet and staticcheck are what other languages' compilers warn about, and static analysis as well: run alone
-        or by golangci-lint's defaults, they count for both checks (toml-lang/toml-test; upstream #248)."""
+        """go vet and staticcheck, alone or in golangci-lint's defaults, count for warnings and analysis (#248)."""
         for command, tool in (
             ("staticcheck ./...", "staticcheck"),
             ("go vet ./...", "go vet"),

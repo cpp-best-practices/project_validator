@@ -1,5 +1,5 @@
-"""The plain text report, for CI logs and terminals without rich: what was detected, then one greppable line per check
-(`[STATUS] check: message`, each detail indented below it, said once), then the totals and, with `--score`, the score.
+"""The plain text report for CI logs: what was detected, one greppable `[STATUS] check: message` line per check with
+its details indented, the totals, and the score with `--score`.
 """
 
 from __future__ import annotations

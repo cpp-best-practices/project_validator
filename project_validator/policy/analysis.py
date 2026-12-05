@@ -1,5 +1,4 @@
-"""The static analysis and type checking policies: CI runs an analyzer (every required one, with its checks defined)
-and a type checker; strict type checking is a bonus."""
+"""Static analysis and type checking policies: CI runs the required analyzers and a type checker; strict is a bonus."""
 
 from __future__ import annotations
 
@@ -20,8 +19,7 @@ def _idle(answer: ToolAnswer, tools: tuple[str, ...]) -> list[str]:
 
 
 def _analysis_hint(answer: ToolAnswer) -> str | None:
-    """What to run: the known analyzers, but those CI already runs where they cannot fail it (why they cannot says
-    what to change: scan-build's --status-bugs); none when no other is left (Resyntax, which only reports)."""
+    """What to run: known analyzers other than those CI runs that cannot fail it; None when no other is left."""
     advised = [tool for tool, _ in answer.advised()]
     ways = answer.how(CHECKS, besides=advised)
     if not ways:
@@ -31,8 +29,10 @@ def _analysis_hint(answer: ToolAnswer) -> str | None:
 
 
 def judge_analysis(answer: ToolAnswer, *, allow_unknown: bool) -> Result:
-    """Static analysis passes when CI runs an analyzer, and every required one, with its checks defined where it has
-    no defaults of its own; defined but not run warns. An unknown answer is an error unless `allow_unknown`."""
+    """Pass when CI runs an analyzer and every required one, with checks defined where it has no defaults.
+
+    Configured but not run warns; unknown is an error unless `allow_unknown`.
+    """
     hint = _analysis_hint(answer)
     hints = () if hint is None else (hint,)
     settled = skipped_or_unknown(
@@ -58,8 +58,7 @@ def judge_analysis(answer: ToolAnswer, *, allow_unknown: bool) -> Result:
 
 
 def judge_type_checking(answer: ToolAnswer, *, allow_unknown: bool) -> Result:
-    """Type checking passes when CI runs a type checker, and strict mode is a bonus; configured but not run warns. An
-    unknown answer is an error unless `allow_unknown`."""
+    """Pass when CI runs a type checker; strict mode is a bonus; configured but not run warns."""
     hint = f"consider running a type checker in CI: {either(answer.how(Strictness.CHECKS))}"
     settled = skipped_or_unknown(
         answer.answer,

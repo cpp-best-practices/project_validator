@@ -1,4 +1,4 @@
-"""What Meson's operators and the methods of its values give, in the builds each result is in (see `values`)."""
+"""The results of Meson's operators and methods, each with its builds (see `values`)."""
 
 from __future__ import annotations
 
@@ -174,8 +174,7 @@ def _accepts(arguments: list[str]) -> Condition:
 
 
 def _supported(arguments: list[str], *, first: bool) -> Array:
-    """`get_supported_arguments()`: each argument where the compiler accepts it; `first_supported_argument()`: the
-    first such one."""
+    """`get_supported_arguments()` (each argument where accepted) and `first_supported_argument()`."""
     found, earlier = [], ALWAYS
     for argument in arguments:
         accepted = _accepts([argument])

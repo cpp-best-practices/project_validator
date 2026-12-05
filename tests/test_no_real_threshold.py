@@ -1,8 +1,7 @@
-"""A threshold past any real value is no threshold (upstream #477). A function length limit no function reaches
-(`lizard --length 100000`, RuboCop's `Max: 100000`) lets every function through: the limiter runs, but can't fail CI,
-so function-limits is in place but not enforced, naming the limit. A coverage floor of 0 (`--fail-under=0`) fails no
-run: the coverage is measured and reported, but not gated, and the result names the threshold. The limits are in
-policy/thresholds.toml."""
+"""A threshold past any real value is no threshold (upstream #477); limits are in policy/thresholds.toml.
+
+A function length limit no function reaches (`lizard --length 100000`) and a coverage floor of 0 (`--fail-under=0`)
+are in place but not enforced, and the result names the threshold."""
 
 from __future__ import annotations
 
@@ -37,7 +36,7 @@ _TIDY = (
 
 
 def _gated(files: dict[str, str], *lines: str) -> bool:
-    """Whether some coverage run the steps are gates on a granularity."""
+    """Whether some coverage run in the steps gates on a granularity."""
     runs = facts_with_steps(files, *lines).of(ToolRun)
     return any(level.endswith(" gated") for run in runs for level in run.provides.get("coverage", ()))
 
@@ -149,7 +148,7 @@ class CoverageFloorTests(unittest.TestCase):
                 self.assertTrue(_gated(files, *real))
 
     def test_vitest_s_thresholds_turned_off_gate_nothing(self) -> None:
-        """zustand: `100: false` turns the thresholds Vitest's `100: true` would set off."""
+        """Vitest's `100: false` turns off the thresholds `100: true` would set (zustand)."""
         config = "export default { test: { coverage: { thresholds: { 100: false } } } }\n"
         self.assertFalse(_gated({**JS, "vitest.config.ts": config}, "npm test"))
 

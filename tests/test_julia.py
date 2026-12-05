@@ -135,7 +135,7 @@ class JuliaTests(unittest.TestCase):
         self.assertEqual(self._run(type_checking, {**TESTS, **_ci(PKG_TEST)}).status, Status.FAIL)
 
     def test_a_check_in_dead_code_or_a_comment_is_not_called(self) -> None:
-        """Code under `if false` never runs, and a comment is no code (upstream #476: Distances.jl's review)."""
+        """Code under `if false` never runs, and a comment is no code (upstream #476)."""
         dead = (
             "using Test\nif false\n    for x in 1:2\n        Aqua.test_all(Shop)\n    end\n"
             "    JET.test_package(Shop)\nend\n@test true\n"
@@ -203,8 +203,8 @@ class JuliaTests(unittest.TestCase):
 
 class JllTests(unittest.TestCase):
     def test_a_jll_wrappers_command_in_julia_code_runs_its_program(self) -> None:
-        """Documenter's `make check-js` runs Biome through biome_jll in a `julia -e` one-liner, exiting with Biome's
-        status (#267): that is a `biome check` run."""
+        """A `julia -e` one-liner running Biome through biome_jll, exiting with its status, is a `biome check` run
+        (#267)."""
         check = (
             "julia --project=@biome -e "
             "'using biome_jll; exit(run(ignorestatus(`$(biome_jll.biome()) check`)).exitcode)'"
@@ -221,8 +221,8 @@ class JllTests(unittest.TestCase):
         self.assertEqual(launched, [("biome", "check")])
 
     def test_a_command_julia_code_runs_is_run(self) -> None:
-        """Pluto's frontend tests run as ``run(`npm run test`)`` inside a `julia -e` script that starts a server
-        first (#230); a backtick command that is only built, never run, is not."""
+        """``run(`npm run test`)`` inside a `julia -e` script runs the command (#230); a backtick command only built
+        is not run."""
         code = "julia -e 'import Pluto\nserver = Pluto.run!(s)\nrun(`npm run test`)\nclose(server)'"
         built = "julia -e 'cmd = `npm publish`; println(cmd)'"
         files = {"Project.toml": 'name = "P"\n', "package.json": '{"scripts": {"test": "jest --verbose"}}\n'}

@@ -1,5 +1,5 @@
-"""Python's static analyzers (ruff check, pylint, flake8) and type checkers (mypy, pyright, pyrefly, ty), with the
-settings that configure them: a dedicated file, a `[tool.<name>]` table of pyproject.toml, or an INI section."""
+"""Python's static analyzers (ruff check, pylint, flake8) and type checkers (mypy, pyright, pyrefly, ty), and their
+settings: an own file, a pyproject.toml `[tool.<name>]` table, or an INI section."""
 
 from __future__ import annotations
 
@@ -23,8 +23,7 @@ _TRUE = frozenset({"true", "1", "yes", "on"})
 
 
 def _reads(tool: str, *, tables: tuple[str, ...] = (), section: str | None = None) -> Read:
-    """`tool`'s settings: its `[tool.<table>]` tables in pyproject.toml, its INI `section` (every section when None)
-    of an INI file, or the whole of its own TOML or JSON file."""
+    """`tool`'s settings: pyproject.toml `[tool.<table>]`, an INI `section` (None: every section), or its own file."""
 
     def read(path: str, text: str) -> Iterable[Fact]:
         name = PurePosixPath(path).name
@@ -78,7 +77,7 @@ PYLINT_DISABLED = Disabler(
 
 
 def _mypy_disabled(setting: Setting) -> Iterator[tuple[str, str]]:
-    """mypy's error codes turned off, and `ignore_errors`, which turns off every one."""
+    """mypy's disabled error codes, and `ignore_errors` (all of them)."""
     if setting.key == "disable_error_code":
         yield from ((code, GLOBAL) for code in listed(setting.value))
     elif setting.key == "ignore_errors" and str(setting.value).lower() == "true":
@@ -113,7 +112,7 @@ TY_SETTINGS = SettingsReader(name="ty", files=("ty.toml", "pyproject.toml"), rea
 
 
 def _programs(*names: str, subcommand: str | None = None) -> Callable[[Command], bool]:
-    """Whether a command runs one of the programs `names` (with `subcommand`, when given)."""
+    """Whether a command runs one of `names` (with `subcommand`, if given)."""
     return starts(*((name,) if subcommand is None else (name, subcommand) for name in names))
 
 
@@ -140,8 +139,7 @@ RUFF_CHECK = analyzer(
 
 
 def _every_message_off(_command: Command, facts: Facts) -> str:
-    """Why pylint's settings leave it nothing to check: they disable every message (policy/diagnostics.toml's
-    blanket codes, `disable=all`) and enable none again; else "" (upstream #477)."""
+    """Why pylint checks nothing: every message disabled and none re-enabled; else "" (upstream #477)."""
     found = facts.settings("pylint")
     blanket = set(policy_tables.load("diagnostics")["pylint"]["blanket"])
     off = next(
@@ -153,7 +151,7 @@ def _every_message_off(_command: Command, facts: Facts) -> str:
 
 
 def _option(setting: Setting) -> str:
-    """A pylint setting's option, whatever section holds it (`MESSAGES CONTROL.disable` is `disable`)."""
+    """A pylint setting's option without its section (`MESSAGES CONTROL.disable` is `disable`)."""
     return setting.key.rpartition(".")[2]
 
 
@@ -193,7 +191,7 @@ def _mypy(command: Command, facts: Facts) -> Run | None:
 
 
 def _pyright(command: Command, facts: Facts) -> Run | None:
-    """pyright or basedpyright, strict when its `typeCheckingMode` is strict (or basedpyright's all)."""
+    """pyright or basedpyright, strict when `typeCheckingMode` is strict (or basedpyright's all)."""
     if not _programs("pyright", "basedpyright")(command):
         return None
     setting = facts.setting("pyright", "typeCheckingMode")
@@ -238,5 +236,5 @@ TY = type_checker(
 )
 PYRIGHT_ACTION = Action(name="jakebailey/pyright-action", runs=lambda _inputs: (("pyright",),))
 
-# Python has no function length limit of its own here; lizard measures it.
+# No Python-specific function length limiter here; lizard measures it.
 FUNCTION_LENGTH_LIMITERS = function_length_limiters(PYTHON)

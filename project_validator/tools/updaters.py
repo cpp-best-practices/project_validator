@@ -1,11 +1,7 @@
-"""The automated dependency updaters' configuration files, read as `Updates` facts (see
-`project_validator.facts.updates`): Dependabot's entries, each with its ecosystem and directories; Renovate's file,
-with the managers its settings turn on and off; Scala Steward's file. And the `Reused` references an updater can
-move: pre-commit's hook repositories, a Docker container action's image, a Compose file's images (a Dockerfile's base
-images are the Docker profile's).
+"""Dependency updater configuration (Dependabot, Renovate, Scala Steward) as `Updates` facts, and the `Reused`
+references an updater can move (pre-commit hook repositories, action and Compose images).
 
-The readers read these names in any directory, as every settings reader does; only the places each updater reads
-(`DEPENDABOT_FILES`, `RENOVATE_FILES`, `SCALA_STEWARD_FILES`) count, which the question knows.
+Readers match these names in any directory; the question counts only the places each updater reads.
 """
 
 from __future__ import annotations
@@ -33,7 +29,7 @@ RENOVATE = "Renovate"
 SCALA_STEWARD = "Scala Steward"
 
 DEPENDABOT_FILES = (".github/dependabot.yml", ".github/dependabot.yaml")
-# Every location Renovate documents for a repository's configuration (but package.json's `renovate` key).
+# Renovate's documented configuration files (package.json's `renovate` key aside).
 RENOVATE_FILES = (
     "renovate.json",
     "renovate.json5",
@@ -45,19 +41,18 @@ RENOVATE_FILES = (
     ".renovaterc.json",
     ".renovaterc.json5",
 )
-# Scala's update bot: the public instance reads its configuration from one of these; a project running its own
-# instance does so through the action (`SCALA_STEWARD_ACTION`, read from the workflows).
+# The public Scala Steward reads one of these; a self-run instance uses the action, read from the workflows.
 SCALA_STEWARD_FILES = (".scala-steward.conf", ".github/.scala-steward.conf", ".config/.scala-steward.conf")
 SCALA_STEWARD_ACTION = "scala-steward-org/scala-steward-action"
 
 
 def _directory(written: object) -> str:
-    """A Dependabot directory (`/`, `/docs/`, `/packages/*`) as the facts write project directories ("." the root)."""
+    """A Dependabot directory (`/docs/`) as a project directory ("." for the root)."""
     return str(written).strip().strip("/") or "."
 
 
 def _directories(entry: Mapping[object, object]) -> tuple[str, ...]:
-    """The directories an entry updates: its `directory`, or its `directories` (which may be globs)."""
+    """An entry's `directories` (may be globs), or its `directory`."""
     written = entry.get("directories")
     if isinstance(written, list) and written:
         return tuple(_directory(item) for item in written)
@@ -84,9 +79,10 @@ def _dependabot(path: str, text: str) -> Iterator[Fact]:
 
 
 def _renovate(path: str, text: str) -> Iterator[Fact]:
-    """Renovate's configuration, with what its settings say of the managers it runs: `enabledManagers`, a manager's
-    own `enabled`, the whole file's `enabled`. Settings it cannot read (JSON5 beyond comments and trailing commas)
-    are noted, and Renovate's defaults are taken: the file is there, and runs Renovate."""
+    """Renovate's configuration with the managers it enables and disables.
+
+    Unparsable settings (JSON5 beyond comments and trailing commas) are noted and Renovate's defaults taken.
+    """
     origin = Origin(path=path)
     try:
         config = json.loads(strip_json_comments(text)) if text.strip() else {}
@@ -112,8 +108,7 @@ def _renovate(path: str, text: str) -> Iterator[Fact]:
 
 
 def _pre_commit_hooks(path: str, text: str) -> Iterator[Fact]:
-    """Each hook repository at its `rev:`, which an updater can move (`local` and `meta` are no repositories); a
-    configuration that does not parse is left to data-wellformed."""
+    """Each hook repository at its `rev:`; parse errors are left to data-wellformed."""
     try:
         config = yaml_support.load(text)
     except yaml_support.YamlError:
@@ -126,7 +121,7 @@ def _pre_commit_hooks(path: str, text: str) -> Iterator[Fact]:
 
 
 def _compose_images(path: str, text: str) -> Iterator[Fact]:
-    """Each image a Compose file's services name at a version; one that does not parse is left to data-wellformed."""
+    """Each versioned image a Compose file's services name; parse errors are left to data-wellformed."""
     try:
         document = yaml_support.load(text)
     except yaml_support.YamlError:
@@ -140,8 +135,7 @@ def _compose_images(path: str, text: str) -> Iterator[Fact]:
 
 
 def _action_image(path: str, text: str) -> Iterator[Fact]:
-    """The image a Docker container action runs (`runs.image: docker://alpine:3.20`), at a version; a Dockerfile it
-    builds is read as a Dockerfile."""
+    """The versioned `docker://` image a container action runs (a Dockerfile is read as one)."""
     try:
         document = yaml_support.load(text)
     except yaml_support.YamlError:
@@ -169,7 +163,6 @@ PRE_COMMIT_HOOKS_READER = SettingsReader(
 )
 
 ACTION_IMAGE_READER = SettingsReader(name="action images", files=ACTION_FILES, read=_action_image)
-# Compose's file names.
 COMPOSE_IMAGES_READER = SettingsReader(
     name="Compose images",
     files=("compose.yaml", "compose.yml", "docker-compose.yaml", "docker-compose.yml"),

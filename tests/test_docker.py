@@ -1,5 +1,4 @@
-"""The Docker profile: a format ecosystem of Dockerfiles, with a parser, hadolint, the misconfiguration scanners and
-the auditors of the image CI builds."""
+"""The Docker profile: Dockerfiles, their parser, hadolint, misconfiguration scanners and image auditors."""
 
 from __future__ import annotations
 
@@ -152,7 +151,7 @@ class ParserTests(unittest.TestCase):
         self.assertEqual(spans[0], Span(3, 1, 3, 32))
 
     def test_spaces_after_the_escape_still_continue_the_line(self) -> None:
-        """data.table's `RUN Rscript -e '  \\ ` (a space after the backslash): BuildKit continues the line."""
+        """A backslash followed by spaces still continues the line, as BuildKit reads it (data.table)."""
         text = "FROM r\nRUN Rscript -e ' \\ \nread.dcf(x) \\\n  names()'\n"
         self.assertEqual([i.keyword for i in instructions(text)], ["FROM", "RUN"])
 

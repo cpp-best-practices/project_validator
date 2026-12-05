@@ -1,13 +1,8 @@
-"""Auxiliary code: what `--auxiliary` names as not the product's, for the judging layer to hold to every practice as
-advisory (its failures are warnings that say so) instead of as the product's.
+"""Auxiliary code: code that is not the product's, judged as advisory (its failures are warnings).
 
-Every source outside vendored directories is the product's by default, whatever directory it is in, but for a
-language written only in auxiliary code (see `implied`): a C++ project's `scripts/release.py` is tooling, and Python
-not a language of its product, while a Python project's `scripts/release.py` is the product's. `--auxiliary` names
-the code that is not the product's, by its role (`tooling`, `docs`, `example`, `benchmark`, `test`: see
-`project_validator.facts.roles`), by its language or ecosystem (`python`, `c/c++`), or by a directory it is in
-(`scripts/`). What is named is a fact of the project (`AuxiliaryCode`), so the questions can tell the code it names
-(`selectors`).
+Non-vendored code is the product's by default, except a language written only in auxiliary code (see `implied`): a
+C++ project's `scripts/release.py` is tooling. `--auxiliary` names more by role (`tooling`, `test`…), language or
+ecosystem (`python`), or directory (`scripts/`).
 """
 
 from __future__ import annotations
@@ -23,8 +18,7 @@ from project_validator.facts.tools import within
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class AuxiliaryCode(Fact):
-    """What `--auxiliary` named, as given, the languages written only in auxiliary code (see `implied`), and what
-    `--primary` named (see `Selectors`)."""
+    """The code named auxiliary by `--auxiliary`, `--primary` or by being written only in auxiliary code."""
 
     named: tuple[str, ...]
     implied: tuple[str, ...] = ()
@@ -33,27 +27,26 @@ class AuxiliaryCode(Fact):
     stray: tuple[str, ...] = ()
 
 
-# What names the code of a language written only in a few stray files outside auxiliary code (a root helper script):
-# auxiliary by default, unless `--primary` names the language.
+# Label for a language written only in a few stray files (a root helper script): auxiliary unless `--primary`
+# names it.
 STRAY = "only in a few stray files"
 
 
 def implied(role_: str) -> str:
-    """What names the code of a language written only in auxiliary code (`only in test code`), in the place of an
-    option given: the language is auxiliary in code of that role, though `--auxiliary` did not name it."""
+    """The label for a language written only in code of `role_` (`only in test code`), auxiliary without
+    `--auxiliary`."""
     return f"only in {role_} code"
 
 
 def _role_only(name: str) -> str | None:
-    """`tests only` for the code of a language written only in test code (see `implied`); None for any other name."""
+    """`tests only` for an `implied` test-code label; None for any other name."""
     role_ = name.removeprefix("only in ").removesuffix(" code")
     return f"{ROLE_NAMES.get(role_, role_)} only" if name == implied(role_) else None
 
 
 def auxiliary_label(named: tuple[str, ...]) -> str:
-    """How a place of auxiliary code is named beside its language, said once (upstream #549): `tests only` for a
-    language written only in test code, what `--primary` left out or a few stray files as it is, and what
-    `--auxiliary` named as `auxiliary: docs, tooling`."""
+    """A short label for auxiliary code beside its language (upstream #549): `tests only`, the `--primary` or stray
+    label as is, and `auxiliary: docs, tooling` for `--auxiliary` names."""
     said = [only for name in named if (only := _role_only(name))]
     said += [name for name in named if not _role_only(name) and name.startswith(("only in ", "outside "))]
     if given := [name for name in named if not name.startswith(("only in ", "outside "))]:
@@ -62,7 +55,7 @@ def auxiliary_label(named: tuple[str, ...]) -> str:
 
 
 def _languages_named(name: str) -> frozenset[str]:
-    """The languages a name (lower case) is: a language's, or every language of the ecosystem it labels."""
+    """The languages a lower-case name means: one language, or every language of an ecosystem."""
     return frozenset(
         language
         for ecosystem in registered()
@@ -73,29 +66,29 @@ def _languages_named(name: str) -> frozenset[str]:
 
 @dataclass(frozen=True, slots=True)
 class Selectors:
-    """What `--auxiliary` named, resolved: each role, language (as the ecosystems spell it) and directory (without
-    its trailing slash) to the name it was given as. A name is a role or a language before it is a directory
-    (`c++` is the language); a directory is anything else with a slash in it (`scripts/`, `tools/legacy`). The
-    languages written only in auxiliary code are `implied`: their code is named by its role (see `implied`)."""
+    """The resolved `--auxiliary` and `--primary` names, used to tell auxiliary code from the product's.
+
+    Each role, language and directory (without trailing slash) maps to the name given. A name is a role or language
+    before a directory (`c++` is a language); a directory is anything else with a slash.
+    """
 
     roles: Mapping[str, str]
     languages: Mapping[str, str]
     directories: Mapping[str, str]
     implied: frozenset[str] = frozenset()
-    # What `--primary` named (upstream #386): its languages and its directories. Code in any other language, or
-    # outside those directories, is auxiliary, named `outside --primary ...`; formats are judged as they are.
+    # `--primary` languages and directories (upstream #386); other code is auxiliary (`outside --primary ...`).
+    # Formats are unaffected.
     primary_languages: frozenset[str] = frozenset()
     primary_directories: tuple[str, ...] = ()
     primary: str = ""
-    # The languages written only in a few stray files (see `STRAY`), but those `--primary` names.
+    # Stray-file languages (see `STRAY`) not named by `--primary`.
     stray: frozenset[str] = frozenset()
 
     @classmethod
     def parse(
         cls, named: Iterable[str], implied_: Iterable[str] = (), primary: Iterable[str] = (), stray: Iterable[str] = ()
     ) -> Selectors:
-        """Resolve what was named; a name that is no role, language, ecosystem or directory is a `ValueError`, and so
-        is a role named primary."""
+        """Resolve the names; `ValueError` for an unknown name or a role given to `--primary`."""
         roles: dict[str, str] = {}
         languages: dict[str, str] = {}
         directories: dict[str, str] = {}
@@ -121,9 +114,8 @@ class Selectors:
         )
 
     def matching(self, path: str, language: str | None, *, directory: bool = False) -> str:
-        """What names the code at `path` (a file, or a `directory`) in `language`, as it was given: its role, its
-        language, or a directory it is at or below, else its role when its language is written only in auxiliary
-        code; "" when nothing does (the code is the product's)."""
+        """The name that makes the code at `path` auxiliary (role, language, directory or implied); "" for product
+        code."""
         purpose = role(path, directory=directory)
         if found := self.roles.get(purpose):
             return found
@@ -133,13 +125,13 @@ class Selectors:
             return found
         if not self.is_primary(path, language):
             return self.primary
-        if language in self.stray:  # its tests and tools too: the language is auxiliary
+        if language in self.stray:  # the whole language is auxiliary, tests and tools too
             return implied(purpose) if purpose in AUXILIARY else STRAY
         return implied(purpose) if language in self.implied and purpose in AUXILIARY else ""
 
     def is_primary(self, path: str, language: str | None) -> bool:
-        """Whether code is what `--primary` named: in one of its languages (when it names any) and in one of its
-        directories (when it names any). A format's files, and files of no language, are not set apart by it."""
+        """Whether code is in `--primary`'s languages and directories (each when given). Formats and files of no
+        language always are."""
         if language is None or language in formats():
             return True
         in_language = not self.primary_languages or language in self.primary_languages
@@ -147,10 +139,8 @@ class Selectors:
         return in_language and in_directory
 
     def apart(self, path: str, unit: str | None = None) -> str:
-        """What sets a file (a manifest, a tool's configuration, a test) apart from the code around it: what names it
-        (see `matching`), else being a test suite's data (`tests/fixtures/`), or, for configuration in `unit`, an
-        example's in a unit that is not the example (`examples/perlcriticrc`: see `loose_example`; upstream #188);
-        "" when it is the code's around it. An example's tests are not set apart: Awesome-CV's are its examples."""
+        """What sets a file apart from the code around it: a `matching` name, test fixture data, or an example's
+        configuration in a unit that is not the example (upstream #188); "" when nothing does."""
         if found := self.matching(path, None):
             return found
         if fixture_data(path):
@@ -159,7 +149,7 @@ class Selectors:
 
 
 def _language_or_directory(option: str, name: str, languages: dict[str, str], directories: dict[str, str]) -> None:
-    """Resolve a name given to `option` that is a language or ecosystem, or a directory, else a `ValueError`."""
+    """Resolve a name given to `option` as a language, ecosystem or directory, else `ValueError`."""
     if found := _languages_named(name.lower()):
         for language in found:
             languages.setdefault(language, name)
@@ -173,7 +163,7 @@ def _language_or_directory(option: str, name: str, languages: dict[str, str], di
 
 
 def selectors(facts: Facts) -> Selectors:
-    """What `--auxiliary` named for the project the facts are about, resolved once."""
+    """The project's resolved `Selectors`, computed once."""
 
     def resolve() -> Selectors:
         named = facts.of(AuxiliaryCode)

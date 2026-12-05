@@ -1,7 +1,5 @@
-"""The repository's files are sound whatever tools CI runs (upstream #383): no Trojan Source characters, no
-merge-conflict markers, no paths that collide by case or that Windows can't check out, no broken symbolic links, and
-no Git LFS pointer committed in place of the file. Each is a defect in the files themselves; where only a test's
-data holds one (on purpose, as a fixture), it is reported, not failed."""
+"""The repository's files have no Trojan Source characters, conflict markers, case-colliding or Windows-invalid
+paths, broken symbolic links or stray Git LFS pointers (upstream #383). Defects only in test data warn, not fail."""
 
 from __future__ import annotations
 
@@ -16,12 +14,12 @@ from project_validator.ecosystems import registered
 from project_validator.facts.roles import role
 from project_validator.facts.structure import SourceFile
 
-# Unicode's bidirectional embeddings, overrides and isolates, which reorder how source reads (CVE-2021-42574).
+# Unicode bidirectional controls, which reorder how source reads (CVE-2021-42574).
 _BIDI = re.compile("[\u202a-\u202e\u2066-\u2069]")
-# A merge-conflict block: its opening marker, then a separator, then its closing marker, each on a line of its own.
+# A merge-conflict block: opening marker, separator, closing marker, each on its own line.
 _CONFLICT = re.compile(r"^<{7}(?: [^\n]*)?\n(?:[^\n]*\n)*?={7}\n(?:[^\n]*\n)*?>{7}(?: |$)", re.MULTILINE)
 _LFS_POINTER = "version https://git-lfs.github.com/spec/v1\n"
-# The names Windows reserves for devices, with any extension, and the characters it does not allow in a name.
+# Windows device names (with any extension) and characters Windows forbids in names.
 _RESERVED = re.compile(r"(?i)^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\..*)?$")
 _NOT_ALLOWED = re.compile(r'[<>:"|?*\\]')
 HINT = "fix the files named: resolve the conflict, remove the control character, rename the path, or `git lfs pull`"
@@ -30,8 +28,7 @@ LISTED = 20
 
 
 def _text(context: Context, path: str) -> str | None:
-    """A file's text, with Windows line endings read as Unix ones (a checkout with `core.autocrlf` has them), when it is
-    text no larger than the files read; None for a binary or a larger one."""
+    """A file's text with CRLF read as LF (`core.autocrlf`); None for a binary or too-large file."""
     project = context.project
     if project.size(path) > context.options.max_file_size:
         return None
@@ -83,9 +80,8 @@ def _broken_links(context: Context) -> Iterator[str]:
 
 
 def _code(context: Context) -> frozenset[str]:
-    """The source files of the project's programming languages: where a conflict marker or a bidirectional control
-    character changes how code reads. Prose and data are not searched: a translation writes right-to-left text with
-    them, and a guide to merging shows a conflict."""
+    """The project's programming-language source files. Prose and data are skipped: translations use bidirectional
+    text and merging guides show conflict markers."""
     languages = {
         language for ecosystem in registered() if ecosystem.kind == "language" for language in ecosystem.languages
     }

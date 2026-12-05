@@ -1,5 +1,4 @@
-"""The code security scanning policy: CI scans the code, with a multi-language scanner or the language's own security
-lints. A scan passes; none warns."""
+"""Code security scanning policy: CI runs a multi-language scanner or the language's security lints; none warns."""
 
 from __future__ import annotations
 

@@ -13,7 +13,7 @@ MUTANT = mutation_tool(
     name="mutant",
     languages=RUBY_ONLY,
     how="mutant run",
-    # `bundle exec mutant run` is expanded to `mutant run` by the profile's launcher.
+    # The launcher turns `bundle exec mutant run` into `mutant run`.
     runs=incremental_when("mutant", "run", options=("--since",)),
     defined=defined_by(files=(MUTANT_SETTINGS.name,)),
     incremental_how="mutant run --since <branch>",

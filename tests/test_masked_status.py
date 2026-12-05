@@ -1,5 +1,4 @@
-"""Masked exit statuses (upstream #334): a command whose exit status its script throws away (`|| true`, a pipe
-without pipefail, a sequence without `set -e`, a condition) cannot fail CI, so it is advisory, with the reason."""
+"""Masked exit statuses (upstream #334): a command whose status is discarded (`|| true`, …) is advisory."""
 
 from __future__ import annotations
 
@@ -38,7 +37,7 @@ class FallbackTests(unittest.TestCase):
         self.assertEqual(_reason('pytest || echo "tests failed"', STRICT), "|| echo tests failed")
 
     def test_a_substitution_s_command_shares_the_reason_of_the_command_it_is_part_of(self) -> None:
-        """`test -z "$(gofmt -l .)" || true`: gofmt's listing fails the step only through `test`, which can't (#479)."""
+        """`test -z "$(gofmt -l .)" || true`: the `|| true` masks `test`, so gofmt cannot fail the step (#479)."""
         self.assertEqual(_reason('test -z "$(gofmt -l .)" || true', STRICT, "gofmt"), "|| true")
         self.assertEqual(_reason('test -z "$(gofmt -l .)"', STRICT, "gofmt"), "")
 
@@ -59,8 +58,7 @@ class FallbackTests(unittest.TestCase):
                 self.assertEqual(_reason(script, STRICT), "")
 
     def test_a_fallback_that_tests_the_status_lets_only_what_it_accepts_through(self) -> None:
-        """Zig's fuzzing runs until `timeout` stops it: `|| [ $? -eq 124 ]` accepts the timeout, and any other failure
-        still fails."""
+        """`|| [ $? -eq 124 ]` accepts only a timeout; any other failure still fails."""
         for script in ("timeout 60 zig build fuzz || [ $? -eq 124 ]", "timeout 60 pytest || [[ $? == 124 ]]"):
             with self.subTest(script=script):
                 self.assertEqual(_reasons(script, STRICT)[0][1], "")
@@ -112,8 +110,7 @@ class SequenceTests(unittest.TestCase):
         self.assertEqual(_reason("set -o errexit\npytest\necho done", POSIX), "")
 
     def test_a_set_command_is_never_reported(self) -> None:
-        """glib's scripts open with `set -eux -o pipefail`, which runs before errexit is on: what set does is the
-        shell's options, not a step whose failure matters."""
+        """`set -eux -o pipefail` runs before errexit is on, but it only sets options: no failure to mask."""
         self.assertEqual(_reason("set -eux -o pipefail\npytest", POSIX, "set"), "")
         self.assertEqual(_reason("set +e\nset -e\npytest", ERREXIT, "set"), "")
 
@@ -152,8 +149,7 @@ class NestedTests(unittest.TestCase):
         self.assertEqual(_reasons("echo $(pytest)", STRICT), [("pytest", ""), ("echo", "")])
 
     def test_an_assignment_s_substitution_has_the_assignment_s_status(self) -> None:
-        """JetBrains/Exposed's `DETEKT_ISSUES=$(detekt-cli …)`, then `if [ -n "$DETEKT_ISSUES" ]`: the assignment has
-        detekt's status, which errexit fails the step on; it is no part of the `if` on the next line (upstream #471)."""
+        """`X=$(tool …)` then `if [ -n "$X" ]`: errexit fails on the assignment, outside the `if` (upstream #471)."""
         script = 'DETEKT_ISSUES=$(detekt-cli --input "$FILES")\nif [ -n "$DETEKT_ISSUES" ]; then\n  exit 1\nfi\n'
         self.assertEqual(_reasons(script, ERREXIT), [("detekt-cli", ""), ("[", "an if condition"), ("exit", "")])
         self.assertEqual(
@@ -230,8 +226,7 @@ class GitLabTests(unittest.TestCase):
         self.assertEqual(self._advisory(["ruff check . || true"]), ["|| true", ""])
 
     def test_the_lines_of_before_script_and_script_are_one_script(self) -> None:
-        """GitLab Runner runs a job's before_script and script lines as one shell script: errexit passes over a
-        failure before `&&` on any line but the last, which ends the script with its status."""
+        """GitLab runs before_script and script as one script: errexit skips `&&` failures except on the last line."""
         middle = "before && in the middle of the script"
         self.assertEqual(self._advisory(["ruff check . && echo ok", "pytest"]), [middle, "", ""])
         self.assertEqual(self._advisory(["pytest", "ruff check . && echo ok"]), ["", "", ""])
@@ -243,7 +238,7 @@ class GitLabTests(unittest.TestCase):
         self.assertEqual(self._advisory(["set +e", "set -e", "ruff check .", "echo done"])[2], "")
 
     def test_after_script_cannot_fail_the_job(self) -> None:
-        """GitLab ignores the exit status of after_script, which runs in a shell of its own."""
+        """GitLab ignores after_script's exit status."""
         after = "in after_script, whose failure GitLab ignores"
         self.assertEqual(self._advisory(["pytest"], after_script=["ruff check .", "echo done"]), ["", after, after])
 

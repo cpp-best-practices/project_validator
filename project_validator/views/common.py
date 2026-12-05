@@ -1,6 +1,6 @@
-"""What the views share: how a result's places are named, how the checks are grouped, what was detected, in words.
+"""What the views share, as plain data and text: place names, check groups, and what was detected.
 
-Everything here is plain data and text, so that every view says the same thing and the tests can read it.
+Keeping it here makes every view say the same thing, and lets the tests read it.
 """
 
 from __future__ import annotations
@@ -70,8 +70,7 @@ def _part_name(name: str) -> str:
 
 
 def score_parts(scored: Score) -> list[tuple[str, list[ScoreRow]]]:
-    """The score broken down as the views show it: by language, and by unit when there are several (upstream #295),
-    each part's rows sorted by name."""
+    """The score by language, and by unit when there are several (upstream #295); rows sorted by name."""
     parts = [("language", scored.breakdown())]
     if scored.several_units:
         parts.append(("unit", scored.units()))
@@ -182,8 +181,8 @@ def role_judgement(summary_: RoleSummary) -> str:
 
 
 def ci_summary(analysis: Analysis) -> str:
-    """`GitHub Actions, GitLab CI: 33 jobs in 6 files`, or that there is none; then the defunct CI left out of what CI
-    is judged to do, `; left out as defunct: Travis CI (.travis.yml)`."""
+    """`GitHub Actions: 33 jobs in 6 files`, or "none found"; then any defunct CI, which is not judged
+    (`; left out as defunct: Travis CI (.travis.yml)`)."""
     structure = analysis.structure
     if structure is None or not (structure.ci_files or structure.ci_defunct):
         return "none found"
@@ -211,8 +210,8 @@ def _protection(settings: HostSettings) -> list[str]:
 
 
 def host_summary(analysis: Analysis) -> str:
-    """What the source-control host says of the repository (`hosting`), never judged: `GitHub o/r: main is
-    protected; required checks: build; required reviews: 1; secret scanning on`, or why it was not read."""
+    """What the source-control host says of the repository, never judged (`GitHub o/r: main is protected; required
+    checks: build; secret scanning on`), or why it was not read."""
     if access := analysis.facts.of(HostAccess):
         return f"not read: {access[0].reason}"
     settings = analysis.facts.of(HostSettings)
@@ -230,8 +229,8 @@ ABOUT_NOTE = "shown, never judged"
 
 
 def about_rows(analysis: Analysis) -> list[tuple[str, str]]:
-    """What is shown of the project without being judged (upstream #412), as (label, text): `Versions (Python)`,
-    `supports >=3.10 (pyproject.toml); CI tests Python versions 3.10, 3.12`."""
+    """(label, text) for what is shown of the project but not judged (upstream #412), e.g. `Versions (Python)`,
+    `supports >=3.10 (pyproject.toml)`."""
     return [(_about_label(detail.group, detail.subject), detail.text) for detail in analysis.about]
 
 
@@ -241,8 +240,7 @@ def _about_label(group: str, subject: str) -> str:
 
 
 def reading(analysis: Analysis) -> str:
-    """`1,500 facts in 0.31 s`: how much was read, how many paths git ignores were left out, and how many places a
-    reader could follow only in part (see `partly_read`)."""
+    """`1,500 facts in 0.31 s`, plus how many git-ignored paths were left out and how many places were read in part."""
     found = [f"{len(analysis.facts.all):,} facts in {analysis.seconds:.2f} s"]
     if count := len(analysis.ignored):
         found.append(f"{counted(count, 'path')} git ignores left out")
@@ -252,7 +250,7 @@ def reading(analysis: Analysis) -> str:
 
 
 def partly_read(analysis: Analysis) -> list[str]:
-    """The places a reader could follow only in part, as `subject: reason (origin)`: noted, not judged."""
+    """The places read only in part, as `subject: reason (origin)`: noted, not judged."""
     return list(
         dict.fromkeys(f"{fact.subject}: {fact.reason} ({fact.origin})" for fact in analysis.facts.of(PartlyRead))
     )
@@ -281,8 +279,8 @@ def file_count(found: LanguageFiles) -> str:
 
 
 def language_files(found: LanguageFiles) -> tuple[str, str]:
-    """(`4 files (44%)`, `pkg/ (3), tests/ (1, test)`): how many files a language has, its share, and the folders
-    that hold them, past `PLACES_SHOWN` counted."""
+    """(`4 files (44%)`, `pkg/ (3), tests/ (1, test)`): a language's file count and share, and its folders (those
+    past `PLACES_SHOWN` only counted)."""
     shown, rest = shown_places(found)
     return file_count(found), ", ".join(f"{folder(place.directory)} {place_count(place)}" for place in shown) + rest
 
@@ -306,8 +304,7 @@ class LanguageResult:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class LanguageView:
-    """One language's (or format's) own view (upstream #388): how many files it has, the folders that hold them, and
-    what each check that judged it says."""
+    """One language's or format's view (upstream #388): its files, their folders, and what each check says of it."""
 
     language: str
     files: str
@@ -316,8 +313,8 @@ class LanguageView:
 
 
 def language_views(analysis: Analysis) -> list[LanguageView]:
-    """Each language's and format's view, most files first. A check speaks of a language through its ecosystem's
-    places (a YAML file's through Data's)."""
+    """Each language's and format's view, most files first. Checks are matched through the ecosystem's places (YAML's
+    through Data's)."""
     if analysis.structure is None:
         return []
     labels = {language: ecosystem.label for ecosystem in registered() for language in ecosystem.languages}
@@ -353,8 +350,8 @@ def _folder_reach(found: FolderReach) -> str:
 
 
 def reach_lines(analysis: Analysis) -> list[tuple[str, str]]:
-    """(language and unit, folders) for each language a tool formats or analyses in each unit: each folder of its
-    product code, most lines first, and the tools that reach it (upstream #333)."""
+    """(language and unit, folders) for each language a tool formats or analyses in a unit: each product folder, most
+    lines first, with the tools that reach it (upstream #333)."""
     facts = analysis.facts
     units = [found.directory for found in facts.of(Unit)] or ["."]
     languages = dict.fromkeys(
@@ -367,8 +364,7 @@ def reach_lines(analysis: Analysis) -> list[tuple[str, str]]:
 
 
 def _language_reach(language: str, unit: str, facts: Facts) -> str:
-    """The folders of `language`'s product code in `unit` and the tools that reach each; "" when no tool formats or
-    analyses it there."""
+    """The product folders of `language` in `unit` with the tools that reach each; "" when no tool does."""
     chosen = {id(run) for aspect in PATHED for run in runs_of(aspect, language, unit, facts)}
     runs = [run for run in facts.of(ToolRun) if id(run) in chosen]
     found = folders(language, unit, facts, runs) if runs else ()
@@ -378,7 +374,7 @@ def _language_reach(language: str, unit: str, facts: Facts) -> str:
 
 
 def unrecognised(analysis: Analysis) -> str:
-    """The suffixes no ecosystem recognised, most common first: languages the validator does not know yet."""
+    """The suffixes no ecosystem recognised, most common first."""
     if analysis.structure is None or not analysis.structure.unrecognised_suffixes:
         return ""
     return ", ".join(f"{suffix} ({count})" for suffix, count in analysis.structure.unrecognised_suffixes[:8])

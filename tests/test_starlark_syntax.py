@@ -1,5 +1,4 @@
-"""The Starlark of Bazel's BUILD and MODULE.bazel files, read as the rules they call: each top-level call with its
-arguments, as literal values where they are written as such."""
+"""Bazel BUILD and MODULE.bazel files read as their top-level calls, with literal arguments as values."""
 
 from __future__ import annotations
 
@@ -70,7 +69,7 @@ native.cc_library(name = "lib", hdrs = [x + ".h" for x in ["a", "b"]],)
         self.assertEqual((test.attributes["shard_count"], test.attributes["flaky"]), (4, True))
         self.assertEqual(test.attributes["env"], {"A": "1", "B": "two\nlines", "C": "$${x[0]}"})
         self.assertEqual(test.attributes["tags"], ["raw\\d", "ab"])
-        # What is computed, not written as a literal, is opaque: a call, a concatenation, a name, a comprehension.
+        # Computed values (calls, concatenations, names, comprehensions) are opaque.
         for key in ("srcs", "copts"):
             self.assertIsInstance(test.attributes[key], Opaque)
         self.assertIsInstance(library.attributes["hdrs"], Opaque)

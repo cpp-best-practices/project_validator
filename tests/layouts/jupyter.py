@@ -8,7 +8,7 @@ from tests.layouts.model import ProjectLayout
 
 
 def notebook(*sources: str) -> str:
-    """A notebook of code cells with `sources`, without outputs, as Jupyter writes one."""
+    """A Jupyter notebook of code cells with `sources` and no outputs."""
     cells: list[dict[str, object]] = [
         {"cell_type": "code", "execution_count": None, "metadata": {}, "outputs": [], "source": source}
         for source in sources

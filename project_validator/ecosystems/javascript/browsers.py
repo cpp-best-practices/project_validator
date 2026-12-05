@@ -1,15 +1,12 @@
-"""JavaScript that runs in the browser: its platforms are the browser engines CI tests it in (Chromium, Firefox,
-WebKit), whatever the OS, as a C++ project's are its compilers: each engine is an implementation of its own, and finds
-what the others miss. Node versions differ only in what they support, and browser code never runs on them.
+"""Browser JavaScript: its platforms are the engines CI tests it in (Chromium, Firefox, WebKit), like a C++
+project's compilers, since each engine finds what others miss.
 
-The code runs in the browser when a page loads one of its product sources (`<script src>`: not an example's code, a
-build's output or a template's placeholder), or the product's package.json says it is for browsers (`browser`,
-`browserslist`, or a `.browserslistrc`; not a docs site's), and it installs no command (`bin`), which runs in Node.
-Code that runs in Node keeps its runtime versions as its platforms (`RUNTIME_AXIS`).
+Code runs in the browser when a page loads a product source, or the product's package.json says so (`browser`,
+`browserslist`), and it has no `bin`. Node code keeps runtime versions as its platforms (`RUNTIME_AXIS`).
 
-A job's engines are those its browser test runs drive: Playwright's (`--browser`, `--project`, else every project its
-configuration defines, else Chromium), Cypress's (`--browser`, else Electron: Chromium), Karma's (`--browsers`, else its
-configuration's), Web Test Runner's, Vitest's browser mode and TestCafe's."""
+A job's engines are those its browser test runners drive (Playwright, Cypress, Karma, Web Test Runner, Vitest,
+TestCafe).
+"""
 
 from __future__ import annotations
 
@@ -36,7 +33,7 @@ _ENGINES = (
 
 
 def engine(browser: str) -> str | None:
-    """The engine of a browser as test runners name it (`ChromeHeadless`, Playwright's `Desktop Safari` device)."""
+    """The engine of a browser as test runners name it (`ChromeHeadless`, `Desktop Safari`)."""
     return next((name for pattern, name in _ENGINES if pattern.search(browser)), None)
 
 
@@ -50,8 +47,7 @@ _REMOTE = re.compile(r"^(?:[a-z]+:|//)", re.IGNORECASE)
 
 
 def _read_targets(path: str, text: str) -> Iterator[Setting]:
-    """What says where the code runs: the project's scripts a page loads, package.json's `browser`, `browserslist`
-    and `bin`, a `.browserslistrc`."""
+    """Settings that say where code runs: pages' local scripts, package.json keys, a `.browserslistrc`."""
     if path.endswith((".html", ".htm")):
         for found in _SCRIPT.finditer(text):
             if not _REMOTE.match(found["src"]):
@@ -77,8 +73,7 @@ BROWSER_TARGETS = SettingsReader(
 
 
 def _scripts(page: str, src: str) -> tuple[str, ...]:
-    """The paths a page's `src` may name: relative to the page, or, from the root (`/src/main.ts`), to the page (a
-    Vite page's) or to the project; without a query or a fragment."""
+    """The paths a page's `src` may name; a root path (`/src/main.ts`) may be from the page (Vite) or the project."""
     src = re.split(r"[?#]", src, maxsplit=1)[0]
     directory = posixpath.dirname(page)
     if src.startswith("/"):
@@ -87,10 +82,8 @@ def _scripts(page: str, src: str) -> tuple[str, ...]:
 
 
 def runs_in_browser(facts: Facts) -> bool:
-    """Whether the project's JavaScript runs in the browser (see the module): a page loads one of its product
-    sources (not a build's output, nor a template's placeholder), or the product's package says so (not a docs
-    site's, nor an example's)."""
-    from project_validator.facts.structure import SourceFile  # structure reads the profiles, this one among them
+    """Whether the project's JavaScript runs in the browser (see the module)."""
+    from project_validator.facts.structure import SourceFile  # structure imports the profiles
 
     found = facts.settings(TARGETS)
     said = {setting.key for setting in found if setting.key != "script" and role(setting.path) == "product"}
@@ -102,7 +95,7 @@ def runs_in_browser(facts: Facts) -> bool:
 
 
 RUNNER_BROWSERS = "browser test runners"
-# A Playwright project: its name, then what it runs in (a device, or a browser by name) before the next project.
+# A Playwright project: its name, then its device or browser, up to the next project.
 _PROJECT = re.compile(r"""\bname\s*:\s*["'](?P<name>[^"']+)["'](?P<use>(?:(?!\bname\s*:).)*)""", re.DOTALL)
 _KARMA_BROWSERS = re.compile(r"\bbrowsers\s*:\s*\[(?P<list>[^\]]*)\]")
 

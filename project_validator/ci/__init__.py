@@ -46,14 +46,14 @@ from project_validator.platforms import (
 )
 from project_validator.text import Pattern
 
-# Facts from a parsed configuration document at a path (see `project_validator.facts`).
-# Reads another configuration file of the project (a reusable workflow, an included file), or None.
+# Reads another configuration file of the project (a reusable workflow, an include), or None.
 type Load = Callable[[str], object | None]
+# Facts from a parsed configuration document at a path.
 type FactExtractor = Callable[[str, object, Load], Iterable[Fact]]
 
 
 _README = re.compile(r"README(?:\.\w+)?", re.IGNORECASE)
-# The actions a placeholder step uses, which build nothing (`placeholders.toml`).
+# Placeholder step actions, which build nothing (`placeholders.toml`).
 _PLACEHOLDER_ACTIONS = frozenset(policy_tables.load("placeholders")["ci"]["actions"])
 
 
@@ -63,37 +63,33 @@ class CiProvider:
     files: tuple[str, ...] = ()
     directories: tuple[str, ...] = ()
     suffixes: tuple[str, ...] = (".yml", ".yaml")
-    # The tools that lint this provider's configuration when CI (or a pre-commit hook) runs them, and how to add one.
+    # Tools that lint this provider's configuration, and how to add one.
     linters: tuple[Pattern, ...] = ()
     lint_hint: str = ""
-    # The status badge images this provider serves for a README.
+    # The provider's README status badges.
     badges: tuple[Pattern, ...] = ()
-    # Badges of a host of the provider that has shut down, each named for what became of it: a README that shows one
-    # and none of `badges` is of a configuration that has not run since (`project_validator.ci.defunct`).
+    # Badges of a shut-down host, each named for what became of it: shown without any of `badges`, the configuration
+    # is defunct (`ci.defunct`).
     retired_badges: tuple[Pattern, ...] = ()
-    # What a parsed configuration document asks for that the provider no longer runs (a build environment it has
-    # retired), each said as `key: value` and why: a configuration with any is defunct, whatever its history.
+    # What a configuration asks for that the provider retired, as `key: value` and why; any makes it defunct.
     retired: Callable[[object], tuple[str, ...]] | None = None
-    # Why a configuration of the provider runs only where something shows it does (a service that ended its free
-    # builds): with nothing either way, whether it runs is unknown (`project_validator.ci.defunct`).
+    # Why the provider's configurations run only where evidence shows it (free builds ended); else unknown
+    # (`ci.defunct`).
     unproven: str = ""
-    # The reusable steps (`owner/repo@ref`) a parsed configuration document uses, each with where it is written, for
-    # providers that have them.
+    # The reusable steps (`owner/repo@ref`) a configuration uses, with their locations.
     step_references: Callable[[object], list[tuple[str, Location]]] | None = None
     facts: FactExtractor | None = None
-    # How a configuration file's text is parsed for `facts`: YAML, or YAML whose top level keeps a key written twice
-    # (`yaml_support.load_pairs`).
+    # The parser for `facts`: YAML, or YAML keeping repeated top-level keys (`yaml_support.load_pairs`).
     parse: Callable[[str], object] = yaml_support.load
-    # Whether a configuration file's text shows the provider is used, for a file that may exist without it (a
-    # `.pre-commit-config.yaml` is pre-commit.ci's with a `ci:` section, or when the README shows its badge).
+    # Whether a file's text shows the provider is used, for files that may exist without it (pre-commit.ci's `ci:`);
+    # a README badge also counts.
     recognises: Callable[[str], bool] | None = None
-    # Whether the provider can be set up outside the repository (in its own settings, or with none, building every
-    # package of an ecosystem): its badge shows the project's CI though the project holds no configuration of it. Any
-    # other provider's badge is stale without its configuration (a CircleCI badge and no .circleci/).
+    # Whether the provider can be set up outside the repository, so its badge alone shows CI. Other providers' badges
+    # without configuration are stale.
     configured_elsewhere: bool = False
-    # Whether a file of `suffixes` elsewhere in the project is clearly one of the provider's configurations, for a
-    # provider that runs one at any path its settings name (Azure Pipelines, upstream #486). Looked for only where
-    # none is at the provider's own paths: beside one, such a file is more often a shared one (Arcade's eng/common).
+    # Whether a `suffixes` file elsewhere is clearly the provider's configuration, for providers whose settings can
+    # name any path (Azure Pipelines, upstream #486). Used only when none is at the usual paths, since beside one such
+    # a file is more often shared.
     anywhere: Callable[[str], bool] | None = None
 
     def config_files(self, project: Project) -> list[str]:
@@ -150,7 +146,7 @@ def _job_with_compilers(
     compiled: bool = True,
 ) -> Job:
     found = frozenset(configurations)
-    # The runner's compiler builds a job of a compiling ecosystem, or of none recognisable in a project that compiles.
+    # The runner's default compiler applies to compiling ecosystems, or to unrecognised ones in a compiling project.
     compiling = bool(ecosystems & COMPILING_ECOSYSTEMS) or (not ecosystems and compiled)
     default = None if compilers or not compiling else RUNNER_DEFAULT_COMPILERS.get(os)
     return Job(
@@ -174,12 +170,11 @@ def _enables(value: str) -> bool:
 
 
 def _evidence(job: CiJob, facts: Iterable[Command | ActionStep]) -> str:
-    """What a job shows about the tools it uses: its image, environment, the commands it runs (with the variables
-    its environment defines in place) and the actions it uses with the inputs that are known and switched on.
+    """What a job shows about its tools: image, environment, commands (variables substituted), and actions with their
+    known, switched-on inputs.
 
-    Step names and conditions, and inputs still holding an expression, show nothing about what runs; nor does a
-    variable naming an image (glib's global `MINGW_IMAGE`), which shows what the jobs whose `image` names it run on:
-    the job's own image is there already.
+    Step names, conditions, unevaluated inputs, and variables naming an image (the job's own image is already there)
+    show nothing.
     """
     lines = [f"image: {job.image}"] if job.image else []
     lines += [f"{name}: {value}" for name, value in job.env.items() if not name.upper().endswith("IMAGE")]
@@ -194,7 +189,7 @@ def _evidence(job: CiJob, facts: Iterable[Command | ActionStep]) -> str:
 
 
 def _compiler_evidence(argv: tuple[str, ...]) -> tuple[str, ...]:
-    """The words of a command that show the compiler it builds with, as each build system reads its own commands."""
+    """The words of a command that show its compiler, as each build system reads them."""
     for system in build_systems():
         if system.compiler_evidence is not None:
             argv = system.compiler_evidence(argv)
@@ -202,8 +197,7 @@ def _compiler_evidence(argv: tuple[str, ...]) -> tuple[str, ...]:
 
 
 def _configurations(commands: Iterable[Command], evidence: str, project: Project) -> set[BuildConfiguration]:
-    """The build configurations a job's commands build, as each build system reads its own commands (and, where its
-    build files decide, those)."""
+    """The build configurations a job's commands build, per build system (including those its build files decide)."""
     readers = [system.build_types for system in build_systems() if system.build_types is not None]
     configured = [found for system in build_systems() if (found := system.configured_build_types) is not None]
 
@@ -218,7 +212,7 @@ def _configurations(commands: Iterable[Command], evidence: str, project: Project
 
 
 def _decoded(value: str) -> object:
-    """A matrix value as it was written: one that is a list or a mapping is held as JSON."""
+    """A matrix value as written; lists and mappings are held as JSON."""
     if value[:1] in ("{", "["):
         try:
             return json.loads(value)
@@ -228,15 +222,13 @@ def _decoded(value: str) -> object:
 
 
 def _matrix_text(matrix: Mapping[str, str]) -> str:
-    """A job's matrix values as JSON, with those that are objects in place rather than JSON within JSON (so that
-    `versions: {ghc: "9.6"}` reads `"ghc": "9.6"`)."""
+    """A job's matrix values as JSON, objects nested rather than double-encoded (`"versions": {"ghc": "9.6"}`)."""
     return json.dumps({key: _decoded(value) for key, value in matrix.items()})
 
 
 def _with_version_files(step: ActionStep, project: Project) -> ActionStep:
-    """`step` with, beside each `*-version-file` input whose file the project holds, that file's contents (under the
-    input's name and `@contents`), for a reader of the version it names (setup-node's `.tool-versions`); and a step
-    `uses: ./` with the repository's own action's definition, for a reader of the runtime it names (upstream #227)."""
+    """`step` with each present `*-version-file`'s contents added (as `<input>@contents`), and a `uses: ./` step with
+    the repository's own action definition, for version and runtime readers (upstream #227)."""
     found = {
         f"{name}{VERSION_FILE_CONTENTS}": project.read_text(path)
         for name, path in step.inputs.items()
@@ -255,8 +247,8 @@ def _job(
     *,
     compiled: bool = True,
 ) -> Job:
-    """A job as the checks see it. A parsed job's compilers and toolchains are named by its matrix values first,
-    then by what it runs; a heuristic job's by the whole file."""
+    """A job as the checks see it. A parsed job's compilers and toolchains come from its matrix, then its commands; a
+    heuristic job's from the whole file."""
     commands = [fact for fact in facts if isinstance(fact, Command)]
     evidence = _evidence(job, facts)
     texts = (project.read_text(job.origin.path),) if job.heuristic else (_matrix_text(job.matrix), evidence)
@@ -294,9 +286,8 @@ def job_facts(facts: Facts, project: Project) -> Iterator[Job]:
 
 
 def _builds_nothing(facts: Iterable[Command | ActionStep]) -> bool:
-    """Whether a job runs no command, and each action it uses is a placeholder (`actions/checkout`) or one of the
-    curated actions known to run none of the project's code (`dessant/lock-threads`): it neither builds nor tests the
-    project (upstream #489). GitHub's other actions may build it (CodeQL's autobuild)."""
+    """Whether a job runs no command and uses only placeholder or inert actions, so it neither builds nor tests
+    (upstream #489). Other GitHub actions may build (CodeQL's autobuild)."""
     facts = tuple(facts)
     if not facts or any(isinstance(fact, Command) for fact in facts):
         return False
@@ -308,8 +299,8 @@ def _runs_none(repository: str) -> bool:
 
 
 def _project_families(facts: Facts) -> frozenset[str]:
-    """The labels of the ecosystems of a family (C and C++) that are not the project's while another of the family
-    is: a job that runs cmake in a C++ project builds C++, not C."""
+    """Family ecosystems (C, C++) the project lacks while having another of the family: cmake in a C++ project builds
+    C++, not C."""
     from project_validator.facts.structure import project_languages  # structure reads the profiles
 
     languages = project_languages(facts)
@@ -327,7 +318,7 @@ def _within(job: Job, others: frozenset[str]) -> Job:
 
 
 def _compiles(facts: Facts) -> bool:
-    """Whether the project compiles C, C++ or Fortran (or shows no language at all, as a bare CI file does)."""
+    """Whether the project compiles C, C++ or Fortran (or shows no language, as a bare CI file)."""
     from project_validator.facts.structure import project_languages  # structure reads the profiles
 
     languages = project_languages(facts)
@@ -352,20 +343,18 @@ def heuristic_notes(facts: Facts) -> tuple[str, ...]:
 
 
 def strings(value: object) -> dict[str, str]:
-    """A YAML mapping of names to scalars (an `env:` or `with:` block) as strings; anything else as nothing."""
+    """A YAML mapping of scalars (an `env:` or `with:` block) as strings; empty for anything else."""
     if not isinstance(value, Mapping):
         return {}
     return {str(key): str(item).lower() if isinstance(item, bool) else str(item) for key, item in value.items()}
 
 
 _JOBS = "the jobs and commands"
-# A line of configuration that is not parsed: list markers and a leading `key:` are not part of its command.
+# An unparsed configuration line; list markers and a leading `key:` are not part of its command.
 _CONFIGURATION_LINE = re.compile(r"^\s*(?:-\s+)?(?:[\w.-]+:\s*)?(?P<value>.*?)\s*$")
 
 
-# A key that configures where a job runs, in some provider's words (`vmImage`, `image`, `os`, `platform`, `agent`,
-# `label`, `machine`, `executor`, `resource_class`, `pool`, `queue`, `runs-on`, CircleCI's `macos`, Cirrus's
-# `windows_container`), at the start of a line: `key:` or `key =` (YAML, a Jenkinsfile's environment), or a
+# A key that says where a job runs (`vmImage`, `runs-on`, `pool`, ...) at line start, as `key:` or `key =`, or a
 # Jenkinsfile's `agent { label '…' }` and `node('…')`.
 _RUNNER_KEY = re.compile(
     r"^\s*(?:-\s*)?(?:[\w.-]*?(?:image|os|platform|agents?|labels?|machine|executor|resource_class|pool|queue|"
@@ -375,13 +364,11 @@ _RUNNER_KEY = re.compile(
 
 
 def _runner_lines(text: str) -> str:
-    """The lines of a configuration not parsed that configure where its jobs run (see `_RUNNER_KEY`): an OS a
-    description, a comment or a command names (docker-code-server's image label: "… on your Mac, Windows") names no
-    runner, nor a comment after a key's value (`image: vs2022  # ported from linux`). A key whose value is on the
-    lines under it holds those lines too: indented (`os:`, then `  - linux`), a sequence at the key's own indentation
-    (`image:`, then `- Visual Studio 2017`), or after an anchor (`build-image: &image`, then the image)."""
+    """The unparsed lines that say where jobs run (`_RUNNER_KEY`), trailing comments dropped; descriptions, comments
+    and commands naming an OS do not count. A key whose value is below it (indented, a same-level sequence, or after
+    an anchor) includes those lines."""
     found: list[str] = []
-    under: int | None = None  # the indentation of the runner key whose value is the lines under it
+    under: int | None = None  # indentation of a runner key whose value is below it
     for line in text.splitlines():
         line = _TRAILING_COMMENT.sub("", line)
         indent = len(line) - len(line.lstrip())
@@ -395,17 +382,17 @@ def _runner_lines(text: str) -> str:
     return "\n".join(found)
 
 
-# A key's value that is on the lines below it: none, or only an anchor (`&image`).
+# A key's value that is below it: empty, or only an anchor (`&image`).
 _VALUE_BELOW = re.compile(r"\s*(?:&\S+\s*)?")
 
 
-# A comment after what a line says: YAML's ` # …`, Groovy's ` // …`.
+# A trailing comment: YAML's ` # …`, Groovy's ` // …`.
 _TRAILING_COMMENT = re.compile(r"\s(?:#|//).*$")
 
 
 def _heuristic_facts(ci_file: CiFile, text: str, reason: str) -> Iterator[Fact]:
-    """Configuration that is not parsed: one job per OS it names, running each line that could be a command, read as
-    a Windows job's are most often written, in cmd (`.\\build.bat`), or else in a POSIX shell."""
+    """Unparsed configuration: one job per OS it names, running each line that could be a command, in cmd for Windows
+    (`.\\build.bat`), else a POSIX shell."""
     origin = Origin(path=ci_file.path)
     operating_systems = detect_operating_systems(_runner_lines(text)) or ["unknown"]
     lines = (match["value"].strip("'\"") for line in text.splitlines() if (match := _CONFIGURATION_LINE.match(line)))
@@ -445,8 +432,7 @@ def step_references(path: str, references: Iterable[tuple[str, Location]]) -> It
     return (StepReference(origin=Origin(path=path, at=at), reference=reference) for reference, at in first.items())
 
 
-# What `load` answers with the checkout's own repository, `owner/repo` as its origin remote names it (a reusable
-# workflow referenced as `owner/repo/.github/workflows/x.yml@ref` is then one of its own files).
+# `load` key for the checkout's own `owner/repo` (from its origin remote), so self-references resolve locally.
 REPOSITORY = "<repository>"
 _ORIGIN = re.compile(r'\[remote "origin"\][^\[]*?\burl\s*=\s*\S*?[:/]([\w.-]+/[\w.-]+?)(?:\.git)?\s*$', re.MULTILINE)
 
@@ -458,7 +444,7 @@ def _repository(project: Project) -> str | None:
     return found[1] if found else None
 
 
-# What `load` answers with whether files of other repositories are fetched (see `project_validator.remote`).
+# `load` key for whether other repositories' files are fetched (see `project_validator.remote`).
 FETCHES_REMOTE = "<fetches remote>"
 
 
@@ -485,8 +471,8 @@ def _loader(project: Project, *, fetch_remote: bool = False) -> Load:
 
 
 def ci_facts(project: Project, ci_files: tuple[CiFile, ...], *, fetch_remote: bool = False) -> Facts:
-    """What the CI configuration shows: its files, its jobs, and the commands and reusable steps each one runs; with
-    `fetch_remote`, the reusable workflows and composite actions of other repositories they use too."""
+    """The CI files, jobs, and each job's commands and reusable steps; with `fetch_remote`, also remote reusable
+    workflows and composite actions."""
     files = (CiConfiguration(origin=Origin(path=ci_file.path), provider=ci_file.provider.name) for ci_file in ci_files)
     read = (_file_facts(project, ci_file, fetch_remote=fetch_remote) for ci_file in ci_files)
     return collected((files, *read))

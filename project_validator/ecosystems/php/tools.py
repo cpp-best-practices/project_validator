@@ -1,5 +1,4 @@
-"""PHP's tools: what runs its tests, measures coverage, formats, analyses, scans and audits, and the
-settings each reads (see `project_validator.facts.tools`)."""
+"""PHP tools: test runners, coverage, formatters, analysers, scanners and auditors, and the settings they read."""
 
 from __future__ import annotations
 
@@ -47,8 +46,7 @@ _CALLBACK = re.compile(r"^[\w\\]+::\w+$")
 
 
 def _entry_text(entry: str) -> str | None:
-    """A script entry as shell text: `@lint` runs the lint script, `@composer` and `@php` run those programs, and a
-    PHP callback (`Vendor\\Class::method`) or `@putenv` runs no command."""
+    """A script entry as shell text (`@lint` runs a script, `@php` PHP); None for a PHP callback or `@putenv`."""
     if _CALLBACK.match(entry) or entry.startswith("@putenv"):
         return None
     if entry.startswith("@"):
@@ -58,7 +56,7 @@ def _entry_text(entry: str) -> str | None:
 
 
 def _script_names(words: list[str]) -> tuple[list[str], bool]:
-    """The scripts a Composer command runs, and whether it names one explicitly (so that it must exist)."""
+    """The scripts a Composer command runs, and whether it names one explicitly (so it must exist)."""
     if words[0] in ("run-script", "run"):
         return words[1:2], True
     return list(_EVENTS.get(words[0], words[:1])), False
@@ -109,7 +107,7 @@ PINT_FILES = file_reader("Pint", ("pint.json",))
 MAGO_FILES = file_reader("Mago", ("mago.toml",))
 
 
-# Each of them has a default style: PHP-CS-Fixer and PHP_CodeSniffer a PSR one, Pint Laravel's.
+# Each has built-in rules: PHP-CS-Fixer and PHP_CodeSniffer PSR's, Pint Laravel's.
 PHP_CS_FIXER = format_tool(
     name="PHP-CS-Fixer",
     languages=PHP_ONLY,
@@ -137,8 +135,7 @@ PINT = format_tool(
 )
 
 
-# Mago formats (`mago format`, checking with `--check` or `--dry-run`), lints (`mago lint`) and analyses
-# (`mago analyze`): koel's composer scripts (upstream #486).
+# Mago formats (`mago format --check`), lints (`mago lint`) and analyses (`mago analyze`) (upstream #486).
 MAGO = combined(
     format_tool(
         name="Mago",
@@ -165,13 +162,12 @@ PHP_TEST_FILES = TestFiles(
 )
 
 
-# simple-phpunit is symfony/phpunit-bridge's PHPUnit, as the Symfony ecosystem runs it.
+# simple-phpunit is symfony/phpunit-bridge's PHPUnit.
 _PHPUNIT_PROGRAMS = frozenset({"phpunit", "pest", "paratest", "simple-phpunit"})
 
 
 def _runs_phpunit(command: Command) -> bool:
-    """PHPUnit or a runner of its tests, or Laravel's `artisan test`, which runs PHPUnit or Pest (koel's `@php artisan
-    test`, upstream #482)."""
+    """PHPUnit or a runner of its tests, or Laravel's `artisan test` (upstream #482)."""
     argv = resolved(command)
     return program(argv) in _PHPUNIT_PROGRAMS or starts_with(argv, ("artisan", "test")) is not None
 
@@ -185,8 +181,7 @@ PHP_TESTS = test_runner(
 )
 
 
-# `php vendor/bin/phpstan`, and Composer's `@php vendor/bin/phpunit` (read as `php …`): the interpreter runs the script
-# that follows its options.
+# `php vendor/bin/phpstan` (and Composer's `@php …`) runs the script after php's options.
 PHP = launcher("php", (("php",),), with_values=frozenset({"-c", "-d", "-z", "-t", "-S"}))
 
 
@@ -219,9 +214,8 @@ PHPUNIT_SETTINGS = SettingsReader(
 
 
 def _phpunit(command: Command, facts: Facts) -> Run | None:
-    """PHPUnit (or Pest, or ParaTest) reporting coverage, from its options or the configuration it reads (the one it
-    is given, else the first of phpunit.xml, phpunit.xml.dist and phpunit.dist.xml). It counts branches and paths
-    together (with Xdebug), when asked for path coverage; otherwise lines."""
+    """PHPUnit, Pest or ParaTest reporting coverage, by options or its configuration (given, else phpunit.xml,
+    phpunit.xml.dist or phpunit.dist.xml). Path coverage (with Xdebug) also counts branches; otherwise lines."""
     argv = resolved(command)
     if program(argv) not in _PHPUNIT_PROGRAMS:
         return None
@@ -328,7 +322,7 @@ def _read_phpmd(path: str, text: str) -> Iterator[Fact]:
     rules = tuple(rule.get("ref", "") for rule in root.iter("rule"))
     excluded = tuple(exclude.get("name", "") for exclude in root.iter("exclude"))
     yield from settings("PHPMD", path, (("rules", rules), ("excluded", excluded)))
-    # Each rule's properties, keyed by the rule's name (the end of its reference) and theirs.
+    # Each rule's properties, keyed `<rule name>.<property>`.
     properties = (
         (f"{rule.get('ref', '').rpartition('/')[2]}.{found.get('name', '')}", found.get("value", ""))
         for rule in root.iter("rule")

@@ -42,7 +42,7 @@ class RecognitionTests(unittest.TestCase):
             {"data/countries.csv": COUNTRIES},
             {"data/catalog.json": '[{ "name": "apple" }]\n'},
             {"config/tool.json": '{ "$schema": "https://json.schemastore.org/tsconfig", "fields": [] }\n'},
-            # A descriptor quoted inside another document (a report of this validator's facts) is no descriptor.
+            # A descriptor quoted inside another document is no descriptor.
             {"report.json": '{\n  "facts": [\n    {\n      "profile": "tabular-data-package"\n    }\n  ]\n}\n'},
         ):
             with self.subTest(files=files), temp_project(files) as root:
@@ -76,7 +76,7 @@ class TabularDataTests(unittest.TestCase):
         ):
             with self.subTest(line=line):
                 self.assertEqual(self._run(schema_validation, _ci(line)), Result.passed(VALIDATED.format(tool)))
-        # Describing a package reads it; csvlint without a schema checks the CSV is well formed, against nothing.
+        # Describing a package reads it; csvlint without a schema only checks well-formedness.
         for line in ("frictionless describe datapackage.json", "csvlint data/countries.csv"):
             with self.subTest(line=line):
                 result = self._run(schema_validation, _ci(line))
@@ -95,8 +95,7 @@ class TabularDataTests(unittest.TestCase):
                 self.assertEqual(self._run(schema_validation, workflow).status, Status.PASS)
 
     def test_a_yaml_descriptor_declares_its_license_too(self) -> None:
-        """datasets/country-codes describes its package in `datapackage.yml`, whose `licenses` name ODC-PDDL-1.0
-        (#238); a JSON descriptor's are read the same way."""
+        """`licenses` in `datapackage.yml` or `datapackage.json` are read (#238)."""
         licenses = {
             "datapackage.yml": "name: codes\nlicenses:\n- name: ODC-PDDL-1.0\n  path: https://opendatacommons.org/\n",
             "datapackage.json": '{"name": "codes", "licenses": [{"name": "ODC-PDDL-1.0"}]}\n',

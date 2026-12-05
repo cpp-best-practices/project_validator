@@ -1,7 +1,6 @@
-"""Expected failures for the ecosystem gaps the corpus audit found in Julia, Lua and LaTeX, Perl, Scala, Shell, SQL,
-Nix, OCaml, Rust and Zig projects (upstream #267 to #269, #274 to #276, #285 to #288).
+"""Expected failures for ecosystem gaps the corpus audit found (upstream #267 to #269, #274 to #276, #285 to #288).
 
-Each test asserts the behaviour the upstream issue asks for; it fails until the bug is fixed, when its decorator goes.
+Each test asserts what its issue asks for and fails until the bug is fixed; then its decorator goes.
 """
 
 from __future__ import annotations
@@ -69,8 +68,7 @@ JUMP_FORMAT_CHECK = (
 
 class JuliaTests(unittest.TestCase):
     def test_formatting_then_exiting_non_zero_on_a_git_diff_is_a_gate(self) -> None:
-        """A julia step that runs `format(".")`, reads `git diff` and `exit(1)`s when it is not empty fails on a file
-        it changed: JuliaFormatter enforces the style (jump-dev/JuMP.jl)."""
+        """A julia step that formats, then exits 1 on a non-empty `git diff`, enforces formatting (JuMP.jl)."""
         step = {"run": JUMP_FORMAT_CHECK, "shell": "julia --color=yes {0}"}
         result = _run(code_formatting, "Julia package", _workflow({"steps": [step]}))
         self.assertEqual(result.status, Status.PASS, result)
@@ -88,8 +86,7 @@ TEAL_SOURCES = {"tlconfig.lua": 'return { source_dir = "src" }\n', "src/shop.tl"
 
 class LuaAndLatexTests(unittest.TestCase):
     def test_nvims_c_option_is_not_busteds_coverage_flag(self) -> None:
-        """Plenary's busted inside Neovim (`nvim --headless -c "PlenaryBustedDirectory tests"`) collects no coverage:
-        without luacov anywhere, coverage FAILs (nvim-telescope/telescope.nvim)."""
+        """Plenary's busted inside Neovim collects no coverage: without luacov, coverage FAILs (telescope.nvim)."""
         makefile = {"Makefile": f"test:\n\t{NVIM_PLENARY}\n"}
         for name, files in (
             ("direct", github_job(CI, NVIM_PLENARY)),
@@ -100,8 +97,8 @@ class LuaAndLatexTests(unittest.TestCase):
                 self.assertEqual(result.status, Status.FAIL, result)
 
     def test_neovim_versions_are_the_toolchain_axis_of_a_plugin(self) -> None:
-        """`rhysd/action-setup-vim` with `neovim: true` and `version: ${{ matrix.rev }}` runs the plugin's tests on
-        each Neovim version: 2 OSes x 2 versions (telescope.nvim), not "no Lua version" everywhere."""
+        """`rhysd/action-setup-vim` over a matrix of Neovim versions tests on each: 2 OSes x 2 versions, not "no Lua
+        version" (telescope.nvim)."""
         matrix = {"os": ["ubuntu-latest", "macos-latest"], "rev": ["stable", "nightly"]}
         setup = _action("rhysd/action-setup-vim@v1", neovim=True, version="${{ matrix.rev }}")
         files = _matrix(matrix, setup, {"run": NVIM_PLENARY})
@@ -113,9 +110,8 @@ class LuaAndLatexTests(unittest.TestCase):
                 self.assertIn(version, result.message)
 
     def test_l3build_check_runs_a_latex_packages_regression_tests(self) -> None:
-        """`l3build check` (or `texlua l3build.lua check`) after `zauguin/install-texlive` runs the `.lvt` tests
-        against their `.tlg` expectations (latex3/l3build). (`build.lua` also makes a Lua unit of the package, which
-        l3build itself is: whether a tool's configuration adds its language is #182.)"""
+        """`l3build check` (or `texlua l3build.lua check`) runs the `.lvt` tests against their `.tlg` expectations
+        (latex3/l3build). Whether `build.lua` should add a Lua unit is #182."""
         for line in ("run: l3build check", "run: texlua l3build.lua check -q -H --show-log-on-error"):
             with self.subTest(line=line):
                 files = {**L3BUILD_TESTS, **github_steps("uses: zauguin/install-texlive@v4", line)}
@@ -184,9 +180,8 @@ class PerlTests(unittest.TestCase):
                 self.assertEqual(result.status, Status.PASS, result)
 
     def test_test_modules_and_a_pragma_bundle_need_no_pragmas_of_their_own(self) -> None:
-        """mojo's t/ test modules are no product modules; tidyall's test classes use Test::Class::Most, which turns
-        strict and warnings on; Dist-Zilla's modules `use Dist::Zilla::Pragmas`, an in-repo bundle that imports both
-        (#248). A product module that lacks them still fails the requirement."""
+        """Test modules (mojo), Test::Class::Most classes (tidyall) and users of an in-repo pragma bundle (Dist-Zilla)
+        need no pragmas of their own (#248); a product module that lacks them still fails."""
         bundle = (
             "package Shop::Pragmas;\nuse strict;\nuse warnings;\nsub import { strict->import; warnings->import }\n1;\n"
         )
@@ -266,8 +261,8 @@ class ScalaTests(unittest.TestCase):
                 self.assertEqual(result.status, Status.PASS, result)
 
     def test_a_matrix_scala_version_switched_to_with_a_space_is_counted(self) -> None:
-        """`sbt '++ ${{ matrix.scala }}' test` over `scala: [2.12, 2.13, 3]` builds each Scala version on each JDK:
-        6 combinations, not 2 "Scala default" ones (typelevel/cats, http4s/http4s)."""
+        """`sbt '++ ${{ matrix.scala }}' test` over three Scala versions and two JDKs is 6 combinations, not 2 "Scala
+        default" ones (cats, http4s)."""
         matrix = {"java": ["8", "17"], "scala": ["2.12", "2.13", "3"]}
         setup = _action(SETUP_JAVA, **{"java-version": "${{ matrix.java }}"})
         result = _run(platform_matrix, SBT, _matrix(matrix, setup, {"run": "sbt '++ ${{ matrix.scala }}' test"}))
@@ -294,8 +289,7 @@ BATS_TEST = {"test/shop.bats": '@test "sums" {\n  true\n}\n'}
 
 class ShellTests(unittest.TestCase):
     def test_urchin_runs_the_suffix_less_tests_under_its_directory(self) -> None:
-        """`urchin test/fast` (also through `make test-fast`) runs every script under the directory: those are the
-        tests (nvm-sh/nvm)."""
+        """`urchin test/fast` (also through `make test-fast`) runs every script under the directory as a test (nvm)."""
         makefile = {"Makefile": "URCHIN := urchin\ntest-fast:\n\t$(URCHIN) test/fast\n"}
         for name, files in (
             ("urchin", github_job(CI, "urchin test/fast")),
@@ -309,9 +303,8 @@ class ShellTests(unittest.TestCase):
         self.assertIn("no tests found", helpers.message)
 
     def test_zsh_themes_are_shell_scripts_and_zunit_files_are_tests(self) -> None:
-        """`themes/*.zsh-theme` are zsh scripts and `tests/*.zunit` are zunit tests: neither is an unrecognised suffix,
-        and with the tests never run, tests-run warns that CI does not run them rather than "no tests found"
-        (ohmyzsh/ohmyzsh)."""
+        """`*.zsh-theme` are zsh scripts and `*.zunit` are tests: tests-run warns that CI does not run them, not "no
+        tests found" (ohmyzsh)."""
         for files in ({"themes/robbyrussell.zsh-theme": "PROMPT='%n'\n"}, ZUNIT_TEST):
             with self.subTest(files=files):
                 languages, unrecognised = _recognised(files)
@@ -360,9 +353,8 @@ class SqlTests(unittest.TestCase):
         self.assertIn("run by pg_regress", result.message, result)
 
     def test_an_extensions_tests_cover_its_c_and_its_tap_tests_run(self) -> None:
-        """`make prove_installcheck` runs the TAP tests under test/t, and the extension's C code is tested by its SQL
-        tests, not "no tests found" for C (pgvector/pgvector, pgaudit/pgaudit): they test the compiled extension
-        (upstream #276)."""
+        """`make prove_installcheck` runs the TAP tests under test/t, and the SQL tests test the compiled extension's
+        C, not "no tests found" (pgvector, pgaudit; upstream #276)."""
         for target in ("installcheck", "prove_installcheck"):
             with self.subTest(target=target):
                 result = _result(tests_run, {**PGXS_EXTENSION, **github_job(CI, "make", f"make {target}")})
@@ -402,8 +394,8 @@ class SqlTests(unittest.TestCase):
         )
 
     def test_coverity_scan_is_an_advisory_analyser(self) -> None:
-        """Coverity Scan builds under cov-build and uploads to scan.coverity.com, which never fails CI (dbus-broker,
-        nlohmann/json, glib): advisory, it warns (upstream #282)."""
+        """Coverity Scan uploads to scan.coverity.com and never fails CI: an advisory analyser, it warns (upstream
+        #282)."""
         build = github_job(CI, "cov-build --dir cov-int make", "tar czf cov.tgz cov-int")
         advisory = _result(static_analysis, {**C_MAKEFILE, **build})
         self.assertEqual(advisory.status, Status.WARN, advisory)
@@ -429,17 +421,16 @@ RUST_TEST = {"src/lib.rs": "#[cfg(test)]\nmod tests {\n    #[test]\n    fn total
 
 class NixTests(unittest.TestCase):
     def test_treefmts_ci_flag_makes_nix_fmt_a_check(self) -> None:
-        """`nix fmt -- --ci` (treefmt's `--fail-on-change --no-cache`) fails on an unformatted file: CI enforces the
-        style (ryantm/agenix, nix-community/home-manager)."""
+        """`nix fmt -- --ci` (treefmt's `--fail-on-change --no-cache`) fails on an unformatted file, so CI enforces
+        formatting (agenix, home-manager)."""
         for line in ("nix fmt -- --ci", "nix fmt . -- --ci"):
             with self.subTest(line=line):
                 result = _run(code_formatting, NIX, github_job(CI, line))
                 self.assertEqual(result.status, Status.PASS, result)
 
     def test_a_job_that_commits_the_formatting_back_enforces_it(self) -> None:
-        """`nix fmt one-file.nix` followed by `if git diff --quiet ...; then ...; else git commit ...; fi` commits what
-        changed: as decided in upstream #285, committing the formatted files back enforces the style
-        (nix-community/home-manager), while a job that only shows the diff does not."""
+        """Committing the formatted files back after `nix fmt` enforces formatting (upstream #285, home-manager); only
+        showing the diff does not."""
         maintainers = {"all-maintainers.nix": "{ }\n"}  # the file it formats is there (upstream #476)
         result = _run(
             code_formatting, NIX, {**maintainers, **github_job(CI, "nix fmt all-maintainers.nix", BOT_COMMIT)}

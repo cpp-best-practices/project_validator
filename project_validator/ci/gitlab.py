@@ -1,9 +1,7 @@
 """GitLab CI: jobs are parsed, `parallel: matrix:` is expanded and the runner OS comes from the job's tags.
 
-The pipeline is the main file with the local files it includes (`include: /ci/build.yml` or `local:`) merged in, the
-main file's keys over theirs. A job's `extends:` merges its templates first, mappings deep and everything else
-replaced, as GitLab merges them; a `!reference [.job, key]` is replaced by the value it names. Includes from other
-projects, URLs or templates are not read.
+The pipeline is the main file over its local includes. `extends:` merges templates first (mappings deep, else
+replaced); `!reference [.job, key]` is resolved. Includes from other projects, URLs or templates are not read.
 """
 
 from __future__ import annotations
@@ -93,7 +91,7 @@ def _services(job: Mapping[str, object], defaults: Mapping[str, object]) -> list
 def _scripts(
     path: str, name: str, job: Mapping[str, object], defaults: Mapping[str, object]
 ) -> Iterator[tuple[str, str, Origin]]:
-    """Each script line the job runs (its own, else the default's), with its key, where it is written."""
+    """Each script line the job runs (its own, else the default's), with its key and location."""
     for key in _SCRIPTS:
         for number, line in enumerate(_script_lines(job.get(key, defaults.get(key)))):
             yield key, line, Origin(path=path, at=(name, key, number) if key in job else ("default", key, number))
@@ -107,8 +105,7 @@ def _job_facts(path: str, name: str, job: Mapping[str, object], defaults: Mappin
     image_name = _image(job, defaults)
     tags = json.dumps(job.get("tags", defaults.get("tags", [])), default=str)
     combinations = expand_parallel(job.get("parallel"))
-    # `allow_failure: true` lets the pipeline pass whatever the job does; allowing some exit codes keeps the others
-    # failing, so that job is still a gate.
+    # Only `allow_failure: true` is advisory; allowing some exit codes keeps the job a gate.
     advisory = "allow_failure" if job.get("allow_failure") is True else ""
     for index, variables in enumerate(combinations):
         identity = f"{path}:{name}" if len(combinations) == 1 else f"{path}:{name}[{index}]"
@@ -140,9 +137,11 @@ _AFTER_SCRIPT = "in after_script, whose failure GitLab ignores"
 def _lines_facts(
     lines: list[tuple[str, str, Origin]], job: str, env: Mapping[str, str], *, windows: bool
 ) -> Iterator[Fact]:
-    """The commands of a job's script lines. GitLab Runner runs the before_script and script lines as one script, in
-    PowerShell on a Windows runner, else in a shell that starts with `set -eo pipefail`, so a line's `set` holds for
-    the lines after it; after_script runs in a shell of its own, and its exit status is ignored."""
+    """The commands of a job's script lines.
+
+    before_script and script run as one script (PowerShell on Windows, else a shell under `set -eo pipefail`), so a
+    `set` carries over; after_script runs separately and its exit status is ignored.
+    """
     script = [(text, origin) for key, text, origin in lines if key != "after_script"]
     shell = None if windows else STRICT
     for number, (text, origin) in enumerate(script):
@@ -165,7 +164,7 @@ def _lines_facts(
 
 
 def _merged(base: Mapping[str, object], over: Mapping[str, object]) -> dict[str, object]:
-    """`over` merged into `base` as GitLab merges configuration: mappings deep, every other value replaced."""
+    """`over` merged into `base` as GitLab does: mappings deep, other values replaced."""
     merged = dict(base)
     for key, value in over.items():
         below = merged.get(key)
@@ -174,15 +173,14 @@ def _merged(base: Mapping[str, object], over: Mapping[str, object]) -> dict[str,
 
 
 def _local_include(entry: object) -> str | None:
-    """The path of a local include (`/ci/build.yml`, `{local: ci/build.yml}`), relative to the project; a glob is
-    not one."""
+    """The project-relative path of a local include (`/ci/build.yml`, `{local: ...}`); None for a glob or URL."""
     path = entry.get("local") if isinstance(entry, Mapping) else entry if isinstance(entry, str) else None
     if not isinstance(path, str) or "://" in path or "*" in path:
         return None
     return path.lstrip("/")
 
 
-# GitLab's templates whose jobs are known by what they do (security scanners), though their commands are not read.
+# GitLab templates known by what they do (security scanners); their commands are not read.
 _KNOWN_TEMPLATES = re.compile(
     r"(?:Security|Jobs)/(?:SAST|SAST-IaC|Secret-Detection|Dependency-Scanning|Container-Scanning)(?:\.latest)?\.gitlab-ci\.yml"
 )
@@ -194,8 +192,8 @@ def _known_template(entry: object) -> str | None:
 
 
 def _template_facts(path: str, index: int, template: str) -> Iterator[Fact]:
-    """The jobs a known template adds: one job, which builds nothing, running the template as a marker command
-    (`gitlab-template Security/SAST.gitlab-ci.yml`) that the tools it runs claim."""
+    """One non-building job running a marker command (`gitlab-template Security/SAST.gitlab-ci.yml`) that the
+    template's tools claim."""
     origin = Origin(path=path, at=("include", index))
     identity = f"{path}:template:{template}"
     yield CiJob(origin=origin, id=identity, provider=GITLAB_CI.name, name=template, os="linux", builds=False)
@@ -203,8 +201,8 @@ def _template_facts(path: str, index: int, template: str) -> Iterator[Fact]:
 
 
 def _reused(path: str, index: int, entry: object) -> Iterator[Fact]:
-    """An include another project versions: a CI/CD component at its version (`gitlab.com/org/c/build@1.2`), or a
-    project's file at its `ref`. A local file, a template GitLab ships and a remote URL are not versioned."""
+    """An include versioned by another project: a CI/CD component (`gitlab.com/org/c/build@1.2`) or a project's file at
+    its `ref`."""
     if not isinstance(entry, Mapping):
         return
     origin = Origin(path=path, at=("include", index))
@@ -225,8 +223,8 @@ type _Pipeline = tuple[dict[str, object], dict[str, str], list[Fact]]
 
 
 def _included(path: str, document: Mapping[str, object], load: Load | None, chain: Chain | None = None) -> _Pipeline:
-    """The pipeline: `document` over the local files it includes; the file that defines each top-level key; and the
-    facts of the includes that are not merged (the jobs of known templates, and unknowns for the others)."""
+    """The pipeline (`document` over its local includes), the file defining each top-level key, and facts for the
+    unmerged includes (known templates' jobs, else unknowns)."""
     chain = chain or Chain.start(path)
     pipeline: dict[str, object] = {}
     sources: dict[str, str] = {}
@@ -257,8 +255,7 @@ _UNDEFINED = "a template it extends is not defined"
 
 
 def _extended(name: str, pipeline: Mapping[str, object], depth: int = 0) -> Mapping[str, object] | str:
-    """Job `name` with the templates it `extends` merged in first; why not, when one of them is not defined or they
-    nest deeper than GitLab reads."""
+    """Job `name` with its `extends` templates merged in; or why not (undefined, or nested too deep)."""
     job = pipeline.get(name)
     if not isinstance(job, Mapping):
         return _UNDEFINED
@@ -274,7 +271,7 @@ def _extended(name: str, pipeline: Mapping[str, object], depth: int = 0) -> Mapp
 
 
 def _unresolved(value: object) -> bool:
-    """Whether `value` still holds a `!reference` tag: one nested deeper than GitLab reads."""
+    """Whether `value` still holds a `!reference` tag (nested deeper than GitLab reads)."""
     if isinstance(value, Tagged):
         return value.tag == "!reference"
     if isinstance(value, list):
@@ -283,8 +280,7 @@ def _unresolved(value: object) -> bool:
 
 
 def _referenced(value: object, pipeline: Mapping[str, object], depth: int = 0) -> object:
-    """`value` with each `!reference [.job, key, ...]` replaced by what it names; in a list, a referenced list's
-    items take its place."""
+    """`value` with each `!reference [.job, key, ...]` resolved; a referenced list is spliced into a list."""
     if (
         isinstance(value, Tagged)
         and value.tag == "!reference"

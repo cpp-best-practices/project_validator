@@ -1,11 +1,8 @@
-"""Reading a `Makefile.am` without running Automake: its variables (`AM_CFLAGS = -Wall`, `AM_CFLAGS += -Wextra`), each
-word in the builds it holds in, through Automake's conditionals (`if DEBUG` ... `else` ... `endif`), which hold where
-configure.ac's `AM_CONDITIONAL` says; the programs and libraries it builds; and the tests `make check` runs (`TESTS`,
-`check_PROGRAMS`).
+"""A `Makefile.am`, read without running Automake: its variables per build (through `if`/`else`/`endif`
+conditionals, which hold where configure.ac's `AM_CONDITIONAL` says), what it builds, and the tests `make check` runs.
 
-A variable configure.ac substitutes starts as its value there, as Automake writes `NAME = @NAME@`; a reference to a
-variable (`$(WARN_CFLAGS)`, `@WARN_CFLAGS@`) is the variable's words, the makefile's own or else configure.ac's, as
-make expands it where it is used. Rules and their recipes are not read.
+A variable configure.ac substitutes starts with that value (Automake writes `NAME = @NAME@`). References
+(`$(WARN_CFLAGS)`, `@WARN_CFLAGS@`) expand to the makefile's variable, else configure.ac's. Rules are not read.
 """
 
 from __future__ import annotations
@@ -27,9 +24,9 @@ _IF = re.compile(r"^if\s+(?P<negated>!?)\s*(?P<name>\w+)\s*$")
 _ELSE = re.compile(r"^else(?:\s+.*)?$")
 _ENDIF = re.compile(r"^endif(?:\s+.*)?$")
 _REFERENCE = re.compile(r"^(?:\$\((?P<parenthesised>[\w.-]+)\)|\$\{(?P<braced>[\w.-]+)\}|@(?P<substituted>\w+)@)$")
-# The primaries whose values are what the makefile builds: programs and libraries.
+# The primaries naming what the makefile builds.
 _BUILT = re.compile(r"_(?:PROGRAMS|LIBRARIES|LTLIBRARIES)$")
-# How deep a reference to a variable is followed through the references in its value.
+# How deep nested variable references are followed.
 _MOST_REFERENCES: int = policy_tables.load("limits")["automake"]["most_references"]
 # The variables configure always substitutes, AC_SUBST or not.
 _ALWAYS_SUBSTITUTED = frozenset({"CFLAGS", "CXXFLAGS", "CPPFLAGS", "LDFLAGS"})
@@ -37,8 +34,7 @@ _ALWAYS_SUBSTITUTED = frozenset({"CFLAGS", "CXXFLAGS", "CPPFLAGS", "LDFLAGS"})
 
 @dataclass(slots=True)
 class Automake:
-    """What a Makefile.am sets, the canonical names of what it builds (`libjq_la` of `libjq.la`), and what it could
-    not read."""
+    """What a Makefile.am sets, the canonical names of what it builds (`libjq_la`), and what it could not read."""
 
     path: str
     configure: Configure
@@ -47,7 +43,7 @@ class Automake:
     problems: list[Problem] = field(default_factory=list)
 
     def values(self, name: str) -> list[Item]:
-        """The words of the variable `name`, its references expanded, each in the builds it holds in."""
+        """The words of the variable `name`, references expanded, each with its builds."""
         return list(_expanded(self, self.variables.get(name) or (), 0))
 
     def tests(self) -> tuple[str, ...]:
@@ -56,7 +52,7 @@ class Automake:
 
 
 def read(path: str, text: str, configure: Configure) -> Automake:
-    """The Makefile.am at `path`, whose text is `text`, with the configure.ac that configures it."""
+    """The Makefile.am at `path`, with the configure.ac that configures it."""
     found = Automake(path, configure)
     for name in configure.substituted | _ALWAYS_SUBSTITUTED:
         found.variables.variables[name] = (Item(f"@{name}@"),)
@@ -74,8 +70,7 @@ def read(path: str, text: str, configure: Configure) -> Automake:
 
 
 def _line(found: Automake, line: str, span: Span, conditions: list[tuple[Condition, Condition]]) -> None:
-    """A logical line: an Automake conditional, or an assignment in the builds the conditionals around it hold in;
-    rules and recipes are passed over."""
+    """A logical line: a conditional, or an assignment under the enclosing conditionals; rules are skipped."""
     when = conditions[-1][0] if conditions else ALWAYS
     if match := _IF.match(line):
         held = found.configure.conditionals.get(match["name"]) or requiring(match["name"])
@@ -124,8 +119,8 @@ def _configured(configure: Configure, name: str) -> tuple[Item, ...] | None:
 
 
 def flag_variables(found: Automake) -> Mapping[str, tuple[str | None, frozenset[str]]]:
-    """The makefile's variables that hold compiler flags, with the target each is set on (None: every target) and the
-    languages it compiles: `AM_CFLAGS`, `AM_CXXFLAGS` and `AM_CPPFLAGS`, and each built target's own."""
+    """The compiler flag variables (`AM_CFLAGS`, `AM_CPPFLAGS`, each target's own), with their target (None: all) and
+    languages."""
     languages = {"CFLAGS": frozenset({"C"}), "CXXFLAGS": frozenset({"C++"}), "CPPFLAGS": frozenset({"C", "C++"})}
     found_names: dict[str, tuple[str | None, frozenset[str]]] = {}
     for suffix, compiled in languages.items():

@@ -59,8 +59,7 @@ class EvaluateTests(unittest.TestCase):
         self.assertIsNone(evaluate("runner.os == 'Linux'", Known(os="unknown", matrix={}, env={})))
 
     def test_a_matrix_computed_by_an_expression_is_unknown(self) -> None:
-        """A matrix that is not expanded (`${{ fromJSON(...) }}`) has values, just not seen: a condition on one is
-        not false, it is unknown, so the step is not dropped."""
+        """A condition on an unexpanded matrix (`${{ fromJSON(...) }}`) is unknown, not false: the step is kept."""
         known = Known(os="linux", matrix={}, env={}, matrix_known=False)
         self.assertIsNone(evaluate("matrix.coverage == 'true'", known))
         self.assertIsNone(evaluate("matrix.lint", known))
@@ -68,9 +67,9 @@ class EvaluateTests(unittest.TestCase):
 
 
 class RequirementTests(unittest.TestCase):
-    """What a condition the checkout does not decide requires (upstream #361): nothing, when it rests on the run (the
-    event, the branch, what changed, an earlier step), which CI makes in some runs; itself, when it rests on
-    configuration the checkout does not show (a secret, a repository variable, a hashFiles() test)."""
+    """What an undecided condition requires (upstream #361): nothing when it rests on the run (event, branch, changes,
+    an earlier step), which some runs satisfy; itself when it rests on configuration the checkout does not show (a
+    secret, a repository variable, hashFiles())."""
 
     def test_a_condition_on_the_run_holds_in_some_runs(self) -> None:
         computed = Known(os="linux", matrix={}, env={}, matrix_known=False)
@@ -104,7 +103,7 @@ class RequirementTests(unittest.TestCase):
                 self.assertEqual(requirement(condition, KNOWN), condition)
 
     def test_a_variable_set_to_an_expression_rests_on_what_it_tests(self) -> None:
-        """tinymist's: `isRelease: ${{ startsWith(github.ref, 'refs/tags/') }}`, tested as `fromJson(env.isRelease)`."""
+        """`isRelease: ${{ startsWith(github.ref, 'refs/tags/') }}`, tested as `fromJson(env.isRelease)`."""
         env = {"isRelease": "${{ startsWith(github.ref, 'refs/tags/') }}", "token": "${{ secrets.T }}"}
         known = Known(os="linux", matrix={}, env=env)
         self.assertIsNone(requirement("fromJson(env.isRelease)", known))
@@ -167,8 +166,8 @@ class RenderedTests(unittest.TestCase):
 
 
 class UndecidedOperandTests(unittest.TestCase):
-    """When the left operand of `||` or `&&` is not known, the right one may still decide a condition, but never the
-    value: `${{ inputs.flags || '-DX=1' }}` renders either operand, so it is not known (#214)."""
+    """With an unknown left operand of `||` or `&&`, the right may decide a condition but never the value:
+    `${{ inputs.flags || '-DX=1' }}` may render either (#214)."""
 
     def test_an_unknown_left_operand_decides_a_condition_but_not_a_value(self) -> None:
         for expression, condition in (

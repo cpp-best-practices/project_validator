@@ -10,7 +10,7 @@ from project_validator.core import Context, Detail, Result, check
 from project_validator.facts import ActionStep, Command, Unknown
 
 _PLACEHOLDER = policy_tables.load("placeholders")["ci"]
-# The steps that build, test and check nothing: CI of only these is a placeholder (upstream #480, #584).
+# Steps that build, test and check nothing: CI of only these is a placeholder (upstream #480, #584).
 _DO_NOTHING = frozenset(policy_tables.load("inert_commands")["programs_that_do_nothing"]) | frozenset(
     _PLACEHOLDER["programs"]
 )
@@ -18,17 +18,16 @@ ADD_CI = "add a CI configuration that builds the project and runs its tests and 
 
 
 def does_nothing(step: str, words: tuple[str, ...] = ()) -> bool:
-    """Whether a step builds, tests and checks nothing: a program (`step`, given `words`) that does nothing, looks at
-    the runner or only answers its version (`python --version`), or an action that checks out or sets up."""
+    """Whether a step builds, tests and checks nothing: a do-nothing program, a version query (`python --version`),
+    or a checkout or setup action."""
     if "/" in step:
         return step in _PLACEHOLDER["actions"] or any(fnmatchcase(step, glob) for glob in _PLACEHOLDER["action_globs"])
     return step in _DO_NOTHING or (len(words) == 1 and words[0] in _PLACEHOLDER["version_queries"])
 
 
 def _steps(context: Context, live: tuple[CiFile, ...]) -> list[tuple[str, bool]] | None:
-    """What the live CI runs, each step by its program (`echo`) or action (`actions/checkout`), with whether it does
-    nothing (see `does_nothing`); None when what it runs is not all read (a script not split, an action of another
-    repository not read), which may be any work."""
+    """Each step the live CI runs, by program or action, with whether it does nothing; None when not all of it was
+    read."""
     paths = {ci_file.path for ci_file in live}
     facts = context.facts
     if any(found.origin.path in paths and found.hides in ("jobs", "commands") for found in facts.of(Unknown)):

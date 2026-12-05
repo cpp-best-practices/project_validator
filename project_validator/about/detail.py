@@ -13,8 +13,7 @@ from project_validator.facts.structure import SourceFile
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Detail:
-    """One thing shown about the project: its `group` ("Versions"), what it is about (`subject`: "Python"), what is
-    said of it in words, and the same as data for the JSON."""
+    """One thing shown about the project: its group, subject, text, and the same as data for the JSON."""
 
     group: str
     subject: str
@@ -26,7 +25,7 @@ class Detail:
 
 
 def own_code(facts: Facts) -> list[SourceFile]:
-    """The project's own code: its sources in a language (not a format), other projects' vendored code left out."""
+    """The project's own sources in a language (not a format), without vendored code."""
     known = formats()
     return [
         source
@@ -36,7 +35,7 @@ def own_code(facts: Facts) -> list[SourceFile]:
 
 
 def in_product[F: Fact](facts: Iterable[F]) -> list[F]:
-    """The facts found in the product's own files: not in its tests' fixtures, nor in vendored code."""
+    """The facts from product files, not test fixtures or vendored code."""
     return [fact for fact in facts if role(fact.origin.path) == "product"]
 
 

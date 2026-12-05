@@ -1,6 +1,4 @@
-"""The tools of Dockerfiles: hadolint lints them (and its security rules scan them); checkov, trivy and KICS scan
-them for misconfigurations; trivy, grype and Docker Scout audit the packages of the image CI builds. The base images
-a Dockerfile names at a version are read as `Reused`, which an updater can move."""
+"""Dockerfile tools: hadolint, misconfiguration scanners, image auditors, and versioned base images as `Reused`."""
 
 from __future__ import annotations
 
@@ -31,7 +29,7 @@ HADOLINT_SETTINGS = SettingsReader(
     name="hadolint", files=(".hadolint.yaml", ".hadolint.yml"), named_by=_hadolint_configuration
 )
 _HADOLINT_RUNS = starts(("hadolint",))
-# hadolint's rules include security ones: a non-root USER (DL3002), pinned versions, no `latest` tag, no sudo.
+# hadolint's rules include security ones (non-root USER, pinned versions), so it is also a scanner.
 HADOLINT = combined(
     analyzer(
         name="hadolint",
@@ -87,14 +85,13 @@ GRYPE_ACTION = Action(
 
 
 def _scout_action(inputs: Mapping[str, str]) -> tuple[tuple[str, ...], ...]:
-    """`docker/scout-action` runs its `command` input (one or more, comma-separated; `quickview` by default) on its
-    `image`."""
+    """`docker/scout-action` runs each comma-separated `command` (default `quickview`) on its `image`."""
     commands = inputs.get("command", "quickview").split(",")
     return tuple(("docker", "scout", command.strip(), inputs.get("image", "")) for command in commands)
 
 
 SCOUT_ACTION = Action(name="docker/scout-action", runs=_scout_action)
-# The build shows a job works with the ecosystem (`Ecosystem.ci_programs`), whichever action builds the image.
+# Building the image shows a job works with Docker (`Ecosystem.ci_programs`).
 BUILD_PUSH_ACTION = Action(
     name="docker/build-push-action",
     runs=lambda inputs: (("docker", "buildx", "build", inputs.get("context", ".")),),
@@ -105,7 +102,7 @@ BUILD_PUSH_ACTION = Action(
 
 
 def _dockerfile_images(path: str, text: str) -> Iterator[Fact]:
-    """Each base image a Dockerfile's `FROM` names at a version: not `scratch`, nor an earlier stage (`FROM build`)."""
+    """Each versioned base image in a `FROM`, except `scratch` and earlier stages."""
     stages: set[str] = set()
     for instruction in instructions(text):
         if instruction.keyword != "FROM":
@@ -119,7 +116,7 @@ def _dockerfile_images(path: str, text: str) -> Iterator[Fact]:
             yield Reused(origin=origin, kind=DOCKERFILE_IMAGES, reference=image)
 
 
-# The names the profile recognises Dockerfiles by.
+# The names Dockerfiles are recognised by.
 DOCKERFILE_IMAGES_READER = SettingsReader(
     name="Dockerfile base images",
     files=("Dockerfile", "Containerfile", "Dockerfile.*", "*.Dockerfile", "*.dockerfile"),

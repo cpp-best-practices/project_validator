@@ -1,5 +1,4 @@
-"""The build output policies: every version control system the project is set up for ignores the build outputs, and
-none is committed."""
+"""Build output policies: every version control system in use ignores the build outputs, and none is committed."""
 
 from __future__ import annotations
 
@@ -7,7 +6,7 @@ from project_validator.core import Result
 from project_validator.questions import Answer
 from project_validator.questions.outputs import CommittedAnswer, IgnoreAnswer
 
-# How many of the committed outputs are listed.
+# How many committed outputs to list.
 LISTED = 5
 COMMITTED_HINT = "remove them from version control (git rm -r --cached <path>) and ignore them"
 
@@ -17,7 +16,7 @@ def _skipped(language: str) -> Result:
 
 
 def judge_ignored(answer: IgnoreAnswer, *, allow_unknown: bool) -> Result:
-    """Passes when every ignore file ignores every build output; warns, with how, for each one some file does not."""
+    """Pass when every ignore file ignores every build output; warn, with a hint, for each one not ignored."""
     if answer.answer is Answer.IMPOSSIBLE:
         return _skipped(answer.language)
     missing = [output for output in answer.outputs if output.unignored()]
@@ -33,7 +32,7 @@ def judge_ignored(answer: IgnoreAnswer, *, allow_unknown: bool) -> Result:
 
 
 def judge_committed(answer: CommittedAnswer, *, allow_unknown: bool) -> Result:
-    """Fails when a build output is committed, listing the first few."""
+    """Fail when a build output is committed, listing the first few."""
     if answer.answer is Answer.IMPOSSIBLE:
         return _skipped(answer.language)
     if not (count := len(answer.committed)):

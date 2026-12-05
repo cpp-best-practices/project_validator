@@ -1,7 +1,7 @@
-"""clang-tidy, cppcheck and the Clang Static Analyzer: the C and C++ static analyzers; any one running is enough.
+"""The C and C++ static analyzers (clang-tidy, cppcheck, Clang Static Analyzer); any one running is enough.
 
-Each runs directly, through a launcher or action, or within the build: a CMake configuration that sets
-`CMAKE_<LANG>_CLANG_TIDY` or `CMAKE_<LANG>_CPPCHECK` (or the target property) runs it on every file it compiles.
+Each runs directly, through a launcher or action, or within the build when CMake sets `CMAKE_<LANG>_CLANG_TIDY` or
+`CMAKE_<LANG>_CPPCHECK` (or the target property).
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ _ANALYZER_SETTING = re.compile(r"(?:CMAKE_)?(?:C|CXX|OBJC|OBJCXX)_(CLANG_TIDY|CP
 
 
 def _analyzer_settings(facts: Facts, variable: str) -> list[str]:
-    """The files of the CMake settings (variables, target properties, presets) that run the analyzer `variable`."""
+    """The files of CMake settings (variables, target properties, presets) that run the analyzer `variable`."""
     found = (setting for setting in facts.of(BuildSetting) if setting.value and setting.build_system == "CMake")
     return [
         setting.origin.path
@@ -33,8 +33,8 @@ def _analyzer_settings(facts: Facts, variable: str) -> list[str]:
 
 
 def _analyzer(programs: re.Pattern[str], variable: str) -> Claim:
-    """A run of the analyzer `programs` name, or of a CMake configuration whose build runs it (`variable` set on its
-    command line, or in the CMake files and presets)."""
+    """A run of the analyzer `programs`, or a CMake configure whose build runs it (`variable` set on the command line
+    or in CMake files and presets)."""
 
     def analyses(command: Command, facts: Facts) -> Run | None:
         argv = resolved(command)
@@ -70,8 +70,8 @@ _SCAN_BUILD = re.compile(r"scan-build(?:-\d+)?")
 
 
 def _scan_build(command: Command, _facts: Facts) -> Run | None:
-    """`scan-build --status-bugs <build>` runs the Clang Static Analyzer over the build and fails on any finding;
-    without --status-bugs it only reports (pgvector): an advisory analyser (upstream #282)."""
+    """`scan-build --status-bugs` fails on any finding; without the flag it only reports, so it is advisory
+    (upstream #282)."""
     argv = resolved(command)
     if not _SCAN_BUILD.fullmatch(program(argv)):
         return None
@@ -84,8 +84,7 @@ SCAN_BUILD = analyzer(
     how="scan-build --status-bugs (the Clang Static Analyzer)",
     analyses=_scan_build,
 )
-# Coverity Scan builds the project under cov-build and uploads what it captured to scan.coverity.com, which reports
-# and never fails CI (dbus-broker, nlohmann/json, glib): an advisory analyser (upstream #282).
+# Coverity Scan (cov-build) uploads to scan.coverity.com, which reports but never fails CI: advisory (upstream #282).
 COVERITY_SCAN = analyzer(
     name="Coverity Scan",
     languages=C_FAMILY,
@@ -103,5 +102,5 @@ CPP_LINTER_ACTION = Action(name="cpp-linter/cpp-linter-action", runs=_runs_clang
 CLANG_TIDY_REVIEW_ACTION = Action(name="ZedThree/clang-tidy-review", runs=_runs_clang_tidy)
 CPPCHECK_ACTION = Action(name="deep5050/cppcheck-action", runs=lambda _inputs: (("cppcheck",),))
 
-# C and C++ have no security lints of their own here: CodeQL, GitLab SAST or semgrep scan them.
+# No C/C++-specific security linters here: CodeQL, GitLab SAST or semgrep scan them.
 SECURITY_SCANNERS = multi_language_scanners(C_FAMILY)

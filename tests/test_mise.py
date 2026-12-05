@@ -6,7 +6,7 @@ import unittest
 
 from tests.support import run_through
 
-# CPM.cmake's mise.toml, shortened, with the other forms a task takes: a list of commands, a directory, a file task.
+# CPM.cmake's mise.toml, shortened, plus other task forms: a command list, a directory, a file task.
 MISE = """\
 [tools]
 cmake = "3.30"
@@ -30,8 +30,7 @@ run = "mkdocs build --strict"
 
 
 def _run(line: str, files: dict[str, str] | None = None) -> tuple[list[tuple[str, ...]], list[str]]:
-    """What `line` runs through mise (each command's words, and the directory of each that moves), and the subjects
-    of what is unknown."""
+    """What `line` runs through mise (argv, and directory where it moves), and the unknowns' subjects."""
     commands, unknowns = run_through({"mise.toml": MISE, **(files or {})}, line)
     return [argv for argv in commands if argv[0] != "mise"], unknowns
 

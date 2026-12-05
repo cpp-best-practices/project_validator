@@ -1,13 +1,8 @@
-"""What the source-control host says of the repository beyond its settings (upstream #412): its metadata (archived, a
-fork, visibility, topics, homepage, the licence the host detects), its activity (open issues and pull requests, the
-stale ones, the median time to close and to merge), its open security alerts and private vulnerability reporting, its
-latest release, and the result of CI on the default branch's latest commit. Shown in "About the project", never
-judged.
+"""What the host says of the repository beyond its settings (upstream #412): metadata, activity, security alerts,
+latest release and default-branch CI. Shown in "About the project", never judged.
 
-It is read with the settings (`hosting.host_facts`), with the same token, and never offline. Of GitHub it takes four
-calls beyond the settings' three, whose repository answer it shares: one GraphQL query (activity, release, CI) and three
-REST calls (Dependabot alerts, code scanning alerts, private vulnerability reporting), which need access the token may
-not have; what it cannot read is a `HostUnread` that says why, never a guess. The other hosts' details are not read.
+Read with the settings (`hosting.host_facts`), same token, never offline. GitHub takes one GraphQL query and three REST
+calls the token may lack access for; what cannot be read is a `HostUnread` saying why. Other hosts are not read.
 """
 
 from __future__ import annotations
@@ -37,8 +32,7 @@ class HostUnread(Fact):
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class HostRepository(Fact):
-    """What the host says the repository is: archived or not, a fork or not, its visibility, topics and homepage, and
-    the licence the host detects (its SPDX id; None: none detected)."""
+    """What the host says the repository is; `licence` is the SPDX id the host detects (None: none)."""
 
     host: str
     repository: str
@@ -52,9 +46,10 @@ class HostRepository(Fact):
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class HostActivity(Fact):
-    """The open issues and pull requests, those not updated in `stale_days`; and, of the issues closed and the pull
-    requests merged in the `window_days` before the run (at most a page of each), how many and the median days it
-    took (None: none)."""
+    """Open issues and pull requests, stale ones, and how many closed or merged in the window and their median days.
+
+    The window is `window_days` before the run, at most a page of each; a median is None when there is none.
+    """
 
     open_issues: int
     open_pull_requests: int
@@ -78,9 +73,10 @@ class HostRelease(Fact):
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class HostCi(Fact):
-    """CI on the default branch's latest commit: the host's combined `state` of its checks (None: no result), the
-    latest check suite of each workflow (or app) that ran on it, by conclusion, how many are still running, and the
-    seconds the longest that ended took (None: none ended)."""
+    """CI on the default branch's latest commit: combined state, latest suites by conclusion, running, longest seconds.
+
+    `state` None: no result. `seconds` is the longest ended suite (None: none ended).
+    """
 
     branch: str
     commit: str
@@ -93,8 +89,10 @@ class HostCi(Fact):
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class HostSecurity(Fact):
-    """The open Dependabot and code scanning alerts (`PAGE`: that many or more; None: not read, see `HostUnread`), and
-    whether private vulnerability reporting is on (None: not read)."""
+    """Open Dependabot and code scanning alerts, and whether private vulnerability reporting is on.
+
+    A count of `PAGE` means that many or more; None means not read (see `HostUnread`).
+    """
 
     dependabot: int | None = None
     code_scanning: int | None = None
@@ -232,13 +230,12 @@ def _release(repository: Mapping[str, object], origin: Origin) -> HostRelease:
 
 
 def _ran(suite: Mapping[str, object]) -> bool:
-    """A check suite that ran: a workflow run, or another app's suite that started (an app that has nothing to run
-    leaves its suite queued)."""
+    """A suite that ran: a workflow run, or an app's suite not left queued (as an app with nothing to run leaves it)."""
     return suite.get("workflowRun") is not None or suite.get("status") != "QUEUED"
 
 
 def _latest(suites: list[Mapping[str, object]]) -> list[Mapping[str, object]]:
-    """The latest suite of each workflow, or of each other app: a commit a schedule runs on daily has a suite a day."""
+    """The latest suite of each workflow or app: a scheduled commit gets a suite a day."""
     latest: dict[str, Mapping[str, object]] = {}
     for suite in sorted(suites, key=lambda suite: str(suite.get("createdAt"))):
         workflow = _object(_object(suite.get("workflowRun")).get("workflow")).get("name")
@@ -317,7 +314,7 @@ def _security(base: str, ask: Ask, origin: Origin) -> Iterator[Fact]:
 
 
 def github_details(remote: Remote, ask: Ask, origin: Origin, *, now: datetime | None = None) -> Iterator[Fact]:
-    """What GitHub says of the repository beyond its settings, its windows counted back from `now` (the run's)."""
+    """What GitHub says of the repository beyond its settings; windows count back from `now`."""
     base = f"{github_api(remote)}/repos/{remote.path}"
     yield _repository(remote, ask(base), origin)
     yield from _graphql_facts(remote, ask, origin, now or datetime.now(UTC))

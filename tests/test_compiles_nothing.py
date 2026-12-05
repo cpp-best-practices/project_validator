@@ -1,6 +1,5 @@
 """Compiler flags in a command that compiles nothing earn nothing (upstream #576): an option that only prints
-(`cmake -Werror --version`), or a compile line whose inputs are all `/dev/null` or files that are not there when it
-runs, is left out of the CI text the compiler-flag checks read."""
+(`cmake -Werror --version`), or a compile line whose inputs are all `/dev/null` or missing files."""
 
 from __future__ import annotations
 
@@ -35,7 +34,7 @@ def _cpp_status(check: Check, *steps: str) -> Status:
 
 class CompilesNothingTests(unittest.TestCase):
     def test_flags_on_a_line_that_compiles_nothing_earn_nothing(self) -> None:
-        """CLI11's `cmake -Werror --version`; cxxopts' `g++ --coverage -fsanitize=address,undefined /dev/null`."""
+        """`cmake -Werror --version`; `g++ --coverage -fsanitize=address,undefined /dev/null`."""
         for line in ("cmake -Werror --version", f"g++ -Werror {_WARNINGS} /dev/null", "g++ -Werror -o x gone.cpp"):
             with self.subTest(line=line):
                 self.assertNotEqual(_cpp_status(warnings_as_errors, line), Status.PASS)

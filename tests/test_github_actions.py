@@ -140,8 +140,7 @@ class WorkflowJobTests(unittest.TestCase):
         self.assertIn("expression", job.name)
 
     def test_steps_conditioned_on_a_computed_matrix_still_run(self) -> None:
-        """When the matrix is computed by an expression, a step `if: matrix.x` may run in some combination: it is
-        kept, with its condition as written, beside the unknown that says the matrix was not read."""
+        """With a computed matrix, a step's `if: matrix.x` is kept as written, beside the unknown for the matrix."""
         workflow = {
             "jobs": {
                 "test": {
@@ -256,8 +255,7 @@ class AdvisoryStepTests(unittest.TestCase):
             return [command.advisory for command in make_context(root).facts.of(Command)]
 
     def test_a_workflow_that_runs_only_when_someone_comments_gates_nothing(self) -> None:
-        """r-lib's pr-commands.yaml restyles a pull request when a maintainer comments `/style`: no push or pull
-        request runs it, so its commands only advise (upstream #256)."""
+        """A workflow run only by a maintainer's comment is advisory (upstream #256)."""
         for on in ("issue_comment", ["issue_comment"], {"issue_comment": {"types": ["created"]}}):
             with self.subTest(on=on):
                 self.assertEqual(self._triggered(on), ["on: issue_comment"])
@@ -312,8 +310,7 @@ class CalledWorkflowInputTests(unittest.TestCase):
 
 class ContainerImageInputTests(unittest.TestCase):
     def test_an_image_input_that_is_empty_off_linux_is_no_container(self) -> None:
-        """googletest's cmake.yml: `container: image: ${{ inputs.container_image }}`, passed `''` for macOS and
-        Windows, so those jobs run on their runners, not in a Linux container."""
+        """A `container: image:` input passed `''` means no container: the job runs on its runner."""
         caller = {
             "jobs": {
                 "cmake": {

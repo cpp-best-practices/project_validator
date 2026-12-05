@@ -1,6 +1,5 @@
-"""The documents a project keeps for its contributors and users (upstream #412): its changelog and its latest entry,
-CONTRIBUTING, CODEOWNERS, issue and pull request templates, and a Doxygen configuration. Shown, never judged; read by
-`project_validator.tools.documents`."""
+"""Contributor and user documents (changelog, CONTRIBUTING, CODEOWNERS, templates, Doxygen) (upstream #412). Shown,
+never judged."""
 
 from __future__ import annotations
 
@@ -14,8 +13,7 @@ ISSUE_TEMPLATE, PULL_REQUEST_TEMPLATE, DOXYGEN = "issue template", "pull request
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class ProjectDocument(Fact):
-    """A document of `kind` (`changelog`, `contributing`…), and what it says that is shown: a changelog's latest
-    version ("" when no entry names one)."""
+    """A project document of a given kind, with a changelog's latest version when it names one."""
 
     kind: str
     latest: str = ""

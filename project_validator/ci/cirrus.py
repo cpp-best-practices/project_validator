@@ -1,17 +1,13 @@
 """Cirrus CI: `.cirrus.yml` read as its tasks and the commands of their scripts.
 
-A task is a top-level `task:` or `<name>_task:` (Cirrus lets `task:` be written more than once, and each is read), or
-a `docker_builder:` or `<name>_docker_builder:`, which runs on a Linux machine with Docker. Its name is its `name:`,
-else the key's prefix, else `main`, as Cirrus names it. It runs on the instance it names, else the one written at the
-top: `container`, `arm_container` and docker builders on Linux (a container's `image` is the job's image),
-`macos_instance` on macOS, `windows_container` on Windows, `freebsd_instance` on FreeBSD, a `compute_engine_instance`
-or docker builder on its `platform` (Linux by default), and any other (`persistent_worker`) on an unknown OS. Each leg
-of a task's `matrix:`, a list of mappings over the task's keys (their `env:` merged), is a task of its own.
+A task is a top-level `[<name>_]task:` (repeatable) or `[<name>_]docker_builder:` (Linux with Docker). Its name is
+`name:`, else the key's prefix, else `main`. Its OS comes from its instance, else the top-level one; a
+`compute_engine_instance` or docker builder uses `platform` (Linux by default), and unknown kinds
+(`persistent_worker`) have an unknown OS. Each leg of `matrix:` is a task of its own, `env:` merged.
 
-`env:`, the top's and the task's, is the scripts' environment. A `script:` or `<name>_script:`, text or a list of
-lines, runs in order: on Unix under `set -e` and `set -o pipefail`, as Cirrus's agent writes it, and on Windows in
-cmd, which stops the task at a line that fails. A `<name>_background_script` cannot fail the task, nor can any script
-of a task that `allow_failures`. Starlark configurations (`.cirrus.star`) are not read.
+Top and task `env:` apply to scripts. `script:`/`<name>_script:` run in order: on Unix under `set -e -o pipefail`, on
+Windows in cmd, which stops at a failing line. Background scripts and scripts of an `allow_failures` task cannot fail
+it. Starlark configurations (`.cirrus.star`) are not read.
 """
 
 from __future__ import annotations
@@ -49,7 +45,7 @@ def _platform(instance: object) -> str:
 
 
 def _where(task: Mapping[str, object], top: Mapping[str, object], docker: bool) -> tuple[str, str | None]:
-    """The OS a task runs on, and the image of its container: of the instance it names, else of the top's."""
+    """The OS and container image of a task's instance, else the top-level one's."""
     if docker:
         return _platform(task), None
     for source in (task, top):
@@ -65,7 +61,7 @@ def _where(task: Mapping[str, object], top: Mapping[str, object], docker: bool) 
 
 
 def _legs(task: Mapping[str, object]) -> list[dict[str, object]]:
-    """A task, or each leg of its matrix over it, its `env:` merged with the leg's."""
+    """A task, or each leg of its matrix, `env:` merged."""
     matrix = task.get("matrix")
     base = {key: value for key, value in task.items() if key != "matrix"}
     if not isinstance(matrix, list):

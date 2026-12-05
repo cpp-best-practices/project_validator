@@ -1,7 +1,6 @@
-"""PHP: managed with Composer, judged by the PHP versions CI runs.
+"""PHP: Composer, and the PHP versions CI runs.
 
-PHP projects run their tools through Composer scripts (`composer test`, `composer cs-check`), so the scripts CI runs
-count as CI configuration, as package scripts do for JavaScript."""
+Composer scripts CI runs (`composer test`) count as CI configuration, like JavaScript's package scripts."""
 
 from __future__ import annotations
 

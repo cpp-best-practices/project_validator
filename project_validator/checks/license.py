@@ -1,4 +1,4 @@
-"""The project says under which license it may be used: a license file of a known license, matching the manifests."""
+"""The project has a license file of a known license, matching the manifests."""
 
 from __future__ import annotations
 

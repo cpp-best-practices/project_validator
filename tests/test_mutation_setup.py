@@ -1,5 +1,4 @@
-"""The repository's own mutation testing: mutmut runs the suite in a copy of the tree, so the copy must hold every
-top-level package the tests import, and the workflow must fail when mutmut does."""
+"""The repository's mutation testing: mutmut's copy holds every package the tests import; the workflow fails with it."""
 
 from __future__ import annotations
 
@@ -43,9 +42,8 @@ class MutationSetupTests(unittest.TestCase):
         self.assertEqual(packages - copied, set())
 
     def test_steps_that_pipe_mutmut_fail_when_mutmut_fails(self) -> None:
-        # GitHub runs a step without an explicit shell as "bash -e {0}", where a pipeline's status is its last
-        # command's: "mutmut run | tee run.log" would read as success whatever mutmut returned. An explicit
-        # "shell: bash" runs it as "bash --noprofile --norc -eo pipefail {0}".
+        # Without an explicit shell, GitHub runs "bash -e {0}" without pipefail, so "mutmut run | tee run.log" would
+        # pass whatever mutmut returned. "shell: bash" adds pipefail.
         for workflow in (yaml.safe_load(path.read_text(encoding="utf-8")) for path in (WORKFLOW, FULL_RUN)):
             self._pipes_fail(workflow)
 
@@ -59,8 +57,8 @@ class MutationSetupTests(unittest.TestCase):
                     self.assertEqual(step.get("shell", job_default), "bash", step.get("name"))
 
     def test_the_mutation_step_caps_each_worker_s_memory(self) -> None:
-        # A mutant that breaks a loop's progress while it appends grows without bound, faster than mutmut's CPU-time
-        # limit stops it; a cap makes it fail as a kill instead of exhausting the runner.
+        # A mutant that appends in an endless loop outgrows mutmut's CPU-time limit; a memory cap kills it instead
+        # of exhausting the runner.
         workflows = [yaml.safe_load(path.read_text(encoding="utf-8")) for path in (WORKFLOW, FULL_RUN)]
         scripts = [
             step.get("run", "") for workflow in workflows for job in workflow["jobs"].values() for step in job["steps"]
@@ -75,8 +73,8 @@ class MutationSetupTests(unittest.TestCase):
         "the mutation workflow runs on Linux; the bash Windows finds first is the WSL launcher, with no Linux",
     )
     def test_running_out_of_budget_is_reported_not_failed(self) -> None:
-        # timeout sends INT at the budget's end and KILL two minutes later: mutmut busy in its stats pass ignores the
-        # INT, so a pull request with too much to mutate ends in 137, which is the budget running out, as 124 is.
+        # timeout sends INT at the budget's end and KILL two minutes later. mutmut may ignore INT in its stats pass,
+        # so 137 means the budget ran out, like 124.
         workflow = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
         script = next(
             step["run"] for step in workflow["jobs"]["mutmut"]["steps"] if "budget_minutes" in step.get("run", "")
@@ -95,13 +93,13 @@ class MutationSetupTests(unittest.TestCase):
         job = workflow["jobs"]["mutmut"]
         script = next(step["run"] for step in job["steps"] if "budget_minutes" in step.get("run", ""))
         budget = int(re.search(r"budget_minutes=(\d+)", script)[1])  # type: ignore[index]
-        # The priming run's 5 minutes, the budget, timeout's 2 minutes before KILL, and setup and the report.
+        # Priming run (5 minutes), the budget, timeout's 2 minutes before KILL, setup and the report.
         self.assertLessEqual(5 + budget + 2 + 5, job["timeout-minutes"])
         self.assertGreaterEqual(budget, 30)
 
     def test_the_fresh_import_test_is_left_out_of_mutation_runs(self) -> None:
-        # It imports every module afresh, so mutmut maps every import-time function to it, yet it only fails on a
-        # mutant that breaks an import: each such mutant paid its 70 seconds and survived.
+        # It imports every module afresh, so mutmut maps every import-time function to it, yet it only kills mutants
+        # that break an import; the rest each cost 70 seconds and survived.
         config = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["tool"]["mutmut"]
         arguments = config["pytest_add_cli_args"]
         test = "tests/test_architecture.py::ArchitectureTests::test_every_module_imports_on_its_own"
@@ -140,16 +138,15 @@ class MutationSetupTests(unittest.TestCase):
                 self.assertLess(restoring, max(testing))
 
     def test_a_push_to_main_collects_the_stats_a_new_pull_request_starts_from(self) -> None:
-        # A pull request reads the caches of its own branch and of its base branch only.
+        # A pull request reads only its own branch's and its base branch's caches.
         workflow = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
         self.assertEqual(workflow[True]["push"], {"branches": ["main"]})
         stats = [
             step for step in workflow["jobs"]["mutmut"]["steps"] if "mutmut print-time-estimates" in step.get("run", "")
         ]
         self.assertEqual([step["if"] for step in stats], ["github.event_name == 'push'"])
-        # Always cold: `print-time-estimates` on stats restored from a cache drops the whole map of tests to functions
-        # (mutmut prunes the functions whose mutants that process did not generate, which is all of them), and the
-        # next pull request would run its mutants against almost no tests.
+        # Always cold: `print-time-estimates` on cached stats drops the test-to-function map (mutmut prunes functions
+        # whose mutants that process did not generate), so the next run would test mutants against almost nothing.
         self.assertNotIn("mutation_cache.py restore", stats[0]["run"])
 
     def test_the_summary_lists_only_the_survivors_of_the_changed_functions(self) -> None:
@@ -162,13 +159,13 @@ class MutationSetupTests(unittest.TestCase):
     def test_a_change_to_the_requirements_tests_every_mutant_again(self) -> None:
         config = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["tool"]["mutmut"]
         self.assertEqual(config["on_dependency_change"], "rerun")
-        # Through git, every tracked file that is not Python would reset everything: fixtures and snapshots too.
+        # Keying on all tracked files would reset everything whenever a fixture or snapshot changes.
         self.assertFalse(config["use_git_change_detection"])
         self.assertIn(".github/requirements/mutation.txt", config["cache_invalidation_files"])
 
     def test_a_test_that_never_ends_fails_alone_instead_of_hanging_the_run(self) -> None:
-        # pytest-timeout, on the command line rather than in the pytest settings, which would warn (an error under
-        # -W error) wherever the plugin is not installed.
+        # pytest-timeout goes on the command line: in the pytest settings it would warn (an error under -W error)
+        # where the plugin is not installed.
         config = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["tool"]["mutmut"]
         self.assertIn(f"--timeout={TEST_TIMEOUT}", config["pytest_add_cli_args"])
         requirements = (ROOT / ".github" / "requirements" / "mutation.in").read_text(encoding="utf-8")

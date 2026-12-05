@@ -1,6 +1,6 @@
-"""Expected failures for the message bugs the corpus audit found (upstream #219, #229, #231, #234, #249, #250). Each
-test asserts the correct wording; it starts passing (an "unexpected success") when the bug is fixed, and its
-decorator goes."""
+"""Expected failures for message bugs the corpus audit found (upstream #219, #229, #231, #234, #249, #250).
+
+Each test asserts the correct wording; when the bug is fixed it passes unexpectedly and its decorator goes."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ from tests.support import GITHUB_WORKFLOW, github_job, github_steps, make_contex
 
 RUNS = github_job  # a GitHub workflow with one job that runs the steps given
 
-# actions/checkout's test.yml: a matrix of three OSes whose job uses the repository's own action, not readable here.
+# actions/checkout's test.yml: a three-OS matrix job using the repository's own action, unreadable here.
 MATRIX_LOCAL_ACTION = {
     GITHUB_WORKFLOW: json.dumps(
         {
@@ -73,7 +73,7 @@ HELM_CHART = {
     "charts/shop/values.yaml": "a: 1\n",
 }
 TEMPLATES = {f"charts/shop/templates/{name}.yaml": "apiVersion: v1\nkind: {{ .Kind }}\n" for name in ("a", "b", "c")}
-# A project whose only file of a format is test data, as the map still detects the format from.
+# A project whose only file of a format is test data, from which the format is still detected.
 TEST_DATA_ONLY = {
     "XML": {"tests/fixtures/a.xml": "<a/>"},
     "TOML": {"tests/invalid/a.toml": "a = [1,,]\n"},
@@ -190,8 +190,7 @@ def _run(check: Check, files: Mapping[str, str]) -> Result:
 
 
 def _without_language(text: str) -> str:
-    """`text` without the language of its "Language in unit: " prefix, the unit kept: two languages of one ecosystem
-    saying the same thing of the same unit become one text."""
+    """`text` without the language in its "Language in unit: " prefix, so same-unit repeats compare equal."""
     return LANGUAGE_PREFIX.sub(lambda match: f"{match['unit'] or ''}: ".lstrip(), text, count=1)
 
 
@@ -204,8 +203,7 @@ def _repeated(check: Check, files: Mapping[str, str]) -> list[str]:
 
 class RepeatedDetailTests(unittest.TestCase):
     def test_each_unread_subject_and_each_clause_is_said_once(self) -> None:
-        """An unread local action is one detail line, not one per matrix OS (actions/checkout, build-push-action); a
-        distribution's unignored cover_db is one clause (mojo, perl-code-tidyall)."""
+        """An unread local action is one detail, not one per OS (actions/checkout); cover_db is one clause (mojo)."""
         cases = (
             ("matrix OS", static_analysis, MATRIX_LOCAL_ACTION),
             ("Perl distribution", vcs_ignore, PERL_DISTRIBUTION),
@@ -217,9 +215,7 @@ class RepeatedDetailTests(unittest.TestCase):
 
 class TestsRunWordingTests(unittest.TestCase):
     def test_the_message_says_what_was_found_and_that_ci_runs_it(self) -> None:
-        """A pass names the runner CI uses (fmt, googletest: ctest; terraform-aws-eks: mkdocs build); a site's
-        configuration (monolog, kubespray: a one-line _config.yml) and notebooks (fivethirtyeight/data) are not
-        "tests found in N file(s)"."""
+        """A pass names the runner CI uses (fmt: ctest); site configuration and notebooks are not tests (monolog)."""
         for name, files, says, never_says in TESTS_RUN_WORDING:
             with self.subTest(name):
                 message = _run(tests_run, files).message
@@ -231,9 +227,7 @@ class TestsRunWordingTests(unittest.TestCase):
 
 class DataWellformedSummaryTests(unittest.TestCase):
     def test_a_pass_summarises_and_agrees_with_the_detection(self) -> None:
-        """A chart's templates are counted, not listed one per line (prometheus-community/helm-charts: 577 lines);
-        a format detected from test data alone is not "no XML file to parse" (community.general, Open-XML-SDK,
-        pgaudit, pandoc)."""
+        """Chart templates are counted, not listed (helm-charts); test data alone is not "no XML file" (pandoc)."""
         with self.subTest("templates"):
             details = _run(data_wellformed, {**HELM_CHART, **TEMPLATES}).details
             listed = [detail for detail in details if any(path in detail for path in TEMPLATES)]
@@ -246,9 +240,7 @@ class DataWellformedSummaryTests(unittest.TestCase):
 
 class FunctionLimitsWordingTests(unittest.TestCase):
     def test_a_rule_that_is_not_enabled_is_not_said_to_run(self) -> None:
-        """When the host tool runs without the length rule (checkout's eslint, cli/cli's and protovalidate's
-        golangci-lint, petclinic's Checkstyle, data.table's and h3's clang-tidy), the message names the tool and says
-        the rule is not enabled, instead of "CI runs <tool>'s <rule>, but without a function length limit"."""
+        """When the host tool runs without the length rule, the message says the rule is not enabled (cli/cli, h3)."""
         for name, files, host in RULE_NOT_ENABLED:
             with self.subTest(name):
                 result = _run(function_limits, files)
@@ -259,9 +251,8 @@ class FunctionLimitsWordingTests(unittest.TestCase):
 
 class SmallMessageTests(unittest.TestCase):
     def test_the_fact_found_the_hint_and_the_kind_of_reference_are_right(self) -> None:
-        """cxx-extensions prints the c_std found (dbus-broker: c11), not the requirement's example; the raco fmt hint
-        names a command (every Racket repo); a job-level `uses:` is a reusable workflow, not an action
-        (terraform-null-label)."""
+        """cxx-extensions prints the c_std found (dbus-broker); the raco fmt hint names a command; a job `uses:` is a
+        reusable workflow (terraform-null-label)."""
         with self.subTest("c_std"):
             meson = {"meson.build": "project('x', 'c', default_options: ['c_std=c11'])\n", "a.c": ""}
             self.assertIn("c_std=c11", _run(compiler_extensions, meson).message)
@@ -274,9 +265,7 @@ class SmallMessageTests(unittest.TestCase):
 
 class ConfiguredClaimTests(unittest.TestCase):
     def test_a_tool_is_credited_only_when_its_section_enables_it(self) -> None:
-        """buf lint is not "configured" by a buf.yaml with only `breaking:` (opentelemetry-proto); Checkstyle with only
-        NoHttpCheck is no static analysis (spring-petclinic); staticcheck is not enabled under `default: none`
-        (cli/cli); gosec excluded for every path scans nothing (protovalidate)."""
+        """A tool counts only when its section enables it: buf, Checkstyle, staticcheck, gosec (cli/cli)."""
         for name, check, files in CLAIMED_FROM_A_FILE:
             with self.subTest(name):
                 result = _run(check, files)

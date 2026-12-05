@@ -2,57 +2,47 @@
 
 Learn more: [OCaml](https://ocaml.org/).
 
-Recognised by `.ml` and `.mli` sources (and, once the project is known to be OCaml, ocamllex `.mll` and Menhir `.mly`
-grammars, Eliom modules, cram tests `.t` and odoc pages `.mld`), and by its build systems: dune (`dune-project`, the
-`dune` files, `dune-workspace`) and opam (`*.opam`, or an `opam` file). `_build` beside `dune-project` and a local
-switch `_opam` are build trees. `opam exec -- dune build` runs dune in the switch.
+Recognised by `.ml` and `.mli` sources, dune (`dune-project`, `dune`, `dune-workspace`) and opam (`*.opam`, `opam`).
+`opam exec -- dune build` runs dune.
 
-dune's `dev` profile, the default, compiles with a strict warning set (`:standard`, which is `-w @1..3@5..28@30..39…
--strict-sequence -strict-formats`) and makes those warnings errors; its `release` profile (`--profile release`,
-`--release`, or `-p`, the release build of named packages) turns both off. The warning practices read this from the
-dune commands CI runs and from the `(flags …)` fields of the dune files (outside their `(release …)` environment).
+dune's default `dev` profile compiles with a strict warning set (`:standard`) as errors; `release` (`--profile release`,
+`--release`, `-p`) turns both off. This is read from the dune commands CI runs and the dune files' `(flags …)` fields.
 
 ## `tests-run`
 
-The `test` and `tests` stanzas, a library's `inline_tests` (ppx_expect, ppx_inline_test), `cram` tests and the rules
-of the `runtest` alias (`(alias (name runtest) …)`, `(rule (alias runtest) …)`) the dune files declare, run by
-`dune test`, `dune runtest` or `dune build @runtest` (an alias of a directory too).
+`test` and `tests` stanzas, `inline_tests`, `cram` tests and `runtest` alias rules, run by `dune test`, `dune runtest`
+or `dune build @runtest`.
 
 ## `coverage`
 
-bisect_ppx, which instruments every branch point: `dune test --instrument-with bisect_ppx` (or `BISECT_ENABLE=yes`,
-the older way), or `bisect-ppx-report`, which writes the report.
+bisect_ppx (branch points): `dune test --instrument-with bisect_ppx` (or `BISECT_ENABLE=yes`), or `bisect-ppx-report`.
 
 ## `platform-matrix`
 
-The toolchains are OCaml compiler versions: ocaml/setup-ocaml's `ocaml-compiler` (`5.2`, `4.14.x`, or a package,
-`ocaml-base-compiler.5.2.0`), an `ocaml/opam:<distro>-ocaml-<version>` image, or `opam switch create`.
+The toolchains are OCaml compiler versions: ocaml/setup-ocaml's `ocaml-compiler`, an
+`ocaml/opam:<distro>-ocaml-<version>` image, or `opam switch create`.
 
 ## `compiler-warnings`
 
-CI builds and tests in dune's dev profile, and no `(flags …)` field of a dune file leaves out `:standard` (where the
-profile's warnings come from) or turns them off with `-w -a`; or a compiler command line passes `-w +a`.
+CI builds and tests in the dev profile, and no `(flags …)` field drops `:standard` or adds `-w -a`; or a compiler
+command passes `-w +a`.
 
 ## `warnings-as-errors`
 
-The dev profile makes its warnings errors, so the same, unless a `(flags …)` field adds `-warn-error -a`; or a
-command line passes `-warn-error +a`. A project that CI builds only with `--profile release` or `-p` fails.
+The same, with no `(flags …)` field adding `-warn-error -a`; or `-warn-error +a` on a command line.
 
 ## `code-formatting`
 
-ocamlformat: `dune build @fmt` fails on a file it would change (with `--auto-promote`, or as `dune fmt`, it rewrites
-instead), as does `ocamlformat --check`. A `.ocamlformat` naming the version is required: ocamlformat refuses to run
-without one. `disable = true` in the `.ocamlformat` where it runs (or at the root) leaves every file as it is: the run
-checks nothing, and the result says so.
+ocamlformat: `dune build @fmt` (without `--auto-promote`; `dune fmt` rewrites) or `ocamlformat --check`, with a
+`.ocamlformat` naming the version.
 
 ## `security-scanning`
 
-semgrep, which reads OCaml; CodeQL and GitLab SAST do not.
+semgrep.
 
 ## `committed-artifacts`
 
-`_build/`, compiled interfaces and objects (`*.cmi`, `*.cmo`, `*.cmx`, `*.cma`, `*.cmxa`, `*.cmxs`, `*.cmt`), and the
-local switch `_opam/`.
+`_build/`, `_opam/`, and compiled files (`*.cmi`, `*.cmo`, `*.cmx`, `*.cma`, `*.cmxa`, `*.cmxs`, `*.cmt`).
 
 ## `vcs-ignore`
 
@@ -60,7 +50,6 @@ local switch `_opam/`.
 
 ## Not judged
 
-OCaml is statically typed (`type-checking`) and compiles memory-safe code (`hardening`); dune's profiles are warning
-settings rather than build types (`ci-build-types`); no dependency auditor reads opam files, and opam's lock files
-(`opam lock`) are too little used to ask for (`dependency-management`, `dependency-audit`); no static analyzer besides
-the compiler's warnings, function length limiter, fuzzer or mutation testing tool the validator knows measures OCaml.
+`type-checking`, `hardening`, `ci-build-types` (dune profiles are warning settings); `dependency-management` and
+`dependency-audit` (no auditor reads opam files); static analysis, function limits, fuzzing and mutation testing (no
+known tool).

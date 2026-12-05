@@ -1,18 +1,13 @@
 """`.bazelrc`: the options a bazel command picks up from its workspace's rc files, written out (upstream #207).
 
-Bazel reads the `.bazelrc` at the top of the workspace (the directory of its `MODULE.bazel` or `WORKSPACE`), and one a
-`--bazelrc=` startup option names, before its command line. Each line names a command and options for it (`build
---copt=-Wall`), or, after `:name`, options a `--config=name` brings (`build:linux --copt=-Werror`); a line ending in
-`\\` goes on. A command takes the options of `common` and `always`, then of the commands it inherits (`test`, `run`
-and `coverage` inherit `build`; `coverage` inherits `test`), then its own. `--config=name`, on the command line or in
-the rc files, brings each such command's `:name` options in its place, a config bringing itself once. With
-`--enable_platform_specific_config`, the config named for the host's OS (`linux`, `macos`, `windows`) is brought after
-the rc files' options, in the builds on that OS. `import` and `try-import` of a file in the workspace
-(`%workspace%/ci.bazelrc`) are followed; no other file is read, and `startup` options are not a command's.
+Bazel reads the workspace's `.bazelrc` and any `--bazelrc=` file. Lines give options per command (`build --copt=-Wall`)
+or per config (`build:linux --copt=-Werror`); a trailing `\\` continues a line. A command takes `common`/`always`
+options, then inherited commands' (`test` inherits `build`), then its own. `--config=name` inserts `:name` options in
+place, each config once. `--enable_platform_specific_config` adds the host OS's config, per OS. `import`/`try-import`
+of workspace files are followed; `startup` options are ignored.
 
-A bazel command is expanded into itself with those options written out, and `--ignore_all_rc_files`, with which
-bazel reads none: the same command, whose compiler options (`--copt=-Werror`), compilation mode and tests are then
-read as its own. A command with no option from the rc files is not expanded.
+A command is rewritten with these options inline plus `--ignore_all_rc_files`, so its options are read as its own.
+A command the rc files give nothing is left alone.
 """
 
 from __future__ import annotations
@@ -33,7 +28,7 @@ from project_validator.limits import BAZELRC_IMPORTS
 
 IGNORE_RC_FILES = "--ignore_all_rc_files"
 _PARENTS = {"test": "build", "run": "build", "coverage": "test", "cquery": "build", "aquery": "build"}
-# The configs `--enable_platform_specific_config` brings, by the platform each is for.
+# Platform -> the config `--enable_platform_specific_config` brings.
 _PLATFORM_CONFIGS = {"linux": "linux", "macos": "macos", "windows": "windows"}
 _PLATFORM_SPECIFIC = "--enable_platform_specific_config"
 _NO_PLATFORM_SPECIFIC = "--noenable_platform_specific_config"
@@ -42,8 +37,7 @@ type _Sections = dict[str, list[str]]
 
 
 def _workspace(context: Context, directory: str | None) -> str:
-    """The workspace a command in `directory` runs in: the nearest directory up from it with a MODULE.bazel or
-    WORKSPACE file, else the directory itself."""
+    """The nearest directory up from `directory` with a MODULE.bazel or WORKSPACE file, else `directory`."""
     current = PurePosixPath((directory or ".").strip("/") or ".")
     for candidate in (current, *current.parents):
         if any(context.project.exists(str(candidate / name)) for name in WORKSPACE_FILES):
@@ -83,8 +77,7 @@ def _read(context: Context, path: str, workspace: str, sections: _Sections, chai
 
 
 def _sections(context: Context, workspace: str, named: list[str]) -> tuple[_Sections, str] | None:
-    """The sections of the workspace's rc files (and those the command names), and the first file read; None
-    without one."""
+    """The sections of the workspace's (and named) rc files, and the first file read; None without one."""
     paths = [
         path
         for path in (posixpath.join(workspace, ".bazelrc").removeprefix("./"), *named)
@@ -126,8 +119,7 @@ def _expanded(
 
 
 def _platform_specific(options: list[str]) -> bool:
-    """Whether the options leave `--enable_platform_specific_config` on: the last of it (`=false`) or its `--no` form
-    decides."""
+    """Whether `--enable_platform_specific_config` is left on (the last occurrence decides)."""
     enabled = False
     for word in options:
         name, _, value = word.partition("=")
@@ -146,8 +138,7 @@ def _rc_files(command: Command, context: Context, startup: list[str]) -> tuple[_
 
 
 def _written(start: list[str], rest: tuple[str, ...], sections: _Sections, origin: Origin) -> list[Expansion] | None:
-    """The command `start` (up to its subcommand) then `rest`, with its rc files' options written out: once, or once
-    per platform with the config for that OS; None when the rc files give it nothing."""
+    """The command with its rc options written out, once or per platform; None when the rc files give it nothing."""
     commands = _commands(start[-1])
     options = _expanded(
         [option for name in commands for option in sections.get(name, [])], commands, sections, frozenset()

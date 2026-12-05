@@ -124,9 +124,8 @@ class RegistryTests(unittest.TestCase):
 
 
 class ToolchainUsageTests(unittest.TestCase):
-    """A job uses a toolchain when one of the commands it runs is one of the toolchain's programs: a program by
-    name, with the subcommands after it. Text is matched only for what is not a command: a setup action, an action
-    of the ecosystem's, a version."""
+    """A job uses a toolchain when a command it runs is one of the toolchain's programs (with its subcommands). Text is
+    matched only for what is not a command: a setup action, an ecosystem's action, a version."""
 
     def test_a_program_is_matched_by_name_wherever_it_is_run_from(self) -> None:
         lines = ("cargo test", "/usr/local/bin/cargo build", "cargo.exe build", "CARGO_TERM_COLOR=always cargo test")
@@ -170,8 +169,8 @@ class ToolchainUsageTests(unittest.TestCase):
 
 
 class ComponentCacheTests(unittest.TestCase):
-    """What is computed from the known components (the tools of an aspect, the languages a check judges, the
-    ecosystems it applies to) is computed once, until the known components or ecosystems change."""
+    """What is derived from the known components (an aspect's tools, a check's languages and ecosystems) is computed
+    once, until the components or ecosystems change."""
 
     def test_the_tools_of_an_aspect_are_computed_once(self) -> None:
         self.assertIs(tools_for("coverage"), tools_for("coverage"))
@@ -189,9 +188,8 @@ class ComponentCacheTests(unittest.TestCase):
 
 
 class FormatTests(unittest.TestCase):
-    """A format is a kind of file that is not a program: an ecosystem of `kind` format, whose `languages` are its
-    format names. It has no toolchain (nothing has a version to pin); it may have build systems (a documentation
-    site is built) and its files are judged for hygiene only."""
+    """A format (files that are not programs) is an ecosystem of `kind` format whose `languages` are format names. It
+    has no toolchain, may have build systems (a documentation site), and its files are judged for hygiene only."""
 
     def test_a_format_has_no_toolchain(self) -> None:
         with self.assertRaises(ValueError) as raised:
@@ -225,8 +223,7 @@ DOCS = Path(__file__).resolve().parent.parent / "docs" / "ecosystems"
 
 
 class LinkTests(unittest.TestCase):
-    """Each ecosystem links to the official page, or a Wikipedia entry, of each of its languages or formats (upstream
-    #411): what BEAM is, and how it relates to Erlang."""
+    """Each ecosystem links to the official page or Wikipedia entry of each language or format (upstream #411)."""
 
     def test_every_language_and_format_links_to_its_page(self) -> None:
         for ecosystem in registered():

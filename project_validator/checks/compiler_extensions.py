@@ -1,5 +1,5 @@
-"""Code is compiled as standardised, without the compilers' extensions: -std=c++NN rather than -std=gnu++NN for C++,
--std=cNN rather than -std=gnuNN for C, a standard -std= for Fortran."""
+"""Code compiles without compiler extensions: -std=c++NN not -std=gnu++NN, -std=cNN not -std=gnuNN, a standard
+-std= for Fortran."""
 
 from __future__ import annotations
 

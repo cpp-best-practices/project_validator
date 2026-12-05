@@ -49,8 +49,7 @@ class HeuristicJobsTests(unittest.TestCase):
         self.assertTrue(all(job.compilers == {"gcc", "clang"} and job.heuristic for job in jobs))
 
     def test_the_operating_systems_are_those_the_runners_are_configured_with(self) -> None:
-        """A description, a comment or a command that names an OS (docker-code-server's image label: "VS Code … on
-        your Mac, Windows") names no runner; the keys that configure one do, whatever the provider calls them."""
+        """Only the keys that configure a runner name its OS; a description, comment or command naming one does not."""
         for path, text, expected in (
             (
                 "Jenkinsfile",
@@ -86,8 +85,8 @@ class HeuristicJobsTests(unittest.TestCase):
 
 class CompilerTests(unittest.TestCase):
     def test_a_cmake_generator_names_the_compiler_only_when_the_command_names_none(self) -> None:
-        """MinGW Makefiles builds with gcc and Visual Studio with MSVC by default; llama.cpp's SYCL build names its
-        compilers (`cl` and Intel's `icx`) with the MinGW Makefiles generator, and a `-T ClangCL` toolset is clang."""
+        """MinGW Makefiles builds with gcc and Visual Studio with MSVC by default, unless the command names compilers
+        (`cl`, Intel's `icx`); a `-T ClangCL` toolset is clang."""
         for line, expected in (
             ('cmake -G "MinGW Makefiles" -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=icx ..', {"msvc", "intel"}),
             ('cmake -G "MinGW Makefiles" ..', {"gcc"}),
@@ -102,7 +101,7 @@ class CompilerTests(unittest.TestCase):
 class BuildingJobsTests(unittest.TestCase):
     """A job counts as a platform the project is built on only when it may build or test it (#489)."""
 
-    # tmux's lock.yml: it only locks old issues, yet counted as a C linux/gcc build job.
+    # A job that only locks old issues (tmux) was counted as a C linux/gcc build.
     LOCK = (
         "on:\n  schedule:\n    - cron: '0 0 * * *'\njobs:\n  action:\n    runs-on: ubuntu-latest\n    steps:\n"
         "      - uses: dessant/lock-threads@89ae32b08ed1a541efecbab17912962a5e38981c # v6\n"

@@ -1,9 +1,8 @@
 """A local check script or task, read as the pipeline of a project without CI (upstream #384).
 
-A project that can't use CI may still run its tooling on demand: a `check.sh`, `make check`, `just check`, a
-package's `check` script, or pre-commit's hooks. Without any CI configuration, each of these found (or the script
-`--local-checks` names) is read as a job that runs it, so what it runs counts as CI's would. The project is judged
-at an entry level: the checks only CI can satisfy (see `Check.ci_only`) warn instead of failing.
+Without CI configuration, each check entry point found (`check.sh`, `make check`, a package's `check` script,
+pre-commit's hooks) or the one `--local-checks` names is read as a CI job. The project is then judged at an entry
+level: checks only CI can satisfy (`Check.ci_only`) warn instead of failing.
 """
 
 from __future__ import annotations
@@ -18,7 +17,7 @@ from project_validator.core import Project
 from project_validator.facts import CiJob, Fact, Origin
 from project_validator.facts.expansion import script_facts
 
-# Scripts named for checking, by where they are looked for.
+# Check scripts, in search order.
 SCRIPTS = tuple(
     f"{directory}check{suffix}"
     for directory in ("", "scripts/", "tools/", "bin/")
@@ -32,7 +31,7 @@ TARGETS |= {"Justfile": "just check", ".justfile": "just check"}
 PACKAGE_SCRIPTS = {"package.json": "npm run check", "composer.json": "composer check"}
 PRE_COMMIT = ".pre-commit-config.yaml"
 _INTERPRETERS = {".sh": "sh {}", ".ps1": "pwsh -File {}", ".py": "python {}", "": "./{}"}
-# What the project is judged at, said by each check only CI could satisfy.
+# Said by each check only CI could satisfy.
 ENTRY_LEVEL = "there is no CI: the local checks are read as the pipeline, and the project is judged at an entry level"
 
 
@@ -73,7 +72,7 @@ def _facts(path: str, document: object, load: Load) -> Iterator[Fact]:
     yield from script_facts(entry_command(path), job=identity, origin=origin)
 
 
-# Never found by its files, as other providers are: `local_check_files` finds it when there is no CI.
+# Not found by files: `local_check_files` supplies it when there is no CI.
 LOCAL_CHECKS = CiProvider(name="local checks", facts=_facts, parse=lambda text: text)
 
 

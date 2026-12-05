@@ -1,10 +1,7 @@
-"""Facts placed where the YAML file they were read from has them.
+"""Give facts read from YAML a span in the file.
 
-The CI readers and the command expanders name the place of what they find by its keys in a YAML document
-(`("jobs", "test", "steps", 3, "run")`): `Placed` finds where the file has that place (see
-`project_validator.yaml_support.places`) and puts it on the fact's origin, and on those of the commands that ran a
-command. A fact read from a file that is not YAML, already placed, or whose place the file does not have, is left as
-it is.
+Readers name a place by its YAML keys (`("jobs", "test", "steps", 3, "run")`); `Placed` turns that into a span on the
+fact's origin and on its `via` commands. Facts not from YAML, already placed, or with a missing place are unchanged.
 """
 
 from __future__ import annotations
@@ -20,7 +17,7 @@ _YAML = (".yml", ".yaml")
 
 
 class Placed:
-    """Places facts, reading each YAML file once (`read`: its text, or None when the project does not hold it)."""
+    """Places facts, reading each YAML file once (`read` returns its text, or None when absent)."""
 
     def __init__(self, read: Callable[[str], str | None]) -> None:
         self.read = read

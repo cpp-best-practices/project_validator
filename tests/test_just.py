@@ -7,8 +7,7 @@ import unittest
 from project_validator.facts import Command, Facts, Unknown
 from tests.support import github_job, make_context, temp_project
 
-# cetz's justfile, cut down: a variable, a recipe with a dependency, parameters with defaults and a variadic one, a
-# body continued over lines, and the quiet prefix.
+# A cut-down real justfile: a variable, a dependency, default and variadic parameters, a continued body, quiet prefix.
 JUSTFILE = """\
 # The default recipe is the first.
 gallery_dir := "./gallery"

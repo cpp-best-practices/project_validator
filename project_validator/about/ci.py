@@ -1,6 +1,5 @@
-"""Tools and CI: every tool CI runs, by what it does and with the versions it is pinned at, and the shape of the CI:
-the events it runs on, whether pull requests from forks run it, and how many jobs on how many OSes and architectures
-(upstream #412)."""
+"""Tools and CI: the tools CI runs, by aspect and pinned version, and the CI's events, fork runs, jobs, OSes and
+architectures (upstream #412)."""
 
 from __future__ import annotations
 
@@ -13,7 +12,7 @@ from project_validator.facts.pins import normal, pins
 from project_validator.facts.tools import ToolRun
 from project_validator.words import counted
 
-# The aspects a tool run provides, in the order they are shown; any other follows, by name.
+# Aspects in display order; others follow by name.
 ASPECTS = (
     "format",
     "analysis",
@@ -26,7 +25,7 @@ ASPECTS = (
     "audit",
     "function-length",
 )
-# The events by which a pull request from a fork runs a GitHub workflow.
+# Events that run a GitHub workflow for a pull request from a fork.
 _PULL_REQUESTS = frozenset({"pull_request", "pull_request_target"})
 
 
@@ -35,9 +34,8 @@ def _order(aspect: str) -> tuple[int, str]:
 
 
 def _versioned(tool: str, pinned: dict[str, set[str]]) -> str:
-    """A tool with the exact versions it is pinned at (`ruff check 0.6.9`): the versions of the package named like the
-    tool (`ruff-format`) or like its program (`ruff`). A tool a bundle runs (`eslint's max-lines-per-function`) has
-    the bundle's version, not its own, so none is said."""
+    """The tool with its pinned versions (`ruff check 0.6.9`), looked up by tool or program name. A tool run by a bundle
+    (`eslint's max-lines-per-function`) gets none: the pin is the bundle's."""
     if "'s " in tool:
         return tool
     versions = pinned.get(normal(tool)) or pinned.get(normal(tool.split()[0])) or set()

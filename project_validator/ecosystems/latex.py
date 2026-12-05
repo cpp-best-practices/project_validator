@@ -1,8 +1,5 @@
-"""LaTeX: documents (`.tex` with a `\\documentclass`, or a `.latexmkrc`), judged by what CI does with them: compiles
-them (`tests-run`: latexmk, pdflatex, xelatex, lualatex, tectonic, `xu-cheng/latex-action`), lints them
-(`compiler-warnings` and `static-analysis`: chktex, lacheck), formats them (`code-formatting`: `latexindent --check`),
-and ignores what compiling leaves (`vcs-ignore`: `*.aux`, `*.log`, latexmk's records, SyncTeX data). A stray `.tex`
-file makes no LaTeX project: the suffixes count once a document is found."""
+"""LaTeX documents: CI compiles them (`tests-run`), lints them (chktex, lacheck), formats them (`latexindent --check`)
+and ignores compiler leftovers (`*.aux`, `*.log`). A stray `.tex` file without a `\\documentclass` is no project."""
 
 from __future__ import annotations
 
@@ -29,13 +26,12 @@ LATEX_ONLY = frozenset({LATEX})
 
 _DOCUMENT = re.compile(r"^\s*\\documentclass\b", re.MULTILINE)
 _LATEXMKRC = frozenset({".latexmkrc", "latexmkrc"})
-# l3build's configuration: a `build.lua` that names the `module` it builds (latex3/l3build, every LaTeX3 package).
+# l3build's configuration: a `build.lua` that names the `module` it builds (every LaTeX3 package).
 _L3BUILD_MODULE = re.compile(r"^\s*module\s*=", re.MULTILINE)
 
 
 def latex_project(project: Project) -> frozenset[str]:
-    """Whether the project holds a LaTeX document: a `.tex` that declares its class, a latexmk configuration, or an
-    l3build configuration (a LaTeX package)."""
+    """Whether the project has a `.tex` with a document class, a latexmk configuration or an l3build package."""
     for path in project.files():
         name = PurePosixPath(path).name
         if name in _LATEXMKRC or (name.endswith(".tex") and _DOCUMENT.search(project.read_head(path))):
@@ -49,8 +45,8 @@ LATEX_ECOSYSTEM = Ecosystem(
     label="LaTeX",
     links={"LaTeX": "https://www.latex-project.org/"},
     languages=LATEX_ONLY,
-    # The sources count once a document is found: a `.tex` alone may be a fragment another project includes.
-    # l3build's tests are `.lvt` (`.pvt` for PDF output) files, checked against the `.tlg` logs beside them.
+    # These count only once a document is found: a lone `.tex` may be a fragment.
+    # l3build's tests are `.lvt` (`.pvt` for PDF) files, checked against the `.tlg` logs beside them.
     ambiguous_suffixes={
         ".tex": LATEX,
         ".sty": LATEX,
@@ -108,8 +104,7 @@ L3BUILD_TESTS = TestFiles(
 
 
 def _l3build_check(command: Command, _facts: Facts) -> Run | None:
-    """`l3build check`, or the script run by its interpreter (`texlua l3build.lua check`, l3build's own CI): it runs
-    the `.lvt` tests and compares their logs with the `.tlg` files, failing on a difference."""
+    """`l3build check` (or `texlua l3build.lua check`): runs the `.lvt` tests and diffs their logs with `.tlg` files."""
     argv = resolved(command)
     if program(argv) == "texlua" and argv[1:2] and argv[1].endswith("l3build.lua"):
         argv = argv[1:]
@@ -125,14 +120,12 @@ L3BUILD = test_runner(
     runs=_l3build_check,
     tests=tests_of(L3BUILD_TESTS.name),
 )
-# l3build's tests run the package in LuaTeX, so they test the Lua it loads as well as its LaTeX (l3build's own
-# `l3build-*.lua`, upstream #276).
+# l3build's tests run in LuaTeX, so they also test the Lua the package loads (upstream #276).
 L3BUILD_LUA = of_the_compiled_code(L3BUILD, frozenset({"Lua"}))
 
 
 def _latex_action(inputs: Mapping[str, str]) -> tuple[tuple[str, ...], ...]:
-    """`xu-cheng/latex-action` runs its `pre_compile` script, compiles its `root_file` (one or more) with latexmk,
-    then runs its `post_compile` script."""
+    """Runs `pre_compile`, compiles each `root_file` with latexmk, then runs `post_compile`."""
     before = split_script(inputs.get("pre_compile", ""))
     after = split_script(inputs.get("post_compile", ""))
     compiles = (("latexmk", root) for root in inputs.get("root_file", "main.tex").split())

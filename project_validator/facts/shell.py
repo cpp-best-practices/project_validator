@@ -1,11 +1,9 @@
 """The simple commands of the shell scripts CI runs, derived from their syntax tree (`facts.shell_syntax`).
 
-A command substitution's commands (`$(…)`, backquotes) come before the command they are part of, marked `nested`; an
-assignment alone (`X=$(detekt-cli …)`) has its substitution's status, so the last of those stands in for it, unmarked;
-leading `NAME=value` assignments (and arrays, `NAME=(a b)`) are the command's environment; a conditional expression,
-`[[ … ]]`, an arithmetic command and the headers of compound commands run nothing, and the body of a here-document is
-data. Each command keeps what decides whether its failure fails the script (see `exit_status`): the operator after it,
-the condition it is part of, the fallback after its `||`, and whether the command after it reads its exit status.
+Substitution commands (`$(…)`) come first, marked `nested`. An assignment alone (`X=$(detekt-cli …)`) has its
+substitution's status, so that substitution's last command stands in for it, unmarked. Leading `NAME=value`
+assignments are the environment. `[[ … ]]`, arithmetic and compound-command headers run nothing; here-document bodies
+are data. Each command keeps what decides whether its failure fails the script (see `exit_status`).
 `split_words`, `command_line` and `quoted` are the one place an embedded command line is split or joined.
 """
 
@@ -53,24 +51,23 @@ class ShellCommand:
     operator: str = ""
     # The keyword whose condition it is part of (`if`, `elif`, `while`, `until`), or `!`, which negates it.
     condition: str = ""
-    # After `||`: the command that runs in its place when it fails and that can succeed, as written; "" when what
-    # follows `||` fails again (`exit 1`), or goes on past the line, where it is not read.
+    # The command after `||` that can succeed, as written; "" when it fails again (`exit 1`) or goes past the line.
     fallback: str = ""
     # Whether the command after it reads its exit status (`$?`, `PIPESTATUS`).
     checked: bool = False
-    # Whether it runs in a command substitution, whose status is the business of the command around it.
+    # Whether it runs in a command substitution, whose status the enclosing command decides.
     nested: bool = False
-    # The commands piped into it, first to last (`find … | sort | xargs shellcheck`: the find, then the sort); a
-    # compound command in the pipeline is `()`.
+    # The commands piped into it, first to last; a compound command is `()`.
     piped: tuple[tuple[str, ...], ...] = ()
-    # Where it is in the script; it does not change what the command is.
+    # Where it is in the script; not part of equality.
     span: Span | None = field(default=None, compare=False)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Unsplittable:
-    """What is wrong in a script (an unclosed quote, an `if` without its `fi`): the line it is on, why, and where in the
-    script (`span`). The commands around it, and in it as far as they can be read, are still split."""
+    """A syntax error in a script (an unclosed quote, an `if` without `fi`), with its line, reason and span.
+
+    The commands around it, and in it as far as they can be read, are still split."""
 
     line: str
     reason: str
@@ -78,8 +75,9 @@ class Unsplittable:
 
 
 def split_words(text: str, *, comments: bool = False) -> tuple[str, ...]:
-    """The words of one embedded command line (an action's `args` input, an alias), as a POSIX shell splits them, a
-    `#` word and what follows it dropped when `comments` says so; `ShellSyntaxError` when they do not split."""
+    """The words of an embedded command line (an action's `args`, an alias) as a POSIX shell splits them.
+
+    With `comments`, a `#` word and the rest are dropped. Raises `ShellSyntaxError` when they do not split."""
     try:
         return tuple(shlex.split(text, comments=comments))
     except ValueError as error:
@@ -87,12 +85,12 @@ def split_words(text: str, *, comments: bool = False) -> tuple[str, ...]:
 
 
 def command_line(argv: Iterable[str]) -> str:
-    """`argv` as one command line, quoted so that `split_words` splits it back into the same words."""
+    """`argv` as one command line that `split_words` splits back into the same words."""
     return shlex.join(argv)
 
 
 def quoted(word: str) -> str:
-    """`word` quoted for a POSIX shell, when it needs to be."""
+    """`word` quoted for a POSIX shell, if needed."""
     return shlex.quote(word)
 
 
@@ -100,7 +98,7 @@ def quoted(word: str) -> str:
 READS_STATUS = re.compile(r"\$\?|\$\{\?\}|PIPESTATUS")
 # The longest fallback named whole; a longer one is named by its program.
 _FALLBACK_SHOWN = 24
-# PowerShell has no compound commands in the tree: its keywords and braces are words, read as they always were.
+# PowerShell has no compound commands in the tree: its keywords and braces are plain words, handled here.
 _KEYWORDS = frozenset({"then", "do", "else", "elif", "if", "while", "until", "!", "{", "}"})
 _CLOSING = frozenset({"fi", "done", "esac"})
 _CONDITIONS = frozenset({"if", "elif", "while", "until"})
@@ -114,14 +112,14 @@ def _fails(argv: tuple[str, ...]) -> bool:
 
 @dataclass(slots=True)
 class _Found:
-    """A simple command of one script, before the flags that need its neighbours are settled."""
+    """A simple command before the flags that depend on its neighbours are set."""
 
     command: Simple
     argv: tuple[str, ...]
     env: tuple[tuple[str, str], ...]
     operator: str
     condition: str
-    # After `||`: the pipelines that run when it fails, to the end of its and-or list.
+    # After `||`: the pipelines that run when it fails, to the end of the and-or list.
     rest: tuple[Pipeline, ...] = ()
     checked: bool = False
     piped: tuple[tuple[str, ...], ...] = ()
@@ -129,7 +127,7 @@ class _Found:
 
 @dataclass(slots=True)
 class _Level:
-    """The commands of one script (the whole, or a substitution's), as the tree is walked."""
+    """The commands of one script (whole or a substitution's), collected while walking the tree."""
 
     text: str
     root: Script
@@ -192,8 +190,8 @@ class _Level:
             self.found.append(_Found(command, argv, env, operator, condition, rest, piped=piped))
 
     def powershell_words(self, command: Simple, argv: tuple[str, ...], condition: str) -> tuple[tuple[str, ...], str]:
-        """PowerShell's words as the line splitter always read them: leading keywords dropped (a condition's keyword
-        kept for the commands up to `then`/`do` on its line), and a closing word dropping its command."""
+        """PowerShell words with leading keywords dropped (a condition keyword applies up to `then`/`do` on its line);
+        a closing word drops the command."""
         keywords = 0
         line = self.line(command.start)
         previous = self.found[-1] if self.found else None
@@ -250,7 +248,7 @@ class _Level:
             )
 
     def inherit(self, before: int, end: int, operator: str, rest: tuple[Pipeline, ...]) -> None:
-        """The operator after a compound command is its last command's, when that one ends the line without its own
+        """Give a compound command's operator to its last command if that ends the line without one
         (`(cd x && make) || true`)."""
         if len(self.found) == before:
             return
@@ -272,8 +270,7 @@ class _Level:
             found.checked = bool(READS_STATUS.search(region))
 
     def fallback(self, found: _Found) -> str:
-        """What runs after `||`, as `ShellCommand.fallback` has it: "" when it fails again (`exit 1`), tests the
-        status, or goes on past the line."""
+        """`ShellCommand.fallback`: "" when it fails again (`exit 1`), tests the status, or goes past the line."""
         if found.operator != "||" or not found.rest:
             return ""
         start, end = _extent(found.rest[0]), _extent(found.rest[-1])
@@ -292,8 +289,8 @@ class _Level:
     # the stream
 
     def stream(self) -> Iterator[ShellCommand | Unsplittable]:
-        """Line by line: the commands of the line's substitutions, what is wrong on the line, then its own commands;
-        a line's last command waits for the next line, which may read its exit status."""
+        """Per line: substitution commands, errors, then the line's commands. A line's last command is held until the
+        next line, which may read its exit status."""
         self.settle()
         by_line: dict[int, list[_Found]] = {}
         for found in self.found:
@@ -314,7 +311,7 @@ class _Level:
             yield last
 
     def errors_on(self, line: int, text: str) -> Iterator[Unsplittable]:
-        """What is wrong on a line of the script, with where."""
+        """The syntax errors on a line."""
         for error in self.root.errors:
             if self.line(error.offset) == line:
                 yield Unsplittable(line=text, reason=error.message, span=error.span)
@@ -332,8 +329,8 @@ class _Level:
                 yield from map(_nested, _derived(self.text, substitution.script, self.dialect))
 
     def commands_of(self, found: _Found, line: str) -> list[ShellCommand | Unsplittable]:
-        """The command `found` is; for an assignment alone, its substitutions' commands, the last of them standing in
-        for the assignment, whose status is its own: with the assignment's operator, condition and fallback."""
+        """The command `found` is; for an assignment alone, its substitutions' commands, the last taking the
+        assignment's status fields."""
         if found.argv:
             return [self.shell_command(found, line)]
         inner = list(self.nested_on(self.line(found.command.start), lambda word: _within(word, found.command)))
@@ -357,16 +354,15 @@ class _Level:
         )
 
 
-# What, in cmd, comes before the command a line runs: `@` (not echoed), and the words that run it (`else`, `call`).
+# cmd words before the command a line runs; a leading `@` (no echo) is stripped separately.
 _CMD_PREFIXES = frozenset({"else", "call"})
-# The tests of cmd's `if` that take one word (`if exist build`), and its comparisons (`if %A% EQU 1`).
+# cmd `if` tests taking one word (`if exist build`), and its comparisons (`if %A% EQU 1`).
 _CMD_TESTS = frozenset({"errorlevel", "exist", "defined", "cmdextversion"})
 _CMD_COMPARISONS = frozenset({"==", "equ", "neq", "lss", "leq", "gtr", "geq"})
 
 
 def _cmd_words(argv: tuple[str, ...]) -> tuple[str, ...]:
-    """The command a cmd line runs: without `@`, an `if`'s test, a `for`'s loop up to `do`, `else` and `call`; none
-    for a label (`:build`, and `call :build`)."""
+    """The command a cmd line runs, without `@`, an `if` test, a `for` header, `else` or `call`; none for a label."""
     while argv:
         head = argv[0].lower()
         if head.startswith("@"):
@@ -384,7 +380,7 @@ def _cmd_words(argv: tuple[str, ...]) -> tuple[str, ...]:
 
 
 def _after_cmd_test(words: tuple[str, ...]) -> tuple[str, ...]:
-    """What follows an `if`'s test (`[/i] [not] exist build`, `"%A%"=="b"`, `%A% EQU 1`): the command it runs."""
+    """The command after a cmd `if` test (`[/i] [not] exist build`, `"%A%"=="b"`, `%A% EQU 1`)."""
     while words[:1] and words[0].lower() in ("/i", "not"):
         words = words[1:]
     if words[:1] and words[0].lower() in _CMD_TESTS:
@@ -394,13 +390,13 @@ def _after_cmd_test(words: tuple[str, ...]) -> tuple[str, ...]:
     return words[1:]
 
 
-# A PowerShell assignment (`$x = …`, `$x += …`), and a command name its value may be the output of (`$r = gh …`).
+# PowerShell assignment operators, and a command name that may start the assigned value (`$r = gh …`).
 _POWERSHELL_ASSIGNMENT = frozenset({"=", "+=", "-=", "*=", "/=", "%=", "??="})
 _POWERSHELL_COMMAND = re.compile(r"[A-Za-z][\w.-]*")
 
 
 def _powershell_assigned(words: tuple[Word, ...], argv: tuple[str, ...]) -> tuple[str, ...]:
-    """A PowerShell assignment is no command: what it assigns is, when that starts with a command's name."""
+    """For a PowerShell assignment, the assigned value if it starts with a command name, else nothing."""
     if len(argv) < 2 or not argv[0].startswith("$") or argv[1] not in _POWERSHELL_ASSIGNMENT:
         return argv
     value = words[2:]
@@ -441,8 +437,7 @@ def _within(word: Word, command: Simple) -> bool:
 
 
 def _outside(commands: list[Simple]) -> Callable[[Word], bool]:
-    """Whether a word is outside every one of `commands` (the assignments alone on a line, which stand for their
-    substitutions: see `_Level.commands_of`)."""
+    """Whether a word is outside all `commands` (lone assignments; see `_Level.commands_of`)."""
     return lambda word: not any(_within(word, command) for command in commands)
 
 
@@ -459,12 +454,10 @@ def _derived(text: str, script: Script, dialect: Dialect) -> Iterator[ShellComma
 def split_script(
     script: str, opaque: re.Pattern[str] | None = None, *, dialect: Dialect = POSIX
 ) -> Iterator[ShellCommand | Unsplittable]:
-    """The simple commands of `script`, in order, each with the line it was written on; the commands of a command
-    substitution come before the line they are part of.
+    """The simple commands of `script`, in order, each with its line; substitution commands come first.
 
-    Text matching `opaque` (such as a CI expression the CI service evaluates before the shell runs) is kept as
-    written, quotes and all, inside the word it is part of. The script is read as its shell's `dialect` reads it
-    (`POWERSHELL`: the backquote escapes, and the backslash is text).
+    Text matching `opaque` (a CI expression evaluated before the shell runs) is kept as written inside its word. The
+    script is read in its shell's `dialect` (`POWERSHELL`: backquote escapes, backslash is text).
     """
     yield from _derived(script, parse(script, opaque=opaque, dialect=dialect), dialect)
 

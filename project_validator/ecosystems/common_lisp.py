@@ -1,7 +1,7 @@
-"""Common Lisp: systems defined with ASDF (`*.asd`), judged by the Lisp implementations CI runs (SBCL, CCL, ECL, ABCL,
-through Roswell or 40ants/setup-lisp) and by what it runs on the code: the system's `test-op`, sb-cover, sblint, and
-the compiler's warnings made errors. Lisp code CI runs on a command line (`sbcl --eval "(asdf:test-system :shop)"`)
-is read as the words of the command."""
+"""Common Lisp: ASDF systems, judged by the Lisp implementations CI runs and the tools it runs on the code.
+
+Lisp forms on a command line (`sbcl --eval "(asdf:test-system :shop)"`) are read as words of the command.
+"""
 
 from __future__ import annotations
 
@@ -37,13 +37,12 @@ QLOT_EXEC = launcher("qlot exec", (("qlot", "exec"),))
 
 
 def _code(command: Command) -> str:
-    """The command as one text, Lisp forms included (`--eval "(asdf:test-system :shop)"` is a word of it)."""
+    """The command as one string, Lisp forms included."""
     return " ".join(resolved(command))
 
 
 # --- Tests and coverage ---------------------------------------------------------------------------------------------
 
-# FiveAM, Parachute, Rove and Prove tests, in the test system's files.
 LISP_TEST_FILES = TestFiles(
     name="FiveAM, Parachute, Rove, Prove or RT tests (tests/*.lisp)",
     languages=LISP,
@@ -76,8 +75,8 @@ ASDF_TEST = test_runner(
 
 
 def _run_tests_action(inputs: Mapping[str, str]) -> tuple[tuple[str, ...], ...]:
-    """What 40ants/run-tests runs: the `run-tests` code it is given, or the `asdf-system`'s `test-op`; with a
-    `coveralls-token`, under sb-cover."""
+    """40ants/run-tests runs its `run-tests` code, else the system's `test-op`; under sb-cover with a
+    `coveralls-token`."""
     system = inputs.get("asdf-system", "")
     code = inputs.get("run-tests") or (f"(asdf:test-system :{system})" if system else "(asdf:test-system)")
     coverage = ("--eval", "(require :sb-cover)") if inputs.get("coveralls-token") else ()
@@ -94,13 +93,12 @@ def _read_sb_cover(path: str, text: str) -> Iterator[Setting]:
     return matched_settings(SB_COVER, path, text, {"required": (_SB_COVER, True)})
 
 
-# A script CI loads (`sbcl --load ci/coverage.lisp`) may be what requires sb-cover.
+# A script CI loads (`sbcl --load ci/coverage.lisp`) may require sb-cover.
 SB_COVER_SETTINGS = SettingsReader(name=SB_COVER, files=("*.lisp", "*.ros"), read=_read_sb_cover)
 
 
 def _sb_cover(command: Command, facts: Facts) -> Run | None:
-    """sb-cover instruments SBCL's compiled code for expression and branch coverage: required on the command line,
-    or by a script, when the tests run."""
+    """sb-cover gives branch coverage when required on the test command line or by a script."""
     if not _runs_tests(command):
         return None
     if _SB_COVER.search(_code(command)):
@@ -120,8 +118,7 @@ SB_COVER_TOOL = coverage_tool(
 
 # --- Warnings -------------------------------------------------------------------------------------------------------
 
-# SBCL's compiler warns (and notes); sblint runs the compiler over the system and reports them in CI.
-# `ros install cxxxr/sblint` installs it: a slash before the name is not a run.
+# sblint reports SBCL's compiler warnings in CI. A slash before the name (`ros install cxxxr/sblint`) is not a run.
 SBLINT = pattern("sblint", r"(?<![\w/-])sblint\b")
 WARNINGS = Practice(
     name=PracticeName.WARNINGS,
@@ -131,8 +128,7 @@ WARNINGS = Practice(
         kind="Lisp compiler lints", hint="run sblint over the system definition in CI (sblint <your .asd file>)"
     ),
 )
-# UIOP's compile-file behaviour: `:error` fails the build on a compiler warning (`-warnings-`) or on a compile failure
-# (`-failure-`, the warnings that signal failure).
+# UIOP's compile-file behaviour `:error` fails the build on warnings (`-warnings-`) or failures (`-failure-`).
 COMPILE_ERRORS = pattern(
     "uiop:*compile-file-warnings-behaviour* :error",
     r"\*compile-file-(?:warnings|failure)-behaviour\*[^\n()]*:error\b",
@@ -161,7 +157,7 @@ SBLINT_ANALYZER = analyzer(
 
 # --- Outputs --------------------------------------------------------------------------------------------------------
 
-# Compiled files: SBCL's .fasl, CCL's .lx64fsl and .dx64fsl, ECL's .fas, CLISP's .fas.
+# Compiled files: SBCL's .fasl, CCL's .lx64fsl and .dx64fsl, ECL's and CLISP's .fas.
 FASL_FILES = BuildOutput(
     languages=LISP,
     name="the compiled files (*.fasl)",
@@ -182,8 +178,8 @@ QLOT_DIRECTORY = BuildOutput(
 
 # --- Recognition and toolchains -------------------------------------------------------------------------------------
 
-# An implementation as Roswell names it (`sbcl-bin`, `ccl-bin/1.12.2`, `ecl`), in `LISP` (40ants/setup-lisp reads the
-# variable), `ros install` or `ros use`, or a matrix key `lisp`; the clfoundation images name one too.
+# An implementation as Roswell names it (`sbcl-bin`, `ccl-bin/1.12.2`), in `LISP`, `ros install`/`ros use`, a matrix
+# key `lisp`, or a clfoundation image.
 _IMPLEMENTATION = r"((?:sbcl|ccl|ecl|abcl|clasp|clisp|cmucl|allegro|lispworks)(?:-bin)?(?:/[\w.-]+)?)"
 
 LISP_ECOSYSTEM = Ecosystem(
@@ -192,8 +188,7 @@ LISP_ECOSYSTEM = Ecosystem(
     languages=LISP,
     build_systems=(ASDF,),
     source_suffixes={".lisp": "Common Lisp"},
-    # `.cl` is OpenCL's too; Roswell scripts and `.lsp` files are Lisp once the project is; a system definition and a
-    # qlfile are files of the ecosystem with no language of their own.
+    # `.cl` is also OpenCL; `.ros` and `.lsp` count once the project is Lisp; `.asd` files have no language.
     ambiguous_suffixes={".cl": "Common Lisp", ".ros": "Common Lisp", ".lsp": "Common Lisp", ".asd": None},
     toolchain=toolchain_patterns(
         "Lisp",

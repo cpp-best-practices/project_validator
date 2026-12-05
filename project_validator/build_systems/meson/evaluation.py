@@ -1,10 +1,9 @@
 """Evaluating a Meson project as configuring it would, without running Meson.
 
-Evaluation starts at each top-level meson.build and follows `subdir()`, which shares the variables. Every branch of
-an `if` is followed, in the builds its condition holds in (see `values`): the compiler (`cc.get_id()`,
-`cc.get_argument_syntax()`), the host system (`host_machine.system()`) and the build type
-(`get_option('buildtype')`) are understood, other options and compiler checks (`cc.has_argument()`) are
-requirements, as written. A loop runs once per listed item; `break` and `continue` are not followed.
+Evaluation starts at each top-level meson.build and follows `subdir()` (shared variables). Every `if` branch is
+followed in the builds its condition holds in (`values`): compiler, host system and build type tests are understood;
+other options and compiler checks (`cc.has_argument()`) are requirements. Loops run once per item; `break` and
+`continue` are not followed.
 """
 
 from __future__ import annotations
@@ -66,7 +65,7 @@ TARGETS = frozenset(
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Frame:
-    """Where evaluation is: the builds the statements run in, the directory and file, and where the statement is."""
+    """Where evaluation is: the current builds, directory, file and statement."""
 
     condition: Condition
     directory: str
@@ -174,7 +173,7 @@ class Evaluation:
             self.variables[node.name] = assigned(old, new, frame.condition)
 
     def _if(self, node: syntax.If, frame: Frame) -> None:
-        # Each guard as written, where its `if` or `elif` is, reached in some build or not.
+        # Each guard as written, at its `if`/`elif`, reached in some build or not.
         for (condition, _), (keyword, span) in zip(node.branches, node.heads, strict=True):
             if condition is not None:
                 self.observer.guard(replace(frame, span=span), keyword, written(condition))
@@ -222,7 +221,7 @@ class Evaluation:
         return single(Unknown(written(expression)))  # pragma: no cover - every expression is matched above
 
     def _formatted(self, text: str) -> Value:
-        """An f-string, its `@name@` replaced where the variable holds one string or number."""
+        """An f-string, `@name@` replaced where the variable is one string or number."""
         for name, choices in self.variables.items():
             if f"@{name}@" in text and len(choices) == 1 and isinstance(choices[0][0], (str, int)):
                 text = text.replace(f"@{name}@", str(choices[0][0]))

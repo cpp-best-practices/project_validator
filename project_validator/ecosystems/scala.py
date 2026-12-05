@@ -1,10 +1,8 @@
-"""Scala: built with sbt, Mill or scala-cli, judged by the JDK and Scala versions CI runs and by the tasks it runs.
+"""Scala: sbt, Mill or scala-cli; the JDK and Scala versions CI runs, and the tasks it runs.
 
-The three tools run tasks: `sbt coverage test coverageReport` (several in one command, or in one quoted word with
-`;`), `mill __.test` (a selector whose last segment is the task), `scala-cli test .`. Every tool here is one of those
-tasks, so the tasks a command runs are read once (`sbt_tasks`, `mill_tasks`, `scala_cli_command`) and each tool asks
-for its own. The JDK versions are the JVM profile's; a job that also names a Scala version (`sbt ++3.3.5 test`) runs
-that version on each JDK it names."""
+Every tool here is a task of these build tools, so a command's tasks are read once (`sbt_tasks`, `mill_tasks`,
+`scala_cli_command`) and each tool looks for its own. JDK versions come from the JVM profile; a job that also names a
+Scala version (`sbt ++3.3.5 test`) runs it on each JDK."""
 
 from __future__ import annotations
 
@@ -51,8 +49,7 @@ SCALA_CLI_FILES = ("project.scala",)
 
 
 def _output_beside(name: str, build_files: tuple[str, ...], *parents: str) -> Callable[[Path], bool]:
-    """A directory called `name` next to one of `build_files`, or inside a directory called one of `parents` (sbt's
-    `project/target`)."""
+    """A directory `name` beside one of `build_files`, or inside one of `parents` (sbt's `project/target`)."""
 
     def is_build_tree(directory: Path) -> bool:
         if directory.name != name:
@@ -77,7 +74,7 @@ SCALA_CLI = BuildSystem(
 
 # --- The tasks a command runs ---------------------------------------------------------------------------------------
 
-# sbt options that take a value, so that the value is not taken for a task.
+# sbt options that take a value (so the value is not read as a task).
 _SBT_VALUES = frozenset(
     {"--java-home", "-java-home", "-sbt-version", "--sbt-version", "-sbt-jar", "-sbt-dir", "-sbt-boot", "-ivy", "-mem"}
 )
@@ -86,10 +83,8 @@ _SCOPE = re.compile(r"^(?:[\w-]+/)+")
 
 
 def sbt_tasks(argv: tuple[str, ...]) -> tuple[str, ...]:
-    """The tasks (and their options) an sbt command runs, in order: `sbt coverage test coverageReport`, or several in
-    one quoted word (`sbt "scalafixAll --check"`, `sbt "; coverage; test"`). A scope is dropped (`core/test`,
-    `Test/compile` are `test` and `compile`), so is a cross-building prefix (`+test` is `test`; `++3.3.5` switches the
-    Scala version and is no task), and `project <name>` only selects a subproject."""
+    """The tasks (with options) an sbt command runs, in order, including `;`-separated ones in a quoted word.
+    Scopes (`core/test`) and the `+` cross prefix are dropped; `++3.3.5` and `project <name>` are not tasks."""
     if program(argv) not in ("sbt", "sbtn", "sbtx"):
         return ()
     words = iter(argv[1:])
@@ -120,8 +115,7 @@ _ALIAS = re.compile(r'addCommandAlias\s*\(\s*"([^"]+)"\s*,\s*"([^"]*)"')
 
 
 def _sbt_aliases(command: Command, context: Context) -> list[Expansion] | None:
-    """`sbt <alias>`: the sbt commands the alias stands for, as build.sbt defines them (metals' scalafixCheck), also
-    as one of several commands in a quoted word (`sbt 'scalafixCheck; docs/run'`)."""
+    """`sbt <alias>`: the commands a build-defined alias stands for, also inside a quoted `;` list."""
     argv = resolved(command)
     if program(argv) not in ("sbt", "sbtn", "sbtx"):
         return None
@@ -143,9 +137,8 @@ _MILL_VALUES = frozenset({"-j", "--jobs", "--color", "--ticker", "-D", "--define
 
 
 def mill_tasks(argv: tuple[str, ...]) -> tuple[tuple[tuple[str, ...], tuple[str, ...]], ...]:
-    """Each task a Mill command runs, as the segments of its selector and the arguments after it: `mill __.test` is
-    `(("__", "test"), ())`; `mill __.fix --check + __.compile` two tasks. The words after a selector are its arguments
-    until a `+` starts the next task."""
+    """Each task a Mill command runs, as (selector segments, arguments): `mill __.test` is `(("__", "test"), ())`.
+    A `+` starts the next task (`mill __.fix --check + __.compile`)."""
     if program(argv) != "mill":
         return ()
     words = iter(argv[1:])
@@ -168,8 +161,7 @@ _SCALA_RUNNER_COMMANDS = frozenset({"test", "fmt", "compile", "run", "package", 
 
 
 def scala_cli_command(argv: tuple[str, ...]) -> tuple[str, ...]:
-    """A scala-cli (or `scala`, its runner since Scala 3.5) subcommand with its arguments: `scala-cli test .` is
-    `("test", ".")`; `--power` before the subcommand is skipped."""
+    """A scala-cli (or Scala 3.5+ `scala`) subcommand and its arguments: `scala-cli test .` is `("test", ".")`."""
     name = program(argv)
     words = tuple(word for word in argv[1:] if word != "--power")
     if name == "scala-cli" or (name == "scala" and words[:1] and words[0] in _SCALA_RUNNER_COMMANDS):
@@ -178,7 +170,7 @@ def scala_cli_command(argv: tuple[str, ...]) -> tuple[str, ...]:
 
 
 def sbt(*tasks: str, option: str | None = None) -> Condition:
-    """Whether an sbt command runs one of `tasks` (given `option` somewhere after it, when named)."""
+    """Whether an sbt command runs one of `tasks` (with `option` after it, if given)."""
 
     def matches(command: Command) -> bool:
         found = sbt_tasks(resolved(command))
@@ -188,8 +180,7 @@ def sbt(*tasks: str, option: str | None = None) -> Condition:
 
 
 def mill(*tasks: str, option: str | None = None, within: str | None = None) -> Condition:
-    """Whether a Mill command runs a selector ending in one of `tasks` (with `within` among its segments, and given
-    `option`, when named)."""
+    """Whether a Mill selector ends in one of `tasks` (with `within` among its segments and `option`, if given)."""
 
     def matches(command: Command) -> bool:
         return any(
@@ -277,8 +268,7 @@ SCALAFMT_SETTINGS = file_reader("scalafmt", (".scalafmt.conf",))
 
 
 def _sbt_scalafmt(command: Command, facts: Facts) -> Run | None:
-    """The sbt-scalafmt tasks: `scalafmtCheckAll`, `scalafmtCheck` and `scalafmtSbtCheck` fail on a file they would
-    change; `scalafmtAll`, `scalafmt` and `scalafmtSbt` rewrite."""
+    """sbt-scalafmt: the `scalafmt*Check*` tasks check; `scalafmtAll`, `scalafmt` and `scalafmtSbt` rewrite."""
     tasks = set(sbt_tasks(resolved(command)))
     if tasks & {"scalafmtCheckAll", "scalafmtCheck", "scalafmtSbtCheck"}:
         return formatted(command, facts, checks=True)
@@ -297,14 +287,14 @@ def _mill_scalafmt(command: Command, facts: Facts) -> Run | None:
 
 
 def _scala_cli_fmt(command: Command, facts: Facts) -> Run | None:
-    """`scala-cli fmt --check` fails on a file it would change; plain `scala-cli fmt` rewrites."""
+    """`scala-cli fmt --check` checks; plain `scala-cli fmt` rewrites."""
     words = scala_cli_command(resolved(command))
     if not words or words[0] != "fmt":
         return None
     return formatted(command, facts, checks=bool({"--check", "--test"} & set(words)))
 
 
-# scalafmt refuses to run without a `.scalafmt.conf` naming its version, so the style is never a default.
+# scalafmt refuses to run without a `.scalafmt.conf`, so its configuration is always explicit.
 SCALAFMT = format_tool(
     name="scalafmt",
     languages=SCALA,
@@ -326,8 +316,8 @@ def _setting(name: str, regex: str) -> Pattern:
     return Pattern(name, re.compile(regex, re.MULTILINE))
 
 
-# sbt-tpolecat sets the whole strict set (and, in its CI mode, fatal warnings).
-# sbt-typelevel bundles sbt-tpolecat (typelevel/cats), and sbt-http4s-org bundles sbt-typelevel (http4s/http4s).
+# sbt-tpolecat sets the whole strict set (and fatal warnings in CI mode). sbt-typelevel bundles it, and
+# sbt-http4s-org bundles sbt-typelevel.
 _TPOLECAT = (
     r"\bsbt-tpolecat\b|\bsbt-typelevel\b|\bsbt-http4s-org\b"
     r"|\btpolecat(?:ScalacOptions|DefaultOptionsMode|OptionsMode)\b"
@@ -341,17 +331,15 @@ FATAL_WARNINGS = _setting("-Werror", r"-Werror\b|-Xfatal-warnings\b")
 TPOLECAT_CI_MODE = _setting("sbt-tpolecat's CI mode", r"\bSBT_TPOLECAT_CI\b|\bCiMode\b|\btpolecatCiMode\b")
 _SCALA_WARNINGS_AS_ERRORS = (required(FATAL_WARNINGS), required(TPOLECAT_CI_MODE))
 
-# Where scalac options are set: the sbt build (and `project/plugins.sbt`, which adds sbt-tpolecat), the Mill build,
-# scala-cli's `//> using options` directives.
-# A triple-quoted string is text (an sbt command a build runs later, http4s's `"""set … += "-Werror""""`), not an
-# option.
+# scalac options are set in the sbt build (plugins in `project/plugins.sbt`), the Mill build, or scala-cli's
+# `//> using options`. A triple-quoted string is text (e.g. an sbt command run later), not an option.
 _TEXT_BLOCK = re.compile(r'"""[\s\S]*?"""(?!")|"""[\s\S]*?""""')
 _PLUGIN = re.compile(r"^\s*addSbtPlugin\b.*$", re.MULTILINE)
 
 
 def _options_code(path: str, text: str) -> str:
-    """The build code that sets the product's scalac options: without its text blocks; of the meta-build's `.sbt`
-    files (`project/build.sbt` compiles the build itself), only the plugins they add (sbt-tpolecat)."""
+    """Build code setting the product's scalac options, without text blocks; for the meta-build (`project/*.sbt`),
+    only the plugins it adds."""
     file = PurePosixPath(path)
     if file.suffix == ".sbt" and file.parent.name == "project":
         return "\n".join(_PLUGIN.findall(text))
@@ -365,9 +353,8 @@ SCALA_COMPILER_OPTIONS = requirement_reader(
     code=_options_code,
 )
 
-# sbt-typelevel (or sbt-http4s-org, which bundles it) makes warnings fatal in a GitHub Actions build (its
-# `tlFatalWarnings` defaults to `githubIsWorkflowBuild`), unless the whole build turns that off (typelevel/cats:
-# `ThisBuild / tlFatalWarnings := false`); a project that turns it off for itself (http4s's docs) leaves the rest.
+# sbt-typelevel (and sbt-http4s-org) makes warnings fatal on GitHub Actions unless `ThisBuild / tlFatalWarnings :=
+# false`; turning it off for one subproject leaves the rest.
 _TYPELEVEL = re.compile(r"\bsbt-typelevel(?:-settings)?\b|\bsbt-http4s-org\b")
 _TYPELEVEL_LENIENT = re.compile(
     r"\b(?:ThisBuild|Global)\s*/\s*tlFatalWarnings\s*:=\s*false\b"
@@ -426,7 +413,7 @@ WARNINGS_AS_ERRORS = Practice(
 
 SCALAFIX_SETTINGS = file_reader("scalafix", (".scalafix.conf",))
 
-# scalafix runs the rules `.scalafix.conf` names; without it, none worth the name.
+# scalafix runs the rules `.scalafix.conf` names; without one it does little.
 SCALAFIX = analyzer(
     name="scalafix",
     languages=SCALA,
@@ -475,13 +462,13 @@ SCALA_ECOSYSTEM = Ecosystem(
     languages=SCALA,
     build_systems=(SBT, MILL, SCALA_CLI),
     source_suffixes={".scala": "Scala"},
-    # Scripts (Ammonite, Mill) are Scala once the project is; the sbt build definition names no language of its own.
+    # Scripts (Ammonite, Mill) are Scala once the project is; `.sbt` adds no language.
     ambiguous_suffixes={".sc": "Scala", ".sbt": None},
     toolchain=toolchain_patterns(
         "Scala",
         version=_SCALA_VERSION,
         inputs=("scala-version",),
-        # sbt's `++2.13.16`, or `'++ 2.13'` with a binary version (cats); not C++'s `c++17`.
+        # sbt's `++2.13.16` or `'++ 2.13'`; not C++'s `c++17`.
         more=(
             r"(?<![\w+])\+\+\s*(\d+(?:\.\d+){0,2}(?:-\w+)?)\b",
             rf"--scala[=\s]+{_SCALA_VERSION}",
@@ -493,11 +480,10 @@ SCALA_ECOSYSTEM = Ecosystem(
     ),
 )
 
-# A Scala job without a version switch builds the version its build names: no version of its own.
+# A Scala job without a version switch builds the version its build names.
 _DEFAULT = "default"
 
-# The Scala versions a build cross-builds: sbt's `crossScalaVersions := Seq("2.13.16", "3.3.5")` (in build.sbt or
-# another .sbt file), Mill's `Cross[Module]("2.13.16", "3.3.5")`.
+# The Scala versions a build cross-builds: sbt's `crossScalaVersions := Seq(...)`, Mill's `Cross[Module](...)`.
 _CROSS_VERSIONS = {
     "crossScalaVersions": (re.compile(r"\bcrossScalaVersions\s*:?=\s*(?:Seq|List|Vector)\(([^)]*)\)"), None),
     "Cross": (re.compile(r"\bCross\[[^\]]*\]\s*\(([^)]*)\)"), None),
@@ -517,8 +503,7 @@ def _cross_versions(facts: Facts) -> frozenset[str]:
 
 
 def _cross_builds(argv: tuple[str, ...]) -> bool:
-    """Whether a command builds every cross version: an sbt task with the `+` prefix (`sbt +test`; `++3.3.5` only
-    switches), or a Mill selector over every module (`mill __.test`, `mill foo[_].test`)."""
+    """Whether a command builds every cross version: sbt's `+task`, or a Mill selector over all (`mill foo[_].test`)."""
     if program(argv) in ("sbt", "sbtn", "sbtx"):
         pieces = (piece for word in argv[1:] for piece in _SBT_PIECES.split(word))
         return any(piece.startswith("+") and not piece.startswith("++") for piece in pieces)
@@ -530,7 +515,7 @@ def _cross_builds(argv: tuple[str, ...]) -> bool:
 
 
 def _scala_versions(job: Job, facts: Facts | None) -> set[str]:
-    """The Scala versions a job builds: those it switches to, and the build's cross versions when it cross-builds."""
+    """The Scala versions a job builds: those it switches to, plus the cross versions when it cross-builds."""
     switched = {version for version in toolchain_versions(job.toolchains, "Scala") if version != _DEFAULT}
     if facts is not None and any(_cross_builds(resolved(command)) for command in facts.where(Command, job=job.job)):
         switched |= _cross_versions(facts)
@@ -538,8 +523,8 @@ def _scala_versions(job: Job, facts: Facts | None) -> set[str]:
 
 
 def _platforms(job: Job, facts: Facts | None) -> frozenset[str]:
-    """A job's toolchains: each Scala version it builds on each JDK it names; the JDKs alone when it builds the one
-    version its build names, or the Scala versions alone when it names no JDK."""
+    """A job's toolchains: each Scala version on each JDK; JDKs alone for the build's own version; Scala alone
+    without a JDK."""
     scala = {f"Scala {version}" for version in _scala_versions(job, facts)}
     jdk = {f"JDK {version}" for version in toolchain_versions(job.toolchains, "JDK")}
     if scala and jdk:

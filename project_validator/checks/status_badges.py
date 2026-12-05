@@ -1,4 +1,4 @@
-"""The README shows, at a glance, whether the build passes and how the code fares."""
+"""The README shows whether the build passes and how the code fares."""
 
 from __future__ import annotations
 
@@ -31,8 +31,7 @@ QUALITY_BADGES = (
 # What an HTML comment hides is not shown.
 _COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
 _URL = re.compile(r"https?://[^\s)\]>\"']+")
-# The repository a badge URL is of: github.com/<owner>/<repo>, or a service's github/<owner>/<repo> (shields.io,
-# Coveralls), gh/<owner>/<repo> (Codecov) or travis/<owner>/<repo> path.
+# A badge URL's repository: github.com/<owner>/<repo>, or a service's github/, gh/ or travis/<owner>/<repo> path.
 _SEGMENT = re.compile(r"[/?&=#]")
 _TABLE_ROW = re.compile(r"^[ \t]*\|.*\|[ \t]*$", re.MULTILINE)
 # A reference-style link's definition (`[kc]: https://...`) and a use of one (`[![][kc]][k4]`).
@@ -72,11 +71,9 @@ def status_badges(context: Context) -> Result:
 
 
 def _others_removed(text: str, context: Context) -> str:
-    """`text` without the badges of other projects in a comparison table: got's README compares it with ky,
-    node-fetch and axios in a table of their badges. In a Markdown table row whose URLs (inline, or reference-style
-    `[![][kc]][k4]`) name two repositories or more, a URL without the origin's repository name among its path segments
-    is another project's. The name alone is compared, so that a fork's badges still are its upstream's; badges outside
-    such a table are kept (junit5's name the repository's new name)."""
+    """`text` without other projects' badges in a comparison table: in a table row whose URLs name two or more
+    repositories, a URL lacking the origin's repository name is dropped. Only the name is compared, so a fork keeps
+    its upstream's badges; badges outside such tables are kept."""
     origin = _REPOSITORY.search(url) if (url := context.project.origin_url()) else None
     if origin is None:
         return text
@@ -96,6 +93,5 @@ def _segments(url: str) -> set[str]:
 
 
 def _shows(provider: CiProvider, used: set[str]) -> bool:
-    """Whether a badge of `provider` shows the project's CI: one the project configures, or can configure
-    elsewhere."""
+    """Whether `provider` is the project's CI: configured here, or configurable elsewhere."""
     return provider.configured_elsewhere or provider.name in used

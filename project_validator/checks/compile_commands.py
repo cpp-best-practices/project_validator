@@ -1,5 +1,5 @@
-"""compile_commands.json is exported, so clang-based tooling (clang-tidy, clangd, IDEs) can read the build:
-CMAKE_EXPORT_COMPILE_COMMANDS in the CMake files, a preset or on the command line; Meson always writes it."""
+"""compile_commands.json is exported for clang tooling: CMAKE_EXPORT_COMPILE_COMMANDS in CMake files, a preset or
+the command line; Meson always writes it."""
 
 from __future__ import annotations
 

@@ -1,5 +1,4 @@
-"""lizard, which measures the functions of many languages at once and fails when one is longer than the limit it is
-told. Each profile makes it its own, for the languages lizard measures (`function_length_limiters`)."""
+"""lizard, a multi-language function length limiter (`function_length_limiters`)."""
 
 from __future__ import annotations
 
@@ -13,14 +12,13 @@ from project_validator.facts.tools import Definition, Run, Tool
 
 SUGGESTED_LIZARD = "lizard --length 30"
 
-# A length limit, as lizard spells it: `-L 30`, `-L30`, `--length=30`, `-T length=30`, `-Tnloc=30`,
-# `--Threshold nloc=30`. lizard's options are case-sensitive (`-l` selects a language), and with no limit it allows
-# 1000 lines, which is no limit at all.
+# A lizard length limit: `-L 30`, `--length=30`, `-T length=30`, `-Tnloc=30`. Options are case-sensitive (`-l` picks a
+# language). lizard's default of 1000 lines is no real limit.
 _LENGTH_THRESHOLD = re.compile(r"(?:length|nloc)=(\d+)")
 
 
 def _limits(argv: tuple[str, ...]) -> Iterator[tuple[str, int]]:
-    """The function length limits lizard's arguments set, each as given and its number of lines."""
+    """The function length limits in lizard's arguments, as (as given, lines)."""
     for word, following in zip(argv, (*argv[1:], ""), strict=True):
         name, equals, value = word.partition("=")
         given = value if equals else following
@@ -35,8 +33,7 @@ def _limits(argv: tuple[str, ...]) -> Iterator[tuple[str, int]]:
 
 
 def _lizard(command: Command, _facts: Facts) -> Run | None:
-    """lizard, which limits function length when it is told a limit; one no function reaches is none it can fail on
-    (upstream #477)."""
+    """lizard limits function length when given a limit; an unreachable limit counts as none (upstream #477)."""
     argv = resolved(command)
     if not starts_with(argv, ("lizard",)):
         return None

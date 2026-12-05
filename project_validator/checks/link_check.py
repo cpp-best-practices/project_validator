@@ -1,6 +1,5 @@
-"""CI checks each documentation site's links and fails on a broken one: lychee (or its action) on the sources,
-Sphinx's `linkcheck` builder, markdown-link-check, mdbook-linkcheck, linkinator or muffet on the served site, htmltest
-or HTMLProofer on the built one. A scheduled run counts: links rot without a change to the repository."""
+"""CI checks each documentation site's links (e.g. lychee, Sphinx linkcheck) and fails on a broken one. A scheduled
+run counts: links rot without a change to the repository."""
 
 from __future__ import annotations
 

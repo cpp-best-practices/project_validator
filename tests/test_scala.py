@@ -1,4 +1,4 @@
-"""The Scala profile's rules, judged by the generic checks in the sbt, Mill and scala-cli project layouts."""
+"""The Scala profile's rules, as the generic checks apply them (sbt, Mill and scala-cli)."""
 
 from __future__ import annotations
 
@@ -234,8 +234,7 @@ class ScalaTests(unittest.TestCase):
         self.assertEqual(self._run(warnings_as_errors, _ci("sbt test")).status, Status.FAIL)
 
     def test_sbt_typelevel_makes_warnings_fatal_on_github_actions(self) -> None:
-        """sbt-typelevel's tlFatalWarnings is on in a GitHub Actions build unless the build turns it off: http4s keeps
-        it, cats sets `tlFatalWarnings := false` (upstream #274)."""
+        """sbt-typelevel's tlFatalWarnings is on in GitHub Actions unless the build turns it off (upstream #274)."""
         typelevel = {"project/plugins.sbt": 'addSbtPlugin("org.typelevel" % "sbt-typelevel" % "0.7.4")\n'}
         result = self._run(warnings_as_errors, {**typelevel, **_ci("sbt test")})
         self.assertEqual(result.status, Status.PASS, result)
@@ -247,7 +246,7 @@ class ScalaTests(unittest.TestCase):
             with self.subTest(off=off):
                 disabled = {**typelevel, "build.sbt": off, **_ci("sbt test")}
                 self.assertEqual(self._run(warnings_as_errors, disabled).status, Status.FAIL)
-        # http4s turns it off for its docs project only, and has sbt-typelevel through sbt-http4s-org.
+        # Off for one subproject only still counts; sbt-http4s-org brings sbt-typelevel (http4s).
         docs_only = "lazy val docs = project.settings(\n  tlFatalWarnings := false,\n)\n"
         http4s = {"project/plugins.sbt": 'addSbtPlugin("org.http4s" % "sbt-http4s-org" % "2.0.7")\n'}
         for plugin in (typelevel, http4s):
@@ -281,7 +280,7 @@ class ScalaTests(unittest.TestCase):
                 self.assertEqual(self._run(dependency_audit, _ci(command)).status, Status.PASS)
         self.assertEqual(self._run(dependency_audit, _ci("osv-scanner -r .")).status, Status.WARN)
 
-    # A committed output is judged in the bare fixture: in a project that is no repository, a build tree is never read.
+    # Judged in the bare fixture: outside a repository, a build tree is never read.
     def test_each_build_tool_has_its_output_directory(self) -> None:
         for layout, directory, other in (
             ("sbt Scala", "target", "out"),
@@ -321,7 +320,7 @@ class ScalaTests(unittest.TestCase):
         )
         result = self._run(platform_matrix, {**cross, **jdk})
         self.assertIn("2 JDK or Scala version(s) (JDK 21 / Scala 2.13.16, JDK 21 / Scala 3.3.5)", result.message)
-        # The prefix is what cross-builds; `sbt test` builds the one version the build names.
+        # Only the `+` prefix cross-builds.
         self.assertIn("(default)", self._run(platform_matrix, {**cross, **_ci("sbt test")}).message)
         self.assertIn(
             "(Scala 2.13.16, Scala 3.3.5)", self._run(platform_matrix, {**cross, **_ci('sbt "+core/test"')}).message
@@ -331,6 +330,6 @@ class ScalaTests(unittest.TestCase):
             "(Scala 2.13.16, Scala 3.3.5)", self._run(platform_matrix, {**mill, **_ci("mill __.test")}).message
         )
         self.assertIn("(default)", self._run(platform_matrix, {**mill, **_ci("mill foo[3.3.5].test")}).message)
-        # Read from the job alone (no facts), the axis sees the switched-to versions only.
+        # From the job alone (no facts), the axis sees only switched-to versions.
         job = Job(origin=Origin(path="ci.yml"), job="j", name="j", os="linux", compilers=frozenset())
         self.assertEqual(SCALA_VERSIONS.of_job(job), frozenset())

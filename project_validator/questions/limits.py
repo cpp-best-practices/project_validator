@@ -1,5 +1,4 @@
-"""The function length question: for each language, in each unit of the project that has it, does CI limit how long
-its functions may be?"""
+"""The function-limits question: does CI limit function length, per language and unit?"""
 
 from __future__ import annotations
 

@@ -1,6 +1,6 @@
-"""Swift: built with SwiftPM or Xcode, judged by the Swift and Xcode versions CI runs.
+"""Swift: SwiftPM or Xcode, and the Swift and Xcode versions CI runs.
 
-A Swift build reads its settings from Package.swift or the Xcode project, so those count as evidence of what CI builds.
+Package.swift and the Xcode project hold the build settings, so they count as evidence of what CI builds.
 """
 
 from __future__ import annotations
@@ -62,8 +62,7 @@ PACKAGE_SWIFT = "Package.swift"
 
 
 def swiftpm_build_types(command: Command) -> frozenset[str]:
-    """The configuration `swift build`, `test` or `run` builds: `-c` / `--configuration`, or SwiftPM's default
-    (debug)."""
+    """The configuration `swift build`, `test` or `run` uses: `-c`/`--configuration`, else debug."""
     argv = resolved(command)
     if argv[:1] != ("swift",) or len(argv) < 2 or argv[1] not in ("build", "test", "run"):
         return frozenset()
@@ -71,7 +70,7 @@ def swiftpm_build_types(command: Command) -> frozenset[str]:
 
 
 def xcode_build_types(command: Command) -> frozenset[str]:
-    """The configuration xcodebuild builds, when it names one; without `-configuration`, the scheme decides."""
+    """xcodebuild's `-configuration`, if named (otherwise the scheme decides)."""
     argv = resolved(command)
     return build_type_kinds(*option_values(argv, "-configuration")) if argv[:1] == ("xcodebuild",) else frozenset()
 
@@ -107,7 +106,7 @@ XCODE_DATA = BuildOutput(
     hint="consider ignoring xcuserdata/ and DerivedData/",
     artifacts=("xcuserdata/", "DerivedData/"),
 )
-# Xcode keeps a project's build settings and its schemes inside the project directory.
+# Xcode keeps build settings and schemes inside the project directory.
 XCODE_SETTINGS = re.compile(r"\.xc(?:odeproj|workspace)/(?:.+/)?(?:project\.pbxproj|[^/]+\.xcscheme)$")
 
 
@@ -116,8 +115,7 @@ SWIFTFORMAT_FILES = file_reader("SwiftFormat", (".swiftformat",))
 
 
 def _swift_format(command: Command, facts: Facts) -> Run | None:
-    """`swift format lint --strict` (or `swift-format lint -s`) checks, as plain `lint` only warns; `swift format -i`
-    (its default `format` subcommand) applies."""
+    """`swift format lint --strict` (or `-s`) checks (plain `lint` only warns); `swift format -i` applies."""
     argv = resolved(command)
     prefix = starts_with(argv, ("swift", "format"), ("swift-format",))
     if prefix is None:
@@ -128,7 +126,7 @@ def _swift_format(command: Command, facts: Facts) -> Run | None:
     return formatted(command, facts, checks=False, applies=has_option(argv, "-i", "--in-place"))
 
 
-# swift-format and SwiftFormat have a default style; their lint modes fail only when told to.
+# swift-format and SwiftFormat work without configuration; their lint modes fail only when told to.
 SWIFT_FORMAT = format_tool(
     name="swift-format",
     languages=SWIFT_ONLY,
@@ -204,8 +202,7 @@ def _turns_on_coverage(setting: Setting) -> bool:
 
 
 def _xcodebuild(command: Command, facts: Facts) -> Run | None:
-    """`xcodebuild test`, with code coverage turned on by its options, the scheme it runs or a test plan (any scheme
-    when it names none)."""
+    """`xcodebuild test`, with coverage on via options, its scheme (any, if unnamed) or a test plan."""
     argv = resolved(command)
     if not _XCODEBUILD_TESTS(command):
         return None
@@ -244,15 +241,14 @@ RUNS_SWIFTLINT = r"(?<![\w-])swiftlint\b(?!\.yml)(?![^\n]*\s(?:--fix|autocorrect
 SWIFTLINT = pattern("SwiftLint", RUNS_SWIFTLINT)
 COMPLETE_CONCURRENCY = pattern(
     "complete concurrency checking",
-    # Swift 6 tools check completely unless the package pins an older language mode (Alamofire's `[.v5]`).
+    # Swift 6 tools check completely unless the package pins an older language mode (`[.v5]`).
     r"swift-tools-version:\s*6(?![\s\S]*\bswiftLanguage(?:Modes|Versions)\s*:\s*\[\s*\.v[45]\b)"
     r"|\bswiftLanguageModes?\s*:\s*\[\s*\.v6|-strict-concurrency=complete"
     r"|\bStrictConcurrency\b|\bSWIFT_STRICT_CONCURRENCY\s*=\s*complete\b|\bSWIFT_VERSION\s*=\s*6",
 )
 
 
-# SwiftPM's manifest, Xcode's settings, and Bazel's: a BUILD file's copts, or a Starlark macro's (SwiftLint's
-# bazel/copts.bzl, upstream #207).
+# SwiftPM's manifest, Xcode's settings, and Bazel's copts in BUILD files or Starlark macros (upstream #207).
 SWIFT_BUILD_SETTINGS_FILES = (PACKAGE_SWIFT, "*.pbxproj", "*.xcconfig", "*.xcscheme", "BUILD", "BUILD.bazel", "*.bzl")
 _SWIFT_WARNINGS = (required(SWIFTLINT, tools=("SwiftLint",)), required(COMPLETE_CONCURRENCY))
 WARNINGS = Practice(
@@ -275,7 +271,7 @@ _SWIFT_WARNINGS_AS_ERRORS = (
         )
     ),
 )
-# A string, the tools-version line (the first line: a comment that declares), or a comment.
+# A string, the tools-version line (a declaring first-line comment), or a comment.
 _SWIFT_TOKENS = re.compile(
     r'(?P<string>"(?:\\.|[^"\\\n])*")|(?P<tools>\A//\s*swift-tools-version[^\n]*)|(?P<comment>//[^\n]*|/\*.*?\*/)',
     re.DOTALL,
@@ -283,8 +279,7 @@ _SWIFT_TOKENS = re.compile(
 
 
 def _swift_code(path: str, text: str) -> str:
-    """Package.swift without its comments (vapor's commented-out `treatAllWarnings`), its tools version kept; the
-    Xcode files as written."""
+    """Package.swift without comments (keeping the tools version); Xcode files as written."""
     if PurePosixPath(path).name != PACKAGE_SWIFT:
         return text
     return _SWIFT_TOKENS.sub(lambda match: "" if match.lastgroup == "comment" else match[0], text)
@@ -310,7 +305,7 @@ WARNINGS_AS_ERRORS = Practice(
     ),
 )
 
-# SwiftPM builds with a sanitizer (`swift test --sanitize=address`), as does xcodebuild with its scheme options.
+# Sanitizer builds: `swift test --sanitize=address`, or xcodebuild's scheme options.
 SWIFT_SANITIZERS = (
     pattern("swift --sanitize=address", r"\bswift\s+(?:build|test|run)\b[^\n]*\s--sanitize[=\s]address\b"),
     pattern("swift --sanitize=thread", r"\bswift\s+(?:build|test|run)\b[^\n]*\s--sanitize[=\s]thread\b"),
@@ -332,7 +327,7 @@ SANITIZERS = Practice(
     ),
 )
 
-# Compiling away Swift's bounds, overflow and exclusivity checks removes the safety the language builds in.
+# Compiling away Swift's bounds, overflow and exclusivity checks removes its built-in safety.
 UNCHECKED = (
     pattern("-Ounchecked", r"-Ounchecked\b|\bSWIFT_OPTIMIZATION_LEVEL\s*=\s*\"?-Ounchecked"),
     pattern("unchecked exclusivity", r"-enforce-exclusivity=unchecked\b|\bSWIFT_ENFORCE_EXCLUSIVE_ACCESS\s*=\s*off\b"),
@@ -365,13 +360,12 @@ SWIFTLINT_PLUGIN = SettingsReader(
     files=(PACKAGE_SWIFT,),
     read=lambda path, text: matched_settings("SwiftPM", path, text, {"plugin": (_SWIFTLINT_PLUGIN, "SwiftLint")}),
 )
-# The commands that build a Swift package, and so run its build tool plugins.
+# Commands that build a Swift package, and so run its build tool plugins.
 _BUILDS = (("swift", "build"), ("swift", "test"), ("xcodebuild",))
 
 
 def _swiftlint(command: Command, facts: Facts) -> Run | None:
-    """`swiftlint` (or `swiftlint lint`), which reports what it finds unless told to fix it, or a build that runs its
-    build tool plugin."""
+    """`swiftlint` (or `swiftlint lint`) without fixing, or a build running its build tool plugin."""
     argv = resolved(command)
     if starts_with(argv, ("swiftlint",)):
         fixes = has_option(argv, "--fix", "--autocorrect") or argv[1:2] in (("--fix",), ("autocorrect",))
@@ -382,8 +376,8 @@ def _swiftlint(command: Command, facts: Facts) -> Run | None:
 
 
 def _every_default_rule_off(command: Command, facts: Facts) -> str:
-    """Why SwiftLint's settings leave it nothing to check: `disabled_rules` names every default rule
-    (policy/swiftlint_rules.toml) and no setting turns a rule on again; else "" (upstream #477)."""
+    """Why SwiftLint checks nothing: `disabled_rules` names every default rule (policy/swiftlint_rules.toml) and
+    none is re-enabled; else "" (upstream #477)."""
     table = policy_tables.load("swiftlint_rules")
     found = settings_read("SwiftLint", command, facts)
     every = set(table["default_rules"])
@@ -412,8 +406,8 @@ _BODY_LENGTH = "function_body_length"
 
 
 def _body_length(facts: Facts, *, on: bool) -> list[Setting]:
-    """The SwiftLint settings that turn function_body_length on (its thresholds, or `only_rules` naming it), or off
-    (`disabled_rules` naming it, or `only_rules` leaving it out)."""
+    """SwiftLint settings turning function_body_length on (thresholds, `only_rules` with it) or off (disabled, or
+    left out of `only_rules`)."""
     found = []
     for setting in facts.settings("SwiftLint"):
         names = setting.value if isinstance(setting.value, tuple) else ()
@@ -437,7 +431,7 @@ BODY_LENGTH = limiter(
         enabled=lambda facts: _body_length(facts, on=True),
         disabled=lambda facts: _body_length(facts, on=False),
         default=True,
-        # One number is the warning's limit, and sets no error's (as `[warning]` does).
+        # A single number is the warning limit and sets no error limit (like `[warning]`).
         unlimited=unlimited(
             "SwiftLint", dict.fromkeys((_BODY_LENGTH, f"{_BODY_LENGTH}.warning", f"{_BODY_LENGTH}.error"))
         ),
@@ -447,10 +441,9 @@ BODY_LENGTH = limiter(
 FUNCTION_LENGTH_LIMITERS = (BODY_LENGTH, *function_length_limiters(SWIFT_ONLY))
 SWIFTLINT_ACTION = Action(name="norio-nomura/action-swiftlint", runs=lambda _inputs: (("swiftlint",),))
 
-# osv-scanner reads Package.resolved; Swift has no audit tool of its own.
-# osv-scanner audits the packages Package.resolved pins.
+# Swift has no audit tool of its own; osv-scanner audits what Package.resolved pins.
 AUDITORS = multi_ecosystem_audits(SWIFT_ONLY)
-# Swift has no security lints of its own here: CodeQL, GitLab SAST or semgrep scan it.
+# No Swift-specific security lints here: CodeQL, GitLab SAST or semgrep scan it.
 SECURITY_SCANNERS = multi_language_scanners(SWIFT_ONLY)
 
 PACKAGE_DEPENDENCY = re.compile(r"\.package\s*\(")
@@ -497,8 +490,8 @@ SWIFT_PROPERTY_TESTS = PropertyTests(
 
 
 def _built_fuzzer(command: Command, _facts: Facts) -> Run | None:
-    """A product under `.build/` run with a libFuzzer option (`.build/debug/AppFuzz -max_total_time=30`): a
-    heuristic, since the product is not known to be a fuzz target; the `swift build` step alone is not a run."""
+    """A `.build/` product run with a libFuzzer option (`-max_total_time=30`); heuristic, as it is not known to be a
+    fuzz target."""
     argv = resolved(command)
     if not argv or not argv[0].removeprefix("./").startswith(".build/"):
         return None
@@ -519,9 +512,8 @@ _RELEASE = re.compile(r"(\d+(?:\.\d+)+)")
 
 
 def _setup_swift(inputs: Mapping[str, str]) -> str | None:
-    """compnerd/gha-setup-swift, the Windows Swift setup (upstream #207): the release its `tag` (`6.3-RELEASE`), else
-    its `branch` (`swift-6.3-release`), names; a development branch names none. Its `swift-version`, as any setup's,
-    is read by the toolchain's `inputs`."""
+    """compnerd/gha-setup-swift (Windows, upstream #207): the release its `tag` or `branch` names; none for a
+    development branch. `swift-version` is read through the toolchain's `inputs`."""
     for key in ("tag", "branch"):
         if found := _RELEASE.search(inputs.get(key, "")):
             return found[1]

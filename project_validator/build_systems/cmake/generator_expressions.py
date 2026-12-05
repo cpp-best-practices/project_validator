@@ -1,6 +1,5 @@
-"""Generator expressions (see cmake-generator-expressions(7)), which CMake evaluates per build: `$<$<CONFIG:Debug>:-O0>`
-is `-O0` in Debug builds and nothing in the others. Each value an argument takes is found with the builds it is in,
-by walking its tree (`project_validator.build_systems.cmake.generator_syntax`)."""
+"""Generator expression evaluation: each value an argument takes, with its builds (`$<$<CONFIG:Debug>:-O0>` is `-O0`
+in Debug builds only)."""
 
 from __future__ import annotations
 
@@ -54,7 +53,7 @@ def test(text: str) -> Condition:
 
 
 def _holds(template: Template) -> Condition:
-    """The builds in which a parsed boolean expression or constant is 1; one not understood is a requirement."""
+    """The builds in which a parsed boolean expression or constant is 1; one not understood becomes a requirement."""
     text = written(template)
     if (known := constant(text)) is not None:
         return ALWAYS if known else NEVER
@@ -126,8 +125,7 @@ def _generated(template: Template) -> list[Value]:
 
 
 def generated(text: str) -> list[Value]:
-    """The values `text` takes, with the builds it takes each in; expressions that are not understood (or are nested
-    too deeply) are kept."""
+    """The values `text` takes, each with its builds; expressions not understood (or nested too deeply) are kept."""
     try:
         return _generated(parse(text))
     except RecursionError:

@@ -1,4 +1,4 @@
-"""The syntax of GitHub Actions expressions: text to a tree with spans, without consulting what a checkout shows."""
+"""The GitHub Actions expression parser: text to a tree with spans."""
 
 from __future__ import annotations
 
@@ -51,10 +51,10 @@ class TreeTests(unittest.TestCase):
             ("!!a", ("!", ("!", ("ref", "a")))),
             ("a == 'x'", ("==", ("ref", "a"), "x")),
             ("a < 1", ("<", ("ref", "a"), 1.0)),
-            # `!` binds tighter than ordering, which binds tighter than equality, then `&&`, then `||`.
+            # Precedence, tightest first: `!`, ordering, equality, `&&`, `||`.
             ("!a < b == c", ("==", ("<", ("!", ("ref", "a")), ("ref", "b")), ("ref", "c"))),
             ("a || b && c", ("||", ("ref", "a"), ("&&", ("ref", "b"), ("ref", "c")))),
-            # A chain of one operator is one node, as GitHub's runner builds it.
+            # A chain of one operator is one node, as in GitHub's runner.
             ("a && b && c", ("&&", ("ref", "a"), ("ref", "b"), ("ref", "c"))),
             ("(a || b) && c", ("&&", ("||", ("ref", "a"), ("ref", "b")), ("ref", "c"))),
             ("contains(a, 'x')", ("call", "contains", ("ref", "a"), "x")),
@@ -96,7 +96,7 @@ class SyntaxErrorTests(unittest.TestCase):
 
 
 class NestingTests(unittest.TestCase):
-    """GitHub's runner rejects a tree more than 50 levels deep; so does the parser, before Python's stack would."""
+    """Like GitHub's runner, the parser rejects trees over 50 levels deep, before Python's stack overflows."""
 
     def test_trees_nest_at_most_the_limit_deep(self) -> None:
         most = GITHUB_EXPRESSION_NESTING.most

@@ -28,7 +28,7 @@ class YamlSupportTests(unittest.TestCase):
         self.assertNotIn("\n", str(raised.exception))
 
     def test_an_escape_past_the_last_character_is_a_yaml_error_not_a_crash(self) -> None:
-        """PyYAML passes `\\U99999999` to chr(), which raises ValueError (found by the YAML fuzzer)."""
+        """PyYAML passes `\\U99999999` to chr(), which raises ValueError (found by fuzzing)."""
         for check in (yaml_support.load, yaml_support.check_documents):
             with self.subTest(check=check.__name__), self.assertRaises(yaml_support.YamlError) as raised:
                 check('a: 1\nb: "x\\U99999999"\n')
@@ -105,10 +105,10 @@ class TaggedTests(unittest.TestCase):
 
 
 class TabTests(unittest.TestCase):
-    """YAML 1.2 forbids tabs only in indentation; elsewhere a tab is white space (`s-white`) like a space."""
+    """YAML 1.2 forbids tabs only in indentation; elsewhere a tab is white space like a space."""
 
     def test_a_tab_after_a_value_is_separation(self) -> None:
-        """argocd-example-apps' `kustomize-guestbook/guestbook-ui-svc.yaml`, whose every line ends in a tab (#474)."""
+        """Every line ending in a tab (argocd-example-apps, #474)."""
         text = (
             "apiVersion: v1\t\nkind: Service\t\nmetadata:\t\n  name: guestbook-ui\t\nspec:\t\n  ports:\t\n"
             "  - port: 80\t\n    targetPort: 80\t\n  selector:\t\n    app: guestbook-ui\n"

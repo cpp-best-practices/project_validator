@@ -76,7 +76,7 @@ class CiCurrentTests(unittest.TestCase):
         )
 
     def test_one_provider_has_no_other_to_be_compared_with(self) -> None:
-        """Ages are compared between providers, so a project with one needs no dates, whatever its files' times."""
+        """Ages are compared between providers, so one provider needs no dates."""
         for spread in (False, True):
             with (
                 self.subTest(spread=spread),
@@ -88,8 +88,7 @@ class CiCurrentTests(unittest.TestCase):
             self.assertEqual(result, Result.passed("no CI configuration is known to be defunct"))
 
     def test_without_git_history_the_file_dates_tell_when_each_configuration_changed(self) -> None:
-        """An unpacked copy that kept its file times (or a long-lived working copy) dates each file by its last write,
-        never before its last commit."""
+        """Without history, a file is dated by its last write, never before its last commit."""
         with temp_project({**WORKFLOW, **TRAVIS}) as root:
             _date(root / ".travis.yml", "2018-10-20T14:50:08Z")
             _date(root / ".github/workflows/ci.yml", "2026-04-14T17:49:00Z")
@@ -111,8 +110,7 @@ class CiCurrentTests(unittest.TestCase):
         self.assertEqual(result, Result.passed("no CI configuration is known to be defunct", HISTORY_NOTE))
 
     def test_a_travis_configuration_whose_badges_are_of_travis_ci_org_is_defunct(self) -> None:
-        """travis-ci.org shut down in June 2021: a project whose README still shows its badges never moved to
-        travis-ci.com, so its Travis CI configuration has not run since."""
+        """travis-ci.org shut down in June 2021: a README still showing its badge means Travis CI has not run since."""
         self.assertEqual(
             _run({**WORKFLOW, **TRAVIS, "README.md": f"# app\n{ORG_BADGE}"}),
             Result.failed(
@@ -124,12 +122,12 @@ class CiCurrentTests(unittest.TestCase):
         )
 
     def test_the_readme_judged_is_the_one_status_badges_reads(self) -> None:
-        """The README at the root, not a docs page that keeps an old badge, and its reason once."""
+        """Only the root README counts, not a docs page with an old badge; the reason is given once."""
         files = {**WORKFLOW, **TRAVIS, "README.md": f"# app\n{COM_BADGE}", "docs/README.md": f"# docs\n{ORG_BADGE}"}
         self.assertEqual(_run(files), Result.passed("no CI configuration is known to be defunct", HISTORY_NOTE))
 
     def test_a_readme_in_markdown_by_another_suffix_is_read(self) -> None:
-        """gron's README.mkd shows its travis-ci.org badge (upstream #488)."""
+        """Regression: gron's README.mkd (upstream #488)."""
         badge = "[![Build Status](https://travis-ci.org/tomnomnom/gron.svg?branch=master)](https://travis-ci.org/tomnomnom/gron)\n"
         result = _run({**WORKFLOW, **TRAVIS, "README.mkd": f"# gron\n{badge}"})
         self.assertEqual(result.message, "1 CI configuration is defunct: Travis CI")
@@ -214,7 +212,7 @@ class LeftOutTests(unittest.TestCase):
             self.assertEqual([fact for fact in ci if fact.origin.path == ".travis.yml"], [])
 
     def test_a_defunct_configuration_read_only_heuristically_makes_nothing_unknown(self) -> None:
-        """ChaiScript's: its .travis.yml, scanned heuristically, made every question of what CI runs unknown."""
+        """Regression: ChaiScript's defunct .travis.yml, scanned heuristically, made every CI question unknown."""
         readable = {".github/workflows/ci.yml": WORKFLOW[".github/workflows/ci.yml"].replace("make", "echo build")}
         files = {**readable, **TRAVIS, "README.md": f"# app\n{ORG_BADGE}", "main.cpp": "int main() {}\n"}
         with temp_project(files) as root:
@@ -237,7 +235,7 @@ class LeftOutTests(unittest.TestCase):
         self.assertIn("  CI: GitHub Actions: 1 job in 1 file; left out as defunct: Travis CI (.travis.yml)", report)
 
 
-# cxxopts's .travis.yml (jarro2783/cxxopts, upstream #488), cut to two of its jobs.
+# cxxopts's .travis.yml (upstream #488), cut to two jobs.
 CXXOPTS_TRAVIS = """sudo: required
 dist: trusty
 language: cpp
@@ -328,8 +326,7 @@ class RetiredImageTests(unittest.TestCase):
 
 
 class UnsettledTests(unittest.TestCase):
-    """Travis CI no longer builds open-source projects for free: a configuration of it runs only if something shows
-    it does. Without that, nor anything that shows it doesn't, whether it runs is unknown (#488)."""
+    """Travis CI no longer builds open source free: whether it runs is unknown unless something settles it (#488)."""
 
     def test_a_travis_configuration_nothing_settles_is_unknown(self) -> None:
         result = _run({**WORKFLOW, **TRAVIS})
@@ -354,7 +351,7 @@ class UnsettledTests(unittest.TestCase):
 
 class DefunctPlatformTests(unittest.TestCase):
     def test_a_macos_job_only_a_defunct_travis_configuration_has_is_no_macos(self) -> None:
-        """woo's: platform-matrix credited its .travis.yml's osx job as macOS."""
+        """Regression: platform-matrix credited woo's defunct osx job as macOS."""
         files = {**WORKFLOW, ".travis.yml": WOO_TRAVIS, "woo.asd": "(defsystem woo)\n", "src/woo.lisp": "(+ 1 2)\n"}
         with temp_project(files) as root:
             result = platform_matrix.run(make_context(root))

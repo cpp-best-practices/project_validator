@@ -27,7 +27,7 @@ def _workflow(matrix: Mapping[str, object], configure: str) -> dict[str, str]:
 
 
 def each_combination(noun: str) -> str:
-    """What a failure says to do: every build, on every combination CI runs."""
+    """The hint a failure gives."""
     return f"build Debug and Release, each with and without sanitizers, on each OS and {noun} CI runs on"
 
 

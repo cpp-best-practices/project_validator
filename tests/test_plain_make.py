@@ -1,5 +1,4 @@
-"""Plain Make as a C and C++ build system (upstream #470): a hand-written makefile's compiler options, read as make
-reads it, and the test goals and test scripts CI runs (upstream #482)."""
+"""Plain Make for C and C++ (upstream #470): compiler options, and the test goals and scripts CI runs (#482)."""
 
 from __future__ import annotations
 
@@ -26,7 +25,7 @@ KILO = {
     "Makefile": "all: kilo\n\nkilo: kilo.c\n\t$(CC) -o kilo kilo.c -Wall -W -pedantic -std=c99\n\nclean:\n\trm kilo\n",
     "kilo.c": "int main(void) { return 0; }\n",
 }
-# Stockfish's src/Makefile, cut to how it sets CXXFLAGS: in conditionals, indented with tabs.
+# Stockfish's src/Makefile, cut to its CXXFLAGS: set in tab-indented conditionals.
 STOCKFISH_MAKEFILE = """\
 ifeq ($(COMP),)
 \tCOMP=gcc
@@ -70,7 +69,7 @@ def _units(files: dict[str, str]) -> list[tuple[str, tuple[str, ...]]]:
 
 class MakefileReadingTests(unittest.TestCase):
     def test_a_target_specific_assignment_is_kept_apart_from_the_rules(self) -> None:
-        """lz4's `usan: CFLAGS = …` neither makes `usan` a rule nor gives it prerequisites."""
+        """A target-specific `usan: CFLAGS = …` is not a rule and adds no prerequisites."""
         makefile = parse_makefile("usan: CFLAGS = -fsanitize=undefined\nall:\n\techo\n")
         self.assertEqual((makefile.default, sorted(makefile.rules)), ("all", ["all"]))
         [(targets, assignment, when)] = makefile.targeted
@@ -79,7 +78,7 @@ class MakefileReadingTests(unittest.TestCase):
         )
 
     def test_echo_s_output_is_its_words_and_another_command_s_is_unknown(self) -> None:
-        """tmux's `TESTS != echo *.sh`: the scripts the shell's glob names."""
+        """`TESTS != echo *.sh` names the scripts the shell's glob matches."""
         makefile = parse_makefile("TESTS != echo *.sh\nSYSTEM != uname -s | tr A-Z a-z\n")
         self.assertEqual([setting.text for setting, _ in makefile.variables["TESTS"]], ["*.sh"])
         self.assertNotIn("SYSTEM", makefile.variables)
@@ -101,8 +100,7 @@ class RecognitionTests(unittest.TestCase):
                 self.assertEqual(_units({"Makefile": makefile, "app.c": ""}), [(".", ("Make",))])
 
     def test_a_makefile_below_another_build_is_part_of_its_unit(self) -> None:
-        """nlohmann/json's tests/Makefile, in a CMake project, is no unit of its own; Stockfish's src/Makefile, with
-        no build above it, is."""
+        """A makefile under a CMake project is no unit of its own; one with no build above it is."""
         files = {"CMakeLists.txt": "project(json)\n", "tests/Makefile": KILO["Makefile"], "tests/kilo.c": "int x;\n"}
         self.assertEqual(_units(files), [(".", ("CMake",))])
         self.assertEqual(_units(STOCKFISH), [(".", ()), ("src", ("Make",))])
@@ -123,7 +121,7 @@ class OptionTests(unittest.TestCase):
     def test_flags_set_in_conditionals_hold_where_the_branch_does(self) -> None:
         options = _options(_facts(STOCKFISH))
         self.assertEqual(options[("-Wall", None)], [Applies(languages=CXX)])
-        # COMP is gcc where the command line leaves it empty, or names gcc.
+        # COMP is gcc when the command line leaves it empty or names gcc.
         requirements = {applies.requires for applies in options[("-Wextra", None)]}
         self.assertEqual(requirements, {frozenset({"$(COMP) == "}), frozenset({"NOT $(COMP) == ", "$(COMP) == gcc"})})
         self.assertEqual(options[("-DNOMINMAX", None)], [Applies(platforms=frozenset({"windows"}), languages=CXX)])
@@ -159,7 +157,7 @@ class OptionTests(unittest.TestCase):
         self.assertEqual(notes, [("the file Makefile", "the ifdef is never closed with endif")])
 
     def test_the_makefile_s_warning_flags_count(self) -> None:
-        """Stockfish's strict flags (upstream #487); kilo's `-W` is GCC's old spelling of `-Wextra`."""
+        """Stockfish's strict flags (upstream #487); `-W` is GCC's old spelling of `-Wextra`."""
         stockfish, kilo = (
             (STOCKFISH, "make -C src", "found -Wall -Wextra -Wpedantic -Wshadow"),
             (KILO, "make", "found -Wall -Wextra"),
@@ -176,7 +174,7 @@ class TestGoalTests(unittest.TestCase):
             return run_check(tests_run, make_context(root))
 
     def test_a_test_goal_that_runs_a_test_program_runs_the_tests(self) -> None:
-        """cJSON: `test: tests` then `./$(CJSON_TEST)`, the program the makefile builds from test.c."""
+        """`test: tests` then `./$(CJSON_TEST)` runs a program built from test.c (cJSON)."""
         makefile = "CJSON_TEST = cJSON_test\nCFLAGS = -Wall\n$(CJSON_TEST): test.c\n\t$(CC) -o $@ test.c\n"
         makefile += "tests: $(CJSON_TEST)\ntest: tests\n\t./$(CJSON_TEST)\n"
         result = self._tests_run({"Makefile": makefile, "test.c": "", "cJSON.c": ""}, "make", "make test")
@@ -191,7 +189,7 @@ class TestGoalTests(unittest.TestCase):
                 self.assertEqual(result.status, Status.FAIL, result.details)
 
     def test_a_makefile_kept_with_the_tests_runs_them_by_any_goal(self) -> None:
-        """tmux: `cd regress && make`, whose default goal runs each `regress/*.sh` (upstream #482)."""
+        """`cd regress && make` runs each `regress/*.sh` through the default goal (upstream #482)."""
         regress = 'TESTS != echo *.sh\nall: $(TESTS)\n$(TESTS):\n\t@env -i SHELL=/bin/sh sh -x "$@" >log 2>&1\n'
         files = {
             "Makefile": "CFLAGS = -Wall\n",
@@ -222,8 +220,7 @@ class TestGoalTests(unittest.TestCase):
 
 class TestScriptTests(unittest.TestCase):
     def test_a_test_script_ci_runs_runs_the_tests(self) -> None:
-        """Stockfish: in src/, `../tests/signature.sh` checks the bench's node count, and `python3
-        ../tests/instrumented.py` runs the engine's instrumented tests (upstream #482)."""
+        """Test scripts run from src/ by relative path (`../tests/signature.sh`) count (Stockfish, upstream #482)."""
         files = {**STOCKFISH, "tests/signature.sh": "./stockfish bench\n", "tests/instrumented.py": ""}
         for line in ("../tests/signature.sh $benchref", "python3 ../tests/instrumented.py --none ./stockfish"):
             job = github_job("ubuntu-latest", f"cd src\nmake -j4 ARCH=x86-64 build\n{line}")

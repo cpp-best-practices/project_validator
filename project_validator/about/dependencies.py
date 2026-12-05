@@ -1,5 +1,4 @@
-"""Dependencies: each package manager's manifests and whether a lockfile pins what they declare, and how much of
-other projects' code is vendored into the repository (upstream #412)."""
+"""Dependencies: each package manager's manifests and lockfiles, and vendored code (upstream #412)."""
 
 from __future__ import annotations
 
@@ -13,7 +12,7 @@ from project_validator.facts.roles import VENDOR_DIRECTORIES
 from project_validator.facts.structure import SourceFile
 from project_validator.words import counted, folder
 
-# Manifests named before the rest are counted.
+# How many paths are named before the rest are counted.
 SHOWN = 3
 
 
@@ -25,13 +24,12 @@ def _named(paths: Iterable[str]) -> str:
 
 
 def _products(facts: Iterable[Fact]) -> list[str]:
-    """The paths of the product's own facts: not those of its tests' fixtures."""
+    """The paths of the product's facts, not its test fixtures'."""
     return [fact.origin.path for fact in in_product(facts)]
 
 
 def _vendor_folder(path: str) -> str:
-    """The folder vendored code is kept in: its vendor directory (`third_party/`), else the file's own folder (a
-    minified bundle)."""
+    """The vendor directory holding `path` (`third_party/`), else its own folder (a minified bundle)."""
     parts = PurePosixPath(path).parts
     index = next((at for at, part in enumerate(parts[:-1]) if part.lower() in VENDOR_DIRECTORIES), len(parts) - 2)
     return folder("/".join(parts[: index + 1]) if index >= 0 else ".")
@@ -51,8 +49,8 @@ def _vendored(facts: Facts) -> Detail | None:
 
 
 def _counts(declared: list[Declared]) -> tuple[str, dict[str, list[str]]]:
-    """How many direct dependencies the manifests declare, each named once (`12 direct dependencies and 3 for
-    development, `), and which: none said unless every manifest's are read. One used both ways counts as direct."""
+    """`12 direct dependencies and 3 for development, ` and the names; nothing unless every manifest was read. A name
+    in both counts as direct."""
     if not declared or any(fact.direct is None for fact in declared):
         return "", {}
     direct = sorted({name for fact in declared for name in fact.direct or ()})

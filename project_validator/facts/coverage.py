@@ -1,10 +1,7 @@
-"""The coverage aspect of tools (see `project_validator.facts.tools`): its levels are the granularities of coverage,
-each at one of three rungs: measured (the counters are collected), reported (a report CI produces shows the numbers,
-where a person or a service sees them) or gated (CI fails when they fall below a threshold).
+"""Coverage as a tool aspect: each granularity at a rung, measured, reported (visible to people or a service) or
+gated (CI fails below a threshold).
 
-Coverage tools are ordinary `Tool`s whose `can` holds a `coverage` aspect; their runs are `ToolRun`s that provide
-it. `coverage_tool`, `measured` and `reported` only spell those for coverage: a granularity's level is its name
-(`branch`: measured), `branch reported` or `branch gated`, each rung including the ones below.
+Levels are written `branch` (measured), `branch reported` or `branch gated`; each rung includes those below.
 """
 
 from __future__ import annotations
@@ -24,7 +21,7 @@ COVERAGE = "coverage"
 class Granularity(enum.StrEnum):
     """What a coverage measurement counts, from coarsest to finest.
 
-    `path` stands for the coverage of combinations of decisions: path, prime path, condition and MC/DC coverage.
+    `path` covers combinations of decisions: path, prime path, condition and MC/DC coverage.
     """
 
     LINE = "line"
@@ -46,7 +43,7 @@ def coverage_tool(
     measures: Claim,
     reads: tuple[str, ...] = (),
 ) -> Tool:
-    """A tool that measures coverage: `can` maps each granularity it measures to how to ask for it."""
+    """A coverage tool: `can` maps each granularity to how to ask for it."""
     return Tool(
         name=name,
         languages=languages,
@@ -57,7 +54,7 @@ def coverage_tool(
 
 
 class Rung(enum.StrEnum):
-    """How far a run takes a granularity: measured, reported where it can be seen, or gated by a threshold."""
+    """How far a run takes a granularity: measured, reported, or gated by a threshold."""
 
     MEASURED = "measured"
     REPORTED = "reported"
@@ -69,12 +66,12 @@ class Rung(enum.StrEnum):
 
 
 def level(granularity: Granularity, rung: Rung) -> str:
-    """The level of the coverage aspect that `granularity` at `rung` is: `branch`, `branch reported`, `branch gated`."""
+    """The level name for `granularity` at `rung`: `branch`, `branch reported`, `branch gated`."""
     return str(granularity) if rung is Rung.MEASURED else f"{granularity} {rung}"
 
 
 def rung_of(levels: Levels, granularity: Granularity) -> Rung | None:
-    """The highest rung `levels` take `granularity` to; None when they do not measure it."""
+    """The highest rung `levels` reach for `granularity`; None if not measured."""
     return next((rung for rung in reversed(Rung) if level(granularity, rung) in levels), None)
 
 
@@ -86,9 +83,8 @@ def measured(
     heuristic: bool = False,
     ungated: str = "",
 ) -> Run:
-    """A run that measures the `granularities` that are not None, and takes those `reported` and `gated` further
-    (a gated granularity is reported, a reported one measured); `ungated` says why a threshold it is given gates
-    nothing, when one does (see `floors`)."""
+    """A run measuring the non-None `granularities`, reporting `reported` and gating `gated` (each implies the rungs
+    below). `ungated` says why a given threshold gates nothing (see `floors`)."""
     by_rung = {Rung.GATED: tuple(gated), Rung.REPORTED: tuple(reported), Rung.MEASURED: granularities}
     reached: list[str] = []
     for rung, found in by_rung.items():
@@ -109,14 +105,16 @@ def reported(
     heuristic: bool = False,
     ungated: str = "",
 ) -> Run:
-    """A run that reports the `granularities` that are not None, and gates on those `gated`."""
+    """A run reporting the non-None `granularities` and gating `gated`."""
     return measured(reported=granularities, gated=gated, read=read, heuristic=heuristic, ungated=ungated)
 
 
 def floors(given: Iterable[tuple[str, object]]) -> tuple[bool, str]:
-    """Whether the coverage thresholds `given` (each as given, and its value) fail a run under some coverage: one does
-    whose value is above policy/thresholds.toml's floor, or is no number (`$MINIMUM`); and why the others fail no run
-    (upstream #477): a floor of 0 passes whatever the tests cover."""
+    """Whether any threshold in `given` ((as given, value)) can fail a run, and which ones cannot (upstream #477).
+
+    A threshold gates if above the floor in policy/thresholds.toml or not a number (`$MINIMUM`); a floor of 0 passes
+    anything.
+    """
     given = tuple(given)
     floor = policy_tables.load("thresholds")["coverage"]["no_floor_at_or_below"]
     low = [found for found, value in given if (number := _percent(value)) is not None and number <= floor]
@@ -131,14 +129,13 @@ def _percent(value: object) -> float | None:
 
 
 def thresholds(argv: tuple[str, ...], option: str) -> list[tuple[str, object]]:
-    """The thresholds the option `option` gives in `argv`, each as given (`--fail-under=0`) and its value."""
+    """The thresholds `option` gives in `argv`, as (as given, value): `("--fail-under=0", "0")`."""
     values = option_values(argv, option)
     return [(f"{option}={value}", value) for value in values] or ([(option, "")] if has_option(argv, option) else [])
 
 
 def gated_by(argv: tuple[str, ...], gates: Mapping[str, Granularity]) -> tuple[tuple[Granularity, ...], str]:
-    """The granularities the threshold options `gates` given in `argv` gate on (see `floors`), and why those given a
-    floor that fails no run don't."""
+    """The granularities gated by the threshold options in `argv` (see `floors`), and why low floors do not gate."""
     gated: list[Granularity] = []
     low: list[str] = []
     for option, granularity in gates.items():

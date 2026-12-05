@@ -1,6 +1,5 @@
-"""CI checks the database migrations for changes that are unsafe to apply to a live database: squawk on Postgres
-migrations (locking and destructive statements), `atlas migrate lint`, `liquibase checks run`. A project without
-migrations is not judged."""
+"""CI checks database migrations for changes unsafe on a live database (e.g. squawk, `atlas migrate lint`). A
+project without migrations is not judged."""
 
 from __future__ import annotations
 

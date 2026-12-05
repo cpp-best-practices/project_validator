@@ -1,12 +1,10 @@
-"""The syntax of `configure.ac`: the m4 macro calls (`AC_PROG_CC`, `AS_IF([test ...], [...])`) and the shell code
-between them, each with where it is, without running m4 or the shell.
+"""The syntax of `configure.ac`: m4 macro calls (`AS_IF([test ...], [...])`) and the shell code between them, with
+positions, without running m4 or the shell.
 
-A macro call is a name m4 would expand followed by its arguments in parentheses, or a name of autoconf's own families
-(`AC_`, `AM_`, `AS_`, `AX_`, `LT_`, `PKG_`, `gl_`, `m4_`) or one the file defines without them. An argument is kept as
-the range of the file it is written in, without the white space before it and one level of `[quotes]`, so that the
-code in it (`AS_IF`'s branches) is read in turn, as m4 rescans it. Quoted text at the top level is shell code as
-written; `dnl` and `#` comments are left out. The shell code is split into statements at line ends and `;`, outside
-quotes.
+A macro call is a name followed by `(`, or a bare name of autoconf's families (`AC_`, `PKG_`, ...) or of a macro the
+file defines. Arguments are kept as file ranges without leading white space and one level of `[quotes]`, so their
+code is read in turn, as m4 rescans it. Top-level quoted text is shell code; `dnl` and `#` comments are dropped. Shell
+code splits into statements at line ends and `;` outside quotes.
 """
 
 from __future__ import annotations
@@ -18,7 +16,7 @@ from dataclasses import dataclass
 from project_validator.parsing import Problem, Span
 
 _NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
-# The names of autoconf's own macro families, which are macro calls without parentheses too (`AC_PROG_CC`).
+# Autoconf's macro families, which are calls even without parentheses (`AC_PROG_CC`).
 _FAMILY = re.compile(r"(?:A[CMSXU]|LT|PKG|gl|m4|_A[CM])_\w+")
 
 
@@ -51,7 +49,7 @@ class Macro:
 
 @dataclass(frozen=True, slots=True)
 class Statement:
-    """A statement of the shell code between macro calls, as written, and where it is."""
+    """A shell statement between macro calls, as written, and where it is."""
 
     text: str
     start: int
@@ -68,8 +66,7 @@ class Parsed:
 
 
 def parse(source: Source, start: int, end: int, defined: frozenset[str] = frozenset()) -> Parsed:
-    """The macro calls and shell statements of the text from `start` to `end`; `defined` names the macros the file
-    defines, which are calls without parentheses too."""
+    """The macro calls and shell statements from `start` to `end`; `defined` names the file's own macros."""
     return _Reader(source, end, defined).read(start)
 
 
@@ -196,8 +193,7 @@ _ENDS = re.compile(r";;|[;\n]")
 
 
 def statements(text: str, start: int, end: int) -> list[Statement]:
-    """The statements of the shell code from `start` to `end`, split at line ends and `;` outside quotes; a line
-    continued with `\\` is one statement. The quotes m4 removes (`[`, `]`) are left out of each."""
+    """The shell statements from `start` to `end`; a `\\`-continued line is one statement. m4 quotes are dropped."""
     found: list[Statement] = []
     piece, position, quote = start, start, ""
     while position < end:

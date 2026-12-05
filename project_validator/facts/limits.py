@@ -1,9 +1,7 @@
-"""The function length aspect of tools (see `project_validator.facts.tools`): a run limits how long functions may be,
-with a measuring tool told a limit (lizard) or with a linter's rule (clang-tidy's readability-function-size, RuboCop's
-Metrics/MethodLength).
+"""Function length limits as a tool aspect: a measuring tool given a limit (lizard) or a linter rule
+(clang-tidy's readability-function-size).
 
-A linter limits function length only while its rule is on: some rules are on by default unless the project's settings
-turn them off, others only once the settings turn them on. Limiters are ordinary `Tool`s; `limiter` only spells them.
+A linter limits only while its rule is on, by default or through the project's settings.
 """
 
 from __future__ import annotations
@@ -16,8 +14,7 @@ from project_validator.facts import Command, Facts, Setting
 from project_validator.facts.tools import Claim, Definition, Run, Tool, provided
 
 FUNCTION_LENGTH = "function-length"
-# `measures`: the run measures functions (a limiter whose limit is off, which fails on nothing). `limits`: it fails on
-# a function longer than its limit.
+# `measures`: the run measures but cannot fail (limit off). `limits`: it fails on a function over its limit.
 MEASURES = "measures"
 LIMITS = "limits"
 
@@ -36,31 +33,33 @@ def _limited(_facts: Facts) -> str:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Rule:
-    """A linter's rule that limits function length: `enabled`, the settings that turn it on, and `disabled`, those
-    that turn it off; `default`, whether it is on without either; `flagged`, whether a command turns it on itself
-    (`phpmd src text codesize`). `describe` says how to turn it on."""
+    """A linter rule that limits function length.
+
+    `enabled`/`disabled` give the settings that turn it on or off; `default` is its state without either; `flagged`
+    says whether a command turns it on (`phpmd src text codesize`); `describe` says how to turn it on.
+    """
 
     describe: str
     enabled: Callable[[Facts], Sequence[Setting]] = _none
     disabled: Callable[[Facts], Sequence[Setting]] = _none
     default: bool = False
     flagged: Callable[[Command], bool] = _never
-    # Why its limits let every function through, when they do (see `unlimited`): it can fail on nothing.
+    # Why its limits let every function through, if they do (see `unlimited`).
     unlimited: Callable[[Facts], str] = _limited
 
 
 def limited(
     *, active: bool = True, read: Sequence[Setting | str] = (), heuristic: bool = False, unlimited: str = ""
 ) -> Run:
-    """A run that limits function length, or, not `active`, one that only measures it (a limiter without a limit).
-    `unlimited` says why its limit lets every function through, when it does: the run can't fail CI (upstream #477)."""
+    """A run that limits function length, or only measures it when not `active`. A nonempty `unlimited` makes it
+    advisory: its limit lets every function through (upstream #477)."""
     run = provided(FUNCTION_LENGTH, MEASURES, LIMITS if active else None, read=read, heuristic=heuristic)
     return replace(run, advisory=unlimited) if active and unlimited else run
 
 
 def no_limit(limits: Iterable[tuple[str, int]]) -> str:
-    """Why the `limits` (each as given, and its number of lines or statements) let every function through: each is at
-    least policy/thresholds.toml's `no_limit_from`, or negative (off); else "", and "" for none (upstream #477)."""
+    """Why `limits` ((as given, number)) let every function through: each is at least `no_limit_from`
+    (policy/thresholds.toml) or negative (off). "" otherwise or for none (upstream #477)."""
     limits = tuple(limits)
     least = policy_tables.load("thresholds")["function_length"]["no_limit_from"]
     if not limits or any(0 <= number < least for _, number in limits):
@@ -69,9 +68,11 @@ def no_limit(limits: Iterable[tuple[str, int]]) -> str:
 
 
 def unlimited(tool: str, limits: Mapping[str, int | None]) -> Callable[[Facts], str]:
-    """Why the settings of `tool` let every function through (see `no_limit`): the `limits` by key (which matches a
-    setting's key, or its end after a dot: `funlen.lines` matches `linters-settings.funlen.lines`), each with the
-    limit the tool keeps when it is not set (None: none). Nothing is judged when none is set."""
+    """Why `tool`'s settings let every function through (see `no_limit`).
+
+    `limits` maps a key (matching a setting key or its dotted suffix) to the tool's default limit (None: none).
+    Nothing is judged when no limit is set.
+    """
 
     def why(facts: Facts) -> str:
         found: dict[str, tuple[str, int]] = {}
@@ -86,7 +87,7 @@ def unlimited(tool: str, limits: Mapping[str, int | None]) -> Callable[[Facts], 
 
 
 def _written(value: object) -> str:
-    """A setting's value as its file writes it: `false`, not Python's `False`; a list as `[a, b]`."""
+    """A setting's value as its file writes it: `false`, `[a, b]`."""
     if isinstance(value, tuple):
         return f"[{', '.join(map(_written, value))}]"
     return str(value).lower() if isinstance(value, bool) else str(value)
@@ -100,8 +101,7 @@ def _number(value: object) -> int | None:
 
 
 def _definition(name: str, rule: Rule) -> Definition:
-    """Where the project turns `rule` on; a setting that turns it off defines no limit, and the findings name it
-    (upstream #596)."""
+    """Where the project turns `rule` on; a setting turning it off is named in findings (upstream #596)."""
     return Definition(
         found=lambda facts: (setting.path for setting in rule.enabled(facts)),
         default=rule.default,
@@ -116,8 +116,8 @@ def _definition(name: str, rule: Rule) -> Definition:
 def limiter(
     *, name: str, languages: frozenset[str], how: str, runs: Claim, rule: Rule, reads: tuple[str, ...] = ()
 ) -> Tool:
-    """A linter whose `rule` limits function length, run as the linter's own claim `runs` reads (any aspect): `how`
-    to run it with the rule on."""
+    """A linter whose `rule` limits function length, claimed through its own claim `runs`: `how` to run it with the
+    rule on."""
 
     def claims(command: Command, facts: Facts) -> Run | None:
         run = runs(command, facts)

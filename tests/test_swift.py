@@ -71,7 +71,7 @@ class RecognitionTests(unittest.TestCase):
         self.assertEqual(swiftpm_build_types(command("swift build --configuration=release")), {"release"})
         self.assertEqual(swiftpm_build_types(command("swift package resolve")), set())
         self.assertEqual(xcode_build_types(command("xcodebuild -scheme App -configuration Debug test")), {"debug"})
-        # Without -configuration, the scheme decides, which CI configuration does not show.
+        # Without -configuration, the scheme decides, and CI configuration does not show it.
         self.assertEqual(xcode_build_types(command("xcodebuild -scheme App test")), set())
 
 
@@ -151,8 +151,7 @@ class ToolTests(unittest.TestCase):
                 self.assertEqual(run_in_layout(self, layout, WARNINGS_AS_ERRORS, files).status, Status.PASS)
 
     def test_warnings_as_errors_in_bazels_copts(self) -> None:
-        """SwiftLint's: `-warnings-as-errors` in a Starlark macro's copts (bazel/copts.bzl), or a BUILD file's
-        (upstream #207)."""
+        """`-warnings-as-errors` in a Starlark macro's or BUILD file's copts (upstream #207)."""
         module = {"MODULE.bazel": 'module(name = "shop")\n', "Sources/Shop/Shop.swift": "let shop = 1\n"}
         for files in (
             {"bazel/copts.bzl": 'COPTS = [\n    "-warnings-as-errors",\n]\n'},
@@ -259,8 +258,7 @@ class DependencyAndOutputTests(unittest.TestCase):
         self.assertIn("2 Swift toolchain(s) (16.4, 6.1)", run_as(self, PLATFORM_MATRIX, files, SWIFT).message)
 
     def test_compnerds_setup_swift_names_the_windows_toolchain(self) -> None:
-        """compnerd/gha-setup-swift, the Windows Swift setup: its `swift-version`, else its `tag` (Alamofire's
-        `6.3-RELEASE`), else its `branch` (`swift-6.2-release`) names the version (upstream #207)."""
+        """compnerd/gha-setup-swift's version: `swift-version`, else `tag`, else `branch` (upstream #207)."""
         files = {
             GITHUB_WORKFLOW: """\
                 jobs:

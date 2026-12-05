@@ -1,6 +1,4 @@
-"""The Meson build language (see https://mesonbuild.com/Syntax.html): statements (assignments, `if`, `foreach`,
-expressions) over strings, numbers, booleans, arrays, dictionaries, function and method calls. Parsing evaluates
-nothing."""
+"""The Meson build language (https://mesonbuild.com/Syntax.html) parsed into a tree; parsing evaluates nothing."""
 
 from __future__ import annotations
 
@@ -49,7 +47,7 @@ _CONTINUING = frozenset({"and", "or"})
 
 
 def tokens(text: str) -> Iterator[Token]:
-    """The tokens of `text`; a newline inside brackets, or after `and` or `or`, is blank, as Meson reads it."""
+    """The tokens of `text`; a newline inside brackets or after `and`/`or` is blank, as in Meson."""
     position, line, start, depth, previous = 0, 1, 0, 0, ""
     while position < len(text):
         match = _TOKEN.match(text, position)
@@ -71,7 +69,7 @@ def tokens(text: str) -> Iterator[Token]:
 
 
 def _span(text: str, line: int, start: int, position: int, end: int) -> Span:
-    """Where the token from `position` to `end` is, on `line` (which starts at `start`) and the lines it crosses."""
+    """The span of the token from `position` to `end`, starting on `line` (which starts at `start`)."""
     newlines = text.count("\n", position, end)
     last = text.rfind("\n", position, end) + 1 if newlines else start
     return Span(line, position - start + 1, line + newlines, end - last + 1)
@@ -154,8 +152,8 @@ class Statement:
 
 @dataclass(slots=True)
 class If:
-    """`if` and each `elif` with its condition, then `else` (condition None), each with its statements; `heads` are
-    the keyword that opens each branch and where it is written, through its condition."""
+    """`if`, `elif`s and `else` (condition None), each with its statements; `heads` are each branch's keyword and span
+    through its condition."""
 
     branches: list[tuple[Expression | None, list[Node]]] = field(default_factory=list)
     heads: list[tuple[str, Span]] = field(default_factory=list)

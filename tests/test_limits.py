@@ -1,6 +1,7 @@
-"""Every reader that follows a chain (includes, templates, references, reusable workflows, nested calls, extended
-configurations) stops at its limit, and is tested exactly there: the chain at the limit is followed, and one past it
-is not, with an unknown that says why rather than a silent cut-off (upstream #303)."""
+"""Every reader that follows a chain (includes, references, reusable workflows…) stops at its limit (upstream #303).
+
+A chain at the limit is followed; one past it is not, and an unknown says why.
+"""
 
 from __future__ import annotations
 
@@ -41,7 +42,7 @@ def _reasons(found: Facts | tuple[Fact, ...]) -> list[str]:
 
 class LimitTestCase(unittest.TestCase):
     def assert_limit(self, limit: Limit, chain: Callable[[int], Files], followed: Callable[[Files], bool]) -> None:
-        """A chain `limit` long is followed, and one a link longer is not."""
+        """A chain `limit` long is followed; one link longer is not."""
         self.assertTrue(followed(chain(limit.most)), f"a chain of {limit.most} is not followed")
         self.assertFalse(followed(chain(limit.most + 1)), f"a chain of {limit.most + 1} is followed")
 

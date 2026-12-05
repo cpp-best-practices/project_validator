@@ -84,8 +84,7 @@ class PythonPlatformMatrixTests(unittest.TestCase):
         self.assertIn("at least 2 operating systems (found 1)", result.message)
 
     def test_jobs_that_never_run_python_are_not_python_s(self) -> None:
-        """A job that runs nothing of Python (a docs build, a labeler) is no platform of Python, and is not listed
-        under it (upstream #227)."""
+        """A job that runs no Python (a docs build) is not listed as a Python platform (upstream #227)."""
         result = self._run(github_job("ubuntu-latest", "make docs"))
         self.assertNotIn(f"{GITHUB_WORKFLOW}: build: linux / no Python version", result.details)
         self.assertIn("0 OS(es) (none), 0 Python version(s) (none)", result.message)
@@ -97,8 +96,7 @@ class PythonPlatformMatrixTests(unittest.TestCase):
         return {GITHUB_WORKFLOW: json.dumps({"jobs": jobs})}
 
     def test_jobs_of_another_kind_are_not_listed_beside_the_count(self) -> None:
-        """A linux job sets up Python, a three-OS matrix job builds the docs: only the Python job is Python's, so the
-        summary counts linux and lists nothing that contradicts it (upstream #227)."""
+        """A three-OS docs job beside a linux Python job does not contradict the linux count (upstream #227)."""
         setup = {"uses": "actions/setup-python@v5", "with": {"python-version": "${{ matrix.python }}"}}
         files = self._workflow(
             lint={
@@ -114,13 +112,12 @@ class PythonPlatformMatrixTests(unittest.TestCase):
         )
         result = self._run(files)
         self.assertIn("1 OS(es) (linux)", result.message)
-        # The docs job runs no Python: it is not listed under it, so nothing contradicts the count.
+        # The docs job runs no Python, so it is not listed.
         self.assertNotIn("set up no Python version", result.message)
         self.assertFalse([job for job in result.details if "docs" in job], result.details)
 
     def test_jobs_on_runners_of_unknown_os_are_counted_in_the_summary(self) -> None:
-        """ghostty: most jobs run on a self-hosted runner whose name says no OS; the summary says how many, so a
-        reader does not conclude the project never tests where those runners are (upstream #227)."""
+        """The summary counts jobs on runners whose name says no OS (upstream #227, ghostty)."""
         setup = {"uses": "actions/setup-python@v5", "with": {"python-version": "3.13"}}
         steps = [setup, {"run": "python -m pytest"}]
         files = self._workflow(
@@ -133,7 +130,7 @@ class PythonPlatformMatrixTests(unittest.TestCase):
         self.assertIn("2 job(s) run on runners of unknown OS", result.message)
 
     def test_jobs_on_runners_of_unknown_os_without_a_toolchain_are_counted(self) -> None:
-        """ghostty's C jobs on its namespace-profile runners name no compiler: the summary counts them too (#227)."""
+        """Jobs on runners of unknown OS that name no compiler are counted too (#227, ghostty)."""
         jobs = {
             name: {"runs-on": runner, "steps": [{"run": "cmake -B build && cmake --build build"}]}
             for name, runner in (("a", "namespace-profile-sm"), ("b", "namespace-profile-lg"), ("c", "ubuntu-latest"))
@@ -173,8 +170,7 @@ MIXED_PROJECT = MappingProxyType(
 
 
 class JobAttributionTests(unittest.TestCase):
-    """A job naming no compiler counts as a C or C++ build on its runner's default compiler, unless it only runs
-    another ecosystem's tools."""
+    """A job naming no compiler builds C/C++ with its runner's default, unless it runs only other ecosystems' tools."""
 
     def _jobs(self, *jobs: tuple[str, str]) -> dict[str, str]:
         return {

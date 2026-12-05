@@ -1,4 +1,4 @@
-"""The license policy: the project has license files of known licenses, and its manifests declare the same."""
+"""License policy: the project has license files of known licenses, and its manifests declare the same."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ HINT = "add a LICENSE file with the text of a license (see https://choosealicens
 
 
 def _unrecognised(answer: LicenseAnswer) -> Result:
-    """A license file not recognised warns, naming the licenses the others hold (a CRAN stub beside LICENSE.md)."""
+    """Warn on an unrecognised license file, naming the licenses the other files hold."""
     others = f" (the others hold {', '.join(sorted(found))})" if (found := answer.licenses()) else ""
     return Result.warned(
         f"the license in {', '.join(answer.unrecognised())} is not recognised{others}",
@@ -33,8 +33,7 @@ def _mismatched(answer: LicenseAnswer) -> Result:
 
 
 def _names_only(answer: LicenseAnswer) -> Result:
-    """A license file that only names its license (an SPDX line, `MIT`) declares it, but grants nothing without the
-    text the name stands for (upstream #480)."""
+    """Warn on a license file that only names its license (`MIT`): no text, no grant (upstream #480)."""
     paths = [path for path, _ in answer.names_only]
     names = sorted(frozenset().union(*(licenses for _, licenses in answer.names_only)))
     return Result.warned(
@@ -47,8 +46,7 @@ def _names_only(answer: LicenseAnswer) -> Result:
 
 
 def _declared_alone(answer: LicenseAnswer) -> Result:
-    """A license a manifest declares, with no license file (upstream #487: R's `License: GPL-3` in DESCRIPTION, a
-    package.json's `license`): the project says which license it means, but not its text, which grants it."""
+    """Warn on a license only a manifest declares, with no license file to hold its text (upstream #487)."""
     declared = "; ".join(f"{path} declares {expression}" for path, expression in answer.declarations)
     return Result.warned(
         f"no license file; {declared}, without its text",
@@ -58,8 +56,7 @@ def _declared_alone(answer: LicenseAnswer) -> Result:
 
 
 def _readme_alone(answer: LicenseAnswer) -> Result:
-    """A license only the README names, with no license file (upstream #595: biblatex's README names the LPPL): the
-    project says which license it means, but not its text."""
+    """Warn on a license only the README names, with no license file to hold its text (upstream #595)."""
     said = "; ".join(f"{path} says the project is under {', '.join(sorted(found))}" for path, found in answer.readme)
     return Result.warned(
         f"no license file; {said}, without its text", HINT, *(Detail.whole(path) for path, _ in answer.readme)
@@ -67,7 +64,7 @@ def _readme_alone(answer: LicenseAnswer) -> Result:
 
 
 def _licensed(answer: LicenseAnswer) -> Result:
-    """Passes, naming the license files, and those whose license text comes after a preface of the project's."""
+    """Pass, naming the license files and those with a project preface before the license text."""
     return Result.passed(
         f"the project is licensed under {', '.join(sorted(answer.licenses()))}",
         *(Detail.whole(path) for path, _ in answer.files),
@@ -79,11 +76,10 @@ def _licensed(answer: LicenseAnswer) -> Result:
 
 
 def judge_license(answer: LicenseAnswer, *, allow_unknown: bool) -> Result:
-    """No license file fails, unless the project's packages each have one (a monorepo), or a manifest or the README
-    names the license, which warns; one not
-    recognised, one that only names a license whose text no other holds, or a manifest that declares another
-    license, warns. Nothing here is unknown: license files are
-    read as written."""
+    """No license file fails; warn instead when packages have their own, or a manifest or the README names one.
+
+    An unrecognised file, a file that only names its license, or a manifest that disagrees also warns. Never unknown.
+    """
     del allow_unknown
     if not answer.files and answer.packages:
         names = ", ".join(sorted(answer.packages_licenses())) or "unrecognised licenses"

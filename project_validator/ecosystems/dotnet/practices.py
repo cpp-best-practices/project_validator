@@ -1,5 +1,4 @@
-""".NET's practices: the settings it asks for, and how they are worded (see
-`project_validator.facts.practices`)."""
+""".NET's practices: the MSBuild settings asked for, and their wording."""
 
 from __future__ import annotations
 
@@ -39,10 +38,9 @@ NULLABLE = Pattern("Nullable enable", re.compile(msbuild_property("Nullable", "e
 FSHARP_WARNINGS = Pattern("F# --warnon", re.compile(r"<WarnOn>[^<]+</WarnOn>|--warnon:\S+", re.IGNORECASE))
 
 
-# Each is cancelled by the properties policy/inert_commands.toml's `msbuild_cancels` names for it (upstream #477, #481).
+# Each is cancelled by its properties in policy/inert_commands.toml `msbuild_cancels` (upstream #477, #481).
 _CSHARP_WARNINGS = (
-    # An analyzer category turned off narrows AnalysisMode and EnforceCodeStyleInBuild, which still count for the
-    # others (upstream #477).
+    # A category turned off narrows these, which still count for the other categories (upstream #477).
     *(
         required(found, cancelled=cancelled_by(found.name), noted=categories_off)
         for found in (ANALYSIS_MODE, ENFORCE_CODE_STYLE)
@@ -69,7 +67,7 @@ DOTNET_WARNING_SETTINGS = requirement_reader(
 )
 
 
-# The .NET analyzers analyze C#; F#'s compiler has warnings to turn on instead.
+# The .NET analyzers cover C# only.
 CSHARP_WARNINGS = Practice(
     name=PracticeName.WARNINGS,
     languages=frozenset({CSHARP}),

@@ -1,5 +1,4 @@
-"""License files, read as `LicenseFile` facts: `LICENSE`, `COPYING` and the like in any directory, and REUSE's
-`LICENSES/` directory, one file per license named by its SPDX identifier (reuse.software)."""
+"""License facts: `LICENSE`/`COPYING` files in any directory, REUSE's `LICENSES/<SPDX>` files, README statements."""
 
 from __future__ import annotations
 
@@ -23,8 +22,8 @@ from project_validator.facts.settings import SettingsReader
 LICENSE_FILE = re.compile(r"(?:LICEN[CS]E|COPYING|UNLICENSE)(?:[-._].*)?", re.IGNORECASE)
 REUSE_DIRECTORY = "LICENSES"
 
-# SPDX identifier -> the opening of its text, lowercase with whitespace collapsed. The first match wins, so a
-# license that quotes another one comes first.
+# SPDX identifier -> the opening of its text, lowercase, whitespace collapsed. A license that quotes another comes
+# first.
 KNOWN_LICENSES = tuple(
     (spdx, re.compile(text))
     for spdx, text in (
@@ -42,7 +41,7 @@ KNOWN_LICENSES = tuple(
         ("EPL-1.0", r"eclipse public license -? ?v(?:ersion)? ?1\.0"),
         ("LPPL-1.3c", r"latex project public license.*lppl version 1\.3c"),
         ("Artistic-2.0", r"the artistic license 2\.0"),
-        # "The same terms as Perl itself": the GPL (version 1 or later) or the Artistic License, Perl's dual license.
+        # "The same terms as Perl itself": Perl's dual license.
         (
             "Artistic-1.0-Perl OR GPL-1.0-or-later",
             r"terms (?:as|of) (?:the )?perl(?: 5 programming language system)? itself",
@@ -66,21 +65,20 @@ KNOWN_LICENSES = tuple(
         ("Zlib", r"this software is provided 'as-is', without any express or implied warranty"),
     )
 )
-# Manifests that are where their ecosystem declares a license, in place of a license file (a Data Package's
-# `licenses`), or from which its build writes the file (Dist::Zilla's dist.ini): their declaration stands in for one.
+# Manifests whose license declaration stands in for a license file (a Data Package's `licenses`, or Dist::Zilla's
+# dist.ini, from which the build writes the file).
 DECLARED_IN_PLACE_OF_A_FILE = ("datapackage.json", "datapackage.yaml", "datapackage.yml", "dist.ini")
-# License files that hold the licenses of the components a package bundles, not its own: R's `LICENSE.note` (Writing R
-# Extensions, "Licensing"; ropensci/targets declares MIT, and its LICENSE.note holds clustermq's Apache-2.0).
+# License files for bundled components, not the package itself: R's `LICENSE.note` (Writing R Extensions).
 BUNDLED_NOTES = ("LICENSE.note",)
 _QUOTED = re.compile(r"^[ \t]*>[ \t]?", re.MULTILINE)
-# How much of a license file is read: every known license is recognised by its first few paragraphs.
+# How much of a license file is read; known licenses are recognised by their opening.
 HEAD_SIZE: int = policy_tables.load("limits")["files"]["license_head"]
 _WITH = "WITH"
 _OPERATORS = frozenset({"AND", "OR", _WITH})
 
 
 def base_identifier(spdx: str) -> str:
-    """A license text says nothing of `-only` or `-or-later`: the identifier of the license itself."""
+    """`spdx` without `-only`, `-or-later` or `+`, which a license text cannot show."""
     return re.sub(r"(?:-only|-or-later|\+)$", "", spdx)
 
 
@@ -92,8 +90,7 @@ def identifiers_in(expression: str) -> frozenset[str]:
 
 
 def _opening(head: str) -> tuple[int, str] | None:
-    """Where in `head` (as words, lowercase) the text of a known license opens, and which license it is. A combined
-    file (a package's license, then its bundled parts') is the license it opens with."""
+    """Where in flattened `head` the first known license opens, and its identifier."""
     found = [
         (match.start(), index, spdx)
         for index, (spdx, opening) in enumerate(KNOWN_LICENSES)
@@ -103,7 +100,7 @@ def _opening(head: str) -> tuple[int, str] | None:
 
 
 def _flat(head: str) -> str:
-    """`head` as lowercase words; a Markdown blockquote (`> Permission is hereby granted…`) is read as its text."""
+    """`head` as lowercase words, with Markdown blockquote markers removed."""
     return " ".join(_QUOTED.sub("", head).lower().split())
 
 
@@ -118,14 +115,13 @@ def recognised(path: str, text: str) -> frozenset[str]:
     return identifiers_in(found[1]) if found else frozenset()
 
 
-# More words than this before a license's text, besides its copyright lines, are the project's preface to it: a title
-# (`The MIT License (MIT)`) or a line introducing it (`DataFrames.jl is licensed under the MIT License:`) is not.
+# More words than this before a license's text, excluding copyright lines, make a preface; a title or an
+# introductory line does not.
 _PREFACE_WORDS = 12
 
 
 def prefaced(text: str) -> bool:
-    """Whether a license's text comes after a preface of the project's (pi-hole's, saying which commits the EUPL
-    covers, upstream #595)."""
+    """Whether the project prefaces the license text with its own (upstream #595)."""
     head = text[:HEAD_SIZE]
     if (found := _opening(head)) is None:
         return False
@@ -143,12 +139,12 @@ def prefaced(text: str) -> bool:
 
 # CRAN's stub for `License: MIT + file LICENSE`: the year and the holder the MIT text's notice names.
 _CRAN_STUB = re.compile(r"\s*YEAR:[^\n]*\n\s*COPYRIGHT HOLDER:[^\n]*\s*", re.IGNORECASE)
-# A file this short that speaks of licenses names the license files beside it rather than holding a license.
+# A file this short that mentions licenses points to other license files.
 _NOTE_SIZE = 400
 
 
 def _note(text: str) -> bool:
-    """Whether a license file holds no license but a note about the others: CRAN's stub, or a short pointer."""
+    """Whether a license file is only a note: CRAN's stub or a short pointer."""
     return _CRAN_STUB.fullmatch(text) is not None or (len(text) < _NOTE_SIZE and "licens" in text.lower())
 
 
@@ -156,13 +152,13 @@ _GNU_ABBREVIATIONS = {"": "GPL", "lesser": "LGPL", "affero": "AGPL"}
 
 
 def _gnu(kind: str, version: str) -> str:
-    """A GNU license's name at `version`, in full (`GNU General Public License v3`) or short (`GPLv3`, `LGPL-2.1`)."""
+    """A GNU license name pattern, full (`GNU General Public License v3`) or short (`GPLv3`)."""
     full = rf"\bGNU\s+{kind + r'\s+' if kind else ''}general\s+public\s+licen[cs]e,?\s+(?:version\s+|v)"
-    # Not a part of an identifier: `GPL-3.0` in `GPL-3.0-or-later` is that identifier's.
+    # Not part of a longer identifier (`GPL-3.0-or-later`).
     return rf"{full}{version}\b|\b{_GNU_ABBREVIATIONS[kind]}[- ]?v?{version}(?![\w.+-])"
 
 
-# A license as a text names it: "the Apache 2.0 and MIT licenses", "Apache License, Version 2.0".
+# License names in prose: "the Apache 2.0 and MIT licenses".
 _NAMES = tuple(
     (spdx, re.compile(name, re.IGNORECASE))
     for spdx, name in (
@@ -189,23 +185,22 @@ def _named(text: str) -> frozenset[str]:
     return frozenset(spdx for spdx, name in _NAMES if name.search(head))
 
 
-# The licenses known by identifier, as a license's name alone may be written (`GPL-3.0-or-later`, `LPPL-1.3c`).
+# Known license identifiers, as a bare name may be written (`LPPL-1.3c`).
 _IDENTIFIERS = frozenset(
     base_identifier(spdx)
     for spdx in itertools.chain.from_iterable(identifiers_in(expression) for expression, _ in KNOWN_LICENSES)
 ) | frozenset(spdx for spdx, _ in _NAMES)
-# Lines a declaration holds beside the license's name: REUSE's headers (`SPDX-FileCopyrightText:`) and a copyright.
+# Lines beside a license name: SPDX headers and copyright notices.
 _DECLARATION_LINE = re.compile(r"\s*(?:SPDX-[\w-]+:|copyright\b|\(c\)|©)", re.IGNORECASE)
-# What a license's name is written with besides its identifier: `The MIT License`, a Markdown heading, `MIT OR ...`.
+# Words around an identifier in a license name (`The MIT License`, `MIT OR ...`).
 _NAME_FILLER = frozenset({"the", "license", "licence", "or", "and"})
 # A license's name alone is this short at most.
 _NAME_SIZE = 80
 
 
 def declared_only(text: str) -> frozenset[str]:
-    """The licenses a license file names when it holds only their names, not their text (upstream #480): SPDX lines,
-    or one line that is a license's name (`MIT`, `Apache License 2.0`), beside at most a copyright notice. None when it
-    holds more: a license's text, or a note pointing to the texts (`See LICENSES/`)."""
+    """The licenses a file names without their text (upstream #480): SPDX lines, or one name line (`MIT`), plus at
+    most copyright lines. Empty if it holds more."""
     lines = [line for line in text[:HEAD_SIZE].splitlines() if line.strip()]
     names = [line for line in lines if not _DECLARATION_LINE.match(line)]
     if not names:
@@ -214,7 +209,7 @@ def declared_only(text: str) -> frozenset[str]:
 
 
 def _names_in(line: str) -> frozenset[str]:
-    """The licenses `line` names when it is nothing but their names (`The MIT License`, `GPL-3.0-or-later`)."""
+    """The licenses `line` names if it holds nothing but license names (`The MIT License`)."""
     found = set()
     for spdx, name in _NAMES:
         line, count = name.subn(" ", line)
@@ -240,13 +235,12 @@ def _read(path: str, text: str) -> Iterator[Fact]:
         )
 
 
-# A Markdown link (`[text](frog/LICENSE)`) or an HTML one (`href="frog/LICENSE"`) to a file in the repository.
+# A Markdown (`[text](LICENSE)`) or HTML (`href="LICENSE"`) link target.
 _LINK = re.compile(r"\]\(\s*<?([^)\s>]+)|href=[\"']([^\"']+)")
 
 
-# A README's line saying which license the project is under: "licensed under the MIT License", "distributed and/or
-# modified under the conditions of the LaTeX Project Public License", "released under GPL-3.0-or-later"; the name ends
-# at the sentence's end, not at a version's dot (`version 2.1`).
+# A README's license statement ("licensed under the MIT License"); the name runs to the sentence's end, past a
+# version's dot (`version 2.1`).
 _UNDER = re.compile(
     r"\b(?:licen[cs]ed|distributed|released|modified|available)\b[^.\n]{0,40}?\bunder\s+(?:the\s+)?"
     r"(?:(?:terms|conditions)\s+of\s+(?:the\s+)?)?(?P<name>(?:[^.\n;:()]|\.(?=\d)){2,100})",
@@ -255,7 +249,7 @@ _UNDER = re.compile(
 
 
 def _readme_licenses(text: str) -> frozenset[str]:
-    """The licenses the first line of a README that says the project is under one names, by name or identifier."""
+    """The licenses named in the README's first license statement that names any."""
     for match in _UNDER.finditer(text):
         name = match["name"]
         named = frozenset(spdx for spdx, pattern in _NAMES if pattern.search(name))
@@ -267,7 +261,7 @@ def _readme_licenses(text: str) -> frozenset[str]:
 
 
 def _read_links(path: str, text: str) -> Iterator[Fact]:
-    """The license files the project's README (at the root) links to, and the license it says the project is under."""
+    """The root README's links to license files, and the license it states."""
     if "/" in path:
         return
     for match in _LINK.finditer(text):
@@ -279,7 +273,7 @@ def _read_links(path: str, text: str) -> Iterator[Fact]:
 
 
 def _code_suffixes() -> frozenset[str]:
-    """The suffixes of a language's sources: `License.pm` and `license.t` are code about licenses (Dist::Zilla)."""
+    """Source suffixes, so `License.pm` or `license.t` is not read as a license file."""
     from project_validator.ecosystems import registered  # the profiles define the suffixes; they read licenses
 
     languages = (ecosystem for ecosystem in registered() if ecosystem.kind == "language")
@@ -287,7 +281,7 @@ def _code_suffixes() -> frozenset[str]:
     return frozenset((*found, *_TEST_SCRIPTS))
 
 
-# Perl's test scripts, which its profile finds by directory rather than by suffix.
+# Perl test scripts, which its profile finds by directory, not suffix.
 _TEST_SCRIPTS = (".t",)
 
 

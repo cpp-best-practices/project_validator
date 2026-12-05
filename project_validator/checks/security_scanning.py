@@ -1,5 +1,4 @@
-"""CI scans the code for security problems: with a multi-language scanner (CodeQL, GitLab SAST, semgrep), or with
-each language's own security lints."""
+"""CI scans the code for security problems, with a multi-language scanner (e.g. CodeQL) or each language's lints."""
 
 from __future__ import annotations
 

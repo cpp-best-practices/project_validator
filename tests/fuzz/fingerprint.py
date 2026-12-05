@@ -1,7 +1,6 @@
-"""A short digest of a fuzz target and of the validator modules it imports: `python tests/fuzz/fingerprint.py json`.
+"""A short digest of a fuzz target and the validator modules it imports: `python tests/fuzz/fingerprint.py json`.
 
-CI keys each target's cached corpus on it, so a change to the target's parser saves the corpus under a new key (starting
-from the previous one), while a change elsewhere in the tree leaves the target's cache alone.
+CI keys each target's cached corpus on it, so only a change to code the target imports starts a new cache key.
 """
 
 from __future__ import annotations
@@ -16,8 +15,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 
-# Run in a fresh interpreter, so that only what the target itself imports is loaded; atheris is stubbed, since the
-# target only needs its `instrument_imports` context manager to import.
+# Run in a fresh interpreter so only the target's imports load; atheris is stubbed (only `instrument_imports` is
+# needed to import).
 _LIST_MODULES = """
 import contextlib, json, runpy, sys
 from unittest import mock

@@ -80,8 +80,7 @@ class CtestRunsTests(unittest.TestCase):
                 self.assertEqual(self._run(files), Result.failed(NO_C_TESTS, ADD_C))
 
     def test_a_ctest_test_that_runs_nothing_is_no_test(self) -> None:
-        """A test whose command is a no-op tests nothing (upstream #480: pybind11's `add_test(… COMMAND
-        ${CMAKE_COMMAND} -E echo ok)` passed tests-run)."""
+        """A test whose command is a no-op, such as `cmake -E echo ok`, tests nothing (pybind11, upstream #480)."""
         commands = {
             "true": "true",
             "/bin/true": "/bin/true",
@@ -215,7 +214,7 @@ class PythonTestsRunTests(unittest.TestCase):
         self.assertEqual(self._run({**tox, **github_job("x", "tox -e py314")}).status, Status.PASS)
 
     def test_unittest_test_cases_in_files_of_other_names_are_tests(self) -> None:
-        """microblog's tests are `tests.py`, a `unittest.TestCase` module run as a script (upstream #482)."""
+        """A `unittest.TestCase` module run as a script counts, whatever its name (microblog, upstream #482)."""
         case = (
             "import unittest\n\nclass UserModelCase(unittest.TestCase):\n"
             "    def test_x(self):\n        self.assertTrue(User())\n"
@@ -293,8 +292,7 @@ class RustTestsRunTests(unittest.TestCase):
         self.assertEqual(result, warned)
 
     def test_wasm_bindgen_tests_run_by_wasm_pack(self) -> None:
-        """ast-grep's crates/wasm: `#[wasm_bindgen_test]` functions in tests/web.rs, which CI runs with `wasm-pack test
-        --node` through `yarn test` (#482)."""
+        """`#[wasm_bindgen_test]` functions run by `wasm-pack test` through `yarn test` count (ast-grep, #482)."""
         web = (
             '#![cfg(target_arch = "wasm32")]\nuse wasm_bindgen_test::*;\n\n'
             "#[wasm_bindgen_test]\nfn find() { assert!(true); }\n"
@@ -309,8 +307,7 @@ class RustTestsRunTests(unittest.TestCase):
         self.assertEqual(result, Result.passed("#[test] functions: 1 file(s), run by cargo test"))
 
     def test_maturins_action_builds_a_wheel_and_runs_no_tests(self) -> None:
-        """ast-grep's pyo3.yml builds with PyO3/maturin-action: it runs `maturin build`, so no unread action hides
-        whether the tests run (#482)."""
+        """PyO3/maturin-action runs `maturin build`, so it hides no tests (ast-grep, #482)."""
         files = {"src/lib.rs": "#[test]\nfn unit() { assert!(true); }\n", **github_job("x", "cargo test")}
         files.update(
             {
@@ -339,7 +336,7 @@ class RustTestsRunTests(unittest.TestCase):
         self.assertEqual(facts.of(Unknown), ())
 
     def test_the_release_actions_build_the_crate_or_run_nothing(self) -> None:
-        """ast-grep's release.yml: each job's only work is an action, and none hides whether the tests run (#482)."""
+        """Release actions hide no tests (ast-grep's release.yml, #482)."""
         jobs = {
             name: {"runs-on": "ubuntu-latest", "steps": [{"uses": uses}]}
             for name, uses in (
@@ -384,7 +381,7 @@ class MixedLanguageTestsRunTests(unittest.TestCase):
 
 class TestKindsTests(unittest.TestCase):
     def test_the_kinds_several_runners_share_are_said_once(self) -> None:
-        """rebar3 eunit, rebar3 ct and mix test share Erlang's test kinds; the message lists each kind once."""
+        """Runners sharing Erlang's test kinds list each kind once."""
         result = run_in_layout(self, "rebar3 Erlang", tests_run, {})
         self.assertEqual(result.status, Status.FAIL)
         self.assertEqual(result.message.count("EUnit tests (*_test() functions)"), 1)
@@ -393,13 +390,13 @@ class TestKindsTests(unittest.TestCase):
 
 
 def _places(files: dict[str, str]) -> dict[str, Result]:
-    """Each unit's tests-run result in a throw-away project of `files`."""
+    """Each unit's tests-run result for `files`."""
     with temp_project(files) as root:
         return {place.unit: place.result for place in tests_run.run(make_context(root)).places}
 
 
-# A Polylith workspace (python-polylith): the bricks are components and bases, with their tests in test/; a project
-# under projects/ lists the bricks it packages, and holds no code of its own.
+# A Polylith workspace: bricks (components, bases) with tests in test/; a project under projects/ lists the bricks
+# it packages and holds no code of its own.
 POLYLITH = {
     "workspace.toml": "[tool.polylith]\nnamespace = 'shop'\n",
     "pyproject.toml": "[tool.poetry]\nname = 'shop'\npackages = [\n"
@@ -420,8 +417,7 @@ HATCH_PROJECT = (
 
 
 class CodeElsewhereTests(unittest.TestCase):
-    """A unit whose own directory holds no code, only references to code elsewhere (a Polylith project's bricks), has
-    no tests of its own to run: tests-run skips it (upstream #482)."""
+    """A unit that only references code elsewhere (a Polylith project) is skipped (upstream #482)."""
 
     def test_a_polylith_project_holds_no_code_to_test(self) -> None:
         files = {
@@ -448,8 +444,8 @@ class CodeElsewhereTests(unittest.TestCase):
         self.assertEqual(places["projects/app"].status, Status.FAIL)
 
 
-# kowainik/summoner: the golden outputs of its generator are example projects, each with its test suite; CI only
-# builds them, and runs the tests of summoner itself.
+# summoner: its generator's golden outputs are example projects with test suites; CI only builds them and runs
+# summoner's own tests.
 SUMMONER = {
     "cabal.project": "packages: summoner-cli/\n",
     "summoner-cli/summoner.cabal": "cabal-version: 2.4\nname: summoner\nversion: 0.1\nlibrary\n  exposed-modules: S\n"
@@ -469,12 +465,10 @@ EXAMPLE_SUITE = "summoner-cli/examples/full/full.cabal"
 
 
 class FixtureTestFilesTests(unittest.TestCase):
-    """Test files of examples and test data are fixtures: they count for no unit's tests, unless CI runs a test runner
-    in their directory (upstream #482)."""
+    """Tests in examples and test data are fixtures, unless CI runs a test runner in their directory (upstream #482)."""
 
     def test_an_examples_test_suite_is_a_fixture(self) -> None:
-        """The example's own test suite is a fixture; summoner's own, in the package the example is in, still counts
-        for it."""
+        """The example's test suite is a fixture; its package's own suite still counts."""
         ci = github_job("x", "cabal test all", "cd summoner-cli/examples/full && cabal build all")
         places = _places({**SUMMONER, **ci})
         self.assertEqual(places["summoner-cli"], Result.passed(f"{CABAL_TESTS}: 1 file(s), run by cabal test"))
@@ -529,8 +523,8 @@ class FixtureTestFilesTests(unittest.TestCase):
         self.assertEqual(_places(files)["shop"].status, Status.FAIL)
 
 
-# ast-grep's crates/pyo3 (ast-grep/ast-grep), cut down: a PyO3 crate built by maturin into the module ast_grep_py, with
-# no Rust tests; its Python tests import the module, and CI runs pytest on the wheel it builds (#482, #526).
+# ast-grep's crates/pyo3, cut down: a PyO3 crate built by maturin into ast_grep_py, with no Rust tests; CI runs
+# pytest on the wheel, whose tests import the module (#482, #526).
 AST_GREP_PYO3 = {
     "Cargo.toml": "[workspace]\nmembers = ['crates/*']\nresolver = '2'\n\n[workspace.package]\nedition = '2024'\n",
     "crates/pyo3/Cargo.toml": (
@@ -574,8 +568,7 @@ AST_GREP_PYO3 = {
         }
     ),
 }
-# A C++ library bound to Python with pybind11, as pybind11's own example projects are: the module `example`, tested
-# only by Python tests that import it, which CI runs once the module is built.
+# A pybind11 module `example`, tested only by Python tests that import it, run by CI once the module is built.
 PYBIND11_EXAMPLE = {
     "CMakeLists.txt": (
         "cmake_minimum_required(VERSION 3.15)\nproject(example LANGUAGES CXX)\n"
@@ -594,8 +587,7 @@ PYBIND11_EXAMPLE = {
 
 
 class CrossLanguageTestsTests(unittest.TestCase):
-    """Code tested only through another language's tests counts as tested (the maintainer, on #526): a native module
-    another language imports is tested by that language's tests that import it."""
+    """A native module is tested by another language's tests that import it (#526)."""
 
     def _result(self, files: dict[str, str], unit: str, ecosystem: str) -> Result:
         with temp_project(files) as root:
@@ -607,7 +599,7 @@ class CrossLanguageTestsTests(unittest.TestCase):
         self.assertEqual(result, Result.passed(f"{PYTHON_TESTS} through ast_grep_py: 1 file(s), run by pytest"))
 
     def test_a_crate_without_a_library_name_builds_the_module_its_package_names(self) -> None:
-        """Cargo names a library after its package, `-` as `_`: ast-grep-py builds ast_grep_py."""
+        """Cargo names a library after its package, `-` as `_`."""
         manifest = AST_GREP_PYO3["crates/pyo3/Cargo.toml"].replace('name = "ast_grep_py"\n', "")
         result = self._result({**AST_GREP_PYO3, "crates/pyo3/Cargo.toml": manifest}, "crates/pyo3", "Rust")
         self.assertEqual(result, Result.passed(f"{PYTHON_TESTS} through ast_grep_py: 1 file(s), run by pytest"))

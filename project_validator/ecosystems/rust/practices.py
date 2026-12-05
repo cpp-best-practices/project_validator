@@ -1,5 +1,4 @@
-"""Rust's practices: the settings it asks for, and how they are worded (see
-`project_validator.facts.practices`)."""
+"""Rust's practices: the settings it asks for, and their wording (see `project_validator.facts.practices`)."""
 
 from __future__ import annotations
 
@@ -56,8 +55,7 @@ WARNINGS = Practice(
 )
 
 
-# Denying warnings wherever the build or CI reads it (RUSTFLAGS, clippy's arguments, [lints.rust],
-# `#![deny(warnings)]`) makes every warning fail the build.
+# Denying warnings anywhere the build reads it (RUSTFLAGS, clippy arguments, [lints.rust], `#![deny(warnings)]`).
 WARNINGS_AS_ERRORS = Practice(
     name=PracticeName.WARNINGS_AS_ERRORS,
     languages=RUST_LANGUAGE,
@@ -72,7 +70,7 @@ WARNINGS_AS_ERRORS = Practice(
 )
 
 
-# Overflow checks are compiled into the binary; release builds leave them out unless the profile asks for them.
+# Release builds omit overflow checks unless the profile enables them.
 _OVERFLOW_CHECKS = required(
     _setting(
         "release overflow-checks",

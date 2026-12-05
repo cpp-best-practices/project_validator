@@ -1,5 +1,4 @@
-"""The dependency audit question: for each language, in each unit of the project that has it, does CI check the
-dependencies against known vulnerabilities?"""
+"""Dependency audit question: per language and unit, does CI check dependencies for known vulnerabilities?"""
 
 from __future__ import annotations
 

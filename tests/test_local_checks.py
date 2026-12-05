@@ -1,5 +1,4 @@
-"""Without CI, a local check script or task is read as the pipeline (upstream #384): the project is judged at an entry
-level, its CI-only checks warning rather than failing."""
+"""Without CI, a local check script or task is the pipeline (upstream #384); CI-only checks warn, not fail."""
 
 from __future__ import annotations
 

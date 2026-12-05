@@ -1,7 +1,5 @@
-"""Binary and asset files are checked for soundness (upstream #383, part B): where a project holds images, PDFs, fonts,
-audio or video, archives or 3D models, CI (or a pre-commit hook) runs a tool that checks them. ClamAV or YARA check
-every kind; the others decode their kind (a truncated PNG, a broken PDF cross-reference table, a font that won't
-load). A project with no such files skips the check."""
+"""CI or pre-commit checks the binary and asset files (upstream #383, part B): ClamAV or YARA for every kind, or a
+tool that decodes its kind. A project with no such files skips the check."""
 
 from __future__ import annotations
 
@@ -22,9 +20,9 @@ KINDS: Mapping[str, frozenset[str]] = {
     "archive": frozenset({".zip", ".tar", ".tgz", ".gz", ".bz2", ".xz", ".7z"}),
     "3D model": frozenset({".gltf", ".glb"}),
 }
-# The tools that check every kind: a virus scanner and pattern rules.
+# Tools that check every kind.
 EVERY_KIND = (pattern("ClamAV", r"\bclam(?:d)?scan\b"), pattern("YARA", r"\byara\b"))
-# The tools that decode one kind, by the kind they check.
+# Tools that decode one kind, by kind.
 TOOLS: Mapping[str, tuple[Pattern, ...]] = {
     "image": (
         pattern("ImageMagick", r"\b(?:magick\s+)?identify\s+(?:[^\n]*\s)?-regard-warnings\b|\bmagick\s+identify\b"),
@@ -41,12 +39,12 @@ HINT = (
     "run ClamAV (clamscan -r .) over the repository, or a tool that decodes each kind of file (magick identify "
     "-regard-warnings, pngcheck, qpdf --check, fontbakery, ffprobe -v error, gltf_validator)"
 )
-# How many files of a kind no tool checks are named.
+# How many unchecked files of a kind are named.
 LISTED = 3
 
 
 def _files_of_kinds(context: Context) -> dict[str, list[str]]:
-    """The project's own files of each kind (not vendored code's)."""
+    """The project's own (not vendored) files of each kind."""
     found: dict[str, list[str]] = {}
     for path in context.tracked_files:
         suffix = PurePosixPath(path).suffix.lower()

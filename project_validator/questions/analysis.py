@@ -1,5 +1,4 @@
-"""The static analysis and type checking questions: for each language, in each unit of the project that has it, does
-CI run its static analyzers (with the checks the project defines) and type checkers (strictly, as a bonus)?"""
+"""Static analysis and type checking questions: per language and unit, does CI run analyzers and type checkers?"""
 
 from __future__ import annotations
 

@@ -30,8 +30,7 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Place:
-    """A folder that holds some of a language's files: the deepest folder its files in one top-level folder and one
-    role share ("." for the root)."""
+    """The deepest folder shared by a language's files in one top-level folder and role ("." for the root)."""
 
     directory: str
     role: str
@@ -43,8 +42,7 @@ class Place:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class LanguageFiles:
-    """Where a language's (or format's) files are: how many, their share of the project's own files, and the folders
-    that hold them, most files first."""
+    """A language's or format's files: count, share of the project's files, and folders, most files first."""
 
     language: str
     files: int
@@ -63,28 +61,28 @@ class LanguageFiles:
 @dataclass(frozen=True, slots=True, kw_only=True)
 class ProjectStructure:
     languages: frozenset[str]
-    # The formats (JSON, YAML) the project's own files are in: data, not programs, judged for hygiene only.
+    # Data formats (JSON, YAML) of the project's files, judged for hygiene only.
     formats: frozenset[str]
     build_systems: frozenset[str]
     # Ecosystem label -> the signals that recognised it.
     recognised_by: Mapping[str, tuple[str, ...]]
-    # (suffix, number of files) of the files no ecosystem accounts for, most common first.
+    # (suffix, file count) of files no ecosystem accounts for, most common first.
     unrecognised_suffixes: tuple[tuple[str, int], ...]
-    # Source files of other projects (vendored, minified), which make no language the project's.
+    # Other projects' sources (vendored, minified); they make no language the project's.
     vendored: tuple[str, ...]
-    # Each unit of the project: one for most, several for a monorepo or a mixed-language project.
+    # One unit for most projects; several for a monorepo or mixed-language project.
     units: tuple[Unit, ...]
     ci_providers: tuple[str, ...]
     ci_files: tuple[str, ...]
     ci_jobs: tuple[Job, ...]
-    # The defunct CI configurations left out of what CI is judged to do, as `Travis CI (.travis.yml)`.
+    # Defunct CI configurations, not judged as CI, as `Travis CI (.travis.yml)`.
     ci_defunct: tuple[str, ...] = ()
     # Where each language's and format's files are, most files first.
     files: tuple[LanguageFiles, ...] = ()
 
     @property
     def languages_and_formats(self) -> frozenset[str]:
-        """Every name a check may apply to: what the project's own files are written in, programs or data."""
+        """Every name a check may apply to: the project's languages and data formats."""
         return self.languages | self.formats
 
     def as_dict(self) -> dict[str, object]:
@@ -140,9 +138,10 @@ class BuildFiles:
     directories: tuple[tuple[str, BuildSystem], ...]
 
     def matches(self, path: str, read: Callable[[str], str] | None = None) -> list[tuple[str, BuildSystem]]:
-        """(the build file or directory, its build system) for each build system that `path` belongs to; given a
-        reader of the project's files, not one whose text says the file is none of its (see
-        `BuildSystem.recognised`)."""
+        """(build file or directory, build system) for each build system `path` belongs to.
+
+        Given `read`, a system whose `BuildSystem.recognised` rejects the file's text is left out.
+        """
         posix = PurePosixPath(path)
         found = [(path, system) for system in (self.names.get(posix.name),) if system is not None]
         found += [(path, system) for glob, system in self.globs if fnmatchcase(posix.name, glob)]
@@ -171,12 +170,12 @@ def build_files() -> BuildFiles:
 
 
 def _found_signals(facts: Facts) -> Iterator[tuple[frozenset[str], str]]:
-    """(languages, signal) in the order they recognise: build files, source suffixes, content, then the ambiguous
-    suffixes that count once an ecosystem is recognised another way."""
+    """(languages, signal) in order: build files, source suffixes, content, then ambiguous suffixes (which count only
+    once an ecosystem is recognised another way)."""
     for build in facts.of(BuildFile):
         kind = "build directory" if build.origin.path.endswith("/") else "build file"
         yield build.languages, f"{kind} {PurePosixPath(build.origin.path).name}"
-    # (suffix, language, ambiguous) of the project's own sources, in the order they were found.
+    # (suffix, language, ambiguous) of the project's own sources, in order found.
     sources = dict.fromkeys(
         (source_signal(source.path), source.language, source.ambiguous)
         for source in facts.of(SourceFile)
@@ -189,8 +188,7 @@ def _found_signals(facts: Facts) -> Iterator[tuple[frozenset[str], str]]:
 
 
 def _signals(facts: Facts, names: frozenset[str]) -> dict[str, tuple[str, ...]]:
-    """Ecosystem label -> the signals that recognised it, for the ecosystems of the project's languages and formats
-    (`names`): a CMake file that enables C and C++ by default does not make a C++ project a C one."""
+    """Ecosystem label -> signals, for ecosystems of `names` only (CMake's default C makes no C++ project C)."""
     signals: dict[str, dict[str, None]] = {}
     for languages, signal in _found_signals(facts):
         for ecosystem in registered():
@@ -211,8 +209,7 @@ def _shared_directory(paths: list[str]) -> str:
 
 
 def language_files(sources: Iterable[SourceFile], names: frozenset[str]) -> tuple[LanguageFiles, ...]:
-    """Where the files of each of `names` (the project's languages and formats) are: the project's own sources, by
-    top-level folder and role, each placed in the deepest folder they share."""
+    """Where the project's own files of each of `names` are, grouped by top-level folder and role."""
     grouped: dict[str, dict[tuple[str, str], list[str]]] = defaultdict(lambda: defaultdict(list))
     for source in sources:
         if source.language in names and not source.vendored:
@@ -237,7 +234,7 @@ def language_files(sources: Iterable[SourceFile], names: frozenset[str]) -> tupl
 def map_project(
     facts: Facts, ci_files: tuple[CiFile, ...], analysis: CiAnalysis, defunct: Sequence[Defunct] = ()
 ) -> ProjectStructure:
-    """The project map: a view over the structure facts, the CI the facts show, and the `defunct` CI left out."""
+    """The project map over the structure facts and CI, with the `defunct` CI listed apart."""
     vendored = [source.path for source in facts.of(SourceFile) if source.vendored]
     languages, formats_ = project_languages(facts), project_formats(facts)
     return ProjectStructure(

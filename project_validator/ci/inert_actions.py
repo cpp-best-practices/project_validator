@@ -1,9 +1,8 @@
-"""The GitHub Actions known to run none of the project's code (upstream #273): the curated list, kept in
-`project_validator/policy/inert_actions.toml` (upstream #440), which says how to add one.
+"""GitHub Actions known to run none of the project's code (upstream #273), listed in
+`project_validator/policy/inert_actions.toml` (upstream #440).
 
-A job whose only work is an action of another repository that the validator does not read may run any tool, so what it
-runs is unknown (an error under --strict) until --fetch-remote reads its action.yml. The actions listed run none of
-the project's code or tools, so their jobs are known to run nothing the checks look for."""
+An unread remote action may run any tool, so its job's work is unknown until --fetch-remote reads its action.yml. A
+job using only listed actions is known to run nothing the checks look for."""
 
 from __future__ import annotations
 
@@ -27,8 +26,8 @@ INERT_ACTIONS = tuple(InertGroup(group["does"], tuple(group["actions"])) for gro
 
 
 def inert(repository: str) -> bool:
-    """Whether the action of `repository` (`owner/repo[/path]`, without its `@ref`) is known to run none of the
-    project's code: one of GitHub's own, or one listed (or under a listed path)."""
+    """Whether the action `repository` (`owner/repo[/path]`, no `@ref`) is GitHub's own or listed (or under a listed
+    path)."""
     name = repository.lower()
     if name.startswith(OFFICIAL_OWNERS):
         return True

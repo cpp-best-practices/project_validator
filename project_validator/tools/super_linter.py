@@ -1,12 +1,12 @@
-"""super-linter (super-linter/super-linter, formerly github/super-linter, or its Docker image): one step that runs
-many linters, each over the files of its kind, and fails on any finding (upstream #224). It is configured by
-environment switches, `VALIDATE_<LINTER>`: with none set every linter runs; with any set to true only those run; with
-only some set to false every other runs. `DISABLE_ERRORS=true` makes it only report.
+"""super-linter: one step that runs many linters and fails on any finding (upstream #224).
 
-Each linter is run as the command of the tool the validator knows it by (`LINTERS`), so the checks judge it as they
-would that tool's own run; a linter no tool here knows is left out. Each runs over the files of its kind
-(`policy/linter_files.toml`) that `FILTER_REGEX_INCLUDE` matches and `FILTER_REGEX_EXCLUDE` does not (upstream #565):
-a linter that reads whole directories (gitleaks, jscpd, checkov) reads them all."""
+`VALIDATE_<LINTER>` switches choose linters: none set runs all; any true runs only those; otherwise all but the false
+ones. `DISABLE_ERRORS=true` makes it only report.
+
+Each linter becomes the command of the tool we know it as (`LINTERS`); unknown linters are left out. Each runs over
+its kind of files (`policy/linter_files.toml`) filtered by `FILTER_REGEX_INCLUDE`/`_EXCLUDE` (upstream #565); linters
+that read whole directories (gitleaks, jscpd, checkov) are not filtered.
+"""
 
 from __future__ import annotations
 
@@ -16,8 +16,7 @@ from collections.abc import Mapping
 from project_validator.facts.expansion import ENVIRONMENT_INPUT, USES_INPUT, Action, Selected
 from project_validator.tools.linter_files import SUPER_LINTER_FILES, selection
 
-# Each `VALIDATE_<switch>` and the command super-linter runs for it, as the tool that knows it is run (gitleaks and
-# jscpd as secret-scanning and copy-paste-detection read them; jscpd with its configuration, see `_jscpd`).
+# Each `VALIDATE_<switch>` and the command it runs, as our tool for it runs (jscpd's configuration: see `_jscpd`).
 LINTERS: Mapping[str, tuple[str, ...]] = {
     "BASH": ("shellcheck",),
     "SHELL_SHFMT": ("shfmt", "-d"),
@@ -57,15 +56,15 @@ LINTERS: Mapping[str, tuple[str, ...]] = {
     "SCALAFMT": ("scalafmt", "--test"),
     "LATEX": ("chktex",),
 }
-# The linters super-linter 3 had (grafana/helm-charts' v3.12.0): the others came in later versions.
+# The linters super-linter 3 had; the others came later.
 VERSION_3 = frozenset(
     {"BASH", "PYTHON_BLACK", "PYTHON_FLAKE8", "PYTHON_PYLINT", "JAVASCRIPT_ES", "TYPESCRIPT_ES", "GO"}
     | {"DOCKERFILE_HADOLINT", "MARKDOWN", "TERRAFORM_TFLINT", "RUBY", "KOTLIN", "LUA", "ANSIBLE", "CLOJURE"}
 )
-# The major version a `uses:` names by its tag (`@v3`, `@v3.17.1`, `:v3.12.0`, `:slim-v7`); a commit names none.
+# The major version in a `uses:` tag (`@v3.17.1`, `:slim-v7`); a commit names none.
 _MAJOR = re.compile(r"[@:](?:slim-)?v(\d+)(?:\.\d+)*$")
 _SWITCH = f"{ENVIRONMENT_INPUT}VALIDATE_"
-# The regular expressions of the paths every linter reads, and of those none does.
+# Path regexes every linter reads, and none does.
 _INCLUDE, _EXCLUDE = "FILTER_REGEX_INCLUDE", "FILTER_REGEX_EXCLUDE"
 # Which files are linted (all, or those a change touches), not which linters run.
 _WHOLE_CODEBASE = f"{_SWITCH}ALL_CODEBASE"
@@ -81,9 +80,7 @@ def _switches(inputs: Mapping[str, str]) -> dict[str, bool]:
 
 
 def _linters(inputs: Mapping[str, str]) -> tuple[Selected, ...]:
-    """The commands of the linters the switches leave on, of those the version has (every one, where its `uses:` names
-    no version): every one, those switched on when any is, or every one but those switched off. Each with the files it
-    reads (see `_selected`)."""
+    """The linters the switches leave on, among those the `uses:` version has, each with its files."""
     switches = _switches(inputs)
     on = {switch for switch, enabled in switches.items() if enabled}
     major = _MAJOR.search(inputs.get(USES_INPUT, ""))
@@ -93,8 +90,7 @@ def _linters(inputs: Mapping[str, str]) -> tuple[Selected, ...]:
 
 
 def _selected(switch: str, inputs: Mapping[str, str]) -> Selected:
-    """The linter of `switch` as super-linter runs it: over the files of its kind the filters leave, when it reads
-    files rather than the whole workspace."""
+    """The linter of `switch`, over the filtered files of its kind unless it reads the whole workspace."""
     argv = _jscpd(inputs) if switch == "JSCPD" else LINTERS[switch]
     if (entry := SUPER_LINTER_FILES.get(switch)) is None:
         return Selected(argv)
@@ -106,10 +102,11 @@ def _selected(switch: str, inputs: Mapping[str, str]) -> Selected:
 
 
 def _jscpd(inputs: Mapping[str, str]) -> tuple[str, ...]:
-    """jscpd as super-linter runs it (upstream #477): with the project's configuration, `$LINTER_RULES_PATH/
-    $JSCPD_CONFIG_FILE` (`.github/linters/.jscpd.json` by default), when the project has one, and otherwise with
-    super-linter's own, TEMPLATES/.jscpd.json, which sets `threshold: 0` (v7.0.0 to v9.0.0): a configuration the
-    project does not hold is not read, and jscpd with it is a gate (see `tools.jscpd`)."""
+    """jscpd with `$LINTER_RULES_PATH/$JSCPD_CONFIG_FILE` (upstream #477).
+
+    Without that file super-linter uses its own `threshold: 0` config (checked in v7.0.0 to v9.0.0), so jscpd is a gate
+    (see `tools.jscpd`).
+    """
     rules = inputs.get(f"{ENVIRONMENT_INPUT}LINTER_RULES_PATH", ".github/linters").strip("/") or "."
     name = inputs.get(f"{ENVIRONMENT_INPUT}JSCPD_CONFIG_FILE", ".jscpd.json")
     return ("jscpd", "--config", f"{rules}/{name}")

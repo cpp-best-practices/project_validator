@@ -1,6 +1,7 @@
-"""Coverage of compiled languages: gcov and the reports built on it (gcovr, lcov), for what GCC compiles; llvm-cov,
-for what Clang compiles (Swift's and Rust's coverage have their own tools, which know what their compilers measure);
-and the compilers' instrumentation for path coverage."""
+"""Coverage tools for C-family languages: gcov, gcovr and lcov (GCC), llvm-cov (Clang), and path-coverage flags.
+
+Swift and Rust have their own coverage tools.
+"""
 
 from __future__ import annotations
 
@@ -17,11 +18,11 @@ from project_validator.facts.settings import SettingsReader, key_value_settings
 from project_validator.facts.tools import Run, Tool
 
 C_AND_CXX = frozenset({"C", "C++"})
-# The languages GCC's coverage instrumentation (--coverage) covers, which gcov reads.
+# The languages GCC's --coverage instruments.
 GCC_LANGUAGES = C_AND_CXX | {"Fortran"}
 LINE, REGION, BRANCH, PATH = Granularity.LINE, Granularity.REGION, Granularity.BRANCH, Granularity.PATH
 
-# Every gcovr report but the default text report counts branches, as does its summary.
+# Every gcovr report except the default text one counts branches.
 _GCOVR_BRANCH_REPORTS = (
     "--fail-under-branch",
     "--branches",
@@ -42,7 +43,7 @@ _GCOVR_BRANCH_REPORTS = (
 
 
 def _named(programs: frozenset[str], option: str) -> Callable[[Command], list[str]]:
-    """The configuration files a command of `programs` names with `option`, relative to the project."""
+    """The configuration files a `programs` command names with `option`, relative to the project."""
 
     def named(command: Command) -> list[str]:
         argv = resolved(command)
@@ -73,7 +74,7 @@ LCOV_SETTINGS = SettingsReader(
 
 
 def _configuration(tool: str, command: Command, facts: Facts, named: list[str], default: str) -> tuple[Setting, ...]:
-    """The settings of `tool` in the configuration file a command reads: the one it names, else `default` beside it."""
+    """`tool`'s settings from the file the command names, else from `default` in its directory."""
     return facts.settings(tool, paths=named[:1] or [joined(command.directory, default)])
 
 
@@ -92,7 +93,7 @@ def _gcovr(command: Command, facts: Facts) -> Run | None:
     return reported(LINE, BRANCH if branch else None, gated=gated, read=read, ungated=ungated)
 
 
-# The options that fail a run under a threshold, by the granularity each one gates on.
+# Options that fail a run under a threshold, by granularity.
 _GCOVR_GATES = {"--fail-under-line": LINE, "--fail-under-branch": BRANCH, "--fail-under-decision": PATH}
 _LCOV_GATES = {"--fail-under-lines": LINE, "--fail-under-branches": BRANCH}
 
@@ -111,7 +112,7 @@ def _lcov(command: Command, facts: Facts) -> Run | None:
     path = has_option(argv, "--mcdc-coverage") or _rc_enabled(settings, "mcdc_coverage")
     found = (LINE, BRANCH if branch else None, PATH if path else None)
     gated, ungated = gated_by(argv, _LCOV_GATES)
-    # `lcov --capture` collects into a tracefile; genhtml, `lcov --list` and `lcov --summary` show the numbers.
+    # `lcov --capture` only collects; genhtml, `--list` and `--summary` report.
     if program(argv) == "genhtml" or has_option(argv, "--list", "-l", "--summary"):
         return reported(*found, gated=gated, read=read, ungated=ungated)
     return measured(*found, gated=gated, read=read, ungated=ungated)
@@ -153,8 +154,7 @@ def _llvm_cov(command: Command, _: Facts) -> Run | None:
 
 
 def _instrumentation(flag: str) -> Tool:
-    """A compiler flag that instruments for path coverage: on a command line, in an environment variable a build
-    reads, or in the CMake files a configuration reads."""
+    """A path-coverage compiler flag, found on a command line, in the environment or in CMake files."""
     found = re.compile(rf"(?<![\w-]){re.escape(flag)}\b")
 
     def measures(command: Command, facts: Facts) -> Run | None:
@@ -208,8 +208,7 @@ GCC_CONDITION_COVERAGE = _instrumentation("-fcondition-coverage")
 GCC_PATH_COVERAGE = _instrumentation("-fpath-coverage")
 CLANG_MCDC = _instrumentation("-fcoverage-mcdc")
 
-# OpenCppCoverage measures the lines of the program it runs after `--` (cmake_template's and Catch2's Windows jobs:
-# `OpenCppCoverage.exe --export_type cobertura:coverage.xml -- ctest`), and reports them; it counts no branches.
+# OpenCppCoverage measures and reports the lines of the program after `--`; it counts no branches.
 _OPENCPPCOVERAGE = ("OpenCppCoverage", "OpenCppCoverage.exe")
 OPENCPPCOVERAGE = coverage_tool(
     name="OpenCppCoverage",

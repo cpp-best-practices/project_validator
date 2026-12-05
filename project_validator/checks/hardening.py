@@ -1,9 +1,6 @@
-"""Binary hardening is on: what the build inserts into the binary to make it harder to exploit (stack protectors,
-control-flow protection, checked library calls, position-independent executables, release overflow checks), for each
-compiler CI builds with where a language has several.
+"""Binary hardening (stack protectors, control-flow protection, PIE, ...) is on for each compiler CI builds with.
 
-It is not code security scanning (see `project_validator.facts.security`) nor dependency auditing (see
-`project_validator.facts.audit`); a language that builds no binary asks for none.
+Not code security scanning nor dependency auditing; a language that builds no binary asks for none.
 """
 
 from __future__ import annotations

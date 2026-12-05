@@ -112,7 +112,7 @@ class UnitsTests(unittest.TestCase):
         self.assertIn("add an entry for `pip` or `uv` in `/` to the Dependabot configuration", result.details)
 
     def test_devcontainers_alone_leave_the_actions_of_an_r_project_unupdated(self) -> None:
-        """Nothing updates R packages, so they are not judged; the actions its workflow uses are."""
+        """Nothing updates R packages, so only the workflow's actions are judged."""
         result = run({**R_PACKAGE, **CHECKOUT, **dependabot(("devcontainers", "/"))})
         self.assertEqual(result.status, Status.WARN)
         self.assertEqual(result.message, f"the references in {GITHUB_WORKFLOW} are not updated")
@@ -360,7 +360,7 @@ class ConfigurationTests(unittest.TestCase):
         )
 
     def test_a_dependabot_file_that_updates_nothing_is_no_configuration(self) -> None:
-        """`updates: []` updates nothing (upstream #480: clip, underscore and click earned the check with it)."""
+        """`updates: []` updates nothing (upstream #480)."""
         for text in ("version: 2\nupdates: []\n", "version: 2\n", "{}\n"):
             with self.subTest(text=text):
                 result = run({**CHECKOUT, ".github/dependabot.yml": text})

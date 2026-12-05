@@ -1,17 +1,12 @@
 """The syntax of a makefile: its lines to a tree of nodes with spans, without consulting any variable.
 
-`parse` reads assignments (`=`, `:=`, `::=`, `?=`, `+=`, `!=`, with `override` and `export`, and `define … endef`),
-target-specific assignments (`usan: CFLAGS = -fsanitize=undefined`), rules, recipe lines, includes and conditionals
-(`ifeq`, `ifneq`, `ifdef`, `ifndef`, with `else` chains), each with the lines it spans. A line that starts with a tab is
-a recipe line after a rule only, as make reads it: an assignment, an include or another directive ends the rule, and a
-tab-indented line after one is an ordinary line (Stockfish's `\tCXXFLAGS += -Wextra` inside a conditional). A recipe
-line is a node of its own: which rule it belongs to (the one written before it, through any
-conditional) is decided where the tree is evaluated, `project_validator.build_systems.make`, as variables and which
-branch a conditional takes are. Any other line (`vpath %.c src`, `export NAME`) is a `Directive`, which ends the
-recipe before it, as make reads it; comments and blank lines are not nodes.
+Nodes: assignments (all operators, `override`, `export`, `define … endef`), target-specific assignments, rules, recipe
+lines, includes, conditionals (with `else` chains) and other `Directive`s. As in make, a tab-indented line is a recipe
+line only after a rule; an assignment, include or directive ends the rule. Which rule a recipe line belongs to is
+decided when the tree is evaluated (`make`). Comments and blank lines are not nodes.
 
-A makefile make would reject is read as far as it goes: a conditional or `define` never closed ends with the makefile,
-and an `else` or `endif` that closes nothing is passed over; each is reported in `Makefile.errors`.
+Invalid makefiles parse as far as they go: unclosed conditionals or `define`s end with the file, stray `else`/`endif`
+are skipped, and each is reported in `Makefile.errors`.
 """
 
 from __future__ import annotations
@@ -21,7 +16,7 @@ from dataclasses import dataclass, field
 
 from project_validator.parsing import ParseError, Span, continued
 
-# An assignment: `NAME = value`, `:=`, `::=`, `?=`, `+=` or `!=`, optionally after `override` or `export`.
+# `NAME = value` with any assignment operator, optionally after `override` or `export`.
 ASSIGNMENT = re.compile(
     r"^(?P<modifiers>(?:(?:override|export)\s+)*)(?P<name>[A-Za-z_][\w.-]*)\s*(?P<how>\?=|::?=|\+=|!=|=)\s*(?P<value>.*)$"
 )
@@ -59,7 +54,7 @@ class Rule:
 
 @dataclass(frozen=True, slots=True)
 class TargetAssignment:
-    """`targets: NAME = value`: the variable set for those targets alone (and what make builds for them)."""
+    """`targets: NAME = value`: a variable set for those targets (and their prerequisites) alone."""
 
     targets: tuple[str, ...]
     assignment: Assignment
@@ -79,7 +74,7 @@ class RecipeLine:
 
 @dataclass(frozen=True, slots=True)
 class Include:
-    """`include files` (`-include` or `sinclude`: `optional`), the files as written, before expansion."""
+    """`include files` (`-include`/`sinclude`: `optional`), the files unexpanded."""
 
     files: str
     optional: bool
@@ -148,7 +143,7 @@ class _Parser:
         self.top: list[Node] = []
         self.open: list[_Open] = []
         self.errors: list[ParseError] = []
-        # Whether a rule was read since the last assignment, include or directive: a tab-indented line is its recipe.
+        # Whether a tab-indented line now is a recipe line.
         self.in_rule = False
 
     def add(self, node: Node) -> None:
@@ -235,14 +230,14 @@ class _Parser:
             found.otherwise = []
 
     def close(self, end: Span) -> None:
-        """Close the innermost conditional, which ends where `end` (its `endif`, or the makefile's last line) does."""
+        """Close the innermost conditional at `end` (its `endif`, or the last line)."""
         found = self.open.pop()
         found.close_branch()
         otherwise = None if found.otherwise is None else tuple(found.otherwise)
         self.add(Conditional(tuple(found.branches), otherwise, Span(found.line, 1, end.end_line, end.end_column)))
 
     def define(self, found: re.Match[str], span: Span) -> Assignment:
-        """`define NAME` … `endef`: the lines between are the value, never read as rules or assignments."""
+        """`define NAME` … `endef`: the lines between are the value."""
         body: list[str] = []
         while self.index < len(self.lines):
             line = self.lines[self.index]

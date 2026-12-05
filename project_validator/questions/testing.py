@@ -1,6 +1,8 @@
-"""The tests question: for each language, in each unit of the project that has it, are there tests, and does CI run
-them? The files of examples and test data are fixtures, not tests, unless CI runs a test runner where they are; a unit
-that takes all its code from elsewhere holds no code to test (upstream #482)."""
+"""The tests question: per language and unit, are there tests, and does CI run them?
+
+Examples and test data are fixtures, not tests, unless CI runs tests there; a unit that takes all its code from
+elsewhere has no code to test (upstream #482).
+"""
 
 from __future__ import annotations
 
@@ -20,13 +22,12 @@ _answers = aspect_answers(TEST, RUNS)
 
 
 def _ran_in(path: str, directory: str, runs: Iterable[ToolRun]) -> bool:
-    """Whether a test run is in `directory` (of examples or test data) and reaches `path`: run there (`cd
-    examples/app && cabal test`), or given a path there (`latexmk -cd examples/cv.tex`)."""
+    """Whether a test run in fixture `directory` reaches `path`, by running there or naming a path there."""
     return any(within(found, directory) and within(path, found) for run in runs for found in (*run.scope, *run.paths))
 
 
 def _fixtures(answer: ToolAnswer, facts: Facts) -> tuple[str, ...]:
-    """The files that define tests for the answer but are examples' or test data's that no CI test run runs."""
+    """Test-defining files in examples or test data that no CI test run runs."""
     runs = runs_of(TEST, answer.language, answer.unit, facts, auxiliary=answer.auxiliary)
     return tuple(
         path
@@ -36,8 +37,7 @@ def _fixtures(answer: ToolAnswer, facts: Facts) -> tuple[str, ...]:
 
 
 def _of_tests(answer: ToolAnswer, facts: Facts, elsewhere: frozenset[str]) -> ToolAnswer:
-    """`answer`, with its fixtures kept out of the files that define tests (and lend them), and whether its unit holds
-    code of its own to test."""
+    """`answer` without fixtures among its test files, noting whether its unit holds code of its own."""
     fixtures = frozenset(_fixtures(answer, facts))
     kept = ((name, tuple(path for path in paths if path not in fixtures)) for name, paths in answer.defined)
     defined = tuple((name, paths) for name, paths in kept if paths)
@@ -56,13 +56,13 @@ def _verdict(answers: Iterable[ToolAnswer]) -> Answer:
 
 
 def _bound(answer: ToolAnswer, facts: Facts, units: tuple[str, ...]) -> list[TestedThrough]:
-    """The native modules of the answer's language that its unit builds, with the tests that import each."""
+    """The native modules the answer's unit builds, with the tests that import each."""
     found = facts.where(TestedThrough, language=answer.language)
     return [module for module in found if owner(posixpath.dirname(module.origin.path) or ".", units) == answer.unit]
 
 
 def _hosts(bound: list[TestedThrough], facts: Facts, units: tuple[str, ...]) -> list[ToolAnswer]:
-    """The tests answers of the host languages, in the units that hold the tests that import the modules."""
+    """The host languages' tests answers in the units holding the tests that import the modules."""
     tests = {path for module in bound for path in module.tests}
     owners = {owner(posixpath.dirname(path) or ".", units) for path in tests}
     languages = sorted({module.host for module in bound if module.tests})
@@ -76,8 +76,7 @@ def _defined(hosts: list[ToolAnswer], tests: set[str]) -> tuple[tuple[str, tuple
 
 
 def _tested_by(answer: ToolAnswer, bound: list[TestedThrough], hosts: list[ToolAnswer]) -> ToolAnswer:
-    """`answer` with the host answers' tests of the modules `bound` as its own, run as CI runs them; as it is when no
-    host runner defines them."""
+    """`answer` taking the hosts' tests of the modules `bound` as its own; unchanged if no host runner defines them."""
     defined = _defined(hosts, {path for module in bound for path in module.tests})
     if not defined:
         return answer
@@ -93,9 +92,8 @@ def _tested_by(answer: ToolAnswer, bound: list[TestedThrough], hosts: list[ToolA
 
 
 def _through(answer: ToolAnswer, facts: Facts) -> ToolAnswer:
-    """`answer`, when its unit has no tests of its language but builds a native module another language imports
-    (a PyO3 crate, a pybind11 module): the tests of that language that import it are its tests, run as CI runs them
-    (the maintainer, on upstream #526). Whether there are any is unknown when a module's name could not be read."""
+    """`answer`, where a unit without tests builds a native module another language imports (a PyO3 crate): that
+    language's tests importing it count as its tests (upstream #526); unknown when a module's name is unread."""
     if answer.definitions() or answer.unknown_definitions or not answer.holds_code:
         return answer
     units = tuple(unit.directory for unit in facts.of(Unit))
@@ -108,7 +106,7 @@ def _through(answer: ToolAnswer, facts: Facts) -> ToolAnswer:
 
 
 def tests(language: str, facts: Facts) -> LanguageToolAnswers:
-    """For `language`: whether there are tests in each unit that has it, and whether CI runs them."""
+    """Whether each unit has tests of `language`, and whether CI runs them."""
     found = _answers(language, facts)
     elsewhere = frozenset(fact.directory for fact in facts.of(CodeElsewhere))
     units = (_through(_of_tests(answer, facts, elsewhere), facts) for answer in found.units)

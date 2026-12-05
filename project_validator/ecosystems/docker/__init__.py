@@ -1,10 +1,8 @@
-"""Docker: Dockerfiles (`Dockerfile`, `Containerfile`, `Dockerfile.<stage>`, `<name>.Dockerfile`), a format. A
-Dockerfile is not a program, and what is asked of it is hygiene: it parses (`data-wellformed`: known instructions, a
-`FROM` first; `dockerfile.py`), hadolint lints it (`static-analysis`, and `security-scanning` with its security rules,
-beside the misconfiguration scanners checkov, trivy and KICS), and CI scans the image it builds for vulnerable packages
-(`dependency-audit`: trivy, grype, Docker Scout; `tools.py`). Compose files are YAML, the Data format's. The build
-itself (`docker build`, `docker/build-push-action`) is what shows a CI job works with the ecosystem; nothing yet
-asks that an image is built or smoke-tested, nor that `.dockerignore` exists."""
+"""Docker: Dockerfiles, judged as a format for hygiene.
+
+A Dockerfile must parse (`dockerfile.py`), be linted by hadolint (also its security rules, beside checkov, trivy and
+KICS), and have its image scanned for vulnerable packages in CI (`tools.py`). Compose files are YAML (the Data format).
+"""
 
 from __future__ import annotations
 
@@ -32,6 +30,6 @@ DOCKER = Ecosystem(
         ("hadolint",),
         ("trivy", "image"),
     ),
-    # The actions that build an image, or set its builder up, in a job's evidence.
+    # Actions that build an image or set up its builder.
     ci_usage=re.compile(r"(?<![\w-])(?:build-push-action|setup-buildx-action|setup-docker-action|bake-action)\b"),
 )

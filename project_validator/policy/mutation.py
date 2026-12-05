@@ -1,5 +1,4 @@
-"""The mutation testing policy: CI runs a mutation testing tool; running it on a pull request's changes only is a
-bonus."""
+"""Mutation testing policy: CI runs a mutation tester; running it on a pull request's changes only is a bonus."""
 
 from __future__ import annotations
 
@@ -21,8 +20,7 @@ def _passed(answer: ToolAnswer) -> Result:
 
 
 def judge_mutation(answer: ToolAnswer, *, allow_unknown: bool) -> Result:
-    """Mutation testing passes when CI runs a tool, with a bonus for the pull request's changes only; configured but
-    not run, or no tool, warns. An unknown answer is an error unless `allow_unknown`."""
+    """Pass when CI runs a mutation tester; configured but not run, or none, warns."""
     hint = f"consider running {either(answer.how(RUNS))} in CI"
     settled = skipped_or_unknown(
         answer.answer,

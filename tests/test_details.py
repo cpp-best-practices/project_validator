@@ -1,4 +1,4 @@
-"""A detail carries the file and line the code that writes it knows (upstream #550 L2), never one read from its text."""
+"""A detail carries the file and line its producer knows (upstream #550 L2), never one parsed from its text."""
 
 from __future__ import annotations
 
@@ -92,7 +92,7 @@ class CarriedTests(unittest.TestCase):
 
 
 def details_of(name: str, files: Mapping[str, str], options: Options | None = None) -> dict[str, str]:
-    """Each detail of check `name` on a project of `files`, its places' too, with where it says it is about."""
+    """Each detail of check `name` on a project of `files` (its places' too), with the location it names."""
     [selected] = checks_named(name)
     with temp_project(files) as root:
         result = run_check(selected, make_context(root, options))

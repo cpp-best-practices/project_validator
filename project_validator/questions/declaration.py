@@ -1,6 +1,8 @@
-"""The schema-declared question: for each format whose schemas declare themselves, in each unit of the project whose
-files are in it, which schemas declare their dialect and identifier, which do not, and which declare a superseded
-dialect. A test suite's schemas are told apart. A format with no such schemas (YAML) cannot be asked."""
+"""Schema-declared question: per format and unit, which schemas declare their dialect and identifier, and which not.
+
+Superseded dialects and test-suite schemas are reported separately. Formats without self-declaring schemas
+(YAML) are impossible.
+"""
 
 from __future__ import annotations
 
@@ -16,12 +18,12 @@ from project_validator.questions import FORMATS, Answer, LanguageAnswers, Questi
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class DeclarationAnswer:
-    """Whether the schemas of one format in one unit ("." for the project's root unit) declare themselves: `what` is
-    asked of each (joined with "or" when a format's schemas and their documents are asked different things);
-    `declared`, the judged schemas that declare it all; `problems`, what each judged schema leaves out
-    (`path: no $id`); `outdated`, which declare a superseded dialect and why; `test_problems`, the problems of a test
-    suite's schemas, which may be undeclared on purpose. `possible` is false for a format no schema of which declares
-    anything."""
+    """Whether the schemas of one format in one unit declare themselves.
+
+    `what` is what each must declare; `declared` the schemas that do; `problems` what each leaves out
+    (`path: no $id`); `outdated` those on a superseded dialect; `test_problems` those of test-suite schemas, which may
+    be undeclared on purpose. `possible` is false when the format's schemas declare nothing.
+    """
 
     language: str
     unit: str = "."
@@ -64,7 +66,7 @@ def _problems(schemas: list[SchemaDeclaration]) -> tuple[str, ...]:
 
 
 def declaration_answer(format_: str, facts: Facts, unit: str = ".") -> DeclarationAnswer:
-    """How the schemas of `format_` in `unit` declare themselves, by the facts."""
+    """How the schemas of `format_` in `unit` declare themselves."""
     if format_ not in declared_formats():
         return DeclarationAnswer(language=format_, unit=unit, possible=False)
     schemas = _schemas(facts, format_, unit)

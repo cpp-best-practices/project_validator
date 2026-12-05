@@ -1,14 +1,11 @@
-"""The documentation site CI publishes to GitHub Pages: the README, the pages under docs/ and the generated support
-matrix, rendered to HTML, each page saying which commit of which branch it was built from, and the browser page.
+"""Build the documentation site CI publishes to GitHub Pages: README, docs/, the support matrix and the browser page.
 
     python tests/build_site.py OUTPUT [--repository OWNER/NAME] [--ref BRANCH] [--revision SHA] [--project-reports DATA]
 
 The site mirrors the repository: README.md becomes index.html, docs/<page>.md becomes docs/<page>.html, and
-docs/ecosystems/ gets an index of the ecosystem pages; docs/support-matrix.html is generated from the registry, as
-`--support-matrix` prints it. A link to another page is rewritten to that page; a link to anything else in the
-repository points at it on GitHub at the built revision, so every link resolves. The project reports
-(project-reports/) are built from the nightly results in DATA (the `project-reports-data` branch), or list the projects
-before the first night.
+docs/ecosystems/ gets an index page. Each page says which commit it was built from. Links to other pages point at
+those pages; links to other repository files point at GitHub at the built revision. The project reports are built from
+the nightly results in DATA (the `project-reports-data` branch), or just list the projects before the first night.
 """
 
 from __future__ import annotations
@@ -34,7 +31,7 @@ from project_validator.support_matrix import render, support_matrix
 from project_validator.views.theme import STYLESHEET, THEME_SCRIPT, asset
 
 ROOT = Path(__file__).resolve().parent.parent
-# toc gives headings the ids GitHub gives them, for `#anchor` links; attr_list the Checks page its `check-…` ids.
+# toc gives headings GitHub's ids, for `#anchor` links; attr_list gives the Checks page its `check-…` ids.
 EXTENSIONS = ("tables", "fenced_code", "toc", "attr_list")
 NAVIGATION = (
     ("index.html", "Overview"),
@@ -51,7 +48,7 @@ NAVIGATION = (
 TOC_FROM = 4
 _LINK = re.compile(r"\]\((?P<target>[^)\s]+)(?P<title>\s+\"[^\"]*\")?\)")
 _HEADING = re.compile(r"^# (?P<title>.+)$", re.MULTILINE)
-# The design the HTML report has, with the site's own additions.
+# The HTML report's design, plus the site's own additions.
 STYLE = STYLESHEET + "\n" + asset("site.css")
 TEMPLATE = """\
 <!DOCTYPE html>
@@ -77,13 +74,13 @@ TEMPLATE = """\
 </body>
 </html>
 """
-# The pages laid out at the full width: the tables are wide.
+# Pages laid out at full width, for their wide tables.
 WIDE = ("docs/support-matrix.html", "project-reports/")
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Site:
-    """Where the site is built from: the repository on GitHub, and the branch and commit the pages reflect."""
+    """The GitHub repository, branch and commit the site is built from."""
 
     repository: str
     ref: str
@@ -124,8 +121,7 @@ def _ecosystems_index(ecosystem_pages: dict[str, str]) -> str:
 
 
 def pages(root: Path) -> dict[str, str]:
-    """The site's pages: Markdown source by site path (`index.html`, `docs/<page>.html`, the project reports' README
-    as `project_reports/README.html`)."""
+    """The site's pages: Markdown source by site path (`index.html`, `docs/<page>.html`, …)."""
     sources = {path: (root / path).read_text(encoding="utf-8") for path in ("README.md", "project_reports/README.md")}
     for path in sorted((root / "docs").rglob("*.md")):
         sources[path.relative_to(root).as_posix()] = path.read_text(encoding="utf-8")
@@ -164,7 +160,7 @@ def render_page(source: str, page: str, site: Site, date: str) -> str:
     navigation = "".join(
         f'<a href="{to_root}{target}"{_active(target, page)}>{label}</a>' for target, label in NAVIGATION
     )
-    # A code block or a table may scroll sideways: it takes focus, so the keyboard can scroll it.
+    # Code blocks and tables may scroll sideways, so they take focus for keyboard scrolling.
     body = _html(source).replace("<pre>", '<pre tabindex="0">')
     body = body.replace("<table>", '<table tabindex="0">')
     body = _relative(body, to_root, site)
@@ -185,8 +181,7 @@ def render_page(source: str, page: str, site: Site, date: str) -> str:
 
 
 def _html(source: str) -> str:
-    """The page's Markdown as HTML: each section's heading with a link to itself, and a long page (`TOC_FROM`
-    sections or more) a table of its contents after its title (upstream #551 D3)."""
+    """The page's Markdown as HTML: self-linked headings, and a table of contents on long pages (upstream #551 D3)."""
     converter = markdown.Markdown(
         extensions=list(EXTENSIONS),
         extension_configs={"toc": {"permalink": "#", "permalink_title": "Link to this section", "toc_depth": "2-3"}},
@@ -201,8 +196,10 @@ def _html(source: str) -> str:
 
 
 def _relative(body: str, to_root: str, site: Site) -> str:
-    """The page's links to the published site (the reports' links to the Checks page, the README's to the site) made
-    relative, so that they stay on the site they are read on: a preview or a fork's. A folder is its index page."""
+    """Make links to the published site relative, so they stay on the site being read (a preview or a fork's).
+
+    A folder link becomes its index page.
+    """
 
     def relative(found: re.Match[str]) -> str:
         path = found.group("path")
@@ -234,8 +231,7 @@ def _mark_support_cells(body: str) -> str:
 
 
 def build(root: Path, output: Path, site: Site, reports: Path | None = None) -> list[str]:
-    """Write the site to `output`, the project reports from the results in `reports`; the paths written, `style.css`
-    included."""
+    """Write the site to `output`, the project reports from `reports`; return the paths written."""
     date = datetime.now(UTC).date().isoformat()
     sources = pages(root)
     report_pages, report_files = build_project_reports(
@@ -260,8 +256,10 @@ def build(root: Path, output: Path, site: Site, reports: Path | None = None) -> 
 
 
 def _browser_page(root: Path, output: Path) -> list[str]:
-    """The browser page (app/): web/, with the design it shares with the report and the site beside it; the pages
-    workflow adds the wheel it installs. The paths written."""
+    """Write the browser page (app/) from web/ with the shared design; return the paths written.
+
+    The pages workflow adds the wheel it installs.
+    """
     files = {path.name: path.read_text(encoding="utf-8") for path in sorted((root / "web").iterdir())}
     files |= {"theme.css": STYLESHEET, "theme.js": THEME_SCRIPT}
     (output / "app").mkdir(parents=True, exist_ok=True)

@@ -1,8 +1,7 @@
-"""The dependency management question: for each language, in each unit of the project that has it, are the
-dependencies declared for a package manager, and, where it matters, locked?
+"""Dependency management question: per language and unit, are dependencies declared for a package manager and locked?
 
-A manifest belongs to the unit that owns its directory; a lockfile locks the unit it is in and every unit below it (a
-workspace's lockfile at its root locks its members); a lockfile git does not track locks nothing.
+A manifest belongs to the unit owning its directory; a lockfile locks its unit and every unit below (a workspace root
+lockfile locks its members); an untracked lockfile locks nothing.
 """
 
 from __future__ import annotations
@@ -32,11 +31,10 @@ from project_validator.questions import Answer, LanguageAnswers, Question, answe
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class DependencyAnswer:
-    """Whether the dependencies of `language` in `unit` are managed and, where a lock is asked for, locked.
+    """Whether the dependencies of `language` in `unit` are managed and, where required, locked.
 
-    `declared`: (manager, manifest) for each manifest that declares dependencies. `locked`: what locks them.
-    `lock_required`: whether a lock is asked for. `answer` is yes when nothing is declared, or what is declared is
-    locked or need not be; no when a lock is missing; unknown when a manifest could not be read."""
+    `declared`: (manager, manifest) pairs; `locked`: what locks them. `answer` is yes when nothing is declared or the
+    declared is locked or need not be; no when a lock is missing; unknown when a manifest could not be read."""
 
     language: str
     unit: str = "."
@@ -75,16 +73,15 @@ class _Unit:
         self.untracked = {fact.origin.path for fact in facts.of(Untracked)}
 
     def owns(self, path: str) -> bool:
-        """Whether a manifest is the unit's own: in its directory, outside the units below it, and neither vendored
-        nor auxiliary code (what `--auxiliary` names, a test fixture, an example: see `Selectors.apart`) the answer
-        is not about (`concerns`: what named the code it is about)."""
+        """Whether a manifest is the unit's own: in its directory, not in a unit below, and not vendored or auxiliary
+        code (see `Selectors.apart`) the answer is not about (`concerns`)."""
         by = self.named.apart(path, self.unit)
         apart = role(path) == "vendored" or (by != "" and by not in self.concerns)
         return owner(directory_of(path), self.units) == self.unit and not apart
 
     def locked_by(self, path: str, *, nested: bool = True) -> bool:
-        """Whether a committed lockfile locks the unit: it is in the unit's directory or above it, or (for a manager
-        whose lockfiles lock from deeper in the unit: `requirements/*.txt`) the unit's own."""
+        """Whether a committed lockfile locks the unit: at or above its directory, or, with `nested` (such as
+        `requirements/*.txt`), anywhere the unit owns."""
         return path not in self.untracked and (within(self.unit, directory_of(path)) or (nested and self.owns(path)))
 
 
@@ -102,9 +99,8 @@ def _hidden(path: str) -> bool:
 
 
 def _locks(managers: tuple[PackageManager, ...], facts: Facts, place: _Unit) -> tuple[str, ...]:
-    """What locks the unit's dependencies: its lockfiles, but those in hidden directories (CI's own, such as an
-    action's lockfile or the hash-pinned requirements CI installs) only when no other does; or CI commands that verify
-    them."""
+    """What locks the unit's dependencies: its lockfiles (those in hidden, CI-owned directories only when no other
+    does) and CI commands that verify them."""
     nested = {manager.name: manager.nested_locks for manager in managers}
     found = [
         fact.origin.path
@@ -128,7 +124,7 @@ def _declared(names: set[str], facts: Facts, place: _Unit) -> tuple[tuple[str, s
 
 
 def _unknowns(names: set[str], facts: Facts, place: _Unit) -> tuple[str, ...]:
-    """What could not be read of the unit's own manifests."""
+    """The unit's own manifests that could not be read."""
     return tuple(unread(fact) for fact in facts.of(Unknown) if names & set(fact.tools) and place.owns(fact.origin.path))
 
 
@@ -142,8 +138,7 @@ def _answer(declared: bool, settled: bool, unknown: bool) -> Answer:
 def dependency_answer(
     language: str, facts: Facts, managers: tuple[PackageManager, ...], unit: str = ".", auxiliary: tuple[str, ...] = ()
 ) -> DependencyAnswer:
-    """Whether `language`'s dependencies in `unit` (in the auxiliary code `auxiliary` names, when the answer is about
-    that) are managed and locked, by the facts and the known `managers`."""
+    """Whether `language`'s dependencies in `unit` (or its `auxiliary` code) are managed and locked."""
     known = managers_of(language, managers)
     if not known:
         return DependencyAnswer(language=language, unit=unit, answer=Answer.IMPOSSIBLE)
@@ -170,14 +165,14 @@ def dependency_answer(
 def declared_in(
     language: str, facts: Facts, unit: str = ".", auxiliary: tuple[str, ...] = ()
 ) -> tuple[tuple[str, str], ...]:
-    """(manager, manifest) for each of the unit's own manifests (in the auxiliary code `auxiliary` names, when the
-    answer is about that) that declares `language`'s dependencies, by the known package managers."""
+    """(manager, manifest) for each of the unit's own manifests (or its `auxiliary` code's) declaring `language`'s
+    dependencies."""
     names = {manager.name for manager in managers_of(language, known_package_managers())}
     return _declared(names, facts, _Unit(facts, unit, auxiliary))
 
 
 def dependency_management(language: str, facts: Facts) -> LanguageAnswers[DependencyAnswer]:
-    """For a language: whether its dependencies are managed and locked in each unit that has it."""
+    """Whether `language`'s dependencies are managed and locked in each unit that has it."""
     managers = known_package_managers()
     return per_unit(language, facts, lambda unit, named: dependency_answer(language, facts, managers, unit, named))
 

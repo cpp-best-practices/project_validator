@@ -1,11 +1,10 @@
-"""The files of other repositories a CI configuration uses, fetched when asked (`--fetch-remote`, upstream #248): a
-reusable workflow (`owner/repo/.github/workflows/lint.yml@ref`) or a composite action (`owner/repo/path@ref`), read
-from GitHub at the ref it is pinned to. A file pinned to a full commit cannot change, so it is cached (under
-`$XDG_CACHE_HOME/project_validator/remote`); one pinned to a tag or a branch is fetched each time. Without the option,
-or offline (`--offline`, `PROJECT_VALIDATOR_OFFLINE`), nothing is fetched and the file is not read, as before.
+"""Remote reusable workflows and composite actions CI uses, fetched from GitHub with `--fetch-remote` (upstream #248).
 
-A remote file is named, where the CI reader asks for a path, by `reference`: `remote:<ref>/<owner>/<repo>/<path>`, so
-that a path below it (an action's `action.yml`) is still a path."""
+Files pinned to a full commit cannot change, so they are cached under
+`$XDG_CACHE_HOME/project_validator/remote`; tags and branches are fetched each time. Without the option, or offline,
+nothing is fetched or read. A remote file is named `remote:<ref>/<owner>/<repo>/<path>` (`reference`), so a path
+below it (an action's `action.yml`) is still a path.
+"""
 
 from __future__ import annotations
 
@@ -19,12 +18,12 @@ PREFIX = "remote:"
 _RAW = "https://raw.githubusercontent.com/"
 _COMMIT = re.compile(r"[0-9a-f]{40}")
 _SEGMENT = re.compile(r"^[\w.-]+$")
-# How long a fetch may take.
+# Fetch timeout, in seconds.
 TIMEOUT = 20
 
 
 def reference(repository: str, path: str, ref: str) -> str:
-    """The name of the file `path` of `repository` (`owner/repo`) at `ref`."""
+    """The name of file `path` of `repository` (`owner/repo`) at `ref`."""
     return f"{PREFIX}{ref}/{repository}/{path}".rstrip("/")
 
 
@@ -47,8 +46,7 @@ def _get(url: str) -> str | None:
 
 
 def fetched(name: str) -> str | None:
-    """The text of the remote file `name` (see `reference`): from the cache when it is pinned to a commit and was
-    fetched before; None when it is not a well-formed name, or has no such file."""
+    """The text of remote file `name` (see `reference`), cached if commit-pinned; None if malformed or missing."""
     ref, _, rest = name.removeprefix(PREFIX).partition("/")
     parts = rest.split("/")
     if len(parts) < 3 or not all(_SEGMENT.match(part) for part in (ref, *parts)) or ".." in parts:

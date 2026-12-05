@@ -1,7 +1,4 @@
-"""GHC's options, wherever a project sets them: each component's `ghc-options` in a package description (`*.cabal`,
-hpack's `package.yaml`), a project file's `package` and `program-options` stanzas (`cabal.project`), and Stack's
-`ghc-options` (`stack.yaml`), as `CompilerOption` facts for GHC and Haskell. The practices over them are in
-`practices`."""
+"""GHC options from `*.cabal`, `cabal.project`, `package.yaml` and `stack.yaml`, as `CompilerOption` facts."""
 
 from __future__ import annotations
 
@@ -20,7 +17,7 @@ from project_validator.parsing import Span
 HASKELL_LANGUAGE = frozenset({"Haskell"})
 READER = "GHC options"
 GHC = "ghc"
-# GHC and Haskell scope build conditions like the compilers and languages the shared build systems know.
+# Let build conditions name GHC and Haskell, like the shared build systems' compilers and languages.
 extend("compilers", GHC)
 extend("languages", "Haskell")
 
@@ -33,9 +30,10 @@ def ghc_options(
     requires: frozenset[str] = frozenset(),
     span: Span | None = None,
 ) -> Iterator[Fact]:
-    """The options GHC is given for a `component` (`library`, `executable app`, `package *`, Stack's `$locals`), as
-    `CompilerOption` facts: for GHC and Haskell, in the builds the conditions (as written: `flag(dev)`, `not
-    impl(ghc < 9)`) hold in, placed at the `ghc-options` field when where it is written is known (`span`)."""
+    """`CompilerOption` facts for a `component`'s GHC options, in the builds where `requires` holds.
+
+    Conditions are as written (`flag(dev)`, `not impl(ghc < 9)`); `span` places the facts at the field.
+    """
     conditions = (
         negated(requiring(found.removeprefix("not "))) if found.startswith("not ") else requiring(found)
         for found in sorted(requires)
@@ -73,7 +71,7 @@ def _words(value: object) -> tuple[str, ...]:
 
 
 def _stack(path: str, document: Mapping[str, object]) -> Iterator[Fact]:
-    """Stack's `ghc-options`, by the packages they apply to (`$locals`, `$targets`, `$everything`, or a name)."""
+    """Stack's `ghc-options`, keyed by package (`$locals`, `$targets`, `$everything`, or a name)."""
     found = document.get("ghc-options")
     for packages, value in found.items() if isinstance(found, Mapping) else ():
         yield from ghc_options(path, "Stack", f"stack {packages}", _words(value))
@@ -94,7 +92,7 @@ def _hpack_component(path: str, name: str, section: object, requires: frozenset[
 
 
 def _hpack(path: str, document: Mapping[str, object]) -> Iterator[Fact]:
-    """hpack's `ghc-options`: at the top (for every component), in `library`, and in each named component."""
+    """hpack's `ghc-options`: top level, `library`, and each named component."""
     yield from _hpack_component(path, "package", document, frozenset())
     yield from _hpack_component(path, "library", document.get("library"), frozenset())
     for kind in _HPACK_SECTIONS:

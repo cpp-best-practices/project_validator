@@ -1,7 +1,5 @@
-"""Every schema declares what it is: its dialect (`$schema`, an `openapi` version, a `.proto` file's `syntax`) and
-its identifier (`$id`, `targetNamespace`, `package`), so that it is read as meant and can be referred to. Judged per
-format (the registry's formats whose schemas declare themselves) in each unit of the project whose files are in
-it."""
+"""Every schema declares its dialect (e.g. `$schema`) and identifier (e.g. `$id`), so it is read as meant and can
+be referred to. Judged per format, in each unit holding its files."""
 
 from __future__ import annotations
 

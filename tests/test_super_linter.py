@@ -1,5 +1,4 @@
-"""super-linter, configured by its `VALIDATE_<LINTER>` switches in the environment: the linters it runs are those the
-switches leave on (upstream #224)."""
+"""super-linter runs the linters its `VALIDATE_<LINTER>` environment switches leave on (upstream #224)."""
 
 from __future__ import annotations
 
@@ -16,13 +15,13 @@ from project_validator.facts import Command
 from project_validator.tools.super_linter import LINTERS
 from tests.support import GITHUB_WORKFLOW, claimed_by_a_known_tool, make_context, temp_project
 
-# The linters a check reads from the commands themselves, rather than a tool's claim.
+# Linters a check reads from the commands directly, not through a tool's claim.
 _READ_BY_CHECKS = frozenset({"GITLEAKS", "JSCPD"})
 SCRIPTS = {"scripts/deploy.sh": "#!/bin/sh\necho deploy\n", "tools/check.py": "print('ok')\n"}
 
 
 def _workflow(uses: str, step_env: Mapping[str, str] | None = None, **levels: Mapping[str, str]) -> dict[str, str]:
-    """A workflow whose one job uses super-linter, with `step_env` on the step and `levels` (`workflow`, `job`)."""
+    """A one-job super-linter workflow, with `step_env` on the step and `levels` env (`workflow`, `job`)."""
     step: dict[str, object] = {"uses": uses}
     if step_env:
         step["env"] = dict(step_env)
@@ -49,8 +48,7 @@ def _programs(files: Mapping[str, str]) -> set[str]:
 
 class SuperLinterTests(unittest.TestCase):
     def test_every_linter_runs_unless_a_switch_says_otherwise(self) -> None:
-        """grafana/helm-charts: `docker://github/super-linter:v3.12.0` with only YAML and kubeval switched off still
-        runs shellcheck over its scripts."""
+        """Switching some linters off leaves the others on (grafana/helm-charts)."""
         files = _workflow(
             "docker://github/super-linter:v3.12.0",
             {"VALIDATE_ALL_CODEBASE": "false", "VALIDATE_KUBERNETES_KUBEVAL": "false", "VALIDATE_YAML": "false"},
@@ -63,8 +61,7 @@ class SuperLinterTests(unittest.TestCase):
         self.assertIn("Shell: shellcheck runs", result.message)
 
     def test_version_3_runs_only_the_linters_it_had(self) -> None:
-        """super-linter 3 (grafana/helm-charts' v3.12.0) had shellcheck and flake8, but not gitleaks, jscpd, actionlint,
-        checkov or kubeconform, which later versions added."""
+        """super-linter 3 lacks linters later versions added, such as gitleaks and jscpd."""
         for uses in ("docker://github/super-linter:v3.12.0", "github/super-linter@v3", "github/super-linter@v3.17.1"):
             with self.subTest(uses=uses):
                 programs = _programs(_workflow(uses))
@@ -74,7 +71,7 @@ class SuperLinterTests(unittest.TestCase):
         self.assertIn("gitleaks", _programs(_workflow("super-linter/super-linter@" + "a" * 40)))
 
     def test_validating_the_whole_codebase_is_no_linter_switch(self) -> None:
-        """`VALIDATE_ALL_CODEBASE` says which files are linted (all, or those changed), not which linters run."""
+        """`VALIDATE_ALL_CODEBASE` chooses which files are linted, not which linters run."""
         for value in ("true", "false"):
             with self.subTest(value=value):
                 programs = _programs(_workflow("super-linter/super-linter@v7", {"VALIDATE_ALL_CODEBASE": value}))
@@ -122,8 +119,7 @@ class SuperLinterTests(unittest.TestCase):
         self.assertNotIn("enable at least shellcheck", result.message)
 
     def test_every_linter_is_a_tool_the_validator_knows(self) -> None:
-        """Each command super-linter runs is claimed by a known tool: a linter no tool claims would count for
-        nothing."""
+        """Each command super-linter runs is claimed by a known tool, or it would count for nothing."""
         for switch, argv in LINTERS.items():
             if switch in _READ_BY_CHECKS:
                 continue

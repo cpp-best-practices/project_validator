@@ -1,5 +1,7 @@
-"""Gitignore matching, by pathspec (git's own rules: wildmatch, `**`, anchoring, directory-only entries); it is
-required, but imported here so a missing install is reported cleanly instead of crashing."""
+"""Gitignore matching by pathspec, which follows git's own rules.
+
+pathspec is required, but imported guardedly so a missing install is reported instead of crashing.
+"""
 
 from __future__ import annotations
 
@@ -35,6 +37,5 @@ def _spec(glob: str) -> Any:
 
 
 def ignores(glob: str, path: str) -> bool:
-    """Whether the gitignore entry `glob`, in an ignore file at the top, ignores `path` (a directory when it ends in
-    "/"), or a directory it is in."""
+    """Whether top-level gitignore entry `glob` ignores `path` (a directory if it ends in "/") or a parent of it."""
     return bool(_spec(glob).match_file(path))

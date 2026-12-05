@@ -1,7 +1,7 @@
-"""Emacs Lisp: packages built with Eask, Cask or package.el's `<name>-pkg.el`, judged by the Emacs versions CI runs and
-by what it runs on the code: ERT or Buttercup tests, undercover.el, package-lint and checkdoc, and byte-compilation
-with warnings as errors, run directly or by Eask, Cask or Eldev (`eldev -dtT test`, `eldev lint doc package`,
-`eldev compile --warnings-as-errors`; its options come before its command, upstream #486)."""
+"""Emacs Lisp: Eask, Cask or package.el packages, judged by the Emacs versions CI runs and the tools it runs.
+
+Tools run directly or through Eask, Cask or Eldev (whose options come before its command, upstream #486).
+"""
 
 from __future__ import annotations
 
@@ -51,7 +51,7 @@ ELISP_TEST_FILES = TestFiles(
 _ERT_BATCH = re.compile(r"\bert-run-tests-batch(?:-and-exit)?\b")
 
 
-# Eldev and its options, before its command (projectile's `eldev -p -dtT -C test`).
+# Eldev and its options, before its command (`eldev -p -dtT -C test`).
 _ELDEV = r"\beldev(?:\s+-\S+)*\s+"
 
 
@@ -60,8 +60,7 @@ def _eldev_command(argv: tuple[str, ...]) -> str | None:
 
 
 def _runs_tests(command: Command) -> bool:
-    """`eask test ert|buttercup|ert-runner`, `cask exec ert-runner|buttercup`, the runners themselves, or Emacs in
-    batch mode running ERT."""
+    """Eask, Cask or Eldev running tests, the runners themselves, or batch Emacs running ERT."""
     argv = resolved(command)
     runners = (("eask", "test"), ("cask", "exec", "ert-runner"), ("cask", "exec", "buttercup"), ("ert-runner",))
     if starts_with(argv, *runners, ("buttercup",), ("makem.sh", "test")) is not None or _eldev_command(argv) == "test":
@@ -69,8 +68,7 @@ def _runs_tests(command: Command) -> bool:
     return program(argv) == "emacs" and _ERT_BATCH.search(_text(command)) is not None
 
 
-# An Eask command whose body runs ERT (evil's `(eask-defcommand test … (ert-run-tests-batch-and-exit))`), which
-# `eask run command <name>` runs.
+# Eask commands whose body runs ERT, run by `eask run command <name>`.
 EASK_COMMANDS = "Eask commands"
 _EASK_COMMAND = re.compile(r"\(eask-defcommand\s+([\w-]+)(.*?)(?=\(eask-defcommand\b|\Z)", re.DOTALL)
 
@@ -109,8 +107,7 @@ UNDERCOVER_SETTINGS = SettingsReader(name=UNDERCOVER, files=("*.el",), read=_rea
 
 
 def _undercover(command: Command, facts: Facts) -> Run | None:
-    """undercover.el counts the lines the tests run: set up in the test files (`(undercover "*.el")`), or on the
-    command line, when the tests run."""
+    """undercover.el line coverage, set up in the test files or on the test command line."""
     if not _runs_tests(command):
         return None
     if _UNDERCOVER.search(_text(command)) or "UNDERCOVER_FORCE" in command.env:
@@ -130,8 +127,8 @@ UNDERCOVER_TOOL = coverage_tool(
 
 # --- Lints and warnings ---------------------------------------------------------------------------------------------
 
-# package-lint checks the package headers and conventions, checkdoc the docstrings; melpazoid runs both (and more).
-# Eldev names its linters (`eldev lint doc package`): doc is checkdoc, package is package-lint.
+# package-lint checks package headers, checkdoc docstrings; melpazoid runs both. Eldev's `lint doc` is checkdoc,
+# `lint package` package-lint.
 _ELDEV_LINT = rf"{_ELDEV}lint(?:\s+[\w-]+)*?\s+"
 PACKAGE_LINT = pattern(
     "package-lint",
@@ -150,22 +147,20 @@ WARNINGS = Practice(
     ),
 )
 
-# The byte compiler warns; `byte-compile-error-on-warn` makes a warning fail the compilation, as does Eask's
-# `compile --strict`.
+# `byte-compile-error-on-warn`, or Eask's `compile --strict`, makes byte-compiler warnings errors.
 ERROR_ON_WARN = pattern("byte-compile-error-on-warn", r"\bbyte-compile-error-on-warn\b")
 EASK_STRICT = pattern("eask compile --strict", r"\beask\s+compile\b[^\n]*\s--strict\b")
 ELDEV_STRICT = pattern(
     "eldev compile --warnings-as-errors", rf"{_ELDEV}compile\b[^\n]*\s(?:--warnings-as-errors|-W)(?!\S)"
 )
-# A string or a character (`?;`, `?\;`), which may hold what starts a comment, or a comment: `;` to the end of the line
-# in Lisp, `#` in a makefile.
+# A string or character literal (`?;`, `?\;`), which may hold a comment character, or a Lisp `;` comment.
 _LISP_TOKENS = re.compile(r'(?P<string>"(?:\\.|[^"\\])*"|\?\\?.)|(?P<comment>;[^\n]*)')
 _MAKE_COMMENT = re.compile(r"(?<!\\)#[^\n]*")
 _MAKEFILES = frozenset({"Makefile", "makefile", "GNUmakefile"})
 
 
 def _elisp_code(path: str, text: str) -> str:
-    """A file without its comments, so that a setting a comment names is not taken for one set (upstream #476)."""
+    """A file without comments, so a setting named in a comment is not counted (upstream #476)."""
     if PurePosixPath(path).name in _MAKEFILES:
         return _MAKE_COMMENT.sub("", text)
     return _LISP_TOKENS.sub(lambda match: "" if match.lastgroup == "comment" else match[0], text)
@@ -206,7 +201,7 @@ CHECKDOC_ANALYZER = analyzer(
     analyses=when(lambda command: CHECKDOC.regex.search(_text(command)) is not None, analysed),
 )
 
-# relint finds regular expressions that do not match what they mean (Eldev's `lint re`), upstream #486.
+# relint finds wrong regular expressions (also Eldev's `lint re`), upstream #486.
 RELINT = re.compile(rf"(?<![\w-])relint\b|{_ELDEV_LINT}re\b")
 RELINT_ANALYZER = analyzer(
     name="relint",
@@ -236,7 +231,7 @@ def _output(
 def _of_packages_and_sources(
     name: str, hint: str, artifacts: tuple[str, ...], *, globs: str, paths: tuple[str, ...]
 ) -> tuple[BuildOutput, BuildOutput]:
-    """An output of packages (whose tools' outputs would hide language-wide ones) and of plain sources alike."""
+    """The same output tied to the package tools, and for plain sources."""
     packages, sources = (
         _output(name, hint, artifacts, globs=globs, paths=paths, tied=tied) for tied in (BUILD_SYSTEMS, frozenset())
     )
@@ -246,7 +241,7 @@ def _of_packages_and_sources(
 BYTE_CODE, BYTE_CODE_OF_SOURCES = _of_packages_and_sources(
     "the byte-compiled files (*.elc)", "consider ignoring *.elc", ("*.elc",), globs=r"\*\.elc", paths=("shop.elc",)
 )
-# A package has one autoloads file, so ignoring it by name (evil's `/evil-autoloads.el`) ignores it too.
+# A package has one autoloads file, so ignoring it by name (`/evil-autoloads.el`) counts.
 AUTOLOADS, AUTOLOADS_OF_SOURCES = _of_packages_and_sources(
     "the generated autoloads (*-autoloads.el)",
     "consider ignoring *-autoloads.el",
@@ -274,9 +269,8 @@ CASK_DIRECTORY = _output(
 
 # --- Recognition and toolchains -------------------------------------------------------------------------------------
 
-# An Emacs version (`29.4`, `snapshot`): the `version` of purcell/setup-emacs or jcs090218/setup-emacs, counted after
-# their own `uses:` line only (every action has a `version` input); a matrix key `emacs-version` or `emacs`; the
-# silex/emacs images.
+# An Emacs version (`29.4`, `snapshot`): a setup-emacs action's `version` (only after its own `uses:` line), a matrix
+# key `emacs-version` or `emacs`, or a silex/emacs image.
 _EMACS_VERSION = r"(\d+\.\d+(?:\.\d+)?|snapshot|release-snapshot)"
 
 ELISP_ECOSYSTEM = Ecosystem(
@@ -285,7 +279,7 @@ ELISP_ECOSYSTEM = Ecosystem(
     languages=ELISP,
     build_systems=(EASK, CASK, PACKAGE_EL),
     source_suffixes={".el": "Emacs Lisp"},
-    # A byte-compiled file is a file of the ecosystem with no language of its own.
+    # Byte-compiled files have no language.
     ambiguous_suffixes={".elc": None},
     toolchain=toolchain_patterns(
         "Emacs",

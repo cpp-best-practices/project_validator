@@ -1,6 +1,5 @@
-"""The GraphQL profile: a format of schemas and the operations written against them, built and validated by
-graphql-inspector or GraphQL Code Generator, linted by graphql-schema-linter or graphql-eslint, formatted by prettier
-and diffed for breaking changes by graphql-inspector or rover."""
+"""The GraphQL profile: schemas and operations, validated by graphql-inspector or GraphQL Code Generator, linted by
+graphql-schema-linter or graphql-eslint, formatted by prettier, and diffed by graphql-inspector or rover."""
 
 from __future__ import annotations
 
@@ -109,8 +108,7 @@ class GraphQLTests(unittest.TestCase):
         self.assertEqual(self._run(schema_compatibility, annotating).status, Status.WARN)
 
     def test_the_schema_is_linted(self) -> None:
-        # It reads the schema, not the operations beside it: the gate is in place for part of the code (#333); `**/`
-        # matches the files directly in schema/ too.
+        # It reads the schema, not the operations: the gate covers part of the code (#333); `**/` also matches schema/*.
         reaches = ("no run reaches operations/ (7 lines, 32% of the GraphQL lines)",)
         linted = self._run(static_analysis, _ci("graphql-schema-linter 'schema/**/*.graphql'"))
         self.assertEqual((linted.message, linted.details), ("graphql-schema-linter runs", reaches))
@@ -120,7 +118,7 @@ class GraphQLTests(unittest.TestCase):
         }
         configured = self._run(static_analysis, with_rules)
         self.assertEqual(configured.message, "graphql-schema-linter (.graphql-schema-linterrc) runs")
-        # It reads the schema, not the operations beside it: the gate is in place for part of the code (#333).
+        # It reads the schema, not the operations: the gate covers part of the code (#333).
         self.assertEqual(configured.details, ("no run reaches operations/ (7 lines, 32% of the GraphQL lines)",))
         self.assertEqual(self._run(static_analysis, _ci("prettier --check .")).status, Status.FAIL)
 

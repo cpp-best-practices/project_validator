@@ -1,5 +1,4 @@
-"""CircleCI: `.circleci/config.yml` is read as the jobs its workflows run and the commands of their steps (upstream
-#223)."""
+"""CircleCI: `.circleci/config.yml` read as the jobs its workflows run and their steps' commands (upstream #223)."""
 
 from __future__ import annotations
 
@@ -16,7 +15,7 @@ def _facts(config: object, **files: str) -> Facts:
     return config_facts(CONFIG, config, **files)
 
 
-# xmlunit's: `matrix: parameters: version: [...]` with the version in the job's image.
+# `matrix: parameters: version: [...]` with the version in the job's image.
 JDK_MATRIX = {
     "version": 2.1,
     "jobs": {
@@ -37,8 +36,7 @@ JDK_MATRIX = {
 }
 
 
-# `when` and `unless` steps, each running a command named for its case, in a command whose `tool` is "ruff" and whose
-# `strict` is false.
+# `when` and `unless` steps, each running a command named for its case; `tool` is "ruff", `strict` is false.
 CONDITIONS: list[tuple[str, object, str]] = [
     ("when", {"equal": ["ruff", "<< parameters.tool >>"]}, "ruff"),
     ("when", {"equal": ["mypy", "<< parameters.tool >>"]}, "mypy"),
@@ -58,8 +56,7 @@ CONDITIONS: list[tuple[str, object, str]] = [
 
 class CircleCiJobTests(unittest.TestCase):
     def test_the_jobs_workflows_run_and_the_commands_of_their_run_steps(self) -> None:
-        """pandoc's and envoy's: `run:` as a command line or as a mapping with `command:`; `checkout` and the other
-        built-in steps run nothing of the project's; a job no workflow runs does not run."""
+        """`run:` is a line or a mapping with `command:`; built-in steps and jobs no workflow runs run nothing."""
         config = {
             "version": 2.1,
             "jobs": {
@@ -88,7 +85,7 @@ class CircleCiJobTests(unittest.TestCase):
         self.assertEqual(argvs(_facts(config)), [("make",)])
 
     def test_the_images_after_the_first_are_the_jobs_services(self) -> None:
-        """dbt-utils: `cimg/python` runs the steps, `cimg/postgres:17.5` is the database beside it."""
+        """The first image runs the steps; later ones (a database) run beside it."""
         config = {
             "jobs": {
                 "integration": {
@@ -101,7 +98,7 @@ class CircleCiJobTests(unittest.TestCase):
         self.assertEqual((job.image, job.services), ("cimg/python:3.13.7", ("cimg/postgres:17.5",)))
 
     def test_a_matrix_makes_a_job_of_each_combination_of_its_parameters(self) -> None:
-        """xmlunit's (see JDK_MATRIX)."""
+        """A matrix job runs once per version (see JDK_MATRIX)."""
         facts = _facts(JDK_MATRIX)
         self.assertEqual(
             sorted((job.name, job.image) for job in facts.of(CiJob)),
@@ -134,8 +131,7 @@ class CircleCiJobTests(unittest.TestCase):
         )
 
     def test_an_executor_takes_the_parameters_a_job_gives_it(self) -> None:
-        """xmlunit's: `executor: {name: openjdk, version: <<parameters.version>>}`, its image `cimg/openjdk` of that
-        version."""
+        """An executor given a parameterised version runs its image at that version."""
         config = {
             "executors": {
                 "openjdk": {
@@ -216,9 +212,7 @@ class CircleCiJobTests(unittest.TestCase):
         self.assertEqual(unknown.reason, "it is a job of the orb js, which is not read")
 
     def test_a_when_or_unless_step_runs_its_steps_as_its_condition_says(self) -> None:
-        """A condition is a value (false, null, 0 and "" are false) or `equal`, `and`, `or` and `not` of others, read
-        once the parameters are in; one that names a value not known (a pipeline value, `matches`), or is not one of
-        those, holds or not, so its steps are read (see CONDITIONS)."""
+        """Conditions are values or `equal`/`and`/`or`/`not`; one not known to be false has its steps read."""
         steps: list[object] = [
             {kind: {"condition": condition, "steps": [{"run": name}]}} for kind, condition, name in CONDITIONS
         ]
@@ -251,7 +245,7 @@ class CircleCiJobTests(unittest.TestCase):
         self.assertEqual(_facts(["a"]).of(CiJob), ())
 
 
-# python-polylith's: the python orb's executor, with a tag, and its install-packages command.
+# The python orb's executor, with a tag, and its install-packages command.
 POLYLITH = {
     "version": "2.1",
     "orbs": {"python": "circleci/python@4.0.0"},
@@ -294,8 +288,7 @@ INLINE_ORB = {
 
 
 class CircleCiOrbTests(unittest.TestCase):
-    """The orbs the validator knows (`policy/circleci_orbs.toml`), and those a config defines inline, are read as if
-    the config defined their executors, commands and jobs (upstream #478, #486, #489)."""
+    """Known orbs (`policy/circleci_orbs.toml`) and inline ones are read as the config's own (#478, #486, #489)."""
 
     def test_a_known_orbs_executor_gives_the_os_and_image_and_its_setup_command_runs_nothing(self) -> None:
         facts = _facts(POLYLITH)
@@ -311,7 +304,7 @@ class CircleCiOrbTests(unittest.TestCase):
         self.assertEqual(versions, ["3.8"])
 
     def test_the_windows_orb_s_executors_run_windows(self) -> None:
-        """mozilla/web-ext's `win/default`, and a named server version, beside codecov's upload command."""
+        """`win/default`, a named server version, and codecov's upload command."""
         config = {
             "orbs": {"win": "circleci/windows@5.0.0", "codecov": "codecov/codecov@3.2.4"},
             "jobs": {
@@ -324,8 +317,7 @@ class CircleCiOrbTests(unittest.TestCase):
         self.assertEqual(facts.of(Unknown), ())
 
     def test_the_node_orbs_install_packages_installs_from_the_lockfile_or_runs_the_command_given(self) -> None:
-        """circleci/node 7.3.0's `install-packages`: `npm ci`, or the locked install of the package manager given, in
-        its `app-dir`; an `override-ci-command` runs in its place."""
+        """circleci/node's `install-packages` runs a locked install in `app-dir`, or `override-ci-command`."""
         steps = [
             "node/install-packages",
             {"node/install-packages": {"pkg-manager": "pnpm", "app-dir": "web"}},
@@ -348,8 +340,7 @@ class CircleCiOrbTests(unittest.TestCase):
         self.assertEqual(ran, expected)
 
     def test_the_python_orbs_test_job_runs_pytest_or_unittest(self) -> None:
-        """circleci/python 4.0.1's `test` job: on the orb's executor, pytest (with its JUnit report) or unittest, run
-        by the package manager given (poetry, pipenv, uv), after the steps it is given and installing the packages."""
+        """circleci/python's `test` job runs pytest or unittest through the package manager given, after installing."""
         entries = [
             "py/test",
             {"py/test": {"name": "poetry", "pkg-manager": "poetry", "test-tool-args": "-x"}},
@@ -401,8 +392,7 @@ class CircleCiOrbTests(unittest.TestCase):
         self.assertEqual((unknown.subject, unknown.reason), ("the step python/dist", reason))
 
     def test_an_inline_orb_is_read_as_its_source_defines_it(self) -> None:
-        """Its job runs on its executor, its commands with the parameters given, and the job's with the workflow's;
-        what they run is placed at the workflow's entry, as the orb's definition is not where the job runs."""
+        """An inline orb's job runs with the parameters given; its steps are placed at the workflow's entry."""
         facts = _facts(INLINE_ORB)
         [job] = facts.of(CiJob)
         self.assertEqual((job.name, job.os, job.image), ("tools/test", "linux", "cimg/python:3.13"))
@@ -416,8 +406,7 @@ class CircleCiOrbTests(unittest.TestCase):
         self.assertEqual([job.name for job in _facts(config).of(CiJob)], ["own"])
 
     def test_an_inline_orbs_named_executor_and_malformed_parts_are_read_as_the_configs_would_be(self) -> None:
-        """An executor named in a mapping (with its parameters) is the orb's own; a part that is no mapping, and a
-        step of two keys, run nothing, as in the config's own definitions."""
+        """An executor named in a mapping is the orb's own; malformed parts run nothing."""
         orb = {
             "executors": {
                 "py": {

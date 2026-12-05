@@ -19,7 +19,7 @@ from tests.support import (
     temp_project,
 )
 
-# The checks run here alone, so the hint is as the policy words it, before the run fits it to the project.
+# The check runs alone here, so the hint is the policy's wording, not yet fitted to the project.
 CXX_HINT = (
     "compile with -std=c++20, not its GNU dialect (CMake: set(CMAKE_CXX_EXTENSIONS OFF); Meson: default_options: "
     "['cpp_std=c++20'])"

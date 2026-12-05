@@ -1,26 +1,20 @@
-# The CircleCI orbs the validator knows (upstream #478, #486, #489): what their executors, commands and jobs are, so
-# that a config using them is read as if it defined them itself.
+# Known CircleCI orbs (upstream #478, #486, #489), so a config using them is read as if it defined their parts itself.
+# A config names an orb under `orbs:` (`python: circleci/python@4.0.0`) and uses `python/default` (executor),
+# `python/install-packages` (command) or `python/test` (job). An unlisted part is unknown, since it may run anything.
 #
-# A config names an orb under `orbs:` (`python: circleci/python@4.0.0`) and uses its parts as `python/default` (an
-# executor), `python/install-packages` (a command step) or `python/test` (a workflow's job). An orb's source is not in
-# the project, so a part this table does not list is unknown (an error unless --allow-unknown): it may run any tool.
+# Keys are registry names without version. Parts are in CircleCI syntax, copied from the orb's `src/`, cut down to
+# what decides what runs:
 #
-# Each entry is keyed by the orb's registry name, `namespace/orb` without its version, and holds the orb's parts in
-# CircleCI's own syntax, as its source defines them (each orb's `src/` folder), cut down to what decides what runs:
+# - `executors.NAME`: `docker`, `machine` or `macos`, with the `parameters` they use (OS and image).
+# - `commands.NAME`: `steps` and `parameters`. A command running none of the project's code (install, cache, upload)
+#   has `steps = []`.
+# - `jobs.NAME`: `executor` (the orb's own, or a `docker`/`machine`/`macos` key) and `steps`.
 #
-# - `executors.NAME`: the `docker`, `machine` or `macos` keys, with the `parameters` (and their defaults) they use.
-#   They give the job's operating system and image.
-# - `commands.NAME`: the `steps`, with their `parameters`. A command that installs, caches or uploads, and runs none
-#   of the project's code or tools, has no steps: `steps = []`.
-# - `jobs.NAME`: the job's `executor` (one of the orb's, or a `docker`/`machine`/`macos` key) and `steps`.
-#
-# A step runs a script of the orb's (`<<include(scripts/…)>>`) as the commands that script runs. Within an orb's parts,
-# a step or executor named without the orb's alias is the orb's own, as in its source. To add an orb: copy its parts
-# from its source and keep only the keys above, in alphabetical order of the orb's name; name the version copied.
+# An orb script step (`<<include(scripts/…)>>`) is written as the commands it runs. Unprefixed names inside an orb
+# refer to its own parts. To add an orb, keep only these keys, sort by orb name, and name the version copied.
 
-# circleci/node 7.3.0 (CircleCI-Public/node-orb, src/commands/install-packages.yml and src/scripts/packages/): installs
-# the dependencies from the lockfile with the package manager given, in its `app-dir`, or runs the
-# `override-ci-command` given in its place.
+# circleci/node 7.3.0 (CircleCI-Public/node-orb): installs from the lockfile with the given package manager in
+# `app-dir`, or runs `override-ci-command` instead.
 [orbs."circleci/node".commands.install-packages]
 parameters = { app-dir = { default = "." }, override-ci-command = { default = "" }, pkg-manager = { default = "npm" } }
 steps = [
@@ -50,15 +44,14 @@ steps = [
 parameters = { tag = { default = "3.14" } }
 docker = [{ image = "cimg/python:<< parameters.tag >>" }]
 
-# Installs the dependencies with pip, pipenv, poetry or uv, and caches them, after the `pre-install-steps` given.
+# Runs `pre-install-steps`, then installs and caches dependencies.
 [orbs."circleci/python".commands.install-packages]
 parameters = { pre-install-steps = { default = [] } }
 steps = [{ steps = "<< parameters.pre-install-steps >>" }]
 
-# circleci/python 4.0.1 (CircleCI-Public/python-orb, src/jobs/test.yml and src/scripts/auto-test-command.sh): after the
-# `setup` steps given and installing the packages, runs the tests with pytest (writing a JUnit report) or unittest, in
-# the virtual environment of the package manager given: `poetry run`, `pipenv run`, `uv run`; none for pip, and for
-# `auto` the one it finds when it runs, read as none. Its `executor` parameter is not read: it runs on `default`.
+# circleci/python 4.0.1 (CircleCI-Public/python-orb): after `setup` and installing, runs pytest (with a JUnit report)
+# or unittest, via `poetry run`, `pipenv run` or `uv run` when given; pip and `auto` are read as no wrapper. Its
+# `executor` parameter is not read: it runs on `default`.
 [orbs."circleci/python".jobs.test]
 parameters = { pkg-manager = { default = "auto" }, pre-install-steps = { default = [] }, setup = { default = [] }, test-tool = { default = "pytest" }, test-tool-args = { default = "" } }
 executor = "default"
@@ -108,10 +101,10 @@ machine = { image = "windows-server-2022-<< parameters.variant >>:<< parameters.
 parameters = { size = { default = "medium" }, variant = { default = "gui" }, version = { default = "current" } }
 machine = { image = "windows-server-2025-<< parameters.variant >>:<< parameters.version >>", resource_class = "windows.<< parameters.size >>" }
 
-# Uploads the coverage reports earlier steps wrote.
+# Uploads earlier coverage reports.
 [orbs."codecov/codecov".commands.upload]
 steps = []
 
-# Uploads the coverage reports earlier steps wrote.
+# Uploads earlier coverage reports.
 [orbs."coveralls/coveralls".commands.upload]
 steps = []

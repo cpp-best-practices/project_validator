@@ -1,10 +1,8 @@
-"""The license question: which licenses do the project's license files hold, and does each manifest (of a language)
-declare the license of the license files nearest to it?
+"""License question: which licenses do the license files hold, and does each manifest declare the nearest one's?
 
-The project's own license files are those at its root, and REUSE's `LICENSES/`. A manifest is compared with the
-license files of its directory, or of the nearest directory above it that has any: a member of a monorepo may hold
-its own. Every manifest outside vendored code counts, until `--auxiliary` names its code (a test fixture's manifest
-declares the fixture's license, not the project's).
+The project's own license files are at its root and in REUSE's `LICENSES/`. A manifest is compared with the license
+files of its directory or the nearest one above that has any (a monorepo member may hold its own). Manifests in
+vendored code, test fixtures or `--auxiliary` code are not compared.
 """
 
 from __future__ import annotations
@@ -31,7 +29,7 @@ from project_validator.tools.licenses import (
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Mismatch:
-    """A manifest that declares `declared`, which is not the license of the license files `files` hold."""
+    """A manifest declaring `declared`, which differs from the `licenses` its nearest license files hold."""
 
     manifest: str
     declared: str
@@ -40,34 +38,33 @@ class Mismatch:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class LicenseAnswer:
-    """The project's license files with the licenses each holds (none when unrecognised), and the manifests whose
-    declared license does not match theirs. Yes when there are license files, all recognised and matched, and each
-    license one only names (`names_only`) has its text in another."""
+    """The project's license files with their licenses (none when unrecognised), and the mismatched manifests.
+
+    Yes when license files exist, all are recognised and matched, and each license only named has its text elsewhere.
+    """
 
     language: str
     unit: str = "."
     answer: Answer
     files: tuple[tuple[str, frozenset[str]], ...] = ()
     mismatches: tuple[Mismatch, ...] = ()
-    # The license files that only name licenses whose text no other license file holds (upstream #480).
+    # License files that only name licenses whose text no other license file holds (upstream #480).
     names_only: tuple[tuple[str, frozenset[str]], ...] = ()
-    # Where there is no license file at the root: those of the project's units (the packages of a monorepo).
+    # With no root license file: those of the project's units (a monorepo's packages).
     packages: tuple[tuple[str, frozenset[str]], ...] = ()
-    # The licenses the project's manifests declare (`GPL-2.0-or-later`, a text only saying GPL-2.0).
+    # Licenses the manifests declare (`GPL-2.0-or-later` refines a text that only says GPL-2.0).
     declared: frozenset[str] = frozenset()
-    # Those declared where the ecosystem declares a license in place of a license file (a Data Package's descriptor,
-    # Dist::Zilla's dist.ini).
+    # Those declared where the ecosystem uses a manifest in place of a license file (such as Dist::Zilla's dist.ini).
     in_place: frozenset[str] = frozenset()
-    # Each manifest at the root that declares a license, with its expression (`DESCRIPTION`, `GPL-3.0-only`): the
-    # project's own declaration, as the root's license files are its own.
+    # Each root manifest declaring a license, with its expression: the project's own declaration.
     declarations: tuple[tuple[str, str], ...] = ()
-    # The README that says which licenses the project is under, with them (upstream #595).
+    # The README stating the project's licenses, with them (upstream #595).
     readme: tuple[tuple[str, frozenset[str]], ...] = ()
-    # The project's license files whose license text comes after a preface of the project's (upstream #595).
+    # License files whose license text follows a project preface (upstream #595).
     prefaced: tuple[str, ...] = ()
 
     def licenses(self) -> frozenset[str]:
-        """The licenses of the license files, each as a manifest refines it (`GPL-2.0-or-later`) where one does."""
+        """The license files' licenses, each as refined by a manifest (`GPL-2.0-or-later`) where one does."""
         found = frozenset().union(*(licenses for _, licenses in self.files))
         return frozenset(
             next((declared for declared in self.declared if _comparable(frozenset({declared})) == {spdx}), spdx)
@@ -93,19 +90,18 @@ class LicenseAnswer:
 
 
 def _comparable(identifiers: frozenset[str]) -> frozenset[str]:
-    """A license text says nothing of `-only` or `-or-later`, so those are compared as the license itself."""
+    """Drop `-only`/`-or-later` for comparison: a license text does not say which."""
     return frozenset(base_identifier(spdx) for spdx in identifiers)
 
 
 def _directory(file: LicenseFile) -> str:
-    """The directory a license file licenses: REUSE's `LICENSES/` licenses the directory that holds it."""
+    """The directory a license file licenses (for REUSE's `LICENSES/`, its parent)."""
     parent = PurePosixPath(file.origin.path).parent
     return str(parent.parent if parent.name == REUSE_DIRECTORY else parent)
 
 
 def _nearest(path: str, files: tuple[LicenseFile, ...]) -> frozenset[str]:
-    """The licenses of the license files nearest to `path`: in its directory, or the nearest above it; a note of the
-    licenses of bundled components (`BUNDLED_NOTES`) is not the package's own."""
+    """The licenses of the license files nearest to `path`, ignoring bundled-component notes (`BUNDLED_NOTES`)."""
     by_directory: dict[str, set[str]] = {}
     for file in (found for found in files if PurePosixPath(found.origin.path).name not in BUNDLED_NOTES):
         by_directory.setdefault(_directory(file), set()).update(file.licenses)
@@ -116,8 +112,8 @@ def _nearest(path: str, files: tuple[LicenseFile, ...]) -> frozenset[str]:
 
 
 def _own(files: tuple[LicenseFile, ...], linked: frozenset[str]) -> tuple[LicenseFile, ...]:
-    """The project's own license files: at its root, or where its README links to (frog's `frog/LICENSE`); a note
-    about the license files beside it is none of them where they hold a license."""
+    """The project's own license files: at its root or linked from its README; notes are dropped when others hold a
+    license."""
     root = [file for file in files if _directory(file) == "." or file.origin.path in linked]
     if any(file.licenses for file in root):
         root = [file for file in root if not file.note]
@@ -125,8 +121,7 @@ def _own(files: tuple[LicenseFile, ...], linked: frozenset[str]) -> tuple[Licens
 
 
 def _held(file: LicenseFile, declarations: tuple[frozenset[str], ...]) -> frozenset[str]:
-    """The licenses `file` holds: those it is recognised as, or those of a declaration it names every license of
-    (typed-racket's LICENSE names "the Apache 2.0 and MIT licenses" its info.rkt files declare)."""
+    """The licenses `file` holds: those recognised, else those of a declaration whose every license it names."""
     if file.licenses or not file.named:
         return file.licenses
     named = next((found for found in declarations if _comparable(found) <= file.named), None)
@@ -134,8 +129,7 @@ def _held(file: LicenseFile, declarations: tuple[frozenset[str], ...]) -> frozen
 
 
 def _names_only(own: tuple[LicenseFile, ...]) -> tuple[tuple[str, frozenset[str]], ...]:
-    """The license files of `own` that only name licenses, where another does not hold the text of each (REUSE's
-    `LICENSES/MIT.txt` beside a LICENSE that says `SPDX-License-Identifier: MIT`)."""
+    """The files of `own` that only name licenses (`SPDX-License-Identifier: MIT`) whose text no other file holds."""
     texts = _comparable(frozenset().union(*(file.licenses for file in own if not file.declaration)))
     return tuple(
         (file.origin.path, file.licenses)
@@ -145,7 +139,7 @@ def _names_only(own: tuple[LicenseFile, ...]) -> tuple[tuple[str, frozenset[str]
 
 
 def license_answer(facts: Facts, language: str | None = None) -> LicenseAnswer:
-    """The answer for the project, comparing the manifests of `language` (every language's, by default)."""
+    """The project's answer, comparing the manifests of `language` (default: every language)."""
     files = tuple(facts.of(LicenseFile))
     declarations = tuple(identifiers_in(fact.expression) for fact in facts.of(DeclaredLicense))
     own_files = _own(files, frozenset(link.target for link in facts.of(LicenseLink)))
@@ -171,8 +165,7 @@ def license_answer(facts: Facts, language: str | None = None) -> LicenseAnswer:
 
 
 def _said(facts: Facts) -> dict[str, Any]:
-    """What the project says of its license besides its license files: the licenses its manifests declare, those
-    declared in place of a license file, each root manifest's declaration, and the README's."""
+    """What the project says of its license outside license files: manifests, in-place declarations, the README."""
     return {
         "declared": _declared(facts, lambda path: True),
         "in_place": _declared(facts, lambda path: PurePosixPath(path).name in DECLARED_IN_PLACE_OF_A_FILE),
@@ -184,15 +177,14 @@ def _said(facts: Facts) -> dict[str, Any]:
 
 
 def _declared(facts: Facts, where: Callable[[str], bool]) -> frozenset[str]:
-    """The identifiers the compared manifests (of every language) whose path satisfies `where` declare."""
+    """The identifiers declared by compared manifests (any language) whose path satisfies `where`."""
     return frozenset(
         spdx for fact in _compared(facts, None) if where(fact.origin.path) for spdx in identifiers_in(fact.expression)
     )
 
 
 def _compared(facts: Facts, language: str | None) -> Iterator[DeclaredLicense]:
-    """The manifests (of `language`, or every language's) whose declared license is compared: those outside vendored
-    code, test fixtures and the code `--auxiliary` names."""
+    """The manifests (of `language`, or all) to compare: not in vendored code, tests or `--auxiliary` code."""
     named = selectors(facts)
     return (
         fact
@@ -206,7 +198,7 @@ def _compared(facts: Facts, language: str | None) -> Iterator[DeclaredLicense]:
 def _packages(
     facts: Facts, files: tuple[LicenseFile, ...], own: tuple[tuple[str, frozenset[str]], ...]
 ) -> tuple[tuple[str, frozenset[str]], ...]:
-    """Where there is no license file at the root (`own`), those of the project's units (a monorepo's packages)."""
+    """With no root license file (`own`), the license files of the project's units (a monorepo's packages)."""
     if own:
         return ()
     units = {unit.directory for unit in facts.of(Unit)} - {"."}

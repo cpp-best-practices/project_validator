@@ -1,6 +1,4 @@
-"""File soundness (upstream #383, part B): where a project holds binary or asset files (images, PDFs, fonts, audio
-and video, archives, 3D models), CI runs a tool that checks they are sound: ClamAV or YARA for every kind, or one
-that decodes the kind (magick, pngcheck, qpdf, fontbakery, ffprobe, gltf_validator)."""
+"""File soundness (upstream #383, part B): CI checks binary and asset files with ClamAV, YARA or a decoder."""
 
 from __future__ import annotations
 

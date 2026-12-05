@@ -1,5 +1,6 @@
-"""The command line's surface: defaults, the options each flag sets, the choices argparse enforces, the help text, and
-the shape of the JSON listings. The behaviour behind each option is tested where the option is used."""
+"""The command line's surface: defaults, flags, choices, help text and JSON listing shapes.
+
+The behaviour behind each option is tested where it is used."""
 
 from __future__ import annotations
 

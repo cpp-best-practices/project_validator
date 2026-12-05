@@ -1,5 +1,5 @@
-"""Each package manager's manifests, read for the direct dependencies they declare (upstream #412): by name, the
-development's apart, and never the project's own packages."""
+"""Each package manager's manifests, read for their direct dependencies (upstream #412): by name, development ones
+apart, never the project's own packages."""
 
 from __future__ import annotations
 

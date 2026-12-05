@@ -117,8 +117,8 @@ class BuildLifecycleTests(unittest.TestCase):
         self.assertEqual(_gradle_kotlin(self, CODE_FORMATTING, {**build, **_ci("./gradlew test")}).status, Status.WARN)
 
     def test_spring_java_format_validates_with_the_build(self) -> None:
-        """spring-javaformat-maven-plugin's `validate` goal, bound to the build, and the io.spring.javaformat Gradle
-        plugin, whose `checkFormat` runs with `check`, fail on unformatted code (spring-petclinic)."""
+        """Spring Java Format's Maven `validate` goal, bound to the build, and its Gradle plugin's `checkFormat`, run
+        by `check`, fail on unformatted code."""
         maven = _pom(_plugin("spring-javaformat-maven-plugin", "validate"))
         gradle = _gradle('plugins {\n    id("io.spring.javaformat") version "0.0.47"\n}\n')
         cases = {
@@ -257,7 +257,7 @@ class SecurityTests(unittest.TestCase):
         self.assertEqual(_maven(self, STATIC_ANALYSIS, _ci("pmd cpd --minimum-tokens 100")).status, Status.FAIL)
 
     def test_detekt_cli_runs_detekt(self) -> None:
-        """JetBrains/Exposed installs detekt-cli (peter-murray/setup-detekt) and runs it in a step (upstream #471)."""
+        """detekt-cli installed by an action and run in a step runs detekt (upstream #471)."""
         config = {"detekt/detekt-config.yml": "complexity:\n  active: true\n"}
         line = "detekt-cli --build-upon-default-config --config detekt/detekt-config.yml --input src/main/kotlin"
         self.assertEqual(
@@ -270,8 +270,8 @@ class SecurityTests(unittest.TestCase):
         )
 
     def test_detekt_cli_on_the_changed_files_reaches_what_is_not_known(self) -> None:
-        """Exposed gives detekt-cli the changed Kotlin files (`--input "$CHANGED_FILES_INPUT"`): what it reaches is
-        not known, so the answer is unknown unless unknowns are allowed, never "does not run" nor all of the code."""
+        """detekt-cli given the changed files (`--input "$CHANGED_FILES_INPUT"`) reaches what is not known: unknown
+        unless unknowns are allowed, never "does not run" nor all of the code."""
         line = (
             "detekt-cli --build-upon-default-config --config detekt/detekt-config.yml "
             '--plugins detekt/detekt-formatting-1.23.8.jar --input "$CHANGED_FILES_INPUT"'
@@ -425,8 +425,8 @@ class DependencyAndOutputTests(unittest.TestCase):
         self.assertIn("2 JDK version(s) (17, 21)", result.message)
 
     def test_the_test_jdk_a_build_property_chooses_is_the_jobs(self) -> None:
-        """mockito builds on JDK 17 and runs its tests on the toolchain `-Pmockito.test.java` names; okhttp's is
-        `-Ptest.java.version`, guava's surefire `-Dsurefire.toolchain.version` (#277)."""
+        """The JDK a build property names for the tests (`-Pmockito.test.java`, `-Ptest.java.version`,
+        `-Dsurefire.toolchain.version`) is the job's (#277)."""
         for option in ("-Pmockito.test.java", "-Ptest.java.version", "-Dsurefire.toolchain.version"):
             with self.subTest(option=option):
                 files = {
@@ -450,8 +450,8 @@ class DependencyAndOutputTests(unittest.TestCase):
 
 
 class ClassFileTests(unittest.TestCase):
-    """Maven and Gradle compile into target/ and build/: ignoring those ignores the classes (xmlunit). Classes
-    compiled any other way (javac, Ant) land beside the sources, so *.class itself must be ignored."""
+    """Maven and Gradle compile into target/ and build/, so ignoring those ignores the classes; javac and Ant put
+    them beside the sources, so *.class itself must be ignored."""
 
     def _vcs_ignore(self, files: dict[str, str]) -> Result:
         with temp_project({"src/main/java/A.java": "class A {}\n", **files}) as root:

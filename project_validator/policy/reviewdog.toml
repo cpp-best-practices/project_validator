@@ -1,11 +1,10 @@
-# The reviewdog actions (upstream #564): each `reviewdog/action-<name>` runs one linter, as its action.yml and script
-# do, with the inputs it appends to the command, in order, each with the action's default (`eslint_flags` is "."
-# unless given), and the input that names the directory it runs in. Only the actions of linters the validator knows
-# are listed (another's command would credit nothing), and the suggester, which checks what an earlier step changed.
+# The reviewdog actions (upstream #564): each `reviewdog/action-<name>` runs one linter. `inputs` are appended to
+# `command` in order, each with the action's default; `workdir` is the input naming its directory. Only linters the
+# validator knows are listed, plus the suggester.
 #
-# Whether one can fail CI is reviewdog's: `fail_level` (none, any, info, warning, error; none by default in every
-# action here) or the older `fail_on_error` (false by default). A finding is reported at the action's `level` (error by
-# default), so a `fail_level` above it fails on nothing.
+# Failing CI is set by `fail_level` (none, any, info, warning, error; default none here) or the older `fail_on_error`
+# (default false). Findings are reported at the action's `level` (default error), so a `fail_level` above it fails on
+# nothing.
 [actions.eslint]
 command = ["eslint"]
 inputs = [["eslint_flags", "."]]
@@ -67,13 +66,12 @@ command = ["reek"]
 inputs = [["reek_flags", ""]]
 workdir = "workdir"
 
-# The suggester runs no linter: it turns the changes an earlier step of its job made (a formatter's rewrite) into review
-# suggestions, and fails on them as its fail_level says, as `git diff --exit-code` would (usethis and dplyr run `air
-# format .`, then the suggester with `fail_level: error`). Advisory, it only shows them.
+# The suggester runs no linter: it turns an earlier step's changes (a formatter's rewrite) into review suggestions and,
+# per its fail_level, fails like `git diff --exit-code`. Otherwise it is advisory.
 [actions.suggester]
 command = ["git", "diff", "--exit-code"]
 shows_changes = true
 
-# reviewdog's severities, lowest first: a `fail_level` fails on findings at it or above.
+# reviewdog's severities, lowest first; a `fail_level` fails on findings at or above it.
 [levels]
 order = ["info", "warning", "error"]

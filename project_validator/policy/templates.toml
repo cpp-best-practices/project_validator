@@ -1,16 +1,13 @@
-# What makes a data file that does not parse a template, rendered before it is read, rather than malformed data
-# (upstream #473). A file that parses is data, whatever its name: CloudFormation's `*.template.json` is JSON as it is.
-# A file below a `templates/` directory is a template without being parsed (see `facts.roles`); a file whose `@NAME@`
-# placeholders a build substitutes is one too (see `facts.wellformed`).
+# What makes a data file that does not parse a template rather than malformed data (upstream #473). A file that parses
+# is data, whatever its name. Files below `templates/` (see `facts.roles`) and files whose `@NAME@` placeholders a
+# build substitutes (see `facts.wellformed`) are templates without this test.
 
 [names]
-# A word of the file's name after its first, between dots (`Dockerfile.template`, `values.tpl.yaml`, `nginx.conf.j2`):
-# the suffixes of jq's, Go's, Jinja2's and other template engines' templates. The first word is the file's own name
-# (AWS SAM's `template.yaml` is data).
+# Template-engine suffixes, matched against any dot-separated word of the name but the first (`values.tpl.yaml`,
+# `nginx.conf.j2`). The first word is the file's own name: AWS SAM's `template.yaml` is data.
 words = ["j2", "jinja", "jinja2", "template", "tmpl", "tpl"]
 
 [blocks]
-# What opens a template block at the start of a line, after its indentation, where no data format allows it: Jinja2's
-# statements (`{% if ... %}`, Ansible's templates) and the expressions of jq's, Go's and Handlebars' templates
-# (`{{ if env.variant == "alpine" then ( -}}`).
+# What opens a template block at the start of an (indented) line, where no data format allows it: Jinja2 statements
+# (`{% if ... %}`) and jq, Go and Handlebars expressions (`{{ ... }}`).
 openers = ["{%", "{{"]

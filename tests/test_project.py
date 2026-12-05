@@ -30,8 +30,7 @@ class ProjectTests(unittest.TestCase):
             )
 
     def test_a_project_is_read_as_it_was_first_listed(self) -> None:
-        """The tree is walked once: extractors ask for the files many times, and a project does not change under a
-        run."""
+        """The tree is walked once: extractors ask for the files often, and a project does not change during a run."""
         with temp_project({"src/main.c": ""}) as root:
             project = Project(root)
             self.assertEqual((project.files(), project.tracked_files()), (["src/main.c"], ["src/main.c"]))
@@ -111,16 +110,15 @@ class TrackedFilesTests(unittest.TestCase):
                 self.assertEqual(Project(root).tracked_files(), ["src/main.c"])
 
     def test_lists_every_file_of_a_directory_git_ignores(self) -> None:
-        """A copy in an ignored directory (mutmut's mutants/) is not part of the checkout around it: git tracks none of
-        its files, yet they are the project being validated."""
+        """A copy in an ignored directory (mutmut's mutants/) is the project being validated, though git tracks none
+        of its files."""
         with temp_project({".gitignore": "copy/\n", "copy/src/main.c": "", "copy/main.o": ""}) as root:
             git(root, "init", "-q")
             git(root, "add", ".gitignore")
             self.assertEqual(Project(root / "copy").tracked_files(), ["main.o", "src/main.c"])
 
     def test_a_dangling_symlink_is_skipped_not_read(self) -> None:
-        """A symlink to nothing (jekyll's test/source/_includes/tmp, argo-cd's testdata/link-to-nowhere) is listed as
-        a file and crashes the extraction with FileNotFoundError; it has no content to read and must be skipped."""
+        """A symlink to nothing is listed as a file but has no content: it is skipped, not read (FileNotFoundError)."""
         with temp_project({"src/main.c": "int main() {}\n"}) as root:
             try:
                 os.symlink("../nowhere", root / "src" / "dangling")
@@ -131,8 +129,7 @@ class TrackedFilesTests(unittest.TestCase):
             self.assertIn("C", context.structure.languages)
 
     def _read(self, path: str, text: str) -> tuple[Status, bool]:
-        """The data-wellformed status of a project of one deeply nested file, and whether its facts say it was nested
-        too deeply."""
+        """The data-wellformed status of a project of one deeply nested file, and whether its facts say so."""
         with temp_project({path: text}) as root:
             context = make_context(root)
             unknown = any(isinstance(fact, Unknown) and "nested too deeply" in fact.reason for fact in context.facts)
@@ -170,8 +167,8 @@ class TrackedFilesTests(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which("git"), "git is not installed")
 class IgnoredFilesTests(unittest.TestCase):
-    """In a git checkout, the files git ignores are not the project's: generated code, a downloaded SDK, mutmut's
-    mutants/ copy. Untracked files git does not ignore (new work) are, and so is an ignored file git tracks (#316)."""
+    """In a git checkout, files git ignores are not the project's; untracked files it does not ignore (new work) are,
+    and so is an ignored file git tracks (#316)."""
 
     FILES = MappingProxyType(
         {
@@ -210,7 +207,7 @@ class IgnoredFilesTests(unittest.TestCase):
             self.assertNotEqual(data_wellformed.run(context).status, Status.FAIL)
 
     def test_a_project_in_a_directory_of_a_checkout_asks_the_checkout(self) -> None:
-        """A project below the checkout's root (a monorepo member, a corpus fixture) leaves out what git ignores."""
+        """A project below the checkout's root (a monorepo member) leaves out what git ignores."""
         files = {f"member/{path}": text for path, text in self.FILES.items() if path != ".gitignore"}
         with temp_project({".gitignore": "member/generated/\n", **files}) as root:
             git(root, "init", "-q")

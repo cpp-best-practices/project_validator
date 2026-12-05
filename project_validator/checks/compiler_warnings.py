@@ -1,5 +1,4 @@
-"""A strict warning set is on: each language's compiler warnings (or the linters that report what other compilers
-warn about), for each compiler CI builds with where a language has several."""
+"""A strict warning set (compiler warnings or equivalent linters) is on for each compiler CI builds with."""
 
 from __future__ import annotations
 

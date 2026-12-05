@@ -1,12 +1,10 @@
-# SwiftLint's default rules, as of SwiftLint 0.65.1 (its source at that tag: the rules of
-# Source/SwiftLintBuiltInRules that are neither opt-in nor analyzer rules). A `.swiftlint.yml` whose `disabled_rules`
-# names every one of them leaves SwiftLint nothing to check (upstream #477, the maintainer's call), unless one of
-# `enabling` turns rules on again (`opt_in_rules: [force_unwrapping]`). `superfluous_disable_command`, which only
-# reports a disable comment that disables nothing, and `custom_rules`, which checks only the rules a configuration
-# defines, are left out.
+# SwiftLint 0.65.1's default rules (Source/SwiftLintBuiltInRules minus opt-in and analyzer rules). A `.swiftlint.yml`
+# whose `disabled_rules` names all of them leaves nothing to check (upstream #477), unless a setting in `enabling` turns
+# rules on. Left out: `superfluous_disable_command` (flags only unused disable comments) and `custom_rules` (checks only
+# the configuration's own rules).
 #
-# A rule SwiftLint adds after this version is on by default too: a list that disables these alone leaves it on, so it
-# is read as checking something. Update the list, and the version above, from a later release's source.
+# Rules added in later versions are on by default, so disabling only these still checks something. To update, take
+# the list and version from a later release's source.
 
 # The settings that turn rules on again, besides the defaults.
 enabling = ["opt_in_rules", "only_rules", "analyzer_rules", "custom_rules"]

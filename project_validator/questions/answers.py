@@ -12,8 +12,7 @@ if TYPE_CHECKING:
 
 
 def _listed(found: Answered, kind: Kind) -> bool:
-    """A language's answer is listed whatever it is; a format's only where some unit has an answer a tool could give:
-    every project holds YAML, which nothing tests, scans or audits, and that is not worth a line per question."""
+    """Always list a language's answer; list a format's only where a tool could answer it, to avoid noise like YAML."""
     if kind == "language" or not isinstance(found, LanguageAnswers):
         return True
     units: tuple[Any, ...] = found.units
@@ -21,7 +20,7 @@ def _listed(found: Answered, kind: Kind) -> bool:
 
 
 def answers(context: Context) -> dict[str, object]:
-    """For each question, its answer for each of the project's languages, and formats, that it is about."""
+    """Each question's answers for the project's languages and formats it is about."""
     structure = context.structure
     names = {"language": sorted(structure.languages), "format": sorted(structure.formats)}
     return {

@@ -1,10 +1,6 @@
-"""Nix: flakes (`flake.nix`) and plain expressions (`default.nix`, `shell.nix`), judged by what CI builds and checks
-(`nix flake check`, `nix build` of the checks), by the formatter it runs (nixfmt, alejandra, nixpkgs-fmt, or the
-flake's own through `nix fmt`), by the lints statix and deadnix (the warnings Nix does not have, errors with
-`deadnix --fail`), by the systems it builds for (the platform axis: `x86_64-linux`, `aarch64-darwin`, …, or the
-runner's own) and by the `result` symlinks `nix build` leaves, which must be ignored. What nix runs in turn (`nix run
-nixpkgs#statix -- check .`, `nix develop -c pytest`) is followed, so the tools claim it. `flake.lock` as a dependency
-rule waits for its check (#24)."""
+"""Nix flakes and expressions: the checks CI builds, the formatter it runs (nixfmt, alejandra, `nix fmt`), the
+statix and deadnix lints, the systems it builds for (the platform axis), and ignoring `result` symlinks. Commands nix
+runs in turn (`nix develop -c pytest`) are followed. `flake.lock` as a dependency rule waits for #24."""
 
 from __future__ import annotations
 
@@ -33,9 +29,8 @@ FLAKE = BuildSystem(name="Nix flake", files=("flake.nix",), languages=NIX)
 EXPRESSIONS = BuildSystem(name="Nix", files=("default.nix", "shell.nix"), languages=NIX)
 BUILD_SYSTEMS = frozenset({FLAKE.name, EXPRESSIONS.name})
 
-# A flake output that builds or checks something (`packages.default`, `checks = forAllSystems ...`), as opposed to
-# development shells and the formatter; `packages = [ ... ]` inside a shell lists the shell's tools, and a name after a
-# dot is an input's (`nixpkgs.legacyPackages`, `flake-utils.lib`).
+# A flake output that builds or checks something (`packages.default`, `checks = ...`), not dev shells or the
+# formatter. `packages = [ ... ]` lists a shell's tools; a name after a dot is an input's (`nixpkgs.legacyPackages`).
 _BUILDING_OUTPUT = re.compile(
     r"(?<![.\w-])(?:packages|defaultPackage|checks|apps|defaultApp|overlays?|nixosModules?|nixosConfigurations|"
     r"darwinModules|darwinConfigurations|homeManagerModules|homeConfigurations|lib|templates|hydraJobs|"
@@ -45,8 +40,7 @@ _DEV_SHELL = re.compile(r"\bdevShells?\b")
 
 
 def _environment(project: Project) -> frozenset[str]:
-    """The Nix files that only set up a developer's environment: every shell.nix, and a flake whose outputs are
-    development shells and nothing that builds (http4s', dune's)."""
+    """Nix files that only set up a developer environment: every shell.nix, and flakes that output only dev shells."""
     found = set()
     for path in project.files():
         name = PurePosixPath(path).name
@@ -89,14 +83,13 @@ FLAKE_CHECK = test_runner(
 # --- Formatting -----------------------------------------------------------------------------------------------------
 
 
-# --- treefmt: `nix fmt` (a flake whose formatter is treefmt) or `treefmt` runs the formatters treefmt.toml lists. With
-# `--ci` (`--fail-on-change`), a formatter that changes a file fails the run: statix's and deadnix's fixes are their
-# checks.
+# --- treefmt: `nix fmt` or `treefmt` runs the formatters treefmt.toml lists. With `--ci` (`--fail-on-change`) any
+# change fails the run, so statix's and deadnix's fixes act as checks.
 TREEFMT_FILES = ("treefmt.toml", ".treefmt.toml")
-# treefmt-nix's module, where a flake configures treefmt in Nix code (PostgREST's nix/treefmt.nix): upstream #266.
+# treefmt-nix's module, configuring treefmt in Nix code (upstream #266).
 TREEFMT_NIX_FILES = ("treefmt.nix", "nix/treefmt.nix")
 _FAILING_FORMS = {"statix": ("statix", "check"), "deadnix": ("deadnix", "--fail")}
-# treefmt-nix's programs whose name is not their command: a subcommand of a tool that does more.
+# treefmt-nix programs whose name is not their command (a subcommand of a larger tool).
 _PROGRAM_COMMANDS = {
     "ruff-check": ("ruff", "check"),
     "ruff-format": ("ruff", "format"),
@@ -150,8 +143,7 @@ def _formatter_argv(formatter: object, failing: bool) -> tuple[str, ...] | None:
 
 
 def _treefmt_configuration(path: str, context: Context) -> object:
-    """The formatters a treefmt configuration lists: treefmt.toml's `[formatter.*]`, or the programs a treefmt-nix
-    module enables."""
+    """The formatters treefmt.toml's `[formatter.*]` lists, or a treefmt-nix module enables."""
     text = context.project.read_text(path)
     if path.endswith(".nix"):
         return _nix_programs(text)
@@ -177,7 +169,7 @@ def _treefmt_formatters(command: Command, context: Context) -> list[Expansion] |
 
 TREEFMT = CommandExpander(name="treefmt formatters", expand=_treefmt_formatters)
 
-# nixfmt and alejandra each have one style; `nix fmt` runs the flake's `formatter` output, whatever its style.
+# nixfmt and alejandra are not configurable; `nix fmt` runs whatever the flake's `formatter` output is.
 NIXFMT = format_tool(
     name="nixfmt",
     languages=NIX,
@@ -195,9 +187,7 @@ ALEJANDRA = format_tool(
 
 
 def _nix_fmt(command: Command, facts: Facts) -> Run | None:
-    """`nix fmt` applies the flake's formatter; with `--check` (or `-c`, or treefmt's `--ci`, which fails on a change)
-    passed through, it checks (the formatter
-    must take it: nixfmt, alejandra and treefmt do)."""
+    """`nix fmt` applies the flake's formatter; with `--check`, `-c` or treefmt's `--ci` passed through, it checks."""
     return flagged(("nix", "fmt"), checks=("--check", "-c", "--fail-on-change", "--ci"))(command, facts)
 
 
@@ -276,8 +266,7 @@ def _installable_program(installable: str) -> str:
 
 
 def _nix_launched(command: Command, _context: Context) -> list[Expansion] | None:
-    """`nix run <installable> -- <arguments>` runs the installable's program with the arguments; `nix develop [<flake>]
-    -c <command>` and `nix shell <installables> -c <command>` run the command after `-c` (or `--command`)."""
+    """`nix run <installable> -- <args>` runs its program; `nix develop` or `nix shell` with `-c` runs the command."""
     argv = resolved(command)
     if starts_with(argv, ("nix", "run")) is not None:
         words = argv[2:]
@@ -297,8 +286,7 @@ _DEVENV_VALUED = frozenset({"--system", "-s", "--option", "-O", "--max-jobs", "-
 
 
 def _devenv_shell(command: Command, _context: Context) -> list[Expansion] | None:
-    """`devenv [<options>] shell [--] <command>` runs the command in devenv.nix's environment (cachix/devenv, whose CI
-    runs its own build: `<path>/bin/devenv --system x86_64-linux shell -- cargo nextest run`)."""
+    """`devenv [<options>] shell [--] <command>` runs the command in devenv.nix's environment (any devenv path)."""
     argv = resolved(command)
     if program(argv) != "devenv":
         return None
@@ -333,7 +321,7 @@ NIX_ECOSYSTEM = Ecosystem(
     build_systems=(FLAKE, EXPRESSIONS),
     source_suffixes={".nix": NIX_LANGUAGE},
     environment_files=_environment,
-    # Nix names no version a job builds with; the systems it builds for are what varies (`system: aarch64-linux`).
+    # Nix jobs vary by system built for (`system: aarch64-linux`), not by version.
     toolchain=toolchain_patterns(
         NIX_LANGUAGE,
         programs=(
@@ -350,7 +338,7 @@ NIX_ECOSYSTEM = Ecosystem(
             "cachix",
         ),
         actions=("install-nix-action", "nix-installer-action", "nix-quick-install-action", "cachix-action"),
-        # Not inside another name: `aarch64-linux-gnu-gcc`, `gcc-aarch64-linux-gnu` are cross compilers.
+        # Not inside another name: `aarch64-linux-gnu-gcc` is a cross compiler.
         labelled=((re.compile(rf"(?<![\w-])({_SYSTEMS})(?![\w-])"), "{}"),),
     ),
 )

@@ -1,5 +1,4 @@
-"""Bazel as a build system (upstream #207): recognised by its MODULE.bazel, WORKSPACE and BUILD.bazel files; its
-`--compilation_mode` is the build type, and `bazel test` runs the tests its BUILD files define."""
+"""Bazel as a build system (upstream #207): its files, `--compilation_mode` as build type, and `bazel test`."""
 
 from __future__ import annotations
 
@@ -92,7 +91,7 @@ class BuildTypeTests(unittest.TestCase):
         )
         with temp_project({**CXX, ".github/workflows/ci.yml": workflow}) as root:
             result = ci_build_types.run(make_context(root))
-        # Debug and Release are both built; only their builds with sanitizers are missing.
+        # Debug and Release are built; only sanitizer builds are missing.
         self.assertEqual(
             result.details,
             (

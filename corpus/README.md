@@ -1,59 +1,40 @@
 # The project corpus
 
-Real repositories, each pinned to a commit, validated as they are. The unit tests' fixtures (`tests/fixtures`) are
-small and written to be judged; the corpus is the other half of the regression suite: the projects as their authors
-wrote them, one or more for every ecosystem profile. Nothing is recorded in the repository: a recording is made when
-needed, and two recordings are compared, so every run also exercises every parser over real inputs.
+Real repositories, each pinned to a commit and validated as their authors wrote them: the regression suite beside the
+fixtures in `tests/fixtures`. Recordings are made when needed and compared, never committed.
 
-- `projects.toml` lists each project: its GitHub `owner/repo`, the commit it is pinned to, the ecosystems it stands
-  for (the labels of the support matrix; a recording must detect each of them), optional notes, and the open upstream
-  issues about what the validator gets wrong on it.
-- A recording (`python -m corpus record DIR`) holds, per project, the project map (`--map`), the results judged with
-  `--allow-unknown` (each check's status, message and details, as `--format json` prints them, without the per-place
-  copies) and what strict judging adds: each check's status, and the distinct reasons something could not be read, so
-  a parser that learns a construct removes its reason.
+- `projects.toml` lists each project: `owner/repo`, the pinned commit, the ecosystems it stands for (a recording must
+  detect each), notes, and the open issues about what the validator gets wrong on it.
+- A recording holds, per project, the project map, the results judged with `--allow-unknown`, and what strict judging
+  adds.
 
-Where the audit of a project found the validator wrong, the manifest's `issues` names the issue, and where a small
-project reproduces the wrong result, a test in `tests/regressions/` asserts the right behaviour as an expected
-failure (`@unittest.expectedFailure  # upstream #N`): the fix makes it an unexpected success, and the decorator goes
-with the issue. The fix also shows in the corpus diff of its pull request, on the projects the issue names.
+A wrong result found on a corpus project is an issue named in the manifest's `issues`; where a small project reproduces
+it, `tests/regressions/` holds a test marked `@unittest.expectedFailure  # upstream #N` until the fix.
 
 ## Running
 
 ```sh
 python -m corpus record out/head              # fetch (once), validate, write out/head/<owner>--<repo>.json
 python -m corpus record out/head fmtlib/fmt   # one project
-python -m corpus diff out/base out/head       # what changed: per project, the checks whose status changed
-python -m corpus diff out/base out/head --full
+python -m corpus diff out/base out/head       # the checks whose status changed, per project (--full for diffs)
 python -m corpus fetch                        # fill the cache and stop
-python -m corpus record out/head --shard 2/4  # only shard 2 of 4, as one CI job records it
+python -m corpus record out/head --shard 2/4  # one CI shard
 ```
 
-`record` exits 1 when a project crashes the extraction or an ecosystem it stands for is not detected, unless the
-manifest names open issues against the project (then the shortfall is known, reported and not fatal). Checkouts are
-fetched shallowly (one commit, no history) into `$PROJECT_VALIDATOR_CORPUS`, else `~/.cache/project_validator/corpus`
-(`--cache DIR` overrides both); about 9 GB for the whole corpus. They are git checkouts, not archives: an archive
-leaves out what `.gitattributes` export-ignores, often the CI configuration itself. `--jobs N` validates N projects
-at once (default 4). `--manifest FILE` reads another manifest, which is how CI runs the base branch's validator over
-the pull request's project list.
+`record` exits 1 when a project crashes extraction or an ecosystem it stands for is not detected, unless the manifest
+names open issues against it. Checkouts are shallow clones in `$PROJECT_VALIDATOR_CORPUS`, else
+`~/.cache/project_validator/corpus` (`--cache DIR`), about 9 GB. `--jobs N` validates N projects at once (default 4);
+`--manifest FILE` reads another manifest.
 
-CI (the `corpus` jobs, one per shard) records the pull request's head and, in a worktree, its base, over the same
-checkouts, and puts `python -m corpus diff` in the job summary; each shard's head recording is an artifact. A
-project's shard (`--shard K/N`) follows from its name alone, so adding a project moves no other, and each job fetches
-and records about a quarter of the corpus. A job fails only when its head recording falls short (a crash, an
-ecosystem not detected) on a project with no issue to account for it: what changed is for the review to judge, since
-a change in what is recognised is meant to show there.
+CI's `corpus` jobs record a pull request's head and base and put the diff in the job summary, for review. A job fails
+only when the head falls short on a project with no issue to account for it.
 
 ## Adding a project
 
-Pick a repository that uses the ecosystem's usual tooling, pin it to its current default-branch commit
-(`git ls-remote https://github.com/owner/repo HEAD`), add it to `projects.toml`, run
-`python -m corpus record out/new owner/repo`, and read the recording against the repository: every result the
-validator gets wrong is an upstream issue, listed in `issues`. `tests/test_corpus.py` checks the manifest offline.
+Pick a repository that uses its ecosystem's usual tooling, pin its current commit (`git ls-remote
+https://github.com/owner/repo HEAD`), add it to `projects.toml` (`tests/test_corpus.py` checks the manifest), run
+`python -m corpus record out/new owner/repo`, and file an issue for each wrong result, listed in `issues`.
 
 ## Reviewing the results
 
-The recording says what the validator reports; a review says whether that is right. One agent per project judges
-the results and advice as a maintainer of that project would, with evidence and measured gaming moves, and
-`python -m corpus review OUT` counts what the agents found. The process, the prompt and each round's results are in
-[review/](review/README.md).
+[review/](review/README.md): one agent per project judges whether the results and advice are right.

@@ -1,5 +1,4 @@
-"""A score against an earlier one (upstream #295): what a change loses first, slot by slot, then what it gains, so a
-pull request's comment leads with its regressions and `--no-regression` can refuse them."""
+"""A score against an earlier one (upstream #295): losses first, slot by slot, then gains; `--no-regression`."""
 
 from __future__ import annotations
 

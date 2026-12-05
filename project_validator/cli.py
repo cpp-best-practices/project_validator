@@ -106,7 +106,7 @@ def _parser() -> argparse.ArgumentParser:
 
 
 def _add_listing_options(parser: argparse.ArgumentParser) -> None:
-    """The options that print information about the validator or the project and exit."""
+    """Options that print information and exit."""
     parser.add_argument(
         "--support-matrix",
         action="store_true",
@@ -127,7 +127,7 @@ def _add_listing_options(parser: argparse.ArgumentParser) -> None:
 
 
 def _add_scope_options(parser: argparse.ArgumentParser) -> None:
-    """The options that say which code is judged, and as what."""
+    """Options choosing which code is judged, and as what."""
     parser.add_argument(
         "--exclude",
         action="append",
@@ -156,7 +156,7 @@ def _add_scope_options(parser: argparse.ArgumentParser) -> None:
 
 
 def _add_output_options(parser: argparse.ArgumentParser) -> None:
-    """The options that choose how the results are printed."""
+    """Output options."""
     parser.add_argument(
         "--format",
         choices=("text", "json", "markdown", "html"),
@@ -179,7 +179,7 @@ def _add_output_options(parser: argparse.ArgumentParser) -> None:
 
 
 def _add_score_options(parser: argparse.ArgumentParser) -> None:
-    """The options of the tooling score: whether to print it, and the floors it must reach."""
+    """Tooling score options: printing it, and its floors."""
     parser.add_argument(
         "--score",
         action="store_true",
@@ -203,7 +203,7 @@ def _add_score_options(parser: argparse.ArgumentParser) -> None:
 
 
 def _add_comparison_options(parser: argparse.ArgumentParser) -> None:
-    """The options that compare the score with an earlier one (upstream #295)."""
+    """Options comparing the score with an earlier one (upstream #295)."""
     parser.add_argument(
         "--compare",
         type=Path,
@@ -220,7 +220,7 @@ def _add_comparison_options(parser: argparse.ArgumentParser) -> None:
 
 
 def _add_network_options(parser: argparse.ArgumentParser) -> None:
-    """The options that say what may be asked of the network: the source-control host, other repositories' files."""
+    """Options allowing network access."""
     parser.add_argument(
         "--fetch-remote",
         action="store_true",
@@ -241,7 +241,7 @@ def _add_network_options(parser: argparse.ArgumentParser) -> None:
 
 
 def _add_check_options(parser: argparse.ArgumentParser) -> None:
-    """The options that change what some checks do (see `Options`)."""
+    """Options changing what some checks do (see `Options`)."""
     parser.add_argument("--build", action="store_true", help="configure and build the project to list its tests")
     parser.add_argument("--cmake", default="cmake", help="cmake executable used by --build")
     parser.add_argument("--ctest", default="ctest", help="ctest executable used by --build")
@@ -283,9 +283,8 @@ def _options(arguments: argparse.Namespace) -> Options:
 
 
 def report_dicts(reports: list[Report]) -> list[dict[str, object]]:
-    """The reports as `--format json` prints them: each check's result, and one result per ecosystem in each unit
-    (the places), as the markdown grid lays them out; each with its id, and each detail with the file and line it is
-    about, as the code that wrote it said (`core.Detail`)."""
+    """The reports as `--format json` prints them: each check's result and its places, with ids and detail
+    locations (`core.Detail`)."""
     return [
         {
             "id": check_id(report.check.name),
@@ -315,9 +314,8 @@ def _detail_dicts(details: Sequence[str]) -> list[dict[str, object]]:
     return [Detail.of(detail).as_dict() for detail in details]
 
 
-# The JSON outputs, each with the version of its format (upstream #337), and the project reports' `data/latest.json`.
-# A 0.x release may change a format, but bumps its version and says so in the changelog; each format's schema is in
-# `project_validator/schemas` (upstream #467).
+# Each JSON output's format version (upstream #337). A format change bumps its version and is noted in the changelog;
+# schemas are in `project_validator/schemas` (upstream #467).
 JSON_FORMATS = {
     "results": "2",
     "facts": "1",
@@ -330,7 +328,7 @@ JSON_FORMATS = {
 
 
 def versioned(kind: str, payload: object, **beside: object) -> dict[str, object]:
-    """A JSON output: which format it is, that format's version, and what it holds (under the format's name)."""
+    """A JSON output tagged with its format and version, the payload under the format's name."""
     return {"format": kind, "version": JSON_FORMATS[kind], kind: payload, **beside}
 
 
@@ -346,7 +344,7 @@ def _format_list(checks: Sequence[Check]) -> str:
 
 
 def _format_list_markdown(checks: Sequence[Check]) -> str:
-    """The checks as a Markdown table, with the ecosystems each applies to ("every project" when it names none)."""
+    """The checks as a Markdown table, with the ecosystems each applies to."""
     rows = [
         f"| `{c.name}` | {', '.join(applies_to(c)) or 'every project'} | {c.description.replace('|', chr(92) + '|')} |"
         for c in checks
@@ -379,8 +377,7 @@ def _usage_error(parser: argparse.ArgumentParser, message: str) -> int:
 
 
 def _results_json(analysis: Analysis, *, scored: bool, compared: Comparison | None = None) -> dict[str, object]:
-    """`--format json`: each result, what is shown without being judged (`about`), the score when asked for, and what
-    changed since an earlier one (`--compare`)."""
+    """`--format json`: results, unjudged `about` details, and the score and comparison when asked for."""
     beside: dict[str, object] = {"about": [detail.as_dict() for detail in analysis.about]}
     if scored and analysis.score is not None:
         beside["score"] = analysis.score.as_dict()
@@ -390,7 +387,7 @@ def _results_json(analysis: Analysis, *, scored: bool, compared: Comparison | No
 
 
 def _markdown(analysis: Analysis, *, scored: bool) -> str:
-    """`--format markdown`: the score when asked for, the grid of results, and what is shown without being judged."""
+    """`--format markdown`: the optional score, the results grid, and unjudged details."""
     where = where_from(os.environ, analysis.git)
     shown = render_grid(list(analysis.reports), scored=analysis.score if scored else None, where=where)
     if lines := text_view.about_lines(analysis):
@@ -401,8 +398,7 @@ def _markdown(analysis: Analysis, *, scored: bool) -> str:
 
 
 def _print_analysis(analysis: Analysis, arguments: argparse.Namespace, compared: Comparison | None = None) -> None:
-    """Print the analysis in the format asked for, and write the HTML report when `--html` asks for one; what changed
-    since an earlier score (`--compare`) follows the report, but in JSON, which holds it."""
+    """Print the analysis, write the `--html` report, and print the `--compare` changes (inside the JSON for JSON)."""
     if arguments.html is not None:
         arguments.html.write_text(html_view.render(analysis), encoding="utf-8")
     if arguments.format == "json":
@@ -423,7 +419,7 @@ def _print_analysis(analysis: Analysis, arguments: argparse.Namespace, compared:
 
 
 def _progress(arguments: argparse.Namespace) -> contextlib.AbstractContextManager[Observer | None]:
-    """Progress on stderr while the validator works, when stderr is a terminal and rich is installed."""
+    """Progress on stderr, when it is a terminal and rich is installed."""
     if arguments.tui or not sys.stderr.isatty() or not console_view.available() or arguments.color == "never":
         return contextlib.nullcontext(None)
     return ProgressView(sys.stderr)
@@ -439,7 +435,7 @@ def _dump(context: Context, arguments: argparse.Namespace) -> object:
 
 
 def _check_scope(arguments: argparse.Namespace) -> None:
-    """Refuse what --auxiliary and --primary name, when it is nothing known or both are given (a `ValueError`)."""
+    """Raise `ValueError` for unknown --auxiliary/--primary names, or both given."""
     if arguments.primary and arguments.auxiliary:
         raise ValueError("--primary and --auxiliary cannot be given together")
     Selectors.parse(arguments.auxiliary, primary=arguments.primary)
@@ -455,13 +451,13 @@ def _project(arguments: argparse.Namespace) -> Project:
 
 
 def deprecated_main(argv: Sequence[str] | None = None) -> int:
-    """The command's old name (`project-validator`), kept for one release: it says so, then runs `main`."""
+    """The deprecated `project-validator` command: warns, then runs `main`."""
     print("`project-validator` is deprecated: run `project_validator`", file=sys.stderr)
     return main(argv)
 
 
 def _path_problem(arguments: argparse.Namespace) -> str | None:
-    """What is wrong with the project's path, or the script `--local-checks` names in it; None when nothing is."""
+    """What is wrong with the project path or `--local-checks` script, or None."""
     if not arguments.path.is_dir():
         return f"{arguments.path} is not a directory"
     if arguments.local_checks is not None and not (arguments.path / arguments.local_checks).is_file():
@@ -502,8 +498,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 
 def _required(available: Sequence[Check], selected: Sequence[Check], names: list[str]) -> list[str]:
-    """The checks `--require` names, by their names now (a former name counts too); a check that is not known, or that
-    `--only` or `--skip` leaves out, is a usage error: its slots could not be told."""
+    """The current names of the `--require` checks; unknown or unselected ones are a usage error."""
     if not names:
         return []
     required = [found.name for found in select(available, names)]
@@ -515,7 +510,7 @@ def _required(available: Sequence[Check], selected: Sequence[Check], names: list
 def _run(
     parser: argparse.ArgumentParser, arguments: argparse.Namespace, context: Context, selected: list[Check]
 ) -> int:
-    """Print what was asked (a dump, or the analysis) and say how it went."""
+    """Print a dump or the analysis; return the exit code."""
     if (dump := _unscored(arguments)) and (arguments.require or arguments.min_completeness is not None):
         return _usage_error(parser, f"--require and --min-completeness need the analysis, not {dump}")
     before = _earlier_score(arguments, dump)
@@ -533,7 +528,7 @@ def _run(
 
 
 def _analyse_with(context: Context, selected: list[Check], arguments: argparse.Namespace) -> Analysis:
-    """The analysis of the `selected` checks, with progress on stderr when it is a terminal."""
+    """Analyse the `selected` checks, showing progress."""
     with _progress(arguments) as progress:
         return analyse(context, selected, progress=progress)
 
@@ -544,8 +539,7 @@ def _judge(
     analysis: Analysis,
     before: Mapping[str, object] | None,
 ) -> int:
-    """Print the analysis, what changed since the score `before` (when `--compare` gave one), and say how it went: the
-    checks, the score's floors and `--no-regression`."""
+    """Print the analysis and comparison; the exit code covers the checks, score floors and `--no-regression`."""
     compared = None if before is None or analysis.score is None else compare(before, analysis.score)
     _print_analysis(analysis, arguments, compared)
     if (cause := analysis.error) is not None:
@@ -556,7 +550,7 @@ def _judge(
 
 
 def _earlier_score(arguments: argparse.Namespace, dump: str) -> Mapping[str, object] | str | None:
-    """The score `--compare` names, checked before the analysis; what is wrong with the options, when something is."""
+    """The `--compare` score, loaded before the analysis, or an error message."""
     if arguments.no_regression and arguments.compare is None:
         return "--no-regression needs --compare BEFORE.json"
     if arguments.compare is None:
@@ -572,8 +566,7 @@ def _earlier_score(arguments: argparse.Namespace, dump: str) -> Mapping[str, obj
 
 
 def _holds_ground(parser: argparse.ArgumentParser, arguments: argparse.Namespace, compared: Comparison | None) -> bool:
-    """Whether `--no-regression`, when given, is met: no gate lost ground since the earlier score; each that did is
-    said on stderr."""
+    """Whether `--no-regression` is met; reports each regression on stderr."""
     if not arguments.no_regression or compared is None:
         return True
     for change in compared.regressions:
@@ -582,12 +575,12 @@ def _holds_ground(parser: argparse.ArgumentParser, arguments: argparse.Namespace
 
 
 def _unscored(arguments: argparse.Namespace) -> str:
-    """The option that prints something other than the analysis (so no score); "" when none does."""
+    """The option replacing the analysis (so no score), or ""."""
     return next((f"--{name}" for name in ("facts", "map", "answers", "tui") if getattr(arguments, name)), "")
 
 
 def _meets_floors(parser: argparse.ArgumentParser, arguments: argparse.Namespace, analysis: Analysis) -> bool:
-    """Whether the score meets the floors `--require` and `--min-completeness` set; when not, says why on stderr."""
+    """Whether the score meets `--require` and `--min-completeness`; reports why not on stderr."""
     assert analysis.score is not None  # noqa: S101 - a run that raised nothing is scored
     short = shortfalls(analysis.score, require=arguments.require, min_completeness=arguments.min_completeness)
     for reason in short:
@@ -596,7 +589,7 @@ def _meets_floors(parser: argparse.ArgumentParser, arguments: argparse.Namespace
 
 
 def _extraction_failed(parser: argparse.ArgumentParser, failed: ExtractionError) -> int:
-    """The one cause of every "not judged" result, with where it raised, once, on stderr."""
+    """Report the extraction failure behind every "not judged" result, with its traceback."""
     print(f"{parser.prog}: error: {failed}", file=sys.stderr)
     traceback.print_exception(failed.error, file=sys.stderr)
     return EXIT_FAILURE

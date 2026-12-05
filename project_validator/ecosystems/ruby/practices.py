@@ -1,5 +1,4 @@
-"""Ruby's practices: the settings it asks for, and how they are worded (see
-`project_validator.facts.practices`)."""
+"""Ruby's practices: the settings it asks for, and their wording (see `project_validator.facts.practices`)."""
 
 from __future__ import annotations
 
@@ -29,8 +28,8 @@ RUBY_WARNINGS = Pattern(
 RUBY_LINTER = pattern("RuboCop or Standard", rf"{RUNS_RUBOCOP}|{RUNS_STANDARD}")
 
 
-# Ruby warns only when asked to; a linter reports what other compilers warn about.
-# A Rakefile's `Rake::TestTask` (`t.warning = true`, fluentd) runs the tests with warnings on.
+# Ruby warns only when asked; a linter stands in for compiler warnings.
+# A Rakefile's `Rake::TestTask` with `t.warning = true` runs the tests with warnings on.
 RUBY_WARNING_SETTINGS = requirement_reader(
     "Ruby warning settings", (".rspec", "Rakefile", "*.rake", *TEST_HELPERS), (required(RUBY_WARNINGS),)
 )

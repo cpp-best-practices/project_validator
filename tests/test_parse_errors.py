@@ -1,5 +1,4 @@
-"""Where a reader says a file breaks, and what it says: users see these lines, columns and messages, so they are
-asserted, not just that an error is raised."""
+"""Where a reader says a file breaks, and its message: users see these, so they are asserted exactly."""
 
 from __future__ import annotations
 
@@ -47,7 +46,7 @@ class JsonPositionTests(unittest.TestCase):
         self.assertEqual(_json_error('{"a": 1}  ,'), ("malformed JSON", 1, 11))
 
     def test_a_value_left_open_at_the_top_level_is_malformed(self) -> None:
-        # A comma or colon after a complete value continues it: the text is not one value.
+        # A comma or colon after a value continues it, so the text is not one value.
         for text, column in ((",", 1), ('"a":', 4), ("1,", 2), ('"a" :', 5)):
             with self.subTest(text=text):
                 self.assertEqual(_json_error(text), ("malformed JSON", 1, column))

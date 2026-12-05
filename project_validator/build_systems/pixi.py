@@ -1,13 +1,10 @@
-"""pixi: the tasks `pixi run <task> [argument ...]` runs, dependencies first, or the program it runs in the project's
-environment when the word is no task (`pixi run pytest`) (typst-fletcher).
+"""pixi: the tasks `pixi run <task> [argument ...]` runs, dependencies first, or else the program it runs in the
+project's environment (`pixi run pytest`).
 
-A task is defined in `[tasks]` of pixi.toml (or `[tool.pixi.tasks]` of pyproject.toml), a feature's
-(`[feature.<name>.tasks]`) or a platform's (`[target.<platform>.tasks]`). It is a command, or a table: its `cmd` (a
-string, or a list of words), the tasks it `depends-on` (names, or `{ task = name }`), the `cwd` it runs in (from the
-manifest's directory), and its `args` (names, or `{ arg = name, default = value }`), which the command line's
-arguments fill and `{{ name }}` interpolates. A task without `args` takes the command line's arguments after its
-command. A task runs in the manifest's directory (or its `cwd`), wherever pixi runs; a task whose argument is left
-unset is unknown.
+Tasks live in `[tasks]` of pixi.toml (or `[tool.pixi.tasks]`), `[feature.<name>.tasks]` or
+`[target.<platform>.tasks]`. A task is a command, or a table with `cmd`, `depends-on`, `cwd` (from the manifest's
+directory) and `args`, which command-line arguments fill and `{{ name }}` interpolates. A task without `args` gets
+the arguments appended. A task with an unset argument is unknown.
 """
 
 from __future__ import annotations
@@ -44,8 +41,7 @@ def _task(value: object) -> Mapping[str, object] | None:
 
 
 def parse_tasks(path: str, text: str) -> Tasks:
-    """The tasks of a pixi manifest: the project's, then each feature's and each platform's (the first definition of a
-    name wins); empty when it does not parse."""
+    """The tasks of a pixi manifest, then each feature's and platform's (first definition wins); empty if unparsable."""
     try:
         document: Mapping[str, object] = tomllib.loads(text)
     except tomllib.TOMLDecodeError:
@@ -105,7 +101,7 @@ def _argument(declared: object) -> tuple[str, str | None] | None:
 
 
 def _arguments(task: Mapping[str, object], given: list[str]) -> dict[str, str | None] | None:
-    """The values of the task's `args`, the given ones first, then their defaults; None for a task without args."""
+    """The values of the task's `args`, given ones then defaults; None for a task without args."""
     declared = task.get("args")
     if not isinstance(declared, list):
         return None
@@ -114,7 +110,7 @@ def _arguments(task: Mapping[str, object], given: list[str]) -> dict[str, str | 
 
 
 def _command(task: Mapping[str, object], given: list[str]) -> str | bool | None:
-    """The task's command with its arguments; False for a task with none (an alias), None when one is unset."""
+    """The task's command with its arguments; False for an alias without one, None when an argument is unset."""
     cmd = task.get("cmd")
     if isinstance(cmd, list):
         cmd = " ".join(word for word in cmd if isinstance(word, str))

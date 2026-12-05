@@ -1,13 +1,12 @@
-# What automated dependency updates count for (upstream #581, #623): which updater updates what, by the names it gives it.
+# Which automated updater updates what (upstream #581, #623).
 
-# dependency-updates: for each thing a project depends on that an updater can update, the updaters that can, each with
-# the names it updates it by: Dependabot's `package-ecosystem` values, Renovate's managers. Scala Steward and
-# pre-commit.ci update what they handle whatever their configuration says.
+# dependency-updates: per kind of dependency, the updaters that handle it and their names for it (Dependabot's
+# `package-ecosystem`, Renovate's managers). Scala Steward and pre-commit.ci update what they handle regardless of
+# configuration.
 #
-# A package manager's dependencies are named by the manager, as its profile defines it: a unit is updated when, for each
-# manager whose manifests in it declare dependencies, an updater updates the manifest's directory. The references CI
-# and pre-commit reuse are named by what reuses them (`facts.updates`). What is not named here (R packages, CPM,
-# FetchContent, Meson wraps, fpm, rebar3, dbt packages) no updater updates, and is not judged.
+# Package dependencies are keyed by package manager (as its profile names it): a unit is updated when every manager with
+# dependencies there has its manifest directory updated. CI and pre-commit references are keyed by what reuses them
+# (`facts.updates`). Anything not listed (R packages, CPM, Meson wraps, ...) has no updater and is not judged.
 [updated_by."Python packages"]
 Dependabot = ["pip", "uv"]
 Renovate = ["pep621", "pip_requirements", "pip-compile", "pip_setup", "pipenv", "poetry", "setup-cfg"]
@@ -77,7 +76,7 @@ Dependabot = ["vcpkg"]
 [updated_by.Conan]
 Renovate = ["conan"]
 
-# The actions and reusable workflows of GitHub's workflows, and of the project's own composite actions.
+# Actions and reusable workflows used by workflows and the project's composite actions.
 [updated_by."GitHub Actions"]
 Dependabot = ["github-actions"]
 Renovate = ["github-actions"]
@@ -97,9 +96,8 @@ Renovate = ["azure-pipelines"]
 [updated_by."Azure Pipelines tasks"]
 Renovate = ["azure-pipelines"]
 
-# The container images CI jobs run in and beside (a GitHub job's `container:` and `services:`, `uses: docker://`; a
-# GitLab job's `image:` and `services:`; a CircleCI job's `docker:` images; an Azure job's `container:`), and those
-# Dockerfiles and Compose files name. Renovate reads each CI system's with that system's manager.
+# Container images CI jobs run in or beside (`container:`, `services:`, `image:`, `docker:`), and those Dockerfiles and
+# Compose files name. Renovate reads each CI system's images with that system's manager.
 [updated_by."GitHub Actions images"]
 Renovate = ["github-actions"]
 
@@ -120,25 +118,23 @@ Renovate = ["dockerfile"]
 Dependabot = ["docker-compose"]
 Renovate = ["docker-compose"]
 
-# pre-commit.ci's autoupdate is on by default, weekly.
+# pre-commit.ci's autoupdate is on by default (weekly).
 [updated_by."pre-commit hooks"]
 Dependabot = ["pre-commit"]
 Renovate = ["pre-commit"]
 "pre-commit.ci" = ["autoupdate"]
 
-# dependency-updates: what Dependabot reads only in the directory an entry names, not below it: `github-actions` reads
-# `/.github/workflows` (and the root's action.yml) from `/`, and a composite action from its own directory; `docker` and
-# `docker-compose` read the Dockerfiles and Compose files of the directory named. A package manager's entry is taken to
-# update the manifests below its directory too (a workspace's members).
+# dependency-updates: what Dependabot reads only in the named directory, not below it (`github-actions` at `/` reads
+# `/.github/workflows` and the root action.yml). Package manager entries also cover manifests below (workspace members).
 [dependabot]
 exact_directories = ["GitHub Actions", "pre-commit hooks", "Dockerfile images", "Compose images"]
 
-# dependency-updates: the Renovate managers that are off unless its configuration turns them on; every other manager is
-# on unless the configuration turns it off (its own `enabled`, or `enabledManagers` naming others).
+# dependency-updates: Renovate managers that are off unless enabled; all others are on unless disabled (`enabled`, or
+# `enabledManagers` naming others).
 [renovate]
 off_by_default = ["pre-commit", "azure-pipelines"]
 
-# dependency-updates: the code whose references are not asked to be updated, by its role (`facts.roles`): a test's
-# fixtures, a template's or an example's files and vendored code are not what the project runs as its own.
+# dependency-updates: roles (`facts.roles`) whose references need no updates, since the project doesn't run them as its
+# own.
 [reused]
 not_judged_roles = ["test", "example", "template", "vendored"]

@@ -1,7 +1,7 @@
-"""Meson, read without running it: meson.build files are parsed and evaluated as configuring would evaluate them
-(see `evaluation`), and meson.options gives the options' defaults. What they set becomes facts (see
-`project_validator.facts.build`): compiler and linker options and build settings (`default_options`), each for the
-builds it applies to, and tests. `meson compile <target>` (or `ninja <target>`) runs a run target's command.
+"""Meson, read without running it: meson.build is evaluated (`evaluation`) with meson.options defaults.
+
+The facts are compiler and linker options and build settings (`default_options`), each with its builds, and tests.
+`meson compile <target>` (or `ninja <target>`) runs a run target's command.
 """
 
 from __future__ import annotations
@@ -163,7 +163,7 @@ _OPTIONS = frozenset({"-C", "-j", "--jobs"})
 
 
 def _run_targets(command: Command, context: Context) -> list[Expansion] | None:
-    """`meson compile [-C dir] <target>...` and `ninja [-C dir] <target>...`: the commands of the run targets."""
+    """The commands of the run targets `meson compile` or `ninja` builds."""
     argv = resolved(command)
     words, _ = positional(argv, _OPTIONS)
     if starts_with(argv, ("meson", "compile")):
@@ -183,7 +183,7 @@ def _run_targets(command: Command, context: Context) -> list[Expansion] | None:
 
 RUN_TARGETS = CommandExpander(name="Meson run targets", expand=_run_targets)
 
-# Defined in `build` (which reads declared languages from here), found here.
+# Defined in `build`, which imports from here; re-exported.
 from project_validator.build_systems.meson.build import MESON as MESON_BUILD_SYSTEM  # noqa: E402
 from project_validator.build_systems.meson.build import MESON_TESTS, MESON_WRAPS, MESON_WRAPS_MANAGER  # noqa: E402
 

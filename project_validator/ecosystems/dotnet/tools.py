@@ -1,5 +1,4 @@
-""".NET's tools: what runs its tests, measures coverage, formats, analyses, scans and audits, and the
-settings each reads (see `project_validator.facts.tools`)."""
+""".NET's tools: test runners, coverage, formatters, analyzers, scanners and auditors, and the settings they read."""
 
 from __future__ import annotations
 
@@ -38,7 +37,7 @@ from project_validator.tools.scanners import multi_language_scanners
 CSHARPIER_FILES = file_reader("CSharpier", (".csharpierrc", ".csharpierrc.json", ".csharpierrc.yaml"))
 
 
-# Each of them has a default style: dotnet format reads .editorconfig, and CSharpier and Fantomas have their own.
+# Each has defaults: dotnet format and Fantomas read .editorconfig, CSharpier its own file.
 DOTNET_FORMAT = format_tool(
     name="dotnet format",
     languages=frozenset({CSHARP}),
@@ -75,16 +74,14 @@ DOTNET_TEST_FILES = TestFiles(
 )
 
 
-# The packages that make a test project: the test SDK, or a framework that brings its own runner (xunit.v3 on
-# Microsoft.Testing.Platform, TUnit).
+# Packages that make a test project: the test SDK, or a framework with its own runner (xunit.v3, TUnit).
 _TEST_PACKAGES = re.compile(r"Microsoft\.NET\.Test\.Sdk|xunit(?:\.v3)?(?:\.[\w.-]+)?|NUnit|MSTest(?:\.\w+)*|TUnit")
-# SDKs whose projects under a tests directory are test projects without naming the test SDK (dotnet's Arcade).
+# SDKs that make test projects without naming the test SDK (dotnet's Arcade).
 _TEST_SDKS = re.compile(r"MSTest\.Sdk|Microsoft\.DotNet\.Arcade\.Sdk")
 
 
 def _test_project(facts: Facts) -> bool:
-    """Whether a project references the test SDK or a test framework, or builds with an SDK that makes test
-    projects (MSTest's, Arcade)."""
+    """Whether a project references the test SDK or a framework, or uses a test-making SDK."""
     settings_ = facts.settings("MSBuild")
     return any(
         (found.key == "PackageReference" and _TEST_PACKAGES.fullmatch(str(found.value)))
@@ -109,7 +106,7 @@ DOTNET_TEST = test_runner(
 )
 
 
-# coverlet and Microsoft's code coverage (dotnet-coverage, Microsoft.Testing.Platform) both count branches.
+# coverlet and Microsoft's code coverage both measure branches.
 _COLLECT_COVERAGE = re.compile(msbuild_property("CollectCoverage", "true"), re.IGNORECASE)
 
 
@@ -123,8 +120,7 @@ _FRIENDLY_NAME = re.compile(r"""friendlyName\s*=\s*["']([^"']+)["']""", re.IGNOR
 
 
 def _read_msbuild_properties(path: str, text: str) -> Iterator[Setting]:
-    """The properties a project file or shared MSBuild file sets, and the packages it references; matched in its
-    text when it does not parse."""
+    """An MSBuild file's properties, package references and SDKs; matched by regex if it does not parse."""
     root = xml_root("MSBuild", path, text)
     if isinstance(root, Unknown):
         found = ((match[1], match[2]) for match in _ELEMENT.finditer(text))
@@ -143,7 +139,7 @@ def _read_msbuild_properties(path: str, text: str) -> Iterator[Setting]:
 
 
 def _sdks(root: ElementTree.Element) -> dict[str, None]:
-    """The project's SDK, and those it imports (`<Import Sdk="Microsoft.DotNet.Arcade.Sdk" />`, `<Sdk Name=... />`)."""
+    """The project's SDK, and those it imports (`<Import Sdk=... />`, `<Sdk Name=... />`)."""
     imported = (element.get("Sdk") for element in root.iter("Import"))
     named = (element.get("Name") for element in root.iter("Sdk"))
     return dict.fromkeys(sdk for sdk in (root.get("Sdk"), *imported, *named) if sdk)
@@ -178,14 +174,14 @@ RUN_SETTINGS = SettingsReader(
 
 
 def _relative(setting: Setting) -> str:
-    """A path a setting names, relative to the project (MSBuild paths are relative to the file that sets them)."""
+    """A setting's path, made relative to the project (MSBuild paths are relative to their file)."""
     directory = str(PurePosixPath(setting.path).parent)
     return joined(directory, str(setting.value).replace("\\", "/").removeprefix("./"))
 
 
 def _coverlet(command: Command, facts: Facts) -> Run | None:
-    """coverlet: its data collector (`--collect "XPlat Code Coverage"`, or a .runsettings that adds it), its MSBuild
-    integration (`CollectCoverage=true` on the command line or in the project settings), or its console tool."""
+    """coverlet: its data collector (`--collect` or .runsettings), MSBuild `CollectCoverage=true`, or its console
+    tool."""
     if starts_with(resolved(command), ("coverlet",)):
         return reported(Granularity.LINE, Granularity.BRANCH)
     if (argv := _dotnet_test(command)) is None:
@@ -238,12 +234,12 @@ MICROSOFT_CODE_COVERAGE = coverage_tool(
 )
 
 
-# The commands that restore a project's packages, which NuGet audits as it restores them.
+# Commands that restore packages, which NuGet audits during restore.
 _RESTORES = frozenset({"restore", "build", "test", "pack", "publish", "run"})
 
 
 def _nuget_audit(command: Command, facts: Facts) -> Run | None:
-    """Restoring with `<NuGetAuditMode>all</NuGetAuditMode>`, which audits the transitive packages too."""
+    """A restore with `<NuGetAuditMode>all</NuGetAuditMode>`, which also audits transitive packages."""
     argv = resolved(command)
     restores = starts_with(argv, ("msbuild",), ("MSBuild",), *(("dotnet", restore) for restore in _RESTORES))
     read = [
@@ -284,7 +280,7 @@ ANALYZER_CONFIGURATION = (".editorconfig", ".globalconfig")
 _SECURITY_SEVERITY = re.compile(r"\bdotnet_analyzer_diagnostic\.category-Security\.severity\s*=\s*(warning|error)\b")
 
 
-# The severity an .editorconfig (or a global AnalyzerConfig) gives every analyzer's diagnostics, or one category's.
+# The severity of all analyzer diagnostics, or of one category.
 _ANALYZER_SEVERITY = re.compile(
     r"^\s*(dotnet_analyzer_diagnostic\.(?:category-[\w-]+\.)?severity)\s*=\s*([\w-]+)", re.IGNORECASE
 )
@@ -293,10 +289,8 @@ _BRACES = re.compile(r"\{([^{}]*)\}")
 
 
 def _analyzer_settings(path: str, text: str) -> Iterator[Setting]:
-    """The Security category's severity (see `_SECURITY_SEVERITY`), and the analyzers' severities (every diagnostic's,
-    or a category's: `dotnet_analyzer_diagnostic.severity = none`) set for every C# file the file applies to: in a
-    section of an .editorconfig that matches them all, or anywhere in a global AnalyzerConfig, which has no sections
-    of files (upstream #477)."""
+    """The Security category's severity, and analyzer severities that apply to every C# file: in an .editorconfig
+    section matching all of them, or anywhere in a .globalconfig (upstream #477)."""
     yield from matched_settings("MSBuild", path, text, {"SecuritySeverity": (_SECURITY_SEVERITY, None)})
     every = PurePosixPath(path).name == ".globalconfig"
     for line in text.splitlines():
@@ -307,14 +301,13 @@ def _analyzer_settings(path: str, text: str) -> Iterator[Setting]:
 
 
 def _every_csharp_file(section: str) -> bool:
-    """Whether an .editorconfig section's glob matches every C# file below it (`[*]`, `[*.cs]`, `[*.{cs,vb}]`,
-    `[**.cs]`), not those of one folder alone (`[tests/**.cs]`)."""
+    """Whether an .editorconfig section matches every C# file below it, not one folder's (`[tests/**.cs]`)."""
     pattern = section.replace("**/", "").replace("**", "*")
     return any("/" not in name and fnmatchcase("Program.cs", name) for name in _alternatives(pattern))
 
 
 def _alternatives(pattern: str) -> list[str]:
-    """The globs a glob with a list of alternatives in braces stands for (`*.{cs,vb}`: `*.cs` and `*.vb`)."""
+    """A glob's brace alternatives expanded (`*.{cs,vb}`: `*.cs` and `*.vb`)."""
     found = _BRACES.search(pattern)
     if found is None:
         return [pattern]
@@ -328,8 +321,7 @@ _SECURE = frozenset({"recommended", "all", "warning", "error"})
 
 
 def _security_analysis(command: Command, facts: Facts) -> Run | None:
-    """A build with the SDK's security analyzers turned up (`AnalysisModeSecurity`, or the Security category's
-    severity in .editorconfig), or with Security Code Scan's package referenced."""
+    """A build with the SDK's security analyzers turned up, or with Security Code Scan referenced."""
     if not builds_project(command):
         return None
     read = [
@@ -353,7 +345,7 @@ SECURITY_SCANNERS = (
 )
 
 
-# lizard measures C# but not F#, and no F# tool is known to limit function length.
+# lizard measures C# but not F#; no F# function length tool is known.
 FUNCTION_LENGTH_LIMITERS = function_length_limiters(frozenset({CSHARP}))
 
 

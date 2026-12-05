@@ -1,11 +1,8 @@
-"""What outside services say of the project (upstream #412): the OpenSSF Scorecard score of the repository the
-`origin` remote names, and the latest version each package registry publishes of the packages the top manifests name
-(PyPI, crates.io, npm: `policy/online.toml`), beside the version the manifest says. Shown in "About the project",
-never judged.
+"""What outside services say of the project (upstream #412): the OpenSSF Scorecard score, and each top manifest's
+package version on its registry (`policy/online.toml`). Shown in "About the project", never judged.
 
-Asked only with `--ask-services`, and never offline (`--offline`, `PROJECT_VALIDATOR_OFFLINE`): each is a call to a
-service the project did not choose, so it is the user's to ask for. No token is sent. One call to Scorecard, and one
-per package and registry; what a service could not say is a `ServiceUnread`, never a guess.
+Asked only with `--ask-services` and never offline, since the project did not choose these services. No token is
+sent. What a service could not say is a `ServiceUnread`, never a guess.
 """
 
 from __future__ import annotations
@@ -58,8 +55,10 @@ class Scorecard(Fact):
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class PublishedVersion(Fact):
-    """The latest version a `registry` publishes of a `package` (None: it has no such package), beside the version
-    its `manifest` says (None: it says none, as a pyproject.toml whose version is `dynamic`)."""
+    """The latest version a `registry` publishes of a `package`, beside the version its `manifest` says.
+
+    `published` None: no such package. `version` None: the manifest says none (a `dynamic` pyproject.toml version).
+    """
 
     registry: str
     package: str
@@ -125,8 +124,8 @@ def _published(registry: Mapping[str, Any], package: PackageName, version: str |
 
 
 def _packages(facts: Facts) -> Iterator[Fact]:
-    """What each registry publishes of the package each top manifest of the product names: a monorepo's packages
-    below it are not asked of, so that a run makes few calls."""
+    """What each registry publishes of the product's top-manifest packages; nested monorepo packages are skipped to
+    keep calls few."""
     registries = {registry["manifest"]: registry for registry in _table()["registries"]}
     versions = {version.origin.path: version.version for version in facts.of(PackageVersion)}
     for package in top_manifests(name for name in facts.of(PackageName) if role(name.origin.path) == "product"):
@@ -135,8 +134,7 @@ def _packages(facts: Facts) -> Iterator[Fact]:
 
 
 def service_facts(url: str | None, facts: Facts, *, ask: bool, requested_offline: bool = False) -> Iterator[Fact]:
-    """What the outside services say of the project whose `origin` remote is at `url`, when `ask`ed: nothing when not,
-    and why not when offline."""
+    """What outside services say of the project at `url`, only when `ask`ed; offline, why they were not asked."""
     if not ask:
         return
     if hosting.offline(requested_offline):

@@ -1,8 +1,7 @@
-"""Bazel: the project's Bazel files (`BUILD.bazel`, `MODULE.bazel`, `WORKSPACE`, `*.bzl` macros), Starlark, a format
-judged beside the language they build. Bazel as a build system is read by `project_validator.build_systems.bazel`
-for the C, C++ and Swift profiles; what is asked of the files here is hygiene: buildifier formats them
-(`code-formatting`) and lints them (`static-analysis`). A file named only `BUILD` says no Bazel: Pants names its
-build files so too."""
+"""Bazel files (Starlark), judged as a format: buildifier formats and lints them.
+
+The build system itself is read by `build_systems.bazel`. A plain `BUILD` file does not mean Bazel: Pants uses it too.
+"""
 
 from __future__ import annotations
 
@@ -24,13 +23,12 @@ BAZEL_ECOSYSTEM = Ecosystem(
     languages=BAZEL_ONLY,
     source_suffixes={".bazel": BAZEL, ".bzl": BAZEL, ".bzlmod": BAZEL},
     source_names={"WORKSPACE": BAZEL},
-    # rc files hold options, not Starlark: Bazel's, adding nothing to format.
+    # rc files hold options, not Starlark: nothing to format.
     ambiguous_suffixes={".bazelrc": None},
     ci_programs=(("bazel",), ("bazelisk",), ("buildifier",)),
 )
 
-# buildifier's style is fixed; `.buildifier.json` sets which files it reads as which type and which warnings it
-# reports.
+# buildifier's formatting is fixed; `.buildifier.json` sets file types and which warnings it reports.
 BUILDIFIER_SETTINGS = file_reader("buildifier", (".buildifier.json",))
 _BUILDIFIER = ("buildifier",)
 
@@ -41,8 +39,7 @@ def _last(argv: tuple[str, ...], *names: str) -> str | None:
 
 
 def _formats(command: Command, facts: Facts) -> Run | None:
-    """buildifier's `-mode=check` and `-mode=diff` (`-d`) fail on a file it would change; with no mode, or
-    `-mode=fix`, it rewrites them."""
+    """buildifier's `-mode=check` and `-mode=diff` (`-d`) check; no mode or `-mode=fix` rewrites."""
     argv = resolved(command)
     if starts_with(argv, _BUILDIFIER) is None:
         return None
@@ -51,12 +48,12 @@ def _formats(command: Command, facts: Facts) -> Run | None:
 
 
 def _lints(command: Command) -> bool:
-    """buildifier's linter runs with `-lint=warn`, and with `-lint=fix`, which reports what it cannot fix."""
+    """buildifier lints with `-lint=warn`, or `-lint=fix` (which reports what it cannot fix)."""
     argv = resolved(command)
     return starts_with(argv, _BUILDIFIER) is not None and _last(argv, "-lint", "--lint") in {"warn", "fix"}
 
 
-# One program that formats and lints, as RuboCop does.
+# One program that formats and lints.
 BUILDIFIER = combined(
     format_tool(
         name="buildifier",

@@ -2,56 +2,44 @@
 
 Learn more: [Zig](https://ziglang.org/).
 
-Recognised by `.zig` sources and by `build.zig` (with `build.zig.zon`, the manifest of the dependencies, a file of the
-ecosystem with no language of its own). `.zig-cache` (`zig-cache` before Zig 0.13) and `zig-out` beside `build.zig`
-are build trees.
-
-Zig has no warnings: an unused variable or a missing switch case is an error, so `compiler-warnings` and
-`warnings-as-errors` have no rule and are skipped.
+Recognised by `.zig` sources and `build.zig` (with `build.zig.zon`).
 
 ## `tests-run`
 
-`test "…" {` blocks in the `.zig` files, or run steps with checks in `build.zig` (`addCheck`, `expectExitCode`: an
-integration suite the build defines), run by `zig build test` (the build's `test` step), `zig build` of a step that
-depends on it (zigup's `ci`) or `zig test src/main.zig`.
+`test "…" {` blocks, or `build.zig` run steps with checks (`addCheck`, `expectExitCode`), run by `zig build test`, `zig
+build` of a step depending on it, or `zig test src/main.zig`.
 
 ## `coverage`
 
-kcov counts the lines a test binary runs: `zig test src/main.zig --test-cmd kcov --test-cmd kcov-output
---test-cmd-bin`, or kcov run on the binary.
+kcov (lines): `zig test src/main.zig --test-cmd kcov --test-cmd kcov-output --test-cmd-bin`, or kcov run on the binary.
 
 ## `platform-matrix`
 
-The toolchains are Zig versions: the `version` of mlugg/setup-zig or goto-bus-stop/setup-zig (counted after their own
-`uses:` line only, since every action has a `version` input), korandoru/setup-zig's `zig-version`, a matrix key `zig`,
-or `zigup`. A job that names none runs the `minimum_zig_version` of `build.zig.zon`, which mlugg/setup-zig installs
-when given no `version`.
+The toolchains are Zig versions: `version` of mlugg/setup-zig or goto-bus-stop/setup-zig, korandoru/setup-zig's
+`zig-version`, a matrix key `zig`, or `zigup`. A job naming none runs `build.zig.zon`'s `minimum_zig_version`.
 
 ## `ci-build-types`
 
-`zig build` and `zig test` build their optimize mode (`-Doptimize=ReleaseSafe` to the build, `-O ReleaseSafe` to the
-compiler): Debug by default, and the release modes ReleaseSafe, ReleaseFast and ReleaseSmall. CI builds each platform
-in Debug and in a release mode, with and without sanitizers (`-fsanitize-c`, `-fsanitize-thread`).
+The optimize mode (`-Doptimize=` to `zig build`, `-O` to `zig test`): Debug, the default, and a release mode
+(ReleaseSafe, ReleaseFast, ReleaseSmall). Sanitizers: `-fsanitize-c`, `-fsanitize-thread`.
 
 ## `hardening`
 
-Zig's safety checks (bounds, integer overflow, null and undefined behaviour) are on in Debug and ReleaseSafe; the other
-release modes drop them. A release build keeps them with `-Doptimize=ReleaseSafe` in CI, or with ReleaseSafe as the
-default mode in `build.zig` (`standardOptimizeOption(.{ .preferred_optimize_mode = .ReleaseSafe })`). A build with no
-`addExecutable` is a library, with no binary to harden, and skipped.
+Safety checks stay on in release: `-Doptimize=ReleaseSafe` in CI, or ReleaseSafe preferred in `build.zig`
+(`standardOptimizeOption(.{ .preferred_optimize_mode = .ReleaseSafe })`). A build with no `addExecutable` is skipped.
 
 ## `fuzz-testing`
 
-`std.testing.fuzz` in a test block (or a `fuzz` step in `build.zig`), run by `zig build test --fuzz` or
-`zig build fuzz`.
+`std.testing.fuzz` in a test block (or a `fuzz` step in `build.zig`), run by `zig build test --fuzz` or `zig build
+fuzz`.
 
 ## `code-formatting`
 
-`zig fmt --check .` fails on a file it would change; `zig fmt .` rewrites. zig fmt has one style.
+`zig fmt --check .`.
 
 ## `function-limits`
 
-lizard parses Zig, so CI runs it with a length limit.
+lizard.
 
 ## `committed-artifacts`
 
@@ -63,7 +51,5 @@ lizard parses Zig, so CI runs it with a length limit.
 
 ## Not judged
 
-Zig has no warnings (`compiler-warnings`, `warnings-as-errors`) and no standard to pick (`compiler-extensions`); it is
-statically typed (`type-checking`); no code security scanner, dependency auditor or mutation testing tool the
-validator knows reads Zig; the `.hash` of every dependency in `build.zig.zon` belongs to `dependency-management`, not
-judged for Zig yet.
+`compiler-warnings` and `warnings-as-errors` (Zig has no warnings), `compiler-extensions`, `type-checking`; security
+scanning, dependency audit and mutation testing (no known tool); `dependency-management` (not judged yet).

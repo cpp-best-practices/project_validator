@@ -1,5 +1,4 @@
-"""PHP's practices: the settings it asks for, and how they are worded (see
-`project_validator.facts.practices`)."""
+"""PHP's practices: the settings it asks for, and their wording (see `project_validator.facts.practices`)."""
 
 from __future__ import annotations
 

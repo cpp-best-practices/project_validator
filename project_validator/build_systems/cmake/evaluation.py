@@ -1,17 +1,13 @@
 """Evaluating a CMake project as configuring it would, without running CMake.
 
 Evaluation starts at each top-level CMakeLists.txt and follows `include()`, `add_subdirectory()` and the project's
-own functions and macros, keeping variables in their scopes. A build file decides some things only per build (the
-compiler, the platform, the configuration) or by what configuring is told (options, compiler checks); every branch is
-followed, in the builds its condition names (see `project_validator.build_systems.cmake.conditions`), and variables
-hold each value in the builds it is set in. Commands that are neither control flow nor variables are handed to an
-`Observer` with their arguments' values.
+functions and macros, with scoped variables. Every branch is followed in the builds its condition names
+(`conditions`), and variables hold each value in the builds it is set in. Other commands go to an `Observer` with
+their arguments' values.
 
-What is not followed: loops run once per listed item (or once), a function or macro called again with the same
-arguments (or after its first calls),
-`return()` returns nowhere, and only the
-`list()` and `string()` operations that add to a variable change it. A CMake file no top-level CMakeLists.txt
-reaches is evaluated on its own, as if it were included; a function or macro nothing calls, as if it were called.
+Limits: loops run once per listed item (or once); repeated calls are not followed (`MOST_CALLS`); `return()` is
+ignored; only `list()`/`string()` operations that add to a variable change it. Unreached CMake files are evaluated
+as if included, and uncalled functions as if called.
 """
 
 from __future__ import annotations
@@ -60,22 +56,21 @@ from project_validator.facts.conditions import (
 from project_validator.limits import CMAKE_NESTING
 from project_validator.parsing import Problem
 
-# How many items a loop runs for, and how many commands are evaluated in all (how deep calls and includes nest is
-# `CMAKE_NESTING`).
+# Loop item and total command limits (nesting depth is `CMAKE_NESTING`).
 _LIMITS = policy_tables.load("limits")["cmake"]
 MOST_ITERATIONS: int = _LIMITS["most_iterations"]
 MOST_COMMANDS: int = _LIMITS["most_commands"]
-# A function or macro called again with the same arguments sets the same things again: it is not followed again. Nor is
-# it after its first calls, which show what it sets (on which targets is not asked).
+# A function or macro is not followed again with the same arguments, nor after its first calls, which show what it
+# sets.
 MOST_CALLS: int = _LIMITS["most_calls"]
 LISTS_FILE = "CMakeLists.txt"
-# Why a file is read only in part where a condition grew past what is followed (see `conditions.bounded`).
+# Why a file is read only in part (see `conditions.bounded`).
 TOO_COMPLEX = "the builds a value or condition holds in grew too complex to follow; they are kept as not known"
 NO_ARGUMENTS: Mapping[str, tuple[Item, ...]] = MappingProxyType({})
 
 
 class Scope:
-    """Variables: a directory's, a function's or a block's own, and those of the scope it is in."""
+    """A directory's, function's or block's variables, over its parent scope's."""
 
     __slots__ = ("parent", "variables")
 
@@ -109,10 +104,9 @@ class Scope:
 
 
 def _merged(kept: tuple[Item, ...], added: tuple[Item, ...]) -> tuple[Item, ...]:
-    """A variable's items once set: those `kept` in the builds the set is not in, then those `added` in the builds it
-    is in, with an item set again to the same text where it was set before taken as one item, in the builds of both
-    (the value a loop sets on each pass, `set(found "")`). Each build holds the items of one side alone, so any order
-    that keeps each side's order says the same; merging keeps an item's conditions from growing with every pass."""
+    """A variable's items once set: `kept` outside the set's builds, then `added` within them. An item re-set to the
+    same text merges into one, in both builds (`set(found "")` each loop pass), so conditions do not grow each pass.
+    Each build holds one side only, so the order is safe."""
     merged: list[Item] = []
     pending: list[Item] = []
     start = 0
@@ -131,8 +125,8 @@ def _merged(kept: tuple[Item, ...], added: tuple[Item, ...]) -> tuple[Item, ...]
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Frame:
-    """Where evaluation is: the scope, the builds the commands run in, the current source directory (relative to the
-    project, "." at its top), the file being evaluated, a macro's arguments, and the files and calls it is inside."""
+    """Where evaluation is: scope, builds, current source directory ("." at the top), file, macro arguments, and the
+    enclosing files and calls."""
 
     scope: Scope
     condition: Condition
@@ -178,14 +172,14 @@ class Evaluation:
     read: Callable[[str], str]
     observer: Observer
     functions: dict[str, Definition] = field(default_factory=dict)
-    # Variables configuring decides (options, cache variables), and how to describe compiler checks' results.
+    # Variables configuring decides (options, cache variables), and descriptions of compiler checks.
     configured: set[str] = field(default_factory=set)
     descriptions: dict[str, str] = field(default_factory=dict)
     reached: set[str] = field(default_factory=set)
     problems: dict[str, Problem] = field(default_factory=dict)
-    # Where a file is read only in part: the first command whose conditions grew too complex to follow.
+    # Files read only in part: the first command whose conditions grew too complex.
     notes: dict[str, Problem] = field(default_factory=dict)
-    # The command being evaluated: where a condition too complex to follow is (see `conditions.bounded`).
+    # The command being evaluated, to locate an over-complex condition (see `conditions.bounded`).
     at: tuple[str, int] = (LISTS_FILE, 0)
     _parsed: dict[str, list[Node] | None] = field(default_factory=dict)
     _commands: int = 0
@@ -213,7 +207,7 @@ class Evaluation:
             self.problems["CMakeLists.txt"] = Problem("nested too deeply to read")
 
     def script(self, path: str, defines: Mapping[str, str]) -> None:
-        """Run `path` as `cmake -D name=value... -P path` does: on its own, with the variables the command defines."""
+        """Run `path` as `cmake -D name=value... -P path` does."""
         directory = posixpath.dirname(path) or "."
         scope = _root_scope(directory, path)
         for name, value in defines.items():
@@ -344,8 +338,7 @@ class Evaluation:
             self.run(block.branches[0][1], replace(frame, scope=Scope(frame.scope)))
 
     def _if(self, block: Block, frame: Frame) -> None:
-        # Each condition as written, for the observer: what the project guards on is a fact of its own, whether or
-        # not the branch is reached in some build.
+        # Each condition as written, for the observer, reached or not: what the project guards on is a fact itself.
         for opening, _ in block.branches:
             if opening.name != "else":
                 self.observer.invoked(frame, opening, [Value(argument.text) for argument in opening.arguments])
@@ -469,8 +462,7 @@ class Evaluation:
             )
 
     def separate_arguments(self, frame: Frame, words: list[Value], invocation: Invocation) -> None:
-        """`separate_arguments(VARIABLE UNIX_COMMAND "a b")`: the words of a command line, as a list; the old
-        form, `separate_arguments(VARIABLE)`, splits the variable's own value."""
+        """`separate_arguments(VARIABLE UNIX_COMMAND "a b")`, or the old form splitting the variable's own value."""
         if not words:
             return
         name, texts = words[0].text, words[2:] if len(words) > 2 and words[1].text.endswith("_COMMAND") else words[1:]
@@ -526,8 +518,8 @@ class Evaluation:
         return any(isinstance(node, Invocation) and node.name == "include_guard" for node in nodes)
 
     def _module(self, frame: Frame, name: str) -> str | None:
-        """The project's file `include(name)` evaluates: a path from the current source directory, or a module in
-        `CMAKE_MODULE_PATH`; None for CMake's own modules and files outside the project."""
+        """The project file `include(name)` evaluates (a path, or a module in `CMAKE_MODULE_PATH`); None for CMake's
+        own modules and outside files."""
         if "/" in name or name.endswith(".cmake"):
             return _within(self.files, frame.directory, name)
         modules = frame.scope.get("CMAKE_MODULE_PATH") or ()
@@ -579,8 +571,7 @@ _HANDLERS: Mapping[str, Callable[[Evaluation, Frame, list[Value], Invocation], N
 
 
 def _appended(name: str, arguments: tuple[Argument, ...]) -> tuple[Argument, ...] | None:
-    """What `set(NAME "${NAME} more")` (or `set(NAME ${NAME} more)`) adds to the variable's value; None for a `set()`
-    that does not start from the variable's own value."""
+    """What `set(NAME "${NAME} more")` adds to the variable; None if the value does not start with the variable."""
     own = reference(name)
     if not arguments or arguments[0].kind is Kind.BRACKET or not arguments[0].text.startswith(own):
         return None
@@ -656,7 +647,7 @@ def _loop_items(words: list[Value], scope: Scope) -> list[Item] | None:
 
 
 def _arguments(words: list[Value]) -> list[tuple[Item, ...]]:
-    """A call's arguments: each word one, but the values a quoted argument takes in different builds one together."""
+    """A call's arguments: one per word, a quoted argument's per-build values kept together as one."""
     found: list[tuple[Item, ...]] = []
     for index, word in enumerate(words):
         item = Item(word.text, word.when, word.origin)

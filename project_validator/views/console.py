@@ -1,9 +1,8 @@
-"""The console report, with rich (`pip install project_validator[pretty]`): a header with the score, what was
-detected and how it was read, the results grouped by category with each language's result on its own line, and the
-score's breakdown and next steps. Skipped checks are counted, not listed, and long details are cut, unless
-`verbose`.
+"""The console report, with rich (`pip install project_validator[pretty]`).
 
-rich is optional: `available()` says whether it is installed, and the CLI falls back to the plain text report.
+A header with the score, what was detected, results by category (one line per language), then the score's breakdown
+and next steps. Unless `verbose`, skipped checks are only counted and long details are cut. Without rich
+(`available()`), the CLI falls back to the plain text report.
 """
 
 from __future__ import annotations
@@ -98,12 +97,11 @@ class _Renderer:
         self.console.print(*renderables)
 
     def status(self, status: Status) -> Any:
-        """A status's symbol and its word (`✘ FAIL`), as the HTML report's pill says it: never colour alone."""
+        """A status's symbol and word (`✘ FAIL`), like the HTML report's pill: never colour alone."""
         return self.text(f"{SYMBOLS[status]} {status}", style=f"bold {STYLES[status]}")
 
     def bar(self, percent: float, width: int = 30) -> Any:
-        """How full `percent` is: rich's bar in colour; without colour, full and empty blocks (█ and ░), which tell
-        what is filled from what is not by their shape."""
+        """A bar for `percent`: rich's in colour; without colour, █ and ░ blocks, told apart by shape."""
         if self.console.no_color or self.console.color_system is None:
             filled = round(max(0.0, min(percent, 100.0)) * width / 100)
             return self.text("█" * filled + "░" * (width - filled))
@@ -170,7 +168,7 @@ class _Renderer:
         self.print()
 
     def about(self, analysis: Analysis) -> None:
-        """What is shown of the project without being judged."""
+        """What is shown of the project but not judged."""
         if not (rows := about_rows(analysis)):
             return
         title = f"[bold]{ABOUT_TITLE}[/]  [dim]{ABOUT_NOTE}[/]"
@@ -184,7 +182,7 @@ class _Renderer:
         self.print()
 
     def facts(self, analysis: Analysis) -> Any:
-        """The code in each role and how it is judged, what was not recognised, the CI and how much was read."""
+        """Each role's code and how it is judged, what was not recognised, the CI, the host and how much was read."""
         grid = self.rich["table"].Table.grid(padding=(0, 2))
         grid.add_column(no_wrap=True, style="bold")
         grid.add_column(ratio=1)
@@ -212,9 +210,8 @@ class _Renderer:
         return self.rich["padding"].Padding(renderable, (0, 0, 0, 2 + 4 * depth), expand=False)
 
     def report(self, report: Report) -> None:
-        """A report's status and check on a line of their own, its message beside them and its details below; when
-        it was judged in several places, each place's status and label on a line of their own, its message and
-        details below, so they wrap across the full width (upstream #549)."""
+        """A report's status, check and message, details below; judged in several places, each place on its own line
+        with its message and details below, so they wrap across the full width (upstream #549)."""
         places = judged_places(report)
         head = self.text.assemble(self.status(report.result.status), " ", (report.check.name, "bold"))
         if len(places) <= 1:
@@ -238,7 +235,7 @@ class _Renderer:
         return text
 
     def details(self, details: tuple[str, ...]) -> Any:
-        """The details, said once, cut unless verbose, and dimmed; nothing when there are none."""
+        """The details, deduplicated, cut unless verbose, and dimmed; None when there are none."""
         lines = dedupe(details)
         shown = lines if self.verbose else lines[:DETAILS_SHOWN]
         text = self.text("\n".join(plain(detail) for detail in shown), style="dim")
@@ -286,7 +283,7 @@ class _Renderer:
             self.next_steps(scored)
 
     def losses(self, scored: Score) -> None:
-        """Where the score loses its points: each cause, what corrects it, and the slots that cost the most."""
+        """Where the score loses points: each cause, its fix, and the slots that cost the most."""
         self.print()
         self.print(self.text("Where points are lost", style="bold"))
         rows = self.rich["table"].Table.grid(padding=(0, 2))

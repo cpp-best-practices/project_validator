@@ -16,7 +16,7 @@ _OLDEST = re.compile(r"(?:[a-z]+\s+)?(?:>=|\^|~=?|==)?\s*v?(?P<version>\d+(?:\.\
 
 
 def _version_key(version: str) -> tuple[tuple[int, str], ...]:
-    """Versions in their order (3.9 before 3.10), the parts that are not numbers by their text."""
+    """Sort key: 3.9 before 3.10; non-numeric parts by text."""
     return tuple((int(part), "") if part.isdigit() else (-1, part) for part in re.split(r"[.\s-]+", version))
 
 
@@ -27,16 +27,16 @@ def _oldest(declared: Iterable[DeclaredVersion]) -> str | None:
 
 
 def _same_line(one: str, other: str) -> bool:
-    """Whether two versions are releases of one line: their first two parts agree (Go 1.22.0 and 1.22), or as many as
-    the shorter has (Node.js 24 and 24.18.0)."""
+    """Whether two versions share a release line: their first two parts agree, or as many as the shorter has (24 and
+    24.18.0)."""
     parts, others = one.split("."), other.split(".")
     shared = min(len(parts), len(others), 2)
     return parts[:shared] == others[:shared]
 
 
 def _untested(oldest: str | None, tested: Iterable[str]) -> str | None:
-    """The oldest version supported when CI tests no release of its line; None when that cannot be told: nothing is
-    tested, or a version tested is not a number (`3.x`, `stable`)."""
+    """The oldest supported version if CI tests no release of its line; None if unknown (nothing tested, or a tested
+    version is not a number like `3.x`)."""
     tested = [version.removeprefix("v") for version in tested]
     if oldest is None or not tested or not all(_NUMBER.fullmatch(version) for version in tested):
         return None
@@ -56,16 +56,14 @@ def _tested(languages: Iterable[str], axis: ToolchainAxis, facts: Facts) -> froz
 
 
 def _product_languages(facts: Facts) -> set[str]:
-    """The languages the product is written in, not its tests' (fixtures in other languages) nor its formats; those
-    of its own code when it has no product code (its only code is tests)."""
+    """The product's languages (not its tests' or formats); all own code's when there is no product code."""
     own = own_code(facts)
     product = {str(source.language) for source in own if source.role == "product"}
     return product or {str(source.language) for source in own}
 
 
 def _subjects(facts: Facts, declared: Iterable[DeclaredVersion]) -> dict[tuple[str, ...], ToolchainAxis | None]:
-    """The languages shown together, with the axis CI varies them on: those that share an axis (C and C++, on their
-    compilers) are one subject."""
+    """Languages grouped by the axis CI varies them on (C and C++ share compilers), with that axis."""
     languages = sorted(_product_languages(facts) | {version.language for version in declared})
     by_axis: dict[ToolchainAxis | str, list[str]] = {}
     for language in languages:
@@ -74,7 +72,7 @@ def _subjects(facts: Facts, declared: Iterable[DeclaredVersion]) -> dict[tuple[s
 
 
 def _declared_words(declared: Iterable[DeclaredVersion]) -> list[str]:
-    """What is declared, each version said once with where (`supports node >=18 (package.json and 3 more)`)."""
+    """Each declared version once, with where (`supports node >=18 (package.json and 3 more)`)."""
     origins: dict[tuple[bool, str], list[str]] = {}
     for version in declared:
         origins.setdefault((version.pinned, version.version), []).append(version.origin.path)
@@ -121,8 +119,7 @@ def _versions_of(
 
 
 def versions(facts: Facts) -> Iterator[Detail]:
-    """The versions each language declares beside those CI tests it with: `supports >=3.10 (pyproject.toml); CI tests
-    Python versions 3.10, 3.12`, and the oldest supported when CI does not test it."""
+    """Declared versions beside CI-tested ones, per language, and the oldest supported if untested."""
     declared = in_product(declared_versions(facts))
     for languages, axis in _subjects(facts, declared).items():
         if detail := _versions_of(languages, axis, declared, facts):

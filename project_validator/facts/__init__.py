@@ -1,7 +1,7 @@
 """The fact database: what the extractors learned about a project, each fact with where it was found.
 
-Facts are immutable records. Extractors (CI providers first; build systems, toolchains and tools later) record them;
-questions query them (see docs/architecture.md). Nothing here judges a project.
+Facts are immutable records. Extractors record them; questions query them (see docs/architecture.md). Nothing here
+judges.
 """
 
 from __future__ import annotations
@@ -24,16 +24,15 @@ DERIVED: Mapping[str, Any] = MappingProxyType({"derived": True})
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Origin:
-    """Where a fact was found: a file, and the place inside it (`("jobs", "test", "steps", 3, "run")`)."""
+    """Where a fact was found: a file and the place in it (`("jobs", "test", "steps", 3, "run")`)."""
 
     path: str
     at: Location = ()
-    # Where in the file, when the reader knows: the line, and the column when known.
+    # Line (and column) in the file, when known.
     span: Span | None = None
 
     def __str__(self) -> str:
-        """`.github/workflows/ci.yml:jobs.test.steps[3].run`; with a span, as compilers write it, then the place:
-        `CMakeLists.txt:12:1`, `Makefile:40:1 (check)`."""
+        """`.github/workflows/ci.yml:jobs.test.steps[3].run`; with a span, compiler-style: `Makefile:40:1 (check)`."""
         place = ""
         for part in self.at:
             place += f"[{part}]" if isinstance(part, int) else f".{part}" if place else part
@@ -49,14 +48,14 @@ class Fact:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class CiConfiguration(Fact):
-    """A CI configuration file of `provider`, whether or not any job is read from it."""
+    """A CI configuration file, whether or not any job is read from it."""
 
     provider: str
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class CiTriggers(Fact):
-    """The events a CI configuration runs on (a GitHub workflow's `on:`): `push`, `pull_request`, `schedule`."""
+    """The events a CI configuration runs on, such as `push` or `pull_request`."""
 
     provider: str
     events: tuple[str, ...]
@@ -66,9 +65,8 @@ class CiTriggers(Fact):
 class CiJob(Fact):
     """One CI job as it runs: one combination of its matrix, on one runner.
 
-    `id` is unique in the project and names the job in other facts. `heuristic` jobs come from configuration that is
-    not parsed; their commands are unknown. A job that never `builds` the project (pre-commit.ci, which only runs
-    hooks) runs tools, but is no platform or build configuration the project is built on.
+    `id` is unique and names the job in other facts. `heuristic` jobs come from unparsed configuration; their
+    commands are unknown. A job that never `builds` (pre-commit.ci) runs tools but is no build platform.
     """
 
     id: str
@@ -77,17 +75,16 @@ class CiJob(Fact):
     os: str
     matrix: Mapping[str, str] = NOTHING
     image: str | None = None
-    # The runner's architecture (`arm64`, `x64`), where its labels say (see `platforms.runner_architecture`).
+    # The runner's architecture (`arm64`), when its labels say (see `platforms.runner_architecture`).
     arch: str = ""
-    # The images of the service containers the job runs beside itself (a database its tests use).
+    # Service container images (a database its tests use).
     services: tuple[str, ...] = ()
     env: Mapping[str, str] = NOTHING
     heuristic: bool = False
     builds: bool = True
 
 
-# Paths patterns that select a run's files: (the directory they are relative to, the pattern, how it matches), as
-# `facts.tools.GLOB` says.
+# Path patterns selecting a run's files: (base directory, pattern, match kind), see `facts.tools.GLOB`.
 type Selection = tuple[tuple[str, str, str], ...]
 
 
@@ -95,8 +92,7 @@ type Selection = tuple[tuple[str, str, str], ...]
 class Command(Fact):
     """A command a CI job runs: its arguments as the shell splits them, after matrix values are substituted.
 
-    `line` is the command as written. Arguments still holding an expression the validator cannot evaluate
-    (`${{ secrets.TOKEN }}`) are kept as written.
+    `line` is as written. Unevaluable expressions (`${{ secrets.TOKEN }}`) stay as written.
     """
 
     job: str
@@ -104,50 +100,45 @@ class Command(Fact):
     line: str
     env: Mapping[str, str] = NOTHING
     directory: str | None = None
-    # The condition the step runs under (GitHub's `if:`), as written after matrix values are substituted.
+    # The step's condition (GitHub's `if:`), after matrix substitution.
     condition: str | None = None
-    # What the command needs, to run, that the checkout does not settle (a secret a step's `if:` tests, a variable a
-    # makefile's conditional tests that is neither the job's nor its runner's), as written; empty when it runs in the
-    # runs CI makes (upstream #361).
+    # What the command needs to run that the checkout does not settle (a secret an `if:` tests), as written; empty
+    # when it runs in CI's own runs (upstream #361).
     requires: str = ""
-    # Why the command cannot fail the pipeline, when it cannot (`continue-on-error`, `allow_failure`): it runs, but
-    # only advises, so it is no gate. Empty for a command whose failure fails its job.
+    # Why the command cannot fail the pipeline (`continue-on-error`); empty when its failure fails the job.
     advisory: str = ""
-    # The commands that ran this one in turn, outermost first (CI's `npm test`, then the package's test script).
+    # The commands that ran this one, outermost first (`npm test`, then the package's test script).
     via: tuple[Origin, ...] = ()
     # The commands piped into it, first to last (see `ShellCommand.piped`).
     piped: tuple[tuple[str, ...], ...] = ()
-    # The command whose output gives it more arguments, when one does (`find . -name '*.sh' | xargs shellcheck`: the
-    # find; `()` when what feeds it is not known): see `facts.file_lists`.
+    # The command feeding it arguments (the `find` in `find … | xargs shellcheck`; `()` if unknown): see
+    # `facts.file_lists`.
     fed: tuple[str, ...] | None = None
-    # The files what runs it keeps from it, and gives it alone (pre-commit's `exclude:` and `files:`), as a tool's own
-    # settings do (see `ToolRun.excluded`); a command it runs in turn keeps them.
+    # Files its runner excludes or selects (pre-commit's `exclude:` and `files:`; see `ToolRun.excluded`); inherited
+    # by commands it runs.
     excluded: Selection = ()
     included: Selection = ()
-    # The arguments as run (see `resolved`), derived from `argv` and `env` once the command is made.
+    # The arguments as run (see `resolved`), derived from `argv` and `env`.
     words: tuple[str, ...] = field(init=False, repr=False, compare=False, metadata=DERIVED)
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "words", _resolve(self.argv, self.env))
 
 
-# Where GitHub Actions workflows are: a GitHub job's identity starts with its workflow's path, or its caller's.
+# GitHub job ids start with their workflow's (or caller's) path.
 GITHUB_WORKFLOWS = ".github/workflows/"
 
 
 def whole_environment(command: Command) -> bool:
-    """Whether a command's environment is all its job sets (upstream #361): GitHub Actions passes a job no variable
-    its workflow does not name (secrets and repository variables only through expressions); other services add those
-    their settings define, which the checkout does not show."""
+    """Whether a command's environment is only what its job sets (upstream #361): true on GitHub Actions; other
+    services add variables from their settings."""
     return command.job.startswith(GITHUB_WORKFLOWS)
 
 
 def resolved(command: Command) -> tuple[str, ...]:
-    """The command's arguments with the shell variables its environment defines (`$BUILD_TYPE`) put in place; a
-    word that is one variable becomes the words of its value.
+    """The command's arguments with its environment's variables substituted; a lone variable splits into words.
 
-    A command that runs another (`sudo make`, `bundle exec rake`) is expanded into that command by a launcher (see
-    `project_validator.facts.expansion.launcher`)."""
+    Launchers (`sudo make`) are expanded elsewhere (see `project_validator.facts.expansion.launcher`)."""
     return command.words
 
 
@@ -156,8 +147,7 @@ def _resolve(argv: tuple[str, ...], env: Mapping[str, str]) -> tuple[str, ...]:
         return argv
 
     def words(word: str) -> tuple[str, ...]:
-        """A word that is one variable splits into the words of its value, as the shell splits an unquoted
-        expansion (`$CABAL v2-test` with `CABAL="cabal -v"`)."""
+        """A lone variable splits into words, like an unquoted shell expansion (`$CABAL` with `CABAL="cabal -v"`)."""
         template = SHELL.parse(word)
         expanded = template.substituted(known(env))
         whole = template.whole is not None and expanded != word
@@ -174,19 +164,17 @@ class ActionStep(Fact):
     uses: str
     inputs: Mapping[str, str] = NOTHING
     condition: str | None = None
-    # What the step needs, to run, that the checkout does not settle (see `Command.requires`).
+    # What the step needs to run that the checkout does not settle (see `Command.requires`).
     requires: str = ""
-    # Why the step cannot fail the pipeline, when it cannot (see `Command.advisory`).
+    # Why the step cannot fail the pipeline (see `Command.advisory`).
     advisory: str = ""
-    # The environment the step runs in (the workflow's, the job's and its own `env`), for an action configured by it
-    # (super-linter's `VALIDATE_*` switches).
+    # The step's environment (workflow, job and step `env`), for actions configured by it (super-linter).
     env: Mapping[str, str] = NOTHING
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class StepReference(Fact):
-    """A reusable step a CI configuration file refers to (`actions/checkout@v4`, a reusable workflow a job calls), as
-    written, whether or not what refers to it runs: what it is pinned to is a property of the file."""
+    """A reusable step or workflow a CI file refers to (`actions/checkout@v4`), whether or not it runs."""
 
     reference: str
 
@@ -195,26 +183,24 @@ class StepReference(Fact):
 class Unknown(Fact):
     """Something an extractor could not read, so that its absence is not taken for "no".
 
-    `hides` says what it may hide: whole `jobs` (a reusable workflow in another repository, a provider scanned
-    heuristically), `commands` of a job (a line that cannot be split, a script that cannot be expanded), the
-    `matrix` values of a job, or `settings` of the `tools` named. A question counts the unknowns that may hide what it
-    asks about.
+    `hides` is what it may hide: `jobs`, a job's `commands`, its `matrix` values, or `settings` of `tools`. A
+    question counts the unknowns that may hide what it asks about.
     """
 
     subject: str
     reason: str
     hides: str = "commands"
     tools: tuple[str, ...] = ()
-    # The languages whose questions it counts for: a package script's program that cannot be read hides only that
-    # package's languages' runs (upstream #273); none, every language's.
+    # Languages whose questions it counts for (upstream #273); empty means every language.
     languages: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class PartlyRead(Fact):
-    """Something a reader could follow only in part (a script with what its parser takes for a syntax error). What it
-    could read is used; the rest is noted, never unknown: the limit may be the reader's, not the project's, so it is
-    no reason to judge a question unknown (see `Unknown` for what is)."""
+    """Something a reader could follow only in part, such as a script with a syntax error.
+
+    What was read is used; the rest is noted, never unknown, since the limit may be the reader's.
+    """
 
     subject: str
     reason: str
@@ -222,8 +208,11 @@ class PartlyRead(Fact):
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Setting(Fact):
-    """A setting of a tool, as a configuration file writes it: `key` is dotted (`run.branch`) and `value` is a string,
-    number, boolean, or tuple of those. `heuristic` settings are matched in text that is not parsed (code)."""
+    """A tool setting from a configuration file.
+
+    `key` is dotted (`run.branch`); `value` is a string, number, boolean or tuple. `heuristic` settings are matched
+    in unparsed text.
+    """
 
     tool: str
     key: str
@@ -237,7 +226,7 @@ class Setting(Fact):
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class ConfigurationFile(Fact):
-    """A file a settings reader (`reader`, named after its tool) read, whatever it holds."""
+    """A configuration file a tool's settings reader read."""
 
     reader: str
 
@@ -247,7 +236,7 @@ class ConfigurationFile(Fact):
 
 
 class Facts:
-    """Every fact about one project, in the order the extractors recorded them, with the queries questions use."""
+    """Every fact about one project, in recording order, with the queries questions use."""
 
     __slots__ = ("_kinds", "_shared", "all")
 
@@ -257,7 +246,7 @@ class Facts:
         self._shared: dict[str, object] = {}
 
     def shared[T](self, key: str, compute: Callable[[], T]) -> T:
-        """What `compute` makes of these facts, made once (the texts requirements are matched in)."""
+        """`compute()`, cached under `key`."""
         if key not in self._shared:
             self._shared[key] = compute()
         return cast(T, self._shared[key])
@@ -292,12 +281,12 @@ class Facts:
         return next((setting for setting in self.settings(tool, paths=paths) if setting.key == key), None)
 
     def first_file(self, reader: str, paths: Iterable[str]) -> str | None:
-        """The first of `paths` that `reader` read: the file a tool reads when it reads the first that exists."""
+        """The first of `paths` that `reader` read (for tools that read the first existing file)."""
         read = {found.path for found in self.where(ConfigurationFile, reader=reader)}
         return next((path for path in paths if path in read), None)
 
     def configured(self, tool: str, paths: Iterable[str]) -> str | None:
-        """The first of `paths` that has a setting of `tool`: the file the tool reads, when it reads the first."""
+        """The first of `paths` with a setting of `tool`."""
         return next((setting.path for setting in self.settings(tool, paths=paths)), None)
 
     def as_dicts(self) -> list[dict[str, object]]:
@@ -306,13 +295,13 @@ class Facts:
 
 @runtime_checkable
 class Plain(Protocol):
-    """A value of a fact that writes its own JSON-ready form."""
+    """A fact value that writes its own JSON-ready form."""
 
     def as_dict(self) -> dict[str, object]: ...
 
 
 def as_dict(fact: Fact) -> dict[str, object]:
-    """A fact as JSON-ready data: its kind, then its fields, with the origin written out."""
+    """A fact as JSON-ready data: its kind, then its fields."""
     data: dict[str, object] = {"kind": type(fact).__name__}
     for item in dataclasses.fields(fact):
         if not item.metadata.get("derived"):
@@ -324,9 +313,9 @@ def _plain(value: object) -> object:
     if isinstance(value, Origin):
         return str(value)
     if isinstance(value, Plain):
-        return value.as_dict()  # a value that writes itself (an `Applies`, with its open sets)
+        return value.as_dict()  # e.g. an `Applies`
     if dataclasses.is_dataclass(value) and not isinstance(value, type):
-        # A value of a fact (where a build file's setting applies): its fields that say something.
+        # A nested dataclass value: its non-empty fields.
         fields = ((item.name, getattr(value, item.name)) for item in dataclasses.fields(value))
         return {name: _plain(item) for name, item in fields if item is not None and item != frozenset()}
     if isinstance(value, Mapping):

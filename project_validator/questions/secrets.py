@@ -1,5 +1,5 @@
-"""The secret scanning question: does CI, or a pre-commit hook, run a scanner for committed secrets, and which
-scanners are configured? Answered for the project as a whole."""
+"""The secret-scanning question, for the whole project: does CI or a pre-commit hook scan for committed secrets, and
+which scanners are configured?"""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ class SecretScanningAnswer:
     answer: Answer
     scanners: tuple[str, ...] = ()
     configured: tuple[str, ...] = ()
-    # The scanners CI runs only where they can't fail it, each with why (upstream #479).
+    # Scanners CI runs only where they can't fail it, each with why (upstream #479).
     advisory: tuple[tuple[str, str], ...] = ()
 
     def advised(self) -> tuple[tuple[str, str], ...]:

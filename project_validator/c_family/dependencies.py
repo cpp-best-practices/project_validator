@@ -1,6 +1,6 @@
-"""C and C++ dependency managers: vcpkg and Conan. Neither has a lockfile, and C and C++ have no package manager of
-their own, so each is suggested to a project that declares no dependencies. CMake's (CPM, FetchContent) and Meson's
-(wraps) are the build systems' own (see `project_validator.build_systems`)."""
+"""C and C++ package managers: vcpkg and Conan, without lockfiles, suggested to projects that declare no dependencies.
+
+CPM, FetchContent and Meson wraps belong to the build systems (`project_validator.build_systems`)."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ def _declares(_path: str, _text: str) -> bool:
 
 
 def _vcpkg_dependencies(_path: str, text: str) -> Dependencies:
-    """The ports vcpkg.json depends on, by name or as an object with one; vcpkg has no development dependencies."""
+    """The ports vcpkg.json depends on (names or objects with a name); vcpkg has no development dependencies."""
     manifest = json.loads(text)
     listed = manifest.get("dependencies") if isinstance(manifest, dict) else None
     names = (entry.get("name") if isinstance(entry, dict) else entry for entry in listed or ())

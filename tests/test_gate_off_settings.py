@@ -1,12 +1,9 @@
-"""Settings that switch a gate off, the leftovers of upstream #477 (and #481's NoWarn beside AnalysisMode):
+"""Settings that switch a gate off (upstream #477, #481):
 
-- a .NET setting met in a settings file is in place but not enforced when a setting in scope cancels it
-  (`<RunAnalyzers>false</RunAnalyzers>` beside `<AnalysisMode>All</AnalysisMode>`, `<NoWarn>nullable</NoWarn>` beside
-  `<Nullable>enable</Nullable>`), naming the setting;
-- `pylint --disable=all` (or `disable = all` in its settings), with nothing enabled again, checks nothing;
-- a limit past any real value read from Checkstyle's, PHPMD's, eslint's and jscpd's settings can fail nothing;
-- an eslint that its ignores leave nothing to check meets nothing: not compiler-warnings, not function-limits by its
-  max-lines-per-function rule, and `--ignore-pattern '**/*'` leaves it no file too."""
+- a .NET setting cancelled by another in scope (`RunAnalyzers` false, `NoWarn` nullable) is in place, not enforced;
+- `pylint --disable=all`, with nothing enabled again, checks nothing;
+- a limit past any real value (Checkstyle, PHPMD, eslint, jscpd) can fail nothing;
+- an eslint whose ignores leave nothing to check meets nothing."""
 
 from __future__ import annotations
 
@@ -29,7 +26,7 @@ _WARNINGS = (
 
 
 class CancelledSettingsTests(unittest.TestCase):
-    """satrapu: `<AnalysisMode>All</AnalysisMode>` credited beside `<RunAnalyzers>false</RunAnalyzers>`."""
+    """`<AnalysisMode>All</AnalysisMode>` beside `<RunAnalyzers>false</RunAnalyzers>`."""
 
     def _warnings(self, files: dict[str, str]) -> Result:
         return _result("compiler-warnings", files, "dotnet build")
@@ -51,7 +48,7 @@ class CancelledSettingsTests(unittest.TestCase):
         self.assertNotIn("EnforceCodeStyleInBuild runs in CI", said(result), result)
 
     def test_nowarn_nullable_cancels_nullable(self) -> None:
-        """#481: NoWarn names diagnostics by ID; `nullable` is the C# compiler's name for all of its nullable ones."""
+        """#481: `nullable` in NoWarn names all of the C# compiler's nullable diagnostics."""
         result = self._warnings(dotnet_projects(f"{_WARNINGS}<NoWarn>$(NoWarn);nullable</NoWarn>"))
         self.assertEqual(result.status, Status.WARN, result)
         self.assertIn("Nullable enable runs in CI but cannot fail it", said(result), result)
@@ -60,8 +57,7 @@ class CancelledSettingsTests(unittest.TestCase):
         self.assertEqual(listed.status, Status.PASS, listed)
 
     def test_a_setting_cancels_what_is_met_in_its_scope(self) -> None:
-        """A project's own file, or a Directory.Build.props above it; for a Directory.Build.props, every project
-        below it must be covered."""
+        """A cancelling setting counts in the project's file, or a Directory.Build.props covering every project."""
         off = "<RunAnalyzers>false</RunAnalyzers>"
         self.assertEqual(self._warnings(dotnet_projects(off, project=_WARNINGS)).status, Status.WARN)
         self.assertEqual(self._warnings(dotnet_projects(_WARNINGS, project=off)).status, Status.WARN)
@@ -73,7 +69,7 @@ PYTHON = {"pyproject.toml": "[project]\nname = 'sampleproject'\n", "src/sample/_
 
 
 class EveryRuleOffTests(unittest.TestCase):
-    """pypa/sampleproject: `pylint --disable=all`, without `--exit-zero`."""
+    """`pylint --disable=all`, without `--exit-zero`."""
 
     def test_pylint_with_every_message_disabled_checks_nothing(self) -> None:
         for line in ("pylint --disable=all src", "pylint --disable all src", "pylint -d all,C src"):
@@ -157,8 +153,7 @@ class LimitsReadTests(unittest.TestCase):
                 self.assertEqual(checked_with_steps(function_limits, files, line).status, Status.PASS)
 
     def test_a_jscpd_threshold_or_clone_size_no_project_reaches_cannot_fail(self) -> None:
-        """zustand: jscpd fails only when the duplication passes its threshold, and finds only clones of its
-        minimum size; policy/thresholds.toml says which are past any real value."""
+        """jscpd's threshold and minimum clone size can be past any real value (policy/thresholds.toml)."""
         for settings, named in (
             ('{"threshold": 100}', "threshold: 100"),
             ('{"minTokens": 100000}', "minTokens: 100000"),
@@ -179,7 +174,7 @@ _IGNORE_ALL = 'export default [{ ignores: ["**/*"] }, { rules: { "max-lines-per-
 
 
 class EslintIgnoringEverythingTests(unittest.TestCase):
-    """koa: an eslint whose flat config ignores every file meets nothing it would meet."""
+    """An eslint whose flat config ignores every file meets nothing."""
 
     def test_it_meets_no_practice(self) -> None:
         files = {**JS, "eslint.config.js": _IGNORE_ALL}

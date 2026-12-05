@@ -58,8 +58,7 @@ class SecurityScanningTests(unittest.TestCase):
         self.assertLessEqual({"C", "C++", "Python", "Go", "Rust"}, security_scanning.languages)
 
     def test_devskim_only_uploads_its_findings(self) -> None:
-        """microsoft/DevSkim-Action uploads SARIF and never fails CI (Humanizer's devskim.yml): an advisory scanner,
-        a warning on its own, never suggested (upstream #224)."""
+        """DevSkim-Action only uploads SARIF: an advisory scanner, a warning alone, never suggested (upstream #224)."""
         devskim = {"uses": "microsoft/DevSkim-Action@v1"}
         alone = self._run(_steps(devskim))
         self.assertEqual(alone.status, Status.WARN, alone)
@@ -76,9 +75,8 @@ class SecurityScanningTests(unittest.TestCase):
         )
 
     def test_passes_with_codeql_in_every_layout_whose_languages_it_reads(self) -> None:
-        # A language or format some scanner reads but CodeQL does not (semgrep's Lua, hadolint's Dockerfile) is
-        # judged apart; one nothing scans (Zig, Erlang) is skipped and leaves the C++ of the fixture's files to CodeQL.
-        # zizmor, in the well-configured fixture's ci-lint workflow, scans an action repository: judged apart too.
+        # A language some scanner reads but CodeQL does not (Lua, Dockerfile) is judged apart; one nothing scans
+        # (Zig) is skipped, leaving the fixture's C++ to CodeQL. zizmor's action scan is judged apart too.
         for layout in PROJECT_LAYOUTS:
             if "GitHub Action" in layout.formats:
                 continue

@@ -1,5 +1,4 @@
-"""A tool's strength (upstream #295): what its configuration turns off and the suppressions in the code weaken it, and
-a gate counts in the score only when its strongest tool is at least half strong."""
+"""A tool's strength (upstream #295): disabled rules and suppressions weaken it; a gate needs half strength."""
 
 from __future__ import annotations
 
@@ -43,7 +42,7 @@ def _strength(*facts: object, tool: str = "clang-tidy") -> float:
 
 
 def _cost(*facts: object) -> float:
-    """What the facts take off clang-tidy's strength, in a project of 1,000 lines of C++."""
+    """What the facts take off clang-tidy's strength, in 1,000 lines of C++."""
     return 1.0 - _strength(_source(1000), *facts)
 
 
@@ -60,7 +59,7 @@ def _lint(rule: str = "readability-x") -> Suppression:
 
 
 def _spread(count: int, *, justified: bool = False, rule: str = "bugprone-x") -> list[Suppressions]:
-    """`count` comments turning off `rule`, one in each of as many files."""
+    """`count` comments turning off `rule`, one per file."""
     return [_inline(f"src/{number}.cpp", _finds_bugs(rule, justified=justified)) for number in range(count)]
 
 
@@ -71,7 +70,7 @@ class StrengthTests(unittest.TestCase):
             (_disabled(KEY, justified=True), 0.88),
             (_disabled(KEY, FILE), 0.95),
             (_disabled(KEY, FILE, justified=True), 0.98),
-            (_disabled(STYLISTIC), 1.0),  # style is not what strength measures
+            (_disabled(STYLISTIC), 1.0),  # non-bug lint rules do not count
             (_disabled(STYLISTIC, justified=True), 1.0),
             (_disabled(STYLISTIC, FILE), 1.0),
             (_disabled(BLANKET), 0.0),
@@ -138,7 +137,7 @@ class StrengthTests(unittest.TestCase):
 
 
 def _scored(strength: Mapping[str, float]) -> tuple[float, float, list[str]]:
-    """The share of the slot filled, its extra credit in slots of its weight, and its next steps."""
+    """The slot's filled share, its extra credit in slots, and its next steps."""
     found = score([report("static-analysis", PASS, place(PASS, "clang-tidy", "cppcheck"))], strengths=strength)
     return found.filled / found.slots, found.extra_slots / found.slots, [step.check for step in found.next_steps]
 
@@ -151,7 +150,7 @@ class ScoreTests(unittest.TestCase):
         self.assertEqual(_scored({})[0], 1)
 
     def test_a_slot_is_filled_as_far_as_its_strongest_tool_is_strong(self) -> None:
-        """Every cost shows in the score: a tool at 0.9 fills 0.9 of its slot, not all of it."""
+        """A tool at 0.9 strength fills 0.9 of its slot."""
         self.assertAlmostEqual(_scored({"clang-tidy": 0.4, "cppcheck": 0.6})[0], 0.6)
         self.assertAlmostEqual(_scored({"clang-tidy": 0.99})[0], 1.0)  # cppcheck is still at full strength
         self.assertAlmostEqual(_scored({"clang-tidy": 0.9, "cppcheck": 0.75})[0], 0.9)
@@ -175,7 +174,7 @@ if __name__ == "__main__":
 
 
 class ReenableTests(unittest.TestCase):
-    """The best next step the score can give: turn back on a diagnostic that finds bugs, and fix what it finds."""
+    """The best next step: re-enable a bug-finding diagnostic and fix what it finds."""
 
     def test_turned_off_lists_what_finds_bugs_heaviest_first(self) -> None:
         facts = Facts(
@@ -201,7 +200,7 @@ class ReenableTests(unittest.TestCase):
             step.describe(),
             "static-analysis (C++): +32.5 points; re-enable bugprone-a in .clang-tidy and fix what clang-tidy finds",
         )
-        # The slot fills again, to 0.65 of it: of its 2 slots of 4 (see `PRIORITY`), 32.5 points.
+        # The slot refills to 0.65: 2 slots of 4 (see `PRIORITY`), 32.5 points.
         self.assertAlmostEqual(step.points, 100 * 0.65 * 2 / 4)
         unblocked = score(reports, strengths={"clang-tidy": 0.75}, turned_off=(off,))
         [step] = [step for step in unblocked.next_steps if step.message.startswith("re-enable")]
@@ -225,7 +224,7 @@ class ReenableTests(unittest.TestCase):
         self.assertEqual([found.why for found in turned_off(Facts((disabled,)))], ["it guards"])
 
     def test_a_gain_too_small_to_show_is_no_step(self) -> None:
-        """Extra credit restored by a hair: not worth a tenth of a point, so not a step (the board shows tenths)."""
+        """Restoring less than a tenth of a point is not a step (reports show tenths)."""
         off = TurnedOff(tool="clang-tidy", diagnostic="bugprone-a", path=".clang-tidy", weight=0.001)
         reports = [report("static-analysis", PASS, place(PASS, "clang-tidy", "cppcheck"))]
         found = score(reports, strengths={"clang-tidy": 0.6}, turned_off=(off,))

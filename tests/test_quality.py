@@ -26,7 +26,7 @@ CLOCKS = frozenset({"perf_counter", "perf_counter_ns", "monotonic", "monotonic_n
 
 
 def _reads_a_clock(node: ast.AST) -> TypeGuard[ast.Attribute | ast.ImportFrom]:
-    """Whether `node` reads a clock of `time`: `time.perf_counter()`, or `from time import monotonic`."""
+    """Whether `node` reads a `time` clock, as `time.perf_counter()` or an imported `monotonic`."""
     if isinstance(node, ast.Attribute):
         return isinstance(node.value, ast.Name) and node.value.id == "time" and node.attr in CLOCKS
     if isinstance(node, ast.ImportFrom):
@@ -65,8 +65,7 @@ class QualityGateTests(unittest.TestCase):
         self.assertTrue(settings["tool"]["mypy"]["strict"])
 
     def test_no_test_times_its_work(self) -> None:
-        """A budget of seconds fails on a loaded machine and passes a slow algorithm on a fast one (#541): a test
-        bounds the work instead, counted with `tests.support.calls` (how often the reader reads, at two sizes)."""
+        """No test times itself: a time budget is flaky; bound the work with `tests.support.calls` instead (#541)."""
         tests = ROOT / "tests"
         timed = {
             str(path.relative_to(ROOT)): lines

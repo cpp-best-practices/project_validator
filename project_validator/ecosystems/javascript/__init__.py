@@ -1,13 +1,10 @@
-"""JavaScript: packaged with package.json (npm, pnpm, yarn, bun) or deno.json, judged by the Node.js, Deno and Bun
-versions CI runs.
+"""JavaScript: packaged with package.json or deno.json, judged by the Node.js, Deno and Bun versions CI runs.
 
-TypeScript is a separate language and ecosystem (`project_validator.ecosystems.typescript`) built on JavaScript's
-platform: it shares this profile's build systems, runtimes and tools (their `JS_LANGUAGES` are both), and only
-TypeScript is asked for type checking, its defining gate. JavaScript tool configuration (`eslint.config.js`) in a
-TypeScript project is configuration, not JavaScript code.
+TypeScript (`ecosystems.typescript`) is a separate ecosystem sharing this profile's build systems, runtimes and tools
+(`JS_LANGUAGES`); only it is asked for type checking. JavaScript tool configuration in a TypeScript project is
+configuration, not code.
 
-Much of a JavaScript project's tooling runs through the scripts of its package.json (`npm run lint`), so the scripts
-CI runs count as CI configuration wherever a rule reads more than CI configuration.
+Package scripts CI runs (`npm run lint`) count as CI configuration.
 """
 
 from __future__ import annotations
@@ -75,12 +72,12 @@ TYPESCRIPT = "TypeScript"
 PACKAGE_JSON = "package.json"
 PNPM_WORKSPACE = "pnpm-workspace.yaml"
 DENO_CONFIG_FILES = ("deno.json", "deno.jsonc")
-# A package.json that names what it provides is a JavaScript package, even before any source is found.
+# A package.json with an entry point is a JavaScript package, even with no sources found yet.
 ENTRY_POINTS = ("main", "module", "exports", "bin")
 
 
 def _manifest(text: str) -> dict[str, object]:
-    """A package.json's fields; none when it is not a JSON object."""
+    """A package.json's fields; empty unless a JSON object."""
     try:
         manifest = json.loads(text)
     except json.JSONDecodeError:
@@ -89,7 +86,7 @@ def _manifest(text: str) -> dict[str, object]:
 
 
 def _strings(value: object) -> Iterator[str]:
-    """The strings in a package.json value (an entry point: a path, or a map of conditions to paths)."""
+    """The strings in an entry point value (a path, or a map of conditions to paths)."""
     if isinstance(value, str):
         yield value
     elif isinstance(value, dict):
@@ -98,10 +95,8 @@ def _strings(value: object) -> Iterator[str]:
 
 
 def _declared_by_package(_path: str, text: str) -> frozenset[str]:
-    """package.json is everywhere, as the tooling of projects in other languages; only a package's entry points (or
-    JavaScript sources, recognised by their suffixes) make a project a JavaScript one. A package whose entry points
-    are all a native addon (`ast-grep-napi.darwin-arm64.node`, one per platform) holds no JavaScript (upstream
-    #483)."""
+    """JavaScript if package.json has entry points (package.json alone is common tooling elsewhere); not if they are
+    all native addons (`.node`, upstream #483)."""
     manifest = _manifest(text)
     entries = [found for key in ENTRY_POINTS if key in manifest for found in _strings(manifest[key])]
     is_package = any(key in manifest for key in ENTRY_POINTS) and not (
@@ -111,13 +106,12 @@ def _declared_by_package(_path: str, text: str) -> frozenset[str]:
 
 
 def _named_package(text: str) -> bool:
-    """Whether a package.json below another is a package of its own: one with a name, not one that only marks its
-    directory's modules (`{"type": "module"}` in `dist/`)."""
+    """Whether a nested package.json is its own package (has a name), not just `{"type": "module"}`."""
     return "name" in _manifest(text)
 
 
 def _pnpm_packages(text: str) -> tuple[str, ...]:
-    """The packages a pnpm-workspace.yaml declares (`packages:`, globs; `!` before one leaves it out)."""
+    """A pnpm-workspace.yaml's `packages:` globs (`!` excludes)."""
     try:
         declared = yaml_support.load(text)
     except yaml_support.YamlError:
@@ -127,12 +121,12 @@ def _pnpm_packages(text: str) -> tuple[str, ...]:
 
 
 def _declared_workspace(text: str) -> tuple[str, ...]:
-    """The workspace members a package.json or a pnpm-workspace.yaml declares, each a unit of its own."""
+    """The workspace members a package.json or pnpm-workspace.yaml declares, each its own unit."""
     return _workspaces(text) or _pnpm_packages(text)
 
 
 def _path_dependencies(text: str) -> tuple[str, ...]:
-    """The directories of the packages a package.json depends on by path (`file:../x`, `link:../x`)."""
+    """The directories of path dependencies (`file:../x`, `link:../x`)."""
     manifest = _manifest(text)
     tables = (manifest.get(kind) for kind in ("dependencies", "devDependencies", "peerDependencies"))
     specs = (spec for table in tables if isinstance(table, dict) for spec in table.values() if isinstance(spec, str))
@@ -140,7 +134,7 @@ def _path_dependencies(text: str) -> tuple[str, ...]:
 
 
 def _workspaces(text: str) -> tuple[str, ...]:
-    """The workspaces a package.json declares (npm, yarn and bun: `workspaces`, as a list or under `packages`)."""
+    """A package.json's `workspaces`, as a list or under `packages`."""
     found = _manifest(text).get("workspaces")
     if isinstance(found, dict):
         found = found.get("packages")
@@ -172,8 +166,7 @@ RUNS_SCRIPT = re.compile(
 NPM_LIFECYCLE_ALIASES = {"t": "test"}
 
 
-# How a command names the package script it runs: the scripts npm runs by name, and the commands each package
-# manager has besides `run` (which it does not take for script names).
+# npm's script commands, and each package manager's own commands, which are not script names.
 _NPM_SCRIPT_COMMANDS = {
     "test": "test",
     "t": "test",
@@ -196,12 +189,11 @@ _DIRECTORY_OPTIONS = frozenset({"--prefix", "--cwd", "-C", "--dir"})
 class _ScriptRun:
     name: str
     directory: str | None
-    # Named with `run` (or npm's own `test`), so it must exist; pnpm, yarn and bun run a binary of a name that is not
-    # a script.
+    # Named with `run` (or npm `test`), so it must exist; otherwise pnpm, yarn and bun may run a binary.
     explicit: bool
 
 
-# Options that select workspace packages, with the value they take.
+# Options that select workspace packages.
 _SELECTION_OPTIONS = frozenset({"--filter", "-F", "--workspace", "-w"})
 
 
@@ -235,13 +227,12 @@ def workspace_members(context: Context, directory: str | None) -> list[str]:
     return sorted({member for member in members if any(fnmatchcase(member, glob) for glob in globs)})
 
 
-# Options that run a script in every workspace package (or the ones a filter names, all of which are taken).
+# Options that run a script across workspace packages (filters are taken as all).
 _WORKSPACE_FLAGS = frozenset({"-r", "--recursive", "--filter", "-F", "--workspaces", "-ws", "--workspace", "-w"})
 
 
 def _selected(command: Command, context: Context, members: list[str]) -> list[str]:
-    """The workspace packages a command's `--filter` or `--workspace` options name, each by its name or directory;
-    every package when one names none exactly (a pattern, `./packages/a...`, or no such option)."""
+    """The workspace packages `--filter` or `--workspace` name by name or directory; all if any is not exact."""
     selections = option_values(command.argv, *_SELECTION_OPTIONS)
     by_selection = {
         **{posixpath.normpath(member): member for member in members},
@@ -262,8 +253,7 @@ _SCRIPT_PATTERN = re.compile(r"/(.+)/")
 
 
 def _matching(program: str, name: str, scripts: Mapping[str, str]) -> list[str]:
-    """The scripts that `name` runs, of a package's `scripts`: that one, or for pnpm those its regular expression
-    matches (re.error: it does not compile)."""
+    """The `scripts` that `name` runs: itself, or for pnpm those its regex matches (raises re.error)."""
     expression = _SCRIPT_PATTERN.fullmatch(name) if program == "pnpm" else None
     if expression is None:
         return [name] if name in scripts else []
@@ -272,7 +262,7 @@ def _matching(program: str, name: str, scripts: Mapping[str, str]) -> list[str]:
 
 
 def _in_workspaces(command: Command, context: Context, name: str) -> list[Expansion]:
-    """The script `name` of each workspace package that has it, of those its options select."""
+    """Script `name` in each selected workspace package that has it."""
     found: list[Expansion] = []
     for member in _selected(command, context, workspace_members(context, command.directory)):
         path = joined(member, PACKAGE_JSON)
@@ -284,9 +274,8 @@ def _in_workspaces(command: Command, context: Context, name: str) -> list[Expans
 
 
 def _package_scripts(command: Command, context: Context) -> Iterator[Expansion] | None:
-    """`npm test`, `npm run lint`, `pnpm lint`, `yarn run lint`, `bun run lint`: the package.json scripts they run,
-    with npm's and yarn's pre and post scripts around them; with `-r`, `--filter` or `--workspaces`, the scripts of
-    the workspace packages."""
+    """The package.json scripts a package manager command runs, with npm's and yarn's pre and post scripts, and in
+    workspace packages with `-r`, `--filter` or `--workspaces`."""
     if not command.argv or command.argv[0] not in ("npm", *_OWN_COMMANDS) or not (run := _script_named(command.argv)):
         return None
     try:
@@ -311,8 +300,7 @@ def _package_scripts(command: Command, context: Context) -> Iterator[Expansion] 
 
 
 def _no_script(command: Command, run: _ScriptRun, path: str) -> Iterator[Expansion] | None:
-    """What a command runs that names no script of the package.json at `path`: a file (bun's), a binary (one not
-    named with `run`), or no script, which is unknown."""
+    """What a command naming no script runs: a file (bun), a binary (without `run`), or unknown."""
     if command.argv[0] == "bun" and run.name.endswith(SOURCE_SUFFIXES):
         return None  # `bun run benchmark.ts` runs the file (upstream #486)
     if not run.explicit:
@@ -321,29 +309,25 @@ def _no_script(command: Command, run: _ScriptRun, path: str) -> Iterator[Expansi
 
 
 def _binary(command: Command, run: _ScriptRun) -> Iterator[Expansion] | None:
-    """`yarn c8 yarn test`, where the package has no script c8: the c8 binary it runs, as `yarn exec c8 yarn test`
-    does (prettier, upstream #188)."""
+    """`yarn c8 yarn test` with no c8 script runs the c8 binary (upstream #188)."""
     if run.name not in command.argv:
         return None
     return iter((Launched(argv=command.argv[command.argv.index(run.name) :]),))
 
 
 PACKAGE_SCRIPTS = CommandExpander(name="package.json scripts", expand=_package_scripts)
-# The programs a package script runs that are the shell's, or the package managers' and Node's own: none is a
-# dependency's binary.
+# Shell, package manager and Node programs, never a dependency's binary.
 _SHELL_PROGRAMS = frozenset(
     {"node", "npm", "npx", "yarn", "pnpm", "bun", "deno", "sh", "bash", "echo", "cd", "rm", "cp", "mv", "mkdir", "cat"}
     | {"test", "[", "true", "false", "exit", "export", "set", "env", "git", "ln", "touch", "sleep", "printf", "exec"}
 )
-# A dependency installed from a source the validator does not read: a git repository, a URL, or GitHub's shorthand.
+# A dependency from an unread source: git, a URL, or GitHub shorthand.
 _UNREAD_SOURCE = re.compile(r"^(?:git(?:\+[a-z]+)?:|https?:|github:|gitlab:|bitbucket:|[\w.-]+/[\w.-]+(?:#.*)?$)")
 
 
 def _unread_program(command: Command, context: Context) -> Iterator[Expansion] | None:
-    """A package script's program that no tool the validator knows is, in a package with a dependency installed from
-    git or a URL, which may provide it: what it runs is unknown, for the package's languages only (OAI's `test`
-    script runs `oai-spec-test`, from a git dependency, upstream #273). A program named for a registry dependency is
-    that dependency's binary."""
+    """An unknown program in a package script, when a git or URL dependency may provide it: unknown for the
+    package's languages (upstream #273). Registry dependencies' binaries are known."""
     if not command.origin.path.endswith(PACKAGE_JSON) or command.origin.at[:1] != ("scripts",):
         return None
     argv = resolved(command)
@@ -368,7 +352,7 @@ def _unread_program(command: Command, context: Context) -> Iterator[Expansion] |
 
 
 UNREAD_PROGRAMS = CommandExpander(name="package script programs from unread dependencies", expand=_unread_program)
-# Monorepo task runners, which run a script in each workspace package that has it.
+# Monorepo task runners, which run a script in each workspace package having it.
 _TASK_RUNNERS = frozenset({"turbo", "lerna", "nx"})
 _TASK_OPTIONS = frozenset({"-t", "--target", "--targets", "--filter", "--scope", "--projects", "-p", "--parallel"})
 
@@ -405,8 +389,7 @@ _DENO_TASK_OPTIONS = frozenset({"--cwd", "--config", "-c", "--filter", "-f"})
 
 
 def _deno_tasks(command: Command, context: Context) -> Iterator[Expansion] | None:
-    """`deno task lint`, `deno task --cwd sub --config deno.json build`: the task in deno.json (or deno.jsonc), of
-    the directory `--cwd` names, or the file `--config` names there; the task runs in that directory."""
+    """The deno.json task `deno task` runs, from the `--cwd` directory and `--config` file if given."""
     if command.argv[:2] != ("deno", "task"):
         return None
     words, options = positional(command.argv[1:], _DENO_TASK_OPTIONS)
@@ -451,7 +434,7 @@ BIOME_FILES = file_reader("biome", ("biome.json", "biome.jsonc"))
 DPRINT_FILES = file_reader("dprint", ("dprint.json", ".dprint.json"))
 OXFMT_FILES = file_reader("oxfmt", (".oxfmtrc.json", ".oxfmtrc.jsonc"))
 
-# Every one of them has a default style, so a configuration file is not needed.
+# Each has defaults, so no configuration file is needed.
 PRETTIER = prettier_tool(JS_LANGUAGES)
 DENO_FMT = format_tool(
     name="deno fmt",
@@ -478,16 +461,15 @@ DPRINT = format_tool(
 JS_SUFFIXES = (".js", ".mjs", ".cjs", ".jsx")
 TS_SUFFIXES = (".ts", ".mts", ".cts", ".tsx")
 SOURCE_SUFFIXES = (*JS_SUFFIXES, *TS_SUFFIXES)
-# app.test.ts, app.spec.js, app_test.ts (Deno), any source in a __tests__ directory (Jest), or in a top-level test/
-# (mocha's and node's default: express, got).
+# app.test.ts, app.spec.js, app_test.ts (Deno), anything under __tests__/ (Jest), or in a top-level test/ (mocha, node).
 JS_TEST_FILES = TestFiles(
     name="*.test.*, *.spec.*, __tests__/ or test/ files",
     languages=JS_LANGUAGES,
     path=re.compile(r"(?:^|/)(?:[^/]*(?:[._]test|\.spec)\.[^/]+|__tests__/.+)$|^tests?/[^/]+\.[cm]?[jt]sx?$"),
 )
-# QUnit's CLI runs its tests in node (underscore's `qunit test/`, upstream #482).
+# QUnit's CLI runs tests in node (upstream #482).
 _JS_RUNNERS = frozenset({"jest", "vitest", "mocha", "ava", "borp", "qunit"})
-# A runner's entry point that node runs (Jest's documented ESM invocation, `node ./node_modules/jest/bin/jest.js`).
+# A runner's entry point run by node (`node ./node_modules/jest/bin/jest.js`).
 _RUNNER_ENTRY = re.compile(r"(?:^|/)(?:jest/bin/jest|vitest/vitest|mocha/bin/_?mocha|ava/entrypoints/cli)\.[cm]?js$")
 
 
@@ -498,8 +480,7 @@ def _node_runs_tests(argv: tuple[str, ...]) -> bool:
 
 
 def _js_tests(command: Command, _facts: Facts) -> Run | None:
-    """jest, vitest, mocha, ava, borp, qunit, `playwright test`, `node --test`, `deno test`, `bun test` or Vite+'s `vp
-    test`, its vitest (koel, upstream #482)."""
+    """A JavaScript test runner run directly, or `vp test` (upstream #482)."""
     argv = resolved(command)
     name = program(argv)
     runs = (
@@ -525,8 +506,8 @@ VITEST_CONFIG_FILES = tuple(
 )
 _JEST_COLLECTS = re.compile(r"[\"']?collectCoverage[\"']?\s*:\s*true\b")
 _VITEST_ENABLES = re.compile(r"\bcoverage\s*:\s*\{[^}]*\benabled\s*:\s*true\b")
-# Vitest fails a run under `coverage.thresholds` (`thresholds: { branches: 90 }`, or `100: true` for every one); a
-# threshold of 0, or `100: false`, fails no run (upstream #477).
+# Vitest fails under `coverage.thresholds` (`branches: 90`, or `100: true`); 0 or `100: false` gate nothing
+# (upstream #477).
 _THRESHOLDS_OFF = "coverage.thresholds off"
 _ZERO = r"0+(?:\.0*)?\s*[,}]"
 _VITEST_THRESHOLDS = {
@@ -548,7 +529,7 @@ BOTH = (Granularity.LINE, Granularity.BRANCH)
 
 
 def _named_config(name: str) -> Callable[[Command], list[str]]:
-    """The configuration file a command of the runner `name` names (`--config`), relative to the project."""
+    """The `--config` file a `name` command gives, relative to the project."""
 
     def named(command: Command) -> list[str]:
         argv = resolved(command)
@@ -564,8 +545,7 @@ def _named_config(name: str) -> Callable[[Command], list[str]]:
 def _runner_settings(
     tool: str, key: str, pattern: re.Pattern[str], more: Mapping[str, tuple[re.Pattern[str], bool]] | None = None
 ) -> Read:
-    """A runner's settings: a JSON configuration (or package.json's `jest`) as written, code matched by `pattern`
-    (and the `more` patterns of other keys)."""
+    """A runner's settings: JSON (or package.json's `jest`) read as is; code matched by `pattern` and `more`."""
 
     def read(path: str, text: str) -> Iterable[Fact]:
         if path.endswith(PACKAGE_JSON):
@@ -596,8 +576,7 @@ def _asks_for_coverage(argv: tuple[str, ...], *flags: str) -> bool:
 
 
 def _test_runner(name: str, tool: str, flags: tuple[str, ...], files: tuple[str, ...], key: str) -> Claim:
-    """A test runner that reports coverage when one of `flags` asks it to, or when the configuration it reads (the
-    file it is given, else the first of `files`; for Jest, else package.json's `jest`) turns `key` on."""
+    """A test runner that reports coverage when `flags` ask, or when its configuration turns `key` on."""
 
     def measures(command: Command, facts: Facts) -> Run | None:
         argv = resolved(command)
@@ -617,7 +596,7 @@ def _test_runner(name: str, tool: str, flags: tuple[str, ...], files: tuple[str,
 
 
 def _thresholds(facts: Facts, tool: str, configuration: str) -> tuple[Granularity, ...]:
-    """The granularities the runner's configuration fails a run under (Vitest's `coverage.thresholds`)."""
+    """The granularities the configuration's thresholds gate (Vitest's `coverage.thresholds`)."""
     found = {
         granularity
         for granularity, key in ((Granularity.BRANCH, "branches"), (Granularity.LINE, "lines"))
@@ -628,8 +607,7 @@ def _thresholds(facts: Facts, tool: str, configuration: str) -> tuple[Granularit
 
 
 def _instrumenter(name: str) -> Claim:
-    """c8 or nyc, which run a command and report its coverage; `--check-coverage` fails under the thresholds given
-    (`--lines`, `--branches`; lines by default)."""
+    """c8 or nyc; `--check-coverage` gates on `--lines` and `--branches` (lines by default)."""
 
     def measures(command: Command, _: Facts) -> Run | None:
         argv = resolved(command)
@@ -653,7 +631,7 @@ def _deno(command: Command, _: Facts) -> Run | None:
 
 
 _node = when(all_of(starts(("node",)), with_option("--experimental-test-coverage")), lambda: reported(*BOTH))
-# Bun's test runner counts lines (and functions), not branches.
+# Bun measures lines, not branches.
 _bun = when(all_of(starts(("bun", "test")), with_option("--coverage")), lambda: reported(Granularity.LINE))
 
 
@@ -667,7 +645,7 @@ def _reports_branches(name: str, how: str, measures: Claim, reads: tuple[str, ..
     )
 
 
-# Istanbul (nyc, Jest, Vitest's istanbul provider) and V8 coverage (c8, Vitest, Node.js, Deno) both count branches.
+# Istanbul and V8 coverage both measure branches.
 C8 = _reports_branches("c8", "c8", _instrumenter("c8"))
 NYC = _reports_branches("nyc", "nyc", _instrumenter("nyc"))
 JEST = _reports_branches(
@@ -687,7 +665,7 @@ NODE_TEST = _reports_branches("node --test", "node --test --experimental-test-co
 BUN_TEST = coverage_tool(
     name="bun test", languages=JS_LANGUAGES, can={Granularity.LINE: "bun test --coverage"}, measures=_bun
 )
-# The commands that run a package's binary (`npx c8`).
+# Commands that run a package's binary (`npx c8`).
 PACKAGE_RUNNERS = launcher(
     "package runners",
     (
@@ -712,8 +690,7 @@ RUNS_ESLINT = r"(?<![\w-])eslint(?![\w-])(?!\.config)"
 RUNS_BIOME_LINT = r"\bbiome\s+(?:lint|check|ci)\b"
 RUNS_DENO_LINT = r"\bdeno\s+lint\b"
 RUNS_OXLINT = r"(?<![\w-])oxlint(?![\w-])"
-# standard is a word too: only the program, after the variables a command is given (upstream #486). The practice is
-# JavaScript's and TypeScript's alike, though standard reads JavaScript alone.
+# standard is also an English word, so only as the program, after any variables (upstream #486).
 RUNS_STANDARD = r"^(?:\S+=\S*\s+)*(?:\S*/)?standard(?![\w-])"
 
 LINTERS = (
@@ -734,12 +711,11 @@ def _linters_required(facts: Facts, _compiler: str | None) -> tuple[Requirement,
     return running or linters[:1]
 
 
-# The tools that run each of LINTERS.
+# The tool for each of LINTERS.
 _LINTER_TOOLS = ("eslint", "biome", "deno lint", "oxlint", "standard")
 
 
-# JavaScript has no compiler warnings; its linters report what other compilers warn about.
-# JavaScript has no compiler warnings; its linters report what other compilers warn about.
+# JavaScript has no compiler warnings; its linters stand in.
 WARNINGS = Practice(
     name=PracticeName.WARNINGS,
     languages=JS_LANGUAGES,
@@ -816,12 +792,12 @@ def _deno_declares(_path: str, text: str) -> bool:
     return isinstance(config, dict) and bool(config.get("imports"))
 
 
-# A dependency on one of the project's own packages, in a workspace or beside it.
+# A dependency on one of the project's own packages.
 _OWN = ("workspace:", "file:", "link:", "portal:")
 
 
 def _package_json_dependencies(_path: str, text: str) -> Dependencies:
-    """package.json's dependencies (peer and optional ones too), and its devDependencies for its development."""
+    """package.json's dependencies (including peer and optional), and its devDependencies."""
     manifest = json.loads(text)
 
     def named(*fields: str) -> list[str]:
@@ -848,8 +824,7 @@ DENO_DEPENDENCIES = manifest_reader(
     name="Deno imports", manager=JS_PACKAGES, files=DENO_CONFIG_FILES, declares=_deno_declares
 )
 JS_LOCKFILES = lockfile_reader(manager=JS_PACKAGES, files=LOCKFILES)
-# A package's lockfile is not published, so even a library commits one: its CI and contributors then install the
-# dependencies it was tested with.
+# Lockfiles are not published, so even a library should commit one for CI and contributors.
 JS_PACKAGE_MANAGER = PackageManager(
     name=JS_PACKAGES,
     languages=JS_LANGUAGES,
@@ -870,7 +845,7 @@ PACKAGE_JSON_LICENSE = declared_license_reader(
 
 
 def _engines(text: str) -> Iterator[tuple[str, bool]]:
-    """package.json's `engines`: the runtimes (Node.js, Deno, Bun) and the range of each the package supports."""
+    """package.json's `engines`: each supported runtime and its range."""
     manifest = json.loads(text)
     engines = manifest.get("engines") if isinstance(manifest, dict) else None
     if isinstance(engines, dict):
@@ -889,7 +864,7 @@ def _package_version(text: str) -> Iterator[tuple[str, bool]]:
 
 
 def _published_name(text: str) -> Iterator[tuple[str, bool]]:
-    """The name a package.json publishes its package under: none for a `private` one."""
+    """The package's published name; none if `private`."""
     manifest = json.loads(text)
     if isinstance(manifest, dict) and isinstance(name := manifest.get("name"), str) and not manifest.get("private"):
         yield name, False
@@ -911,7 +886,7 @@ NODE_MODULES = BuildOutput(
     globs=ignored_at_top_level("node_modules"),
     paths=directories("node_modules"),
     hint="consider ignoring node_modules/ (and coverage/ and dist/)",
-    # dist/ is left out: a GitHub Action written in JavaScript must commit its bundle.
+    # Not dist/: a JavaScript GitHub Action must commit its bundle.
     artifacts=("node_modules/", "/coverage/", "*.tsbuildinfo"),
 )
 
@@ -921,8 +896,7 @@ _BARE_VERSION = re.compile(r"^\s*v?(\d+(?:\.\d+)*)\s*$")
 
 
 def _setup_node(inputs: Mapping[str, str]) -> str | None:
-    """setup-node's `node-version`, else the version its `node-version-file` names (`.tool-versions`' nodejs line,
-    or an `.nvmrc`/`.node-version` that holds only a version)."""
+    """setup-node's `node-version`, else the version in its `node-version-file`."""
     if version := inputs.get("node-version"):
         return version
     text = inputs.get(f"node-version-file{VERSION_FILE_CONTENTS}", "")
@@ -930,14 +904,13 @@ def _setup_node(inputs: Mapping[str, str]) -> str | None:
     return found[1] if found else None
 
 
-# A JavaScript action's runtime: `runs:` then, indented below it, `using: node24`. Each line of the block before it is
-# matched one way only (a blank first, then the rest), or a long composite action takes exponential time to reject.
+# A JavaScript action's `runs:` ... `using: node24`. Each line between matches one way only, or a long composite
+# action takes exponential time to reject.
 _ACTION_RUNTIME = re.compile(r"^runs:[ \t]*\n(?:[ \t][^\n]*\n)*?[ \t]+using:[ \t]*[\"']?node(\d+)\b", re.MULTILINE)
 
 
 def _own_action(inputs: Mapping[str, str]) -> str | None:
-    """A step `uses: ./` runs the repository's own action on the Node its `runs.using` names (actions/checkout's
-    self-test jobs run node24): none for a composite or Docker action."""
+    """The Node version `uses: ./` runs the repository's own action on; none for composite or Docker actions."""
     found = _ACTION_RUNTIME.search(inputs.get(OWN_ACTION_DEFINITION, ""))
     return found[1] if found else None
 
@@ -957,7 +930,7 @@ RUNTIME_VERSIONS = (
     re.compile(r"\boven/bun:(\d+(?:\.\d+)*)"),
 )
 
-# The tool configuration written in JavaScript, which a TypeScript project's tools read: configuration, not sources.
+# JavaScript tool configuration, which is configuration rather than sources in a TypeScript project.
 TOOL_CONFIGURATION = (
     "*.config.js",
     "*.config.mjs",
@@ -979,8 +952,7 @@ def _test_script(name: str) -> bool:
 
 
 def _scripts_ci_runs(facts: Facts) -> dict[str, set[str]]:
-    """The package.json scripts CI runs, directly or through one another (each script's own commands are CI's), by
-    the manifest that defines them."""
+    """The package.json scripts CI runs, directly or via other scripts, by manifest."""
     found: dict[str, set[str]] = {}
     for command in facts.of(Command):
         # A package.json runs only its scripts, each at ("scripts", name).
@@ -990,14 +962,13 @@ def _scripts_ci_runs(facts: Facts) -> dict[str, set[str]]:
 
 
 def _dependencies(document: Mapping[str, object]) -> set[str]:
-    """The names of the packages a package.json depends on, in any of its kinds of dependency."""
+    """The names of all packages a package.json depends on."""
     return {name for field in _DEPENDENCY_FIELDS if isinstance(found := document.get(field), Mapping) for name in found}
 
 
 def _ci_test_packages(project: Project, facts: Facts) -> dict[str, tuple[str, ...]]:
-    """The private workspace packages that no other package depends on and that CI runs only by their test scripts
-    (zod's packages/integration, upstream #374): packages that exist to test the others, each with the workspace
-    packages it depends on, which it tests."""
+    """Private workspace packages, depended on by none, that CI runs only via test scripts: they exist to test the
+    workspace packages they depend on (upstream #374)."""
     from project_validator.facts.structure import Unit  # structure reads the profiles
 
     manifests: dict[str, Mapping[str, object]] = {}
@@ -1024,8 +995,7 @@ def _ci_test_packages(project: Project, facts: Facts) -> dict[str, tuple[str, ..
 
 
 def ecmascript_ecosystem(language: str, link: str, suffixes: tuple[str, ...]) -> Ecosystem:
-    """The ecosystem of JavaScript or TypeScript (`language`, whose page is `link`, recognised by its `suffixes`):
-    separate languages, which share package.json, Deno, their runtimes and their tools (this profile's components)."""
+    """The ecosystem of JavaScript or TypeScript, which share build systems, runtimes and tools."""
     return Ecosystem(
         label=language,
         links={language: link},
@@ -1038,7 +1008,7 @@ def ecmascript_ecosystem(language: str, link: str, suffixes: tuple[str, ...]) ->
         toolchain=toolchain_patterns(
             "JavaScript runtime",
             more=RUNTIME_VERSIONS,
-            # Not npx alone: other ecosystems' CI runs tools such as jscpd with it.
+            # Not bare npx: other ecosystems run tools like jscpd with it.
             programs=(
                 *subcommands("npm", "ci", "install", "i", "test", "t", "run"),
                 *("pnpm", "yarn", "node"),

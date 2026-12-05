@@ -1,6 +1,7 @@
-"""Dart and Flutter: built with pub (`pubspec.yaml`), judged by the Dart or Flutter SDK versions CI runs and by the
-`dart` and `flutter` commands it runs. Flutter is Dart with a framework: `flutter test`, `flutter analyze` and the
-Flutter SDK count wherever their Dart counterparts do."""
+"""Dart and Flutter: built with pub, judged by the SDK versions CI runs and the `dart` and `flutter` commands it runs.
+
+Flutter commands and SDKs count wherever their Dart counterparts do.
+"""
 
 from __future__ import annotations
 
@@ -37,14 +38,13 @@ ANALYSIS_OPTIONS = "analysis_options.yaml"
 
 
 def _pubspec(text: str) -> Mapping[str, object]:
-    """A pubspec as a mapping; one that does not parse raises a `YamlError`, a ValueError, which makes the manifest
-    unknown."""
+    """A pubspec as a mapping; raises `YamlError` (a ValueError) if it does not parse."""
     document = yaml_support.load(text)
     return document if isinstance(document, Mapping) else {}
 
 
 def _workspace_members(text: str) -> tuple[str, ...]:
-    """The packages of a pub workspace (`workspace:` in the root pubspec, Dart 3.6), each a unit of its own."""
+    """The packages of a pub workspace (`workspace:` in the root pubspec), each its own unit."""
     try:
         members = _pubspec(text).get("workspace")
     except ValueError:
@@ -67,8 +67,7 @@ PUB = BuildSystem(
 
 
 def _dart(*subcommands: str) -> Condition:
-    """Whether a command is `dart <subcommand>` or `flutter <subcommand>` (or `dart run <subcommand>`, which runs the
-    package of that name: `dart run test`)."""
+    """Whether a command is `dart`, `flutter` or `dart run` with one of `subcommands`."""
     prefixes = tuple((tool, subcommand) for tool in ("dart", "flutter") for subcommand in subcommands)
     return starts(*prefixes, *(("dart", "run", subcommand) for subcommand in subcommands))
 
@@ -94,8 +93,8 @@ DART_TEST = test_runner(
 
 
 def _test_coverage(command: Command, _facts: Facts) -> Run | None:
-    """`dart test --coverage=<dir>` and `flutter test --coverage` write line coverage; with `--branch-coverage` (Dart
-    2.17+), branches too. `dart run coverage:test_with_coverage` is the same collection by package:coverage."""
+    """Test runs with `--coverage` (or `coverage:test_with_coverage`) measure lines, and branches with
+    `--branch-coverage`."""
     argv = resolved(command)
     collects = starts_with(argv, ("dart", "run", "coverage:test_with_coverage"), ("very_good", "test"))
     if collects is None and not (_RUNS_TESTS(command) and has_option(argv, "--coverage")):
@@ -122,8 +121,7 @@ DART_COVERAGE = coverage_tool(
 
 
 def _dart_format(command: Command, facts: Facts) -> Run | None:
-    """`dart format --set-exit-if-changed` fails on a file it would change (with `--output=none`, without writing);
-    `--output=none` alone only lists, and plain `dart format` rewrites."""
+    """`dart format --set-exit-if-changed` checks; `--output=none` alone only lists; plain `dart format` rewrites."""
     argv = resolved(command)
     if starts_with(argv, ("dart", "format")) is None:
         return None
@@ -134,7 +132,7 @@ def _dart_format(command: Command, facts: Facts) -> Run | None:
     return formatted(command, facts, checks=False)
 
 
-# dart format has one style (and a page width, set in analysis_options.yaml since Dart 3.7).
+# dart format has no settings but a page width in analysis_options.yaml.
 DART_FORMAT = format_tool(
     name="dart format",
     languages=DART,
@@ -151,8 +149,8 @@ def _setting(name: str, regex: str) -> Pattern:
     return Pattern(name, re.compile(regex, re.MULTILINE))
 
 
-# The analyzer reports what other compilers warn about; a lint set turns on the lints worth the name.
-# Included as a value or (Dart 3) as a list, or rules spelled out under `linter: rules:` (bloc).
+# The analyzer gives compiler-like warnings; a lint set adds real lints. Included as a value or list, or rules listed
+# under `linter: rules:`.
 LINT_SET = _setting(
     "a lint set in analysis_options.yaml",
     r"^include:\s*(?:\n\s*-\s*)?package:(?:lints/recommended|flutter_lints/flutter|very_good_analysis/analysis_options"
@@ -160,8 +158,8 @@ LINT_SET = _setting(
     r"|^linter:\s*\n\s+rules:\s*\n\s+-\s*\w",
 )
 ANALYZE = _setting("dart analyze", r"\b(?:dart|flutter)\s+analyze\b")
-# `dart analyze` fails on warnings already; `--fatal-infos` makes the infos (the lints' level) fatal too. `flutter
-# analyze` makes both fatal by default (upstream #487: flutter_expandable_table), unless told `--no-fatal-…`.
+# `dart analyze` fails on warnings; `--fatal-infos` also on lints. `flutter analyze` does both by default unless
+# `--no-fatal-…` (upstream #487).
 FATAL_INFOS = _setting(
     "--fatal-infos",
     r"\b(?:dart|flutter)\s+analyze\b[^\n]*\s--fatal-infos\b"
@@ -224,7 +222,7 @@ def _publishable(text: str) -> bool:
     return str(_pubspec(text).get("publish_to", "")).strip("'\"") != "none"
 
 
-# pub's guidance: an application commits pubspec.lock, a package that may be published does not.
+# pub's guidance: applications commit pubspec.lock, publishable packages do not.
 PUBSPEC_DEPENDENCIES = manifest_reader(
     name="pubspec dependencies",
     manager="pub",
@@ -257,7 +255,7 @@ DART_TOOL = BuildOutput(
 _SDK = r"(\d+\.\d+(?:\.\d+)?|stable|beta|dev|main)"
 _FLUTTER = r"(\d+\.\d+(?:\.\d+)?)"
 
-# The `dart` image names a Dart SDK and the cirruslabs image a Flutter SDK, which brings its Dart.
+# The `dart` image names a Dart SDK; the cirruslabs image a Flutter SDK.
 _SDK_VERSIONS = (
     (re.compile(rf"\bdart:{_SDK}\b"), "Dart {}"),
     (re.compile(rf"\bcirruslabs/flutter:{_FLUTTER}"), "Flutter {}"),
@@ -266,19 +264,18 @@ _CHANNELS = frozenset({"stable", "beta", "dev", "main", "master"})
 
 
 def _known(value: str | None) -> str | None:
-    """An input's value, unless it still holds an expression the matrix did not substitute, or is empty."""
+    """An input's value, unless empty or an unsubstituted expression."""
     value = (value or "").strip().strip("\"'")
     return value if value and "${{" not in value else None
 
 
 def _setup_dart(inputs: Mapping[str, str]) -> str | None:
-    """dart-lang/setup-dart's `sdk`: a version or a channel (`3.5`, `stable`); stable when not given."""
+    """dart-lang/setup-dart's `sdk` (`3.5`, `stable`), default stable."""
     return f"Dart {_known(inputs.get('sdk')) or 'stable'}"
 
 
 def _flutter_action(inputs: Mapping[str, str]) -> str | None:
-    """subosito/flutter-action's `flutter-version`, which its `channel` only qualifies; the channel alone when no
-    version is given (`channel: stable`); stable when neither is."""
+    """subosito/flutter-action's `flutter-version`, else its `channel`, else stable."""
     version = _known(inputs.get("flutter-version"))
     channel = _known(inputs.get("channel"))
     if version:
@@ -286,9 +283,7 @@ def _flutter_action(inputs: Mapping[str, str]) -> str | None:
     return f"Flutter {channel if channel in _CHANNELS else 'stable'}"
 
 
-# A pubspec of a Flutter app or plugin (its top-level `flutter:` section, or the Flutter SDK among its dependencies),
-# and the platform runners `flutter create` writes beside it: C++ and CMake, Swift and Xcode, Kotlin and Gradle that
-# the Flutter build owns.
+# A Flutter pubspec, and the platform runner directories `flutter create` writes beside it, which Flutter owns.
 _FLUTTER_SECTION = re.compile(r"^flutter:|^\s+sdk:\s*flutter\s*$", re.MULTILINE)
 _FLUTTER_PLATFORMS = ("android", "ios", "linux", "macos", "windows", "web")
 
@@ -328,8 +323,7 @@ DART_VERSIONS = versions_axis("Dart or Flutter SDK version", "Dart", DART)
 
 
 def _emulator_script(inputs: Mapping[str, str]) -> tuple[tuple[str, ...], ...]:
-    """reactivecircus/android-emulator-runner runs its `script` input, line by line, in the emulator: each line in a
-    shell of its own, so a `cd` holds to the line's end, and the next line is back in the step's directory."""
+    """android-emulator-runner runs each `script` line in its own shell, so a `cd` lasts only to the line's end."""
     back = ("cd", posixpath.join("$GITHUB_WORKSPACE", inputs.get("working-directory") or "."))
     found: list[tuple[str, ...]] = []
     for line in inputs.get("script", "").splitlines():

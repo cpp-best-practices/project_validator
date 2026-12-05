@@ -1,5 +1,6 @@
-"""tests/conftest.py: under `pytest -x`, as mutmut runs the tests, a test stops at its first failing subtest; and each
-test starts from the state collection left the package in."""
+"""tests/conftest.py: `pytest -x` (as mutmut runs) stops a test at its first failing subtest.
+
+Each test starts from the package state collection left."""
 
 from __future__ import annotations
 
@@ -47,7 +48,7 @@ class State(unittest.TestCase):
         print(f"requirements {list(conditions._DIAGRAM.requirements)}", flush=True)
 """
 
-# A test that records each function of the package run from its end to the start of the next test: the setup between.
+# Records each package function run between one test's end and the next's start (the setup).
 SETUP_TEST = """
 import sys
 import unittest
@@ -71,9 +72,7 @@ class Setup(unittest.TestCase):
 
 
 def _environment() -> dict[str, str]:
-    """This process's environment for a pytest of its own, which imports the package from the root: without mutmut's
-    mutant (`MUTANT_UNDER_TEST`), which under mutmut's runs makes the package's functions look for mutmut's settings
-    in the test's own directory, where there are none."""
+    """This environment without `MUTANT_UNDER_TEST`, which would make the package look for mutmut's settings."""
     environment = {name: value for name, value in os.environ.items() if name != "MUTANT_UNDER_TEST"}
     return {**environment, "PYTHONPATH": str(ROOT)}
 
@@ -96,7 +95,7 @@ class ExitFirstTests(unittest.TestCase):
     def layouts_run(self, *options: str) -> list[str]:
         completed = _run_pytest(MATRIX_TEST, *options)
         self.assertEqual(completed.returncode, 1, completed.stdout)
-        # pytest prints each subtest's progress letter on the line the next subtest's output starts.
+        # pytest prints each subtest's progress letter where the next subtest's output starts.
         return re.findall(r"layout \d", completed.stdout)
 
     def test_exit_first_stops_a_test_at_its_first_failing_subtest(self) -> None:
@@ -118,9 +117,7 @@ class FreshStateTests(unittest.TestCase):
         )
 
     def test_it_runs_none_of_the_package(self) -> None:
-        """mutmut credits a test with every function of the package that runs from its start to its end, its setup
-        included: a function the fixture ran would be credited to every test, and each of its mutants would run them
-        all."""
+        """mutmut credits a test with every function run during it, setup included, so fixtures must run none."""
         completed = _run_pytest(SETUP_TEST)
         self.assertEqual(completed.returncode, 0, completed.stdout)
         self.assertEqual(re.findall(r"ran (.*)", completed.stdout), ["[]"], completed.stdout)

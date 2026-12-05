@@ -1,6 +1,7 @@
-"""The coverage policy: branch coverage is required (or the finest a known tool measures), path coverage a bonus.
-Measuring the required coverage passes; reporting it where it can be seen, and failing CI under a threshold, are
-suggested when nothing does."""
+"""Coverage policy: branch coverage (or the finest a known tool measures) is required; path coverage is a bonus.
+
+Reporting coverage and gating CI on a threshold are suggested when missing.
+"""
 
 from __future__ import annotations
 
@@ -12,8 +13,7 @@ from project_validator.questions.coverage import CoverageAnswer, GranularityAnsw
 
 
 def required_coverage(answer: CoverageAnswer) -> Granularity | None:
-    """Branch coverage, or the finest a known tool measures for the language when none measures branches; None when
-    no known tool measures the language's coverage at all."""
+    """Branch coverage, or the finest a known tool measures below it; None when no tool measures the language."""
     possible = [found for found in answer.possible() if found.rank <= Granularity.BRANCH.rank]
     return possible[-1] if possible else None
 
@@ -32,13 +32,13 @@ def _missing(answer: CoverageAnswer, required: Granularity, *, allow_unknown: bo
 
 
 def _reached(granularity: Granularity, found: GranularityAnswer) -> str:
-    """`branch coverage is gated with gcovr`: the highest rung reached, with the tools that reach it."""
+    """The highest rung reached, with its tools: `branch coverage is gated with gcovr`."""
     rung = found.rung or Rung.MEASURED
     return f"{granularity} coverage is {rung} with {', '.join(found.at(rung))}"
 
 
 def _next_rungs(granularity: Granularity, found: GranularityAnswer) -> tuple[str, ...]:
-    """What is suggested after the required coverage is measured: to report it, and to gate on it."""
+    """Hints for the rungs not yet reached: report, then gate."""
     rung = found.rung or Rung.MEASURED
     hints = {
         Rung.REPORTED: f"consider reporting {granularity} coverage where it can be seen (a report CI publishes, "
@@ -49,16 +49,14 @@ def _next_rungs(granularity: Granularity, found: GranularityAnswer) -> tuple[str
 
 
 def _ungated(answer: CoverageAnswer, required: Granularity) -> tuple[str, ...]:
-    """What gates the required coverage in name only (`--fail-under=0`), when nothing gates it: in place but not
-    enforced (upstream #477)."""
+    """Thresholds that gate nothing (`--fail-under=0`), when nothing else gates (upstream #477)."""
     if answer[required].rung is Rung.GATED:
         return ()
     return tuple(f"{tool}'s threshold fails no run ({why}): in place but not enforced" for tool, why in answer.ungated)
 
 
 def judge_coverage(answer: CoverageAnswer, *, allow_unknown: bool) -> Result:
-    """Required coverage passes, and path coverage is a bonus where a known tool measures it; a language no known
-    tool measures is skipped. An unknown answer is an error unless `allow_unknown`."""
+    """Pass on required coverage, with path coverage as a bonus; skip a language no known tool measures."""
     required = required_coverage(answer)
     if required is None:
         return Result.skipped(f"no known tool measures the coverage of {answer.language}")

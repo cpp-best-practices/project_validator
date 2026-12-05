@@ -1,9 +1,7 @@
-"""What a project's build files set: compiler options and build settings, each with the builds it applies to.
+"""Compiler options and build settings from build files, each with the builds it applies to.
 
-A build file sets an option for some builds only: those with one compiler (`if(MSVC)`), on one platform, in one
-configuration (`$<CONFIG:Debug>`), for one language, or behind a switch the build cannot decide (`option(ENABLE_X)`,
-a compiler check). Each build system turns its conditions into a `Condition` (see `project_validator.facts.conditions`);
-facts hold one `Applies` each, a disjunct of it: an option set under a condition with two disjuncts is two facts.
+An option may apply only to some compilers (`if(MSVC)`), platforms, configurations, languages, or behind an
+undecidable switch (`option(ENABLE_X)`). Each fact holds one disjunct (`Applies`) of its `Condition`.
 """
 
 from __future__ import annotations
@@ -19,8 +17,8 @@ from project_validator.facts.conditions import DIMENSIONS, OTHER, Condition, bot
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Applies:
-    """The builds something applies to: those whose compiler, platform, configuration and language are allowed
-    (None allows every value), and in which each of `requires` holds ("ENABLE_WARNINGS", "NOT WIN32")."""
+    """The builds something applies to: allowed compilers, platforms, configurations and languages (None: any), and
+    switches that must hold (`requires`)."""
 
     compilers: frozenset[str] | None = None
     platforms: frozenset[str] | None = None
@@ -34,12 +32,11 @@ class Applies:
 
     @property
     def unconditional(self) -> bool:
-        """Whether the build decides it alone: it requires nothing the build system cannot decide."""
+        """Whether it requires no undecidable switch."""
         return not self.requires
 
     def as_dict(self) -> dict[str, object]:
-        """JSON-ready: each dimension that is restricted, as its members, or, for a set open to every value not named
-        (`if(NOT MSVC)` holds for a compiler named later too), as what it leaves out: `all but msvc`."""
+        """JSON-ready restricted dimensions; an open set (`if(NOT MSVC)`) is shown as `all but msvc`."""
         found: dict[str, object] = {}
         for dimension in DIMENSIONS:
             values: frozenset[str] | None = getattr(self, dimension)
@@ -70,7 +67,7 @@ def _applies(path: Iterable[tuple[str, frozenset[str]]]) -> Applies:
 
 
 def _merged(first: Applies, second: Applies) -> Applies | None:
-    """One `Applies` for the builds either applies to, when they differ in the values of one dimension only."""
+    """The union of two `Applies` that differ in one dimension only, else None."""
     if first.requires != second.requires:
         return None
     different = [dimension for dimension in DIMENSIONS if first.allowed(dimension) != second.allowed(dimension)]
@@ -90,7 +87,7 @@ def _simpler(found: list[Applies]) -> list[Applies] | None:
 
 
 def disjuncts(condition: Condition) -> tuple[Applies, ...]:
-    """`condition` written out as few `Applies` as merging those that differ in one dimension gives."""
+    """`condition` as `Applies`, merging those that differ in one dimension."""
     found = list(dict.fromkeys(_applies(path) for path in paths(condition)))
     while (step := _simpler(found)) is not None:
         found = step
@@ -99,9 +96,10 @@ def disjuncts(condition: Condition) -> tuple[Applies, ...]:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class CompilerOption(Fact):
-    """A compiler option a build file sets (a definition written `-DNAME=value`), or with `linking` a linker option,
-    for the builds `applies` names; `target` is the target it is set on (None: every target the build file defines,
-    and those below it)."""
+    """A compiler or linker option a build file sets.
+
+    Definitions are written `-DNAME=value`. `target` None means every target the build file and those below define.
+    """
 
     build_system: str
     option: str
@@ -112,9 +110,10 @@ class CompilerOption(Fact):
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class BuildSetting(Fact):
-    """A setting of the build system (`CMAKE_CXX_EXTENSIONS`, a target's `COMPILE_WARNING_AS_ERROR`, Meson's
-    `werror`) and its value, for the builds `applies` names. A `default` is the value an option or cache variable takes
-    unless the build is configured with another."""
+    """A build system setting and its value, such as `CMAKE_CXX_EXTENSIONS` or Meson's `werror`.
+
+    A `default` is what an option or cache variable takes unless configured otherwise.
+    """
 
     build_system: str
     name: str
@@ -131,8 +130,7 @@ def implied_options(
     builds: Condition,
     target: str | None = None,
 ) -> Iterator[CompilerOption]:
-    """The options a build system's setting passes each compiler (CMake's `COMPILE_WARNING_AS_ERROR` passes GCC
-    `-Werror` and MSVC `/WX`), in `builds`."""
+    """The options a build setting passes each compiler in `builds` (`COMPILE_WARNING_AS_ERROR`: `-Werror`, `/WX`)."""
     for compilers, options in by_compiler:
         for applies in disjuncts(both(builds, only("compilers", compilers))):
             for option in options:

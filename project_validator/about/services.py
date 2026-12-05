@@ -1,5 +1,5 @@
-"""Services: what outside services say of the project (`services`, upstream #412), asked only with --ask-services: the
-OpenSSF Scorecard score, and the latest version each package registry publishes beside the manifest's."""
+"""Services, asked only with --ask-services (`services`, upstream #412): the OpenSSF Scorecard score and each
+registry's published version beside the manifest's."""
 
 from __future__ import annotations
 

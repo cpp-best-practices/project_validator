@@ -1,5 +1,4 @@
-"""CMake presets (`CMakePresets.json`, `CMakeUserPresets.json`): the cache variables each configure preset sets, with
-those it inherits, in the builds configured with it (and on the hosts its condition allows)."""
+"""CMake presets: the cache variables each configure preset sets or inherits, on the hosts its condition allows."""
 
 from __future__ import annotations
 
@@ -39,7 +38,7 @@ def _inherited(preset: Preset) -> list[str]:
 
 
 def _variables(name: str, presets: Mapping[str, Preset], seen: frozenset[str] = frozenset()) -> dict[str, str | None]:
-    """A preset's cache variables: its own over those it inherits, the first preset it inherits from first."""
+    """A preset's cache variables: its own over inherited ones, earlier parents first."""
     if name in seen or name not in presets:
         return {}
     found: dict[str, str | None] = {}
@@ -72,7 +71,7 @@ def _combined(condition: Mapping[str, object], kind: object) -> Condition | None
 
 
 def _condition(condition: object) -> Condition:
-    """The builds a preset's `condition` allows: which host system it is on, as far as it says."""
+    """The builds (host systems) a preset's `condition` allows."""
     if condition is None or isinstance(condition, bool):
         return NEVER if condition is False else ALWAYS
     if not isinstance(condition, Mapping):
@@ -95,8 +94,7 @@ def _presets(path: str, text: str) -> dict[str, Preset]:
 
 
 def preset_facts(files: Mapping[str, str]) -> Iterator[Fact]:
-    """The settings of the visible configure presets in `files` (path -> text); the presets of a directory's two files
-    inherit from each other."""
+    """The settings of the visible configure presets in `files` (path -> text); a directory's two files share them."""
     by_directory: dict[str, dict[str, tuple[str, Preset]]] = {}
     for path, text in files.items():
         try:

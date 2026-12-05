@@ -1,7 +1,6 @@
-"""Data: the formats a project's data and configuration are written in (JSON, TOML, YAML, XML). A format, not a
-language: nothing about toolchains, tests or coverage applies; its files are judged for hygiene, first that every one
-parses (`data-wellformed`). They are recognised in the configuration directories (`.github`, `.vscode`) too, where a
-language's files are not, so a CI workflow is judged as the YAML it is.
+"""Data: JSON, TOML, YAML and XML, judged as formats for hygiene, first that every file parses.
+
+Unlike languages, they are also recognised in configuration directories (`.github`, `.vscode`), so CI workflows count.
 """
 
 from __future__ import annotations
@@ -22,14 +21,13 @@ from project_validator.text import check_json, strip_json_comments
 JSON, TOML, XML, YAML = "JSON", "TOML", "XML", "YAML"
 DATA_FORMATS = frozenset({JSON, TOML, XML, YAML})
 
-# JSON files that tools read with comments and trailing commas allowed.
-# JSON files whose tool reads them with comments and trailing commas (and documents that it does).
+# JSON files whose tool documents that it allows comments and trailing commas.
 JSON_WITH_COMMENTS = (
     *("*.jsonc", "tsconfig*.json", "jsconfig.json", "devcontainer.json", ".vscode/*.json"),
     *("pyrightconfig.json", "turbo.json", ".luarc.json", "asv.conf.json", ".eslintrc.json", "biome.json", "deno.json"),
     # Nerdbank.GitVersioning's version file.
     "version.json",
-    # .NET's configuration files, which its JSON configuration provider reads with comments (upstream #489).
+    # .NET configuration, read with comments allowed (upstream #489).
     "appsettings*.json",
 )
 
@@ -68,7 +66,7 @@ def _parse_json(path: str, data: bytes) -> None:
         check_json(text)
 
 
-# Where a TOML error is, as tomllib writes it into the message; Python 3.14 also gives `lineno` and `colno`.
+# The position tomllib writes into its message (Python 3.14 also sets `lineno` and `colno`).
 _TOML_POSITION = re.compile(r" \(at line (\d+), column (\d+)\)$")
 
 

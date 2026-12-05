@@ -1,43 +1,36 @@
-# What a placeholder holds (upstream #480): a file that is there, but does nothing, earns no credit for being there.
+# What a placeholder holds (upstream #480): a file that is there but does nothing earns no credit.
 
-# ci-present: the steps that build, test and check nothing. CI whose every step is one of these (or that has no step)
-# is a placeholder, not CI. A step that runs anything else, or that the validator cannot read, is work. Its commands are
-# inert_commands.toml's `programs_that_do_nothing`.
 [ci]
-# ci-present: the steps that build, test and check nothing, so that CI of only these is a placeholder (upstream #480,
-# #584): a CI counts once any step does more. Beside inert_commands.toml's `programs_that_do_nothing`, the steps that
-# only get the job ready or look at the runner.
+# ci-present: steps that build, test and check nothing; CI of only these (or no steps) is a placeholder (upstream #480,
+# #584). Any other step, or one the validator cannot read, is work. These add to inert_commands.toml's
+# `programs_that_do_nothing` the steps that only prepare the job or look at the runner.
 #
-# Actions, by what `uses:` names before its `@ref` (`owner/repo`, lower case): the checkout, and those that set a
-# toolchain up, cache or move files between jobs.
+# Actions, by `uses:` before `@ref`, lower case: checkout, toolchain setup, caching, moving files between jobs.
 actions = [
     "actions/cache", "actions/checkout", "actions/download-artifact", "actions/upload-artifact",
     "dtolnay/rust-toolchain", "ilammy/msvc-dev-cmd", "jwlawson/actions-setup-cmake", "lukka/get-cmake",
     "swatinem/rust-cache",
 ]
-# Globs of the same: an action that sets a toolchain up by its name (`actions/setup-python`, `ruby/setup-ruby`,
-# `astral-sh/setup-uv`, `pnpm/action-setup`).
+# Setup actions by name (`actions/setup-python`, `pnpm/action-setup`).
 action_globs = ["*/*-setup", "*/*-setup-*", "*/setup-*"]
-# Programs that only look at the runner or the checkout, or set the shell up (`ls -la`, `env`, `cd build`).
+# Programs that only look at the runner or checkout, or set the shell up.
 programs = [
     "cat", "cd", "date", "df", "du", "env", "export", "free", "hostname", "id", "ls", "lscpu", "mkdir", "nproc",
     "printenv", "pwd", "set", "sleep", "tree", "uname", "unset", "which", "whoami",
 ]
-# A command whose only words after its program are one of these asks the program its version or its help
-# (`python --version`, `node -v`, `cmake --help`), which checks nothing.
+# A program given only one of these words just prints its version or help (`python --version`).
 version_queries = ["--help", "--version", "-V", "-h", "-v", "-version", "help", "version"]
 
-# tests-run: the test commands that test nothing, since they cannot fail. A CTest test that runs one of these is no test:
-# a program of inert_commands.toml's `programs_that_do_nothing` (`/bin/true` is `true`), or one of these `cmake -E` modes.
+# tests-run: a CTest test whose command cannot fail is no test: a program in inert_commands.toml's
+# `programs_that_do_nothing` (`/bin/true` is `true`), or one of these `cmake -E` modes.
 [tests]
 cmake_modes = ["echo", "echo_append", "true"]
 
-# security-policy: GitHub's default SECURITY.md template (Insights > Community standards > Security policy). A policy
-# that still holds its instructions on reporting, or its sample versions table, leaves a section as GitHub wrote it: it
-# is the template, not a policy, whatever contact it adds. The template's sentence on supported versions is left out:
-# kept above a project's own table (pdm), it introduces a section that is filled in.
+# security-policy: GitHub's default SECURITY.md template. A policy that still holds its reporting instructions or its
+# sample versions table is the template, whatever contact it adds. The template's sentence on supported versions is
+# left out: projects keep it above their own table.
 [security_policy]
-# Its sentences, matched however a file wraps them and in any case; the first a file holds is quoted.
+# Its sentences, matched across line wraps and in any case; the first found is quoted.
 instructions = [
   "Use this section to tell people how to report a vulnerability",
   "Tell them where to go, how often they can expect to get an update on a reported vulnerability",

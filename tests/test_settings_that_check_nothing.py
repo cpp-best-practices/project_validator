@@ -1,9 +1,9 @@
-"""The maintainer's calls on upstream #477 (2026-12-02):
+"""Settings that check nothing (upstream #477):
 
-- jscpd with no threshold (and no other gate) exits 0 whatever it finds: it runs, but cannot fail CI;
-- SwiftLint whose `disabled_rules` names every default rule checks nothing, unless rules are enabled again;
-- `dotnet_analyzer_diagnostic.severity = none` in an .editorconfig in scope cancels AnalysisMode, as `RunAnalyzers`
-  false does, and (a later call) EnforceCodeStyleInBuild; a category's line cancels only what that category is."""
+- jscpd with no threshold or other gate cannot fail CI;
+- SwiftLint disabling every default rule checks nothing unless rules are enabled again;
+- `dotnet_analyzer_diagnostic.severity = none` cancels AnalysisMode and EnforceCodeStyleInBuild; a category's line
+  cancels only that category."""
 
 from __future__ import annotations
 
@@ -82,8 +82,7 @@ class JscpdWithoutThresholdTests(unittest.TestCase):
         self.assertEqual(self._result("npx jscpd --config missing.json .")[0], Status.PASS)
 
     def test_super_linter_runs_jscpd_with_the_project_s_configuration_or_its_own(self) -> None:
-        """super-linter's TEMPLATES/.jscpd.json sets `threshold: 0`; the project's `.github/linters/.jscpd.json`
-        (or `$LINTER_RULES_PATH/$JSCPD_CONFIG_FILE`) replaces it."""
+        """super-linter's default jscpd config sets `threshold: 0`; `.github/linters/.jscpd.json` replaces it."""
         workflow = _super_linter()
         self.assertEqual(self._result_of(workflow)[0], Status.PASS)
         status, text = self._result_of({**workflow, ".github/linters/.jscpd.json": '{"reporters": ["console"]}'})
@@ -101,7 +100,7 @@ class JscpdWithoutThresholdTests(unittest.TestCase):
         return result.status, said(result)
 
     def test_how_jscpd_runs_is_not_known_where_no_command_line_runs_it(self) -> None:
-        """A name in a script CI does not expand (`bash scripts/run-jscpd.sh`) says nothing of its options."""
+        """A script CI does not expand (`bash scripts/run-jscpd.sh`) says nothing of jscpd's options."""
         self.assertEqual(self._result("bash scripts/run-jscpd.sh")[0], Status.PASS)
 
 
@@ -148,8 +147,7 @@ def _editorconfig(path: str, text: str, props: str = _WARNINGS) -> dict[str, str
 
 
 class EditorconfigTurningAnalyzersOffTests(unittest.TestCase):
-    """satrapu (#481): `<AnalysisMode>All</AnalysisMode>` beside an .editorconfig that sets every analyzer
-    diagnostic's severity to none."""
+    """`<AnalysisMode>All</AnalysisMode>` beside an .editorconfig setting every analyzer severity to none (#481)."""
 
     def _check(self, name: str, files: dict[str, str]) -> tuple[Status, str]:
         result = checked_with_steps(checks_named(name)[0], files, "dotnet build")
@@ -167,8 +165,7 @@ class EditorconfigTurningAnalyzersOffTests(unittest.TestCase):
                 self.assertIn("EnforceCodeStyleInBuild runs in CI but cannot fail it", text)
 
     def test_every_diagnostic_off_leaves_enforce_code_style_in_build_in_place_but_not_enforced(self) -> None:
-        """The maintainer's call on #477 (2026-12-02): the IDE rules EnforceCodeStyleInBuild runs are analyzer
-        diagnostics too, so the blanket line cancels it as well; a category's line only narrows it."""
+        """The blanket severity line also cancels EnforceCodeStyleInBuild; a category's line narrows it (#477)."""
         status, text = self._check("compiler-warnings", _editorconfig(".editorconfig", f"[*.cs]\n{_BLANKET}"))
         self.assertEqual(status, Status.WARN, text)
         self.assertIn(

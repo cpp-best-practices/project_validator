@@ -1,12 +1,9 @@
-"""The results of one project as Markdown (`--format markdown`): the score first when asked for, then a grid of checks
-against the ecosystems in each of its units, the whole project's checks and the findings, for a CI job summary or a
-pull request's comment (upstream #551 M2-M4).
+"""One project's results as Markdown (`--format markdown`), for a CI job summary or a PR comment (upstream #551 M2-M4).
 
-- A check's name links what it means on the site's Checks page; a footer links the page.
-- The grid leaves out what is all "—", and past `MOST_COLUMNS` columns it is a table per unit.
-- Each finding is folded in `<details>`, and the checks that pass in one more.
-- On GitHub Actions (`GITHUB_SERVER_URL`, `GITHUB_REPOSITORY`), a detail's file links the file at the commit, and
-  past `MOST_CHARACTERS` the results are summed up, pointing at the run whose artifacts hold the HTML report.
+The optional score, a grid of checks by ecosystem and unit, the whole-project checks, then the findings folded in
+`<details>`. Check names link the Checks page. Rows and columns all "—" are dropped; past `MOST_COLUMNS` columns there
+is a table per unit. On GitHub Actions, file details link the file at the commit, and output past `MOST_CHARACTERS` is
+summed up with a pointer to the run's HTML report.
 """
 
 from __future__ import annotations
@@ -44,16 +41,14 @@ _NO_BREAK = "\u2011"  # a hyphen a line never breaks at: a check's name stays wh
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Where:
-    """Where the Markdown can point its reader: the project's files on the web (`git`), and the CI run that holds the
-    HTML report among its artifacts (`run`)."""
+    """Where the Markdown can link: the project's files on the web (`git`) and the CI run holding the HTML report."""
 
     git: Git = field(default_factory=Git)
     run: str | None = None
 
 
 def where_from(environment: Mapping[str, str], git: Git) -> Where:
-    """Where a GitHub Actions run (`GITHUB_SERVER_URL`, `GITHUB_REPOSITORY`, `GITHUB_SHA`, `GITHUB_RUN_ID`) can point:
-    nowhere outside one."""
+    """Where a GitHub Actions run can link, from its `GITHUB_*` variables; nowhere outside one."""
     server, repository = environment.get("GITHUB_SERVER_URL"), environment.get("GITHUB_REPOSITORY")
     if not (server and repository):
         return Where()
@@ -73,19 +68,18 @@ _HEAD = (
 
 
 def _md(text: str) -> str:
-    """The text with every character markdown would read as markup escaped."""
+    """The text with Markdown markup characters escaped."""
     return "".join(f"\\{char}" if char in "\\`*_[]<>|~" else char for char in text)
 
 
 def _check(name: str, *, whole: bool = False) -> str:
-    """A check's name, linked to what it means on the Checks page; `whole`, its hyphens never broken at (a grid's)."""
+    """A check's name linked to the Checks page; `whole` keeps its hyphens from breaking (in a grid)."""
     shown = name.replace("-", _NO_BREAK) if whole else name
     return f"[`{shown}`]({checks_url(name)})"
 
 
 def _detail(detail: str, git: Git) -> str:
-    """A detail, with a link to the file and line it is about when its writer said which and the files are on the
-    web."""
+    """A detail, linked to its file and line when it names one and the files are on the web."""
     where = Detail.of(detail).where
     url = file_url(git, where)
     return _md(detail) + (f" ([{_md(where)}]({url}))" if url else "")
@@ -99,7 +93,7 @@ def _columns(rows: Sequence[Report]) -> list[_Column]:
 
 
 def _auxiliary(rows: Sequence[Report]) -> dict[_Column, tuple[str, ...]]:
-    """What named each column's code auxiliary, from any check that judged it so: the column says it once."""
+    """Why each column's code is auxiliary, from any check that judged it so, for the heading to say once."""
     found: dict[_Column, dict[str, None]] = {}
     for place in (place for row in rows for place in row.result.places if place.auxiliary):
         found.setdefault((place.unit, place.ecosystem), {}).update(dict.fromkeys(place.auxiliary))
@@ -193,7 +187,7 @@ FINDINGS = (Status.WARN, Status.FAIL, Status.ERROR)  # the statuses a finding ha
 
 
 def _finding_body(report: Report, git: Git) -> list[str]:
-    """A finding's places, each once with its details below, or, for one place, its details; and what it means."""
+    """A finding's places with their details (or just the details, for one place), and a link to what it means."""
     result = report.result
     places = judged_places(report)
     if len(places) <= 1:
@@ -208,8 +202,7 @@ def _finding_body(report: Report, git: Git) -> list[str]:
 
 
 def _finding(report: Report, git: Git) -> list[str]:
-    """A check's finding, folded: its name and message, then its places and details. The check and each place it
-    judged have their anchors."""
+    """A check's finding folded in `<details>`, with anchors for the check and each place it judged."""
     result = report.result
     places = judged_places(report)
     anchors = _anchor(check_id(report.check.name))
@@ -240,8 +233,7 @@ def _findings_section(reports: Sequence[Report], git: Git) -> list[str]:
 
 
 def _in_cell(text: str) -> str:
-    """Text the validator writes, kept as Markdown (its `code` spans too), with what would end a table cell
-    escaped."""
+    """The validator's own Markdown, with `|` escaped so it stays in its table cell."""
     return text.replace("|", "\\|")
 
 
@@ -289,8 +281,7 @@ def _losses(scored: Score) -> list[str]:
 
 
 def score_section(scored: Score) -> list[str]:
-    """`## Score`: the percent and the gates in place, the breakdown, the next steps and where points are lost, each
-    a table."""
+    """`## Score`: the summary, then tables of the breakdown, next steps and where points are lost."""
     head, _, rest = scored.summary().partition(" · ")
     summary = f"**{head}** · {_md(rest)}" if rest else f"**{head}**"
     return ["## Score", "", summary, *_breakdown(scored), *_next_steps(scored), *_losses(scored)]
@@ -319,8 +310,7 @@ def _summed_up(reports: Sequence[Report], scored: Score | None, where: Where, le
 
 
 def render_grid(reports: Sequence[Report], *, scored: Score | None = None, where: Where | None = None) -> str:
-    """Render the reports as markdown sections: the score when `scored`, the grid, the whole-project table and the
-    findings, then the footer; summed up past `MOST_CHARACTERS`."""
+    """Render the reports as Markdown; summed up past `MOST_CHARACTERS`."""
     at = where or Where()
     full = _joined(
         [

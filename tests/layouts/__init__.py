@@ -1,4 +1,4 @@
-"""Kinds of project, one module per profile, named after the profile's module; they are found, not listed."""
+"""Project layouts: one module per profile, named after it, found rather than listed."""
 
 from __future__ import annotations
 

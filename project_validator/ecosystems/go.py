@@ -79,17 +79,15 @@ GOLANGCI_CONFIG_FILES = (".golangci.yml", ".golangci.yaml", ".golangci.toml", ".
 RUNS_GOLANGCI_LINT = r"\bgolangci-lint\b(?!\s+fmt)|\bgolangci/golangci-lint-action\b"
 
 
-# gofmt and the tools in its style list the files they would change (`-l`, `-d`), which CI fails on
-# (`test -z "$(gofmt -l .)"`), or rewrite them (`-w`; `go fmt` runs `gofmt -l -w`).
+# gofmt and its kin list files they would change (`-l`, `-d`), which CI fails on, or rewrite them (`-w`).
 _GOFMT_STYLE = (("gofmt",), ("gofumpt",), ("goimports",))
 
 _GO_RUN_VALUES = frozenset({"-C", "-exec", "-tags", "-ldflags", "-gcflags", "-mod", "-modfile", "-o", "-p"})
 
 
 def _go_run(command: Command, _context: Context) -> list[Expansion] | None:
-    """`go run <package>[@version] args` and `go tool <name> args` run the program the package's last element names
-    (`go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.6.1 run`); a local package (`.`) is the
-    project's own code."""
+    """`go run <package>[@version]` and `go tool <name>` run the program named by the package's last element; a
+    local package is the project's own code."""
     argv = resolved(command)
     if not starts_with(argv, ("go", "run"), ("go", "tool")):
         return None
@@ -103,7 +101,7 @@ def _go_run(command: Command, _context: Context) -> list[Expansion] | None:
 GO_RUN = CommandExpander(name="go run and go tool", expand=_go_run)
 
 
-# golangci-lint runs the formatters its configuration enables (`formatters.enable` since v2, `linters.enable` before).
+# Formatters golangci-lint can enable (`formatters.enable` in v2, `linters.enable` in v1).
 _GOFMT_FORMATTERS = frozenset({"gofmt", "gofumpt", "goimports", "gci", "golines", "swaggo"})
 
 
@@ -116,9 +114,7 @@ def _read_golangci(path: str, text: str) -> Iterator[Fact]:
 
 
 GOLANGCI_SETTINGS = SettingsReader(name="golangci-lint", files=GOLANGCI_CONFIG_FILES, read=_read_golangci)
-# The paths golangci-lint drops all findings in, as regular expressions: of files, v2's `linters.exclusions.paths`
-# and v1's `issues.exclude-files` (`run.skip-files` before it); of folders, v1's `issues.exclude-dirs` (before it,
-# `run.skip-dirs`).
+# Regex paths where golangci-lint drops all findings, for files and for folders, across its versions.
 GOLANGCI_SCOPE = Scoping(
     tools=("golangci-lint",),
     settings="golangci-lint",
@@ -134,7 +130,7 @@ GOLANGCI_FOLDERS = Scoping(
 
 
 def _golangci_formatters(command: Command, facts: Facts) -> Run | None:
-    """`golangci-lint run`, which fails on what the formatters its configuration enables would change."""
+    """`golangci-lint run` with formatters enabled, which fails on what they would change."""
     argv = resolved(command)
     if not starts_with(argv, ("golangci-lint", "run")):
         return None
@@ -152,7 +148,7 @@ GOLANGCI_LINT_ACTION = Action(
     name="golangci/golangci-lint-action",
     runs=lambda inputs: (("golangci-lint", "run", *split_words(inputs.get("args", ""))),),
 )
-# dominikh/staticcheck-action runs staticcheck over the module (toml-lang/toml-test).
+# dominikh/staticcheck-action runs staticcheck over the module.
 STATICCHECK_ACTION = Action(name="dominikh/staticcheck-action", runs=lambda inputs: (("staticcheck", "./..."),))
 
 GOFMT = format_tool(
@@ -171,12 +167,12 @@ GOFMT = format_tool(
 
 # The go tool measures statement coverage only.
 _COVER = ("-cover", "-coverprofile", "-covermode", "-coverpkg")
-# What runs `go test`: the go tool, and richgo, which only colours its output.
+# `go test`, and richgo, which only colours its output.
 _GO_TEST = (("go", "test"), ("richgo", "test"))
 
 
 def _go_cover(command: Command, _: Facts) -> Run | None:
-    """`go test -cover` (or `go build -cover`), which counts statements (and so lines): nothing finer."""
+    """`go test -cover` or `go build -cover`: statement (and so line) coverage only."""
     argv = resolved(command)
     if not starts_with(argv, *_GO_TEST, ("go", "build")) or not has_option(argv, *_COVER):
         return None
@@ -190,7 +186,7 @@ GO_COVER = coverage_tool(
     measures=_go_cover,
 )
 
-# A *_test.go file outside testdata/, which the go tool ignores (a linter's fixtures, golangci-lint's).
+# A *_test.go file outside testdata/, which the go tool ignores.
 _GO_TEST_FILE = re.compile(r"^(?!(?:.*/)?testdata/).*_test\.go$")
 
 GO_TEST_FILES = TestFiles(
@@ -230,15 +226,13 @@ GO_TEST = test_runner(
 )
 
 
-# The Go compiler has no warnings; go vet and staticcheck report what other compilers warn about.
-# golangci-lint runs both by default.
-# Each as it runs alone, and the name golangci-lint gives it.
+# Go has no compiler warnings; go vet and staticcheck stand in (golangci-lint runs both by default).
+# Each: name, regex when run alone, golangci-lint's name for it.
 GO_LINTS = (("go vet", r"\bgo\s+vet\b", "govet"), ("staticcheck", r"\bstaticcheck\b", "staticcheck"))
 
 
 def _golangci_runs(linter: str, facts: Facts) -> bool:
-    """Whether golangci-lint runs `linter`, one of its defaults: unless its configuration disables it, or turns the
-    defaults off (`linters.default: none`, `disable-all: true`) without enabling it again."""
+    """Whether golangci-lint runs default `linter`: not disabled, and defaults not turned off without re-enabling it."""
     found = facts.settings("golangci-lint")
     if any(setting.key == "linters.disable" and _names(setting, linter) for setting in found):
         return False
@@ -251,7 +245,7 @@ def _golangci_runs(linter: str, facts: Facts) -> bool:
 
 
 def _lint_requirements(facts: Facts, _compiler: str | None) -> tuple[Requirement, ...]:
-    """go vet and staticcheck, run alone or by golangci-lint where its configuration runs them."""
+    """go vet and staticcheck, run alone or by golangci-lint."""
     found = []
     for name, alone, linter in GO_LINTS:
         by_golangci = _golangci_runs(linter, facts)
@@ -260,7 +254,7 @@ def _lint_requirements(facts: Facts, _compiler: str | None) -> tuple[Requirement
     return tuple(found)
 
 
-# The race detector is Go's ThreadSanitizer; -asan and -msan build with the C sanitizers for cgo.
+# The race detector is Go's ThreadSanitizer; -asan and -msan use the C sanitizers for cgo.
 GO_SANITIZERS = (
     pattern("go test -race", r"\b(?:(?:rich)?go\s+test|gotestsum)\b[^\n]*\s-race\b"),
     pattern("go test -asan", r"\b(?:(?:rich)?go\s+test|gotestsum)\b[^\n]*\s-asan\b"),
@@ -291,8 +285,7 @@ WARNINGS = Practice(
 
 
 def _golangci_enables(linter: str) -> Callable[[Facts], list[Setting]]:
-    """The golangci-lint settings that enable `linter`: among the linters `linters.enable` names, or all of them; none
-    when `linters.disable` names it."""
+    """The golangci-lint settings that enable `linter` (by name or all); none if `linters.disable` names it."""
 
     def enabled(facts: Facts) -> list[Setting]:
         found = facts.settings("golangci-lint")
@@ -314,22 +307,20 @@ def _names(setting: Setting, linter: str) -> bool:
 
 
 def _golangci_gosec(command: Command, facts: Facts) -> Run | None:
-    """`golangci-lint run` with gosec among the linters its configuration enables (or all of them)."""
+    """`golangci-lint run` with gosec enabled."""
     if not starts(("golangci-lint", "run"))(command):
         return None
     read = _golangci_enables("gosec")(facts)
     return scanned(read=read) if read and not _excluded_everywhere("gosec", facts) else None
 
 
-# Where golangci-lint's configuration excludes linters' findings: v1's `issues.exclude-rules`, v2's
-# `linters.exclusions.rules`.
+# golangci-lint finding exclusions (v1 and v2 keys).
 _EXCLUSIONS = ("issues.exclude-rules", "linters.exclusions.rules")
 
 
 def _excluded_everywhere(linter: str, facts: Facts) -> bool:
-    """Whether an exclusion rule drops every finding of `linter` in every Go file: a rule for it with no other filter
-    than a path every Go source matches (protovalidate's `path: .`)."""
-    from project_validator.facts.structure import SourceFile  # structure reads the profiles, this one among them
+    """Whether an exclusion rule drops all of `linter`'s findings: no filter but a path every Go source matches."""
+    from project_validator.facts.structure import SourceFile  # structure imports the profiles
 
     sources = [source.path for source in facts.of(SourceFile) if source.language in GO_LANGUAGE]
     for setting in facts.settings("golangci-lint"):
@@ -382,7 +373,7 @@ BUILD_SETTINGS_FILES = ("Makefile", "GNUmakefile", "makefile", "justfile", ".gor
 
 
 def _read_programs(context: Context) -> Iterator[Fact]:
-    """Whether a Go program (package main, outside the tests) is built: a library has no binary to harden."""
+    """Whether a non-test `package main` is built: a library has no binary to harden."""
     project = context.project
     sources = (path for path in project.files() if path.endswith(".go") and not path.endswith("_test.go"))
     program = next((path for path in sources if MAIN_PACKAGE.search(project.read_text(path))), None)
@@ -401,8 +392,7 @@ def _no_program(facts: Facts) -> str | None:
 
 _PIE = required(PIE)
 GO_BUILD_SETTINGS = requirement_reader("Go build settings", BUILD_SETTINGS_FILES, (_PIE,))
-# Go is memory safe and bounds checked; what the build adds is a position-independent executable, so that the
-# program's own code is randomised in memory (ASLR). That is the default on Windows and macOS, not on Linux.
+# Go is memory safe; hardening adds a position-independent executable for ASLR, default on Windows and macOS only.
 HARDENING = Practice(
     name=PracticeName.HARDENING,
     languages=GO_LANGUAGE,
@@ -419,8 +409,7 @@ HARDENING = Practice(
 
 
 def _no_linter(_command: Command, facts: Facts) -> str:
-    """Why golangci-lint runs no linter, when its configuration turns the defaults off (`linters.default: none`,
-    `disable-all: true`) and enables none (upstream #477); else ""."""
+    """Why golangci-lint runs no linter: defaults off and none enabled (upstream #477); else ""."""
     found = facts.settings("golangci-lint")
     off = next(
         (
@@ -440,10 +429,8 @@ def _no_linter(_command: Command, facts: Facts) -> str:
     return Detail.at(f"{BY_SETTINGS}enable no linter: {off.path} {off.key}: {off.value}", off.origin)
 
 
-# golangci-lint enables a few linters by default; a configuration that enables more asks for more.
 def _more_linters(facts: Facts) -> Iterator[str]:
-    """The golangci-lint configurations that enable linters beyond its defaults (`linters.enable`, `enable-all`, or
-    `linters.default: all`)."""
+    """The golangci-lint configurations that enable linters beyond its defaults."""
     enabling = {"linters.enable", "linters.enable-all"}
     for setting in facts.settings("golangci-lint"):
         more = setting.value not in ((), False, None) if setting.key in enabling else setting.value == "all"
@@ -454,8 +441,7 @@ def _more_linters(facts: Facts) -> Iterator[str]:
 _golangci_lint = when(starts(("golangci-lint", "run")), analysed)
 
 
-# go vet and staticcheck are required as warnings (see WARNINGS), and are static analysis too: they count for both
-# (upstream #248). golangci-lint runs both by default, and its configuration may enable more.
+# go vet and staticcheck count as both warnings and static analysis (upstream #248).
 GOLANGCI_LINT = analyzer(
     name="golangci-lint",
     languages=GO_LANGUAGE,
@@ -475,7 +461,7 @@ FUNLEN = limiter(
     languages=GO_LANGUAGE,
     how="golangci-lint with funlen enabled in .golangci.yml",
     runs=_golangci_lint,
-    # funlen fails a function over 60 lines or 40 statements, unless its settings say otherwise.
+    # funlen's defaults: 60 lines, 40 statements.
     rule=Rule(
         describe="funlen enabled in .golangci.yml",
         enabled=_golangci_enables("funlen"),
@@ -489,8 +475,7 @@ FUNCTION_LENGTH_LIMITERS = (FUNLEN, *function_length_limiters(GO_LANGUAGE))
 GREMLINS_SETTINGS = file_reader("gremlins", (".gremlins.yaml",))
 
 
-# `gremlins unleash` (also as `go run github.com/go-gremlins/gremlins/cmd/gremlins@v0.5.0 unleash`) mutates only the
-# changes since a branch when given `--diff`.
+# `gremlins unleash --diff` mutates only changes since a branch.
 _GREMLINS = incremental_when("gremlins", "unleash", options=("--diff",))
 
 
@@ -511,13 +496,12 @@ GO_MUTESTING = mutation_tool(
 
 REQUIRE = re.compile(r"^\s*require\b", re.MULTILINE)
 
-# A requirement: a module and its version, which go.mod may mark indirect.
+# A requirement: module, version, and an optional `// indirect`.
 _REQUIREMENT = re.compile(r"(?P<module>\S+)\s+v\S+(?P<indirect>\s*//\s*indirect)?")
 
 
 def _go_requirements(_path: str, text: str) -> Dependencies:
-    """The modules go.mod requires directly, on `require` lines and in `require ( ... )` blocks (not those `replace`
-    or `exclude` names); Go has no development dependencies of its own."""
+    """The modules go.mod requires directly; Go has no separate development dependencies."""
     found, block = [], ""
     for line in text.splitlines():
         words = line.strip()
@@ -590,7 +574,7 @@ _TOOLCHAIN_DIRECTIVE = re.compile(r"^toolchain\s+go(?P<version>\S+)", re.MULTILI
 
 
 def _go_mod_versions(text: str) -> Iterator[tuple[str, bool]]:
-    """go.mod's `go` directive (the oldest Go the module builds with) and its `toolchain` (the one it pins)."""
+    """go.mod's `go` directive (minimum Go) and `toolchain` (the pinned one)."""
     if found := _GO_DIRECTIVE.search(text):
         yield found["version"], False
     if found := _TOOLCHAIN_DIRECTIVE.search(text):

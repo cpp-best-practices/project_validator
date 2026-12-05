@@ -1,6 +1,5 @@
-"""The platform policies: CI runs on several OSes with several toolchains (`platform-matrix`), and a compiled
-language's CI builds each of its platforms in Debug and Release, each with and without sanitizers
-(`ci-build-types`)."""
+"""Platform policies: CI runs on several OSes and toolchains (`platform-matrix`); compiled code builds Debug and
+Release, each with and without sanitizers, on each platform (`ci-build-types`)."""
 
 from __future__ import annotations
 
@@ -30,7 +29,7 @@ def _add_ci(what: str) -> str:
 
 
 def _matrix(answer: PlatformAnswer) -> str:
-    """What a matrix that passes runs on."""
+    """What a passing matrix runs on."""
     toolchains = f"{MINIMUM_COMPILERS} {answer.axis.plural()}"
     if not answer.axis.operating_systems:
         return toolchains
@@ -66,9 +65,7 @@ def _version(toolchain: str) -> str:
 
 
 def _counted(platforms: Iterable[Platform]) -> set[Platform]:
-    """The platforms as counted: one per OS and version however the version is spelled (each kept as one of its
-    spellings), and a job that pins no version ("default") left out where others do pin one: it adds none of its
-    own."""
+    """One platform per OS and version however spelled; unpinned ("default") jobs are dropped where others pin."""
     spellings: dict[Platform, str] = {}
     for os, toolchain in sorted(platforms):
         spellings.setdefault((os, _version(toolchain)), toolchain)
@@ -78,8 +75,7 @@ def _counted(platforms: Iterable[Platform]) -> set[Platform]:
 
 
 def _uncounted(answer: PlatformAnswer, operating_systems: set[str]) -> str:
-    """What the count leaves out that the detail lines show: the OSes whose jobs name no toolchain, and the jobs on a
-    runner of unknown OS."""
+    """What the count leaves out: OSes whose jobs set up no toolchain, and jobs on runners of unknown OS."""
     clauses = []
     if answer.axis.operating_systems and (idle := [os for os in answer.unversioned if os not in operating_systems]):
         clauses.append(f"jobs on {', '.join(idle)} set up no {answer.axis.noun}")
@@ -89,9 +85,11 @@ def _uncounted(answer: PlatformAnswer, operating_systems: set[str]) -> str:
 
 
 def judge_matrix(answer: PlatformAnswer, *, allow_unknown: bool) -> Result:
-    """Two OSes, two toolchains and three combinations of them pass; fewer fail. For an axis the OS is no part of (a
-    database's engine versions), two toolchains pass, whatever runs them."""
-    del allow_unknown  # what CI was read only heuristically is noted, not unknown
+    """Pass on two OSes, two toolchains and three combinations; fewer fail.
+
+    For an axis without OSes (a database's engine versions), two toolchains pass.
+    """
+    del allow_unknown  # CI read only heuristically is noted, not unknown
     if answer.answer is Answer.NO:
         return Result.failed(NO_CI, _add_ci(f"runs on at least {_matrix(answer)}"))
     counted = _counted(platform for platform, _ in answer.platforms)
@@ -123,7 +121,7 @@ def _shortfall(platform: Platform, configurations: frozenset[BuildConfiguration]
 
 
 def judge_build_types(answer: PlatformAnswer, *, allow_unknown: bool) -> Result:
-    """Every platform building Debug and Release, with and without sanitizers, passes; any short of it fails."""
+    """Pass when every platform builds Debug and Release, with and without sanitizers; else fail."""
     del allow_unknown
     if answer.answer is Answer.NO:
         return Result.failed(NO_CI, _add_ci("builds Debug and Release, each with and without sanitizers"))

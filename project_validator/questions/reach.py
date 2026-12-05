@@ -1,9 +1,9 @@
-"""How much of a language's code the runs of a gate's tools reach (upstream #333): a run reaches the paths its command
-names, or all of its scope when it names none. Only the product's code counts: a run that skips tests, tooling or
-examples misses none of it, nor one that skips a build file written in a language (Package.swift, project.clj) or a
-tool's configuration (vitest.config.ts), nor what an outside generator wrote (protoc's, SWIG's).
-Weighed by lines. Code that only runs whose files are not known (`ruff check $CHANGED_FILES`) could reach is neither
-reached nor missed: its reach is unknown."""
+"""How much of a language's product code a gate's tool runs reach, weighed by lines (upstream #333).
+
+A run reaches the paths its command names, or its whole scope when it names none. Tests, tooling, examples, build
+files written in a language (Package.swift), tools' configuration and outside generators' output do not count. Code
+only runs with unknown files (`ruff check $CHANGED_FILES`) could reach has unknown reach.
+"""
 
 from __future__ import annotations
 
@@ -19,15 +19,14 @@ from project_validator.facts.formatting import FORMAT
 from project_validator.facts.structure import BuildFile, SourceFile, Unit
 from project_validator.facts.tools import ToolRun, owner
 
-# The aspects a run provides for the files it is given: formatting and analysing them.
+# Aspects a run provides for the files it is given.
 PATHED = frozenset({FORMAT, ANALYSIS, TYPE_CHECK})
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Reach:
-    """The share of a unit's product lines of a language its runs reach, and the folders (or files) they miss, each
-    with its lines; those only runs whose files are not known could reach (`unread`), and why each is not known
-    (`reasons`). The share counts what is unread as reached."""
+    """The share of a unit's product lines in a language that runs reach, and the folders or files they miss, with
+    lines. `unread`: places only runs with unknown files could reach (counted as reached); `reasons`: why unknown."""
 
     share: float
     lines: int
@@ -36,8 +35,7 @@ class Reach:
     reasons: tuple[str, ...] = ()
 
 
-# Tools' own configuration written in the language (vitest.config.ts, eslint.config.js, .prettierrc.cjs): not the
-# product's code a linter is pointed at.
+# Tools' configuration written in the language (vitest.config.ts, .prettierrc.cjs): not product code.
 _CONFIGURATION = ("*.config.*", ".*")
 
 
@@ -47,7 +45,7 @@ def _configuration(path: str) -> bool:
 
 
 def _place(path: str, unit: str) -> str:
-    """Where a missed file is, for findings: the folder it is in below its unit, or the file itself."""
+    """Where a missed file is: its top folder below its unit, or the file itself."""
     relative = PurePosixPath(path).relative_to(unit) if unit != "." else PurePosixPath(path)
     top = relative.parts[0]
     return (
@@ -58,9 +56,9 @@ def _place(path: str, unit: str) -> str:
 
 
 def _product_files(language: str, unit: str, facts: Facts) -> list[SourceFile]:
-    """The unit's product files of `language`, but for build files written in a language and tools' configuration."""
+    """The unit's product files of `language`, without build files, tools' configuration or generated files."""
     units = tuple(found.directory for found in facts.of(Unit)) or (".",)
-    # A format's own files may be build files (CMakeLists.txt, BUILD.bazel): they are its code.
+    # A format's files may be build files (CMakeLists.txt): they are its code.
     builds = {found.origin.path for found in facts.of(BuildFile)} if language not in formats() else set()
     return [
         source
@@ -69,7 +67,7 @@ def _product_files(language: str, unit: str, facts: Facts) -> list[SourceFile]:
         and source.role == "product"
         and source.path not in builds
         and not _configuration(source.path)
-        and not source.generator  # an outside generator's output is not the project's to check
+        and not source.generator  # outside generators' output is not the project's to check
         and owner(str(PurePosixPath(source.path).parent), units) == unit
     ]
 
@@ -105,8 +103,8 @@ def reach(language: str, unit: str, facts: Facts, runs: Iterable[ToolRun]) -> Re
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class FolderReach:
-    """Which tools reach one folder (or file) of a language's product code in a unit, for the Detected view: each of
-    them reaches all of its files (`all`), some (`part`), none (`none`), or what is not known (`unknown`)."""
+    """For the Detected view: which tools reach all, part, none or an unknown share of one folder (or file) of a
+    language's product code in a unit."""
 
     place: str
     lines: int
@@ -134,8 +132,7 @@ def folders(language: str, unit: str, facts: Facts, runs: Iterable[ToolRun]) -> 
 
 
 def _how_far(tool: str, sources: list[SourceFile], runs: tuple[ToolRun, ...]) -> str:
-    """How far the runs of `tool` reach `sources`: "all", "part", "unknown" (only its runs of unknown reach may), or
-    "none"."""
+    """How far `tool`'s runs reach `sources`: "all", "part", "unknown" (only runs of unknown reach may), or "none"."""
     own = [run for run in runs if run.tool == tool]
     reached = [any(run.reaches(source.path) for run in own if not run.unread) for source in sources]
     if all(reached):

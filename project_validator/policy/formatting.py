@@ -1,4 +1,4 @@
-"""The formatting policy: CI enforces the formatting with a tool whose style is defined, by a file or by default."""
+"""Formatting policy: CI enforces formatting with a tool whose format is defined, by a file or by default."""
 
 from __future__ import annotations
 
@@ -11,8 +11,7 @@ from project_validator.questions.tooling import ToolAnswer
 
 
 def _hint(answer: ToolAnswer) -> str:
-    """How to enforce the formatting: the tools that check it, or (when none of the language's does) those that
-    rewrite the files, with the job failing on the diff."""
+    """The tools that check formatting, or else those that rewrite files (the job then fails on the diff)."""
     return f"consider a CI job that runs {alternatives(answer.how(Enforcement.CHECK) or answer.how(Enforcement.APPLY))}"
 
 
@@ -26,9 +25,7 @@ def _enforced(answer: ToolAnswer) -> Result:
 
 
 def judge_formatting(answer: ToolAnswer, *, allow_unknown: bool) -> Result:
-    """Formatting passes when CI enforces it with a tool whose style is defined (by a file, or by default); defined
-    but not enforced warns. A language no known tool formats is skipped. An unknown answer is an error unless
-    `allow_unknown`."""
+    """Pass when CI enforces a defined format; defined but not enforced warns."""
     hint = _hint(answer)
     settled = skipped_or_unknown(
         answer.answer,

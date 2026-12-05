@@ -1,5 +1,5 @@
-"""The migration-safety question: for each language with database migrations, in each unit of the project that has
-it, are there migrations, and does CI check them for changes that are unsafe to apply to a live database?"""
+"""The migration-safety question: per language and unit, does CI check database migrations for changes unsafe on a
+live database?"""
 
 from __future__ import annotations
 
