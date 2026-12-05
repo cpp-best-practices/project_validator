@@ -42,14 +42,16 @@ def _posix_lacks(text: str, shell: str) -> str:
     for found in _SET.finditer(text):
         words = found[1].split()
         for index, word in enumerate(words):
-            if word in ("-o", "+o") and index + 1 < len(words):
-                name = {"pipefail": "pipefail", "errexit": "e", "nounset": "u"}.get(words[index + 1])
-                if name:
-                    (on.add if word == "-o" else on.discard)(name)
-            elif word.startswith("-"):
+            following = words[index + 1] if index + 1 < len(words) else ""
+            option = {"pipefail": "pipefail", "errexit": "e", "nounset": "u"}.get(following)
+            if word.startswith("-"):
                 on |= set(word[1:]) - {"o"}
+                if "o" in word and option:  # `-o pipefail`, `-euo pipefail`
+                    on.add(option)
             elif word.startswith("+"):
                 on -= set(word[1:]) - {"o"}
+                if "o" in word and option:
+                    on.discard(option)
     missing = [flag for flag in ("e", "u") if flag in needs and flag not in on]
     if "pipefail" in needs and "pipefail" not in on:
         missing.append("-o pipefail")
