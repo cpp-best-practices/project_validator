@@ -203,7 +203,9 @@ def practice_answer(name: str, language: str, facts: Facts) -> PracticeAnswer | 
     compilers = practice.compilers(facts) if practice.compilers else (None,)
     texts = ci_texts(facts)
     compiled = tuple(_compiled(practice, facts, compiler, texts) for compiler in compilers)
-    unknowns = unknowns_for((), facts, reads=practice.reads, language=language)
+    # Unread settings of the tools its requirements name count too (a linter run under an unsettled requirement).
+    named = tuple(tool for compiler in compilers for found in practice.requirements(facts, compiler) for tool in found.tools)
+    unknowns = unknowns_for((), facts, reads=(*practice.reads, *named), language=language)
     met_ = _met(practice, compiled)
     answer = _answer(practice, met_, bool(unknowns))
     noted = tuple(

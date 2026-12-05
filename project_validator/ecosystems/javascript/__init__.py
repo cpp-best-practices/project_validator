@@ -778,6 +778,8 @@ WARNINGS = Practice(
     name=PracticeName.WARNINGS,
     languages=JS_LANGUAGES,
     requirements=_linters_required,
+    # Any linter meets it, so an unread run of any may hide it met.
+    reads=_LINTER_TOOLS,
     words=Wording(
         kind="JavaScript linters",
         hint="run eslint (or biome lint, deno lint or oxlint) in CI",

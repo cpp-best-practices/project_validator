@@ -76,3 +76,12 @@ VM_ACTIONS = tuple(
     Action(name=f"vmactions/{system}-vm", runs=_run_input)
     for system in ("freebsd", "openbsd", "netbsd", "dragonflybsd", "solaris", "omnios")
 )
+
+
+def _command_input(inputs: Mapping[str, str]) -> tuple[tuple[str, ...], ...]:
+    """The commands of an action's `command` input."""
+    return tuple(found.argv for found in split_script(inputs.get("command", "")) if isinstance(found, ShellCommand))
+
+
+# Retry actions run their `command` input until it succeeds, and fail the step when every attempt fails.
+RETRY_ACTIONS = tuple(Action(name=name, runs=_command_input) for name in ("nick-fields/retry", "wandalen/wretry.action"))

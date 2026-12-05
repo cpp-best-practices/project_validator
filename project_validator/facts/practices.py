@@ -232,12 +232,15 @@ class Texts:
 
 def ci_texts(facts: Facts) -> Texts:
     """The texts requirements are matched in: every reusable step, and every command that can fail CI except those
-    that run nothing (`echo jscpd`, see `runs_nothing`) or check no code (`g++ -Werror /dev/null`, see
-    `checks_nothing`)."""
+    that run nothing (`echo jscpd`, see `runs_nothing`), check no code (`g++ -Werror /dev/null`, see
+    `checks_nothing`), or run only under a requirement the checkout does not settle (their tools' unknowns decide)."""
     commands = (
         found
         for found in facts.of(Command)
-        if not runs_nothing(found) and not checks_nothing(found, facts) and not advisory_of(found)
+        if not runs_nothing(found)
+        and not checks_nothing(found, facts)
+        and not advisory_of(found)
+        and not found.requires
     )
     return facts.shared(
         "ci texts",

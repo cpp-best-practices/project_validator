@@ -3,6 +3,8 @@ ecosystem's tests (ground-truth rule 11)."""
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from dataclasses import dataclass
 
 from project_validator.core import Result
@@ -63,9 +65,11 @@ def _answers(language: str, facts: Facts) -> LanguageAnswers:  # type: ignore[ty
                     by = tuple(hosted.providing())
                     answer = HostTested(language=language, unit=answer.unit, host=host, host_language=host_language, by=by)  # type: ignore[assignment]
                     break
+                if hosted is not None and getattr(hosted, "unknowns", ()):
+                    # Whether the host's tests run is unknown, so whether they exercise this code is too.
+                    answer = replace(hosted, language=language)
+                    break
         units.append(answer)
-    from dataclasses import replace
-
     return replace(found, units=tuple(units))
 
 

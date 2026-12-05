@@ -152,3 +152,19 @@ def _command_string(command: Command, _context: Context) -> list[Expansion] | No
 
 
 SHELL_COMMAND_STRINGS = CommandExpander(name="shell command strings", expand=_command_string, anywhere=True)
+
+
+def _eval(command: Command, _context: Context) -> list[Expansion] | None:
+    """The text `eval` runs, when all of it is known; unknown when it names a variable whose value is not
+    (`eval "$TEST_CMD"` with the command built across branches)."""
+    argv = resolved(command)
+    if not argv or argv[0] != "eval" or len(argv) == 1:
+        return None
+    text = " ".join(argv[1:])
+    if "$" in text:
+        reason = "it runs text built at run time, whose value is not known"
+        return [Unknown(origin=command.origin, subject=f"the command {command.line!r}", reason=reason)]
+    return [Script(text=text, origin=command.origin, shell=shell_of("sh"), inline=True)]
+
+
+EVAL = CommandExpander(name="eval", expand=_eval, anywhere=True)
