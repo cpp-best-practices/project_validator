@@ -767,8 +767,11 @@ class _Sources:
 
     def stops(self, command: Command) -> tuple[str, ...]:
         """The nested Go modules a module-bounded command (policy/command_lines.toml) does not enter from where it runs,
-        unless a go.work at or above that folder joins them."""
+        unless a go.work at or above that folder joins them. A variable folder (`cd "$dir"` in a loop over modules)
+        may be any module: no stops."""
         if not self.go_modules or not any(starts_with(resolved(command), found) is not None for found in _BOUNDED):
+            return ()
+        if "$" in (command.directory or ""):
             return ()
         here = str(PurePosixPath((command.directory or ".").removeprefix("./") or "."))
         if any(within(here, workspace) for workspace in self.go_workspaces):
@@ -796,7 +799,7 @@ class _Sources:
 
         No paths (all of its scope) when it names `.` or a build file of another language (sblint's `shop.asd`).
         `unread` when a path is a variable or a listing is not followed. Paths holding none of the languages' files
-        are `missed`.
+        are `missed`; paths from a variable folder are not judged.
         """
         directory = command.directory or "."
         found: list[str] = []
@@ -809,6 +812,8 @@ class _Sources:
             if _variable(word):
                 listings.extend(_listing(valued, word, directory))
                 continue
+            if directory.startswith("$"):
+                continue  # where a path is from a variable folder (`cd "$dir"` in a loop) is not known
             # Go's `./...` is a folder and everything below it.
             path = _joined(directory, word.removesuffix("/...").rstrip("/") or ".")
             if path in self.builds and self.of_path.get(path) not in languages:

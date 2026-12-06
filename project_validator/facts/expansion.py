@@ -422,11 +422,11 @@ def _changed(
     contained: bool = False,
     unset: Callable[[str], bool] = lambda _name: False,
 ) -> str | None:
-    """The directory after `argv` runs: `cd` changes it for the rest of the script.
+    """The directory after `argv` runs: `cd` (or `pushd`) changes it for the rest of the script.
 
     A variable directory (`cd $BUILD_DIR`) is kept as written; it is usually the project's build tree. Absolute and
     home paths are `OUTSIDE`, except in a container (`contained`), where they are the container's (`IN_CONTAINER`)."""
-    if argv[:1] != ("cd",) or len(argv) != 2:
+    if argv[:1] not in (("cd",), ("pushd",)) or len(argv) != 2:
         return directory
     target = argv[1].rstrip("/")
     if (defaulted := _DEFAULTED.match(target)) and unset(defaulted[1]):

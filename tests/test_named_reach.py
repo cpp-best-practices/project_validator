@@ -100,6 +100,11 @@ class GoModulesTests(unittest.TestCase):
         found = _units(tests_run, files, "go test ./...", language="Go")
         self.assertEqual((found.get("."), found.get("tools")), (Status.PASS, Status.PASS))
 
+    def test_a_loop_over_module_folders_may_reach_each(self) -> None:
+        loop = 'for dir in $(find . -name go.mod -exec dirname {} \\;); do\n  (cd "$dir" && go test ./...)\ndone'
+        found = _units(tests_run, self._FILES, loop, language="Go")
+        self.assertEqual((found.get("."), found.get("tools")), (Status.PASS, Status.PASS))
+
 
 class MavenProjectsTests(unittest.TestCase):
     """rodrigorodrigues: `mvn install -pl person-service` reached a separate Gradle project too."""
