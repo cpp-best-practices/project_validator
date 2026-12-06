@@ -58,6 +58,22 @@ class ShellValuesTests(unittest.TestCase):
             with self.subTest(script=script):
                 self.assertNotIsInstance(_at(script, "X"), frozenset)
 
+    def test_a_lookup_of_a_program_stands_for_it(self) -> None:
+        """policy/command_lines.toml's program_lookups (libgit2's `CTEST=$(which ctest)`); nothing else is read."""
+        for script in ("X=$(which ctest)\nrun $X", "X=`command -v ctest`\nrun $X", 'X="$(type -P ctest)"\nrun $X'):
+            with self.subTest(script=script):
+                self.assertEqual(_at(script, "X"), frozenset({"ctest"}))
+        for script in ("X=$(which $T)\nrun $X", "X=$(which ctest)/bin\nrun $X", "X=$(which -a ctest)\nrun $X"):
+            with self.subTest(script=script):
+                self.assertNotIsInstance(_at(script, "X"), frozenset)
+
+    def test_an_eval_of_one_assignment_sets_only_that_variable(self) -> None:
+        """libgit2's `should_run`, called with more arguments than are followed: its eval sets only `skip`."""
+        calls = "".join(f"should_run {name}\n" for name in ("A", "B", "C", "D", "E", "F", "G", "H"))
+        script = f'X=1\nshould_run() {{ eval "skip=\\${{SKIP_${{1}}}}"; }}\n{calls}run $X'
+        self.assertEqual(_at(script, "X"), frozenset({"1"}))
+        self.assertNotIsInstance(_at('X=1\neval "$1=2"\nrun $X', "X"), frozenset)
+
     def test_a_value_the_script_is_given_holds_until_it_is_set(self) -> None:
         self.assertEqual(_at("run $X", "X", given={"X": "a"}), frozenset({"a"}))
         self.assertEqual(_at("if b; then X=c; fi\nrun $X", "X", given={"X": "a"}), frozenset({"a", "c"}))

@@ -15,6 +15,10 @@ command_starts = [
     "gradle", "./gradlew", "./mvnw", "bash", "sh", "pwsh", "swift", "mix", "nx", "turbo",
 ]
 
+# Commands that print where a program is (`CTEST=$(which ctest)`): a variable assigned only their output stands for
+# that program. No other command substitution is read.
+program_lookups = [["which"], ["command", "-v"], ["type", "-P"], ["type", "-p"]]
+
 # Programs given their files as a comma-separated option value (detekt's `--input src/main/kotlin,src/test/kotlin`).
 # A variable in that value (the changed files) leaves the run's reach unknown; after any other option it is just
 # that option's value.

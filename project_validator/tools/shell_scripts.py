@@ -15,6 +15,7 @@ from project_validator.facts.arguments import positional, program
 from project_validator.facts.exit_status import Shell, shell_of
 from project_validator.facts.expansion import CommandExpander, Expansion, Script, inside, joined
 from project_validator.facts.shell import CMD, POSIX, POWERSHELL, Dialect
+from project_validator.facts.shell_values import lone_assignment
 
 SHELLS = frozenset({"sh", "bash", "zsh", "dash", "ksh"})
 # Shell options that take a value.
@@ -169,7 +170,7 @@ def _eval(command: Command, _context: Context) -> list[Expansion] | None:
     text = " ".join(argv[1:])
     if text.split(maxsplit=1)[0].strip("'\"") in _RUNS_NOTHING:
         return []  # `eval "set -- $(…)"` (gradlew) only rearranges the arguments
-    if _LONE_ASSIGNMENT.fullmatch(text.strip("'\"")):
+    if lone_assignment(text):
         return []  # `eval "skip=\${SKIP_$1}"` (libgit2) only sets a variable
     if "$" in text:
         reason = "it runs text built at run time, whose value is not known"
@@ -177,8 +178,6 @@ def _eval(command: Command, _context: Context) -> list[Expansion] | None:
     return [Script(text=text, origin=command.origin, shell=shell_of("sh"), inline=True)]
 
 
-# A single assignment word, which runs no program.
-_LONE_ASSIGNMENT = re.compile(r"[A-Za-z_]\w*=\S*")
 # Builtins that set variables or arguments and run no program.
 _RUNS_NOTHING = frozenset({"set", "export", "local", "declare", "typeset", "readonly", "unset", "shift", ":"})
 EVAL = CommandExpander(name="eval", expand=_eval, anywhere=True)

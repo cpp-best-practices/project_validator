@@ -31,6 +31,7 @@ from project_validator.facts.shell_syntax import (
     Script,
     Simple,
     Subshell,
+    Substitution,
     Text,
     Word,
     parse,
@@ -213,6 +214,8 @@ class _Analysis:
         return self.builtin(tuple(word.value for word in command.words), command, state, text)
 
     def assigned(self, assignment: Assignment, state: _State, text: str) -> Values:
+        if assignment.elements is None and (program := _looked_up(assignment.value)):
+            return frozenset({program})
         if assignment.elements is not None or not _plain(assignment.value, text):
             return None
         return self.substituted(assignment.value.value.split("=", 1)[1], state)
@@ -225,6 +228,8 @@ class _Analysis:
             self.declared(words, state, text)
         elif name in _READERS:
             _unknown(state, _read_names(name, argv[1:]))
+        elif name == "eval" and (set_only := lone_assignment(" ".join(argv[1:]))):
+            _unknown(state, [set_only])  # `eval "skip=\${SKIP_$1}"` sets only skip
         elif name in _OPENS:
             state.opened, state.variables = True, {}
         elif name == "shift" or (name == "set" and _sets_arguments(argv[1:])):
@@ -300,11 +305,23 @@ def _unsettled(state: _State, body: Simple | Compounded, text: str) -> _State:
     """An unfollowed function body's effect: what it assigns is unknown, or everything with `eval`/`source`."""
     start, end = (body.start, body.end) if isinstance(body, Simple) else (body.command.start, body.command.end)
     written = text[start:end]
-    if re.search(r"(?:^|[;&|]\s*|\s)(?:eval|source|\.)\s", written):
+    opening = re.finditer(r"(?:^|[;&|]\s*|\s)(eval|source|\.)\s+([^\n;&|]*)", written)
+    if any(found[1] != "eval" or not lone_assignment(found[2]) for found in opening):
         return _State(opened=True)
     after = state.copy()
-    _unknown(after, assigned(written))
+    _unknown(after, [*assigned(written), *_EVAL_ASSIGNED.findall(written)])
     return after
+
+
+# A single assignment word, its name literal (`skip=\${SKIP_$1}`): an `eval` of it sets only that variable.
+_LONE_ASSIGNMENT = re.compile(r"""["']?([A-Za-z_]\w*)=[^\s"']*["']?""")
+_EVAL_ASSIGNED = re.compile(r"""\beval\s+["']?([A-Za-z_]\w*)=""")
+
+
+def lone_assignment(text: str) -> str:
+    """The variable `eval text` alone sets when `text` is one assignment word with a literal name, else ""."""
+    found = _LONE_ASSIGNMENT.fullmatch(text.strip())
+    return found[1] if found else ""
 
 
 def _empty(command: Simple | Compounded) -> bool:
@@ -316,6 +333,26 @@ def _plain(word: Word, text: str) -> bool:
     """Whether a word is only text and variables: no substitution, arithmetic, opaque text or single quote (where `$` is
     text)."""
     return all(isinstance(part, Text) for part in word.parts) and "'" not in text[word.start : word.end]
+
+
+# policy/command_lines.toml: commands that print where a program is.
+_LOOKUPS = tuple(tuple(found) for found in policy_tables.load("command_lines")["program_lookups"])
+_PROGRAM_NAME = re.compile(r"[A-Za-z0-9_][\w.+-]*")
+
+
+def _looked_up(value: Word) -> str:
+    """The program a value that is only a lookup's output names (`$(which ctest)`, `$(command -v ctest)`), else ""."""
+    substitutions = [part for part in value.parts if isinstance(part, Substitution)]
+    rest = "".join(part.text for part in value.parts if isinstance(part, Text))
+    if len(substitutions) != 1 or len(value.parts) > 2 or not rest.endswith("="):
+        return ""
+    written = substitutions[0].written
+    inner = written[2:-1] if written.startswith("$(") else written[1:-1] if written.startswith("`") else ""
+    words = inner.split()
+    for lookup in _LOOKUPS:
+        if tuple(words[:-1]) == lookup and len(words) == len(lookup) + 1 and _PROGRAM_NAME.fullmatch(words[-1]):
+            return words[-1]
+    return ""
 
 
 def _unknown(state: _State, names: Iterable[str]) -> None:

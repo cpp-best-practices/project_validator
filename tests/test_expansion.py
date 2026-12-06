@@ -954,10 +954,16 @@ class CiEnvironmentTests(unittest.TestCase):
                 self.assertFalse(facts.of(Unknown))
 
     def test_a_variable_assigned_twice_or_from_a_command_is_not_resolved(self) -> None:
-        for script in ("T=ruff\nT=black\n$T check .", "T=$(which ruff)\n$T check ."):
+        """Except a lookup of a program (policy/command_lines.toml's program_lookups), which stands for it."""
+        for script, found in (
+            ("T=ruff\nT=black\n$T check .", False),
+            ("T=$(ruff --print)\n$T check .", False),
+            ("T=$(which ruff)\n$T check .", True),
+        ):
             with self.subTest(script=script):
                 facts = self._facts(f"run: |\n  {script.replace(chr(10), chr(10) + '  ')}")
-                self.assertNotIn(("ruff", "check", "."), [resolved(command) for command in facts.of(Command)])
+                ran = [resolved(command) for command in facts.of(Command)]
+                self.assertEqual(("ruff", "check", ".") in ran, found)
 
     def test_scripts_ci_runs_are_held_to_the_same_rule_unless_they_source_others(self) -> None:
         """A repository script's unset program is unknown too; one that sources another file may be set by it."""
