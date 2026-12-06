@@ -5,6 +5,7 @@ A script runs in its caller's directory. Shell functions are not followed: their
 
 from __future__ import annotations
 
+import posixpath
 import re
 from pathlib import PurePosixPath
 
@@ -12,7 +13,7 @@ from project_validator.core import Context
 from project_validator.facts import Command, Origin, Unknown, resolved
 from project_validator.facts.arguments import positional, program
 from project_validator.facts.exit_status import Shell, shell_of
-from project_validator.facts.expansion import CommandExpander, Expansion, Script, joined
+from project_validator.facts.expansion import CommandExpander, Expansion, Script, inside, joined
 from project_validator.facts.shell import CMD, POSIX, POWERSHELL, Dialect
 
 SHELLS = frozenset({"sh", "bash", "zsh", "dash", "ksh"})
@@ -91,8 +92,12 @@ def _shell_script(command: Command, context: Context) -> list[Expansion] | None:
     if path.startswith(("/", "$", "~")) or any(character in path for character in " \t\n*?[%:"):
         # Outside the repository, a pattern, or a whole command line quoted as one word.
         return None
-    found = joined(command.directory, path)
+    found = posixpath.normpath(joined(command.directory, path))  # `../ci/test.sh` from `build`
+    if found.startswith(("../", "/", "$")) or found == "..":
+        return None  # outside the repository, or where a variable says
     if not context.project.exists(found):
+        if not inside(context, command.directory):
+            return None  # in a folder CI made or fetched (a clone), whose files are not the project's
         # A missing .sh is written by CI; other missing files are usually built programs or generated.
         return [_missing(command, found)] if dialect is POSIX and found.endswith((".sh", ".bash")) else None
     if not _is_shell_script(text := context.project.read_text(found), found, dialect):
@@ -129,7 +134,8 @@ def _missing(command: Command, path: str) -> Unknown:
     return Unknown(origin=command.origin, subject=f"the script {path}", reason=reason)
 
 
-SHELL_SCRIPTS = CommandExpander(name="shell scripts", expand=_shell_script)
+# Also from a folder CI made (`cd build && ../ci/test.sh`), when the script is the project's.
+SHELL_SCRIPTS = CommandExpander(name="shell scripts", expand=_shell_script, anywhere=True)
 
 
 def _command_string(command: Command, _context: Context) -> list[Expansion] | None:

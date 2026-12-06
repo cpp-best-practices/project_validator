@@ -61,3 +61,49 @@ class CibuildwheelTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ComposedRunTests(unittest.TestCase):
+    """libgit2: a checkout to `source`, its own composite action with an input expression as its shell, a job env from
+    the matrix, and `cd ${BUILD_WORKSPACE:-.}/build && ../source/ci/test.sh` (a folder CI makes)."""
+
+    _ACTION = {
+        "inputs": {"command": {"required": True}, "shell": {"default": "bash"}},
+        "runs": {
+            "using": "composite",
+            "steps": [{"run": "${{ inputs.command }}", "shell": "${{ inputs.shell != '' && inputs.shell || 'bash' }}"}],
+        },
+    }
+    _WORKFLOW = {
+        "on": "pull_request",
+        "jobs": {
+            "build": {
+                "runs-on": "ubuntu-latest",
+                "strategy": {"matrix": {"platform": [{"env": {"CFLAGS": "-fsanitize=address"}, "shell": "bash"}]}},
+                "env": "${{ matrix.platform.env }}",
+                "steps": [
+                    {"uses": "actions/checkout@v4", "with": {"path": "source"}},
+                    {
+                        "uses": "./source/.github/actions/run-build",
+                        "with": {
+                            "command": "cd ${BUILD_WORKSPACE:-.}/build && ../source/ci/test.sh",
+                            "shell": "${{ matrix.platform.shell }}",
+                        },
+                    },
+                ],
+            }
+        },
+    }
+
+    def test_the_script_runs_and_the_matrix_env_is_the_job_s(self) -> None:
+        files = {
+            ".github/workflows/ci.yml": json.dumps(self._WORKFLOW),
+            ".github/actions/run-build/action.yml": json.dumps(self._ACTION),
+            "ci/test.sh": "#!/bin/sh\nset -e\nctest --output-on-failure\n",
+        }
+        with temp_project(files) as root:
+            facts = make_context(root).facts
+            ran = [command for command in facts.of(Command) if resolved(command)[:1] == ("ctest",)]
+            self.assertTrue(ran)
+            self.assertEqual(ran[0].env.get("CFLAGS"), "-fsanitize=address")
+            self.assertEqual([u for u in facts.of(Unknown) if "test.sh" in u.subject], [])

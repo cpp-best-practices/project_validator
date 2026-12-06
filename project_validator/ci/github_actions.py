@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import itertools
 import json
+import posixpath
 import re
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, replace
@@ -327,6 +328,12 @@ class _Combination:
         )
 
     def substituted(self, value: object) -> dict[str, str]:
+        """A mapping's values substituted; a mapping the matrix holds (`env: ${{ matrix.platform.env }}`) too."""
+        if isinstance(value, str) and (named := _MATRIX_VALUE.fullmatch(value.strip())):
+            found: object = self.combination
+            for part in named[1].split("."):
+                found = found.get(part) if isinstance(found, Mapping) else None
+            value = found if isinstance(found, Mapping) else value
         return {key: self.substitute(text) for key, text in strings(value).items()}
 
     def optional(self, value: object) -> str | None:
@@ -543,7 +550,7 @@ class _Combination:
         for number, step in enumerate(steps):
             if isinstance(step, Mapping):
                 at = Origin(path=path, at=("runs", "steps", number))
-                yield from self.step_facts(at, _with_inputs(step, values), known, via)
+                yield from self.step_facts(at, _with_inputs(step, values, known), known, via)
 
     def _action(self, directory: str) -> tuple[str, Mapping[str, object]] | None:
         for name in ("action.yml", "action.yaml"):
@@ -554,6 +561,8 @@ class _Combination:
         return None
 
 
+# A whole value naming a matrix entry (`${{ matrix.platform.env }}`).
+_MATRIX_VALUE = re.compile(r"\$\{\{\s*matrix\.([\w.-]+)\s*\}\}")
 _INPUTS = Syntax(re.compile(r"\$\{\{\s*inputs\.(?P<name>[\w-]+)\s*\}\}"))
 
 
@@ -574,14 +583,28 @@ def _input_defaults(inputs: object) -> dict[str, str]:
     }
 
 
-def _with_inputs[T](value: T, inputs: Mapping[str, str]) -> T:
-    """`value` (a step or part) with each `${{ inputs.<name> }}` substituted ("" if unset)."""
+# An expression using a composite action's inputs (`${{ inputs.shell != '' && inputs.shell || 'bash' }}`).
+_INPUT_EXPRESSION = re.compile(r"\$\{\{((?:(?!\}\}).)*\binputs\.(?:(?!\}\}).)*)\}\}")
+
+
+def _with_inputs[T](value: T, inputs: Mapping[str, str], known: Known | None = None) -> T:
+    """`value` (a step or part) with each `${{ inputs.<name> }}` substituted ("" if unset), and with `known`, each
+    other expression using inputs that it decides."""
     if isinstance(value, str):
-        return _INPUTS.substituted(value, lambda reference: inputs.get(reference.name, ""))  # type: ignore[return-value]
+        text = _INPUTS.substituted(value, lambda reference: inputs.get(reference.name, ""))
+        if known is not None:
+            scope = replace(known, inputs=dict(inputs))
+
+            def render(found: re.Match[str]) -> str:
+                value = rendered(found[1], scope)
+                return found[0] if value is None else value
+
+            text = _INPUT_EXPRESSION.sub(render, text)
+        return text  # type: ignore[return-value]
     if isinstance(value, Mapping):
-        return {key: _with_inputs(item, inputs) for key, item in value.items()}  # type: ignore[return-value]
+        return {key: _with_inputs(item, inputs, known) for key, item in value.items()}  # type: ignore[return-value]
     if isinstance(value, list):
-        return [_with_inputs(item, inputs) for item in value]  # type: ignore[return-value]
+        return [_with_inputs(item, inputs, known) for item in value]  # type: ignore[return-value]
     return value
 
 
@@ -801,7 +824,17 @@ def _at_root(fact: Fact, moved: tuple[str, ...]) -> Fact:
         return word
 
     directory = None if fact.directory is None else rooted(fact.directory)
-    return replace(fact, argv=tuple(map(rooted, fact.argv)), directory=None if directory == "." else directory)
+    here = directory or "."
+
+    def relative(word: str) -> str:
+        """A relative path landing in the folder from elsewhere (`../source/ci/test.sh` from `build`)."""
+        if "/" not in word or word.startswith(("-", "$", "/")) or fact.directory is None:
+            return rooted(word)
+        landed = posixpath.normpath(posixpath.join(fact.directory, word))
+        moved_to = rooted(landed)
+        return posixpath.relpath(moved_to, here) if moved_to != landed else word
+
+    return replace(fact, argv=tuple(map(relative, fact.argv)), directory=None if directory == "." else directory)
 
 
 def _conversational(document: Mapping[object, object]) -> str:

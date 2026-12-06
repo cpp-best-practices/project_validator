@@ -3,6 +3,7 @@ runs Miri or builds with -Zsanitizer; Go runs the race detector."""
 
 from __future__ import annotations
 
+import json
 import unittest
 
 from project_validator.checks.sanitizers import sanitizers
@@ -168,6 +169,32 @@ class ValgrindTests(unittest.TestCase):
 
     def test_other_valgrind_tools_check_nothing(self) -> None:
         self.assertEqual(_cmake(self, "", github_job("ubuntu-latest", "valgrind --tool=callgrind ./t")), NONE)
+
+
+class FuzzedTests(unittest.TestCase):
+    """Ground-truth rule 8: fuzzers run under ASan and UBSan before merge warn: only what the fuzz targets reach."""
+
+    _RUN = "google/clusterfuzzlite/actions/run_fuzzers@v1"
+
+    def _fuzzed(self, *sanitizers: str, build: str = "") -> Result:
+        steps = [{"uses": self._RUN, "with": {"sanitizer": found}} for found in sanitizers]
+        workflow = {"on": "pull_request", "jobs": {"fuzz": {"runs-on": "ubuntu-latest", "steps": steps}}}
+        ci = {".github/workflows/fuzz.yml": json.dumps(workflow)}
+        return _cmake(self, build, ci)
+
+    def test_both_sanitizers_only_in_fuzzing_warn(self) -> None:
+        self.assertEqual(
+            self._fuzzed("address", "undefined"),
+            Result.warned(
+                "sanitizers run only in the ClusterFuzzLite fuzz targets: only what they reach is checked",
+                "run the tests under -fsanitize=address,undefined too",
+            ),
+        )
+
+    def test_the_tests_under_sanitizers_too_pass(self) -> None:
+        self.assertEqual(
+            self._fuzzed("address", "undefined", build="add_compile_options(-fsanitize=address,undefined)\n"), BOTH
+        )
 
 
 class RustSanitizersTests(unittest.TestCase):

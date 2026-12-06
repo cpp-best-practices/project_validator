@@ -19,7 +19,7 @@ from project_validator.questions.tooling import ToolAnswer, tool_answer
 
 CMAKE_LANGUAGES = frozenset(LANGUAGE_NAMES.values())
 # Actions that run a project's fuzzers in CI, for any language: ClusterFuzzLite and OSS-Fuzz's CIFuzz.
-_FUZZING_ACTIONS = {
+FUZZING_RUNNERS = {
     "google/clusterfuzzlite/actions/run_fuzzers": "ClusterFuzzLite",
     "google/oss-fuzz/infra/cifuzz/actions/run_fuzzers": "CIFuzz",
 }
@@ -139,7 +139,7 @@ def _other_runs(facts: Facts, unit: str, language: str) -> tuple[str, ...]:
     found = (
         f"{name} ({step.origin.path})"
         for step in facts.of(ActionStep)
-        for action, name in _FUZZING_ACTIONS.items()
+        for action, name in FUZZING_RUNNERS.items()
         if step.uses.startswith(action)
     )
     ctest = _ctest_fuzz_tests(facts, unit) if language in CMAKE_LANGUAGES else ()

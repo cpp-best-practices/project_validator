@@ -16,7 +16,7 @@ from pathlib import PurePosixPath
 
 from project_validator.build_systems.cmake.conditions import constant
 from project_validator.ecosystems.model import C_FAMILY
-from project_validator.facts import CiJob, Command, Facts, resolved
+from project_validator.facts import ActionStep, CiJob, Command, Facts, resolved
 from project_validator.facts.arguments import program
 from project_validator.facts.build import BuildSetting
 from project_validator.facts.flags import flag_requirement
@@ -111,6 +111,28 @@ def _valgrind(facts: Facts, _compiler: str | None) -> Iterator[Evidence]:
             yield Evidence(setting.origin.path, setting.applies.requires, shown="valgrind memcheck")
 
 
+# The sanitizer ClusterFuzzLite and CIFuzz build fuzzers with, unless `sanitizer:` says.
+_FUZZ_DEFAULT = "address"
+_FUZZ_SANITIZERS = {ASAN.name: "address", UBSAN.name: "undefined"}
+# What fuzz targets running under a sanitizer is shown as: only what they reach (ground-truth rule 8), so it warns.
+FUZZED = "fuzz targets"
+
+
+def _fuzzed(flag: Flag) -> Found:
+    """ClusterFuzzLite or CIFuzz running the fuzzers under the sanitizer, where they can fail a change."""
+    from project_validator.questions.fuzzing import FUZZING_RUNNERS
+
+    wanted = _FUZZ_SANITIZERS[flag.name]
+
+    def found(facts: Facts, _compiler: str | None) -> Iterator[Evidence]:
+        for step in facts.of(ActionStep):
+            runner = FUZZING_RUNNERS.get(step.uses.partition("@")[0])
+            if runner and not step.advisory and step.inputs.get("sanitizer", _FUZZ_DEFAULT).strip() == wanted:
+                yield Evidence(f"CI ({step.origin.path}: {runner})", shown=f"{runner} {FUZZED}")
+
+    return found
+
+
 SANITIZERS = Practice(
     name=PracticeName.SANITIZERS,
     languages=C_FAMILY,
@@ -121,7 +143,7 @@ SANITIZERS = Practice(
                 C_FAMILY,
                 configured=_configured(flag),
                 configured_hints=("SANITIZER", "b_sanitize"),
-                also=(*_settings(flag), _images(flag), *((_valgrind,) if flag is ASAN else ())),
+                also=(*_settings(flag), _images(flag), _fuzzed(flag), *((_valgrind,) if flag is ASAN else ())),
             )
             for flag in (ASAN, UBSAN)
         )

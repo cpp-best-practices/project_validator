@@ -24,6 +24,7 @@ from project_validator import policy_tables
 from project_validator.components import component_cache, known
 from project_validator.evidence import DEVENV, DEVENV_HOOKS, PRE_COMMIT_CONFIGURATION
 from project_validator.facts import (
+    GITHUB_WORKFLOWS,
     NOTHING,
     ActionStep,
     CiJob,
@@ -233,13 +234,20 @@ def script_facts(
     seen = _seen_assigned(script, whole or not via, dialect=dialect)
     values = values_at(script, env, opaque=opaque, arguments=arguments) if dialect is POSIX else {}
     command = partial(Command, job=job, condition=condition, via=via)
+    # A GitHub job's environment is all it sets, so a variable it and the script never set is unset (upstream #361);
+    # a container's image may set any.
+    written = assigned(script)
+
+    def unset(name: str) -> bool:
+        return job.startswith(GITHUB_WORKFLOWS) and CONTAINER not in env and name not in env and name not in written
+
     yield from _unread(split := list(split_script(script, opaque, dialect=dialect)), origin)
     for found, advisory in _judged(split, shell, followed):
         if isinstance(found, ShellCommand):
             reached = None if found.nested or found.span is None else values.get(found.span)
             made = replace(
                 _split(command, found, replace(origin, span=found.span) if whole else origin, reached),
-                directory=(directory := _changed(directory, found.argv, contained=CONTAINER in env)),
+                directory=(directory := _changed(directory, found.argv, contained=CONTAINER in env, unset=unset)),
                 advisory=advisory,
             )
             yield from _variants(made, env, found, reached, seen)
@@ -388,7 +396,17 @@ _ASSIGNMENT_WORD = re.compile(r"[A-Za-z_]\w*=")
 _WORKSPACES = frozenset({"$GITHUB_WORKSPACE", "${GITHUB_WORKSPACE}", "$CI_PROJECT_DIR", "${CI_PROJECT_DIR}"})
 
 
-def _changed(directory: str | None, argv: tuple[str, ...], *, contained: bool = False) -> str | None:
+# A leading default expansion (`${BUILD_WORKSPACE:-.}/build`).
+_DEFAULTED = re.compile(r"^\$\{([A-Za-z_]\w*):?-([^}$`]*)\}")
+
+
+def _changed(
+    directory: str | None,
+    argv: tuple[str, ...],
+    *,
+    contained: bool = False,
+    unset: Callable[[str], bool] = lambda _name: False,
+) -> str | None:
     """The directory after `argv` runs: `cd` changes it for the rest of the script.
 
     A variable directory (`cd $BUILD_DIR`) is kept as written; it is usually the project's build tree. Absolute and
@@ -396,6 +414,8 @@ def _changed(directory: str | None, argv: tuple[str, ...], *, contained: bool = 
     if argv[:1] != ("cd",) or len(argv) != 2:
         return directory
     target = argv[1].rstrip("/")
+    if (defaulted := _DEFAULTED.match(target)) and unset(defaulted[1]):
+        target = (defaulted[2] + target[defaulted.end() :]).rstrip("/") or "."
     if (contained or (directory or "").startswith(IN_CONTAINER)) and target.startswith("/"):
         return f"{IN_CONTAINER}{posixpath.normpath(target)}"
     if target in _WORKSPACES or target.split("/", 1)[0] in _WORKSPACES:
