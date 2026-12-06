@@ -103,7 +103,8 @@ def _compiled(practice: Practice, facts: Facts, compiler: str | None, texts: Tex
     for requirement in practice.requirements(facts, compiler):
         if evidence := met(practice, requirement, facts, compiler, texts):
             found.append((requirement.name, tuple(str(where) for where in evidence)))
-            if what := next((found_.shown for found_ in evidence if found_.shown), None):
+            # Shown as found only when all of it says the same kind of thing (valgrind alone, not beside an ASan flag).
+            if all(found_.shown for found_ in evidence) and (what := evidence[0].shown):
                 shown.append((requirement.name, what))
         else:
             missing.append(requirement.name)
@@ -204,7 +205,9 @@ def practice_answer(name: str, language: str, facts: Facts) -> PracticeAnswer | 
     texts = ci_texts(facts)
     compiled = tuple(_compiled(practice, facts, compiler, texts) for compiler in compilers)
     # Unread settings of the tools its requirements name count too (a linter run under an unsettled requirement).
-    named = tuple(tool for compiler in compilers for found in practice.requirements(facts, compiler) for tool in found.tools)
+    named = tuple(
+        tool for compiler in compilers for found in practice.requirements(facts, compiler) for tool in found.tools
+    )
     unknowns = unknowns_for((), facts, reads=(*practice.reads, *named), language=language)
     met_ = _met(practice, compiled)
     answer = _answer(practice, met_, bool(unknowns))

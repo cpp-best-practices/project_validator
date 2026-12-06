@@ -9,9 +9,10 @@ Evidence:
   by age. Without git history, file modification times stand in, unless they are all within `FRESH` of each other
   (a fresh checkout).
 
-For a provider that ended free builds (`CiProvider.unproven`: Travis CI), a configuration runs only if a live badge
-or the history shows it. Otherwise it is unknown (`CiCurrency.unsettled`), an error unless unknowns are allowed, and
-judged as live meanwhile.
+A provider that needs setup outside the repository (`policy/ci_setup.toml`: an app, a pipeline, a server, or Travis's
+credits) is shown to run only by a live badge or the history.
+Without either it is still judged as live (a wide range of CI is allowed), but `ci-current` errs on it
+(`CiCurrency.unsettled`), booked on its own in the ledger (ground-truth rule 16).
 """
 
 from __future__ import annotations
@@ -20,7 +21,7 @@ import time
 from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
 
-from project_validator import yaml_support
+from project_validator import policy_tables, yaml_support
 from project_validator.ci import CiFile, CiProvider
 from project_validator.core import Detail, Project
 
@@ -43,10 +44,24 @@ class Defunct:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Unsettled:
-    """A configuration of an `unproven` provider with no evidence either way."""
+    """A configuration of a provider that needs setup outside the repository, with no evidence that it runs: judged
+    as live, an error in `ci-current` (ground-truth rule 16, `policy/ci_setup.toml`)."""
 
     provider: str
     reason: str
+    paths: tuple[str, ...] = ()
+
+
+_SETUP = policy_tables.load("ci_setup")
+
+
+def _needs_evidence(provider: CiProvider) -> str:
+    """Why `provider` counts only with evidence that it runs, or "" when a repository's host runs it by default."""
+    if provider.name in _SETUP["default"]:
+        return ""
+    return provider.unproven or _SETUP["setup"].get(
+        provider.name, f"{provider.name} needs setup outside the repository"
+    )
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -70,12 +85,9 @@ def ci_currency(project: Project, ci_files: Sequence[CiFile], readmes: Sequence[
         history = _left_behind(name, paths[name][0], known, dated)
         if certain or history:
             found.append(Defunct(provider=name, paths=paths[name], certain=certain, history=history))
-        elif provider.unproven and not _shown_live(provider, texts, name in known and len(known) > 1):
-            reason = (
-                f"{paths[name][0]}: no retired build environment, README badge or history tells whether {name} still "
-                f"runs it: {provider.unproven}"
-            )
-            unsettled.append(Unsettled(provider=name, reason=reason))
+        elif (why := _needs_evidence(provider)) and not _shown_live(provider, texts, name in known and len(known) > 1):
+            reason = f"{paths[name][0]}: no README badge or history shows that {name} runs it: {why}"
+            unsettled.append(Unsettled(provider=name, reason=reason, paths=paths[name]))
     return CiCurrency(defunct=tuple(found), undated=len(providers) > 1 and not known, unsettled=tuple(unsettled))
 
 

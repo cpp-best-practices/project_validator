@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from project_validator.ci.defunct import Defunct
 from project_validator.core import Context, Result, check
 from project_validator.policy import unknown
@@ -34,7 +36,11 @@ def ci_current(context: Context) -> Result:
     unsettled = tuple(found.reason for found in found.unsettled)
     if unsettled and not context.options.allow_unknown:
         providers = ", ".join(found.provider for found in context.ci_currency.unsettled)
-        return unknown(f"whether {providers} still runs", (), *unsettled, because="nothing offline settles it")
+        # Judged as live everywhere else; only this check errs, and the ledger books it on its own (rule 16).
+        found_unknown = unknown(
+            f"whether {providers} runs", (), *unsettled, because="nothing in the repository shows it"
+        )
+        return replace(found_unknown, held="unproven")
     note = (*unsettled, *note)
     if found.defunct:
         unused = list(found.defunct)

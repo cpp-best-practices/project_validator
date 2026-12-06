@@ -2,7 +2,10 @@
 
 Found as `-fsanitize=address,undefined` (MSVC `/fsanitize=address`) in build files or CI commands, an option CI turns on
 (cmake_template's `ENABLE_SANITIZER_*`, optionally prefixed), Meson's `b_sanitize`, or a sanitizer CI image.
-ThreadSanitizer and MemorySanitizer are not asked: they cannot be combined with the other two."""
+ThreadSanitizer and MemorySanitizer are not asked: they cannot be combined with the other two.
+
+Valgrind's memcheck run by CI before merge finds memory errors, as AddressSanitizer does, so it meets that half:
+alone it warns that nothing checks undefined behaviour; with UndefinedBehaviorSanitizer it passes."""
 
 from __future__ import annotations
 
@@ -11,7 +14,8 @@ from collections.abc import Iterator
 
 from project_validator.build_systems.cmake.conditions import constant
 from project_validator.ecosystems.model import C_FAMILY
-from project_validator.facts import CiJob, Facts
+from project_validator.facts import CiJob, Command, Facts, resolved
+from project_validator.facts.arguments import program
 from project_validator.facts.build import BuildSetting
 from project_validator.facts.flags import flag_requirement
 from project_validator.facts.practices import Evidence, Found, Practice, PracticeName, Wording, always
@@ -74,6 +78,33 @@ def _images(flag: Flag) -> Found:
     return found
 
 
+# memcheck, valgrind's default tool; another `--tool=` (callgrind, massif) checks nothing.
+_VALGRIND_TOOL = re.compile(r"--tool=(\S+)")
+
+
+def _memcheck(argv: tuple[str, ...]) -> bool:
+    """Whether a command runs memcheck: `valgrind …`, `ctest -T memcheck`, `meson test --wrapper valgrind`."""
+    name = program(argv)
+    line = " ".join(argv)
+    tools = _VALGRIND_TOOL.findall(line)
+    if tools and "memcheck" not in tools:
+        return False
+    if name == "valgrind":
+        return True
+    if name == "ctest":
+        return any(word.lower() == "memcheck" for word in argv[1:]) or "-DMemCheck" in line
+    if name == "meson":
+        return bool(re.search(r"--(?:wrapper|wrap)[= ]\S*valgrind", line))
+    return False
+
+
+def _valgrind(facts: Facts, _compiler: str | None) -> Iterator[Evidence]:
+    """CI commands that run valgrind's memcheck and can fail a change before merge."""
+    for command in facts.of(Command):
+        if not command.advisory and _memcheck(resolved(command)):
+            yield Evidence(f"CI ({command.origin.path}: valgrind memcheck)", shown="valgrind memcheck")
+
+
 SANITIZERS = Practice(
     name=PracticeName.SANITIZERS,
     languages=C_FAMILY,
@@ -84,7 +115,7 @@ SANITIZERS = Practice(
                 C_FAMILY,
                 configured=_configured(flag),
                 configured_hints=("SANITIZER", "b_sanitize"),
-                also=(*_settings(flag), _images(flag)),
+                also=(*_settings(flag), _images(flag), *((_valgrind,) if flag is ASAN else ())),
             )
             for flag in (ASAN, UBSAN)
         )

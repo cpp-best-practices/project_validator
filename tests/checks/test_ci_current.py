@@ -22,7 +22,10 @@ WORKFLOW = {
     ".github/workflows/ci.yml": "on: push\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - run: make\n"
 }
 TRAVIS = {".travis.yml": "language: cpp\nscript: make\n"}
+# Another CI the repository's host runs by default, so it needs no evidence that it runs.
+GITLAB = {".gitlab-ci.yml": "test:\n  script: make\n"}
 APPVEYOR = {"appveyor.yml": "build_script:\n  - make\n"}
+APPVEYOR_BADGE = "[![Build](https://ci.appveyor.com/api/projects/status/abc)](https://ci.appveyor.com/project/o/r)\n"
 ORG_BADGE = "[![Build Status](https://travis-ci.org/o/r.png?branch=master)](https://travis-ci.org/o/r)\n"
 COM_BADGE = "[![Build Status](https://app.travis-ci.com/o/r.svg?branch=master)](https://app.travis-ci.com/o/r)\n"
 
@@ -72,7 +75,7 @@ class CiCurrentTests(unittest.TestCase):
 
     def test_ci_without_git_history_passes_and_says_its_age_was_not_compared(self) -> None:
         self.assertEqual(
-            _run({**WORKFLOW, **APPVEYOR}), Result.passed("no CI configuration is known to be defunct", HISTORY_NOTE)
+            _run({**WORKFLOW, **GITLAB}), Result.passed("no CI configuration is known to be defunct", HISTORY_NOTE)
         )
 
     def test_one_provider_has_no_other_to_be_compared_with(self) -> None:
@@ -103,8 +106,8 @@ class CiCurrentTests(unittest.TestCase):
         )
 
     def test_file_dates_within_a_day_of_each_other_are_a_fresh_checkout_and_tell_nothing(self) -> None:
-        with temp_project({**WORKFLOW, **APPVEYOR}) as root:
-            _date(root / "appveyor.yml", "2026-04-14T00:00:00Z")
+        with temp_project({**WORKFLOW, **GITLAB}) as root:
+            _date(root / ".gitlab-ci.yml", "2026-04-14T00:00:00Z")
             _date(root / ".github/workflows/ci.yml", "2026-04-14T20:00:00Z")
             result = ci_current.run(make_context(root))
         self.assertEqual(result, Result.passed("no CI configuration is known to be defunct", HISTORY_NOTE))
@@ -171,7 +174,7 @@ class HistoryTests(unittest.TestCase):
         self.assertEqual(result, Result.passed("no CI configuration is known to be defunct"))
 
     def test_a_lone_ci_configuration_is_never_unused_by_age(self) -> None:
-        result = _run_with_history(APPVEYOR, [(["appveyor.yml"], "2012-01-01T00:00:00Z")])
+        result = _run_with_history(GITLAB, [([".gitlab-ci.yml"], "2012-01-01T00:00:00Z")])
         self.assertEqual(result, Result.passed("no CI configuration is known to be defunct"))
 
     def test_certain_evidence_fails_even_when_the_history_also_shows_it(self) -> None:
@@ -190,9 +193,9 @@ class HistoryTests(unittest.TestCase):
         )
 
     def test_a_shallow_clone_has_no_history_to_compare(self) -> None:
-        with temp_project({**WORKFLOW, **APPVEYOR}) as source:
+        with temp_project({**WORKFLOW, **GITLAB}) as source:
             git(source, "init", "-q")
-            _commit(source, ["appveyor.yml"], "2018-01-01T00:00:00Z")
+            _commit(source, [".gitlab-ci.yml"], "2018-01-01T00:00:00Z")
             _commit(source, [".github"], "2026-01-01T00:00:00Z")
             with temp_project({}) as parent:
                 clone = parent / "clone"
@@ -279,7 +282,7 @@ script:
 DIST_REASON = ".travis.yml: dist: trusty is a build environment Travis CI has discontinued"
 OSX_REASON = ".travis.yml: os: osx: Travis CI stopped running macOS jobs on March 31st, 2025"
 UNSETTLED = (
-    ".travis.yml: no retired build environment, README badge or history tells whether Travis CI still runs it: "
+    ".travis.yml: no README badge or history shows that Travis CI runs it: "
     "travis-ci.org shut down in June 2021, and travis-ci.com builds open-source projects only on credits"
 )
 
@@ -331,7 +334,7 @@ class UnsettledTests(unittest.TestCase):
     def test_a_travis_configuration_nothing_settles_is_unknown(self) -> None:
         result = _run({**WORKFLOW, **TRAVIS})
         self.assertEqual(result.status, Status.ERROR)
-        self.assertEqual(result.message, "whether Travis CI still runs is unknown: nothing offline settles it")
+        self.assertEqual(result.message, "whether Travis CI runs is unknown: nothing in the repository shows it")
         self.assertIn(UNSETTLED, result.details)
         self.assertEqual(result.details[-1], "pass --allow-unknown to judge only what could be read")
 
@@ -347,6 +350,43 @@ class UnsettledTests(unittest.TestCase):
     def test_a_travis_ci_com_badge_settles_it(self) -> None:
         result = _run({**TRAVIS, "README.md": f"# app\n{COM_BADGE}"})
         self.assertEqual(result, Result.passed("no CI configuration is known to be defunct"))
+
+    def test_the_ledger_books_it_on_its_own(self) -> None:
+        self.assertEqual(_run({**WORKFLOW, **TRAVIS}).held, "unproven")
+
+
+class EvidenceTests(unittest.TestCase):
+    """Ground-truth rule 16: every CI needing setup outside the repository is shown to run, like Travis CI; one its
+    host runs by default is assumed to (mirrors run it too, so the git remote decides nothing)."""
+
+    def test_a_ci_needing_setup_with_no_badge_or_history_errs(self) -> None:
+        result = _run({**WORKFLOW, **APPVEYOR})
+        self.assertEqual(result.status, Status.ERROR)
+        self.assertEqual(result.message, "whether AppVeyor runs is unknown: nothing in the repository shows it")
+        self.assertIn(
+            "appveyor.yml: no README badge or history shows that AppVeyor runs it: AppVeyor builds a repository only "
+            "once a project is added for it on appveyor.com",
+            result.details,
+        )
+
+    def test_its_status_badge_shows_it_runs(self) -> None:
+        result = _run({**WORKFLOW, **APPVEYOR, "README.md": f"# app\n{APPVEYOR_BADGE}"})
+        self.assertEqual(result, Result.passed("no CI configuration is known to be defunct", HISTORY_NOTE))
+
+    def test_ci_the_host_runs_by_default_needs_no_evidence(self) -> None:
+        self.assertEqual(_run(GITLAB), Result.passed("no CI configuration is known to be defunct"))
+        self.assertEqual(_run(WORKFLOW), Result.passed("no CI configuration is known to be defunct"))
+
+    def test_a_jenkinsfile_needs_evidence_too(self) -> None:
+        result = _run({**WORKFLOW, "Jenkinsfile": "pipeline { stages { stage('t') { steps { sh 'make' } } } }\n"})
+        self.assertEqual(result.status, Status.ERROR)
+        self.assertIn("Jenkins", result.message)
+
+    def test_it_is_still_judged_as_live(self) -> None:
+        """Only ci-current errs: what the configuration runs still counts everywhere else."""
+        with temp_project({**WORKFLOW, **APPVEYOR}) as root:
+            context = make_context(root)
+            self.assertIn("appveyor.yml", [found.path for found in context.live_ci_files])
 
 
 class DefunctPlatformTests(unittest.TestCase):

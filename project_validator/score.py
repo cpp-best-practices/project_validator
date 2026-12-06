@@ -168,12 +168,12 @@ class Cell:
         """What the slot lacks, in slots, by cause (see `project_validator.losses`); sums to weight minus filled."""
         found = FILLS.get(self.status, 0.0)
         if self.check in FINDINGS:
-            yield "found", self.weight
+            yield self.held or "found", self.weight
         elif self.status is Status.ERROR:
-            yield "unknown", self.weight * (1.0 - self.reach)
+            yield self.held or "unknown", self.weight * (1.0 - self.reach)
             yield "turned-off", self.weight * self.reach * (1.0 - self.strength)
         elif not found:
-            yield "failing", self.weight
+            yield self.held or "failing", self.weight
         elif self.strength < COVERED:
             yield "turned-off", self.weight
         else:
@@ -442,7 +442,7 @@ def _cell(check: str, ecosystem: str, unit: str, tier: str, result: Result, tool
         hint=hint(result.details),
         share=result.share,
         floor=result.floor,
-        held=result.held if result.status is Status.WARN else "",
+        held=result.held if result.status is not Status.PASS else "",
     )
 
 

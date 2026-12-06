@@ -30,6 +30,10 @@ CAUSES: dict[str, tuple[str, str]] = {
         "run them on every pull request, or have a workflow label every pull request: a label a person must add can "
         "be forgotten",
     ),
+    "unproven": (
+        "CI configurations with no proof they run",
+        "show that the CI runs (its status badge in the README), or remove its configuration if it no longer runs",
+    ),
     "reach": ("Tools that reach only part of the code", "point the tools at all of the product's code"),
     "turned-off": (
         "Tools weakened by what is turned off",

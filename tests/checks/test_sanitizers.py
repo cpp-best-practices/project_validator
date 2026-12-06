@@ -131,6 +131,34 @@ class CAndCxxSanitizersTests(unittest.TestCase):
         self.assertEqual(meson("").status, Status.FAIL)
 
 
+class ValgrindTests(unittest.TestCase):
+    """Valgrind's memcheck in CI before merge finds memory errors, as ASan does, but not undefined behaviour."""
+
+    def test_valgrind_alone_warns_that_nothing_checks_undefined_behaviour(self) -> None:
+        for line in (
+            "valgrind --error-exitcode=1 ./build/tests",
+            "ctest --test-dir build -T memcheck",
+            "meson test -C b --wrapper valgrind",
+            "valgrind --tool=memcheck ./t",
+        ):
+            with self.subTest(line=line):
+                self.assertEqual(
+                    _cmake(self, "", github_job("ubuntu-latest", line)),
+                    Result.warned(
+                        "missing sanitizers: UndefinedBehaviorSanitizer",
+                        "found valgrind memcheck",
+                        "enable UndefinedBehaviorSanitizer",
+                    ),
+                )
+
+    def test_valgrind_and_ubsan_pass(self) -> None:
+        ci = github_job("ubuntu-latest", 'cmake -B b -DCMAKE_CXX_FLAGS="-fsanitize=undefined"', "valgrind ./b/t")
+        self.assertEqual(_cmake(self, "", ci).status, Status.PASS)
+
+    def test_other_valgrind_tools_check_nothing(self) -> None:
+        self.assertEqual(_cmake(self, "", github_job("ubuntu-latest", "valgrind --tool=callgrind ./t")), NONE)
+
+
 class RustSanitizersTests(unittest.TestCase):
     def _run(self, files: dict[str, str]) -> Result:
         return run_as(self, sanitizers, files, RUST)

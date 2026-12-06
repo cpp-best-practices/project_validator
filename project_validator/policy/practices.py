@@ -30,6 +30,12 @@ def _found(compiled: Compiled) -> tuple[str, ...]:
     return tuple(name for name, _ in compiled.found)
 
 
+def _shown(compiled: Compiled) -> tuple[str, ...]:
+    """What met each requirement as the evidence shows it (valgrind memcheck), else its name."""
+    shown = dict(compiled.shown)
+    return tuple(shown.get(name, name) for name, _ in compiled.found)
+
+
 def _missing(compiled: Compiled) -> tuple[str, ...]:
     return compiled.missing
 
@@ -92,7 +98,7 @@ def judge_settings(answer: PracticeAnswer, *, allow_unknown: bool) -> Result:
         failed = words.failed or f"no {words.kind} found; enable {joined(_required(answer))}"
         return Result.failed(failed, hint, *_why(answer))
     missing = _described(answer.compiled, _missing, ", ".join)
-    found = f"found {_described(answer.compiled, _found, joined)}"
+    found = f"found {_described(answer.compiled, _shown, joined)}"
     return Result.warned(f"missing {words.kind}: {missing}", found, f"enable {missing}", *_why(answer))
 
 

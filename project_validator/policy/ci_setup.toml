@@ -1,0 +1,26 @@
+# Which CI runs a repository's configuration with no setup outside it (ground-truth rule 16). The validator never has
+# proof that CI runs; it assumes the host's default. A CI the repository's own host runs by default counts; one that
+# needs setup elsewhere (an app connected, a pipeline created, a server pointed at the repository) needs
+# evidence that it runs: a live status badge in the README, or history keeping it current beside other CI. Without
+# evidence it is still judged as live, but ci-current errs on it, booked on its own in the ledger.
+
+# Providers that need no evidence: those a repository's host runs by default (wherever the repository is
+# mirrored: a push mirror runs them too, so the git remote decides nothing), the project's own local checks (upstream
+# #384), and pre-commit.ci, which is only recognised with evidence (a `ci:` section or its badge).
+default = ["GitHub Actions", "GitLab CI", "sourcehut builds", "local checks", "pre-commit.ci"]
+
+# Why each other provider needs evidence that it runs.
+[setup]
+"AppVeyor" = "AppVeyor builds a repository only once a project is added for it on appveyor.com"
+"Azure Pipelines" = "Azure Pipelines runs a file only once a pipeline is created for it in Azure DevOps"
+"Bitbucket Pipelines" = "Bitbucket Pipelines runs only once it is enabled in the repository's settings"
+"Buildkite" = "Buildkite runs a pipeline only on agents set up outside the repository"
+"CircleCI" = "CircleCI builds a repository only once a project is set up for it on circleci.com"
+"Cirrus CI" = "Cirrus CI builds a repository only once its app is installed for it"
+"Drone" = "Drone runs a file only on a server activated for the repository"
+"Google Cloud Build" = "Cloud Build runs a file only from a trigger created in a Google Cloud project"
+"Jenkins" = "Jenkins runs a Jenkinsfile only from a job set up on a Jenkins server"
+"OCaml-CI" = "OCaml-CI builds a repository only once its app is installed for it"
+"Read the Docs" = "Read the Docs builds a repository only once a project is imported for it"
+"Travis CI" = "travis-ci.org shut down in June 2021, and travis-ci.com builds open-source projects only on credits"
+"Woodpecker" = "Woodpecker runs a file only on a server activated for the repository"
