@@ -6,7 +6,7 @@ from dataclasses import replace
 
 from project_validator.ci.defunct import Defunct
 from project_validator.core import Context, Result, check
-from project_validator.policy import unknown
+from project_validator.policy import both, unknown
 
 REMOVE_HINT = (
     "remove a CI configuration the project no longer runs, or bring it back to life: "
@@ -35,11 +35,10 @@ def ci_current(context: Context) -> Result:
         )
     unsettled = tuple(found.reason for found in found.unsettled)
     if unsettled and not context.options.allow_unknown:
-        providers = ", ".join(found.provider for found in context.ci_currency.unsettled)
+        names = [found.provider for found in context.ci_currency.unsettled]
+        providers = f"{both(names)} {'run' if len(names) > 1 else 'runs'}"
         # Judged as live everywhere else; only this check errs, and the ledger books it on its own (rule 16).
-        found_unknown = unknown(
-            f"whether {providers} runs", (), *unsettled, because="nothing in the repository shows it"
-        )
+        found_unknown = unknown(f"whether {providers}", (), *unsettled, because="nothing in the repository shows it")
         return replace(found_unknown, held="unproven")
     note = (*unsettled, *note)
     if found.defunct:
