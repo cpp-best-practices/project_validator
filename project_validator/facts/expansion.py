@@ -246,9 +246,12 @@ def script_facts(
     for found, advisory in _judged(split, shell, followed):
         if isinstance(found, ShellCommand):
             reached = None if found.nested or found.span is None else values.get(found.span)
+            here = _changed(directory, found.argv, contained=CONTAINER in env, unset=unset)
+            # A `cd` in a command substitution (`$(cd "$DIR" && pwd)`) runs in a subshell: the script stays put.
+            directory = directory if found.nested else here
             made = replace(
                 _split(command, found, replace(origin, span=found.span) if whole else origin, reached),
-                directory=(directory := _changed(directory, found.argv, contained=CONTAINER in env, unset=unset)),
+                directory=here,
                 advisory=advisory,
             )
             yield from _variants(made, env, found, reached, seen)

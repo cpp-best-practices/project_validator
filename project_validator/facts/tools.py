@@ -558,6 +558,9 @@ def _scope(command: Command) -> tuple[str, ...]:
     return (str(PurePosixPath(directory.removeprefix("./") or ".")),)
 
 
+# A folder that is one variable or substitution (`$dir`, `$(dirname ${M})`), as a loop over folders gives.
+_LONE_VARIABLE = re.compile(r"\$(?:\w+|\{\w+\}|\([^()]*(?:\([^()]*\)[^()]*)*\))")
+
 # Commands that stop at a nested Go module (policy/command_lines.toml).
 _BOUNDED = tuple(tuple(found) for found in policy_tables.load("command_lines")["go_module_bounded"])
 # Programs whose first word is a subcommand, never a path (policy/command_lines.toml).
@@ -771,7 +774,7 @@ class _Sources:
         may be any module: no stops."""
         if not self.go_modules or not any(starts_with(resolved(command), found) is not None for found in _BOUNDED):
             return ()
-        if "$" in (command.directory or ""):
+        if _LONE_VARIABLE.fullmatch(command.directory or ""):
             return ()
         here = str(PurePosixPath((command.directory or ".").removeprefix("./") or "."))
         if any(within(here, workspace) for workspace in self.go_workspaces):
@@ -812,7 +815,7 @@ class _Sources:
             if _variable(word):
                 listings.extend(_listing(valued, word, directory))
                 continue
-            if directory.startswith("$"):
+            if _LONE_VARIABLE.fullmatch(directory):
                 continue  # where a path is from a variable folder (`cd "$dir"` in a loop) is not known
             # Go's `./...` is a folder and everything below it.
             path = _joined(directory, word.removesuffix("/...").rstrip("/") or ".")

@@ -1005,3 +1005,13 @@ class CiEnvironmentTests(unittest.TestCase):
         self.assertEqual(resolved(command), ("/opt/ghc/bin/ghc-9.8", "--version"))
         unresolved = self._facts('run: echo "HC=$(which ghc)" >> "$GITHUB_ENV"', "run: $HC --version")
         self.assertFalse(unresolved.of(Unknown))
+
+
+class SubstitutionFolderTests(unittest.TestCase):
+    """lazygit: `D=$(cd "$D" && pwd)` runs `cd` in a subshell, so the script's next command runs where it was."""
+
+    def test_a_cd_in_a_substitution_does_not_move_the_script(self) -> None:
+        files = github_job("ubuntu-latest", 'D=$(cd "$D" && pwd)\ngo test ./...')
+        with temp_project(files) as root:
+            found = [found.directory for found in make_context(root).facts.of(Command) if found.argv[:1] == ("go",)]
+        self.assertEqual(found, [None])
