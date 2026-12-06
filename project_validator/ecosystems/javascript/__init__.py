@@ -289,7 +289,7 @@ def _package_scripts(command: Command, context: Context) -> Iterator[Expansion] 
         reason = f"{run.name} is not a regular expression: {error}"
         return iter((Unknown(origin=command.origin, subject=f"the script {run.name}", reason=reason),))
     if not matching:
-        return _no_script(command, run, path)
+        return _no_script(command, run, path, context.project.exists(path))
     prefixes = ("pre", "", "post") if command.argv[0] in ("npm", "yarn") else ("",)
     names = [f"{prefix}{script}" for script in matching for prefix in prefixes]
     return (
@@ -300,10 +300,18 @@ def _package_scripts(command: Command, context: Context) -> Iterator[Expansion] 
     )
 
 
-def _no_script(command: Command, run: _ScriptRun, path: str) -> Iterator[Expansion] | None:
-    """What a command naming no script runs: a file (bun), a binary (without `run`), or unknown."""
+# Package managers that stop when `run` names no script (yarn and bun may run a binary of that name instead).
+_MISSING_SCRIPT_FAILS = frozenset({"npm", "pnpm"})
+
+
+def _no_script(command: Command, run: _ScriptRun, path: str, package: bool) -> Iterator[Expansion] | None:
+    """What a command naming no script runs: a file (bun), a binary (without `run`), nothing (npm and pnpm stop with
+    "Missing script", and every package manager without a package.json), or unknown (a pnpm pattern matching none)."""
     if command.argv[0] == "bun" and run.name.endswith(SOURCE_SUFFIXES):
         return None  # `bun run benchmark.ts` runs the file (upstream #486)
+    pattern = run.name.startswith("/") and run.name.endswith("/") and command.argv[0] == "pnpm"
+    if not package or (run.explicit and command.argv[0] in _MISSING_SCRIPT_FAILS and not pattern):
+        return iter(())  # the step fails, running nothing
     if not run.explicit:
         return _binary(command, run)
     return iter((Unknown(origin=command.origin, subject=f"the script {run.name}", reason=f"{path} has none"),))

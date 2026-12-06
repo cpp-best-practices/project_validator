@@ -9,12 +9,9 @@ jobs on that platform or an unknown one.
 
 from __future__ import annotations
 
-import shlex
-
-from project_validator import policy_tables
-
 import posixpath
 import re
+import shlex
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, replace
 from functools import partial
@@ -23,6 +20,7 @@ from math import prod
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
 
+from project_validator import policy_tables
 from project_validator.components import component_cache, known
 from project_validator.evidence import DEVENV, DEVENV_HOOKS, PRE_COMMIT_CONFIGURATION
 from project_validator.facts import (
@@ -206,6 +204,7 @@ def _step_commands(step: ActionStep, runs: Iterable[tuple[str, ...] | Selected],
             included=selected.included,
             excluded=selected.excluded,
             line=f"uses: {step.uses}",
+            env=step.env,  # the action runs with the step's environment (cibuildwheel's CIBW_TEST_COMMAND)
             directory=directory,
             condition=step.condition,
             requires=step.requires,

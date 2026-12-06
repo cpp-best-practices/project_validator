@@ -495,13 +495,17 @@ class ScriptExpansionTests(unittest.TestCase):
         # A name that is no script runs the binary of that name (upstream #188).
         self.assertEqual(self._expanded("pnpm vitest"), [("vitest",)])
 
-    def test_a_script_that_does_not_exist_is_unknown(self) -> None:
-        with temp_project({**PACKAGES, **github_job("ubuntu-latest", "npm run build", "deno task nope")}) as root:
-            unknown = make_context(root).facts.of(Unknown)
+    def test_a_script_that_does_not_exist_runs_nothing_where_the_manager_stops(self) -> None:
+        """npm and pnpm stop with "Missing script", as every manager does without a package.json; yarn may run a
+        binary of that name, so it is unknown."""
+        steps = ("npm run build", "pnpm run build", "yarn run build", "npm --prefix gone run test", "deno task nope")
+        with temp_project({**PACKAGES, **github_job("ubuntu-latest", *steps)}) as root:
+            facts = make_context(root).facts
         self.assertEqual(
-            [(fact.subject, fact.reason) for fact in unknown],
+            [(fact.subject, fact.reason) for fact in facts.of(Unknown)],
             [("the script build", "package.json has none"), ("the task nope", "no deno.json defines it")],
         )
+        self.assertFalse([command for command in facts.of(Command) if command.via])
 
     def test_vite_plus_runs_vitest_oxlint_and_oxfmt(self) -> None:
         # `vp test --run` (upstream #486); `vp check` checks formatting and lints the paths it is given.
@@ -521,7 +525,7 @@ class ScriptExpansionTests(unittest.TestCase):
     def test_pnpm_runs_every_script_a_regular_expression_matches(self) -> None:
         """`pnpm run "/^test:.*/"` runs every matching script, in workspace packages too (upstream #478).
 
-        A pattern that matches none, or does not compile, is unknown."""
+        A pattern that matches none, or does not compile, is unknown; npm takes it for a name, and stops without it."""
         scripts = {"test": 'pnpm run "/^test:.*/"', "test:lint": "eslint .", "test:spec": "vitest run", "spec": "x"}
         files = {
             "package.json": json.dumps({"scripts": scripts}),
@@ -545,7 +549,6 @@ class ScriptExpansionTests(unittest.TestCase):
             [
                 ("the script /^lint/", "package.json has none"),
                 ("the script /[/", "/[/ is not a regular expression: unterminated character set at position 0"),
-                ("the script /^test:/", "package.json has none"),
             ],
         )
 

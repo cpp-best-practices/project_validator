@@ -312,6 +312,8 @@ class _Combination:
     inputs: Mapping[str, str] = NOTHING
     # See `_rechecked`.
     rechecked: frozenset[str] = frozenset()
+    # The folders the job checks its own repository out to (see `_checked_out_to`).
+    moved: tuple[str, ...] = ()
     # What the job's condition requires beyond the checkout (see `requirement`).
     requires: str = ""
 
@@ -401,13 +403,15 @@ class _Combination:
             env=self.substituted(known.env),
         )
         rechecked = _rechecked(steps)
+        moved = _checked_out_to(steps)
         for number, step in enumerate(steps):
             if isinstance(step, Mapping):
                 # Earlier $GITHUB_ENV writes are in its environment and expressions.
-                here = replace(self, known=known, rechecked=rechecked)
-                yield from here.step_facts(
+                here = replace(self, known=known, rechecked=rechecked, moved=moved)
+                found = here.step_facts(
                     Origin(path=self.origin.path, at=(*self.origin.at, "steps", number)), step, known
                 )
+                yield from (_at_root(fact, moved) for fact in found) if moved else found
                 known = _after(step, here, known)
 
     def step_facts(
@@ -435,7 +439,7 @@ class _Combination:
         """What a step runs: the action it uses (a local composite action's steps too), and its script."""
         if "uses" in step:
             inputs = self.substituted(step.get("with"))
-            uses = str(step["uses"]).strip()
+            uses = _rooted_action(str(step["uses"]).strip(), self.moved)
             env = {**known.env, **self.substituted(step.get("env"))}
             yield ActionStep(
                 origin=origin,
@@ -759,6 +763,45 @@ def relabelled(project: Project, facts: Iterable[Fact]) -> Iterator[Fact]:
             yield replace(fact, advisory=f"{advisory} (by hand, or by {' and '.join(files)} on its own pull requests)")
         else:
             yield fact
+
+
+def _checked_out_to(steps: list[object]) -> tuple[str, ...]:
+    """The folders a job checks its own repository out to (`actions/checkout` with `path:` and no other repository)."""
+    found = []
+    for step in steps:
+        if isinstance(step, Mapping) and str(step.get("uses", "")).startswith("actions/checkout@"):
+            inputs = step.get("with") if isinstance(step.get("with"), Mapping) else {}
+            repository = str(inputs.get("repository", "")).strip()
+            path = str(inputs.get("path", "")).strip().strip("/").removeprefix("./")
+            if path and "${{" not in path and repository in ("", "${{ github.repository }}"):
+                found.append(path)
+    return tuple(found)
+
+
+def _rooted_action(uses: str, moved: tuple[str, ...]) -> str:
+    """`./source/.github/actions/x` as `./.github/actions/x` when the job checked the repository out to `source`."""
+    for folder in moved:
+        if uses.startswith(f"./{folder}/"):
+            return "./" + uses.removeprefix(f"./{folder}/")
+    return uses
+
+
+def _at_root(fact: Fact, moved: tuple[str, ...]) -> Fact:
+    """A command of a job that checked the repository out to a folder, with that folder's paths as the repository's
+    (`source/ci/build.sh` is `ci/build.sh`)."""
+    if not isinstance(fact, Command):
+        return fact
+
+    def rooted(word: str) -> str:
+        for folder in moved:
+            if word == folder:
+                return "."
+            if word.startswith(f"{folder}/"):
+                return word.removeprefix(f"{folder}/")
+        return word
+
+    directory = None if fact.directory is None else rooted(fact.directory)
+    return replace(fact, argv=tuple(map(rooted, fact.argv)), directory=None if directory == "." else directory)
 
 
 def _conversational(document: Mapping[object, object]) -> str:

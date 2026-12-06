@@ -102,6 +102,7 @@ actions = [
     "octokit/request-action",
     "peter-evans/repository-dispatch",
     "peter-evans/slash-command-dispatch",
+    "philips-forks/cmake-dependency-submission",
     "starship/crowdin-pretranslate-action",
     "tarides/pr-number-action",
 ]
@@ -144,6 +145,19 @@ actions = [
     "py-cov-action/python-coverage-comment-action",
     "scientific-python/circleci-artifacts-redirector-action",
     "shogo82148/actions-goveralls",
+    "test-summary/action",
+]
+
+[[groups]]
+does = "review or answer with an AI model: its outcome does not depend on the project's checks passing"
+actions = [
+    "anthropics/claude-code-action",
+]
+
+[[groups]]
+does = "render the documentation site from its text sources, running none of the code"
+actions = [
+    "philips-software/antora-site-action",
 ]
 
 [[groups]]
