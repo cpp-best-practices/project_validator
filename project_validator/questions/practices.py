@@ -96,12 +96,13 @@ class PracticeAnswer:
         )
 
 
-def _compiled(practice: Practice, facts: Facts, compiler: str | None, texts: Texts) -> Compiled:
+def _compiled(practice: Practice, facts: Facts, compiler: str | None, texts: Texts, language: str) -> Compiled:
     found: list[tuple[str, tuple[str, ...]]] = []
     missing: list[str] = []
     shown: list[tuple[str, str]] = []
     for requirement in practice.requirements(facts, compiler):
-        if evidence := met(practice, requirement, facts, compiler, texts):
+        found_for = met(practice, requirement, facts, compiler, texts)
+        if evidence := tuple(where for where in found_for if not where.languages or language in where.languages):
             found.append((requirement.name, tuple(str(where) for where in evidence)))
             # Shown as found only when all of it says the same kind of thing (valgrind alone, not beside an ASan flag).
             if all(found_.shown for found_ in evidence) and (what := evidence[0].shown):
@@ -203,7 +204,7 @@ def practice_answer(name: str, language: str, facts: Facts) -> PracticeAnswer | 
         )
     compilers = practice.compilers(facts) if practice.compilers else (None,)
     texts = ci_texts(facts)
-    compiled = tuple(_compiled(practice, facts, compiler, texts) for compiler in compilers)
+    compiled = tuple(_compiled(practice, facts, compiler, texts, language) for compiler in compilers)
     # Unread settings of the tools its requirements name count too (a linter run under an unsettled requirement).
     named = tuple(
         tool for compiler in compilers for found in practice.requirements(facts, compiler) for tool in found.tools

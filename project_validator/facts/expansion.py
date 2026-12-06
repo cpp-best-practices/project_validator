@@ -9,6 +9,7 @@ jobs on that platform or an unknown one.
 
 from __future__ import annotations
 
+import functools
 import posixpath
 import re
 import shlex
@@ -241,7 +242,7 @@ def script_facts(
     def unset(name: str) -> bool:
         return job.startswith(GITHUB_WORKFLOWS) and CONTAINER not in env and name not in env and name not in written
 
-    yield from _unread(split := list(split_script(script, opaque, dialect=dialect)), origin)
+    yield from _unread(split := list(_split_once(script, opaque, dialect)), origin)
     for found, advisory in _judged(split, shell, followed):
         if isinstance(found, ShellCommand):
             reached = None if found.nested or found.span is None else values.get(found.span)
@@ -251,6 +252,14 @@ def script_facts(
                 advisory=advisory,
             )
             yield from _variants(made, env, found, reached, seen)
+
+
+@functools.lru_cache(maxsize=256)
+def _split_once(
+    script: str, opaque: re.Pattern[str] | None, dialect: Dialect
+) -> tuple[ShellCommand | Unsplittable, ...]:
+    """`split_script`, once per script: a matrix runs the same script in each combination."""
+    return tuple(split_script(script, opaque, dialect=dialect))
 
 
 def _variants(

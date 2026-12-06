@@ -21,6 +21,7 @@ from project_validator.facts.arguments import program
 from project_validator.facts.build import BuildSetting
 from project_validator.facts.flags import flag_requirement
 from project_validator.facts.practices import Evidence, Found, Practice, PracticeName, Wording, always
+from project_validator.facts.testing import TestFile
 from project_validator.tools.toolchains import Flag
 
 _LIST = r"(?:[\w-]+,)*{}(?:,[\w-]+)*"
@@ -120,15 +121,18 @@ FUZZED = "fuzz targets"
 
 def _fuzzed(flag: Flag) -> Found:
     """ClusterFuzzLite or CIFuzz running the fuzzers under the sanitizer, where they can fail a change."""
+    from project_validator.c_family.fuzzing import C_FUZZ_TARGETS
     from project_validator.questions.fuzzing import FUZZING_RUNNERS
 
     wanted = _FUZZ_SANITIZERS[flag.name]
 
     def found(facts: Facts, _compiler: str | None) -> Iterator[Evidence]:
-        for step in facts.of(ActionStep):
+        # Only the languages the fuzz targets are written in: the fuzzers reach nothing else.
+        languages = frozenset(test.language for test in facts.of(TestFile) if test.kind == C_FUZZ_TARGETS.name)
+        for step in facts.of(ActionStep) if languages else ():
             runner = FUZZING_RUNNERS.get(step.uses.partition("@")[0])
             if runner and not step.advisory and step.inputs.get("sanitizer", _FUZZ_DEFAULT).strip() == wanted:
-                yield Evidence(f"CI ({step.origin.path}: {runner})", shown=f"{runner} {FUZZED}")
+                yield Evidence(f"CI ({step.origin.path}: {runner})", shown=f"{runner} {FUZZED}", languages=languages)
 
     return found
 

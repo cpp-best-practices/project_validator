@@ -42,6 +42,8 @@ class Evidence:
     requires: frozenset[str] = frozenset()
     # What was found, when it says more than the requirement's name (`c_std=c11`).
     shown: str | None = None
+    # The languages it meets the requirement for, when not all (fuzz targets reach only their own); empty is any.
+    languages: frozenset[str] = frozenset()
 
     def __str__(self) -> str:
         return f"{self.where} (when {' and '.join(sorted(self.requires))})" if self.requires else self.where
@@ -220,13 +222,21 @@ class Texts:
 
     found: tuple[tuple[Fact, str], ...]
     matched: dict[tuple[str, int, tuple[str, ...]], tuple[Fact, ...]] = field(default_factory=dict)
+    # Each distinct text, searched once: a script a matrix runs in every combination repeats its lines.
+    texts: dict[str, None] = field(default_factory=dict)
 
     def matching(self, pattern: re.Pattern[str], hints: tuple[str, ...] = ()) -> tuple[Fact, ...]:
         """The commands and steps whose text `pattern` matches (those holding none of `hints` are not searched)."""
         key = (pattern.pattern, pattern.flags, hints)
         if key not in self.matched:
-            searched = ((fact, text) for fact, text in self.found if not hints or any(hint in text for hint in hints))
-            self.matched[key] = tuple(fact for fact, text in searched if pattern.search(text))
+            if not self.texts:
+                self.texts.update(dict.fromkeys(text for _, text in self.found))
+            hits = {
+                text
+                for text in self.texts
+                if (not hints or any(hint in text for hint in hints)) and pattern.search(text)
+            }
+            self.matched[key] = tuple(fact for fact, text in self.found if text in hits)
         return self.matched[key]
 
 

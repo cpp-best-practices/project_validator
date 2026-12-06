@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import unittest
+from typing import ClassVar
 
 from project_validator.checks.sanitizers import sanitizers
 from project_validator.core import Result, Status
@@ -22,6 +23,7 @@ from tests.support import (
     make_context,
     run_as,
     run_in_layout,
+    temp_project,
 )
 
 BOTH = Result.passed("sanitizers are enabled: AddressSanitizer, UndefinedBehaviorSanitizer")
@@ -176,10 +178,14 @@ class FuzzedTests(unittest.TestCase):
 
     _RUN = "google/clusterfuzzlite/actions/run_fuzzers@v1"
 
+    _TARGET: ClassVar[dict[str, str]] = {
+        "fuzz/json.cpp": 'extern "C" int LLVMFuzzerTestOneInput(const char*, unsigned long) { return 0; }\n'
+    }
+
     def _fuzzed(self, *sanitizers: str, build: str = "") -> Result:
         steps = [{"uses": self._RUN, "with": {"sanitizer": found}} for found in sanitizers]
         workflow = {"on": "pull_request", "jobs": {"fuzz": {"runs-on": "ubuntu-latest", "steps": steps}}}
-        ci = {".github/workflows/fuzz.yml": json.dumps(workflow)}
+        ci = {".github/workflows/fuzz.yml": json.dumps(workflow), **self._TARGET}
         return _cmake(self, build, ci)
 
     def test_both_sanitizers_only_in_fuzzing_warn(self) -> None:
@@ -190,6 +196,25 @@ class FuzzedTests(unittest.TestCase):
                 "run the tests under -fsanitize=address,undefined too",
             ),
         )
+
+    def test_fuzz_targets_reach_only_their_own_language(self) -> None:
+        workflow = {
+            "on": "pull_request",
+            "jobs": {
+                "fuzz": {"runs-on": "ubuntu-latest", "steps": [{"uses": self._RUN, "with": {"sanitizer": "address"}}]}
+            },
+        }
+        files = {
+            "CMakeLists.txt": "project(p LANGUAGES C CXX)\nadd_executable(m main.c)\nadd_library(l lib.cpp)\n",
+            "lib.cpp": "int one() { return 1; }\n",
+            "main.c": "int main(void) { return 0; }\n",
+            **self._TARGET,
+        }
+        files[".github/workflows/fuzz.yml"] = json.dumps(workflow)
+        with temp_project(files) as root:
+            result = sanitizers.run(make_context(root))
+        statuses = {place.ecosystem: place.result.status for place in result.places}
+        self.assertEqual((statuses.get("C"), statuses.get("C++")), (Status.FAIL, Status.WARN))
 
     def test_the_tests_under_sanitizers_too_pass(self) -> None:
         self.assertEqual(

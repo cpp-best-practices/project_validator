@@ -675,6 +675,12 @@ class ToxTests(unittest.TestCase):
         self.assertIn(("ruff", "check"), _tox({"pyproject.toml": pyproject}, "tox"))
         toml = '[env_run_base]\ncommands = [["pytest", "{posargs}"]]\n'
         self.assertIn(("pytest", "."), _tox({"tox.toml": toml}, "tox -e py"))
+        # Replacement tables (tox-dev/tox): posargs gives its default, extended or not; env its default or variable.
+        posargs = (
+            '{ replace = "posargs", default = ["-n", { replace = "env", name = "N", default = "auto" }, "tests"] }'
+        )
+        toml = f'[env_run_base]\ncommands = [["pytest", {posargs}], ["pytest", {{ replace = "env", name = "A" }}]]\n'
+        self.assertEqual(_tox({"tox.toml": toml}, "tox -e py"), [("pytest", "-n", "auto", "tests"), ("pytest", "$A")])
 
     def test_an_environment_s_commands_run_where_its_changedir_says(self) -> None:
         """An environment's commands run in its `changedir` (upstream #575, pytest)."""
