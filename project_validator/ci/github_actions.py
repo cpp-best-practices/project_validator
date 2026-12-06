@@ -719,6 +719,13 @@ def _strings(value: object) -> Iterator[str]:
             yield from _strings(item)
 
 
+def _base_only(document: Mapping[object, object]) -> bool:
+    """Whether a workflow's only trigger that can come before merge is pull_request_target (others: by hand, schedule,
+    conversation)."""
+    names = set(_triggers(document)) - _BY_HAND_EVENTS - _CONVERSATION_EVENTS - {"schedule"}
+    return names == {"pull_request_target"}
+
+
 def labelled(document: Mapping[object, object]) -> str:
     """`ON_LABEL` with the labels its jobs test, when the workflow runs only as pull requests are labelled, else ""."""
     names, triggers = _triggers(document), document.get("on", document.get(True))
@@ -896,10 +903,11 @@ def workflow_facts(
             found = _job_facts(path, str(job_id), job, document, caller, load, inputs, advisory)
         else:
             found = _reusable_facts(path, str(job_id), job, load, caller, inputs, chain or Chain.start(path), advisory)
-        # What a workflow that cannot gate a change runs hides no gate (upstream #587).
-        yield from (
-            fact for fact in found if not (advisory and isinstance(fact, Unknown) and fact.hides in _GATE_HIDING)
-        )
+        # What a workflow that cannot gate a change runs hides no gate (upstream #587); nor does another repository's
+        # workflow run before merge only on pull_request_target, which runs the base branch's code, not the change's
+        # (ground-truth rule, 2026-12-06).
+        quiet = advisory or ("uses" in job and _local(job["uses"]) is None and _base_only(document))
+        yield from (fact for fact in found if not (quiet and isinstance(fact, Unknown) and fact.hides in _GATE_HIDING))
 
 
 _GATE_HIDING = ("jobs", "commands")

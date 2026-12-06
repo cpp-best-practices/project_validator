@@ -76,6 +76,31 @@ class VitestTypecheckTests(unittest.TestCase):
         self.assertNotEqual(plain, {".": Status.PASS})
 
 
+_GO_TEST = 'package {0}\n\nimport "testing"\n\nfunc Test{1}(t *testing.T) {{ if {1}() != {2} {{ t.Fatal() }} }}\n'
+
+
+class GoModulesTests(unittest.TestCase):
+    """cli: `go test ./...` in the root does not enter script/ghmock's own module, unless a go.work joins them."""
+
+    _FILES: ClassVar[dict[str, str]] = {
+        "go.mod": "module example.com/a\n\ngo 1.22\n",
+        "a.go": "package a\n\nfunc One() int { return 1 }\n",
+        "a_test.go": _GO_TEST.format("a", "One", 1),
+        "tools/go.mod": "module example.com/tools\n\ngo 1.22\n",
+        "tools/b.go": "package tools\n\nfunc Two() int { return 2 }\n",
+        "tools/b_test.go": _GO_TEST.format("tools", "Two", 2),
+    }
+
+    def test_a_nested_module_is_not_reached_from_the_root(self) -> None:
+        found = _units(tests_run, self._FILES, "go test ./...", language="Go")
+        self.assertEqual((found.get("."), found.get("tools")), (Status.PASS, Status.FAIL))
+
+    def test_a_go_work_joins_them(self) -> None:
+        files = {**self._FILES, "go.work": "go 1.22\n\nuse (\n\t.\n\t./tools\n)\n"}
+        found = _units(tests_run, files, "go test ./...", language="Go")
+        self.assertEqual((found.get("."), found.get("tools")), (Status.PASS, Status.PASS))
+
+
 class MavenProjectsTests(unittest.TestCase):
     """rodrigorodrigues: `mvn install -pl person-service` reached a separate Gradle project too."""
 

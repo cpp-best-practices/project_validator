@@ -15,6 +15,13 @@ command_starts = [
     "gradle", "./gradlew", "./mvnw", "bash", "sh", "pwsh", "swift", "mix", "nx", "turbo",
 ]
 
+# Commands whose packages (`./...`) stop at a nested go.mod: from the root they reach none of `tools/`'s own module,
+# unless a go.work makes them one workspace. gofmt and gofumpt walk files, so they cross modules.
+go_module_bounded = [
+    ["go", "test"], ["go", "vet"], ["go", "build"], ["go", "install"], ["golangci-lint"], ["staticcheck"],
+    ["govulncheck"], ["gotestsum"], ["revive"], ["errcheck"],
+]
+
 # Commands that print where a program is (`CTEST=$(which ctest)`): a variable assigned only their output stands for
 # that program. No other command substitution is read.
 program_lookups = [["which"], ["command", "-v"], ["type", "-P"], ["type", "-p"]]

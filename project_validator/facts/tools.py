@@ -183,11 +183,15 @@ class ToolRun(Fact):
     included: tuple[tuple[str, str, str], ...] = ()
     # Why a threshold it is given gates nothing (see `Run.ungated`).
     ungated: str = ""
+    # Nested modules it stops at (`go test ./...` in the root does not enter `tools/go.mod`'s module).
+    stops: tuple[str, ...] = ()
 
     def reaches(self, path: str) -> bool:
         """Whether the run reaches project file `path`, given the paths its command names and its settings."""
         named = not self.paths or any(within(path, found) or globbed(path, found) for found in self.paths)
-        if not named or any(_matches(path, *found) for found in self.excluded):
+        if not named or any(within(path, stop) for stop in self.stops):
+            return False
+        if any(_matches(path, *found) for found in self.excluded):
             return False
         return not self.included or any(_matches(path, *found) for found in self.included)
 
@@ -197,6 +201,8 @@ class ToolRun(Fact):
         A run in the root unit's `src/` covers the root unit; a run in a workspace member covers only that member.
         """
         units = tuple(units)
+        if any(within(unit, stop) for stop in self.stops):
+            return False
         if self.paths and not self.unread:
             # A run naming what it checks (`mvn -pl person-service`, `pytest tests/a`) covers only their units.
             return any(within(unit, path) or unit == owner(path, units) for path in self.paths)
@@ -552,6 +558,8 @@ def _scope(command: Command) -> tuple[str, ...]:
     return (str(PurePosixPath(directory.removeprefix("./") or ".")),)
 
 
+# Commands that stop at a nested Go module (policy/command_lines.toml).
+_BOUNDED = tuple(tuple(found) for found in policy_tables.load("command_lines")["go_module_bounded"])
 # Programs whose first word is a subcommand, never a path (policy/command_lines.toml).
 _SUBCOMMANDS = frozenset(policy_tables.load("command_lines")["programs_with_subcommands"])
 
@@ -747,6 +755,25 @@ class _Sources:
             self.written.setdefault(command.job, set()).update(_WRITES.findall(command.line))
             self.jobs.setdefault(command.job, []).append(command)
         self.tracked = _Tracked(facts)
+        from project_validator.facts.structure import Unit
+
+        # Nested Go modules, and the folders a go.work makes one workspace (where `./...` crosses modules).
+        self.go_modules = tuple(
+            unit.directory for unit in facts.of(Unit) if "Go modules" in unit.build_systems and unit.directory != "."
+        )
+        self.go_workspaces = tuple(
+            str(PurePosixPath(path).parent) for path in self.builds if PurePosixPath(path).name == "go.work"
+        )
+
+    def stops(self, command: Command) -> tuple[str, ...]:
+        """The nested Go modules a module-bounded command (policy/command_lines.toml) does not enter from where it runs,
+        unless a go.work at or above that folder joins them."""
+        if not self.go_modules or not any(starts_with(resolved(command), found) is not None for found in _BOUNDED):
+            return ()
+        here = str(PurePosixPath((command.directory or ".").removeprefix("./") or "."))
+        if any(within(here, workspace) for workspace in self.go_workspaces):
+            return ()
+        return tuple(module for module in self.go_modules if module != here and within(module, here))
 
     def runner(self, command: Command) -> Command:
         """The command `command` finally runs through launchers (`uv run python -m pytest` runs `pytest`), or itself.
@@ -1060,6 +1087,7 @@ def _tool_run(tool: Tool, command: Command, run: Run, sources: _Sources, scoped:
         advisory=advisory_of(command) or run.advisory,
         ungated=run.ungated,
         paths=named.paths or run.paths,
+        stops=sources.stops(command),
         unread=named.unread,
         excluded=(*excluded, *command.excluded, *((".", pattern, ANCHORED) for pattern in named.excluded)),
         # Files its caller passes (a pre-commit hook's `files:`) override its own settings, as tools do.

@@ -261,6 +261,21 @@ exit ${rc}
 }
 
 
+class StrictModeTests(unittest.TestCase):
+    """Ground-truth rule: strict mode in every script with a shebang, product hidden folders included (philips'
+    `.clusterfuzzlite/build.sh`)."""
+
+    def _shell(self, files: dict[str, str]) -> Status:
+        with temp_project({"main.c": "int main(void) { return 0; }\n", **files}) as root:
+            result = compiler_warnings.run(make_context(root))
+        return next(place.result.status for place in result.places if place.ecosystem == "Shell")
+
+    def test_a_script_in_a_product_hidden_folder_is_asked(self) -> None:
+        self.assertEqual(self._shell({".clusterfuzzlite/build.sh": "#!/bin/bash -eu\nmake\n"}), Status.FAIL)
+        strict = {".clusterfuzzlite/build.sh": "#!/bin/bash\nset -euo pipefail\nmake\n"}
+        self.assertEqual(self._shell(strict), Status.PASS)
+
+
 class PiHoleTests(unittest.TestCase):
     def _facts(self, *lines: str) -> Facts:
         with temp_project({**PI_HOLE, **github_job("ubuntu-latest", *lines)}) as root:
