@@ -195,6 +195,9 @@ class ToolRun(Fact):
         A run in the root unit's `src/` covers the root unit; a run in a workspace member covers only that member.
         """
         units = tuple(units)
+        if self.paths and not self.unread:
+            # A run naming what it checks (`mvn -pl person-service`, `pytest tests/a`) covers only their units.
+            return any(within(unit, path) or unit == owner(path, units) for path in self.paths)
         return any(within(unit, scope) or unit == owner(scope, units) for scope in self.scope)
 
 
@@ -783,7 +786,10 @@ class _Sources:
                 return Listed()
             if self._holds(path, languages):
                 found.append(path)
-            elif word not in self.written.get(command.job, ()) and self._missing(valued, word, path, languages):
+            elif word not in self.written.get(command.job, ()) and (
+                # A path option's value (`mvn -pl gone-module`) names a path, even as a bare word.
+                not before or self._missing(valued, word, path, languages)
+            ):
                 missed.append(word)  # a file the job writes is there when it runs (see `foreign`)
         return replace(_with_listings(found, listings), missed=tuple(missed))
 
@@ -1042,7 +1048,10 @@ def _tool_run(tool: Tool, command: Command, run: Run, sources: _Sources, scoped:
         tool=tool.name,
         languages=tool.languages,
         provides={aspect: levels for aspect, levels in run.provides.items() if levels},
-        scope=() if sources.foreign(command, tool.languages) else _scope(command),
+        # Naming only paths that are not there (`mvn -pl gone-module`) reaches none of the project.
+        scope=()
+        if sources.foreign(command, tool.languages) or (named.missed and not named.paths and not named.unread)
+        else _scope(command),
         read=run.read,
         via=command.via,
         heuristic=run.heuristic or (command.directory or "").startswith("$"),

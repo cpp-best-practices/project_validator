@@ -25,3 +25,13 @@ options = ["--input", "-i"]
 [[path_options]]
 program = "detekt-cli"
 options = ["--input", "-i"]
+
+# Maven builds only the reactor modules `-pl` names (`mvn install -pl person-service -am`): their directories are what
+# it reaches. `-am` also builds what they depend on, which is not read, so those modules are not credited.
+[[path_options]]
+program = "mvn"
+options = ["-pl", "--projects"]
+
+[[path_options]]
+program = "mvnw"
+options = ["-pl", "--projects"]

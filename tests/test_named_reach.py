@@ -1,0 +1,86 @@
+"""Runs reach what they name: nub's package runner, biome's file selection, zshy's type checking, and Maven's `-pl`
+modules (found going through the sample's wrong rows: zod, rodrigorodrigues)."""
+
+from __future__ import annotations
+
+import json
+import unittest
+from typing import ClassVar
+
+from project_validator.checks.static_analysis import static_analysis
+from project_validator.checks.tests_run import tests_run
+from project_validator.checks.type_checking import type_checking
+from project_validator.core import Check, Status
+from tests.support import checked_with_steps
+
+_TS = {"package.json": json.dumps({"name": "app"}), "tsconfig.json": "{}", "src/a.ts": "export const a = 1;\n"}
+_JUNIT = (
+    "import org.junit.Test;\nimport static org.junit.Assert.assertEquals;\n"
+    "class ATest {\n  @Test public void a() { assertEquals(1, A.one()); }\n}\n"
+)
+_MAIN = "class A {\n  static int one() { return 1; }\n}\n"
+
+
+def _pom(*modules: str) -> str:
+    listed = "".join(f"<module>{module}</module>" for module in modules)
+    return f"<project><artifactId>root</artifactId><modules>{listed}</modules></project>"
+
+
+def _units(check: Check, files: dict[str, str], *steps: str, language: str) -> dict[str, Status]:
+    result = checked_with_steps(check, files, *steps)
+    return {place.unit: place.result.status for place in result.places if place.ecosystem == language}
+
+
+class NubTests(unittest.TestCase):
+    def test_nub_exec_runs_the_package_s_binary(self) -> None:
+        files = {
+            **_TS,
+            "package.json": json.dumps({"scripts": {"lint": "nub exec --node biome lint ."}}),
+            "biome.json": "{}",
+        }
+        self.assertEqual(_units(static_analysis, files, "nub run lint", language="TypeScript"), {".": Status.PASS})
+
+
+class BiomeFilesTests(unittest.TestCase):
+    def test_what_biome_ignores_is_not_reached(self) -> None:
+        files = {**_TS, "biome.json": json.dumps({"files": {"ignore": ["src/gen"]}}), "src/gen/b.ts": "export {};\n"}
+        self.assertEqual(_units(static_analysis, files, "npx biome lint .", language="TypeScript"), {".": Status.WARN})
+
+    def test_biome_2_includes_with_negations_ignore(self) -> None:
+        selection = {"files": {"includes": ["**", "!src/gen"]}}
+        files = {**_TS, "biome.json": json.dumps(selection), "src/gen/b.ts": "export {};\n"}
+        self.assertEqual(_units(static_analysis, files, "npx biome lint .", language="TypeScript"), {".": Status.WARN})
+
+
+class ZshyTests(unittest.TestCase):
+    def test_zshy_type_checks_its_project_unless_told_never_to_fail(self) -> None:
+        passed = _units(type_checking, _TS, "npx zshy --project tsconfig.json", language="TypeScript")
+        self.assertEqual(passed, {".": Status.PASS})
+        never = _units(type_checking, _TS, "npx zshy --fail-threshold never", language="TypeScript")
+        self.assertNotEqual(never, {".": Status.PASS})
+
+
+class MavenProjectsTests(unittest.TestCase):
+    """rodrigorodrigues: `mvn install -pl person-service` reached a separate Gradle project too."""
+
+    _FILES: ClassVar[dict[str, str]] = {
+        "pom.xml": _pom("a"),
+        "a/pom.xml": "<project><artifactId>a</artifactId></project>",
+        "a/src/main/java/A.java": _MAIN,
+        "a/src/test/java/ATest.java": _JUNIT,
+        "app/build.gradle": "plugins { id 'java' }\n",
+        "app/src/main/java/A.java": _MAIN,
+        "app/src/test/java/ATest.java": _JUNIT,
+    }
+
+    def test_pl_reaches_only_the_modules_it_names(self) -> None:
+        found = _units(tests_run, self._FILES, "mvn -B install -pl a", language="JVM")
+        self.assertEqual((found.get("."), found.get("app")), (Status.PASS, Status.FAIL))
+
+    def test_pl_naming_a_module_that_is_gone_reaches_nothing(self) -> None:
+        found = _units(tests_run, self._FILES, "mvn -B install -pl gone", language="JVM")
+        self.assertEqual((found.get("."), found.get("app")), (Status.FAIL, Status.FAIL))
+
+
+if __name__ == "__main__":
+    unittest.main()

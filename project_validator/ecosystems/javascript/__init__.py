@@ -62,7 +62,18 @@ from project_validator.facts.settings import (
     unreadable,
 )
 from project_validator.facts.testing import TestFiles, test_runner, tested, tests_of
-from project_validator.facts.tools import Claim, Run, Tool, all_of, defined_by, known_tools, starts, when, with_option
+from project_validator.facts.tools import (
+    Claim,
+    Run,
+    Scoping,
+    Tool,
+    all_of,
+    defined_by,
+    known_tools,
+    starts,
+    when,
+    with_option,
+)
 from project_validator.facts.versions import declared_version_reader, pinned_file
 from project_validator.text import pattern, strip_json_comments
 from project_validator.tools.audits import multi_ecosystem_audits
@@ -495,6 +506,29 @@ def _read_prettier_key(path: str, text: str) -> Iterator[Fact]:
 PRETTIER_FILES = file_reader("prettier", PRETTIER_CONFIG_FILES)
 PRETTIER_IN_PACKAGE_JSON = SettingsReader(name="package.json prettier", files=(PACKAGE_JSON,), read=_read_prettier_key)
 BIOME_FILES = file_reader("biome", ("biome.json", "biome.jsonc"))
+
+
+def _read_biome_files(path: str, text: str) -> Iterator[Fact]:
+    """biome's file selection: `files.include` and `files.ignore` (biome 1), or `files.includes` (biome 2), whose
+    `!` patterns ignore."""
+    try:
+        document = json.loads(strip_json_comments(text))
+    except ValueError:
+        return
+    files = document.get("files") if isinstance(document, dict) else None
+    if not isinstance(files, dict):
+        return
+    patterns = [str(found) for key in ("include", "includes") for found in files.get(key) or () if found]
+    ignored = [str(found) for found in files.get("ignore") or ()] + [
+        found.lstrip("!") for found in patterns if found.startswith("!")
+    ]
+    included = [found for found in patterns if not found.startswith("!")]
+    found = (("include", included), ("ignore", ignored))
+    yield from settings("biome files", path, ((key, value) for key, value in found if value))
+
+
+BIOME_SETTINGS = SettingsReader(name="biome files", files=("biome.json", "biome.jsonc"), read=_read_biome_files)
+BIOME_SCOPE = Scoping(tools=("biome",), settings="biome files", excludes=("ignore",), includes=("include",))
 DPRINT_FILES = file_reader("dprint", ("dprint.json", ".dprint.json"))
 OXFMT_FILES = file_reader("oxfmt", (".oxfmtrc.json", ".oxfmtrc.jsonc"))
 
@@ -742,6 +776,8 @@ PACKAGE_RUNNERS = launcher(
         ("yarn", "exec"),
         ("yarn", "dlx"),
         ("bun", "x"),
+        ("nub", "exec"),
+        ("nub", "x"),
         # Nx Cloud records the command after `--` and runs it.
         ("nx-cloud", "record", "--"),
     ),

@@ -167,7 +167,10 @@ def _strict_settings(path: str, facts: Facts, chain: Chain | None = None) -> lis
 
 
 def _tsc(command: Command, facts: Facts) -> Run | None:
-    if not starts(("tsc",), ("vue-tsc",))(command):
+    """tsc, vue-tsc, or zshy, which builds with tsc's compiler API and fails on its errors unless told never to."""
+    if not starts(("tsc",), ("vue-tsc",), ("zshy",))(command):
+        return None
+    if "never" in option_values(resolved(command), "--fail-threshold"):
         return None
     strict = _strict_settings(_tsconfig(command), facts)
     return type_checked(strict=bool(strict), read=strict)
