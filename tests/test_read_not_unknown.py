@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import json
 import unittest
+from typing import ClassVar
 
 from project_validator.facts import Command, Unknown, resolved
-from tests.support import make_context, temp_project
+from tests.support import github_job, make_context, temp_project
 
 
 def _workflow(*steps: dict[str, object]) -> dict[str, str]:
@@ -67,14 +68,14 @@ class ComposedRunTests(unittest.TestCase):
     """libgit2: a checkout to `source`, its own composite action with an input expression as its shell, a job env from
     the matrix, and `cd ${BUILD_WORKSPACE:-.}/build && ../source/ci/test.sh` (a folder CI makes)."""
 
-    _ACTION = {
+    _ACTION: ClassVar[dict[str, object]] = {
         "inputs": {"command": {"required": True}, "shell": {"default": "bash"}},
         "runs": {
             "using": "composite",
             "steps": [{"run": "${{ inputs.command }}", "shell": "${{ inputs.shell != '' && inputs.shell || 'bash' }}"}],
         },
     }
-    _WORKFLOW = {
+    _WORKFLOW: ClassVar[dict[str, object]] = {
         "on": "pull_request",
         "jobs": {
             "build": {
@@ -107,3 +108,24 @@ class ComposedRunTests(unittest.TestCase):
             self.assertTrue(ran)
             self.assertEqual(ran[0].env.get("CFLAGS"), "-fsanitize=address")
             self.assertEqual([u for u in facts.of(Unknown) if "test.sh" in u.subject], [])
+
+
+class RunsNoCheckTests(unittest.TestCase):
+    """libgit2: commands that cannot run a check are not unknowns, whatever their program."""
+
+    def _unknowns(self, files: dict[str, str]) -> list[str]:
+        with temp_project(files) as root:
+            return [unknown.subject for unknown in make_context(root).facts.of(Unknown)]
+
+    def test_an_unknown_program_asked_its_version_and_an_eval_of_one_assignment(self) -> None:
+        script = '#!/bin/sh\nset -e\n"${CC}" --version\neval "skip=\\${SKIP_${1}}"\n'
+        files = {"ci/build.sh": script, **github_job("ubuntu-latest", "ci/build.sh")}
+        self.assertEqual(self._unknowns(files), [])
+
+    def test_what_a_scheduled_workflow_s_script_runs_hides_nothing(self) -> None:
+        workflow = {
+            "on": {"schedule": [{"cron": "0 4 * * *"}]},
+            "jobs": {"bench": {"runs-on": "ubuntu-latest", "steps": [{"run": "ci/bench.sh"}]}},
+        }
+        files = {".github/workflows/bench.yml": json.dumps(workflow), "ci/bench.sh": '#!/bin/sh\n"$1" run\n'}
+        self.assertEqual(self._unknowns(files), [])

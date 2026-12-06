@@ -346,8 +346,11 @@ def _judged(
 
 
 def advised(facts: Iterable[Fact], advisory: str) -> Iterator[Fact]:
-    """`facts` with their commands marked `advisory` (see `Command.advisory`), if set."""
+    """`facts` with their commands marked `advisory` (see `Command.advisory`), if set. What could not be read under a
+    command that cannot gate (a scheduled workflow's script) hides no gate (ground-truth rule 14)."""
     for fact in facts:
+        if advisory and isinstance(fact, Unknown) and fact.hides in ("jobs", "commands"):
+            continue
         yield replace(fact, advisory=advisory) if advisory and isinstance(fact, Command) else fact
 
 
@@ -375,6 +378,9 @@ def _with_program(command: Command, assigned: frozenset[str] | None) -> Iterator
         yield Unknown(origin=command.origin, subject=f"the command {command.line!r}", reason=reason)
         return
     if assigned is None or not argv or _ASSIGNMENT_WORD.match(argv[0]):
+        return
+    # Whatever it is, an option that stops any tool (`"$CC" --version`) means it checks nothing.
+    if set(command.words) & set(policy_tables.load("inert_commands")["options"]):
         return
     # A variable the job sets counts even if its value is unreadable; `$0` is the script itself.
     name = PurePosixPath(argv[0]).name
