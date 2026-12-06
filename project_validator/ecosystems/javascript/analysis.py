@@ -5,6 +5,7 @@ from __future__ import annotations
 import posixpath
 import re
 from collections.abc import Callable, Iterator
+from dataclasses import replace
 from pathlib import PurePosixPath
 
 from project_validator.ecosystems.javascript import (
@@ -14,6 +15,7 @@ from project_validator.ecosystems.javascript import (
     JS_LANGUAGES,
     PACKAGE_JSON,
     TYPESCRIPT,
+    vitest_typechecks,
 )
 from project_validator.ecosystems.json_schema import is_json_schema
 from project_validator.facts import Command, Facts, Setting, resolved
@@ -167,7 +169,11 @@ def _strict_settings(path: str, facts: Facts, chain: Chain | None = None) -> lis
 
 
 def _tsc(command: Command, facts: Facts) -> Run | None:
-    """tsc, vue-tsc, or zshy, which builds with tsc's compiler API and fails on its errors unless told never to."""
+    """tsc, vue-tsc, or zshy, which builds with tsc's compiler API and fails on its errors unless told never to; or
+    vitest type checking its test files (see `vitest_typechecks`)."""
+    if (typechecked := vitest_typechecks(command, facts)) is not None:
+        strict = _strict_settings(joined(command.directory, "tsconfig.json"), facts)
+        return replace(type_checked(strict=bool(strict), read=strict), paths=typechecked)
     if not starts(("tsc",), ("vue-tsc",), ("zshy",))(command):
         return None
     if "never" in option_values(resolved(command), "--fail-threshold"):

@@ -40,6 +40,8 @@ class Run:
     inert: str = ""
     # Why its threshold gates nothing (`--fail-under=0`): in place but not enforced (upstream #477).
     ungated: str = ""
+    # The paths it reaches, when its configuration says rather than its command line (vitest's typecheck.include).
+    paths: tuple[str, ...] = ()
 
 
 type Claim = Callable[[Command, Facts], Run | None]
@@ -1057,7 +1059,7 @@ def _tool_run(tool: Tool, command: Command, run: Run, sources: _Sources, scoped:
         heuristic=run.heuristic or (command.directory or "").startswith("$"),
         advisory=advisory_of(command) or run.advisory,
         ungated=run.ungated,
-        paths=named.paths,
+        paths=named.paths or run.paths,
         unread=named.unread,
         excluded=(*excluded, *command.excluded, *((".", pattern, ANCHORED) for pattern in named.excluded)),
         # Files its caller passes (a pre-commit hook's `files:`) override its own settings, as tools do.

@@ -60,6 +60,22 @@ class ZshyTests(unittest.TestCase):
         self.assertNotEqual(never, {".": Status.PASS})
 
 
+class VitestTypecheckTests(unittest.TestCase):
+    """zod: vitest type checks its test files with tsc when its configuration or `--typecheck` asks."""
+
+    def test_vitest_typecheck_is_type_checking(self) -> None:
+        config = "export default defineConfig({ test: { typecheck: { include: ['**/*.test.ts'], enabled: true } } });\n"
+        tests = {**_TS, "src/a.test.ts": "import { a } from './a';\n"}
+        configured = _units(
+            type_checking, {**tests, "vitest.config.ts": config}, "npx vitest run", language="TypeScript"
+        )
+        self.assertEqual(configured, {".": Status.PASS})
+        flagged = _units(type_checking, tests, "npx vitest run --typecheck", language="TypeScript")
+        self.assertEqual(flagged, {".": Status.PASS})
+        plain = _units(type_checking, tests, "npx vitest run", language="TypeScript")
+        self.assertNotEqual(plain, {".": Status.PASS})
+
+
 class MavenProjectsTests(unittest.TestCase):
     """rodrigorodrigues: `mvn install -pl person-service` reached a separate Gradle project too."""
 

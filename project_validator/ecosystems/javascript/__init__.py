@@ -608,6 +608,8 @@ _VITEST_ENABLES = re.compile(r"\bcoverage\s*:\s*\{[^}]*\benabled\s*:\s*true\b")
 # (upstream #477).
 _THRESHOLDS_OFF = "coverage.thresholds off"
 _ZERO = r"0+(?:\.0*)?\s*[,}]"
+# Vitest type checks the test files with tsc (`typecheck.enabled`, or `--typecheck`), failing on their errors.
+_VITEST_TYPECHECKS = re.compile(r"\btypecheck\s*:\s*\{[^}]*\benabled\s*:\s*true\b")
 _VITEST_THRESHOLDS = {
     **{
         f"coverage.thresholds.{name}": (
@@ -664,8 +666,58 @@ JEST_SETTINGS = SettingsReader(
 VITEST_SETTINGS = SettingsReader(
     name="Vitest",
     files=VITEST_CONFIG_FILES,
-    read=_runner_settings("Vitest", "coverage.enabled", _VITEST_ENABLES, _VITEST_THRESHOLDS),
+    read=_runner_settings(
+        "Vitest",
+        "coverage.enabled",
+        _VITEST_ENABLES,
+        {**_VITEST_THRESHOLDS, "typecheck.enabled": (_VITEST_TYPECHECKS, True)},
+    ),
     named_by=_named_config("vitest"),
+)
+
+
+def vitest_typechecks(command: Command, facts: Facts) -> tuple[str, ...] | None:
+    """The units a vitest command type checks with tsc (`--typecheck`, or `typecheck.enabled` in its configuration),
+    else None: those holding the test files `typecheck.include` selects. What they import is not followed; the units
+    they are in are credited (ground-truth rule, 2026-12-06)."""
+    from project_validator.ecosystems.python.tox import braces
+    from project_validator.facts.structure import SourceFile, Unit
+    from project_validator.facts.tools import globbed, owner
+
+    argv = resolved(command)
+    if program(argv) != "vitest":
+        return None
+    candidates = _named_config("vitest")(command) or [joined(command.directory, file) for file in VITEST_CONFIG_FILES]
+    configuration = facts.first_file("Vitest", candidates)
+    enabled = facts.setting("Vitest", "typecheck.enabled", paths=[configuration]) if configuration else None
+    flagged = _asks_for_coverage(argv, "--typecheck", "--typecheck.enabled") or argv[1:2] == ("typecheck",)
+    if not flagged and (enabled is None or enabled.value is not True):
+        return None
+    included = facts.setting("vitest typecheck", "include", paths=[configuration]) if configuration else None
+    written = included.value if included is not None and isinstance(included.value, tuple) else _VITEST_TYPECHECKED
+    base = str(PurePosixPath(configuration).parent) if configuration else command.directory or "."
+    patterns = [joined(base, found) for pattern in written for found in braces(str(pattern))]
+    units = tuple(unit.directory for unit in facts.of(Unit))
+    files = (source.origin.path for source in facts.of(SourceFile))
+    matched = (path for path in files if any(globbed(path, pattern) for pattern in patterns))
+    return tuple(dict.fromkeys(owner(str(PurePosixPath(path).parent), units) for path in matched))
+
+
+# Vitest's default typecheck.include: `**/*.{test,spec}-d.?(c|m)[jt]s?(x)`.
+_VITEST_TYPECHECKED = ("**/*.{test,spec}-d.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",)
+_TYPECHECK_INCLUDE = re.compile(r"\btypecheck\s*:\s*\{[^}]*?\binclude\s*:\s*\[([^\]]*)\]")
+
+
+def _read_vitest_typecheck(path: str, text: str) -> Iterator[Fact]:
+    """Vitest's `typecheck.include` patterns, from its configuration's code (literal strings only)."""
+    if found := _TYPECHECK_INCLUDE.search(text):
+        yield from settings(
+            "vitest typecheck", path, [("include", tuple(re.findall(r"[\'\"]([^\'\"]+)[\'\"]", found[1])))]
+        )
+
+
+VITEST_TYPECHECK_SETTINGS = SettingsReader(
+    name="vitest typecheck", files=VITEST_CONFIG_FILES, read=_read_vitest_typecheck, named_by=_named_config("vitest")
 )
 
 
