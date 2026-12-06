@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import unittest
+from dataclasses import replace
 from typing import ClassVar
 
 from project_validator.analysis import Analysis
@@ -96,10 +97,19 @@ class LossesTests(unittest.TestCase):
         self.assertEqual(losses(score([report("license", PASS, place(PASS, ecosystem=""))])), ())
 
     def test_every_cause_says_what_to_correct(self) -> None:
-        self.assertEqual(set(CAUSES), {"failing", "unknown", "warning", "reach", "turned-off", "found"})
+        causes = {"failing", "unknown", "warning", "after-merge", "label", "reach", "turned-off", "found"}
+        self.assertEqual(set(CAUSES), causes)
         for cause, (title, correct) in CAUSES.items():
             with self.subTest(cause=cause):
                 self.assertTrue(title and correct)
+
+    def test_a_warning_held_by_its_timing_is_booked_under_it(self) -> None:
+        """Ground-truth rule 5: a run only on labelled pull requests or after merge loses its points to that cause."""
+        for held in ("label", "after-merge"):
+            with self.subTest(held=held):
+                warned = replace(place(WARN, "pytest"), result=Result(status=WARN, message="", held=held))
+                [lost] = losses(score([report("tests-run", WARN, warned)]))
+                self.assertEqual(lost.cause, held)
 
     def test_the_json_lists_the_losses(self) -> None:
         data = json.loads(json.dumps(score([report("static-analysis", FAIL, place(FAIL))]).as_dict()))

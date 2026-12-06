@@ -227,7 +227,15 @@ def not_enforced(result: Result, answer: object, check: str = "") -> Result:
         tools = ", ".join(dict.fromkeys(tool for tool, _ in advised))
         if check in SCHEDULE_ACCEPTED:
             return Result.passed(f"{tools} runs after merge, which counts for this check", *details)
-        return replace(result, status=Status.WARN, message=f"{tools} runs only after merge").with_details(*details)
+        message = f"{tools} runs only after merge"
+        return replace(result, status=Status.WARN, message=message, held="after-merge").with_details(*details)
+    if result.status is Status.FAIL and all(why.startswith((_AFTER_MERGE, _ON_LABEL)) for _, why in advised):
+        # A label a person adds runs it before merge, but only on the pull requests someone labels: short of the bar.
+        tool, why = next((tool, why) for tool, why in advised if why.startswith(_ON_LABEL))
+        message = f"{tool} {why.removeprefix('it ')}, so it warns: a change nobody labels is not checked"
+        return replace(result, status=Status.WARN, message=message, held="label").with_details(
+            *details, *_automate(why)
+        )
     if result.status is Status.FAIL:
         # Detected but not automated: say what runs and why it cannot gate, not that nothing was found.
         tool, why = advised[0]
@@ -245,7 +253,7 @@ def _advised(tool: str, why: str) -> str:
     return _ADVISED.format(tool=tool, why=why)
 
 
-_LOCAL = ("it runs only from", "it runs only in a git hook")
+_LOCAL = ("it runs only from", "it runs only in a git hook", "it runs only when a pull request is labelled")
 
 
 def _automate(why: str) -> tuple[str, ...]:
@@ -255,6 +263,7 @@ def _automate(why: str) -> tuple[str, ...]:
 
 
 _AFTER_MERGE = "it runs only after merge"
+_ON_LABEL = "it runs only when a pull request is labelled"
 _UNMAINTAINED = "it is unmaintained"
 # Checks a scheduled run fully meets (ground-truth rule 5).
 SCHEDULE_ACCEPTED = frozenset({"fuzz-testing", "mutation-testing", "dependency-audit", "link-check"})

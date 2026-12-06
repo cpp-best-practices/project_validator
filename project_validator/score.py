@@ -117,6 +117,8 @@ class Cell:
     unit_size: float = 1.0
     # Each tool's strength (see `project_validator.strength`), in `tools` order; empty when none is weakened.
     strengths: tuple[float, ...] = ()
+    # See `Result.held`.
+    held: str = ""
 
     @property
     def strength(self) -> float:
@@ -175,7 +177,7 @@ class Cell:
         elif self.strength < COVERED:
             yield "turned-off", self.weight
         else:
-            yield "warning", self.weight * (1.0 - found)
+            yield self.held or "warning", self.weight * (1.0 - found)
             yield "reach", self.weight * found * (1.0 - self.share)
             yield "turned-off", self.weight * found * self.share * (1.0 - self.strength)
 
@@ -440,6 +442,7 @@ def _cell(check: str, ecosystem: str, unit: str, tier: str, result: Result, tool
         hint=hint(result.details),
         share=result.share,
         floor=result.floor,
+        held=result.held if result.status is Status.WARN else "",
     )
 
 

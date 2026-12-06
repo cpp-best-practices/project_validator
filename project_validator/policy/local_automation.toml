@@ -25,6 +25,10 @@ contains = "allow_failure"
 hint = "remove `allow_failure` so that its failure fails CI"
 
 [[hints]]
+contains = "pull request is labelled"
+hint = "run it on every pull request, or have a workflow add the label to every pull request"
+
+[[hints]]
 contains = "only by hand"
 hint = "run it on pull requests too"
 

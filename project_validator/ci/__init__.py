@@ -463,5 +463,7 @@ def _loader(project: Project) -> Load:
 def ci_facts(project: Project, ci_files: tuple[CiFile, ...]) -> Facts:
     """The CI files, jobs, and each job's commands and reusable steps."""
     files = (CiConfiguration(origin=Origin(path=ci_file.path), provider=ci_file.provider.name) for ci_file in ci_files)
+    from project_validator.ci.github_actions import relabelled
+
     read = (_file_facts(project, ci_file) for ci_file in ci_files)
-    return collected((files, *read))
+    return collected((files, relabelled(project, (fact for found in read for fact in found))))

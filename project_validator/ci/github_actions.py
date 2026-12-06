@@ -5,10 +5,12 @@ from __future__ import annotations
 import itertools
 import json
 import re
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, replace
 from functools import partial
+from typing import TYPE_CHECKING
 
+from project_validator import yaml_support
 from project_validator.ci import REPOSITORY, CiProvider, Load, step_references, strings
 from project_validator.ci.github_expressions import Known, evaluate, rendered, requirement
 from project_validator.facts import (
@@ -30,6 +32,9 @@ from project_validator.limits import COMPOSITE_ACTIONS, REUSABLE_WORKFLOWS
 from project_validator.platforms import detect_operating_systems, runner_architecture
 from project_validator.templates import SHELL, Reference, Syntax, known
 from project_validator.text import pattern
+
+if TYPE_CHECKING:
+    from project_validator.core import Project
 
 type Combination = dict[str, object]
 
@@ -600,8 +605,10 @@ BY_HAND = "it runs only by hand"
 _BEFORE_MERGE_EVENTS = frozenset({"pull_request", "pull_request_target", "merge_group"})
 _BY_HAND_EVENTS = frozenset({"workflow_dispatch", "repository_dispatch"})
 # Branch names that are the default or a release line: a push only to them runs after merge.
-_MERGED_BRANCH = re.compile(r"^(main|master|trunk|develop|development|dev|stable|next|default|gh-pages|"
-                            r"(release|releases|rel|support|maint|maintenance|hotfix|v?\d)[\w./*-]*)$")
+_MERGED_BRANCH = re.compile(
+    r"^(main|master|trunk|develop|development|dev|stable|next|default|gh-pages|"
+    r"(release|releases|rel|support|maint|maintenance|hotfix|v?\d)[\w./*-]*)$"
+)
 
 
 def _branches_merged(push: object) -> bool:
@@ -634,8 +641,17 @@ def timing(document: Mapping[object, object]) -> str:
 _PULL_REQUEST_EVENTS = frozenset({"pull_request", "pull_request_target"})
 _CODELESS_ACTIVITY = frozenset(
     {
-        "labeled", "unlabeled", "assigned", "unassigned", "review_requested", "review_request_removed",
-        "milestoned", "demilestoned", "locked", "unlocked", "closed",
+        "labeled",
+        "unlabeled",
+        "assigned",
+        "unassigned",
+        "review_requested",
+        "review_request_removed",
+        "milestoned",
+        "demilestoned",
+        "locked",
+        "unlocked",
+        "closed",
     }
 )
 
@@ -648,6 +664,101 @@ def _codeless(name: str, triggers: object) -> bool:
     types = found.get("types") if isinstance(found, Mapping) else None
     listed = [types] if isinstance(types, str) else types if isinstance(types, list) else []
     return bool(listed) and {str(kind) for kind in listed} <= _CODELESS_ACTIVITY
+
+
+# A workflow run only when a pull request is labelled runs before merge, but only on the pull requests someone labels:
+# it warns (ground-truth rule 5). The label is named from the jobs' `if:`.
+ON_LABEL = "it runs only when a pull request is labelled"
+_LABEL_TESTS = (
+    re.compile(r"labels\.\*\.name\s*,\s*['\"]([^'\"]+)['\"]"),
+    re.compile(r"label\.name\s*==\s*['\"]([^'\"]+)['\"]"),
+)
+
+
+def _types(name: str, triggers: object) -> set[str]:
+    found = triggers.get(name) if isinstance(triggers, Mapping) else None
+    types = found.get("types") if isinstance(found, Mapping) else None
+    return {str(kind) for kind in ([types] if isinstance(types, str) else types if isinstance(types, list) else [])}
+
+
+def _strings(value: object) -> Iterator[str]:
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, Mapping):
+        for item in value.values():
+            yield from _strings(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from _strings(item)
+
+
+def labelled(document: Mapping[object, object]) -> str:
+    """`ON_LABEL` with the labels its jobs test, when the workflow runs only as pull requests are labelled, else ""."""
+    names, triggers = _triggers(document), document.get("on", document.get(True))
+    if not names or not all(_codeless(name, triggers) and "labeled" in _types(name, triggers) for name in names):
+        return ""
+    texts = list(_strings(document.get("jobs")))
+    labels = dict.fromkeys(label for test in _LABEL_TESTS for text in texts for label in test.findall(text))
+    return f"{ON_LABEL} {' or '.join(repr(label) for label in labels)}".strip()
+
+
+_LABELLERS = (".github/labeler.yml", ".github/labeler.yaml")
+# What a step says that adds labels (`--add-label`, `labels: [...]`, a REST body, `addLabels`), and what removes one.
+_ADDS_LABEL = re.compile(r"add[-_]?labels?|addLabels|[\"']?labels[\"']?\s*[:=]", re.IGNORECASE)
+_REMOVES_LABEL = re.compile(r"remove|delete", re.IGNORECASE)
+
+
+def _adds(step: object, label: str) -> bool:
+    """Whether a workflow step adds `label`: an action adding labels, or a script line adding it; not one removing."""
+    if not isinstance(step, Mapping) or _REMOVES_LABEL.search(str(step.get("uses", ""))):
+        return False
+    uses = str(step.get("uses", "")).lower()
+    said = [*_strings(step.get("with")), *_strings(step.get("run"))]
+    if "label" in uses and any(label in text for text in said):
+        return True
+    lines = (line for text in said for line in text.splitlines() if label in line)
+    return any(_ADDS_LABEL.search(line) and not _REMOVES_LABEL.search(line) for line in lines)
+
+
+def _labelling(project: Project, label: str) -> tuple[bool, str]:
+    """(whether every pull request gets `label` automatically, the files that add it to some, joined, or "")."""
+    for path in _LABELLERS:
+        if project.exists(path) and isinstance(rules := yaml_support.load(project.read_text(path)), Mapping):
+            found = rules.get(label)
+            if found is not None:
+                return any(text.strip() in ("**", "**/*", "*") for text in _strings(found)), path
+    adding = []
+    for path in project.files_in(".github/workflows", (".yml", ".yaml")):
+        document = yaml_support.load(project.read_text(path))
+        jobs = document.get("jobs") if isinstance(document, Mapping) else None
+        steps = (
+            step
+            for job in (jobs.values() if isinstance(jobs, Mapping) else ())
+            if isinstance(job, Mapping)
+            for step in (job.get("steps") if isinstance(job.get("steps"), list) else ())
+        )
+        if any(_adds(step, label) for step in steps):
+            adding.append(path)
+    return False, " and ".join(adding)
+
+
+def relabelled(project: Project, facts: Iterable[Fact]) -> Iterator[Fact]:
+    """`facts`, with runs only on a label that a labeler adds to every pull request counted as gating, and noting the
+    workflow or labeler that adds it to some."""
+    cache: dict[str, tuple[bool, str]] = {}
+    for fact in facts:
+        advisory = getattr(fact, "advisory", "")
+        if not advisory.startswith(ON_LABEL) or "(" in advisory:
+            yield fact
+            continue
+        labels = re.findall(r"'([^']+)'", advisory)
+        found = [cache.setdefault(label, _labelling(project, label)) for label in labels]
+        if found and any(every for every, _ in found):
+            yield replace(fact, advisory="")  # labelled automatically on every pull request: it gates
+        elif files := sorted({path for _, path in found if path}):
+            yield replace(fact, advisory=f"{advisory} (by hand, or by {' and '.join(files)} on its own pull requests)")
+        else:
+            yield fact
 
 
 def _conversational(document: Mapping[object, object]) -> str:
@@ -701,16 +812,14 @@ def workflow_facts(
         return  # its jobs run where another workflow calls it
     if not caller and (events := _triggers(document)):
         yield CiTriggers(origin=Origin(path=path, at=("on",)), provider=GITHUB_ACTIONS.name, events=tuple(events))
-    advisory = inherited or ("" if caller else _conversational(document) or timing(document))
+    advisory = inherited or ("" if caller else labelled(document) or _conversational(document) or timing(document))
     for job_id, job in jobs.items():
         if not isinstance(job, Mapping):
             continue
         if "uses" not in job:
             found = _job_facts(path, str(job_id), job, document, caller, load, inputs, advisory)
         else:
-            found = _reusable_facts(
-                path, str(job_id), job, load, caller, inputs, chain or Chain.start(path), advisory
-            )
+            found = _reusable_facts(path, str(job_id), job, load, caller, inputs, chain or Chain.start(path), advisory)
         # What a workflow that cannot gate a change runs hides no gate (upstream #587).
         yield from (
             fact for fact in found if not (advisory and isinstance(fact, Unknown) and fact.hides in _GATE_HIDING)

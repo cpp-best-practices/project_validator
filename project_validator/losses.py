@@ -21,6 +21,15 @@ CAUSES: dict[str, tuple[str, str]] = {
         "Gates in place but not enforced",
         "let the step fail CI: no `|| true`, `continue-on-error` or pipe without pipefail, and warnings as errors",
     ),
+    "after-merge": (
+        "Gates that run only after merge",
+        "run them on pull requests too, so a change is checked before it lands",
+    ),
+    "label": (
+        "Gates that run only on labelled pull requests",
+        "run them on every pull request, or have a workflow label every pull request: a label a person must add can "
+        "be forgotten",
+    ),
     "reach": ("Tools that reach only part of the code", "point the tools at all of the product's code"),
     "turned-off": (
         "Tools weakened by what is turned off",
