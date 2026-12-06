@@ -17,6 +17,7 @@ Without either it is still judged as live (a wide range of CI is allowed), but `
 
 from __future__ import annotations
 
+import re
 import time
 from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
@@ -111,8 +112,15 @@ def _retired(project: Project, provider: CiProvider, paths: Iterable[str]) -> It
 
 
 def _shown_live(provider: CiProvider, texts: Iterable[str], dated: bool) -> bool:
-    """Whether a live badge, or the history (dated and not left behind), shows the configuration is current."""
-    return dated or any(badge.regex.search(text) for text in texts for badge in provider.badges)
+    """Whether a live badge, other evidence (`ci_setup.toml [evidence]`), or the history (dated and not left behind)
+    shows the configuration is current."""
+    texts = tuple(texts)
+    evidence = [re.compile(found) for found in _SETUP["evidence"].get(provider.name, ())]
+    return (
+        dated
+        or any(badge.regex.search(text) for text in texts for badge in provider.badges)
+        or any(found.search(text) for text in texts for found in evidence)
+    )
 
 
 def _retired_badge(provider: CiProvider, readme: str) -> str | None:

@@ -4,13 +4,15 @@ Found as `-fsanitize=address,undefined` (MSVC `/fsanitize=address`) in build fil
 (cmake_template's `ENABLE_SANITIZER_*`, optionally prefixed), Meson's `b_sanitize`, or a sanitizer CI image.
 ThreadSanitizer and MemorySanitizer are not asked: they cannot be combined with the other two.
 
-Valgrind's memcheck run by CI before merge finds memory errors, as AddressSanitizer does, so it meets that half:
-alone it warns that nothing checks undefined behaviour; with UndefinedBehaviorSanitizer it passes."""
+Valgrind's memcheck run by CI before merge (or CTest's `MEMORYCHECK_COMMAND` found as valgrind) finds memory
+errors, as AddressSanitizer does, so it meets that half: alone it warns that nothing checks undefined behaviour; with
+UndefinedBehaviorSanitizer it passes."""
 
 from __future__ import annotations
 
 import re
 from collections.abc import Iterator
+from pathlib import PurePosixPath
 
 from project_validator.build_systems.cmake.conditions import constant
 from project_validator.ecosystems.model import C_FAMILY
@@ -99,10 +101,14 @@ def _memcheck(argv: tuple[str, ...]) -> bool:
 
 
 def _valgrind(facts: Facts, _compiler: str | None) -> Iterator[Evidence]:
-    """CI commands that run valgrind's memcheck and can fail a change before merge."""
+    """CI commands that run valgrind's memcheck and can fail a change before merge, and CTest's memory checker found
+    as valgrind in the build files (behind an option, like a sanitizer flag)."""
     for command in facts.of(Command):
         if not command.advisory and _memcheck(resolved(command)):
             yield Evidence(f"CI ({command.origin.path}: valgrind memcheck)", shown="valgrind memcheck")
+    for setting in facts.of(BuildSetting):
+        if setting.name == "MEMORYCHECK_COMMAND" and PurePosixPath(setting.value).name == "valgrind":
+            yield Evidence(setting.origin.path, setting.applies.requires, shown="valgrind memcheck")
 
 
 SANITIZERS = Practice(

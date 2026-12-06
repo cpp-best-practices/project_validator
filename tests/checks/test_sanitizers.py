@@ -151,6 +151,17 @@ class ValgrindTests(unittest.TestCase):
                     ),
                 )
 
+    def test_ctest_s_memory_checker_found_as_valgrind_behind_an_option_counts(self) -> None:
+        """cJSON: `if(ENABLE_VALGRIND)` finds valgrind as CTest's MEMORYCHECK_COMMAND and runs the tests under it."""
+        build = (
+            'option(ENABLE_VALGRIND "" OFF)\nif(ENABLE_VALGRIND)\n  find_program(MEMORYCHECK_COMMAND valgrind)\n'
+            "endif()\n"
+        )
+        ci = github_job("ubuntu-latest", "cmake -B b -DENABLE_VALGRIND=ON")
+        self.assertEqual(_cmake(self, build, ci).details[0], "found valgrind memcheck")
+        other = "find_program(CLANG_TIDY clang-tidy)\n"
+        self.assertEqual(_cmake(self, other, ci).status, Status.FAIL)
+
     def test_valgrind_and_ubsan_pass(self) -> None:
         ci = github_job("ubuntu-latest", 'cmake -B b -DCMAKE_CXX_FLAGS="-fsanitize=undefined"', "valgrind ./b/t")
         self.assertEqual(_cmake(self, "", ci).status, Status.PASS)

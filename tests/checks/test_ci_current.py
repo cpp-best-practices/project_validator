@@ -377,6 +377,14 @@ class EvidenceTests(unittest.TestCase):
         self.assertEqual(_run(GITLAB), Result.passed("no CI configuration is known to be defunct"))
         self.assertEqual(_run(WORKFLOW), Result.passed("no CI configuration is known to be defunct"))
 
+    def test_a_link_to_the_site_read_the_docs_builds_shows_it_runs(self) -> None:
+        rtd = {".readthedocs.yaml": "version: 2\n"}
+        for link in ("https://rich.readthedocs.io/en/latest/", "https://docs.celeryq.dev/en/stable/intro.html"):
+            with self.subTest(link=link):
+                result = _run({**WORKFLOW, **rtd, "README.md": f"# app\nDocs: {link}\n"})
+                self.assertEqual(result.status, Status.PASS)
+        self.assertEqual(_run({**WORKFLOW, **rtd, "README.md": "# app\n"}).status, Status.ERROR)
+
     def test_a_jenkinsfile_needs_evidence_too(self) -> None:
         result = _run({**WORKFLOW, "Jenkinsfile": "pipeline { stages { stage('t') { steps { sh 'make' } } } }\n"})
         self.assertEqual(result.status, Status.ERROR)

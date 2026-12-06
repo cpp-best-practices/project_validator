@@ -24,3 +24,8 @@ default = ["GitHub Actions", "GitLab CI", "sourcehut builds", "local checks", "p
 "Read the Docs" = "Read the Docs builds a repository only once a project is imported for it"
 "Travis CI" = "travis-ci.org shut down in June 2021, and travis-ci.com builds open-source projects only on credits"
 "Woodpecker" = "Woodpecker runs a file only on a server activated for the repository"
+
+# Evidence besides a status badge that a provider runs, searched in the README. Read the Docs: a link to the site it
+# builds, on readthedocs.io or a custom domain with its /<language>/<version>/ paths (docs.celeryq.dev/en/latest/).
+[evidence]
+"Read the Docs" = ['https?://[\w.-]+\.readthedocs\.(?:io|org)\b', 'https?://[\w.-]+/en/(?:latest|stable)/']
