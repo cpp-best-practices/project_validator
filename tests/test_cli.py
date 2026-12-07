@@ -71,10 +71,6 @@ def run_cli(*arguments: str, terminal: bool = False) -> tuple[int, str, str]:
     return code, stdout.getvalue(), stderr.getvalue()
 
 
-# Checks that run the tests (sanitizers): the layouts have no tests, so these skip (ground-truth rule, 2026-12-07).
-_UNTESTED = frozenset({"sanitizers"})
-
-
 class CliTests(unittest.TestCase):
     def test_list(self) -> None:
         code, output, _ = run_cli("--list")
@@ -199,7 +195,7 @@ class CliTests(unittest.TestCase):
             for provider, path in CI_FILES.items():
                 with layout_project(self, layout, {path: "jobs: {}\n"}, ci=provider) as root:
                     code, output, _ = run_cli("--only", COMPILER_CHECKS, str(root))
-                    expected = NOT_APPLICABLE[language] | layout.skipped | _UNTESTED
+                    expected = NOT_APPLICABLE[language] | layout.skipped
                     # A language none of the checks applies to yet (a new profile) has nothing to fail.
                     applying = set(COMPILER_CHECKS.split(",")) - expected
                     self.assertEqual(code, EXIT_FAILURE if applying else EXIT_SUCCESS, output)
@@ -214,11 +210,7 @@ class CliTests(unittest.TestCase):
                 self.assertEqual(code, EXIT_FAILURE, output)
                 for found in LANGUAGE_SPECIFIC_CHECKS:
                     skipped = f"[SKIP] {found.name}:" in output
-                    expected = (
-                        not found.languages & layout.languages
-                        or found.name in layout.skipped
-                        or (found.name in _UNTESTED and bool(found.languages & layout.languages))
-                    )
+                    expected = not found.languages & layout.languages or found.name in layout.skipped
                     self.assertEqual(skipped, expected, found.name)
 
     def test_excluded_directories_are_left_out_of_the_map(self) -> None:

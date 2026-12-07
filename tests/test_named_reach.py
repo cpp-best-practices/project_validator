@@ -116,12 +116,12 @@ class GoModulesTests(unittest.TestCase):
         found = _units(tests_run, self._FILES, loop, language="Go")
         self.assertEqual((found.get("."), found.get("tools")), (Status.PASS, Status.PASS))
 
-    def test_sanitizers_hold_where_the_race_run_reaches_and_skip_untested_modules(self) -> None:
-        """go-github: `go test -race ./...` in the root does not enter tools' module; a module without tests has
-        nothing to run under them (ground-truth rule, 2026-12-07)."""
+    def test_sanitizers_hold_where_the_race_run_reaches(self) -> None:
+        """go-github: `go test -race ./...` in the root does not enter tools' module; a module without tests fails
+        too: sanitizers are missing whether or not tests run (tests-run reports those)."""
         files = {**self._FILES, "empty/go.mod": "module example.com/empty\n\ngo 1.22\n", "empty/c.go": "package c\n"}
         found = _units(sanitizers, files, "go test -race ./...", language="Go")
-        self.assertEqual(found, {".": Status.PASS, "tools": Status.FAIL, "empty": Status.SKIP})
+        self.assertEqual(found, {".": Status.PASS, "tools": Status.FAIL, "empty": Status.FAIL})
 
 
 class MavenProjectsTests(unittest.TestCase):

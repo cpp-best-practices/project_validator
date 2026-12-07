@@ -318,7 +318,6 @@ SANITIZERS = Practice(
     languages=SWIFT_ONLY,
     requirements=always(*(required(found, in_files=False) for found in SWIFT_SANITIZERS)),
     any_one=True,
-    needs_tests=True,
     words=Wording(
         kind="sanitizers",
         hint="run swift test --sanitize=address (or thread) in CI (Xcode: -enableAddressSanitizer YES)",

@@ -211,9 +211,6 @@ class Practice:
     # Parts of a requirement asking several settings at once (PHPUnit's failOnWarning, failOnNotice…): when not met,
     # those found are named beside those missing.
     parts: tuple[Requirement, ...] = ()
-    # Whether it checks code only as the tests run it (sanitizers): a unit without tests is skipped (ground-truth
-    # rule, 2026-12-07).
-    needs_tests: bool = False
 
 
 def known_practices() -> tuple[Practice, ...]:

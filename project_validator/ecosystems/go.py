@@ -267,7 +267,6 @@ SANITIZERS = Practice(
     languages=GO_LANGUAGE,
     requirements=always(*(required(found, in_files=False, reached_by=_GO_TEST_TOOLS) for found in GO_SANITIZERS)),
     any_one=True,
-    needs_tests=True,
     words=Wording(
         kind="sanitizers",
         hint="run go test -race (the race detector) in CI",
