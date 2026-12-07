@@ -5,9 +5,11 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass, replace
+from pathlib import PurePosixPath
 
 from project_validator.facts import Facts
 from project_validator.facts.practices import (
+    Place,
     Practice,
     PracticeName,
     Texts,
@@ -17,7 +19,8 @@ from project_validator.facts.practices import (
     notes,
     practices_of,
 )
-from project_validator.facts.tools import InertRun, known_tools
+from project_validator.facts.structure import Unit
+from project_validator.facts.tools import InertRun, known_tools, owner
 from project_validator.questions import (
     EVERY_KIND,
     Answer,
@@ -25,6 +28,7 @@ from project_validator.questions import (
     Question,
     answer_dict,
     language_wide,
+    units_of,
     unknowns_for,
 )
 
@@ -65,6 +69,8 @@ class PracticeAnswer:
     inert: tuple[tuple[str, str], ...] = ()
     # What narrows the settings that meet requirements without cancelling them (`Requirement.noted`).
     notes: tuple[str, ...] = ()
+    # When not met in a unit: requirements met elsewhere whose runs do not reach this unit's files of the language.
+    unreached: tuple[str, ...] = ()
 
     def advised(self) -> tuple[tuple[str, str], ...]:
         """What meets the practice only where CI can't fail, each with why (upstream #479)."""
@@ -96,12 +102,14 @@ class PracticeAnswer:
         )
 
 
-def _compiled(practice: Practice, facts: Facts, compiler: str | None, texts: Texts, language: str) -> Compiled:
+def _compiled(
+    practice: Practice, facts: Facts, compiler: str | None, texts: Texts, language: str, at: Place | None = None
+) -> Compiled:
     found: list[tuple[str, tuple[str, ...]]] = []
     missing: list[str] = []
     shown: list[tuple[str, str]] = []
     for requirement in practice.requirements(facts, compiler):
-        found_for = met(practice, requirement, facts, compiler, texts)
+        found_for = met(practice, requirement, facts, compiler, texts, at)
         if evidence := tuple(where for where in found_for if not where.languages or language in where.languages):
             found.append((requirement.name, tuple(str(where) for where in evidence)))
             # Shown as found only when all of it says the same kind of thing (valgrind alone, not beside an ASan flag).
@@ -192,19 +200,31 @@ def _inert(practice: Practice, facts: Facts, absent: set[str]) -> tuple[tuple[st
     return tuple(dict.fromkeys((run.tool, run.reason) for run in facts.of(InertRun) if run.tool in tools))
 
 
-def practice_answer(name: str, language: str, facts: Facts) -> PracticeAnswer | None:
-    """Whether CI or the build meets practice `name` for `language`; None when it does not apply."""
+def practice_answer(name: str, language: str, facts: Facts, unit: str | None = None) -> PracticeAnswer | None:
+    """Whether CI or the build meets practice `name` for `language` (in `unit`, by what reaches it; None: anywhere);
+    None when it does not apply."""
     practices = practices_of(name, language)
     if not practices:
         return None
     practice = practices[0]
+    here = unit or "."
     if (skipped := practice.skipped(facts)) is not None:
         return PracticeAnswer(
-            language=language, unit=".", practice=practice, answer=Answer.IMPOSSIBLE, compiled=(), skipped=skipped
+            language=language, unit=here, practice=practice, answer=Answer.IMPOSSIBLE, compiled=(), skipped=skipped
         )
+    if unit is not None and practice.needs_tests and unit not in _tested_units(language, facts):
+        return PracticeAnswer(
+            language=language,
+            unit=here,
+            practice=practice,
+            answer=Answer.IMPOSSIBLE,
+            compiled=(),
+            skipped=f"no {language} tests here to run under them",
+        )
+    at = None if unit is None else (language, unit)
     compilers = practice.compilers(facts) if practice.compilers else (None,)
     texts = ci_texts(facts)
-    compiled = tuple(_compiled(practice, facts, compiler, texts, language) for compiler in compilers)
+    compiled = tuple(_compiled(practice, facts, compiler, texts, language, at) for compiler in compilers)
     # Unread settings of the tools its requirements name count too (a linter run under an unsettled requirement).
     named = tuple(
         tool for compiler in compilers for found in practice.requirements(facts, compiler) for tool in found.tools
@@ -217,19 +237,56 @@ def practice_answer(name: str, language: str, facts: Facts) -> PracticeAnswer | 
     )
     found = PracticeAnswer(
         language=language,
-        unit=".",
+        unit=here,
         practice=practice,
         answer=answer,
         compiled=compiled,
         unknowns=unknowns,
         notes=noted,
     )
-    return found if met_ else _short_of(found, facts, texts)
+    if met_:
+        return found
+    if at is not None:
+        absent = {name for compiled_for in compiled for name in compiled_for.missing}
+        elsewhere = (
+            requirement.name
+            for compiler in compilers
+            for requirement in practice.requirements(facts, compiler)
+            if requirement.name in absent and met(practice, requirement, facts, compiler, texts)
+        )
+        found = replace(found, unreached=tuple(dict.fromkeys(elsewhere)))
+    return _short_of(found, facts, texts)
+
+
+def _tested_units(language: str, facts: Facts) -> frozenset[str]:
+    """The units with tests of `language`."""
+    from project_validator.questions.testing import tests  # testing's tool answers import this module's neighbours
+
+    def tested() -> frozenset[str]:
+        units = tuple(found.directory for found in facts.of(Unit)) or (".",)
+        return frozenset(
+            answer.unit
+            for answer in tests(language, facts).units
+            if any(
+                owner(str(PurePosixPath(path).parent), units) == answer.unit
+                for _, paths in answer.defined
+                for path in paths
+            )
+        )
+
+    return facts.shared(f"units tested in {language}", tested)
 
 
 def practice_answers(name: str) -> Callable[[str, Facts], LanguageAnswers[PracticeAnswer]]:
+    """Per unit with the language's own code, by what reaches it (ground-truth rule, 2026-12-07); language-wide when
+    only auxiliary code has it."""
+
     def answers(language: str, facts: Facts) -> LanguageAnswers[PracticeAnswer]:
-        return language_wide(language, facts, lambda: practice_answer(name, language, facts))
+        units = units_of(language, facts)
+        if not units or not practices_of(name, language):
+            return language_wide(language, facts, lambda: practice_answer(name, language, facts))
+        found = tuple(answer for unit in units if (answer := practice_answer(name, language, facts, unit)) is not None)
+        return LanguageAnswers(language=language, units=found)
 
     return answers
 

@@ -7,6 +7,7 @@ import json
 import unittest
 from typing import ClassVar
 
+from project_validator.checks.sanitizers import sanitizers
 from project_validator.checks.static_analysis import static_analysis
 from project_validator.checks.tests_run import tests_run
 from project_validator.checks.type_checking import type_checking
@@ -114,6 +115,13 @@ class GoModulesTests(unittest.TestCase):
         )
         found = _units(tests_run, self._FILES, loop, language="Go")
         self.assertEqual((found.get("."), found.get("tools")), (Status.PASS, Status.PASS))
+
+    def test_sanitizers_hold_where_the_race_run_reaches_and_skip_untested_modules(self) -> None:
+        """go-github: `go test -race ./...` in the root does not enter tools' module; a module without tests has
+        nothing to run under them (ground-truth rule, 2026-12-07)."""
+        files = {**self._FILES, "empty/go.mod": "module example.com/empty\n\ngo 1.22\n", "empty/c.go": "package c\n"}
+        found = _units(sanitizers, files, "go test -race ./...", language="Go")
+        self.assertEqual(found, {".": Status.PASS, "tools": Status.FAIL, "empty": Status.SKIP})
 
 
 class MavenProjectsTests(unittest.TestCase):

@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import unittest
 
+from project_validator.checks.compiler_warnings import compiler_warnings
 from project_validator.checks.coverage import coverage
 from project_validator.checks.static_analysis import static_analysis
 from project_validator.checks.tests_run import tests_run
@@ -46,6 +47,15 @@ class LabTests(unittest.TestCase):
     def test_lab_s_default_lint_configuration_reaches_only_javascript(self) -> None:
         self.assertNotEqual(_status(static_analysis, "lab -L", "TypeScript"), Status.PASS)
         self.assertEqual(_status(static_analysis, "lab -L --typescript", "TypeScript"), Status.PASS)
+
+    def test_lint_practices_hold_only_where_eslint_reaches(self) -> None:
+        """hapi: `lab -L` lints only JavaScript under lab's default configuration, so its TypeScript has no linter and
+        no lint warning fails CI (ground-truth rule, 2026-12-07: practice checks by reach)."""
+        for check in (compiler_warnings, warnings_as_errors):
+            with self.subTest(check=check.name):
+                self.assertEqual(_status(check, "lab -L"), Status.PASS)
+                self.assertEqual(_status(check, "lab -L", "TypeScript"), Status.FAIL)
+                self.assertEqual(_status(check, "lab -L --typescript", "TypeScript"), Status.PASS)
 
     def test_types_type_checks_the_definitions(self) -> None:
         self.assertNotEqual(_status(type_checking, "lab", "TypeScript"), Status.PASS)

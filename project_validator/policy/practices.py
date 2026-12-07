@@ -41,9 +41,18 @@ def _missing(compiled: Compiled) -> tuple[str, ...]:
 
 
 def _why(answer: PracticeAnswer) -> tuple[str, ...]:
-    """Where each requirement is missing, and each tool that would meet one that is configured but not run."""
+    """What meets a requirement elsewhere but does not reach here, where each requirement is missing, and each tool
+    that would meet one that is configured but not run."""
     lacking = (_lacked(name, places) for name, places in answer.lacking)
-    return (*lacking, *(configured_idle(tool, paths) for tool, paths in answer.idle))
+    return (*_unreached(answer), *lacking, *(configured_idle(tool, paths) for tool, paths in answer.idle))
+
+
+def _unreached(answer: PracticeAnswer) -> tuple[str, ...]:
+    """`eslint runs in CI but reaches none of the TypeScript files here`."""
+    where = "here" if answer.unit == "." else f"in {answer.unit}"
+    return tuple(
+        f"{name} runs in CI but reaches none of the {answer.language} files {where}" for name in answer.unreached
+    )
 
 
 def _lacked(name: str, places: tuple[str, ...]) -> str:
@@ -67,6 +76,9 @@ def judge_warnings(answer: PracticeAnswer, *, allow_unknown: bool) -> Result:
     hint = words.hint or f"enable {joined(_required(answer))}"
     if answer.answer is Answer.UNKNOWN and not allow_unknown:
         return unknown(f"whether the strict {words.kind} are enabled", answer.unknowns, hint)
+    if not answer.found() and answer.unreached:
+        where = "here" if answer.unit == "." else f"in {answer.unit}"
+        return Result.failed(f"no {words.kind} reach the {answer.language} files {where}", hint, *_why(answer))
     if not answer.found():
         return Result.failed(f"no {words.kind} found; enable at least {joined(_required(answer))}", hint, *_why(answer))
     missing = _described(answer.compiled, _missing, ", ".join)
@@ -120,7 +132,7 @@ def judge_any_one(answer: PracticeAnswer, *, allow_unknown: bool) -> Result:
         found, missing = both(answer.parts_found), both(answer.parts_missing)
         verb = "is" if len(answer.parts_found) == 1 else "are"
         return Result.warned(f"warnings are only partly treated as errors: {found} {verb} set, not {missing}", hint)
-    return missed(words.failed or f"warnings are not treated as errors in {words.searched}", hint)
+    return missed(words.failed or f"warnings are not treated as errors in {words.searched}", *_unreached(answer), hint)
 
 
 judge_hardening = judge_settings

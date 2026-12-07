@@ -11,13 +11,14 @@ import enum
 import re
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass, field
+from pathlib import PurePosixPath
 
 from project_validator import policy_tables
 from project_validator.components import known
 from project_validator.facts import ActionStep, Command, Fact, Facts, Origin, Setting, resolved
 from project_validator.facts.expansion import action_repository
 from project_validator.facts.settings import SettingsReader
-from project_validator.facts.tools import InertRun, ToolRun, advisory_of, checks_nothing, runs_nothing, undone
+from project_validator.facts.tools import InertRun, ToolRun, advisory_of, checks_nothing, owner, runs_nothing, undone
 from project_validator.text import Pattern
 
 
@@ -87,6 +88,9 @@ class Requirement:
     # Whether a tool run must fail on every finding; a run failing only on new findings (see `new_findings_only`) is
     # then in place but not enforced (upstream #487).
     every_finding: bool = False
+    # The tools whose runs on a matched command decide which units and languages it meets the requirement for
+    # (`lab -L` through its eslint run, `go test -race` through go test); empty: wherever the command is.
+    reached_by: tuple[str, ...] = ()
 
     @property
     def in_files(self) -> re.Pattern[str] | None:
@@ -100,9 +104,10 @@ def required(
     tools: tuple[str, ...] = (),
     cancelled: Callable[[Setting, Facts], str] = _kept,
     noted: Callable[[Setting, Facts], str] = _kept,
+    reached_by: tuple[str, ...] = (),
 ) -> Requirement:
     """A requirement a named pattern matches in CI commands and, if `in_files`, settings files, or a run of `tools`
-    meets (see `Requirement` for `cancelled` and `noted`)."""
+    meets (see `Requirement` for `cancelled`, `noted` and `reached_by`)."""
     return Requirement(
         name=pattern.name,
         runs=pattern.regex,
@@ -110,6 +115,7 @@ def required(
         tools=tools,
         cancelled=cancelled,
         noted=noted,
+        reached_by=reached_by,
     )
 
 
@@ -205,6 +211,9 @@ class Practice:
     # Parts of a requirement asking several settings at once (PHPUnit's failOnWarning, failOnNotice…): when not met,
     # those found are named beside those missing.
     parts: tuple[Requirement, ...] = ()
+    # Whether it checks code only as the tests run it (sanitizers): a unit without tests is skipped (ground-truth
+    # rule, 2026-12-07).
+    needs_tests: bool = False
 
 
 def known_practices() -> tuple[Practice, ...]:
@@ -279,11 +288,21 @@ def advisory_texts(facts: Facts) -> Texts:
     )
 
 
+type Place = tuple[str, str]
+"""A language and a unit, where a practice is asked."""
+
+
 def met(
-    practice: Practice, requirement: Requirement, facts: Facts, compiler: str | None, texts: Texts | None = None
+    practice: Practice,
+    requirement: Requirement,
+    facts: Facts,
+    compiler: str | None,
+    texts: Texts | None = None,
+    at: Place | None = None,
 ) -> tuple[Evidence, ...]:
     """Where a requirement is met: matching CI commands and steps (`texts`, default all), tool runs, settings files,
-    and the facts `found` picks out."""
+    and the facts `found` picks out. `at`: only commands and runs that reach that language's files in that unit
+    (ground-truth rule, 2026-12-07: practice checks per unit, by reach)."""
     searched = ci_texts(facts) if texts is None else texts
     matched = searched.matching(requirement.runs, requirement.hints) if requirement.runs is not None else ()
     # A tool run that checks nothing (eslint ignoring every file) meets nothing.
@@ -291,12 +310,16 @@ def met(
     commands = (
         Evidence(f"CI ({fact.origin.path})")
         for fact in matched
-        if not isinstance(fact, Command) or (fact.origin, fact.job) not in inert
+        if (not isinstance(fact, Command) or (fact.origin, fact.job) not in inert)
+        and (at is None or _command_reaches(fact, requirement, at, facts))
     )
     runs = (
         Evidence(f"CI ({run.origin.path})")
         for run in facts.of(ToolRun)
-        if run.tool in requirement.tools and not run.advisory and not _partly(requirement, run, facts)
+        if run.tool in requirement.tools
+        and not run.advisory
+        and not _partly(requirement, run, facts)
+        and (at is None or run_reaches(run, at, facts))
     )
     settings = (
         Evidence(setting.path)
@@ -304,6 +327,55 @@ def met(
         if not requirement.cancelled(setting, facts)
     )
     return tuple(dict.fromkeys((*commands, *runs, *settings, *requirement.found(facts, compiler))))
+
+
+def _command_reaches(fact: Fact, requirement: Requirement, at: Place, facts: Facts) -> bool:
+    """Whether a matched command meets `requirement` at `at`: one of its runs of the `reached_by` tools reaches it; a
+    command with no such run meets it wherever it is, as before."""
+    if not requirement.reached_by or not isinstance(fact, Command):
+        return True
+    runs = [
+        run for run in _runs_by_command(facts).get((fact.origin, fact.job), ()) if run.tool in requirement.reached_by
+    ]
+    return not runs or any(run_reaches(run, at, facts) for run in runs)
+
+
+def _runs_by_command(facts: Facts) -> dict[tuple[Origin, str], tuple[ToolRun, ...]]:
+    def build() -> dict[tuple[Origin, str], tuple[ToolRun, ...]]:
+        found: dict[tuple[Origin, str], list[ToolRun]] = {}
+        for run in facts.of(ToolRun):
+            found.setdefault((run.origin, run.job), []).append(run)
+        return {key: tuple(runs) for key, runs in found.items()}
+
+    return facts.shared("tool runs by command", build)
+
+
+def run_reaches(run: ToolRun, at: Place, facts: Facts) -> bool:
+    """Whether `run` reaches some of the language's files in the unit; with none there, whether it covers the unit."""
+    from project_validator.facts.structure import Unit  # structure imports the ecosystems, which import this
+
+    _language, unit = at
+    units = tuple(found.directory for found in facts.of(Unit)) or (".",)
+    if not run.covers(unit, units):
+        return False
+    files = _files_of(facts).get(at, ())
+    return not files or any(run.reaches(path) for path in files)
+
+
+def _files_of(facts: Facts) -> dict[Place, tuple[str, ...]]:
+    """Each language's own source files (not vendored or generated by another tool) in each unit."""
+    from project_validator.facts.structure import SourceFile, Unit  # see `run_reaches`
+
+    def build() -> dict[Place, tuple[str, ...]]:
+        units = tuple(found.directory for found in facts.of(Unit)) or (".",)
+        found: dict[Place, list[str]] = {}
+        for source in facts.of(SourceFile):
+            if source.role != "vendored" and not source.generator:
+                unit = owner(str(PurePosixPath(source.path).parent), units)
+                found.setdefault((source.language, unit), []).append(source.path)
+        return {key: tuple(paths) for key, paths in found.items()}
+
+    return facts.shared("source files by language and unit", build)
 
 
 def _meeting(reads: tuple[str, ...], requirement: Requirement, facts: Facts) -> Iterator[Setting]:

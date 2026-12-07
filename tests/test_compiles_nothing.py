@@ -13,9 +13,12 @@ from project_validator.facts import Command
 from project_validator.facts.tools import _compiler_inputs, checks_nothing
 from tests.support import facts_with_steps, github_job, make_context, temp_project
 
+# With a test, so sanitizers apply (a unit without tests skips them).
 CPP = {
-    "CMakeLists.txt": "cmake_minimum_required(VERSION 3.20)\nproject(x CXX)\nadd_executable(x main.cpp)\n",
+    "CMakeLists.txt": "cmake_minimum_required(VERSION 3.20)\nproject(x CXX)\nadd_executable(x main.cpp)\n"
+    "enable_testing()\nadd_executable(t tests/test_main.cpp)\nadd_test(NAME t COMMAND t)\n",
     "main.cpp": "int main() {}\n",
+    "tests/test_main.cpp": "#include <gtest/gtest.h>\nTEST(Main, Runs) { EXPECT_EQ(1, 1); }\n",
 }
 _WARNINGS = "-Wall -Wextra -Wpedantic -Wshadow -Wconversion"
 

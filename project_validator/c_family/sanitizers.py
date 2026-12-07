@@ -153,6 +153,7 @@ SANITIZERS = Practice(
         )
     ),
     reads=("CMake", "Meson"),
+    needs_tests=True,
     words=Wording(
         kind="sanitizers",
         searched="the build files or CI configuration",

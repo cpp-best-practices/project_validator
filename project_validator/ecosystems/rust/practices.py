@@ -104,6 +104,7 @@ SANITIZERS = Practice(
     languages=RUST_LANGUAGE,
     requirements=always(_MIRI, _SANITIZER),
     any_one=True,
+    needs_tests=True,
     words=Wording(
         kind="sanitizers",
         hint="run cargo +nightly miri test, or build with RUSTFLAGS=-Zsanitizer=address on nightly, in CI",

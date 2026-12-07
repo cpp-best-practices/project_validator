@@ -254,6 +254,8 @@ def _lint_requirements(facts: Facts, _compiler: str | None) -> tuple[Requirement
     return tuple(found)
 
 
+# The tools whose runs say what a `go test` command reaches.
+_GO_TEST_TOOLS = ("go test", "go test -cover")
 # The race detector is Go's ThreadSanitizer; -asan and -msan use the C sanitizers for cgo.
 GO_SANITIZERS = (
     pattern("go test -race", r"\b(?:(?:rich)?go\s+test|gotestsum)\b[^\n]*\s-race\b"),
@@ -263,8 +265,9 @@ GO_SANITIZERS = (
 SANITIZERS = Practice(
     name=PracticeName.SANITIZERS,
     languages=GO_LANGUAGE,
-    requirements=always(*(required(found, in_files=False) for found in GO_SANITIZERS)),
+    requirements=always(*(required(found, in_files=False, reached_by=_GO_TEST_TOOLS) for found in GO_SANITIZERS)),
     any_one=True,
+    needs_tests=True,
     words=Wording(
         kind="sanitizers",
         hint="run go test -race (the race detector) in CI",

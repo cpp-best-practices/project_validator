@@ -872,7 +872,8 @@ LINTERS = (
 def _linters_required(facts: Facts, _compiler: str | None) -> tuple[Requirement, ...]:
     """One linter is enough: the ones that run, or eslint when none does."""
     linters = tuple(
-        required(linter, in_files=False, tools=(tool,)) for linter, tool in zip(LINTERS, _LINTER_TOOLS, strict=True)
+        required(linter, in_files=False, tools=(tool,), reached_by=(tool,))
+        for linter, tool in zip(LINTERS, _LINTER_TOOLS, strict=True)
     )
     running = tuple(linter for linter in linters if met(WARNINGS, linter, facts, None))
     return running or linters[:1]
@@ -903,13 +904,25 @@ WARNINGS_AS_ERRORS = Practice(
     name=PracticeName.WARNINGS_AS_ERRORS,
     languages=JS_LANGUAGES,
     requirements=always(
-        required(pattern("eslint --max-warnings 0", rf"{RUNS_ESLINT}[^\n]*\s--max-warnings[=\s]+0\b"), in_files=False),
-        required(pattern("biome ci", r"\bbiome\s+ci\b|\bbiome\b[^\n]*\s--error-on-warnings\b"), in_files=False),
+        required(
+            pattern("eslint --max-warnings 0", rf"{RUNS_ESLINT}[^\n]*\s--max-warnings[=\s]+0\b"),
+            in_files=False,
+            reached_by=("eslint",),
+        ),
+        required(
+            pattern("biome ci", r"\bbiome\s+ci\b|\bbiome\b[^\n]*\s--error-on-warnings\b"),
+            in_files=False,
+            reached_by=("biome",),
+        ),
         # deno lint fails on any finding.
-        required(pattern("deno lint", RUNS_DENO_LINT), in_files=False),
-        required(pattern("oxlint --deny-warnings", rf"{RUNS_OXLINT}[^\n]*\s--deny-warnings\b"), in_files=False),
-        # hapi's lab fails on any lint warning by default (`-N`/`--lint-warnings-threshold` 0).
-        required(pattern("lab -L", _LAB_LINTS_STRICTLY), in_files=False),
+        required(pattern("deno lint", RUNS_DENO_LINT), in_files=False, reached_by=("deno lint",)),
+        required(
+            pattern("oxlint --deny-warnings", rf"{RUNS_OXLINT}[^\n]*\s--deny-warnings\b"),
+            in_files=False,
+            reached_by=("oxlint",),
+        ),
+        # hapi's lab fails on any lint warning by default (`-N`/`--lint-warnings-threshold` 0); it lints with eslint.
+        required(pattern("lab -L", _LAB_LINTS_STRICTLY), in_files=False, reached_by=("eslint",)),
     ),
     any_one=True,
     words=Wording(
