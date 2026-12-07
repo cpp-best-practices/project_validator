@@ -59,14 +59,27 @@ def _analyses(runs: Callable[[Command], bool]) -> Callable[[Command, Facts], Run
     return lambda command, _facts: analysed() if runs(command) else None
 
 
+# lab's own ESLint configuration, used without an eslint.config.* where it runs, lints only these unless --typescript.
+_LAB_DEFAULT_FILES = ("**/*.js", "**/*.cjs", "**/*.mjs")
+
+
+def _eslint(command: Command, facts: Facts) -> Run | None:
+    """eslint, `next lint`, or hapi's `lab -L`, which fails on ESLint's errors and warnings (see `_lab_with`)."""
+    if starts(("eslint",), ("next", "lint"))(command):
+        return analysed()
+    if not _lab_with(command, "-L", "--lint"):
+        return None
+    flat = [joined(command.directory, name) for name in ESLINT_CONFIG_FILES if name.startswith("eslint.config.")]
+    if facts.first_file("eslint", flat) or _lab_with(command, "--typescript"):
+        return analysed()
+    return replace(analysed(), paths=_LAB_DEFAULT_FILES)
+
+
 ESLINT = analyzer(
     name="eslint",
     languages=JS_LANGUAGES,
     how="eslint",
-    # hapi's lab runs ESLint with `-L` and fails on its errors.
-    analyses=_analyses(
-        lambda command: starts(("eslint",), ("next", "lint"))(command) or _lab_with(command, "-L", "--lint")
-    ),
+    analyses=_eslint,
     rules=defined_by(files=("eslint",)),
 )
 # xo runs ESLint with its own configuration (package.json's `xo` key, or its defaults).
@@ -183,9 +196,8 @@ def _tsc(command: Command, facts: Facts) -> Run | None:
     if (typechecked := vitest_typechecks(command, facts)) is not None:
         strict = _strict_settings(joined(command.directory, "tsconfig.json"), facts)
         return replace(type_checked(strict=bool(strict), read=strict), paths=typechecked)
-    if _lab_with(command, "-Y", "--types"):  # tsc's compiler on the definitions and their type tests
-        strict = _strict_settings(joined(command.directory, "tsconfig.json"), facts)
-        return type_checked(strict=bool(strict), read=strict)
+    if _lab_with(command, "-Y", "--types"):  # tsc's compiler, always strict, on the definitions and their type tests
+        return type_checked(strict=True)
     if not starts(("tsc",), ("vue-tsc",), ("zshy",))(command):
         return None
     if "never" in option_values(resolved(command), "--fail-threshold"):

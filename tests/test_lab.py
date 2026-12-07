@@ -43,9 +43,13 @@ class LabTests(unittest.TestCase):
         self.assertEqual(_status(warnings_as_errors, "lab -a @hapi/code -L"), Status.PASS)
         self.assertNotEqual(_status(warnings_as_errors, "lab -L -N 3"), Status.PASS)
 
+    def test_lab_s_default_lint_configuration_reaches_only_javascript(self) -> None:
+        self.assertNotEqual(_status(static_analysis, "lab -L", "TypeScript"), Status.PASS)
+        self.assertEqual(_status(static_analysis, "lab -L --typescript", "TypeScript"), Status.PASS)
+
     def test_types_type_checks_the_definitions(self) -> None:
         self.assertNotEqual(_status(type_checking, "lab", "TypeScript"), Status.PASS)
-        self.assertIn(_status(type_checking, "lab -Y", "TypeScript"), (Status.PASS, Status.WARN))
+        self.assertEqual(_status(type_checking, "lab -Y", "TypeScript"), Status.PASS)  # always strict
 
 
 if __name__ == "__main__":
