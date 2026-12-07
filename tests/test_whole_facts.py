@@ -514,6 +514,11 @@ class MakeExpansionTests(unittest.TestCase):
             ],
         )
 
+    def test_a_goal_naming_a_checked_in_file_regenerates_it(self) -> None:
+        """redis: `make commands.def`, which `.DEFAULT:` hands to src/, rebuilds a checked-in file: not unknown."""
+        files = {"Makefile": ".DEFAULT:\n\tcd src && $(MAKE) $@\n", "src/commands.def": "x\n"}
+        self.assertEqual(_make(files, "make commands.def"), [])
+
     def test_each_recipe_is_placed_at_its_rule_and_line(self) -> None:
         makefile = "t:\n\t$(TOOL) x\n\t@-+${OTHER} y\n%.o: %.c\n\tcc -c $*.c -o $@\n%.c:\n\tgen $@\n"
         unset = "which neither the makefile nor the command line sets"

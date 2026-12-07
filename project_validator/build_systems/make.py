@@ -600,10 +600,25 @@ def _make_targets(command: Command, context: Context) -> Iterator[Expansion] | N
         named = goals or ([makefile.default] if makefile.default else [])
         # Recipes run where `-C` moves make.
         moved = directory if directory != posixpath.normpath(command.directory or ".") else None
-        return _goals(makefile, path, named, command, directory=moved)
+        return _goals(makefile, path, named, command, _checked_in(context, directory, named), directory=moved)
     if (automake := _automake(context, directory)) is not None:
         return _goals(_read(context, automake, overrides, environment), automake, goals, command, AUTOMAKE_TARGETS)
     return _configured_by_cmake(command, context, directory, goals)
+
+
+def _checked_in(context: Context, directory: str, goals: list[str]) -> frozenset[str]:
+    """The goals naming a checked-in file at or below `directory` (redis's `make commands.def`, which `.DEFAULT:` hands
+    to src/): making one regenerates it, so a goal without a rule is not unknown (ground-truth rule, 2026-12-07)."""
+    named = {goal for goal in goals if "." in posixpath.basename(goal)}
+    if not named:
+        return frozenset()
+    below = "" if directory in ("", ".") else f"{directory.rstrip('/')}/"
+    return frozenset(
+        goal
+        for goal in named
+        for found in context.tracked_files
+        if found.startswith(below) and (found == joined(directory, goal) or found.endswith(f"/{goal}"))
+    )
 
 
 def _automake(context: Context, directory: str) -> str | None:
