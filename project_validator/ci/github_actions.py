@@ -248,7 +248,8 @@ def _job_facts(
     origin = Origin(path=path, at=("jobs", job_id))
     combine = partial(_Combination, origin, load=load, inputs=inputs, advisory=advisory)
     strategy = job.get("strategy")
-    combinations = expand_matrix(strategy.get("matrix") if isinstance(strategy, Mapping) else None)
+    matrix = strategy.get("matrix") if isinstance(strategy, Mapping) else None
+    combinations = expand_matrix(_from_inputs(matrix, inputs) if inputs else matrix)
     if combinations is None:
         # Its steps still run, in unknown combinations: matrix values stay as written.
         reason = "it is computed by an expression"
@@ -258,6 +259,29 @@ def _job_facts(
     for index, combination in enumerate(combinations):
         identity = f"{caller}{path}:{job_id}" + ("" if len(combinations) == 1 else f"[{index}]")
         yield from combine(identity, combination).facts(job, workflow)
+
+
+# A value that is one expression (`${{ fromJSON(inputs.include) }}`).
+_WHOLE = re.compile(r"\s*\$\{\{(.*)\}\}\s*", re.DOTALL)
+
+
+def _from_inputs(matrix: object, inputs: Mapping[str, str]) -> object:
+    """A called workflow's matrix with each value that is one expression over its inputs evaluated (tox's
+    `include: ${{ fromJSON(inputs.include) }}`); others stay as written."""
+
+    def value(found: object) -> object:
+        if not isinstance(found, str) or (whole := _WHOLE.fullmatch(found)) is None:
+            return found
+        text = rendered(whole[1], Known(os="", matrix={}, env={}, matrix_known=False, inputs=inputs))
+        try:
+            parsed = json.loads(text) if text is not None else None
+        except ValueError:
+            return found
+        return parsed if isinstance(parsed, (list, dict)) else found
+
+    if isinstance(matrix, Mapping):
+        return {key: value(found) for key, found in matrix.items()}
+    return value(matrix)
 
 
 # A step that fails the job when an earlier one failed: `if: steps.<id>.outcome == 'failure'`, `run: exit 1`.

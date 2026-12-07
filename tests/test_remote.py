@@ -11,6 +11,8 @@ from pathlib import Path
 from unittest import mock
 
 from project_validator import remote
+from project_validator.checks.ci_present import ci_present
+from project_validator.core import Status
 from project_validator.facts import Command, Unknown
 from tests.support import GITHUB_WORKFLOW, make_context, temp_project
 
@@ -84,6 +86,32 @@ class RemoteReadingTests(unittest.TestCase):
         with _Cache(cached), temp_project({GITHUB_WORKFLOW: json.dumps(step)}) as root:
             lines = [command.line for command in make_context(root).facts.of(Command)]
         self.assertIn("ruff check .", lines)
+
+    def test_a_matrix_from_the_caller_s_inputs_is_expanded(self) -> None:
+        """tox: `include: ${{ fromJSON(inputs.include) }}` with the caller passing literal JSON."""
+        called = {
+            "on": {"workflow_call": {"inputs": {"include": {"type": "string"}}}},
+            "jobs": {
+                "test": {
+                    "runs-on": "ubuntu-latest",
+                    "strategy": {"matrix": {"include": "${{ fromJSON(inputs.include) }}"}},
+                    "steps": [{"run": "tox run -e ${{ matrix.env }}"}],
+                }
+            },
+        }
+        caller = {"on": {"pull_request": {}}, "jobs": {"check": {**_CALLER["jobs"]["check"]}}}
+        caller["jobs"]["check"]["with"] = {"include": '[{"env": "type"}, {"env": "dev"}]'}
+        name = remote.reference("org/shared", ".github/workflows/check.yml", _SHA)
+        with _Cache({name: json.dumps(called)}), temp_project({GITHUB_WORKFLOW: json.dumps(caller)}) as root:
+            lines = {command.line for command in make_context(root).facts.of(Command)}
+        self.assertTrue({"tox run -e type", "tox run -e dev"} <= lines)
+
+    def test_a_fetched_workflow_s_steps_are_the_project_s_ci(self) -> None:
+        """hapi: CI whose one job calls another repository's workflow is not a placeholder."""
+        name = remote.reference("org/shared", ".github/workflows/check.yml", _SHA)
+        with _Cache({name: json.dumps(_WORKFLOW)}), temp_project({GITHUB_WORKFLOW: json.dumps(_CALLER)}) as root:
+            result = ci_present.run(make_context(root))
+        self.assertEqual(result.status, Status.PASS)
 
     def test_dot_paths_in_a_remote_file_are_in_its_repository(self) -> None:
         name = remote.reference("org/shared", ".github/workflows/check.yml", _SHA)
