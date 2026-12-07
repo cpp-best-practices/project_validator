@@ -1,13 +1,15 @@
 """The TUI (`--tui`, with textual: `pip install project_validator[tui]`): browse an analysis in the terminal.
 
-Shows each extraction stage as it finishes, then a navigation tree (overview, detected, results, languages, points
-lost, next steps, facts) beside a pane with the selected page. `/` searches the facts, `q` quits.
+Shows each extraction stage as it finishes, then a navigation tree (overview, detected, results, by language, by
+unit, points lost, next steps, facts) beside a pane with the selected page. The two views are of one grid of units by
+languages: a language's verdict is the worst of its units', a unit's the worst of its languages'. `/` searches the
+facts, `q` quits.
 """
 
 from __future__ import annotations
 
 import importlib.util
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from typing import TYPE_CHECKING
 
 from project_validator.addresses import checks_url
@@ -21,7 +23,10 @@ from project_validator.score import floor_percent
 from project_validator.views.common import (
     ABOUT_NOTE,
     ABOUT_TITLE,
+    STATUS_ORDER,
     SYMBOLS,
+    LanguageResult,
+    UnitView,
     about_rows,
     ci_summary,
     dedupe,
@@ -37,7 +42,9 @@ from project_validator.views.common import (
     role_line,
     score_parts,
     summary,
+    unit_views,
     units,
+    worst,
 )
 from project_validator.views.console import STYLES
 from project_validator.views.progress import STAGE_NAMES
@@ -204,20 +211,101 @@ def lost_entries(analysis: Analysis) -> list[tuple[str, str]]:
     ]
 
 
+GRID_WIDTH = 110  # a grid wider than this is shown as a line per check
+
+
+def _column_order(name: str) -> tuple[int, str]:
+    return ({"the root": 0, "": 2}.get(name, 1), name)
+
+
+def _grid(results: Sequence[LanguageResult], column: Callable[[LanguageResult], str], whole: str) -> list[str]:
+    """Checks down, `column`s across (a language's units, or a unit's languages), each cell the worst it says."""
+    columns = sorted({column(result) for result in results}, key=_column_order)
+    checks = sorted({result.check for result in results})
+    cells = {
+        (check, name): worst(r.status for r in results if r.check == check and column(r) == name)
+        for check in checks
+        for name in columns
+    }
+    headers = [name or whole for name in columns]
+    first = max(len(check) for check in checks)
+    if first + sum(len(header) + 2 for header in headers) > GRID_WIDTH:
+        return [
+            f"  {markup(check):<{first}}  "
+            + "  ".join(
+                f"{status_markup(cells[check, name])} {markup(header)}"
+                for name, header in zip(columns, headers, strict=True)
+                if cells[check, name] is not Status.SKIP
+            )
+            for check in checks
+        ]
+
+    def cell(status: Status, width: int) -> str:
+        return (" " if status is Status.SKIP else status_markup(status)) + " " * (width - 1)
+
+    lines = [f"  {'':<{first}}  " + "  ".join(f"[bold]{markup(header)}[/]" for header in headers)]
+    lines += [
+        f"  {markup(check):<{first}}  "
+        + "  ".join(cell(cells[check, name], len(header)) for name, header in zip(columns, headers, strict=True))
+        for check in checks
+    ]
+    return lines
+
+
+def _needing_work(results: Sequence[LanguageResult], where: Callable[[LanguageResult], str]) -> list[str]:
+    """What is not PASS, worst first, each with where it is."""
+    found = sorted(
+        (result for result in results if result.status is not Status.PASS),
+        key=lambda result: (STATUS_ORDER.index(result.status), result.check),
+    )
+    if not found:
+        return []
+    return [
+        "",
+        "[bold]What needs work[/]",
+        *(
+            f"{status_markup(result.status)} {markup(result.check)} [cyan]{markup(where(result))}[/]: "
+            f"{markup(result.message)}"
+            for result in found
+        ),
+    ]
+
+
 def language_page(analysis: Analysis, language: str) -> str:
-    """One language's view (upstream #388): its files, folders and what each check says of it."""
+    """One language's view (upstream #388): its files and folders, then each check by unit; its verdict is the worst
+    of its units'."""
     view = next((found for found in language_views(analysis) if found.language == language), None)
     if view is None:
         return f"No {markup(language)} files were found."
-    lines = [f"[bold]{markup(view.language)}[/]  [dim]{markup(view.files)}[/]", ""]
+    verdict = status_markup(worst(result.status for result in view.results)) if view.results else ""
+    lines = [f"[bold]{markup(view.language)}[/] {verdict}  [dim]{markup(view.files)}[/]", ""]
     lines += [f"  {markup(folder(place.directory))} [dim]{markup(place_count(place))}[/]" for place in view.places]
-    lines += ["", "[bold]What the checks say[/]"]
-    said = [
-        f"{status_markup(result.status)} {markup(result.check)}  {markup(result.message)}"
-        f" [dim]{markup(result.place)}[/]"
-        for result in view.results
-    ]
-    lines += said or ["[dim]no check judges it[/]"]
+    if not view.results:
+        return "\n".join([*lines, "", "[dim]no check judges it[/]"])
+    lines += ["", "[bold]Each check, by unit[/] [dim](the language's verdict is the worst unit's)[/]"]
+    lines += _grid(view.results, lambda result: result.unit, "whole project")
+    lines += _needing_work(view.results, lambda result: result.unit or "the whole project")
+    return "\n".join(lines)
+
+
+def unit_label(view: UnitView) -> str:
+    """`the root`, `tools/`, `the whole project`."""
+    return folder(view.unit) if view.unit else "the whole project"
+
+
+def unit_page(analysis: Analysis, unit: str) -> str:
+    """One unit's view: how it is built, then each check by language; its verdict is the worst of its languages'."""
+    view = next((found for found in unit_views(analysis) if found.unit == unit), None)
+    if view is None:
+        return f"There is no unit {markup(unit)}."
+    verdict = status_markup(worst(result.status for result in view.results)) if view.results else ""
+    built = f"  [dim]{markup(view.role)}, built with {markup(view.systems)}[/]" if view.unit else ""
+    lines = [f"[bold]{markup(unit_label(view))}[/] {verdict}{built}", ""]
+    if not view.results:
+        return "\n".join([*lines, "[dim]no check judges it[/]"])
+    lines += ["[bold]Each check, by language[/] [dim](the unit's verdict is the worst language's)[/]"]
+    lines += _grid(view.results, lambda result: result.place, "all")
+    lines += _needing_work(view.results, lambda result: result.place or "all languages")
     return "\n".join(lines)
 
 
@@ -306,4 +394,6 @@ __all__ = [
     "run",
     "status_markup",
     "step_entries",
+    "unit_label",
+    "unit_page",
 ]

@@ -207,6 +207,30 @@ class LanguageViewTests(unittest.TestCase):
         self.assertIn("static-analysis", page)
 
 
+class UnitViewTests(unittest.TestCase):
+    """The grid of units by languages, seen both ways: a language's verdict is its worst unit's, a unit's its worst
+    language's (decided 2026-12-07)."""
+
+    def test_worst_is_the_worst_status(self) -> None:
+        self.assertEqual(common.worst([Status.PASS, Status.FAIL, Status.WARN]), Status.FAIL)
+        self.assertEqual(common.worst([]), Status.SKIP)
+
+    def test_each_unit_has_its_languages_results(self) -> None:
+        views = common.unit_views(_analysis())
+        self.assertEqual(views[0].unit, ".")
+        root = {(result.check, result.place) for result in views[0].results}
+        self.assertIn(("static-analysis", "Python"), root)
+        self.assertIn(("static-analysis", "C++"), root)
+
+    def test_the_terminal_pages_show_both_views(self) -> None:
+        analysis = _analysis()
+        unit = tui.unit_page(analysis, ".")
+        self.assertIn("Each check, by language", unit)
+        self.assertIn("static-analysis", unit)
+        self.assertIn("Each check, by unit", tui.language_page(analysis, "Python"))
+        self.assertEqual(tui.unit_page(analysis, "gone"), "There is no unit gone.")
+
+
 class TextTests(unittest.TestCase):
     def test_the_report_says_what_was_detected_before_the_results(self) -> None:
         report = text.render(_analysis())

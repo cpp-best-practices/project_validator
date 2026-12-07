@@ -14,7 +14,7 @@ from textual.widgets.tree import TreeNode
 
 from project_validator.analysis import Analysis, analyse
 from project_validator.core import Check, Context, Progress, Status
-from project_validator.views.common import fact_kinds, grouped, is_skipped, language_views
+from project_validator.views.common import fact_kinds, grouped, is_skipped, language_views, unit_views, worst
 from project_validator.views.progress import STAGE_NAMES
 from project_validator.views.tui import (
     detected,
@@ -29,6 +29,8 @@ from project_validator.views.tui import (
     report_page,
     status_markup,
     step_entries,
+    unit_label,
+    unit_page,
 )
 
 
@@ -165,11 +167,17 @@ class Validator(App[int]):
         tree.root.add_leaf("Overview", data=("overview", None))
         tree.root.add_leaf("What was detected", data=("detected", None))
         _add_results(tree.root.add("Results", data=("overview", None), expand=True), analysis)
-        languages = tree.root.add("Languages", data=("detected", None))
+        languages = tree.root.add("By language", data=("detected", None))
         for view in language_views(analysis):
+            mark = f"{status_markup(worst(result.status for result in view.results))} " if view.results else ""
             languages.add_leaf(
-                f"{markup(view.language)} [dim]{markup(view.files)}[/]", data=("language", view.language)
+                f"{mark}{markup(view.language)} [dim]{markup(view.files)}[/]", data=("language", view.language)
             )
+        found = unit_views(analysis)
+        unit_branch = tree.root.add(f"By unit [dim]{len(found)}[/]", data=("detected", None))
+        for unit in found:
+            mark = f"{status_markup(worst(result.status for result in unit.results))} " if unit.results else ""
+            unit_branch.add_leaf(f"{mark}{markup(unit_label(unit))}", data=("unit", unit.unit))
         _add_jumps(tree.root.add("Where points are lost", data=("lost", None)), lost_entries(analysis), analysis)
         _add_jumps(tree.root.add("Next steps", data=("next", None)), step_entries(analysis), analysis)
         facts = tree.root.add(f"Facts [dim]{len(analysis.facts.all):,}[/]", data=("facts", None))
@@ -190,6 +198,9 @@ class Validator(App[int]):
             return
         if page == "language":
             pane.update(language_page(self.analysis, value))
+            return
+        if page == "unit":
+            pane.update(unit_page(self.analysis, value))
             return
         text = {
             "overview": overview,
