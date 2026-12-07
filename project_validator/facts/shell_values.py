@@ -32,6 +32,7 @@ from project_validator.facts.shell_syntax import (
     Simple,
     Subshell,
     Substitution,
+    Test,
     Text,
     Word,
     parse,
@@ -44,6 +45,8 @@ MOST_VALUES: int = _LIMITS["most_values"]
 # function has its own.
 ARGUMENTS = "@"
 ARGUMENT_SEPARATOR = "\x1f"
+# Present (as None) where `eval`/`source` may have set any variable, so one not listed may be set too.
+OPENED = "\x1fopened"
 # Loop body passes before whatever still changes becomes unknown.
 _PASSES: int = _LIMITS["loop_passes"]
 # Distinct inputs a function body is followed with; past that, what it sets is unknown.
@@ -173,6 +176,8 @@ class _Analysis:
         if isinstance(inner, Function):
             body = inner.body
             self.functions[inner.name] = body if isinstance(body, Simple) else Compounded(body, ())
+        elif isinstance(inner, Test):  # `[[ … ]]`: its operands are read here (`shell.Guard`)
+            self.at[inner.span] = self.joined([self.at.get(inner.span), state.copy()]) or state.copy()
         elif isinstance(inner, Arithmetic):
             _unknown(state, _arithmetic_names(text[inner.start : inner.end]))
         return state
@@ -433,8 +438,9 @@ def values_at(
     analysis.script(parse(script, opaque=opaque), start, script)
     return {
         span: {name: analysis.initial(state, name) for name in {*state.variables, *given}}
+        | ({OPENED: None} if state.opened else {})
         for span, state in analysis.at.items()
     }
 
 
-__all__ = ["ARGUMENTS", "ARGUMENT_SEPARATOR", "MOST_VALUES", "Values", "assigned", "values_at"]
+__all__ = ["ARGUMENTS", "ARGUMENT_SEPARATOR", "MOST_VALUES", "OPENED", "Values", "assigned", "values_at"]

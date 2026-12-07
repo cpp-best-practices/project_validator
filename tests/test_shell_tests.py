@@ -54,6 +54,16 @@ class SettledTests(unittest.TestCase):
         )
         self.assertEqual(_status("go test ./..."), _status(script))
 
+    def test_the_value_where_the_test_is(self) -> None:
+        lazygit = (
+            'if [ -n "$COVERDIR" ]; then\n  COVERDIR=$(pwd)\n  export COVERDIR\n  '
+            + _COVER
+            + "\nelse\n  go test ./...\nfi"
+        )
+        self.assertEqual(_status("go test ./..."), _status(lazygit))
+        earlier = "MODE=plain\n" + _branch('[ "$MODE" = cover ]')
+        self.assertEqual(_status("go test ./..."), _status(earlier))
+
 
 class EitherBranchTests(unittest.TestCase):
     """What is not settled leaves either branch possible: the coverage branch may run."""
@@ -65,6 +75,10 @@ class EitherBranchTests(unittest.TestCase):
         self.assertEqual(cover, _status(_branch("[ -f go.sum ]")))
         self.assertEqual(cover, _status(_branch("[[ $MODE == c* ]]"), {"MODE": "plain"}))
         self.assertEqual(cover, _status(_branch('[ -n "$GOCOVERDIR" ]'), container=True))
+
+    def test_eval_may_set_any(self) -> None:
+        script = 'eval "$(./env.sh)"\n' + _branch('[ -n "$GOCOVERDIR" ]')
+        self.assertEqual(_status(_COVER), _status(script))
 
     def test_a_variable_the_script_sets(self) -> None:
         script = "GOCOVERDIR=$(mktemp -d)\n" + _branch('[ -n "$GOCOVERDIR" ]')

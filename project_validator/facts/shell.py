@@ -65,10 +65,10 @@ class ShellCommand:
     guards: tuple[Guard, ...] = field(default=(), compare=False)
 
 
-# A simple test an `if`/`elif` branch runs under: the test's words (`-n`, `$X`, without `[`/`]` or `test`), and
-# whether it must hold (False for a later branch or `else`). Only a lone `[ … ]`, `test …` or `[[ … ]]` condition
-# gives one; other conditions leave their branches unguarded.
-type Guard = tuple[tuple[str, ...], bool]
+# A simple test an `if`/`elif` branch runs under: the test's words (`-n`, `$X`, without `[`/`]` or `test`), whether
+# it must hold (False for a later branch or `else`), and where the test is. Only a lone `[ … ]`, `test …` or `[[ … ]]`
+# condition gives one; other conditions leave their branches unguarded.
+type Guard = tuple[tuple[str, ...], bool, Span]
 
 
 def _guard(condition: Script) -> Guard | None:
@@ -79,6 +79,7 @@ def _guard(condition: Script) -> Guard | None:
     if len(pipeline.commands) != 1:
         return None
     command = pipeline.commands[0]
+    span = command.span if isinstance(command, Simple) else command.command.span
     if isinstance(command, Simple):
         words = tuple(word.value for word in command.words)
         if words[:1] == ("[",) and words[-1:] == ("]",):
@@ -91,12 +92,12 @@ def _guard(condition: Script) -> Guard | None:
         words = tuple(word.value for word in command.command.words)
     else:
         return None
-    return words, not pipeline.negated
+    return words, not pipeline.negated, span
 
 
 def _unless(guards: list[Guard | None]) -> tuple[Guard, ...]:
     """What a later branch (or `else`) needs: each earlier test that gave a guard failed."""
-    return tuple((words, not holds) for found in guards if found is not None for words, holds in (found,))
+    return tuple((words, not holds, span) for found in guards if found is not None for words, holds, span in (found,))
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
