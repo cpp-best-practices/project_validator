@@ -42,7 +42,15 @@ from project_validator.facts.build import disjuncts
 from project_validator.facts.conditions import ALWAYS, DIMENSIONS, Condition, both, only
 from project_validator.facts.exit_status import Shell, masked
 from project_validator.facts.placed import Placed
-from project_validator.facts.shell import POSIX, Dialect, ShellCommand, ShellSyntaxError, Unsplittable, split_script
+from project_validator.facts.shell import (
+    POSIX,
+    Dialect,
+    Guard,
+    ShellCommand,
+    ShellSyntaxError,
+    Unsplittable,
+    split_script,
+)
 from project_validator.facts.shell_values import (
     ARGUMENT_SEPARATOR,
     ARGUMENTS,
@@ -230,8 +238,11 @@ def script_facts(
     shell: Shell | None = None,
     followed: bool = False,
     arguments: tuple[str, ...] | None = None,
+    contained: bool = False,
 ) -> Iterator[Fact]:
-    """The commands of a shell script a job runs (see `split_script`, `Script.whole`, `masked`)."""
+    """The commands of a shell script a job runs (see `split_script`, `Script.whole`, `masked`); `contained` when the
+    job runs in a container, whose image may set any variable."""
+    contained = contained or CONTAINER in env
     seen = _seen_assigned(script, whole or not via, dialect=dialect)
     values = values_at(script, env, opaque=opaque, arguments=arguments) if dialect is POSIX else {}
     command = partial(Command, job=job, condition=condition, via=via)
@@ -240,13 +251,21 @@ def script_facts(
     written = assigned(script)
 
     def unset(name: str) -> bool:
-        return job.startswith(GITHUB_WORKFLOWS) and CONTAINER not in env and name not in env and name not in written
+        return (
+            job.startswith(GITHUB_WORKFLOWS)
+            and not contained
+            and name not in env
+            and name not in written
+            and not _from_runner(name)
+        )
 
     yield from _unread(split := list(_split_once(script, opaque, dialect)), origin)
     for found, advisory in _judged(split, shell, followed):
+        if isinstance(found, ShellCommand) and _ruled_out(found.guards, env, unset):
+            continue  # in a branch a test the job settles rules out (`if [ -n "$UNSET" ]`)
         if isinstance(found, ShellCommand):
             reached = None if found.nested or found.span is None else values.get(found.span)
-            here = _changed(directory, found.argv, contained=CONTAINER in env, unset=unset)
+            here = _changed(directory, found.argv, contained=contained, unset=unset)
             # A `cd` in a command substitution (`$(cd "$DIR" && pwd)`) runs in a subshell: the script stays put.
             directory = directory if found.nested else here
             made = replace(
@@ -416,6 +435,52 @@ _WORKSPACES = frozenset({"$GITHUB_WORKSPACE", "${GITHUB_WORKSPACE}", "$CI_PROJEC
 
 # A leading default expansion (`${BUILD_WORKSPACE:-.}/build`).
 _DEFAULTED = re.compile(r"^\$\{([A-Za-z_]\w*):?-([^}$`]*)\}")
+
+
+_RUNNER = policy_tables.load("runner_environment")
+
+
+def _from_runner(name: str) -> bool:
+    """Whether a GitHub-hosted runner sets `name` in every job (`policy/runner_environment.toml`)."""
+    return name in _RUNNER["names"] or name.startswith(tuple(_RUNNER["prefixes"]))
+
+
+# A word that is one variable (`$X`, `${X}`), as a test's operand.
+_LONE_NAME = re.compile(r"\$(?:([A-Za-z_]\w*)|\{([A-Za-z_]\w*)\})")
+
+
+def _operand(word: str, env: Mapping[str, str], unset: Callable[[str], bool]) -> str | None:
+    """A test operand's value: a literal, a variable the job sets to a literal, "" for one it never sets; else None."""
+    if (lone := _LONE_NAME.fullmatch(word)) is not None:
+        name = lone[1] or lone[2]
+        if name in env:
+            value = env[name]
+            return None if "$" in value or "`" in value else value
+        return "" if unset(name) else None
+    return None if "$" in word or "`" in word else word
+
+
+def _holds(words: tuple[str, ...], env: Mapping[str, str], unset: Callable[[str], bool]) -> bool | None:
+    """Whether a simple test holds: `-n`/`-z`, a lone word, or `=`/`==`/`!=` against a literal (`[[`'s right side
+    a pattern only when it has no glob characters); None when it is not one of these or an operand is not known."""
+    negated = words[:1] == ("!",)
+    words = words[1:] if negated else words
+    value = lambda word: _operand(word, env, unset)  # noqa: E731 - a short local reader
+    found: bool | None = None
+    if len(words) == 2 and words[0] in ("-n", "-z") and (operand := value(words[1])) is not None:
+        found = bool(operand) if words[0] == "-n" else not operand
+    elif len(words) == 1 and (operand := value(words[0])) is not None:
+        found = bool(operand)
+    elif len(words) == 3 and words[1] in ("=", "==", "!=") and not any(c in words[2] for c in "*?["):
+        left, right = value(words[0]), value(words[2])
+        if left is not None and right is not None:
+            found = (left == right) != (words[1] == "!=")
+    return None if found is None else found != negated
+
+
+def _ruled_out(guards: tuple[Guard, ...], env: Mapping[str, str], unset: Callable[[str], bool]) -> bool:
+    """Whether a test a command's branch needs certainly goes the other way (ground-truth rule, 2026-12-07)."""
+    return any((found := _holds(words, env, unset)) is not None and found != needed for words, needed in guards)
 
 
 def _changed(

@@ -1,0 +1,75 @@
+"""A branch whose simple test the job settles runs, or not, as the test says (ground-truth rule, 2026-12-07; lazygit:
+`go test -cover` sits in `if [ -n "$LAZYGIT_GOCOVERDIR" ]`, which CI never sets)."""
+
+from __future__ import annotations
+
+import json
+import unittest
+
+from project_validator.checks.coverage import coverage
+from project_validator.core import Status
+from tests.support import GITHUB_WORKFLOW, make_context, temp_project
+
+_GO = {
+    "go.mod": "module example.com/a\n\ngo 1.22\n",
+    "a.go": "package a\n\nfunc One() int { return 1 }\n",
+    "a_test.go": 'package a\n\nimport "testing"\n\nfunc TestOne(t *testing.T) { if One() != 1 { t.Fatal() } }\n',
+}
+_COVER = "go test -cover ./..."
+
+
+def _status(script: str, env: dict[str, str] | None = None, *, container: bool = False) -> Status:
+    job: dict[str, object] = {"runs-on": "ubuntu-latest", "steps": [{"run": script}]}
+    if env:
+        job["env"] = env
+    if container:
+        job["container"] = "golang:1.22"
+    with temp_project({**_GO, GITHUB_WORKFLOW: json.dumps({"jobs": {"build": job}})}) as root:
+        result = coverage.run(make_context(root))
+    return next(place.result.status for place in result.places if place.ecosystem == "Go")
+
+
+def _branch(test: str, then: str = _COVER, otherwise: str = "go test ./...") -> str:
+    return f"if {test}; then\n  {then}\nelse\n  {otherwise}\nfi"
+
+
+class SettledTests(unittest.TestCase):
+    def test_a_variable_the_job_never_sets_rules_out_its_n_branch(self) -> None:
+        self.assertEqual(_status("go test ./..."), _status(_branch('[ -n "$GOCOVERDIR" ]')))
+        self.assertEqual(_status(_COVER), _status(_branch('[ -z "$GOCOVERDIR" ]')))
+
+    def test_the_job_s_value_settles_it(self) -> None:
+        script = _branch('[ -n "$GOCOVERDIR" ]', then="go test ./...", otherwise=_COVER)
+        self.assertEqual(_status("go test ./..."), _status(script, {"GOCOVERDIR": "out"}))
+
+    def test_comparisons_against_literals(self) -> None:
+        self.assertEqual(_status(_COVER), _status(_branch("[[ $MODE == cover ]]"), {"MODE": "cover"}))
+        self.assertEqual(_status("go test ./..."), _status(_branch('test "$MODE" = cover'), {"MODE": "plain"}))
+        self.assertEqual(_status(_COVER), _status(_branch('[ "$MODE" != cover ]'), {"MODE": "plain"}))
+        self.assertEqual(_status("go test ./..."), _status(_branch('! [ -z "$UNSET" ]')))
+
+    def test_elif_and_else_follow_the_earlier_tests(self) -> None:
+        script = (
+            f'if [ -n "$UNSET" ]; then\n  {_COVER}\nelif [ -z "$UNSET" ]; then\n  go test ./...\nelse\n  {_COVER}\nfi'
+        )
+        self.assertEqual(_status("go test ./..."), _status(script))
+
+
+class EitherBranchTests(unittest.TestCase):
+    """What is not settled leaves either branch possible: the coverage branch may run."""
+
+    def test_runner_variables_and_unknown_tests(self) -> None:
+        cover = _status(_COVER)
+        self.assertEqual(cover, _status(_branch('[ -z "$CI" ]', then="go test ./...", otherwise=_COVER)))
+        self.assertEqual(cover, _status(_branch('[ "$GITHUB_EVENT_NAME" = push ]')))
+        self.assertEqual(cover, _status(_branch("[ -f go.sum ]")))
+        self.assertEqual(cover, _status(_branch("[[ $MODE == c* ]]"), {"MODE": "plain"}))
+        self.assertEqual(cover, _status(_branch('[ -n "$GOCOVERDIR" ]'), container=True))
+
+    def test_a_variable_the_script_sets(self) -> None:
+        script = "GOCOVERDIR=$(mktemp -d)\n" + _branch('[ -n "$GOCOVERDIR" ]')
+        self.assertEqual(_status(_COVER), _status(script))
+
+
+if __name__ == "__main__":
+    unittest.main()

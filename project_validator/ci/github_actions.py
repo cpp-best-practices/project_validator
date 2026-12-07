@@ -341,6 +341,8 @@ class _Combination:
     moved: tuple[str, ...] = ()
     # What the job's condition requires beyond the checkout (see `requirement`).
     requires: str = ""
+    # Whether the job runs in a `container:`, whose image may set any variable.
+    contained: bool = False
 
     def substitute(self, text: str) -> str:
         """`text` as GitHub runs it: matrix values and known expressions substituted."""
@@ -411,7 +413,14 @@ class _Combination:
                 yield found
             else:
                 advisory = found
-        context = replace(self, known=known, shell=str(shell) if shell else None, advisory=advisory, requires=requires)
+        context = replace(
+            self,
+            known=known,
+            shell=str(shell) if shell else None,
+            advisory=advisory,
+            requires=requires,
+            contained=bool(job.get("container")),
+        )
         yield from replace(context, working_directory=self.optional(directory)).job_facts(job, known)
 
     def job_facts(self, job: Mapping[str, object], known: Known) -> Iterator[Fact]:
@@ -514,6 +523,7 @@ class _Combination:
             via=via,
             dialect=self.dialect(step, known),
             shell=self.exit_shell(step, known),
+            contained=self.contained,
         )
         yield from advised(commands, self.advisory)
 
