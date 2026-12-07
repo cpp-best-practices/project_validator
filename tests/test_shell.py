@@ -275,30 +275,6 @@ class StrictModeTests(unittest.TestCase):
         strict = {".clusterfuzzlite/build.sh": "#!/bin/bash\nset -euo pipefail\nmake\n"}
         self.assertEqual(self._shell(strict), Status.PASS)
 
-    def test_the_grade_is_the_share_across_the_language_s_scripts(self) -> None:
-        """redis, grpc-go: a nested unit whose few scripts all lack strict mode does not fail the language (ground-truth
-        rule, 2026-12-07); its scripts are still listed there."""
-        strict, lax = "#!/bin/bash\nset -euo pipefail\nmake\n", "#!/bin/bash\nmake\n"
-        files = {
-            "go.mod": "module example.com/a\n\ngo 1.22\n",
-            "a.go": "package a\n",
-            "tools/go.mod": "module example.com/tools\n\ngo 1.22\n",
-            "tools/b.go": "package tools\n",
-            "build.sh": strict,
-            "test.sh": strict,
-            "tools/gen.sh": lax,
-        }
-        with temp_project(files) as root:
-            result = compiler_warnings.run(make_context(root))
-        places = {place.unit: place.result for place in result.places if place.ecosystem == "Shell"}
-        self.assertEqual(
-            {unit: found.status for unit, found in places.items()}, {".": Status.WARN, "tools": Status.WARN}
-        )
-        self.assertIn("tools/gen.sh: lacks", "\n".join(places["tools"].details))
-        self.assertNotIn("gen.sh", "\n".join(places["."].details))
-        everywhere = {**files, "build.sh": lax, "test.sh": lax}
-        self.assertEqual(self._shell({key: value for key, value in everywhere.items() if key != "main.c"}), Status.FAIL)
-
 
 class PiHoleTests(unittest.TestCase):
     def _facts(self, *lines: str) -> Facts:

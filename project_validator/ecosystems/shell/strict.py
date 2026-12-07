@@ -94,13 +94,11 @@ STRICT_MODE_READER = SettingsReader(name="shell strict mode", files=(), read_pro
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class StrictModeAnswer:
-    """The scripts of `language` in `unit`, each with what of strict mode it lacks, and those of the whole language,
-    which set the grade (ground-truth rule, 2026-12-07: judged by the share across the language's scripts)."""
+    """The scripts of `language` in `unit`, each with what of strict mode it lacks."""
 
     language: str
     unit: str
     scripts: tuple[tuple[str, str], ...]
-    language_scripts: tuple[tuple[str, str], ...] = ()
 
     def as_dict(self) -> dict[str, object]:
         return {"language": self.language, "unit": self.unit, "scripts": [list(found) for found in self.scripts]}
@@ -117,9 +115,8 @@ def strict_mode_answers(language: str, facts: Facts) -> LanguageAnswers[StrictMo
     for found in facts.of(StrictMode):
         if found.language == language and (by := named.matching(found.origin.path, language)):
             auxiliary.setdefault(owner(found.origin.path, units), set()).add(by)
-    every = tuple(sorted(script for scripts in by_unit.values() for script in scripts))
     answers = tuple(
-        StrictModeAnswer(language=language, unit=unit, scripts=tuple(sorted(scripts)), language_scripts=every)
+        StrictModeAnswer(language=language, unit=unit, scripts=tuple(sorted(scripts)))
         for unit, scripts in sorted(by_unit.items())
     )
     if units_of(language, facts):  # product code has the language: judge its units at full strength
@@ -130,33 +127,23 @@ def strict_mode_answers(language: str, facts: Facts) -> LanguageAnswers[StrictMo
 
 
 def judge_strict_mode(answer: StrictModeAnswer, *, allow_unknown: bool) -> Result:
-    """The language's grade, by the share of all its scripts in strict mode: all PASS, some WARN, none FAIL; the
-    details list this unit's scripts that lack it."""
     del allow_unknown
     if not answer.scripts:
         return Result.skipped("no script with a shebang")
-    every = answer.language_scripts or answer.scripts
     lax = [(path, lacks) for path, lacks in answer.scripts if lacks]
-    off, count = sum(1 for _path, lacks in every if lacks), len(every)
+    count = len(answer.scripts)
     mode = (
         "Set-StrictMode and $ErrorActionPreference = 'Stop'" if answer.language == POWERSHELL else "set -euo pipefail"
     )
-    if not off:
+    if not lax:
         return Result.passed(f"strict mode is on in all {count} script(s)")
-    message = (
-        f"strict mode is off in all {count} script(s)"
-        if off == count
-        else f"strict mode is off in {off} of {count} script(s)"
-    )
-    if len(every) > len(answer.scripts):
-        message += f"; {len(lax)} of the {len(answer.scripts)} here" if lax else "; on in all here"
     details = [f"{path}: lacks {lacks}" for path, lacks in lax[:20]]
     if len(lax) > 20:
         details.append(f"and {len(lax) - 20} more")
     hint = f"start each script with {mode}"
-    if off == count:
-        return Result.failed(message, *details, hint)
-    return Result.warned(message, *details, hint)
+    if len(lax) == count:
+        return Result.failed(f"strict mode is off in all {count} script(s)", *details, hint)
+    return Result.warned(f"strict mode is off in {len(lax)} of {count} script(s)", *details, hint)
 
 
 __all__ = ["SHELL_LANGUAGES", "STRICT_MODE_READER", "StrictMode", "judge_strict_mode", "strict_mode_answers"]
