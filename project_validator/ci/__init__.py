@@ -7,7 +7,7 @@ import re
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, replace
 
-from project_validator import policy_tables, yaml_support
+from project_validator import policy_tables, remote, yaml_support
 from project_validator.build_configurations import BuildConfiguration, sanitizers_enabled
 from project_validator.ci.inert_actions import OFFICIAL_OWNERS, inert
 from project_validator.core import Detail, Project
@@ -408,7 +408,7 @@ def _heuristic_facts(ci_file: CiFile, text: str, reason: str) -> Iterator[Fact]:
     yield Unknown(origin=origin, subject=_JOBS, reason=reason, hides="jobs")
 
 
-def _file_facts(project: Project, ci_file: CiFile) -> Iterator[Fact]:
+def _file_facts(project: Project, ci_file: CiFile, *, fetch: bool = False) -> Iterator[Fact]:
     provider = ci_file.provider
     text = project.read_text(ci_file.path)
     if provider.facts is None:
@@ -419,7 +419,7 @@ def _file_facts(project: Project, ci_file: CiFile) -> Iterator[Fact]:
     except yaml_support.YamlError as error:
         yield from _heuristic_facts(ci_file, text, f"invalid YAML ({error}), scanned heuristically")
         return
-    yield from provider.facts(ci_file.path, document, _loader(project))
+    yield from provider.facts(ci_file.path, document, _loader(project, fetch=fetch))
     if provider.step_references is not None:
         yield from step_references(ci_file.path, provider.step_references(document))
 
@@ -444,26 +444,31 @@ def _repository(project: Project) -> str | None:
     return found[1] if found else None
 
 
-def _parsed(text: str) -> object | None:
+def _parsed(text: str | None) -> object | None:
+    if text is None:
+        return None
     try:
         return yaml_support.load(text)
     except yaml_support.YamlError:
         return None
 
 
-def _loader(project: Project) -> Load:
+def _loader(project: Project, *, fetch: bool = False) -> Load:
     def load(path: str) -> object | None:
         if path == REPOSITORY:
             return _repository(project)
+        if remote.is_remote(path):
+            return _parsed(remote.read(path, fetch=fetch))
         return _parsed(project.read_text(path)) if project.exists(path) else None
 
     return load
 
 
-def ci_facts(project: Project, ci_files: tuple[CiFile, ...]) -> Facts:
-    """The CI files, jobs, and each job's commands and reusable steps."""
+def ci_facts(project: Project, ci_files: tuple[CiFile, ...], *, fetch: bool = False) -> Facts:
+    """The CI files, jobs, and each job's commands and reusable steps, other repositories' read from the cache (with
+    `fetch`, fetched when missing; see `remote`)."""
     files = (CiConfiguration(origin=Origin(path=ci_file.path), provider=ci_file.provider.name) for ci_file in ci_files)
     from project_validator.ci.github_actions import relabelled
 
-    read = (_file_facts(project, ci_file) for ci_file in ci_files)
+    read = (_file_facts(project, ci_file, fetch=fetch) for ci_file in ci_files)
     return collected((files, relabelled(project, (fact for found in read for fact in found))))

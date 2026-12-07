@@ -91,7 +91,11 @@ def extract_facts(context: Context) -> Facts:
     """Every fact about the project, by the stages above; raises `ExtractionError` when a stage fails."""
     project = context.project
     found = _project_facts(context)
-    jobs = _stage(context, "the CI configuration", lambda: ci.ci_facts(project, context.live_ci_files))
+    jobs = _stage(
+        context,
+        "the CI configuration",
+        lambda: ci.ci_facts(project, context.live_ci_files, fetch=context.options.fetch),
+    )
     expanders, actions = expansion.known_expanders(), expansion.known_actions()
     found = _stage(
         context, "the CI commands", lambda: found + expansion.expanded(jobs, context, expanders, actions), before=found

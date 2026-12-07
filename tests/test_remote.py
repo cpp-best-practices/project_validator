@@ -1,0 +1,102 @@
+"""Other repositories' workflows and actions CI names, read from the cache; only --fetch uses the network (plan #552,
+decided 2026-12-07)."""
+
+from __future__ import annotations
+
+import json
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from project_validator import remote
+from project_validator.facts import Command, Unknown
+from tests.support import GITHUB_WORKFLOW, make_context, temp_project
+
+_SHA = "0123456789abcdef0123456789abcdef01234567"
+_WORKFLOW = {"on": {"workflow_call": {}}, "jobs": {"test": {"runs-on": "ubuntu-latest", "steps": [{"run": "pytest"}]}}}
+_CALLER = {"on": {"pull_request": {}}, "jobs": {"check": {"uses": f"org/shared/.github/workflows/check.yml@{_SHA}"}}}
+
+
+class _Cache:
+    """A cache folder holding `files` (remote names to text), set as XDG_CACHE_HOME while in use."""
+
+    def __init__(self, files: dict[str, str]) -> None:
+        self.folder = tempfile.TemporaryDirectory()
+        for name, text in files.items():
+            ref, _, rest = name.removeprefix(remote.PREFIX).partition("/")
+            path = Path(self.folder.name, "project_validator", "remote", ref, *rest.split("/"))
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+        self.patch = mock.patch.dict(os.environ, {"XDG_CACHE_HOME": self.folder.name})
+
+    def __enter__(self) -> None:
+        self.patch.start()
+
+    def __exit__(self, *_: object) -> None:
+        self.patch.stop()
+        self.folder.cleanup()
+
+
+def _facts(files: dict[str, str]) -> tuple[list[str], list[str]]:
+    with temp_project({GITHUB_WORKFLOW: json.dumps(_CALLER), **files}) as root:
+        facts = make_context(root).facts
+    return [command.line for command in facts.of(Command)], [unknown.reason for unknown in facts.of(Unknown)]
+
+
+class RemoteReadingTests(unittest.TestCase):
+    def test_a_cached_reusable_workflow_is_read_without_the_network(self) -> None:
+        name = remote.reference("org/shared", ".github/workflows/check.yml", _SHA)
+        with _Cache({name: json.dumps(_WORKFLOW)}), mock.patch.object(remote, "_get") as get:
+            lines, _ = _facts({})
+        get.assert_not_called()
+        self.assertIn("pytest", lines)
+
+    def test_without_the_cache_or_fetch_it_is_unknown_and_says_how(self) -> None:
+        with _Cache({}), mock.patch.object(remote, "_get") as get:
+            _, reasons = _facts({})
+        get.assert_not_called()
+        self.assertTrue(any("--fetch fetches it" in reason for reason in reasons))
+
+    def test_fetch_fetches_once_and_caches(self) -> None:
+        with _Cache({}), mock.patch.object(remote, "_get", return_value=json.dumps(_WORKFLOW)) as get:
+            name = remote.reference("org/shared", ".github/workflows/check.yml", _SHA)
+            self.assertIsNotNone(remote.read(name, fetch=True))
+            self.assertIsNotNone(remote.read(name, fetch=True))  # pinned: from the cache
+            self.assertIsNotNone(remote.read(name))
+        get.assert_called_once()
+
+    def test_a_ref_that_can_move_is_fetched_again(self) -> None:
+        with _Cache({}), mock.patch.object(remote, "_get", return_value="x") as get:
+            name = remote.reference("org/shared", "action.yml", "v1")
+            remote.read(name, fetch=True)
+            remote.read(name, fetch=True)
+        self.assertEqual(get.call_count, 2)
+
+    def test_a_cached_composite_action_s_commands_are_read(self) -> None:
+        action = {"runs": {"using": "composite", "steps": [{"run": "ruff check .", "shell": "bash"}]}}
+        step = {
+            "on": {"pull_request": {}},
+            "jobs": {"lint": {"runs-on": "ubuntu-latest", "steps": [{"uses": f"org/lint@{_SHA}"}]}},
+        }
+        cached = {remote.reference("org/lint", "action.yml", _SHA): json.dumps(action)}
+        with _Cache(cached), temp_project({GITHUB_WORKFLOW: json.dumps(step)}) as root:
+            lines = [command.line for command in make_context(root).facts.of(Command)]
+        self.assertIn("ruff check .", lines)
+
+    def test_dot_paths_in_a_remote_file_are_in_its_repository(self) -> None:
+        name = remote.reference("org/shared", ".github/workflows/check.yml", _SHA)
+        self.assertEqual(
+            remote.beside(name, ".github/actions/setup"),
+            remote.reference("org/shared", ".github/actions/setup", _SHA),
+        )
+
+    def test_a_malformed_name_reads_nothing(self) -> None:
+        with mock.patch.object(remote, "_get") as get:
+            self.assertIsNone(remote.read(f"{remote.PREFIX}v1/org/../x", fetch=True))
+        get.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()

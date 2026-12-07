@@ -239,6 +239,12 @@ def _add_check_options(parser: argparse.ArgumentParser) -> None:
         help="without CI, read this script as the pipeline (by default, a check script or task is looked for)",
     )
     parser.add_argument(
+        "--fetch",
+        action="store_true",
+        help="first fetch from GitHub the other repositories' workflows and actions CI names, into the cache judging "
+        "reads (else the network is never used)",
+    )
+    parser.add_argument(
         "--allow-unknown",
         action="store_true",
         help="judge by what could be read when an answer depends on configuration that could not be (else an error)",
@@ -251,6 +257,7 @@ def _options(arguments: argparse.Namespace) -> Options:
         allow_official_tags=arguments.allow_official_tags,
         allow_unknown=arguments.allow_unknown,
         local_checks=arguments.local_checks,
+        fetch=arguments.fetch,
     )
 
 

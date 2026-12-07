@@ -670,12 +670,12 @@ def _unread_action(step: ActionStep) -> Unknown:
 
     The reason says what the project can do (upstream #478). Actions the validator should know go in its tables
     (see `policy/inert_actions.toml`)."""
-    reason = "its action.yml is not read: run the tool it runs in a plain `run:` step"
+    reason = "its action.yml is not read: run with --fetch, or run the tool it runs in a plain `run:` step"
     return Unknown(origin=step.origin, subject=f"the action {step.uses}", reason=reason, hides="commands")
 
 
-# A remote action's `uses:`: `owner/repo[/path]@ref`.
-_ELSEWHERE = re.compile(r"^[\w.-]+/[\w.-]+(?:/[^@]*)?@\S+$")
+# Another repository's action or reusable workflow, `owner/repo[/path]@ref`.
+ELSEWHERE = re.compile(r"^(?P<repository>[\w.-]+/[\w.-]+)(?:/(?P<path>[^@]+))?@(?P<ref>[\w./-]+)$")
 
 
 @component_cache
@@ -698,7 +698,7 @@ def _setup_actions() -> tuple[re.Pattern[str], ...]:
 def known_action(uses: str) -> bool:
     """Whether the validator knows what action `uses` does: local or Docker, modelled, inert (GitHub's own and
     `policy/inert_actions.toml`), or a toolchain setup action."""
-    if not _ELSEWHERE.match(uses):
+    if not ELSEWHERE.match(uses):
         return True
     from project_validator.ci.inert_actions import inert  # the ci package reads the profiles, which import this module
 
@@ -787,6 +787,7 @@ def joined(directory: str | None, path: str) -> str:
 
 __all__ = [
     "CONTAINER",
+    "ELSEWHERE",
     "IN_CONTAINER",
     "Action",
     "CommandExpander",

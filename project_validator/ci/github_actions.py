@@ -11,7 +11,7 @@ from dataclasses import dataclass, replace
 from functools import partial
 from typing import TYPE_CHECKING
 
-from project_validator import yaml_support
+from project_validator import remote, yaml_support
 from project_validator.ci import REPOSITORY, CiProvider, Load, step_references, strings
 from project_validator.ci.github_expressions import Known, evaluate, rendered, requirement
 from project_validator.facts import (
@@ -26,7 +26,7 @@ from project_validator.facts import (
     Unknown,
 )
 from project_validator.facts.exit_status import ERREXIT, STRICT, Shell, shell_of
-from project_validator.facts.expansion import advised, known_actions, required, script_facts
+from project_validator.facts.expansion import ELSEWHERE, advised, known_action, known_actions, required, script_facts
 from project_validator.facts.shell import CMD, POSIX, POWERSHELL, Dialect, ShellSyntaxError, split_words
 from project_validator.includes import Chain, Refused, follow
 from project_validator.limits import COMPOSITE_ACTIONS, REUSABLE_WORKFLOWS
@@ -457,8 +457,8 @@ class _Combination:
                 advisory=self.advisory,
                 env=env,
             )
-            # The repository's own action is at its root, "".
-            if (directory := _local_action(uses)) is not None:
+            # The repository's own action is at its root, "". Another repository's is read when cached and not modelled.
+            if (directory := self._action_directory(uses, origin.path)) is not None:
                 yield from self.composite_facts(origin, directory, inputs, known, (*via, origin))
         if isinstance(run := step.get("run"), str):
             yield from self.run_facts(origin, step, self.substitute(run), known, condition, via)
@@ -529,7 +529,7 @@ class _Combination:
         if found is None:
             yield Unknown(
                 origin=origin,
-                subject=f"the action ./{directory}",
+                subject=_action_subject(directory),
                 reason="its action.yml is not read",
                 hides="commands",
             )
@@ -544,13 +544,22 @@ class _Combination:
         # `via` holds the steps that led here, the workflow's first.
         reached = follow(Chain(tuple(step.path for step in via)), path, COMPOSITE_ACTIONS, verb="uses")
         if isinstance(reached, Refused):
-            yield Unknown(origin=origin, subject=f"the action ./{directory}", reason=reached.reason, hides="commands")
+            yield Unknown(origin=origin, subject=_action_subject(directory), reason=reached.reason, hides="commands")
             return
         values = {**_input_defaults(action.get("inputs")), **inputs}
         for number, step in enumerate(steps):
             if isinstance(step, Mapping):
                 at = Origin(path=path, at=("runs", "steps", number))
                 yield from self.step_facts(at, _with_inputs(step, values, known), known, via)
+
+    def _action_directory(self, uses: str, at: str) -> str | None:
+        """Where the action `uses` names from file `at` is: the project's own (`./`, or beside a remote file in its
+        repository), or another repository's when the cache holds it and no known action models it."""
+        if (directory := _local_action(uses)) is not None:
+            return remote.beside(at, directory).rstrip("/") if remote.is_remote(at) else directory
+        if known_action(uses) or (found := _remote_path(uses)) is None:
+            return None
+        return found if self._action(found) is not None else None
 
     def _action(self, directory: str) -> tuple[str, Mapping[str, object]] | None:
         for name in ("action.yml", "action.yaml"):
@@ -926,7 +935,7 @@ def _reusable_facts(
     """The jobs of the reusable workflow `job_id` calls, per call (`_calls`); unknown if unread, unless a known action
     models it, making the call a step."""
     uses = str(job["uses"]).strip()
-    found = _called(uses, load, chain)
+    found = _called(uses, load, chain, path)
     if isinstance(found, str) and _modelled(uses):
         yield from _modelled_call(path, job_id, job, f"{caller}{path}:{job_id}", uses)
         return
@@ -961,10 +970,12 @@ def _modelled(uses: str) -> bool:
     return any(action.name.lower() == workflow for action in known_actions())
 
 
-def _called(uses: str, load: Load | None, chain: Chain) -> tuple[Chain, object] | str:
-    """The chain to the reusable workflow `uses` names, and its document; or why it is not read."""
-    unread = f"it calls the reusable workflow {uses}, which is not read"
-    called = _local(uses) or _own(uses, load)
+def _called(uses: str, load: Load | None, chain: Chain, at: str) -> tuple[Chain, object] | str:
+    """The chain to the reusable workflow `uses` names from file `at`, and its document; or why it is not read.
+
+    Another repository's is read from the cache (`remote`), unless a known action models it."""
+    unread = f"it calls the reusable workflow {uses}, which is not read (--fetch fetches it)"
+    called = _here(uses, at) or _own(uses, load) or (None if _modelled(uses) else _remote_path(uses))
     reached = follow(chain, called, REUSABLE_WORKFLOWS, verb="calls") if called is not None else Refused(unread)
     if isinstance(reached, Refused):
         return reached.reason
@@ -990,6 +1001,24 @@ def _calls(
         passed = context.substituted(job.get("with"))
         # An unknown value is not the default either: it is kept as passed (see `Known.inputs`).
         yield label, {**defaults, **passed}
+
+
+def _here(uses: object, at: str) -> str | None:
+    """The path `./path` names from file `at`: in the project, or in the other repository a remote file is in."""
+    path = _local(uses)
+    return remote.beside(at, path) if path is not None and remote.is_remote(at) else path
+
+
+def _remote_path(uses: str) -> str | None:
+    """The remote file or folder `uses` names (see `remote.reference`); None for a local path or Docker image."""
+    found = ELSEWHERE.match(uses.strip())
+    if found is None:
+        return None
+    return remote.reference(found["repository"], found["path"] or "", found["ref"])
+
+
+def _action_subject(directory: str) -> str:
+    return f"the action {remote.shown(directory)}" if remote.is_remote(directory) else f"the action ./{directory}"
 
 
 def _own(uses: object, load: Load | None) -> str | None:

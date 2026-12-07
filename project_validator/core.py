@@ -13,6 +13,7 @@ from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Literal, cast
 
 from project_validator import policy_tables
+from project_validator.remote import is_remote
 
 if TYPE_CHECKING:
     from project_validator.ci import CiAnalysis, CiFile, CiProvider
@@ -64,8 +65,8 @@ class Detail(str):
 
     @classmethod
     def at(cls, text: str, origin: Origin) -> Detail:
-        """`text`, about `origin`'s file and line when that is a file, not the whole project."""
-        if origin.path in ("", "."):
+        """`text`, about `origin`'s file and line when that is a project file (not remote, not the whole project)."""
+        if origin.path in ("", ".") or is_remote(origin.path):
             return cls(text)
         return cls(text, file=origin.path, line=origin.span.line if origin.span else None)
 
@@ -172,6 +173,9 @@ class Options:
     allow_unknown: bool = False
     # The script read as the pipeline of a project without CI (upstream #384).
     local_checks: str | None = None
+    # Fetch the other repositories' workflows and actions CI names that the cache lacks, or whose ref can move
+    # (see `remote`); without it the validator never uses the network.
+    fetch: bool = False
 
 
 _SKIPPED_DIRECTORIES = frozenset({"node_modules", "__pycache__"})
@@ -484,9 +488,8 @@ class Context:
         return self._extracted
 
     def _extract(self) -> Facts | ExtractionError:
-        from project_validator.extraction import extract_facts
-
         from project_validator.containment import contain
+        from project_validator.extraction import extract_facts
 
         try:
             return contain(extract_facts(self))
