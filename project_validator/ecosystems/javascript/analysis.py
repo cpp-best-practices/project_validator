@@ -20,7 +20,7 @@ from project_validator.ecosystems.javascript import (
 from project_validator.ecosystems.json_schema import is_json_schema
 from project_validator.facts import Command, Facts, Setting, resolved
 from project_validator.facts.analysis import Strictness, analysed, analyzer, type_checked, type_checker
-from project_validator.facts.arguments import option_values
+from project_validator.facts.arguments import has_option, option_values, program
 from project_validator.facts.expansion import joined
 from project_validator.facts.formatting import Enforcement, flagged, format_tool
 from project_validator.facts.limits import Rule, limiter, unlimited
@@ -63,7 +63,10 @@ ESLINT = analyzer(
     name="eslint",
     languages=JS_LANGUAGES,
     how="eslint",
-    analyses=_analyses(starts(("eslint",), ("next", "lint"))),
+    # hapi's lab runs ESLint with `-L` and fails on its errors.
+    analyses=_analyses(
+        lambda command: starts(("eslint",), ("next", "lint"))(command) or _lab_with(command, "-L", "--lint")
+    ),
     rules=defined_by(files=("eslint",)),
 )
 # xo runs ESLint with its own configuration (package.json's `xo` key, or its defaults).
@@ -168,12 +171,21 @@ def _strict_settings(path: str, facts: Facts, chain: Chain | None = None) -> lis
     return found
 
 
+def _lab_with(command: Command, *options: str) -> bool:
+    """Whether hapi's lab runs with one of `options` (`-L` lints, `-Y` type checks the TypeScript definitions)."""
+    argv = resolved(command)
+    return program(argv) == "lab" and has_option(argv, *options)
+
+
 def _tsc(command: Command, facts: Facts) -> Run | None:
     """tsc, vue-tsc, or zshy, which builds with tsc's compiler API and fails on its errors unless told never to; or
     vitest type checking its test files (see `vitest_typechecks`)."""
     if (typechecked := vitest_typechecks(command, facts)) is not None:
         strict = _strict_settings(joined(command.directory, "tsconfig.json"), facts)
         return replace(type_checked(strict=bool(strict), read=strict), paths=typechecked)
+    if _lab_with(command, "-Y", "--types"):  # tsc's compiler on the definitions and their type tests
+        strict = _strict_settings(joined(command.directory, "tsconfig.json"), facts)
+        return type_checked(strict=bool(strict), read=strict)
     if not starts(("tsc",), ("vue-tsc",), ("zshy",))(command):
         return None
     if "never" in option_values(resolved(command), "--fail-threshold"):

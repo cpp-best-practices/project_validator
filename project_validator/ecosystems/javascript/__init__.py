@@ -565,8 +565,8 @@ JS_TEST_FILES = TestFiles(
     languages=JS_LANGUAGES,
     path=re.compile(r"(?:^|/)(?:[^/]*(?:[._]test|\.spec)\.[^/]+|__tests__/.+)$|^tests?/[^/]+\.[cm]?[jt]sx?$"),
 )
-# QUnit's CLI runs tests in node (upstream #482).
-_JS_RUNNERS = frozenset({"jest", "vitest", "mocha", "ava", "borp", "qunit"})
+# QUnit's CLI runs tests in node (upstream #482); lab is hapi's runner (@hapi/lab).
+_JS_RUNNERS = frozenset({"jest", "vitest", "mocha", "ava", "borp", "qunit", "lab"})
 # A runner's entry point run by node (`node ./node_modules/jest/bin/jest.js`).
 _RUNNER_ENTRY = re.compile(r"(?:^|/)(?:jest/bin/jest|vitest/vitest|mocha/bin/_?mocha|ava/entrypoints/cli)\.[cm]?js$")
 
@@ -592,7 +592,7 @@ def _js_tests(command: Command, _facts: Facts) -> Run | None:
 JS_TESTS = test_runner(
     name="a JavaScript test runner",
     languages=JS_LANGUAGES,
-    how="jest, vitest, mocha, node --test, deno test, bun test or playwright (or npm test)",
+    how="jest, vitest, mocha, lab, node --test, deno test, bun test or playwright (or npm test)",
     runs=_js_tests,
     tests=tests_of(JS_TEST_FILES.name),
 )
@@ -797,6 +797,19 @@ def _reports_branches(name: str, how: str, measures: Claim, reads: tuple[str, ..
 
 # Istanbul and V8 coverage both measure branches.
 C8 = _reports_branches("c8", "c8", _instrumenter("c8"))
+
+
+def _lab(command: Command, _: Facts) -> Run | None:
+    """hapi's lab: `-c` measures coverage; `-t [percent]` measures it and fails below the threshold (100 by default)."""
+    argv = resolved(command)
+    if program(argv) != "lab":
+        return None
+    if has_option(argv, "-t", "--threshold"):
+        return reported(*BOTH, gated=(Granularity.LINE,))
+    return reported(*BOTH) if has_option(argv, "-c", "--coverage") else None
+
+
+LAB = _reports_branches("lab", "lab -t 100", _lab)
 NYC = _reports_branches("nyc", "nyc", _instrumenter("nyc"))
 JEST = _reports_branches(
     "Jest",
@@ -882,6 +895,10 @@ WARNINGS = Practice(
     ),
 )
 
+_LAB_LINTS_STRICTLY = (
+    r"(?<![\w-])lab\s(?![^\n]*\s(?:-N|--lint-warnings-threshold)[=\s]+0*[1-9])(?:[^\n]*\s)?(?:-L|--lint)(?![\w-])"
+)
+
 WARNINGS_AS_ERRORS = Practice(
     name=PracticeName.WARNINGS_AS_ERRORS,
     languages=JS_LANGUAGES,
@@ -891,6 +908,8 @@ WARNINGS_AS_ERRORS = Practice(
         # deno lint fails on any finding.
         required(pattern("deno lint", RUNS_DENO_LINT), in_files=False),
         required(pattern("oxlint --deny-warnings", rf"{RUNS_OXLINT}[^\n]*\s--deny-warnings\b"), in_files=False),
+        # hapi's lab fails on any lint warning by default (`-N`/`--lint-warnings-threshold` 0).
+        required(pattern("lab -L", _LAB_LINTS_STRICTLY), in_files=False),
     ),
     any_one=True,
     words=Wording(
