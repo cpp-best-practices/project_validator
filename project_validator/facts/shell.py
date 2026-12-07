@@ -74,7 +74,7 @@ class ShellCommand:
 type Guard = tuple[tuple[str, ...], bool, Span]
 
 
-def _guard(condition: Script) -> Guard | None:
+def guard_of(condition: Script) -> Guard | None:
     """The guard a lone test as a branch's condition gives, or None."""
     if len(condition.items) != 1 or len((chain := condition.items[0].list).pipelines) != 1:
         return None
@@ -284,7 +284,7 @@ class _Level:
         for clause in command.clauses:
             self.guards = outer + _unless(earlier)
             self.script(clause.condition, clause.keyword)
-            guard = _guard(clause.condition)
+            guard = guard_of(clause.condition)
             self.guards = outer + _unless(earlier) + ((guard,) if guard is not None else ())
             self.script(clause.body, "")
             earlier.append(guard)
@@ -542,6 +542,7 @@ __all__ = [
     "ShellSyntaxError",
     "Unsplittable",
     "command_line",
+    "guard_of",
     "quoted",
     "split_script",
     "split_words",

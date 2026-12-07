@@ -58,6 +58,7 @@ from project_validator.facts.shell_values import (
     OPENED,
     Values,
     assigned,
+    test_holds,
     values_at,
 )
 from project_validator.templates import SHELL
@@ -451,62 +452,27 @@ def _from_runner(name: str) -> bool:
     return name in _RUNNER["names"] or name.startswith(tuple(_RUNNER["prefixes"]))
 
 
-# A word that is one variable (`$X`, `${X}`), as a test's operand.
-_LONE_NAME = re.compile(r"\$(?:([A-Za-z_]\w*)|\{([A-Za-z_]\w*)\})")
-_TEST_OPERATORS = ("=", "==", "!=")
-
-
-def _operand(word: str, known: Mapping[str, Values] | None, outside: Callable[[str], bool]) -> Values:
-    """What a test operand may be: a literal, or a variable's values where the test is (`known`, from `values_at`,
-    the job's environment included), "" for one neither the script nor the job sets; None when not known."""
-    if (lone := _LONE_NAME.fullmatch(word)) is None:
-        return None if "$" in word or "`" in word else frozenset({word})
-    if known is None:
-        return None
-    name = lone[1] or lone[2]
-    if name in known:
-        return known[name]
-    return None if OPENED in known or not outside(name) else frozenset({""})
-
-
-def _test(words: tuple[str, ...], values: tuple[str, ...]) -> bool:
-    """Whether a simple test of `words` holds with its operands' `values` (see `_holds`)."""
-    if len(words) == 2:
-        return bool(values[0]) if words[0] == "-n" else not values[0]
-    if len(words) == 1:
-        return bool(values[0])
-    return (values[0] == values[1]) != (words[1] == "!=")
-
-
-def _holds(words: tuple[str, ...], known: Mapping[str, Values] | None, outside: Callable[[str], bool]) -> bool | None:
-    """Whether a simple test holds for every value its operands may have: `-n`/`-z`, a lone word, or `=`/`==`/`!=`
-    against a literal (`[[`'s right side only without glob characters); None when not one of these, not known, or it
-    depends on the value."""
-    negated = words[:1] == ("!",)
-    words = words[1:] if negated else words
-    if len(words) == 2 and words[0] in ("-n", "-z"):
-        operands = words[1:]
-    elif len(words) == 1:
-        operands = words
-    elif len(words) == 3 and words[1] in _TEST_OPERATORS and not any(c in words[2] for c in "*?["):
-        operands = (words[0], words[2])
-    else:
-        return None
-    choices = [_operand(word, known, outside) for word in operands]
-    if any(choice is None for choice in choices):
-        return None
-    results = {_test(words, chosen) for chosen in product(*(sorted(choice or ()) for choice in choices))}
-    return None if len(results) != 1 else results.pop() != negated
-
-
 def _ruled_out(
     guards: tuple[Guard, ...],
     values: Mapping[Span, Mapping[str, Values]],
     outside: Callable[[str], bool],
 ) -> bool:
     """Whether a test a command's branch needs certainly goes the other way (ground-truth rule, 2026-12-07)."""
+
+    def lookup(known: Mapping[str, Values] | None) -> Callable[[str], Values]:
+        """A variable's values where a test is: as the script and the job set them, "" for one neither sets."""
+
+        def found(name: str) -> Values:
+            if known is None:
+                return None
+            if name in known:
+                return known[name]
+            return None if name == ARGUMENTS or OPENED in known or not outside(name) else frozenset({""})
+
+        return found
+
     return any(
-        (found := _holds(words, values.get(span), outside)) is not None and found != needed
+        (found := test_holds(words, lookup(values.get(span)))) is not None and found != needed
         for words, needed, span in guards
     )
 

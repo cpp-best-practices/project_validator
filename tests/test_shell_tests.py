@@ -8,7 +8,8 @@ import unittest
 
 from project_validator.checks.coverage import coverage
 from project_validator.core import Status
-from tests.support import GITHUB_WORKFLOW, make_context, temp_project
+from project_validator.facts import Command
+from tests.support import GITHUB_WORKFLOW, facts_with_steps, make_context, temp_project
 
 _GO = {
     "go.mod": "module example.com/a\n\ngo 1.22\n",
@@ -83,6 +84,27 @@ class EitherBranchTests(unittest.TestCase):
     def test_a_variable_the_script_sets(self) -> None:
         script = "GOCOVERDIR=$(mktemp -d)\n" + _branch('[ -n "$GOCOVERDIR" ]')
         self.assertEqual(_status(_COVER), _status(script))
+
+
+class ArgumentDefaultsTests(unittest.TestCase):
+    """go-github's script/test.sh: `if [ "$#" = "0" ]; then set -- <defaults>; fi`, then `go test "$@"`."""
+
+    _SCRIPT = '#!/bin/sh\nif [ "$#" = "0" ]; then\n  set -- -race ./...\nfi\ngo test "$@"\n'
+
+    def _argv(self, step: str, script: str = _SCRIPT) -> list[tuple[str, ...]]:
+        found = facts_with_steps({"script/t.sh": script, **_GO}, step)
+        return [
+            command.argv for command in found.all if isinstance(command, Command) and command.argv[:2] == ("go", "test")
+        ]
+
+    def test_the_arguments_given_skip_the_defaults(self) -> None:
+        self.assertEqual(self._argv("script/t.sh -cover ./..."), [("go", "test", "-cover", "./...")])
+
+    def test_no_arguments_take_the_defaults(self) -> None:
+        self.assertEqual(self._argv("script/t.sh"), [("go", "test", "-race", "./...")])
+
+    def test_set_with_a_variable_leaves_them_unknown(self) -> None:
+        self.assertEqual(self._argv("script/t.sh", '#!/bin/sh\nset -- "$X" a\ngo test "$@"\n'), [("go", "test", "$@")])
 
 
 if __name__ == "__main__":

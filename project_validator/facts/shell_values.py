@@ -11,11 +11,12 @@ podman.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from itertools import product
 
 from project_validator import policy_tables
+from project_validator.facts.shell import guard_of
 from project_validator.facts.shell_syntax import (
     Arithmetic,
     Assignment,
@@ -183,13 +184,28 @@ class _Analysis:
         return state
 
     def branches(self, command: If, state: _State, text: str) -> _State | None:
+        """Each branch's end, joined; a branch whose simple test is settled (`if [ "$#" = 0 ]` with the arguments
+        known) runs, or not, as it says (see `test_holds`)."""
         ends: list[_State | None] = []
         current: _State | None = state
         for clause in command.clauses:
             current = self.script(clause.condition, current, text)
+            holds = self.settled(clause.condition, current)
+            if holds is False:
+                continue
             ends.append(self.script(clause.body, current.copy() if current else None, text))
+            if holds:
+                return self.joined(ends)
         ends.append(self.script(command.otherwise, current, text) if command.otherwise is not None else current)
         return self.joined(ends)
+
+    def settled(self, condition: Script, state: _State | None) -> bool | None:
+        """Whether a branch's lone simple test certainly holds (True) or fails (False); None if not known."""
+        if state is None or (found := guard_of(condition)) is None:
+            return None
+        words, holds, _span = found
+        result = test_holds(words, lambda name: self.initial(state, name))
+        return None if result is None else result == holds
 
     def loop(self, command: Loop | For, state: _State, text: str) -> _State | None:
         """Join the body's effect with the prior state until stable; what still changes after `_PASSES` is unknown."""
@@ -237,6 +253,12 @@ class _Analysis:
             _unknown(state, [set_only])  # `eval "skip=\${SKIP_$1}"` sets only skip
         elif name in _OPENS:
             state.opened, state.variables = True, {}
+        elif (
+            name == "set"
+            and argv[1:2] == ("--",)
+            and all(_plain(word, text) and "$" not in word.value for word in words[1:])
+        ):
+            state.variables[ARGUMENTS] = frozenset({ARGUMENT_SEPARATOR.join(argv[2:])})  # `set -- -race ./...`
         elif name == "shift" or (name == "set" and _sets_arguments(argv[1:])):
             state.variables[ARGUMENTS] = None
         elif name == "exit" or (name == "exec" and len(argv) > 1):
@@ -321,6 +343,52 @@ def _unsettled(state: _State, body: Simple | Compounded, text: str) -> _State:
 # A single assignment word, its name literal (`skip=\${SKIP_$1}`): an `eval` of it sets only that variable.
 _LONE_ASSIGNMENT = re.compile(r"""["']?([A-Za-z_]\w*)=[^\s"']*["']?""")
 _EVAL_ASSIGNED = re.compile(r"""\beval\s+["']?([A-Za-z_]\w*)=""")
+
+
+# A word that is one variable (`$X`, `${X}`), or the argument count (`$#`), as a test's operand.
+_LONE_NAME = re.compile(r"\$(?:([A-Za-z_]\w*)|\{([A-Za-z_]\w*)\}|(#)|\{(#)\})")
+_TEST_OPERATORS = ("=", "==", "!=")
+
+
+def _operand(word: str, lookup: Callable[[str], Values]) -> Values:
+    """What a test operand may be: a literal, or a variable's values (`lookup`); None when not known."""
+    if (lone := _LONE_NAME.fullmatch(word)) is None:
+        return None if "$" in word or "`" in word else frozenset({word})
+    if lone[3] or lone[4]:
+        arguments = lookup(ARGUMENTS)
+        counts = (len(value.split(ARGUMENT_SEPARATOR)) if value else 0 for value in arguments or ())
+        return None if arguments is None else frozenset(str(count) for count in counts)
+    return lookup(lone[1] or lone[2])
+
+
+def _test(words: tuple[str, ...], values: tuple[str, ...]) -> bool:
+    """Whether a simple test of `words` holds with its operands' `values` (see `test_holds`)."""
+    if len(words) == 2:
+        return bool(values[0]) if words[0] == "-n" else not values[0]
+    if len(words) == 1:
+        return bool(values[0])
+    return (values[0] == values[1]) != (words[1] == "!=")
+
+
+def test_holds(words: tuple[str, ...], lookup: Callable[[str], Values]) -> bool | None:
+    """Whether a simple test (`shell.Guard`'s words) holds for every value its operands may have (`lookup`): `-n`/`-z`,
+    a lone word, or `=`/`==`/`!=` against a literal (`[[`'s right side only without glob characters); None when not
+    one of these, not known, or it depends on the value (ground-truth rule, 2026-12-07)."""
+    negated = words[:1] == ("!",)
+    words = words[1:] if negated else words
+    if len(words) == 2 and words[0] in ("-n", "-z"):
+        operands = words[1:]
+    elif len(words) == 1:
+        operands = words
+    elif len(words) == 3 and words[1] in _TEST_OPERATORS and not any(c in words[2] for c in "*?["):
+        operands = (words[0], words[2])
+    else:
+        return None
+    choices = [_operand(word, lookup) for word in operands]
+    if any(choice is None for choice in choices):
+        return None
+    results = {_test(words, chosen) for chosen in product(*(sorted(choice or ()) for choice in choices))}
+    return None if len(results) != 1 else results.pop() != negated
 
 
 def lone_assignment(text: str) -> str:
@@ -443,4 +511,13 @@ def values_at(
     }
 
 
-__all__ = ["ARGUMENTS", "ARGUMENT_SEPARATOR", "MOST_VALUES", "OPENED", "Values", "assigned", "values_at"]
+__all__ = [
+    "ARGUMENTS",
+    "ARGUMENT_SEPARATOR",
+    "MOST_VALUES",
+    "OPENED",
+    "Values",
+    "assigned",
+    "test_holds",
+    "values_at",
+]

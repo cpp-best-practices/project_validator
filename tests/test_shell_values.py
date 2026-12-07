@@ -108,7 +108,9 @@ class ShellValuesTests(unittest.TestCase):
 
         self.assertEqual(arguments('run "$@"'), frozenset({"--lint\x1fx"}))
         self.assertIsNone(arguments('shift\nrun "$@"'))
-        self.assertIsNone(arguments('set -- a b\nrun "$@"'))
+        self.assertEqual(arguments('set -- a b\nrun "$@"'), frozenset({"a\x1fb"}))  # literal words: known
+        self.assertIsNone(arguments('set -- "$X" b\nrun "$@"'))
+        self.assertIsNone(arguments('set a b\nrun "$@"'))
         self.assertEqual(arguments('set -euo pipefail\nset -e\nrun "$@"'), frozenset({"--lint\x1fx"}))
         self.assertIsNone(arguments('f() {\n  run "$@"\n}\nf a\n', line=2))
         self.assertEqual(arguments('f() {\n  :\n}\nf a\nrun "$@"\n'), frozenset({"--lint\x1fx"}))
