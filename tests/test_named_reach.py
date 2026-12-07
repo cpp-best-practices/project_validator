@@ -11,7 +11,7 @@ from project_validator.checks.static_analysis import static_analysis
 from project_validator.checks.tests_run import tests_run
 from project_validator.checks.type_checking import type_checking
 from project_validator.core import Check, Status
-from tests.support import checked_with_steps
+from tests.support import GITHUB_WORKFLOW, checked_with_steps, make_context, temp_project
 
 _TS = {"package.json": json.dumps({"name": "app"}), "tsconfig.json": "{}", "src/a.ts": "export const a = 1;\n"}
 _JUNIT = (
@@ -131,6 +131,20 @@ class MavenProjectsTests(unittest.TestCase):
 
     def test_pl_reaches_only_the_modules_it_names(self) -> None:
         found = _units(tests_run, self._FILES, "mvn -B install -pl a", language="JVM")
+        self.assertEqual((found.get("."), found.get("app")), (Status.PASS, Status.FAIL))
+
+    def test_an_eval_of_known_values_runs_what_they_say(self) -> None:
+        """apache maven-verify: `eval "mvn … $ARGS $GOAL"` with both from the step's env, GOAL rewritten on Maven 3 by
+        a literal replacement."""
+        script = (
+            'if [[ "$MAVEN_VERSION" == 3.* ]]; then GOAL="${GOAL//\\?run-its/run-its}"; fi\n'
+            'eval "mvn --errors $ARGS $GOAL"'
+        )
+        step = {"run": script, "env": {"ARGS": "-B", "GOAL": '-P "?run-its" install -pl a'}}
+        workflow = {"jobs": {"build": {"runs-on": "ubuntu-latest", "steps": [step]}}}
+        with temp_project({**self._FILES, GITHUB_WORKFLOW: json.dumps(workflow)}) as root:
+            result = tests_run.run(make_context(root))
+        found = {place.unit: place.result.status for place in result.places if place.ecosystem == "JVM"}
         self.assertEqual((found.get("."), found.get("app")), (Status.PASS, Status.FAIL))
 
     def test_pl_naming_a_module_that_is_gone_reaches_nothing(self) -> None:

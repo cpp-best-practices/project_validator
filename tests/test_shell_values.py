@@ -115,6 +115,16 @@ class ShellValuesTests(unittest.TestCase):
         self.assertIsNone(arguments('f() {\n  run "$@"\n}\nf a\n', line=2))
         self.assertEqual(arguments('f() {\n  :\n}\nf a\nrun "$@"\n'), frozenset({"--lint\x1fx"}))
 
+    def test_a_literal_replacement_is_known(self) -> None:
+        """apache maven-verify: `GOAL="${GOAL//\\?run-its/run-its}"` on Maven 3 (ground-truth rule, 2026-12-07)."""
+        goal = {"GOAL": '-P "?run-its" verify'}
+        self.assertEqual(
+            _at('GOAL="${GOAL//\\?run-its/run-its}"\nrun', "GOAL", given=goal), frozenset({'-P "run-its" verify'})
+        )
+        self.assertEqual(_at('X="${A/b/c}${A//b/d}"\nrun', "X", given={"A": "abba"}), frozenset({"acbaadda"}))
+        for unknown in ("${GOAL//*/x}", "${GOAL/#-P/x}", "${GOAL//a/$Y}"):
+            self.assertIsNone(_at(f'GOAL="{unknown}"\nrun', "GOAL", given=goal), unknown)
+
     def test_too_many_values_are_not_known(self) -> None:
         arms = " ".join(f"{index}) X={index};;" for index in range(shell_values.MOST_VALUES + 1))
         self.assertIsNone(_at(f"case $1 in {arms} esac\nrun $X", "X"))

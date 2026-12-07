@@ -117,11 +117,19 @@ class _Analysis:
         return result
 
     def substituted(self, written: str, state: _State) -> Values:
-        pieces = _REFERENCE.split(written)
+        replaced: dict[str, Values] = {}
+
+        def stand_in(found: re.Match[str]) -> str:
+            """`${X//pattern/text}` as a stand-in variable holding X's values with it replaced (`_REPLACED`)."""
+            name = f"{_STAND_IN}{len(replaced)}"
+            replaced[name] = _replaced(self.initial(state, found[1]), found)
+            return "${" + name + "}"
+
+        pieces = _REFERENCE.split(_REPLACED.sub(stand_in, written))
         if any("$" in piece for piece in pieces[::3]):
             return None
         names = [braced or bare for braced, bare in zip(pieces[1::3], pieces[2::3], strict=True)]
-        choices = [self.initial(state, name) for name in names]
+        choices = [replaced[name] if name in replaced else self.initial(state, name) for name in names]
         if any(choice is None for choice in choices):
             return None
         results: set[str] = set()
@@ -469,6 +477,21 @@ _NAMES = re.compile(r"(?:^|\s)([A-Za-z_]\w*)(?==|\s|$)")
 _LOCAL = re.compile(r"\blocal\b((?:[ \t]+[^\s;&|]+)+)")
 # `$NAME` and `${NAME}` are substituted; any other `$` (`$1`, `${X:-y}`, `$(…)`) is unknown.
 _REFERENCE = re.compile(r"\$(?:\{([A-Za-z_]\w*)\}|([A-Za-z_]\w*))")
+# `${X/pattern/text}` and `${X//pattern/text}` (every match), whose pattern and text are literal (`_replaced`).
+_REPLACED = re.compile(r"\$\{([A-Za-z_]\w*)(//?)((?:\\.|[^/}\\])*)/([^}$`]*)\}")
+_STAND_IN = "__replaced_"
+
+
+def _replaced(values: Values, found: re.Match[str]) -> Values:
+    """`values` with `found`'s pattern replaced by its text; None when a pattern is a glob or anchored (`/#`, `/%`)."""
+    pattern = found[3]
+    if values is None or not pattern or pattern[0] in "#%" or re.search(r"(?<!\\)[*?\[]", pattern):
+        return None
+    literal = re.sub(r"\\(.)", r"\1", pattern)
+    count = -1 if found[2] == "//" else 1
+    return frozenset(value.replace(literal, found[4], count) for value in values)
+
+
 # An expansion that sets a variable: `${X:=default}`.
 _ASSIGNING = re.compile(r"\$\{([A-Za-z_]\w*):?=")
 _ARITHMETIC = re.compile(r"([A-Za-z_]\w*)\s*(?:(?:[-+*/%&|^]|<<|>>)?=(?!=)|\+\+|--)|(?:\+\+|--)\s*([A-Za-z_]\w*)")
