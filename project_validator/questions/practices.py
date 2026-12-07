@@ -19,7 +19,7 @@ from project_validator.facts.practices import (
     notes,
     practices_of,
 )
-from project_validator.facts.structure import Unit
+from project_validator.facts.structure import SourceFile, Unit
 from project_validator.facts.tools import InertRun, known_tools, owner
 from project_validator.questions import (
     EVERY_KIND,
@@ -212,7 +212,7 @@ def practice_answer(name: str, language: str, facts: Facts, unit: str | None = N
         return PracticeAnswer(
             language=language, unit=here, practice=practice, answer=Answer.IMPOSSIBLE, compiled=(), skipped=skipped
         )
-    if unit is not None and practice.needs_tests and unit not in _tested_units(language, facts):
+    if unit is not None and practice.needs_tests and unit in _untested_units(language, facts):
         return PracticeAnswer(
             language=language,
             unit=here,
@@ -258,23 +258,32 @@ def practice_answer(name: str, language: str, facts: Facts, unit: str | None = N
     return _short_of(found, facts, texts)
 
 
-def _tested_units(language: str, facts: Facts) -> frozenset[str]:
-    """The units with tests of `language`."""
+def _untested_units(language: str, facts: Facts) -> frozenset[str]:
+    """The units known to have no tests: the tests question is not unknown (redis's C has a Tcl suite it cannot read),
+    defines none of `language` there, and the unit has no test files in any language."""
     from project_validator.questions.testing import tests  # testing's tool answers import this module's neighbours
 
-    def tested() -> frozenset[str]:
+    def untested() -> frozenset[str]:
         units = tuple(found.directory for found in facts.of(Unit)) or (".",)
+        test_files = {
+            owner(str(PurePosixPath(source.path).parent), units)
+            for source in facts.of(SourceFile)
+            if source.role == "test"
+        }
+        answers = tests(language, facts).units
+        defined = {
+            owner(str(PurePosixPath(path).parent), units)
+            for answer in answers
+            for _, paths in answer.defined
+            for path in paths
+        }
         return frozenset(
             answer.unit
-            for answer in tests(language, facts).units
-            if any(
-                owner(str(PurePosixPath(path).parent), units) == answer.unit
-                for _, paths in answer.defined
-                for path in paths
-            )
+            for answer in answers
+            if answer.answer is not Answer.UNKNOWN and answer.unit not in defined and answer.unit not in test_files
         )
 
-    return facts.shared(f"units tested in {language}", tested)
+    return facts.shared(f"units untested in {language}", untested)
 
 
 def practice_answers(name: str) -> Callable[[str, Facts], LanguageAnswers[PracticeAnswer]]:
