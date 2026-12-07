@@ -105,6 +105,16 @@ class GoModulesTests(unittest.TestCase):
         found = _units(tests_run, self._FILES, loop, language="Go")
         self.assertEqual((found.get("."), found.get("tools")), (Status.PASS, Status.PASS))
 
+    def test_a_loop_of_waited_background_runs_reaches_each(self) -> None:
+        """go-github's script/test.sh: each module's `go test` in the background, each `wait` checked."""
+        loop = (
+            "set -e\nfor dir in $(git ls-files '*go.mod' | xargs dirname); do\n"
+            '  (cd "$dir" && go test ./...) &\n  PIDS="$PIDS $!"\ndone\n'
+            'for pid in $PIDS; do\n  if ! wait "$pid"; then EXIT_CODE=1; fi\ndone\nexit "$EXIT_CODE"'
+        )
+        found = _units(tests_run, self._FILES, loop, language="Go")
+        self.assertEqual((found.get("."), found.get("tools")), (Status.PASS, Status.PASS))
+
 
 class MavenProjectsTests(unittest.TestCase):
     """rodrigorodrigues: `mvn install -pl person-service` reached a separate Gradle project too."""

@@ -63,6 +63,9 @@ class ShellCommand:
     span: Span | None = field(default=None, compare=False)
     # The simple tests that must hold for it to run (see `Guard`); not part of equality.
     guards: tuple[Guard, ...] = field(default=(), compare=False)
+    # Run in the background (`&`): the variables its `$!` is recorded in before the next background command, and the
+    # loop variables that go over them (`pids="$pids $!"`, `for pid in $pids`); see `exit_status.masked`.
+    recorded: tuple[str, ...] = field(default=(), compare=False)
 
 
 # A simple test an `if`/`elif` branch runs under: the test's words (`-n`, `$X`, without `[`/`]` or `test`), whether
@@ -161,6 +164,20 @@ class _Found:
     checked: bool = False
     piped: tuple[tuple[str, ...], ...] = ()
     guards: tuple[Guard, ...] = ()
+    recorded: tuple[str, ...] = ()
+
+
+# An assignment of the last background job's process id (`pid=$!`, `PIDS="$PIDS $!"`, `pids+=($!)`).
+_RECORDS_PID = re.compile(r"(?<![\w$])([A-Za-z_]\w*)\+?=(?:\(|\"[^\"\n]*?|[^\s;&|\"(]*)\$!")
+
+
+def _recorded(text: str, region: str) -> tuple[str, ...]:
+    """The variables `region` records `$!` in, and the `for` loop variables in `text` that go over them."""
+    names = list(dict.fromkeys(_RECORDS_PID.findall(region)))
+    for name in tuple(names):
+        over = re.compile(rf"\bfor\s+([A-Za-z_]\w*)\s+in\s+[^;\n]*\$\{{?{name}\b")
+        names.extend(alias for alias in over.findall(text) if alias not in names)
+    return tuple(names)
 
 
 @dataclass(slots=True)
@@ -314,6 +331,10 @@ class _Level:
             else:
                 region = self.text[found.command.end : self.root.lines[line][1]]
             found.checked = bool(READS_STATUS.search(region))
+        background = [index for index, found in enumerate(commands) if found.operator == "&"]
+        for number, index in enumerate(background):
+            end = commands[background[number + 1]].command.start if number + 1 < len(background) else len(self.text)
+            commands[index].recorded = _recorded(self.text, self.text[commands[index].command.end : end])
 
     def fallback(self, found: _Found) -> str:
         """`ShellCommand.fallback`: "" when it fails again (`exit 1`), tests the status, or goes past the line."""
@@ -398,6 +419,7 @@ class _Level:
             piped=found.piped,
             span=found.command.span,
             guards=found.guards,
+            recorded=found.recorded,
         )
 
 
