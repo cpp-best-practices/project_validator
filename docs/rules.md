@@ -257,8 +257,8 @@ A suppression is an allowed exception only when it:
    reason alone allows it. A formatter covers a marked region (`off`...`on`) or one statement or item (`fmt: skip`,
    `prettier-ignore`, `#[rustfmt::skip]`) and needs no reason; an `off` never turned back on is file-wide, allowed
    only with a reason.
-2. **gives a reason:** non-empty text beyond the markers, in the tool's own syntax where it has one (ESLint
-   `-- reason`, Rust `reason = "..."`), else a comment on the same line or the line above. For configuration (ruff
+2. **gives a reason:** non-empty text beyond the markers, in the tool's own syntax (ESLint `-- reason`, Rust
+   `reason = "..."`) or a comment on the same line or the line above, in every language. For configuration (ruff
    `per-file-ignores`, ESLint `overrides`, a `.clang-tidy` in a subfolder): a comment beside the entry. A file
    format with no comments (JSON) is judged on rule 1 alone.
 
@@ -427,3 +427,4 @@ None.
 - 2026-12-08: Python warnings reach is any CI run of the code; code nothing runs is missed (FAIL), like code nothing compiles.
 - 2026-12-08: Fix mode counts when the fix fails the job or lands in the change; otherwise a formatter is FAIL, a linter WARN.
 - 2026-12-08: A unit with no tests stays FAIL however small; examples are named `[auxiliary]`, and the message says so.
+- 2026-12-08: A reason may be a comment on the same line or the line above in every language, own syntax or not.
