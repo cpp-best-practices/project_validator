@@ -190,9 +190,11 @@ behaviour can't be known, given commands as inputs):
 
 - Never trusted by name or owner. `--fetch` fetches what CI names into a cache (pinned refs once; tags and branches
   again each `--fetch`); judging reads only the cache.
-- Without the cache: each check that part could decide is UNKNOWN, naming it and saying `--fetch` reads it. Its
-  `with:` inputs set how much it hides: none naming a command, tool or path hides every check it could decide;
-  inputs that do hide only the languages they show.
+- Without the cache: each check that part could decide is UNKNOWN, naming it and saying `--fetch` reads it. It can
+  only add gates, so it hides only a check that would otherwise be FAIL or WARN, never a PASS. It hides only in the
+  languages its job is known to build (rule 14), all of them if none is known; `with:` inputs naming a command, tool
+  or path narrow that to the languages they show.
+- The ground truth is labelled from the same cache.
 - Private ones stay UNKNOWN, saying why: no override, no tokens, no project-written claims.
 - `ci-present` passes if CI runs on push or pull request. `dependency-updates` is still judged.
 
@@ -330,6 +332,7 @@ None.
 - 2026-12-07 (C): Private outside workflows stay UNKNOWN; a local `--workflow-source` is the next step if needed.
 - 2026-12-07: Units with no tests skip coverage, sanitizers, mutation. Reversed 2026-12-08.
 - 2026-12-08: A FAIL's score keeps the share that has a gate.
+- 2026-12-08: An uncached outside workflow hides only checks short of PASS, in its job's languages; ground truth reads the `--fetch` cache.
 - 2026-12-08: One file out of conformance or out of reach is FAIL; a clean tree with no gate is FAIL.
 - 2026-12-08: Evidence beats configuration.
 - 2026-12-08: Unreached code is FAIL whether a unit or a folder (a folder was WARN); partial reach FAIL (was WARN).
