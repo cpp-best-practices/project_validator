@@ -279,22 +279,36 @@ _SETTLED = "CI runs {tools}, but its settings leave it nothing to check"
 def _reached(result: Result, answer: object, *, allow_unknown: bool) -> Result:
     """A pass or warning whose tools reach only part of the code fills by that share and names missed folders
     (upstream #333). Unknown reach is an error unless `allow_unknown`, which counts it as reached."""
-    found = getattr(answer, "reach", None)
-    if result.status not in FILLS or not isinstance(found, Reach):
+    gated, late = getattr(answer, "reach", None), getattr(answer, "late_reach", None)
+    if result.held == "after-merge":
+        gated = late  # nothing gates: the runs after merge are the strongest
+    if result.status not in FILLS or not isinstance(gated, Reach):
         return result
+    # The strongest tool wins, per file: code only runs after merge reach warns; code no run reaches fails.
+    found = late if hasattr(answer, "late_reach") else gated  # None: the runs after merge reach the rest
+    late_only = tuple(item for item in gated.missed if found is None or item[0] not in dict(found.missed))
     language = getattr(answer, "language", "")
-    missed = tuple(_lines(_MISSED, place, lines, found.lines, language) for place, lines in found.missed)
-    unread = tuple(_lines(_UNREAD, place, lines, found.lines, language) for place, lines in found.unread)
+    missed = () if found is None else found.missed
+    said = (
+        *(_lines(_MISSED, place, lines, gated.lines, language) for place, lines in missed),
+        *(_lines(_LATE, place, lines, gated.lines, language) for place, lines in late_only),
+    )
+    unread = tuple(_lines(_UNREAD, place, lines, gated.lines, language) for place, lines in gated.unread)
     if unread and not allow_unknown:
-        return unknown(f"what its runs reach of the {language} code", found.reasons, *unread, *missed)
-    result = replace(result.with_details(*missed, *unread), share=found.share)
+        return unknown(f"what its runs reach of the {language} code", gated.reasons, *unread, *said)
+    result = replace(result.with_details(*said, *unread), share=gated.share)
+    late_share = 1.0 if found is None else found.share
+    credit = FILLS[result.status] * gated.share + FILLS[Status.WARN] * (late_share - gated.share)
     if not missed:
-        return result
+        if not late_only:
+            return result
+        places = ", ".join(place for place, _ in late_only)
+        message = f"{result.message}, but only after merge on {places}"
+        return replace(result, status=Status.WARN, message=message, share=1.0, held="after-merge")
     # Code no run reaches fails, whether it is a unit of its own or a folder in one (ground-truth rule, 2026-12-08):
     # the slot keeps what the runs reach, as if the missed code were a failing unit beside it.
-    where = "on none of this code" if found.share <= 0 else "not on all the code"
-    floor = FILLS[result.status] * found.share  # a warning's reached code keeps a warning's credit
-    return replace(result, status=Status.FAIL, message=f"{result.message}, but {where}", floor=floor)
+    where = "on none of this code" if late_share <= 0 else "not on all the code"
+    return replace(result, status=Status.FAIL, message=f"{result.message}, but {where}", floor=credit)
 
 
 def _lines(template: str, place: str, lines: int, total: int, language: str) -> str:
@@ -302,6 +316,7 @@ def _lines(template: str, place: str, lines: int, total: int, language: str) -> 
 
 
 _MISSED = "no run reaches {place} ({lines} lines, {percent}% of the {language} lines)"
+_LATE = "only runs after merge reach {place} ({lines} lines, {percent}% of the {language} lines)"
 _UNREAD = "whether a run reaches {place} is not known ({lines} lines, {percent}% of the {language} lines)"
 
 
