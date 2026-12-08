@@ -176,6 +176,9 @@ Bars that are not flags:
 - **Declarations** (`.d.ts`, `.pyi`) hold nothing that executes: `coverage` and `sanitizers` SKIP them, naming
   their files and lines. Their tests are type tests (tsd, `lab -Y`, Vitest typecheck, `*.test-d.ts`, mypy
   `stubtest`); other checks ask them as usual.
+- **Build-time code** (Rust `proc-macro = true` crates, `build.rs`) runs in the compiler or the build, where no
+  sanitizer reaches: `sanitizers` SKIPs it, saying so. What it generates is sanitized where its users run. Other
+  checks ask it as usual.
 - **Templates** (`dotnet new`, cookiecutter, copier, a `create-*` script's files) are product in their target
   language, whatever their markup: reached when CI instantiates them and runs the checks on the result
   (CleanArchitecture's `dotnet new ca-sln`, then build and test), else missed.
@@ -447,3 +450,4 @@ None.
 - 2026-12-08: Test files a test runner's configuration keeps out of collection are test data, listed with the setting; other exclude settings still declare nothing.
 - 2026-12-08: Templates are product in their target language, reached by being instantiated and checked; untested templates are missed.
 - 2026-12-08: Declaration files (`.d.ts`, `.pyi`) skip coverage and sanitizers; their tests are type tests.
+- 2026-12-08: Proc-macro crates and build scripts skip sanitizers; other checks as usual.
