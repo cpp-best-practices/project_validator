@@ -109,7 +109,8 @@ Bars that are not flags:
   no automatic "main language".
 - **Reduced tier:** its FAIL is shown as WARN, but scored as a failure at half weight, never as a WARN's credit.
   Three ways in:
-  - **Tests,** automatically: identified by test directories, test file names, test frameworks.
+  - **Tests,** automatically: identified by test directories, test file names, test frameworks. Fuzz harnesses
+    (by their entry point or framework) are tests; whether they run is `fuzz-testing`'s question, not `tests-run`'s.
   - **The documentation site,** automatically: identified by its configuration (Sphinx, MkDocs, Jekyll, VitePress,
     ...; plain Markdown by a root `docs/` folder) and judged by its own page, which lists each generator met. Code the
     site's configuration is or names (its config file, `.vitepress/`, Sphinx extensions on its path, `html_js_files`,
@@ -337,6 +338,7 @@ None.
 - 2026-12-08: A FAIL's score keeps the share that has a gate.
 - 2026-12-08: An uncached outside workflow hides only checks short of PASS, in its job's languages; ground truth reads the `--fetch` cache.
 - 2026-12-08: Docs generators met get rows (Rspress, Writerside, Doxygen, gi-docgen, Maven site); code the site's configuration names is the site's.
+- 2026-12-08: Fuzz harnesses are tests; their running is `fuzz-testing`'s, not `tests-run`'s.
 - 2026-12-08: One file out of conformance or out of reach is FAIL; a clean tree with no gate is FAIL.
 - 2026-12-08: Evidence beats configuration.
 - 2026-12-08: Unreached code is FAIL whether a unit or a folder (a folder was WARN); partial reach FAIL (was WARN).
