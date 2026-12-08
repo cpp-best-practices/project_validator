@@ -153,6 +153,8 @@ Bars that are not flags:
 - **Reach:** a tool-based check (formatting, analysis, type checking, warnings, coverage) whose tools miss any
   product code is FAIL, whether a whole unit or one folder, with no size threshold. Name each missed folder with its
   lines and share. Example: rich's `mypy -p rich` misses `examples/`, `benchmarks/`, `tools/`.
+  Code only an untargeted platform compiles (build tags, platform guards in build files) is missed unless a CI
+  job builds or analyses it for that platform.
 - **Discovery:** every file kind with a known checker gets a verdict wherever it lives, CI and hidden folders
   included (data files in `.github`, `.devcontainer`). Nothing checking it is FAIL, naming the tool. Silence about a
   checkable file is the worst outcome.
@@ -339,6 +341,7 @@ None.
 - 2026-12-08: An uncached outside workflow hides only checks short of PASS, in its job's languages; ground truth reads the `--fetch` cache.
 - 2026-12-08: Docs generators met get rows (Rspress, Writerside, Doxygen, gi-docgen, Maven site); code the site's configuration names is the site's.
 - 2026-12-08: Fuzz harnesses are tests; their running is `fuzz-testing`'s, not `tests-run`'s.
+- 2026-12-08: Platform-only code no CI job targets is missed (reach FAIL).
 - 2026-12-08: One file out of conformance or out of reach is FAIL; a clean tree with no gate is FAIL.
 - 2026-12-08: Evidence beats configuration.
 - 2026-12-08: Unreached code is FAIL whether a unit or a folder (a folder was WARN); partial reach FAIL (was WARN).
