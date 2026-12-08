@@ -112,10 +112,10 @@ Bars that are not flags:
 
 ## 3. Product, auxiliary, test data
 
-- **Product:** all code outside vendored directories, wherever it is and whatever its size: `scripts/`, `tools/`,
-  `ci/`, `docs/`, `examples/`, `benchmarks/`, a root `release.sh`, one C file in a C++ project, a generator in
-  `src/`, a testing library, code in hidden service folders (`.github/`, `.ci/`, `.devcontainer/`, ...). Build files
-  (CMake, Bazel, Meson) are product at full strength.
+- **Product:** all code outside vendored directories (known names, submodules, or named in the repository file),
+  wherever it is and whatever its size: `scripts/`, `tools/`, `ci/`, `docs/`, `examples/`, `benchmarks/`, a root
+  `release.sh`, one C file in a C++ project, a generator in `src/`, a testing library, code in hidden service folders
+  (`.github/`, `.ci/`, `.devcontainer/`, ...). Build files (CMake, Bazel, Meson) are product at full strength.
 - **Every language in every unit is asked every check;** the score weighs each by its share of the lines. There is
   no automatic "main language".
 - **Reduced tier:** its FAIL is shown as WARN, but scored as a failure at half weight, never as a WARN's credit.
@@ -140,8 +140,9 @@ Bars that are not flags:
   `__fixtures__`; `__mocks__` is test code, judged as tests). Anything else fails until the project names it in the
   repository file. No new name patterns: pylint's `doc/data/messages/*/bad.py` fails until named. A tool's own
   exclude settings declare nothing.
-- **The repository file,** `.project_validator.toml` at the root, holds the auxiliary and test-data names, each
-  with its reason. Files or directories, exact paths, no wildcards (a wildcard silently exempts product code). The
+- **The repository file,** `.project_validator.toml` at the root, holds the auxiliary, test-data and vendored
+  names, each with its reason (for vendored, the upstream). Vendored code is not judged and still counts as committed
+  third-party code for `dependency-management`. Files or directories, exact paths, no wildcards (a wildcard silently exempts product code). The
   report and ledger list every entry.
 
   ```toml
@@ -149,6 +150,8 @@ Bars that are not flags:
   "tools/gen" = "code generator run by hand"
   [test-data]
   "doc/data/messages" = "rule examples, deliberately bad"
+  [vendored]
+  "lib/models/dav.js" = "copy of tsdav 2.0.3"
   ```
 - **On the command line,** `--auxiliary`, `--primary` and `--exclude` work only for trying things: the report says
   "given on the command line, not from the repository", the score records the lists used, and
@@ -368,6 +371,7 @@ None.
 - 2026-12-08: Languages with no page listed as not judged; pages for Meson, Perl, Cython; Objective-C under C/C++; dev-environment files stay product.
 - 2026-12-08: The strongest tool wins, per file; check is worst across files; suppressions count against the strongest tool.
 - 2026-12-08: One CI provider table: host-run needs no proof; setup elsewhere needs a badge or history, never its config (pre-commit.ci `ci:` included); each runs at its own default trigger (Read the Docs after merge); outside triggers UNKNOWN.
+- 2026-12-08: The repository file gains `[vendored]`: path = upstream; not judged, still committed third-party code.
 - 2026-12-08: One file out of conformance or out of reach is FAIL; a clean tree with no gate is FAIL.
 - 2026-12-08: Evidence beats configuration.
 - 2026-12-08: Unreached code is FAIL whether a unit or a folder (a folder was WARN); partial reach FAIL (was WARN).
