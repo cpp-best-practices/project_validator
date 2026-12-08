@@ -111,7 +111,10 @@ Bars that are not flags:
   Three ways in:
   - **Tests,** automatically: identified by test directories, test file names, test frameworks.
   - **The documentation site,** automatically: identified by its configuration (Sphinx, MkDocs, Jekyll, VitePress,
-    ...) and judged by its own page. Code inside `docs/` in a language is product.
+    ...; plain Markdown by a root `docs/` folder) and judged by its own page, which lists each generator met. Code the
+    site's configuration is or names (its config file, `.vitepress/`, Sphinx extensions on its path, `html_js_files`,
+    `html_static_path`) is the site's, still asked by its language. Other code inside `docs/` is product; an app that
+    serves the documentation (Next.js) is product.
   - **Named auxiliary code:** anything else, only when the project names it in the repository file.
 
   Both automatic roles are identified by their tools, never guessed from folder names.
@@ -333,6 +336,7 @@ None.
 - 2026-12-07: Units with no tests skip coverage, sanitizers, mutation. Reversed 2026-12-08.
 - 2026-12-08: A FAIL's score keeps the share that has a gate.
 - 2026-12-08: An uncached outside workflow hides only checks short of PASS, in its job's languages; ground truth reads the `--fetch` cache.
+- 2026-12-08: Docs generators met get rows (Rspress, Writerside, Doxygen, gi-docgen, Maven site); code the site's configuration names is the site's.
 - 2026-12-08: One file out of conformance or out of reach is FAIL; a clean tree with no gate is FAIL.
 - 2026-12-08: Evidence beats configuration.
 - 2026-12-08: Unreached code is FAIL whether a unit or a folder (a folder was WARN); partial reach FAIL (was WARN).
