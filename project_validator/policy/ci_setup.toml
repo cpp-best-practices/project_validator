@@ -1,13 +1,13 @@
-# Which CI runs a repository's configuration with no setup outside it (ground-truth rule 16). The validator never has
-# proof that CI runs; it assumes the host's default. A CI the repository's own host runs by default counts; one that
-# needs setup elsewhere (an app connected, a pipeline created, a server pointed at the repository) needs
-# evidence that it runs: a live status badge in the README, or history keeping it current beside other CI. Without
-# evidence it is still judged as live, but ci-current errs on it, booked on its own in the ledger.
+# Which CI runs a repository's configuration, and when (ground-truth rules 5 and 16). The validator never has proof
+# that CI runs; it assumes the host's default. A CI the repository's own host runs by default counts; one that needs
+# setup elsewhere (an app installed, a project imported, a pipeline or trigger created) needs evidence that it runs: a
+# live status badge in the README, or history keeping it current beside other CI. Its configuration is not evidence.
+# Without evidence it is still judged as live, but ci-current errs on it, booked on its own in the ledger.
 
 # Providers that need no evidence: those a repository's host runs by default (wherever the repository is
-# mirrored: a push mirror runs them too, so the git remote decides nothing), the project's own local checks (upstream
-# #384), and pre-commit.ci, which is only recognised with evidence (a `ci:` section or its badge).
-default = ["GitHub Actions", "GitLab CI", "sourcehut builds", "local checks", "pre-commit.ci"]
+# mirrored: a push mirror runs them too, so the git remote decides nothing), and the project's own local checks
+# (upstream #384).
+default = ["GitHub Actions", "GitLab CI", "sourcehut builds", "local checks"]
 
 # Why each other provider needs evidence that it runs.
 [setup]
@@ -20,8 +20,11 @@ default = ["GitHub Actions", "GitLab CI", "sourcehut builds", "local checks", "p
 "Drone" = "Drone runs a file only on a server activated for the repository"
 "Google Cloud Build" = "Cloud Build runs a file only from a trigger created in a Google Cloud project"
 "Jenkins" = "Jenkins runs a Jenkinsfile only from a job set up on a Jenkins server"
+"Netlify" = "Netlify builds a repository only once a site is connected to it"
 "OCaml-CI" = "OCaml-CI builds a repository only once its app is installed for it"
+"pre-commit.ci" = "pre-commit.ci runs a repository's hooks only once its app is installed for it"
 "Read the Docs" = "Read the Docs builds a repository only once a project is imported for it"
+"SonarQube Cloud automatic analysis" = "SonarQube Cloud analyses a repository only once a project is imported for it"
 "Travis CI" = "travis-ci.org shut down in June 2021, and travis-ci.com builds open-source projects only on credits"
 "Woodpecker" = "Woodpecker runs a file only on a server activated for the repository"
 
@@ -29,3 +32,26 @@ default = ["GitHub Actions", "GitLab CI", "sourcehut builds", "local checks", "p
 # builds, on readthedocs.io or a custom domain with its /<language>/<version>/ paths (docs.celeryq.dev/en/latest/).
 [evidence]
 "Read the Docs" = ['https?://[\w.-]+\.readthedocs\.(?:io|org)\b', 'https?://[\w.-]+/en/(?:latest|stable)/']
+
+# When each provider runs a configuration that sets no trigger (rule 5): "before merge" where its default builds pull
+# requests or every pushed branch, from its own documentation (checked 2026-12-08). Its configuration may narrow
+# that. GitHub Actions and GitLab CI are read from their configuration. "outside": triggers are set outside the
+# repository, so whether a run comes before merge is unknown.
+[trigger]
+"AppVeyor" = "before merge: all branches are built by default (appveyor.com/docs/branches)"
+"Azure Pipelines" = "before merge: with no pr or trigger section, pull requests and every branch (Azure DevOps docs)"
+"Bitbucket Pipelines" = "before merge: the default pipeline runs on every push (Bitbucket docs)"
+"CircleCI" = "before merge: a workflow runs on every push by default (circleci.com/docs, orchestrate/workflows)"
+"Cirrus CI" = "before merge: taken like the others; its documentation states no default (checked 2026-12-08)"
+"Drone" = "before merge: its webhooks fire on push and pull request; no stated default"
+"Netlify" = "before merge: deploy previews for pull requests (docs.netlify.com, deploy-previews)"
+"OCaml-CI" = "before merge: it checks branches and pull requests (github.com/ocurrent/ocaml-ci)"
+"pre-commit.ci" = "before merge: it runs on all pull request commits (pre-commit.ci)"
+"Read the Docs" = "before merge: pull request builds are on by default (Read the Docs docs)"
+"SonarQube Cloud automatic analysis" = "before merge: it analyses pull requests (SonarQube Cloud docs)"
+"sourcehut builds" = "before merge: every pushed ref with a .build.yml (man.sr.ht/builds.sr.ht)"
+"Travis CI" = "before merge: it builds every pull request (docs.travis-ci.com/user/pull-requests)"
+"Woodpecker" = "before merge: taken like the others; no stated default for no when"
+"Buildkite" = "outside: its pipeline settings choose branches and pull requests"
+"Google Cloud Build" = "outside: a trigger created in Google Cloud chooses its events"
+"Jenkins" = "outside: a job's branch source on the Jenkins server chooses what it builds"

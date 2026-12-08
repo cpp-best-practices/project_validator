@@ -90,8 +90,8 @@ class JsonIdTests(unittest.TestCase):
             _, printed, _ = run_cli("--format", "json", "--score", str(root))
         cls.output = json.loads(printed)
 
-    def test_the_format_is_version_3(self) -> None:
-        self.assertEqual((self.output["format"], self.output["version"]), ("results", "3"))
+    def test_the_format_is_version_4(self) -> None:
+        self.assertEqual((self.output["format"], self.output["version"]), ("results", "4"))
 
     def test_each_check_and_place_has_its_id(self) -> None:
         for result in self.output["results"]:

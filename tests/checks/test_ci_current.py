@@ -390,6 +390,15 @@ class EvidenceTests(unittest.TestCase):
         self.assertEqual(result.status, Status.ERROR)
         self.assertIn("Jenkins", result.message)
 
+    def test_pre_commit_ci_needs_its_badge_not_its_configuration(self) -> None:
+        """Its `ci:` section is configuration, like `.travis.yml`; only a badge or history shows the app runs it."""
+        hooks = {".pre-commit-config.yaml": "ci:\n  autofix_prs: false\nrepos: []\n"}
+        result = _run({**WORKFLOW, **hooks})
+        self.assertEqual(result.status, Status.ERROR)
+        self.assertIn("pre-commit.ci", result.message)
+        badge = "[![pre-commit.ci](https://results.pre-commit.ci/badge/github/o/r/main.svg)](https://results.pre-commit.ci)\n"
+        self.assertEqual(_run({**WORKFLOW, **hooks, "README.md": f"# app\n{badge}"}).status, Status.PASS)
+
     def test_it_is_still_judged_as_live(self) -> None:
         """Only ci-current errs: what the configuration runs still counts everywhere else."""
         with temp_project({**WORKFLOW, **APPVEYOR}) as root:

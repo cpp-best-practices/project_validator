@@ -32,7 +32,7 @@ from project_validator.facts import (
     collected,
     resolved,
 )
-from project_validator.facts.expansion import script_facts
+from project_validator.facts.expansion import required, script_facts
 from project_validator.facts.jobs import Job, Toolchain
 from project_validator.facts.shell import CMD, POSIX
 from project_validator.platforms import (
@@ -408,6 +408,15 @@ def _heuristic_facts(ci_file: CiFile, text: str, reason: str) -> Iterator[Fact]:
     yield Unknown(origin=origin, subject=_JOBS, reason=reason, hides="jobs")
 
 
+def _outside_trigger(provider: str) -> str:
+    """What a provider whose triggers are set outside the repository needs to run a command before merge, else ""
+    (`policy/ci_setup.toml [trigger]`, rule 5)."""
+    trigger = policy_tables.load("ci_setup")["trigger"].get(provider, "")
+    if not trigger.startswith("outside"):
+        return ""
+    return f"the {provider} trigger set outside the repository runs it before merge"
+
+
 def _file_facts(project: Project, ci_file: CiFile, *, fetch: bool = False) -> Iterator[Fact]:
     provider = ci_file.provider
     text = project.read_text(ci_file.path)
@@ -419,7 +428,8 @@ def _file_facts(project: Project, ci_file: CiFile, *, fetch: bool = False) -> It
     except yaml_support.YamlError as error:
         yield from _heuristic_facts(ci_file, text, f"invalid YAML ({error}), scanned heuristically")
         return
-    yield from provider.facts(ci_file.path, document, _loader(project, fetch=fetch))
+    found = provider.facts(ci_file.path, document, _loader(project, fetch=fetch))
+    yield from required(found, _outside_trigger(provider.name))
     if provider.step_references is not None:
         yield from step_references(ci_file.path, provider.step_references(document))
 

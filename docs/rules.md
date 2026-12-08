@@ -185,7 +185,7 @@ Bars that are not flags:
 - **Before merge counts:** `pull_request`; `merge_group`; a push to any branch (no branch filter, or only
   `branches-ignore`); GitLab with no `rules`/`only`, or merge-request pipelines. Any other provider runs at its own
   default trigger unless its configuration narrows it (`policy/ci_setup.toml`); a trigger set outside the repository
-  (Jenkins, Buildkite, Cloud Build) is UNKNOWN for before merge. Read the Docs builds after merge.
+  (Jenkins, Buildkite, Cloud Build) is UNKNOWN for before merge.
 - **`pull_request_target`** counts only when the job checks out the pull request's code: `actions/checkout` with
   `ref:` the head sha, head ref or merge ref, or the same `git fetch`. Otherwise it cannot fail the change: no gate
   credit, and its unknowns hide nothing.
@@ -370,7 +370,7 @@ None.
 - 2026-12-08: Cores for C#, F#, JVM, Rust, Python; warnings-as-errors rest is all warnings; clippy, `EnforceCodeStyleInBuild`, Python errors moved to their own checks.
 - 2026-12-08: Languages with no page listed as not judged; pages for Meson, Perl, Cython; Objective-C under C/C++; dev-environment files stay product.
 - 2026-12-08: The strongest tool wins, per file; check is worst across files; suppressions count against the strongest tool.
-- 2026-12-08: One CI provider table: host-run needs no proof; setup elsewhere needs a badge or history, never its config (pre-commit.ci `ci:` included); each runs at its own default trigger (Read the Docs after merge); outside triggers UNKNOWN.
+- 2026-12-08: One CI provider table: host-run needs no proof; setup elsewhere needs a badge or history, never its config (pre-commit.ci `ci:` included); each runs at its own default trigger, checked in its docs (all before merge, Read the Docs included); outside triggers UNKNOWN.
 - 2026-12-08: The repository file gains `[vendored]`: path = upstream; not judged, still committed third-party code.
 - 2026-12-08: One file out of conformance or out of reach is FAIL; a clean tree with no gate is FAIL.
 - 2026-12-08: Evidence beats configuration.

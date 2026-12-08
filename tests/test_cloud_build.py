@@ -37,6 +37,14 @@ class CloudBuildTests(unittest.TestCase):
         self.assertIn((("cft", "test", "run", "all", "--stage", "init", "--verbose"), None), found)
         self.assertIn((("go", "test", "./..."), "test/integration"), found)
 
+    def test_its_trigger_is_set_outside_the_repository(self) -> None:
+        """Whether a step runs before merge depends on a trigger in Google Cloud (rule 5): each command requires it."""
+        facts = _facts({"steps": [{"name": "gcr.io/cloud-builders/go", "args": ["vet", "./..."]}]})
+        self.assertEqual(
+            [command.requires for command in facts.of(Command)],
+            ["the Google Cloud Build trigger set outside the repository runs it before merge"],
+        )
+
     def test_an_entrypoint_a_script_substitutions_and_allowed_failures(self) -> None:
         build = {
             "substitutions": {"_TARGET": "//..."},

@@ -22,9 +22,9 @@ Only `link-check` and `static-analysis` apply to plain Markdown. A root README a
 
 ## `tests-run`
 
-CI builds the site (table above). Read the Docs counts as building on every push what `.readthedocs.yaml` describes (its
-`build: commands:`, or the default `mkdocs build` or `sphinx-build` with its `build: jobs:`; a `build: jobs: build:
-html:` replaces the default build).
+CI builds the site (table above). Read the Docs counts as building before merge (pull request builds are its default)
+what `.readthedocs.yaml` describes (its `build: commands:`, or the default `mkdocs build` or `sphinx-build` with its
+`build: jobs:`; a `build: jobs: build: html:` replaces the default build).
 
 ## `warnings-as-errors`
 
