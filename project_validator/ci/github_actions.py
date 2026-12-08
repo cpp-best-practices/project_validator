@@ -11,7 +11,7 @@ from dataclasses import dataclass, replace
 from functools import partial
 from typing import TYPE_CHECKING
 
-from project_validator import remote, yaml_support
+from project_validator import policy_tables, remote, yaml_support
 from project_validator.ci import REPOSITORY, CiProvider, Load, step_references, strings
 from project_validator.ci.github_expressions import Known, evaluate, rendered, requirement
 from project_validator.facts import (
@@ -90,12 +90,14 @@ def custom_shell(shell: str | None) -> tuple[str, ...] | None:
     return tuple(words) if "{0}" in words else (*words, "{0}")
 
 
-# A wrapper running the script in a known shell: msys2's, or a word like `bash {0}` (`script -q -e -c "bash {0}"`).
+# A wrapper running the script in a known shell: one an action installs (`policy/shell_wrappers.toml`), or a word
+# like `bash {0}` (`script -q -e -c "bash {0}"`).
 _SHELL_OF_SCRIPT = re.compile(r"(?:ba|z|da|k)?sh(?:\s+-\w+)*\s+\{0\}")
 
 
 def _runs_a_shell(words: list[str]) -> bool:
-    return words[0] == "msys2" or any(_SHELL_OF_SCRIPT.fullmatch(word) for word in words)
+    wrappers = policy_tables.load("shell_wrappers")["wrappers"]
+    return words[0] in wrappers or any(_SHELL_OF_SCRIPT.fullmatch(word) for word in words)
 
 
 def _is_subset(entry: Mapping[str, object], combination: Combination) -> bool:
