@@ -517,6 +517,13 @@ def _recipes(
     for prerequisite, written in rule.prerequisites:
         if held := both(when, written):
             yield from _recipes(makefile, path, prerequisite.replace("%", stem), visited, held, directory)
+    yield from _steps(makefile, path, rule, target, stem, when, directory)
+
+
+def _steps(
+    makefile: Makefile, path: str, rule: Rule, target: str, stem: str, when: Condition, directory: str | None
+) -> Iterator[Expansion]:
+    """The recipe lines of `rule` building `target` (`$@`, stem `$*`) in `when`."""
     lookup = _lookup(makefile.variables)
     for step in rule.recipe:
         origin = Origin(path=path, at=(target,), span=step.span)
@@ -719,6 +726,10 @@ def _goals(
     visited: set[str] = set()
     for goal in goals:
         if _rule(makefile, goal) is None and (goal in generated or _from_pgxs(makefile, goal)):
+            continue
+        if _rule(makefile, goal) is None and (default := makefile.rules.get(".DEFAULT")) is not None:
+            # make runs `.DEFAULT`'s recipe for a goal no rule builds (redis hands `make valgrind` to src/).
+            yield from _steps(makefile, path, default, goal, "", ALWAYS, directory)
             continue
         if _rule(makefile, goal) is None:
             reason = "no rule of the makefile (or of the makefiles it includes) builds it"

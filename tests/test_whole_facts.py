@@ -519,6 +519,13 @@ class MakeExpansionTests(unittest.TestCase):
         files = {"Makefile": ".DEFAULT:\n\tcd src && $(MAKE) $@\n", "src/commands.def": "x\n"}
         self.assertEqual(_make(files, "make commands.def"), [])
 
+    def test_a_goal_no_rule_builds_runs_the_default_recipe(self) -> None:
+        """redis: `.DEFAULT:` hands `make valgrind` to src/, where the rule is."""
+        files = {"Makefile": ".DEFAULT:\n\tcd src && $(MAKE) $@\n"}
+        self.assertEqual(
+            [getattr(found, "text", None) for found in _make(files, "make valgrind")], ["cd src && make valgrind"]
+        )
+
     def test_each_recipe_is_placed_at_its_rule_and_line(self) -> None:
         makefile = "t:\n\t$(TOOL) x\n\t@-+${OTHER} y\n%.o: %.c\n\tcc -c $*.c -o $@\n%.c:\n\tgen $@\n"
         unset = "which neither the makefile nor the command line sets"
