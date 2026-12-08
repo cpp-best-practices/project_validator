@@ -75,7 +75,12 @@ and reviewed by the maintainer. Cores agreed so far:
   `pipefail`.
 - **`compiler-warnings`:** `-Wall` or its equivalent. Rest: `-Wextra` and the rest.
 - **`warnings-as-errors`:** a flag making a category or all warnings errors (`-Werror`, `-D warnings`,
-  `-D clippy::all`, `-bb`). One named warning (`-Werror=x`) is not.
+  `-D clippy::all`, `-bb`). One named warning (`-Werror=x`) is not. Rest: all warnings.
+- **`compiler-warnings` by language:** where warnings are on by default (C#, F#, Kotlin, Rust, Python's test run),
+  the core is the defaults not lowered. Java: `-Xlint`; Scala: `-deprecation -feature -unchecked`. Rest: C#
+  `Nullable` plus `AnalysisMode` Recommended or All; F# `<WarnOn>`; Java `-Xlint:all`; Scala `-Xlint`; Rust an
+  allow-by-default group; Python `-X dev`; Kotlin none. Each tool counts under its own check: clippy is
+  `static-analysis`, `EnforceCodeStyleInBuild` is `code-formatting`, warnings made errors are `warnings-as-errors`.
 - **`sanitizers`:** any one run before merge (ASan, Valgrind, UBSan, TSan, MSan, Go `-race`, Miri). Rest: the rest
   of the language's standard set. C and C++: a memory checker (ASan or Valgrind) plus UBSan; any one alone, TSan or
   MSan included, is WARN. Go: `-race` (plus ASan where there is cgo code). Rust: Miri; `-Zsanitizer=address` alone
@@ -347,6 +352,7 @@ None.
 - 2026-12-08: Fuzz harnesses are tests; their running is `fuzz-testing`'s, not `tests-run`'s.
 - 2026-12-08: Platform-only code no CI job targets is missed (reach FAIL).
 - 2026-12-08: A suppression breaches the silenced tool's check; a reason suffices where the syntax can't name a rule; formatter regions need no reason.
+- 2026-12-08: Cores for C#, F#, JVM, Rust, Python; warnings-as-errors rest is all warnings; clippy, `EnforceCodeStyleInBuild`, Python errors moved to their own checks.
 - 2026-12-08: One file out of conformance or out of reach is FAIL; a clean tree with no gate is FAIL.
 - 2026-12-08: Evidence beats configuration.
 - 2026-12-08: Unreached code is FAIL whether a unit or a folder (a folder was WARN); partial reach FAIL (was WARN).
