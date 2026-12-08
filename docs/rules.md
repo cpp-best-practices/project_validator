@@ -225,6 +225,11 @@ behaviour can't be known, given commands as inputs):
 - Private ones stay UNKNOWN, saying why: no override, no tokens, no project-written claims.
 - `ci-present` passes if CI runs on push or pull request. `dependency-updates` is still judged.
 
+**Outside configuration** (a parent POM, a Renovate preset from another repository, an ESLint shareable config,
+`tsconfig` `extends` from a package, a Gradle convention plugin): treated as outside workflows, fetched by `--fetch`
+from git hosts or package registries. A tool's built-in presets (`config:recommended`, `eslint:recommended`,
+Checkstyle's `sun_checks.xml`) are part of the tool, known from its documentation.
+
 **Which CI runs.** Nothing in a repository proves any CI runs.
 
 - CI its host runs by default (GitHub Actions, GitLab CI, SourceHut) is assumed to, wherever the repository is
@@ -428,3 +433,4 @@ None.
 - 2026-12-08: Fix mode counts when the fix fails the job or lands in the change; otherwise a formatter is FAIL, a linter WARN.
 - 2026-12-08: A unit with no tests stays FAIL however small; examples are named `[auxiliary]`, and the message says so.
 - 2026-12-08: A reason may be a comment on the same line or the line above in every language, own syntax or not.
+- 2026-12-08: Configuration extended or inherited from outside is treated as outside workflows; a tool's built-in presets are the tool's.
