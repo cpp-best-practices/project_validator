@@ -296,10 +296,9 @@ does not judge a reason's quality.
 
 Both sides are kept above; none is resolved here.
 
-1. **Tag-only runs** are after merge in the unknowns rule but were not in the trigger list; added in section 5.
-2. **`ci-current` "errs":** FAIL, or an error?
-3. **An unevidenced outside service as the only CI:** is `ci-present` UNKNOWN or FAIL?
-4. **PowerShell with `$ErrorActionPreference = 'Stop'` but no `Set-StrictMode`:** WARN by the core rule; not stated.
+1. **`ci-current` "errs":** FAIL, or an error?
+2. **An unevidenced outside service as the only CI:** is `ci-present` UNKNOWN or FAIL?
+3. **PowerShell with `$ErrorActionPreference = 'Stop'` but no `Set-StrictMode`:** WARN by the core rule; not stated.
 
 ## Decision log
 
@@ -358,3 +357,4 @@ Both sides are kept above; none is resolved here.
   service.
 - 2026-12-08 (B): Strict mode is not an evidence breach; it is judged directly by the core rule.
 - 2026-12-08 (A): Property cores: license declared; own SECURITY.md; any badge; single settings have no rest.
+- 2026-12-08 (A): A tag-only run is after merge (WARN), like a schedule; frequency is not judged.
