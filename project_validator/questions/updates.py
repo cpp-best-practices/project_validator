@@ -32,6 +32,7 @@ from project_validator.facts.updates import (
 from project_validator.questions import Answer, LanguageAnswers, Question, answer_dict, units_of, unread
 from project_validator.questions.dependencies import declared_in
 from project_validator.questions.pinning import LOCAL_PREFIXES
+from project_validator.remote import is_remote
 from project_validator.tools.updaters import (
     DEPENDABOT,
     DEPENDABOT_FILES,
@@ -320,7 +321,8 @@ def _references(facts: Facts) -> Iterator[tuple[str, str, str]]:
             if fact.kind != PRE_COMMIT_HOOKS or fact.origin.path in _PRE_COMMIT_FILES
         ),
     )
-    return (reference for reference in found if not _not_judged(reference[2]))
+    # A fetched outside action's own references are its owner's to update, not the project's.
+    return (reference for reference in found if not _not_judged(reference[2]) and not is_remote(reference[2]))
 
 
 def reused_answers(facts: Facts) -> tuple[ReusedAnswer, ...]:

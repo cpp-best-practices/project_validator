@@ -128,3 +128,30 @@ class RemoteReadingTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RemoteUpdatesTests(unittest.TestCase):
+    def test_references_inside_a_fetched_action_are_not_the_project_s_to_update(self) -> None:
+        from project_validator.checks.dependency_updates import dependency_updates
+
+        action = {"runs": {"using": "composite", "steps": [{"uses": "actions/cache@v4"}]}}
+        step = {
+            "on": {"pull_request": {}},
+            "jobs": {"lint": {"runs-on": "ubuntu-latest", "steps": [{"uses": f"org/lint@{_SHA}"}]}},
+        }
+        updates = {
+            "version": 2,
+            "updates": [
+                {
+                    "package-ecosystem": "github-actions",
+                    "directory": "/",
+                    "schedule": {"interval": "weekly"},
+                    "cooldown": {"default-days": 3},
+                }
+            ],
+        }
+        cached = {remote.reference("org/lint", "action.yml", _SHA): json.dumps(action)}
+        files = {GITHUB_WORKFLOW: json.dumps(step), ".github/dependabot.yml": json.dumps(updates)}
+        with _Cache(cached), temp_project(files) as root:
+            result = dependency_updates.run(make_context(root))
+        self.assertEqual(result.status, Status.PASS, result.message)
