@@ -11,7 +11,7 @@ from dataclasses import dataclass, replace
 
 from project_validator import policy_tables
 from project_validator.components import component_cache
-from project_validator.core import Check, Context, Placed, Result, Status, reworded
+from project_validator.core import FILLS, Check, Context, Placed, Result, Status, reworded
 from project_validator.ecosystems import Ecosystem, ecosystems_for, registered
 from project_validator.facts import Facts
 from project_validator.facts.auxiliary import auxiliary_label
@@ -277,10 +277,10 @@ _SETTLED = "CI runs {tools}, but its settings leave it nothing to check"
 
 
 def _reached(result: Result, answer: object, *, allow_unknown: bool) -> Result:
-    """A pass whose tools reach only part of the code fills by that share and names missed folders (upstream #333).
-    Unknown reach is an error unless `allow_unknown`, which counts it as reached."""
+    """A pass or warning whose tools reach only part of the code fills by that share and names missed folders
+    (upstream #333). Unknown reach is an error unless `allow_unknown`, which counts it as reached."""
     found = getattr(answer, "reach", None)
-    if result.status is not Status.PASS or not isinstance(found, Reach):
+    if result.status not in FILLS or not isinstance(found, Reach):
         return result
     language = getattr(answer, "language", "")
     missed = tuple(_lines(_MISSED, place, lines, found.lines, language) for place, lines in found.missed)
@@ -293,7 +293,8 @@ def _reached(result: Result, answer: object, *, allow_unknown: bool) -> Result:
     # Code no run reaches fails, whether it is a unit of its own or a folder in one (ground-truth rule, 2026-12-08):
     # the slot keeps what the runs reach, as if the missed code were a failing unit beside it.
     where = "on none of this code" if found.share <= 0 else "not on all the code"
-    return replace(result, status=Status.FAIL, message=f"{result.message}, but {where}", floor=found.share)
+    floor = FILLS[result.status] * found.share  # a warning's reached code keeps a warning's credit
+    return replace(result, status=Status.FAIL, message=f"{result.message}, but {where}", floor=floor)
 
 
 def _lines(template: str, place: str, lines: int, total: int, language: str) -> str:
