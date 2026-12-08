@@ -271,6 +271,8 @@ class Score:
     next_steps: tuple[NextStep, ...] = field(default=())
     # Tool -> (config turn-off, suppression-comment turn-off), from `project_validator.strength.causes`.
     weakened: Mapping[str, tuple[float, float]] = field(default_factory=dict)
+    # What decided which code was judged (`NamedCode.scope`); empty when nothing did.
+    scope: Mapping[str, object] = field(default_factory=dict)
 
     @property
     def base(self) -> float:
@@ -336,6 +338,7 @@ class Score:
         return losses(self)
 
     def as_dict(self) -> dict[str, object]:
+        scope = {"scope": dict(self.scope)} if self.scope else {}
         return {
             "version": SCORE_VERSION,
             "percent": round(self.percent, 2),
@@ -350,6 +353,7 @@ class Score:
             "cells": [cell.as_dict() for cell in self.cells],
             "next_steps": [step.as_dict() for step in self.next_steps],
             "losses": [lost.as_dict() for lost in self.losses()],
+            **scope,
         }
 
 

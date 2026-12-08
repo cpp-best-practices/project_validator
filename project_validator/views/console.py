@@ -13,6 +13,7 @@ from typing import Any, TextIO
 
 from project_validator.analysis import Analysis
 from project_validator.core import Status
+from project_validator.losses import NAMED_NOTE, NAMED_TITLE, named_entries
 from project_validator.runner import Report
 from project_validator.score import Score, floor_percent
 from project_validator.views.common import (
@@ -277,6 +278,11 @@ class _Renderer:
             self.print(breakdown)
         if scored.losses():
             self.losses(scored)
+        if named := named_entries(scored.scope):
+            self.print()
+            self.print(self.text.assemble((NAMED_TITLE, "bold"), (f"  {NAMED_NOTE}", "dim")))
+            for entry in named:
+                self.print(self.text(f"  {entry}"))
         if scored.next_steps:
             self.next_steps(scored)
 

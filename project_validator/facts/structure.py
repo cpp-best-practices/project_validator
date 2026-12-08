@@ -18,7 +18,7 @@ from project_validator.core import Project
 from project_validator.ecosystems import Ecosystem, Kind, build_systems, families, formats, registered
 from project_validator.ecosystems.model import C_FAMILY
 from project_validator.facts import Fact, Facts, Origin
-from project_validator.facts.auxiliary import AuxiliaryCode, Selectors
+from project_validator.facts.auxiliary import AuxiliaryCode, NamedCode, Selectors
 from project_validator.facts.licenses import SPDX_IDENTIFIER
 from project_validator.facts.roles import AUXILIARY, AUXILIARY_UNITS, fixture_data, in_source_root, role
 from project_validator.facts.tools import owner, within
@@ -813,7 +813,8 @@ def structure_facts(project: Project) -> Iterator[Fact]:
     every = Facts((*plain, *ambiguous))
     # Ground-truth rule 1: a language only in tests or CI folders is auxiliary; none for being in a few stray files.
     implied = _auxiliary_languages(every)
-    named = Selectors.parse(project.auxiliary, implied, project.primary, ())
+    listed = tuple(project.named.auxiliary)
+    named = Selectors.parse(project.auxiliary, implied, project.primary, (), listed)
     yield AuxiliaryCode(
         origin=Origin(path="."),
         named=tuple(project.auxiliary),
@@ -821,6 +822,18 @@ def structure_facts(project: Project) -> Iterator[Fact]:
         primary=tuple(project.primary),
         stray=tuple(sorted(named.stray)),
     )
+    code = NamedCode(
+        origin=Origin(path="."),
+        auxiliary=tuple(project.named.auxiliary.items()),
+        test_data=tuple(project.named.test_data.items()),
+        given=(
+            ("--auxiliary", project.auxiliary),
+            ("--primary", project.primary),
+            ("--exclude", tuple(sorted(map(str, project.excluded)))),
+        ),
+    )
+    if code.scope():
+        yield code
     yield from _with_code_elsewhere(project, every, tuple(_units(project, every, named)))
 
 

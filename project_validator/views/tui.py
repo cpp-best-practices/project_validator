@@ -17,7 +17,7 @@ from project_validator.analysis import Analysis
 from project_validator.core import Check, Context, Status
 from project_validator.explanations import why
 from project_validator.facts import as_dict
-from project_validator.losses import in_points
+from project_validator.losses import NAMED_NOTE, NAMED_TITLE, in_points, named_entries
 from project_validator.runner import Report
 from project_validator.score import floor_percent
 from project_validator.views.common import (
@@ -161,9 +161,10 @@ def report_page(report: Report) -> str:
 def losses_page(analysis: Analysis) -> str:
     """Where the score loses points, by cause, with every slot each costs."""
     found = analysis.score.losses() if analysis.score is not None else ()
-    if not found:
-        return "No points are lost."
+    named = named_entries(analysis.score.scope) if analysis.score is not None else []
     lines = ["[bold]Where points are lost[/] [dim](the points each costs, and what corrects it)[/]"]
+    if not found:
+        lines = ["No points are lost."]
     for each in found:
         lines += [
             "",
@@ -171,6 +172,9 @@ def losses_page(analysis: Analysis) -> str:
             f"        [dim]{markup(plain(each.correct))}[/]",
         ]
         lines += [f"        {markup(lost.describe())}" for lost in each.slots]
+    if named:
+        lines += ["", f"[bold]{markup(NAMED_TITLE)}[/] [dim]({markup(NAMED_NOTE)})[/]"]
+        lines += [f"        {markup(entry)}" for entry in named]
     return "\n".join(lines)
 
 

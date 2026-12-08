@@ -31,7 +31,7 @@ from project_validator.ecosystems import link, page_of
 from project_validator.explanations import why
 from project_validator.facts import as_dict
 from project_validator.facts.jobs import Job
-from project_validator.losses import in_points
+from project_validator.losses import NAMED_NOTE, NAMED_TITLE, in_points, named_entries
 from project_validator.project_map import LanguageFiles
 from project_validator.runner import Report
 from project_validator.score import NextStep, Score, floor_percent, where
@@ -684,14 +684,23 @@ def _in_report(slot: Slot) -> str:
 def _losses(scored: Score | None) -> str:
     """Where the score loses points: each cause, its fix, and every slot it costs."""
     found = scored.losses() if scored is not None else ()
-    if not found:
+    named = named_entries(scored.scope) if scored is not None else []
+    if not found and not named:
         return ""
-    return (
-        '<section class="wrap" id="lost"><h2>Where points are lost</h2><div class="card">'
+    table_ = (
         '<p class="muted" style="margin-top:0">What costs the score its points, by cause, and what corrects each; '
         "together they are everything the score lacks of 100%.</p>"
-        f"{losses_table([each.as_dict() for each in found], _in_report)}</div></section>"
+        f"{losses_table([each.as_dict() for each in found], _in_report)}"
+        if found
+        else ""
     )
+    listed = (
+        f'<h3>{e(NAMED_TITLE)}</h3><p class="muted">{e(NAMED_NOTE)}</p>{bullets(map(e, named), "named")}'
+        if named
+        else ""
+    )
+    head = '<section class="wrap" id="lost"><h2>Where points are lost</h2><div class="card">'
+    return f"{head}{table_}{listed}</div></section>"
 
 
 def _next_steps(scored: Score | None) -> str:

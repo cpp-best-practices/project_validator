@@ -125,8 +125,16 @@ Bars that are not flags:
   `__fixtures__`; `__mocks__` is test code, judged as tests). Anything else fails until the project names it in the
   repository file. No new name patterns: pylint's `doc/data/messages/*/bad.py` fails until named. A tool's own
   exclude settings declare nothing.
-- **The repository file** holds the auxiliary and test-data names. Files or directories, exact paths, no wildcards
-  (a wildcard silently exempts product code). The report and ledger list every entry.
+- **The repository file,** `.project_validator.toml` at the root, holds the auxiliary and test-data names, each
+  with its reason. Files or directories, exact paths, no wildcards (a wildcard silently exempts product code). The
+  report and ledger list every entry.
+
+  ```toml
+  [auxiliary]
+  "tools/gen" = "code generator run by hand"
+  [test-data]
+  "doc/data/messages" = "rule examples, deliberately bad"
+  ```
 - **On the command line,** `--auxiliary`, `--primary` and `--exclude` work only for trying things: the report says
   "given on the command line, not from the repository", the score records the lists used, and
   `--compare`/`--no-regression` refuse two runs whose lists differ.
@@ -361,3 +369,4 @@ None.
 - 2026-12-08 (A): `ci-current` on an unproven outside CI service is UNKNOWN (an error unless `--allow-unknown`).
 - 2026-12-08 (A): An unproven outside service as the only CI makes `ci-present` UNKNOWN (was PASS).
 - 2026-12-08 (A): PowerShell with `Stop` but no `Set-StrictMode` is WARN (core without the rest).
+- 2026-12-08: The repository file is `.project_validator.toml`: `[auxiliary]` and `[test-data]`, path = reason.

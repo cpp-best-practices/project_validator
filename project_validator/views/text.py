@@ -5,6 +5,7 @@ its details indented, the totals, and the score with `--score`.
 from __future__ import annotations
 
 from project_validator.analysis import Analysis
+from project_validator.losses import NAMED_NOTE, NAMED_TITLE, named_entries
 from project_validator.runner import Report
 from project_validator.score import Score, floor_percent
 from project_validator.views.common import (
@@ -80,6 +81,9 @@ def score_lines(scored: Score, *, steps: int = NEXT_STEPS) -> list[str]:
             lines.extend(f"      - {lost.describe()}" for lost in each.slots[:LOST_SLOTS])
             if len(each.slots) > LOST_SLOTS:
                 lines.append(f"      - and {len(each.slots) - LOST_SLOTS} more")
+    if named := named_entries(scored.scope):
+        lines.append(f"{NAMED_TITLE} ({NAMED_NOTE}):")
+        lines.extend(f"  - {entry}" for entry in named)
     if scored.next_steps:
         lines.append("Next steps:")
         lines.extend(f"  - {plain(step.describe())}" for step in scored.next_steps[:steps])

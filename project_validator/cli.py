@@ -29,6 +29,7 @@ from project_validator.ecosystems import applies_to
 from project_validator.explanations import explain
 from project_validator.facts.auxiliary import Selectors
 from project_validator.grid import render_grid, where_from
+from project_validator.named import FILE_NAME, read_named
 from project_validator.plugins import PluginError, discover
 from project_validator.questions.answers import answers
 from project_validator.runner import Report, SelectionError, select, succeeded
@@ -136,7 +137,8 @@ def _add_scope_options(parser: argparse.ArgumentParser) -> None:
         default=[],
         type=_relative_directory,
         metavar="DIR",
-        help="leave DIR, relative to the project, out of the validation (e.g. test fixtures)",
+        help="leave DIR, relative to the project, out of the validation, for trying things; the project names its test "
+        f"data in {FILE_NAME}",
     )
     parser.add_argument(
         "--auxiliary",
@@ -145,7 +147,7 @@ def _add_scope_options(parser: argparse.ArgumentParser) -> None:
         metavar="WHAT",
         help="judge this code as auxiliary, not the product's: by role (tooling, docs, example, benchmark, test), "
         "language or ecosystem (python, c++), or directory (scripts/); its failures are warnings, labelled; "
-        "may be repeated",
+        "may be repeated; for trying things: the project names its auxiliary code in " + FILE_NAME,
     )
     parser.add_argument(
         "--primary",
@@ -296,7 +298,7 @@ def _detail_dicts(details: Sequence[str]) -> list[dict[str, object]]:
 # Each JSON output's format version (upstream #337). A format change bumps its version and is noted in the changelog;
 # schemas are in `project_validator/schemas` (upstream #467).
 JSON_FORMATS = {
-    "results": "3",
+    "results": "4",
     "facts": "2",
     "answers": "1",
     "map": "1",
@@ -414,10 +416,12 @@ def _dump(context: Context, arguments: argparse.Namespace) -> object:
 
 
 def _check_scope(arguments: argparse.Namespace) -> None:
-    """Raise `ValueError` for unknown --auxiliary/--primary names, or both given."""
+    """Raise `ValueError` for unknown --auxiliary/--primary names, both given, or a repository file that is not
+    allowed; keep the file's entries as `arguments.named`."""
     if arguments.primary and arguments.auxiliary:
         raise ValueError("--primary and --auxiliary cannot be given together")
     Selectors.parse(arguments.auxiliary, primary=arguments.primary)
+    arguments.named = read_named(arguments.path.resolve())
 
 
 def _project(arguments: argparse.Namespace) -> Project:
@@ -426,6 +430,7 @@ def _project(arguments: argparse.Namespace) -> Project:
         frozenset(arguments.exclude),
         tuple(arguments.auxiliary),
         primary=tuple(arguments.primary),
+        named=arguments.named,
     )
 
 

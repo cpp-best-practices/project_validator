@@ -38,6 +38,17 @@ What `--help` leaves out:
   only in a few stray files (at most 3, under 2% of the product's lines, none in a source folder or declared by a build
   file); `--primary` naming it keeps it the product's. `--auxiliary` code is still judged, but its failures are warnings
   labelled `(auxiliary: tooling)`.
+- **The repository file,** `.project_validator.toml`, is where the project names its auxiliary code and test data:
+  exact files or directories, each with a reason, no wildcards. Test data is not judged. The report, the ledger and
+  the score list every entry; `--auxiliary`, `--primary` and `--exclude` are for trying things, marked as given on the
+  command line, and `--compare` refuses runs whose lists differ.
+
+  ```toml
+  [auxiliary]
+  "tools/gen" = "code generator run by hand"
+  [test-data]
+  "doc/data/messages" = "rule examples, deliberately bad"
+  ```
 - **Without CI**, the local checks are read as the pipeline: the script `--local-checks` names, else each of `check.sh`,
   `check`, `check.ps1` or `check.py` (at the root or in `scripts/`, `tools/` or `bin/`), a `check` target of make or
   just, a `check` script of `package.json` or `composer.json`, and pre-commit's hooks. The checks only CI can meet
@@ -52,7 +63,7 @@ What `--help` leaves out:
 ## JSON outputs
 
 Every JSON output (`--format json`, `--map`, `--facts`, `--answers`, and `--list` or `--support-matrix` with `--format
-json`) is an envelope naming its format and version, `{"format": "results", "version": "3", "results": [...]}`, with a
+json`) is an envelope naming its format and version, `{"format": "results", "version": "4", "results": [...]}`, with a
 JSON Schema in `project_validator/schemas`. In `results`, each check, place and next step has a stable `id`, and each
 detail the `file` and `line` it is about ([Ids and locations](architecture.md#ids-and-locations)); `about` holds what is
 shown without being judged.
