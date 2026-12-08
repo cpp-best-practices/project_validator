@@ -73,8 +73,10 @@ and reviewed by the maintainer. Cores agreed so far:
 - **`compiler-warnings`:** `-Wall` or its equivalent. Rest: `-Wextra` and the rest.
 - **`warnings-as-errors`:** a flag making a category or all warnings errors (`-Werror`, `-D warnings`,
   `-D clippy::all`, `-bb`). One named warning (`-Werror=x`) is not.
-- **`sanitizers`:** any one run before merge (ASan, Valgrind, UBSan, TSan, MSan, Go `-race`, Miri). Rest:
-  completing the memory plus undefined-behaviour pair.
+- **`sanitizers`:** any one run before merge (ASan, Valgrind, UBSan, TSan, MSan, Go `-race`, Miri). Rest: the rest
+  of the language's standard set. C and C++: a memory checker (ASan or Valgrind) plus UBSan; any one alone, TSan or
+  MSan included, is WARN. Go: `-race` (plus ASan where there is cgo code). Rust: Miri; `-Zsanitizer=address` alone
+  is WARN. Other languages: in the core table.
 - **Properties:** core present, the rest missing: WARN. Present and complete: PASS. Absent: FAIL.
 
 Bars that are not flags:
@@ -193,6 +195,9 @@ behaviour can't be known, given commands as inputs):
 - Rules switched off inline, or for some paths in configuration: a suppression, judged below.
 - A path excluded from the tool entirely: missed code, FAIL (reach, section 4).
 - A rule switched off everywhere: the project's own bar, priced in the tool's strength.
+- Unsafe Rust (`unsafe` block, fn, impl, trait) switches off the compiler's safety checks: a suppression, so each
+  use needs a reason, a `// SAFETY:` comment (or `clippy::undocumented_unsafe_blocks` denied before merge). Which
+  check it falls under is open (#661).
 
 A suppression is an allowed exception only when it:
 
@@ -281,17 +286,15 @@ does not judge a reason's quality.
 
 Both sides are kept above; none is resolved here.
 
-1. **Sanitizers with no memory plus undefined-behaviour pair** (section 2): is Go `-race` or Miri alone PASS or
-   WARN? Is TSan or MSan alone WARN like UBSan alone?
-2. **Sonar:** "certainly runs, at most WARN" (section 1), but SonarCloud needs setup outside the repository, where
+1. **Sonar:** "certainly runs, at most WARN" (section 1), but SonarCloud needs setup outside the repository, where
    the one rule for every service gives UNKNOWN without evidence (section 6). It is not in that rule's list.
-3. **"A script without strict mode"** is a FAIL breach under evidence beats configuration; the core rule makes `-e`
+2. **"A script without strict mode"** is a FAIL breach under evidence beats configuration; the core rule makes `-e`
    without `-u` a WARN. Read here as: the breach is a missing core.
-4. **Property cores:** properties follow the core rule, but no core is named for any of them.
-5. **Tag-only runs** are after merge in the unknowns rule but were not in the trigger list; added in section 5.
-6. **`ci-current` "errs":** FAIL, or an error?
-7. **An unevidenced outside service as the only CI:** is `ci-present` UNKNOWN or FAIL?
-8. **PowerShell with `$ErrorActionPreference = 'Stop'` but no `Set-StrictMode`:** WARN by the core rule; not stated.
+3. **Property cores:** properties follow the core rule, but no core is named for any of them.
+4. **Tag-only runs** are after merge in the unknowns rule but were not in the trigger list; added in section 5.
+5. **`ci-current` "errs":** FAIL, or an error?
+6. **An unevidenced outside service as the only CI:** is `ci-present` UNKNOWN or FAIL?
+7. **PowerShell with `$ErrorActionPreference = 'Stop'` but no `Set-StrictMode`:** WARN by the core rule; not stated.
 
 ## Decision log
 
@@ -344,3 +347,5 @@ Both sides are kept above; none is resolved here.
 - 2026-12-08 (B): Valve on the command line is for trying things; a scored result uses the repository file.
 - 2026-12-08 (B): Inline suppressions allowed only when named and reasoned.
 - 2026-12-08 (A): Rules switched off for paths in configuration are suppressions; excluded paths are missed code.
+- 2026-12-08 (A): Sanitizer rest is the language's standard set (C/C++ memory plus UBSan; Go `-race`; Rust Miri).
+- 2026-12-08: Unsafe Rust is a suppression of the compiler's checks: each use needs a reason (`// SAFETY:`); issue #661.
