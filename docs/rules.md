@@ -248,8 +248,9 @@ does not judge a reason's quality.
 - `compiler-warnings` is strict mode in every script with a shebang, and in every `.ps1`, shebang or not. Complete
   forms: `set -euo pipefail` (bash, zsh), `set -eu` (sh), `Set-StrictMode -Version Latest` and
   `$ErrorActionPreference = 'Stop'` (PowerShell). Shebang flags count.
-- Judged per script by the core rule (section 2): bash or zsh with only `set -eu` is WARN. A unit is the worst of
-  its scripts. A later `set +e` or `set +u` undoes it. `trap ... ERR` doesn't replace `set -e`.
+- Judged per script by the core rule (section 2): bash or zsh with only `set -eu` is WARN, as is PowerShell with
+  `$ErrorActionPreference = 'Stop'` but no `Set-StrictMode`. A unit is the worst of its scripts. A later `set +e` or
+  `set +u` undoes it. `trap ... ERR` doesn't replace `set -e`.
 - `static-analysis`: shellcheck runs. `warnings-as-errors`: shellcheck fails on any finding.
 - zsh: not asked `static-analysis` or `warnings-as-errors` (shellcheck doesn't support it). zunit tests are asked;
   `code-formatting` is asked (shfmt supports zsh).
@@ -297,9 +298,7 @@ does not judge a reason's quality.
 
 ## Open questions
 
-Both sides are kept above; none is resolved here.
-
-1. **PowerShell with `$ErrorActionPreference = 'Stop'` but no `Set-StrictMode`:** WARN by the core rule; not stated.
+None.
 
 ## Decision log
 
@@ -361,3 +360,4 @@ Both sides are kept above; none is resolved here.
 - 2026-12-08 (A): A tag-only run is after merge (WARN), like a schedule; frequency is not judged.
 - 2026-12-08 (A): `ci-current` on an unproven outside CI service is UNKNOWN (an error unless `--allow-unknown`).
 - 2026-12-08 (A): An unproven outside service as the only CI makes `ci-present` UNKNOWN (was PASS).
+- 2026-12-08 (A): PowerShell with `Stop` but no `Set-StrictMode` is WARN (core without the rest).
