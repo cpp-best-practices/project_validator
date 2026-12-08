@@ -38,7 +38,7 @@ from project_validator.facts.security import scanned, scanner
 from project_validator.facts.settings import SettingsReader, ini_settings, toml_settings
 from project_validator.facts.shell import split_words
 from project_validator.facts.testing import TestFile, TestFiles, test_runner, tested, tests_of
-from project_validator.facts.tools import Claim, Run, Scoping, defined_by, either, starts, when, within
+from project_validator.facts.tools import ANCHORED, GLOB, Claim, Run, Scoping, defined_by, either, starts, when, within
 from project_validator.facts.versions import declared_version_reader, pinned_file, toml_version
 from project_validator.text import Pattern
 from project_validator.tools.audits import multi_ecosystem_audits
@@ -154,6 +154,24 @@ def _named_rcfile(command: Command) -> list[str]:
 
 COVERAGE_PY_SETTINGS = SettingsReader(
     name="coverage.py", files=COVERAGE_FILES, read=_read_coverage_settings, named_by=_named_rcfile
+)
+# What coverage.py measures: `source` packages or folders (any depth: a package may sit in src/), `include` and
+# `omit` file patterns, and the same on the command line.
+COVERAGE_SOURCE = Scoping(
+    tools=("coverage.py", "pytest-cov"),
+    settings="coverage.py",
+    includes=("run.source",),
+    how=GLOB,
+    include_options=("--source", "--cov="),
+    packages=True,
+)
+COVERAGE_FILES_SCOPE = Scoping(
+    tools=("coverage.py", "pytest-cov"),
+    settings="coverage.py",
+    includes=("run.include",),
+    excludes=("run.omit",),
+    how=ANCHORED,
+    options=("--omit",),
 )
 
 # pytest reads its options from the first of these files with a pytest section.

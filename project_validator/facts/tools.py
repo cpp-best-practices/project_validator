@@ -411,6 +411,11 @@ class Scoping:
     single: bool = False
     # Options naming the settings file or its folder instead (`tsc -p web`), relative to where it runs.
     config_options: tuple[str, ...] = ()
+    # Command-line options whose values include paths, like `includes` (coverage.py's `--source`); a name ending in
+    # `=` is read only in that form (`--cov=pkg`: a bare `--cov` may be followed by a test path).
+    include_options: tuple[str, ...] = ()
+    # Values are Python packages or folders (coverage.py's `source`): dots are folders.
+    packages: bool = False
 
 
 def _patterns(value: object, *, regex: bool) -> tuple[str, ...]:
@@ -459,7 +464,7 @@ def _scoped(tool: str, facts: Facts) -> _Scope:
         for setting in facts.where(Setting, tool=scoping.settings):
             base = str(PurePosixPath(setting.path).parent)
             patterns = _patterns(setting.value, regex=scoping.how == REGEX)
-            found = [(base, pattern, scoping.how) for pattern in patterns]
+            found = [(base, _package(pattern) if scoping.packages else pattern, scoping.how) for pattern in patterns]
             if setting.key in scoping.excludes:
                 lists[scoping.single, True] += found
             elif setting.key in scoping.includes:
@@ -489,19 +494,35 @@ def _settings_directory(tool: str, command: Command) -> str:
     return base
 
 
+def _package(value: str) -> str:
+    """A Python package name as its folder (`a.b` as `a/b`); a path stays a path."""
+    return value if "/" in value or value.endswith(".py") else value.replace(".", "/")
+
+
+def _option_values(command: Command, option: str) -> list[str]:
+    argv = resolved(command)
+    if option.endswith("="):
+        return [word.removeprefix(option) for word in argv[1:] if word.startswith(option) and word != option]
+    return option_values(argv, option)
+
+
 def _excluded_by_options(tool: str, command: Command) -> _Scope:
-    """What the options of `command` exclude from its run of `tool` (see `Scoping.options`)."""
+    """What the options of `command` exclude from, and include in, its run of `tool` (see `Scoping.options`)."""
     base = command.directory or "."
-    excluded: list[tuple[str, str, str]] = []
+    lists: dict[bool, list[tuple[str, str, str]]] = {True: [], False: []}
     said: list[str] = []
     for scoping in known(Scoping):
-        if tool in scoping.tools and scoping.options:
-            for option in scoping.options:
-                for value in option_values(resolved(command), option):
+        if tool not in scoping.tools:
+            continue
+        for excludes, options in ((True, scoping.options), (False, scoping.include_options)):
+            for option in options:
+                for value in _option_values(command, option):
                     patterns = _patterns(value, regex=scoping.how == REGEX)
-                    excluded += [(base, pattern, scoping.how) for pattern in patterns]
-                    said += [f"{option} {value}"]
-    return _Scope(tuple(excluded), (), tuple(said))
+                    lists[excludes] += [
+                        (base, _package(pattern) if scoping.packages else pattern, scoping.how) for pattern in patterns
+                    ]
+                    said += [f"{option.rstrip('=')} {value}"]
+    return _Scope(tuple(lists[True]), tuple(lists[False]), tuple(said))
 
 
 def owner(directory: str, units: Iterable[str]) -> str:
@@ -1089,6 +1110,9 @@ def _judged(
     if command.requires:
         return (_required(tool, command),)
     options = _excluded_by_options(tool.name, command)
+    # Paths its options include replace those its settings include, as a command line overrides a settings file.
+    if options.included:
+        scoped = replace(scoped, included=options.included, single_included=())
     found = _tool_run(tool, command, run, sources, replace(scoped, excluded=(*scoped.excluded, *options.excluded)))
     selected = _selected_by(command)
     said = (*scoped.said, *options.said, *selected)

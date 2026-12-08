@@ -255,7 +255,7 @@ class PythonCoverageTests(unittest.TestCase):
         for name, section in sections.items():
             for line in ("coverage run -m pytest", "pytest --cov"):
                 with self.subTest(name, line=line):
-                    files = {name: f"{section}\nsource = ['app']\nbranch = true\n"}
+                    files = {name: f"{section}\nbranch = true\n"}
                     result = self._run({**files, **github_job("ubuntu-latest", line)})
                     self.assertEqual(result.status, Status.PASS)
         named = {"ci/coverage.ini": "[run]\nbranch = on\n", **github_job("x", "coverage run --rcfile=ci/coverage.ini")}

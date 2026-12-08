@@ -9,6 +9,7 @@ import unittest
 
 from project_validator.analysis import Analysis, analyse
 from project_validator.checks.code_formatting import code_formatting
+from project_validator.checks.coverage import coverage
 from project_validator.checks.static_analysis import static_analysis
 from project_validator.checks.tests_run import tests_run
 from project_validator.checks.type_checking import type_checking
@@ -264,8 +265,23 @@ class ExcludeTests(unittest.TestCase):
                 ).share
                 self.assertAlmostEqual(share, 10 / 60 if "includes" in config or "include =" in config else 50 / 60)
 
+    def test_coverage_measures_only_its_source(self) -> None:
+        """celery/celery: `coverage run --source=celery` does not measure the examples unit's code."""
+        for config, line in (
+            ({}, "coverage run --branch --source=app,plugins -m pytest"),
+            ({}, "pytest --cov=app --cov=plugins --cov-branch"),
+            ({".coveragerc": "[run]\nbranch = true\nsource = app, plugins\n"}, "coverage run -m pytest"),
+            ({".coveragerc": "[run]\nbranch = true\nomit = scripts/*\n"}, "coverage run -m pytest"),
+        ):
+            with self.subTest(config=config, line=line):
+                result = _run(line, files={**PYTHON, **config}, check=coverage)
+                self.assertEqual((result.status, result.share), (Status.FAIL, 40 / 60), result)
+        for line in ("coverage run --branch -m pytest tests", "pytest tests --cov --cov-branch"):
+            with self.subTest(line=line):  # the tests a run selects are not what it measures
+                self.assertNotEqual(_run(line, files=PYTHON, check=coverage).status, Status.FAIL)
+
     def test_tsc_reads_only_the_nearest_tsconfig(self) -> None:
-        """pmndrs/zustand: the root tsconfig includes src/; examples/starter's own tsconfig does not widen a root run."""
+        """pmndrs/zustand: examples/starter's own tsconfig does not widen a root run of the root tsconfig."""
         files = {
             "package.json": '{"name": "app", "main": "src/index.ts"}',
             "tsconfig.json": '{"include": ["src"]}',
