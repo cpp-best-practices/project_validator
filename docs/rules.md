@@ -66,6 +66,12 @@ by the core rule, section 2.) Test data, vendored and outside-generated code, an
 
 Each check names its core in a policy table. Without the core: FAIL. Core but not the rest: WARN. Both: PASS.
 
+**The strongest tool wins,** for every check several tools can do. Each file takes the strongest tool reaching it;
+the check is the worst across files. Stronger means a better rung (before merge, after merge, UNKNOWN or unproven,
+by hand or absent), then core and rest over core alone. A weaker tool never lowers a file's verdict, and an unknown
+one never hides a PASS. A suppression counts only when it silences a file's strongest tool (`# noqa` silences ruff
+too).
+
 The core is the setting that makes the gate act on the language's standard set (its recommended warnings fail the
 build; one sanitizer runs). The rest goes beyond it (extra warning groups, a second sanitizer). A setting covering
 only named warnings is never the core. The per-language table lives in the policy files, drafted by this principle
@@ -174,8 +180,8 @@ Bars that are not flags:
 ## 5. When a job runs
 
 - **Before merge counts:** `pull_request`; `merge_group`; a push to any branch (no branch filter, or only
-  `branches-ignore`); GitLab with no `rules`/`only`, or merge-request pipelines; Azure, CircleCI, AppVeyor and
-  Travis by default.
+  `branches-ignore`); GitLab with no `rules`/`only`, or merge-request pipelines; Azure, CircleCI, AppVeyor,
+  Travis and pre-commit.ci by default.
 - **`pull_request_target`** counts only when the job checks out the pull request's code: `actions/checkout` with
   `ref:` the head sha, head ref or merge ref, or the same `git fetch`. Otherwise it cannot fail the change: no gate
   credit, and its unknowns hide nothing.
@@ -217,12 +223,12 @@ behaviour can't be known, given commands as inputs):
 
 - CI its host runs by default (GitHub Actions, GitLab CI, SourceHut) is assumed to, wherever the repository is
   mirrored. The git remote decides nothing.
-- A service that needs setup outside the repository (Travis, CircleCI, AppVeyor, Azure, Cirrus, Cloud Build, Bitbucket,
-  Jenkins, Buildkite, Drone, Woodpecker, Read the Docs, Netlify, Sonar's automatic analysis) earns gate credit only with
-  evidence in the repository that it runs: a live status badge in the README, history keeping it current beside other
-  CI, or for Read the Docs a link to the site it builds. Without it, the checks it would decide are UNKNOWN, limited to
-  what it runs, saying why; `ci-current` is UNKNOWN on it (an error unless `--allow-unknown`), booked as "CI
-  configurations with no proof they run".
+- A service that needs setup outside the repository (Travis, CircleCI, AppVeyor, Azure, Cirrus, pre-commit.ci, Cloud
+  Build, Bitbucket, Jenkins, Buildkite, Drone, Woodpecker, Read the Docs, Netlify, Sonar's automatic analysis) earns
+  gate credit only with evidence in the repository that it runs: a live status badge in the README, history keeping it
+  current beside other CI, or for Read the Docs a link to the site it builds. Without it, the checks it would decide
+  are UNKNOWN, limited to what it runs, saying why; `ci-current` is UNKNOWN on it (an error unless `--allow-unknown`),
+  booked as "CI configurations with no proof they run". pre-commit.ci does not run the hooks its `ci: skip` names.
 - When such an unproven service is the only CI, `ci-present` is UNKNOWN too, naming it and the proof it needs (a
   badge); with proof, PASS.
 - No definition in the repository (a TeamCity server with no `.teamcity/`): absent, `ci-present` FAIL.
@@ -358,6 +364,8 @@ None.
 - 2026-12-08: A suppression breaches the silenced tool's check; a reason suffices where the syntax can't name a rule; formatter regions need no reason.
 - 2026-12-08: Cores for C#, F#, JVM, Rust, Python; warnings-as-errors rest is all warnings; clippy, `EnforceCodeStyleInBuild`, Python errors moved to their own checks.
 - 2026-12-08: Languages with no page listed as not judged; pages for Meson, Perl, Cython; Objective-C under C/C++; dev-environment files stay product.
+- 2026-12-08: The strongest tool wins, per file; check is worst across files; suppressions count against the strongest tool.
+- 2026-12-08: pre-commit.ci is CI like Travis: proof needed, before merge by default; `ci: skip` hooks don't run there.
 - 2026-12-08: One file out of conformance or out of reach is FAIL; a clean tree with no gate is FAIL.
 - 2026-12-08: Evidence beats configuration.
 - 2026-12-08: Unreached code is FAIL whether a unit or a folder (a folder was WARN); partial reach FAIL (was WARN).
