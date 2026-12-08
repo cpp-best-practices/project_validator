@@ -15,6 +15,7 @@ VENDOR_DIRECTORIES = (
     "thirdparty",
     "3rdparty",
     "external",
+    "externals",
     "extern",
     "vendor",
     "vendored",

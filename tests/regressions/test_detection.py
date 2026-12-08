@@ -206,6 +206,10 @@ class RoleBelowSourceRootTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertEqual(role(path), "test")
 
+    def test_an_externals_directory_is_vendored(self) -> None:
+        """scikit-learn's `sklearn/externals/` carries other projects' packages."""
+        self.assertEqual(role("sklearn/externals/_packaging/version.py"), "vendored")
+
     def test_malformed_test_data_below_a_source_root_is_reported_not_judged(self) -> None:
         """A deliberately broken fixture under src/test/resources is test data and does not fail the project."""
         result = _result(data_wellformed, {**JAVA, MAVEN_TEST_RESOURCE: "{\n"})
