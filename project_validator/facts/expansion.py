@@ -700,7 +700,7 @@ def _expanded(
             yield from _of_job(expand_command(fact, context, expanders, platforms.get(fact.job, ALWAYS)), fact.job)
         elif isinstance(fact, ActionStep):
             # A step that cannot fail the pipeline hides no gate (upstream #587).
-            unread += [fact] if not known_action(fact.uses) and not fact.advisory else []
+            unread += [fact] if not _read_action(fact) and not fact.advisory else []
             found_commands = tuple(action_commands(fact, actions))
             if not found_commands and unread and unread[-1] is fact:
                 found_commands = tuple(_input_commands(fact))
@@ -768,9 +768,16 @@ def _setup_actions() -> tuple[re.Pattern[str], ...]:
     return tuple(patterns)
 
 
+def _read_action(step: ActionStep) -> bool:
+    """Whether the validator knows what `step`'s action runs: a known action not given a script that starts programs."""
+    from project_validator.ci.inert_actions import starts_programs  # the ci package reads the profiles
+
+    return known_action(step.uses) and not starts_programs(step.uses.partition("@")[0], step.inputs)
+
+
 def known_action(uses: str) -> bool:
-    """Whether the validator knows what action `uses` does: local or Docker, modelled, inert (GitHub's own and
-    `policy/inert_actions.toml`), or a toolchain setup action."""
+    """Whether the validator knows what action `uses` does: local or Docker, modelled, inert
+    (`policy/inert_actions.toml`), or a toolchain setup action."""
     if not ELSEWHERE.match(uses):
         return True
     from project_validator.ci.inert_actions import inert  # the ci package reads the profiles, which import this module

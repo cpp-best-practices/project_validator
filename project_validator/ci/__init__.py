@@ -9,7 +9,7 @@ from dataclasses import dataclass, replace
 
 from project_validator import policy_tables, remote, yaml_support
 from project_validator.build_configurations import BuildConfiguration, sanitizers_enabled
-from project_validator.ci.inert_actions import OFFICIAL_OWNERS, inert
+from project_validator.ci.inert_actions import inert
 from project_validator.core import Detail, Project
 from project_validator.ecosystems import build_systems, registered
 from project_validator.ecosystems.model import (
@@ -295,7 +295,7 @@ def _builds_nothing(facts: Iterable[Command | ActionStep]) -> bool:
 
 
 def _runs_none(repository: str) -> bool:
-    return repository in _PLACEHOLDER_ACTIONS or (inert(repository) and not repository.startswith(OFFICIAL_OWNERS))
+    return repository in _PLACEHOLDER_ACTIONS or inert(repository)
 
 
 def _project_families(facts: Facts) -> frozenset[str]:

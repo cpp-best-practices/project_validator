@@ -6,6 +6,8 @@ run nothing the checks look for."""
 
 from __future__ import annotations
 
+import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 from project_validator import policy_tables
@@ -20,18 +22,21 @@ class InertGroup:
 
 
 _TABLE = policy_tables.load("inert_actions")
-# The owners of GitHub's own actions (checkout, caches, artifacts, Pages, CodeQL).
-OFFICIAL_OWNERS = tuple(_TABLE["official_owners"])
 INERT_ACTIONS = tuple(InertGroup(group["does"], tuple(group["actions"])) for group in _TABLE["groups"])
+_PROGRAMS = {action: re.compile(pattern) for action, pattern in _TABLE["programs"].items()}
 
 
 def inert(repository: str) -> bool:
-    """Whether the action `repository` (`owner/repo[/path]`, no `@ref`) is GitHub's own or listed (or under a listed
-    path)."""
+    """Whether the action `repository` (`owner/repo[/path]`, no `@ref`) is listed (or under a listed path)."""
     name = repository.lower()
-    if name.startswith(OFFICIAL_OWNERS):
-        return True
     return any(name == listed or name.startswith(f"{listed}/") for group in INERT_ACTIONS for listed in group.actions)
 
 
-__all__ = ["INERT_ACTIONS", "OFFICIAL_OWNERS", "InertGroup", "inert"]
+def starts_programs(repository: str, inputs: Mapping[str, str]) -> bool:
+    """Whether a listed action that runs the script its step gives (`actions/github-script`) is given one that starts
+    programs, so what it runs is unknown."""
+    found = _PROGRAMS.get(repository.lower())
+    return found is not None and any(found.search(value) for value in inputs.values())
+
+
+__all__ = ["INERT_ACTIONS", "InertGroup", "inert", "starts_programs"]

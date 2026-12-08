@@ -15,7 +15,7 @@ from project_validator.core import Options, Result, Status
 from project_validator.facts import CiConfiguration, CiJob, Command
 from project_validator.plugins import discover
 from project_validator.views import text
-from tests.support import make_context, temp_project
+from tests.support import make_context, project_facts, temp_project
 from tests.test_project import git
 
 WORKFLOW = {
@@ -389,6 +389,21 @@ class EvidenceTests(unittest.TestCase):
         result = _run({**WORKFLOW, "Jenkinsfile": "pipeline { stages { stage('t') { steps { sh 'make' } } } }\n"})
         self.assertEqual(result.status, Status.ERROR)
         self.assertIn("Jenkins", result.message)
+
+    def test_kokoro_needs_evidence_too(self) -> None:
+        """grpc-go: Kokoro jobs are `.cfg` files naming a script, anywhere; Google sets the jobs up on its side."""
+        job = {"test/kokoro/xds.cfg": 'build_file: "grpc-go/test/kokoro/xds.sh"\ntimeout_mins: 360\n'}
+        result = _run({**WORKFLOW, **job})
+        self.assertEqual(result.status, Status.ERROR)
+        self.assertIn("Kokoro", result.message)
+
+    def test_a_kokoro_job_runs_the_script_it_names(self) -> None:
+        """grpc-go: `build_file` names the script under the checkout's repository directory."""
+        files = {
+            "test/kokoro/xds.cfg": 'build_file: "grpc-go/test/kokoro/xds.sh"\n',
+            "test/kokoro/xds.sh": "#!/bin/bash\nset -euo pipefail\ngo test ./...\n",
+        }
+        self.assertIn(("go", "test", "./..."), {fact.argv for fact in project_facts(files).of(Command)})
 
     def test_pre_commit_ci_needs_its_badge_not_its_configuration(self) -> None:
         """Its `ci:` section is configuration, like `.travis.yml`; only a badge or history shows the app runs it."""

@@ -8,7 +8,7 @@ from __future__ import annotations
 import re
 import unittest
 
-from project_validator.ci.inert_actions import INERT_ACTIONS, inert
+from project_validator.ci.inert_actions import INERT_ACTIONS, inert, starts_programs
 from project_validator.facts.expansion import known_actions
 
 _ENTRY = re.compile(r"^[a-z0-9_.-]+/[a-z0-9_.-]+(?:/[a-z0-9_./-]+)?$")
@@ -30,13 +30,24 @@ class CuratedListTests(unittest.TestCase):
         listed = {entry for group in INERT_ACTIONS for entry in group.actions}
         self.assertEqual(sorted(listed & modelled), [])
 
-    def test_an_entry_covers_the_actions_under_its_path_and_github_s_own(self) -> None:
+    def test_an_entry_covers_the_actions_under_its_path(self) -> None:
         self.assertTrue(inert("mitchellh/vouch/action/check-pr"))
         self.assertTrue(inert("Step-Security/Harden-Runner"))
         self.assertTrue(inert("actions/checkout"))
         self.assertFalse(inert("mitchellh/vouchers"))  # a prefix of a name is not its path
         self.assertFalse(inert("actions-ecosystem/action-add-labels"))  # GitHub's own are `actions/`, not `actions-`
         self.assertFalse(inert("crate-ci/typos"))  # it spell-checks the project
+
+    def test_an_owner_is_never_trusted(self) -> None:
+        """GitHub's own actions are listed by name: CodeQL's autobuild builds the project."""
+        self.assertTrue(inert("github/codeql-action/init"))
+        self.assertFalse(inert("github/codeql-action/autobuild"))
+        self.assertFalse(inert("actions/some-new-action"))
+
+    def test_a_github_script_that_starts_programs_is_unknown(self) -> None:
+        self.assertFalse(starts_programs("actions/github-script", {"script": "await github.rest.issues.addLabels()"}))
+        self.assertTrue(starts_programs("actions/github-script", {"script": "require('child_process').exec('make')"}))
+        self.assertTrue(starts_programs("actions/github-script", {"script": "await exec.exec('npm', ['test'])"}))
 
 
 if __name__ == "__main__":

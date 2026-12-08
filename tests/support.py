@@ -137,14 +137,14 @@ UNRECOGNISED_LAYOUTS = tuple(layout for layout in PROJECT_LAYOUTS if not (layout
 NON_CMAKE_C_FAMILY_LAYOUTS = tuple(layout for layout in C_FAMILY_LAYOUTS if not layout.uses_cmake)
 
 
-def _first_config_file(files: tuple[str, ...], directories: tuple[str, ...]) -> str:
-    return files[0] if files else f"{directories[0]}/ci.yml"
+def _first_config_file(files: tuple[str, ...], directories: tuple[str, ...], suffixes: tuple[str, ...]) -> str:
+    return files[0] if files else f"{directories[0]}/ci{suffixes[0]}"
 
 
 # CI provider name -> a path its configuration is found at.
 # Providers also recognised by content (pre-commit.ci) are tested on their own.
 CI_FILES = {
-    provider.name: _first_config_file(provider.files, provider.directories)
+    provider.name: _first_config_file(provider.files, provider.directories, provider.suffixes)
     for provider in discover().providers
     if (provider.files or provider.directories) and provider.recognises is None
 }
@@ -409,6 +409,9 @@ def ci_running(provider: str, *commands: str) -> dict[str, str]:
     """A CI configuration of `provider` (see `CI_FILES`) with a job that runs `commands`."""
     if provider == "GitHub Actions":
         return github_job("ubuntu-latest", *commands)
+    if provider == "Kokoro":
+        script = "kokoro/ci"
+        return {CI_FILES[provider]: f'build_file: "project/{script}"\n', script: "".join(f"{c}\n" for c in commands)}
     if (document := _CI_DOCUMENTS.get(provider)) is not None:
         return {CI_FILES[provider]: json.dumps(document(list(commands)))}
     return {CI_FILES[provider]: "".join(f"script: {command}\n" for command in commands)}
