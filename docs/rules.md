@@ -34,7 +34,8 @@ apply. Dates and history are in the decision log at the end.
     with no CI step is an outside service (section 6).
 - **PASS:** in effect on all of it and the bar met.
 - **SKIP:** not asked: no section on the language's ecosystem page, no named tool supports the dialect, or nothing
-  to judge (`dependency-updates` with nothing to update).
+  to judge (`dependency-updates` with nothing to update). A SKIP names what it saw when there is something worth
+  a look (docs-site code no test reaches: its files and lines).
 - **UNKNOWN:** whether it is in effect depends on something not in the repository (an outside workflow may run
   nothing). Say what.
 
@@ -125,7 +126,7 @@ Bars that are not flags:
   - **The documentation site,** automatically: identified by its configuration (Sphinx, MkDocs, Jekyll, VitePress,
     ...; plain Markdown by a root `docs/` folder) and judged by its own page, which lists each generator met. Code the
     site's configuration is or names (its config file, `.vitepress/`, Sphinx extensions on its path, `html_js_files`,
-    `html_static_path`) is the site's, still asked by its language. Other code inside `docs/` is product; an app that
+    `html_static_path`) is the site's, still asked by its language, except `tests-run` and `coverage` (SKIP). Other code inside `docs/` is product; an app that
     serves the documentation (Next.js) is product.
   - **Named auxiliary code:** anything else, only when the project names it in the repository file.
 
@@ -412,3 +413,4 @@ None.
 - 2026-12-08 (A): An unproven outside service as the only CI makes `ci-present` UNKNOWN (was PASS).
 - 2026-12-08 (A): PowerShell with `Stop` but no `Set-StrictMode` is WARN (core without the rest).
 - 2026-12-08: The repository file is `.project_validator.toml`: `[auxiliary]` and `[test-data]`, path = reason.
+- 2026-12-08: Docs-site code isn't asked `tests-run` or `coverage` (SKIP); a SKIP names what it saw when worth a look.
