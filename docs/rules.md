@@ -163,6 +163,10 @@ Bars that are not flags:
 - **Discovery:** every file kind with a known checker gets a verdict wherever it lives, CI and hidden folders
   included (data files in `.github`, `.devcontainer`). Nothing checking it is FAIL, naming the tool. Silence about a
   checkable file is the worst outcome.
+- **No ecosystem page:** code in a language with no page is listed as "not judged: no ecosystem page" with its
+  lines, unscored. Pages are added for the languages met that have checkers (Meson, Perl, Cython); Objective-C and
+  Objective-C++ are judged by the C and C++ pages. Developer-environment files (`.nvim.lua`, `flake.nix`,
+  `.devcontainer/`) are product unless named.
 - **Units with no tests:** `tests-run`, `coverage`, `sanitizers` and `mutation-testing` are all judged, and FAIL.
 - Tools for practices no check asks for (spelling, licence headers, `.editorconfig`, commit messages) are listed
   under "You could also use", unscored. A tool that checks files the project has belongs in a check.
@@ -353,6 +357,7 @@ None.
 - 2026-12-08: Platform-only code no CI job targets is missed (reach FAIL).
 - 2026-12-08: A suppression breaches the silenced tool's check; a reason suffices where the syntax can't name a rule; formatter regions need no reason.
 - 2026-12-08: Cores for C#, F#, JVM, Rust, Python; warnings-as-errors rest is all warnings; clippy, `EnforceCodeStyleInBuild`, Python errors moved to their own checks.
+- 2026-12-08: Languages with no page listed as not judged; pages for Meson, Perl, Cython; Objective-C under C/C++; dev-environment files stay product.
 - 2026-12-08: One file out of conformance or out of reach is FAIL; a clean tree with no gate is FAIL.
 - 2026-12-08: Evidence beats configuration.
 - 2026-12-08: Unreached code is FAIL whether a unit or a folder (a folder was WARN); partial reach FAIL (was WARN).
