@@ -57,8 +57,9 @@ would make the score depend on layout.
 
 **Evidence beats configuration.** A file in the repository that breaks a check a CI gate seems to run shows the gate
 is not in effect for it (an ignore, a path filter, a mode that can't fail): FAIL, naming the file and the gate.
-Applied where a breach is seen without running tools: a file that doesn't parse, a script without strict mode, a
-schema file that fails its schema. Test data, vendored and outside-generated code, and allowed suppressions
+Applied where a breach is seen without running tools: a data file that doesn't parse though CI runs a parse check,
+a schema file that fails its schema though CI validates it. (Strict mode has no gate to catch: it is judged directly
+by the core rule, section 2.) Test data, vendored and outside-generated code, and allowed suppressions
 (section 7) are not breaches.
 
 ## 2. Core and rest
@@ -288,13 +289,11 @@ does not judge a reason's quality.
 
 Both sides are kept above; none is resolved here.
 
-1. **"A script without strict mode"** is a FAIL breach under evidence beats configuration; the core rule makes `-e`
-   without `-u` a WARN. Read here as: the breach is a missing core.
-2. **Property cores:** properties follow the core rule, but no core is named for any of them.
-3. **Tag-only runs** are after merge in the unknowns rule but were not in the trigger list; added in section 5.
-4. **`ci-current` "errs":** FAIL, or an error?
-5. **An unevidenced outside service as the only CI:** is `ci-present` UNKNOWN or FAIL?
-6. **PowerShell with `$ErrorActionPreference = 'Stop'` but no `Set-StrictMode`:** WARN by the core rule; not stated.
+1. **Property cores:** properties follow the core rule, but no core is named for any of them.
+2. **Tag-only runs** are after merge in the unknowns rule but were not in the trigger list; added in section 5.
+3. **`ci-current` "errs":** FAIL, or an error?
+4. **An unevidenced outside service as the only CI:** is `ci-present` UNKNOWN or FAIL?
+5. **PowerShell with `$ErrorActionPreference = 'Stop'` but no `Set-StrictMode`:** WARN by the core rule; not stated.
 
 ## Decision log
 
@@ -351,3 +350,4 @@ Both sides are kept above; none is resolved here.
 - 2026-12-08: Unsafe Rust is a suppression of the compiler's checks: each use needs a reason (`// SAFETY:`); issue #661.
 - 2026-12-08 (A): Sonar by setup: scanner waiting for the gate WARN; upload only FAIL; automatic analysis an outside
   service.
+- 2026-12-08 (B): Strict mode is not an evidence breach; it is judged directly by the core rule.
