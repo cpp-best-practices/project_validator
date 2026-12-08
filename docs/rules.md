@@ -242,6 +242,11 @@ behaviour can't be known, given commands as inputs):
 from git hosts or package registries. A tool's built-in presets (`config:recommended`, `eslint:recommended`,
 Checkstyle's `sun_checks.xml`) are part of the tool, known from its documentation.
 
+**Container images that run checks** are outside code too: `--fetch` reads the image's config from the registry
+(no layers) and fetches the repository and revision its OCI labels name. With no labels, UNKNOWN, saying so. A tool
+named in the command narrows what it hides; a mounted checkout with none named hides every language. Network and
+mount options and variable names narrow nothing.
+
 **Which CI runs.** Nothing in a repository proves any CI runs.
 
 - CI its host runs by default (GitHub Actions, GitLab CI, SourceHut) is assumed to, wherever the repository is
@@ -451,3 +456,4 @@ None.
 - 2026-12-08: Templates are product in their target language, reached by being instantiated and checked; untested templates are missed.
 - 2026-12-08: Declaration files (`.d.ts`, `.pyi`) skip coverage and sanitizers; their tests are type tests.
 - 2026-12-08: Proc-macro crates and build scripts skip sanitizers; other checks as usual.
+- 2026-12-08: Container images that run checks are outside code, fetched by their OCI source and revision labels, never their layers.
