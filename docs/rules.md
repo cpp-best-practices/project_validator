@@ -226,6 +226,8 @@ or service state.
 **Outside workflows and actions** (a reusable workflow from another repository, a shared library, an action whose
 behaviour can't be known, given commands as inputs):
 
+- Fetched from any public host CI names (self-hosted GitLab such as `gitlab.gnome.org` included), whole: an action
+  with the files it runs, a GitLab component or remote `include:`.
 - Never trusted by name or owner; GitHub's own actions are listed by name, with what their documentation says they
   run, like any other (`policy/inert_actions.toml`). `--fetch` fetches what CI names into a cache (pinned refs once;
   tags and branches again each `--fetch`); judging reads only the cache.
@@ -457,3 +459,4 @@ None.
 - 2026-12-08: Declaration files (`.d.ts`, `.pyi`) skip coverage and sanitizers; their tests are type tests.
 - 2026-12-08: Proc-macro crates and build scripts skip sanitizers; other checks as usual.
 - 2026-12-08: Container images that run checks are outside code, fetched by their OCI source and revision labels, never their layers.
+- 2026-12-08: `--fetch` fetches from any public host CI names, and an action whole with the files it runs.
