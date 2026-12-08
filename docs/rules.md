@@ -274,7 +274,8 @@ reasons, so filler is visible; it does not judge a reason's quality.
 **Tests** (`tests-run`)
 
 - Every test file the unit owns, or that another unit's tests are known to lend it, is selected by a run before
-  merge. One no run selects is FAIL, naming it. A unit with product code and no tests, own or lent, is FAIL.
+  merge. One no run selects is FAIL, naming it. A unit with product code and no tests, own or lent, is FAIL, however
+  small (a facade); its message points to `[auxiliary]` in the repository file for examples and demos.
 - Selection is read literally: whole-suite commands (`pytest`, `go test ./...`, `cargo test`, `ctest`) select all;
   paths, packages and `-p` narrow it; selection not read (`-k` expressions, variables) is UNKNOWN for that unit.
 - Whether the code is exercised is `coverage`'s question, for tests and fuzzers alike.
@@ -425,3 +426,4 @@ None.
 - 2026-12-08: Docs-site code isn't asked `tests-run` or `coverage` (SKIP); a SKIP names what it saw when worth a look.
 - 2026-12-08: Python warnings reach is any CI run of the code; code nothing runs is missed (FAIL), like code nothing compiles.
 - 2026-12-08: Fix mode counts when the fix fails the job or lands in the change; otherwise a formatter is FAIL, a linter WARN.
+- 2026-12-08: A unit with no tests stays FAIL however small; examples are named `[auxiliary]`, and the message says so.
