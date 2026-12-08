@@ -404,7 +404,8 @@ def _with_program(command: Command, assigned: frozenset[str] | None) -> Iterator
     argv = resolved(command)
     if argv and _EXPRESSION_NAME.fullmatch(re.split(r"[/\\](?![^{]*\}\})", argv[0])[-1]):
         reason = f"its program is the expression {argv[0]}, whose value is not known"
-        yield Unknown(origin=command.origin, subject=f"the command {command.line!r}", reason=reason)
+        subject = f"the command {command.line!r}"
+        yield Unknown(origin=command.origin, subject=subject, reason=reason, languages=_given_languages(argv[1:]))
         return
     if assigned is None or not argv or _ASSIGNMENT_WORD.match(argv[0]):
         return
@@ -422,6 +423,19 @@ def _with_program(command: Command, assigned: frozenset[str] | None) -> Iterator
         named = "is the variable" if unset[0] == name else "is named by the variable"
         reason = f"its program {named} {unset[0]}, which nothing the job runs is seen to set"
         yield Unknown(origin=command.origin, subject=f"the command {command.line!r}", reason=reason)
+
+
+def _given_languages(words: Iterable[str]) -> frozenset[str]:
+    """The languages of the source files a command is given (`$CXX a.cpp b.cpp`): an unknown program given only those
+    files can only check them (ground-truth rule 14). Empty when it is given none, or a folder."""
+    from project_validator.facts.structure import source_languages  # structure imports this module
+
+    language_of = source_languages()
+    found = {language_of(word) for word in words if not word.startswith("-")}
+    files = {word for word in words if not word.startswith("-") and "." in PurePosixPath(word).name}
+    if not files or None in {language_of(word) for word in files}:
+        return frozenset()
+    return frozenset(language for language in found if language is not None)
 
 
 # A program name that is wholly an expression (`${{ matrix.runs.test }}`).
