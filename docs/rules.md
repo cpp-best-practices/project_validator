@@ -230,18 +230,22 @@ behaviour can't be known, given commands as inputs):
 
 A suppression is an allowed exception only when it:
 
-1. **says what it switches off.** A tool with rules names them (`E501`, `no-console`); naming none is always a
-   breach. A formatter covers a marked region (`off`...`on`) or one statement or item (`fmt: skip`,
-   `prettier-ignore`, `#[rustfmt::skip]`); an `off` never turned back on is file-wide. File-wide is allowed with a
-   reason.
+1. **says what it switches off.** A tool with rules names them (`E501`, `no-console`); naming none is a breach
+   where the syntax can name one (`# type: ignore[code]`). Where it can't (`@ts-expect-error`, `@ts-ignore`), the
+   reason alone allows it. A formatter covers a marked region (`off`...`on`) or one statement or item (`fmt: skip`,
+   `prettier-ignore`, `#[rustfmt::skip]`) and needs no reason; an `off` never turned back on is file-wide, allowed
+   only with a reason.
 2. **gives a reason:** non-empty text beyond the markers, in the tool's own syntax where it has one (ESLint
    `-- reason`, Rust `reason = "..."`), else a comment on the same line or the line above. For configuration (ruff
-   `per-file-ignores`, ESLint `overrides`, a `.clang-tidy` in a subfolder): a comment beside the entry.
+   `per-file-ignores`, ESLint `overrides`, a `.clang-tidy` in a subfolder): a comment beside the entry. A file
+   format with no comments (JSON) is judged on rule 1 alone.
 
-Anything else is a breach: the check FAILs for that unit, naming file and line (for configuration: the entry, for
-the files it covers). The score keeps the share of files without one. Allowed suppressions still weaken the tool's
-strength. The report lists every suppression with its reason and groups identical reasons, so filler is visible; it
-does not judge a reason's quality.
+Anything else is a breach of the silenced tool's check (clippy, `noqa`, `NOLINT`, `eslint-disable`:
+`static-analysis`; a rustc lint, `#pragma warning`: `compiler-warnings`; `@ts-ignore`, `type: ignore`:
+`type-checking`; a formatter marker: `code-formatting`). The check FAILs for that unit, naming file and line (for
+configuration: the entry, for the files it covers). The score keeps the share of files without one. Allowed
+suppressions still weaken the tool's strength. The report lists every suppression with its reason and groups identical
+reasons, so filler is visible; it does not judge a reason's quality.
 
 ## 8. Per-check specifics
 
@@ -342,6 +346,7 @@ None.
 - 2026-12-08: Docs generators met get rows (Rspress, Writerside, Doxygen, gi-docgen, Maven site); code the site's configuration names is the site's.
 - 2026-12-08: Fuzz harnesses are tests; their running is `fuzz-testing`'s, not `tests-run`'s.
 - 2026-12-08: Platform-only code no CI job targets is missed (reach FAIL).
+- 2026-12-08: A suppression breaches the silenced tool's check; a reason suffices where the syntax can't name a rule; formatter regions need no reason.
 - 2026-12-08: One file out of conformance or out of reach is FAIL; a clean tree with no gate is FAIL.
 - 2026-12-08: Evidence beats configuration.
 - 2026-12-08: Unreached code is FAIL whether a unit or a folder (a folder was WARN); partial reach FAIL (was WARN).
