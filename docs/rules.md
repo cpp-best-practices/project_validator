@@ -198,6 +198,8 @@ behaviour can't be known, given commands as inputs):
   CI, or for Read the Docs a link to the site it builds. Without it, the checks it would decide are UNKNOWN, limited to
   what it runs, saying why; `ci-current` is UNKNOWN on it (an error unless `--allow-unknown`), booked as "CI
   configurations with no proof they run".
+- When such an unproven service is the only CI, `ci-present` is UNKNOWN too, naming it and the proof it needs (a
+  badge); with proof, PASS.
 - No definition in the repository (a TeamCity server with no `.teamcity/`): absent, `ci-present` FAIL.
 - Defunct CI (certain evidence, or left behind) is excluded and counted against in `ci-current`.
 
@@ -297,8 +299,7 @@ does not judge a reason's quality.
 
 Both sides are kept above; none is resolved here.
 
-1. **An unevidenced outside service as the only CI:** is `ci-present` UNKNOWN or FAIL?
-2. **PowerShell with `$ErrorActionPreference = 'Stop'` but no `Set-StrictMode`:** WARN by the core rule; not stated.
+1. **PowerShell with `$ErrorActionPreference = 'Stop'` but no `Set-StrictMode`:** WARN by the core rule; not stated.
 
 ## Decision log
 
@@ -359,3 +360,4 @@ Both sides are kept above; none is resolved here.
 - 2026-12-08 (A): Property cores: license declared; own SECURITY.md; any badge; single settings have no rest.
 - 2026-12-08 (A): A tag-only run is after merge (WARN), like a schedule; frequency is not judged.
 - 2026-12-08 (A): `ci-current` on an unproven outside CI service is UNKNOWN (an error unless `--allow-unknown`).
+- 2026-12-08 (A): An unproven outside service as the only CI makes `ci-present` UNKNOWN (was PASS).
