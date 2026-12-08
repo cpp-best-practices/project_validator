@@ -54,6 +54,12 @@ MYPY_SETTINGS = SettingsReader(
 )
 MYPY_SCOPE = Scoping(tools=("mypy",), settings="mypy", excludes=("exclude",), how=REGEX)
 MYPY_FILES = Scoping(tools=("mypy",), settings="mypy", includes=("files",), how=ANCHORED)
+PYRIGHT_SCOPE = Scoping(
+    tools=("pyright",), settings="pyright", includes=("include",), excludes=("exclude",), how=ANCHORED
+)
+PYREFLY_SCOPE = Scoping(
+    tools=("pyrefly",), settings="pyrefly", includes=("project-includes",), excludes=("project-excludes",), how=ANCHORED
+)
 # Which codes find bugs, and which turn everything off, is policy: policy/diagnostics.toml (upstream #440).
 _RUFF_PER_FILE = (
     "per-file-ignores",

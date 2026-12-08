@@ -246,9 +246,23 @@ class ExcludeTests(unittest.TestCase):
 
     def test_mypy_excludes_by_regular_expression_and_its_files_alone_are_checked(self) -> None:
         excluded = {"mypy.ini": "[mypy]\nexclude = ^plugins/\n"}
-        self.assertEqual(_configured(excluded, "mypy .", type_checking).share, 0.75)
+        self.assertAlmostEqual(_configured(excluded, "mypy .", type_checking).share, 50 / 60)  # scripts/ is product
         only = {"pyproject.toml": "[project]\nname = 'app'\n[tool.mypy]\nfiles = ['plugins']\n"}
-        self.assertEqual(_configured(only, "mypy", type_checking).share, 0.25)
+        self.assertAlmostEqual(_configured(only, "mypy", type_checking).share, 10 / 60)
+
+    def test_pyright_and_pyrefly_include_and_exclude(self) -> None:
+        """pallets/click's pyright `include = ["src", ...]` leaves its examples out."""
+        for command, config in (
+            ("pyright", "[tool.pyright]\ninclude = ['plugins']\n"),
+            ("pyright", "[tool.pyright]\nexclude = ['plugins']\n"),
+            ("pyrefly check", "[tool.pyrefly]\nproject-includes = ['plugins']\n"),
+            ("pyrefly check", "[tool.pyrefly]\nproject-excludes = ['plugins']\n"),
+        ):
+            with self.subTest(config=config):
+                share = _configured(
+                    {"pyproject.toml": f"[project]\nname = 'app'\n{config}"}, command, type_checking
+                ).share
+                self.assertAlmostEqual(share, 10 / 60 if "includes" in config or "include =" in config else 50 / 60)
 
     def test_typescripts_include_and_exclude(self) -> None:
         files = {
