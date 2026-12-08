@@ -29,7 +29,9 @@ apply. Dates and history are in the decision log at the end.
   - it runs only on pull requests someone labels (the message says so; a label a workflow adds to every pull
     request is automatic: PASS);
   - its strength can't be confirmed: rules that live off the repository (SonarCloud, SonarQube quality profiles)
-    are at most WARN. A Sonar gate certainly runs and can fail; only its rules are unseen.
+    are at most WARN. For Sonar that holds only when it can fail the change: a CI scanner waiting for the quality
+    gate (`sonar.qualitygate.wait=true`). A scanner that only uploads is report-only (FAIL); automatic analysis
+    with no CI step is an outside service (section 6).
 - **PASS:** in effect on all of it and the bar met.
 - **SKIP:** not asked: no section on the language's ecosystem page, no named tool supports the dialect, or nothing
   to judge (`dependency-updates` with nothing to update).
@@ -182,10 +184,10 @@ behaviour can't be known, given commands as inputs):
 
 - CI its host runs by default (GitHub Actions, GitLab CI, SourceHut) is assumed to, wherever the repository is
   mirrored. The git remote decides nothing.
-- A service that needs setup outside the repository (Travis, CircleCI, AppVeyor, Azure, Cirrus, Cloud Build,
-  Bitbucket, Jenkins, Buildkite, Drone, Woodpecker, Read the Docs, Netlify) earns gate credit only with evidence in
-  the repository that it runs: a live status badge in the README, history keeping it current beside other CI, or
-  for Read the Docs a link to the site it builds. Without it, the checks it would decide are UNKNOWN, limited to
+- A service that needs setup outside the repository (Travis, CircleCI, AppVeyor, Azure, Cirrus, Cloud Build, Bitbucket,
+  Jenkins, Buildkite, Drone, Woodpecker, Read the Docs, Netlify, Sonar's automatic analysis) earns gate credit only with
+  evidence in the repository that it runs: a live status badge in the README, history keeping it current beside other
+  CI, or for Read the Docs a link to the site it builds. Without it, the checks it would decide are UNKNOWN, limited to
   what it runs, saying why; `ci-current` errs on it, booked as "CI configurations with no proof they run".
 - No definition in the repository (a TeamCity server with no `.teamcity/`): absent, `ci-present` FAIL.
 - Defunct CI (certain evidence, or left behind) is excluded and counted against in `ci-current`.
@@ -286,15 +288,13 @@ does not judge a reason's quality.
 
 Both sides are kept above; none is resolved here.
 
-1. **Sonar:** "certainly runs, at most WARN" (section 1), but SonarCloud needs setup outside the repository, where
-   the one rule for every service gives UNKNOWN without evidence (section 6). It is not in that rule's list.
-2. **"A script without strict mode"** is a FAIL breach under evidence beats configuration; the core rule makes `-e`
+1. **"A script without strict mode"** is a FAIL breach under evidence beats configuration; the core rule makes `-e`
    without `-u` a WARN. Read here as: the breach is a missing core.
-3. **Property cores:** properties follow the core rule, but no core is named for any of them.
-4. **Tag-only runs** are after merge in the unknowns rule but were not in the trigger list; added in section 5.
-5. **`ci-current` "errs":** FAIL, or an error?
-6. **An unevidenced outside service as the only CI:** is `ci-present` UNKNOWN or FAIL?
-7. **PowerShell with `$ErrorActionPreference = 'Stop'` but no `Set-StrictMode`:** WARN by the core rule; not stated.
+2. **Property cores:** properties follow the core rule, but no core is named for any of them.
+3. **Tag-only runs** are after merge in the unknowns rule but were not in the trigger list; added in section 5.
+4. **`ci-current` "errs":** FAIL, or an error?
+5. **An unevidenced outside service as the only CI:** is `ci-present` UNKNOWN or FAIL?
+6. **PowerShell with `$ErrorActionPreference = 'Stop'` but no `Set-StrictMode`:** WARN by the core rule; not stated.
 
 ## Decision log
 
@@ -349,3 +349,5 @@ Both sides are kept above; none is resolved here.
 - 2026-12-08 (A): Rules switched off for paths in configuration are suppressions; excluded paths are missed code.
 - 2026-12-08 (A): Sanitizer rest is the language's standard set (C/C++ memory plus UBSan; Go `-race`; Rust Miri).
 - 2026-12-08: Unsafe Rust is a suppression of the compiler's checks: each use needs a reason (`// SAFETY:`); issue #661.
+- 2026-12-08 (A): Sonar by setup: scanner waiting for the gate WARN; upload only FAIL; automatic analysis an outside
+  service.
