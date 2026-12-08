@@ -86,7 +86,8 @@ and reviewed by the maintainer. Cores agreed so far:
 - **`compiler-warnings` by language:** where warnings are on by default (C#, F#, Kotlin, Rust, Python's test run),
   the core is the defaults not lowered. Java: `-Xlint`; Scala: `-deprecation -feature -unchecked`. Rest: C#
   `Nullable` plus `AnalysisMode` Recommended or All; F# `<WarnOn>`; Java `-Xlint:all`; Scala `-Xlint`; Rust an
-  allow-by-default group; Python `-X dev`; Kotlin none. Each tool counts under its own check: clippy is
+  allow-by-default group; Python `-X dev`; Kotlin none. Python code is reached by a CI run of it (a test runner or
+  the script itself), as compiling reaches compiled code; code nothing runs is missed. Each tool counts under its own check: clippy is
   `static-analysis`, `EnforceCodeStyleInBuild` is `code-formatting`, warnings made errors are `warnings-as-errors`.
 - **`sanitizers`:** any one run before merge (ASan, Valgrind, UBSan, TSan, MSan, Go `-race`, Miri). Rest: the rest
   of the language's standard set. C and C++: a memory checker (ASan or Valgrind) plus UBSan; any one alone, TSan or
@@ -414,3 +415,4 @@ None.
 - 2026-12-08 (A): PowerShell with `Stop` but no `Set-StrictMode` is WARN (core without the rest).
 - 2026-12-08: The repository file is `.project_validator.toml`: `[auxiliary]` and `[test-data]`, path = reason.
 - 2026-12-08: Docs-site code isn't asked `tests-run` or `coverage` (SKIP); a SKIP names what it saw when worth a look.
+- 2026-12-08: Python warnings reach is any CI run of the code; code nothing runs is missed (FAIL), like code nothing compiles.
