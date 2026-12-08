@@ -81,6 +81,13 @@ and reviewed by the maintainer. Cores agreed so far:
   MSan included, is WARN. Go: `-race` (plus ASan where there is cgo code). Rust: Miri; `-Zsanitizer=address` alone
   is WARN. Other languages: in the core table.
 - **Properties:** core present, the rest missing: WARN. Present and complete: PASS. Absent: FAIL.
+  - `license`: core, a license declared somewhere (license file, manifest or README); rest, a license file at the
+    root with the recognised full text, matching the manifest.
+  - `security-policy`: core, a SECURITY.md of the project's own (not GitHub's unedited template); rest, it says how
+    to report privately (an email, a link, or private vulnerability reporting).
+  - `status-badges`: core, any status badge; rest, both a CI badge and a quality badge.
+  - `out-of-source-build`, `compile-commands`, `top-level-guard`: one setting each (any one guard form for
+    `top-level-guard`), no rest: present PASS, absent FAIL.
 
 Bars that are not flags:
 
@@ -289,11 +296,10 @@ does not judge a reason's quality.
 
 Both sides are kept above; none is resolved here.
 
-1. **Property cores:** properties follow the core rule, but no core is named for any of them.
-2. **Tag-only runs** are after merge in the unknowns rule but were not in the trigger list; added in section 5.
-3. **`ci-current` "errs":** FAIL, or an error?
-4. **An unevidenced outside service as the only CI:** is `ci-present` UNKNOWN or FAIL?
-5. **PowerShell with `$ErrorActionPreference = 'Stop'` but no `Set-StrictMode`:** WARN by the core rule; not stated.
+1. **Tag-only runs** are after merge in the unknowns rule but were not in the trigger list; added in section 5.
+2. **`ci-current` "errs":** FAIL, or an error?
+3. **An unevidenced outside service as the only CI:** is `ci-present` UNKNOWN or FAIL?
+4. **PowerShell with `$ErrorActionPreference = 'Stop'` but no `Set-StrictMode`:** WARN by the core rule; not stated.
 
 ## Decision log
 
@@ -351,3 +357,4 @@ Both sides are kept above; none is resolved here.
 - 2026-12-08 (A): Sonar by setup: scanner waiting for the gate WARN; upload only FAIL; automatic analysis an outside
   service.
 - 2026-12-08 (B): Strict mode is not an evidence breach; it is judged directly by the core rule.
+- 2026-12-08 (A): Property cores: license declared; own SECURITY.md; any badge; single settings have no rest.
