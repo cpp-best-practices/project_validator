@@ -281,9 +281,17 @@ reasons, so filler is visible; it does not judge a reason's quality.
 - **Code the host's build compiles** (C or C++ in a Python extension, an R package's `src/`, cgo) passes
   `tests-run` when the host's tests run: they load and exercise it. The message says so. `coverage` and
   `sanitizers` are still asked of that code itself (gcov after pytest; an ASan build). Code the host doesn't build
-  (docs JavaScript in a Python project) needs tests of its own.
+  (a JavaScript package in a Python project) needs tests of its own.
 - Vitest's typecheck (`--typecheck`, `typecheck.enabled`) is `type-checking` for the units holding the test files
   its `typecheck.include` selects; imports are not followed.
+
+**Fix mode** (`clang-format -i`, `prettier --write`, `ruff check --fix`, MegaLinter `APPLY_FIXES`)
+
+- Counts as running the tool when the fix fails the job (`git diff --exit-code` after it, pre-commit) or lands in
+  the change (autofix.ci, pre-commit.ci autofix, a step committing fixes to the pull request): the merged code meets
+  the bar.
+- Otherwise the fixes are thrown away: a formatter is report-only (FAIL); a linter is WARN, failing only on what it
+  can't fix (core without the rest).
 
 **Shell**
 
@@ -416,3 +424,4 @@ None.
 - 2026-12-08: The repository file is `.project_validator.toml`: `[auxiliary]` and `[test-data]`, path = reason.
 - 2026-12-08: Docs-site code isn't asked `tests-run` or `coverage` (SKIP); a SKIP names what it saw when worth a look.
 - 2026-12-08: Python warnings reach is any CI run of the code; code nothing runs is missed (FAIL), like code nothing compiles.
+- 2026-12-08: Fix mode counts when the fix fails the job or lands in the change; otherwise a formatter is FAIL, a linter WARN.
