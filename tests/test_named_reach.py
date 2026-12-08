@@ -43,14 +43,16 @@ class NubTests(unittest.TestCase):
 
 
 class BiomeFilesTests(unittest.TestCase):
+    """Code no run reaches fails, whether a unit or a folder in one (ground-truth rule, 2026-12-08)."""
+
     def test_what_biome_ignores_is_not_reached(self) -> None:
         files = {**_TS, "biome.json": json.dumps({"files": {"ignore": ["src/gen"]}}), "src/gen/b.ts": "export {};\n"}
-        self.assertEqual(_units(static_analysis, files, "npx biome lint .", language="TypeScript"), {".": Status.WARN})
+        self.assertEqual(_units(static_analysis, files, "npx biome lint .", language="TypeScript"), {".": Status.FAIL})
 
     def test_biome_2_includes_with_negations_ignore(self) -> None:
         selection = {"files": {"includes": ["**", "!src/gen"]}}
         files = {**_TS, "biome.json": json.dumps(selection), "src/gen/b.ts": "export {};\n"}
-        self.assertEqual(_units(static_analysis, files, "npx biome lint .", language="TypeScript"), {".": Status.WARN})
+        self.assertEqual(_units(static_analysis, files, "npx biome lint .", language="TypeScript"), {".": Status.FAIL})
 
 
 class ZshyTests(unittest.TestCase):

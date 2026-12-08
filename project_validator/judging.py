@@ -288,12 +288,12 @@ def _reached(result: Result, answer: object, *, allow_unknown: bool) -> Result:
     if unread and not allow_unknown:
         return unknown(f"what its runs reach of the {language} code", found.reasons, *unread, *missed)
     result = replace(result.with_details(*missed, *unread), share=found.share)
-    # Rule 10: a tool that misses product code is in effect but short of the bar.
-    if missed and found.share <= 0:  # it reaches none of the unit's code: nothing in effect
-        return replace(result, status=Status.FAIL, message=f"{result.message}, but on none of this code")
-    return (
-        replace(result, status=Status.WARN, message=f"{result.message}, but not on all the code") if missed else result
-    )
+    if not missed:
+        return result
+    # Code no run reaches fails, whether it is a unit of its own or a folder in one (ground-truth rule, 2026-12-08):
+    # the slot keeps what the runs reach, as if the missed code were a failing unit beside it.
+    where = "on none of this code" if found.share <= 0 else "not on all the code"
+    return replace(result, status=Status.FAIL, message=f"{result.message}, but {where}", floor=found.share)
 
 
 def _lines(template: str, place: str, lines: int, total: int, language: str) -> str:

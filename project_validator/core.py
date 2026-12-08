@@ -41,8 +41,9 @@ FILLS = {Status.PASS: 1.0, Status.WARN: 0.5}
 
 
 def filled_by(status: Status, share: float, floor: float) -> float:
-    """How much of its slot a result fills, before tool strength; an ERROR fills its `floor`."""
-    return floor if status is Status.ERROR else FILLS.get(status, 0.0) * share
+    """How much of its slot a result fills, before tool strength; an ERROR or FAIL fills its `floor` (a FAIL's: the
+    share its runs reach)."""
+    return floor if status in {Status.ERROR, Status.FAIL} else FILLS.get(status, 0.0) * share
 
 
 class Detail(str):

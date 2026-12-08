@@ -47,6 +47,15 @@ class LossesTests(unittest.TestCase):
         self.assertAlmostEqual(sum(found.points for found in losses(scored)), 100.0 - scored.base)
         self.assertEqual(_by_cause(scored), {"failing": 33.333333, "reach": 16.666667, "turned-off": 6.666667})  # of 6
 
+    def test_a_tool_that_misses_code_fails_but_keeps_what_it_reaches(self) -> None:
+        """Missed code fails the slot, but it fills the reached share, as if the missed code were a failing unit."""
+        missed = Result(status=FAIL, message="", share=0.75, floor=0.75)
+        scored = score(
+            [report("static-analysis", FAIL, Placed(ecosystem="C++", unit=".", result=missed, tools=("clang-tidy",)))]
+        )
+        self.assertAlmostEqual(scored.base, 75.0)
+        self.assertEqual(_by_cause(scored), {"reach": 25.0})
+
     def test_a_tool_turned_off_below_half_loses_its_whole_slot_to_what_is_turned_off(self) -> None:
         scored = score([report("static-analysis", PASS, place(PASS, "clang-tidy"))], strengths={"clang-tidy": 0.4})
         self.assertEqual(_by_cause(scored), {"turned-off": 100.0})

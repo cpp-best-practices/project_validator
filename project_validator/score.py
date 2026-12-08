@@ -172,6 +172,9 @@ class Cell:
         elif self.status is Status.ERROR:
             yield self.held or "unknown", self.weight * (1.0 - self.reach)
             yield "turned-off", self.weight * self.reach * (1.0 - self.strength)
+        elif self.status is Status.FAIL and self.reach:  # runs reach part of the code (see `Result.floor`)
+            yield "reach", self.weight * (1.0 - self.reach)
+            yield "turned-off", self.weight * self.reach * (1.0 - self.strength)
         elif not found:
             yield self.held or "failing", self.weight
         elif self.strength < COVERED:
