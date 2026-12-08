@@ -3,6 +3,8 @@ check-jsonschema or a tool that refuses an invalid file (ground-truth rule 12). 
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from project_validator.core import Context, Placed, Result
 from project_validator.facts.roles import role
 from project_validator.facts.structure import CONFIGURATION_DIRECTORIES
@@ -25,7 +27,9 @@ def published(context: Context) -> Placed | None:
     count = len(files)
     if not missing:
         return Placed(
-            ecosystem="Published schemas", unit=".", result=Result.passed(f"CI validates all {count} file(s) with a published schema")
+            ecosystem="Published schemas",
+            unit=".",
+            result=Result.passed(f"CI validates all {count} file(s) with a published schema"),
         )
     details = [
         f"{path}: check-jsonschema --builtin-schema {entry.builtin} {path}"
@@ -35,12 +39,14 @@ def published(context: Context) -> Placed | None:
         else f"{path}: run {entry.builtin}"
         for path, entry in missing
     ]
-    status = Result.failed if len(missing) == count else Result.warned
-    result = status(
+    # A file left unvalidated fails, as code no run reaches does; the slot keeps the validated share (ground-truth
+    # rule, 2026-12-08).
+    result = Result.failed(
         f"{len(missing)} of {count} file(s) with a published schema are not validated in CI",
         *details,
         "validate them in CI, e.g. with check-jsonschema (or its pre-commit hooks)",
     )
+    result = replace(result, floor=(count - len(missing)) / count)
     return Placed(ecosystem="Published schemas", unit=".", result=result)
 
 

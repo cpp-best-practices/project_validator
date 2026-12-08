@@ -107,14 +107,14 @@ class UnitsTests(unittest.TestCase):
 
     def test_an_entry_for_another_ecosystem_does_not_update_the_python_dependencies(self) -> None:
         result = run({**PYTHON, **dependabot(("npm", "/"))})
-        self.assertEqual(result.status, Status.WARN)
+        self.assertEqual(result.status, Status.FAIL)
         self.assertEqual(result.message, "the dependencies in pyproject.toml (Python packages) are not updated")
         self.assertIn("add an entry for `pip` or `uv` in `/` to the Dependabot configuration", result.details)
 
     def test_devcontainers_alone_leave_the_actions_of_an_r_project_unupdated(self) -> None:
         """Nothing updates R packages, so only the workflow's actions are judged."""
         result = run({**R_PACKAGE, **CHECKOUT, **dependabot(("devcontainers", "/"))})
-        self.assertEqual(result.status, Status.WARN)
+        self.assertEqual(result.status, Status.FAIL)
         self.assertEqual(result.message, f"the references in {GITHUB_WORKFLOW} are not updated")
         self.assertIn("add an entry for `github-actions` in `/` to the Dependabot configuration", result.details)
 
@@ -176,7 +176,7 @@ class ReusedTests(unittest.TestCase):
 
     def test_a_composite_action_needs_its_own_directory(self) -> None:
         result = run({**COMPOSITE, **dependabot(("github-actions", "/"))})
-        self.assertEqual(result.status, Status.WARN)
+        self.assertEqual(result.status, Status.FAIL)
         self.assertEqual(result.message, "the references in .github/actions/setup/action.yml are not updated")
         self.assertIn(
             "add an entry for `github-actions` in `/.github/actions/setup` to the Dependabot configuration",
@@ -234,8 +234,8 @@ class ReusedTests(unittest.TestCase):
         self.assertEqual(run(local).status, Status.SKIP)
 
     def test_renovate_turned_off_updates_nothing(self) -> None:
-        self.assertEqual(run({**PYTHON, **renovate(enabled=False)}).status, Status.WARN)
-        self.assertEqual(run({**PYTHON, **renovate(enabledManagers=["npm"])}).status, Status.WARN)
+        self.assertEqual(run({**PYTHON, **renovate(enabled=False)}).status, Status.FAIL)
+        self.assertEqual(run({**PYTHON, **renovate(enabledManagers=["npm"])}).status, Status.FAIL)
 
     def test_renovate_settings_it_cannot_read_take_its_defaults(self) -> None:
         files = {**PYTHON, "renovate.json5": "{ extends: ['config:recommended'] }\n"}
@@ -274,7 +274,7 @@ class ImagesTests(unittest.TestCase):
     def test_a_docker_uses_is_an_image(self) -> None:
         result = run({**github_action("docker://alpine:3.20"), **dependabot(("github-actions", "/"))})
         self.assertEqual([place.ecosystem for place in result.places], [GITHUB_IMAGES])
-        self.assertEqual(result.status, Status.WARN)
+        self.assertEqual(result.status, Status.FAIL)
 
     def test_an_untagged_docker_uses_is_not_judged(self) -> None:
         self.assertEqual(run(github_action("docker://alpine")).status, Status.SKIP)

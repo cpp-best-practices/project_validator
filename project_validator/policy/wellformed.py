@@ -6,6 +6,7 @@ Malformed test data and files too large to read are reported, not judged.
 from __future__ import annotations
 
 from collections.abc import Iterator, Mapping
+from dataclasses import replace
 
 from project_validator.core import Detail, Result, reworded
 from project_validator.policy import files
@@ -39,7 +40,14 @@ def judge_wellformed(answer: WellformedAnswer, *, allow_unknown: bool) -> Result
         verb = "does" if count == 1 else "do"
         broken = dict.fromkeys(problem.split(":")[0] for problem in answer.problems)
         fix = f"fix {files(broken)} so that {'it parses' if len(broken) == 1 else 'they parse'}"
-        return Result.failed(f"{_files(count, answer.language)} {verb} not parse", *answer.problems, *noted, fix)
+        # Evidence beats configuration (ground-truth rule, 2026-12-08): a CI check that lets a broken file through
+        # is not in effect for it.
+        gate = (
+            (f"CI seems to check them with {', '.join(answer.checked_by)}, yet this got through: it is not in effect",)
+            if answer.checked_by
+            else ()
+        )
+        return Result.failed(f"{_files(count, answer.language)} {verb} not parse", *answer.problems, *gate, *noted, fix)
     if not answer.parsed and answer.test_data:
         return Result.passed(f"{_files(len(answer.test_data), answer.language)} of test data, not judged", *noted)
     if not answer.parsed and answer.unread:
@@ -56,10 +64,11 @@ def judge_wellformed(answer: WellformedAnswer, *, allow_unknown: bool) -> Result
     unchecked = [path for path in answer.parsed if path not in answer.read_by]
     if not unchecked:
         return Result.passed(f"{parsed}, and CI reads them with {', '.join(readers)}", *noted)
-    # Rule 12: parsing here is a snapshot; nothing stops the next commit from breaking a file.
+    # Rule 12: parsing here is a snapshot; nothing stops the next commit from breaking a file. A file nothing in CI
+    # checks fails, as code no run reaches does; the slot keeps the checked share (ground-truth rule, 2026-12-08).
     hint = _HINTS.get(answer.language, "parse these files in CI")
     read = f" ({len(answer.read_by)} more are read by {', '.join(readers)})" if readers else ""
-    return Result.warned(
+    found = Result.failed(
         f"{_files(len(unchecked), answer.language)} parse{'s' * (len(unchecked) == 1)} today, but nothing in CI "
         f"checks {'it' if len(unchecked) == 1 else 'them'}{read}",
         *(Detail(path, file=path) for path in unchecked[:_LISTED]),
@@ -67,6 +76,7 @@ def judge_wellformed(answer: WellformedAnswer, *, allow_unknown: bool) -> Result
         *noted,
         hint,
     )
+    return replace(found, floor=(count - len(unchecked)) / count)
 
 
 _LISTED = 5

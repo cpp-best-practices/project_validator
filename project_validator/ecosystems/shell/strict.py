@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import PurePosixPath
 
 from project_validator.core import Context, Result
@@ -141,9 +141,12 @@ def judge_strict_mode(answer: StrictModeAnswer, *, allow_unknown: bool) -> Resul
     if len(lax) > 20:
         details.append(f"and {len(lax) - 20} more")
     hint = f"start each script with {mode}"
-    if len(lax) == count:
-        return Result.failed(f"strict mode is off in all {count} script(s)", *details, hint)
-    return Result.warned(f"strict mode is off in {len(lax)} of {count} script(s)", *details, hint)
+    # A script without it fails, as code no run reaches does; the slot keeps the share that has it (ground-truth
+    # rule, 2026-12-08).
+    found = Result.failed(
+        f"strict mode is off in {'all' if len(lax) == count else f'{len(lax)} of'} {count} script(s)", *details, hint
+    )
+    return replace(found, floor=(count - len(lax)) / count)
 
 
 __all__ = ["SHELL_LANGUAGES", "STRICT_MODE_READER", "StrictMode", "judge_strict_mode", "strict_mode_answers"]
