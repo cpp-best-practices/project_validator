@@ -264,6 +264,19 @@ class ExcludeTests(unittest.TestCase):
                 ).share
                 self.assertAlmostEqual(share, 10 / 60 if "includes" in config or "include =" in config else 50 / 60)
 
+    def test_tsc_reads_only_the_nearest_tsconfig(self) -> None:
+        """pmndrs/zustand: the root tsconfig includes src/; examples/starter's own tsconfig does not widen a root run."""
+        files = {
+            "package.json": '{"name": "app", "main": "src/index.ts"}',
+            "tsconfig.json": '{"include": ["src"]}',
+            "src/index.ts": "export const a = 1;\n" * 30,
+            "examples/starter/tsconfig.json": '{"include": ["./src/**/*"]}',
+            "examples/starter/src/main.ts": "export const b = 1;\n" * 10,
+        }
+        self.assertEqual(_run("npx tsc --noEmit", files=files, check=type_checking).share, 0.75)
+        both = _run("npx tsc --noEmit && npx tsc -p examples/starter --noEmit", files=files, check=type_checking)
+        self.assertEqual(both.share, 1.0, both)
+
     def test_typescripts_include_and_exclude(self) -> None:
         files = {
             "package.json": '{"name": "app", "main": "src/index.ts"}',

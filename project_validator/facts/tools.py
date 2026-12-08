@@ -407,6 +407,10 @@ class Scoping:
     how: str = GLOB
     # Command-line options whose values exclude paths, relative to where it runs (ruff's `--exclude`).
     options: tuple[str, ...] = ()
+    # The tool reads one settings file, the nearest at or above where it runs (tsc, mypy), not every nested one (ruff).
+    single: bool = False
+    # Options naming the settings file or its folder instead (`tsc -p web`), relative to where it runs.
+    config_options: tuple[str, ...] = ()
 
 
 def _patterns(value: object, *, regex: bool) -> tuple[str, ...]:
@@ -426,12 +430,28 @@ class _Scope:
     excluded: _Patterns = ()
     included: _Patterns = ()
     said: tuple[str, ...] = ()
+    # Patterns of tools that read one settings file (`Scoping.single`): only the nearest file's apply (see `at`).
+    single_excluded: _Patterns = ()
+    single_included: _Patterns = ()
+
+    def at(self, directory: str) -> _Scope:
+        """The scope of a run in `directory`: every pattern, but of one-file tools only the nearest file's."""
+        bases = {base for base, _, _ in (*self.single_excluded, *self.single_included) if within(directory, base)}
+        if not bases:
+            return _Scope(self.excluded, self.included, self.said)
+        nearest = max(bases, key=lambda base: (base != ".", base.count("/"), len(base)))
+        return _Scope(
+            (*self.excluded, *(found for found in self.single_excluded if found[0] == nearest)),
+            (*self.included, *(found for found in self.single_included if found[0] == nearest)),
+            self.said,
+        )
 
 
 def _scoped(tool: str, facts: Facts) -> _Scope:
     """What the settings of `tool` exclude and include (see `Scoping`)."""
-    excluded: list[tuple[str, str, str]] = []
-    included: list[tuple[str, str, str]] = []
+    lists: dict[tuple[bool, bool], list[tuple[str, str, str]]] = {
+        (s, e): [] for s in (False, True) for e in (False, True)
+    }
     said: list[str] = []
     for scoping in known(Scoping):
         if tool not in scoping.tools:
@@ -441,13 +461,32 @@ def _scoped(tool: str, facts: Facts) -> _Scope:
             patterns = _patterns(setting.value, regex=scoping.how == REGEX)
             found = [(base, pattern, scoping.how) for pattern in patterns]
             if setting.key in scoping.excludes:
-                excluded += found
+                lists[scoping.single, True] += found
             elif setting.key in scoping.includes:
-                included += found
+                lists[scoping.single, False] += found
             else:
                 continue
             said += [Detail.at(f"{setting.path} {setting.key}: {', '.join(patterns)}", setting.origin)] if found else []
-    return _Scope(tuple(excluded), tuple(included), tuple(said))
+    return _Scope(
+        tuple(lists[False, True]),
+        tuple(lists[False, False]),
+        tuple(said),
+        tuple(lists[True, True]),
+        tuple(lists[True, False]),
+    )
+
+
+def _settings_directory(tool: str, command: Command) -> str:
+    """Where `command`'s run of `tool` finds its one settings file: a folder an option names, or where it runs."""
+    base = command.directory or "."
+    for scoping in known(Scoping):
+        if tool in scoping.tools:
+            for option in scoping.config_options:
+                for value in option_values(resolved(command), option):
+                    named = PurePosixPath(base, value.removeprefix("./"))
+                    folder = named.parent if named.suffix == ".json" else named
+                    return str(PurePosixPath(*folder.parts)) if folder.parts and str(folder) != "." else "."
+    return base
 
 
 def _excluded_by_options(tool: str, command: Command) -> _Scope:
@@ -1078,6 +1117,7 @@ def _narrowed(found: ToolRun, missed: frozenset[str], said: Iterable[str]) -> tu
 def _tool_run(tool: Tool, command: Command, run: Run, sources: _Sources, scoped: _Scope) -> ToolRun:
     """The run of `tool` that `command` is: what it provides, where, and what it reaches there."""
     named = sources.named(command, tool.languages)
+    scoped = scoped.at(_settings_directory(tool.name, command))
     excluded, included = scoped.excluded, scoped.included
     return ToolRun(
         origin=command.origin,

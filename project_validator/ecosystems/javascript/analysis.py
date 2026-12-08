@@ -43,7 +43,13 @@ TYPESCRIPT_SETTINGS = SettingsReader(
     read=lambda path, text: () if is_json_schema(text) else json_settings("TypeScript", path, text, comments=True),
 )
 TYPESCRIPT_SCOPE = Scoping(
-    tools=("tsc",), settings="TypeScript", excludes=("exclude",), includes=("include", "files"), how=ANCHORED
+    tools=("tsc",),
+    settings="TypeScript",
+    excludes=("exclude",),
+    includes=("include", "files"),
+    how=ANCHORED,
+    single=True,
+    config_options=("-p", "--project"),
 )
 DENO_SETTINGS = SettingsReader(
     name="Deno", files=DENO_CONFIG_FILES, read=lambda path, text: json_settings("Deno", path, text, comments=True)

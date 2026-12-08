@@ -52,13 +52,24 @@ MYPY_SETTINGS = SettingsReader(
     files=("mypy.ini", ".mypy.ini", "setup.cfg", "pyproject.toml"),
     read=_reads("mypy", tables=("mypy",), section="mypy"),
 )
-MYPY_SCOPE = Scoping(tools=("mypy",), settings="mypy", excludes=("exclude",), how=REGEX)
-MYPY_FILES = Scoping(tools=("mypy",), settings="mypy", includes=("files",), how=ANCHORED)
+MYPY_SCOPE = Scoping(tools=("mypy",), settings="mypy", excludes=("exclude",), how=REGEX, single=True)
+MYPY_FILES = Scoping(tools=("mypy",), settings="mypy", includes=("files",), how=ANCHORED, single=True)
 PYRIGHT_SCOPE = Scoping(
-    tools=("pyright",), settings="pyright", includes=("include",), excludes=("exclude",), how=ANCHORED
+    tools=("pyright",),
+    settings="pyright",
+    includes=("include",),
+    excludes=("exclude",),
+    how=ANCHORED,
+    single=True,
+    config_options=("-p", "--project"),
 )
 PYREFLY_SCOPE = Scoping(
-    tools=("pyrefly",), settings="pyrefly", includes=("project-includes",), excludes=("project-excludes",), how=ANCHORED
+    tools=("pyrefly",),
+    settings="pyrefly",
+    includes=("project-includes",),
+    excludes=("project-excludes",),
+    how=ANCHORED,
+    single=True,
 )
 # Which codes find bugs, and which turn everything off, is policy: policy/diagnostics.toml (upstream #440).
 _RUFF_PER_FILE = (
