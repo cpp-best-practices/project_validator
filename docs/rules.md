@@ -173,6 +173,9 @@ Bars that are not flags:
   lines and share. Example: rich's `mypy -p rich` misses `examples/`, `benchmarks/`, `tools/`.
   Code only an untargeted platform compiles (build tags, platform guards in build files) is missed unless a CI
   job builds or analyses it for that platform.
+- **Templates** (`dotnet new`, cookiecutter, copier, a `create-*` script's files) are product in their target
+  language, whatever their markup: reached when CI instantiates them and runs the checks on the result
+  (CleanArchitecture's `dotnet new ca-sln`, then build and test), else missed.
 - **Discovery:** every file kind with a known checker gets a verdict wherever it lives, CI and hidden folders
   included (data files in `.github`, `.devcontainer`). Nothing checking it is FAIL, naming the tool. Silence about a
   checkable file is the worst outcome.
@@ -439,3 +442,4 @@ None.
 - 2026-12-08: Configuration extended or inherited from outside is treated as outside workflows; a tool's built-in presets are the tool's.
 - 2026-12-08: GitHub's own actions are known by name, not by owner; `github-script` starting programs is unknown; Kokoro is a provider with an outside trigger.
 - 2026-12-08: Test files a test runner's configuration keeps out of collection are test data, listed with the setting; other exclude settings still declare nothing.
+- 2026-12-08: Templates are product in their target language, reached by being instantiated and checked; untested templates are missed.
