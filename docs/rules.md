@@ -141,7 +141,9 @@ Bars that are not flags:
   recognised: `fixtures/`, `testdata/`, `corpus/`, ..., and known spellings of an established convention (Jest's
   `__fixtures__`; `__mocks__` is test code, judged as tests). Anything else fails until the project names it in the
   repository file. No new name patterns: pylint's `doc/data/messages/*/bad.py` fails until named. A tool's own
-  exclude settings declare nothing.
+  exclude settings declare nothing, with one exception: test files a test runner's configuration keeps out of
+  collection (pytest `norecursedirs`, Jest `testPathIgnorePatterns`, Vitest `exclude`) are test data. The report
+  lists each such path and the setting that excluded it.
 - **The repository file,** `.project_validator.toml` at the root, holds the auxiliary, test-data and vendored
   names, each with its reason (for vendored, the upstream). Vendored code is not judged and still counts as committed
   third-party code for `dependency-management`. Files or directories, exact paths, no wildcards (a wildcard silently exempts product code). The
@@ -215,8 +217,9 @@ or service state.
 **Outside workflows and actions** (a reusable workflow from another repository, a shared library, an action whose
 behaviour can't be known, given commands as inputs):
 
-- Never trusted by name or owner. `--fetch` fetches what CI names into a cache (pinned refs once; tags and branches
-  again each `--fetch`); judging reads only the cache.
+- Never trusted by name or owner; GitHub's own actions are listed by name, with what their documentation says they
+  run, like any other (`policy/inert_actions.toml`). `--fetch` fetches what CI names into a cache (pinned refs once;
+  tags and branches again each `--fetch`); judging reads only the cache.
 - Without the cache: each check that part could decide is UNKNOWN, naming it and saying `--fetch` reads it. It can
   only add gates, so it hides only a check that would otherwise be FAIL or WARN, never a PASS. It hides only in the
   languages its job is known to build (rule 14), all of them if none is known; `with:` inputs naming a command, tool
@@ -434,3 +437,5 @@ None.
 - 2026-12-08: A unit with no tests stays FAIL however small; examples are named `[auxiliary]`, and the message says so.
 - 2026-12-08: A reason may be a comment on the same line or the line above in every language, own syntax or not.
 - 2026-12-08: Configuration extended or inherited from outside is treated as outside workflows; a tool's built-in presets are the tool's.
+- 2026-12-08: GitHub's own actions are known by name, not by owner; `github-script` starting programs is unknown; Kokoro is a provider with an outside trigger.
+- 2026-12-08: Test files a test runner's configuration keeps out of collection are test data, listed with the setting; other exclude settings still declare nothing.
