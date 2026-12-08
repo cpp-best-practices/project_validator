@@ -196,7 +196,8 @@ behaviour can't be known, given commands as inputs):
   Jenkins, Buildkite, Drone, Woodpecker, Read the Docs, Netlify, Sonar's automatic analysis) earns gate credit only with
   evidence in the repository that it runs: a live status badge in the README, history keeping it current beside other
   CI, or for Read the Docs a link to the site it builds. Without it, the checks it would decide are UNKNOWN, limited to
-  what it runs, saying why; `ci-current` errs on it, booked as "CI configurations with no proof they run".
+  what it runs, saying why; `ci-current` is UNKNOWN on it (an error unless `--allow-unknown`), booked as "CI
+  configurations with no proof they run".
 - No definition in the repository (a TeamCity server with no `.teamcity/`): absent, `ci-present` FAIL.
 - Defunct CI (certain evidence, or left behind) is excluded and counted against in `ci-current`.
 
@@ -296,9 +297,8 @@ does not judge a reason's quality.
 
 Both sides are kept above; none is resolved here.
 
-1. **`ci-current` "errs":** FAIL, or an error?
-2. **An unevidenced outside service as the only CI:** is `ci-present` UNKNOWN or FAIL?
-3. **PowerShell with `$ErrorActionPreference = 'Stop'` but no `Set-StrictMode`:** WARN by the core rule; not stated.
+1. **An unevidenced outside service as the only CI:** is `ci-present` UNKNOWN or FAIL?
+2. **PowerShell with `$ErrorActionPreference = 'Stop'` but no `Set-StrictMode`:** WARN by the core rule; not stated.
 
 ## Decision log
 
@@ -358,3 +358,4 @@ Both sides are kept above; none is resolved here.
 - 2026-12-08 (B): Strict mode is not an evidence breach; it is judged directly by the core rule.
 - 2026-12-08 (A): Property cores: license declared; own SECURITY.md; any badge; single settings have no rest.
 - 2026-12-08 (A): A tag-only run is after merge (WARN), like a schedule; frequency is not judged.
+- 2026-12-08 (A): `ci-current` on an unproven outside CI service is UNKNOWN (an error unless `--allow-unknown`).
