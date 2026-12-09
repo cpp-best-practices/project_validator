@@ -229,7 +229,9 @@ behaviour can't be known, given commands as inputs):
 - Fetched from any public host CI names (self-hosted GitLab such as `gitlab.gnome.org` included), whole: an action
   with the files it runs, a GitLab component or remote `include:`.
 - Never trusted by name or owner; GitHub's own actions are listed by name, with what their documentation says they
-  run, like any other (`policy/inert_actions.toml`). `--fetch` fetches what CI names into a cache (pinned refs once;
+  run, like any other (`policy/inert_actions.toml`). CodeQL's `autobuild` runs nothing for interpreted languages
+  and, for compiled ones, the build system its documented order picks (a build script, autotools, CMake, make;
+  `dotnet build`; Gradle, Maven; `go build`): read as that command. None matching is unknown, in that language. `--fetch` fetches what CI names into a cache (pinned refs once;
   tags and branches again each `--fetch`); judging reads only the cache.
 - Without the cache: each check that part could decide is UNKNOWN, naming it and saying `--fetch` reads it. It can
   only add gates, so it hides only a check that would otherwise be FAIL or WARN, never a PASS. It hides only in the
@@ -460,3 +462,4 @@ None.
 - 2026-12-08: Proc-macro crates and build scripts skip sanitizers; other checks as usual.
 - 2026-12-08: Container images that run checks are outside code, fetched by their OCI source and revision labels, never their layers.
 - 2026-12-08: `--fetch` fetches from any public host CI names, and an action whole with the files it runs.
+- 2026-12-09: CodeQL `autobuild` is read as the build its documented order picks; nothing for interpreted languages.
