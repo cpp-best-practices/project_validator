@@ -8,7 +8,7 @@ from __future__ import annotations
 import re
 import unittest
 
-from project_validator.ci.inert_actions import INERT_ACTIONS, inert, starts_programs
+from project_validator.ci.inert_actions import INERT_ACTIONS, inert, script_calls, starts_programs
 from project_validator.facts.expansion import known_actions
 
 _ENTRY = re.compile(r"^[a-z0-9_.-]+/[a-z0-9_.-]+(?:/[a-z0-9_./-]+)?$")
@@ -44,11 +44,34 @@ class CuratedListTests(unittest.TestCase):
         self.assertFalse(inert("github/codeql-action/autobuild"))
         self.assertFalse(inert("actions/some-new-action"))
 
-    def test_a_github_script_that_starts_programs_is_unknown(self) -> None:
+    def test_a_github_script_that_starts_computed_programs_is_unknown(self) -> None:
+        """A program or argument the script computes is not read (docs/rules.md section 6)."""
         self.assertFalse(starts_programs("actions/github-script", {"script": "await github.rest.issues.addLabels()"}))
-        self.assertTrue(starts_programs("actions/github-script", {"script": "require('child_process').exec('make')"}))
-        self.assertTrue(starts_programs("actions/github-script", {"script": "await exec.exec('npm', ['test'])"}))
-        self.assertTrue(starts_programs("actions/github-script", {"script": "await exec.getExecOutput('git', ['log'])"}))
+        self.assertFalse(starts_programs("actions/github-script", {"script": "const m = /a/.exec(s)"}))
+        for script in (
+            "await exec.exec('git', ['rev-parse', ref])",
+            "await exec.exec('npm', args)",
+            "execSync(`make ${target}`)",
+            "execSync('make | tee log')",
+            "const cp = require('child_process'); cp.fork(path)",
+        ):
+            with self.subTest(script=script):
+                self.assertTrue(starts_programs("actions/github-script", {"script": script}))
+
+    def test_a_github_script_s_literal_calls_are_its_commands(self) -> None:
+        def calls(script: str) -> list[tuple[tuple[str, ...], bool]]:
+            return [
+                (call.argv, call.checked) for call in script_calls("actions/github-script", {"script": script}) or ()
+            ]
+
+        self.assertEqual(calls("await exec.exec('npm', ['test'])"), [(("npm", "test"), True)])
+        self.assertEqual(calls("await exec.getExecOutput('git', ['log'])"), [(("git", "log"), True)])
+        self.assertEqual(calls("require('child_process').exec('make')"), [(("make",), False)])  # it never throws
+        self.assertEqual(
+            calls("execSync('git rev-parse HEAD', {encoding: 'utf8'})"), [(("git", "rev-parse", "HEAD"), True)]
+        )
+        self.assertEqual(calls("await exec.exec('make', [], {ignoreReturnCode: true})"), [(("make",), False)])
+        self.assertEqual(calls("spawnSync('ls', [\n  '-l',\n])"), [(("ls", "-l"), False)])
 
 
 if __name__ == "__main__":

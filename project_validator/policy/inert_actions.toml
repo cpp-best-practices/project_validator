@@ -10,9 +10,15 @@
 
 # GitHub's own actions are listed by name like any other: an owner is never trusted (docs/rules.md section 6).
 
-# Listed actions that run a script the step gives them: one whose script matches starts programs, so it is unknown.
-[programs]
-"actions/github-script" = "child_process|@actions/exec|\\bexec\\.(?:exec|getExecOutput)|execSync|execFile|spawn"
+# Listed actions that run a script the step gives them. A script matching `starts` may start programs. Each call
+# of `calls` with a literal program and arguments (`exec.exec('git', ['rev-parse', 'HEAD'])`, or one literal command
+# line) is read as that command; any other call, or a match with no call found, is unknown. Calls not in `throws`
+# leave the step passing when the program fails, unless the script checks its status. A bare or aliased `exec` call
+# counts where the script loads `child_process`.
+[programs."actions/github-script"]
+starts = "child_process|@actions/exec|\\bexec\\.(?:exec|getExecOutput)|execSync|execFile|spawn"
+calls = ["exec.exec", "exec.getExecOutput", "execSync", "execFileSync", "execFile", "spawn", "spawnSync"]
+throws = ["exec.exec", "exec.getExecOutput", "execSync", "execFileSync"]
 
 [[groups]]
 does = "harden the runner or score the repository's settings"

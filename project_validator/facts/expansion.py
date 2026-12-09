@@ -701,7 +701,7 @@ def _expanded(
         elif isinstance(fact, ActionStep):
             # A step that cannot fail the pipeline hides no gate (upstream #587).
             unread += [fact] if not _read_action(fact) and not fact.advisory else []
-            found_commands = tuple(action_commands(fact, actions))
+            found_commands = tuple(action_commands(fact, actions)) or tuple(_script_commands(fact))
             if not found_commands and unread and unread[-1] is fact:
                 found_commands = tuple(_input_commands(fact))
                 if found_commands:
@@ -720,6 +720,27 @@ def _of_job(found: Iterable[Fact], job: str) -> Iterator[Fact]:
     """`found`, each unknown in it marked with the job whose commands led to it."""
     for fact in found:
         yield replace(fact, job=job) if isinstance(fact, Unknown) and not fact.job else fact
+
+
+def _script_commands(step: ActionStep) -> Iterator[Command]:
+    """The programs a listed action's script starts with literal words (`exec.exec('git', ['rev-parse'])`), each
+    in the step's `working-directory`."""
+    from project_validator.ci.inert_actions import script_calls  # the ci package reads the profiles
+
+    requires = "the script fails the step when the program fails"
+    directory = step.inputs.get("working-directory") or None
+    for call in script_calls(action_repository(step.uses), step.inputs) or ():
+        yield Command(
+            origin=step.origin,
+            job=step.job,
+            argv=call.argv,
+            line=call.line,
+            env=step.env,
+            directory=directory,
+            condition=step.condition,
+            requires=step.requires or ("" if call.checked else requires),
+            advisory=step.advisory,
+        )
 
 
 def _input_commands(step: ActionStep) -> Iterator[Command]:

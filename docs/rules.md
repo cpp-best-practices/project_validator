@@ -240,7 +240,9 @@ behaviour can't be known, given commands as inputs):
 - Never trusted by name or owner; GitHub's own actions are listed by name, with what their documentation says they run,
   like any other (`policy/inert_actions.toml`). CodeQL's `autobuild` runs nothing for interpreted languages and, for
   compiled ones, the build system its documented order picks (a build script, autotools, CMake, make; `dotnet build`;
-  Gradle, Maven; `go build`): read as that command. None matching is unknown, in that language. `--fetch` fetches what
+  Gradle, Maven; `go build`): read as that command. None matching is unknown, in that language. A `github-script`
+  call starting a literal program with literal arguments is that command (gating only if the call throws on failure);
+  a computed one is unknown. `--fetch` fetches what
   CI names into a cache (pinned refs once; tags and branches again each `--fetch`); judging reads only the cache.
 - Without the cache: each check that part could decide is UNKNOWN, naming it and saying `--fetch` reads it. It can
   only add gates, so it hides only a check that would otherwise be FAIL or WARN, never a PASS. It hides only in the
@@ -480,3 +482,4 @@ None.
 - 2026-12-09: Python warnings-as-errors is asked, reaching the code that runs with it; an unknown never lifts a FAIL resting on the repository or a known gate.
 - 2026-12-09: CIFuzz and ClusterFuzzLite are known from their documentation; only their fuzz build is outside configuration.
 - 2026-12-09: Crates only build-time code depends on are build-time; job containers aren't check images; lone declarations need type tests; doc comments are reasons; platform-only test excludes aren't test data; generator templates are the generator's source; site code includes what its build loads, displayed snippets are product.
+- 2026-12-09: A `github-script` call with a literal program and arguments is read as that command; computed calls stay unknown.

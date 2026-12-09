@@ -53,6 +53,21 @@ class UnreadActionHintTests(unittest.TestCase):
         self.assertNotIn("(", unknown.reason)
 
 
+class GithubScriptTests(unittest.TestCase):
+    def test_a_script_s_literal_calls_are_commands(self) -> None:
+        """pylint's `exec.exec('git', ['rev-parse', ...])` runs git; a computed call stays unknown."""
+        script = "const sha = await exec.getExecOutput('git', ['rev-parse', 'HEAD'])"
+        self.assertEqual(_runs("actions/github-script@v7", script=script), [("git", "rev-parse", "HEAD")])
+        computed = project_facts(_action("actions/github-script@v7", {"script": "await exec.exec(tool, [])"}))
+        [unknown] = computed.of(Unknown)
+        self.assertIn("actions/github-script", unknown.subject)
+
+    def test_an_unchecked_call_counts_only_if_the_script_checks_it(self) -> None:
+        facts = project_facts(_action("actions/github-script@v7", {"script": "spawnSync('make', ['check'])"}))
+        [command] = [command for command in facts.of(Command) if not command.via]
+        self.assertEqual(command.requires, "the script fails the step when the program fails")
+
+
 class SetupActionTests(unittest.TestCase):
     def test_setup_actions_run_nothing_of_the_project(self) -> None:
         """Setup actions install or cache a tool without running it."""
