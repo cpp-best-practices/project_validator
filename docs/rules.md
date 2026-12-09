@@ -70,7 +70,8 @@ Each check names its core in a policy table. Without the core: FAIL. Core but no
 **The strongest tool wins,** for every check several tools can do. Each file takes the strongest tool reaching it;
 the check is the worst across files. Stronger means a better rung (before merge, after merge, UNKNOWN or unproven,
 by hand or absent), then core and rest over core alone. A weaker tool never lowers a file's verdict, and an unknown
-one never hides a PASS. A suppression counts only when it silences a file's strongest tool (`# noqa` silences ruff
+one never hides a PASS, nor a FAIL that rests on the repository (a breaching suppression) or on a known gate already
+reaching the file: an unknown stands for runs that may exist, not for undoing what is written. A suppression counts only when it silences a file's strongest tool (`# noqa` silences ruff
 too).
 
 The core is the setting that makes the gate act on the language's standard set (its recommended warnings fail the
@@ -82,13 +83,15 @@ and reviewed by the maintainer. Cores agreed so far:
   `pipefail`.
 - **`compiler-warnings`:** `-Wall` or its equivalent. Rest: `-Wextra` and the rest.
 - **`warnings-as-errors`:** a flag making a category or all warnings errors (`-Werror`, `-D warnings`,
-  `-D clippy::all`, `-bb`). One named warning (`-Werror=x`) is not. Rest: all warnings.
+  `-D clippy::all`, `-bb`). One named warning (`-Werror=x`) is not. Rest: all warnings. Python (`-W error`,
+  `PYTHONWARNINGS=error`, pytest `filterwarnings = error`) is asked, reaching the code that runs with it, as for
+  `compiler-warnings`.
 - **`compiler-warnings` by language:** where warnings are on by default (C#, F#, Kotlin, Rust, Python's test run),
   the core is the defaults not lowered. Java: `-Xlint`; Scala: `-deprecation -feature -unchecked`. Rest: C#
   `Nullable` plus `AnalysisMode` Recommended or All; F# `<WarnOn>`; Java `-Xlint:all`; Scala `-Xlint`; Rust an
   allow-by-default group; Python `-X dev`; Kotlin none. Python code is reached by a CI run of it (a test runner or
-  the script itself), as compiling reaches compiled code; code nothing runs is missed. Each tool counts under its own check: clippy is
-  `static-analysis`, `EnforceCodeStyleInBuild` is `code-formatting`, warnings made errors are `warnings-as-errors`.
+  the script itself), as compiling reaches compiled code; code nothing runs is missed. Each tool counts under its
+  own check: clippy is `static-analysis`, `EnforceCodeStyleInBuild` is `code-formatting`, warnings made errors are `warnings-as-errors`.
 - **`sanitizers`:** any one run before merge (ASan, Valgrind, UBSan, TSan, MSan, Go `-race`, Miri). Rest: the rest
   of the language's standard set. C and C++: a memory checker (ASan or Valgrind) plus UBSan; any one alone, TSan or
   MSan included, is WARN. Go: `-race` (plus ASan where there is cgo code). Rust: Miri; `-Zsanitizer=address` alone
@@ -463,3 +466,4 @@ None.
 - 2026-12-08: Container images that run checks are outside code, fetched by their OCI source and revision labels, never their layers.
 - 2026-12-08: `--fetch` fetches from any public host CI names, and an action whole with the files it runs.
 - 2026-12-09: CodeQL `autobuild` is read as the build its documented order picks; nothing for interpreted languages.
+- 2026-12-09: Python warnings-as-errors is asked, reaching the code that runs with it; an unknown never lifts a FAIL resting on the repository or a known gate.
