@@ -344,7 +344,11 @@ reasons, so filler is visible; it does not judge a reason's quality.
   UBSan missing). Both: PASS.
 - Fuzzers run under sanitizers before merge (CIFuzz, ClusterFuzzLite) are judged like any sanitizer run. Reach is
   what the fuzz build compiles and links: a unit it never builds FAILs. Units it builds are WARN: time-boxed random
-  inputs are weaker than the tests under sanitizers.
+  inputs are weaker than the tests under sanitizers. CIFuzz and ClusterFuzzLite are known from their documentation:
+  they build and run the fuzzers under sanitizers in their `language` (C and C++ by default), and run no formatter,
+  linter, test suite or warning flags. Their build script (`google/oss-fuzz/projects/<name>/`, `.clusterfuzzlite/`)
+  is outside configuration where it is not in the repository; uncached, only `sanitizers` and `fuzz-testing` reach
+  is UNKNOWN.
 - Schedule-only fuzzing is after merge: WARN for `sanitizers` on both counts.
 
 **Build files**
@@ -467,3 +471,4 @@ None.
 - 2026-12-08: `--fetch` fetches from any public host CI names, and an action whole with the files it runs.
 - 2026-12-09: CodeQL `autobuild` is read as the build its documented order picks; nothing for interpreted languages.
 - 2026-12-09: Python warnings-as-errors is asked, reaching the code that runs with it; an unknown never lifts a FAIL resting on the repository or a known gate.
+- 2026-12-09: CIFuzz and ClusterFuzzLite are known from their documentation; only their fuzz build is outside configuration.
