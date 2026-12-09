@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from project_validator.ecosystems.shebangs import by_shebang
-
 import posixpath
 import re
 import tomllib
@@ -15,6 +13,7 @@ from project_validator import yaml_support
 from project_validator.build_systems.model import standalone_package
 from project_validator.core import Context, Project
 from project_validator.ecosystems.model import BuildSystem, Ecosystem, toml_members, toolchain_patterns
+from project_validator.ecosystems.shebangs import by_shebang
 from project_validator.facts import Command, Fact, Facts, Origin, Setting, resolved
 from project_validator.facts.arguments import has_option, option_values, program, starts_with
 from project_validator.facts.audit import audited, auditor
@@ -440,6 +439,20 @@ WARNINGS = Practice(
         kind="Python warning settings",
         separator=" ",
         hint='run the tests with -W error (or filterwarnings = ["error"] in the pytest settings)',
+    ),
+)
+
+# The same settings are Python's warnings-as-errors (docs/rules.md section 2): warnings made errors in what runs.
+WARNINGS_AS_ERRORS = Practice(
+    name=PracticeName.WARNINGS_AS_ERRORS,
+    languages=PYTHON_ONLY,
+    requirements=always(*_PYTHON_WARNINGS),
+    any_one=True,
+    reads=(PYTHON_WARNING_SETTINGS.name,),
+    words=Wording(
+        kind="warnings as errors",
+        searched="CI configuration and the pytest settings",
+        hint='run the code with -W error (or filterwarnings = ["error"] in the pytest settings)',
     ),
 )
 

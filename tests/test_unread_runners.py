@@ -94,6 +94,17 @@ class DockerRunTests(unittest.TestCase):
         ):
             with self.subTest(line=line):
                 self.assertEqual([argv for argv in _commands(line) if argv[0] != "docker"], [])
+                self.assertEqual(_unknowns(line), [])
+
+    def test_an_image_s_own_command_on_the_project_is_outside_code(self) -> None:
+        """pillow's: the image's own command, on the checkout mounted, is outside code (docs/rules.md section 1)."""
+        for line in (
+            "run: docker run -v $GITHUB_WORKSPACE:/Pillow pythonpillow/alpine:main",
+            'run: docker run --mount "type=bind,source=$PWD,target=/src" img',
+        ):
+            with self.subTest(line=line):
+                [unknown] = _unknowns(line)
+                self.assertIn("own command on the project", unknown.reason)
 
 
 # ecto's: the integration tests run in a target, which builds another (upstream #264).

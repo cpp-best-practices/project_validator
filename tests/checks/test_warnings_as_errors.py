@@ -13,7 +13,9 @@ from tests.support import (
     c_family_layouts_built_with,
     ci_running,
     github_job,
+    make_context,
     run_in_every_layout,
+    temp_project,
 )
 
 SEARCHED = "warnings are not treated as errors in CI configuration or the build files"
@@ -38,8 +40,7 @@ class WarningsAsErrorsTests(unittest.TestCase):
     # Languages with a warnings-as-errors switch: C/C++ (-Werror, /WX), JVM, .NET, JavaScript (eslint
     # --max-warnings 0) and PHP (PHPUnit failOn*). Other languages are judged by compiler-warnings.
     def test_declares_the_languages_it_judges(self) -> None:
-        self.assertLessEqual(C_FAMILY | {"JavaScript", "Java"}, warnings_as_errors.languages)
-        self.assertNotIn("Python", warnings_as_errors.languages)
+        self.assertLessEqual(C_FAMILY | {"JavaScript", "Java", "Python"}, warnings_as_errors.languages)
 
     def test_fails_without_warnings_as_errors(self) -> None:
         result = self._run(BARE_PROJECT)
@@ -154,4 +155,25 @@ class MesonWarningsAsErrorsTests(unittest.TestCase):
                 "CMakePresets.json": '{"cacheVariables": {"CMAKE_COMPILE_WARNING_AS_ERROR": "ON"}}',
             }
         )
+        self.assertEqual(result.status, Status.FAIL)
+
+
+class PythonWarningsAsErrorsTests(unittest.TestCase):
+    """Python's warnings made errors (`-W error`, PYTHONWARNINGS, pytest's filterwarnings) are its warnings-as-errors
+    (docs/rules.md section 2)."""
+
+    def _run(self, files: dict[str, str]) -> Result:
+        with temp_project({"pyproject.toml": "[project]\nname = 'app'\n", "app.py": "", **files}) as root:
+            return warnings_as_errors.run(make_context(root))
+
+    def test_any_spelling_passes(self) -> None:
+        for files in (
+            github_job("ubuntu-latest", "python -W error -m pytest"),
+            {**github_job("ubuntu-latest", "pytest"), "pytest.ini": "[pytest]\nfilterwarnings = error\n"},
+        ):
+            with self.subTest(files=files):
+                self.assertEqual(self._run(files).status, Status.PASS)
+
+    def test_fails_without_one(self) -> None:
+        result = self._run(github_job("ubuntu-latest", "python -m pytest"))
         self.assertEqual(result.status, Status.FAIL)
