@@ -62,12 +62,15 @@ class CAndCxxSanitizersTests(unittest.TestCase):
             with self.subTest(build=build):
                 self.assertEqual(_cmake(self, build), BOTH)
 
-    def test_behind_an_option_counts_whatever_ci_sets_it_to(self) -> None:
+    def test_behind_an_option_counts_only_where_ci_turns_it_on(self) -> None:
+        """EnergyPlus: sanitizer options no CI configure turns on are no sanitizer run (docs/rules.md section 2)."""
         build = (
             'option(ENABLE_SANITIZERS "" OFF)\nif(ENABLE_SANITIZERS)\n'
             "  add_compile_options(-fsanitize=address,undefined)\nendif()\n"
         )
-        self.assertEqual(_cmake(self, build), BOTH)
+        self.assertEqual(_cmake(self, build).status, Status.FAIL)
+        self.assertEqual(_cmake(self, build, github_job("ubuntu-latest", "cmake -B b -DENABLE_SANITIZERS=ON")), BOTH)
+        self.assertEqual(_cmake(self, build.replace('"" OFF', '"" ON')), BOTH)
 
     def test_one_sanitizer_warns_naming_the_other(self) -> None:
         self.assertEqual(

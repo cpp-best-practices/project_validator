@@ -24,9 +24,22 @@ VENDOR_DIRECTORIES = (
 # The role of code below a directory with one of these names (see `role`).
 _ROLES = {
     **dict.fromkeys(VENDOR_DIRECTORIES, "vendored"),
-    # `t` and `xt` are Perl's test directories.
+    # `t` and `xt` are Perl's test directories; `tst` is a common abbreviation (EnergyPlus).
     **dict.fromkeys(
-        ("test", "tests", "testing", "testdata", "spec", "specs", "__tests__", "__test__", "fixtures", "t", "xt"),
+        (
+            "test",
+            "tests",
+            "tst",
+            "testing",
+            "testdata",
+            "spec",
+            "specs",
+            "__tests__",
+            "__test__",
+            "fixtures",
+            "t",
+            "xt",
+        ),
         "test",
     ),
     # Jest's spellings: `__fixtures__` is test data; `__mocks__` is test code (module mocks), judged as tests.
@@ -50,8 +63,19 @@ _ROLES = {
     **dict.fromkeys(("bench", "benches", "benchmark", "benchmarks"), "benchmark"),
     # Dev-environment and CI-service folders: auxiliary without a flag (ground-truth rule 1).
     **dict.fromkeys(
-        (".github", ".gitlab", ".gitlab-ci", ".circleci", ".azure-pipelines", ".buildkite", ".ci", ".devcontainer",
-         ".vscode", ".idea", ".husky"),
+        (
+            ".github",
+            ".gitlab",
+            ".gitlab-ci",
+            ".circleci",
+            ".azure-pipelines",
+            ".buildkite",
+            ".ci",
+            ".devcontainer",
+            ".vscode",
+            ".idea",
+            ".husky",
+        ),
         "ci",
     ),
     # Files rendered before use (Helm manifests, Jinja pages): not well formed as they are.
@@ -83,16 +107,23 @@ _SOURCE_ROOTS = frozenset({"src", "lib", "source", "sources", "main", "include",
 # Includes Gradle's `src/testFixtures`; parts are compared in lower case.
 _TESTS_BELOW_SOURCE_ROOTS = frozenset(
     {
-        "test", "tests", "testdata", "test-data", "test_data", "__tests__", "__test__", "fixtures", "testfixtures",
-        "__fixtures__", "__mocks__",
+        "test",
+        "tests",
+        "testdata",
+        "test-data",
+        "test_data",
+        "__tests__",
+        "__test__",
+        "fixtures",
+        "testfixtures",
+        "__fixtures__",
+        "__mocks__",
     }
 )
 
 
 # Test data directories: projects in them are test inputs, not the repository's projects.
-_FIXTURE_DIRECTORIES = frozenset(
-    {"fixtures", "__fixtures__", "testdata", "test-data", "test_data", "inputs", "corpus"}
-)
+_FIXTURE_DIRECTORIES = frozenset({"fixtures", "__fixtures__", "testdata", "test-data", "test_data", "inputs", "corpus"})
 
 
 def in_source_root(path: str) -> bool:

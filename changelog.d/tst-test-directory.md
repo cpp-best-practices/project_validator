@@ -1,0 +1,1 @@
+- `tst/` is a test directory.

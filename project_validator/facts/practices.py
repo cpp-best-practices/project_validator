@@ -16,6 +16,7 @@ from pathlib import PurePosixPath
 from project_validator import policy_tables
 from project_validator.components import known
 from project_validator.facts import ActionStep, Command, Fact, Facts, Origin, Setting, resolved
+from project_validator.facts.conditions import NOT
 from project_validator.facts.expansion import action_repository
 from project_validator.facts.settings import SettingsReader
 from project_validator.facts.tools import InertRun, ToolRun, advisory_of, checks_nothing, owner, runs_nothing, undone
@@ -323,7 +324,50 @@ def met(
         for setting in _meeting(practice.reads, requirement, facts)
         if not requirement.cancelled(setting, facts)
     )
-    return tuple(dict.fromkeys((*commands, *runs, *settings, *requirement.found(facts, compiler))))
+    found = (evidence for evidence in requirement.found(facts, compiler) if _switched_on(evidence, facts))
+    return tuple(dict.fromkeys((*commands, *runs, *settings, *found)))
+
+
+def _switched_on(evidence: Evidence, facts: Facts) -> bool:
+    """Whether the build options `evidence` is behind hold in some CI build: an `option()` holds where a CI configure
+    sets it on, or by its default where none sets it (docs/rules.md: a gate is a run before merge). Switches that are
+    not options stay as before."""
+    options = facts.shared("cmake options", lambda: _cmake_options(facts))
+    configured = facts.shared("ci cmake definitions", lambda: _ci_definitions(facts))
+    for switch in evidence.requires:
+        name = switch.removeprefix(NOT)
+        if name not in options:
+            continue
+        values = configured.get(name) or {options[name]}
+        if not any(value is not (switch != name) for value in values):
+            return False
+    return True
+
+
+def _cmake_options(facts: Facts) -> dict[str, bool]:
+    """Each CMake `option()`, by name, with whether its default is on."""
+    from project_validator.build_systems.cmake.conditions import constant  # the build systems read this module
+    from project_validator.facts.build import BuildSetting
+
+    return {
+        setting.name: bool(constant(setting.value))
+        for setting in facts.of(BuildSetting)
+        if setting.build_system == "CMake" and setting.origin.at[:1] == ("option",)
+    }
+
+
+def _ci_definitions(facts: Facts) -> dict[str, set[bool]]:
+    """The values CI's cmake configures give variables with `-D`, by name: on, off, or both across commands."""
+    from project_validator.build_systems.cmake.build import cmake_configures, definitions
+    from project_validator.build_systems.cmake.conditions import constant
+
+    found: dict[str, set[bool]] = {}
+    for command in facts.of(Command):
+        argv = resolved(command)
+        if cmake_configures(argv):
+            for name, value in definitions(argv).items():
+                found.setdefault(name, set()).add(constant(value) is not False)
+    return found
 
 
 def _command_reaches(fact: Fact, requirement: Requirement, at: Place, facts: Facts) -> bool:

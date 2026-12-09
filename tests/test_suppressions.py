@@ -259,6 +259,15 @@ class SuppressionTests(unittest.TestCase):
         )
         self.assertEqual(said("src/lib.rs", "clippy"), [(("unwrap_used",), KEY), (("doc_markdown",), STYLISTIC)])
 
+    def test_msvc_pragmas_name_their_warnings(self) -> None:
+        """EnergyPlus: `#pragma warning(disable : 4244)` names warning 4244, with or without a reason."""
+        files = {
+            "lib.cpp": "#pragma warning(disable : 4723)\n#pragma warning(disable: 4244 4267) // narrowing ok\n"
+        }
+        found = {(fact.origin.path, fact.tool): fact.found for fact in project_facts(files).of(Suppressions)}
+        said = [(each.rules, each.justified) for each in found["lib.cpp", "compiler"]]
+        self.assertEqual(said, [(("4723",), False), (("4244", "4267"), True)])
+
     def test_a_tool_the_policy_does_not_classify_finds_bugs_with_every_rule(self) -> None:
         files = {"src/A.java": '@SuppressWarnings("unused")\nclass A {}\n', "pom.xml": "<project/>\n"}
         found = [fact for fact in project_facts(files).of(Suppressions) if fact.tool == "Error Prone"]

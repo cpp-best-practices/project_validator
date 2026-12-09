@@ -1,0 +1,1 @@
+- MSVC's `#pragma warning(disable : N)` names warning N.
