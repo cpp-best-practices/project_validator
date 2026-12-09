@@ -67,12 +67,12 @@ by the core rule, section 2.) Test data, vendored and outside-generated code, an
 
 Each check names its core in a policy table. Without the core: FAIL. Core but not the rest: WARN. Both: PASS.
 
-**The strongest tool wins,** for every check several tools can do. Each file takes the strongest tool reaching it;
-the check is the worst across files. Stronger means a better rung (before merge, after merge, UNKNOWN or unproven,
-by hand or absent), then core and rest over core alone. A weaker tool never lowers a file's verdict, and an unknown
-one never hides a PASS, nor a FAIL that rests on the repository (a breaching suppression) or on a known gate already
-reaching the file: an unknown stands for runs that may exist, not for undoing what is written. A suppression counts only when it silences a file's strongest tool (`# noqa` silences ruff
-too).
+**The strongest tool wins,** for every check several tools can do. Each file takes the strongest tool reaching it; the
+check is the worst across files. Stronger means a better rung (before merge, after merge, UNKNOWN or unproven, by hand
+or absent), then core and rest over core alone. A weaker tool never lowers a file's verdict, and an unknown one never
+hides a PASS, nor a FAIL that rests on the repository (a breaching suppression) or on a known gate already reaching the
+file: an unknown stands for runs that may exist, not for undoing what is written. A suppression counts only when it
+silences a file's strongest tool (`# noqa` silences ruff too).
 
 The core is the setting that makes the gate act on the language's standard set (its recommended warnings fail the
 build; one sanitizer runs). The rest goes beyond it (extra warning groups, a second sanitizer). A setting covering
@@ -86,12 +86,12 @@ and reviewed by the maintainer. Cores agreed so far:
   `-D clippy::all`, `-bb`). One named warning (`-Werror=x`) is not. Rest: all warnings. Python (`-W error`,
   `PYTHONWARNINGS=error`, pytest `filterwarnings = error`) is asked, reaching the code that runs with it, as for
   `compiler-warnings`.
-- **`compiler-warnings` by language:** where warnings are on by default (C#, F#, Kotlin, Rust, Python's test run),
-  the core is the defaults not lowered. Java: `-Xlint`; Scala: `-deprecation -feature -unchecked`. Rest: C#
-  `Nullable` plus `AnalysisMode` Recommended or All; F# `<WarnOn>`; Java `-Xlint:all`; Scala `-Xlint`; Rust an
-  allow-by-default group; Python `-X dev`; Kotlin none. Python code is reached by a CI run of it (a test runner or
-  the script itself), as compiling reaches compiled code; code nothing runs is missed. Each tool counts under its
-  own check: clippy is `static-analysis`, `EnforceCodeStyleInBuild` is `code-formatting`, warnings made errors are `warnings-as-errors`.
+- **`compiler-warnings` by language:** where warnings are on by default (C#, F#, Kotlin, Rust, Python's test run), the
+  core is the defaults not lowered. Java: `-Xlint`; Scala: `-deprecation -feature -unchecked`. Rest: C# `Nullable` plus
+  `AnalysisMode` Recommended or All; F# `<WarnOn>`; Java `-Xlint:all`; Scala `-Xlint`; Rust an allow-by-default group;
+  Python `-X dev`; Kotlin none. Python code is reached by a CI run of it (a test runner or the script itself), as
+  compiling reaches compiled code; code nothing runs is missed. Each tool counts under its own check: clippy is
+  `static-analysis`, `EnforceCodeStyleInBuild` is `code-formatting`, warnings made errors are `warnings-as-errors`.
 - **`sanitizers`:** any one run before merge (ASan, Valgrind, UBSan, TSan, MSan, Go `-race`, Miri). Rest: the rest
   of the language's standard set. C and C++: a memory checker (ASan or Valgrind) plus UBSan; any one alone, TSan or
   MSan included, is WARN. Go: `-race` (plus ASan where there is cgo code). Rust: Miri; `-Zsanitizer=address` alone
@@ -130,8 +130,10 @@ Bars that are not flags:
   - **The documentation site,** automatically: identified by its configuration (Sphinx, MkDocs, Jekyll, VitePress,
     ...; plain Markdown by a root `docs/` folder) and judged by its own page, which lists each generator met. Code the
     site's configuration is or names (its config file, `.vitepress/`, Sphinx extensions on its path, `html_js_files`,
-    `html_static_path`) is the site's, still asked by its language, except `tests-run` and `coverage` (SKIP). Other code inside `docs/` is product; an app that
-    serves the documentation (Next.js) is product.
+    `html_static_path`, and what those load at build time: theme imports, data loaders) is the site's, still asked
+    by its language, except `tests-run` and `coverage` (SKIP). Code its pages only display (`<<<` snippets) is
+    product, like `examples/`. Other code inside `docs/` is product; an app that serves the documentation (Next.js)
+    is product.
   - **Named auxiliary code:** anything else, only when the project names it in the repository file.
 
   Both automatic roles are identified by their tools, never guessed from folder names.
@@ -145,12 +147,13 @@ Bars that are not flags:
   `__fixtures__`; `__mocks__` is test code, judged as tests). Anything else fails until the project names it in the
   repository file. No new name patterns: pylint's `doc/data/messages/*/bad.py` fails until named. A tool's own
   exclude settings declare nothing, with one exception: test files a test runner's configuration keeps out of
-  collection (pytest `norecursedirs`, Jest `testPathIgnorePatterns`, Vitest `exclude`) are test data. The report
+  collection (pytest `norecursedirs`, Jest `testPathIgnorePatterns`, Vitest `exclude`) on every platform CI runs
+  are test data. The report
   lists each such path and the setting that excluded it.
-- **The repository file,** `.project_validator.toml` at the root, holds the auxiliary, test-data and vendored
-  names, each with its reason (for vendored, the upstream). Vendored code is not judged and still counts as committed
-  third-party code for `dependency-management`. Files or directories, exact paths, no wildcards (a wildcard silently exempts product code). The
-  report and ledger list every entry.
+- **The repository file,** `.project_validator.toml` at the root, holds the auxiliary, test-data and vendored names,
+  each with its reason (for vendored, the upstream). Vendored code is not judged and still counts as committed
+  third-party code for `dependency-management`. Files or directories, exact paths, no wildcards (a wildcard silently
+  exempts product code). The report and ledger list every entry.
 
   ```toml
   [auxiliary]
@@ -177,14 +180,17 @@ Bars that are not flags:
   Code only an untargeted platform compiles (build tags, platform guards in build files) is missed unless a CI
   job builds or analyses it for that platform.
 - **Declarations** (`.d.ts`, `.pyi`) hold nothing that executes: `coverage` and `sanitizers` SKIP them, naming
-  their files and lines. Their tests are type tests (tsd, `lab -Y`, Vitest typecheck, `*.test-d.ts`, mypy
-  `stubtest`); other checks ask them as usual.
-- **Build-time code** (Rust `proc-macro = true` crates, `build.rs`) runs in the compiler or the build, where no
-  sanitizer reaches: `sanitizers` SKIPs it, saying so. What it generates is sanitized where its users run. Other
-  checks ask it as usual.
+  their files and lines. Type tests (tsd, `lab -Y`, Vitest typecheck, `*.test-d.ts`, mypy `stubtest`) count as
+  their tests: `tests-run` asks a unit and language holding only declarations for them; beside tested code they
+  need none of their own. Other checks ask them as usual.
+- **Build-time code** (Rust `proc-macro = true` crates, `build.rs`, and crates only those depend on) runs in the
+  compiler or the build, where no sanitizer reaches: `sanitizers` SKIPs it, saying so. What it generates is sanitized
+  where its users run. Other checks ask it as usual.
 - **Templates** (`dotnet new`, cookiecutter, copier, a `create-*` script's files) are product in their target
   language, whatever their markup: reached when CI instantiates them and runs the checks on the result
-  (CleanArchitecture's `dotnet new ca-sln`, then build and test), else missed.
+  (CleanArchitecture's `dotnet new ca-sln`, then build and test), else missed; one with several targets in each.
+  An in-repo generator's templates (`.liquid`, `.j2`), whose output is committed and judged itself, are the
+  generator's source in their template language.
 - **Discovery:** every file kind with a known checker gets a verdict wherever it lives, CI and hidden folders
   included (data files in `.github`, `.devcontainer`). Nothing checking it is FAIL, naming the tool. Silence about a
   checkable file is the worst outcome.
@@ -231,11 +237,11 @@ behaviour can't be known, given commands as inputs):
 
 - Fetched from any public host CI names (self-hosted GitLab such as `gitlab.gnome.org` included), whole: an action
   with the files it runs, a GitLab component or remote `include:`.
-- Never trusted by name or owner; GitHub's own actions are listed by name, with what their documentation says they
-  run, like any other (`policy/inert_actions.toml`). CodeQL's `autobuild` runs nothing for interpreted languages
-  and, for compiled ones, the build system its documented order picks (a build script, autotools, CMake, make;
-  `dotnet build`; Gradle, Maven; `go build`): read as that command. None matching is unknown, in that language. `--fetch` fetches what CI names into a cache (pinned refs once;
-  tags and branches again each `--fetch`); judging reads only the cache.
+- Never trusted by name or owner; GitHub's own actions are listed by name, with what their documentation says they run,
+  like any other (`policy/inert_actions.toml`). CodeQL's `autobuild` runs nothing for interpreted languages and, for
+  compiled ones, the build system its documented order picks (a build script, autotools, CMake, make; `dotnet build`;
+  Gradle, Maven; `go build`): read as that command. None matching is unknown, in that language. `--fetch` fetches what
+  CI names into a cache (pinned refs once; tags and branches again each `--fetch`); judging reads only the cache.
 - Without the cache: each check that part could decide is UNKNOWN, naming it and saying `--fetch` reads it. It can
   only add gates, so it hides only a check that would otherwise be FAIL or WARN, never a PASS. It hides only in the
   languages its job is known to build (rule 14), all of them if none is known; `with:` inputs naming a command, tool
@@ -249,10 +255,11 @@ behaviour can't be known, given commands as inputs):
 from git hosts or package registries. A tool's built-in presets (`config:recommended`, `eslint:recommended`,
 Checkstyle's `sun_checks.xml`) are part of the tool, known from its documentation.
 
-**Container images that run checks** are outside code too: `--fetch` reads the image's config from the registry
-(no layers) and fetches the repository and revision its OCI labels name. With no labels, UNKNOWN, saying so. A tool
-named in the command narrows what it hides; a mounted checkout with none named hides every language. Network and
-mount options and variable names narrow nothing.
+**Container images that run checks** (an image run with its own entrypoint or scripts; not a job's `container:`, whose
+steps are read) are outside code too: `--fetch` reads the image's config from the registry (no layers) and fetches the
+repository and revision its OCI labels name. With no labels, UNKNOWN, saying so. A tool named in the command narrows
+what it hides; a mounted checkout with none named hides every language. Network and mount options and variable names
+narrow nothing.
 
 **Which CI runs.** Nothing in a repository proves any CI runs.
 
@@ -286,10 +293,10 @@ A suppression is an allowed exception only when it:
    reason alone allows it. A formatter covers a marked region (`off`...`on`) or one statement or item (`fmt: skip`,
    `prettier-ignore`, `#[rustfmt::skip]`) and needs no reason; an `off` never turned back on is file-wide, allowed
    only with a reason.
-2. **gives a reason:** non-empty text beyond the markers, in the tool's own syntax (ESLint `-- reason`, Rust
-   `reason = "..."`) or a comment on the same line or the line above, in every language. For configuration (ruff
-   `per-file-ignores`, ESLint `overrides`, a `.clang-tidy` in a subfolder): a comment beside the entry. A file
-   format with no comments (JSON) is judged on rule 1 alone.
+2. **gives a reason:** non-empty text beyond the markers, in the tool's own syntax (ESLint `-- reason`,
+   Rust `reason = "..."`) or a comment on the same line or the line above (doc comments too), in every language. For
+   configuration (ruff `per-file-ignores`, ESLint `overrides`, a `.clang-tidy` in a subfolder): a comment beside the
+   entry. A file format with no comments (JSON) is judged on rule 1 alone.
 
 Anything else is a breach of the silenced tool's check (clippy, `noqa`, `NOLINT`, `eslint-disable`:
 `static-analysis`; a rustc lint, `#pragma warning`: `compiler-warnings`; `@ts-ignore`, `type: ignore`:
@@ -472,3 +479,4 @@ None.
 - 2026-12-09: CodeQL `autobuild` is read as the build its documented order picks; nothing for interpreted languages.
 - 2026-12-09: Python warnings-as-errors is asked, reaching the code that runs with it; an unknown never lifts a FAIL resting on the repository or a known gate.
 - 2026-12-09: CIFuzz and ClusterFuzzLite are known from their documentation; only their fuzz build is outside configuration.
+- 2026-12-09: Crates only build-time code depends on are build-time; job containers aren't check images; lone declarations need type tests; doc comments are reasons; platform-only test excludes aren't test data; generator templates are the generator's source; site code includes what its build loads, displayed snippets are product.
