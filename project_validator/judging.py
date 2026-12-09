@@ -10,6 +10,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 
 from project_validator import policy_tables
+from project_validator.breaches import breached
 from project_validator.components import component_cache
 from project_validator.core import FILLS, Check, Context, Placed, Result, Status, reworded
 from project_validator.ecosystems import Ecosystem, ecosystems_for, registered
@@ -353,6 +354,7 @@ def judged[A: UnitAnswer](
             answer,
             allow_unknown=allow_unknown,
         )
+        result = breached(result, context.facts, answer.language, answer.unit, check, _tools_ran(answer))
         if (role := roles.get(answer.unit)) and not named:
             result = _warned(result, _AUXILIARY_UNIT.format(unit=answer.unit, role=role))
         # Auxiliary code failures are warnings; the label says why (upstream #549).

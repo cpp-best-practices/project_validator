@@ -47,6 +47,9 @@ class Suppression:
     rules: tuple[str, ...] = ()
     justified: bool = False
     kind: str = KEY
+    line: int = 0
+    # The tool it silences, when its marker covers two (Rust's `#[allow]`: clippy's lints, else rustc's).
+    tool: str = ""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -127,6 +130,8 @@ class Marker:
     pattern: re.Pattern[str]
     blanket: re.Pattern[str] | None = None
     prefix: str = ""  # code prefix the policy's names omit (`-W`, `clippy::`)
+    # The tool a suppression naming no `prefix` code silences instead (rustc for `#[allow(dead_code)]`); "" for none.
+    unprefixed: str = ""
 
     def rules(self, codes: str | None) -> tuple[str, ...]:
         """The diagnostics `codes` name, as the policy names them."""
@@ -235,13 +240,42 @@ def compiler_disabled(commands: Iterable[Command]) -> Iterator[Disabled]:
             )
 
 
+# A reason in the suppression's own syntax, inside its codes (Rust `reason = "..."`).
+_OWN_REASON = re.compile(r'\breason\s*=\s*"(?P<text>[^"]*)"')
+# A one-line block comment (`/* why */`).
+_BLOCK_COMMENT = re.compile(r"/\*+\s*(?P<text>.*?)\s*\*/$")
+
+
+def _reason_above(lines: list[str], number: int) -> bool:
+    """Whether the line above line `number` (1-based) is a comment giving a reason (docs/rules.md section 7)."""
+    if number < 2:
+        return False
+    above = lines[number - 2].strip()
+    found = _COMMENT.match(above) or _BLOCK_COMMENT.match(above)
+    return found is not None and _REASON.search(found["text"]) is not None
+
+
 def _found(text: str, marker: Marker) -> tuple[tuple[Suppression, ...], bool]:
     """Each `marker` suppression in `text`, and whether one covers the whole file."""
     found = []
+    lines = text.splitlines()
     for match in marker.pattern.finditer(text):
-        rules = marker.rules(match.groupdict().get("codes"))
+        codes = match.groupdict().get("codes") or ""
+        own = _OWN_REASON.search(codes)
+        codes = _OWN_REASON.sub("", codes)
+        named = tuple(_CODE.findall(codes))
+        rules = marker.rules(codes)
+        tool = marker.tool
+        if marker.unprefixed and named and not any(code.startswith(marker.prefix) for code in named):
+            tool = marker.unprefixed
         kind = KEY if finding_bugs(marker.tool, rules) else STYLISTIC
-        found.append(Suppression(rules=rules, justified=bool(_REASON.search(match["reason"] or "")), kind=kind))
+        line = text.count("\n", 0, match.start()) + 1
+        justified = (
+            bool(_REASON.search(match["reason"] or ""))
+            or (own is not None and _REASON.search(own["text"]) is not None)
+            or _reason_above(lines, line)
+        )
+        found.append(Suppression(rules=rules, justified=justified, kind=kind, line=line, tool=tool))
     blanket = marker.blanket is not None and marker.blanket.search(text) is not None
     return tuple(found), blanket
 

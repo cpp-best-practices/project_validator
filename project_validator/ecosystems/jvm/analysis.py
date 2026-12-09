@@ -298,5 +298,5 @@ SECURITY_SCANNERS = (
 SUPPRESS_WARNINGS = Marker(
     tool="Error Prone",
     languages=frozenset({JAVA}),
-    pattern=re.compile(r"@SuppressWarnings\s*\((?P<codes>[^)]*)\)(?P<reason>[^\n]*)"),
+    pattern=re.compile(r"@SuppressWarnings\s*\((?P<codes>[^)]*)\)(?:[^\n]*?//(?P<reason>[^\n]*))?"),
 )

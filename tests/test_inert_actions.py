@@ -48,6 +48,7 @@ class CuratedListTests(unittest.TestCase):
         self.assertFalse(starts_programs("actions/github-script", {"script": "await github.rest.issues.addLabels()"}))
         self.assertTrue(starts_programs("actions/github-script", {"script": "require('child_process').exec('make')"}))
         self.assertTrue(starts_programs("actions/github-script", {"script": "await exec.exec('npm', ['test'])"}))
+        self.assertTrue(starts_programs("actions/github-script", {"script": "await exec.getExecOutput('git', ['log'])"}))
 
 
 if __name__ == "__main__":

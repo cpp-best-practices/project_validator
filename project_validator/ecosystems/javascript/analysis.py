@@ -322,6 +322,12 @@ ESLINT_DISABLE = Marker(
     ),
     blanket=re.compile(r"/\*\s*eslint-disable\s*\*/"),
 )
+DENO_LINT_IGNORE = Marker(
+    tool="deno lint",
+    languages=JS_LANGUAGES,
+    pattern=re.compile(r"//\s*deno-lint-ignore(?!-file)(?P<codes>(?:[ \t]+(?!--)[\w-]+)*)(?P<reason>[^\n]*)"),
+    blanket=re.compile(r"//\s*deno-lint-ignore-file\s*$", re.MULTILINE),
+)
 TS_IGNORE = Marker(
     tool="tsc",
     languages=frozenset({TYPESCRIPT}),
