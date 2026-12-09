@@ -47,7 +47,8 @@ cause (after merge, label, ...).
 
 - **Gate** (tests, lint, formatting, warnings as errors, type checking, sanitizers): runs before merge and its
   failure fails the job.
-- **Measurement** (`coverage`): measured in CI.
+- **Measurement** (`coverage`): measured in CI and enforced by a threshold that fails CI; measured only is
+  report-only.
 - **Setting or service** (`dependency-updates`, shell strict mode): present and not switched off.
 - **Property** of the repository or build (`security-policy`, `license`, `compile-commands`, `status-badges`,
   `out-of-source-build`, `top-level-guard`): present.
@@ -107,8 +108,11 @@ and reviewed by the maintainer. Cores agreed so far:
 
 Bars that are not flags:
 
-- **`coverage`:** branch coverage measured in CI: PASS. Line or statement coverage where the language has a branch
-  tool: WARN. Statement coverage where it is the finest (Go): PASS. None: FAIL. A threshold is only the next rung.
+- **`coverage`:** branch coverage measured in CI and enforced by a threshold that fails CI: PASS. Measured but not
+  enforced, so it can decay unnoticed: report-only, FAIL, like any gate that cannot fail CI. A zero threshold
+  enforces nothing; a blended line-and-branch threshold (coverage.py) and a Codecov status target count. Enforced
+  line or statement coverage where the language has a branch tool: WARN. Statement coverage where it is the finest
+  (Go) counts as branch. None: FAIL.
 - **`dependency-updates`:** FAIL: no updater, switched off (`open-pull-requests-limit: 0`, `"enabled": false`, an
   ignore matching all), or something that can be updated isn't (name it). WARN: no cooldown (Dependabot `cooldown`,
   Renovate `minimumReleaseAge`; any length). PASS: everything covered, with a cooldown.
@@ -483,3 +487,5 @@ None.
 - 2026-12-09: CIFuzz and ClusterFuzzLite are known from their documentation; only their fuzz build is outside configuration.
 - 2026-12-09: Crates only build-time code depends on are build-time; job containers aren't check images; lone declarations need type tests; doc comments are reasons; platform-only test excludes aren't test data; generator templates are the generator's source; site code includes what its build loads, displayed snippets are product.
 - 2026-12-09: A `github-script` call with a literal program and arguments is read as that command; computed calls stay unknown.
+- 2026-12-09: A configuration CI never tests doesn't exist for judging: a flag behind an option CI never turns on is FAIL, not WARN (upstream #588).
+- 2026-12-09: Coverage needs enforcing: measured with no threshold that fails CI is report-only, FAIL (upstream #453).

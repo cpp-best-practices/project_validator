@@ -10,6 +10,30 @@
       "group": "Size",
       "subject": "Scala",
       "text": "4 lines: 4 in the product"
+    },
+    {
+      "data": {
+        "how": "typos (or codespell)"
+      },
+      "group": "You could also use",
+      "subject": "spelling in code and comments",
+      "text": "typos (or codespell): finds misspelt identifiers, comments and strings, which ordinary linters skip"
+    },
+    {
+      "data": {
+        "how": "reuse lint"
+      },
+      "group": "You could also use",
+      "subject": "licence and copyright headers",
+      "text": "reuse lint: every file says its licence and copyright, so reusing a file keeps its terms"
+    },
+    {
+      "data": {
+        "how": "gitlint (or commitlint)"
+      },
+      "group": "You could also use",
+      "subject": "commit message lint",
+      "text": "gitlint (or commitlint): commit messages follow one convention, which changelog and release tools rely on"
     }
   ],
   "answers": {
@@ -712,7 +736,7 @@
       "details": [
         "add a CI configuration that builds the project and runs its tests and checks on every change"
       ],
-      "message": "no CI configuration found (looked for AppVeyor, Azure Pipelines, CircleCI, Cirrus CI, Google Cloud Build, GitHub Actions, GitLab CI, Jenkins, Buildkite, Drone, Bitbucket Pipelines, Woodpecker, pre-commit.ci, Read the Docs, sourcehut builds, Travis CI)",
+      "message": "no CI configuration found (looked for AppVeyor, Azure Pipelines, CircleCI, Cirrus CI, Google Cloud Build, GitHub Actions, GitLab CI, Jenkins, Buildkite, Drone, Bitbucket Pipelines, Woodpecker, Kokoro, pre-commit.ci, Read the Docs, sourcehut builds, Travis CI)",
       "status": "FAIL"
     },
     "code-formatting": {
@@ -752,7 +776,7 @@
         "consider adding jscpd (npx jscpd .), which reads most languages, or PMD CPD, Duplo or Simian"
       ],
       "message": "no copy-paste detection found in CI configuration",
-      "status": "WARN"
+      "status": "FAIL"
     },
     "coverage": {
       "details": [
@@ -771,7 +795,7 @@
         "consider running in CI: sbt dependencyCheck (OWASP dependency-check), GitLab Dependency Scanning (Security/Dependency-Scanning.gitlab-ci.yml), snyk test or actions/dependency-review-action"
       ],
       "message": "no dependency vulnerability audit found in CI configuration",
-      "status": "WARN"
+      "status": "FAIL"
     },
     "dependency-management": {
       "details": [],
@@ -871,7 +895,7 @@
     },
     "schema-validation": {
       "details": [],
-      "message": "not applicable to Scala",
+      "message": "no recognised ecosystem in the project",
       "status": "SKIP"
     },
     "secret-scanning": {
@@ -879,21 +903,21 @@
         "consider running gitleaks, TruffleHog (trufflesecurity/trufflehog) or detect-secrets in CI or as a pre-commit hook; GitHub's secret scanning and push protection are repository settings, which cannot be seen from here"
       ],
       "message": "no secret scanning found in CI configuration",
-      "status": "WARN"
+      "status": "FAIL"
     },
     "security-policy": {
       "details": [
         "add a SECURITY.md that says how to report a vulnerability privately: an email address, or GitHub's private vulnerability reporting (Settings > Code security, then link to /security/advisories/new)"
       ],
       "message": "no security policy",
-      "status": "WARN"
+      "status": "FAIL"
     },
     "security-scanning": {
       "details": [
         "consider running in CI: GitLab SAST (Security/SAST.gitlab-ci.yml) or semgrep ci"
       ],
       "message": "no code security scanning found in CI configuration",
-      "status": "WARN"
+      "status": "FAIL"
     },
     "static-analysis": {
       "details": [

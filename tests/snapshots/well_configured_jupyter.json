@@ -49,6 +49,30 @@
       "group": "CI",
       "subject": "the CI",
       "text": "runs on pull_request, push; pull requests from forks run it; 3 jobs on 1 OS (linux) and 1 architecture (x64)"
+    },
+    {
+      "data": {
+        "how": "typos (or codespell)"
+      },
+      "group": "You could also use",
+      "subject": "spelling in code and comments",
+      "text": "typos (or codespell): finds misspelt identifiers, comments and strings, which ordinary linters skip"
+    },
+    {
+      "data": {
+        "how": "reuse lint"
+      },
+      "group": "You could also use",
+      "subject": "licence and copyright headers",
+      "text": "reuse lint: every file says its licence and copyright, so reusing a file keeps its terms"
+    },
+    {
+      "data": {
+        "how": "gitlint (or commitlint)"
+      },
+      "group": "You could also use",
+      "subject": "commit message lint",
+      "text": "gitlint (or commitlint): commit messages follow one convention, which changelog and release tools rely on"
     }
   ],
   "answers": {
@@ -245,6 +269,7 @@
         "units": [
           {
             "answer": "yes",
+            "checked_by": [],
             "language": "Jupyter",
             "parsed": [
               "notebooks/prices.ipynb"
@@ -263,6 +288,7 @@
         "units": [
           {
             "answer": "yes",
+            "checked_by": [],
             "language": "TOML",
             "parsed": [
               "ruff.toml"
@@ -276,11 +302,18 @@
         ]
       },
       {
-        "auxiliary": {},
+        "auxiliary": {
+          ".": [
+            "ci"
+          ]
+        },
         "language": "YAML",
         "units": [
           {
             "answer": "yes",
+            "checked_by": [
+              "check-jsonschema"
+            ],
             "language": "YAML",
             "parsed": [
               ".github/dependabot.yml",
@@ -365,7 +398,7 @@
     },
     "data-wellformed": {
       "details": [],
-      "message": "Data: TOML: 1 TOML file parses; YAML: 4 YAML files parse; Jupyter: 1 Jupyter file parses",
+      "message": "Data: TOML: 1 TOML file parses, and CI reads them with ruff; YAML (auxiliary: ci): 4 YAML files parse, and CI checks them with check-jsonschema; Jupyter: 1 Jupyter file parses",
       "status": "PASS"
     },
     "dependency-audit": {
@@ -469,8 +502,8 @@
     },
     "schema-validation": {
       "details": [],
-      "message": "not applicable to a project of no recognised language",
-      "status": "SKIP"
+      "message": "CI validates all 1 file(s) with a published schema",
+      "status": "PASS"
     },
     "secret-scanning": {
       "details": [],

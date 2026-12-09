@@ -25,6 +25,30 @@
       "group": "Dependencies",
       "subject": "npm packages",
       "text": "1 direct dependency, declared in package.json; no lockfile"
+    },
+    {
+      "data": {
+        "how": "typos (or codespell)"
+      },
+      "group": "You could also use",
+      "subject": "spelling in code and comments",
+      "text": "typos (or codespell): finds misspelt identifiers, comments and strings, which ordinary linters skip"
+    },
+    {
+      "data": {
+        "how": "reuse lint"
+      },
+      "group": "You could also use",
+      "subject": "licence and copyright headers",
+      "text": "reuse lint: every file says its licence and copyright, so reusing a file keeps its terms"
+    },
+    {
+      "data": {
+        "how": "gitlint (or commitlint)"
+      },
+      "group": "You could also use",
+      "subject": "commit message lint",
+      "text": "gitlint (or commitlint): commit messages follow one convention, which changelog and release tools rely on"
     }
   ],
   "answers": {
@@ -121,6 +145,7 @@
               "gated": [],
               "known": [
                 "c8",
+                "lab -t 100",
                 "nyc",
                 "jest --coverage",
                 "vitest --coverage",
@@ -137,6 +162,7 @@
               "gated": [],
               "known": [
                 "c8",
+                "lab -t 100",
                 "nyc",
                 "jest --coverage",
                 "vitest --coverage",
@@ -770,7 +796,7 @@
             "known": {
               "a JavaScript test runner": {
                 "can": {
-                  "runs": "jest, vitest, mocha, node --test, deno test, bun test or playwright (or npm test)"
+                  "runs": "jest, vitest, mocha, lab, node --test, deno test, bun test or playwright (or npm test)"
                 },
                 "needs_definition": true,
                 "required": false
@@ -861,7 +887,8 @@
                   "eslint --max-warnings 0",
                   "biome ci",
                   "deno lint",
-                  "oxlint --deny-warnings"
+                  "oxlint --deny-warnings",
+                  "lab -L"
                 ]
               }
             ],
@@ -880,6 +907,7 @@
         "units": [
           {
             "answer": "yes",
+            "checked_by": [],
             "language": "JSON",
             "parsed": [
               "package.json"
@@ -919,7 +947,7 @@
       "details": [
         "add a CI configuration that builds the project and runs its tests and checks on every change"
       ],
-      "message": "no CI configuration found (looked for AppVeyor, Azure Pipelines, CircleCI, Cirrus CI, Google Cloud Build, GitHub Actions, GitLab CI, Jenkins, Buildkite, Drone, Bitbucket Pipelines, Woodpecker, pre-commit.ci, Read the Docs, sourcehut builds, Travis CI)",
+      "message": "no CI configuration found (looked for AppVeyor, Azure Pipelines, CircleCI, Cirrus CI, Google Cloud Build, GitHub Actions, GitLab CI, Jenkins, Buildkite, Drone, Bitbucket Pipelines, Woodpecker, Kokoro, pre-commit.ci, Read the Docs, sourcehut builds, Travis CI)",
       "status": "FAIL"
     },
     "code-formatting": {
@@ -959,26 +987,29 @@
         "consider adding jscpd (npx jscpd .), which reads most languages, or PMD CPD, Duplo or Simian"
       ],
       "message": "no copy-paste detection found in CI configuration",
-      "status": "WARN"
+      "status": "FAIL"
     },
     "coverage": {
       "details": [
-        "consider measuring branch coverage in CI: c8, nyc, jest --coverage, vitest --coverage, deno test --coverage, node --test --experimental-test-coverage"
+        "consider measuring branch coverage in CI: c8, lab -t 100, nyc, jest --coverage, vitest --coverage, deno test --coverage, node --test --experimental-test-coverage"
       ],
       "message": "no branch coverage measurement found in what CI runs",
       "status": "FAIL"
     },
     "data-wellformed": {
-      "details": [],
-      "message": "1 JSON file parses",
-      "status": "PASS"
+      "details": [
+        "package.json",
+        "check them in CI: the check-json pre-commit hook, check-jsonschema or prettier --check"
+      ],
+      "message": "1 JSON file parses today, but nothing in CI checks it",
+      "status": "FAIL"
     },
     "dependency-audit": {
       "details": [
         "consider running in CI: npm audit, pnpm audit, yarn npm audit, bun audit, yarn audit, GitLab Dependency Scanning (Security/Dependency-Scanning.gitlab-ci.yml), osv-scanner, trivy fs, snyk test or actions/dependency-review-action"
       ],
       "message": "no dependency vulnerability audit found in CI configuration",
-      "status": "WARN"
+      "status": "FAIL"
     },
     "dependency-management": {
       "details": [
@@ -992,7 +1023,7 @@
         "add .github/dependabot.yml with an entry for `npm`, `bun` or `deno` in `/`; or add a Renovate configuration (renovate.json)"
       ],
       "message": "no automated dependency updates configured",
-      "status": "WARN"
+      "status": "FAIL"
     },
     "file-soundness": {
       "details": [],
@@ -1045,7 +1076,7 @@
         "consider running stryker run in CI"
       ],
       "message": "no mutation testing runs",
-      "status": "WARN"
+      "status": "FAIL"
     },
     "out-of-source-build": {
       "details": [],
@@ -1085,30 +1116,33 @@
       "status": "SKIP"
     },
     "schema-validation": {
-      "details": [],
-      "message": "not applicable to TypeScript",
-      "status": "SKIP"
+      "details": [
+        "package.json: validate against https://json.schemastore.org/package.json",
+        "validate them in CI, e.g. with check-jsonschema (or its pre-commit hooks)"
+      ],
+      "message": "1 of 1 file(s) with a published schema are not validated in CI",
+      "status": "FAIL"
     },
     "secret-scanning": {
       "details": [
         "consider running gitleaks, TruffleHog (trufflesecurity/trufflehog) or detect-secrets in CI or as a pre-commit hook; GitHub's secret scanning and push protection are repository settings, which cannot be seen from here"
       ],
       "message": "no secret scanning found in CI configuration",
-      "status": "WARN"
+      "status": "FAIL"
     },
     "security-policy": {
       "details": [
         "add a SECURITY.md that says how to report a vulnerability privately: an email address, or GitHub's private vulnerability reporting (Settings > Code security, then link to /security/advisories/new)"
       ],
       "message": "no security policy",
-      "status": "WARN"
+      "status": "FAIL"
     },
     "security-scanning": {
       "details": [
         "consider running in CI: eslint with eslint-plugin-security, CodeQL (github/codeql-action), GitLab SAST (Security/SAST.gitlab-ci.yml) or semgrep ci"
       ],
       "message": "no code security scanning found in CI configuration",
-      "status": "WARN"
+      "status": "FAIL"
     },
     "static-analysis": {
       "details": [
@@ -1127,7 +1161,7 @@
     },
     "tests-run": {
       "details": [
-        "add tests (*.test.*, *.spec.*, __tests__/ or test/ files), and run them in CI with jest, vitest, mocha, node --test, deno test, bun test or playwright (or npm test)"
+        "add tests (*.test.*, *.spec.*, __tests__/ or test/ files), and run them in CI with jest, vitest, mocha, lab, node --test, deno test, bun test or playwright (or npm test)"
       ],
       "message": "no tests found (*.test.*, *.spec.*, __tests__/ or test/ files)",
       "status": "FAIL"

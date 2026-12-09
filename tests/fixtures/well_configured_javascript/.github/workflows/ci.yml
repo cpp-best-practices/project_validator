@@ -17,3 +17,4 @@ jobs:
       - run: npm audit --audit-level=moderate
       - run: npx stryker run --incremental
       - run: npx jazzer fuzz/add.fuzz.js -- -max_total_time=30
+      - uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v7

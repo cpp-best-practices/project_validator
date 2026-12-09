@@ -1,0 +1,1 @@
+- Coverage must be enforced: measured with no threshold that fails CI is report-only, FAIL; enforced line coverage where branch coverage is possible is WARN.

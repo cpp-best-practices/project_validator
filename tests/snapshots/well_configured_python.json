@@ -122,6 +122,30 @@
       "group": "CI",
       "subject": "the CI",
       "text": "runs on pull_request, push; pull requests from forks run it; 9 jobs on 3 OSes (linux, macos, windows) and 2 architectures (arm64, x64)"
+    },
+    {
+      "data": {
+        "how": "typos (or codespell)"
+      },
+      "group": "You could also use",
+      "subject": "spelling in code and comments",
+      "text": "typos (or codespell): finds misspelt identifiers, comments and strings, which ordinary linters skip"
+    },
+    {
+      "data": {
+        "how": "reuse lint"
+      },
+      "group": "You could also use",
+      "subject": "licence and copyright headers",
+      "text": "reuse lint: every file says its licence and copyright, so reusing a file keeps its terms"
+    },
+    {
+      "data": {
+        "how": "gitlint (or commitlint)"
+      },
+      "group": "You could also use",
+      "subject": "commit message lint",
+      "text": "gitlint (or commitlint): commit messages follow one convention, which changelog and release tools rely on"
     }
   ],
   "answers": {
@@ -264,13 +288,17 @@
           {
             "branch": {
               "answer": "yes",
-              "gated": [],
+              "gated": [
+                "coverage.py"
+              ],
               "known": [
                 "coverage run --branch",
                 "pytest --cov --cov-branch"
               ],
-              "reported": [],
-              "rung": "measured",
+              "reported": [
+                "coverage.py"
+              ],
+              "rung": "gated",
               "tools": [
                 "coverage.py"
               ]
@@ -278,13 +306,17 @@
             "language": "Python",
             "line": {
               "answer": "yes",
-              "gated": [],
+              "gated": [
+                "coverage.py"
+              ],
               "known": [
                 "coverage run",
                 "pytest --cov"
               ],
-              "reported": [],
-              "rung": "measured",
+              "reported": [
+                "coverage.py"
+              ],
+              "rung": "gated",
               "tools": [
                 "coverage.py"
               ]
@@ -1145,7 +1177,26 @@
       {
         "auxiliary": {},
         "language": "Python",
-        "units": []
+        "units": [
+          {
+            "answer": "yes",
+            "compilers": [
+              {
+                "compiler": null,
+                "found": {
+                  "warnings as errors": [
+                    "CI (.github/workflows/ci.yml)"
+                  ]
+                },
+                "missing": []
+              }
+            ],
+            "language": "Python",
+            "practice": "warnings-as-errors",
+            "unit": ".",
+            "unknowns": []
+          }
+        ]
       }
     ],
     "wellformed": [
@@ -1155,6 +1206,7 @@
         "units": [
           {
             "answer": "yes",
+            "checked_by": [],
             "language": "TOML",
             "parsed": [
               "pyproject.toml"
@@ -1168,11 +1220,18 @@
         ]
       },
       {
-        "auxiliary": {},
+        "auxiliary": {
+          ".": [
+            "ci"
+          ]
+        },
         "language": "YAML",
         "units": [
           {
             "answer": "yes",
+            "checked_by": [
+              "check-jsonschema"
+            ],
             "language": "YAML",
             "parsed": [
               ".github/dependabot.yml",
@@ -1253,16 +1312,13 @@
       "status": "PASS"
     },
     "coverage": {
-      "details": [
-        "consider reporting branch coverage where it can be seen (a report CI publishes, a coverage service)",
-        "consider failing CI when branch coverage falls below a threshold"
-      ],
-      "message": "branch coverage is measured with coverage.py",
+      "details": [],
+      "message": "branch coverage is gated with coverage.py",
       "status": "PASS"
     },
     "data-wellformed": {
       "details": [],
-      "message": "TOML: 1 TOML file parses; YAML: 5 YAML files parse",
+      "message": "TOML: 1 TOML file parses, and CI reads them with validate-pyproject; YAML (auxiliary: ci): 5 YAML files parse, and CI checks them with check-jsonschema",
       "status": "PASS"
     },
     "dependency-audit": {
@@ -1376,8 +1432,8 @@
     },
     "schema-validation": {
       "details": [],
-      "message": "not applicable to Python",
-      "status": "SKIP"
+      "message": "CI validates all 2 file(s) with a published schema",
+      "status": "PASS"
     },
     "secret-scanning": {
       "details": [],
@@ -1426,8 +1482,8 @@
     },
     "warnings-as-errors": {
       "details": [],
-      "message": "not applicable to Python",
-      "status": "SKIP"
+      "message": "warnings are treated as errors with warnings as errors",
+      "status": "PASS"
     }
   }
 }

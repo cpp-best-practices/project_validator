@@ -17,6 +17,7 @@ jobs:
       - run: sbt "scalafixAll --check"
       - run: sbt coverage test coverageReport
       - run: sbt dependencyCheck
+      - uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v7
   scan:
     runs-on: ubuntu-latest
     steps:

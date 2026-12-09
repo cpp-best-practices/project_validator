@@ -40,7 +40,7 @@
     },
     "compiler-warnings": {
       "aliases": [],
-      "description": "A strict compiler warning (or lint) set is enabled"
+      "description": "A strict compiler warning (or lint) set is enabled; for the shells, strict mode"
     },
     "copy-paste-detection": {
       "aliases": [],
@@ -132,7 +132,7 @@
     },
     "schema-validation": {
       "aliases": [],
-      "description": "CI validates each format's documents in each unit against their schemas (check-jsonschema, ajv, kubeconform, helm lint --strict)"
+      "description": "CI validates each format's documents in each unit against their schemas (check-jsonschema, ajv, kubeconform, helm lint --strict), and data files with a published schema"
     },
     "secret-scanning": {
       "aliases": [],
@@ -2170,7 +2170,7 @@
     {
       "can": {
         "test": {
-          "runs": "jest, vitest, mocha, node --test, deno test, bun test or playwright (or npm test)"
+          "runs": "jest, vitest, mocha, lab, node --test, deno test, bun test or playwright (or npm test)"
         }
       },
       "languages": [
@@ -4726,6 +4726,21 @@
         "LaTeX"
       ],
       "name": "l3build",
+      "reads": [],
+      "required": []
+    },
+    {
+      "can": {
+        "coverage": {
+          "branch": "lab -t 100",
+          "line": "lab -t 100"
+        }
+      },
+      "languages": [
+        "JavaScript",
+        "TypeScript"
+      ],
+      "name": "lab",
       "reads": [],
       "required": []
     },

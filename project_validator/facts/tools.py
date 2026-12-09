@@ -790,6 +790,19 @@ def _builds(command: Command) -> bool:
     return starts_with(resolved(command), *(tuple(found) for found in builds)) is not None
 
 
+def _build_trees(command: Command) -> Iterator[str]:
+    """The build trees a configure command makes: `cmake -B build` (or `-Bbuild`), `meson setup build`."""
+    argv = resolved(command)
+    if program(argv) == "cmake":
+        for at, word in enumerate(argv):
+            if word == "-B" and at + 1 < len(argv):
+                yield argv[at + 1]
+            elif word.startswith("-B") and len(word) > 2:
+                yield word[2:]
+    elif program(argv) == "meson" and argv[1:2] == ("setup",) and len(argv) > 2 and not argv[2].startswith("-"):
+        yield argv[2]
+
+
 def _named_paths(command: Command) -> Iterator[str]:
     """The paths a command may make: its words, option values (`-Bbuild`) and redirections; never a variable."""
     directory = command.directory or "."
@@ -815,7 +828,7 @@ class _Sources:
         self.written: dict[str, set[str]] = {}
         self.jobs: dict[str, list[Command]] = {}
         for command in facts.of(Command):
-            self.written.setdefault(command.job, set()).update(_WRITES.findall(command.line))
+            self.written.setdefault(command.job, set()).update(_WRITES.findall(command.line), _build_trees(command))
             self.jobs.setdefault(command.job, []).append(command)
         self.tracked = _Tracked(facts)
         from project_validator.facts.structure import Unit
@@ -883,12 +896,18 @@ class _Sources:
                 return Listed()
             if self._holds(path, languages):
                 found.append(path)
-            elif word not in self.written.get(command.job, ()) and (
+            elif not self._written(command.job, word) and (
                 # A path option's value (`mvn -pl gone-module`) names a path, even as a bare word.
                 not before or self._missing(valued, word, path, languages)
             ):
                 missed.append(word)  # a file the job writes is there when it runs (see `foreign`)
         return replace(_with_listings(found, listings), missed=tuple(missed))
+
+    def _written(self, job: str, word: str) -> bool:
+        """Whether the job writes `word`, or a build tree holding it (`mull-runner build/tests` after `cmake -B
+        build`)."""
+        written = self.written.get(job, ())
+        return word in written or any(word.startswith(f"{tree.rstrip('/')}/") for tree in written)
 
     def _holds(self, path: str, languages: frozenset[str]) -> bool:
         """Whether `path` is a file of `languages`, a source folder, or a glob that matches source files."""

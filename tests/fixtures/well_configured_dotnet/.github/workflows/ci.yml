@@ -16,5 +16,6 @@ jobs:
       - run: dotnet fsharplint lint .
       - run: dotnet build --no-restore
       - run: dotnet test --no-build --collect:"XPlat Code Coverage"
+      - uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v7
       - run: dotnet stryker --since
       - run: libfuzzer-dotnet --target_path=fuzz/App.Fuzz/bin/Release/net9.0/App.Fuzz -max_total_time=30

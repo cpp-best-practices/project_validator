@@ -14,9 +14,9 @@
       "kind": "SourceFile",
       "language": "YAML",
       "license": "",
-      "lines": 6,
+      "lines": 8,
       "origin": ".github/dependabot.yml",
-      "role": "product"
+      "role": "ci"
     },
     {
       "ambiguous": false,
@@ -24,9 +24,9 @@
       "kind": "SourceFile",
       "language": "YAML",
       "license": "",
-      "lines": 9,
+      "lines": 10,
       "origin": ".github/workflows/ci-lint.yml",
-      "role": "product"
+      "role": "ci"
     },
     {
       "ambiguous": false,
@@ -36,7 +36,7 @@
       "license": "",
       "lines": 28,
       "origin": ".github/workflows/ci.yml",
-      "role": "product"
+      "role": "ci"
     },
     {
       "ambiguous": false,
@@ -46,7 +46,7 @@
       "license": "",
       "lines": 6,
       "origin": ".github/workflows/copy-paste-detection.yml",
-      "role": "product"
+      "role": "ci"
     },
     {
       "ambiguous": false,
@@ -69,7 +69,9 @@
       "role": "product"
     },
     {
-      "implied": [],
+      "implied": [
+        "YAML"
+      ],
       "kind": "AuxiliaryCode",
       "named": [],
       "origin": ".",
@@ -80,9 +82,7 @@
       "build_systems": [
         "Nix flake"
       ],
-      "formats": [
-        "YAML"
-      ],
+      "formats": [],
       "kind": "Unit",
       "languages": [
         "Nix"
@@ -98,7 +98,7 @@
       "line": null,
       "origin": ".github/dependabot.yml",
       "problem": null,
-      "role": "product",
+      "role": "ci",
       "unread": null
     },
     {
@@ -108,7 +108,7 @@
       "line": null,
       "origin": ".github/workflows/ci-lint.yml",
       "problem": null,
-      "role": "product",
+      "role": "ci",
       "unread": null
     },
     {
@@ -118,7 +118,7 @@
       "line": null,
       "origin": ".github/workflows/ci.yml",
       "problem": null,
-      "role": "product",
+      "role": "ci",
       "unread": null
     },
     {
@@ -128,7 +128,7 @@
       "line": null,
       "origin": ".github/workflows/copy-paste-detection.yml",
       "problem": null,
-      "role": "product",
+      "role": "ci",
       "unread": null
     },
     {
@@ -298,6 +298,54 @@
       "piped": [],
       "requires": "",
       "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "pipx",
+        "run",
+        "check-jsonschema",
+        "--builtin-schema",
+        "vendor.dependabot",
+        ".github/dependabot.yml"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci-lint.yml:ci-lint",
+      "kind": "Command",
+      "line": "pipx run check-jsonschema --builtin-schema vendor.dependabot .github/dependabot.yml",
+      "origin": ".github/workflows/ci-lint.yml:10:9 (jobs.ci-lint.steps[4].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "check-jsonschema",
+        "--builtin-schema",
+        "vendor.dependabot",
+        ".github/dependabot.yml"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci-lint.yml:ci-lint",
+      "kind": "Command",
+      "line": "pipx run check-jsonschema --builtin-schema vendor.dependabot .github/dependabot.yml",
+      "origin": ".github/workflows/ci-lint.yml:10:9 (jobs.ci-lint.steps[4].run)",
+      "piped": [],
+      "requires": "",
+      "via": [
+        ".github/workflows/ci-lint.yml:10:9 (jobs.ci-lint.steps[4].run)"
+      ]
     },
     {
       "kind": "StepReference",
@@ -859,7 +907,9 @@
       "compilers": [],
       "configurations": [],
       "default_compiler": false,
-      "ecosystems": [],
+      "ecosystems": [
+        "JSON Schema"
+      ],
       "heuristic": false,
       "job": ".github/workflows/ci-lint.yml:ci-lint",
       "kind": "Job",
@@ -973,6 +1023,7 @@
       "reader": "Dependabot configuration"
     },
     {
+      "cooldown": "yes",
       "directories": [
         "."
       ],
@@ -1043,9 +1094,8 @@
         ]
       },
       "read": [],
-      "scope": [
-        "."
-      ],
+      "scope": [],
+      "stops": [],
       "tool": "nix flake check",
       "ungated": "",
       "unread": "",
@@ -1069,9 +1119,8 @@
         ]
       },
       "read": [],
-      "scope": [
-        "."
-      ],
+      "scope": [],
+      "stops": [],
       "tool": "nix flake check",
       "ungated": "",
       "unread": "",
@@ -1095,9 +1144,8 @@
         ]
       },
       "read": [],
-      "scope": [
-        "."
-      ],
+      "scope": [],
+      "stops": [],
       "tool": "nix flake check",
       "ungated": "",
       "unread": "",
@@ -1124,6 +1172,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "nix flake check",
       "ungated": "",
       "unread": "",
@@ -1152,6 +1201,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "nix fmt",
       "ungated": "",
       "unread": "",
@@ -1180,6 +1230,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "statix",
       "ungated": "",
       "unread": "",
@@ -1210,6 +1261,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "deadnix",
       "ungated": "",
       "unread": "",
@@ -1232,7 +1284,9 @@
         {
           "compilers": [],
           "configurations": [],
-          "ecosystems": [],
+          "ecosystems": [
+            "JSON Schema"
+          ],
           "name": ".github/workflows/ci-lint.yml: ci-lint",
           "os": "linux",
           "toolchains": []
@@ -1315,7 +1369,7 @@
           {
             "directory": ".github",
             "files": 4,
-            "role": "product"
+            "role": "ci"
           }
         ],
         "share": 0.6667
@@ -1345,9 +1399,7 @@
           "Nix flake"
         ],
         "directory": ".",
-        "formats": [
-          "YAML"
-        ],
+        "formats": [],
         "languages": [
           "Nix"
         ],

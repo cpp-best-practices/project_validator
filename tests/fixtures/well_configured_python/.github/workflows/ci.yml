@@ -18,5 +18,6 @@ jobs:
       - run: mypy src
       - run: lizard --length 30 --warnings_only .
       - run: python -W error -m coverage run -m pytest
+      - run: python -m coverage report
       - run: mutmut run
       - run: python tests/fuzz/fuzz_app.py -max_total_time=30

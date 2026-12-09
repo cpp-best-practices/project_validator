@@ -1,7 +1,5 @@
-"""Coverage policy: branch coverage (or the finest a known tool measures) is required; path coverage is a bonus.
-
-Reporting coverage and gating CI on a threshold are suggested when missing.
-"""
+"""Coverage policy: branch coverage (or the finest a known tool measures) is required, and a threshold that fails CI
+enforces it, so it cannot decay unnoticed; path coverage is a bonus."""
 
 from __future__ import annotations
 
@@ -28,8 +26,17 @@ def _missing(answer: CoverageAnswer, required: Granularity, *, allow_unknown: bo
     known = f"consider measuring {required} coverage in CI" + (f": {', '.join(tools)}" if tools else "")
     if answer[required].answer is Answer.UNKNOWN and not allow_unknown:
         return unknown(f"whether CI measures {required} coverage", answer.unknowns, *coarser, known)
-    if coarser:  # rule 8: measured, but coarser than required
-        return Result.warned(f"coverage is measured, but not {required} coverage", *coarser, known)
+    enforced = any(
+        answer[granularity].rung is Rung.GATED
+        for granularity in answer.possible()
+        if granularity.rank < required.rank and answer[granularity].answer is Answer.YES
+    )
+    if coarser and enforced:  # rule 8: enforced, but coarser than required
+        return Result.warned(f"coverage is enforced, but not {required} coverage", *coarser, known)
+    if coarser:  # report-only (docs/rules.md section 1)
+        return Result.failed(
+            f"coverage is measured, but not {required} coverage, and no threshold fails CI", *coarser, known
+        )
     return Result.failed(f"no {required} coverage measurement found in what CI runs", *coarser, known)
 
 
@@ -45,7 +52,8 @@ def _next_rungs(granularity: Granularity, found: GranularityAnswer) -> tuple[str
     hints = {
         Rung.REPORTED: f"consider reporting {granularity} coverage where it can be seen (a report CI publishes, "
         "a coverage service)",
-        Rung.GATED: f"consider failing CI when {granularity} coverage falls below a threshold",
+        Rung.GATED: f"fail CI when {granularity} coverage falls below a threshold (gcovr --fail-under-branch, "
+        "coverage.py fail_under, a Codecov status target)",
     }
     return tuple(hint for next_rung, hint in hints.items() if next_rung.rank > rung.rank)
 
@@ -58,7 +66,8 @@ def _ungated(answer: CoverageAnswer, required: Granularity) -> tuple[str, ...]:
 
 
 def judge_coverage(answer: CoverageAnswer, *, allow_unknown: bool) -> Result:
-    """Pass on required coverage, with path coverage as a bonus; skip a language no known tool measures."""
+    """Pass on required coverage a threshold enforces, with path coverage as a bonus; fail when nothing enforces it
+    (report-only); skip a language no known tool measures."""
     required = required_coverage(answer)
     if required is None:
         return Result.skipped(f"no known tool measures the coverage of {answer.language}")
@@ -66,6 +75,8 @@ def judge_coverage(answer: CoverageAnswer, *, allow_unknown: bool) -> Result:
         return _missing(answer, required, allow_unknown=allow_unknown)
     message = _reached(required, answer[required])
     hints = (*_next_rungs(required, answer[required]), *_ungated(answer, required))
+    if answer[required].rung is not Rung.GATED:  # report-only, like any gate that cannot fail CI (docs/rules.md 1)
+        return Result.failed(f"{message}, but no threshold fails CI when it falls", *hints)
     path = answer[Granularity.PATH]
     if path.answer is Answer.YES:
         rung = path.rung or Rung.MEASURED

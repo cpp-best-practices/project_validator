@@ -14,9 +14,9 @@
       "kind": "SourceFile",
       "language": "YAML",
       "license": "",
-      "lines": 10,
+      "lines": 14,
       "origin": ".github/dependabot.yml",
-      "role": "product"
+      "role": "ci"
     },
     {
       "ambiguous": false,
@@ -24,9 +24,9 @@
       "kind": "SourceFile",
       "language": "YAML",
       "license": "",
-      "lines": 9,
+      "lines": 11,
       "origin": ".github/workflows/ci-lint.yml",
-      "role": "product"
+      "role": "ci"
     },
     {
       "ambiguous": false,
@@ -34,9 +34,9 @@
       "kind": "SourceFile",
       "language": "YAML",
       "license": "",
-      "lines": 25,
+      "lines": 26,
       "origin": ".github/workflows/ci.yml",
-      "role": "product"
+      "role": "ci"
     },
     {
       "ambiguous": false,
@@ -46,7 +46,7 @@
       "license": "",
       "lines": 6,
       "origin": ".github/workflows/copy-paste-detection.yml",
-      "role": "product"
+      "role": "ci"
     },
     {
       "ambiguous": false,
@@ -56,7 +56,7 @@
       "license": "",
       "lines": 7,
       "origin": ".github/workflows/function-limits.yml",
-      "role": "product"
+      "role": "ci"
     },
     {
       "ambiguous": false,
@@ -76,6 +76,16 @@
       "license": "",
       "lines": 5,
       "origin": "bin/shop.dart",
+      "role": "product"
+    },
+    {
+      "ambiguous": false,
+      "generator": "",
+      "kind": "SourceFile",
+      "language": "YAML",
+      "license": "",
+      "lines": 5,
+      "origin": "codecov.yml",
       "role": "product"
     },
     {
@@ -138,7 +148,7 @@
       "line": null,
       "origin": ".github/dependabot.yml",
       "problem": null,
-      "role": "product",
+      "role": "ci",
       "unread": null
     },
     {
@@ -148,7 +158,7 @@
       "line": null,
       "origin": ".github/workflows/ci-lint.yml",
       "problem": null,
-      "role": "product",
+      "role": "ci",
       "unread": null
     },
     {
@@ -158,7 +168,7 @@
       "line": null,
       "origin": ".github/workflows/ci.yml",
       "problem": null,
-      "role": "product",
+      "role": "ci",
       "unread": null
     },
     {
@@ -168,7 +178,7 @@
       "line": null,
       "origin": ".github/workflows/copy-paste-detection.yml",
       "problem": null,
-      "role": "product",
+      "role": "ci",
       "unread": null
     },
     {
@@ -178,7 +188,7 @@
       "line": null,
       "origin": ".github/workflows/function-limits.yml",
       "problem": null,
-      "role": "product",
+      "role": "ci",
       "unread": null
     },
     {
@@ -187,6 +197,16 @@
       "kind": "DataFile",
       "line": null,
       "origin": "analysis_options.yaml",
+      "problem": null,
+      "role": "product",
+      "unread": null
+    },
+    {
+      "column": null,
+      "format": "YAML",
+      "kind": "DataFile",
+      "line": null,
+      "origin": "codecov.yml",
       "problem": null,
       "role": "product",
       "unread": null
@@ -216,6 +236,7 @@
         "SECURITY.md",
         "analysis_options.yaml",
         "bin/shop.dart",
+        "codecov.yml",
         "lib/shop.dart",
         "pubspec.lock",
         "pubspec.yaml",
@@ -379,6 +400,102 @@
       "via": []
     },
     {
+      "advisory": "",
+      "argv": [
+        "pipx",
+        "run",
+        "check-jsonschema",
+        "--builtin-schema",
+        "vendor.dependabot",
+        ".github/dependabot.yml"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci-lint.yml:ci-lint",
+      "kind": "Command",
+      "line": "pipx run check-jsonschema --builtin-schema vendor.dependabot .github/dependabot.yml",
+      "origin": ".github/workflows/ci-lint.yml:10:9 (jobs.ci-lint.steps[4].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "check-jsonschema",
+        "--builtin-schema",
+        "vendor.dependabot",
+        ".github/dependabot.yml"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci-lint.yml:ci-lint",
+      "kind": "Command",
+      "line": "pipx run check-jsonschema --builtin-schema vendor.dependabot .github/dependabot.yml",
+      "origin": ".github/workflows/ci-lint.yml:10:9 (jobs.ci-lint.steps[4].run)",
+      "piped": [],
+      "requires": "",
+      "via": [
+        ".github/workflows/ci-lint.yml:10:9 (jobs.ci-lint.steps[4].run)"
+      ]
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "pipx",
+        "run",
+        "check-jsonschema",
+        "--schemafile",
+        "https://json.schemastore.org/codecov.json",
+        "codecov.yml"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci-lint.yml:ci-lint",
+      "kind": "Command",
+      "line": "pipx run check-jsonschema --schemafile https://json.schemastore.org/codecov.json codecov.yml",
+      "origin": ".github/workflows/ci-lint.yml:11:9 (jobs.ci-lint.steps[5].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "check-jsonschema",
+        "--schemafile",
+        "https://json.schemastore.org/codecov.json",
+        "codecov.yml"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci-lint.yml:ci-lint",
+      "kind": "Command",
+      "line": "pipx run check-jsonschema --schemafile https://json.schemastore.org/codecov.json codecov.yml",
+      "origin": ".github/workflows/ci-lint.yml:11:9 (jobs.ci-lint.steps[5].run)",
+      "piped": [],
+      "requires": "",
+      "via": [
+        ".github/workflows/ci-lint.yml:11:9 (jobs.ci-lint.steps[5].run)"
+      ]
+    },
+    {
       "kind": "StepReference",
       "origin": ".github/workflows/ci-lint.yml:6:9 (jobs.ci-lint.steps[0].uses)",
       "reference": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
@@ -528,6 +645,17 @@
       "via": []
     },
     {
+      "advisory": "",
+      "condition": null,
+      "env": {},
+      "inputs": {},
+      "job": ".github/workflows/ci.yml:test[0]",
+      "kind": "ActionStep",
+      "origin": ".github/workflows/ci.yml:18:9 (jobs.test.steps[6])",
+      "requires": "",
+      "uses": "codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f"
+    },
+    {
       "arch": "x64",
       "builds": true,
       "env": {},
@@ -656,6 +784,17 @@
       "piped": [],
       "requires": "",
       "via": []
+    },
+    {
+      "advisory": "",
+      "condition": null,
+      "env": {},
+      "inputs": {},
+      "job": ".github/workflows/ci.yml:test[1]",
+      "kind": "ActionStep",
+      "origin": ".github/workflows/ci.yml:18:9 (jobs.test.steps[6])",
+      "requires": "",
+      "uses": "codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f"
     },
     {
       "arch": "arm64",
@@ -788,6 +927,17 @@
       "via": []
     },
     {
+      "advisory": "",
+      "condition": null,
+      "env": {},
+      "inputs": {},
+      "job": ".github/workflows/ci.yml:test[2]",
+      "kind": "ActionStep",
+      "origin": ".github/workflows/ci.yml:18:9 (jobs.test.steps[6])",
+      "requires": "",
+      "uses": "codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f"
+    },
+    {
       "arch": "arm64",
       "builds": true,
       "env": {},
@@ -916,6 +1066,17 @@
       "piped": [],
       "requires": "",
       "via": []
+    },
+    {
+      "advisory": "",
+      "condition": null,
+      "env": {},
+      "inputs": {},
+      "job": ".github/workflows/ci.yml:test[3]",
+      "kind": "ActionStep",
+      "origin": ".github/workflows/ci.yml:18:9 (jobs.test.steps[6])",
+      "requires": "",
+      "uses": "codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f"
     },
     {
       "arch": "x64",
@@ -1048,6 +1209,17 @@
       "via": []
     },
     {
+      "advisory": "",
+      "condition": null,
+      "env": {},
+      "inputs": {},
+      "job": ".github/workflows/ci.yml:test[4]",
+      "kind": "ActionStep",
+      "origin": ".github/workflows/ci.yml:18:9 (jobs.test.steps[6])",
+      "requires": "",
+      "uses": "codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f"
+    },
+    {
       "arch": "x64",
       "builds": true,
       "env": {},
@@ -1178,6 +1350,17 @@
       "via": []
     },
     {
+      "advisory": "",
+      "condition": null,
+      "env": {},
+      "inputs": {},
+      "job": ".github/workflows/ci.yml:test[5]",
+      "kind": "ActionStep",
+      "origin": ".github/workflows/ci.yml:18:9 (jobs.test.steps[6])",
+      "requires": "",
+      "uses": "codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f"
+    },
+    {
       "arch": "x64",
       "builds": true,
       "env": {},
@@ -1187,7 +1370,7 @@
       "kind": "CiJob",
       "matrix": {},
       "name": "audit",
-      "origin": ".github/workflows/ci.yml:18:3 (jobs.audit)",
+      "origin": ".github/workflows/ci.yml:19:3 (jobs.audit)",
       "os": "linux",
       "provider": "GitHub Actions",
       "services": []
@@ -1199,7 +1382,7 @@
       "inputs": {},
       "job": ".github/workflows/ci.yml:audit",
       "kind": "ActionStep",
-      "origin": ".github/workflows/ci.yml:21:9 (jobs.audit.steps[0])",
+      "origin": ".github/workflows/ci.yml:22:9 (jobs.audit.steps[0])",
       "requires": "",
       "uses": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
     },
@@ -1212,7 +1395,7 @@
       },
       "job": ".github/workflows/ci.yml:audit",
       "kind": "ActionStep",
-      "origin": ".github/workflows/ci.yml:22:9 (jobs.audit.steps[1])",
+      "origin": ".github/workflows/ci.yml:23:9 (jobs.audit.steps[1])",
       "requires": "",
       "uses": "google/osv-scanner-action/osv-scanner-action@b1d267aea5211fa648d9d442fa64b90dbdcbdd36"
     },
@@ -1232,7 +1415,7 @@
       "job": ".github/workflows/ci.yml:audit",
       "kind": "Command",
       "line": "uses: google/osv-scanner-action/osv-scanner-action@b1d267aea5211fa648d9d442fa64b90dbdcbdd36",
-      "origin": ".github/workflows/ci.yml:22:9 (jobs.audit.steps[1])",
+      "origin": ".github/workflows/ci.yml:23:9 (jobs.audit.steps[1])",
       "piped": [],
       "requires": "",
       "via": []
@@ -1258,7 +1441,7 @@
       "job": ".github/workflows/ci.yml:audit",
       "kind": "Command",
       "line": "pipx run semgrep scan --config p/dart --error .",
-      "origin": ".github/workflows/ci.yml:25:9 (jobs.audit.steps[2].run)",
+      "origin": ".github/workflows/ci.yml:26:9 (jobs.audit.steps[2].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -1282,11 +1465,11 @@
       "job": ".github/workflows/ci.yml:audit",
       "kind": "Command",
       "line": "pipx run semgrep scan --config p/dart --error .",
-      "origin": ".github/workflows/ci.yml:25:9 (jobs.audit.steps[2].run)",
+      "origin": ".github/workflows/ci.yml:26:9 (jobs.audit.steps[2].run)",
       "piped": [],
       "requires": "",
       "via": [
-        ".github/workflows/ci.yml:25:9 (jobs.audit.steps[2].run)"
+        ".github/workflows/ci.yml:26:9 (jobs.audit.steps[2].run)"
       ]
     },
     {
@@ -1301,7 +1484,12 @@
     },
     {
       "kind": "StepReference",
-      "origin": ".github/workflows/ci.yml:22:9 (jobs.audit.steps[1].uses)",
+      "origin": ".github/workflows/ci.yml:18:9 (jobs.test.steps[6].uses)",
+      "reference": "codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f"
+    },
+    {
+      "kind": "StepReference",
+      "origin": ".github/workflows/ci.yml:23:9 (jobs.audit.steps[1].uses)",
       "reference": "google/osv-scanner-action/osv-scanner-action@b1d267aea5211fa648d9d442fa64b90dbdcbdd36"
     },
     {
@@ -1487,7 +1675,9 @@
       "compilers": [],
       "configurations": [],
       "default_compiler": false,
-      "ecosystems": [],
+      "ecosystems": [
+        "JSON Schema"
+      ],
       "heuristic": false,
       "job": ".github/workflows/ci-lint.yml:ci-lint",
       "kind": "Job",
@@ -1632,7 +1822,7 @@
       "job": ".github/workflows/ci.yml:audit",
       "kind": "Job",
       "name": ".github/workflows/ci.yml: audit",
-      "origin": ".github/workflows/ci.yml:18:3 (jobs.audit)",
+      "origin": ".github/workflows/ci.yml:19:3 (jobs.audit)",
       "os": "linux",
       "services": [],
       "toolchains": []
@@ -1678,6 +1868,7 @@
       "reader": "Dependabot configuration"
     },
     {
+      "cooldown": "yes",
       "directories": [
         "."
       ],
@@ -1691,6 +1882,7 @@
       "updater": "Dependabot"
     },
     {
+      "cooldown": "yes",
       "directories": [
         "."
       ],
@@ -1700,7 +1892,7 @@
       "off": [],
       "on": [],
       "only": null,
-      "origin": ".github/dependabot.yml:7:5 (updates[1])",
+      "origin": ".github/dependabot.yml:9:5 (updates[1])",
       "updater": "Dependabot"
     },
     {
@@ -1765,6 +1957,19 @@
     },
     {
       "kind": "ConfigurationFile",
+      "origin": "codecov.yml",
+      "reader": "Codecov"
+    },
+    {
+      "heuristic": true,
+      "key": "status target",
+      "kind": "Setting",
+      "origin": "codecov.yml:status target",
+      "tool": "Codecov",
+      "value": true
+    },
+    {
+      "kind": "ConfigurationFile",
       "origin": "pubspec.lock",
       "reader": "pub lockfile"
     },
@@ -1813,6 +2018,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "dart format",
       "ungated": "",
       "unread": "",
@@ -1839,6 +2045,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "dart analyze",
       "ungated": "",
       "unread": "",
@@ -1867,6 +2074,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "dart test",
       "ungated": "",
       "unread": "",
@@ -1896,6 +2104,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "dart test --coverage",
       "ungated": "",
       "unread": "",
@@ -1924,6 +2133,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "dart format",
       "ungated": "",
       "unread": "",
@@ -1950,6 +2160,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "dart analyze",
       "ungated": "",
       "unread": "",
@@ -1978,6 +2189,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "dart test",
       "ungated": "",
       "unread": "",
@@ -2007,6 +2219,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "dart test --coverage",
       "ungated": "",
       "unread": "",
@@ -2035,6 +2248,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "dart format",
       "ungated": "",
       "unread": "",
@@ -2061,6 +2275,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "dart analyze",
       "ungated": "",
       "unread": "",
@@ -2089,6 +2304,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "dart test",
       "ungated": "",
       "unread": "",
@@ -2118,6 +2334,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "dart test --coverage",
       "ungated": "",
       "unread": "",
@@ -2146,6 +2363,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "dart format",
       "ungated": "",
       "unread": "",
@@ -2172,6 +2390,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "dart analyze",
       "ungated": "",
       "unread": "",
@@ -2200,6 +2419,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "dart test",
       "ungated": "",
       "unread": "",
@@ -2229,6 +2449,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "dart test --coverage",
       "ungated": "",
       "unread": "",
@@ -2257,6 +2478,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "dart format",
       "ungated": "",
       "unread": "",
@@ -2283,6 +2505,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "dart analyze",
       "ungated": "",
       "unread": "",
@@ -2311,6 +2534,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "dart test",
       "ungated": "",
       "unread": "",
@@ -2340,6 +2564,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "dart test --coverage",
       "ungated": "",
       "unread": "",
@@ -2368,6 +2593,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "dart format",
       "ungated": "",
       "unread": "",
@@ -2394,6 +2620,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "dart analyze",
       "ungated": "",
       "unread": "",
@@ -2422,6 +2649,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "dart test",
       "ungated": "",
       "unread": "",
@@ -2451,6 +2679,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "dart test --coverage",
       "ungated": "",
       "unread": "",
@@ -2466,7 +2695,7 @@
       "languages": [
         "Dart"
       ],
-      "origin": ".github/workflows/ci.yml:22:9 (jobs.audit.steps[1])",
+      "origin": ".github/workflows/ci.yml:23:9 (jobs.audit.steps[1])",
       "paths": [
         "."
       ],
@@ -2479,6 +2708,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "osv-scanner",
       "ungated": "",
       "unread": "",
@@ -2494,7 +2724,7 @@
       "languages": [
         "Dart"
       ],
-      "origin": ".github/workflows/ci.yml:25:9 (jobs.audit.steps[2].run)",
+      "origin": ".github/workflows/ci.yml:26:9 (jobs.audit.steps[2].run)",
       "paths": [
         "."
       ],
@@ -2507,11 +2737,12 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "semgrep",
       "ungated": "",
       "unread": "",
       "via": [
-        ".github/workflows/ci.yml:25:9 (jobs.audit.steps[2].run)"
+        ".github/workflows/ci.yml:26:9 (jobs.audit.steps[2].run)"
       ]
     },
     {
@@ -2538,6 +2769,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "lizard",
       "ungated": "",
       "unread": "",
@@ -2559,7 +2791,9 @@
         {
           "compilers": [],
           "configurations": [],
-          "ecosystems": [],
+          "ecosystems": [
+            "JSON Schema"
+          ],
           "name": ".github/workflows/ci-lint.yml: ci-lint",
           "os": "linux",
           "toolchains": []
@@ -2681,21 +2915,21 @@
     },
     "files": [
       {
-        "files": 7,
+        "files": 8,
         "language": "YAML",
         "places": [
           {
             "directory": ".github",
             "files": 5,
-            "role": "product"
+            "role": "ci"
           },
           {
             "directory": ".",
-            "files": 2,
+            "files": 3,
             "role": "product"
           }
         ],
-        "share": 0.7
+        "share": 0.7273
       },
       {
         "files": 3,
@@ -2717,7 +2951,7 @@
             "role": "test"
           }
         ],
-        "share": 0.3
+        "share": 0.2727
       }
     ],
     "formats": [

@@ -14,9 +14,9 @@
       "kind": "SourceFile",
       "language": "YAML",
       "license": "",
-      "lines": 10,
+      "lines": 14,
       "origin": ".github/dependabot.yml",
-      "role": "product"
+      "role": "ci"
     },
     {
       "ambiguous": false,
@@ -24,9 +24,9 @@
       "kind": "SourceFile",
       "language": "YAML",
       "license": "",
-      "lines": 9,
+      "lines": 11,
       "origin": ".github/workflows/ci-lint.yml",
-      "role": "product"
+      "role": "ci"
     },
     {
       "ambiguous": false,
@@ -34,9 +34,9 @@
       "kind": "SourceFile",
       "language": "YAML",
       "license": "",
-      "lines": 22,
+      "lines": 23,
       "origin": ".github/workflows/ci.yml",
-      "role": "product"
+      "role": "ci"
     },
     {
       "ambiguous": false,
@@ -46,7 +46,7 @@
       "license": "",
       "lines": 9,
       "origin": ".github/workflows/codeql.yml",
-      "role": "product"
+      "role": "ci"
     },
     {
       "ambiguous": false,
@@ -56,7 +56,7 @@
       "license": "",
       "lines": 6,
       "origin": ".github/workflows/copy-paste-detection.yml",
-      "role": "product"
+      "role": "ci"
     },
     {
       "ambiguous": false,
@@ -64,7 +64,7 @@
       "kind": "SourceFile",
       "language": "TOML",
       "license": "",
-      "lines": 13,
+      "lines": 16,
       "origin": "pyproject.toml",
       "role": "product"
     },
@@ -101,8 +101,7 @@
         "Python packaging"
       ],
       "formats": [
-        "TOML",
-        "YAML"
+        "TOML"
       ],
       "kind": "Unit",
       "languages": [
@@ -119,7 +118,7 @@
       "line": null,
       "origin": ".github/dependabot.yml",
       "problem": null,
-      "role": "product",
+      "role": "ci",
       "unread": null
     },
     {
@@ -129,7 +128,7 @@
       "line": null,
       "origin": ".github/workflows/ci-lint.yml",
       "problem": null,
-      "role": "product",
+      "role": "ci",
       "unread": null
     },
     {
@@ -139,7 +138,7 @@
       "line": null,
       "origin": ".github/workflows/ci.yml",
       "problem": null,
-      "role": "product",
+      "role": "ci",
       "unread": null
     },
     {
@@ -149,7 +148,7 @@
       "line": null,
       "origin": ".github/workflows/codeql.yml",
       "problem": null,
-      "role": "product",
+      "role": "ci",
       "unread": null
     },
     {
@@ -159,7 +158,7 @@
       "line": null,
       "origin": ".github/workflows/copy-paste-detection.yml",
       "problem": null,
-      "role": "product",
+      "role": "ci",
       "unread": null
     },
     {
@@ -351,6 +350,98 @@
       "piped": [],
       "requires": "",
       "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "pipx",
+        "run",
+        "check-jsonschema",
+        "--builtin-schema",
+        "vendor.dependabot",
+        ".github/dependabot.yml"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci-lint.yml:ci-lint",
+      "kind": "Command",
+      "line": "pipx run check-jsonschema --builtin-schema vendor.dependabot .github/dependabot.yml",
+      "origin": ".github/workflows/ci-lint.yml:10:9 (jobs.ci-lint.steps[4].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "check-jsonschema",
+        "--builtin-schema",
+        "vendor.dependabot",
+        ".github/dependabot.yml"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci-lint.yml:ci-lint",
+      "kind": "Command",
+      "line": "pipx run check-jsonschema --builtin-schema vendor.dependabot .github/dependabot.yml",
+      "origin": ".github/workflows/ci-lint.yml:10:9 (jobs.ci-lint.steps[4].run)",
+      "piped": [],
+      "requires": "",
+      "via": [
+        ".github/workflows/ci-lint.yml:10:9 (jobs.ci-lint.steps[4].run)"
+      ]
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "pipx",
+        "run",
+        "validate-pyproject",
+        "pyproject.toml"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci-lint.yml:ci-lint",
+      "kind": "Command",
+      "line": "pipx run validate-pyproject pyproject.toml",
+      "origin": ".github/workflows/ci-lint.yml:11:9 (jobs.ci-lint.steps[5].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "validate-pyproject",
+        "pyproject.toml"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci-lint.yml:ci-lint",
+      "kind": "Command",
+      "line": "pipx run validate-pyproject pyproject.toml",
+      "origin": ".github/workflows/ci-lint.yml:11:9 (jobs.ci-lint.steps[5].run)",
+      "piped": [],
+      "requires": "",
+      "via": [
+        ".github/workflows/ci-lint.yml:11:9 (jobs.ci-lint.steps[5].run)"
+      ]
     },
     {
       "kind": "StepReference",
@@ -657,6 +748,50 @@
     {
       "advisory": "",
       "argv": [
+        "python",
+        "-m",
+        "coverage",
+        "report"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci.yml:test[0]",
+      "kind": "Command",
+      "line": "python -m coverage report",
+      "origin": ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "coverage",
+        "report"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci.yml:test[0]",
+      "kind": "Command",
+      "line": "python -m coverage report",
+      "origin": ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)",
+      "piped": [],
+      "requires": "",
+      "via": [
+        ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)"
+      ]
+    },
+    {
+      "advisory": "",
+      "argv": [
         "mutmut",
         "run"
       ],
@@ -669,7 +804,7 @@
       "job": ".github/workflows/ci.yml:test[0]",
       "kind": "Command",
       "line": "mutmut run",
-      "origin": ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)",
+      "origin": ".github/workflows/ci.yml:22:9 (jobs.test.steps[11].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -690,7 +825,7 @@
       "job": ".github/workflows/ci.yml:test[0]",
       "kind": "Command",
       "line": "python tests/fuzz/fuzz_app.py -max_total_time=30",
-      "origin": ".github/workflows/ci.yml:22:9 (jobs.test.steps[11].run)",
+      "origin": ".github/workflows/ci.yml:23:9 (jobs.test.steps[12].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -990,6 +1125,50 @@
     {
       "advisory": "",
       "argv": [
+        "python",
+        "-m",
+        "coverage",
+        "report"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci.yml:test[1]",
+      "kind": "Command",
+      "line": "python -m coverage report",
+      "origin": ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "coverage",
+        "report"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci.yml:test[1]",
+      "kind": "Command",
+      "line": "python -m coverage report",
+      "origin": ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)",
+      "piped": [],
+      "requires": "",
+      "via": [
+        ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)"
+      ]
+    },
+    {
+      "advisory": "",
+      "argv": [
         "mutmut",
         "run"
       ],
@@ -1002,7 +1181,7 @@
       "job": ".github/workflows/ci.yml:test[1]",
       "kind": "Command",
       "line": "mutmut run",
-      "origin": ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)",
+      "origin": ".github/workflows/ci.yml:22:9 (jobs.test.steps[11].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -1023,7 +1202,7 @@
       "job": ".github/workflows/ci.yml:test[1]",
       "kind": "Command",
       "line": "python tests/fuzz/fuzz_app.py -max_total_time=30",
-      "origin": ".github/workflows/ci.yml:22:9 (jobs.test.steps[11].run)",
+      "origin": ".github/workflows/ci.yml:23:9 (jobs.test.steps[12].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -1323,6 +1502,50 @@
     {
       "advisory": "",
       "argv": [
+        "python",
+        "-m",
+        "coverage",
+        "report"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci.yml:test[2]",
+      "kind": "Command",
+      "line": "python -m coverage report",
+      "origin": ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "coverage",
+        "report"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci.yml:test[2]",
+      "kind": "Command",
+      "line": "python -m coverage report",
+      "origin": ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)",
+      "piped": [],
+      "requires": "",
+      "via": [
+        ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)"
+      ]
+    },
+    {
+      "advisory": "",
+      "argv": [
         "mutmut",
         "run"
       ],
@@ -1335,7 +1558,7 @@
       "job": ".github/workflows/ci.yml:test[2]",
       "kind": "Command",
       "line": "mutmut run",
-      "origin": ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)",
+      "origin": ".github/workflows/ci.yml:22:9 (jobs.test.steps[11].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -1356,7 +1579,7 @@
       "job": ".github/workflows/ci.yml:test[2]",
       "kind": "Command",
       "line": "python tests/fuzz/fuzz_app.py -max_total_time=30",
-      "origin": ".github/workflows/ci.yml:22:9 (jobs.test.steps[11].run)",
+      "origin": ".github/workflows/ci.yml:23:9 (jobs.test.steps[12].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -1656,6 +1879,50 @@
     {
       "advisory": "",
       "argv": [
+        "python",
+        "-m",
+        "coverage",
+        "report"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci.yml:test[3]",
+      "kind": "Command",
+      "line": "python -m coverage report",
+      "origin": ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "coverage",
+        "report"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci.yml:test[3]",
+      "kind": "Command",
+      "line": "python -m coverage report",
+      "origin": ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)",
+      "piped": [],
+      "requires": "",
+      "via": [
+        ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)"
+      ]
+    },
+    {
+      "advisory": "",
+      "argv": [
         "mutmut",
         "run"
       ],
@@ -1668,7 +1935,7 @@
       "job": ".github/workflows/ci.yml:test[3]",
       "kind": "Command",
       "line": "mutmut run",
-      "origin": ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)",
+      "origin": ".github/workflows/ci.yml:22:9 (jobs.test.steps[11].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -1689,7 +1956,7 @@
       "job": ".github/workflows/ci.yml:test[3]",
       "kind": "Command",
       "line": "python tests/fuzz/fuzz_app.py -max_total_time=30",
-      "origin": ".github/workflows/ci.yml:22:9 (jobs.test.steps[11].run)",
+      "origin": ".github/workflows/ci.yml:23:9 (jobs.test.steps[12].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -1989,6 +2256,50 @@
     {
       "advisory": "",
       "argv": [
+        "python",
+        "-m",
+        "coverage",
+        "report"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci.yml:test[4]",
+      "kind": "Command",
+      "line": "python -m coverage report",
+      "origin": ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "coverage",
+        "report"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci.yml:test[4]",
+      "kind": "Command",
+      "line": "python -m coverage report",
+      "origin": ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)",
+      "piped": [],
+      "requires": "",
+      "via": [
+        ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)"
+      ]
+    },
+    {
+      "advisory": "",
+      "argv": [
         "mutmut",
         "run"
       ],
@@ -2001,7 +2312,7 @@
       "job": ".github/workflows/ci.yml:test[4]",
       "kind": "Command",
       "line": "mutmut run",
-      "origin": ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)",
+      "origin": ".github/workflows/ci.yml:22:9 (jobs.test.steps[11].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -2022,7 +2333,7 @@
       "job": ".github/workflows/ci.yml:test[4]",
       "kind": "Command",
       "line": "python tests/fuzz/fuzz_app.py -max_total_time=30",
-      "origin": ".github/workflows/ci.yml:22:9 (jobs.test.steps[11].run)",
+      "origin": ".github/workflows/ci.yml:23:9 (jobs.test.steps[12].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -2322,6 +2633,50 @@
     {
       "advisory": "",
       "argv": [
+        "python",
+        "-m",
+        "coverage",
+        "report"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci.yml:test[5]",
+      "kind": "Command",
+      "line": "python -m coverage report",
+      "origin": ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "coverage",
+        "report"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci.yml:test[5]",
+      "kind": "Command",
+      "line": "python -m coverage report",
+      "origin": ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)",
+      "piped": [],
+      "requires": "",
+      "via": [
+        ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)"
+      ]
+    },
+    {
+      "advisory": "",
+      "argv": [
         "mutmut",
         "run"
       ],
@@ -2334,7 +2689,7 @@
       "job": ".github/workflows/ci.yml:test[5]",
       "kind": "Command",
       "line": "mutmut run",
-      "origin": ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)",
+      "origin": ".github/workflows/ci.yml:22:9 (jobs.test.steps[11].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -2355,7 +2710,7 @@
       "job": ".github/workflows/ci.yml:test[5]",
       "kind": "Command",
       "line": "python tests/fuzz/fuzz_app.py -max_total_time=30",
-      "origin": ".github/workflows/ci.yml:22:9 (jobs.test.steps[11].run)",
+      "origin": ".github/workflows/ci.yml:23:9 (jobs.test.steps[12].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -2539,7 +2894,9 @@
       "compilers": [],
       "configurations": [],
       "default_compiler": false,
-      "ecosystems": [],
+      "ecosystems": [
+        "JSON Schema"
+      ],
       "heuristic": false,
       "job": ".github/workflows/ci-lint.yml:ci-lint",
       "kind": "Job",
@@ -2709,6 +3066,7 @@
       "reader": "Dependabot configuration"
     },
     {
+      "cooldown": "yes",
       "directories": [
         "."
       ],
@@ -2722,6 +3080,7 @@
       "updater": "Dependabot"
     },
     {
+      "cooldown": "yes",
       "directories": [
         "."
       ],
@@ -2731,7 +3090,7 @@
       "off": [],
       "on": [],
       "only": null,
-      "origin": ".github/dependabot.yml:7:5 (updates[1])",
+      "origin": ".github/dependabot.yml:9:5 (updates[1])",
       "updater": "Dependabot"
     },
     {
@@ -2796,6 +3155,14 @@
       "origin": "pyproject.toml:run.branch",
       "tool": "coverage.py",
       "value": true
+    },
+    {
+      "heuristic": false,
+      "key": "report.fail_under",
+      "kind": "Setting",
+      "origin": "pyproject.toml:report.fail_under",
+      "tool": "coverage.py",
+      "value": 90
     },
     {
       "kind": "ConfigurationFile",
@@ -2928,6 +3295,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "bandit",
       "ungated": "",
       "unread": "",
@@ -2954,6 +3322,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "pip-audit",
       "ungated": "",
       "unread": "",
@@ -2980,6 +3349,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "ruff format",
       "ungated": "",
       "unread": "",
@@ -3006,6 +3376,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "ruff check",
       "ungated": "",
       "unread": "",
@@ -3035,6 +3406,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "mypy",
       "ungated": "",
       "unread": "",
@@ -3064,6 +3436,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "lizard",
       "ungated": "",
       "unread": "",
@@ -3093,6 +3466,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "coverage.py",
       "ungated": "",
       "unread": "",
@@ -3121,6 +3495,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "pytest",
       "ungated": "",
       "unread": "",
@@ -3142,6 +3517,42 @@
       "origin": ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)",
       "paths": [],
       "provides": {
+        "coverage": [
+          "branch gated",
+          "branch reported",
+          "branch",
+          "line gated",
+          "line reported",
+          "line"
+        ]
+      },
+      "read": [
+        "pyproject.toml"
+      ],
+      "scope": [
+        "."
+      ],
+      "stops": [],
+      "tool": "coverage.py",
+      "ungated": "",
+      "unread": "",
+      "via": [
+        ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)"
+      ]
+    },
+    {
+      "advisory": "",
+      "excluded": [],
+      "heuristic": false,
+      "included": [],
+      "job": ".github/workflows/ci.yml:test[0]",
+      "kind": "ToolRun",
+      "languages": [
+        "Python"
+      ],
+      "origin": ".github/workflows/ci.yml:22:9 (jobs.test.steps[11].run)",
+      "paths": [],
+      "provides": {
         "mutation": [
           "runs"
         ]
@@ -3150,6 +3561,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "mutmut",
       "ungated": "",
       "unread": "",
@@ -3165,7 +3577,7 @@
       "languages": [
         "Python"
       ],
-      "origin": ".github/workflows/ci.yml:22:9 (jobs.test.steps[11].run)",
+      "origin": ".github/workflows/ci.yml:23:9 (jobs.test.steps[12].run)",
       "paths": [
         "tests/fuzz/fuzz_app.py"
       ],
@@ -3178,6 +3590,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "atheris",
       "ungated": "",
       "unread": "",
@@ -3204,6 +3617,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "bandit",
       "ungated": "",
       "unread": "",
@@ -3230,6 +3644,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "pip-audit",
       "ungated": "",
       "unread": "",
@@ -3256,6 +3671,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "ruff format",
       "ungated": "",
       "unread": "",
@@ -3282,6 +3698,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "ruff check",
       "ungated": "",
       "unread": "",
@@ -3311,6 +3728,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "mypy",
       "ungated": "",
       "unread": "",
@@ -3340,6 +3758,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "lizard",
       "ungated": "",
       "unread": "",
@@ -3369,6 +3788,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "coverage.py",
       "ungated": "",
       "unread": "",
@@ -3397,6 +3817,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "pytest",
       "ungated": "",
       "unread": "",
@@ -3418,6 +3839,42 @@
       "origin": ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)",
       "paths": [],
       "provides": {
+        "coverage": [
+          "branch gated",
+          "branch reported",
+          "branch",
+          "line gated",
+          "line reported",
+          "line"
+        ]
+      },
+      "read": [
+        "pyproject.toml"
+      ],
+      "scope": [
+        "."
+      ],
+      "stops": [],
+      "tool": "coverage.py",
+      "ungated": "",
+      "unread": "",
+      "via": [
+        ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)"
+      ]
+    },
+    {
+      "advisory": "",
+      "excluded": [],
+      "heuristic": false,
+      "included": [],
+      "job": ".github/workflows/ci.yml:test[1]",
+      "kind": "ToolRun",
+      "languages": [
+        "Python"
+      ],
+      "origin": ".github/workflows/ci.yml:22:9 (jobs.test.steps[11].run)",
+      "paths": [],
+      "provides": {
         "mutation": [
           "runs"
         ]
@@ -3426,6 +3883,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "mutmut",
       "ungated": "",
       "unread": "",
@@ -3441,7 +3899,7 @@
       "languages": [
         "Python"
       ],
-      "origin": ".github/workflows/ci.yml:22:9 (jobs.test.steps[11].run)",
+      "origin": ".github/workflows/ci.yml:23:9 (jobs.test.steps[12].run)",
       "paths": [
         "tests/fuzz/fuzz_app.py"
       ],
@@ -3454,6 +3912,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "atheris",
       "ungated": "",
       "unread": "",
@@ -3480,6 +3939,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "bandit",
       "ungated": "",
       "unread": "",
@@ -3506,6 +3966,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "pip-audit",
       "ungated": "",
       "unread": "",
@@ -3532,6 +3993,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "ruff format",
       "ungated": "",
       "unread": "",
@@ -3558,6 +4020,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "ruff check",
       "ungated": "",
       "unread": "",
@@ -3587,6 +4050,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "mypy",
       "ungated": "",
       "unread": "",
@@ -3616,6 +4080,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "lizard",
       "ungated": "",
       "unread": "",
@@ -3645,6 +4110,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "coverage.py",
       "ungated": "",
       "unread": "",
@@ -3673,6 +4139,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "pytest",
       "ungated": "",
       "unread": "",
@@ -3694,6 +4161,42 @@
       "origin": ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)",
       "paths": [],
       "provides": {
+        "coverage": [
+          "branch gated",
+          "branch reported",
+          "branch",
+          "line gated",
+          "line reported",
+          "line"
+        ]
+      },
+      "read": [
+        "pyproject.toml"
+      ],
+      "scope": [
+        "."
+      ],
+      "stops": [],
+      "tool": "coverage.py",
+      "ungated": "",
+      "unread": "",
+      "via": [
+        ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)"
+      ]
+    },
+    {
+      "advisory": "",
+      "excluded": [],
+      "heuristic": false,
+      "included": [],
+      "job": ".github/workflows/ci.yml:test[2]",
+      "kind": "ToolRun",
+      "languages": [
+        "Python"
+      ],
+      "origin": ".github/workflows/ci.yml:22:9 (jobs.test.steps[11].run)",
+      "paths": [],
+      "provides": {
         "mutation": [
           "runs"
         ]
@@ -3702,6 +4205,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "mutmut",
       "ungated": "",
       "unread": "",
@@ -3717,7 +4221,7 @@
       "languages": [
         "Python"
       ],
-      "origin": ".github/workflows/ci.yml:22:9 (jobs.test.steps[11].run)",
+      "origin": ".github/workflows/ci.yml:23:9 (jobs.test.steps[12].run)",
       "paths": [
         "tests/fuzz/fuzz_app.py"
       ],
@@ -3730,6 +4234,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "atheris",
       "ungated": "",
       "unread": "",
@@ -3756,6 +4261,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "bandit",
       "ungated": "",
       "unread": "",
@@ -3782,6 +4288,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "pip-audit",
       "ungated": "",
       "unread": "",
@@ -3808,6 +4315,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "ruff format",
       "ungated": "",
       "unread": "",
@@ -3834,6 +4342,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "ruff check",
       "ungated": "",
       "unread": "",
@@ -3863,6 +4372,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "mypy",
       "ungated": "",
       "unread": "",
@@ -3892,6 +4402,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "lizard",
       "ungated": "",
       "unread": "",
@@ -3921,6 +4432,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "coverage.py",
       "ungated": "",
       "unread": "",
@@ -3949,6 +4461,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "pytest",
       "ungated": "",
       "unread": "",
@@ -3970,6 +4483,42 @@
       "origin": ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)",
       "paths": [],
       "provides": {
+        "coverage": [
+          "branch gated",
+          "branch reported",
+          "branch",
+          "line gated",
+          "line reported",
+          "line"
+        ]
+      },
+      "read": [
+        "pyproject.toml"
+      ],
+      "scope": [
+        "."
+      ],
+      "stops": [],
+      "tool": "coverage.py",
+      "ungated": "",
+      "unread": "",
+      "via": [
+        ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)"
+      ]
+    },
+    {
+      "advisory": "",
+      "excluded": [],
+      "heuristic": false,
+      "included": [],
+      "job": ".github/workflows/ci.yml:test[3]",
+      "kind": "ToolRun",
+      "languages": [
+        "Python"
+      ],
+      "origin": ".github/workflows/ci.yml:22:9 (jobs.test.steps[11].run)",
+      "paths": [],
+      "provides": {
         "mutation": [
           "runs"
         ]
@@ -3978,6 +4527,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "mutmut",
       "ungated": "",
       "unread": "",
@@ -3993,7 +4543,7 @@
       "languages": [
         "Python"
       ],
-      "origin": ".github/workflows/ci.yml:22:9 (jobs.test.steps[11].run)",
+      "origin": ".github/workflows/ci.yml:23:9 (jobs.test.steps[12].run)",
       "paths": [
         "tests/fuzz/fuzz_app.py"
       ],
@@ -4006,6 +4556,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "atheris",
       "ungated": "",
       "unread": "",
@@ -4032,6 +4583,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "bandit",
       "ungated": "",
       "unread": "",
@@ -4058,6 +4610,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "pip-audit",
       "ungated": "",
       "unread": "",
@@ -4084,6 +4637,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "ruff format",
       "ungated": "",
       "unread": "",
@@ -4110,6 +4664,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "ruff check",
       "ungated": "",
       "unread": "",
@@ -4139,6 +4694,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "mypy",
       "ungated": "",
       "unread": "",
@@ -4168,6 +4724,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "lizard",
       "ungated": "",
       "unread": "",
@@ -4197,6 +4754,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "coverage.py",
       "ungated": "",
       "unread": "",
@@ -4225,6 +4783,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "pytest",
       "ungated": "",
       "unread": "",
@@ -4246,6 +4805,42 @@
       "origin": ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)",
       "paths": [],
       "provides": {
+        "coverage": [
+          "branch gated",
+          "branch reported",
+          "branch",
+          "line gated",
+          "line reported",
+          "line"
+        ]
+      },
+      "read": [
+        "pyproject.toml"
+      ],
+      "scope": [
+        "."
+      ],
+      "stops": [],
+      "tool": "coverage.py",
+      "ungated": "",
+      "unread": "",
+      "via": [
+        ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)"
+      ]
+    },
+    {
+      "advisory": "",
+      "excluded": [],
+      "heuristic": false,
+      "included": [],
+      "job": ".github/workflows/ci.yml:test[4]",
+      "kind": "ToolRun",
+      "languages": [
+        "Python"
+      ],
+      "origin": ".github/workflows/ci.yml:22:9 (jobs.test.steps[11].run)",
+      "paths": [],
+      "provides": {
         "mutation": [
           "runs"
         ]
@@ -4254,6 +4849,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "mutmut",
       "ungated": "",
       "unread": "",
@@ -4269,7 +4865,7 @@
       "languages": [
         "Python"
       ],
-      "origin": ".github/workflows/ci.yml:22:9 (jobs.test.steps[11].run)",
+      "origin": ".github/workflows/ci.yml:23:9 (jobs.test.steps[12].run)",
       "paths": [
         "tests/fuzz/fuzz_app.py"
       ],
@@ -4282,6 +4878,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "atheris",
       "ungated": "",
       "unread": "",
@@ -4308,6 +4905,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "bandit",
       "ungated": "",
       "unread": "",
@@ -4334,6 +4932,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "pip-audit",
       "ungated": "",
       "unread": "",
@@ -4360,6 +4959,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "ruff format",
       "ungated": "",
       "unread": "",
@@ -4386,6 +4986,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "ruff check",
       "ungated": "",
       "unread": "",
@@ -4415,6 +5016,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "mypy",
       "ungated": "",
       "unread": "",
@@ -4444,6 +5046,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "lizard",
       "ungated": "",
       "unread": "",
@@ -4473,6 +5076,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "coverage.py",
       "ungated": "",
       "unread": "",
@@ -4501,6 +5105,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "pytest",
       "ungated": "",
       "unread": "",
@@ -4522,6 +5127,42 @@
       "origin": ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)",
       "paths": [],
       "provides": {
+        "coverage": [
+          "branch gated",
+          "branch reported",
+          "branch",
+          "line gated",
+          "line reported",
+          "line"
+        ]
+      },
+      "read": [
+        "pyproject.toml"
+      ],
+      "scope": [
+        "."
+      ],
+      "stops": [],
+      "tool": "coverage.py",
+      "ungated": "",
+      "unread": "",
+      "via": [
+        ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)"
+      ]
+    },
+    {
+      "advisory": "",
+      "excluded": [],
+      "heuristic": false,
+      "included": [],
+      "job": ".github/workflows/ci.yml:test[5]",
+      "kind": "ToolRun",
+      "languages": [
+        "Python"
+      ],
+      "origin": ".github/workflows/ci.yml:22:9 (jobs.test.steps[11].run)",
+      "paths": [],
+      "provides": {
         "mutation": [
           "runs"
         ]
@@ -4530,6 +5171,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "mutmut",
       "ungated": "",
       "unread": "",
@@ -4545,7 +5187,7 @@
       "languages": [
         "Python"
       ],
-      "origin": ".github/workflows/ci.yml:22:9 (jobs.test.steps[11].run)",
+      "origin": ".github/workflows/ci.yml:23:9 (jobs.test.steps[12].run)",
       "paths": [
         "tests/fuzz/fuzz_app.py"
       ],
@@ -4558,6 +5200,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "atheris",
       "ungated": "",
       "unread": "",
@@ -4584,6 +5227,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "CodeQL",
       "ungated": "",
       "unread": "",
@@ -4605,7 +5249,9 @@
         {
           "compilers": [],
           "configurations": [],
-          "ecosystems": [],
+          "ecosystems": [
+            "JSON Schema"
+          ],
           "name": ".github/workflows/ci-lint.yml: ci-lint",
           "os": "linux",
           "toolchains": []
@@ -4721,7 +5367,7 @@
           {
             "directory": ".github",
             "files": 5,
-            "role": "product"
+            "role": "ci"
           }
         ],
         "share": 0.625
@@ -4765,8 +5411,7 @@
         ],
         "directory": ".",
         "formats": [
-          "TOML",
-          "YAML"
+          "TOML"
         ],
         "languages": [
           "Python"

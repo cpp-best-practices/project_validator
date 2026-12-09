@@ -22,9 +22,9 @@
       "kind": "SourceFile",
       "language": "YAML",
       "license": "",
-      "lines": 10,
+      "lines": 14,
       "origin": ".github/dependabot.yml",
-      "role": "product"
+      "role": "ci"
     },
     {
       "ambiguous": false,
@@ -32,9 +32,9 @@
       "kind": "SourceFile",
       "language": "YAML",
       "license": "",
-      "lines": 9,
+      "lines": 11,
       "origin": ".github/workflows/ci-lint.yml",
-      "role": "product"
+      "role": "ci"
     },
     {
       "ambiguous": false,
@@ -42,9 +42,9 @@
       "kind": "SourceFile",
       "language": "YAML",
       "license": "",
-      "lines": 17,
+      "lines": 18,
       "origin": ".github/workflows/ci.yml",
-      "role": "product"
+      "role": "ci"
     },
     {
       "ambiguous": false,
@@ -54,7 +54,7 @@
       "license": "",
       "lines": 6,
       "origin": ".github/workflows/copy-paste-detection.yml",
-      "role": "product"
+      "role": "ci"
     },
     {
       "ambiguous": false,
@@ -64,7 +64,7 @@
       "license": "",
       "lines": 7,
       "origin": ".github/workflows/function-limits.yml",
-      "role": "product"
+      "role": "ci"
     },
     {
       "ambiguous": false,
@@ -84,6 +84,16 @@
       "license": "",
       "lines": 2,
       "origin": ".rubocop.yml",
+      "role": "product"
+    },
+    {
+      "ambiguous": false,
+      "generator": "",
+      "kind": "SourceFile",
+      "language": "YAML",
+      "license": "",
+      "lines": 5,
+      "origin": "codecov.yml",
       "role": "product"
     },
     {
@@ -152,7 +162,7 @@
       "line": null,
       "origin": ".github/dependabot.yml",
       "problem": null,
-      "role": "product",
+      "role": "ci",
       "unread": null
     },
     {
@@ -162,7 +172,7 @@
       "line": null,
       "origin": ".github/workflows/ci-lint.yml",
       "problem": null,
-      "role": "product",
+      "role": "ci",
       "unread": null
     },
     {
@@ -172,7 +182,7 @@
       "line": null,
       "origin": ".github/workflows/ci.yml",
       "problem": null,
-      "role": "product",
+      "role": "ci",
       "unread": null
     },
     {
@@ -182,7 +192,7 @@
       "line": null,
       "origin": ".github/workflows/copy-paste-detection.yml",
       "problem": null,
-      "role": "product",
+      "role": "ci",
       "unread": null
     },
     {
@@ -192,7 +202,7 @@
       "line": null,
       "origin": ".github/workflows/function-limits.yml",
       "problem": null,
-      "role": "product",
+      "role": "ci",
       "unread": null
     },
     {
@@ -211,6 +221,16 @@
       "kind": "DataFile",
       "line": null,
       "origin": ".rubocop.yml",
+      "problem": null,
+      "role": "product",
+      "unread": null
+    },
+    {
+      "column": null,
+      "format": "YAML",
+      "kind": "DataFile",
+      "line": null,
+      "origin": "codecov.yml",
       "problem": null,
       "role": "product",
       "unread": null
@@ -235,6 +255,7 @@
         "SECURITY.md",
         "Steepfile",
         "app.gemspec",
+        "codecov.yml",
         "lib/app.rb",
         "sig/app.rbs",
         "spec/app_spec.rb",
@@ -396,6 +417,102 @@
       "piped": [],
       "requires": "",
       "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "pipx",
+        "run",
+        "check-jsonschema",
+        "--builtin-schema",
+        "vendor.dependabot",
+        ".github/dependabot.yml"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci-lint.yml:ci-lint",
+      "kind": "Command",
+      "line": "pipx run check-jsonschema --builtin-schema vendor.dependabot .github/dependabot.yml",
+      "origin": ".github/workflows/ci-lint.yml:10:9 (jobs.ci-lint.steps[4].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "check-jsonschema",
+        "--builtin-schema",
+        "vendor.dependabot",
+        ".github/dependabot.yml"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci-lint.yml:ci-lint",
+      "kind": "Command",
+      "line": "pipx run check-jsonschema --builtin-schema vendor.dependabot .github/dependabot.yml",
+      "origin": ".github/workflows/ci-lint.yml:10:9 (jobs.ci-lint.steps[4].run)",
+      "piped": [],
+      "requires": "",
+      "via": [
+        ".github/workflows/ci-lint.yml:10:9 (jobs.ci-lint.steps[4].run)"
+      ]
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "pipx",
+        "run",
+        "check-jsonschema",
+        "--schemafile",
+        "https://json.schemastore.org/codecov.json",
+        "codecov.yml"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci-lint.yml:ci-lint",
+      "kind": "Command",
+      "line": "pipx run check-jsonschema --schemafile https://json.schemastore.org/codecov.json codecov.yml",
+      "origin": ".github/workflows/ci-lint.yml:11:9 (jobs.ci-lint.steps[5].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "check-jsonschema",
+        "--schemafile",
+        "https://json.schemastore.org/codecov.json",
+        "codecov.yml"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci-lint.yml:ci-lint",
+      "kind": "Command",
+      "line": "pipx run check-jsonschema --schemafile https://json.schemastore.org/codecov.json codecov.yml",
+      "origin": ".github/workflows/ci-lint.yml:11:9 (jobs.ci-lint.steps[5].run)",
+      "piped": [],
+      "requires": "",
+      "via": [
+        ".github/workflows/ci-lint.yml:11:9 (jobs.ci-lint.steps[5].run)"
+      ]
     },
     {
       "kind": "StepReference",
@@ -631,6 +748,17 @@
       ]
     },
     {
+      "advisory": "",
+      "condition": null,
+      "env": {},
+      "inputs": {},
+      "job": ".github/workflows/ci.yml:test[0]",
+      "kind": "ActionStep",
+      "origin": ".github/workflows/ci.yml:18:9 (jobs.test.steps[6])",
+      "requires": "",
+      "uses": "codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f"
+    },
+    {
       "arch": "x64",
       "builds": true,
       "env": {},
@@ -852,6 +980,17 @@
       "via": [
         ".github/workflows/ci.yml:17:9 (jobs.test.steps[5].run)"
       ]
+    },
+    {
+      "advisory": "",
+      "condition": null,
+      "env": {},
+      "inputs": {},
+      "job": ".github/workflows/ci.yml:test[1]",
+      "kind": "ActionStep",
+      "origin": ".github/workflows/ci.yml:18:9 (jobs.test.steps[6])",
+      "requires": "",
+      "uses": "codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f"
     },
     {
       "arch": "arm64",
@@ -1077,6 +1216,17 @@
       ]
     },
     {
+      "advisory": "",
+      "condition": null,
+      "env": {},
+      "inputs": {},
+      "job": ".github/workflows/ci.yml:test[2]",
+      "kind": "ActionStep",
+      "origin": ".github/workflows/ci.yml:18:9 (jobs.test.steps[6])",
+      "requires": "",
+      "uses": "codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f"
+    },
+    {
       "arch": "arm64",
       "builds": true,
       "env": {},
@@ -1298,6 +1448,17 @@
       "via": [
         ".github/workflows/ci.yml:17:9 (jobs.test.steps[5].run)"
       ]
+    },
+    {
+      "advisory": "",
+      "condition": null,
+      "env": {},
+      "inputs": {},
+      "job": ".github/workflows/ci.yml:test[3]",
+      "kind": "ActionStep",
+      "origin": ".github/workflows/ci.yml:18:9 (jobs.test.steps[6])",
+      "requires": "",
+      "uses": "codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f"
     },
     {
       "arch": "x64",
@@ -1523,6 +1684,17 @@
       ]
     },
     {
+      "advisory": "",
+      "condition": null,
+      "env": {},
+      "inputs": {},
+      "job": ".github/workflows/ci.yml:test[4]",
+      "kind": "ActionStep",
+      "origin": ".github/workflows/ci.yml:18:9 (jobs.test.steps[6])",
+      "requires": "",
+      "uses": "codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f"
+    },
+    {
       "arch": "x64",
       "builds": true,
       "env": {},
@@ -1746,6 +1918,17 @@
       ]
     },
     {
+      "advisory": "",
+      "condition": null,
+      "env": {},
+      "inputs": {},
+      "job": ".github/workflows/ci.yml:test[5]",
+      "kind": "ActionStep",
+      "origin": ".github/workflows/ci.yml:18:9 (jobs.test.steps[6])",
+      "requires": "",
+      "uses": "codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f"
+    },
+    {
       "kind": "StepReference",
       "origin": ".github/workflows/ci.yml:9:9 (jobs.test.steps[0].uses)",
       "reference": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
@@ -1754,6 +1937,11 @@
       "kind": "StepReference",
       "origin": ".github/workflows/ci.yml:10:9 (jobs.test.steps[1].uses)",
       "reference": "ruby/setup-ruby@a4effe49ee8ee5b8b5091268c473a4628afb5651"
+    },
+    {
+      "kind": "StepReference",
+      "origin": ".github/workflows/ci.yml:18:9 (jobs.test.steps[6].uses)",
+      "reference": "codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f"
     },
     {
       "arch": "x64",
@@ -1938,7 +2126,9 @@
       "compilers": [],
       "configurations": [],
       "default_compiler": false,
-      "ecosystems": [],
+      "ecosystems": [
+        "JSON Schema"
+      ],
       "heuristic": false,
       "job": ".github/workflows/ci-lint.yml:ci-lint",
       "kind": "Job",
@@ -2115,6 +2305,7 @@
       "reader": "Dependabot configuration"
     },
     {
+      "cooldown": "yes",
       "directories": [
         "."
       ],
@@ -2128,6 +2319,7 @@
       "updater": "Dependabot"
     },
     {
+      "cooldown": "yes",
       "directories": [
         "."
       ],
@@ -2137,7 +2329,7 @@
       "off": [],
       "on": [],
       "only": null,
-      "origin": ".github/dependabot.yml:7:5 (updates[1])",
+      "origin": ".github/dependabot.yml:9:5 (updates[1])",
       "updater": "Dependabot"
     },
     {
@@ -2327,6 +2519,19 @@
     },
     {
       "kind": "ConfigurationFile",
+      "origin": "codecov.yml",
+      "reader": "Codecov"
+    },
+    {
+      "heuristic": true,
+      "key": "status target",
+      "kind": "Setting",
+      "origin": "codecov.yml:status target",
+      "tool": "Codecov",
+      "value": true
+    },
+    {
+      "kind": "ConfigurationFile",
       "origin": "lib/app.rb",
       "reader": "Sorbet"
     },
@@ -2392,6 +2597,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "RuboCop",
       "ungated": "",
       "unread": "",
@@ -2422,6 +2628,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "rspec, rake test or rails test",
       "ungated": "",
       "unread": "",
@@ -2455,6 +2662,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "SimpleCov",
       "ungated": "",
       "unread": "",
@@ -2485,6 +2693,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "RuboCop Security cops",
       "ungated": "",
       "unread": "",
@@ -2516,6 +2725,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "RuboCop's Metrics/MethodLength",
       "ungated": "",
       "unread": "",
@@ -2547,6 +2757,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "Steep",
       "ungated": "",
       "unread": "",
@@ -2575,6 +2786,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "bundler-audit",
       "ungated": "",
       "unread": "",
@@ -2604,6 +2816,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "mutant",
       "ungated": "",
       "unread": "",
@@ -2637,6 +2850,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "RuboCop",
       "ungated": "",
       "unread": "",
@@ -2667,6 +2881,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "rspec, rake test or rails test",
       "ungated": "",
       "unread": "",
@@ -2700,6 +2915,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "SimpleCov",
       "ungated": "",
       "unread": "",
@@ -2730,6 +2946,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "RuboCop Security cops",
       "ungated": "",
       "unread": "",
@@ -2761,6 +2978,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "RuboCop's Metrics/MethodLength",
       "ungated": "",
       "unread": "",
@@ -2792,6 +3010,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "Steep",
       "ungated": "",
       "unread": "",
@@ -2820,6 +3039,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "bundler-audit",
       "ungated": "",
       "unread": "",
@@ -2849,6 +3069,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "mutant",
       "ungated": "",
       "unread": "",
@@ -2882,6 +3103,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "RuboCop",
       "ungated": "",
       "unread": "",
@@ -2912,6 +3134,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "rspec, rake test or rails test",
       "ungated": "",
       "unread": "",
@@ -2945,6 +3168,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "SimpleCov",
       "ungated": "",
       "unread": "",
@@ -2975,6 +3199,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "RuboCop Security cops",
       "ungated": "",
       "unread": "",
@@ -3006,6 +3231,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "RuboCop's Metrics/MethodLength",
       "ungated": "",
       "unread": "",
@@ -3037,6 +3263,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "Steep",
       "ungated": "",
       "unread": "",
@@ -3065,6 +3292,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "bundler-audit",
       "ungated": "",
       "unread": "",
@@ -3094,6 +3322,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "mutant",
       "ungated": "",
       "unread": "",
@@ -3127,6 +3356,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "RuboCop",
       "ungated": "",
       "unread": "",
@@ -3157,6 +3387,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "rspec, rake test or rails test",
       "ungated": "",
       "unread": "",
@@ -3190,6 +3421,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "SimpleCov",
       "ungated": "",
       "unread": "",
@@ -3220,6 +3452,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "RuboCop Security cops",
       "ungated": "",
       "unread": "",
@@ -3251,6 +3484,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "RuboCop's Metrics/MethodLength",
       "ungated": "",
       "unread": "",
@@ -3282,6 +3516,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "Steep",
       "ungated": "",
       "unread": "",
@@ -3310,6 +3545,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "bundler-audit",
       "ungated": "",
       "unread": "",
@@ -3339,6 +3575,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "mutant",
       "ungated": "",
       "unread": "",
@@ -3372,6 +3609,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "RuboCop",
       "ungated": "",
       "unread": "",
@@ -3402,6 +3640,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "rspec, rake test or rails test",
       "ungated": "",
       "unread": "",
@@ -3435,6 +3674,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "SimpleCov",
       "ungated": "",
       "unread": "",
@@ -3465,6 +3705,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "RuboCop Security cops",
       "ungated": "",
       "unread": "",
@@ -3496,6 +3737,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "RuboCop's Metrics/MethodLength",
       "ungated": "",
       "unread": "",
@@ -3527,6 +3769,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "Steep",
       "ungated": "",
       "unread": "",
@@ -3555,6 +3798,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "bundler-audit",
       "ungated": "",
       "unread": "",
@@ -3584,6 +3828,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "mutant",
       "ungated": "",
       "unread": "",
@@ -3617,6 +3862,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "RuboCop",
       "ungated": "",
       "unread": "",
@@ -3647,6 +3893,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "rspec, rake test or rails test",
       "ungated": "",
       "unread": "",
@@ -3680,6 +3927,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "SimpleCov",
       "ungated": "",
       "unread": "",
@@ -3710,6 +3958,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "RuboCop Security cops",
       "ungated": "",
       "unread": "",
@@ -3741,6 +3990,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "RuboCop's Metrics/MethodLength",
       "ungated": "",
       "unread": "",
@@ -3772,6 +4022,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "Steep",
       "ungated": "",
       "unread": "",
@@ -3800,6 +4051,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "bundler-audit",
       "ungated": "",
       "unread": "",
@@ -3829,6 +4081,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "mutant",
       "ungated": "",
       "unread": "",
@@ -3860,6 +4113,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "lizard",
       "ungated": "",
       "unread": "",
@@ -3881,7 +4135,9 @@
         {
           "compilers": [],
           "configurations": [],
-          "ecosystems": [],
+          "ecosystems": [
+            "JSON Schema"
+          ],
           "name": ".github/workflows/ci-lint.yml: ci-lint",
           "os": "linux",
           "toolchains": []
@@ -3995,21 +4251,21 @@
     },
     "files": [
       {
-        "files": 7,
+        "files": 8,
         "language": "YAML",
         "places": [
           {
             "directory": ".github",
             "files": 5,
-            "role": "product"
+            "role": "ci"
           },
           {
             "directory": ".",
-            "files": 2,
+            "files": 3,
             "role": "product"
           }
         ],
-        "share": 0.7
+        "share": 0.7273
       },
       {
         "files": 3,
@@ -4026,7 +4282,7 @@
             "role": "product"
           }
         ],
-        "share": 0.3
+        "share": 0.2727
       }
     ],
     "formats": [

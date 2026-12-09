@@ -93,6 +93,30 @@
       "group": "CI",
       "subject": "the CI",
       "text": "runs on pull_request, push; pull requests from forks run it; 10 jobs on 3 OSes (linux, macos, windows) and 2 architectures (arm64, x64)"
+    },
+    {
+      "data": {
+        "how": "typos (or codespell)"
+      },
+      "group": "You could also use",
+      "subject": "spelling in code and comments",
+      "text": "typos (or codespell): finds misspelt identifiers, comments and strings, which ordinary linters skip"
+    },
+    {
+      "data": {
+        "how": "reuse lint"
+      },
+      "group": "You could also use",
+      "subject": "licence and copyright headers",
+      "text": "reuse lint: every file says its licence and copyright, so reusing a file keeps its terms"
+    },
+    {
+      "data": {
+        "how": "gitlint (or commitlint)"
+      },
+      "group": "You could also use",
+      "subject": "commit message lint",
+      "text": "gitlint (or commitlint): commit messages follow one convention, which changelog and release tools rely on"
     }
   ],
   "answers": {
@@ -129,6 +153,11 @@
                 "path": ".github/workflows/ci.yml",
                 "pinning": null,
                 "reference": "sbt/setup-sbt@67d461eba2c4753196c230e02da850757ba4775e"
+              },
+              {
+                "path": ".github/workflows/ci.yml",
+                "pinning": null,
+                "reference": "codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f"
               },
               {
                 "path": ".github/workflows/copy-paste-detection.yml",
@@ -236,7 +265,9 @@
           {
             "branch": {
               "answer": "yes",
-              "gated": [],
+              "gated": [
+                "scoverage"
+              ],
               "known": [
                 "sbt coverage test coverageReport (or mill __.scoverage.xmlReport)",
                 "sbt jacoco"
@@ -244,7 +275,7 @@
               "reported": [
                 "scoverage"
               ],
-              "rung": "reported",
+              "rung": "gated",
               "tools": [
                 "scoverage"
               ]
@@ -278,14 +309,16 @@
             },
             "statement": {
               "answer": "yes",
-              "gated": [],
+              "gated": [
+                "scoverage"
+              ],
               "known": [
                 "sbt coverage test coverageReport (or mill __.scoverage.xmlReport)"
               ],
               "reported": [
                 "scoverage"
               ],
-              "rung": "reported",
+              "rung": "gated",
               "tools": [
                 "scoverage"
               ]
@@ -934,13 +967,17 @@
         "units": [
           {
             "answer": "yes",
+            "checked_by": [
+              "check-jsonschema"
+            ],
             "language": "YAML",
             "parsed": [
               ".github/dependabot.yml",
               ".github/workflows/ci-lint.yml",
               ".github/workflows/ci.yml",
               ".github/workflows/copy-paste-detection.yml",
-              ".github/workflows/function-limits.yml"
+              ".github/workflows/function-limits.yml",
+              "codecov.yml"
             ],
             "problems": [],
             "test_data": [],
@@ -955,7 +992,7 @@
   "results": {
     "action-pinning": {
       "details": [],
-      "message": "all 7 actions are pinned to a commit",
+      "message": "all 8 actions are pinned to a commit",
       "status": "PASS"
     },
     "ci-build-types": {
@@ -1014,15 +1051,13 @@
       "status": "PASS"
     },
     "coverage": {
-      "details": [
-        "consider failing CI when branch coverage falls below a threshold"
-      ],
-      "message": "branch coverage is reported with scoverage",
+      "details": [],
+      "message": "branch coverage is gated with scoverage",
       "status": "PASS"
     },
     "data-wellformed": {
       "details": [],
-      "message": "5 YAML files parse",
+      "message": "6 YAML files parse, and CI checks them with check-jsonschema",
       "status": "PASS"
     },
     "dependency-audit": {
@@ -1133,8 +1168,8 @@
     },
     "schema-validation": {
       "details": [],
-      "message": "not applicable to Scala",
-      "status": "SKIP"
+      "message": "CI validates all 2 file(s) with a published schema",
+      "status": "PASS"
     },
     "secret-scanning": {
       "details": [],

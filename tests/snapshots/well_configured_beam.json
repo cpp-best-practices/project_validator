@@ -129,6 +129,30 @@
       "group": "CI",
       "subject": "the CI",
       "text": "runs on pull_request, push; pull requests from forks run it; 7 jobs on 2 OSes (linux, windows) and 1 architecture (x64)"
+    },
+    {
+      "data": {
+        "how": "typos (or codespell)"
+      },
+      "group": "You could also use",
+      "subject": "spelling in code and comments",
+      "text": "typos (or codespell): finds misspelt identifiers, comments and strings, which ordinary linters skip"
+    },
+    {
+      "data": {
+        "how": "reuse lint"
+      },
+      "group": "You could also use",
+      "subject": "licence and copyright headers",
+      "text": "reuse lint: every file says its licence and copyright, so reusing a file keeps its terms"
+    },
+    {
+      "data": {
+        "how": "gitlint (or commitlint)"
+      },
+      "group": "You could also use",
+      "subject": "commit message lint",
+      "text": "gitlint (or commitlint): commit messages follow one convention, which changelog and release tools rely on"
     }
   ],
   "answers": {
@@ -160,6 +184,11 @@
                 "path": ".github/workflows/ci.yml",
                 "pinning": null,
                 "reference": "erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124"
+              },
+              {
+                "path": ".github/workflows/ci.yml",
+                "pinning": null,
+                "reference": "codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f"
               },
               {
                 "path": ".github/workflows/copy-paste-detection.yml",
@@ -198,6 +227,11 @@
                 "path": ".github/workflows/ci.yml",
                 "pinning": null,
                 "reference": "erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124"
+              },
+              {
+                "path": ".github/workflows/ci.yml",
+                "pinning": null,
+                "reference": "codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f"
               },
               {
                 "path": ".github/workflows/copy-paste-detection.yml",
@@ -372,7 +406,9 @@
             "language": "Elixir",
             "line": {
               "answer": "yes",
-              "gated": [],
+              "gated": [
+                "mix test --cover"
+              ],
               "known": [
                 "mix test --cover",
                 "mix coveralls (excoveralls)"
@@ -380,7 +416,7 @@
               "reported": [
                 "mix test --cover"
               ],
-              "rung": "reported",
+              "rung": "gated",
               "tools": [
                 "mix test --cover"
               ]
@@ -430,7 +466,9 @@
             "language": "Erlang",
             "line": {
               "answer": "yes",
-              "gated": [],
+              "gated": [
+                "mix test --cover"
+              ],
               "known": [
                 "mix test --cover",
                 "mix coveralls (excoveralls)",
@@ -439,7 +477,7 @@
               "reported": [
                 "mix test --cover"
               ],
-              "rung": "reported",
+              "rung": "gated",
               "tools": [
                 "mix test --cover"
               ]
@@ -1647,12 +1685,16 @@
         "units": [
           {
             "answer": "yes",
+            "checked_by": [
+              "check-jsonschema"
+            ],
             "language": "YAML",
             "parsed": [
               ".github/dependabot.yml",
               ".github/workflows/ci-lint.yml",
               ".github/workflows/ci.yml",
-              ".github/workflows/copy-paste-detection.yml"
+              ".github/workflows/copy-paste-detection.yml",
+              "codecov.yml"
             ],
             "problems": [],
             "test_data": [],
@@ -1667,7 +1709,7 @@
   "results": {
     "action-pinning": {
       "details": [],
-      "message": "all 5 actions are pinned to a commit",
+      "message": "all 6 actions are pinned to a commit",
       "status": "PASS"
     },
     "ci-build-types": {
@@ -1725,15 +1767,13 @@
       "status": "PASS"
     },
     "coverage": {
-      "details": [
-        "consider failing CI when line coverage falls below a threshold"
-      ],
-      "message": "line coverage is reported with mix test --cover",
+      "details": [],
+      "message": "line coverage is gated with mix test --cover",
       "status": "PASS"
     },
     "data-wellformed": {
       "details": [],
-      "message": "4 YAML files parse",
+      "message": "5 YAML files parse, and CI checks them with check-jsonschema",
       "status": "PASS"
     },
     "dependency-audit": {
@@ -1844,8 +1884,8 @@
     },
     "schema-validation": {
       "details": [],
-      "message": "not applicable to Elixir, Erlang",
-      "status": "SKIP"
+      "message": "CI validates all 2 file(s) with a published schema",
+      "status": "PASS"
     },
     "secret-scanning": {
       "details": [],

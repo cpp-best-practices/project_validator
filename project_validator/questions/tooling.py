@@ -179,7 +179,9 @@ def _relevant(path: str, unit: str, facts: Facts, auxiliary: tuple[str, ...], *,
         return True
     named = selectors(facts).apart(path, unit if configuration else None)
     inside = within(directory, unit) and _owner(path, facts) == unit
-    return inside and role(path) != "vendored" and (not named or named in auxiliary)
+    # A test in a CI folder still tests the unit (an action's self-test workflow, `uses: ./`).
+    tests_in_ci = not configuration and named == "ci"
+    return inside and role(path) != "vendored" and (not named or named in auxiliary or tests_in_ci)
 
 
 def _owner(path: str, facts: Facts) -> str:

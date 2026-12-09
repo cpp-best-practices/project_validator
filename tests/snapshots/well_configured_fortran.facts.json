@@ -14,9 +14,9 @@
       "kind": "SourceFile",
       "language": "YAML",
       "license": "",
-      "lines": 6,
+      "lines": 8,
       "origin": ".github/dependabot.yml",
-      "role": "product"
+      "role": "ci"
     },
     {
       "ambiguous": false,
@@ -24,9 +24,9 @@
       "kind": "SourceFile",
       "language": "YAML",
       "license": "",
-      "lines": 9,
+      "lines": 11,
       "origin": ".github/workflows/ci-lint.yml",
-      "role": "product"
+      "role": "ci"
     },
     {
       "ambiguous": false,
@@ -36,7 +36,7 @@
       "license": "",
       "lines": 38,
       "origin": ".github/workflows/ci.yml",
-      "role": "product"
+      "role": "ci"
     },
     {
       "ambiguous": false,
@@ -46,7 +46,7 @@
       "license": "",
       "lines": 6,
       "origin": ".github/workflows/copy-paste-detection.yml",
-      "role": "product"
+      "role": "ci"
     },
     {
       "ambiguous": false,
@@ -56,7 +56,7 @@
       "license": "",
       "lines": 7,
       "origin": ".github/workflows/function-limits.yml",
-      "role": "product"
+      "role": "ci"
     },
     {
       "ambiguous": false,
@@ -122,8 +122,7 @@
       ],
       "formats": [
         "JSON",
-        "TOML",
-        "YAML"
+        "TOML"
       ],
       "kind": "Unit",
       "languages": [
@@ -140,7 +139,7 @@
       "line": null,
       "origin": ".github/dependabot.yml",
       "problem": null,
-      "role": "product",
+      "role": "ci",
       "unread": null
     },
     {
@@ -150,7 +149,7 @@
       "line": null,
       "origin": ".github/workflows/ci-lint.yml",
       "problem": null,
-      "role": "product",
+      "role": "ci",
       "unread": null
     },
     {
@@ -160,7 +159,7 @@
       "line": null,
       "origin": ".github/workflows/ci.yml",
       "problem": null,
-      "role": "product",
+      "role": "ci",
       "unread": null
     },
     {
@@ -170,7 +169,7 @@
       "line": null,
       "origin": ".github/workflows/copy-paste-detection.yml",
       "problem": null,
-      "role": "product",
+      "role": "ci",
       "unread": null
     },
     {
@@ -180,7 +179,7 @@
       "line": null,
       "origin": ".github/workflows/function-limits.yml",
       "problem": null,
-      "role": "product",
+      "role": "ci",
       "unread": null
     },
     {
@@ -378,6 +377,102 @@
       "piped": [],
       "requires": "",
       "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "pipx",
+        "run",
+        "check-jsonschema",
+        "--builtin-schema",
+        "vendor.dependabot",
+        ".github/dependabot.yml"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci-lint.yml:ci-lint",
+      "kind": "Command",
+      "line": "pipx run check-jsonschema --builtin-schema vendor.dependabot .github/dependabot.yml",
+      "origin": ".github/workflows/ci-lint.yml:10:9 (jobs.ci-lint.steps[4].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "check-jsonschema",
+        "--builtin-schema",
+        "vendor.dependabot",
+        ".github/dependabot.yml"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci-lint.yml:ci-lint",
+      "kind": "Command",
+      "line": "pipx run check-jsonschema --builtin-schema vendor.dependabot .github/dependabot.yml",
+      "origin": ".github/workflows/ci-lint.yml:10:9 (jobs.ci-lint.steps[4].run)",
+      "piped": [],
+      "requires": "",
+      "via": [
+        ".github/workflows/ci-lint.yml:10:9 (jobs.ci-lint.steps[4].run)"
+      ]
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "pipx",
+        "run",
+        "check-jsonschema",
+        "--schemafile",
+        "https://cmake.org/cmake/help/latest/_downloads/3e2d73bff478d88a7de0de736ba5e361/schema.json",
+        "CMakePresets.json"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci-lint.yml:ci-lint",
+      "kind": "Command",
+      "line": "pipx run check-jsonschema --schemafile https://cmake.org/cmake/help/latest/_downloads/3e2d73bff478d88a7de0de736ba5e361/schema.json CMakePresets.json",
+      "origin": ".github/workflows/ci-lint.yml:11:9 (jobs.ci-lint.steps[5].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "check-jsonschema",
+        "--schemafile",
+        "https://cmake.org/cmake/help/latest/_downloads/3e2d73bff478d88a7de0de736ba5e361/schema.json",
+        "CMakePresets.json"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci-lint.yml:ci-lint",
+      "kind": "Command",
+      "line": "pipx run check-jsonschema --schemafile https://cmake.org/cmake/help/latest/_downloads/3e2d73bff478d88a7de0de736ba5e361/schema.json CMakePresets.json",
+      "origin": ".github/workflows/ci-lint.yml:11:9 (jobs.ci-lint.steps[5].run)",
+      "piped": [],
+      "requires": "",
+      "via": [
+        ".github/workflows/ci-lint.yml:11:9 (jobs.ci-lint.steps[5].run)"
+      ]
     },
     {
       "kind": "StepReference",
@@ -4688,12 +4783,12 @@
       "reference": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
     },
     {
-      "compilers": [
-        "gcc"
-      ],
+      "compilers": [],
       "configurations": [],
-      "default_compiler": true,
-      "ecosystems": [],
+      "default_compiler": false,
+      "ecosystems": [
+        "JSON Schema"
+      ],
       "heuristic": false,
       "job": ".github/workflows/ci-lint.yml:ci-lint",
       "kind": "Job",
@@ -5314,6 +5409,7 @@
       "reader": "Dependabot configuration"
     },
     {
+      "cooldown": "yes",
       "directories": [
         "."
       ],
@@ -5515,6 +5611,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "fprettify",
       "ungated": "",
       "unread": "",
@@ -5543,6 +5640,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "fortitude",
       "ungated": "",
       "unread": "",
@@ -5571,6 +5669,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "fpm test",
       "ungated": "",
       "unread": "",
@@ -5603,6 +5702,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "gcovr",
       "ungated": "",
       "unread": "",
@@ -5635,6 +5735,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "fprettify",
       "ungated": "",
       "unread": "",
@@ -5663,6 +5764,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "fortitude",
       "ungated": "",
       "unread": "",
@@ -5691,6 +5793,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "fpm test",
       "ungated": "",
       "unread": "",
@@ -5723,6 +5826,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "gcovr",
       "ungated": "",
       "unread": "",
@@ -5755,6 +5859,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "fprettify",
       "ungated": "",
       "unread": "",
@@ -5783,6 +5888,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "fortitude",
       "ungated": "",
       "unread": "",
@@ -5811,6 +5917,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "fpm test",
       "ungated": "",
       "unread": "",
@@ -5843,6 +5950,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "gcovr",
       "ungated": "",
       "unread": "",
@@ -5875,6 +5983,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "fprettify",
       "ungated": "",
       "unread": "",
@@ -5903,6 +6012,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "fortitude",
       "ungated": "",
       "unread": "",
@@ -5931,6 +6041,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "fpm test",
       "ungated": "",
       "unread": "",
@@ -5963,6 +6074,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "gcovr",
       "ungated": "",
       "unread": "",
@@ -5995,6 +6107,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "fprettify",
       "ungated": "",
       "unread": "",
@@ -6023,6 +6136,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "fortitude",
       "ungated": "",
       "unread": "",
@@ -6051,6 +6165,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "fpm test",
       "ungated": "",
       "unread": "",
@@ -6083,6 +6198,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "gcovr",
       "ungated": "",
       "unread": "",
@@ -6115,6 +6231,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "fprettify",
       "ungated": "",
       "unread": "",
@@ -6143,6 +6260,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "fortitude",
       "ungated": "",
       "unread": "",
@@ -6171,6 +6289,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "fpm test",
       "ungated": "",
       "unread": "",
@@ -6203,6 +6322,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "gcovr",
       "ungated": "",
       "unread": "",
@@ -6235,6 +6355,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "fprettify",
       "ungated": "",
       "unread": "",
@@ -6263,6 +6384,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "fortitude",
       "ungated": "",
       "unread": "",
@@ -6291,6 +6413,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "fpm test",
       "ungated": "",
       "unread": "",
@@ -6323,6 +6446,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "gcovr",
       "ungated": "",
       "unread": "",
@@ -6355,6 +6479,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "fprettify",
       "ungated": "",
       "unread": "",
@@ -6383,6 +6508,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "fortitude",
       "ungated": "",
       "unread": "",
@@ -6411,6 +6537,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "fpm test",
       "ungated": "",
       "unread": "",
@@ -6443,6 +6570,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "gcovr",
       "ungated": "",
       "unread": "",
@@ -6475,6 +6603,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "fprettify",
       "ungated": "",
       "unread": "",
@@ -6503,6 +6632,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "fortitude",
       "ungated": "",
       "unread": "",
@@ -6531,6 +6661,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "fpm test",
       "ungated": "",
       "unread": "",
@@ -6563,6 +6694,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "gcovr",
       "ungated": "",
       "unread": "",
@@ -6595,6 +6727,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "fprettify",
       "ungated": "",
       "unread": "",
@@ -6623,6 +6756,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "fortitude",
       "ungated": "",
       "unread": "",
@@ -6651,6 +6785,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "fpm test",
       "ungated": "",
       "unread": "",
@@ -6683,6 +6818,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "gcovr",
       "ungated": "",
       "unread": "",
@@ -6715,6 +6851,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "fprettify",
       "ungated": "",
       "unread": "",
@@ -6743,6 +6880,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "fortitude",
       "ungated": "",
       "unread": "",
@@ -6771,6 +6909,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "fpm test",
       "ungated": "",
       "unread": "",
@@ -6803,6 +6942,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "gcovr",
       "ungated": "",
       "unread": "",
@@ -6835,6 +6975,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "fprettify",
       "ungated": "",
       "unread": "",
@@ -6863,6 +7004,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "fortitude",
       "ungated": "",
       "unread": "",
@@ -6891,6 +7033,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "fpm test",
       "ungated": "",
       "unread": "",
@@ -6923,6 +7066,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "gcovr",
       "ungated": "",
       "unread": "",
@@ -6953,6 +7097,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "fpm test",
       "ungated": "",
       "unread": "",
@@ -6981,6 +7126,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "fpm test",
       "ungated": "",
       "unread": "",
@@ -7009,6 +7155,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "fpm test",
       "ungated": "",
       "unread": "",
@@ -7037,6 +7184,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "fpm test",
       "ungated": "",
       "unread": "",
@@ -7065,6 +7213,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "fpm test",
       "ungated": "",
       "unread": "",
@@ -7093,6 +7242,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "fpm test",
       "ungated": "",
       "unread": "",
@@ -7121,6 +7271,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "fpm test",
       "ungated": "",
       "unread": "",
@@ -7149,6 +7300,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "fpm test",
       "ungated": "",
       "unread": "",
@@ -7178,6 +7330,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "lizard",
       "ungated": "",
       "unread": "",
@@ -7197,11 +7350,11 @@
       ],
       "jobs": [
         {
-          "compilers": [
-            "gcc"
-          ],
+          "compilers": [],
           "configurations": [],
-          "ecosystems": [],
+          "ecosystems": [
+            "JSON Schema"
+          ],
           "name": ".github/workflows/ci-lint.yml: ci-lint",
           "os": "linux",
           "toolchains": []
@@ -7604,7 +7757,7 @@
           {
             "directory": ".github",
             "files": 5,
-            "role": "product"
+            "role": "ci"
           }
         ],
         "share": 0.5
@@ -7672,8 +7825,7 @@
         "directory": ".",
         "formats": [
           "JSON",
-          "TOML",
-          "YAML"
+          "TOML"
         ],
         "languages": [
           "Fortran"

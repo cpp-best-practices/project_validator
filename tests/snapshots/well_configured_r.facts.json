@@ -14,9 +14,9 @@
       "kind": "SourceFile",
       "language": "YAML",
       "license": "",
-      "lines": 6,
+      "lines": 8,
       "origin": ".github/dependabot.yml",
-      "role": "product"
+      "role": "ci"
     },
     {
       "ambiguous": false,
@@ -24,9 +24,9 @@
       "kind": "SourceFile",
       "language": "YAML",
       "license": "",
-      "lines": 9,
+      "lines": 11,
       "origin": ".github/workflows/ci-lint.yml",
-      "role": "product"
+      "role": "ci"
     },
     {
       "ambiguous": false,
@@ -34,9 +34,9 @@
       "kind": "SourceFile",
       "language": "YAML",
       "license": "",
-      "lines": 58,
+      "lines": 59,
       "origin": ".github/workflows/ci.yml",
-      "role": "product"
+      "role": "ci"
     },
     {
       "ambiguous": false,
@@ -46,7 +46,7 @@
       "license": "",
       "lines": 6,
       "origin": ".github/workflows/copy-paste-detection.yml",
-      "role": "product"
+      "role": "ci"
     },
     {
       "ambiguous": false,
@@ -56,7 +56,7 @@
       "license": "",
       "lines": 7,
       "origin": ".github/workflows/function-limits.yml",
-      "role": "product"
+      "role": "ci"
     },
     {
       "ambiguous": false,
@@ -66,6 +66,16 @@
       "license": "",
       "lines": 21,
       "origin": "R/shop.R",
+      "role": "product"
+    },
+    {
+      "ambiguous": false,
+      "generator": "",
+      "kind": "SourceFile",
+      "language": "YAML",
+      "license": "",
+      "lines": 5,
+      "origin": "codecov.yml",
       "role": "product"
     },
     {
@@ -118,7 +128,7 @@
       "line": null,
       "origin": ".github/dependabot.yml",
       "problem": null,
-      "role": "product",
+      "role": "ci",
       "unread": null
     },
     {
@@ -128,7 +138,7 @@
       "line": null,
       "origin": ".github/workflows/ci-lint.yml",
       "problem": null,
-      "role": "product",
+      "role": "ci",
       "unread": null
     },
     {
@@ -138,7 +148,7 @@
       "line": null,
       "origin": ".github/workflows/ci.yml",
       "problem": null,
-      "role": "product",
+      "role": "ci",
       "unread": null
     },
     {
@@ -148,7 +158,7 @@
       "line": null,
       "origin": ".github/workflows/copy-paste-detection.yml",
       "problem": null,
-      "role": "product",
+      "role": "ci",
       "unread": null
     },
     {
@@ -157,6 +167,16 @@
       "kind": "DataFile",
       "line": null,
       "origin": ".github/workflows/function-limits.yml",
+      "problem": null,
+      "role": "ci",
+      "unread": null
+    },
+    {
+      "column": null,
+      "format": "YAML",
+      "kind": "DataFile",
+      "line": null,
+      "origin": "codecov.yml",
       "problem": null,
       "role": "product",
       "unread": null
@@ -179,6 +199,7 @@
         "R/shop.R",
         "README.md",
         "SECURITY.md",
+        "codecov.yml",
         "tests/testthat.R",
         "tests/testthat/test-shop.R"
       ]
@@ -343,6 +364,102 @@
       "piped": [],
       "requires": "",
       "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "pipx",
+        "run",
+        "check-jsonschema",
+        "--builtin-schema",
+        "vendor.dependabot",
+        ".github/dependabot.yml"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci-lint.yml:ci-lint",
+      "kind": "Command",
+      "line": "pipx run check-jsonschema --builtin-schema vendor.dependabot .github/dependabot.yml",
+      "origin": ".github/workflows/ci-lint.yml:10:9 (jobs.ci-lint.steps[4].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "check-jsonschema",
+        "--builtin-schema",
+        "vendor.dependabot",
+        ".github/dependabot.yml"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci-lint.yml:ci-lint",
+      "kind": "Command",
+      "line": "pipx run check-jsonschema --builtin-schema vendor.dependabot .github/dependabot.yml",
+      "origin": ".github/workflows/ci-lint.yml:10:9 (jobs.ci-lint.steps[4].run)",
+      "piped": [],
+      "requires": "",
+      "via": [
+        ".github/workflows/ci-lint.yml:10:9 (jobs.ci-lint.steps[4].run)"
+      ]
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "pipx",
+        "run",
+        "check-jsonschema",
+        "--schemafile",
+        "https://json.schemastore.org/codecov.json",
+        "codecov.yml"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci-lint.yml:ci-lint",
+      "kind": "Command",
+      "line": "pipx run check-jsonschema --schemafile https://json.schemastore.org/codecov.json codecov.yml",
+      "origin": ".github/workflows/ci-lint.yml:11:9 (jobs.ci-lint.steps[5].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "check-jsonschema",
+        "--schemafile",
+        "https://json.schemastore.org/codecov.json",
+        "codecov.yml"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci-lint.yml:ci-lint",
+      "kind": "Command",
+      "line": "pipx run check-jsonschema --schemafile https://json.schemastore.org/codecov.json codecov.yml",
+      "origin": ".github/workflows/ci-lint.yml:11:9 (jobs.ci-lint.steps[5].run)",
+      "piped": [],
+      "requires": "",
+      "via": [
+        ".github/workflows/ci-lint.yml:11:9 (jobs.ci-lint.steps[5].run)"
+      ]
     },
     {
       "kind": "StepReference",
@@ -887,6 +1004,17 @@
       "via": []
     },
     {
+      "advisory": "",
+      "condition": null,
+      "env": {},
+      "inputs": {},
+      "job": ".github/workflows/ci.yml:coverage",
+      "kind": "ActionStep",
+      "origin": ".github/workflows/ci.yml:42:9 (jobs.coverage.steps[4])",
+      "requires": "",
+      "uses": "codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f"
+    },
+    {
       "arch": "x64",
       "builds": true,
       "env": {},
@@ -896,7 +1024,7 @@
       "kind": "CiJob",
       "matrix": {},
       "name": "lint",
-      "origin": ".github/workflows/ci.yml:42:3 (jobs.lint)",
+      "origin": ".github/workflows/ci.yml:43:3 (jobs.lint)",
       "os": "linux",
       "provider": "GitHub Actions",
       "services": []
@@ -908,7 +1036,7 @@
       "inputs": {},
       "job": ".github/workflows/ci.yml:lint",
       "kind": "ActionStep",
-      "origin": ".github/workflows/ci.yml:45:9 (jobs.lint.steps[0])",
+      "origin": ".github/workflows/ci.yml:46:9 (jobs.lint.steps[0])",
       "requires": "",
       "uses": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
     },
@@ -921,7 +1049,7 @@
       },
       "job": ".github/workflows/ci.yml:lint",
       "kind": "ActionStep",
-      "origin": ".github/workflows/ci.yml:46:9 (jobs.lint.steps[1])",
+      "origin": ".github/workflows/ci.yml:47:9 (jobs.lint.steps[1])",
       "requires": "",
       "uses": "r-lib/actions/setup-r@bd49c52ffe281809afa6f0fecbf37483c5dd0b93"
     },
@@ -935,7 +1063,7 @@
       },
       "job": ".github/workflows/ci.yml:lint",
       "kind": "ActionStep",
-      "origin": ".github/workflows/ci.yml:49:9 (jobs.lint.steps[2])",
+      "origin": ".github/workflows/ci.yml:50:9 (jobs.lint.steps[2])",
       "requires": "",
       "uses": "r-lib/actions/setup-r-dependencies@bd49c52ffe281809afa6f0fecbf37483c5dd0b93"
     },
@@ -956,7 +1084,7 @@
       "job": ".github/workflows/ci.yml:lint",
       "kind": "Command",
       "line": "lintr::lint_package()",
-      "origin": ".github/workflows/ci.yml:53:9 (jobs.lint.steps[3].run)",
+      "origin": ".github/workflows/ci.yml:54:9 (jobs.lint.steps[3].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -968,7 +1096,7 @@
       "inputs": {},
       "job": ".github/workflows/ci.yml:lint",
       "kind": "ActionStep",
-      "origin": ".github/workflows/ci.yml:57:9 (jobs.lint.steps[4])",
+      "origin": ".github/workflows/ci.yml:58:9 (jobs.lint.steps[4])",
       "requires": "",
       "uses": "posit-dev/setup-air@482cb5912394878ab5a63b75db0f9d19cc6df5ba"
     },
@@ -989,7 +1117,7 @@
       "job": ".github/workflows/ci.yml:lint",
       "kind": "Command",
       "line": "air format --check .",
-      "origin": ".github/workflows/ci.yml:58:9 (jobs.lint.steps[5].run)",
+      "origin": ".github/workflows/ci.yml:59:9 (jobs.lint.steps[5].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -1016,7 +1144,12 @@
     },
     {
       "kind": "StepReference",
-      "origin": ".github/workflows/ci.yml:57:9 (jobs.lint.steps[4].uses)",
+      "origin": ".github/workflows/ci.yml:42:9 (jobs.coverage.steps[4].uses)",
+      "reference": "codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f"
+    },
+    {
+      "kind": "StepReference",
+      "origin": ".github/workflows/ci.yml:58:9 (jobs.lint.steps[4].uses)",
       "reference": "posit-dev/setup-air@482cb5912394878ab5a63b75db0f9d19cc6df5ba"
     },
     {
@@ -1202,7 +1335,9 @@
       "compilers": [],
       "configurations": [],
       "default_compiler": false,
-      "ecosystems": [],
+      "ecosystems": [
+        "JSON Schema"
+      ],
       "heuristic": false,
       "job": ".github/workflows/ci-lint.yml:ci-lint",
       "kind": "Job",
@@ -1349,7 +1484,7 @@
       "job": ".github/workflows/ci.yml:lint",
       "kind": "Job",
       "name": ".github/workflows/ci.yml: lint",
-      "origin": ".github/workflows/ci.yml:42:3 (jobs.lint)",
+      "origin": ".github/workflows/ci.yml:43:3 (jobs.lint)",
       "os": "linux",
       "services": [],
       "toolchains": [
@@ -1400,6 +1535,7 @@
       "reader": "Dependabot configuration"
     },
     {
+      "cooldown": "yes",
       "directories": [
         "."
       ],
@@ -1495,6 +1631,19 @@
       "reader": "README license links and statements"
     },
     {
+      "kind": "ConfigurationFile",
+      "origin": "codecov.yml",
+      "reader": "Codecov"
+    },
+    {
+      "heuristic": true,
+      "key": "status target",
+      "kind": "Setting",
+      "origin": "codecov.yml:status target",
+      "tool": "Codecov",
+      "value": true
+    },
+    {
       "advisory": "",
       "excluded": [],
       "heuristic": false,
@@ -1515,6 +1664,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "R CMD check",
       "ungated": "",
       "unread": "",
@@ -1541,6 +1691,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "R CMD check",
       "ungated": "",
       "unread": "",
@@ -1567,6 +1718,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "R CMD check",
       "ungated": "",
       "unread": "",
@@ -1593,6 +1745,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "R CMD check",
       "ungated": "",
       "unread": "",
@@ -1619,6 +1772,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "R CMD check",
       "ungated": "",
       "unread": "",
@@ -1646,6 +1800,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "covr",
       "ungated": "",
       "unread": "",
@@ -1661,7 +1816,7 @@
       "languages": [
         "R"
       ],
-      "origin": ".github/workflows/ci.yml:53:9 (jobs.lint.steps[3].run)",
+      "origin": ".github/workflows/ci.yml:54:9 (jobs.lint.steps[3].run)",
       "paths": [],
       "provides": {
         "analysis": [
@@ -1672,6 +1827,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "lintr",
       "ungated": "",
       "unread": "",
@@ -1687,7 +1843,7 @@
       "languages": [
         "R"
       ],
-      "origin": ".github/workflows/ci.yml:58:9 (jobs.lint.steps[5].run)",
+      "origin": ".github/workflows/ci.yml:59:9 (jobs.lint.steps[5].run)",
       "paths": [
         "."
       ],
@@ -1700,6 +1856,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "air",
       "ungated": "",
       "unread": "",
@@ -1729,6 +1886,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "lizard",
       "ungated": "",
       "unread": "",
@@ -1750,7 +1908,9 @@
         {
           "compilers": [],
           "configurations": [],
-          "ecosystems": [],
+          "ecosystems": [
+            "JSON Schema"
+          ],
           "name": ".github/workflows/ci-lint.yml: ci-lint",
           "os": "linux",
           "toolchains": []
@@ -1875,16 +2035,21 @@
     },
     "files": [
       {
-        "files": 5,
+        "files": 6,
         "language": "YAML",
         "places": [
           {
             "directory": ".github",
             "files": 5,
+            "role": "ci"
+          },
+          {
+            "directory": ".",
+            "files": 1,
             "role": "product"
           }
         ],
-        "share": 0.625
+        "share": 0.6667
       },
       {
         "files": 3,
@@ -1901,7 +2066,7 @@
             "role": "product"
           }
         ],
-        "share": 0.375
+        "share": 0.3333
       }
     ],
     "formats": [

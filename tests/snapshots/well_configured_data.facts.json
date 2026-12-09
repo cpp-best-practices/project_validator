@@ -6,9 +6,9 @@
       "kind": "SourceFile",
       "language": "YAML",
       "license": "",
-      "lines": 6,
+      "lines": 8,
       "origin": ".github/dependabot.yml",
-      "role": "product"
+      "role": "ci"
     },
     {
       "ambiguous": false,
@@ -16,9 +16,9 @@
       "kind": "SourceFile",
       "language": "YAML",
       "license": "",
-      "lines": 9,
+      "lines": 10,
       "origin": ".github/workflows/ci-lint.yml",
-      "role": "product"
+      "role": "ci"
     },
     {
       "ambiguous": false,
@@ -26,9 +26,9 @@
       "kind": "SourceFile",
       "language": "YAML",
       "license": "",
-      "lines": 16,
+      "lines": 17,
       "origin": ".github/workflows/ci.yml",
-      "role": "product"
+      "role": "ci"
     },
     {
       "ambiguous": false,
@@ -38,7 +38,7 @@
       "license": "",
       "lines": 6,
       "origin": ".github/workflows/copy-paste-detection.yml",
-      "role": "product"
+      "role": "ci"
     },
     {
       "ambiguous": false,
@@ -177,7 +177,7 @@
       "line": null,
       "origin": ".github/dependabot.yml",
       "problem": null,
-      "role": "product",
+      "role": "ci",
       "unread": null
     },
     {
@@ -187,7 +187,7 @@
       "line": null,
       "origin": ".github/workflows/ci-lint.yml",
       "problem": null,
-      "role": "product",
+      "role": "ci",
       "unread": null
     },
     {
@@ -197,7 +197,7 @@
       "line": null,
       "origin": ".github/workflows/ci.yml",
       "problem": null,
-      "role": "product",
+      "role": "ci",
       "unread": null
     },
     {
@@ -207,7 +207,7 @@
       "line": null,
       "origin": ".github/workflows/copy-paste-detection.yml",
       "problem": null,
-      "role": "product",
+      "role": "ci",
       "unread": null
     },
     {
@@ -517,6 +517,54 @@
       "piped": [],
       "requires": "",
       "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "pipx",
+        "run",
+        "check-jsonschema",
+        "--builtin-schema",
+        "vendor.dependabot",
+        ".github/dependabot.yml"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci-lint.yml:ci-lint",
+      "kind": "Command",
+      "line": "pipx run check-jsonschema --builtin-schema vendor.dependabot .github/dependabot.yml",
+      "origin": ".github/workflows/ci-lint.yml:10:9 (jobs.ci-lint.steps[4].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "check-jsonschema",
+        "--builtin-schema",
+        "vendor.dependabot",
+        ".github/dependabot.yml"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci-lint.yml:ci-lint",
+      "kind": "Command",
+      "line": "pipx run check-jsonschema --builtin-schema vendor.dependabot .github/dependabot.yml",
+      "origin": ".github/workflows/ci-lint.yml:10:9 (jobs.ci-lint.steps[4].run)",
+      "piped": [],
+      "requires": "",
+      "via": [
+        ".github/workflows/ci-lint.yml:10:9 (jobs.ci-lint.steps[4].run)"
+      ]
     },
     {
       "kind": "StepReference",
@@ -881,6 +929,52 @@
     {
       "advisory": "",
       "argv": [
+        "pipx",
+        "run",
+        "taplo",
+        "check",
+        "config/app.toml"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci.yml:validate",
+      "kind": "Command",
+      "line": "pipx run taplo check config/app.toml",
+      "origin": ".github/workflows/ci.yml:14:9 (jobs.validate.steps[8].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "taplo",
+        "check",
+        "config/app.toml"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci.yml:validate",
+      "kind": "Command",
+      "line": "pipx run taplo check config/app.toml",
+      "origin": ".github/workflows/ci.yml:14:9 (jobs.validate.steps[8].run)",
+      "piped": [],
+      "requires": "",
+      "via": [
+        ".github/workflows/ci.yml:14:9 (jobs.validate.steps[8].run)"
+      ]
+    },
+    {
+      "advisory": "",
+      "argv": [
         "xmllint",
         "--noout",
         "--schema",
@@ -896,7 +990,7 @@
       "job": ".github/workflows/ci.yml:validate",
       "kind": "Command",
       "line": "xmllint --noout --schema schema/catalog.xsd data/catalog.xml",
-      "origin": ".github/workflows/ci.yml:14:9 (jobs.validate.steps[8].run)",
+      "origin": ".github/workflows/ci.yml:15:9 (jobs.validate.steps[9].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -919,7 +1013,7 @@
       "job": ".github/workflows/ci.yml:validate",
       "kind": "Command",
       "line": "xmllint --noout --schema schema/catalog.xsd examples/valid/*.xml",
-      "origin": ".github/workflows/ci.yml:15:9 (jobs.validate.steps[9].run)",
+      "origin": ".github/workflows/ci.yml:16:9 (jobs.validate.steps[10].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -945,7 +1039,7 @@
       "job": ".github/workflows/ci.yml:validate",
       "kind": "Command",
       "line": "npx --yes prettier --plugin=@prettier/plugin-xml --check schema data config",
-      "origin": ".github/workflows/ci.yml:16:9 (jobs.validate.steps[10].run)",
+      "origin": ".github/workflows/ci.yml:17:9 (jobs.validate.steps[11].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -969,11 +1063,11 @@
       "job": ".github/workflows/ci.yml:validate",
       "kind": "Command",
       "line": "npx --yes prettier --plugin=@prettier/plugin-xml --check schema data config",
-      "origin": ".github/workflows/ci.yml:16:9 (jobs.validate.steps[10].run)",
+      "origin": ".github/workflows/ci.yml:17:9 (jobs.validate.steps[11].run)",
       "piped": [],
       "requires": "",
       "via": [
-        ".github/workflows/ci.yml:16:9 (jobs.validate.steps[10].run)"
+        ".github/workflows/ci.yml:17:9 (jobs.validate.steps[11].run)"
       ]
     },
     {
@@ -1061,12 +1155,12 @@
       "reference": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
     },
     {
-      "compilers": [
-        "gcc"
-      ],
+      "compilers": [],
       "configurations": [],
-      "default_compiler": true,
-      "ecosystems": [],
+      "default_compiler": false,
+      "ecosystems": [
+        "JSON Schema"
+      ],
       "heuristic": false,
       "job": ".github/workflows/ci-lint.yml:ci-lint",
       "kind": "Job",
@@ -1121,6 +1215,7 @@
       "reader": "Dependabot configuration"
     },
     {
+      "cooldown": "yes",
       "directories": [
         "."
       ],
@@ -1171,6 +1266,35 @@
       "excluded": [],
       "heuristic": false,
       "included": [],
+      "job": ".github/workflows/ci-lint.yml:ci-lint",
+      "kind": "ToolRun",
+      "languages": [
+        "JSON Schema"
+      ],
+      "origin": ".github/workflows/ci-lint.yml:10:9 (jobs.ci-lint.steps[4].run)",
+      "paths": [],
+      "provides": {
+        "schema": [
+          "validates"
+        ]
+      },
+      "read": [],
+      "scope": [
+        "."
+      ],
+      "stops": [],
+      "tool": "check-jsonschema",
+      "ungated": "",
+      "unread": "",
+      "via": [
+        ".github/workflows/ci-lint.yml:10:9 (jobs.ci-lint.steps[4].run)"
+      ]
+    },
+    {
+      "advisory": "",
+      "excluded": [],
+      "heuristic": false,
+      "included": [],
       "job": ".github/workflows/ci.yml:validate",
       "kind": "ToolRun",
       "languages": [
@@ -1187,6 +1311,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "check-jsonschema",
       "ungated": "",
       "unread": "",
@@ -1220,6 +1345,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "ajv",
       "ungated": "",
       "unread": "",
@@ -1253,6 +1379,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "ajv",
       "ungated": "",
       "unread": "",
@@ -1281,6 +1408,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "json-schema-diff (Rust)",
       "ungated": "",
       "unread": "",
@@ -1296,7 +1424,7 @@
       "languages": [
         "XML Schema"
       ],
-      "origin": ".github/workflows/ci.yml:14:9 (jobs.validate.steps[8].run)",
+      "origin": ".github/workflows/ci.yml:15:9 (jobs.validate.steps[9].run)",
       "paths": [],
       "provides": {
         "schema": [
@@ -1307,6 +1435,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "xmllint",
       "ungated": "",
       "unread": "",
@@ -1322,7 +1451,7 @@
       "languages": [
         "XML Schema"
       ],
-      "origin": ".github/workflows/ci.yml:15:9 (jobs.validate.steps[9].run)",
+      "origin": ".github/workflows/ci.yml:16:9 (jobs.validate.steps[10].run)",
       "paths": [
         "examples/valid/*.xml"
       ],
@@ -1338,6 +1467,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "xmllint",
       "ungated": "",
       "unread": "",
@@ -1353,7 +1483,7 @@
       "languages": [
         "JSON Schema"
       ],
-      "origin": ".github/workflows/ci.yml:16:9 (jobs.validate.steps[10].run)",
+      "origin": ".github/workflows/ci.yml:17:9 (jobs.validate.steps[11].run)",
       "paths": [
         "schema",
         "data",
@@ -1368,11 +1498,12 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "prettier",
       "ungated": "",
       "unread": "",
       "via": [
-        ".github/workflows/ci.yml:16:9 (jobs.validate.steps[10].run)"
+        ".github/workflows/ci.yml:17:9 (jobs.validate.steps[11].run)"
       ]
     },
     {
@@ -1386,7 +1517,7 @@
         "XML Schema",
         "XSLT"
       ],
-      "origin": ".github/workflows/ci.yml:16:9 (jobs.validate.steps[10].run)",
+      "origin": ".github/workflows/ci.yml:17:9 (jobs.validate.steps[11].run)",
       "paths": [
         "schema",
         "data",
@@ -1401,11 +1532,12 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "prettier",
       "ungated": "",
       "unread": "",
       "via": [
-        ".github/workflows/ci.yml:16:9 (jobs.validate.steps[10].run)"
+        ".github/workflows/ci.yml:17:9 (jobs.validate.steps[11].run)"
       ]
     }
   ],
@@ -1419,11 +1551,11 @@
       ],
       "jobs": [
         {
-          "compilers": [
-            "gcc"
-          ],
+          "compilers": [],
           "configurations": [],
-          "ecosystems": [],
+          "ecosystems": [
+            "JSON Schema"
+          ],
           "name": ".github/workflows/ci-lint.yml: ci-lint",
           "os": "linux",
           "toolchains": []
@@ -1481,7 +1613,7 @@
           {
             "directory": ".github",
             "files": 4,
-            "role": "product"
+            "role": "ci"
           },
           {
             "directory": "config",

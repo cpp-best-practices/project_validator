@@ -16,9 +16,9 @@
       "kind": "SourceFile",
       "language": "YAML",
       "license": "",
-      "lines": 6,
+      "lines": 8,
       "origin": ".github/dependabot.yml",
-      "role": "product"
+      "role": "ci"
     },
     {
       "ambiguous": false,
@@ -26,9 +26,9 @@
       "kind": "SourceFile",
       "language": "YAML",
       "license": "",
-      "lines": 9,
+      "lines": 11,
       "origin": ".github/workflows/ci-lint.yml",
-      "role": "product"
+      "role": "ci"
     },
     {
       "ambiguous": false,
@@ -36,9 +36,9 @@
       "kind": "SourceFile",
       "language": "YAML",
       "license": "",
-      "lines": 30,
+      "lines": 32,
       "origin": ".github/workflows/ci.yml",
-      "role": "product"
+      "role": "ci"
     },
     {
       "ambiguous": false,
@@ -48,6 +48,16 @@
       "license": "",
       "lines": 6,
       "origin": ".github/workflows/copy-paste-detection.yml",
+      "role": "ci"
+    },
+    {
+      "ambiguous": false,
+      "generator": "",
+      "kind": "SourceFile",
+      "language": "YAML",
+      "license": "",
+      "lines": 5,
+      "origin": "codecov.yml",
       "role": "product"
     },
     {
@@ -76,7 +86,7 @@
       "kind": "SourceFile",
       "language": "PowerShell",
       "license": "",
-      "lines": 23,
+      "lines": 26,
       "origin": "tests/Shop.Tests.ps1",
       "role": "test"
     },
@@ -148,7 +158,7 @@
       "line": null,
       "origin": ".github/dependabot.yml",
       "problem": null,
-      "role": "product",
+      "role": "ci",
       "unread": null
     },
     {
@@ -158,7 +168,7 @@
       "line": null,
       "origin": ".github/workflows/ci-lint.yml",
       "problem": null,
-      "role": "product",
+      "role": "ci",
       "unread": null
     },
     {
@@ -168,7 +178,7 @@
       "line": null,
       "origin": ".github/workflows/ci.yml",
       "problem": null,
-      "role": "product",
+      "role": "ci",
       "unread": null
     },
     {
@@ -177,6 +187,16 @@
       "kind": "DataFile",
       "line": null,
       "origin": ".github/workflows/copy-paste-detection.yml",
+      "problem": null,
+      "role": "ci",
+      "unread": null
+    },
+    {
+      "column": null,
+      "format": "YAML",
+      "kind": "DataFile",
+      "line": null,
+      "origin": "codecov.yml",
       "problem": null,
       "role": "product",
       "unread": null
@@ -197,6 +217,7 @@
         "README.md",
         "SECURITY.md",
         "bin/shop",
+        "codecov.yml",
         "src/Shop.psm1",
         "src/shop.sh",
         "tests/Shop.Tests.ps1",
@@ -360,6 +381,102 @@
       "via": []
     },
     {
+      "advisory": "",
+      "argv": [
+        "pipx",
+        "run",
+        "check-jsonschema",
+        "--builtin-schema",
+        "vendor.dependabot",
+        ".github/dependabot.yml"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci-lint.yml:ci-lint",
+      "kind": "Command",
+      "line": "pipx run check-jsonschema --builtin-schema vendor.dependabot .github/dependabot.yml",
+      "origin": ".github/workflows/ci-lint.yml:10:9 (jobs.ci-lint.steps[4].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "check-jsonschema",
+        "--builtin-schema",
+        "vendor.dependabot",
+        ".github/dependabot.yml"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci-lint.yml:ci-lint",
+      "kind": "Command",
+      "line": "pipx run check-jsonschema --builtin-schema vendor.dependabot .github/dependabot.yml",
+      "origin": ".github/workflows/ci-lint.yml:10:9 (jobs.ci-lint.steps[4].run)",
+      "piped": [],
+      "requires": "",
+      "via": [
+        ".github/workflows/ci-lint.yml:10:9 (jobs.ci-lint.steps[4].run)"
+      ]
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "pipx",
+        "run",
+        "check-jsonschema",
+        "--schemafile",
+        "https://json.schemastore.org/codecov.json",
+        "codecov.yml"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci-lint.yml:ci-lint",
+      "kind": "Command",
+      "line": "pipx run check-jsonschema --schemafile https://json.schemastore.org/codecov.json codecov.yml",
+      "origin": ".github/workflows/ci-lint.yml:11:9 (jobs.ci-lint.steps[5].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "check-jsonschema",
+        "--schemafile",
+        "https://json.schemastore.org/codecov.json",
+        "codecov.yml"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci-lint.yml:ci-lint",
+      "kind": "Command",
+      "line": "pipx run check-jsonschema --schemafile https://json.schemastore.org/codecov.json codecov.yml",
+      "origin": ".github/workflows/ci-lint.yml:11:9 (jobs.ci-lint.steps[5].run)",
+      "piped": [],
+      "requires": "",
+      "via": [
+        ".github/workflows/ci-lint.yml:11:9 (jobs.ci-lint.steps[5].run)"
+      ]
+    },
+    {
       "kind": "StepReference",
       "origin": ".github/workflows/ci-lint.yml:6:9 (jobs.ci-lint.steps[0].uses)",
       "reference": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
@@ -463,6 +580,17 @@
       ]
     },
     {
+      "advisory": "",
+      "condition": null,
+      "env": {},
+      "inputs": {},
+      "job": ".github/workflows/ci.yml:test[0]",
+      "kind": "ActionStep",
+      "origin": ".github/workflows/ci.yml:12:9 (jobs.test.steps[3])",
+      "requires": "",
+      "uses": "codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f"
+    },
+    {
       "arch": "arm64",
       "builds": true,
       "env": {},
@@ -547,6 +675,17 @@
       ]
     },
     {
+      "advisory": "",
+      "condition": null,
+      "env": {},
+      "inputs": {},
+      "job": ".github/workflows/ci.yml:test[1]",
+      "kind": "ActionStep",
+      "origin": ".github/workflows/ci.yml:12:9 (jobs.test.steps[3])",
+      "requires": "",
+      "uses": "codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f"
+    },
+    {
       "arch": "x64",
       "builds": true,
       "env": {},
@@ -556,7 +695,7 @@
       "kind": "CiJob",
       "matrix": {},
       "name": "lint",
-      "origin": ".github/workflows/ci.yml:12:3 (jobs.lint)",
+      "origin": ".github/workflows/ci.yml:13:3 (jobs.lint)",
       "os": "linux",
       "provider": "GitHub Actions",
       "services": []
@@ -568,7 +707,7 @@
       "inputs": {},
       "job": ".github/workflows/ci.yml:lint",
       "kind": "ActionStep",
-      "origin": ".github/workflows/ci.yml:15:9 (jobs.lint.steps[0])",
+      "origin": ".github/workflows/ci.yml:16:9 (jobs.lint.steps[0])",
       "requires": "",
       "uses": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
     },
@@ -579,7 +718,7 @@
       "inputs": {},
       "job": ".github/workflows/ci.yml:lint",
       "kind": "ActionStep",
-      "origin": ".github/workflows/ci.yml:16:9 (jobs.lint.steps[1])",
+      "origin": ".github/workflows/ci.yml:17:9 (jobs.lint.steps[1])",
       "requires": "",
       "uses": "ludeeus/action-shellcheck@00cae500b08a931fb5698e11e79bfbd38e612a38"
     },
@@ -597,7 +736,7 @@
       "job": ".github/workflows/ci.yml:lint",
       "kind": "Command",
       "line": "uses: ludeeus/action-shellcheck@00cae500b08a931fb5698e11e79bfbd38e612a38",
-      "origin": ".github/workflows/ci.yml:16:9 (jobs.lint.steps[1])",
+      "origin": ".github/workflows/ci.yml:17:9 (jobs.lint.steps[1])",
       "piped": [],
       "requires": "",
       "via": []
@@ -609,7 +748,7 @@
       "inputs": {},
       "job": ".github/workflows/ci.yml:lint",
       "kind": "ActionStep",
-      "origin": ".github/workflows/ci.yml:17:9 (jobs.lint.steps[2])",
+      "origin": ".github/workflows/ci.yml:18:9 (jobs.lint.steps[2])",
       "requires": "",
       "uses": "mfinelli/setup-shfmt@a25fda4c1fe115aec0f85e04126610841bc3141d"
     },
@@ -631,7 +770,7 @@
       "job": ".github/workflows/ci.yml:lint",
       "kind": "Command",
       "line": "shfmt -d src bin tests",
-      "origin": ".github/workflows/ci.yml:18:9 (jobs.lint.steps[3].run)",
+      "origin": ".github/workflows/ci.yml:19:9 (jobs.lint.steps[3].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -648,7 +787,7 @@
         "os": "windows-latest"
       },
       "name": "powershell (windows-latest)",
-      "origin": ".github/workflows/ci.yml:19:3 (jobs.powershell)",
+      "origin": ".github/workflows/ci.yml:20:3 (jobs.powershell)",
       "os": "windows",
       "provider": "GitHub Actions",
       "services": []
@@ -660,7 +799,7 @@
       "inputs": {},
       "job": ".github/workflows/ci.yml:powershell[0]",
       "kind": "ActionStep",
-      "origin": ".github/workflows/ci.yml:25:9 (jobs.powershell.steps[0])",
+      "origin": ".github/workflows/ci.yml:26:9 (jobs.powershell.steps[0])",
       "requires": "",
       "uses": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
     },
@@ -683,7 +822,7 @@
       "job": ".github/workflows/ci.yml:powershell[0]",
       "kind": "Command",
       "line": "Install-Module Pester, PSScriptAnalyzer -Force -Scope CurrentUser",
-      "origin": ".github/workflows/ci.yml:27:9 (jobs.powershell.steps[1].run)",
+      "origin": ".github/workflows/ci.yml:28:9 (jobs.powershell.steps[1].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -708,7 +847,7 @@
       "job": ".github/workflows/ci.yml:powershell[0]",
       "kind": "Command",
       "line": "Invoke-ScriptAnalyzer -Path . -Recurse -Settings PSScriptAnalyzerSettings.psd1 -EnableExit",
-      "origin": ".github/workflows/ci.yml:27:9 (jobs.powershell.steps[1].run)",
+      "origin": ".github/workflows/ci.yml:28:9 (jobs.powershell.steps[1].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -733,10 +872,21 @@
       "job": ".github/workflows/ci.yml:powershell[0]",
       "kind": "Command",
       "line": "Invoke-Pester -Path tests -CodeCoverage src/Shop.psm1 -Output Detailed",
-      "origin": ".github/workflows/ci.yml:27:9 (jobs.powershell.steps[1].run)",
+      "origin": ".github/workflows/ci.yml:28:9 (jobs.powershell.steps[1].run)",
       "piped": [],
       "requires": "",
       "via": []
+    },
+    {
+      "advisory": "",
+      "condition": null,
+      "env": {},
+      "inputs": {},
+      "job": ".github/workflows/ci.yml:powershell[0]",
+      "kind": "ActionStep",
+      "origin": ".github/workflows/ci.yml:32:9 (jobs.powershell.steps[2])",
+      "requires": "",
+      "uses": "codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f"
     },
     {
       "arch": "x64",
@@ -750,7 +900,7 @@
         "os": "ubuntu-latest"
       },
       "name": "powershell (ubuntu-latest)",
-      "origin": ".github/workflows/ci.yml:19:3 (jobs.powershell)",
+      "origin": ".github/workflows/ci.yml:20:3 (jobs.powershell)",
       "os": "linux",
       "provider": "GitHub Actions",
       "services": []
@@ -762,7 +912,7 @@
       "inputs": {},
       "job": ".github/workflows/ci.yml:powershell[1]",
       "kind": "ActionStep",
-      "origin": ".github/workflows/ci.yml:25:9 (jobs.powershell.steps[0])",
+      "origin": ".github/workflows/ci.yml:26:9 (jobs.powershell.steps[0])",
       "requires": "",
       "uses": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
     },
@@ -785,7 +935,7 @@
       "job": ".github/workflows/ci.yml:powershell[1]",
       "kind": "Command",
       "line": "Install-Module Pester, PSScriptAnalyzer -Force -Scope CurrentUser",
-      "origin": ".github/workflows/ci.yml:27:9 (jobs.powershell.steps[1].run)",
+      "origin": ".github/workflows/ci.yml:28:9 (jobs.powershell.steps[1].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -810,7 +960,7 @@
       "job": ".github/workflows/ci.yml:powershell[1]",
       "kind": "Command",
       "line": "Invoke-ScriptAnalyzer -Path . -Recurse -Settings PSScriptAnalyzerSettings.psd1 -EnableExit",
-      "origin": ".github/workflows/ci.yml:27:9 (jobs.powershell.steps[1].run)",
+      "origin": ".github/workflows/ci.yml:28:9 (jobs.powershell.steps[1].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -835,10 +985,21 @@
       "job": ".github/workflows/ci.yml:powershell[1]",
       "kind": "Command",
       "line": "Invoke-Pester -Path tests -CodeCoverage src/Shop.psm1 -Output Detailed",
-      "origin": ".github/workflows/ci.yml:27:9 (jobs.powershell.steps[1].run)",
+      "origin": ".github/workflows/ci.yml:28:9 (jobs.powershell.steps[1].run)",
       "piped": [],
       "requires": "",
       "via": []
+    },
+    {
+      "advisory": "",
+      "condition": null,
+      "env": {},
+      "inputs": {},
+      "job": ".github/workflows/ci.yml:powershell[1]",
+      "kind": "ActionStep",
+      "origin": ".github/workflows/ci.yml:32:9 (jobs.powershell.steps[2])",
+      "requires": "",
+      "uses": "codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f"
     },
     {
       "kind": "StepReference",
@@ -852,12 +1013,17 @@
     },
     {
       "kind": "StepReference",
-      "origin": ".github/workflows/ci.yml:16:9 (jobs.lint.steps[1].uses)",
+      "origin": ".github/workflows/ci.yml:12:9 (jobs.test.steps[3].uses)",
+      "reference": "codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f"
+    },
+    {
+      "kind": "StepReference",
+      "origin": ".github/workflows/ci.yml:17:9 (jobs.lint.steps[1].uses)",
       "reference": "ludeeus/action-shellcheck@00cae500b08a931fb5698e11e79bfbd38e612a38"
     },
     {
       "kind": "StepReference",
-      "origin": ".github/workflows/ci.yml:17:9 (jobs.lint.steps[2].uses)",
+      "origin": ".github/workflows/ci.yml:18:9 (jobs.lint.steps[2].uses)",
       "reference": "mfinelli/setup-shfmt@a25fda4c1fe115aec0f85e04126610841bc3141d"
     },
     {
@@ -943,7 +1109,9 @@
       "compilers": [],
       "configurations": [],
       "default_compiler": false,
-      "ecosystems": [],
+      "ecosystems": [
+        "JSON Schema"
+      ],
       "heuristic": false,
       "job": ".github/workflows/ci-lint.yml:ci-lint",
       "kind": "Job",
@@ -1006,7 +1174,7 @@
       "job": ".github/workflows/ci.yml:lint",
       "kind": "Job",
       "name": ".github/workflows/ci.yml: lint",
-      "origin": ".github/workflows/ci.yml:12:3 (jobs.lint)",
+      "origin": ".github/workflows/ci.yml:13:3 (jobs.lint)",
       "os": "linux",
       "services": [],
       "toolchains": [
@@ -1027,7 +1195,7 @@
       "job": ".github/workflows/ci.yml:powershell[0]",
       "kind": "Job",
       "name": ".github/workflows/ci.yml: powershell (windows-latest)",
-      "origin": ".github/workflows/ci.yml:19:3 (jobs.powershell)",
+      "origin": ".github/workflows/ci.yml:20:3 (jobs.powershell)",
       "os": "windows",
       "services": [],
       "toolchains": []
@@ -1043,7 +1211,7 @@
       "job": ".github/workflows/ci.yml:powershell[1]",
       "kind": "Job",
       "name": ".github/workflows/ci.yml: powershell (ubuntu-latest)",
-      "origin": ".github/workflows/ci.yml:19:3 (jobs.powershell)",
+      "origin": ".github/workflows/ci.yml:20:3 (jobs.powershell)",
       "os": "linux",
       "services": [],
       "toolchains": []
@@ -1078,6 +1246,7 @@
       "reader": "Dependabot configuration"
     },
     {
+      "cooldown": "yes",
       "directories": [
         "."
       ],
@@ -1140,8 +1309,39 @@
     },
     {
       "kind": "ConfigurationFile",
+      "origin": "codecov.yml",
+      "reader": "Codecov"
+    },
+    {
+      "heuristic": true,
+      "key": "status target",
+      "kind": "Setting",
+      "origin": "codecov.yml:status target",
+      "tool": "Codecov",
+      "value": true
+    },
+    {
+      "kind": "ConfigurationFile",
       "origin": "tests/Shop.Tests.ps1",
       "reader": "Pester"
+    },
+    {
+      "kind": "StrictMode",
+      "lacks": "",
+      "language": "Shell",
+      "origin": "bin/shop"
+    },
+    {
+      "kind": "StrictMode",
+      "lacks": "",
+      "language": "Shell",
+      "origin": "src/shop.sh"
+    },
+    {
+      "kind": "StrictMode",
+      "lacks": "",
+      "language": "PowerShell",
+      "origin": "tests/Shop.Tests.ps1"
     },
     {
       "advisory": "",
@@ -1167,6 +1367,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "kcov",
       "ungated": "",
       "unread": "",
@@ -1195,6 +1396,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "bats",
       "ungated": "",
       "unread": "",
@@ -1226,6 +1428,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "kcov",
       "ungated": "",
       "unread": "",
@@ -1254,6 +1457,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "bats",
       "ungated": "",
       "unread": "",
@@ -1271,7 +1475,7 @@
       "languages": [
         "Shell"
       ],
-      "origin": ".github/workflows/ci.yml:16:9 (jobs.lint.steps[1])",
+      "origin": ".github/workflows/ci.yml:17:9 (jobs.lint.steps[1])",
       "paths": [],
       "provides": {
         "analysis": [
@@ -1282,6 +1486,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "shellcheck",
       "ungated": "",
       "unread": "",
@@ -1297,7 +1502,7 @@
       "languages": [
         "Shell"
       ],
-      "origin": ".github/workflows/ci.yml:18:9 (jobs.lint.steps[3].run)",
+      "origin": ".github/workflows/ci.yml:19:9 (jobs.lint.steps[3].run)",
       "paths": [
         "src",
         "tests"
@@ -1311,6 +1516,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "shfmt",
       "ungated": "",
       "unread": "",
@@ -1326,7 +1532,7 @@
       "languages": [
         "PowerShell"
       ],
-      "origin": ".github/workflows/ci.yml:27:9 (jobs.powershell.steps[1].run)",
+      "origin": ".github/workflows/ci.yml:28:9 (jobs.powershell.steps[1].run)",
       "paths": [
         "."
       ],
@@ -1339,6 +1545,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "PSScriptAnalyzer",
       "ungated": "",
       "unread": "",
@@ -1354,7 +1561,7 @@
       "languages": [
         "PowerShell"
       ],
-      "origin": ".github/workflows/ci.yml:27:9 (jobs.powershell.steps[1].run)",
+      "origin": ".github/workflows/ci.yml:28:9 (jobs.powershell.steps[1].run)",
       "paths": [
         "tests",
         "src/Shop.psm1"
@@ -1372,6 +1579,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "Pester",
       "ungated": "",
       "unread": "",
@@ -1387,7 +1595,7 @@
       "languages": [
         "PowerShell"
       ],
-      "origin": ".github/workflows/ci.yml:27:9 (jobs.powershell.steps[1].run)",
+      "origin": ".github/workflows/ci.yml:28:9 (jobs.powershell.steps[1].run)",
       "paths": [
         "."
       ],
@@ -1400,6 +1608,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "PSScriptAnalyzer",
       "ungated": "",
       "unread": "",
@@ -1415,7 +1624,7 @@
       "languages": [
         "PowerShell"
       ],
-      "origin": ".github/workflows/ci.yml:27:9 (jobs.powershell.steps[1].run)",
+      "origin": ".github/workflows/ci.yml:28:9 (jobs.powershell.steps[1].run)",
       "paths": [
         "tests",
         "src/Shop.psm1"
@@ -1433,6 +1642,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "Pester",
       "ungated": "",
       "unread": "",
@@ -1451,7 +1661,9 @@
         {
           "compilers": [],
           "configurations": [],
-          "ecosystems": [],
+          "ecosystems": [
+            "JSON Schema"
+          ],
           "name": ".github/workflows/ci-lint.yml: ci-lint",
           "os": "linux",
           "toolchains": []
@@ -1542,16 +1754,21 @@
     },
     "files": [
       {
-        "files": 4,
+        "files": 5,
         "language": "YAML",
         "places": [
           {
             "directory": ".github",
             "files": 4,
+            "role": "ci"
+          },
+          {
+            "directory": ".",
+            "files": 1,
             "role": "product"
           }
         ],
-        "share": 0.4444
+        "share": 0.5
       },
       {
         "files": 2,
@@ -1568,7 +1785,7 @@
             "role": "test"
           }
         ],
-        "share": 0.2222
+        "share": 0.2
       },
       {
         "files": 2,
@@ -1585,7 +1802,7 @@
             "role": "test"
           }
         ],
-        "share": 0.2222
+        "share": 0.2
       },
       {
         "files": 1,
@@ -1597,7 +1814,7 @@
             "role": "product"
           }
         ],
-        "share": 0.1111
+        "share": 0.1
       }
     ],
     "formats": [

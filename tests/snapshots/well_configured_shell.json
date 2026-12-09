@@ -5,12 +5,12 @@
         "generated": {},
         "lines": {
           "product": 26,
-          "test": 23
+          "test": 26
         }
       },
       "group": "Size",
       "subject": "PowerShell",
-      "text": "49 lines: 26 in the product, 23 in tests (0.9\u00d7 the product's lines)"
+      "text": "52 lines: 26 in the product, 26 in tests (1.0\u00d7 the product's lines)"
     },
     {
       "data": {
@@ -82,6 +82,38 @@
       "group": "CI",
       "subject": "the CI",
       "text": "runs on pull_request, push; pull requests from forks run it; 7 jobs on 3 OSes (linux, macos, windows) and 2 architectures (arm64, x64)"
+    },
+    {
+      "data": {
+        "how": "typos (or codespell)"
+      },
+      "group": "You could also use",
+      "subject": "spelling in code and comments",
+      "text": "typos (or codespell): finds misspelt identifiers, comments and strings, which ordinary linters skip"
+    },
+    {
+      "data": {
+        "how": "reuse lint"
+      },
+      "group": "You could also use",
+      "subject": "licence and copyright headers",
+      "text": "reuse lint: every file says its licence and copyright, so reusing a file keeps its terms"
+    },
+    {
+      "data": {
+        "how": "editorconfig-checker"
+      },
+      "group": "You could also use",
+      "subject": ".editorconfig enforcement",
+      "text": "editorconfig-checker: keeps every file to the whitespace and line-ending settings the .editorconfig declares"
+    },
+    {
+      "data": {
+        "how": "gitlint (or commitlint)"
+      },
+      "group": "You could also use",
+      "subject": "commit message lint",
+      "text": "gitlint (or commitlint): commit messages follow one convention, which changelog and release tools rely on"
     }
   ],
   "answers": {
@@ -113,6 +145,11 @@
                 "path": ".github/workflows/ci.yml",
                 "pinning": null,
                 "reference": "bats-core/bats-action@3566550e0f594451ac0f58fcbfdeca93aa29a45e"
+              },
+              {
+                "path": ".github/workflows/ci.yml",
+                "pinning": null,
+                "reference": "codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f"
               },
               {
                 "path": ".github/workflows/ci.yml",
@@ -161,6 +198,11 @@
                 "path": ".github/workflows/ci.yml",
                 "pinning": null,
                 "reference": "bats-core/bats-action@3566550e0f594451ac0f58fcbfdeca93aa29a45e"
+              },
+              {
+                "path": ".github/workflows/ci.yml",
+                "pinning": null,
+                "reference": "codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f"
               },
               {
                 "path": ".github/workflows/ci.yml",
@@ -366,14 +408,16 @@
             },
             "statement": {
               "answer": "yes",
-              "gated": [],
+              "gated": [
+                "Pester"
+              ],
               "known": [
                 "Invoke-Pester -CodeCoverage <scripts> (or -CI, or CodeCoverage.Enabled = $true in its configuration)"
               ],
               "reported": [
                 "Pester"
               ],
-              "rung": "reported",
+              "rung": "gated",
               "tools": [
                 "Pester"
               ]
@@ -399,14 +443,16 @@
             "language": "Shell",
             "line": {
               "answer": "yes",
-              "gated": [],
+              "gated": [
+                "kcov"
+              ],
               "known": [
                 "kcov <report directory> bats tests (or shellspec --kcov)"
               ],
               "reported": [
                 "kcov"
               ],
-              "rung": "reported",
+              "rung": "gated",
               "tools": [
                 "kcov"
               ]
@@ -1385,6 +1431,7 @@
         "units": [
           {
             "answer": "yes",
+            "checked_by": [],
             "language": "INI",
             "parsed": [
               ".editorconfig"
@@ -1403,12 +1450,16 @@
         "units": [
           {
             "answer": "yes",
+            "checked_by": [
+              "check-jsonschema"
+            ],
             "language": "YAML",
             "parsed": [
               ".github/dependabot.yml",
               ".github/workflows/ci-lint.yml",
               ".github/workflows/ci.yml",
-              ".github/workflows/copy-paste-detection.yml"
+              ".github/workflows/copy-paste-detection.yml",
+              "codecov.yml"
             ],
             "problems": [],
             "test_data": [],
@@ -1423,7 +1474,7 @@
   "results": {
     "action-pinning": {
       "details": [],
-      "message": "all 7 actions are pinned to a commit",
+      "message": "all 8 actions are pinned to a commit",
       "status": "PASS"
     },
     "ci-build-types": {
@@ -1472,7 +1523,7 @@
     },
     "compiler-warnings": {
       "details": [],
-      "message": "PowerShell: strict PowerShell lints are enabled: PSScriptAnalyzer; Shell: strict shell lints are enabled: shellcheck",
+      "message": "PowerShell: strict mode is on in all 1 script(s); Shell: strict mode is on in all 2 script(s)",
       "status": "PASS"
     },
     "copy-paste-detection": {
@@ -1481,16 +1532,13 @@
       "status": "PASS"
     },
     "coverage": {
-      "details": [
-        "PowerShell: consider failing CI when statement coverage falls below a threshold",
-        "Shell: consider failing CI when line coverage falls below a threshold"
-      ],
-      "message": "PowerShell: statement coverage is reported with Pester; Shell: line coverage is reported with kcov",
+      "details": [],
+      "message": "PowerShell: statement coverage is gated with Pester; Shell: line coverage is gated with kcov",
       "status": "PASS"
     },
     "data-wellformed": {
       "details": [],
-      "message": "Data: 4 YAML files parse; File formats: 1 INI file parses",
+      "message": "Data: 5 YAML files parse, and CI checks them with check-jsonschema; File formats: 1 INI file parses",
       "status": "PASS"
     },
     "dependency-audit": {
@@ -1594,8 +1642,8 @@
     },
     "schema-validation": {
       "details": [],
-      "message": "not applicable to PowerShell, Shell",
-      "status": "SKIP"
+      "message": "CI validates all 2 file(s) with a published schema",
+      "status": "PASS"
     },
     "secret-scanning": {
       "details": [],

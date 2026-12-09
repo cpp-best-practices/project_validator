@@ -5,12 +5,14 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
+from pathlib import PurePosixPath
 
+from project_validator import policy_tables
 from project_validator.core import Detail
-from project_validator.facts import NOTHING, CiJob, Command, Facts, resolved
+from project_validator.facts import NOTHING, CiJob, Command, ConfigurationFile, Facts, resolved
 from project_validator.facts.arguments import program
 from project_validator.facts.structure import Unit
-from project_validator.facts.tools import owner
+from project_validator.facts.tools import ToolRun, owner
 from project_validator.facts.wellformed import DataFile
 from project_validator.questions import FORMATS, Answer, LanguageAnswers, Question, answer_dict, language_wide
 from project_validator.questions.published import commands, entries, entry_for, validated
@@ -106,10 +108,28 @@ def _read_by(paths: Iterable[str], facts: Facts) -> dict[str, str]:
     # A CI configuration that does not parse runs nothing, so its CI reads it on every run (ci-lint judges it).
     ci = {job.origin.path: job.provider for job in facts.of(CiJob)}
     found = {path: ci[path] for path in paths if path in ci}
+    # A tool CI runs reads the settings files it is configured by, and the build tool its build file.
+    running = {run.tool for run in facts.of(ToolRun) if not run.advisory}
+    settings = {found.path: found.reader for found in facts.of(ConfigurationFile) if found.reader in running}
     for path in paths:
         if (entry := entry_for(path, known)) is not None and (by := validated(path, entry, ran)):
             found[path] = by
+        elif path in settings:
+            found[path] = settings[path]
+        elif by := _build_tool(path, ran):
+            found[path] = by
     return found
+
+
+def _build_tool(path: str, ran: Iterable[tuple[str, ...]]) -> str:
+    """The build tool CI runs that reads build file `path` (policy/build_file_readers.toml), or ""."""
+    name = PurePosixPath(path).name
+    for entry in policy_tables.load("build_file_readers")["file"]:
+        if name in entry["names"]:
+            for argv in ran:
+                if any(program(argv) == found[0] and set(found[1:]) <= set(argv[1:]) for found in entry["programs"]):
+                    return program(argv)
+    return ""
 
 
 def wellformed_answer(format_: str, facts: Facts, unit: str | None = None) -> WellformedAnswer:
