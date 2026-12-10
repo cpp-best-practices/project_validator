@@ -228,7 +228,10 @@
           "properties": {
             "auxiliary": { "type": "object", "additionalProperties": { "type": "string" } },
             "test-data": { "type": "object", "additionalProperties": { "type": "string" } },
-            "command line": { "type": "object", "additionalProperties": { "type": "array", "items": { "type": "string" } } }
+            "command line": {
+              "type": "object",
+              "additionalProperties": { "type": "array", "items": { "type": "string" } }
+            }
           },
           "additionalProperties": false
         }
