@@ -38,7 +38,7 @@ from project_validator.facts import (
 )
 from project_validator.facts.arguments import starts_with
 from project_validator.facts.build import disjuncts
-from project_validator.facts.conditions import ALWAYS, DIMENSIONS, Condition, both, only
+from project_validator.facts.conditions import ALWAYS, DIMENSIONS, NOT, Condition, both, only
 from project_validator.facts.exit_status import Shell, masked
 from project_validator.facts.placed import Placed
 from project_validator.facts.shell import (
@@ -552,11 +552,23 @@ def requirements(condition: Condition) -> str:
     ways = disjuncts(condition)
     if any(way.unconditional for way in ways):
         return ""
-    written = [" and ".join(sorted(way.requires)) for way in ways]
+    written = sorted({" and ".join(sorted(way)) for way in _absorbed([frozenset(way.requires) for way in ways])})
     if len(written) <= MOST_WRITTEN:
         return " or ".join(written)
     # Past the limit only the first way is written, and the others counted.
     return f"{written[0]} (or {len(written) - 1} other combinations of these conditions)"
+
+
+def _absorbed(ways: list[frozenset[str]]) -> list[frozenset[str]]:
+    """`ways` without each "NOT X" that another way already covers with X in its place, so the text does not depend on
+    the order the requirements were first met ("A or B and NOT A" and "B or A and NOT B" are both "A or B")."""
+    simpler = list(ways)
+    for index, way in enumerate(simpler):
+        for literal in sorted(found for found in way if found.startswith(NOT)):
+            flipped = way - {literal} | {literal.removeprefix(NOT)}
+            if any(other <= flipped for at, other in enumerate(simpler) if at != index):
+                simpler[index] = way = way - {literal}
+    return simpler
 
 
 def _joined(*requirements: str) -> str:

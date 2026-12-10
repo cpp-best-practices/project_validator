@@ -42,7 +42,7 @@ class FanOutTests(unittest.TestCase):
 
 class WrittenConditionTests(unittest.TestCase):
     def test_a_few_alternatives_are_written_and_many_are_counted(self) -> None:
-        self.assertEqual(requirements(either(requiring("A"), requiring("B"))), "A or B and NOT A")
+        self.assertEqual(requirements(either(requiring("A"), requiring("B"))), "A or B")
         many = both(*(either(requiring(f"X{n}"), requiring(f"Y{n}")) for n in range(3)))
         self.assertEqual(requirements(many), "X0 and X1 and X2 (or 7 other combinations of these conditions)")
 

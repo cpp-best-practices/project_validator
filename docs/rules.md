@@ -167,6 +167,7 @@ Bars that are not flags:
   [vendored]
   "lib/models/dav.js" = "copy of tsdav 2.0.3"
   ```
+
 - **On the command line,** `--auxiliary`, `--primary` and `--exclude` work only for trying things: the report says
   "given on the command line, not from the repository", the score records the lists used, and
   `--compare`/`--no-regression` refuse two runs whose lists differ.
@@ -313,7 +314,7 @@ reasons, so filler is visible; it does not judge a reason's quality.
 
 ## 8. Per-check specifics
 
-**Tests** (`tests-run`)
+### Tests (`tests-run`)
 
 - Every test file the unit owns, or that another unit's tests are known to lend it, is selected by a run before
   merge. One no run selects is FAIL, naming it. A unit with product code and no tests, own or lent, is FAIL, however
@@ -328,7 +329,7 @@ reasons, so filler is visible; it does not judge a reason's quality.
 - Vitest's typecheck (`--typecheck`, `typecheck.enabled`) is `type-checking` for the units holding the test files
   its `typecheck.include` selects; imports are not followed.
 
-**Fix mode** (`clang-format -i`, `prettier --write`, `ruff check --fix`, MegaLinter `APPLY_FIXES`)
+### Fix mode (`clang-format -i`, `prettier --write`, `ruff check --fix`, MegaLinter `APPLY_FIXES`)
 
 - Counts as running the tool when the fix fails the job (`git diff --exit-code` after it, pre-commit) or lands in
   the change (autofix.ci, pre-commit.ci autofix, a step committing fixes to the pull request): the merged code meets
@@ -336,7 +337,7 @@ reasons, so filler is visible; it does not judge a reason's quality.
 - Otherwise the fixes are thrown away: a formatter is report-only (FAIL); a linter is WARN, failing only on what it
   can't fix (core without the rest).
 
-**Shell**
+### Shell
 
 - `compiler-warnings` is strict mode in every script with a shebang, and in every `.ps1`, shebang or not. Complete
   forms: `set -euo pipefail` (bash, zsh), `set -eu` (sh), `Set-StrictMode -Version Latest` and
@@ -348,7 +349,7 @@ reasons, so filler is visible; it does not judge a reason's quality.
 - zsh: not asked `static-analysis` or `warnings-as-errors` (shellcheck doesn't support it). zunit tests are asked;
   `code-formatting` is asked (shfmt supports zsh).
 
-**Sanitizers**
+### Sanitizers
 
 - Valgrind's memcheck before merge finds memory errors as ASan does. It is recognised as `valgrind`,
   `ctest -T memcheck`, `meson test --wrapper valgrind`, or CTest's `MEMORYCHECK_COMMAND` found as valgrind in the
@@ -364,12 +365,12 @@ reasons, so filler is visible; it does not judge a reason's quality.
   is UNKNOWN.
 - Schedule-only fuzzing is after merge: WARN for `sanitizers` on both counts.
 
-**Build files**
+### Build files
 
 - CMake formatting: gersemi; cmake-format (unmaintained) is WARN. CMake static analysis: cmakelint; cmake-lint
   (from cmakelang) is WARN.
 
-**Data files**
+### Data files
 
 - `data-wellformed` tools to name: check-json/check-yaml/check-toml, yamllint, taplo check, xmllint.
 - `schema-validation` applies to data files with a published schema: a filename table from SchemaStore's catalog in
@@ -377,7 +378,7 @@ reasons, so filler is visible; it does not judge a reason's quality.
   `CMakePresets.json`, `package.json`, `tsconfig.json`, ...). CI validates them with `check-jsonschema
   --builtin-schema` or a SchemaStore schema; the FAIL names files and command. Workflow files stay with `ci-lint`.
 
-**Tools the pages don't name**
+### Tools the pages don't name
 
 - `standard` is a JavaScript linter and formatter. `golangci-lint run` with its default linters runs govet and
   staticcheck. covdefaults turns on branch coverage.
@@ -419,15 +420,23 @@ None.
 - 2026-12-07 (C): Private outside workflows stay UNKNOWN; a local `--workflow-source` is the next step if needed.
 - 2026-12-07: Units with no tests skip coverage, sanitizers, mutation. Reversed 2026-12-08.
 - 2026-12-08: A FAIL's score keeps the share that has a gate.
-- 2026-12-08: An uncached outside workflow hides only checks short of PASS, in its job's languages; ground truth reads the `--fetch` cache.
-- 2026-12-08: Docs generators met get rows (Rspress, Writerside, Doxygen, gi-docgen, Maven site); code the site's configuration names is the site's.
+- 2026-12-08: An uncached outside workflow hides only checks short of PASS, in its job's languages; ground truth reads
+  the `--fetch` cache.
+- 2026-12-08: Docs generators met get rows (Rspress, Writerside, Doxygen, gi-docgen, Maven site); code the site's
+  configuration names is the site's.
 - 2026-12-08: Fuzz harnesses are tests; their running is `fuzz-testing`'s, not `tests-run`'s.
 - 2026-12-08: Platform-only code no CI job targets is missed (reach FAIL).
-- 2026-12-08: A suppression breaches the silenced tool's check; a reason suffices where the syntax can't name a rule; formatter regions need no reason.
-- 2026-12-08: Cores for C#, F#, JVM, Rust, Python; warnings-as-errors rest is all warnings; clippy, `EnforceCodeStyleInBuild`, Python errors moved to their own checks.
-- 2026-12-08: Languages with no page listed as not judged; pages for Meson, Perl, Cython; Objective-C under C/C++; dev-environment files stay product.
-- 2026-12-08: The strongest tool wins, per file; check is worst across files; suppressions count against the strongest tool.
-- 2026-12-08: One CI provider table: host-run needs no proof; setup elsewhere needs a badge or history, never its config (pre-commit.ci `ci:` included); each runs at its own default trigger, checked in its docs (all before merge, Read the Docs included); outside triggers UNKNOWN.
+- 2026-12-08: A suppression breaches the silenced tool's check; a reason suffices where the syntax can't name a rule;
+  formatter regions need no reason.
+- 2026-12-08: Cores for C#, F#, JVM, Rust, Python; warnings-as-errors rest is all warnings; clippy,
+  `EnforceCodeStyleInBuild`, Python errors moved to their own checks.
+- 2026-12-08: Languages with no page listed as not judged; pages for Meson, Perl, Cython; Objective-C under C/C++;
+  dev-environment files stay product.
+- 2026-12-08: The strongest tool wins, per file; check is worst across files; suppressions count against the strongest
+  tool.
+- 2026-12-08: One CI provider table: host-run needs no proof; setup elsewhere needs a badge or history, never its config
+  (pre-commit.ci `ci:` included); each runs at its own default trigger, checked in its docs (all before merge, Read the
+  Docs included); outside triggers UNKNOWN.
 - 2026-12-08: The repository file gains `[vendored]`: path = upstream; not judged, still committed third-party code.
 - 2026-12-08: One file out of conformance or out of reach is FAIL; a clean tree with no gate is FAIL.
 - 2026-12-08: Evidence beats configuration.
@@ -470,22 +479,41 @@ None.
 - 2026-12-08 (A): PowerShell with `Stop` but no `Set-StrictMode` is WARN (core without the rest).
 - 2026-12-08: The repository file is `.project_validator.toml`: `[auxiliary]` and `[test-data]`, path = reason.
 - 2026-12-08: Docs-site code isn't asked `tests-run` or `coverage` (SKIP); a SKIP names what it saw when worth a look.
-- 2026-12-08: Python warnings reach is any CI run of the code; code nothing runs is missed (FAIL), like code nothing compiles.
-- 2026-12-08: Fix mode counts when the fix fails the job or lands in the change; otherwise a formatter is FAIL, a linter WARN.
+- 2026-12-08: Python warnings reach is any CI run of the code; code nothing runs is missed (FAIL), like code nothing
+  compiles.
+- 2026-12-08: Fix mode counts when the fix fails the job or lands in the change; otherwise a formatter is FAIL, a linter
+  WARN.
 - 2026-12-08: A unit with no tests stays FAIL however small; examples are named `[auxiliary]`, and the message says so.
 - 2026-12-08: A reason may be a comment on the same line or the line above in every language, own syntax or not.
-- 2026-12-08: Configuration extended or inherited from outside is treated as outside workflows; a tool's built-in presets are the tool's.
-- 2026-12-08: GitHub's own actions are known by name, not by owner; `github-script` starting programs is unknown; Kokoro is a provider with an outside trigger.
-- 2026-12-08: Test files a test runner's configuration keeps out of collection are test data, listed with the setting; other exclude settings still declare nothing.
-- 2026-12-08: Templates are product in their target language, reached by being instantiated and checked; untested templates are missed.
+- 2026-12-08: Configuration extended or inherited from outside is treated as outside workflows; a tool's built-in
+  presets are the tool's.
+- 2026-12-08: GitHub's own actions are known by name, not by owner; `github-script` starting programs is unknown; Kokoro
+  is a provider with an outside trigger.
+- 2026-12-08: Test files a test runner's configuration keeps out of collection are test data, listed with the setting;
+  other exclude settings still declare nothing.
+- 2026-12-08: Templates are product in their target language, reached by being instantiated and checked; untested
+  templates are missed.
 - 2026-12-08: Declaration files (`.d.ts`, `.pyi`) skip coverage and sanitizers; their tests are type tests.
 - 2026-12-08: Proc-macro crates and build scripts skip sanitizers; other checks as usual.
-- 2026-12-08: Container images that run checks are outside code, fetched by their OCI source and revision labels, never their layers.
+- 2026-12-08: Container images that run checks are outside code, fetched by their OCI source and revision labels, never
+  their layers.
 - 2026-12-08: `--fetch` fetches from any public host CI names, and an action whole with the files it runs.
 - 2026-12-09: CodeQL `autobuild` is read as the build its documented order picks; nothing for interpreted languages.
-- 2026-12-09: Python warnings-as-errors is asked, reaching the code that runs with it; an unknown never lifts a FAIL resting on the repository or a known gate.
-- 2026-12-09: CIFuzz and ClusterFuzzLite are known from their documentation; only their fuzz build is outside configuration.
-- 2026-12-09: Crates only build-time code depends on are build-time; job containers aren't check images; lone declarations need type tests; doc comments are reasons; platform-only test excludes aren't test data; generator templates are the generator's source; site code includes what its build loads, displayed snippets are product.
-- 2026-12-09: A `github-script` call with a literal program and arguments is read as that command; computed calls stay unknown.
-- 2026-12-09: A configuration CI never tests doesn't exist for judging: a flag behind an option CI never turns on is FAIL, not WARN (upstream #588).
+- 2026-12-09: Python warnings-as-errors is asked, reaching the code that runs with it; an unknown never lifts a FAIL
+  resting on the repository or a known gate.
+- 2026-12-09: CIFuzz and ClusterFuzzLite are known from their documentation; only their fuzz build is outside
+  configuration.
+- 2026-12-09: Crates only build-time code depends on are build-time; job containers aren't check images; lone
+  declarations need type tests; doc comments are reasons; platform-only test excludes aren't test data; generator
+  templates are the generator's source; site code includes what its build loads, displayed snippets are product.
+- 2026-12-09: A `github-script` call with a literal program and arguments is read as that command; computed calls stay
+  unknown.
+- 2026-12-09: A configuration CI never tests doesn't exist for judging: a flag behind an option CI never turns on is
+  FAIL, not WARN (upstream #588).
 - 2026-12-09: Coverage needs enforcing: measured with no threshold that fails CI is report-only, FAIL (upstream #453).
+- 2026-12-10: A run weaker than enforcing is WARN, alike for fix mode, an unmaintained tool and a tool that fails
+  only on new findings (Differential ShellCheck).
+- 2026-12-10: A limit configured but not run is FAIL, like any check nothing runs.
+- 2026-12-10: Scala Steward, which cannot wait before adopting a release, is WARN, like any updater without a
+  cooldown.
+- 2026-12-10: `data-wellformed` is judged per unit (section 1), as content checks are.

@@ -49,6 +49,7 @@ What `--help` leaves out:
   [test-data]
   "doc/data/messages" = "rule examples, deliberately bad"
   ```
+
 - **Without CI**, the local checks are read as the pipeline: the script `--local-checks` names, else each of `check.sh`,
   `check`, `check.ps1` or `check.py` (at the root or in `scripts/`, `tools/` or `bin/`), a `check` target of make or
   just, a `check` script of `package.json` or `composer.json`, and pre-commit's hooks. The checks only CI can meet
