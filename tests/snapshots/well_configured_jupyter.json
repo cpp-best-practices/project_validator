@@ -302,11 +302,7 @@
         ]
       },
       {
-        "auxiliary": {
-          ".": [
-            "ci"
-          ]
-        },
+        "auxiliary": {},
         "language": "YAML",
         "units": [
           {
@@ -398,7 +394,7 @@
     },
     "data-wellformed": {
       "details": [],
-      "message": "Data: TOML: 1 TOML file parses, and CI reads them with ruff; YAML (auxiliary: ci): 4 YAML files parse, and CI checks them with check-jsonschema; Jupyter: 1 Jupyter file parses",
+      "message": "Data: TOML: 1 TOML file parses, and CI reads them with ruff; YAML: 4 YAML files parse, and CI checks them with check-jsonschema; Jupyter: 1 Jupyter file parses",
       "status": "PASS"
     },
     "dependency-audit": {

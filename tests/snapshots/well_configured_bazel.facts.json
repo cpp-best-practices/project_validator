@@ -90,7 +90,8 @@
       ],
       "formats": [
         "Bazel",
-        "JSON"
+        "JSON",
+        "YAML"
       ],
       "kind": "Unit",
       "languages": [],
@@ -789,7 +790,8 @@
         "directory": ".",
         "formats": [
           "Bazel",
-          "JSON"
+          "JSON",
+          "YAML"
         ],
         "languages": [],
         "role": "product"

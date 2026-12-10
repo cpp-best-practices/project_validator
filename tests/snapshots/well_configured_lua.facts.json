@@ -2177,7 +2177,7 @@
       "argv": [
         "/tmp/bin/lua-language-server",
         "--check",
-        "src"
+        "."
       ],
       "condition": null,
       "directory": null,
@@ -2187,7 +2187,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:lint",
       "kind": "Command",
-      "line": "/tmp/bin/lua-language-server --check src",
+      "line": "/tmp/bin/lua-language-server --check .",
       "origin": ".github/workflows/ci.yml:28:9 (jobs.lint.steps[3].run)",
       "piped": [],
       "requires": "",
@@ -3618,7 +3618,7 @@
       ],
       "origin": ".github/workflows/ci.yml:28:9 (jobs.lint.steps[3].run)",
       "paths": [
-        "src"
+        "."
       ],
       "provides": {
         "type-check": [

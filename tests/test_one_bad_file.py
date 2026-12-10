@@ -6,8 +6,9 @@ from __future__ import annotations
 import unittest
 
 from project_validator.core import Status
-from project_validator.ecosystems.shell.strict import StrictModeAnswer, judge_strict_mode
+from project_validator.policy.strict_mode import judge_strict_mode
 from project_validator.policy.wellformed import judge_wellformed
+from project_validator.questions.strict_mode import StrictModeAnswer
 from project_validator.questions.wellformed import WellformedAnswer
 from tests.checks.test_dependency_updates import NPM, PYTHON, dependabot, run
 

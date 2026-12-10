@@ -61,7 +61,8 @@ _ROLES = {
     # An IDE's alternative build beside the project's own.
     "visual_studio": "tooling",
     **dict.fromkeys(("bench", "benches", "benchmark", "benchmarks"), "benchmark"),
-    # Dev-environment and CI-service folders: auxiliary without a flag (ground-truth rule 1).
+    # Dev-environment and CI-service folders: their code is product (docs/rules.md section 3); named apart, it is
+    # auxiliary.
     **dict.fromkeys(
         (
             ".github",
@@ -94,11 +95,11 @@ _WORDS = {
 _WORD_BREAK = re.compile(r"[-_]")
 # Roles `--auxiliary` may name (see `project_validator.facts.auxiliary`); vendored code is never judged.
 AUXILIARY = frozenset({"test", "example", "docs", "tooling", "benchmark", "ci"})
-# Roles auxiliary without a flag (ground-truth rule 1): dev-environment and CI-service folders. Tests are auxiliary
-# as test units; examples, docs, tooling and benchmarks are product.
-DEFAULT_AUXILIARY = frozenset({"ci"})
-# Roles of units that are not the product's: tests, CI folders and project templates (a generator's scaffold).
-AUXILIARY_UNITS = frozenset({"test", "ci", "template"})
+# Roles auxiliary without a flag: none. Tests are auxiliary as test units; examples, docs, tooling, benchmarks and the
+# code of CI and dev-environment folders are product (docs/rules.md section 3).
+DEFAULT_AUXILIARY: frozenset[str] = frozenset()
+# Roles of units that are not the product's: tests and project templates (a generator's scaffold).
+AUXILIARY_UNITS = frozenset({"test", "template"})
 
 
 # Source root directories: below them, directory names are the code's own (`com/example/App.java`), except test

@@ -12,6 +12,7 @@ from project_validator.ecosystems.rust import RUST
 from tests.support import (
     BARE_PROJECT,
     CI_FILES,
+    OUTSIDE_TRIGGER,
     WELL_CONFIGURED,
     WELL_CONFIGURED_RUST,
     c_family_layouts_built_with,
@@ -209,9 +210,11 @@ class PythonCompilerWarningsTests(unittest.TestCase):
                 self.assertEqual(self._run(files), expected)
 
     def test_warnings_as_errors_in_any_ci_passes(self) -> None:
+        """Unknown where a trigger set outside the repository runs it."""
         for provider in CI_FILES:
             with self.subTest(ci=provider):
-                self.assertEqual(self._run(ci_running(provider, "python -W error -m pytest")).status, Status.PASS)
+                expected = Status.ERROR if provider in OUTSIDE_TRIGGER else Status.PASS
+                self.assertEqual(self._run(ci_running(provider, "python -W error -m pytest")).status, expected)
 
     def test_fails_when_warnings_are_not_errors(self) -> None:
         result = self._run(github_job("ubuntu-latest", "python -W ignore -m pytest && cmake -DCMAKE_CXX_FLAGS=-Werror"))

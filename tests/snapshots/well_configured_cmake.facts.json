@@ -79,7 +79,8 @@
         "CMake"
       ],
       "formats": [
-        "CMake"
+        "CMake",
+        "YAML"
       ],
       "kind": "Unit",
       "languages": [],
@@ -828,7 +829,8 @@
         ],
         "directory": ".",
         "formats": [
-          "CMake"
+          "CMake",
+          "YAML"
         ],
         "languages": [],
         "role": "product"

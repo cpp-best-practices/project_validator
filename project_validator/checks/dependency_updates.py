@@ -43,7 +43,9 @@ def _with_reused(packages: Check) -> Check:
             *(units.places if judged_units else ()),
             *(Placed(ecosystem=kind, unit=".", result=result) for kind, result in reused.items()),
         )
-        if not configured(context.facts).updaters and any(place.result.status in {Status.WARN, Status.FAIL} for place in places):
+        if not configured(context.facts).updaters and any(
+            place.result.status in {Status.WARN, Status.FAIL} for place in places
+        ):
             return replace(_nothing_configured(places), places=places)
         results = {PACKAGES: units, **reused} if judged_units else reused
         return replace(combined(results, label=lambda key, _: key, none=""), places=places)

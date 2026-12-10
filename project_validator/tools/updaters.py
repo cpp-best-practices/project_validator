@@ -120,7 +120,7 @@ _COOLDOWN_PRESETS = ("security:minimumReleaseAgeNpm",)
 
 
 def _renovate_cooldown(config: Mapping[object, object]) -> str:
-    """"yes" when Renovate waits before adopting a release, "" when not, or the outside presets it depends on."""
+    """ "yes" when Renovate waits before adopting a release, "" when not, or the outside presets it depends on."""
     rules = config.get("packageRules")
     scopes = [config, *(rule for rule in rules if isinstance(rule, Mapping))] if isinstance(rules, list) else [config]
     if any(scope.get("minimumReleaseAge") or scope.get("stabilityDays") for scope in scopes):

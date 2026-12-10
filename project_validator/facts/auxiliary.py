@@ -13,7 +13,15 @@ from dataclasses import dataclass
 
 from project_validator.ecosystems import formats, registered
 from project_validator.facts import Fact, Facts
-from project_validator.facts.roles import AUXILIARY, AUXILIARY_UNITS, DEFAULT_AUXILIARY, ROLE_NAMES, fixture_data, loose_example, role
+from project_validator.facts.roles import (
+    AUXILIARY,
+    AUXILIARY_UNITS,
+    DEFAULT_AUXILIARY,
+    ROLE_NAMES,
+    fixture_data,
+    loose_example,
+    role,
+)
 from project_validator.facts.tools import within
 
 

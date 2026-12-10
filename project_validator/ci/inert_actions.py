@@ -7,11 +7,11 @@ run nothing the checks look for."""
 from __future__ import annotations
 
 import re
-import shlex
 from collections.abc import Mapping
 from dataclasses import dataclass
 
 from project_validator import policy_tables
+from project_validator.facts.shell import ShellSyntaxError, split_words
 
 
 @dataclass(frozen=True, slots=True)
@@ -125,8 +125,8 @@ def _literal_words(script: str, at: int) -> tuple[tuple[str, ...], str] | None:
         if _SHELL.search(first):
             return None  # a shell runs it: its words are not plain
         try:
-            argv = tuple(shlex.split(first))
-        except ValueError:
+            argv = split_words(first)
+        except ShellSyntaxError:
             return None
     after = _skip(script, at + 1)
     if not argv or not script.startswith((",", ")"), at):

@@ -13,7 +13,6 @@ from project_validator import yaml_support
 from project_validator.build_systems.model import standalone_package
 from project_validator.core import Context, Project
 from project_validator.ecosystems.model import BuildSystem, Ecosystem, toml_members, toolchain_patterns
-from project_validator.ecosystems.shebangs import by_shebang
 from project_validator.facts import Command, Fact, Facts, Origin, Setting, resolved
 from project_validator.facts.arguments import has_option, option_values, program, starts_with
 from project_validator.facts.audit import audited, auditor
@@ -35,6 +34,7 @@ from project_validator.facts.outputs import BuildOutput, directories, ignored_at
 from project_validator.facts.practices import Practice, PracticeName, Wording, always, required, requirement_reader
 from project_validator.facts.security import scanned, scanner
 from project_validator.facts.settings import SettingsReader, ini_settings, toml_settings
+from project_validator.facts.shebangs import by_shebang
 from project_validator.facts.shell import split_words
 from project_validator.facts.testing import TestFile, TestFiles, test_runner, tested, tests_of
 from project_validator.facts.tools import ANCHORED, GLOB, Claim, Run, Scoping, defined_by, either, starts, when, within

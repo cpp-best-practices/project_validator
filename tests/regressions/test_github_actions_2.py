@@ -396,13 +396,13 @@ class WrapperActionTests(unittest.TestCase):
 
     def test_a_differential_run_fails_only_on_new_findings(self) -> None:
         """Differential ShellCheck fails only on new findings: warnings as errors not enforced (#487, pi-hole)."""
-        scripts = {"bin/run.sh": "#!/bin/sh\necho hi\n"}
+        scripts = {"bin/run.sh": "#!/bin/sh\nset -eu\necho hi\n"}
         differential = _setup("redhat-plumbers-in-action/differential-shellcheck@v5", {"severity": "warning"})
         files = {**scripts, **_workflow({"lint": _job(differential)})}
         result = self._result(warnings_as_errors, files)
         self.assertEqual(result.status, Status.WARN, result)
         self.assertIn(
-            "(on the findings already there: Differential ShellCheck fails only on those a change adds)",
+            "fails only on the findings a change adds (Differential ShellCheck)",
             " ".join(result.details),
         )
         self.assertEqual(self._result(compiler_warnings, files).status, Status.PASS)

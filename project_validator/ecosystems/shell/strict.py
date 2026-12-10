@@ -1,4 +1,4 @@
-"""Shell strict mode (ground-truth rule 1): the shells' `compiler-warnings` is strict mode in every script with a
+"""Shell strict mode, read (ground-truth rule 1): the shells' `compiler-warnings` is strict mode in every script with a
 shebang (PowerShell: every `.ps1`): `set -euo pipefail` (bash, zsh, ksh), `set -eu` (sh, dash), shebang flags
 counting; `Set-StrictMode -Version Latest` and `$ErrorActionPreference = 'Stop'` (PowerShell). A later `set +e` or
 `set +u` undoes it."""
@@ -7,18 +7,15 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterator
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from pathlib import PurePosixPath
 
-from project_validator.core import Context, Result
-from project_validator.ecosystems.shell import POWERSHELL, SHELL, SHELL_LANGUAGES
-from project_validator.facts import Fact, Facts, Origin
-from project_validator.facts.auxiliary import selectors
+from project_validator.core import Context
+from project_validator.ecosystems.shell import POWERSHELL, SHELL
+from project_validator.facts import Fact, Origin
 from project_validator.facts.roles import role
 from project_validator.facts.settings import SettingsReader
-from project_validator.facts.structure import CONFIGURATION_DIRECTORIES, PRODUCT_HIDDEN, Unit
-from project_validator.facts.tools import owner
-from project_validator.questions import LanguageAnswers, units_of
+from project_validator.facts.structure import CONFIGURATION_DIRECTORIES, PRODUCT_HIDDEN
 from project_validator.tools.shell_scripts import interpreter
 
 # What each shell needs set: bash and zsh need pipefail too; POSIX sh has none to set.
@@ -92,61 +89,4 @@ def _read(context: Context) -> Iterator[Fact]:
 STRICT_MODE_READER = SettingsReader(name="shell strict mode", files=(), read_project=_read)
 
 
-@dataclass(frozen=True, slots=True, kw_only=True)
-class StrictModeAnswer:
-    """The scripts of `language` in `unit`, each with what of strict mode it lacks."""
-
-    language: str
-    unit: str
-    scripts: tuple[tuple[str, str], ...]
-
-    def as_dict(self) -> dict[str, object]:
-        return {"language": self.language, "unit": self.unit, "scripts": [list(found) for found in self.scripts]}
-
-
-def strict_mode_answers(language: str, facts: Facts) -> LanguageAnswers[StrictModeAnswer]:
-    units = tuple(unit.directory for unit in facts.of(Unit)) or (".",)
-    by_unit: dict[str, list[tuple[str, str]]] = {}
-    for found in facts.of(StrictMode):
-        if found.language == language:
-            by_unit.setdefault(owner(found.origin.path, units), []).append((found.origin.path, found.lacks))
-    named = selectors(facts)
-    auxiliary: dict[str, set[str]] = {}
-    for found in facts.of(StrictMode):
-        if found.language == language and (by := named.matching(found.origin.path, language)):
-            auxiliary.setdefault(owner(found.origin.path, units), set()).add(by)
-    answers = tuple(
-        StrictModeAnswer(language=language, unit=unit, scripts=tuple(sorted(scripts)))
-        for unit, scripts in sorted(by_unit.items())
-    )
-    if units_of(language, facts):  # product code has the language: judge its units at full strength
-        return LanguageAnswers(language=language, units=answers)
-    return LanguageAnswers(
-        language=language, units=answers, auxiliary={unit: tuple(sorted(by)) for unit, by in auxiliary.items()}
-    )
-
-
-def judge_strict_mode(answer: StrictModeAnswer, *, allow_unknown: bool) -> Result:
-    del allow_unknown
-    if not answer.scripts:
-        return Result.skipped("no script with a shebang")
-    lax = [(path, lacks) for path, lacks in answer.scripts if lacks]
-    count = len(answer.scripts)
-    mode = (
-        "Set-StrictMode and $ErrorActionPreference = 'Stop'" if answer.language == POWERSHELL else "set -euo pipefail"
-    )
-    if not lax:
-        return Result.passed(f"strict mode is on in all {count} script(s)")
-    details = [f"{path}: lacks {lacks}" for path, lacks in lax[:20]]
-    if len(lax) > 20:
-        details.append(f"and {len(lax) - 20} more")
-    hint = f"start each script with {mode}"
-    # A script without it fails, as code no run reaches does; the slot keeps the share that has it (ground-truth
-    # rule, 2026-12-08).
-    found = Result.failed(
-        f"strict mode is off in {'all' if len(lax) == count else f'{len(lax)} of'} {count} script(s)", *details, hint
-    )
-    return replace(found, floor=(count - len(lax)) / count)
-
-
-__all__ = ["SHELL_LANGUAGES", "STRICT_MODE_READER", "StrictMode", "judge_strict_mode", "strict_mode_answers"]
+__all__ = ["STRICT_MODE_READER", "StrictMode"]

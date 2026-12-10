@@ -119,7 +119,8 @@
       "formats": [
         "XML Schema",
         "XML",
-        "XSLT"
+        "XSLT",
+        "YAML"
       ],
       "kind": "Unit",
       "languages": [],
@@ -1175,7 +1176,8 @@
         "formats": [
           "XML",
           "XML Schema",
-          "XSLT"
+          "XSLT",
+          "YAML"
         ],
         "languages": [],
         "role": "product"

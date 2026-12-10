@@ -4,18 +4,20 @@ shells, strict mode in every script (ground-truth rule 1)."""
 from __future__ import annotations
 
 from project_validator.core import Result
-from project_validator.ecosystems.shell import SHELL_LANGUAGES
-from project_validator.ecosystems.shell.strict import StrictModeAnswer, judge_strict_mode, strict_mode_answers
 from project_validator.facts import Facts
 from project_validator.facts.practices import PracticeName, handled
 from project_validator.judging import answered_check
 from project_validator.policy.practices import judge_warnings
+from project_validator.policy.strict_mode import judge_strict_mode
 from project_validator.questions import LanguageAnswers
 from project_validator.questions.practices import warning_answers
+from project_validator.questions.strict_mode import STRICT_MODE_LANGUAGES, StrictModeAnswer, strict_mode_answers
 
 
 def _answers(language: str, facts: Facts) -> LanguageAnswers:  # type: ignore[type-arg]
-    return strict_mode_answers(language, facts) if language in SHELL_LANGUAGES else warning_answers(language, facts)
+    return (
+        strict_mode_answers(language, facts) if language in STRICT_MODE_LANGUAGES else warning_answers(language, facts)
+    )
 
 
 def _judge(answer: object, *, allow_unknown: bool) -> Result:
@@ -27,7 +29,7 @@ def _judge(answer: object, *, allow_unknown: bool) -> Result:
 compiler_warnings = answered_check(
     name=PracticeName.WARNINGS,
     description="A strict compiler warning (or lint) set is enabled; for the shells, strict mode",
-    languages=lambda: handled(PracticeName.WARNINGS)() | SHELL_LANGUAGES,
+    languages=lambda: handled(PracticeName.WARNINGS)() | STRICT_MODE_LANGUAGES,
     answers=_answers,
     judge=_judge,
 )

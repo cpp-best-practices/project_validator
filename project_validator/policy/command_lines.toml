@@ -1,5 +1,14 @@
 # How a tool's command line names the files it checks (upstream #471), giving `ToolRun.paths` (upstream #333).
 
+# Programs whose words are never project paths: GitLab's template include marker (`gitlab-template
+# Security/SAST.gitlab-ci.yml`, see `ci.gitlab`) names a template GitLab ships.
+pathless_programs = ["gitlab-template"]
+
+# Interpreters whose first word, when it has a script's suffix, is a build script they run (`texlua l3build.lua
+# check`): no path the run reads. Not python and the like: there the script is often the test itself.
+script_interpreters = ["lua", "luajit", "texlua"]
+script_suffixes = [".lua"]
+
 # Programs whose first word is a subcommand, never a path (`deno fmt`, even beside a fmt/ folder). Paths start after
 # it (`ruff --config ruff.toml check`: after `check`).
 programs_with_subcommands = [
@@ -46,3 +55,8 @@ options = ["-pl", "--projects"]
 [[path_options]]
 program = "mvnw"
 options = ["-pl", "--projects"]
+
+# Subcommands that report the data an earlier run of the same tool measured in the job (`coverage run --source=app`
+# then `coverage report --fail-under=90`): the report reaches what the runs measured.
+[reports_measured]
+coverage = ["report", "xml", "html", "json", "lcov"]

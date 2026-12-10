@@ -83,7 +83,8 @@
       "formats": [
         "CSV",
         "PDF",
-        "PNG"
+        "PNG",
+        "YAML"
       ],
       "kind": "Unit",
       "languages": [],
@@ -789,7 +790,8 @@
         "formats": [
           "CSV",
           "PDF",
-          "PNG"
+          "PNG",
+          "YAML"
         ],
         "languages": [],
         "role": "product"

@@ -17,7 +17,7 @@ from project_validator.facts.auxiliary import selectors
 from project_validator.facts.roles import role
 from project_validator.facts.structure import Unit, tests_unit
 from project_validator.facts.testing import TEST
-from project_validator.facts.tools import Tool, known_tools, owner, within
+from project_validator.facts.tools import WEAKER, Tool, known_tools, owner, within
 from project_validator.questions import (
     Answer,
     LanguageAnswers,
@@ -319,9 +319,11 @@ def _reach(
     if aspect not in PATHED:
         return None
     found = runs_of(aspect, language, unit, facts, auxiliary=auxiliary)
+    advised = runs_of(aspect, language, unit, facts, advisory=True, auxiliary=auxiliary)
+    # A weaker run (unmaintained, or correcting what it can) is in effect (it warns): what it reaches counts.
+    found = (*found, *(run for run in advised if run.advisory.startswith(WEAKER)))
     if late:
-        after = runs_of(aspect, language, unit, facts, advisory=True, auxiliary=auxiliary)
-        found = (*found, *(run for run in after if run.advisory.startswith(AFTER_MERGE)))
+        found = (*found, *(run for run in advised if run.advisory.startswith(AFTER_MERGE)))
     return reach(language, unit, facts, (run for run in found if level in run.provides[aspect]))
 
 

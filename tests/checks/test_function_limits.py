@@ -128,10 +128,10 @@ class FunctionLimitsTests(unittest.TestCase):
             with self.subTest(clang_tidy=clang_tidy):
                 self.assertEqual(self._run({".clang-tidy": clang_tidy, **RUNS_CLANG_TIDY}), LIMITED_BY_CLANG_TIDY)
 
-    def test_warns_when_nothing_runs_clang_tidy(self) -> None:
+    def test_fails_when_nothing_runs_clang_tidy(self) -> None:
         self.assertEqual(
             self._run({".clang-tidy": CLANG_TIDY}),
-            Result.warned(
+            Result.failed(
                 ".clang-tidy limits function length, but CI does not run clang-tidy's readability-function-size", HINT
             ),
         )

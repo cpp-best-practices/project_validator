@@ -69,9 +69,7 @@
       "role": "product"
     },
     {
-      "implied": [
-        "YAML"
-      ],
+      "implied": [],
       "kind": "AuxiliaryCode",
       "named": [],
       "origin": ".",
@@ -80,7 +78,9 @@
     },
     {
       "build_systems": [],
-      "formats": [],
+      "formats": [
+        "YAML"
+      ],
       "kind": "Unit",
       "languages": [
         "LaTeX"
@@ -890,7 +890,9 @@
       {
         "build_systems": [],
         "directory": ".",
-        "formats": [],
+        "formats": [
+          "YAML"
+        ],
         "languages": [
           "LaTeX"
         ],

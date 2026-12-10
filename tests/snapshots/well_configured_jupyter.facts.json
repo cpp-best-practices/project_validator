@@ -72,7 +72,8 @@
       "build_systems": [],
       "formats": [
         "Jupyter",
-        "TOML"
+        "TOML",
+        "YAML"
       ],
       "kind": "Unit",
       "languages": [],
@@ -913,7 +914,8 @@
         "directory": ".",
         "formats": [
           "Jupyter",
-          "TOML"
+          "TOML",
+          "YAML"
         ],
         "languages": [],
         "role": "product"

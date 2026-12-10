@@ -661,7 +661,7 @@ class AuxiliaryCodeTests(unittest.TestCase):
             self.assertIn("| Python (auxiliary: tooling) |", grid)
             self.assertNotIn("(auxiliary) |", grid)
             code, facts, _ = run_cli(*arguments, "--facts")
-            named = {"named": ["tooling"], "implied": ["YAML"], "primary": [], "stray": []}
+            named = {"named": ["tooling"], "implied": [], "primary": [], "stray": []}
             self.assertIn({"kind": "AuxiliaryCode", "origin": ".", **named}, json_output(facts, "facts"))
 
     def test_the_answers_say_what_named_the_code(self) -> None:
@@ -681,7 +681,7 @@ class PrimaryTests(unittest.TestCase):
         named = Selectors.parse((), primary=("c++",))
         self.assertEqual(named.matching("scripts/release.py", "Python"), "outside --primary c++")
         self.assertEqual(named.matching("src/main.cpp", "C++"), "")
-        self.assertEqual(named.matching(".github/workflows/ci.yml", "YAML"), "ci")  # a CI folder
+        self.assertEqual(named.matching(".github/workflows/ci.yml", "YAML"), "")  # a format, and a CI folder is product
 
     def test_a_directory_named_primary_leaves_the_code_elsewhere_auxiliary(self) -> None:
         named = Selectors.parse((), primary=("src/",))

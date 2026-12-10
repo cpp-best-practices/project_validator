@@ -16,6 +16,7 @@ from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, replace
 from fnmatch import fnmatchcase
 from pathlib import PurePosixPath
+from typing import Any
 
 from project_validator import policy_tables, yaml_support
 from project_validator.core import Context, Project
@@ -411,7 +412,7 @@ def _workspace_tasks(command: Command, context: Context) -> list[Expansion] | No
     return found
 
 
-def _nx_target(command: Command, context: Context, nx: Mapping[str, object], member: str, task: str) -> list[Expansion]:
+def _nx_target(command: Command, context: Context, nx: Mapping[str, Any], member: str, task: str) -> list[Expansion]:
     """What nx target `task` runs in project `member`: its project.json definition, else a plugin's inferred one;
     nothing when neither defines it (nx skips such a project)."""
     path = joined(member, "project.json")
@@ -419,10 +420,12 @@ def _nx_target(command: Command, context: Context, nx: Mapping[str, object], mem
     origin = Origin(path=path, at=("targets", task))
     if isinstance(target, dict):
         executor = str(target.get("executor", ""))
-        given = target.get("options", {}) if isinstance(target.get("options"), dict) else {}
+        options = target.get("options")
+        given: dict[str, object] = options if isinstance(options, dict) else {}
         if executor == "nx:run-commands":
-            lines = given.get("commands") or ([given["command"]] if "command" in given else [])
-            texts = [_task(line) for line in lines if _task(line)]
+            listed = given.get("commands")
+            lines = listed if isinstance(listed, list) else [given["command"]] if "command" in given else []
+            texts = [text for line in lines if (text := _task(line))]
             return [Script(text=text, origin=origin, directory=member, shell=POSIX) for text in texts]
         if (argv := nx["executors"].get(executor)) is not None:
             return [Invocation(argv=tuple(argv), line=" ".join(argv), origin=origin)]
@@ -435,7 +438,8 @@ def _nx_target(command: Command, context: Context, nx: Mapping[str, object], mem
         known = nx["plugins"].get(name)
         if known is None or not _nx_includes(settings, member):
             continue
-        named = settings.get("options", {}) if isinstance(settings.get("options"), dict) else {}
+        options = settings.get("options")
+        named: dict[str, object] = options if isinstance(options, dict) else {}
         if task in {named.get(option) for option in known["targets"]}:
             argv = tuple(known["argv"])
             where = Origin(path="nx.json", at=("plugins", index))
@@ -447,8 +451,10 @@ def _nx_includes(plugin: Mapping[str, object], member: str) -> bool:
     """Whether an nx.json plugin entry's `include`/`exclude` globs take in project `member`."""
     probe = f"{member}/project.json"
     include, exclude = plugin.get("include"), plugin.get("exclude")
-    inside = not include or any(fnmatchcase(probe, glob) for glob in include if isinstance(glob, str))
-    return inside and not any(fnmatchcase(probe, glob) for glob in (exclude or []) if isinstance(glob, str))
+    included = include if isinstance(include, list) else []
+    excluded = exclude if isinstance(exclude, list) else []
+    inside = not include or any(fnmatchcase(probe, glob) for glob in included if isinstance(glob, str))
+    return inside and not any(fnmatchcase(probe, glob) for glob in excluded if isinstance(glob, str))
 
 
 WORKSPACE_TASKS = CommandExpander(name="workspace task runners", expand=_workspace_tasks)

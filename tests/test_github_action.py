@@ -107,4 +107,4 @@ class GitHubActionTests(unittest.TestCase):
                     Result.passed("CI scans the code for security problems with zizmor"),
                 )
         self.assertEqual(self._run(static_analysis, _ci("zizmor .")).status, Status.FAIL)
-        self.assertEqual(self._run(security_scanning, _ci("actionlint")).status, Status.WARN)
+        self.assertEqual(self._run(security_scanning, _ci("actionlint")).status, Status.FAIL)  # no scanner

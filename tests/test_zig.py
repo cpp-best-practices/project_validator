@@ -140,7 +140,7 @@ class ZigTests(unittest.TestCase):
             ("zig build test", "kcov --include-pattern=src out zig-out/bin/test"),
         ):
             with self.subTest(steps=steps):
-                result = self._run(coverage, _ci(*steps))
+                result = self._run(coverage, {**TESTS, **_ci(*steps)})
                 self.assertEqual((result.status, result.message), measured)
         self.assertEqual(self._run(coverage, _ci("zig build test")).status, Status.FAIL)
 

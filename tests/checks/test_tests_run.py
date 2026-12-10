@@ -20,6 +20,7 @@ from tests.support import (
     OUTSIDE_TRIGGER,
     UNSTRUCTURED_CI_FILES,
     WELL_CONFIGURED,
+    assert_in_ci,
     c_family_layouts_built_with,
     ci_running,
     github_job,
@@ -46,13 +47,6 @@ RUN_PYTHON = "run them in CI with pytest, unittest or nox"
 CTEST_TESTS = "tests registered with CTest (enable_testing(), then add_test or a *_discover_tests call)"
 PYTHON_TESTS = "test_*.py, *_test.py or tests/*_tests.py files"
 UNITTEST_CASES = "unittest.TestCase classes in other .py files"
-
-
-def _assert_in_ci(test: unittest.TestCase, provider: str, result: Result, expected: Result) -> None:
-    if provider in OUTSIDE_TRIGGER:
-        test.assertEqual(result.status, Status.ERROR, result)
-    else:
-        test.assertEqual(result, expected)
 
 
 class CtestRunsTests(unittest.TestCase):
@@ -159,10 +153,10 @@ class PythonTestsRunTests(unittest.TestCase):
             for runner, name in (("python -m pytest", "pytest"), ("python -m unittest discover", "unittest")):
                 with self.subTest(ci=provider, runner=runner):
                     result = self._run({**tests, **ci_running(provider, runner)})
-                    _assert_in_ci(self, provider, result, Result.passed(f"{PYTHON_TESTS}: 2 file(s), run by {name}"))
+                    assert_in_ci(self, provider, result, Result.passed(f"{PYTHON_TESTS}: 2 file(s), run by {name}"))
             with self.subTest(ci=provider, runner="nox"):
                 result = self._run({**tests, **ci_running(provider, "nox -s tests")})
-                _assert_in_ci(self, provider, result, Result.passed(f"{PYTHON_TESTS}: 2 file(s), run by nox"))
+                assert_in_ci(self, provider, result, Result.passed(f"{PYTHON_TESTS}: 2 file(s), run by nox"))
 
     def test_coverage_run_runs_the_module_it_names(self) -> None:
         tests = {"tests/test_app.py": ""}
@@ -239,7 +233,7 @@ class RustTestsRunTests(unittest.TestCase):
                 with self.subTest(ci=provider, runner=runner):
                     result = self._run({**sources, **ci_running(provider, runner)})
                     expected = Result.passed("#[test] functions: 2 file(s), run by cargo test")
-                    _assert_in_ci(self, provider, result, expected)
+                    assert_in_ci(self, provider, result, expected)
 
     def test_fails_without_tests(self) -> None:
         result = self._run({"src/lib.rs": "pub fn testing() { assert!(true); }\n", **github_job("x", "cargo test")})

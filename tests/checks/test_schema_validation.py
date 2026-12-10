@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unittest
 
-from project_validator.checks.schema_validation import schema_validation
+from project_validator.checks.schema_validation import own_check, schema_validation
 from project_validator.core import Result, Status
 from project_validator.facts.schema import SCHEMA
 from tests.support import github_job, run_in_layout
@@ -13,7 +13,9 @@ from tests.support import github_job, run_in_layout
 class SchemaValidationTests(unittest.TestCase):
     def test_applies_to_the_formats_with_a_validator(self) -> None:
         self.assertEqual(schema_validation.aspect, SCHEMA)
-        self.assertLessEqual({"JSON Schema", "Kubernetes"}, schema_validation.languages)
+        # Every project, for its files with a published schema; the formats' own part judges these.
+        self.assertEqual(schema_validation.languages, frozenset())
+        self.assertLessEqual({"JSON Schema", "Kubernetes"}, own_check().languages)
 
     def test_a_validator_run_passes_and_none_fails(self) -> None:
         validated = github_job(

@@ -3,10 +3,9 @@ and CI's tools (prove, Devel::Cover, perltidy, perlcritic, cpan-audit)."""
 
 from __future__ import annotations
 
-from project_validator.ecosystems.shebangs import by_shebang
-
 import re
 from collections.abc import Iterator
+from dataclasses import replace
 from pathlib import PurePosixPath
 from typing import cast
 
@@ -32,6 +31,7 @@ from project_validator.facts.practices import (
 )
 from project_validator.facts.roles import role
 from project_validator.facts.settings import SettingsReader, file_reader, settings
+from project_validator.facts.shebangs import by_shebang
 from project_validator.facts.testing import TestFiles, test_runner, tested, tests_of
 from project_validator.facts.tools import Run, defined_by, starts, when
 from project_validator.tools.limits import function_length_limiters
@@ -298,16 +298,18 @@ WARNINGS_AS_ERRORS = Practice(
 )
 
 
-def _runs_perlcritic(command: Command, facts: Facts) -> bool:
-    """perlcritic, tidyall, or prove running a test that uses Test::Perl::Critic (an author test in xt/)."""
+def _perlcritic(command: Command, facts: Facts) -> Run | None:
+    """perlcritic, tidyall, or prove running a test that uses Test::Perl::Critic (an author test in xt/), whose
+    all_critic_ok reads the modules in lib/."""
     if starts(("perlcritic",), ("tidyall",))(command):
-        return True
+        return analysed()
     argv = resolved(command)
     if program(argv) != "prove":
-        return False
+        return None
     directories = [word.rstrip("/") for word in argv[1:] if not word.startswith("-")] or ["t"]
     critics = facts.where(Setting, tool=PERL_TEST_SETTINGS.name, key=PERLCRITIC.name)
-    return any(PurePosixPath(setting.path).parts[0] in directories for setting in critics)
+    found = any(PurePosixPath(setting.path).parts[0] in directories for setting in critics)
+    return replace(analysed(), paths=("lib",)) if found else None
 
 
 PERLCRITIC_SETTINGS = file_reader("perlcritic", (".perlcriticrc", "perlcriticrc"))
@@ -315,7 +317,7 @@ PERLCRITIC_ANALYZER = analyzer(
     name="perlcritic",
     languages=PERL,
     how="perlcritic lib t",
-    analyses=lambda command, facts: analysed() if _runs_perlcritic(command, facts) else None,
+    analyses=_perlcritic,
     rules=defined_by(files=(PERLCRITIC_SETTINGS.name,)),
 )
 

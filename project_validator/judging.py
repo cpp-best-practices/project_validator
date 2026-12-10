@@ -18,7 +18,7 @@ from project_validator.facts import Facts
 from project_validator.facts.auxiliary import auxiliary_label
 from project_validator.facts.roles import AUXILIARY_UNITS
 from project_validator.facts.structure import SourceFile, Unit, host_built
-from project_validator.facts.tools import by_settings, handling
+from project_validator.facts.tools import WEAKER, by_settings, handling
 from project_validator.policy import Judge, unknown
 from project_validator.questions import AdvisedTools, InertTools, LanguageAnswers, RanTools, UnitAnswer
 from project_validator.questions.reach import Reach
@@ -221,9 +221,11 @@ def not_enforced(result: Result, answer: object, check: str = "") -> Result:
     # The ladder: a run that cannot fail is nothing in effect, so the result stays a failure; a run only after merge
     # is in effect but late, so it warns (rule 5), and fully counts where a schedule is accepted.
     details = tuple(reworded(_advised(tool, why), why) for tool, why in advised)
-    if result.status is Status.FAIL and all(why.startswith(_UNMAINTAINED) for _, why in advised):
+    if result.status is Status.FAIL and all(why.startswith(WEAKER) for _, why in advised):
+        # In effect, but weaker (an unmaintained tool, a run that corrects what it can): it warns.
         tools = ", ".join(dict.fromkeys(tool for tool, _ in advised))
-        return replace(result, status=Status.WARN, message=f"{tools} runs, but is unmaintained").with_details(*details)
+        weaker = "; ".join(dict.fromkeys(why.removeprefix("it ") for _, why in advised))
+        return replace(result, status=Status.WARN, message=f"{tools} runs, but {weaker}").with_details(*details)
     if result.status is Status.FAIL and all(why.startswith(_AFTER_MERGE) for _, why in advised):
         tools = ", ".join(dict.fromkeys(tool for tool, _ in advised))
         if check in SCHEDULE_ACCEPTED:
@@ -265,7 +267,6 @@ def _automate(why: str) -> tuple[str, ...]:
 
 _AFTER_MERGE = "it runs only after merge"
 _ON_LABEL = "it runs only when a pull request is labelled"
-_UNMAINTAINED = "it is unmaintained"
 # Checks a scheduled run fully meets (ground-truth rule 5).
 SCHEDULE_ACCEPTED = frozenset({"fuzz-testing", "mutation-testing", "dependency-audit", "link-check"})
 
@@ -309,7 +310,9 @@ def _reached(result: Result, answer: object, *, allow_unknown: bool) -> Result:
     # Code no run reaches fails, whether it is a unit of its own or a folder in one (ground-truth rule, 2026-12-08):
     # the slot keeps what the runs reach, as if the missed code were a failing unit beside it.
     where = "on none of this code" if late_share <= 0 else "not on all the code"
-    return replace(result, status=Status.FAIL, message=f"{result.message}, but {where}", floor=credit)
+    reach_it = f"make its runs reach {', '.join(place for place, _ in missed)} too"
+    failed = replace(result, status=Status.FAIL, message=f"{result.message}, but {where}", floor=credit)
+    return failed.with_details(reach_it)
 
 
 def _lines(template: str, place: str, lines: int, total: int, language: str) -> str:

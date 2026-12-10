@@ -69,9 +69,7 @@
       "role": "product"
     },
     {
-      "implied": [
-        "YAML"
-      ],
+      "implied": [],
       "kind": "AuxiliaryCode",
       "named": [],
       "origin": ".",
@@ -82,7 +80,9 @@
       "build_systems": [
         "Nix flake"
       ],
-      "formats": [],
+      "formats": [
+        "YAML"
+      ],
       "kind": "Unit",
       "languages": [
         "Nix"
@@ -1094,7 +1094,9 @@
         ]
       },
       "read": [],
-      "scope": [],
+      "scope": [
+        "."
+      ],
       "stops": [],
       "tool": "nix flake check",
       "ungated": "",
@@ -1119,7 +1121,9 @@
         ]
       },
       "read": [],
-      "scope": [],
+      "scope": [
+        "."
+      ],
       "stops": [],
       "tool": "nix flake check",
       "ungated": "",
@@ -1144,7 +1148,9 @@
         ]
       },
       "read": [],
-      "scope": [],
+      "scope": [
+        "."
+      ],
       "stops": [],
       "tool": "nix flake check",
       "ungated": "",
@@ -1399,7 +1405,9 @@
           "Nix flake"
         ],
         "directory": ".",
-        "formats": [],
+        "formats": [
+          "YAML"
+        ],
         "languages": [
           "Nix"
         ],

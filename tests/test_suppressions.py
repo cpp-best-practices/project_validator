@@ -261,9 +261,7 @@ class SuppressionTests(unittest.TestCase):
 
     def test_msvc_pragmas_name_their_warnings(self) -> None:
         """EnergyPlus: `#pragma warning(disable : 4244)` names warning 4244, with or without a reason."""
-        files = {
-            "lib.cpp": "#pragma warning(disable : 4723)\n#pragma warning(disable: 4244 4267) // narrowing ok\n"
-        }
+        files = {"lib.cpp": "#pragma warning(disable : 4723)\n#pragma warning(disable: 4244 4267) // narrowing ok\n"}
         found = {(fact.origin.path, fact.tool): fact.found for fact in project_facts(files).of(Suppressions)}
         said = [(each.rules, each.justified) for each in found["lib.cpp", "compiler"]]
         self.assertEqual(said, [(("4723",), False), (("4244", "4267"), True)])

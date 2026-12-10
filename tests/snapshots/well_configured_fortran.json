@@ -1065,11 +1065,7 @@
         ]
       },
       {
-        "auxiliary": {
-          ".": [
-            "ci"
-          ]
-        },
+        "auxiliary": {},
         "language": "YAML",
         "units": [
           {
@@ -1165,7 +1161,7 @@
     },
     "data-wellformed": {
       "details": [],
-      "message": "JSON: 1 JSON file parses, and CI checks them with check-jsonschema; TOML: 1 TOML file parses, and CI reads them with fortitude; YAML (auxiliary: ci): 5 YAML files parse, and CI checks them with check-jsonschema",
+      "message": "JSON: 1 JSON file parses, and CI checks them with check-jsonschema; TOML: 1 TOML file parses, and CI reads them with fortitude; YAML: 5 YAML files parse, and CI checks them with check-jsonschema",
       "status": "PASS"
     },
     "dependency-audit": {

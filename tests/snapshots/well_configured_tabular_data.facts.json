@@ -81,7 +81,8 @@
       "formats": [
         "CSV",
         "Data Package",
-        "JSON"
+        "JSON",
+        "YAML"
       ],
       "kind": "Unit",
       "languages": [],
@@ -812,7 +813,8 @@
         "formats": [
           "CSV",
           "Data Package",
-          "JSON"
+          "JSON",
+          "YAML"
         ],
         "languages": [],
         "role": "product"

@@ -26,6 +26,7 @@ from tests.support import (
     WELL_CONFIGURED,
     WELL_CONFIGURED_PYTHON,
     WELL_CONFIGURED_RUST,
+    assert_in_ci,
     ci_running,
     github_job,
     make_context,
@@ -37,13 +38,6 @@ from tests.support import (
 ALLOW_UNKNOWN = Options(allow_unknown=True)
 CLANG_FORMAT = {".clang-format": "BasedOnStyle: LLVM\n"}
 REWRITES = "CI runs {} but only to rewrite files; nothing fails when they are not formatted"
-
-
-def _assert_in_ci(test: unittest.TestCase, provider: str, result: Result, expected: Result) -> None:
-    if provider in OUTSIDE_TRIGGER:
-        test.assertEqual(result.status, Status.ERROR, result)
-    else:
-        test.assertEqual(result, expected)
 
 
 def _uses(*steps: Mapping[str, object]) -> dict[str, str]:
@@ -221,7 +215,7 @@ class PythonCodeFormattingTests(unittest.TestCase):
             for tool, command in commands.items():
                 with self.subTest(ci=provider, tool=tool):
                     result = self._run(ci_running(provider, command))
-                    _assert_in_ci(self, provider, result, Result.passed(f"CI enforces the {tool} style"))
+                    assert_in_ci(self, provider, result, Result.passed(f"CI enforces the {tool} style"))
 
     def test_formatter_actions_pass(self) -> None:
         for step, tool in (
@@ -313,7 +307,7 @@ class RustCodeFormattingTests(unittest.TestCase):
             for command in commands:
                 with self.subTest(ci=provider, command=command):
                     result = self._run(ci_running(provider, command))
-                    _assert_in_ci(self, provider, result, Result.passed("CI enforces the rustfmt style"))
+                    assert_in_ci(self, provider, result, Result.passed("CI enforces the rustfmt style"))
 
     def test_the_rustfmt_action_passes(self) -> None:
         result = self._run(_uses({"uses": "actions-rust-lang/rustfmt@v1"}))

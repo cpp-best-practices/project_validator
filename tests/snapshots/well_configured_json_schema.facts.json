@@ -100,7 +100,8 @@
       "build_systems": [],
       "formats": [
         "JSON Schema",
-        "JSON"
+        "JSON",
+        "YAML"
       ],
       "kind": "Unit",
       "languages": [],
@@ -1245,7 +1246,8 @@
         "directory": ".",
         "formats": [
           "JSON",
-          "JSON Schema"
+          "JSON Schema",
+          "YAML"
         ],
         "languages": [],
         "role": "product"

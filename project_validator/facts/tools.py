@@ -40,7 +40,8 @@ class Run:
     inert: str = ""
     # Why its threshold gates nothing (`--fail-under=0`): in place but not enforced (upstream #477).
     ungated: str = ""
-    # The paths it reaches, when its configuration says rather than its command line (vitest's typecheck.include).
+    # The paths it reaches, when its configuration or its kind says rather than its command line (vitest's
+    # typecheck.include; a test calling all_critic_ok, which reads lib/).
     paths: tuple[str, ...] = ()
 
 
@@ -625,11 +626,23 @@ _LONE_VARIABLE = re.compile(r"\$(?:\w+|\{\w+\}|\([^()]*(?:\([^()]*\)[^()]*)*\))"
 _BOUNDED = tuple(tuple(found) for found in policy_tables.load("command_lines")["go_module_bounded"])
 # Programs whose first word is a subcommand, never a path (policy/command_lines.toml).
 _SUBCOMMANDS = frozenset(policy_tables.load("command_lines")["programs_with_subcommands"])
+_PATHLESS = frozenset(policy_tables.load("command_lines")["pathless_programs"])
+_SCRIPT_INTERPRETERS = frozenset(policy_tables.load("command_lines")["script_interpreters"])
+_SCRIPT_SUFFIXES = frozenset(policy_tables.load("command_lines")["script_suffixes"])
+_REPORTS_MEASURED = {
+    name: frozenset(words) for name, words in policy_tables.load("command_lines")["reports_measured"].items()
+}
 
 # The characters that make a path a glob.
 _GLOB = re.compile(r"[*?\[]")
 
 # What writes a file in a command line: a redirection, tee or touch.
+# How an advisory run of an unmaintained tool starts, one that corrects what it can, and one failing only on new
+# findings: in effect, but weaker (it warns; see `judging.not_enforced`).
+UNMAINTAINED = "it is unmaintained"
+CORRECTS = "it corrects what it can and fails only on the rest"
+NEW_FINDINGS_ONLY = "it fails only on the findings a change adds"
+WEAKER = (UNMAINTAINED, CORRECTS, NEW_FINDINGS_ONLY)
 _WRITES = re.compile(r"(?:>>?|\btee\s+(?:-a\s+)?|\btouch\s+)\s*([^\s;&|<>]+)")
 
 
@@ -643,7 +656,12 @@ _VARIABLE = re.compile(r"\$[\w{(]|^`")
 
 
 def _first_word(argv: tuple[str, ...]) -> int:
-    """Where words that may name paths start: after the program and its subcommand, if any (`ruff check`)."""
+    """Where words that may name paths start: after the program and its subcommand, if any (`ruff check`), or the
+    script an interpreter runs (`texlua l3build.lua`)."""
+    if program(argv) in _SCRIPT_INTERPRETERS:
+        script = next((at for at in range(1, len(argv)) if not argv[at].startswith("-")), 0)
+        if script and PurePosixPath(argv[script]).suffix in _SCRIPT_SUFFIXES:
+            return script + 1
     if program(argv) not in _SUBCOMMANDS:
         return 1
     options = 1
@@ -818,11 +836,14 @@ class _Sources:
 
     def __init__(self, facts: Facts) -> None:
         from project_validator.facts.structure import BuildFile, SourceFile
+        from project_validator.facts.testing import TestFile
 
         found = facts.of(SourceFile)
         self.builds = frozenset(build.origin.path for build in facts.of(BuildFile))
-        self.paths = frozenset(source.path for source in found)
-        self.of_path = {source.path: source.language for source in found}
+        # Test files are their language's files too (urchin's suffixless scripts are no recorded source).
+        tests = {test.origin.path: test.language for test in facts.of(TestFile)}
+        self.of_path = {**tests, **{source.path: source.language for source in found}}
+        self.paths = frozenset(self.of_path)
         self.directories = frozenset(str(parent) for path in self.paths for parent in PurePosixPath(path).parents)
         self.languages = {PurePosixPath(source.path).suffix: source.language for source in found if source.language}
         self.written: dict[str, set[str]] = {}
@@ -881,6 +902,8 @@ class _Sources:
         found: list[str] = []
         missed: list[str] = []
         argv = resolved(command)
+        if program(argv) in _PATHLESS:
+            return Listed()
         start = _first_word(argv)
         listings = [] if command.fed is None else [listed(command.fed, directory) if command.fed else _UNFED]
         for before, word in _given(argv, start):
@@ -916,8 +939,8 @@ class _Sources:
         return path in self.directories or bool(_GLOB.search(path) and self.matches(path))
 
     def _missing(self, valued: bool, word: str, path: str, languages: frozenset[str]) -> bool:
-        """Whether a word is a path holding none of `languages`' files: a project file in another language, a word with
-        a project source suffix, or a path in one of the project's folders.
+        """Whether a word is a path holding none of `languages`' files: a file of the repository, a word spelled as a
+        path (`nothing/`, `/dev/null`) or with a project source suffix, or a path in one of the project's folders.
 
         Options and option values are skipped unless they have one of the languages' suffixes (`--check missing.py`).
         A bare word (`app`) may be a module or target, so it is not counted.
@@ -930,11 +953,14 @@ class _Sources:
             return False
         if "node_modules" in PurePosixPath(path).parts:
             return False  # installed packages (a runner's entry point, `node ./node_modules/jest/bin/jest.js`)
-        # A source suffix, or a folder of the project, makes a path; a task (`__.test`, `Test/scalafmtCheck`) or a
-        # program the build makes (`./test`) is not one.
+        # A file of the repository, a folder (`nothing/`), an absolute path, a source suffix, or a path in a folder of
+        # the project; a task (`__.test`, `Test/scalafmtCheck`) or a program the build makes (`./test`) is not one.
         parent = str(PurePosixPath(path).parent)
         known = bool(suffix) and suffix in self.languages
-        return path in self.paths or known or ("/" in word and parent != "." and parent in self.directories)
+        # An MSBuild switch (`/p:CollectCoverage=true`) is no absolute path.
+        spelled = word.endswith("/") or (word.startswith("/") and ":" not in word)
+        there = path in self.paths or self.tracked.holds(path)
+        return there or known or spelled or ("/" in word and parent != "." and parent in self.directories)
 
     def unmade(self, command: Command, tool: Tool) -> str | Unknown:
         """Why a test run checks nothing: no path it reads exists in the repository or earlier in its job (#476).
@@ -1103,6 +1129,7 @@ def tool_runs(facts: Facts, tools: Iterable[Tool]) -> Iterator[ToolRun | InertRu
     from project_validator.facts.local import LOCAL, LocalRun
 
     selects = {(found.origin, found.job, found.words): found for found in facts.of(NoTestSelected)}
+    measured: dict[tuple[str, str], list[ToolRun]] = {}
     # Local automation's commands too (`facts.local`): detected, though they cannot gate.
     for command in (*facts.of(Command), *(found.command for found in facts.of(LocalRun))):
         if runs_nothing(command):
@@ -1116,7 +1143,24 @@ def tool_runs(facts: Facts, tools: Iterable[Tool]) -> Iterator[ToolRun | InertRu
                     yield run
             elif run is not None and any(run.provides.values()):
                 why = inert or (nothing.reason if nothing and set(run.provides) <= nothing.aspects else "")
-                yield from _judged(tool, command, run, why, sources, scopes(tool.name))
+                for found in _judged(tool, command, run, why, sources, scopes(tool.name)):
+                    yield _measured_by(found, command, measured)
+
+
+def _measured_by(
+    found: ToolRun | InertRun | Unknown, command: Command, measured: dict[tuple[str, str], list[ToolRun]]
+) -> ToolRun | InertRun | Unknown:
+    """A report of what earlier runs of the tool in the job measured (`coverage report`) reaches what they did."""
+    if not isinstance(found, ToolRun):
+        return found
+    argv = resolved(command)
+    runs = measured.setdefault((command.job, found.tool), [])
+    if argv[1:2] and argv[1] in _REPORTS_MEASURED.get(program(argv), ()):
+        if runs and not found.included and all(run.included for run in runs):
+            return replace(found, included=tuple(dict.fromkeys(item for run in runs for item in run.included)))
+        return found
+    runs.append(found)
+    return found
 
 
 def _judged(
@@ -1183,7 +1227,8 @@ def _tool_run(tool: Tool, command: Command, run: Run, sources: _Sources, scoped:
         heuristic=run.heuristic or (command.directory or "").startswith("$"),
         advisory=advisory_of(command) or run.advisory,
         ungated=run.ungated,
-        paths=named.paths or run.paths,
+        # What the run itself says it reaches (vitest's typecheck.include, all_critic_ok's lib/) beats its arguments.
+        paths=run.paths or named.paths,
         stops=sources.stops(command),
         unread=named.unread,
         excluded=(*excluded, *command.excluded, *((".", pattern, ANCHORED) for pattern in named.excluded)),
@@ -1207,8 +1252,12 @@ def provided(aspect: str, *levels: str | None, read: Iterable[Setting | str] = (
 __all__ = [
     "ANCHORED",
     "BY_SETTINGS",
+    "CORRECTS",
     "GLOB",
+    "NEW_FINDINGS_ONLY",
     "REGEX",
+    "UNMAINTAINED",
+    "WEAKER",
     "Claim",
     "Condition",
     "Definition",

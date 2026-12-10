@@ -122,7 +122,8 @@
       ],
       "formats": [
         "JSON",
-        "TOML"
+        "TOML",
+        "YAML"
       ],
       "kind": "Unit",
       "languages": [
@@ -547,9 +548,7 @@
         "fprettify",
         "--diff",
         "--recursive",
-        "src",
-        "app",
-        "test"
+        "."
       ],
       "condition": null,
       "directory": null,
@@ -559,7 +558,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[0]",
       "kind": "Command",
-      "line": "pipx run fprettify --diff --recursive src app test",
+      "line": "pipx run fprettify --diff --recursive .",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "piped": [],
       "requires": "",
@@ -571,9 +570,7 @@
         "fprettify",
         "--diff",
         "--recursive",
-        "src",
-        "app",
-        "test"
+        "."
       ],
       "condition": null,
       "directory": null,
@@ -583,7 +580,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[0]",
       "kind": "Command",
-      "line": "pipx run fprettify --diff --recursive src app test",
+      "line": "pipx run fprettify --diff --recursive .",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "piped": [],
       "requires": "",
@@ -638,7 +635,7 @@
         "pipx",
         "install",
         "gersemi",
-        "cmakelang"
+        "cmakelint"
       ],
       "condition": null,
       "directory": null,
@@ -648,7 +645,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[0]",
       "kind": "Command",
-      "line": "pipx install gersemi cmakelang",
+      "line": "pipx install gersemi cmakelint",
       "origin": ".github/workflows/ci.yml:19:9 (jobs.gfortran.steps[6].run)",
       "piped": [],
       "requires": "",
@@ -678,7 +675,7 @@
     {
       "advisory": "",
       "argv": [
-        "cmake-lint",
+        "cmakelint",
         "CMakeLists.txt",
         "cmake/*.cmake"
       ],
@@ -690,7 +687,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[0]",
       "kind": "Command",
-      "line": "cmake-lint CMakeLists.txt cmake/*.cmake",
+      "line": "cmakelint CMakeLists.txt cmake/*.cmake",
       "origin": ".github/workflows/ci.yml:21:9 (jobs.gfortran.steps[8].run)",
       "piped": [],
       "requires": "",
@@ -835,9 +832,7 @@
         "fprettify",
         "--diff",
         "--recursive",
-        "src",
-        "app",
-        "test"
+        "."
       ],
       "condition": null,
       "directory": null,
@@ -847,7 +842,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[1]",
       "kind": "Command",
-      "line": "pipx run fprettify --diff --recursive src app test",
+      "line": "pipx run fprettify --diff --recursive .",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "piped": [],
       "requires": "",
@@ -859,9 +854,7 @@
         "fprettify",
         "--diff",
         "--recursive",
-        "src",
-        "app",
-        "test"
+        "."
       ],
       "condition": null,
       "directory": null,
@@ -871,7 +864,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[1]",
       "kind": "Command",
-      "line": "pipx run fprettify --diff --recursive src app test",
+      "line": "pipx run fprettify --diff --recursive .",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "piped": [],
       "requires": "",
@@ -926,7 +919,7 @@
         "pipx",
         "install",
         "gersemi",
-        "cmakelang"
+        "cmakelint"
       ],
       "condition": null,
       "directory": null,
@@ -936,7 +929,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[1]",
       "kind": "Command",
-      "line": "pipx install gersemi cmakelang",
+      "line": "pipx install gersemi cmakelint",
       "origin": ".github/workflows/ci.yml:19:9 (jobs.gfortran.steps[6].run)",
       "piped": [],
       "requires": "",
@@ -966,7 +959,7 @@
     {
       "advisory": "",
       "argv": [
-        "cmake-lint",
+        "cmakelint",
         "CMakeLists.txt",
         "cmake/*.cmake"
       ],
@@ -978,7 +971,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[1]",
       "kind": "Command",
-      "line": "cmake-lint CMakeLists.txt cmake/*.cmake",
+      "line": "cmakelint CMakeLists.txt cmake/*.cmake",
       "origin": ".github/workflows/ci.yml:21:9 (jobs.gfortran.steps[8].run)",
       "piped": [],
       "requires": "",
@@ -1123,9 +1116,7 @@
         "fprettify",
         "--diff",
         "--recursive",
-        "src",
-        "app",
-        "test"
+        "."
       ],
       "condition": null,
       "directory": null,
@@ -1135,7 +1126,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[2]",
       "kind": "Command",
-      "line": "pipx run fprettify --diff --recursive src app test",
+      "line": "pipx run fprettify --diff --recursive .",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "piped": [],
       "requires": "",
@@ -1147,9 +1138,7 @@
         "fprettify",
         "--diff",
         "--recursive",
-        "src",
-        "app",
-        "test"
+        "."
       ],
       "condition": null,
       "directory": null,
@@ -1159,7 +1148,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[2]",
       "kind": "Command",
-      "line": "pipx run fprettify --diff --recursive src app test",
+      "line": "pipx run fprettify --diff --recursive .",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "piped": [],
       "requires": "",
@@ -1214,7 +1203,7 @@
         "pipx",
         "install",
         "gersemi",
-        "cmakelang"
+        "cmakelint"
       ],
       "condition": null,
       "directory": null,
@@ -1224,7 +1213,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[2]",
       "kind": "Command",
-      "line": "pipx install gersemi cmakelang",
+      "line": "pipx install gersemi cmakelint",
       "origin": ".github/workflows/ci.yml:19:9 (jobs.gfortran.steps[6].run)",
       "piped": [],
       "requires": "",
@@ -1254,7 +1243,7 @@
     {
       "advisory": "",
       "argv": [
-        "cmake-lint",
+        "cmakelint",
         "CMakeLists.txt",
         "cmake/*.cmake"
       ],
@@ -1266,7 +1255,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[2]",
       "kind": "Command",
-      "line": "cmake-lint CMakeLists.txt cmake/*.cmake",
+      "line": "cmakelint CMakeLists.txt cmake/*.cmake",
       "origin": ".github/workflows/ci.yml:21:9 (jobs.gfortran.steps[8].run)",
       "piped": [],
       "requires": "",
@@ -1411,9 +1400,7 @@
         "fprettify",
         "--diff",
         "--recursive",
-        "src",
-        "app",
-        "test"
+        "."
       ],
       "condition": null,
       "directory": null,
@@ -1423,7 +1410,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[3]",
       "kind": "Command",
-      "line": "pipx run fprettify --diff --recursive src app test",
+      "line": "pipx run fprettify --diff --recursive .",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "piped": [],
       "requires": "",
@@ -1435,9 +1422,7 @@
         "fprettify",
         "--diff",
         "--recursive",
-        "src",
-        "app",
-        "test"
+        "."
       ],
       "condition": null,
       "directory": null,
@@ -1447,7 +1432,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[3]",
       "kind": "Command",
-      "line": "pipx run fprettify --diff --recursive src app test",
+      "line": "pipx run fprettify --diff --recursive .",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "piped": [],
       "requires": "",
@@ -1502,7 +1487,7 @@
         "pipx",
         "install",
         "gersemi",
-        "cmakelang"
+        "cmakelint"
       ],
       "condition": null,
       "directory": null,
@@ -1512,7 +1497,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[3]",
       "kind": "Command",
-      "line": "pipx install gersemi cmakelang",
+      "line": "pipx install gersemi cmakelint",
       "origin": ".github/workflows/ci.yml:19:9 (jobs.gfortran.steps[6].run)",
       "piped": [],
       "requires": "",
@@ -1542,7 +1527,7 @@
     {
       "advisory": "",
       "argv": [
-        "cmake-lint",
+        "cmakelint",
         "CMakeLists.txt",
         "cmake/*.cmake"
       ],
@@ -1554,7 +1539,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[3]",
       "kind": "Command",
-      "line": "cmake-lint CMakeLists.txt cmake/*.cmake",
+      "line": "cmakelint CMakeLists.txt cmake/*.cmake",
       "origin": ".github/workflows/ci.yml:21:9 (jobs.gfortran.steps[8].run)",
       "piped": [],
       "requires": "",
@@ -1699,9 +1684,7 @@
         "fprettify",
         "--diff",
         "--recursive",
-        "src",
-        "app",
-        "test"
+        "."
       ],
       "condition": null,
       "directory": null,
@@ -1711,7 +1694,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[4]",
       "kind": "Command",
-      "line": "pipx run fprettify --diff --recursive src app test",
+      "line": "pipx run fprettify --diff --recursive .",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "piped": [],
       "requires": "",
@@ -1723,9 +1706,7 @@
         "fprettify",
         "--diff",
         "--recursive",
-        "src",
-        "app",
-        "test"
+        "."
       ],
       "condition": null,
       "directory": null,
@@ -1735,7 +1716,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[4]",
       "kind": "Command",
-      "line": "pipx run fprettify --diff --recursive src app test",
+      "line": "pipx run fprettify --diff --recursive .",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "piped": [],
       "requires": "",
@@ -1790,7 +1771,7 @@
         "pipx",
         "install",
         "gersemi",
-        "cmakelang"
+        "cmakelint"
       ],
       "condition": null,
       "directory": null,
@@ -1800,7 +1781,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[4]",
       "kind": "Command",
-      "line": "pipx install gersemi cmakelang",
+      "line": "pipx install gersemi cmakelint",
       "origin": ".github/workflows/ci.yml:19:9 (jobs.gfortran.steps[6].run)",
       "piped": [],
       "requires": "",
@@ -1830,7 +1811,7 @@
     {
       "advisory": "",
       "argv": [
-        "cmake-lint",
+        "cmakelint",
         "CMakeLists.txt",
         "cmake/*.cmake"
       ],
@@ -1842,7 +1823,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[4]",
       "kind": "Command",
-      "line": "cmake-lint CMakeLists.txt cmake/*.cmake",
+      "line": "cmakelint CMakeLists.txt cmake/*.cmake",
       "origin": ".github/workflows/ci.yml:21:9 (jobs.gfortran.steps[8].run)",
       "piped": [],
       "requires": "",
@@ -1987,9 +1968,7 @@
         "fprettify",
         "--diff",
         "--recursive",
-        "src",
-        "app",
-        "test"
+        "."
       ],
       "condition": null,
       "directory": null,
@@ -1999,7 +1978,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[5]",
       "kind": "Command",
-      "line": "pipx run fprettify --diff --recursive src app test",
+      "line": "pipx run fprettify --diff --recursive .",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "piped": [],
       "requires": "",
@@ -2011,9 +1990,7 @@
         "fprettify",
         "--diff",
         "--recursive",
-        "src",
-        "app",
-        "test"
+        "."
       ],
       "condition": null,
       "directory": null,
@@ -2023,7 +2000,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[5]",
       "kind": "Command",
-      "line": "pipx run fprettify --diff --recursive src app test",
+      "line": "pipx run fprettify --diff --recursive .",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "piped": [],
       "requires": "",
@@ -2078,7 +2055,7 @@
         "pipx",
         "install",
         "gersemi",
-        "cmakelang"
+        "cmakelint"
       ],
       "condition": null,
       "directory": null,
@@ -2088,7 +2065,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[5]",
       "kind": "Command",
-      "line": "pipx install gersemi cmakelang",
+      "line": "pipx install gersemi cmakelint",
       "origin": ".github/workflows/ci.yml:19:9 (jobs.gfortran.steps[6].run)",
       "piped": [],
       "requires": "",
@@ -2118,7 +2095,7 @@
     {
       "advisory": "",
       "argv": [
-        "cmake-lint",
+        "cmakelint",
         "CMakeLists.txt",
         "cmake/*.cmake"
       ],
@@ -2130,7 +2107,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[5]",
       "kind": "Command",
-      "line": "cmake-lint CMakeLists.txt cmake/*.cmake",
+      "line": "cmakelint CMakeLists.txt cmake/*.cmake",
       "origin": ".github/workflows/ci.yml:21:9 (jobs.gfortran.steps[8].run)",
       "piped": [],
       "requires": "",
@@ -2275,9 +2252,7 @@
         "fprettify",
         "--diff",
         "--recursive",
-        "src",
-        "app",
-        "test"
+        "."
       ],
       "condition": null,
       "directory": null,
@@ -2287,7 +2262,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[6]",
       "kind": "Command",
-      "line": "pipx run fprettify --diff --recursive src app test",
+      "line": "pipx run fprettify --diff --recursive .",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "piped": [],
       "requires": "",
@@ -2299,9 +2274,7 @@
         "fprettify",
         "--diff",
         "--recursive",
-        "src",
-        "app",
-        "test"
+        "."
       ],
       "condition": null,
       "directory": null,
@@ -2311,7 +2284,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[6]",
       "kind": "Command",
-      "line": "pipx run fprettify --diff --recursive src app test",
+      "line": "pipx run fprettify --diff --recursive .",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "piped": [],
       "requires": "",
@@ -2366,7 +2339,7 @@
         "pipx",
         "install",
         "gersemi",
-        "cmakelang"
+        "cmakelint"
       ],
       "condition": null,
       "directory": null,
@@ -2376,7 +2349,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[6]",
       "kind": "Command",
-      "line": "pipx install gersemi cmakelang",
+      "line": "pipx install gersemi cmakelint",
       "origin": ".github/workflows/ci.yml:19:9 (jobs.gfortran.steps[6].run)",
       "piped": [],
       "requires": "",
@@ -2406,7 +2379,7 @@
     {
       "advisory": "",
       "argv": [
-        "cmake-lint",
+        "cmakelint",
         "CMakeLists.txt",
         "cmake/*.cmake"
       ],
@@ -2418,7 +2391,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[6]",
       "kind": "Command",
-      "line": "cmake-lint CMakeLists.txt cmake/*.cmake",
+      "line": "cmakelint CMakeLists.txt cmake/*.cmake",
       "origin": ".github/workflows/ci.yml:21:9 (jobs.gfortran.steps[8].run)",
       "piped": [],
       "requires": "",
@@ -2563,9 +2536,7 @@
         "fprettify",
         "--diff",
         "--recursive",
-        "src",
-        "app",
-        "test"
+        "."
       ],
       "condition": null,
       "directory": null,
@@ -2575,7 +2546,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[7]",
       "kind": "Command",
-      "line": "pipx run fprettify --diff --recursive src app test",
+      "line": "pipx run fprettify --diff --recursive .",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "piped": [],
       "requires": "",
@@ -2587,9 +2558,7 @@
         "fprettify",
         "--diff",
         "--recursive",
-        "src",
-        "app",
-        "test"
+        "."
       ],
       "condition": null,
       "directory": null,
@@ -2599,7 +2568,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[7]",
       "kind": "Command",
-      "line": "pipx run fprettify --diff --recursive src app test",
+      "line": "pipx run fprettify --diff --recursive .",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "piped": [],
       "requires": "",
@@ -2654,7 +2623,7 @@
         "pipx",
         "install",
         "gersemi",
-        "cmakelang"
+        "cmakelint"
       ],
       "condition": null,
       "directory": null,
@@ -2664,7 +2633,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[7]",
       "kind": "Command",
-      "line": "pipx install gersemi cmakelang",
+      "line": "pipx install gersemi cmakelint",
       "origin": ".github/workflows/ci.yml:19:9 (jobs.gfortran.steps[6].run)",
       "piped": [],
       "requires": "",
@@ -2694,7 +2663,7 @@
     {
       "advisory": "",
       "argv": [
-        "cmake-lint",
+        "cmakelint",
         "CMakeLists.txt",
         "cmake/*.cmake"
       ],
@@ -2706,7 +2675,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[7]",
       "kind": "Command",
-      "line": "cmake-lint CMakeLists.txt cmake/*.cmake",
+      "line": "cmakelint CMakeLists.txt cmake/*.cmake",
       "origin": ".github/workflows/ci.yml:21:9 (jobs.gfortran.steps[8].run)",
       "piped": [],
       "requires": "",
@@ -2851,9 +2820,7 @@
         "fprettify",
         "--diff",
         "--recursive",
-        "src",
-        "app",
-        "test"
+        "."
       ],
       "condition": null,
       "directory": null,
@@ -2863,7 +2830,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[8]",
       "kind": "Command",
-      "line": "pipx run fprettify --diff --recursive src app test",
+      "line": "pipx run fprettify --diff --recursive .",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "piped": [],
       "requires": "",
@@ -2875,9 +2842,7 @@
         "fprettify",
         "--diff",
         "--recursive",
-        "src",
-        "app",
-        "test"
+        "."
       ],
       "condition": null,
       "directory": null,
@@ -2887,7 +2852,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[8]",
       "kind": "Command",
-      "line": "pipx run fprettify --diff --recursive src app test",
+      "line": "pipx run fprettify --diff --recursive .",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "piped": [],
       "requires": "",
@@ -2942,7 +2907,7 @@
         "pipx",
         "install",
         "gersemi",
-        "cmakelang"
+        "cmakelint"
       ],
       "condition": null,
       "directory": null,
@@ -2952,7 +2917,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[8]",
       "kind": "Command",
-      "line": "pipx install gersemi cmakelang",
+      "line": "pipx install gersemi cmakelint",
       "origin": ".github/workflows/ci.yml:19:9 (jobs.gfortran.steps[6].run)",
       "piped": [],
       "requires": "",
@@ -2982,7 +2947,7 @@
     {
       "advisory": "",
       "argv": [
-        "cmake-lint",
+        "cmakelint",
         "CMakeLists.txt",
         "cmake/*.cmake"
       ],
@@ -2994,7 +2959,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[8]",
       "kind": "Command",
-      "line": "cmake-lint CMakeLists.txt cmake/*.cmake",
+      "line": "cmakelint CMakeLists.txt cmake/*.cmake",
       "origin": ".github/workflows/ci.yml:21:9 (jobs.gfortran.steps[8].run)",
       "piped": [],
       "requires": "",
@@ -3139,9 +3104,7 @@
         "fprettify",
         "--diff",
         "--recursive",
-        "src",
-        "app",
-        "test"
+        "."
       ],
       "condition": null,
       "directory": null,
@@ -3151,7 +3114,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[9]",
       "kind": "Command",
-      "line": "pipx run fprettify --diff --recursive src app test",
+      "line": "pipx run fprettify --diff --recursive .",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "piped": [],
       "requires": "",
@@ -3163,9 +3126,7 @@
         "fprettify",
         "--diff",
         "--recursive",
-        "src",
-        "app",
-        "test"
+        "."
       ],
       "condition": null,
       "directory": null,
@@ -3175,7 +3136,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[9]",
       "kind": "Command",
-      "line": "pipx run fprettify --diff --recursive src app test",
+      "line": "pipx run fprettify --diff --recursive .",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "piped": [],
       "requires": "",
@@ -3230,7 +3191,7 @@
         "pipx",
         "install",
         "gersemi",
-        "cmakelang"
+        "cmakelint"
       ],
       "condition": null,
       "directory": null,
@@ -3240,7 +3201,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[9]",
       "kind": "Command",
-      "line": "pipx install gersemi cmakelang",
+      "line": "pipx install gersemi cmakelint",
       "origin": ".github/workflows/ci.yml:19:9 (jobs.gfortran.steps[6].run)",
       "piped": [],
       "requires": "",
@@ -3270,7 +3231,7 @@
     {
       "advisory": "",
       "argv": [
-        "cmake-lint",
+        "cmakelint",
         "CMakeLists.txt",
         "cmake/*.cmake"
       ],
@@ -3282,7 +3243,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[9]",
       "kind": "Command",
-      "line": "cmake-lint CMakeLists.txt cmake/*.cmake",
+      "line": "cmakelint CMakeLists.txt cmake/*.cmake",
       "origin": ".github/workflows/ci.yml:21:9 (jobs.gfortran.steps[8].run)",
       "piped": [],
       "requires": "",
@@ -3427,9 +3388,7 @@
         "fprettify",
         "--diff",
         "--recursive",
-        "src",
-        "app",
-        "test"
+        "."
       ],
       "condition": null,
       "directory": null,
@@ -3439,7 +3398,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[10]",
       "kind": "Command",
-      "line": "pipx run fprettify --diff --recursive src app test",
+      "line": "pipx run fprettify --diff --recursive .",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "piped": [],
       "requires": "",
@@ -3451,9 +3410,7 @@
         "fprettify",
         "--diff",
         "--recursive",
-        "src",
-        "app",
-        "test"
+        "."
       ],
       "condition": null,
       "directory": null,
@@ -3463,7 +3420,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[10]",
       "kind": "Command",
-      "line": "pipx run fprettify --diff --recursive src app test",
+      "line": "pipx run fprettify --diff --recursive .",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "piped": [],
       "requires": "",
@@ -3518,7 +3475,7 @@
         "pipx",
         "install",
         "gersemi",
-        "cmakelang"
+        "cmakelint"
       ],
       "condition": null,
       "directory": null,
@@ -3528,7 +3485,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[10]",
       "kind": "Command",
-      "line": "pipx install gersemi cmakelang",
+      "line": "pipx install gersemi cmakelint",
       "origin": ".github/workflows/ci.yml:19:9 (jobs.gfortran.steps[6].run)",
       "piped": [],
       "requires": "",
@@ -3558,7 +3515,7 @@
     {
       "advisory": "",
       "argv": [
-        "cmake-lint",
+        "cmakelint",
         "CMakeLists.txt",
         "cmake/*.cmake"
       ],
@@ -3570,7 +3527,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[10]",
       "kind": "Command",
-      "line": "cmake-lint CMakeLists.txt cmake/*.cmake",
+      "line": "cmakelint CMakeLists.txt cmake/*.cmake",
       "origin": ".github/workflows/ci.yml:21:9 (jobs.gfortran.steps[8].run)",
       "piped": [],
       "requires": "",
@@ -3715,9 +3672,7 @@
         "fprettify",
         "--diff",
         "--recursive",
-        "src",
-        "app",
-        "test"
+        "."
       ],
       "condition": null,
       "directory": null,
@@ -3727,7 +3682,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[11]",
       "kind": "Command",
-      "line": "pipx run fprettify --diff --recursive src app test",
+      "line": "pipx run fprettify --diff --recursive .",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "piped": [],
       "requires": "",
@@ -3739,9 +3694,7 @@
         "fprettify",
         "--diff",
         "--recursive",
-        "src",
-        "app",
-        "test"
+        "."
       ],
       "condition": null,
       "directory": null,
@@ -3751,7 +3704,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[11]",
       "kind": "Command",
-      "line": "pipx run fprettify --diff --recursive src app test",
+      "line": "pipx run fprettify --diff --recursive .",
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "piped": [],
       "requires": "",
@@ -3806,7 +3759,7 @@
         "pipx",
         "install",
         "gersemi",
-        "cmakelang"
+        "cmakelint"
       ],
       "condition": null,
       "directory": null,
@@ -3816,7 +3769,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[11]",
       "kind": "Command",
-      "line": "pipx install gersemi cmakelang",
+      "line": "pipx install gersemi cmakelint",
       "origin": ".github/workflows/ci.yml:19:9 (jobs.gfortran.steps[6].run)",
       "piped": [],
       "requires": "",
@@ -3846,7 +3799,7 @@
     {
       "advisory": "",
       "argv": [
-        "cmake-lint",
+        "cmakelint",
         "CMakeLists.txt",
         "cmake/*.cmake"
       ],
@@ -3858,7 +3811,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:gfortran[11]",
       "kind": "Command",
-      "line": "cmake-lint CMakeLists.txt cmake/*.cmake",
+      "line": "cmakelint CMakeLists.txt cmake/*.cmake",
       "origin": ".github/workflows/ci.yml:21:9 (jobs.gfortran.steps[8].run)",
       "piped": [],
       "requires": "",
@@ -5598,9 +5551,7 @@
       ],
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "paths": [
-        "src",
-        "app",
-        "test"
+        "."
       ],
       "provides": {
         "format": [
@@ -5722,9 +5673,7 @@
       ],
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "paths": [
-        "src",
-        "app",
-        "test"
+        "."
       ],
       "provides": {
         "format": [
@@ -5846,9 +5795,7 @@
       ],
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "paths": [
-        "src",
-        "app",
-        "test"
+        "."
       ],
       "provides": {
         "format": [
@@ -5970,9 +5917,7 @@
       ],
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "paths": [
-        "src",
-        "app",
-        "test"
+        "."
       ],
       "provides": {
         "format": [
@@ -6094,9 +6039,7 @@
       ],
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "paths": [
-        "src",
-        "app",
-        "test"
+        "."
       ],
       "provides": {
         "format": [
@@ -6218,9 +6161,7 @@
       ],
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "paths": [
-        "src",
-        "app",
-        "test"
+        "."
       ],
       "provides": {
         "format": [
@@ -6342,9 +6283,7 @@
       ],
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "paths": [
-        "src",
-        "app",
-        "test"
+        "."
       ],
       "provides": {
         "format": [
@@ -6466,9 +6405,7 @@
       ],
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "paths": [
-        "src",
-        "app",
-        "test"
+        "."
       ],
       "provides": {
         "format": [
@@ -6590,9 +6527,7 @@
       ],
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "paths": [
-        "src",
-        "app",
-        "test"
+        "."
       ],
       "provides": {
         "format": [
@@ -6714,9 +6649,7 @@
       ],
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "paths": [
-        "src",
-        "app",
-        "test"
+        "."
       ],
       "provides": {
         "format": [
@@ -6838,9 +6771,7 @@
       ],
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "paths": [
-        "src",
-        "app",
-        "test"
+        "."
       ],
       "provides": {
         "format": [
@@ -6962,9 +6893,7 @@
       ],
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "paths": [
-        "src",
-        "app",
-        "test"
+        "."
       ],
       "provides": {
         "format": [
@@ -7825,7 +7754,8 @@
         "directory": ".",
         "formats": [
           "JSON",
-          "TOML"
+          "TOML",
+          "YAML"
         ],
         "languages": [
           "Fortran"

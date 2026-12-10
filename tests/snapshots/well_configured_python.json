@@ -1220,11 +1220,7 @@
         ]
       },
       {
-        "auxiliary": {
-          ".": [
-            "ci"
-          ]
-        },
+        "auxiliary": {},
         "language": "YAML",
         "units": [
           {
@@ -1318,7 +1314,7 @@
     },
     "data-wellformed": {
       "details": [],
-      "message": "TOML: 1 TOML file parses, and CI reads them with validate-pyproject; YAML (auxiliary: ci): 5 YAML files parse, and CI checks them with check-jsonschema",
+      "message": "TOML: 1 TOML file parses, and CI reads them with validate-pyproject; YAML: 5 YAML files parse, and CI checks them with check-jsonschema",
       "status": "PASS"
     },
     "dependency-audit": {

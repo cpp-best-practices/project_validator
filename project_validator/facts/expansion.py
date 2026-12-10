@@ -12,7 +12,6 @@ from __future__ import annotations
 import functools
 import posixpath
 import re
-import shlex
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, replace
 from functools import partial
@@ -50,6 +49,7 @@ from project_validator.facts.shell import (
     ShellSyntaxError,
     Unsplittable,
     split_script,
+    split_words,
 )
 from project_validator.facts.shell_values import (
     ARGUMENT_SEPARATOR,
@@ -753,8 +753,8 @@ def _input_commands(step: ActionStep) -> Iterator[Command]:
         if "\n" in line or not line.split()[:1] or line.split()[0] not in starts:
             continue
         try:
-            argv = tuple(shlex.split(line))
-        except ValueError:
+            argv = split_words(line)
+        except ShellSyntaxError:
             continue
         yield Command(origin=step.origin, job=step.job, argv=argv, line=line, env=step.env, requires=requires)
 

@@ -515,7 +515,8 @@
     },
     "static-analysis": {
       "details": [
-        "no run reaches operations/ (7 lines, 32% of the GraphQL lines)"
+        "no run reaches operations/ (7 lines, 32% of the GraphQL lines)",
+        "make its runs reach operations/ too"
       ],
       "message": "graphql-schema-linter (.graphql-schema-linterrc) runs, but not on all the code",
       "status": "FAIL"

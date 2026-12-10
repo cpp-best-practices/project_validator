@@ -99,8 +99,9 @@ class RemoteReadingTests(unittest.TestCase):
                 }
             },
         }
-        caller = {"on": {"pull_request": {}}, "jobs": {"check": {**_CALLER["jobs"]["check"]}}}
-        caller["jobs"]["check"]["with"] = {"include": '[{"env": "type"}, {"env": "dev"}]'}
+        uses = f"org/shared/.github/workflows/check.yml@{_SHA}"
+        include = '[{"env": "type"}, {"env": "dev"}]'
+        caller = {"on": {"pull_request": {}}, "jobs": {"check": {"uses": uses, "with": {"include": include}}}}
         name = remote.reference("org/shared", ".github/workflows/check.yml", _SHA)
         with _Cache({name: json.dumps(called)}), temp_project({GITHUB_WORKFLOW: json.dumps(caller)}) as root:
             lines = {command.line for command in make_context(root).facts.of(Command)}

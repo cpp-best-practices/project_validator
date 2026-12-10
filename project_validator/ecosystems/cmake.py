@@ -6,7 +6,6 @@ The build system itself is read by `build_systems.cmake`.
 from __future__ import annotations
 
 import re
-
 from dataclasses import replace
 
 from project_validator.ecosystems.model import Ecosystem
@@ -14,6 +13,7 @@ from project_validator.facts.analysis import analysed, analyzer
 from project_validator.facts.formatting import Enforcement, flagged, format_tool
 from project_validator.facts.practices import Practice, PracticeName, Requirement, Wording, always, requirement_reader
 from project_validator.facts.settings import file_reader
+from project_validator.facts.tools import UNMAINTAINED as UNMAINTAINED_RUN
 from project_validator.facts.tools import defined_by, starts, when
 
 CMAKE = "CMake"
@@ -41,7 +41,7 @@ GERSEMI = format_tool(
     style=defined_by(files=(GERSEMI_SETTINGS.name,)),
 )
 # cmakelang (cmake-format, cmake-lint) was last released in 2020: a run warns, naming the replacement.
-UNMAINTAINED = "it is unmaintained (cmakelang, last released 2020)"
+UNMAINTAINED = f"{UNMAINTAINED_RUN} (cmakelang, last released 2020)"
 
 
 def _unmaintained(claim, replacement: str):  # type: ignore[no-untyped-def]

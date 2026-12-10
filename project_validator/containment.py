@@ -15,9 +15,11 @@ from project_validator.ecosystems import registered
 from project_validator.facts import CiJob, Facts, Unknown
 from project_validator.facts.jobs import Job
 
+
 def _job_key(origin: object) -> tuple[str, str] | None:
     """(workflow path, job key) of a place inside a GitHub Actions job (`jobs.<key>...`), else None."""
-    path, at = getattr(origin, "path", ""), getattr(origin, "at", ())
+    path: str = getattr(origin, "path", "")
+    at: tuple[object, ...] = tuple(getattr(origin, "at", ()))
     if len(at) >= 2 and at[0] == "jobs":
         return path, str(at[1])
     return None
@@ -44,7 +46,13 @@ def contain(facts: Facts) -> Facts:
             kept.append(fact)
             continue
         key = _job_key(fact.origin)
-        used = set(ecosystems_by_id.get(fact.job, ())) if fact.job else by_key.get(key, set()) if key is not None else set()
+        used = (
+            set(ecosystems_by_id.get(fact.job, ()))
+            if fact.job
+            else by_key.get(key, set())
+            if key is not None
+            else set()
+        )
         languages = frozenset().union(*(languages_of.get(label, frozenset()) for label in used))
         if languages and not fact.languages:
             fact = replace(fact, languages=languages)

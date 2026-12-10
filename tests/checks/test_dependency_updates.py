@@ -170,7 +170,12 @@ class UnitsTests(unittest.TestCase):
     def test_scala_steward_updates_maven_but_not_actions(self) -> None:
         """Scala Steward documents Maven, Mill, sbt and Scala CLI; not GitHub Actions."""
         steward = {".scala-steward.conf": "updates.pin = []\n"}
-        self.assertEqual(run({**MAVEN, **steward}).message, "the dependencies are updated by Scala Steward")
+        # Scala Steward sets no cooldown: releases are adopted at once, as with any updater left without one.
+        updated = run({**MAVEN, **steward})
+        self.assertEqual(
+            (updated.status, updated.message),
+            (Status.WARN, "the dependencies are updated by Scala Steward, but releases are adopted at once"),
+        )
         self.assertEqual(run({**CHECKOUT, **steward}).status, Status.FAIL)
         action = run({**MAVEN, **github_action("scala-steward-org/scala-steward-action@v2")})
         self.assertIn("packages: the dependencies are updated by Scala Steward", action.message)

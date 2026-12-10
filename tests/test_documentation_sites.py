@@ -151,8 +151,9 @@ class MkDocsTests(unittest.TestCase):
         ignored = _run_on(vcs_ignore, {**VITEPRESS, ".gitignore": "node_modules/\n"})
         self.assertIn(".vitepress/dist", " ".join((ignored.message, *ignored.details)))
 
-    def test_a_vitepress_theme_is_the_sites_code_not_the_products(self) -> None:
-        """A VitePress theme's TypeScript is the site's code: asked for a type checker, but in the reduced tier."""
+    def test_a_vitepress_theme_is_product_code(self) -> None:
+        """A VitePress theme's TypeScript is the site's code, and docs are product (docs/rules.md section 3): it needs a
+        type checker."""
         files = {
             "pyproject.toml": "[project]\nname = 'shop'\n",
             "shop.py": "",
@@ -163,7 +164,8 @@ class MkDocsTests(unittest.TestCase):
         }
         with temp_project(files) as root:
             result = type_checking.run(make_context(root))
-        self.assertNotEqual(result.status, Status.FAIL, result)
+        self.assertEqual(result.status, Status.FAIL, result)
+        self.assertIn("TypeScript: no type checker runs", result.message)
 
     def test_spell_checkers_and_sphinx_lint_analyse(self) -> None:
         """codespell, markdownlint-cli via `npm exec`, and sphinx-lint on a Sphinx site lint prose (upstream #280)."""

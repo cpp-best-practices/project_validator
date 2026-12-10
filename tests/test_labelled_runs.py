@@ -47,7 +47,8 @@ class LabelledRunTests(unittest.TestCase):
     def test_the_ledger_counts_it_as_label_only(self) -> None:
         with temp_project({**_PROJECT, **_labelled()}) as root:
             scored = analyse(make_context(root), discover().checks).score
-        assert scored is not None
+        if scored is None:
+            self.fail("no score")
         causes = {each.cause: [lost.check for lost in each.slots] for each in scored.losses()}
         self.assertIn("tests-run", causes.get("label", []))
         self.assertNotIn("tests-run", causes.get("warning", []))

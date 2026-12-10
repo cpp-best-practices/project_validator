@@ -14,7 +14,7 @@ from project_validator.facts.arguments import program
 from project_validator.facts.structure import Unit
 from project_validator.facts.tools import ToolRun, owner
 from project_validator.facts.wellformed import DataFile
-from project_validator.questions import FORMATS, Answer, LanguageAnswers, Question, answer_dict, language_wide
+from project_validator.questions import FORMATS, Answer, LanguageAnswers, Question, answer_dict, per_unit
 from project_validator.questions.published import commands, entries, entry_for, validated
 
 
@@ -153,8 +153,8 @@ def wellformed_answer(format_: str, facts: Facts, unit: str | None = None) -> We
 
 
 def wellformed_files(language: str, facts: Facts) -> LanguageAnswers[WellformedAnswer]:
-    """One answer per format for the whole project: per-unit answers said the same thing once per unit."""
-    return language_wide(language, facts, lambda: wellformed_answer(language, facts))
+    """One answer per format in each unit holding its files (docs/rules.md section 1: every check per unit)."""
+    return per_unit(language, facts, lambda unit, _: wellformed_answer(language, facts, unit))
 
 
 WELLFORMED_QUESTION = Question(

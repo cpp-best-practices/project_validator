@@ -91,7 +91,8 @@
         "gleam"
       ],
       "formats": [
-        "TOML"
+        "TOML",
+        "YAML"
       ],
       "kind": "Unit",
       "languages": [
@@ -841,7 +842,8 @@
         ],
         "directory": ".",
         "formats": [
-          "TOML"
+          "TOML",
+          "YAML"
         ],
         "languages": [
           "Gleam"

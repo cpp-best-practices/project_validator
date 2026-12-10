@@ -182,7 +182,9 @@ class TestAndCoverageTests(unittest.TestCase):
             with self.subTest(files=files):  # measured, though no threshold enforces it
                 result = run_as(self, COVERAGE, files, DOTNET)
                 self.assertEqual(result.status, Status.FAIL)
-                self.assertRegex(result.message, "^branch coverage is measured with .*, but no threshold fails CI")
+                self.assertRegex(
+                    result.message, "^branch coverage is (measured|reported) with .*, but no threshold fails CI"
+                )
         # Settings count when CI runs the tests that read them.
         for files in (settings, {**settings, **_ci("dotnet test")}, _props("CollectCoverage=true")):
             with self.subTest(files=files):

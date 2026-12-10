@@ -17,7 +17,17 @@ from project_validator.core import Check, Result, Status
 from project_validator.ecosystems import is_build_tree
 from project_validator.ecosystems.ocaml import DUNE_TEST_STANZAS, OCAML_ECOSYSTEM, _without, dune_profile, forms
 from project_validator.facts import Setting
-from tests.support import GITHUB_WORKFLOW, command, github_job, github_steps, make_context, run_as, temp_project, uses
+from tests.support import (
+    GITHUB_WORKFLOW,
+    command,
+    github_job,
+    github_steps,
+    make_context,
+    run_as,
+    run_in_layout,
+    temp_project,
+    uses,
+)
 
 OCAML = frozenset({"OCaml"})
 TEST_STANZA = {"test/dune": "(test\n (name test_shop)\n (libraries shop alcotest))\n", "test/test_shop.ml": ""}
@@ -124,7 +134,9 @@ class OCamlTests(unittest.TestCase):
                 self.assertEqual(self._run(tests_run, {**TEST_STANZA, **_ci(line)}).status, Status.PASS)
         inline = {"src/dune": "(library\n (name shop)\n (inline_tests)\n (preprocess (pps ppx_expect)))\n"}
         self.assertEqual(self._run(tests_run, {**inline, **_ci("dune test")}).status, Status.PASS)
-        self.assertEqual(self._run(tests_run, {**TEST_STANZA, **_ci("dune build")}).status, Status.FAIL)
+        # In a dune project (without dune-project, test/ is a unit of its own and the message names both units).
+        unrun = run_in_layout(self, "dune project", tests_run, {**TEST_STANZA, **_ci("dune build")})
+        self.assertEqual(unrun.status, Status.FAIL)
         self.assertEqual(self._run(tests_run, _ci("dune test")).status, Status.FAIL)
 
     def test_bisect_ppx_counts_branches(self) -> None:

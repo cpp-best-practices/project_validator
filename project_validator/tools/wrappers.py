@@ -84,4 +84,6 @@ def _command_input(inputs: Mapping[str, str]) -> tuple[tuple[str, ...], ...]:
 
 
 # Retry actions run their `command` input until it succeeds, and fail the step when every attempt fails.
-RETRY_ACTIONS = tuple(Action(name=name, runs=_command_input) for name in ("nick-fields/retry", "wandalen/wretry.action"))
+RETRY_ACTIONS = tuple(
+    Action(name=name, runs=_command_input) for name in ("nick-fields/retry", "wandalen/wretry.action")
+)

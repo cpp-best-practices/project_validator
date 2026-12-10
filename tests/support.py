@@ -258,6 +258,14 @@ OUTSIDE_TRIGGER = frozenset(
 )
 
 
+def assert_in_ci(test: unittest.TestCase, provider: str, result: Result, expected: Result) -> None:
+    """`expected` from CI `provider`, or an error where a trigger set outside the repository runs it (unknown)."""
+    if provider in OUTSIDE_TRIGGER:
+        test.assertEqual(result.status, Status.ERROR, result)
+    else:
+        test.assertEqual(result, expected)
+
+
 def run_as(
     test: unittest.TestCase,
     selected: Check,
@@ -490,9 +498,13 @@ def json_output(output: str, kind: str) -> Any:
 # Checks that apply only where the project holds files of these formats; a fixture with none skips them.
 CONTENT_CHECKS: Mapping[str, frozenset[str]] = {"file-soundness": BINARY}
 
-# The best result a well-configured project can get from a check where no known tool can fail the build: Racket's
-# one analyser only reports (upstream #278).
-CEILINGS: Mapping[tuple[str, str], Status] = {("Racket", "static-analysis"): Status.WARN}
+# The best result a well-configured fixture can get from a check where no known tool of its own can pass it: Racket's
+# one analyser only reports (upstream #278), which fails (docs/rules.md section 1); GraphQL operations are linted
+# only by graphql-eslint, whose eslint configuration would make the fixture a JavaScript project.
+CEILINGS: Mapping[tuple[str, str], Status] = {
+    ("Racket", "static-analysis"): Status.FAIL,
+    ("GraphQL", "static-analysis"): Status.FAIL,
+}
 
 
 def capped(languages: Iterable[str]) -> frozenset[str]:

@@ -384,6 +384,7 @@ def test_holds(words: tuple[str, ...], lookup: Callable[[str], Values]) -> bool 
     one of these, not known, or it depends on the value (ground-truth rule, 2026-12-07)."""
     negated = words[:1] == ("!",)
     words = words[1:] if negated else words
+    operands: tuple[str, ...]
     if len(words) == 2 and words[0] in ("-n", "-z"):
         operands = words[1:]
     elif len(words) == 1:

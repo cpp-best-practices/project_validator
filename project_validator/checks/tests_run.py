@@ -3,10 +3,9 @@ ecosystem's tests (ground-truth rule 11)."""
 
 from __future__ import annotations
 
-from dataclasses import replace
+from dataclasses import dataclass, replace
 
-from dataclasses import dataclass
-
+from project_validator import policy_tables
 from project_validator.core import Result
 from project_validator.ecosystems import registered
 from project_validator.facts import Facts
@@ -16,6 +15,9 @@ from project_validator.judging import answered_check
 from project_validator.policy.testing import judge_tests
 from project_validator.questions import Answer, LanguageAnswers
 from project_validator.questions.testing import tests
+from project_validator.questions.tooling import ToolAnswer
+
+_HOST_BUILDS = policy_tables.load("host_builds")
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -47,13 +49,13 @@ def _host_languages(systems: str) -> tuple[str, ...]:
 def _answers(language: str, facts: Facts) -> LanguageAnswers:  # type: ignore[type-arg]
     found = tests(language, facts)
     hosts = host_built(facts)
-    # A unit a C build and another ecosystem's build share (meson-python, scikit-build): its C or C++ is built into
-    # that ecosystem's package (an approximation until the readers model `py.extension_module`).
-    natives = {"CMake", "Meson", "Make", "Automake", "Autotools", "Bazel", "Ninja", "MSBuild"}
+    # A unit a native build and another ecosystem's build share: its native code is built into that ecosystem's
+    # package (an approximation until the readers model `py.extension_module`).
+    natives = set(_HOST_BUILDS["build_systems"])
     for unit in facts.of(Unit):
         others = [system for system in unit.build_systems if system not in natives]
         if others and set(unit.build_systems) & natives:
-            for native in ("C", "C++"):
+            for native in _HOST_BUILDS["languages"]:
                 hosts.setdefault((unit.directory, native), ", ".join(others))
     units = []
     for answer in found.units:
@@ -63,10 +65,17 @@ def _answers(language: str, facts: Facts) -> LanguageAnswers:  # type: ignore[ty
                 hosted = next((a for a in tests(host_language, facts).units if a.unit == answer.unit), None)
                 if hosted is not None and hosted.answer is Answer.YES:
                     by = tuple(hosted.providing())
-                    answer = HostTested(language=language, unit=answer.unit, host=host, host_language=host_language, by=by)  # type: ignore[assignment]
+                    answer = HostTested(  # type: ignore[assignment]
+                        language=language, unit=answer.unit, host=host, host_language=host_language, by=by
+                    )
                     break
                 # The code has no tests of its own; the host has, and whether CI runs them is unknown.
-                if hosted is not None and hosted.unknowns and getattr(hosted, "defined", None) and not getattr(answer, "defined", None):
+                if (
+                    hosted is not None
+                    and hosted.unknowns
+                    and getattr(hosted, "defined", None)
+                    and not getattr(answer, "defined", None)
+                ):
                     # Whether the host's tests run is unknown, so whether they exercise this code is too.
                     answer = replace(hosted, language=language)
                     break
@@ -81,6 +90,12 @@ def _judge(answer: object, *, allow_unknown: bool) -> Result:
     return judge_tests(answer, allow_unknown=allow_unknown)  # type: ignore[arg-type]
 
 
+def _has_tests(answer: object) -> bool:
+    """Whether a unit's tests answer finds tests, unread ones, or fixture test files."""
+    found = answer.definitions() if isinstance(answer, ToolAnswer) else ()
+    return bool(found or getattr(answer, "unknown_definitions", ()) or getattr(answer, "fixtures", ()))
+
+
 tests_run = answered_check(
     name="tests-run",
     description="Tests exist (registered with CTest or Meson for C and C++) and CI runs them",
@@ -90,6 +105,5 @@ tests_run = answered_check(
     aliases=("ctest-runs",),
     # An auxiliary unit (e.g. a cargo-fuzz crate) is judged only if it has tests (upstream #230) or fixture test
     # files, to say so (upstream #482).
-    auxiliary_unit=lambda answer: isinstance(answer, HostTested)
-    or bool(answer.definitions() or answer.unknown_definitions or answer.fixtures),
+    auxiliary_unit=lambda answer: isinstance(answer, HostTested) or _has_tests(answer),
 )

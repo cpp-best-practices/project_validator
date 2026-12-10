@@ -36,7 +36,7 @@ class Reach:
 
 
 # Roles that are not product code (rule 1): tests, CI folders, vendored code and templates.
-_NOT_PRODUCT = frozenset({"test", "ci", "vendored", "template"})
+_NOT_PRODUCT = frozenset({"test", "vendored", "template"})
 
 # Tools' configuration written in the language (vitest.config.ts, .prettierrc.cjs): not product code.
 _CONFIGURATION = ("*.config.*", ".*")

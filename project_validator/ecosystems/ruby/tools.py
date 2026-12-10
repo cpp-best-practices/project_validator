@@ -20,7 +20,18 @@ from project_validator.facts.security import scanned, scanner
 from project_validator.facts.settings import SettingsReader, file_reader, matched_settings, settings, yaml_settings
 from project_validator.facts.suppressions import Marker
 from project_validator.facts.testing import TestFile, TestFiles, test_runner, tested, tests_of
-from project_validator.facts.tools import ANCHORED, Claim, Run, Scoping, combined, defined_by, either, starts, when
+from project_validator.facts.tools import (
+    ANCHORED,
+    CORRECTS,
+    Claim,
+    Run,
+    Scoping,
+    combined,
+    defined_by,
+    either,
+    starts,
+    when,
+)
 from project_validator.tools.audits import multi_ecosystem_audits
 from project_validator.tools.limits import function_length_limiters
 from project_validator.tools.scanners import multi_language_scanners
@@ -85,12 +96,12 @@ def _rake_task(tool: str) -> Claim:
 
 
 def _lints(program_name: str, autocorrects: frozenset[str], tool: str) -> Claim:
-    """A linter run that reports rather than corrects, or the Rake task that runs it."""
+    """A linter run, or the Rake task that runs it; one that corrects what it can is weaker (it warns)."""
 
     def analyses(command: Command, facts: Facts) -> Run | None:
         argv = resolved(command)
-        if starts_with(argv, (program_name,)) and not has_option(argv, *autocorrects):
-            return analysed()
+        if starts_with(argv, (program_name,)):
+            return analysed(advisory=CORRECTS if has_option(argv, *autocorrects) else "")
         read = _rake_tasks(command, facts, tool)
         return analysed(read=read) if read else None
 
@@ -324,7 +335,7 @@ AUDITORS = (
 def _rubocop_security(command: Command, facts: Facts) -> Run | None:
     """RuboCop linting, whose Security cops are on by default."""
     linted = _lints("rubocop", _RUBOCOP_CORRECTS, "RuboCop")(command, facts)
-    return None if linted is None else scanned(read=linted.read)
+    return None if linted is None else scanned(read=linted.read, advisory=linted.advisory)
 
 
 SECURITY_SCANNERS = (

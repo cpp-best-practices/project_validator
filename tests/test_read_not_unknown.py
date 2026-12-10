@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import json
 import unittest
+from collections.abc import Mapping
 from typing import ClassVar
 
 from project_validator.facts import Command, Unknown, resolved
 from tests.support import github_job, make_context, temp_project
 
 
-def _workflow(*steps: dict[str, object]) -> dict[str, str]:
+def _workflow(*steps: Mapping[str, object]) -> dict[str, str]:
     workflow = {"on": "pull_request", "jobs": {"test": {"runs-on": "ubuntu-latest", "steps": list(steps)}}}
     return {".github/workflows/ci.yml": json.dumps(workflow)}
 

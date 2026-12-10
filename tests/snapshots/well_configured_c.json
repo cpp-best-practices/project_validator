@@ -1499,11 +1499,7 @@
         ]
       },
       {
-        "auxiliary": {
-          ".": [
-            "ci"
-          ]
-        },
+        "auxiliary": {},
         "language": "YAML",
         "units": [
           {
@@ -1597,7 +1593,7 @@
     },
     "data-wellformed": {
       "details": [],
-      "message": "Data (auxiliary: ci): 5 YAML files parse, and CI checks them with check-jsonschema",
+      "message": "5 YAML files parse, and CI checks them with check-jsonschema",
       "status": "PASS"
     },
     "dependency-audit": {

@@ -246,11 +246,21 @@ class CommandLinesTableTests(unittest.TestCase):
     def test_each_table_says_how_a_command_line_is_read(self) -> None:
         """How command lines name what they check (upstream #471): subcommand programs (a set) and path options; how
         an action's input is known to be a command line (its first word); commands bounded by a Go module; program
-        lookups."""
+        lookups; programs whose words are no paths; interpreters' build scripts; reports of what was measured."""
         table = policy_tables.load("command_lines")
         self.assertEqual(
             sorted(table),
-            ["command_starts", "go_module_bounded", "path_options", "program_lookups", "programs_with_subcommands"],
+            [
+                "command_starts",
+                "go_module_bounded",
+                "path_options",
+                "pathless_programs",
+                "program_lookups",
+                "programs_with_subcommands",
+                "reports_measured",
+                "script_interpreters",
+                "script_suffixes",
+            ],
         )
         for name in ("go_module_bounded", "program_lookups"):
             with self.subTest(name=name):

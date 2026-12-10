@@ -5,14 +5,16 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from project_validator.checks.published_schemas import published
-from project_validator.core import Context, Result, Status
+from project_validator.core import Check, Context, Result, Status
 from project_validator.facts.schema import SCHEMA
 from project_validator.judging import answered_check
+from project_validator.policy.published_schemas import published
 from project_validator.policy.schema import judge_schema_validation
 from project_validator.questions.schema import schema_validation as schema_answers
 
-def _own():  # type: ignore[no-untyped-def]
+
+def own_check() -> Check:
+    """The formats' own part: documents validated against their schemas, per unit."""
     return answered_check(
         name="schema-validation",
         description="CI validates each format's documents in each unit against their schemas (check-jsonschema, "
@@ -23,7 +25,8 @@ def _own():  # type: ignore[no-untyped-def]
     )
 
 
-_INNER = {"check": _own()}
+# Held in a mapping so that discovery finds one check here: `schema_validation`.
+_INNER: dict[str, Check] = {"check": own_check()}
 
 _ORDER = {Status.FAIL: 5, Status.ERROR: 4, Status.WARN: 3, Status.PASS: 2, Status.SKIP: 1}
 
@@ -41,4 +44,5 @@ def _run(context: Context) -> Result:
     return replace(own, status=worst.status, message=message, places=places)
 
 
-schema_validation = replace(_INNER["check"], run=_run, languages_from=lambda: frozenset())
+# Every project: a file with a published schema (dependabot.yml) may be in any of them.
+schema_validation = replace(_INNER["check"], run=_run, languages_from=frozenset)

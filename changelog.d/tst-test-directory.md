@@ -1,1 +1,1 @@
-- `tst/` is a test directory.
+- **tst/ tests:** `tst/` is a test directory.

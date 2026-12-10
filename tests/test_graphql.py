@@ -109,7 +109,10 @@ class GraphQLTests(unittest.TestCase):
 
     def test_the_schema_is_linted(self) -> None:
         # It reads the schema, not the operations: the gate covers part of the code (#333); `**/` also matches schema/*.
-        reaches = ("no run reaches operations/ (7 lines, 32% of the GraphQL lines)",)
+        reaches = (
+            "no run reaches operations/ (7 lines, 32% of the GraphQL lines)",
+            "make its runs reach operations/ too",
+        )
         linted = self._run(static_analysis, _ci("graphql-schema-linter 'schema/**/*.graphql'"))
         self.assertEqual(linted.status, Status.FAIL)
         self.assertEqual(
@@ -124,7 +127,7 @@ class GraphQLTests(unittest.TestCase):
             configured.message, "graphql-schema-linter (.graphql-schema-linterrc) runs, but not on all the code"
         )
         # It reads the schema, not the operations: the gate covers part of the code (#333).
-        self.assertEqual(configured.details, ("no run reaches operations/ (7 lines, 32% of the GraphQL lines)",))
+        self.assertEqual(configured.details, reaches)
         self.assertEqual(self._run(static_analysis, _ci("prettier --check .")).status, Status.FAIL)
 
     def test_eslint_lints_graphql_with_its_plugin(self) -> None:

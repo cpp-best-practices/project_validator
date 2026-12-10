@@ -9,7 +9,7 @@ import re
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, replace
 from functools import partial
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, cast
 
 from project_validator import policy_tables, remote, yaml_support
 from project_validator.ci import REPOSITORY, CiProvider, Load, step_references, strings
@@ -810,12 +810,10 @@ def _labelling(project: Project, label: str) -> tuple[bool, str]:
     for path in project.files_in(".github/workflows", (".yml", ".yaml")):
         document = yaml_support.load(project.read_text(path))
         jobs = document.get("jobs") if isinstance(document, Mapping) else None
-        steps = (
-            step
-            for job in (jobs.values() if isinstance(jobs, Mapping) else ())
-            if isinstance(job, Mapping)
-            for step in (job.get("steps") if isinstance(job.get("steps"), list) else ())
+        lists = (
+            job.get("steps") for job in (jobs.values() if isinstance(jobs, Mapping) else ()) if isinstance(job, Mapping)
         )
+        steps = (step for found in lists if isinstance(found, list) for step in found)
         if any(_adds(step, label) for step in steps):
             adding.append(path)
     return False, " and ".join(adding)
@@ -833,9 +831,10 @@ def relabelled(project: Project, facts: Iterable[Fact]) -> Iterator[Fact]:
         labels = re.findall(r"'([^']+)'", advisory)
         found = [cache.setdefault(label, _labelling(project, label)) for label in labels]
         if found and any(every for every, _ in found):
-            yield replace(fact, advisory="")  # labelled automatically on every pull request: it gates
+            yield replace(cast("Any", fact), advisory="")  # labelled on every pull request: it gates
         elif files := sorted({path for _, path in found if path}):
-            yield replace(fact, advisory=f"{advisory} (by hand, or by {' and '.join(files)} on its own pull requests)")
+            said = f"{advisory} (by hand, or by {' and '.join(files)} on its own pull requests)"
+            yield replace(cast("Any", fact), advisory=said)  # a fact with an `advisory` (see the start of the loop)
         else:
             yield fact
 
@@ -845,7 +844,8 @@ def _checked_out_to(steps: list[object]) -> tuple[str, ...]:
     found = []
     for step in steps:
         if isinstance(step, Mapping) and str(step.get("uses", "")).startswith("actions/checkout@"):
-            inputs = step.get("with") if isinstance(step.get("with"), Mapping) else {}
+            given = step.get("with")
+            inputs = given if isinstance(given, Mapping) else {}
             repository = str(inputs.get("repository", "")).strip()
             path = str(inputs.get("path", "")).strip().strip("/").removeprefix("./")
             if path and "${{" not in path and repository in ("", "${{ github.repository }}"):

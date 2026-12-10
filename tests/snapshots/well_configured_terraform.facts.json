@@ -101,9 +101,7 @@
       "role": "test"
     },
     {
-      "implied": [
-        "YAML"
-      ],
+      "implied": [],
       "kind": "AuxiliaryCode",
       "named": [],
       "origin": ".",
@@ -112,7 +110,9 @@
     },
     {
       "build_systems": [],
-      "formats": [],
+      "formats": [
+        "YAML"
+      ],
       "kind": "Unit",
       "languages": [
         "Terraform"
@@ -2397,7 +2397,9 @@
       {
         "build_systems": [],
         "directory": ".",
-        "formats": [],
+        "formats": [
+          "YAML"
+        ],
         "languages": [
           "Terraform"
         ],

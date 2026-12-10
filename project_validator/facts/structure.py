@@ -53,8 +53,19 @@ BUILT_LANGUAGE_SUFFIXES = {
 # Hidden top-level configuration directories. Format files there count; language files do not (a script in
 # `.github/scripts` makes no language the project's).
 CONFIGURATION_DIRECTORIES = frozenset(
-    {".github", ".gitlab", ".gitlab-ci", ".circleci", ".azure-pipelines", ".buildkite", ".ci", ".devcontainer",
-     ".vscode", ".idea", ".husky"}
+    {
+        ".github",
+        ".gitlab",
+        ".gitlab-ci",
+        ".circleci",
+        ".azure-pipelines",
+        ".buildkite",
+        ".ci",
+        ".devcontainer",
+        ".vscode",
+        ".idea",
+        ".husky",
+    }
 )
 # Hidden directories holding product code (rule 1): a VitePress site's theme, ClusterFuzzLite's build, Storybook.
 PRODUCT_HIDDEN = frozenset({"**/.vitepress", ".clusterfuzzlite", "**/.storybook"})
@@ -426,10 +437,7 @@ def _sources(project: Project, generated: frozenset[str]) -> Iterator[SourceFile
         found = known.get(PurePosixPath(path).suffix)
         if found is None and (named := _by_name(path)) is not None:
             found = named[1:]
-        if (
-            found is not None
-            and not _binary(project, path, found[0])
-        ):
+        if found is not None and not _binary(project, path, found[0]):
             purpose, lines = _role_and_lines(project, path, found[0])
             yield SourceFile(
                 origin=Origin(path=path), language=found[0], role=purpose, lines=lines, **_head(project, path, lines)

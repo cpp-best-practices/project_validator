@@ -152,11 +152,7 @@
         ]
       },
       {
-        "auxiliary": {
-          ".": [
-            "ci"
-          ]
-        },
+        "auxiliary": {},
         "language": "YAML",
         "units": [
           {
@@ -248,7 +244,7 @@
     },
     "data-wellformed": {
       "details": [],
-      "message": "Data (auxiliary: ci): 4 YAML files parse, and CI checks them with check-jsonschema; File formats: CSV: 1 CSV file parses; PDF: 1 PDF file parses; PNG: 1 PNG file parses",
+      "message": "Data: 4 YAML files parse, and CI checks them with check-jsonschema; File formats: CSV: 1 CSV file parses; PDF: 1 PDF file parses; PNG: 1 PNG file parses",
       "status": "PASS"
     },
     "dependency-audit": {

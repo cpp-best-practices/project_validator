@@ -413,11 +413,7 @@
         ]
       },
       {
-        "auxiliary": {
-          ".": [
-            "ci"
-          ]
-        },
+        "auxiliary": {},
         "language": "YAML",
         "units": [
           {
@@ -510,7 +506,7 @@
     },
     "data-wellformed": {
       "details": [],
-      "message": "XML: 4 XML files parse, and CI checks them with xmllint; YAML (auxiliary: ci): 4 YAML files parse, and CI checks them with check-jsonschema, prettier",
+      "message": "XML: 4 XML files parse, and CI checks them with xmllint; YAML: 4 YAML files parse, and CI checks them with check-jsonschema, prettier",
       "status": "PASS"
     },
     "dependency-audit": {

@@ -19,7 +19,16 @@ from project_validator.facts import ActionStep, Command, Fact, Facts, Origin, Se
 from project_validator.facts.conditions import NOT
 from project_validator.facts.expansion import action_repository
 from project_validator.facts.settings import SettingsReader
-from project_validator.facts.tools import InertRun, ToolRun, advisory_of, checks_nothing, owner, runs_nothing, undone
+from project_validator.facts.tools import (
+    NEW_FINDINGS_ONLY,
+    InertRun,
+    ToolRun,
+    advisory_of,
+    checks_nothing,
+    owner,
+    runs_nothing,
+    undone,
+)
 from project_validator.text import Pattern
 
 
@@ -430,7 +439,7 @@ def _files_of(facts: Facts) -> dict[Place, tuple[str, ...]]:
         units = tuple(found.directory for found in facts.of(Unit)) or (".",)
         found: dict[Place, list[str]] = {}
         for source in facts.of(SourceFile):
-            if source.role != "vendored" and not source.generator:
+            if source.role != "vendored" and not source.generator and source.language:
                 unit = owner(str(PurePosixPath(source.path).parent), units)
                 found.setdefault((source.language, unit), []).append(source.path)
         return {key: tuple(paths) for key, paths in found.items()}
@@ -482,7 +491,8 @@ def new_findings_only(run: ToolRun, facts: Facts) -> str:
     `new_findings_only` (Differential ShellCheck, upstream #487); else ""."""
     table = policy_tables.load("inert_commands")["new_findings_only"]
     steps = (step for step in facts.of(ActionStep) if (step.origin, step.job) == (run.origin, run.job))
-    return next((str(table[name]) for step in steps if (name := action_repository(step.uses)) in table), "")
+    names = (str(table[name]) for step in steps if (name := action_repository(step.uses)) in table)
+    return next((f"{NEW_FINDINGS_ONLY} ({found})" for found in names), "")
 
 
 def advised_names(facts: Facts, patterns: Iterable[Pattern]) -> tuple[tuple[str, str], ...]:

@@ -22,5 +22,7 @@ LAYOUTS = (
         files={"src/Shop.psm1": MODULE},
         languages=frozenset({"PowerShell"}),
         build_systems=frozenset(),
+        # Strict mode is judged in every .ps1 script; a module has none.
+        skipped=frozenset({"compiler-warnings"}),
     ),
 )

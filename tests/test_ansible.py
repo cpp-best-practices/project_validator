@@ -80,7 +80,7 @@ class AnsibleTests(unittest.TestCase):
             ({**SCENARIO, **_ci("molecule test --all")}, Status.PASS),
             ({**TARGET, **_ci("ansible-test integration --docker")}, Status.PASS),
             ({**TARGET, **_ci("ansible-test units")}, Status.PASS),
-            ({**SCENARIO, **_ci("ansible-lint")}, Status.WARN),
+            ({**SCENARIO, **_ci("ansible-lint")}, Status.FAIL),  # scenarios no CI runs
             (_ci("molecule test"), Status.FAIL),
         )
         for files, status in cases:

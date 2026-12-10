@@ -76,10 +76,15 @@ class DataWellformedTests(unittest.TestCase):
         }
         result = _run(workspace)
         self.assertEqual(result.status, Status.FAIL)
-        self.assertEqual(result.message, "the root: 1 TOML file parses; crates/a: 1 TOML file does not parse")
+        self.assertEqual(
+            result.message,
+            "the root: 1 TOML file parses today, but nothing in CI checks it; crates/a: 1 TOML file does not parse",
+        )
         self.assertEqual(
             result.details,
             (
+                "the root: Cargo.toml",
+                "the root: check them in CI: the check-toml pre-commit hook or taplo check",
                 "crates/a: crates/a/Cargo.toml:1:9: Expected ']' at the end of a table declaration",
                 "crates/a: fix crates/a/Cargo.toml so that it parses",
             ),
@@ -175,11 +180,9 @@ class DataWellformedTests(unittest.TestCase):
         self.assertEqual(result.message, "1 JSON file parses today, but nothing in CI checks it")
         self.assertIn("big.json: not parsed, larger than 0 MiB", result.details)
 
-    def test_configuration_directories_are_parsed_and_other_hidden_ones_are_not(self) -> None:
+    def test_configuration_directories_are_product_data_and_other_hidden_ones_are_not_parsed(self) -> None:
         result = _run({".github/workflows/ci.yml": "on: [push\n", ".cache/a.json": "{"})
-        self.assertEqual(
-            (result.status, result.message), (Status.WARN, "Data (auxiliary: ci): 1 YAML file does not parse")
-        )
+        self.assertEqual((result.status, result.message), (Status.FAIL, "1 YAML file does not parse"))
         self.assertEqual(_run({".cache/a.json": "{", "deep/.hidden/b.json": "{"}), NOTHING_TO_JUDGE)
 
     def test_excluded_and_vendored_directories_are_not_parsed(self) -> None:

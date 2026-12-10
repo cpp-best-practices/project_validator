@@ -17,6 +17,7 @@ from tests.support import (
     WELL_CONFIGURED,
     WELL_CONFIGURED_PYTHON,
     WELL_CONFIGURED_RUST,
+    assert_in_ci,
     ci_running,
     github_job,
     make_context,
@@ -26,13 +27,6 @@ from tests.support import (
 )
 
 ALLOW_UNKNOWN = Options(allow_unknown=True)
-
-
-def _assert_in_ci(test: unittest.TestCase, provider: str, result: Result, expected: Result) -> None:
-    if provider in OUTSIDE_TRIGGER:
-        test.assertEqual(result.status, Status.ERROR, result)
-    else:
-        test.assertEqual(result, expected)
 
 
 REPORT_HINT = "consider reporting branch coverage where it can be seen (a report CI publishes, a coverage service)"
@@ -86,7 +80,7 @@ class CoverageTests(unittest.TestCase):
                 result = self._run(
                     ci_running(provider, "lcov --rc branch_coverage=1 --capture --fail-under-branches 80")
                 )
-                _assert_in_ci(self, provider, result, Result.passed("branch coverage is gated with lcov", C_PATH_HINT))
+                assert_in_ci(self, provider, result, Result.passed("branch coverage is gated with lcov", C_PATH_HINT))
 
     def test_path_coverage_is_reported_as_a_bonus(self) -> None:
         result = self._run(WELL_CONFIGURED)
@@ -253,7 +247,7 @@ class PythonCoverageTests(unittest.TestCase):
             with self.subTest(ci=provider):
                 commands = ("python -m coverage run --branch -m pytest", "python -m coverage report --fail-under=90")
                 result = self._run(ci_running(provider, *commands))
-                _assert_in_ci(self, provider, result, Result.passed("branch coverage is gated with coverage.py"))
+                assert_in_ci(self, provider, result, Result.passed("branch coverage is gated with coverage.py"))
 
     def test_coverage_py_reports_what_the_job_measured_and_gates_with_fail_under(self) -> None:
         """`coverage run` measures; `coverage report`/`xml`/`json`/`html` reports; `fail_under` gates."""
@@ -390,7 +384,7 @@ class RustCoverageTests(unittest.TestCase):
                 with self.subTest(ci=provider, tool=tool):
                     result = self._run({**CODECOV_TARGET, **ci_running(provider, command, "codecov")})
                     expected = Result.passed(f"branch coverage is gated with {tool}", RUST_PATH_HINT)
-                    _assert_in_ci(self, provider, result, expected)
+                    assert_in_ci(self, provider, result, expected)
 
     def test_mcdc_coverage_is_reported_as_a_bonus(self) -> None:
         self.assertEqual(

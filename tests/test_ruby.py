@@ -147,7 +147,7 @@ class SettingTests(unittest.TestCase):
             run_as(self, FUNCTION_LIMITS, {**configured, **_ci("rubocop")}, RUBY),
             Result.passed("function length is limited with RuboCop's Metrics/MethodLength (.rubocop.yml)"),
         )
-        self.assertEqual(run_as(self, FUNCTION_LIMITS, configured, RUBY).status, Status.WARN)
+        self.assertEqual(run_as(self, FUNCTION_LIMITS, configured, RUBY).status, Status.FAIL)  # configured, not run
         for config in ("Metrics/MethodLength:\n  Enabled: false\n", "Metrics:\n  Enabled: false\n"):
             with self.subTest(config=config):
                 files = {".rubocop.yml": config, **_ci("rubocop")}

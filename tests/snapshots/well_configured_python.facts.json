@@ -101,7 +101,8 @@
         "Python packaging"
       ],
       "formats": [
-        "TOML"
+        "TOML",
+        "YAML"
       ],
       "kind": "Unit",
       "languages": [
@@ -5411,7 +5412,8 @@
         ],
         "directory": ".",
         "formats": [
-          "TOML"
+          "TOML",
+          "YAML"
         ],
         "languages": [
           "Python"

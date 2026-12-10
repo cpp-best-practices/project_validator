@@ -1722,13 +1722,25 @@
             "checked_by": [],
             "language": "TOML",
             "parsed": [
-              "Cargo.toml",
-              "fuzz/Cargo.toml"
+              "Cargo.toml"
             ],
             "problems": [],
             "test_data": [],
             "test_problems": [],
             "unit": ".",
+            "unread": {}
+          },
+          {
+            "answer": "yes",
+            "checked_by": [],
+            "language": "TOML",
+            "parsed": [
+              "fuzz/Cargo.toml"
+            ],
+            "problems": [],
+            "test_data": [],
+            "test_problems": [],
+            "unit": "fuzz",
             "unread": {}
           }
         ]
@@ -1831,7 +1843,7 @@
     },
     "data-wellformed": {
       "details": [],
-      "message": "TOML: 2 TOML files parse, and CI reads them with cargo; YAML: 7 YAML files parse, and CI checks them with check-jsonschema",
+      "message": "TOML in the root: 1 TOML file parses, and CI reads them with cargo; TOML in fuzz: 1 TOML file parses, and CI reads them with cargo; YAML in the root: 7 YAML files parse, and CI checks them with check-jsonschema",
       "status": "PASS"
     },
     "dependency-audit": {
