@@ -9,6 +9,7 @@ from project_validator.ecosystems import C_FAMILY
 from tests.support import (
     BARE_PROJECT,
     CI_FILES,
+    OUTSIDE_TRIGGER,
     WELL_CONFIGURED,
     c_family_layouts_built_with,
     ci_running,
@@ -18,8 +19,6 @@ from tests.support import (
     temp_project,
 )
 
-# Providers whose trigger is set outside the repository: whether they run before merge is unknown.
-OUTSIDE_TRIGGER = ("Google Cloud Build", "Kokoro")
 SEARCHED = "warnings are not treated as errors in CI configuration or the build files"
 MSVC_AND_GCC = {
     ".github/workflows/ci.yml": json.dumps(

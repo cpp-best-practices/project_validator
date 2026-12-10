@@ -267,6 +267,25 @@ def ci_texts(facts: Facts) -> Texts:
     )
 
 
+def unsettled(requirement: Requirement, facts: Facts) -> tuple[str, ...]:
+    """What the checkout does not settle about the CI commands meeting `requirement` that `ci_texts` leaves out for
+    it (a Cloud Build step runs only if a trigger outside the repository runs it): each `line: requires`."""
+    if requirement.runs is None:
+        return ()
+    found = facts.shared(
+        "unsettled ci texts",
+        lambda: Texts(
+            tuple(
+                (command, command_text(command))
+                for command in facts.of(Command)
+                if command.requires and not advisory_of(command) and not runs_nothing(command)
+            )
+        ),
+    )
+    matched = found.matching(requirement.runs, requirement.hints)
+    return tuple(dict.fromkeys(f"{fact.line}: {fact.requires}" for fact in matched if isinstance(fact, Command)))
+
+
 def not_enforced(command: Command) -> str:
     """Why what `command` meets is not enforced: it can't fail CI (see `advisory_of`), or a later flag undoes an
     earlier one (see `undone`); else ""."""
@@ -517,4 +536,5 @@ __all__ = [
     "practices_of",
     "required",
     "requirement_reader",
+    "unsettled",
 ]

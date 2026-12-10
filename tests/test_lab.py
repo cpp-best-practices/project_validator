@@ -35,8 +35,9 @@ class LabTests(unittest.TestCase):
     def test_lab_runs_the_tests(self) -> None:
         self.assertEqual(_status(tests_run, "lab"), Status.PASS)
 
-    def test_a_threshold_gates_coverage(self) -> None:
-        self.assertEqual(_status(coverage, "lab -t 100"), Status.PASS)
+    def test_a_threshold_enforces_line_coverage(self) -> None:
+        """`-t` enforces lines while lab measures branches too: enforced, but weaker than the bar."""
+        self.assertEqual(_status(coverage, "lab -t 100"), Status.WARN)
         self.assertNotEqual(_status(coverage, "lab"), Status.PASS)
 
     def test_lint_runs_eslint_failing_on_warnings(self) -> None:

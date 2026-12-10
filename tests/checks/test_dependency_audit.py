@@ -14,11 +14,17 @@ from project_validator.facts import Facts
 from project_validator.facts.audit import AUDIT, RUNS
 from project_validator.policy.audit import judge_audit
 from project_validator.questions.tooling import tool_answer
-from tests.support import CI_FILES, GITHUB_WORKFLOW, WELL_CONFIGURED_PYTHON, ci_running, github_job, run_as
+from tests.support import (
+    CI_FILES,
+    GITHUB_WORKFLOW,
+    OUTSIDE_TRIGGER,
+    WELL_CONFIGURED_PYTHON,
+    ci_running,
+    github_job,
+    run_as,
+)
 
 ECOSYSTEMS = (PYTHON, RUST, GO)
-# Providers whose trigger is set outside the repository: whether they run before merge is unknown.
-OUTSIDE_TRIGGER = ("Google Cloud Build", "Kokoro")
 
 
 def _steps(*steps: Mapping[str, object]) -> dict[str, str]:

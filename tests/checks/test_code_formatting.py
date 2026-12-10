@@ -21,6 +21,7 @@ from tests.support import (
     BARE_PROJECT,
     CI_FILES,
     GITHUB_WORKFLOW,
+    OUTSIDE_TRIGGER,
     UNSTRUCTURED_CI_FILES,
     WELL_CONFIGURED,
     WELL_CONFIGURED_PYTHON,
@@ -36,8 +37,6 @@ from tests.support import (
 ALLOW_UNKNOWN = Options(allow_unknown=True)
 CLANG_FORMAT = {".clang-format": "BasedOnStyle: LLVM\n"}
 REWRITES = "CI runs {} but only to rewrite files; nothing fails when they are not formatted"
-# Providers whose trigger is set outside the repository: whether they run before merge is unknown.
-OUTSIDE_TRIGGER = ("Google Cloud Build", "Kokoro")
 
 
 def _assert_in_ci(test: unittest.TestCase, provider: str, result: Result, expected: Result) -> None:
@@ -203,7 +202,7 @@ class CodeFormattingTests(unittest.TestCase):
                 self.assertEqual(allowed.status, Status.FAIL)
                 # What is read counts, unknowns or not.
                 checked = self._run({**CLANG_FORMAT, **ci_running(provider, "clang-format -n -Werror src/*")})
-                self.assertEqual(checked.status, Status.PASS)
+                self.assertEqual(checked.status, Status.ERROR if provider in OUTSIDE_TRIGGER else Status.PASS)
 
 
 class PythonCodeFormattingTests(unittest.TestCase):

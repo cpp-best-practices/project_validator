@@ -17,6 +17,7 @@ from tests.support import (
     BARE_PROJECT,
     CI_FILES,
     NON_CMAKE_C_FAMILY_LAYOUTS,
+    OUTSIDE_TRIGGER,
     UNSTRUCTURED_CI_FILES,
     WELL_CONFIGURED,
     c_family_layouts_built_with,
@@ -45,8 +46,6 @@ RUN_PYTHON = "run them in CI with pytest, unittest or nox"
 CTEST_TESTS = "tests registered with CTest (enable_testing(), then add_test or a *_discover_tests call)"
 PYTHON_TESTS = "test_*.py, *_test.py or tests/*_tests.py files"
 UNITTEST_CASES = "unittest.TestCase classes in other .py files"
-# Providers whose trigger is set outside the repository: whether they run before merge is unknown.
-OUTSIDE_TRIGGER = ("Google Cloud Build", "Kokoro")
 
 
 def _assert_in_ci(test: unittest.TestCase, provider: str, result: Result, expected: Result) -> None:

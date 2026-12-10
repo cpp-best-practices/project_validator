@@ -26,11 +26,7 @@ def _missing(answer: CoverageAnswer, required: Granularity, *, allow_unknown: bo
     known = f"consider measuring {required} coverage in CI" + (f": {', '.join(tools)}" if tools else "")
     if answer[required].answer is Answer.UNKNOWN and not allow_unknown:
         return unknown(f"whether CI measures {required} coverage", answer.unknowns, *coarser, known)
-    enforced = any(
-        answer[granularity].rung is Rung.GATED
-        for granularity in answer.possible()
-        if granularity.rank < required.rank and answer[granularity].answer is Answer.YES
-    )
+    enforced = _enforced_coarser(answer, required) is not None
     if coarser and enforced:  # rule 8: enforced, but coarser than required
         return Result.warned(f"coverage is enforced, but not {required} coverage", *coarser, known)
     if coarser:  # report-only (docs/rules.md section 1)
@@ -38,6 +34,16 @@ def _missing(answer: CoverageAnswer, required: Granularity, *, allow_unknown: bo
             f"coverage is measured, but not {required} coverage, and no threshold fails CI", *coarser, known
         )
     return Result.failed(f"no {required} coverage measurement found in what CI runs", *coarser, known)
+
+
+def _enforced_coarser(answer: CoverageAnswer, required: Granularity) -> Granularity | None:
+    """The finest granularity coarser than `required` that a threshold enforces, if any."""
+    enforced = [
+        granularity
+        for granularity in answer.possible()
+        if granularity.rank < required.rank and answer[granularity].rung is Rung.GATED
+    ]
+    return enforced[-1] if enforced else None
 
 
 def _reached(granularity: Granularity, found: GranularityAnswer) -> str:
@@ -75,7 +81,11 @@ def judge_coverage(answer: CoverageAnswer, *, allow_unknown: bool) -> Result:
         return _missing(answer, required, allow_unknown=allow_unknown)
     message = _reached(required, answer[required])
     hints = (*_next_rungs(required, answer[required]), *_ungated(answer, required))
-    if answer[required].rung is not Rung.GATED:  # report-only, like any gate that cannot fail CI (docs/rules.md 1)
+    if answer[required].rung is not Rung.GATED:
+        coarser = _enforced_coarser(answer, required)
+        if coarser is not None:  # enforced, but on lines: weaker than the bar
+            return Result.warned(f"{message}; {coarser} coverage is enforced, but no {required} threshold", *hints)
+        # report-only, like any gate that cannot fail CI (docs/rules.md section 1)
         return Result.failed(f"{message}, but no threshold fails CI when it falls", *hints)
     path = answer[Granularity.PATH]
     if path.answer is Answer.YES:

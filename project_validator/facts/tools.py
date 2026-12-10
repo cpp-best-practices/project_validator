@@ -916,8 +916,8 @@ class _Sources:
         return path in self.directories or bool(_GLOB.search(path) and self.matches(path))
 
     def _missing(self, valued: bool, word: str, path: str, languages: frozenset[str]) -> bool:
-        """Whether a word is a path holding none of `languages`' files: a project file in another language, or a word
-        with a `/` or a suffix.
+        """Whether a word is a path holding none of `languages`' files: a project file in another language, a word with
+        a project source suffix, or a path in one of the project's folders.
 
         Options and option values are skipped unless they have one of the languages' suffixes (`--check missing.py`).
         A bare word (`app`) may be a module or target, so it is not counted.
@@ -928,7 +928,13 @@ class _Sources:
         ours = bool(suffix) and self.languages.get(suffix) in languages
         if word.startswith("-") or "://" in word or (valued and not ours):
             return False
-        return path in self.paths or "/" in word or bool(suffix)
+        if "node_modules" in PurePosixPath(path).parts:
+            return False  # installed packages (a runner's entry point, `node ./node_modules/jest/bin/jest.js`)
+        # A source suffix, or a folder of the project, makes a path; a task (`__.test`, `Test/scalafmtCheck`) or a
+        # program the build makes (`./test`) is not one.
+        parent = str(PurePosixPath(path).parent)
+        known = bool(suffix) and suffix in self.languages
+        return path in self.paths or known or ("/" in word and parent != "." and parent in self.directories)
 
     def unmade(self, command: Command, tool: Tool) -> str | Unknown:
         """Why a test run checks nothing: no path it reads exists in the repository or earlier in its job (#476).

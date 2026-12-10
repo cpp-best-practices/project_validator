@@ -12,6 +12,7 @@ from project_validator.facts import Command
 from tests.support import (
     CI_FILES,
     GITHUB_WORKFLOW,
+    OUTSIDE_TRIGGER,
     UNSTRUCTURED_CI_FILES,
     WELL_CONFIGURED,
     WELL_CONFIGURED_PYTHON,
@@ -25,8 +26,6 @@ from tests.support import (
 )
 
 ALLOW_UNKNOWN = Options(allow_unknown=True)
-# Providers whose trigger is set outside the repository: whether they run before merge is unknown.
-OUTSIDE_TRIGGER = ("Google Cloud Build", "Kokoro")
 
 
 def _assert_in_ci(test: unittest.TestCase, provider: str, result: Result, expected: Result) -> None:
@@ -76,9 +75,10 @@ class CoverageTests(unittest.TestCase):
                 self.assertTrue(result.details[0].startswith("not read: the jobs and commands:"), result.details)
                 self.assertEqual(result.details[-1], "pass --allow-unknown to judge only what could be read")
                 allowed = self._run(ci_running(provider, "gcovr"), ALLOW_UNKNOWN)
-                self.assertEqual(
-                    allowed.message, "coverage is measured, but not branch coverage, and no threshold fails CI"
-                )
+                # Only what is known to run before merge is judged: an outside trigger's run is not.
+                measured = "coverage is measured, but not branch coverage, and no threshold fails CI"
+                unmeasured = "no branch coverage measurement found in what CI runs"
+                self.assertEqual(allowed.message, unmeasured if provider in OUTSIDE_TRIGGER else measured)
 
     def test_branch_coverage_without_path_coverage_suggests_it(self) -> None:
         for provider in CI_FILES:

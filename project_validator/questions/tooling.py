@@ -291,8 +291,8 @@ def tool_answer(
         answer,
         runs=(runs := _runs(aspect, language, unit, facts, auxiliary)),
         answer=_verdict(level, runs, unknowns := unknowns_for(known, facts, language=language)),
-        reach=_reach(aspect, level, language, unit, facts),
-        late_reach=_reach(aspect, level, language, unit, facts, late=True),
+        reach=_reach(aspect, level, language, unit, facts, auxiliary),
+        late_reach=_reach(aspect, level, language, unit, facts, auxiliary, late=True),
         defined=(defined := _defined(aspect, known, facts, unit, auxiliary)),
         lent_by=lending_units(defined, facts, unit),
         placeholders=_placeholders(aspect, known, facts, unit, auxiliary),
@@ -304,14 +304,23 @@ def tool_answer(
     )
 
 
-def _reach(aspect: str, level: str, language: str, unit: str, facts: Facts, *, late: bool = False) -> Reach | None:
-    """How much of the unit's product code the runs providing `level` reach, for aspects run on given paths; `late`
-    adds the runs only after merge."""
+def _reach(
+    aspect: str,
+    level: str,
+    language: str,
+    unit: str,
+    facts: Facts,
+    auxiliary: tuple[str, ...] = (),
+    *,
+    late: bool = False,
+) -> Reach | None:
+    """How much of the unit's code (or its `auxiliary` code) the runs providing `level` reach, for aspects run on
+    given paths; `late` adds the runs only after merge."""
     if aspect not in PATHED:
         return None
-    found = runs_of(aspect, language, unit, facts)
+    found = runs_of(aspect, language, unit, facts, auxiliary=auxiliary)
     if late:
-        after = runs_of(aspect, language, unit, facts, advisory=True)
+        after = runs_of(aspect, language, unit, facts, advisory=True, auxiliary=auxiliary)
         found = (*found, *(run for run in after if run.advisory.startswith(AFTER_MERGE)))
     return reach(language, unit, facts, (run for run in found if level in run.provides[aspect]))
 

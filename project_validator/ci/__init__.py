@@ -404,7 +404,8 @@ def _heuristic_facts(ci_file: CiFile, text: str, reason: str) -> Iterator[Fact]:
         )
         dialect = CMD if os == "windows" else POSIX
         found = script_facts(script, job=identity, origin=origin, dialect=dialect)
-        yield from (fact for fact in found if isinstance(fact, Command))
+        commands = (fact for fact in found if isinstance(fact, Command))
+        yield from required(commands, _outside_trigger(ci_file.provider.name))
     yield Unknown(origin=origin, subject=_JOBS, reason=reason, hides="jobs")
 
 

@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import unittest
 
-from project_validator import policy_tables
 from project_validator.checks.function_limits import function_limits
 from project_validator.core import Result, Status
 from project_validator.ecosystems import C_FAMILY
@@ -16,6 +15,7 @@ from project_validator.questions.tooling import tool_answer
 from tests.support import (
     BARE_PROJECT,
     CI_FILES,
+    OUTSIDE_TRIGGER,
     UNSTRUCTURED_CI_FILES,
     WELL_CONFIGURED,
     WELL_CONFIGURED_PYTHON,
@@ -39,10 +39,6 @@ HINT = (
     "or lizard --length 30"
 )
 LIZARD_HINT = "consider running in CI: lizard --length 30"
-# Providers whose trigger is set outside the repository: whether they run before merge is unknown (rule 5).
-OUTSIDE_TRIGGER = frozenset(
-    name for name, trigger in policy_tables.load("ci_setup")["trigger"].items() if trigger.startswith("outside")
-)
 NEVER_LIMITED = Result.failed("function length is never limited", HINT)
 CLANG_TIDY_WITHOUT_LIMIT = Result.failed(
     "CI runs clang-tidy, but its readability-function-size rule is off or has no limit; "

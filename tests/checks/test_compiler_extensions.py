@@ -8,6 +8,7 @@ from project_validator.ecosystems import C_FAMILY
 from tests.support import (
     BARE_PROJECT,
     CI_FILES,
+    OUTSIDE_TRIGGER,
     UNSTRUCTURED_CI_FILES,
     WELL_CONFIGURED,
     c_family_layouts_built_with,
@@ -35,10 +36,6 @@ C_FAILED = Result.failed("C compiler extensions are never disabled", C_HINT)
 def _cxx(files: dict[str, str], test: unittest.TestCase) -> Result:
     """The result in a CMake C++ project."""
     return run_in_layout(test, "CMake C++", compiler_extensions, files)
-
-
-# Providers whose trigger is set outside the repository: whether they run before merge is unknown.
-OUTSIDE_TRIGGER = ("Google Cloud Build", "Kokoro")
 
 
 class CxxExtensionsTests(unittest.TestCase):

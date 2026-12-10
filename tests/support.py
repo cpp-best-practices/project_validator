@@ -14,6 +14,7 @@ from typing import Any
 from unittest import mock
 
 import project_validator
+from project_validator import policy_tables
 from project_validator.core import Check, Context, Options, Project, Result, Status
 from project_validator.ecosystems import BUILT_IN, C_FAMILY, Ecosystem, ecosystems_for, registered
 from project_validator.ecosystems.c import C
@@ -175,7 +176,7 @@ def run_in_every_layout(
         layouts = c_family_layouts(selected)
     results: dict[str, Result] = {}
     # Formats a layout's own files bring (a CMake layout's CMake code) are left out of every layout's result.
-    brought = frozenset().union(*(_brought_formats(layout) for layout in layouts))
+    brought = frozenset().union(*(_brought_formats(layout) for layout in layouts), _ci_languages(files, layouts))
     for layout in layouts:
         with temp_project({**layout.files, **files}) as root:
             result = selected.run(make_context(root, options, auxiliary=auxiliary))
@@ -185,6 +186,16 @@ def run_in_every_layout(
         with test.subTest(layout=name):
             test.assertEqual(result, expected)
     return expected
+
+
+def _ci_languages(files: Mapping[str, str], layouts: Iterable[ProjectLayout]) -> frozenset[str]:
+    """The labels of languages only the CI scripts in `files` bring (a Kokoro job's shell script), no layout's own."""
+    scripts = {path: text for path, text in files.items() if path.startswith(("kokoro/", ".kokoro/"))}
+    if not scripts:
+        return frozenset()
+    with temp_project(scripts) as root:
+        found = make_context(root).structure.languages - frozenset().union(*(layout.languages for layout in layouts))
+    return frozenset(ecosystem.label for ecosystem in registered() if ecosystem.languages & found)
 
 
 _BROUGHT: dict[str, frozenset[str]] = {}
@@ -202,7 +213,7 @@ def _brought_formats(layout: ProjectLayout) -> frozenset[str]:
 
 
 def _without_formats(result: Result, labels: frozenset[str]) -> Result:
-    """`result` without the places of the format ecosystems `labels`, refolded; unchanged when it has none of them or
+    """`result` without the places of the ecosystems `labels`, refolded; unchanged when it has none of them or
     a place of another unit."""
     if not labels or not any(place.ecosystem in labels for place in result.places):
         return result
@@ -241,6 +252,10 @@ UNSTRUCTURED_CI_FILES = {
     if provider.name in CI_FILES and provider.facts is None
 }
 GITHUB_WORKFLOW = ".github/workflows/ci.yml"
+# Providers whose trigger is set outside the repository: whether they run before merge is unknown (rule 5).
+OUTSIDE_TRIGGER = frozenset(
+    name for name, trigger in policy_tables.load("ci_setup")["trigger"].items() if trigger.startswith("outside")
+)
 
 
 def run_as(
@@ -410,8 +425,9 @@ def ci_running(provider: str, *commands: str) -> dict[str, str]:
     if provider == "GitHub Actions":
         return github_job("ubuntu-latest", *commands)
     if provider == "Kokoro":
-        script = "kokoro/ci"
-        return {CI_FILES[provider]: f'build_file: "project/{script}"\n', script: "".join(f"{c}\n" for c in commands)}
+        script = "kokoro/ci.sh"
+        body = "#!/bin/bash\n" + "".join(f"{c}\n" for c in commands)
+        return {CI_FILES[provider]: f'build_file: "project/{script}"\n', script: body}
     if (document := _CI_DOCUMENTS.get(provider)) is not None:
         return {CI_FILES[provider]: json.dumps(document(list(commands)))}
     return {CI_FILES[provider]: "".join(f"script: {command}\n" for command in commands)}

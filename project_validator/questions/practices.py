@@ -17,6 +17,7 @@ from project_validator.facts.practices import (
     met,
     notes,
     practices_of,
+    unsettled,
 )
 from project_validator.facts.tools import InertRun, known_tools
 from project_validator.questions import (
@@ -220,6 +221,14 @@ def practice_answer(name: str, language: str, facts: Facts, unit: str | None = N
     )
     unknowns = unknowns_for((), facts, reads=(*practice.reads, *named), language=language)
     met_ = _met(practice, compiled)
+    if not met_:  # met only by commands whose running the checkout does not settle
+        found_unsettled = (
+            why
+            for compiler in compilers
+            for found in practice.requirements(facts, compiler)
+            for why in unsettled(found, facts)
+        )
+        unknowns = (*unknowns, *dict.fromkeys(found_unsettled))
     answer = _answer(practice, met_, bool(unknowns))
     noted = tuple(
         dict.fromkeys(why for found in practice.requirements(facts, None) for why in notes(practice, found, facts))
@@ -236,12 +245,12 @@ def practice_answer(name: str, language: str, facts: Facts, unit: str | None = N
     if met_:
         return found
     if at is not None:
-        absent = {name for compiled_for in compiled for name in compiled_for.missing}
+        # Missing here for a compiler, yet met for that same compiler somewhere: what meets it misses this unit.
         elsewhere = (
             requirement.name
-            for compiler in compilers
+            for compiler, compiled_for in zip(compilers, compiled, strict=True)
             for requirement in practice.requirements(facts, compiler)
-            if requirement.name in absent and met(practice, requirement, facts, compiler, texts)
+            if requirement.name in compiled_for.missing and met(practice, requirement, facts, compiler, texts)
         )
         found = replace(found, unreached=tuple(dict.fromkeys(elsewhere)))
     return _short_of(found, facts, texts)
