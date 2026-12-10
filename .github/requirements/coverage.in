@@ -1,5 +1,5 @@
 # coverage.py and the dependencies the tests run with.
-coverage==7.17.5
+coverage==7.18.0
 PyYAML==6.0.4
 pathspec==1.1.1
 Markdown==3.11.3

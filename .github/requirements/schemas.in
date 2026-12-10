@@ -5,5 +5,5 @@ check-jsonschema==0.40.0
 taplo==0.9.3
 validate-pyproject==0.27
 # Pinned to the versions the other requirements files lock: the dependency audit installs them all together.
-certifi==2026.10.23
-charset-normalizer==3.5.2
+certifi==2026.11.20
+charset-normalizer==3.5.3
