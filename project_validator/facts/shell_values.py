@@ -179,17 +179,25 @@ class _Analysis:
         if isinstance(inner, (Loop, For)):
             return self.loop(inner, state, text)
         if isinstance(inner, Case):
-            arms = [self.script(arm.body, state.copy(), text) for arm in inner.items]
-            matched = any(pattern.value == "*" for arm in inner.items for pattern in arm.patterns)
-            return self.joined(arms if matched else [state, *arms])
-        if isinstance(inner, Function):
-            body = inner.body
-            self.functions[inner.name] = body if isinstance(body, Simple) else Compounded(body, ())
-        elif isinstance(inner, Test):  # `[[ … ]]`: its operands are read here (`shell.Guard`)
-            self.at[inner.span] = self.joined([self.at.get(inner.span), state.copy()]) or state.copy()
-        elif isinstance(inner, Arithmetic):
-            _unknown(state, _arithmetic_names(text[inner.start : inner.end]))
+            return self.case(inner, state, text)
+        self.noted(inner, state, text)
         return state
+
+    def case(self, command: Case, state: _State, text: str) -> _State | None:
+        """Each arm's end, joined, with the state before unless a `*` arm catches the rest."""
+        arms = [self.script(arm.body, state.copy(), text) for arm in command.items]
+        matched = any(pattern.value == "*" for arm in command.items for pattern in arm.patterns)
+        return self.joined(arms if matched else [state, *arms])
+
+    def noted(self, command: Function | Test | Arithmetic, state: _State, text: str) -> None:
+        """Record a function's body, a `[[ … ]]`'s state, or the names arithmetic may set."""
+        if isinstance(command, Function):
+            body = command.body
+            self.functions[command.name] = body if isinstance(body, Simple) else Compounded(body, ())
+        elif isinstance(command, Test):  # `[[ … ]]`: its operands are read here (`shell.Guard`)
+            self.at[command.span] = self.joined([self.at.get(command.span), state.copy()]) or state.copy()
+        elif isinstance(command, Arithmetic):
+            _unknown(state, _arithmetic_names(text[command.start : command.end]))
 
     def branches(self, command: If, state: _State, text: str) -> _State | None:
         """Each branch's end, joined; a branch whose simple test is settled (`if [ "$#" = 0 ]` with the arguments
@@ -252,7 +260,21 @@ class _Analysis:
     def builtin(self, argv: tuple[str, ...], command: Simple, state: _State, text: str) -> _State | None:
         """A command's effect on variables: declarations set, readers make unknown, `eval`/`source` may set any,
         `exit` ends the path, `return` the function's, and a function call runs its body."""
-        name, words = argv[0], command.words[1:]
+        name = argv[0]
+        if self.assigns(argv, command.words[1:], state, text):
+            return state
+        if name == "exit" or (name == "exec" and len(argv) > 1):
+            return None
+        if name == "return" and self.returned:
+            self.returned[-1].append(state)
+            return None
+        if name in self.functions:
+            return self.call(name, state, text)
+        return state
+
+    def assigns(self, argv: tuple[str, ...], words: tuple[Word, ...], state: _State, text: str) -> bool:
+        """Apply a command's effect on variables to `state` (see `builtin`); whether it has one."""
+        name = argv[0]
         if name in _DECLARES:
             self.declared(words, state, text)
         elif name in _READERS:
@@ -269,14 +291,9 @@ class _Analysis:
             state.variables[ARGUMENTS] = frozenset({ARGUMENT_SEPARATOR.join(argv[2:])})  # `set -- -race ./...`
         elif name == "shift" or (name == "set" and _sets_arguments(argv[1:])):
             state.variables[ARGUMENTS] = None
-        elif name == "exit" or (name == "exec" and len(argv) > 1):
-            return None
-        elif name == "return" and self.returned:
-            self.returned[-1].append(state)
-            return None
-        elif name in self.functions:
-            return self.call(name, state, text)
-        return state
+        else:
+            return False
+        return True
 
     def declared(self, words: tuple[Word, ...], state: _State, text: str) -> None:
         arrays = any(word.value.startswith("-") and set(word.value) & {"a", "A"} for word in words)
@@ -384,20 +401,24 @@ def test_holds(words: tuple[str, ...], lookup: Callable[[str], Values]) -> bool 
     one of these, not known, or it depends on the value (ground-truth rule, 2026-12-07)."""
     negated = words[:1] == ("!",)
     words = words[1:] if negated else words
-    operands: tuple[str, ...]
-    if len(words) == 2 and words[0] in ("-n", "-z"):
-        operands = words[1:]
-    elif len(words) == 1:
-        operands = words
-    elif len(words) == 3 and words[1] in _TEST_OPERATORS and not any(c in words[2] for c in "*?["):
-        operands = (words[0], words[2])
-    else:
+    if (operands := _test_operands(words)) is None:
         return None
     choices = [_operand(word, lookup) for word in operands]
     if any(choice is None for choice in choices):
         return None
     results = {_test(words, chosen) for chosen in product(*(sorted(choice or ()) for choice in choices))}
     return None if len(results) != 1 else results.pop() != negated
+
+
+def _test_operands(words: tuple[str, ...]) -> tuple[str, ...] | None:
+    """The operands of a simple test `test_holds` judges; None when it is not one."""
+    if len(words) == 2 and words[0] in ("-n", "-z"):
+        return words[1:]
+    if len(words) == 1:
+        return words
+    if len(words) == 3 and words[1] in _TEST_OPERATORS and not any(c in words[2] for c in "*?["):
+        return (words[0], words[2])
+    return None
 
 
 def lone_assignment(text: str) -> str:

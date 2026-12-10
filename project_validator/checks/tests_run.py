@@ -48,6 +48,25 @@ def _host_languages(systems: str) -> tuple[str, ...]:
 
 def _answers(language: str, facts: Facts) -> LanguageAnswers:  # type: ignore[type-arg]
     found = tests(language, facts)
+    hosts = _hosts(facts)
+    units = []
+    for answer in found.units:
+        host = hosts.get((answer.unit, language))
+        if host is not None and answer.answer is not Answer.YES and (by_host := _host_answer(answer, host, facts)):
+            host_language, hosted = by_host
+            if hosted.answer is Answer.YES:
+                by = tuple(hosted.providing())
+                answer = HostTested(  # type: ignore[assignment]
+                    language=language, unit=answer.unit, host=host, host_language=host_language, by=by
+                )
+            else:
+                answer = replace(hosted, language=language)
+        units.append(answer)
+    return replace(found, units=tuple(units))
+
+
+def _hosts(facts: Facts) -> dict[tuple[str, str], str]:
+    """The build systems that build each (unit, language) into another ecosystem's package, joined."""
     hosts = host_built(facts)
     # A unit a native build and another ecosystem's build share: its native code is built into that ecosystem's
     # package (an approximation until the readers model `py.extension_module`).
@@ -57,30 +76,25 @@ def _answers(language: str, facts: Facts) -> LanguageAnswers:  # type: ignore[ty
         if others and set(unit.build_systems) & natives:
             for native in _HOST_BUILDS["languages"]:
                 hosts.setdefault((unit.directory, native), ", ".join(others))
-    units = []
-    for answer in found.units:
-        host = hosts.get((answer.unit, language))
-        if host is not None and answer.answer is not Answer.YES:
-            for host_language in _host_languages(host):
-                hosted = next((a for a in tests(host_language, facts).units if a.unit == answer.unit), None)
-                if hosted is not None and hosted.answer is Answer.YES:
-                    by = tuple(hosted.providing())
-                    answer = HostTested(  # type: ignore[assignment]
-                        language=language, unit=answer.unit, host=host, host_language=host_language, by=by
-                    )
-                    break
-                # The code has no tests of its own; the host has, and whether CI runs them is unknown.
-                if (
-                    hosted is not None
-                    and hosted.unknowns
-                    and getattr(hosted, "defined", None)
-                    and not getattr(answer, "defined", None)
-                ):
-                    # Whether the host's tests run is unknown, so whether they exercise this code is too.
-                    answer = replace(hosted, language=language)
-                    break
-        units.append(answer)
-    return replace(found, units=tuple(units))
+    return hosts
+
+
+def _host_answer(answer: ToolAnswer, host: str, facts: Facts) -> tuple[str, ToolAnswer] | None:
+    """The first host language whose answer for the unit settles it (its tests run, or are unknown); else None."""
+    for host_language in _host_languages(host):
+        hosted = next((a for a in tests(host_language, facts).units if a.unit == answer.unit), None)
+        if hosted is not None and hosted.answer is Answer.YES:
+            return host_language, hosted
+        # The code has no tests of its own; the host has, and whether CI runs them is unknown.
+        if (
+            hosted is not None
+            and hosted.unknowns
+            and getattr(hosted, "defined", None)
+            and not getattr(answer, "defined", None)
+        ):
+            # Whether the host's tests run is unknown, so whether they exercise this code is too.
+            return host_language, hosted
+    return None
 
 
 def _judge(answer: object, *, allow_unknown: bool) -> Result:

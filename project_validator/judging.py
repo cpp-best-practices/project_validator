@@ -213,40 +213,58 @@ def not_enforced(result: Result, answer: object, check: str = "") -> Result:
     if result.status is Status.PASS:
         return result
     if isinstance(answer, InertTools) and (inert := answer.inert_tools()):
-        result = result.with_details(*(reworded(_INERT.format(tool=tool, why=why), why) for tool, why in inert))
-        if settled := tuple(dict.fromkeys(tool for tool, why in inert if by_settings(why))):
-            result = replace(result, message=_SETTLED.format(tools=" and ".join(settled)))
+        result = _with_inert(result, inert)
     if not isinstance(answer, AdvisedTools) or not (advised := answer.advised()):
         return result
+    details = tuple(reworded(_advised(tool, why), why) for tool, why in advised)
+    if result.status is not Status.FAIL:
+        return result.with_details(*details)
+    return _failed_advised(result, advised, details, check)
+
+
+def _with_inert(result: Result, inert: tuple[tuple[str, str], ...]) -> Result:
+    """The result with the inert tools said; its message says so when their own settings leave them nothing."""
+    result = result.with_details(*(reworded(_INERT.format(tool=tool, why=why), why) for tool, why in inert))
+    if settled := tuple(dict.fromkeys(tool for tool, why in inert if by_settings(why))):
+        result = replace(result, message=_SETTLED.format(tools=" and ".join(settled)))
+    return result
+
+
+def _failed_advised(
+    result: Result, advised: tuple[tuple[str, str], ...], details: tuple[str, ...], check: str
+) -> Result:
+    """A failure whose tools run but cannot fail CI, placed on the ladder."""
     # The ladder: a run that cannot fail is nothing in effect, so the result stays a failure; a run only after merge
     # is in effect but late, so it warns (rule 5), and fully counts where a schedule is accepted.
-    details = tuple(reworded(_advised(tool, why), why) for tool, why in advised)
-    if result.status is Status.FAIL and all(why.startswith(WEAKER) for _, why in advised):
+    if all(why.startswith(WEAKER) for _, why in advised):
         # In effect, but weaker (an unmaintained tool, a run that corrects what it can): it warns.
         tools = ", ".join(dict.fromkeys(tool for tool, _ in advised))
         weaker = "; ".join(dict.fromkeys(why.removeprefix("it ") for _, why in advised))
         return replace(result, status=Status.WARN, message=f"{tools} runs, but {weaker}").with_details(*details)
-    if result.status is Status.FAIL and all(why.startswith(_AFTER_MERGE) for _, why in advised):
-        tools = ", ".join(dict.fromkeys(tool for tool, _ in advised))
-        if check in SCHEDULE_ACCEPTED:
-            return Result.passed(f"{tools} runs after merge, which counts for this check", *details)
-        message = f"{tools} runs only after merge"
-        return replace(result, status=Status.WARN, message=message, held="after-merge").with_details(*details)
-    if result.status is Status.FAIL and all(why.startswith((_AFTER_MERGE, _ON_LABEL)) for _, why in advised):
+    if all(why.startswith(_AFTER_MERGE) for _, why in advised):
+        return _after_merge(result, advised, details, check)
+    if all(why.startswith((_AFTER_MERGE, _ON_LABEL)) for _, why in advised):
         # A label a person adds runs it before merge, but only on the pull requests someone labels: short of the bar.
         tool, why = next((tool, why) for tool, why in advised if why.startswith(_ON_LABEL))
         message = f"{tool} {why.removeprefix('it ')}, so it warns: a change nobody labels is not checked"
         return replace(result, status=Status.WARN, message=message, held="label").with_details(
             *details, *_automate(why)
         )
-    if result.status is Status.FAIL:
-        # Detected but not automated: say what runs and why it cannot gate, not that nothing was found.
-        tool, why = advised[0]
-        more = len(dict.fromkeys(name for name, _ in advised)) - 1
-        said = why.removeprefix("it ") if why.startswith("it ") else f"cannot fail CI ({why})"
-        message = f"{tool} {said}" + (f" (and {more} more run{'s' * (more > 1)} that cannot gate)" if more > 0 else "")
-        return replace(result, message=message).with_details(*details, *_automate(why))
-    return result.with_details(*details)
+    # Detected but not automated: say what runs and why it cannot gate, not that nothing was found.
+    tool, why = advised[0]
+    more = len(dict.fromkeys(name for name, _ in advised)) - 1
+    said = why.removeprefix("it ") if why.startswith("it ") else f"cannot fail CI ({why})"
+    message = f"{tool} {said}" + (f" (and {more} more run{'s' * (more > 1)} that cannot gate)" if more > 0 else "")
+    return replace(result, message=message).with_details(*details, *_automate(why))
+
+
+def _after_merge(result: Result, advised: tuple[tuple[str, str], ...], details: tuple[str, ...], check: str) -> Result:
+    """A failure whose tools run only after merge: a pass where a schedule is accepted, else a warning."""
+    tools = ", ".join(dict.fromkeys(tool for tool, _ in advised))
+    if check in SCHEDULE_ACCEPTED:
+        return Result.passed(f"{tools} runs after merge, which counts for this check", *details)
+    message = f"{tools} runs only after merge"
+    return replace(result, status=Status.WARN, message=message, held="after-merge").with_details(*details)
 
 
 def _advised(tool: str, why: str) -> str:
@@ -291,28 +309,44 @@ def _reached(result: Result, answer: object, *, allow_unknown: bool) -> Result:
     late_only = tuple(item for item in gated.missed if found is None or item[0] not in dict(found.missed))
     language = getattr(answer, "language", "")
     missed = () if found is None else found.missed
-    said = (
-        *(_lines(_MISSED, place, lines, gated.lines, language) for place, lines in missed),
-        *(_lines(_LATE, place, lines, gated.lines, language) for place, lines in late_only),
-    )
+    said = _said(missed, late_only, gated.lines, language)
     unread = tuple(_lines(_UNREAD, place, lines, gated.lines, language) for place, lines in gated.unread)
     if unread and not allow_unknown:
         return unknown(f"what its runs reach of the {language} code", gated.reasons, *unread, *said)
     result = replace(result.with_details(*said, *unread), share=gated.share)
-    late_share = 1.0 if found is None else found.share
-    credit = FILLS[result.status] * gated.share + FILLS[Status.WARN] * (late_share - gated.share)
     if not missed:
-        if not late_only:
-            return result
-        places = ", ".join(place for place, _ in late_only)
-        message = f"{result.message}, but only after merge on {places}"
-        return replace(result, status=Status.WARN, message=message, share=1.0, held="after-merge")
+        return _late_only(result, late_only)
+    return _unreached(result, missed, gated.share, 1.0 if found is None else found.share)
+
+
+def _late_only(result: Result, late_only: tuple[tuple[str, int], ...]) -> Result:
+    """The result, warned when some code is reached only after merge."""
+    if not late_only:
+        return result
+    places = ", ".join(place for place, _ in late_only)
+    message = f"{result.message}, but only after merge on {places}"
+    return replace(result, status=Status.WARN, message=message, share=1.0, held="after-merge")
+
+
+def _unreached(result: Result, missed: tuple[tuple[str, int], ...], share: float, late_share: float) -> Result:
+    """The result failed for code no run reaches, keeping the credit for what the runs reach."""
+    credit = FILLS[result.status] * share + FILLS[Status.WARN] * (late_share - share)
     # Code no run reaches fails, whether it is a unit of its own or a folder in one (ground-truth rule, 2026-12-08):
     # the slot keeps what the runs reach, as if the missed code were a failing unit beside it.
     where = "on none of this code" if late_share <= 0 else "not on all the code"
     reach_it = f"make its runs reach {', '.join(place for place, _ in missed)} too"
     failed = replace(result, status=Status.FAIL, message=f"{result.message}, but {where}", floor=credit)
     return failed.with_details(reach_it)
+
+
+def _said(
+    missed: tuple[tuple[str, int], ...], late_only: tuple[tuple[str, int], ...], total: int, language: str
+) -> tuple[str, ...]:
+    """The details for code no run reaches, then for code only runs after merge reach."""
+    return (
+        *(_lines(_MISSED, place, lines, total, language) for place, lines in missed),
+        *(_lines(_LATE, place, lines, total, language) for place, lines in late_only),
+    )
 
 
 def _lines(template: str, place: str, lines: int, total: int, language: str) -> str:
@@ -348,10 +382,20 @@ def judged[A: UnitAnswer](
     """
     found = _found(languages, context, answers)
     auxiliary: _Auxiliary = {(answer.language, answer.unit): named for answer, named in found if named}
+    results = _results(found, context, judge, check)
+    none = "no unit of the project is written in these languages"
+    merged, named_merged = _merged(results, auxiliary)
+    folded = combined(merged, label=lambda place, kept: _label(place, kept, named_merged), none=none)
+    units = dict.fromkeys(unit for _, unit in results)
+    return replace(folded, places=tuple(_placed(unit, results, found, auxiliary) for unit in units))
+
+
+def _results[A: UnitAnswer](found: _Found[A], context: Context, judge: Judge[A], check: str) -> dict[_Place, Result]:
+    """Each answer's judgement, with its reach, breaches and auxiliary warnings, by place."""
     results: dict[_Place, Result] = {}
     roles = auxiliary_unit_roles(context.facts)
+    allow_unknown = context.options.allow_unknown
     for answer, named in found:
-        allow_unknown = context.options.allow_unknown
         result = _reached(
             not_enforced(judge(answer, allow_unknown=allow_unknown), answer, check),
             answer,
@@ -362,11 +406,7 @@ def judged[A: UnitAnswer](
             result = _warned(result, _AUXILIARY_UNIT.format(unit=answer.unit, role=role))
         # Auxiliary code failures are warnings; the label says why (upstream #549).
         results[(answer.language, answer.unit)] = _warned(result) if named else result
-    none = "no unit of the project is written in these languages"
-    merged, named_merged = _merged(results, auxiliary)
-    folded = combined(merged, label=lambda place, kept: _label(place, kept, named_merged), none=none)
-    units = dict.fromkeys(unit for _, unit in results)
-    return replace(folded, places=tuple(_placed(unit, results, found, auxiliary) for unit in units))
+    return results
 
 
 def _merged(results: Mapping[_Place, Result], auxiliary: _Auxiliary) -> tuple[dict[_Place, Result], _Auxiliary]:

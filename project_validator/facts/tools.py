@@ -901,8 +901,7 @@ class _Sources:
         directory = command.directory or "."
         found: list[str] = []
         missed: list[str] = []
-        argv = resolved(command)
-        if program(argv) in _PATHLESS:
+        if program(argv := resolved(command)) in _PATHLESS:
             return Listed()
         start = _first_word(argv)
         listings = [] if command.fed is None else [listed(command.fed, directory) if command.fed else _UNFED]
@@ -919,12 +918,17 @@ class _Sources:
                 return Listed()
             if self._holds(path, languages):
                 found.append(path)
-            elif not self._written(command.job, word) and (
-                # A path option's value (`mvn -pl gone-module`) names a path, even as a bare word.
-                not before or self._missing(valued, word, path, languages)
-            ):
-                missed.append(word)  # a file the job writes is there when it runs (see `foreign`)
+            elif self._missed(command.job, word, path, languages, before=before, valued=valued):
+                missed.append(word)
         return replace(_with_listings(found, listings), missed=tuple(missed))
+
+    def _missed(self, job: str, word: str, path: str, languages: frozenset[str], *, before: str, valued: bool) -> bool:
+        """Whether a named word holding none of `languages`' files counts as missed."""
+        # A file the job writes is there when it runs (see `foreign`).
+        return not self._written(job, word) and (
+            # A path option's value (`mvn -pl gone-module`) names a path, even as a bare word.
+            not before or self._missing(valued, word, path, languages)
+        )
 
     def _written(self, job: str, word: str) -> bool:
         """Whether the job writes `word`, or a build tree holding it (`mull-runner build/tests` after `cmake -B
@@ -953,6 +957,10 @@ class _Sources:
             return False
         if "node_modules" in PurePosixPath(path).parts:
             return False  # installed packages (a runner's entry point, `node ./node_modules/jest/bin/jest.js`)
+        return self._path_like(word, path, suffix)
+
+    def _path_like(self, word: str, path: str, suffix: str) -> bool:
+        """Whether a word is spelled or found as a path of the project."""
         # A file of the repository, a folder (`nothing/`), an absolute path, a source suffix, or a path in a folder of
         # the project; a task (`__.test`, `Test/scalafmtCheck`) or a program the build makes (`./test`) is not one.
         parent = str(PurePosixPath(path).parent)

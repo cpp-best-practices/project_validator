@@ -101,6 +101,15 @@ def _passes(answer: ToolAnswer, /, *, allow_unknown: bool = False) -> Result:
     return Result.passed("ok")
 
 
+# What the judge sees running a check twice, without and with `allow_unknown`: each language's answer in turn.
+_JUDGED = [
+    ("Go", "format", "check", False),
+    ("Python", "format", "check", False),
+    ("Go", "format", "check", True),
+    ("Python", "format", "check", True),
+]
+
+
 class AnsweredCheckTests(unittest.TestCase):
     def _check(self, *, aspect: str | None = None, languages: Callable[[], frozenset[str]] | None = None) -> Check:
         return answered_check(
@@ -146,15 +155,7 @@ class AnsweredCheckTests(unittest.TestCase):
         message = "Go: Go ok, but on none of this code; Python: Python ok, but on none of this code"
         self.assertEqual((result.status, result.message), (Status.FAIL, message))
         self.assertEqual(allowed.message, result.message)
-        self.assertEqual(
-            seen,
-            [
-                ("Go", "format", "check", False),
-                ("Python", "format", "check", False),
-                ("Go", "format", "check", True),
-                ("Python", "format", "check", True),
-            ],
-        )
+        self.assertEqual(seen, _JUDGED)
 
     def test_an_aspect_or_languages_is_required(self) -> None:
         with self.assertRaisesRegex(TypeError, "aspect or languages"):

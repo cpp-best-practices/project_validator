@@ -245,42 +245,57 @@ def script_facts(
 ) -> Iterator[Fact]:
     """The commands of a shell script a job runs (see `split_script`, `Script.whole`, `masked`); `contained` when the
     job runs in a container, whose image may set any variable."""
-    contained = contained or CONTAINER in env
     seen = _seen_assigned(script, whole or not via, dialect=dialect)
     values = values_at(script, env, opaque=opaque, arguments=arguments) if dialect is POSIX else {}
     command = partial(Command, job=job, condition=condition, via=via)
-    # A GitHub job's environment is all it sets, so a variable it and the script never set is unset (upstream #361);
-    # a container's image may set any.
-    written = assigned(script)
+    job_env = _JobEnv(job, env, contained or CONTAINER in env, assigned(script))
+    yield from _unread(split := list(_split_once(script, opaque, dialect)), origin)
+    for found, advisory, here in _with_directories(_judged(split, shell, followed), directory, values, job_env):
+        reached = None if found.nested or found.span is None else values.get(found.span)
+        where = replace(origin, span=found.span) if whole else origin
+        made = replace(_split(command, found, where, reached), directory=here, advisory=advisory)
+        yield from _variants(made, env, found, reached, seen)
 
-    def outside(name: str) -> bool:
+
+@dataclass(frozen=True, slots=True)
+class _JobEnv:
+    """What a job sets for its script: its environment, whether it runs in a container, and what the script sets."""
+
+    job: str
+    env: Mapping[str, str]
+    contained: bool
+    written: frozenset[str]
+
+    def outside(self, name: str) -> bool:
         """Whether the job leaves `name` unset when the script has not set it."""
-        return job.startswith(GITHUB_WORKFLOWS) and not contained and name not in env and not _from_runner(name)
-
-    def unset(name: str) -> bool:
+        # A GitHub job's environment is all it sets, so a variable it and the script never set is unset (upstream
+        # #361); a container's image may set any.
         return (
-            job.startswith(GITHUB_WORKFLOWS)
-            and not contained
-            and name not in env
-            and name not in written
+            self.job.startswith(GITHUB_WORKFLOWS)
+            and not self.contained
+            and name not in self.env
             and not _from_runner(name)
         )
 
-    yield from _unread(split := list(_split_once(script, opaque, dialect)), origin)
-    for found, advisory in _judged(split, shell, followed):
-        if isinstance(found, ShellCommand) and _ruled_out(found.guards, values, outside):
+    def unset(self, name: str) -> bool:
+        """Whether `name` is unset: the job leaves it so, and the script never sets it."""
+        return self.outside(name) and name not in self.written
+
+
+def _with_directories(
+    judged: Iterable[tuple[ShellCommand | Unsplittable, str]],
+    directory: str | None,
+    values: Mapping[Span, Mapping[str, Values]],
+    job_env: _JobEnv,
+) -> Iterator[tuple[ShellCommand, str, str | None]]:
+    """Each command the job may run, with why it cannot fail the script and the directory it runs in."""
+    for found, advisory in judged:
+        if not isinstance(found, ShellCommand) or _ruled_out(found.guards, values, job_env.outside):
             continue  # in a branch a test the job settles rules out (`if [ -n "$UNSET" ]`)
-        if isinstance(found, ShellCommand):
-            reached = None if found.nested or found.span is None else values.get(found.span)
-            here = _changed(directory, found.argv, contained=contained, unset=unset)
-            # A `cd` in a command substitution (`$(cd "$DIR" && pwd)`) runs in a subshell: the script stays put.
-            directory = directory if found.nested else here
-            made = replace(
-                _split(command, found, replace(origin, span=found.span) if whole else origin, reached),
-                directory=here,
-                advisory=advisory,
-            )
-            yield from _variants(made, env, found, reached, seen)
+        here = _changed(directory, found.argv, contained=job_env.contained, unset=job_env.unset)
+        # A `cd` in a command substitution (`$(cd "$DIR" && pwd)`) runs in a subshell: the script stays put.
+        directory = directory if found.nested else here
+        yield found, advisory, here
 
 
 @functools.lru_cache(maxsize=256)
@@ -701,12 +716,7 @@ def _expanded(
         elif isinstance(fact, ActionStep):
             # A step that cannot fail the pipeline hides no gate (upstream #587).
             unread += [fact] if not _read_action(fact) and not fact.advisory else []
-            found_commands = tuple(action_commands(fact, actions)) or tuple(_script_commands(fact))
-            if not found_commands and unread and unread[-1] is fact:
-                found_commands = tuple(_input_commands(fact))
-                if found_commands:
-                    unread.pop()  # its commands are read; only whether their failure fails the step is not
-            for found in found_commands:
+            for found in _action_step_commands(fact, actions, unread):
                 yield found
                 if isinstance(found, Command):
                     working.add(fact.job)
@@ -714,6 +724,17 @@ def _expanded(
                         expand_command(found, context, expanders, platforms.get(fact.job, ALWAYS)), fact.job
                     )
     yield from (_unread_action(step) for step in unread if step.job not in working)
+
+
+def _action_step_commands(step: ActionStep, actions: tuple[Action, ...], unread: list[ActionStep]) -> tuple[Fact, ...]:
+    """What an action step runs: its action's or script's commands, else those its inputs give an unread action (which
+    is then dropped from `unread`)."""
+    found: tuple[Fact, ...] = tuple(action_commands(step, actions)) or tuple(_script_commands(step))
+    if not found and unread and unread[-1] is step:
+        found = tuple(_input_commands(step))
+        if found:
+            unread.pop()  # its commands are read; only whether their failure fails the step is not
+    return found
 
 
 def _of_job(found: Iterable[Fact], job: str) -> Iterator[Fact]:

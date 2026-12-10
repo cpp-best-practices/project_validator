@@ -10,10 +10,13 @@ import dataclasses
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from types import MappingProxyType
-from typing import Any, Protocol, cast, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, cast, runtime_checkable
 
 from project_validator.parsing import Span
 from project_validator.templates import SHELL, known
+
+if TYPE_CHECKING:
+    from _typeshed import DataclassInstance
 
 type Location = tuple[str | int, ...]
 
@@ -318,13 +321,7 @@ def _plain(value: object) -> object:
     if isinstance(value, Plain):
         return value.as_dict()  # e.g. an `Applies`
     if dataclasses.is_dataclass(value) and not isinstance(value, type):
-        # A nested dataclass value: its non-empty fields.
-        fields = (
-            (item.name, getattr(value, item.name))
-            for item in dataclasses.fields(value)
-            if not item.metadata.get("derived")  # as for a fact's own fields (`as_dict`)
-        )
-        return {name: _plain(item) for name, item in fields if item is not None and item != frozenset()}
+        return _plain_fields(value)
     if isinstance(value, Mapping):
         return {str(key): _plain(item) for key, item in value.items()}
     if isinstance(value, tuple):
@@ -332,6 +329,16 @@ def _plain(value: object) -> object:
     if isinstance(value, frozenset):
         return sorted((_plain(item) for item in value), key=repr)
     return value
+
+
+def _plain_fields(value: DataclassInstance) -> dict[str, object]:
+    """A nested dataclass value's non-empty fields, JSON-ready."""
+    fields = (
+        (item.name, getattr(value, item.name))
+        for item in dataclasses.fields(value)
+        if not item.metadata.get("derived")  # as for a fact's own fields (`as_dict`)
+    )
+    return {name: _plain(item) for name, item in fields if item is not None and item != frozenset()}
 
 
 def collected(groups: Iterable[Iterable[Fact]]) -> Facts:

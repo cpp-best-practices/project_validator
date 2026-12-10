@@ -3,7 +3,7 @@ asks for (strict warnings, warnings as errors) are met, and where."""
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 
 from project_validator.facts import Facts
@@ -202,8 +202,7 @@ def _inert(practice: Practice, facts: Facts, absent: set[str]) -> tuple[tuple[st
 def practice_answer(name: str, language: str, facts: Facts, unit: str | None = None) -> PracticeAnswer | None:
     """Whether CI or the build meets practice `name` for `language` (in `unit`, by what reaches it; None: anywhere);
     None when it does not apply."""
-    practices = practices_of(name, language)
-    if not practices:
+    if not (practices := practices_of(name, language)):
         return None
     practice = practices[0]
     here = unit or "."
@@ -215,45 +214,67 @@ def practice_answer(name: str, language: str, facts: Facts, unit: str | None = N
     compilers = practice.compilers(facts) if practice.compilers else (None,)
     texts = ci_texts(facts)
     compiled = tuple(_compiled(practice, facts, compiler, texts, language, at) for compiler in compilers)
+    met_ = _met(practice, compiled)
+    unknowns = _unknowns(practice, facts, compilers, language, met_=met_)
+    found = PracticeAnswer(
+        language=language,
+        unit=here,
+        practice=practice,
+        answer=_answer(practice, met_, bool(unknowns)),
+        compiled=compiled,
+        unknowns=unknowns,
+        notes=_notes(practice, facts),
+    )
+    if met_:
+        return found
+    unreached = () if at is None else _met_elsewhere(practice, facts, compilers, compiled, texts)
+    return _short_of(replace(found, unreached=unreached), facts, texts)
+
+
+def _unknowns(
+    practice: Practice, facts: Facts, compilers: Sequence[str | None], language: str, *, met_: bool
+) -> tuple[str, ...]:
+    """Why the practice's answer is not known: unread settings, and unless met, commands whose running is unsettled."""
     # Unread settings of the tools its requirements name count too (a linter run under an unsettled requirement).
     named = tuple(
         tool for compiler in compilers for found in practice.requirements(facts, compiler) for tool in found.tools
     )
     unknowns = unknowns_for((), facts, reads=(*practice.reads, *named), language=language)
-    met_ = _met(practice, compiled)
-    if not met_:  # met only by commands whose running the checkout does not settle
-        found_unsettled = (
-            why
-            for compiler in compilers
-            for found in practice.requirements(facts, compiler)
-            for why in unsettled(found, facts)
-        )
-        unknowns = (*unknowns, *dict.fromkeys(found_unsettled))
-    answer = _answer(practice, met_, bool(unknowns))
-    noted = tuple(
+    if met_:
+        return unknowns
+    # Met only by commands whose running the checkout does not settle.
+    found_unsettled = (
+        why
+        for compiler in compilers
+        for found in practice.requirements(facts, compiler)
+        for why in unsettled(found, facts)
+    )
+    return (*unknowns, *dict.fromkeys(found_unsettled))
+
+
+def _notes(practice: Practice, facts: Facts) -> tuple[str, ...]:
+    """The notes on the practice's requirements, once each."""
+    return tuple(
         dict.fromkeys(why for found in practice.requirements(facts, None) for why in notes(practice, found, facts))
     )
-    found = PracticeAnswer(
-        language=language,
-        unit=here,
-        practice=practice,
-        answer=answer,
-        compiled=compiled,
-        unknowns=unknowns,
-        notes=noted,
+
+
+def _met_elsewhere(
+    practice: Practice,
+    facts: Facts,
+    compilers: Sequence[str | None],
+    compiled: tuple[Compiled, ...],
+    texts: Texts,
+) -> tuple[str, ...]:
+    """Requirements missing in this unit for a compiler, yet met for that same compiler somewhere: what meets them
+    misses this unit."""
+    elsewhere = (
+        requirement.name
+        for compiler, compiled_for in zip(compilers, compiled, strict=True)
+        for requirement in practice.requirements(facts, compiler)
+        if requirement.name in compiled_for.missing and met(practice, requirement, facts, compiler, texts)
     )
-    if met_:
-        return found
-    if at is not None:
-        # Missing here for a compiler, yet met for that same compiler somewhere: what meets it misses this unit.
-        elsewhere = (
-            requirement.name
-            for compiler, compiled_for in zip(compilers, compiled, strict=True)
-            for requirement in practice.requirements(facts, compiler)
-            if requirement.name in compiled_for.missing and met(practice, requirement, facts, compiler, texts)
-        )
-        found = replace(found, unreached=tuple(dict.fromkeys(elsewhere)))
-    return _short_of(found, facts, texts)
+    return tuple(dict.fromkeys(elsewhere))
 
 
 def practice_answers(name: str) -> Callable[[str, Facts], LanguageAnswers[PracticeAnswer]]:

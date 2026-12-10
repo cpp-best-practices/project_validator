@@ -36,24 +36,9 @@ def judge_wellformed(answer: WellformedAnswer, *, allow_unknown: bool) -> Result
         *_unread(answer.unread, answer.language),
     )
     if answer.problems:
-        count = len(answer.problems)
-        verb = "does" if count == 1 else "do"
-        broken = dict.fromkeys(problem.split(":")[0] for problem in answer.problems)
-        fix = f"fix {files(broken)} so that {'it parses' if len(broken) == 1 else 'they parse'}"
-        # Evidence beats configuration (ground-truth rule, 2026-12-08): a CI check that lets a broken file through
-        # is not in effect for it.
-        gate = (
-            (f"CI seems to check them with {', '.join(answer.checked_by)}, yet this got through: it is not in effect",)
-            if answer.checked_by
-            else ()
-        )
-        return Result.failed(f"{_files(count, answer.language)} {verb} not parse", *answer.problems, *gate, *noted, fix)
-    if not answer.parsed and answer.test_data:
-        return Result.passed(f"{_files(len(answer.test_data), answer.language)} of test data, not judged", *noted)
-    if not answer.parsed and answer.unread:
-        return Result.passed(f"{_files(len(answer.unread), answer.language)} not parsed", *noted)
+        return _broken(answer, noted)
     if not answer.parsed:
-        return Result.passed(f"no {answer.language} file to parse", *noted)
+        return _nothing_parsed(answer, noted)
     count = len(answer.parsed)
     parsed = f"{_files(count, answer.language)} parse{'s' * (count == 1)}"
     if answer.language not in _HINTS:  # other formats (images, INI) have no checker asked here
@@ -64,6 +49,37 @@ def judge_wellformed(answer: WellformedAnswer, *, allow_unknown: bool) -> Result
     unchecked = [path for path in answer.parsed if path not in answer.read_by]
     if not unchecked:
         return Result.passed(f"{parsed}, and CI reads them with {', '.join(readers)}", *noted)
+    return _unchecked(answer, unchecked, readers, noted)
+
+
+def _broken(answer: WellformedAnswer, noted: tuple[str, ...]) -> Result:
+    """The failure for files that do not parse."""
+    count = len(answer.problems)
+    verb = "does" if count == 1 else "do"
+    broken = dict.fromkeys(problem.split(":")[0] for problem in answer.problems)
+    fix = f"fix {files(broken)} so that {'it parses' if len(broken) == 1 else 'they parse'}"
+    # Evidence beats configuration (ground-truth rule, 2026-12-08): a CI check that lets a broken file through
+    # is not in effect for it.
+    gate = (
+        (f"CI seems to check them with {', '.join(answer.checked_by)}, yet this got through: it is not in effect",)
+        if answer.checked_by
+        else ()
+    )
+    return Result.failed(f"{_files(count, answer.language)} {verb} not parse", *answer.problems, *gate, *noted, fix)
+
+
+def _nothing_parsed(answer: WellformedAnswer, noted: tuple[str, ...]) -> Result:
+    """The pass when no file was parsed: all test data, all unread, or none at all."""
+    if answer.test_data:
+        return Result.passed(f"{_files(len(answer.test_data), answer.language)} of test data, not judged", *noted)
+    if answer.unread:
+        return Result.passed(f"{_files(len(answer.unread), answer.language)} not parsed", *noted)
+    return Result.passed(f"no {answer.language} file to parse", *noted)
+
+
+def _unchecked(answer: WellformedAnswer, unchecked: list[str], readers: list[str], noted: tuple[str, ...]) -> Result:
+    """The failure for parsed files nothing in CI checks, keeping the checked share."""
+    count = len(answer.parsed)
     # Rule 12: parsing here is a snapshot; nothing stops the next commit from breaking a file. A file nothing in CI
     # checks fails, as code no run reaches does; the slot keeps the checked share (ground-truth rule, 2026-12-08).
     hint = _HINTS.get(answer.language, "parse these files in CI")

@@ -126,14 +126,7 @@ class Selectors:
     ) -> Selectors:
         """Resolve the names, and the repository file's `listed` paths; `ValueError` for an unknown name or a role
         given to `--primary`."""
-        roles: dict[str, str] = {name: name for name in DEFAULT_AUXILIARY}
-        languages: dict[str, str] = {}
-        directories: dict[str, str] = {path: path for path in listed}
-        for name in named:
-            if name.lower() in AUXILIARY:
-                roles.setdefault(name.lower(), name)
-            else:
-                _language_or_directory("--auxiliary", name, languages, directories)
+        roles, languages, directories = _auxiliary(named, listed)
         primary_languages: dict[str, str] = {}
         primary_directories: dict[str, str] = {}
         for name in (primary := tuple(primary)):
@@ -183,6 +176,19 @@ class Selectors:
         if fixture_data(path):
             return implied("test")
         return implied("example") if unit is not None and loose_example(path, unit) else ""
+
+
+def _auxiliary(named: Iterable[str], listed: Iterable[str]) -> tuple[dict[str, str], dict[str, str], dict[str, str]]:
+    """The `--auxiliary` roles, languages and directories (with the `listed` paths), each mapped to the name given."""
+    roles: dict[str, str] = {name: name for name in DEFAULT_AUXILIARY}
+    languages: dict[str, str] = {}
+    directories: dict[str, str] = {path: path for path in listed}
+    for name in named:
+        if name.lower() in AUXILIARY:
+            roles.setdefault(name.lower(), name)
+        else:
+            _language_or_directory("--auxiliary", name, languages, directories)
+    return roles, languages, directories
 
 
 def _language_or_directory(option: str, name: str, languages: dict[str, str], directories: dict[str, str]) -> None:

@@ -38,22 +38,26 @@ def _posix_lacks(text: str, shell: str) -> str:
     if match := _SHEBANG_FLAGS.match(text):
         on |= set(match[1][1:])
     for found in _SET.finditer(text):
-        words = found[1].split()
-        for index, word in enumerate(words):
-            following = words[index + 1] if index + 1 < len(words) else ""
-            option = {"pipefail": "pipefail", "errexit": "e", "nounset": "u"}.get(following)
-            if word.startswith("-"):
-                on |= set(word[1:]) - {"o"}
-                if "o" in word and option:  # `-o pipefail`, `-euo pipefail`
-                    on.add(option)
-            elif word.startswith("+"):
-                on -= set(word[1:]) - {"o"}
-                if "o" in word and option:
-                    on.discard(option)
+        _set(found[1].split(), on)
     missing = [flag for flag in ("e", "u") if flag in needs and flag not in on]
     if "pipefail" in needs and "pipefail" not in on:
         missing.append("-o pipefail")
     return " ".join(f"-{flag}" if len(flag) == 1 else flag for flag in missing)
+
+
+def _set(words: list[str], on: set[str]) -> None:
+    """Turn the flags in `on` on or off as a `set` command's `words` say."""
+    for index, word in enumerate(words):
+        following = words[index + 1] if index + 1 < len(words) else ""
+        option = {"pipefail": "pipefail", "errexit": "e", "nounset": "u"}.get(following)
+        if word.startswith("-"):
+            on |= set(word[1:]) - {"o"}
+            if "o" in word and option:  # `-o pipefail`, `-euo pipefail`
+                on.add(option)
+        elif word.startswith("+"):
+            on -= set(word[1:]) - {"o"}
+            if "o" in word and option:
+                on.discard(option)
 
 
 def _powershell_lacks(text: str) -> str:

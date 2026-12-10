@@ -806,17 +806,21 @@ def _labelling(project: Project, label: str) -> tuple[bool, str]:
             found = rules.get(label)
             if found is not None:
                 return any(text.strip() in ("**", "**/*", "*") for text in _strings(found)), path
-    adding = []
-    for path in project.files_in(".github/workflows", (".yml", ".yaml")):
-        document = yaml_support.load(project.read_text(path))
-        jobs = document.get("jobs") if isinstance(document, Mapping) else None
-        lists = (
-            job.get("steps") for job in (jobs.values() if isinstance(jobs, Mapping) else ()) if isinstance(job, Mapping)
-        )
-        steps = (step for found in lists if isinstance(found, list) for step in found)
-        if any(_adds(step, label) for step in steps):
-            adding.append(path)
+    adding = (
+        path
+        for path in project.files_in(".github/workflows", (".yml", ".yaml"))
+        if any(_adds(step, label) for step in _workflow_steps(yaml_support.load(project.read_text(path))))
+    )
     return False, " and ".join(adding)
+
+
+def _workflow_steps(document: object) -> Iterator[object]:
+    """The steps of each job of a workflow document."""
+    jobs = document.get("jobs") if isinstance(document, Mapping) else None
+    lists = (
+        job.get("steps") for job in (jobs.values() if isinstance(jobs, Mapping) else ()) if isinstance(job, Mapping)
+    )
+    return (step for found in lists if isinstance(found, list) for step in found)
 
 
 def relabelled(project: Project, facts: Iterable[Fact]) -> Iterator[Fact]:
@@ -940,7 +944,7 @@ def workflow_facts(
         return  # its jobs run where another workflow calls it
     if not caller and (events := _triggers(document)):
         yield CiTriggers(origin=Origin(path=path, at=("on",)), provider=GITHUB_ACTIONS.name, events=tuple(events))
-    advisory = inherited or ("" if caller else labelled(document) or _conversational(document) or timing(document))
+    advisory = inherited or ("" if caller else _cannot_gate(document))
     for job_id, job in jobs.items():
         if not isinstance(job, Mapping):
             continue
@@ -948,11 +952,23 @@ def workflow_facts(
             found = _job_facts(path, str(job_id), job, document, caller, load, inputs, advisory)
         else:
             found = _reusable_facts(path, str(job_id), job, load, caller, inputs, chain or Chain.start(path), advisory)
-        # What a workflow that cannot gate a change runs hides no gate (upstream #587); nor does another repository's
-        # workflow run before merge only on pull_request_target, which runs the base branch's code, not the change's
-        # (ground-truth rule, 2026-12-06).
-        quiet = advisory or ("uses" in job and _local(job["uses"]) is None and _base_only(document))
-        yield from (fact for fact in found if not (quiet and isinstance(fact, Unknown) and fact.hides in _GATE_HIDING))
+        yield from _gate_hiding_dropped(found, advisory, job, document)
+
+
+def _cannot_gate(document: Mapping[object, object]) -> str:
+    """Why a workflow's runs cannot gate a change: run on a label, a comment or a schedule; else ""."""
+    return labelled(document) or _conversational(document) or timing(document)
+
+
+def _gate_hiding_dropped(
+    found: Iterable[Fact], advisory: str, job: Mapping[object, object], document: Mapping[object, object]
+) -> Iterator[Fact]:
+    """A job's facts, without unknowns said to hide a gate where its runs can hide none."""
+    # What a workflow that cannot gate a change runs hides no gate (upstream #587); nor does another repository's
+    # workflow run before merge only on pull_request_target, which runs the base branch's code, not the change's
+    # (ground-truth rule, 2026-12-06).
+    quiet = advisory or ("uses" in job and _local(job["uses"]) is None and _base_only(document))
+    return (fact for fact in found if not (quiet and isinstance(fact, Unknown) and fact.hides in _GATE_HIDING))
 
 
 _GATE_HIDING = ("jobs", "commands")

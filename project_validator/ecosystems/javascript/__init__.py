@@ -417,20 +417,31 @@ def _nx_target(command: Command, context: Context, nx: Mapping[str, Any], member
     nothing when neither defines it (nx skips such a project)."""
     path = joined(member, "project.json")
     target = json_value(context, path, "targets", task)
-    origin = Origin(path=path, at=("targets", task))
     if isinstance(target, dict):
-        executor = str(target.get("executor", ""))
-        options = target.get("options")
-        given: dict[str, object] = options if isinstance(options, dict) else {}
-        if executor == "nx:run-commands":
-            listed = given.get("commands")
-            lines = listed if isinstance(listed, list) else [given["command"]] if "command" in given else []
-            texts = [text for line in lines if (text := _task(line))]
-            return [Script(text=text, origin=origin, directory=member, shell=POSIX) for text in texts]
-        if (argv := nx["executors"].get(executor)) is not None:
-            return [Invocation(argv=tuple(argv), line=" ".join(argv), origin=origin)]
-        reason = f"its executor {executor or '(none)'} is not read"
-        return [Unknown(origin=origin, subject=f"the nx target {task} of {member}", reason=reason)]
+        return _nx_defined(target, nx, Origin(path=path, at=("targets", task)), member, task)
+    return _nx_inferred(context, nx, member, task)
+
+
+def _nx_defined(
+    target: dict[str, Any], nx: Mapping[str, Any], origin: Origin, member: str, task: str
+) -> list[Expansion]:
+    """What a project.json target runs: its commands, a known executor's command, or unknown."""
+    executor = str(target.get("executor", ""))
+    options = target.get("options")
+    given: dict[str, object] = options if isinstance(options, dict) else {}
+    if executor == "nx:run-commands":
+        listed = given.get("commands")
+        lines = listed if isinstance(listed, list) else [given["command"]] if "command" in given else []
+        texts = [text for line in lines if (text := _task(line))]
+        return [Script(text=text, origin=origin, directory=member, shell=POSIX) for text in texts]
+    if (argv := nx["executors"].get(executor)) is not None:
+        return [Invocation(argv=tuple(argv), line=" ".join(argv), origin=origin)]
+    reason = f"its executor {executor or '(none)'} is not read"
+    return [Unknown(origin=origin, subject=f"the nx target {task} of {member}", reason=reason)]
+
+
+def _nx_inferred(context: Context, nx: Mapping[str, Any], member: str, task: str) -> list[Expansion]:
+    """What the first known nx.json plugin taking in `member` infers for target `task`; nothing when none does."""
     plugins = json_value(context, "nx.json", "plugins")
     for index, plugin in enumerate(plugins if isinstance(plugins, list) else []):
         name = plugin if isinstance(plugin, str) else plugin.get("plugin") if isinstance(plugin, dict) else None
@@ -524,13 +535,18 @@ def _read_biome_files(path: str, text: str) -> Iterator[Fact]:
     files = document.get("files") if isinstance(document, dict) else None
     if not isinstance(files, dict):
         return
+    found = _biome_selection(files)
+    yield from settings("biome files", path, ((key, value) for key, value in found if value))
+
+
+def _biome_selection(files: dict[str, Any]) -> tuple[tuple[str, list[str]], tuple[str, list[str]]]:
+    """The include and ignore patterns of biome's `files`, each with its key."""
     patterns = [str(found) for key in ("include", "includes") for found in files.get(key) or () if found]
     ignored = [str(found) for found in files.get("ignore") or ()] + [
         found.lstrip("!") for found in patterns if found.startswith("!")
     ]
     included = [found for found in patterns if not found.startswith("!")]
-    found = (("include", included), ("ignore", ignored))
-    yield from settings("biome files", path, ((key, value) for key, value in found if value))
+    return ("include", included), ("ignore", ignored)
 
 
 BIOME_SETTINGS = SettingsReader(name="biome files", files=("biome.json", "biome.jsonc"), read=_read_biome_files)
@@ -686,10 +702,6 @@ def vitest_typechecks(command: Command, facts: Facts) -> tuple[str, ...] | None:
     """The units a vitest command type checks with tsc (`--typecheck`, or `typecheck.enabled` in its configuration),
     else None: those holding the test files `typecheck.include` selects. What they import is not followed; the units
     they are in are credited (ground-truth rule, 2026-12-06)."""
-    from project_validator.ecosystems.python.tox import braces
-    from project_validator.facts.structure import SourceFile, Unit
-    from project_validator.facts.tools import globbed, owner
-
     argv = resolved(command)
     if program(argv) != "vitest":
         return None
@@ -699,10 +711,24 @@ def vitest_typechecks(command: Command, facts: Facts) -> tuple[str, ...] | None:
     flagged = _asks_for_coverage(argv, "--typecheck", "--typecheck.enabled") or argv[1:2] == ("typecheck",)
     if not flagged and (enabled is None or enabled.value is not True):
         return None
+    return _typechecked_units(facts, _typecheck_patterns(command, facts, configuration))
+
+
+def _typecheck_patterns(command: Command, facts: Facts, configuration: str | None) -> list[str]:
+    """The globs of the test files vitest type checks: `typecheck.include`, else its default."""
+    from project_validator.ecosystems.python.tox import braces
+
     included = facts.setting("vitest typecheck", "include", paths=[configuration]) if configuration else None
     written = included.value if included is not None and isinstance(included.value, tuple) else _VITEST_TYPECHECKED
     base = str(PurePosixPath(configuration).parent) if configuration else command.directory or "."
-    patterns = [joined(base, found) for pattern in written for found in braces(str(pattern))]
+    return [joined(base, found) for pattern in written for found in braces(str(pattern))]
+
+
+def _typechecked_units(facts: Facts, patterns: list[str]) -> tuple[str, ...]:
+    """The units holding source files that `patterns` match."""
+    from project_validator.facts.structure import SourceFile, Unit
+    from project_validator.facts.tools import globbed, owner
+
     units = tuple(unit.directory for unit in facts.of(Unit))
     files = (source.origin.path for source in facts.of(SourceFile))
     matched = (path for path in files if any(globbed(path, pattern) for pattern in patterns))

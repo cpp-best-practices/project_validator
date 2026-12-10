@@ -132,12 +132,22 @@ def _build_tool(path: str, ran: Iterable[tuple[str, ...]]) -> str:
     return ""
 
 
+def _relabelled(files: list[DataFile], read_by: Mapping[str, str]) -> list[DataFile]:
+    """The files, those a tool CI runs reads made product code."""
+    # A file a tool CI runs reads is no test data, wherever it is (fuzz/Cargo.toml).
+    return [replace(file, role="product") if file.path in read_by and file.role == "test" else file for file in files]
+
+
+def _test_data(files: Iterable[DataFile]) -> tuple[str, ...]:
+    """The paths of the test data files that were read."""
+    return tuple(file.path for file in files if file.role == "test" and file.unread is None)
+
+
 def wellformed_answer(format_: str, facts: Facts, unit: str | None = None) -> WellformedAnswer:
     """How the files of `format_` in `unit` (the whole project when None) parse."""
     files = _data_files(facts, format_, unit)
     read_by = _read_by([file.path for file in files if file.unread is None and file.problem is None], facts)
-    # A file a tool CI runs reads is no test data, wherever it is (fuzz/Cargo.toml).
-    files = [replace(file, role="product") if file.path in read_by and file.role == "test" else file for file in files]
+    files = _relabelled(files, read_by)
     judged = [file for file in files if file.role != "test" and file.unread is None]
     return WellformedAnswer(
         language=format_,
@@ -146,7 +156,7 @@ def wellformed_answer(format_: str, facts: Facts, unit: str | None = None) -> We
         parsed=tuple(file.path for file in judged if file.problem is None),
         problems=_problems(judged),
         test_problems=_problems(file for file in files if file.role == "test"),
-        test_data=tuple(file.path for file in files if file.role == "test" and file.unread is None),
+        test_data=_test_data(files),
         unread={file.path: file.unread for file in files if file.unread is not None},
         checked_by=checked_by(format_, facts),
     )

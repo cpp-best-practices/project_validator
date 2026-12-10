@@ -8,7 +8,7 @@ from dataclasses import replace
 from project_validator.core import Context, Placed, Result
 from project_validator.facts.roles import role
 from project_validator.facts.structure import CONFIGURATION_DIRECTORIES
-from project_validator.questions.published import commands, entries, entry_for, validated
+from project_validator.questions.published import Entry, commands, entries, entry_for, validated
 
 
 def published(context: Context) -> Placed | None:
@@ -31,23 +31,28 @@ def published(context: Context) -> Placed | None:
             unit=".",
             result=Result.passed(f"CI validates all {count} file(s) with a published schema"),
         )
-    details = [
-        f"{path}: check-jsonschema --builtin-schema {entry.builtin} {path}"
-        if entry.builtin.startswith("vendor.")
-        else f"{path}: validate against {entry.builtin}"
-        if entry.builtin.startswith("http")
-        else f"{path}: run {entry.builtin}"
-        for path, entry in missing
-    ]
+    return Placed(ecosystem="Published schemas", unit=".", result=_unvalidated(missing, count))
+
+
+def _unvalidated(missing: list[tuple[str, Entry]], count: int) -> Result:
+    """The failure for files with a published schema CI does not validate, keeping the validated share."""
     # A file left unvalidated fails, as code no run reaches does; the slot keeps the validated share (ground-truth
     # rule, 2026-12-08).
     result = Result.failed(
         f"{len(missing)} of {count} file(s) with a published schema are not validated in CI",
-        *details,
+        *(_validate(path, entry) for path, entry in missing),
         "validate them in CI, e.g. with check-jsonschema (or its pre-commit hooks)",
     )
-    result = replace(result, floor=(count - len(missing)) / count)
-    return Placed(ecosystem="Published schemas", unit=".", result=result)
+    return replace(result, floor=(count - len(missing)) / count)
+
+
+def _validate(path: str, entry: Entry) -> str:
+    """How to validate `path` against its published schema."""
+    if entry.builtin.startswith("vendor."):
+        return f"{path}: check-jsonschema --builtin-schema {entry.builtin} {path}"
+    if entry.builtin.startswith("http"):
+        return f"{path}: validate against {entry.builtin}"
+    return f"{path}: run {entry.builtin}"
 
 
 __all__ = ["published"]

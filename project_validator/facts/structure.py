@@ -823,14 +823,26 @@ def structure_facts(project: Project) -> Iterator[Fact]:
     implied = _auxiliary_languages(every)
     listed = tuple(project.named.auxiliary)
     named = Selectors.parse(project.auxiliary, implied, project.primary, (), listed)
-    yield AuxiliaryCode(
+    yield _auxiliary_code(project, implied, named)
+    if (code := _named_code(project)).scope():
+        yield code
+    yield from _with_code_elsewhere(project, every, tuple(_units(project, every, named)))
+
+
+def _auxiliary_code(project: Project, implied: Iterable[str], named: Selectors) -> AuxiliaryCode:
+    """What makes code auxiliary: the names given, the languages implied, `--primary`, and stray-file languages."""
+    return AuxiliaryCode(
         origin=Origin(path="."),
         named=tuple(project.auxiliary),
         implied=tuple(sorted(implied)),
         primary=tuple(project.primary),
         stray=tuple(sorted(named.stray)),
     )
-    code = NamedCode(
+
+
+def _named_code(project: Project) -> NamedCode:
+    """The code the repository file and the options name."""
+    return NamedCode(
         origin=Origin(path="."),
         auxiliary=tuple(project.named.auxiliary.items()),
         test_data=tuple(project.named.test_data.items()),
@@ -840,9 +852,6 @@ def structure_facts(project: Project) -> Iterator[Fact]:
             ("--exclude", tuple(sorted(map(str, project.excluded)))),
         ),
     )
-    if code.scope():
-        yield code
-    yield from _with_code_elsewhere(project, every, tuple(_units(project, every, named)))
 
 
 def host_built(facts: Facts) -> dict[tuple[str, str], str]:

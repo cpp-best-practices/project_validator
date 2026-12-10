@@ -296,35 +296,36 @@ class UnitView:
     results: tuple[LanguageResult, ...]  # `place` holds the language
 
 
+def _unit_results(placed: list[tuple[Report, Placed]], unit: str) -> tuple[LanguageResult, ...]:
+    """What each check says of each of `unit`'s languages ("": the whole project)."""
+    return tuple(
+        LanguageResult(
+            check=str(report.check.name),
+            status=place.result.status,
+            message=place.result.message,
+            place=place.ecosystem + (f" ({auxiliary_label(place.auxiliary)})" if place.auxiliary else ""),
+            unit=unit_name(place),
+        )
+        for report, place in placed
+        if place.unit == unit
+    )
+
+
 def unit_views(analysis: Analysis) -> list[UnitView]:
     """Each unit's view, the root first, then the whole project's checks when there are some."""
     if analysis.structure is None:
         return []
     placed = [(report, place) for report in analysis.reports for place in judged_places(report)]
-
-    def results(unit: str) -> tuple[LanguageResult, ...]:
-        return tuple(
-            LanguageResult(
-                check=str(report.check.name),
-                status=place.result.status,
-                message=place.result.message,
-                place=place.ecosystem + (f" ({auxiliary_label(place.auxiliary)})" if place.auxiliary else ""),
-                unit=unit_name(place),
-            )
-            for report, place in placed
-            if place.unit == unit
-        )
-
     views = [
         UnitView(
             unit=found.directory,
             role=found.role,
             systems=", ".join(found.build_systems) or "none",
-            results=results(found.directory),
+            results=_unit_results(placed, found.directory),
         )
         for found in sorted(analysis.structure.units, key=lambda found: (found.directory != ".", found.directory))
     ]
-    if whole := results(""):
+    if whole := _unit_results(placed, ""):
         views.append(UnitView(unit="", role="", systems="", results=whole))
     return views
 

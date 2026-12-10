@@ -9,7 +9,7 @@ facts, `q` quits.
 from __future__ import annotations
 
 import importlib.util
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import TYPE_CHECKING
 
 from project_validator.addresses import checks_url
@@ -234,15 +234,28 @@ def _grid(results: Sequence[LanguageResult], column: Callable[[LanguageResult], 
     headers = [name or whole for name in columns]
     first = max(len(check) for check in checks)
     if first + sum(len(header) + 2 for header in headers) > GRID_WIDTH:
-        return [
-            f"  {markup(check):<{first}}  "
-            + "  ".join(
-                f"{status_markup(cells[check, name])} {markup(header)}"
-                for name, header in zip(columns, headers, strict=True)
-                if cells[check, name] is not Status.SKIP
-            )
-            for check in checks
-        ]
+        return _line_per_check(checks, columns, headers, cells, first)
+    return _table(checks, columns, headers, cells, first)
+
+
+type _Cells = Mapping[tuple[str, str], Status]  # (check, column) -> the worst status
+
+
+def _line_per_check(checks: list[str], columns: list[str], headers: list[str], cells: _Cells, first: int) -> list[str]:
+    """A grid too wide to show: each check's line names the columns it judges."""
+    return [
+        f"  {markup(check):<{first}}  "
+        + "  ".join(
+            f"{status_markup(cells[check, name])} {markup(header)}"
+            for name, header in zip(columns, headers, strict=True)
+            if cells[check, name] is not Status.SKIP
+        )
+        for check in checks
+    ]
+
+
+def _table(checks: list[str], columns: list[str], headers: list[str], cells: _Cells, first: int) -> list[str]:
+    """The grid as a table: a header line, then a line per check with a cell per column."""
 
     def cell(status: Status, width: int) -> str:
         return (" " if status is Status.SKIP else status_markup(status)) + " " * (width - 1)

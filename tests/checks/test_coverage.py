@@ -112,6 +112,8 @@ class CoverageTests(unittest.TestCase):
             with self.subTest(line=line):
                 expected = Result.passed(f"branch coverage is gated with {tool}", C_PATH_HINT)
                 self.assertEqual(self._run(github_job("ubuntu-latest", line)), expected)
+
+    def test_gated_lines_warn_and_genhtml_reports_branches_only_when_asked(self) -> None:
         # Enforced line coverage where branch coverage is possible.
         line_gated = self._run(github_job("ubuntu-latest", "gcovr --xml x --fail-under-line 90"))
         self.assertEqual(line_gated.status, Status.WARN, line_gated)

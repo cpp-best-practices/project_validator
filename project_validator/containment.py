@@ -31,33 +31,40 @@ def contain(facts: Facts) -> Facts:
     if not unknowns:
         return facts
     languages_of = {ecosystem.label: ecosystem.languages for ecosystem in registered()}
+    by_id, by_key = _job_ecosystems(facts)
+    kept = []
+    for fact in facts:
+        if isinstance(fact, Unknown) and fact.hides in ("jobs", "commands"):
+            used = _ecosystems_of(fact, by_id, by_key)
+            languages = frozenset().union(*(languages_of.get(label, frozenset()) for label in used))
+            if languages and not fact.languages:
+                fact = replace(fact, languages=languages)
+        kept.append(fact)
+    return Facts(tuple(kept))
+
+
+def _job_ecosystems(facts: Facts) -> tuple[dict[str, frozenset[str]], dict[tuple[str, str], set[str]]]:
+    """The ecosystems each job uses, by job id and by (workflow path, job key)."""
     # A job that names a compiler builds C or C++.
-    ecosystems_by_id = {
+    by_id = {
         job.job: job.ecosystems | ({"C", "C++"} if job.compilers and not job.default_compiler else set())
         for job in facts.of(Job)
     }
     by_key: dict[tuple[str, str], set[str]] = {}
     for job in facts.of(CiJob):
         if (key := _job_key(job.origin)) is not None:
-            by_key.setdefault(key, set()).update(ecosystems_by_id.get(job.id, ()))
-    kept = []
-    for fact in facts:
-        if not isinstance(fact, Unknown) or fact.hides not in ("jobs", "commands"):
-            kept.append(fact)
-            continue
-        key = _job_key(fact.origin)
-        used = (
-            set(ecosystems_by_id.get(fact.job, ()))
-            if fact.job
-            else by_key.get(key, set())
-            if key is not None
-            else set()
-        )
-        languages = frozenset().union(*(languages_of.get(label, frozenset()) for label in used))
-        if languages and not fact.languages:
-            fact = replace(fact, languages=languages)
-        kept.append(fact)
-    return Facts(tuple(kept))
+            by_key.setdefault(key, set()).update(by_id.get(job.id, ()))
+    return by_id, by_key
+
+
+def _ecosystems_of(
+    fact: Unknown, by_id: dict[str, frozenset[str]], by_key: dict[tuple[str, str], set[str]]
+) -> set[str]:
+    """The ecosystems of the job an unknown is in; none when it names no job."""
+    if fact.job:
+        return set(by_id.get(fact.job, ()))
+    key = _job_key(fact.origin)
+    return by_key.get(key, set()) if key is not None else set()
 
 
 __all__ = ["contain"]

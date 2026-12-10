@@ -329,24 +329,8 @@ def met(
     """Where a requirement is met: matching CI commands and steps (`texts`, default all), tool runs, settings files,
     and the facts `found` picks out. `at`: only commands and runs that reach that language's files in that unit
     (ground-truth rule, 2026-12-07: practice checks per unit, by reach)."""
-    searched = ci_texts(facts) if texts is None else texts
-    matched = searched.matching(requirement.runs, requirement.hints) if requirement.runs is not None else ()
-    # A tool run that checks nothing (eslint ignoring every file) meets nothing.
-    inert = {(run.origin, run.job) for run in facts.of(InertRun) if run.tool in requirement.tools}
-    commands = (
-        Evidence(f"CI ({fact.origin.path})")
-        for fact in matched
-        if (not isinstance(fact, Command) or (fact.origin, fact.job) not in inert)
-        and (at is None or _command_reaches(fact, requirement, at, facts))
-    )
-    runs = (
-        Evidence(f"CI ({run.origin.path})")
-        for run in facts.of(ToolRun)
-        if run.tool in requirement.tools
-        and not run.advisory
-        and not _partly(requirement, run, facts)
-        and (at is None or run_reaches(run, at, facts))
-    )
+    commands = _ci_commands(requirement, facts, ci_texts(facts) if texts is None else texts, at)
+    runs = _ci_runs(requirement, facts, at)
     settings = (
         Evidence(setting.path)
         for setting in _meeting(practice.reads, requirement, facts)
@@ -354,6 +338,31 @@ def met(
     )
     found = (evidence for evidence in requirement.found(facts, compiler) if _switched_on(evidence, facts))
     return tuple(dict.fromkeys((*commands, *runs, *settings, *found)))
+
+
+def _ci_commands(requirement: Requirement, facts: Facts, texts: Texts, at: Place | None) -> tuple[Evidence, ...]:
+    """The CI commands and steps among `texts` meeting `requirement`, reaching `at` if given."""
+    matched = texts.matching(requirement.runs, requirement.hints) if requirement.runs is not None else ()
+    # A tool run that checks nothing (eslint ignoring every file) meets nothing.
+    inert = {(run.origin, run.job) for run in facts.of(InertRun) if run.tool in requirement.tools}
+    return tuple(
+        Evidence(f"CI ({fact.origin.path})")
+        for fact in matched
+        if (not isinstance(fact, Command) or (fact.origin, fact.job) not in inert)
+        and (at is None or _command_reaches(fact, requirement, at, facts))
+    )
+
+
+def _ci_runs(requirement: Requirement, facts: Facts, at: Place | None) -> tuple[Evidence, ...]:
+    """The tool runs meeting `requirement`: gating, in full, and reaching `at` if given."""
+    return tuple(
+        Evidence(f"CI ({run.origin.path})")
+        for run in facts.of(ToolRun)
+        if run.tool in requirement.tools
+        and not run.advisory
+        and not _partly(requirement, run, facts)
+        and (at is None or run_reaches(run, at, facts))
+    )
 
 
 def _switched_on(evidence: Evidence, facts: Facts) -> bool:

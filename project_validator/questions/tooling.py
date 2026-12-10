@@ -271,6 +271,13 @@ def _verdict(level: str, runs: tuple[Ran, ...], unknowns: tuple[str, ...]) -> An
     return Answer.YES if any(level in ran.levels for ran in runs) else Answer.UNKNOWN if unknowns else Answer.NO
 
 
+def _impossible(aspect: str, level: str, language: str, unit: str, auxiliary: tuple[str, ...]) -> ToolAnswer:
+    """The answer when no known tool can provide `aspect` for `language`."""
+    return ToolAnswer(
+        aspect=aspect, language=language, unit=unit, level=level, answer=Answer.IMPOSSIBLE, auxiliary=auxiliary
+    )
+
+
 def tool_answer(
     aspect: str,
     level: str,
@@ -282,9 +289,7 @@ def tool_answer(
     auxiliary: tuple[str, ...] = (),
 ) -> ToolAnswer:
     """Whether CI provides `aspect` at `level` for `language` in `unit` (or its `auxiliary` code); what `tools` can."""
-    answer = ToolAnswer(
-        aspect=aspect, language=language, unit=unit, level=level, answer=Answer.IMPOSSIBLE, auxiliary=auxiliary
-    )
+    answer = _impossible(aspect, level, language, unit, auxiliary)
     if not (known := tuple(tool for tool in tools if aspect in tool.can and language in tool.languages)):
         return answer
     return replace(

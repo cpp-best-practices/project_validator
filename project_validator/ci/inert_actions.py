@@ -105,29 +105,16 @@ def _literal_words(script: str, at: int) -> tuple[tuple[str, ...], str] | None:
     if first is None:
         return None
     at = _skip(script, at)
-    rest: list[str] = []
     listed = False
     after = _skip(script, at + 1)
+    argv: tuple[str, ...] | None
     if script.startswith(",", at) and script.startswith("[", after):
-        at, listed = _skip(script, after + 1), True
-        while not script.startswith("]", at):
-            word, at = _string(script, at)
-            if word is None:
-                return None
-            rest.append(word)
-            at = _skip(script, at)
-            at = _skip(script, at + 1) if script.startswith(",", at) else at
-            if not script.startswith(("]", "'", '"', "`"), at):
-                return None
-        at = _skip(script, at + 1)
-        argv = (first, *rest)
-    else:
-        if _SHELL.search(first):
-            return None  # a shell runs it: its words are not plain
-        try:
-            argv = split_words(first)
-        except ShellSyntaxError:
+        if (array := _literal_array(script, _skip(script, after + 1))) is None:
             return None
+        rest, at = array
+        argv, listed = (first, *rest), True
+    elif (argv := _command_line(first)) is None:
+        return None
     after = _skip(script, at + 1)
     if not argv or not script.startswith((",", ")"), at):
         return None
@@ -136,6 +123,32 @@ def _literal_words(script: str, at: int) -> tuple[tuple[str, ...], str] | None:
     if not listed and not script.startswith("{", after):
         return None  # a computed second argument may be the arguments
     return argv, script[after : script.find(")", after)]
+
+
+def _literal_array(script: str, at: int) -> tuple[list[str], int] | None:
+    """The literal strings of an array whose first item is at `at`, and where its next argument starts; None when
+    any is computed."""
+    rest: list[str] = []
+    while not script.startswith("]", at):
+        word, at = _string(script, at)
+        if word is None:
+            return None
+        rest.append(word)
+        at = _skip(script, at)
+        at = _skip(script, at + 1) if script.startswith(",", at) else at
+        if not script.startswith(("]", "'", '"', "`"), at):
+            return None
+    return rest, _skip(script, at + 1)
+
+
+def _command_line(text: str) -> tuple[str, ...] | None:
+    """The words of a literal command line; None when a shell runs it or it does not split."""
+    if _SHELL.search(text):
+        return None  # a shell runs it: its words are not plain
+    try:
+        return split_words(text)
+    except ShellSyntaxError:
+        return None
 
 
 def _skip(script: str, at: int) -> int:

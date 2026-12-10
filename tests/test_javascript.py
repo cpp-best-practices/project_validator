@@ -38,6 +38,8 @@ _GATE_HINT = (
     "a Codecov status target)"
 )
 _REPORT_HINT = "consider reporting branch coverage where it can be seen (a report CI publishes, a coverage service)"
+_JEST_COVERAGE = {"jest.config.js": "export default { collectCoverage: true };\n"}
+_VITEST_COVERAGE = {"vitest.config.ts": "test: { coverage: { provider: 'v8', enabled: true } }\n"}
 TYPE_HINT = "consider running a type checker in CI: tsc --noEmit or deno check"
 STRICT_HINT = (
     'consider enabling strict mode: "strict": true in the compilerOptions of tsconfig.json or deno check '
@@ -149,14 +151,12 @@ class JavaScriptTests(unittest.TestCase):
 
     def test_coverage_is_found_in_what_ci_runs_and_the_runner_settings_it_reads(self) -> None:
         """Measured with no threshold, it is report-only."""
-        jest = {"jest.config.js": "export default { collectCoverage: true };\n"}
-        vitest = {"vitest.config.ts": "test: { coverage: { provider: 'v8', enabled: true } }\n"}
         cases = (
             ("c8", _ci("npx --yes c8 node --test")),
             ("nyc", _scripts(test="nyc mocha") | _ci("npm test")),
-            ("Jest", jest | _ci("pnpm exec jest")),
+            ("Jest", _JEST_COVERAGE | _ci("pnpm exec jest")),
             ("Jest", _package(main="index.js", jest={"collectCoverage": True}) | _ci("npx jest")),
-            ("Vitest", vitest | _scripts(test="vitest run") | _ci("npm test")),
+            ("Vitest", _VITEST_COVERAGE | _scripts(test="vitest run") | _ci("npm test")),
             ("deno test", _ci("deno test --coverage=cov")),
             ("node --test", _ci("node --test --experimental-test-coverage")),
         )
@@ -169,10 +169,11 @@ class JavaScriptTests(unittest.TestCase):
                 )
                 self.assertEqual(self._run(coverage, files), expected)
 
-        # A runner's settings count only where CI runs it; Bun counts lines.
+    def test_runner_coverage_settings_count_only_where_ci_runs_the_runner(self) -> None:
+        """A runner's settings count only where CI runs it; Bun counts lines."""
         for files in (
-            jest,
-            vitest | _ci("npx jest"),
+            _JEST_COVERAGE,
+            _VITEST_COVERAGE | _ci("npx jest"),
             _ci("npx vitest run", "git checkout c8a1b2"),
             _ci("bun test --coverage"),
         ):
