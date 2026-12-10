@@ -36,13 +36,11 @@ class CMakeFormattingTests(unittest.TestCase):
         return run_in_layout(self, MODULES, selected, files)
 
     def test_gersemi_and_cmake_format_check_the_formatting(self) -> None:
-        for line, tool in (
-            ("gersemi --check .", "gersemi"),
-            ("gersemi --diff CMakeLists.txt cmake", "gersemi"),
-            ("cmake-format --check CMakeLists.txt cmake/Shop.cmake", "cmake-format"),
-        ):
+        for line in ("gersemi --check .", "gersemi --diff CMakeLists.txt cmake"):
             with self.subTest(line=line):
-                self.assertEqual(self._run(code_formatting, _ci(line)), Result.passed(f"CI enforces the {tool} style"))
+                self.assertEqual(self._run(code_formatting, _ci(line)), Result.passed("CI enforces the gersemi style"))
+        unmaintained = _ci("cmake-format --check CMakeLists.txt cmake/Shop.cmake")
+        self.assertEqual(self._run(code_formatting, unmaintained).status, Status.WARN)  # cmake-format is unmaintained
         styled = {".gersemirc": "line_length: 100\n", **_ci("gersemi --check .")}
         self.assertEqual(self._run(code_formatting, styled).message, ".gersemirc is defined and CI runs gersemi")
         # Rewriting the files without failing on what changed enforces nothing.
@@ -51,29 +49,28 @@ class CMakeFormattingTests(unittest.TestCase):
                 self.assertEqual(self._run(code_formatting, _ci(line)).status, Status.FAIL)
 
     def test_the_pre_commit_hooks_format_where_ci_runs_them(self) -> None:
-        for hook in (
-            _hook("https://github.com/BlankSpruce/gersemi", "gersemi"),
-            _hook("https://github.com/cheshirekow/cmake-format-precommit", "cmake-format"),
+        for hook, status in (
+            (_hook("https://github.com/BlankSpruce/gersemi", "gersemi"), Status.PASS),
+            (_hook("https://github.com/cheshirekow/cmake-format-precommit", "cmake-format"), Status.WARN),
         ):
             with self.subTest(hook=hook):
                 result = self._run(code_formatting, {**hook, **_ci("pre-commit run --all-files")})
-                self.assertEqual(result.status, Status.PASS, result)
+                self.assertEqual(result.status, status, result)
 
     def test_cmake_lint_and_cmakelint_lint_it(self) -> None:
         both = "CMakeLists.txt cmake/Shop.cmake"
-        for line, tool in ((f"cmake-lint {both}", "cmake-lint"), (f"cmakelint {both}", "cmakelint")):
-            with self.subTest(line=line):
-                self.assertEqual(self._run(static_analysis, _ci(line)), Result.passed(f"{tool} runs"))
+        self.assertEqual(self._run(static_analysis, _ci(f"cmakelint {both}")), Result.passed("cmakelint runs"))
+        self.assertEqual(self._run(static_analysis, _ci(f"cmake-lint {both}")).status, Status.WARN)  # unmaintained
         self.assertEqual(self._run(static_analysis, _ci("cmake -B build")).status, Status.FAIL)
 
     def test_a_linter_given_part_of_the_cmake_code_reaches_that_part(self) -> None:
         for line, missed in (
-            ("cmake-lint CMakeLists.txt", "cmake/"),
-            ("cmake-lint cmake/Shop.cmake", "CMakeLists.txt"),
+            ("cmakelint CMakeLists.txt", "cmake/"),
+            ("cmakelint cmake/Shop.cmake", "CMakeLists.txt"),
         ):
             with self.subTest(line=line):
                 result = self._run(static_analysis, _ci(line))
-                self.assertEqual(result.status, Status.PASS)
+                self.assertEqual(result.status, Status.FAIL)
                 self.assertIn(f"no run reaches {missed}", result.details[0])  # a build file is the format's code
 
     def test_cmake_warnings_are_errors_with_werror_dev(self) -> None:

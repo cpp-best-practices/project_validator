@@ -125,13 +125,14 @@ class ClojureTests(unittest.TestCase):
                 self.assertEqual(self._run(tests_run, {**TESTS, **_ci(line)}).status, Status.PASS)
         speclj = {"spec/shop/core_spec.clj": '(describe "total" (it "sums" (should= 3 (total [1 2]))))\n'}
         self.assertEqual(self._run(tests_run, {**speclj, **_ci("lein spec")}).status, Status.PASS)
-        self.assertEqual(self._run(tests_run, {**TESTS, **_ci("clojure -T:build jar")}).status, Status.WARN)
+        self.assertEqual(self._run(tests_run, {**TESTS, **_ci("clojure -T:build jar")}).status, Status.FAIL)
         self.assertEqual(self._run(tests_run, _ci("clojure -M:test")).status, Status.FAIL)
 
-    def test_cloverage_counts_forms(self) -> None:
-        passed = Result.passed(
-            "statement coverage is reported with cloverage",
-            "consider failing CI when statement coverage falls below a threshold",
+    def test_cloverage_counts_forms_but_without_a_threshold_fails(self) -> None:
+        ungated = Result.failed(
+            "statement coverage is reported with cloverage, but no threshold fails CI when it falls",
+            "fail CI when statement coverage falls below a threshold (gcovr --fail-under-branch, "
+            "coverage.py fail_under, a Codecov status target)",
         )
         for line in (
             "lein cloverage --codecov",
@@ -140,7 +141,7 @@ class ClojureTests(unittest.TestCase):
             "clojure -M:cloverage -p src -s test",
         ):
             with self.subTest(line=line):
-                self.assertEqual(self._run(coverage, _ci(line)), passed)
+                self.assertEqual(self._run(coverage, _ci(line)), ungated)
         self.assertEqual(self._run(coverage, _ci("clojure -M:test")).status, Status.FAIL)
 
     def test_the_formatters(self) -> None:
@@ -203,7 +204,7 @@ class ClojureTests(unittest.TestCase):
     def test_semgrep_reads_clojure_and_codeql_does_not(self) -> None:
         codeql = github_steps("uses: github/codeql-action/analyze@v3")
         self.assertIn("semgrep", self._run(security_scanning, _ci("semgrep ci")).message)
-        self.assertEqual(self._run(security_scanning, codeql).status, Status.WARN)
+        self.assertEqual(self._run(security_scanning, codeql).status, Status.FAIL)
 
     def test_the_outputs_of_each_build_system_must_be_ignored(self) -> None:
         cli = {".gitignore": ".cpcache/\ntarget/\n.nrepl-port\n"}

@@ -140,8 +140,8 @@ class UnitTests(unittest.TestCase):
         files["fuzz/src/lib.rs"] = "#[test]\nfn t() { assert!(true); }\n"
         self.assertEqual([place.unit for place in _check("tests-run", files).places], [".", "fuzz"])
 
-    def test_a_template_or_benchmark_unit_is_not_asked_for_the_products_gates(self) -> None:
-        """Generator templates and benchmark apps need no tests or lock files (fluentd, puma; upstream #188)."""
+    def test_a_benchmark_unit_is_product_and_a_template_unit_is_not_asked(self) -> None:
+        """Benchmark apps are product until named; generator templates need no tests or lock files (puma, fluentd)."""
         files = {
             "Gemfile": "source 'https://rubygems.org'\ngem 'rake'\n",
             "Gemfile.lock": "GEM\n",
@@ -156,7 +156,7 @@ class UnitTests(unittest.TestCase):
         for name in ("tests-run", "dependency-management"):
             with self.subTest(name), temp_project(files) as root:
                 result = checks_named(name)[0].run(make_context(root))
-                self.assertEqual([place.unit for place in result.places], ["."], result)
+                self.assertEqual([place.unit for place in result.places], [".", "benchmarks/sinatra"], result)
 
     def test_a_templates_migrations_are_not_the_products(self) -> None:
         """A project template's migrations are not checked beside the product's (koyo, upstream #188)."""
@@ -187,7 +187,7 @@ class MonorepoCoverageTests(unittest.TestCase):
         self.assertEqual(result.status, Status.FAIL)
         self.assertEqual(
             result.message,
-            "packages/a: branch coverage is reported with c8; "
+            "packages/a: branch coverage is reported with c8, but no threshold fails CI when it falls; "
             "packages/b: no branch coverage measurement found in what CI runs",
         )
 
@@ -196,20 +196,20 @@ class MonorepoCoverageTests(unittest.TestCase):
         self.assertIn("C++: no branch coverage measurement found in what CI runs", result.message)
 
     def test_a_run_from_the_root_covers_every_unit(self) -> None:
-        result = _coverage({**WORKSPACES, **_workflow(("npx c8 node --test", None))})
-        self.assertEqual(
-            result,
-            Result.passed(
-                "branch coverage is reported with c8",
-                "consider failing CI when branch coverage falls below a threshold",
-            ),
-        )
+        result = _coverage({**WORKSPACES, **_workflow(("npx c8 --check-coverage --branches 80 node --test", None))})
+        self.assertEqual(result.status, Status.PASS)
+        self.assertEqual(result.message, "branch coverage is gated with c8")
+        self.assertEqual([place.unit for place in result.places], ["packages/a", "packages/b"])
 
     def test_each_language_of_a_mixed_project_is_judged_where_it_is(self) -> None:
-        both = _workflow(("gcovr --xml cov.xml", None), ("coverage run --branch -m pytest", "python"))
+        both = _workflow(
+            ("gcovr --xml cov.xml --fail-under-branch 80", None),
+            ("coverage run --branch -m pytest", "python"),
+            ("coverage report --fail-under 80", "python"),
+        )
         result = _coverage({**MIXED, **both})
         self.assertEqual(result.status, Status.PASS)
-        self.assertIn("Python: branch coverage is measured with coverage.py", result.message)
+        self.assertIn("Python: branch coverage is gated with coverage.py", result.message)
         only_cpp = _coverage({**MIXED, **_workflow(("gcovr --xml cov.xml", None))})
         self.assertIn("Python: no branch coverage measurement found in what CI runs", only_cpp.message)
 
@@ -483,20 +483,19 @@ def _ecosystems(result: Result) -> set[str]:
 
 
 class AuxiliaryCodeTests(unittest.TestCase):
-    """Code named by `--auxiliary`, or a language only in auxiliary code (upstream #182), is judged but only warns.
+    """Code named by `--auxiliary` is judged but only warns, and only by the checks auxiliary code is asked.
 
     The report says what named the code auxiliary.
     """
 
-    def test_a_language_only_in_helper_scripts_is_auxiliary_by_default(self) -> None:
-        """A C++ project's Python release script is tooling, not product code."""
+    def test_a_language_only_in_helper_scripts_is_product_by_default(self) -> None:
+        """A C++ project's Python release script is product code until named."""
         for name in (*PRACTICES, "platform-matrix"):
             with self.subTest(name):
                 result = _check(name, HELPER_SCRIPTS)
                 python = _place(result, "Python")
-                self.assertEqual((python.result.status, python.auxiliary), (Status.WARN, ("only in tooling code",)))
-                self.assertNotIn(REPEATED, "".join(result.details))
-                self.assertIn("Python (tooling only): ", result.message)
+                self.assertEqual((python.result.status, python.auxiliary), (Status.FAIL, ()))
+                self.assertNotIn("tooling", result.message)
 
     def test_a_language_with_product_code_is_judged_as_the_products_in_its_helper_scripts_too(self) -> None:
         for name in (*PRACTICES, "platform-matrix"):
@@ -506,11 +505,14 @@ class AuxiliaryCodeTests(unittest.TestCase):
                 self.assertEqual((python.result.status, python.auxiliary), (Status.FAIL, ()))
                 self.assertNotIn("auxiliary", result.message + "".join(result.details))
 
-    def test_every_practice_warns_about_code_named_auxiliary_by_its_role(self) -> None:
+    def test_code_named_auxiliary_by_its_role_warns_where_asked_and_is_skipped_elsewhere(self) -> None:
         for name in (*PRACTICES, "platform-matrix"):
             with self.subTest(name):
                 result = _check(name, HELPER_SCRIPTS, ("tooling",))
                 python = _place(result, "Python")
+                if name in ("coverage", "tests-run", "platform-matrix"):
+                    self.assertEqual(python.result.status, Status.SKIP)
+                    continue
                 self.assertEqual((python.result.status, python.auxiliary), (Status.WARN, ("tooling",)))
                 self.assertIn("Python (auxiliary: tooling): ", result.message)
                 self.assertNotIn(REPEATED, "".join(result.details))
@@ -549,9 +551,10 @@ class AuxiliaryCodeTests(unittest.TestCase):
                     ("cmake --build build", None),
                     ("ruff check .", directory),
                     ("coverage run --branch -m pytest", directory),
+                    ("coverage report --fail-under 80", directory),
                 )
                 files = {**HELPER_SCRIPTS, **_workflow(*steps)}
-                for name in ("static-analysis", "coverage"):
+                for name in ("static-analysis", "coverage") if not auxiliary else ("static-analysis",):
                     python = _place(_check(name, files, auxiliary), "Python")
                     self.assertEqual(python.result.status, Status.PASS, python.result.message)
 
@@ -584,8 +587,7 @@ class AuxiliaryCodeTests(unittest.TestCase):
         self.assertEqual((python.result.status, python.auxiliary), (Status.WARN, ("only in test code",)))
         named = _check("tests-run", files, ("test",))
         self.assertEqual(_place(named, "C++").result.status, Status.PASS, named.message)
-        python = _place(named, "Python")
-        self.assertEqual((python.result.status, python.auxiliary), (Status.WARN, ("test",)))
+        self.assertEqual(_place(named, "Python").result.status, Status.SKIP)
 
     def test_test_fixtures_configure_nothing_of_the_product(self) -> None:
         """A test fixture's manifest or tool configuration is not the product's (upstream #188)."""
@@ -645,9 +647,7 @@ class AuxiliaryCodeTests(unittest.TestCase):
             places = {(place["ecosystem"], place["unit"]): place for place in report["places"]}
             self.assertEqual(set(places), {("C++", "."), ("CMake", "."), ("Python", ".")})
             python = places[("Python", ".")]
-            self.assertEqual(
-                (python["status"], python["auxiliary"], python["tools"]), ("WARN", ["only in tooling code"], [])
-            )
+            self.assertEqual((python["status"], python["auxiliary"], python["tools"]), ("FAIL", [], []))
             self.assertEqual(python["message"], "no static analyzer runs")
             arguments = ("--only", "static-analysis", "--auxiliary", "tooling", str(root))
             code, output, _ = run_cli(*arguments, "--format", "json")
@@ -661,7 +661,7 @@ class AuxiliaryCodeTests(unittest.TestCase):
             self.assertIn("| Python (auxiliary: tooling) |", grid)
             self.assertNotIn("(auxiliary) |", grid)
             code, facts, _ = run_cli(*arguments, "--facts")
-            named = {"named": ["tooling"], "implied": ["Python"], "primary": [], "stray": []}
+            named = {"named": ["tooling"], "implied": ["YAML"], "primary": [], "stray": []}
             self.assertIn({"kind": "AuxiliaryCode", "origin": ".", **named}, json_output(facts, "facts"))
 
     def test_the_answers_say_what_named_the_code(self) -> None:
@@ -681,7 +681,7 @@ class PrimaryTests(unittest.TestCase):
         named = Selectors.parse((), primary=("c++",))
         self.assertEqual(named.matching("scripts/release.py", "Python"), "outside --primary c++")
         self.assertEqual(named.matching("src/main.cpp", "C++"), "")
-        self.assertEqual(named.matching(".github/workflows/ci.yml", "YAML"), "")  # a format
+        self.assertEqual(named.matching(".github/workflows/ci.yml", "YAML"), "ci")  # a CI folder
 
     def test_a_directory_named_primary_leaves_the_code_elsewhere_auxiliary(self) -> None:
         named = Selectors.parse((), primary=("src/",))

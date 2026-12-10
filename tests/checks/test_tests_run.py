@@ -45,6 +45,15 @@ RUN_PYTHON = "run them in CI with pytest, unittest or nox"
 CTEST_TESTS = "tests registered with CTest (enable_testing(), then add_test or a *_discover_tests call)"
 PYTHON_TESTS = "test_*.py, *_test.py or tests/*_tests.py files"
 UNITTEST_CASES = "unittest.TestCase classes in other .py files"
+# Providers whose trigger is set outside the repository: whether they run before merge is unknown.
+OUTSIDE_TRIGGER = ("Google Cloud Build", "Kokoro")
+
+
+def _assert_in_ci(test: unittest.TestCase, provider: str, result: Result, expected: Result) -> None:
+    if provider in OUTSIDE_TRIGGER:
+        test.assertEqual(result.status, Status.ERROR, result)
+    else:
+        test.assertEqual(result, expected)
 
 
 class CtestRunsTests(unittest.TestCase):
@@ -96,12 +105,12 @@ class CtestRunsTests(unittest.TestCase):
         real = {"CMakeLists.txt": "enable_testing()\nadd_test(NAME t COMMAND ${CMAKE_COMMAND} -E env X=1 t)\n"}
         self.assertEqual(self._run({**real, **github_job("ubuntu-latest", "ctest")}).status, Status.PASS)
 
-    def test_warns_when_ci_never_runs_ctest(self) -> None:
+    def test_fails_when_ci_never_runs_ctest(self) -> None:
         cmake = {"CMakeLists.txt": "include(CTest)\ncatch_discover_tests(tests)\n"}
         result = self._run({**cmake, **github_job("ubuntu-latest", "cmake --build build")})
         self.assertEqual(
             result,
-            Result.warned(f"{CTEST_TESTS}: 1 file(s), {NOT_RUN_C}", RUN_C),
+            Result.failed(f"{CTEST_TESTS}: 1 file(s), {NOT_RUN_C}", RUN_C),
         )
 
     def test_passes_when_any_ci_provider_runs_ctest(self) -> None:
@@ -109,7 +118,8 @@ class CtestRunsTests(unittest.TestCase):
         for provider in CI_FILES:
             for command in ("ctest --test-dir build", "cmake --build build --target test", "cmake --workflow ci"):
                 with self.subTest(ci=provider, command=command):
-                    self.assertEqual(self._run({**cmake, **ci_running(provider, command)}).status, Status.PASS)
+                    status = Status.ERROR if provider in OUTSIDE_TRIGGER else Status.PASS
+                    self.assertEqual(self._run({**cmake, **ci_running(provider, command)}).status, status)
 
 
 class MesonTestsTests(unittest.TestCase):
@@ -125,12 +135,12 @@ class MesonTestsTests(unittest.TestCase):
         result = self._run({"tests/meson.build": "# test('unit', exe)\nunittest_exe = executable('t', 't.cpp')\n"})
         self.assertEqual(result.status, Status.FAIL)
 
-    def test_warns_when_ci_never_runs_meson_test(self) -> None:
+    def test_fails_when_ci_never_runs_meson_test(self) -> None:
         result = self._run({"tests/meson.build": "test('unit', executable('t', 't.cpp'))\n"})
         meson = "tests registered with Meson's test() in meson.build"
         self.assertEqual(
             result,
-            Result.warned(f"{meson}: 1 file(s), {NOT_RUN_C}", RUN_C),
+            Result.failed(f"{meson}: 1 file(s), {NOT_RUN_C}", RUN_C),
         )
 
     def test_passes_when_ci_runs_meson_test(self) -> None:
@@ -150,17 +160,17 @@ class PythonTestsRunTests(unittest.TestCase):
             for runner, name in (("python -m pytest", "pytest"), ("python -m unittest discover", "unittest")):
                 with self.subTest(ci=provider, runner=runner):
                     result = self._run({**tests, **ci_running(provider, runner)})
-                    self.assertEqual(result, Result.passed(f"{PYTHON_TESTS}: 2 file(s), run by {name}"))
+                    _assert_in_ci(self, provider, result, Result.passed(f"{PYTHON_TESTS}: 2 file(s), run by {name}"))
             with self.subTest(ci=provider, runner="nox"):
                 result = self._run({**tests, **ci_running(provider, "nox -s tests")})
-                self.assertEqual(result, Result.passed(f"{PYTHON_TESTS}: 2 file(s), run by nox"))
+                _assert_in_ci(self, provider, result, Result.passed(f"{PYTHON_TESTS}: 2 file(s), run by nox"))
 
     def test_coverage_run_runs_the_module_it_names(self) -> None:
         tests = {"tests/test_app.py": ""}
         for command, status in (
             ("coverage run --rcfile=.coveragerc --branch -m pytest", Status.PASS),
-            ("coverage run --source src -m", Status.WARN),
-            ("coverage run tests/run.py", Status.WARN),
+            ("coverage run --source src -m", Status.FAIL),
+            ("coverage run tests/run.py", Status.FAIL),
         ):
             with self.subTest(command=command):
                 self.assertEqual(self._run({**tests, **github_job("x", command)}).status, status)
@@ -181,7 +191,7 @@ class PythonTestsRunTests(unittest.TestCase):
                 self.assertEqual(result, Result.passed(f"{UNITTEST_CASES}: 1 file(s), run by unittest"))
         self.assertEqual(
             self._run({"tests.py": case, **github_job("x", "python tests/helpers.py")}),
-            Result.warned(
+            Result.failed(
                 f"{UNITTEST_CASES}: 1 file(s), but no CI configuration runs pytest, unittest or nox", RUN_PYTHON
             ),
         )
@@ -197,11 +207,11 @@ class PythonTestsRunTests(unittest.TestCase):
             result, Result.failed(f"no tests found ({PYTHON_TESTS})", f"add tests ({PYTHON_TESTS}), and {RUN_PYTHON}")
         )
 
-    def test_warns_when_ci_never_runs_the_tests(self) -> None:
+    def test_fails_when_ci_never_runs_the_tests(self) -> None:
         result = self._run({"tests/test_app.py": "", **github_job("x", "python -m build")})
         self.assertEqual(
             result,
-            Result.warned(
+            Result.failed(
                 f"{PYTHON_TESTS}: 1 file(s), but no CI configuration runs pytest, unittest or nox", RUN_PYTHON
             ),
         )
@@ -229,19 +239,20 @@ class RustTestsRunTests(unittest.TestCase):
             for runner in ("cargo test", "cargo +nightly nextest run", "cargo llvm-cov --branch"):
                 with self.subTest(ci=provider, runner=runner):
                     result = self._run({**sources, **ci_running(provider, runner)})
-                    self.assertEqual(result, Result.passed("#[test] functions: 2 file(s), run by cargo test"))
+                    expected = Result.passed("#[test] functions: 2 file(s), run by cargo test")
+                    _assert_in_ci(self, provider, result, expected)
 
     def test_fails_without_tests(self) -> None:
         result = self._run({"src/lib.rs": "pub fn testing() { assert!(true); }\n", **github_job("x", "cargo test")})
         hint = "add tests (#[test] functions), and run them in CI with cargo test"
         self.assertEqual(result, Result.failed("no tests found (#[test] functions)", hint))
 
-    def test_warns_when_ci_never_runs_the_tests(self) -> None:
+    def test_fails_when_ci_never_runs_the_tests(self) -> None:
         result = self._run({"src/lib.rs": "#[test]\nfn unit() { assert!(true); }\n", **github_job("x", "cargo build")})
-        warned = Result.warned(
+        failed = Result.failed(
             "#[test] functions: 1 file(s), but no CI configuration runs cargo test", "run them in CI with cargo test"
         )
-        self.assertEqual(result, warned)
+        self.assertEqual(result, failed)
 
     def test_wasm_bindgen_tests_run_by_wasm_pack(self) -> None:
         """`#[wasm_bindgen_test]` functions run by `wasm-pack test` through `yarn test` count (ast-grep, #482)."""
@@ -567,8 +578,10 @@ class CrossLanguageTestsTests(unittest.TestCase):
         result = self._result(PYBIND11_EXAMPLE, ".", "C++")
         self.assertEqual(result, Result.passed(f"{PYTHON_TESTS} through example: 1 file(s), run by pytest"))
 
-    def test_a_module_whose_name_is_not_read_leaves_its_tests_unknown(self) -> None:
+    def test_a_module_whose_name_is_not_read_passes_on_the_host_s_tests(self) -> None:
+        """Code the Python build compiles passes when the Python tests run, whatever the module's name."""
         cmake = PYBIND11_EXAMPLE["CMakeLists.txt"].replace("pybind11_add_module(example", "pybind11_add_module(${NAME}")
         result = self._result({**PYBIND11_EXAMPLE, "CMakeLists.txt": cmake}, ".", "C++")
-        self.assertEqual(result.status, Status.ERROR)
-        self.assertIn("whether there are tests is unknown", result.message)
+        self.assertEqual(
+            result, Result.passed("built into the Python package (Python packaging), which pytest exercises")
+        )

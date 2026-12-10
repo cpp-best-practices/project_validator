@@ -120,7 +120,7 @@ class ZigTests(unittest.TestCase):
         for line in ("zig build test", "zig build test --summary all", "zig test src/shop.zig"):
             with self.subTest(line=line):
                 self.assertEqual(self._run(tests_run, {**TESTS, **_ci(line)}).status, Status.PASS)
-        self.assertEqual(self._run(tests_run, {**TESTS, **_ci("zig build")}).status, Status.WARN)
+        self.assertEqual(self._run(tests_run, {**TESTS, **_ci("zig build")}).status, Status.FAIL)
         self.assertEqual(self._run(tests_run, _ci("zig build test")).status, Status.FAIL)
 
     def test_a_step_that_depends_on_the_test_step_runs_the_tests(self) -> None:
@@ -130,19 +130,18 @@ class ZigTests(unittest.TestCase):
         for line in ("zig build ci --summary all", "zig build release", "zig build test"):
             with self.subTest(line=line):
                 self.assertEqual(self._run(tests_run, {**build, **_ci(line)}).status, Status.PASS)
-        self.assertEqual(self._run(tests_run, {**build, **_ci("zig build run")}).status, Status.WARN)
-        self.assertEqual(self._run(tests_run, {**TESTS, **_ci("zig build ci")}).status, Status.WARN)
+        self.assertEqual(self._run(tests_run, {**build, **_ci("zig build run")}).status, Status.FAIL)
+        self.assertEqual(self._run(tests_run, {**TESTS, **_ci("zig build ci")}).status, Status.FAIL)
 
     def test_kcov_counts_lines(self) -> None:
-        passed = Result.passed(
-            "line coverage is reported with kcov", "consider failing CI when line coverage falls below a threshold"
-        )
-        self.assertEqual(
-            self._run(coverage, _ci("zig test src/shop.zig --test-cmd kcov --test-cmd out --test-cmd-bin")), passed
-        )
-        self.assertEqual(
-            self._run(coverage, _ci("zig build test", "kcov --include-pattern=src out zig-out/bin/test")), passed
-        )
+        measured = (Status.FAIL, "line coverage is reported with kcov, but no threshold fails CI when it falls")
+        for steps in (
+            ("zig test src/shop.zig --test-cmd kcov --test-cmd out --test-cmd-bin",),
+            ("zig build test", "kcov --include-pattern=src out zig-out/bin/test"),
+        ):
+            with self.subTest(steps=steps):
+                result = self._run(coverage, _ci(*steps))
+                self.assertEqual((result.status, result.message), measured)
         self.assertEqual(self._run(coverage, _ci("zig build test")).status, Status.FAIL)
 
     def test_zig_fmt(self) -> None:

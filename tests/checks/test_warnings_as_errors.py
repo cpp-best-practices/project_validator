@@ -18,6 +18,8 @@ from tests.support import (
     temp_project,
 )
 
+# Providers whose trigger is set outside the repository: whether they run before merge is unknown.
+OUTSIDE_TRIGGER = ("Google Cloud Build", "Kokoro")
 SEARCHED = "warnings are not treated as errors in CI configuration or the build files"
 MSVC_AND_GCC = {
     ".github/workflows/ci.yml": json.dumps(
@@ -80,14 +82,21 @@ class WarningsAsErrorsTests(unittest.TestCase):
         for provider in CI_FILES:
             with self.subTest(ci=provider):
                 configure = ci_running(provider, "cmake -S . -B build -DCMAKE_COMPILE_WARNING_AS_ERROR:BOOL=ON")
-                self.assertEqual(self._run(configure), Result.passed("warnings are treated as errors with -Werror"))
+                result = self._run(configure)
+                if provider in OUTSIDE_TRIGGER:
+                    self.assertEqual(result.status, Status.ERROR, result)
+                else:
+                    self.assertEqual(result, Result.passed("warnings are treated as errors with -Werror"))
 
     def test_passes_with_werror_in_any_ci(self) -> None:
         for provider in CI_FILES:
             with self.subTest(ci=provider):
                 result = self._run(ci_running(provider, "cmake -S . -B build -DCMAKE_CXX_FLAGS=-Werror"))
-                self.assertEqual(result.status, Status.PASS)
-                self.assertEqual(result.message, "warnings are treated as errors with -Werror")
+                if provider in OUTSIDE_TRIGGER:
+                    self.assertEqual(result.status, Status.ERROR, result)
+                else:
+                    self.assertEqual(result.status, Status.PASS)
+                    self.assertEqual(result.message, "warnings are treated as errors with -Werror")
 
     def test_passes_with_the_cmake_variable_in_a_preset(self) -> None:
         for value in ('"ON"', "true", '{"type": "BOOL", "value": "ON"}'):

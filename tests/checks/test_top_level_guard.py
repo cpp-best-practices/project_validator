@@ -42,9 +42,9 @@ class TopLevelGuardTests(unittest.TestCase):
                     Result.passed(f"developer-only settings are guarded by {found}"),
                 )
 
-    def test_tests_included_unconditionally_warn(self) -> None:
+    def test_tests_included_unconditionally_fail(self) -> None:
         result = in_cmake_project(self, top_level_guard, "include(CTest)\nadd_subdirectory(test)\nif(MSVC)\nendif()\n")
-        self.assertEqual((result.status, result.message), (Status.WARN, "nothing is guarded for use as a subproject"))
+        self.assertEqual((result.status, result.message), (Status.FAIL, "nothing is guarded for use as a subproject"))
         self.assertIn("PROJECT_IS_TOP_LEVEL", result.details[0])
 
     def test_the_guarded_tests_are_still_found(self) -> None:
@@ -52,7 +52,10 @@ class TopLevelGuardTests(unittest.TestCase):
         from project_validator.checks.tests_run import tests_run
 
         files = {"CMakeLists.txt": CMAKE_PROJECT + GUARDED, "test/CMakeLists.txt": "add_test(NAME t COMMAND t)\n"}
-        self.assertEqual(run_in_layout(self, "CMake C++", tests_run, files).status, Status.WARN)
+        result = run_in_layout(self, "CMake C++", tests_run, files)
+        self.assertEqual(result.status, Status.FAIL)
+        self.assertIn("tests registered with CTest", result.message)
+        self.assertIn("1 file(s), but no CI configuration runs", result.message)
 
     def test_meson_is_subproject(self) -> None:
         build = "project('app', 'cpp')\nif not meson.is_subproject()\n  test('t', executable('t', 't.cpp'))\nendif\n"
@@ -60,4 +63,4 @@ class TopLevelGuardTests(unittest.TestCase):
             in_meson_project(self, top_level_guard, build),
             Result.passed("developer-only settings are guarded by meson.is_subproject()"),
         )
-        self.assertEqual(in_meson_project(self, top_level_guard).status, Status.WARN)
+        self.assertEqual(in_meson_project(self, top_level_guard).status, Status.FAIL)

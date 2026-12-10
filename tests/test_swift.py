@@ -104,12 +104,11 @@ class ToolTests(unittest.TestCase):
         self.assertEqual(run_in_layout(self, SWIFTPM, TESTS_RUN, {}).status, Status.FAIL)
 
     def test_coverage_counts_regions(self) -> None:
-        expected = Result.passed(
-            "region coverage is measured with swift test",
-            "consider reporting region coverage where it can be seen (a report CI publishes, a coverage service)",
-            "consider failing CI when region coverage falls below a threshold",
+        result = run_in_layout(self, SWIFTPM, COVERAGE, _ci("swift test --enable-code-coverage"))
+        self.assertEqual(
+            (result.status, result.message),
+            (Status.FAIL, "region coverage is measured with swift test, but no threshold fails CI when it falls"),
         )
-        self.assertEqual(run_in_layout(self, SWIFTPM, COVERAGE, _ci("swift test --enable-code-coverage")), expected)
         enabled = '<Scheme><TestAction codeCoverageEnabled = "YES"/></Scheme>'
         scheme = {"App.xcodeproj/xcshareddata/xcschemes/App.xcscheme": enabled}
         for files in (
@@ -119,13 +118,8 @@ class ToolTests(unittest.TestCase):
             with self.subTest(files=files):
                 result = run_in_layout(self, XCODE, COVERAGE, files)
                 self.assertEqual(
-                    result,
-                    Result.passed(
-                        "region coverage is measured with Xcode",
-                        "consider reporting region coverage where it can be seen (a report CI publishes, a coverage "
-                        "service)",
-                        "consider failing CI when region coverage falls below a threshold",
-                    ),
+                    (result.status, result.message),
+                    (Status.FAIL, "region coverage is measured with Xcode, but no threshold fails CI when it falls"),
                 )
         # The scheme counts when CI tests with it.
         for files in (scheme, _ci("xcodebuild test"), {**scheme, **_ci("xcodebuild -scheme Other test")}):

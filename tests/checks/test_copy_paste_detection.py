@@ -15,13 +15,13 @@ class CopyPasteDetectionTests(unittest.TestCase):
         with temp_project(files) as root:
             return copy_paste_detection.run(make_context(root))
 
-    def test_warns_without_ci(self) -> None:
+    def test_fails_without_ci(self) -> None:
         result = copy_paste_detection.run(make_context(FIXTURES / "bare_cpp"))
-        self.assertEqual(result.status, Status.WARN)
+        self.assertEqual(result.status, Status.FAIL)
 
-    def test_warns_when_ci_runs_no_copy_paste_detection(self) -> None:
+    def test_fails_when_ci_runs_no_copy_paste_detection(self) -> None:
         result = self._run(github_steps("run: ctest --test-dir build"))
-        self.assertEqual(result.status, Status.WARN)
+        self.assertEqual(result.status, Status.FAIL)
         self.assertIn("no copy-paste detection", result.message)
 
     def test_passes_with_pmd_cpd(self) -> None:
@@ -56,8 +56,8 @@ class CopyPasteDetectionTests(unittest.TestCase):
 
     def test_similar_words_do_not_count(self) -> None:
         result = self._run(github_steps("run: ./duplicate.sh cpdfile duplogs"))
-        self.assertEqual(result.status, Status.WARN)
+        self.assertEqual(result.status, Status.FAIL)
 
     def test_tool_outside_ci_does_not_count(self) -> None:
         result = self._run({"CMakeLists.txt": "# pmd cpd --language cpp --dir src\n"})
-        self.assertEqual(result.status, Status.WARN)
+        self.assertEqual(result.status, Status.FAIL)

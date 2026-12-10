@@ -11,7 +11,7 @@ from project_validator.facts.schema import COMPATIBILITY
 from tests.support import github_action, github_job, run_in_layout
 
 CHECKED = "CI checks the schemas for breaking changes with {}"
-NOT_CHECKED = (Status.WARN, "no check for breaking schema changes found in CI configuration")
+NOT_CHECKED = (Status.FAIL, "no check for breaking schema changes found in CI configuration")
 
 
 def _ci(*steps: str) -> dict[str, str]:

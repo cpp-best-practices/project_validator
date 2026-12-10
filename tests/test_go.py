@@ -59,7 +59,7 @@ class GoTests(unittest.TestCase):
             self._run(static_analysis, {**config, **pinned}), Result.passed("golangci-lint (.golangci.yml) runs")
         )
         # The project's own code (`go run .`) is no tool.
-        self.assertEqual(self._run(static_analysis, {**config, **_ci("go run . lint", "go run")}).status, Status.WARN)
+        self.assertEqual(self._run(static_analysis, {**config, **_ci("go run . lint", "go run")}).status, Status.FAIL)
 
     def test_golangci_lint_runs_the_formatters_its_configuration_enables(self) -> None:
         action = {
@@ -122,10 +122,10 @@ class GoTests(unittest.TestCase):
         self.assertEqual(self._run(coverage, _ci("go test ./...")).status, Status.FAIL)
         result = self._run(coverage, _ci("go test -covermode=atomic ./..."))
         self.assertEqual(
-            result,
-            Result.passed(
-                "statement coverage is reported with go test -cover",
-                "consider failing CI when statement coverage falls below a threshold",
+            (result.status, result.message),
+            (
+                Status.FAIL,
+                "statement coverage is reported with go test -cover, but no threshold fails CI when it falls",
             ),
         )
 
@@ -135,7 +135,7 @@ class GoTests(unittest.TestCase):
             self._run(tests_run, {"app.go": "func TestAdd(t *testing.T) { t.Helper() }\n"}).status, Status.FAIL
         )
         result = self._run(tests_run, TEST_FILE)
-        self.assertEqual(result.status, Status.WARN)
+        self.assertEqual(result.status, Status.FAIL)
         self.assertIn("no CI configuration runs go test", result.message)
         self.assertEqual(self._run(tests_run, {**TEST_FILE, **_ci("gotestsum ./...")}).status, Status.PASS)
 

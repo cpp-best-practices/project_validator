@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import unittest
 
+from project_validator import policy_tables
 from project_validator.checks.function_limits import function_limits
 from project_validator.core import Result, Status
 from project_validator.ecosystems import C_FAMILY
@@ -38,6 +39,10 @@ HINT = (
     "or lizard --length 30"
 )
 LIZARD_HINT = "consider running in CI: lizard --length 30"
+# Providers whose trigger is set outside the repository: whether they run before merge is unknown (rule 5).
+OUTSIDE_TRIGGER = frozenset(
+    name for name, trigger in policy_tables.load("ci_setup")["trigger"].items() if trigger.startswith("outside")
+)
 NEVER_LIMITED = Result.failed("function length is never limited", HINT)
 CLANG_TIDY_WITHOUT_LIMIT = Result.failed(
     "CI runs clang-tidy, but its readability-function-size rule is off or has no limit; "
@@ -86,7 +91,8 @@ class FunctionLimitsTests(unittest.TestCase):
     def test_lizard_in_any_ci_counts(self) -> None:
         for provider in CI_FILES:
             with self.subTest(ci=provider):
-                self.assertEqual(self._run(ci_running(provider, "lizard -L 60 src")).status, Status.PASS)
+                expected = Status.ERROR if provider in OUTSIDE_TRIGGER else Status.PASS
+                self.assertEqual(self._run(ci_running(provider, "lizard -L 60 src")).status, expected)
 
     def test_lizard_without_a_length_limit_does_not_count(self) -> None:
         for command in ("lizard src", "lizard -l cpp src", "lizard -C 10 src", "lizard -L many", "lizard -T ccn=5"):
@@ -168,7 +174,10 @@ class OtherLanguageFunctionLimitsTests(unittest.TestCase):
             for provider in CI_FILES:
                 with self.subTest(ecosystem=ecosystem.label, ci=provider):
                     result = run_as(self, function_limits, ci_running(provider, "lizard --length 30 src"), ecosystem)
-                    self.assertEqual(result, LIMITED_BY_LIZARD)
+                    if provider in OUTSIDE_TRIGGER:
+                        self.assertEqual(result.status, Status.ERROR)
+                    else:
+                        self.assertEqual(result, LIMITED_BY_LIZARD)
 
     def test_fails_without_a_lizard_length_limit(self) -> None:
         for ecosystem in (PYTHON, RUST):

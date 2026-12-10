@@ -22,10 +22,10 @@ class SecretScanningTests(unittest.TestCase):
         result = secret_scanning.run(make_context(FIXTURES / "well_configured_cpp"))
         self.assertEqual(result, Result.passed("secrets are scanned for with gitleaks"))
 
-    def test_warns_without_a_secret_scanner(self) -> None:
+    def test_fails_without_a_secret_scanner(self) -> None:
         for files in ({}, {GITHUB_WORKFLOW: "jobs: {}\n"}, {"docs/gitleaks.md": "gitleaks"}):
             with self.subTest(files=list(files)):
-                self.assertEqual(_run(files), Result.warned("no secret scanning found in CI configuration", HINT))
+                self.assertEqual(_run(files), Result.failed("no secret scanning found in CI configuration", HINT))
 
     def test_passes_with_any_secret_scanner_in_ci(self) -> None:
         scanners = {
@@ -44,10 +44,10 @@ class SecretScanningTests(unittest.TestCase):
         hooks = "repos:\n  - repo: https://github.com/gitleaks/gitleaks\n    hooks:\n      - id: gitleaks\n"
         self.assertEqual(_run({".pre-commit-config.yaml": hooks}).status, Status.PASS)
 
-    def test_warns_when_a_configured_scanner_is_not_run(self) -> None:
+    def test_fails_when_a_configured_scanner_is_not_run(self) -> None:
         result = _run({".gitleaks.toml": "[allowlist]\n"})
         self.assertEqual(
-            result, Result.warned("gitleaks is configured, but neither CI nor a pre-commit hook runs it", HINT)
+            result, Result.failed("gitleaks is configured, but neither CI nor a pre-commit hook runs it", HINT)
         )
         result = _run({".secrets.baseline": "{}", ".gitguardian.yml": ""})
         self.assertEqual(

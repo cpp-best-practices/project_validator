@@ -103,20 +103,21 @@ def _job(files: Mapping[str, str]) -> Job:
 
 
 class AuxiliaryLanguageTests(unittest.TestCase):
-    def test_a_language_only_in_auxiliary_files_is_not_the_products(self) -> None:
-        """C test fixtures and a docs script beside a Rust crate are auxiliary; tests-run ignores them (ripgrep)."""
+    def test_test_data_adds_no_language_and_a_docs_script_is_the_products(self) -> None:
+        """C test fixtures beside a Rust crate are test data; a docs script is product, asked for tests (ripgrep)."""
         files = {**RUST, "tests/fixtures/sleeper.c": "int main() {}\n", "docs/theme.js": "x\n"}
-        self.assertEqual(_root_unit_languages(files), frozenset({"Rust"}))
+        self.assertEqual(_root_unit_languages(files), frozenset({"Rust", "JavaScript"}))
         result = _result(tests_run, {**files, **github_job("ubuntu-latest", "cargo test")})
-        self.assertNotEqual(result.status, Status.FAIL, result)
+        self.assertEqual(result.status, Status.FAIL, result)
+        self.assertIn("JavaScript: no tests found", result.message)
 
-    def test_a_language_of_a_few_stray_files_is_auxiliary(self) -> None:
-        """A language of at most 3 files and under 2% of lines, none in a source folder, is auxiliary (#182)."""
+    def test_a_language_of_a_few_stray_files_is_the_products(self) -> None:
+        """Every language is asked every check, however few its files (was auxiliary, #182)."""
         crate = {**RUST, "src/lib.rs": "fn f() { assert!(true); }\n" * 200}
         stray = {**crate, "install.sh": "#!/bin/sh\ncargo install --path .\n", "completions/bash/x": ""}
-        self.assertEqual(_root_unit_languages(stray), frozenset({"Rust"}))
+        self.assertEqual(_root_unit_languages(stray), frozenset({"Rust", "Shell"}))
         result = _result(tests_run, {**stray, **github_job("ubuntu-latest", "cargo test")})
-        self.assertIn("Shell (only in a few stray files)", result.message)
+        self.assertIn("Shell: no tests found", result.message)
 
     def test_a_language_of_more_files_or_lines_or_in_a_source_folder_is_the_products(self) -> None:
         crate = {**RUST, "src/lib.rs": "fn f() { assert!(true); }\n" * 200}
@@ -129,11 +130,11 @@ class AuxiliaryLanguageTests(unittest.TestCase):
             with self.subTest(case=name):
                 self.assertEqual(_root_unit_languages({**crate, **scripts}), frozenset({"Rust", "Shell"}))
 
-    def test_a_stray_language_s_tests_are_auxiliary_too_and_count_for_nothing(self) -> None:
-        """Only product files count: one root script plus three test scripts leaves Shell stray, tests included."""
+    def test_a_stray_language_s_tests_are_test_code(self) -> None:
+        """One root script plus three test scripts: Shell is the product's; stray selection marks the tests apart."""
         crate = {**RUST, "src/lib.rs": "fn f() { assert!(true); }\n" * 200, "install.sh": "true\n"}
         tests = {f"tests/run{index}.sh": "true\n" * 20 for index in range(3)}
-        self.assertEqual(_root_unit_languages({**crate, **tests}), frozenset({"Rust"}))
+        self.assertEqual(_root_unit_languages({**crate, **tests}), frozenset({"Rust", "Shell"}))
         stray = Selectors.parse((), (), (), {"Shell"})
         self.assertEqual(stray.matching("install.sh", "Shell"), STRAY)
         self.assertEqual(stray.matching("tests/run0.sh", "Shell"), "only in test code")
@@ -212,7 +213,9 @@ class RoleBelowSourceRootTests(unittest.TestCase):
 
     def test_malformed_test_data_below_a_source_root_is_reported_not_judged(self) -> None:
         """A deliberately broken fixture under src/test/resources is test data and does not fail the project."""
-        result = _result(data_wellformed, {**JAVA, MAVEN_TEST_RESOURCE: "{\n"})
+        result = _result(
+            data_wellformed, {**JAVA, MAVEN_TEST_RESOURCE: "{\n", **github_job("ubuntu-latest", "mvn verify")}
+        )
         self.assertEqual(result.status, Status.PASS, result)
 
 
@@ -290,7 +293,7 @@ class TestUnitCreditTests(unittest.TestCase):
     """A test unit counts for its path dependencies and enclosing unit, or for every unit if neither (upstream #230)."""
 
     def test_a_test_crate_counts_for_the_crates_it_depends_on(self) -> None:
-        """A test crate's tests count for the crates it depends on by path, not others (tokio)."""
+        """A test crate's tests count for the crates it depends on by path, not others, benchmarks included (tokio)."""
         lib = "[package]\nname = '{}'\nversion = '0.1.0'\n"
         files = {
             "Cargo.toml": "[workspace]\nmembers = ['tokio', 'benches', 'other', 'tests-integration']\n",
@@ -301,7 +304,13 @@ class TestUnitCreditTests(unittest.TestCase):
             **github_job("ubuntu-latest", "cargo test --workspace"),
         }
         places = {place.unit: place.result.status for place in _result(tests_run, files).places}
-        self.assertEqual(places, {"tokio": Status.PASS, "other": Status.FAIL, "tests-integration": Status.PASS})
+        expected = {
+            "tokio": Status.PASS,
+            "benches": Status.FAIL,
+            "other": Status.FAIL,
+            "tests-integration": Status.PASS,
+        }
+        self.assertEqual(places, expected)
 
     def test_a_test_project_inside_a_unit_counts_for_that_unit(self) -> None:
         """A test project inside a unit tests that unit, not the root (hledger-web)."""

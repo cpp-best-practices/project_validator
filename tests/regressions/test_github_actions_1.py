@@ -270,7 +270,7 @@ class AdvisoryStepTests(unittest.TestCase):
         with self.subTest(provider="GitHub Actions"):
             makefile = {"Makefile": "linkcheck:\n\tsphinx-build -b linkcheck docs docs/_build/linkcheck\n"}
             result = _run(link_check, {**SPHINX, **makefile, GITHUB_WORKFLOW: _workflow(docs=LINKCHECK_ADVISORY)})
-            self.assertEqual(result.status, Status.WARN, result)
+            self.assertEqual(result.status, Status.FAIL, result)
         with self.subTest(provider="GitLab CI"):
             result = _run(code_formatting, {**CLANG_FORMAT, ".gitlab-ci.yml": json.dumps({"style": STYLE_ADVISORY})})
             self.assertNotEqual(result.status, Status.PASS, result)

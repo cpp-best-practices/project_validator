@@ -335,7 +335,7 @@ class ConsoleTests(unittest.TestCase):
     def test_a_result_of_several_places_has_a_line_for_each(self) -> None:
         output = self._render(_analysis())
         self.assertRegex(output, r"✘ FAIL C\+\+ *\n +no static analyzer runs")
-        self.assertRegex(output, r"▲ WARN Python \(tooling only\) *\n +no static analyzer runs")
+        self.assertRegex(output, r"✘ FAIL Python *\n +no static analyzer runs")  # scripts/ is product code
 
     def test_long_details_are_cut_unless_verbose(self) -> None:
         analysis = _analysis(fixture="well_configured_cpp")

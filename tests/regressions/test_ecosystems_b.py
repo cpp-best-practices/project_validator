@@ -126,14 +126,15 @@ class LuaAndLatexTests(unittest.TestCase):
 
     def test_teal_sources_are_recognised_and_tl_check_type_checks_them(self) -> None:
         """`.tl` files beside `tlconfig.lua` are the project's (Teal) sources, not an unrecognised suffix, and
-        `tl check` is their type checker (luarocks/luarocks)."""
+        `tl check` is their type checker (luarocks/luarocks); the layout's plain Lua it does not reach."""
         languages, unrecognised = _recognised({**TEAL_SOURCES, "src/shop.lua": "return {}\n"})
         self.assertTrue(languages, "no language recognised")
         self.assertNotIn(".tl", unrecognised)
         for line in ("tl check src/shop.tl", "tl gen --check -I types src/shop.tl -o src/shop.lua"):
             with self.subTest(line=line):
                 result = _run(type_checking, "Lua sources", {**TEAL_SOURCES, **github_job(CI, line)})
-                self.assertEqual(result.status, Status.PASS, result)
+                self.assertEqual((result.status, result.message), (Status.FAIL, "tl runs, but not on all the code"))
+                self.assertIn("no run reaches lua/ (1 lines, 25% of the Lua lines)", result.details)
 
 
 PERL_TEST = {"t/basic.t": "use Test::More;\nok(1);\ndone_testing;\n"}
@@ -303,14 +304,14 @@ class ShellTests(unittest.TestCase):
         self.assertIn("no tests found", helpers.message)
 
     def test_zsh_themes_are_shell_scripts_and_zunit_files_are_tests(self) -> None:
-        """`*.zsh-theme` are zsh scripts and `*.zunit` are tests: tests-run warns that CI does not run them, not "no
+        """`*.zsh-theme` are zsh scripts and `*.zunit` are tests: tests-run fails because CI does not run them, not "no
         tests found" (ohmyzsh)."""
         for files in ({"themes/robbyrussell.zsh-theme": "PROMPT='%n'\n"}, ZUNIT_TEST):
             with self.subTest(files=files):
                 languages, unrecognised = _recognised(files)
                 self.assertEqual((languages, unrecognised), (frozenset({"Shell"}), frozenset()))
         result = _run(tests_run, SHELL, {**ZUNIT_TEST, **github_job(CI, "shellcheck src/shop.sh")})
-        self.assertEqual(result.status, Status.WARN)
+        self.assertEqual(result.status, Status.FAIL)
         self.assertNotIn("no tests found", result.message)
 
     def test_bash_versions_are_no_toolchain_axis(self) -> None:
@@ -385,20 +386,18 @@ class SqlTests(unittest.TestCase):
             with self.subTest(line=line):
                 result = _result(static_analysis, {**C_MAKEFILE, **github_job(CI, line)})
                 self.assertEqual(result.status, Status.PASS, result)
-        # Without --status-bugs it reports what it finds, and the job passes whatever it finds: an advisory analyser,
-        # which warns, for half the credit (upstream #282).
+        # Without --status-bugs it reports what it finds, and the job passes whatever it finds: report-only, it fails.
         advisory = _result(static_analysis, {**C_MAKEFILE, **github_job(CI, "scan-build make")})
-        self.assertEqual(advisory.status, Status.WARN, advisory)
+        self.assertEqual(advisory.status, Status.FAIL, advisory)
         self.assertIn(
             "scan-build runs in CI but cannot fail it (it only reports without --status-bugs)", advisory.details
         )
 
-    def test_coverity_scan_is_an_advisory_analyser(self) -> None:
-        """Coverity Scan uploads to scan.coverity.com and never fails CI: an advisory analyser, it warns (upstream
-        #282)."""
+    def test_coverity_scan_is_a_report_only_analyser(self) -> None:
+        """Coverity Scan uploads to scan.coverity.com and never fails CI: report-only, it fails (upstream #282)."""
         build = github_job(CI, "cov-build --dir cov-int make", "tar czf cov.tgz cov-int")
         advisory = _result(static_analysis, {**C_MAKEFILE, **build})
-        self.assertEqual(advisory.status, Status.WARN, advisory)
+        self.assertEqual(advisory.status, Status.FAIL, advisory)
         self.assertIn(
             "Coverity Scan runs in CI but cannot fail it (it uploads to Coverity Scan, which reports)", advisory.details
         )
@@ -432,12 +431,10 @@ class NixTests(unittest.TestCase):
         """Committing the formatted files back after `nix fmt` enforces formatting (upstream #285, home-manager); only
         showing the diff does not."""
         maintainers = {"all-maintainers.nix": "{ }\n"}  # the file it formats is there (upstream #476)
-        result = _run(
-            code_formatting, NIX, {**maintainers, **github_job(CI, "nix fmt all-maintainers.nix", BOT_COMMIT)}
-        )
+        result = _run(code_formatting, NIX, {**maintainers, **github_job(CI, "nix fmt", BOT_COMMIT)})
         self.assertEqual(result.status, Status.PASS, result)
         shown = "if git diff --quiet all-maintainers.nix; then echo same; else echo changed; fi"
-        result = _run(code_formatting, NIX, {**maintainers, **github_job(CI, "nix fmt all-maintainers.nix", shown)})
+        result = _run(code_formatting, NIX, {**maintainers, **github_job(CI, "nix fmt", shown)})
         self.assertNotEqual(result.status, Status.PASS, result)
 
     def test_treefmt_toml_says_which_lints_nix_fmt_runs(self) -> None:

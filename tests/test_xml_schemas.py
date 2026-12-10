@@ -101,7 +101,10 @@ class XmlSchemaTests(unittest.TestCase):
         self.assertEqual(self._run(schema_validation, {**gradle, **_ci("./gradlew tasks")}).status, Status.FAIL)
         # xmllint without a schema only parses.
         self.assertEqual(self._run(schema_validation, _ci("xmllint --noout data/catalog.xml")).status, Status.FAIL)
-        self.assertEqual(self._run(data_wellformed, {}).status, Status.PASS)
+        # Validating parses the schema and the document; nothing parsing them is FAIL.
+        validated = _ci("xmllint --noout --schema schema/catalog.xsd data/catalog.xml")
+        self.assertEqual(self._run(data_wellformed, validated).status, Status.PASS)
+        self.assertEqual(self._run(data_wellformed, {}).status, Status.FAIL)
 
     def test_prettier_formats_the_schemas(self) -> None:
         checked = _ci("npx --yes prettier --plugin=@prettier/plugin-xml --check schema")
@@ -117,7 +120,7 @@ class XsltTests(unittest.TestCase):
                 self.assertEqual(result, Result.passed("XSpec suites (*.xspec): 1 file(s), run by XSpec"))
         self.assertEqual(
             run_in_layout(self, "XSLT stylesheet", tests_run, {**XSPEC, **_ci("prettier --check .")}).status,
-            Status.WARN,
+            Status.FAIL,
         )
         self.assertEqual(
             run_in_layout(self, "XSLT stylesheet", tests_run, _ci("xspec.sh -t tests/total.xspec")).status, Status.FAIL

@@ -161,7 +161,7 @@ class LimitsReadTests(unittest.TestCase):
         ):
             with self.subTest(settings=settings):
                 result = checked_with_steps(copy_paste_detection, {**JS, ".jscpd.json": settings}, "npx jscpd .")
-                self.assertEqual(result.status, Status.WARN, result)
+                self.assertEqual(result.status, Status.FAIL, result)
                 self.assertIn("jscpd runs in CI but cannot fail it", said(result), result)
                 self.assertIn(named, said(result), result)
 

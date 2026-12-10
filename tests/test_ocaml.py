@@ -22,6 +22,7 @@ from tests.support import GITHUB_WORKFLOW, command, github_job, github_steps, ma
 OCAML = frozenset({"OCaml"})
 TEST_STANZA = {"test/dune": "(test\n (name test_shop)\n (libraries shop alcotest))\n", "test/test_shop.ml": ""}
 DUNE_PROJECT = {"dune-project": "(lang dune 3.0)\n"}
+MEASURED = (Status.FAIL, "branch coverage is reported with bisect_ppx, but no threshold fails CI when it falls")
 OCAML_MATRIX = """\
     jobs:
       test:
@@ -123,7 +124,7 @@ class OCamlTests(unittest.TestCase):
                 self.assertEqual(self._run(tests_run, {**TEST_STANZA, **_ci(line)}).status, Status.PASS)
         inline = {"src/dune": "(library\n (name shop)\n (inline_tests)\n (preprocess (pps ppx_expect)))\n"}
         self.assertEqual(self._run(tests_run, {**inline, **_ci("dune test")}).status, Status.PASS)
-        self.assertEqual(self._run(tests_run, {**TEST_STANZA, **_ci("dune build")}).status, Status.WARN)
+        self.assertEqual(self._run(tests_run, {**TEST_STANZA, **_ci("dune build")}).status, Status.FAIL)
         self.assertEqual(self._run(tests_run, _ci("dune test")).status, Status.FAIL)
 
     def test_bisect_ppx_counts_branches(self) -> None:
@@ -134,15 +135,9 @@ class OCamlTests(unittest.TestCase):
         ):
             with self.subTest(line=line):
                 result = self._run(coverage, _ci(line))
-                self.assertEqual(
-                    result,
-                    Result.passed(
-                        "branch coverage is reported with bisect_ppx",
-                        "consider failing CI when branch coverage falls below a threshold",
-                    ),
-                )
-        legacy = github_job("ubuntu-latest", "BISECT_ENABLE=yes dune runtest")
-        self.assertEqual(self._run(coverage, legacy).status, Status.PASS)
+                self.assertEqual((result.status, result.message), MEASURED)
+        legacy = self._run(coverage, github_job("ubuntu-latest", "BISECT_ENABLE=yes dune runtest"))
+        self.assertEqual((legacy.status, legacy.message), MEASURED)
         self.assertEqual(self._run(coverage, _ci("dune test")).status, Status.FAIL)
 
     def test_ocamlformat_needs_its_file_and_a_check(self) -> None:
@@ -157,7 +152,7 @@ class OCamlTests(unittest.TestCase):
             with self.subTest(line=line):
                 self.assertEqual(self._run(code_formatting, {**style, **_ci(line)}).status, Status.FAIL)
         # Plain ocamlformat prints the formatted code: it is not a formatter run.
-        self.assertEqual(self._run(code_formatting, {**style, **_ci("ocamlformat lib/shop.ml")}).status, Status.WARN)
+        self.assertEqual(self._run(code_formatting, {**style, **_ci("ocamlformat lib/shop.ml")}).status, Status.FAIL)
 
     def test_dune_fmt_preview_checks_the_formatting(self) -> None:
         """`dune fmt --preview` is `dune build @fmt` without promotion: it fails on unformatted files (ocaml/dune)."""
@@ -211,7 +206,7 @@ class OCamlTests(unittest.TestCase):
         semgrep = self._run(security_scanning, _ci("semgrep ci"))
         self.assertEqual(semgrep, Result.passed("CI scans the code for security problems with semgrep"))
         codeql = self._run(security_scanning, github_steps("uses: github/codeql-action/analyze@v3"))
-        self.assertEqual(codeql.status, Status.WARN)
+        self.assertEqual(codeql.status, Status.FAIL)
 
     def test_the_build_directory_and_the_local_switch_must_be_ignored(self) -> None:
         self.assertEqual(self._run(vcs_ignore, {".gitignore": "_build/\n_opam/\n"}).status, Status.PASS)

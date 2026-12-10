@@ -48,10 +48,10 @@ class SecurityPolicyTests(unittest.TestCase):
         result = security_policy.run(make_context(FIXTURES / "well_configured_cpp"))
         self.assertEqual(result, Result.passed("SECURITY.md says how to report a vulnerability"))
 
-    def test_warns_without_a_security_policy(self) -> None:
+    def test_fails_without_a_security_policy(self) -> None:
         for files in ({}, {"src/SECURITY.md": "mail security@example.com"}):
             with self.subTest(files=list(files)):
-                self.assertEqual(_run(files), Result.warned("no security policy", HINT))
+                self.assertEqual(_run(files), Result.failed("no security policy", HINT))
 
     def test_a_policy_says_how_to_report(self) -> None:
         ways = {
@@ -115,7 +115,7 @@ class SecurityPolicyTests(unittest.TestCase):
         result = _run({"SECURITY.md": GITHUB_TEMPLATE})
         self.assertEqual(
             result,
-            Result.warned(
+            Result.failed(
                 "SECURITY.md is GitHub's template, not a policy: it still says \"Use this section to tell people how "
                 'to report a vulnerability"',
                 HINT,
@@ -135,7 +135,7 @@ class SecurityPolicyTests(unittest.TestCase):
         for text, why in texts.items():
             with self.subTest(why):
                 result = _run({"SECURITY.md": text})
-                self.assertEqual(result, Result.warned(f"SECURITY.md is GitHub's template, not a policy: {why}", HINT))
+                self.assertEqual(result, Result.failed(f"SECURITY.md is GitHub's template, not a policy: {why}", HINT))
 
     def test_a_filled_in_template_is_a_policy(self) -> None:
         """A section with the project's own content (a versions table, even listing a sample version, or a reporting

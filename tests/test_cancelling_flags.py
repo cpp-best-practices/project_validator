@@ -1,6 +1,7 @@
 """A later flag that undoes an earlier one wins (upstream #477); the pairs are in policy/inert_commands.toml.
 
-`cargo clippy -- -D warnings -A warnings` leaves warnings-as-errors in place but not enforced, naming both flags.
+`cargo clippy -- -D warnings -A warnings` leaves warnings-as-errors in place but not enforced, naming both flags: FAIL
+where the core is undone, WARN where only the rest is.
 """
 
 from __future__ import annotations
@@ -22,7 +23,7 @@ def _result(name: str, files: dict[str, str], line: str) -> Result:
     return checked_with_steps(checks_named(name)[0], files, line)
 
 
-# (check, the project, the step whose later flag undoes an earlier one, the same without it, the flags named)
+# (check, the project, the step whose later flag undoes an earlier one, the same without it, the flags named, status)
 UNDONE = (
     (
         "warnings-as-errors",
@@ -30,6 +31,7 @@ UNDONE = (
         "cargo clippy -- -D warnings -A warnings",
         "cargo clippy -- -D warnings",
         ("-A warnings", "-D warnings"),
+        Status.FAIL,
     ),
     (
         "compiler-warnings",
@@ -37,6 +39,7 @@ UNDONE = (
         "cargo clippy --all-targets -- -D warnings -W clippy::pedantic -A clippy::pedantic",
         "cargo clippy --all-targets -- -D warnings -W clippy::pedantic",
         ("-A clippy::pedantic", "-W clippy::pedantic"),
+        Status.WARN,
     ),
     (
         "warnings-as-errors",
@@ -44,22 +47,23 @@ UNDONE = (
         "dart analyze --fatal-infos --no-fatal-infos",
         "dart analyze --fatal-infos",
         ("--no-fatal-infos", "--fatal-infos"),
+        Status.FAIL,
     ),
 )
 
 
 class LaterFlagWinsTests(unittest.TestCase):
     def test_a_flag_a_later_one_undoes_is_in_place_but_not_enforced(self) -> None:
-        for name, files, line, _, flags in UNDONE:
+        for name, files, line, _, flags, status in UNDONE:
             with self.subTest(line=line):
                 result = _result(name, files, line)
-                self.assertEqual(result.status, Status.WARN, result)
+                self.assertEqual(result.status, status, result)
                 self.assertIn("cannot fail it", said(result), result)
                 for flag in flags:
                     self.assertIn(flag, said(result), result)
 
     def test_the_same_flag_left_as_it_is_is_enforced(self) -> None:
-        for name, files, _, kept, _ in UNDONE:
+        for name, files, _, kept, _, _ in UNDONE:
             with self.subTest(line=kept):
                 self.assertEqual(_result(name, files, kept).status, Status.PASS)
 

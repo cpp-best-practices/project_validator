@@ -95,8 +95,8 @@ class GraphQLTests(unittest.TestCase):
         # A diff builds both schemas, so it validates too; a validation is no diff.
         diff = _ci("graphql-inspector diff main:schema/schema.graphql schema/schema.graphql")
         self.assertEqual(self._run(schema_validation, diff).status, Status.PASS)
-        self.assertEqual(self._run(schema_compatibility, _ci(VALIDATE)).status, Status.WARN)
-        self.assertEqual(self._run(schema_compatibility, _ci("rover graph publish shop@current")).status, Status.WARN)
+        self.assertEqual(self._run(schema_compatibility, _ci(VALIDATE)).status, Status.FAIL)
+        self.assertEqual(self._run(schema_compatibility, _ci("rover graph publish shop@current")).status, Status.FAIL)
 
     def test_the_inspector_action_diffs_unless_told_not_to_fail(self) -> None:
         action = github_action("graphql-hive/graphql-inspector@master", schema="main:schema/schema.graphql")
@@ -105,19 +105,24 @@ class GraphQLTests(unittest.TestCase):
         old = github_action("kamilkisiela/graphql-inspector@master", schema="main:schema/schema.graphql")
         self.assertEqual(self._run(schema_compatibility, old).status, Status.PASS)
         annotating = github_action("graphql-hive/graphql-inspector@master", **{"fail-on-breaking": "false"})
-        self.assertEqual(self._run(schema_compatibility, annotating).status, Status.WARN)
+        self.assertEqual(self._run(schema_compatibility, annotating).status, Status.FAIL)
 
     def test_the_schema_is_linted(self) -> None:
         # It reads the schema, not the operations: the gate covers part of the code (#333); `**/` also matches schema/*.
         reaches = ("no run reaches operations/ (7 lines, 32% of the GraphQL lines)",)
         linted = self._run(static_analysis, _ci("graphql-schema-linter 'schema/**/*.graphql'"))
-        self.assertEqual((linted.message, linted.details), ("graphql-schema-linter runs", reaches))
+        self.assertEqual(linted.status, Status.FAIL)
+        self.assertEqual(
+            (linted.message, linted.details), ("graphql-schema-linter runs, but not on all the code", reaches)
+        )
         with_rules = {
             ".graphql-schema-linterrc": '{ "rules": ["types-have-descriptions"] }',
             **_ci("graphql-schema-linter schema"),
         }
         configured = self._run(static_analysis, with_rules)
-        self.assertEqual(configured.message, "graphql-schema-linter (.graphql-schema-linterrc) runs")
+        self.assertEqual(
+            configured.message, "graphql-schema-linter (.graphql-schema-linterrc) runs, but not on all the code"
+        )
         # It reads the schema, not the operations: the gate covers part of the code (#333).
         self.assertEqual(configured.details, ("no run reaches operations/ (7 lines, 32% of the GraphQL lines)",))
         self.assertEqual(self._run(static_analysis, _ci("prettier --check .")).status, Status.FAIL)

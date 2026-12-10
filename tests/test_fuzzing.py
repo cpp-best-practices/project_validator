@@ -301,7 +301,7 @@ class CTestLanguageTests(unittest.TestCase):
         )
         self.assertEqual(
             results["Rust"],
-            Result.warned(
+            Result.failed(
                 "fuzz targets in 1 file(s), but no CI configuration runs cargo fuzz run <target> -- -max_total_time=60",
                 "run cargo fuzz run <target> -- -max_total_time=60 in CI",
             ),

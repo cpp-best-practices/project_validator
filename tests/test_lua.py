@@ -19,6 +19,11 @@ from project_validator.ecosystems.lua import LUA_ECOSYSTEM
 from tests.support import GITHUB_WORKFLOW, github_job, github_steps, make_context, run_as, temp_project, uses
 
 SPEC = {"spec/shop_spec.lua": 'describe("shop", function()\n  it("adds", function() end)\nend)\n'}
+LUACOV_UNGATED = Result.failed(
+    "line coverage is reported with luacov, but no threshold fails CI when it falls",
+    "fail CI when line coverage falls below a threshold (gcovr --fail-under-branch, coverage.py fail_under, "
+    "a Codecov status target)",
+)
 PLENARY_SPEC = {"tests/shop_spec.lua": 'describe("shop", function()\n  it("adds", function() end)\nend)\n'}
 LUA_MATRIX = """\
     jobs:
@@ -67,28 +72,16 @@ class LuaTests(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertEqual(self._run(tests_run, {**SPEC, **_ci(command)}).status, Status.PASS)
         self.assertEqual(self._run(tests_run, {**PLENARY_SPEC, **_ci("busted tests")}).status, Status.PASS)
-        self.assertEqual(self._run(tests_run, {**SPEC, **_ci("luacheck .")}).status, Status.WARN)
+        self.assertEqual(self._run(tests_run, {**SPEC, **_ci("luacheck .")}).status, Status.FAIL)
         helper = {"spec/helper.lua": "return {}\n", **_ci("busted")}
         self.assertEqual(self._run(tests_run, helper).status, Status.FAIL)
 
     def test_luacov_counts_lines_when_busted_collects(self) -> None:
         for command in ("busted --coverage", "busted -c", "luarocks test -- --coverage", "busted && luacov"):
             with self.subTest(command=command):
-                self.assertEqual(
-                    self._run(coverage, _ci(command)),
-                    Result.passed(
-                        "line coverage is reported with luacov",
-                        "consider failing CI when line coverage falls below a threshold",
-                    ),
-                )
+                self.assertEqual(self._run(coverage, _ci(command)), LUACOV_UNGATED)
         configured = {".busted": "return {\n  default = {\n    coverage = true,\n  },\n}\n", **_ci("busted")}
-        self.assertEqual(
-            self._run(coverage, configured),
-            Result.passed(
-                "line coverage is reported with luacov",
-                "consider failing CI when line coverage falls below a threshold",
-            ),
-        )
+        self.assertEqual(self._run(coverage, configured), LUACOV_UNGATED)
         self.assertEqual(self._run(coverage, _ci("busted")).status, Status.FAIL)
 
     def test_stylua_enforces_when_it_checks(self) -> None:
@@ -150,7 +143,7 @@ class LuaTests(unittest.TestCase):
         result = self._run(security_scanning, _ci("pipx run semgrep scan --config p/lua --error ."))
         self.assertEqual(result, Result.passed("CI scans the code for security problems with semgrep"))
         codeql = github_steps("uses: github/codeql-action/analyze@v3")
-        self.assertEqual(self._run(security_scanning, codeql).status, Status.WARN)
+        self.assertEqual(self._run(security_scanning, codeql).status, Status.FAIL)
 
     def test_the_rocks_tree_and_luacov_output_must_be_ignored(self) -> None:
         # LuaRocks writes the rocks tree only for a project with a rockspec (upstream #484).

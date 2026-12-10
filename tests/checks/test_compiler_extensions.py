@@ -37,6 +37,10 @@ def _cxx(files: dict[str, str], test: unittest.TestCase) -> Result:
     return run_in_layout(test, "CMake C++", compiler_extensions, files)
 
 
+# Providers whose trigger is set outside the repository: whether they run before merge is unknown.
+OUTSIDE_TRIGGER = ("Google Cloud Build", "Kokoro")
+
+
 class CxxExtensionsTests(unittest.TestCase):
     # C, C++ and Fortran have compiler extensions (Fortran's dialects).
     def test_declares_the_languages_it_judges(self) -> None:
@@ -59,6 +63,8 @@ class CxxExtensionsTests(unittest.TestCase):
                 result = _cxx({"CMakeLists.txt": "project(p LANGUAGES CXX)\n", **configure}, self)
                 if provider in UNSTRUCTURED_CI_FILES:
                     self.assertIn(result.status, (Status.PASS, Status.ERROR))
+                elif provider in OUTSIDE_TRIGGER:
+                    self.assertEqual(result.status, Status.ERROR, result)
                 else:
                     expected = "C++ compiler extensions are disabled with -DCMAKE_CXX_EXTENSIONS=OFF"
                     self.assertEqual(result, Result.passed(expected))

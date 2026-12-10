@@ -1108,7 +1108,7 @@ class TestExecutableTests(unittest.TestCase):
 
     def test_test_executables_not_run_by_ci(self) -> None:
         result = self._result(PYBIND11, "cmake -S . -B build", "cmake --build build")
-        self.assertEqual(result.status, Status.WARN, result.message)
+        self.assertEqual(result.status, Status.FAIL, result.message)
         self.assertIn(
             "test executables (add_executable of test sources) that a custom target or CI runs: 2 file(s)",
             result.message,
@@ -1135,7 +1135,7 @@ class TestExecutableTests(unittest.TestCase):
         for line in ("./bin/luanti --version", "luanti --run-unittests"):
             with self.subTest(line=line):
                 result = self._result(LUANTI, line)
-                self.assertEqual(result.status, Status.WARN, result.message)
+                self.assertEqual(result.status, Status.FAIL, result.message)
 
     def test_which_executables_are_built_from_test_sources(self) -> None:
         found = _listed(

@@ -180,7 +180,10 @@ class WrittenWhereKnownTests(unittest.TestCase):
 
     def test_a_dependency_updater_s_configuration_is_that_file(self) -> None:
         dependabot = ".github/dependabot.yml"
-        updates = "version: 2\nupdates:\n  - package-ecosystem: github-actions\n    directory: /\n"
+        updates = (
+            "version: 2\nupdates:\n  - package-ecosystem: github-actions\n    directory: /\n"
+            "    cooldown:\n      default-days: 3\n"
+        )
         files = {**CPP, WORKFLOW: workflow("uses: actions/checkout@v4"), dependabot: updates}
         self.assertEqual(details_of("dependency-updates", files)[dependabot], dependabot)
 

@@ -252,14 +252,15 @@ class HaskellTests(unittest.TestCase):
             run_in_layout(self, "hpack package", tests_run, {**hpack, **_ci("stack test")}).status, Status.PASS
         )
 
-    def test_hpc_coverage(self) -> None:
+    def test_hpc_coverage_without_a_threshold_is_report_only(self) -> None:
         for command in ("cabal test --enable-coverage", "stack test --coverage", "hpc-codecov cabal:spec"):
             with self.subTest(command=command):
                 self.assertEqual(
                     self._run(coverage, _ci(command)),
-                    Result.passed(
-                        "branch coverage is reported with HPC",
-                        "consider failing CI when branch coverage falls below a threshold",
+                    Result.failed(
+                        "branch coverage is reported with HPC, but no threshold fails CI when it falls",
+                        "fail CI when branch coverage falls below a threshold (gcovr --fail-under-branch, "
+                        "coverage.py fail_under, a Codecov status target)",
                     ),
                 )
         self.assertEqual(self._run(coverage, _ci("cabal test")).status, Status.FAIL)

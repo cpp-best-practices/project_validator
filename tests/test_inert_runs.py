@@ -291,7 +291,7 @@ class WordsThatRunNothingTests(unittest.TestCase):
     def test_a_tool_named_in_what_a_command_prints_is_not_run(self) -> None:
         for line in ("echo gitleaks actionlint jscpd", "printf 'npx jscpd .'", ": jscpd", "true jscpd"):
             with self.subTest(line=line):
-                self.assertEqual(self._check(copy_paste_detection, line).status, Status.WARN)
+                self.assertEqual(self._check(copy_paste_detection, line).status, Status.FAIL)
 
     def test_a_tool_claimed_by_the_text_of_a_command_that_prints_is_not_run(self) -> None:
         """Emacs Lisp lints are claimed by command text (`eask lint package`), which an echo also holds."""

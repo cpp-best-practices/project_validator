@@ -79,7 +79,7 @@ class TemplateTests(unittest.TestCase):
         self.assertEqual(role("charts/shop/templates/deployment.yaml"), "template")
         self.assertEqual(role("charts/shop/templates/tests/test-connection.yaml"), "template")
         self.assertEqual(role("charts/shop/values.yaml"), "product")
-        result = run_in_layout(self, LAYOUT, data_wellformed, TEMPLATE)
+        result = run_in_layout(self, LAYOUT, data_wellformed, {**TEMPLATE, **_ci("yamllint .")})
         self.assertEqual(result.status, Status.PASS)
         self.assertIn(
             "charts/shop/templates/deployment.yaml: not parsed, a template, rendered before it is read", result.details
@@ -96,7 +96,7 @@ class KubernetesTests(unittest.TestCase):
             ({**HOOK, **_ci("ct install --charts charts/shop")}, Status.PASS),
             ({**HOOK, **_ci("helm test shop")}, Status.PASS),
             ({**HOOK, **_ci("ct lint-and-install")}, Status.PASS),
-            ({**UNITTEST, **_ci("helm lint charts/shop")}, Status.WARN),
+            ({**UNITTEST, **_ci("helm lint charts/shop")}, Status.FAIL),
             (_ci("helm unittest charts/shop"), Status.FAIL),
         )
         for files, status in cases:

@@ -230,16 +230,16 @@ class FormatRecognitionTests(unittest.TestCase):
             [{"directory": ".", "role": "product", "build_systems": [], "languages": ["Widget"], "formats": ["WDATA"]}],
         )
 
-    def test_formats_are_read_in_the_configuration_directories_and_languages_are_not(self) -> None:
+    def test_configuration_directories_are_read_as_ci_code_and_other_hidden_ones_are_not(self) -> None:
         files = {".github/settings.wdata": "", ".github/scripts/run.wdg": "", ".hidden/a.wdata": "", "README.md": ""}
         with _context(files) as context:
-            self.assertEqual((context.structure.languages, context.structure.formats), (frozenset(), {"WDATA"}))
-            [source] = context.facts.of(SourceFile)
+            self.assertEqual((context.structure.languages, context.structure.formats), (WIDGET, {"WDATA"}))
+            sources = sorted((found.path, found.language, found.role) for found in context.facts.of(SourceFile))
             self.assertEqual(
-                (source.path, source.language, source.role), (".github/settings.wdata", "WDATA", "product")
+                sources, [(".github/scripts/run.wdg", "Widget", "ci"), (".github/settings.wdata", "WDATA", "ci")]
             )
             [unit] = context.facts.of(Unit)
-            self.assertEqual((unit.directory, unit.languages, unit.formats), (".", frozenset(), {"WDATA"}))
+            self.assertEqual((unit.directory, unit.languages, unit.formats), (".", frozenset(), frozenset()))
 
     def test_vendored_data_adds_no_format(self) -> None:
         with _structure({"third_party/lib/a.wdata": "", "src/b.wdata": ""}) as structure:

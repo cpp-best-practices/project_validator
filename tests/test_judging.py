@@ -142,7 +142,9 @@ class AnsweredCheckTests(unittest.TestCase):
         with temp_project({"a.py": "x = 1\n", "b.go": "package b\n"}) as root:
             result = check.run(make_context(root))
             allowed = check.run(make_context(root, Options(allow_unknown=True)))
-        self.assertEqual((result.status, result.message), (Status.PASS, "Go: Go ok; Python: Python ok"))
+        # The judge names no tool, so no run reaches the code (reach, rule 4).
+        message = "Go: Go ok, but on none of this code; Python: Python ok, but on none of this code"
+        self.assertEqual((result.status, result.message), (Status.FAIL, message))
         self.assertEqual(allowed.message, result.message)
         self.assertEqual(
             seen,
@@ -256,17 +258,16 @@ BENCHMARK = MappingProxyType(
 
 
 class AuxiliaryUnitTests(unittest.TestCase):
-    """A test, benchmark, example, docs or tooling unit only warns, while a product unit is judged too (#183)."""
+    """A test or docs unit only warns, while a product unit is judged too (#183); benchmarks are product (rule 3)."""
 
     def _result(self, files: Mapping[str, str]) -> Result:
         with temp_project(files) as root:
             return static_analysis.run(make_context(root))
 
-    def test_a_benchmark_units_failure_beside_a_passing_product_warns(self) -> None:
+    def test_a_benchmark_units_failure_beside_a_passing_product_fails(self) -> None:
         result = self._result({**PRODUCT, **BENCHMARK})
-        self.assertEqual(result.status, Status.WARN, result)
-        # Rust only in the benchmark is auxiliary (upstream #182): the label says so once (upstream #549).
-        self.assertIn("Rust (benchmarks only): ", result.message, result)
+        self.assertEqual(result.status, Status.FAIL, result)
+        self.assertIn("Rust: no static analyzer runs", result.message, result)
         self.assertFalse(any("auxiliary code" in detail for detail in result.details), result)
         self.assertFalse(any("benches is benchmark code" in detail for detail in result.details), result)
 

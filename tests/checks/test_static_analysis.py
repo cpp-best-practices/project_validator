@@ -70,8 +70,8 @@ class CAndCxxTests(unittest.TestCase):
         cmake = {"CMakeLists.txt": "set(CMAKE_CXX_CPPCHECK cppcheck)\n", **CONFIGURES}
         self.assertEqual(self._run({**CLANG_TIDY_CONFIG, **cmake}), Result.passed("cppcheck runs"))
 
-    def test_warns_when_only_a_configuration_exists(self) -> None:
-        expected = Result.warned("clang-tidy is configured (.clang-tidy) but does not run", C_HINT)
+    def test_fails_when_only_a_configuration_exists(self) -> None:
+        expected = Result.failed("clang-tidy is configured (.clang-tidy) but does not run", C_HINT)
         self.assertEqual(self._run(CLANG_TIDY_CONFIG), expected)
 
     def test_a_cmake_variable_runs_an_analyzer_only_where_ci_configures_the_build(self) -> None:
@@ -150,7 +150,7 @@ class PythonTests(unittest.TestCase):
         skipped = {".pre-commit-config.yaml": f"ci:\n  skip: [ruff]\n{hooks}"}
         self.assertEqual(self._run(skipped).status, Status.FAIL)
 
-    def test_warns_when_a_linter_is_configured_but_not_run(self) -> None:
+    def test_fails_when_a_linter_is_configured_but_not_run(self) -> None:
         cases = {
             "pyproject.toml": ("[project]\nname = 'x'\n\n[tool.pylint.main]\njobs = 0\n", "pylint", "pyproject.toml"),
             "ruff.toml": ("line-length = 100\n", "ruff check", "ruff.toml"),
@@ -158,7 +158,7 @@ class PythonTests(unittest.TestCase):
         }
         for path, (text, linter, config) in cases.items():
             with self.subTest(path):
-                expected = Result.warned(f"{linter} is configured ({config}) but does not run", PYTHON_HINT)
+                expected = Result.failed(f"{linter} is configured ({config}) but does not run", PYTHON_HINT)
                 self.assertEqual(self._run({path: text}), expected)
 
     def test_a_section_of_another_tool_is_not_a_configuration(self) -> None:

@@ -125,7 +125,10 @@ class CustomShellTests(unittest.TestCase):
             self.assertFalse([detail for detail in result.details if "no build type specified" in detail], result)
         with self.subTest(wrapper='script -q -e -c "bash {0}"'):
             self.assertIn(tuple(KCOV_BATS.split()), _argvs(_facts_of(wrapped)))
-            self.assertEqual(run_in_layout(self, "Shell scripts", coverage, wrapped).status, Status.PASS)
+            result = run_in_layout(self, "Shell scripts", coverage, wrapped)
+            self.assertEqual(
+                result.message, "line coverage is reported with kcov, but no threshold fails CI when it falls"
+            )
 
     def test_a_wrapper_an_action_installs_runs_the_script_in_its_shell(self) -> None:
         """redis: cross-platform-actions installs `cpa.sh`, which runs the step's script in a FreeBSD VM's shell."""

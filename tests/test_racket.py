@@ -106,7 +106,7 @@ class RacketTests(unittest.TestCase):
                 self.assertEqual(self._run(tests_run, {**TESTS, **_ci(line)}).status, Status.PASS)
         required = {"tests/shop-test.rkt": '#lang racket/base\n(require rackunit "../shop.rkt")\n(check-true #t)\n'}
         self.assertEqual(self._run(tests_run, {**required, **_ci("raco test tests")}).status, Status.PASS)
-        self.assertEqual(self._run(tests_run, {**TESTS, **_ci("raco make main.rkt")}).status, Status.WARN)
+        self.assertEqual(self._run(tests_run, {**TESTS, **_ci("raco make main.rkt")}).status, Status.FAIL)
         self.assertEqual(self._run(tests_run, _ci("raco test .")).status, Status.FAIL)
 
     def test_info_rkt_declares_the_license_as_an_spdx_expression(self) -> None:
@@ -160,30 +160,31 @@ class RacketTests(unittest.TestCase):
         self.assertEqual(_license(files).message, "the project is licensed under BSD-2-Clause")
         self.assertEqual(_license({**files, "README.md": "# Frog\n"}).message, "no license file")
 
-    def test_raco_cover_measures_expressions(self) -> None:
+    def test_raco_cover_measures_expressions_but_no_threshold_fails_ci(self) -> None:
         for line in ("raco cover .", "raco cover -f codecov -d coverage ."):
             with self.subTest(line=line):
                 result = self._run(coverage, _ci(line))
                 self.assertEqual(
                     result,
-                    Result.passed(
-                        "statement coverage is reported with raco cover",
-                        "consider failing CI when statement coverage falls below a threshold",
+                    Result.failed(
+                        "statement coverage is reported with raco cover, but no threshold fails CI when it falls",
+                        "fail CI when statement coverage falls below a threshold (gcovr --fail-under-branch, "
+                        "coverage.py fail_under, a Codecov status target)",
                     ),
                 )
         self.assertEqual(self._run(coverage, _ci("raco test .")).status, Status.FAIL)
 
-    def test_resyntax_is_an_advisory_analyser(self) -> None:
-        """Resyntax only reports, never fails the build, so it earns a warning (upstream #278)."""
+    def test_resyntax_is_a_report_only_analyser(self) -> None:
+        """Resyntax only reports, never fails the build: report-only, so FAIL (upstream #278)."""
         for line in (
             'xvfb-run racket -l- resyntax/cli analyze --local-git-repository . "origin/${GITHUB_BASE_REF}"',
-            "racket -l- resyntax/cli analyze --file shop.rkt",
+            "racket -l- resyntax/cli analyze --directory .",
             "raco resyntax analyze --directory .",
             "raco resyntax fix --directory .",
         ):
             with self.subTest(line=line):
                 result = self._run(static_analysis, _ci(line))
-                self.assertEqual(result.status, Status.WARN, result)
+                self.assertEqual(result.status, Status.FAIL, result)
                 self.assertIn(
                     "Resyntax runs in CI but cannot fail it (it only reports, as a review or a pull request of fixes)",
                     result.details,

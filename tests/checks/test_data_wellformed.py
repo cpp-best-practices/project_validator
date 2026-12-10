@@ -12,10 +12,12 @@ from project_validator.checks.data_wellformed import data_wellformed
 from project_validator.core import Options, Project, Result, Status
 from project_validator.ecosystems.file_formats import FILE_FORMATS
 from project_validator.runner import run_check
-from tests.support import FIXTURES, make_context, temp_project
+from tests.support import FIXTURES, github_job, make_context, temp_project
 
 # A project without data files has no format for the check to judge.
 NOTHING_TO_JUDGE = Result.skipped("no recognised ecosystem in the project")
+# A CI job parsing every built-in format.
+CHECKED = github_job("ubuntu-latest", "check-json .", "check-yaml .", "check-toml .", "check-xml .")
 
 
 def _run(files: Mapping[str, str], binary: Mapping[str, bytes] | None = None, *, exclude: str = "") -> Result:
@@ -26,6 +28,10 @@ def _run(files: Mapping[str, str], binary: Mapping[str, bytes] | None = None, *,
         if exclude:
             context.project = Project(root, frozenset({PurePosixPath(exclude)}))
         return data_wellformed.run(context)
+
+
+def _raise(error: Exception) -> None:
+    raise error
 
 
 class DataWellformedTests(unittest.TestCase):
@@ -54,10 +60,13 @@ class DataWellformedTests(unittest.TestCase):
     def test_each_format_is_judged_and_the_results_are_labelled_by_format(self) -> None:
         files = {"a.json": "{}", "b.toml": "x = 1", "c.yml": "a: 1", "d.yaml": "", "e.xml": "<a/>", "f.xsd": "<s/>"}
         self.assertEqual(
-            _run(files).message,
-            "JSON: 1 JSON file parses; TOML: 1 TOML file parses; XML: 2 XML files parse; YAML: 2 YAML files parse",
+            _run({**files, **CHECKED}).message,
+            "JSON: 1 JSON file parses, and CI checks them with check-json; "
+            "TOML: 1 TOML file parses, and CI checks them with check-toml; "
+            "XML: 2 XML files parse, and CI checks them with check-xml; "
+            "YAML: 3 YAML files parse, and CI checks them with check-yaml",
         )
-        self.assertEqual(_run({"a.json": "[]"}).message, "1 JSON file parses")
+        self.assertEqual(_run({"a.json": "[]"}).message, "1 JSON file parses today, but nothing in CI checks it")
 
     def test_each_unit_is_judged_and_a_finding_names_the_unit(self) -> None:
         workspace = {
@@ -78,9 +87,15 @@ class DataWellformedTests(unittest.TestCase):
 
     def test_a_test_suites_malformed_data_is_reported_but_not_judged(self) -> None:
         """Test data, often malformed on purpose, is listed but not judged; the product's own data is judged."""
-        only_tests = _run({"tests/data/bad.json": "{", "spec/fixtures/also.yaml": "a: [", "config.json": "{}"})
+        only_tests = _run(
+            {"tests/data/bad.json": "{", "spec/fixtures/also.yaml": "a: [", "config.json": "{}", **CHECKED}
+        )
         self.assertEqual(only_tests.status, Status.PASS)
-        self.assertEqual(only_tests.message, "JSON: 1 JSON file parses; YAML: 1 YAML file of test data, not judged")
+        self.assertEqual(
+            only_tests.message,
+            "JSON: 1 JSON file parses, and CI checks them with check-json; "
+            "YAML: 1 YAML file parses, and CI checks them with check-yaml",
+        )
         self.assertEqual(len(only_tests.details), 2)
         self.assertTrue(only_tests.details[0].startswith("JSON: test data, not judged: tests/data/bad.json:1:2: "))
         self.assertTrue(only_tests.details[1].startswith("YAML: test data, not judged: spec/fixtures/also.yaml:1:"))
@@ -102,7 +117,11 @@ class DataWellformedTests(unittest.TestCase):
         # tomllib always gives a position; an error without one is still reported.
         error = tomllib.TOMLDecodeError.__new__(tomllib.TOMLDecodeError)
         error.args = ("unreadable",)
-        with mock.patch("project_validator.ecosystems.data.tomllib.loads", side_effect=error):
+        loads = tomllib.loads
+        with mock.patch(
+            "project_validator.ecosystems.data.tomllib.loads",
+            side_effect=lambda text, **options: _raise(error) if text == "x = 1\n" else loads(text, **options),
+        ):
             self.assert_fails({"a.toml": "x = 1\n"}, "a.toml: unreadable")
 
     def test_every_yaml_document_must_parse(self) -> None:
@@ -112,7 +131,7 @@ class DataWellformedTests(unittest.TestCase):
 
     def test_yaml_tags_of_any_tool_are_accepted(self) -> None:
         files = {".gitlab-ci.yml": "test:\n  script: !reference [.setup, script]\n", "stack.yaml": "Value: !Ref Name\n"}
-        self.assertEqual(_run(files).status, Status.PASS)
+        self.assertEqual(_run({**files, **CHECKED}).status, Status.PASS)
 
     def test_yaml_with_control_characters_does_not_parse(self) -> None:
         result = _run({"a.yml": "a: \x07\n"})
@@ -126,7 +145,7 @@ class DataWellformedTests(unittest.TestCase):
         document = (
             '<?xml version="1.0"?>\n<!DOCTYPE a SYSTEM "missing.dtd" [<!ENTITY e SYSTEM "missing.txt">]>\n<a>&e;</a>\n'
         )
-        self.assertEqual(_run({"a.xml": document}).status, Status.PASS)
+        self.assertEqual(_run({"a.xml": document, **CHECKED}).status, Status.PASS)
 
     def test_json_with_comments_is_allowed_where_tools_allow_it(self) -> None:
         jsonc = '{\n  // the compiler\n  "url": "http://example.com/*x*/", /* block */\n  "list": [1, 2,],\n}\n'
@@ -136,7 +155,7 @@ class DataWellformedTests(unittest.TestCase):
             ".vscode/settings.json": jsonc,
             "a.jsonc": jsonc,
         }
-        self.assertEqual(_run(files).message, "4 JSON files parse")
+        self.assertEqual(_run(files).message, "4 JSON files parse today, but nothing in CI checks them")
         self.assert_fails(
             {"package.json": jsonc}, "package.json:2:3: Expecting property name enclosed in double quotes"
         )
@@ -148,21 +167,28 @@ class DataWellformedTests(unittest.TestCase):
 
     def test_files_must_be_utf_8(self) -> None:
         self.assert_fails({}, "a.json: not UTF-8 (invalid start byte at byte 1)", binary={"a.json": b'"\xff"'})
-        self.assertEqual(_run({}, {"a.json": b"\xef\xbb\xbf{}"}).status, Status.PASS)
+        self.assertEqual(_run(CHECKED, {"a.json": b"\xef\xbb\xbf{}"}).status, Status.PASS)
 
     def test_large_files_are_not_parsed(self) -> None:
         with mock.patch("project_validator.facts.wellformed.MAX_SIZE", 3):
             result = _run({"big.json": "[" * 10, "small.json": "{}"})
-        self.assertEqual(result, Result.passed("1 JSON file parses", "big.json: not parsed, larger than 0 MiB"))
+        self.assertEqual(result.message, "1 JSON file parses today, but nothing in CI checks it")
+        self.assertIn("big.json: not parsed, larger than 0 MiB", result.details)
 
     def test_configuration_directories_are_parsed_and_other_hidden_ones_are_not(self) -> None:
-        self.assert_fails({".github/workflows/ci.yml": "on: [push\n", ".cache/a.json": "{"}, mock.ANY)
+        result = _run({".github/workflows/ci.yml": "on: [push\n", ".cache/a.json": "{"})
+        self.assertEqual(
+            (result.status, result.message), (Status.WARN, "Data (auxiliary: ci): 1 YAML file does not parse")
+        )
         self.assertEqual(_run({".cache/a.json": "{", "deep/.hidden/b.json": "{"}), NOTHING_TO_JUDGE)
 
     def test_excluded_and_vendored_directories_are_not_parsed(self) -> None:
         self.assertEqual(_run({"tests/fixtures/broken.json": "{"}, exclude="tests/fixtures"), NOTHING_TO_JUDGE)
         self.assertEqual(_run({"vendor/lib/a.json": "{"}), NOTHING_TO_JUDGE)
-        self.assertEqual(_run({"vendor/lib/a.json": "{", "b.json": "{}"}).message, "1 JSON file parses")
+        self.assertEqual(
+            _run({"vendor/lib/a.json": "{", "b.json": "{}"}).message,
+            "1 JSON file parses today, but nothing in CI checks it",
+        )
 
     def test_a_finding_about_auxiliary_data_is_advisory(self) -> None:
         with temp_project({"docs/nav.json": "{", "src/main.c": ""}) as root:
@@ -176,7 +202,8 @@ class DeepJsonTests(unittest.TestCase):
 
     def test_deeply_nested_json_parses(self) -> None:
         deep = "[" * 100_000 + "]" * 100_000
-        with temp_project({"deep.json": deep, "object.json": '{"a":' * 50_000 + "1" + "}" * 50_000}) as root:
+        files = {"deep.json": deep, "object.json": '{"a":' * 50_000 + "1" + "}" * 50_000, **CHECKED}
+        with temp_project(files) as root:
             self.assertEqual(data_wellformed.run(make_context(root)).status, Status.PASS)
 
     def test_deeply_nested_malformed_json_fails_where_it_breaks(self) -> None:

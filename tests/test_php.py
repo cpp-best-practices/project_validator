@@ -45,6 +45,7 @@ SETUP_PHP_INI = (
     "jobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: shivammathur/setup-php@v2\n"
     "        with:\n          ini-values: error_reporting=E_ALL\n"
 )
+CODECOV_TARGET = {"codecov.yml": "coverage:\n  status:\n    project:\n      default:\n        target: 90%\n"}
 PHPUNIT_TEST = {"tests/AppTest.php": "<?php\nfinal class AppTest extends \\PHPUnit\\Framework\\TestCase {}\n"}
 
 TYPE_HINT = "consider running a type checker in CI: phpstan analyse or psalm"
@@ -80,7 +81,7 @@ class ComposerScriptTests(unittest.TestCase):
         self.assertEqual(self._run(_scripts(cs="php-cs-fixer check")).status, Status.FAIL)
         self.assertEqual(self._run(_ci("vendor/bin/php-cs-fixer fix", "phpcbf")).status, Status.FAIL)
         self.assertEqual(self._run({"composer.json": '{"scripts": "not a table"}'}).status, Status.FAIL)
-        self.assertEqual(self._run({"phpcs.xml.dist": "<ruleset/>"}).status, Status.WARN)
+        self.assertEqual(self._run({"phpcs.xml.dist": "<ruleset/>"}).status, Status.FAIL)
 
 
 class TestAndCoverageTests(unittest.TestCase):
@@ -109,23 +110,21 @@ class TestAndCoverageTests(unittest.TestCase):
         result = run_as(self, TESTS_RUN, {**PHPUNIT_TEST, **scripts, **_ci("composer test")}, PHP)
         self.assertEqual(result.status, Status.PASS, result)
         result = run_as(self, TESTS_RUN, {**PHPUNIT_TEST, **_ci("php artisan serve")}, PHP)
-        self.assertEqual(result.status, Status.WARN, result)
+        self.assertEqual(result.status, Status.FAIL, result)
 
     def test_branch_coverage_needs_path_coverage_which_is_also_the_bonus(self) -> None:
-        expected = Result.passed(
-            "branch coverage is reported with PHPUnit; path coverage bonus: reported with PHPUnit",
-            "consider failing CI when branch coverage falls below a threshold",
-        )
+        """Gated by a Codecov target on the upload."""
+        expected = Result.passed("branch coverage is gated with PHPUnit; path coverage bonus: gated with PHPUnit")
         configured = {
             "phpunit.xml.dist": '<phpunit><coverage pathCoverage="true"><report><clover/></report></coverage></phpunit>'
         }
         for files in (
-            _ci("vendor/bin/phpunit --coverage-html cov --path-coverage"),
-            {**configured, **_ci("vendor/bin/phpunit")},
-            {"ci.xml": configured["phpunit.xml.dist"], **_ci("phpunit -c ci.xml")},
+            _ci("vendor/bin/phpunit --coverage-html cov --path-coverage", "codecov"),
+            {**configured, **_ci("vendor/bin/phpunit", "codecov")},
+            {"ci.xml": configured["phpunit.xml.dist"], **_ci("phpunit -c ci.xml", "codecov")},
         ):
             with self.subTest(files=files):
-                self.assertEqual(run_as(self, COVERAGE, files, PHP), expected)
+                self.assertEqual(run_as(self, COVERAGE, {**CODECOV_TARGET, **files}, PHP), expected)
         # Line coverage (PCOV, or Xdebug without --path-coverage) counts no branches; settings count only when CI runs
         # PHPUnit, and only once a report is asked for.
         unreported = {"phpunit.xml": '<phpunit><coverage pathCoverage="true"/></phpunit>', **_ci("phpunit")}
@@ -154,10 +153,10 @@ class WarningTests(unittest.TestCase):
             with self.subTest(files=files):
                 self.assertEqual(run_as(self, WARNINGS_AS_ERRORS, files, PHP).status, Status.PASS)
         some = {"phpunit.xml": '<phpunit failOnWarning="true" failOnNotice="true"/>'}
-        self.assertEqual(run_as(self, WARNINGS_AS_ERRORS, some, PHP).status, Status.FAIL)
+        self.assertEqual(run_as(self, WARNINGS_AS_ERRORS, some, PHP).status, Status.WARN)
 
     def test_what_is_set_of_the_three_is_named(self) -> None:
-        """The failure names which of the three settings are set and which are missing (upstream #270)."""
+        """The warning names which of the three settings are set and which are missing (upstream #270)."""
         cases = {
             "failOnWarning": ({"phpunit.xml": '<phpunit failOnWarning="true"/>'}, "failOnNotice and failOnDeprecation"),
             "failOnDeprecation": (_ci("phpunit --fail-on-deprecation"), "failOnWarning and failOnNotice"),
@@ -165,7 +164,7 @@ class WarningTests(unittest.TestCase):
         for found, (files, missing) in cases.items():
             with self.subTest(found=found):
                 result = run_as(self, WARNINGS_AS_ERRORS, files, PHP)
-                self.assertEqual(result.status, Status.FAIL, result)
+                self.assertEqual(result.status, Status.WARN, result)
                 self.assertEqual(
                     result.message, f"warnings are only partly treated as errors: {found} is set, not {missing}"
                 )
@@ -178,9 +177,9 @@ class SecurityTests(unittest.TestCase):
             with self.subTest(files=files):
                 self.assertEqual(run_as(self, DEPENDENCY_AUDIT, files, PHP).status, Status.PASS)
         # roave/security-advisories stops Composer installing a vulnerable version; it acts where CI installs.
-        self.assertEqual(run_as(self, DEPENDENCY_AUDIT, roave, PHP).status, Status.WARN)
+        self.assertEqual(run_as(self, DEPENDENCY_AUDIT, roave, PHP).status, Status.FAIL)
         # A script that CI never runs audits nothing.
-        self.assertEqual(run_as(self, DEPENDENCY_AUDIT, _scripts(audit="composer audit"), PHP).status, Status.WARN)
+        self.assertEqual(run_as(self, DEPENDENCY_AUDIT, _scripts(audit="composer audit"), PHP).status, Status.FAIL)
 
     def test_security_lints_are_taint_analysis_or_phpcs_security_audit(self) -> None:
         taint = {"psalm.xml": '<psalm runTaintAnalysis="true"/>'}
@@ -196,7 +195,7 @@ class SecurityTests(unittest.TestCase):
         # The settings count where CI runs the tool.
         for files in (taint, audit, _ci("vendor/bin/phpcs src")):
             with self.subTest(files=files):
-                self.assertEqual(run_in_layout(self, "Composer PHP", SECURITY_SCANNING, files).status, Status.WARN)
+                self.assertEqual(run_in_layout(self, "Composer PHP", SECURITY_SCANNING, files).status, Status.FAIL)
 
 
 class AnalysisTests(unittest.TestCase):

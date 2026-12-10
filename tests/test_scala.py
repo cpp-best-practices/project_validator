@@ -36,6 +36,11 @@ MUNIT = {"src/test/scala/ShopSuite.scala": 'class ShopSuite extends munit.FunSui
 SCALATEST = {
     "src/test/scala/ShopSpec.scala": "import org.scalatest.flatspec.AnyFlatSpec\n\nclass ShopSpec extends AnyFlatSpec\n"
 }
+UNGATED = ", but no threshold fails CI when it falls"
+GATE_HINT = (
+    "fail CI when branch coverage falls below a threshold (gcovr --fail-under-branch, coverage.py fail_under, "
+    "a Codecov status target)"
+)
 STRICT_BUILD = {"build.sbt": 'scalacOptions ++= Seq("-deprecation", "-feature", "-Xlint", "-Werror")\n'}
 JDK_SCALA_MATRIX = """\
     jobs:
@@ -144,11 +149,11 @@ class ScalaTests(unittest.TestCase):
         self.assertEqual(self._run(tests_run, {**SCALATEST, **_ci("sbt test")}).status, Status.PASS)
         mill_layout = {"shop/test/src/ShopSuite.scala": "import utest._\n\nobject ShopSuite extends TestSuite\n"}
         self.assertEqual(self._run(tests_run, {**mill_layout, **_ci("mill __.test")}).status, Status.PASS)
-        self.assertEqual(self._run(tests_run, {**MUNIT, **_ci("sbt compile")}).status, Status.WARN)
+        self.assertEqual(self._run(tests_run, {**MUNIT, **_ci("sbt compile")}).status, Status.FAIL)
         helper = {"src/test/scala/Fixtures.scala": "object Fixtures\n", **_ci("sbt test")}
         self.assertEqual(self._run(tests_run, helper).status, Status.FAIL)
 
-    def test_scoverage_reports_branches_when_it_reports(self) -> None:
+    def test_scoverage_reports_branches_when_it_reports_but_no_threshold_fails_ci(self) -> None:
         for command in (
             "sbt coverage test coverageReport",
             "sbt coverage test coverageAggregate",
@@ -157,18 +162,12 @@ class ScalaTests(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertEqual(
                     self._run(coverage, _ci(command)),
-                    Result.passed(
-                        "branch coverage is reported with scoverage",
-                        "consider failing CI when branch coverage falls below a threshold",
-                    ),
+                    Result.failed(f"branch coverage is reported with scoverage{UNGATED}", GATE_HINT),
                 )
         self.assertEqual(self._run(coverage, _ci("sbt coverage test")).status, Status.FAIL)
         self.assertEqual(
             self._run(coverage, _ci("sbt jacoco")),
-            Result.passed(
-                "branch coverage is reported with sbt-jacoco",
-                "consider failing CI when branch coverage falls below a threshold",
-            ),
+            Result.failed(f"branch coverage is reported with sbt-jacoco{UNGATED}", GATE_HINT),
         )
 
     def test_scalafmt_needs_its_configuration_and_a_checking_run(self) -> None:
@@ -264,21 +263,21 @@ class ScalaTests(unittest.TestCase):
         without_rules = self._run(static_analysis, _ci('sbt "scalafixAll --check"'))
         self.assertEqual(without_rules.status, Status.WARN)
         self.assertIn("no configuration of its checks", without_rules.message)
-        self.assertEqual(self._run(static_analysis, {**SCALAFIX, **_ci("sbt test")}).status, Status.WARN)
+        self.assertEqual(self._run(static_analysis, {**SCALAFIX, **_ci("sbt test")}).status, Status.FAIL)
 
     def test_semgrep_scans_but_codeql_does_not(self) -> None:
         self.assertEqual(
             self._run(security_scanning, _ci("semgrep scan --config p/scala --error .")).status, Status.PASS
         )
         self.assertEqual(
-            self._run(security_scanning, github_steps("uses: github/codeql-action/analyze@v3")).status, Status.WARN
+            self._run(security_scanning, github_steps("uses: github/codeql-action/analyze@v3")).status, Status.FAIL
         )
 
     def test_dependency_check_snyk_but_not_osv_scanner_audit(self) -> None:
         for command in ("sbt dependencyCheck", "sbt dependencyCheckAggregate", "snyk test"):
             with self.subTest(command=command):
                 self.assertEqual(self._run(dependency_audit, _ci(command)).status, Status.PASS)
-        self.assertEqual(self._run(dependency_audit, _ci("osv-scanner -r .")).status, Status.WARN)
+        self.assertEqual(self._run(dependency_audit, _ci("osv-scanner -r .")).status, Status.FAIL)
 
     # Judged in the bare fixture: outside a repository, a build tree is never read.
     def test_each_build_tool_has_its_output_directory(self) -> None:

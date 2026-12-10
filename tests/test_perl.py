@@ -98,7 +98,7 @@ class PerlTests(unittest.TestCase):
                 self.assertEqual(self._run(tests_run, {**TEST, **_ci(line)}).status, Status.PASS)
         test2 = {"t/shop.t": "use Test2::V0;\nis(1, 1);\ndone_testing;\n", **_ci("prove -l t")}
         self.assertEqual(self._run(tests_run, test2).status, Status.PASS)
-        self.assertEqual(self._run(tests_run, {**TEST, **_ci("perl Makefile.PL")}).status, Status.WARN)
+        self.assertEqual(self._run(tests_run, {**TEST, **_ci("perl Makefile.PL")}).status, Status.FAIL)
         self.assertEqual(self._run(tests_run, _ci("prove -l t")).status, Status.FAIL)
 
     def test_tests_that_print_tap_themselves_are_tests(self) -> None:
@@ -127,7 +127,7 @@ class PerlTests(unittest.TestCase):
         ):
             with self.subTest(files=files):
                 result = self._run(coverage, files)
-                self.assertEqual(result.status, Status.PASS)
+                self.assertEqual(result.status, Status.FAIL)
                 self.assertIn("branch coverage is reported with Devel::Cover", result.message)
         self.assertEqual(self._run(coverage, _ci("prove -l t")).status, Status.FAIL)
 

@@ -115,16 +115,16 @@ class RTests(unittest.TestCase):
             **_ci("Rscript -e 'tinytest::test_package(\"shop\")'"),
         }
         self.assertEqual(self._run(tests_run, tinytest).status, Status.PASS)
-        self.assertEqual(self._run(tests_run, {**TESTS, **_ci("R CMD build .")}).status, Status.WARN)
+        self.assertEqual(self._run(tests_run, {**TESTS, **_ci("R CMD build .")}).status, Status.FAIL)
         self.assertEqual(self._run(tests_run, _ci("R CMD check .")).status, Status.FAIL)
 
     def test_covr_counts_lines(self) -> None:
-        passed = Result.passed(
-            "line coverage is reported with covr", "consider failing CI when line coverage falls below a threshold"
-        )
-        self.assertEqual(self._run(coverage, _ci("Rscript -e 'covr::codecov()'")), passed)
+        measured = (Status.FAIL, "line coverage is reported with covr, but no threshold fails CI when it falls")
+        result = self._run(coverage, _ci("Rscript -e 'covr::codecov()'"))
+        self.assertEqual((result.status, result.message), measured)
         script = "cov <- covr::package_coverage(quiet = FALSE)\nprint(cov)\ncovr::to_cobertura(cov)\n"
-        self.assertEqual(self._run(coverage, _rscript_step(script)), passed)
+        result = self._run(coverage, _rscript_step(script))
+        self.assertEqual((result.status, result.message), measured)
         self.assertEqual(self._run(coverage, _ci("R CMD check .")).status, Status.FAIL)
 
     def test_air_checks_and_styler_rewrites(self) -> None:

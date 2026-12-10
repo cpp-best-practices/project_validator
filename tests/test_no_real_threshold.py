@@ -78,11 +78,11 @@ LIMITS = (
 
 
 class FunctionLengthLimitTests(unittest.TestCase):
-    def test_a_limit_no_function_reaches_is_in_place_but_not_enforced(self) -> None:
+    def test_a_limit_no_function_reaches_is_not_enforced(self) -> None:
         for files, lines, _, why in LIMITS:
             with self.subTest(why=why):
                 result = checked_with_steps(function_limits, files, *lines)
-                self.assertEqual(result.status, Status.WARN, result)
+                self.assertEqual(result.status, Status.FAIL, result)
                 self.assertIn("cannot fail it", said(result), result)
                 self.assertIn(why, said(result), result)
 
@@ -106,7 +106,7 @@ class FunctionLengthLimitTests(unittest.TestCase):
     def test_the_limit_is_a_policy_table(self) -> None:
         self.assertEqual(policy_tables.load("thresholds")["function_length"]["no_limit_from"], 1000)
         self.assertEqual(checked_with_steps(function_limits, PYTHON, "lizard --length 999 src").status, Status.PASS)
-        self.assertEqual(checked_with_steps(function_limits, PYTHON, "lizard --length 1000 src").status, Status.WARN)
+        self.assertEqual(checked_with_steps(function_limits, PYTHON, "lizard --length 1000 src").status, Status.FAIL)
 
 
 # (the project, the steps, why their threshold fails no run)

@@ -209,6 +209,8 @@ class LanguageApplicabilityTests(unittest.TestCase):
             with layout_project(self, layout, {".github/workflows/ci.yml": GITHUB_CI}) as root:
                 context = make_context(root)
                 for found in discover().checks:
+                    if found.name == "schema-validation":
+                        continue  # asked of files with a published schema, not of languages
                     # A format's check applies wherever its files are; the CI file added here is YAML.
                     expected = found.languages
                     outside = bool(expected) and not expected & (layout.languages | context.structure.formats)

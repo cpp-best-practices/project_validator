@@ -49,7 +49,7 @@ class RecognitionTests(unittest.TestCase):
             ({"bin/shop": "#!/usr/bin/env bash\necho hi\n"}, {"Shell"}),
             ({"bin/shop": "#!/bin/sh\necho hi\n"}, {"Shell"}),
             ({"bin/shop": "#!/usr/bin/env pwsh\nWrite-Host hi\n"}, {"PowerShell"}),
-            ({"bin/shop": "#!/usr/bin/env python3\nprint('hi')\n"}, set()),
+            ({"bin/shop": "#!/usr/bin/env python3\nprint('hi')\n"}, {"Python"}),
             # linuxserver/docker-baseimage-alpine's s6 service scripts run bash through s6's with-contenv (#489).
             (
                 {"root/etc/s6-overlay/s6-rc.d/svc-cron/run": "#!/usr/bin/with-contenv bash\n# shellcheck shell=bash\n"},
@@ -108,19 +108,19 @@ class ShellTests(unittest.TestCase):
             ({**SHUNIT2, **_ci("./tests/shop_test.sh")}, Status.PASS),
             ({**SHUNIT2, **_ci("bash tests/shop_test.sh")}, Status.PASS),
             ({**SHUNIT2, **_ci("shunit2 tests/shop_test.sh")}, Status.PASS),
-            ({**BATS, **_ci("shellcheck src/shop.sh")}, Status.WARN),
+            ({**BATS, **_ci("shellcheck src/shop.sh")}, Status.FAIL),
             (_ci("bats tests"), Status.FAIL),
         )
         for files, status in cases:
             with self.subTest(files=files):
                 self.assertEqual(self._run(tests_run, files).status, status)
 
-    def test_kcov_reports_lines_and_runs_the_tests_under_it(self) -> None:
+    def test_kcov_reports_lines_without_a_threshold_and_runs_the_tests_under_it(self) -> None:
         for files in (_ci("kcov --include-path=src coverage bats tests"), _ci("shellspec --kcov")):
             with self.subTest(files=files):
                 result = self._run(coverage, files)
-                self.assertEqual(result.status, Status.PASS)
-                self.assertIn("line coverage is reported with kcov", result.message)
+                self.assertEqual(result.status, Status.FAIL)
+                self.assertIn("line coverage is reported with kcov, but no threshold fails CI", result.message)
         self.assertEqual(self._run(tests_run, {**BATS, **_ci("kcov coverage bats tests")}).status, Status.PASS)
         self.assertEqual(self._run(coverage, _ci("bats tests")).status, Status.FAIL)
 
@@ -134,12 +134,9 @@ class ShellTests(unittest.TestCase):
             with self.subTest(line=line):
                 self.assertEqual(self._run(code_formatting, _ci(line)).status, Status.FAIL)
 
-    def test_shellcheck_is_the_lint_the_errors_and_the_analyzer(self) -> None:
+    def test_shellcheck_is_the_errors_and_the_analyzer(self) -> None:
         for files in (_ci("shellcheck src/*.sh"), github_steps("uses: ludeeus/action-shellcheck@v2")):
             with self.subTest(files=files):
-                self.assertEqual(
-                    self._run(compiler_warnings, files), Result.passed("strict shell lints are enabled: shellcheck")
-                )
                 self.assertEqual(
                     self._run(warnings_as_errors, files),
                     Result.passed("warnings are treated as errors with shellcheck, which fails on any finding"),
@@ -147,7 +144,7 @@ class ShellTests(unittest.TestCase):
                 self.assertEqual(self._run(static_analysis, files), Result.passed("shellcheck runs"))
         configured = {".shellcheckrc": "shell=bash\n", **_ci("shellcheck src/shop.sh")}
         self.assertEqual(self._run(static_analysis, configured), Result.passed("shellcheck (.shellcheckrc) runs"))
-        for selected in (compiler_warnings, warnings_as_errors, static_analysis):
+        for selected in (warnings_as_errors, static_analysis):
             with self.subTest(check=selected.name):
                 self.assertEqual(self._run(selected, _ci("bats tests")).status, Status.FAIL)
 
@@ -160,10 +157,10 @@ class PowerShellTests(unittest.TestCase):
         for line in ("Invoke-Pester -Path tests", "invoke-pester", "Invoke-Pester -CI"):
             with self.subTest(line=line):
                 self.assertEqual(self._run(tests_run, {**PESTER, **_windows(line)}).status, Status.PASS)
-        self.assertEqual(self._run(tests_run, {**PESTER, **_windows("Install-Module Pester")}).status, Status.WARN)
+        self.assertEqual(self._run(tests_run, {**PESTER, **_windows("Install-Module Pester")}).status, Status.FAIL)
         self.assertEqual(self._run(tests_run, _windows("Invoke-Pester")).status, Status.FAIL)
 
-    def test_pester_counts_statements_when_code_coverage_is_on(self) -> None:
+    def test_pester_counts_statements_when_code_coverage_is_on_but_no_threshold_fails_ci(self) -> None:
         configured = {"build.ps1": f"{PESTER_CONFIGURED}Invoke-Pester -Configuration $configuration\n"}
         cases = (
             _windows("Invoke-Pester -Path tests -CodeCoverage src/Shop.psm1"),
@@ -173,8 +170,8 @@ class PowerShellTests(unittest.TestCase):
         for files in cases:
             with self.subTest(files=files):
                 result = self._run(coverage, files)
-                self.assertEqual(result.status, Status.PASS)
-                self.assertIn("statement coverage is reported with Pester", result.message)
+                self.assertEqual(result.status, Status.FAIL)
+                self.assertIn("statement coverage is reported with Pester, but no threshold fails CI", result.message)
         self.assertEqual(self._run(coverage, _windows("Invoke-Pester -Path tests")).status, Status.FAIL)
 
     def test_the_code_coverage_setting_is_read_from_scripts(self) -> None:
@@ -184,16 +181,12 @@ class PowerShellTests(unittest.TestCase):
         )
         self.assertIsNone(_coverage_setting("$configuration = New-PesterConfiguration\nInvoke-Pester\n"))
 
-    def test_psscriptanalyzer_is_the_lint_and_the_analyzer_and_enableexit_makes_findings_errors(self) -> None:
+    def test_psscriptanalyzer_is_the_analyzer_and_enableexit_makes_findings_errors(self) -> None:
         for files in (
             _windows("Invoke-ScriptAnalyzer -Path . -Recurse"),
             github_steps("uses: microsoft/psscriptanalyzer-action@v1.1"),
         ):
             with self.subTest(files=files):
-                self.assertEqual(
-                    self._run(compiler_warnings, files),
-                    Result.passed("strict PowerShell lints are enabled: PSScriptAnalyzer"),
-                )
                 self.assertEqual(self._run(static_analysis, files), Result.passed("PSScriptAnalyzer runs"))
                 self.assertEqual(self._run(warnings_as_errors, files).status, Status.FAIL)
         configured = {"PSScriptAnalyzerSettings.psd1": "@{}\n", **_windows("Invoke-ScriptAnalyzer -Path . -Recurse")}
@@ -206,9 +199,7 @@ class PowerShellTests(unittest.TestCase):
             self._run(warnings_as_errors, strict),
             Result.passed("warnings are treated as errors with Invoke-ScriptAnalyzer -EnableExit"),
         )
-        for selected in (compiler_warnings, static_analysis):
-            with self.subTest(check=selected.name):
-                self.assertEqual(self._run(selected, _windows("Invoke-Pester")).status, Status.FAIL)
+        self.assertEqual(self._run(static_analysis, _windows("Invoke-Pester")).status, Status.FAIL)
 
 
 # pi-hole's test/run.sh (upstream #482), cut down: CI runs `DISTRO=debian_12 bash test/run.sh`, which picks docker or
@@ -293,7 +284,6 @@ class PiHoleTests(unittest.TestCase):
         for script in (
             "if true; then T=ruff; fi; $T check .",
             "T=ruff; read -r T; $T check .",
-            "T=$(which ruff); $T x",
         ):
             with self.subTest(script=script):
                 found = [resolved(command) for command in self._facts(script).of(Command)]

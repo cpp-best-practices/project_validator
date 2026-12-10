@@ -32,9 +32,9 @@ class FileSoundnessTests(unittest.TestCase):
             with self.subTest(step=step):
                 self.assertEqual(_run(files, step), Result.passed(f"CI checks the binary files with {tool}"))
 
-    def test_a_kind_no_tool_checks_warns_naming_it(self) -> None:
+    def test_a_kind_no_tool_checks_fails_naming_it(self) -> None:
         result = _run({"docs/logo.png": "", "docs/guide.pdf": ""}, "pngcheck docs/*.png")
-        self.assertEqual(result.status, Status.WARN)
+        self.assertEqual(result.status, Status.FAIL)
         self.assertEqual(result.message, "no tool checks the PDF document files (docs/guide.pdf)")
         self.assertEqual(_run({"docs/LOGO.PNG": ""}).message, "no tool checks the image files (docs/LOGO.PNG)")
         many = {f"docs/{name}.png": "" for name in "abcde"}

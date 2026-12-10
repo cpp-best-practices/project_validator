@@ -88,15 +88,14 @@ class JuliaTests(unittest.TestCase):
         script = _steps({"run": "using Pkg\nPkg.test(coverage=true)\n", "shell": "julia --color=yes {0}"})
         self.assertEqual(self._run(tests_run, {**TESTS, **script}).status, Status.PASS)
         self.assertEqual(
-            self._run(tests_run, {**TESTS, **_ci("julia --project -e 'using Pkg; Pkg.build()'")}).status, Status.WARN
+            self._run(tests_run, {**TESTS, **_ci("julia --project -e 'using Pkg; Pkg.build()'")}).status, Status.FAIL
         )
         self.assertEqual(self._run(tests_run, _ci(PKG_TEST)).status, Status.FAIL)
 
     def test_code_coverage_counts_lines(self) -> None:
-        passed = Result.passed(
-            "line coverage is measured with julia --code-coverage",
-            "consider reporting line coverage where it can be seen (a report CI publishes, a coverage service)",
-            "consider failing CI when line coverage falls below a threshold",
+        measured = (
+            Status.FAIL,
+            "line coverage is measured with julia --code-coverage, but no threshold fails CI when it falls",
         )
         for files in (
             _ci("julia --code-coverage=user --project -e 'using Pkg; Pkg.test()'"),
@@ -105,7 +104,8 @@ class JuliaTests(unittest.TestCase):
             _action("julia-actions/julia-processcoverage@v1"),
         ):
             with self.subTest(files=files):
-                self.assertEqual(self._run(coverage, files), passed)
+                result = self._run(coverage, files)
+                self.assertEqual((result.status, result.message), measured)
         self.assertEqual(
             self._run(coverage, _action("julia-actions/julia-runtest@v1", coverage="false")).status, Status.FAIL
         )
@@ -178,7 +178,7 @@ class JuliaTests(unittest.TestCase):
         semgrep = self._run(security_scanning, _ci("pipx run semgrep scan --config auto --error ."))
         self.assertEqual(semgrep.status, Status.PASS)
         self.assertEqual(
-            self._run(security_scanning, github_steps("uses: github/codeql-action/analyze@v3")).status, Status.WARN
+            self._run(security_scanning, github_steps("uses: github/codeql-action/analyze@v3")).status, Status.FAIL
         )
 
     def test_coverage_and_allocation_files_must_be_ignored(self) -> None:

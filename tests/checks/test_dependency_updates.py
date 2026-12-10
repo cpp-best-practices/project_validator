@@ -84,17 +84,19 @@ PRE_COMMIT = {
 }
 
 
-def dependabot(*entries: tuple[str, str]) -> dict[str, str]:
-    """A Dependabot configuration with an entry per (ecosystem, directory)."""
+def dependabot(*entries: tuple[str, str], cooldown: bool = True) -> dict[str, str]:
+    """A Dependabot configuration with an entry per (ecosystem, directory), each with a cooldown unless not wanted."""
+    wait = {"cooldown": {"default-days": 7}} if cooldown else {}
     updates = [
-        {"package-ecosystem": ecosystem, "directory": directory, "schedule": {"interval": "weekly"}}
+        {"package-ecosystem": ecosystem, "directory": directory, "schedule": {"interval": "weekly"}, **wait}
         for ecosystem, directory in entries
     ]
     return {".github/dependabot.yml": json.dumps({"version": 2, "updates": updates})}
 
 
 def renovate(**settings: object) -> dict[str, str]:
-    return {"renovate.json": json.dumps(settings)}
+    """Renovate's settings, with a minimum release age unless they set one."""
+    return {"renovate.json": json.dumps({"minimumReleaseAge": "3 days", **settings})}
 
 
 def run(files: Mapping[str, str], options: Options | None = None) -> Result:
@@ -136,24 +138,32 @@ class UnitsTests(unittest.TestCase):
         places = {(place.ecosystem, place.unit) for place in result.places}
         self.assertEqual(places, {("Python", "."), ("JavaScript", "web"), (GITHUB_ACTIONS, ".")})
 
+    def test_warns_when_releases_are_adopted_at_once(self) -> None:
+        result = run({**PYTHON, **dependabot(("pip", "/"), cooldown=False)})
+        self.assertEqual(result.status, Status.WARN)
+        self.assertEqual(
+            result.message, "the dependencies are updated by Dependabot (pip), but releases are adopted at once"
+        )
+        self.assertIn("Dependabot (pip): no cooldown", result.details)
+
     def test_each_unit_names_what_it_misses(self) -> None:
         result = run({**PYTHON, **NPM, **dependabot(("pip", "/"))})
-        self.assertEqual(result.status, Status.WARN)
+        self.assertEqual(result.status, Status.FAIL)
         self.assertIn("the dependencies in web/package.json (npm packages) are not updated", result.message)
         self.assertIn(
             ("JavaScript: add an entry for `npm`, `bun` or `deno` in `/web` to the Dependabot configuration"),
             result.details,
         )
         self.assertEqual(
-            {place.unit: place.result.status for place in result.places}, {".": Status.PASS, "web": Status.WARN}
+            {place.unit: place.result.status for place in result.places}, {".": Status.PASS, "web": Status.FAIL}
         )
 
     def test_an_entry_updates_its_directory_and_those_below_it(self) -> None:
         self.assertEqual(run({**NPM, **dependabot(("npm", "/"))}).status, Status.PASS)
-        self.assertEqual(run({**NPM, **dependabot(("npm", "/docs"))}).status, Status.WARN)
+        self.assertEqual(run({**NPM, **dependabot(("npm", "/docs"))}).status, Status.FAIL)
 
     def test_directories_may_be_globs(self) -> None:
-        entry = {"package-ecosystem": "npm", "directories": ["/w*"], "schedule": {"interval": "weekly"}}
+        entry = {"package-ecosystem": "npm", "directories": ["/w*"], "cooldown": {"default-days": 7}}
         files = {**NPM, ".github/dependabot.yml": json.dumps({"version": 2, "updates": [entry]})}
         self.assertEqual(run(files).status, Status.PASS)
 
@@ -161,7 +171,7 @@ class UnitsTests(unittest.TestCase):
         """Scala Steward documents Maven, Mill, sbt and Scala CLI; not GitHub Actions."""
         steward = {".scala-steward.conf": "updates.pin = []\n"}
         self.assertEqual(run({**MAVEN, **steward}).message, "the dependencies are updated by Scala Steward")
-        self.assertEqual(run({**CHECKOUT, **steward}).status, Status.WARN)
+        self.assertEqual(run({**CHECKOUT, **steward}).status, Status.FAIL)
         action = run({**MAVEN, **github_action("scala-steward-org/scala-steward-action@v2")})
         self.assertIn("packages: the dependencies are updated by Scala Steward", action.message)
 
@@ -187,6 +197,7 @@ class ReusedTests(unittest.TestCase):
                 "package-ecosystem": "github-actions",
                 "directories": directories,
                 "schedule": {"interval": "weekly"},
+                "cooldown": {"default-days": 7},
             }
             files = {**COMPOSITE, ".github/dependabot.yml": json.dumps({"version": 2, "updates": [entry]})}
             with self.subTest(directories=directories):
@@ -194,11 +205,11 @@ class ReusedTests(unittest.TestCase):
 
     def test_the_workflows_need_github_actions_at_the_root(self) -> None:
         self.assertEqual(run({**CHECKOUT, **dependabot(("github-actions", "/"))}).status, Status.PASS)
-        self.assertEqual(run({**CHECKOUT, **dependabot(("github-actions", "/.github"))}).status, Status.WARN)
+        self.assertEqual(run({**CHECKOUT, **dependabot(("github-actions", "/.github"))}).status, Status.FAIL)
 
     def test_circleci_orbs_are_updated_by_renovate(self) -> None:
         result = run(CIRCLECI)
-        self.assertEqual(result.status, Status.WARN)
+        self.assertEqual(result.status, Status.FAIL)
         self.assertIn("add a Renovate configuration (renovate.json)", result.details)
         self.assertIn(CIRCLECI_ORBS, {place.ecosystem for place in result.places})
         self.assertEqual(run({**CIRCLECI, **renovate()}).message, "the references are updated by Renovate")
@@ -206,20 +217,20 @@ class ReusedTests(unittest.TestCase):
     def test_gitlab_components_and_project_includes_are_updated_by_renovate(self) -> None:
         self.assertEqual(run({**GITLAB, **renovate()}).status, Status.PASS)
         only_npm = run({**GITLAB, **renovate(enabledManagers=["npm"])})
-        self.assertEqual(only_npm.status, Status.WARN)
+        self.assertEqual(only_npm.status, Status.FAIL)
         self.assertEqual({place.ecosystem for place in only_npm.places}, {GITLAB_COMPONENTS, GITLAB_PROJECT_INCLUDES})
         self.assertIn("turn on Renovate's `gitlabci` manager", only_npm.details[0] + only_npm.details[1])
 
     def test_a_renovate_manager_off_by_default_needs_turning_on(self) -> None:
         result = run({**AZURE, **renovate()})
-        self.assertEqual(result.status, Status.WARN)
+        self.assertEqual(result.status, Status.FAIL)
         self.assertEqual(result.places[0].ecosystem, AZURE_REPOSITORIES)
         self.assertIn("turn on Renovate's `azure-pipelines` manager", result.details)
         self.assertEqual(run({**AZURE, **renovate(**{"azure-pipelines": {"enabled": True}})}).status, Status.PASS)
 
     def test_pre_commit_hooks(self) -> None:
         self.assertEqual(run({**PRE_COMMIT, **dependabot(("pre-commit", "/"))}).status, Status.PASS)
-        self.assertEqual(run({**PRE_COMMIT, **renovate()}).status, Status.WARN)
+        self.assertEqual(run({**PRE_COMMIT, **renovate()}).status, Status.FAIL)
         self.assertEqual(run({**PRE_COMMIT, **renovate(**{"pre-commit": {"enabled": True}})}).status, Status.PASS)
         with_ci = {".pre-commit-config.yaml": PRE_COMMIT[".pre-commit-config.yaml"] + "ci:\n  skip: []\n"}
         self.assertEqual(run(with_ci).message, "the references are updated by pre-commit.ci")
@@ -239,7 +250,9 @@ class ReusedTests(unittest.TestCase):
 
     def test_renovate_settings_it_cannot_read_take_its_defaults(self) -> None:
         files = {**PYTHON, "renovate.json5": "{ extends: ['config:recommended'] }\n"}
-        self.assertEqual(run(files).status, Status.PASS)
+        self.assertEqual(
+            run(files).message, "the dependencies are updated by Renovate, but releases are adopted at once"
+        )
         with temp_project(files) as root:
             noted = [fact for fact in make_context(root).facts.of(PartlyRead) if fact.origin.path == "renovate.json5"]
         self.assertEqual(len(noted), 1)
@@ -267,7 +280,7 @@ class ImagesTests(unittest.TestCase):
         for files, kind in ((github, GITHUB_IMAGES), (gitlab, GITLAB_IMAGES), (circleci, CIRCLECI_IMAGES)):
             with self.subTest(kind=kind):
                 result = run(files)
-                self.assertEqual(result.status, Status.WARN)
+                self.assertEqual(result.status, Status.FAIL)
                 self.assertEqual([place.ecosystem for place in result.places], [kind])
                 self.assertEqual(run({**files, **renovate()}).status, Status.PASS)
 
@@ -287,7 +300,7 @@ class ImagesTests(unittest.TestCase):
     def test_a_dependency_only_dependabot_updates_is_hinted_with_dependabot_alone(self) -> None:
         files = {"vcpkg.json": json.dumps({"name": "a", "dependencies": ["fmt"]}), "src/a.cpp": "int main() {}\n"}
         result = run(files)
-        self.assertEqual(result.status, Status.WARN)
+        self.assertEqual(result.status, Status.FAIL)
         self.assertIn("add .github/dependabot.yml with an entry for `vcpkg` in `/`", result.details)
         self.assertNotIn("Renovate", " ".join(result.details))
 
@@ -310,7 +323,7 @@ class ImagesTests(unittest.TestCase):
         }
         result = run({**pipeline, **renovate()})
         self.assertEqual({place.ecosystem for place in result.places}, {AZURE_TASKS, AZURE_IMAGES})
-        self.assertEqual(result.status, Status.WARN)
+        self.assertEqual(result.status, Status.FAIL)
         self.assertEqual(run({**pipeline, **renovate(**{"azure-pipelines": {"enabled": True}})}).status, Status.PASS)
 
     def test_dockerfile_base_images(self) -> None:
@@ -327,7 +340,7 @@ class ImagesTests(unittest.TestCase):
             result.details,
         )
         self.assertEqual(run({**files, **dependabot(("docker", "/docker"))}).status, Status.PASS)
-        self.assertEqual(run({**files, **dependabot(("docker", "/"))}).status, Status.WARN)
+        self.assertEqual(run({**files, **dependabot(("docker", "/"))}).status, Status.FAIL)
         self.assertEqual(run({"Dockerfile": "FROM scratch\nCOPY a /a\n"}).status, Status.SKIP)
 
     def test_compose_images(self) -> None:
@@ -340,9 +353,9 @@ class ImagesTests(unittest.TestCase):
 
 
 class ConfigurationTests(unittest.TestCase):
-    def test_warns_without_update_configuration(self) -> None:
+    def test_fails_without_update_configuration(self) -> None:
         result = run({**PYTHON, **CHECKOUT})
-        self.assertEqual(result.status, Status.WARN)
+        self.assertEqual(result.status, Status.FAIL)
         self.assertEqual(result.message, "no automated dependency updates configured")
         self.assertIn(
             (
@@ -364,7 +377,7 @@ class ConfigurationTests(unittest.TestCase):
         for text in ("version: 2\nupdates: []\n", "version: 2\n", "{}\n"):
             with self.subTest(text=text):
                 result = run({**CHECKOUT, ".github/dependabot.yml": text})
-                self.assertEqual(result.status, Status.WARN)
+                self.assertEqual(result.status, Status.FAIL)
                 self.assertEqual(
                     result.message, "no automated dependency updates configured: .github/dependabot.yml updates nothing"
                 )
@@ -373,26 +386,26 @@ class ConfigurationTests(unittest.TestCase):
     def test_every_dependabot_and_renovate_location_counts(self) -> None:
         for path in (".github/dependabot.yaml", ".github/renovate.json", ".gitlab/renovate.json5", ".renovaterc"):
             with self.subTest(path=path):
-                text = dependabot(("github-actions", "/"))[".github/dependabot.yml"] if "dependabot" in path else "{}"
+                text = (dependabot(("github-actions", "/")) if "dependabot" in path else renovate()).popitem()[1]
                 self.assertEqual(run({**CHECKOUT, path: text}).status, Status.PASS)
 
     def test_configuration_in_the_wrong_directory_does_not_count(self) -> None:
         files = {**CHECKOUT, "dependabot.yml": dependabot(("github-actions", "/"))[".github/dependabot.yml"]}
-        self.assertEqual(run({**files, "docs/renovate.json": "{}\n"}).status, Status.WARN)
+        self.assertEqual(run({**files, "docs/renovate.json": "{}\n"}).status, Status.FAIL)
 
     def test_a_dependabot_file_that_does_not_parse_is_unknown(self) -> None:
         files = {**PYTHON, ".github/dependabot.yml": "updates: [\n"}
         result = run(files)
         self.assertEqual(result.status, Status.ERROR)
         self.assertTrue(any(detail.startswith("not read: the Dependabot settings") for detail in result.details))
-        self.assertEqual(run(files, Options(allow_unknown=True)).status, Status.WARN)
+        self.assertEqual(run(files, Options(allow_unknown=True)).status, Status.FAIL)
         # Renovate settles what the file could not.
-        self.assertEqual(run({**files, "renovate.json": "{}"}).status, Status.PASS)
+        self.assertEqual(run({**files, **renovate()}).status, Status.PASS)
 
     def test_reused_references_with_a_dependabot_file_that_does_not_parse_are_unknown(self) -> None:
         files = {**CHECKOUT, ".github/dependabot.yml": "updates: [\n"}
         self.assertEqual(run(files).status, Status.ERROR)
-        self.assertEqual(run(files, Options(allow_unknown=True)).status, Status.WARN)
+        self.assertEqual(run(files, Options(allow_unknown=True)).status, Status.FAIL)
 
     def test_an_entry_without_an_ecosystem_updates_nothing(self) -> None:
         files = {**CHECKOUT, ".github/dependabot.yml": "version: 2\nupdates:\n  - directory: /\n"}

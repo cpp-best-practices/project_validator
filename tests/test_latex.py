@@ -90,7 +90,7 @@ class LatexTests(unittest.TestCase):
         ):
             with self.subTest(files=files):
                 self.assertEqual(self._run(tests_run, files).status, Status.PASS)
-        self.assertEqual(self._run(tests_run, _ci("chktex main.tex")).status, Status.WARN)
+        self.assertEqual(self._run(tests_run, _ci("chktex main.tex")).status, Status.FAIL)
 
     def test_chktex_is_the_lint_and_latexindent_the_formatter(self) -> None:
         self.assertEqual(

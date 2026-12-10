@@ -41,12 +41,12 @@ class CompileCommandsTests(unittest.TestCase):
             result.message, "compile_commands.json is exported with CMAKE_EXPORT_COMPILE_COMMANDS ON in a preset"
         )
 
-    def test_off_or_absent_warns(self) -> None:
+    def test_off_or_absent_fails(self) -> None:
         for build in ("", "set(CMAKE_EXPORT_COMPILE_COMMANDS OFF)\n"):
             with self.subTest(build=build):
                 result = in_cmake_project(self, compile_commands, build)
                 self.assertEqual(
-                    (result.status, result.message), (Status.WARN, "compile_commands.json is not exported")
+                    (result.status, result.message), (Status.FAIL, "compile_commands.json is not exported")
                 )
 
     def test_meson_writes_it(self) -> None:
