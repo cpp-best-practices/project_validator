@@ -127,11 +127,6 @@ _TESTS_BELOW_SOURCE_ROOTS = frozenset(
 _FIXTURE_DIRECTORIES = frozenset({"fixtures", "__fixtures__", "testdata", "test-data", "test_data", "inputs", "corpus"})
 
 
-def in_source_root(path: str) -> bool:
-    """Whether `path` is below a source root (`src/`, `lib/`)."""
-    return any(part.lower() in _SOURCE_ROOTS for part in PurePosixPath(path).parts[:-1])
-
-
 def fixture_data(path: str) -> bool:
     """Whether `path` is below a test data directory (`tests/fixtures/`)."""
     return any(part.lower() in _FIXTURE_DIRECTORIES for part in PurePosixPath(path).parts)
@@ -232,7 +227,6 @@ __all__ = [
     "VENDOR_DIRECTORIES",
     "fixture_data",
     "fixture_directory",
-    "in_source_root",
     "loose_example",
     "role",
 ]

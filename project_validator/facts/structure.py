@@ -20,7 +20,7 @@ from project_validator.ecosystems.model import C_FAMILY
 from project_validator.facts import Fact, Facts, Origin
 from project_validator.facts.auxiliary import AuxiliaryCode, NamedCode, Selectors
 from project_validator.facts.licenses import SPDX_IDENTIFIER
-from project_validator.facts.roles import AUXILIARY, AUXILIARY_UNITS, fixture_data, in_source_root, role
+from project_validator.facts.roles import AUXILIARY, AUXILIARY_UNITS, fixture_data, role
 from project_validator.facts.tools import owner, within
 
 # Suffixes of files that are never source code (documents, media, archives, binaries, plain data). They, and editor
@@ -639,49 +639,6 @@ def _built(facts: Facts, sources: set[str]) -> set[str]:
     """The languages non-auxiliary build files declare (see `given_way`)."""
     built = (build for build in facts.of(BuildFile) if role(_directory(build), directory=True) not in AUXILIARY)
     return given_way((language for build in built for language in build.languages), sources)
-
-
-# A language with at most this many product files, under this share of lines and none in a source folder, is stray.
-STRAY_FILES = 3
-STRAY_SHARE = 0.02
-
-
-def _few_and_small(found: list[SourceFile], total: int) -> bool:
-    """Whether a language's sources are few, small and outside source folders."""
-    small = sum(source.lines for source in found) < STRAY_SHARE * total
-    return len(found) <= STRAY_FILES and small and not any(in_source_root(source.path) for source in found)
-
-
-def _product_sources(facts: Facts) -> dict[str, list[SourceFile]]:
-    """Own non-auxiliary sources, by language."""
-    by_language: dict[str, list[SourceFile]] = {}
-    for source in facts.of(SourceFile):
-        if source.language and not source.vendored and source.role not in AUXILIARY:
-            by_language.setdefault(source.language, []).append(source)
-    return by_language
-
-
-def _kin(languages: set[str]) -> set[str]:
-    """All languages sharing an ecosystem or family with `languages`."""
-    groups = (*(ecosystem.languages for ecosystem in registered()), *families())
-    return {language for group in groups if group & languages for language in group}
-
-
-def _stray_languages(facts: Facts) -> frozenset[str]:
-    """Languages in only a few stray product files, such as a root helper script (upstream #182).
-
-    Stray: at most `STRAY_FILES` files, under `STRAY_SHARE` of lines, none in a source folder, not declared by a build
-    file, and no kin language in the product. Empty when no product language would be left."""
-    by_language = _product_sources(facts)
-    total = sum(source.lines for found in by_language.values() for source in found)
-    ruled_out = _built(facts, set(by_language)) | set(formats())
-    stray = {
-        language
-        for language, found in by_language.items()
-        if language not in ruled_out and _few_and_small(found, total)
-    }
-    product = set(by_language) - stray - set(formats())
-    return frozenset(stray - _kin(product)) if product else frozenset()
 
 
 def _plain_formats(facts: Facts) -> set[str]:
