@@ -12,6 +12,7 @@ from project_validator.checks.tests_run import tests_run
 from project_validator.checks.warnings_as_errors import warnings_as_errors
 from project_validator.core import Check, Result, Status
 from project_validator.ecosystems.shell import SHELL_ECOSYSTEM
+from project_validator.ecosystems.shell.strict import StrictMode
 from project_validator.ecosystems.shell.tools import PESTER_SETTINGS
 from project_validator.facts import Command, Facts, Setting, resolved
 from project_validator.facts.structure import Unit
@@ -265,6 +266,15 @@ class StrictModeTests(unittest.TestCase):
         self.assertEqual(self._shell({".clusterfuzzlite/build.sh": "#!/bin/bash -eu\nmake\n"}), Status.FAIL)
         strict = {".clusterfuzzlite/build.sh": "#!/bin/bash\nset -euo pipefail\nmake\n"}
         self.assertEqual(self._shell(strict), Status.PASS)
+
+    def test_a_later_plus_option_undoes_strict_mode(self) -> None:
+        scripts = {
+            "a.sh": "#!/bin/bash\nset -euo pipefail\nset +e\nmake\n",
+            "b.sh": "#!/bin/bash\nset -euo pipefail\nset +o pipefail\nmake\n",
+        }
+        with temp_project(scripts) as root:
+            lacks = {found.origin.path: found.lacks for found in make_context(root).facts.of(StrictMode)}
+        self.assertEqual(lacks, {"a.sh": "-e", "b.sh": "-o pipefail"})
 
 
 class PiHoleTests(unittest.TestCase):

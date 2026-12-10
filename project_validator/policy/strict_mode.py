@@ -11,8 +11,6 @@ from project_validator.questions.strict_mode import StrictModeAnswer
 
 def judge_strict_mode(answer: StrictModeAnswer, *, allow_unknown: bool) -> Result:
     del allow_unknown
-    if not answer.scripts:
-        return Result.skipped("no script with a shebang")
     lax = [(path, lacks) for path, lacks in answer.scripts if lacks]
     count = len(answer.scripts)
     mode = (

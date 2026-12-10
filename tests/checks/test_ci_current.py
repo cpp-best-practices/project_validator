@@ -405,6 +405,10 @@ class EvidenceTests(unittest.TestCase):
         }
         self.assertIn(("go", "test", "./..."), {fact.argv for fact in project_facts(files).of(Command)})
 
+    def test_a_kokoro_build_file_without_its_repository_directory_names_no_job(self) -> None:
+        facts = project_facts({"kokoro/xds.cfg": 'build_file: "xds.sh"\n', "xds.sh": "go test ./...\n"})
+        self.assertEqual((facts.of(CiJob), facts.of(Command)), ((), ()))
+
     def test_pre_commit_ci_needs_its_badge_not_its_configuration(self) -> None:
         """Its `ci:` section is configuration, like `.travis.yml`; only a badge or history shows the app runs it."""
         hooks = {".pre-commit-config.yaml": "ci:\n  autofix_prs: false\nrepos: []\n"}

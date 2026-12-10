@@ -109,6 +109,10 @@ class PipelineSourceTests(unittest.TestCase):
         self.assertEqual(after_merge({"rules": rules}, {}), "")
         self.assertEqual(after_merge({"rules": [{"if": "$CI_COMMIT_TAG"}]}, {}), "")
 
+    def test_a_job_only_started_by_hand_or_the_web_runs_by_hand(self) -> None:
+        rules = [{"if": '$CI_PIPELINE_SOURCE == "web"'}]
+        self.assertEqual(after_merge({"rules": rules}, {}), "it runs only by hand")
+
 
 class OnlyExceptTests(unittest.TestCase):
     def test_only_and_except_variables(self) -> None:

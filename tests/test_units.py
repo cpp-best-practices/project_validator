@@ -13,6 +13,7 @@ from project_validator.facts.auxiliary import Selectors, auxiliary_label
 from project_validator.facts.structure import Unit
 from project_validator.grid import MARKS
 from project_validator.questions.analysis import static_analysis
+from project_validator.questions.strict_mode import strict_mode_answers
 from tests.support import GITHUB_WORKFLOW, checks_named, json_output, make_context, temp_project
 from tests.test_cli import run_cli
 
@@ -234,6 +235,28 @@ jobs:
 """
 
 
+def _nx_project(name: str, targets: dict[str, object]) -> dict[str, str]:
+    return {f"packages/{name}/package.json": "{}", f"packages/{name}/project.json": json.dumps({"targets": targets})}
+
+
+_NX_PLUGINS = [
+    "nx-unknown-plugin",
+    {"plugin": "@nx/vitest", "options": {"testTargetName": "test"}, "include": ["packages/c/*"]},
+    {"plugin": "@nx/eslint/plugin", "options": {"targetName": "lint"}, "exclude": ["packages/c/*"]},
+]
+# An nx workspace: targets by project.json commands, a known executor or an unknown one, or a plugin's inference.
+NX = {
+    "package.json": json.dumps({"workspaces": ["packages/*"]}),
+    "nx.json": json.dumps({"plugins": _NX_PLUGINS}),
+    **_nx_project(
+        "a", {"test": {"executor": "nx:run-commands", "options": {"commands": ["vitest a", {"command": "tsc"}]}}}
+    ),
+    **_nx_project("b", {"test": {"executor": "nx:run-commands", "options": {"command": "vitest b"}}}),
+    **_nx_project("b2", {"test": {"executor": "@nx/jest:jest"}, "lint": {"executor": "custom:lint"}}),
+    "packages/c/package.json": "{}",
+}
+
+
 class WorkspaceScriptTests(unittest.TestCase):
     def test_a_script_run_across_the_workspace_runs_each_packages_script(self) -> None:
         npm = {"package.json": json.dumps({"workspaces": ["packages/*"]}), **MEMBERS}
@@ -283,6 +306,24 @@ class WorkspaceScriptTests(unittest.TestCase):
         ):
             with self.subTest(line=line):
                 self.assertEqual(_scripts({**named, **_workflow((line, None))}), expected)
+
+    def test_nx_runs_project_json_targets_and_those_its_plugins_infer(self) -> None:
+        with temp_project({**NX, **_workflow(("nx run-many -t test,lint", None), ("nx format:check", None))}) as root:
+            facts = make_context(root).facts
+        ran = {(command.line, command.directory) for command in facts.of(Command)}
+        expected = {
+            ("vitest a", "packages/a"),
+            ("tsc", "packages/a"),
+            ("vitest b", "packages/b"),
+            ("jest", "packages/b2"),
+            ("vitest run", "packages/c"),
+            ("eslint .", "packages/a"),
+            ("prettier --check .", None),
+        }
+        self.assertLessEqual(expected, ran)
+        self.assertNotIn(("eslint .", "packages/c"), ran)  # the plugin excludes it
+        unknown = {found.subject: found.reason for found in facts.of(Unknown)}
+        self.assertEqual(unknown["the nx target lint of packages/b2"], "its executor custom:lint is not read")
 
 
 def _roles(files: dict[str, str]) -> dict[str, str]:
@@ -672,6 +713,12 @@ class AuxiliaryCodeTests(unittest.TestCase):
         self.assertEqual(
             [(answer.unit, answer.auxiliary) for answer in answers.units], [(".", ("benchmark", "tooling"))]
         )
+
+    def test_auxiliary_scripts_strict_mode_answers_say_what_named_them(self) -> None:
+        with temp_project({**HELPER_SCRIPTS, "scripts/release.sh": "#!/bin/sh\nset -eu\n"}) as root:
+            answers = strict_mode_answers("Shell", make_context(root, auxiliary=("tooling",)).facts)
+        expected = {"language": "Shell", "unit": ".", "scripts": [["scripts/release.sh", ""]]}
+        self.assertEqual(answers.as_dict(), {"language": "Shell", "units": [expected], "auxiliary": {".": ["tooling"]}})
 
 
 class PrimaryTests(unittest.TestCase):

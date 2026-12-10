@@ -121,6 +121,18 @@ class RemoteReadingTests(unittest.TestCase):
             remote.reference("org/shared", ".github/actions/setup", _SHA),
         )
 
+    def test_a_fetch_reads_the_text_or_nothing_when_it_fails(self) -> None:
+        response = mock.MagicMock()
+        response.__enter__.return_value.read.return_value = b"text"
+        with mock.patch("urllib.request.urlopen", return_value=response):
+            self.assertEqual(remote._get("https://example.invalid/x"), "text")
+        with mock.patch("urllib.request.urlopen", side_effect=OSError):
+            self.assertIsNone(remote._get("https://example.invalid/x"))
+
+    def test_a_remote_action_is_named_as_a_workflow_writes_it(self) -> None:
+        name = remote.reference("org/lint", "action.yml", "v1")
+        self.assertEqual(remote.shown(name), "org/lint/action.yml@v1")
+
     def test_a_malformed_name_reads_nothing(self) -> None:
         with mock.patch.object(remote, "_get") as get:
             self.assertIsNone(remote.read(f"{remote.PREFIX}v1/org/../x", fetch=True))

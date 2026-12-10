@@ -19,6 +19,12 @@ class OneBadFileTests(unittest.TestCase):
         result = judge_strict_mode(StrictModeAnswer(language="Bash", unit=".", scripts=scripts), allow_unknown=False)
         self.assertEqual((result.status, result.floor), (Status.FAIL, 0.75))
 
+    def test_past_twenty_scripts_without_strict_mode_the_rest_are_counted(self) -> None:
+        scripts = tuple((f"{index:02}.sh", "-e") for index in range(22))
+        result = judge_strict_mode(StrictModeAnswer(language="Bash", unit=".", scripts=scripts), allow_unknown=False)
+        self.assertEqual(result.message, "strict mode is off in all 22 script(s)")
+        self.assertEqual(result.details[19:21], ("19.sh: lacks -e", "and 2 more"))
+
     def test_one_data_file_nothing_checks_fails(self) -> None:
         answer = WellformedAnswer(language="JSON", parsed=("a.json", "b.json"), unread={}, read_by={"a.json": "jq"})
         result = judge_wellformed(answer, allow_unknown=False)

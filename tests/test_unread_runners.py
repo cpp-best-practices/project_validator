@@ -91,6 +91,7 @@ class DockerRunTests(unittest.TestCase):
             # Options of the image's own program (its entrypoint), not a command of their own.
             'run: docker run -it "bash:5" --version',
             "run: docker run --rm multiarch/qemu-user-static --reset -p yes",
+            "run: docker run --rm --entrypoint=bash",  # no image: docker refuses it
         ):
             with self.subTest(line=line):
                 self.assertEqual([argv for argv in _commands(line) if argv[0] != "docker"], [])

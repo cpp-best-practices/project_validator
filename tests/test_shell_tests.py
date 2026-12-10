@@ -38,6 +38,7 @@ class SettledTests(unittest.TestCase):
     def test_a_variable_the_job_never_sets_rules_out_its_n_branch(self) -> None:
         self.assertEqual(_status("go test ./..."), _status(_branch('[ -n "$GOCOVERDIR" ]')))
         self.assertEqual(_status(_COVER), _status(_branch('[ -z "$GOCOVERDIR" ]')))
+        self.assertEqual(_status("go test ./..."), _status(_branch('[ "$GOCOVERDIR" ]')))
 
     def test_the_job_s_value_settles_it(self) -> None:
         script = _branch('[ -n "$GOCOVERDIR" ]', then="go test ./...", otherwise=_COVER)
@@ -76,6 +77,11 @@ class EitherBranchTests(unittest.TestCase):
         self.assertEqual(cover, _status(_branch("[ -f go.sum ]")))
         self.assertEqual(cover, _status(_branch("[[ $MODE == c* ]]"), {"MODE": "plain"}))
         self.assertEqual(cover, _status(_branch('[ -n "$GOCOVERDIR" ]'), container=True))
+
+    def test_a_branch_in_a_function_nothing_calls(self) -> None:
+        """No values are known where nothing calls: its tests settle nothing."""
+        script = "f() {\n" + _branch('[ -n "$GOCOVERDIR" ]') + "\n}"
+        self.assertEqual(_status(_COVER), _status(script))
 
     def test_eval_may_set_any(self) -> None:
         script = 'eval "$(./env.sh)"\n' + _branch('[ -n "$GOCOVERDIR" ]')

@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import unittest
 
-from project_validator.checks.tests_run import tests_run
+from project_validator.checks.tests_run import _answers, tests_run
 from project_validator.core import Options, Result, Status
 from project_validator.ecosystems import C_FAMILY
 from project_validator.ecosystems.cpp import CXX
@@ -578,3 +578,13 @@ class CrossLanguageTestsTests(unittest.TestCase):
         self.assertEqual(
             result, Result.passed("built into the Python package (Python packaging), which pytest exercises")
         )
+        with temp_project({**PYBIND11_EXAMPLE, "CMakeLists.txt": cmake}) as root:
+            [answer] = _answers("C++", make_context(root).facts).units
+        expected = {"language": "C++", "unit": ".", "host": "Python packaging", "by": ["pytest"]}
+        self.assertEqual(answer.as_dict(), expected)
+
+    def test_whether_the_host_s_tests_run_unknown_leaves_the_module_s_unknown(self) -> None:
+        files = {**PYBIND11_EXAMPLE, **github_job("ubuntu-latest", "pip install .", "./ci/test.sh")}
+        result = self._result(files, ".", "C++")
+        self.assertEqual(result.status, Status.ERROR)
+        self.assertTrue(result.message.startswith("whether CI runs the tests is unknown"), result.message)

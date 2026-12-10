@@ -435,7 +435,7 @@ def _nx_defined(
         texts = [text for line in lines if (text := _task(line))]
         return [Script(text=text, origin=origin, directory=member, shell=POSIX) for text in texts]
     if (argv := nx["executors"].get(executor)) is not None:
-        return [Invocation(argv=tuple(argv), line=" ".join(argv), origin=origin)]
+        return _in_project(argv, origin, member)
     reason = f"its executor {executor or '(none)'} is not read"
     return [Unknown(origin=origin, subject=f"the nx target {task} of {member}", reason=reason)]
 
@@ -452,10 +452,13 @@ def _nx_inferred(context: Context, nx: Mapping[str, Any], member: str, task: str
         options = settings.get("options")
         named: dict[str, object] = options if isinstance(options, dict) else {}
         if task in {named.get(option) for option in known["targets"]}:
-            argv = tuple(known["argv"])
-            where = Origin(path="nx.json", at=("plugins", index))
-            return [Invocation(argv=argv, line=" ".join(argv), origin=where)]
+            return _in_project(known["argv"], Origin(path="nx.json", at=("plugins", index)), member)
     return []
+
+
+def _in_project(argv: list[str], origin: Origin, member: str) -> list[Expansion]:
+    """A command an nx executor or plugin runs, in the project's folder."""
+    return [Script(text=" ".join(argv), origin=origin, directory=member, shell=POSIX)]
 
 
 def _nx_includes(plugin: Mapping[str, object], member: str) -> bool:

@@ -44,6 +44,25 @@ class LocalAutomationTests(unittest.TestCase):
         self.assertEqual(result.status, Status.FAIL)
         self.assertIn("prettier runs only from lint-staged (package.json) in a git hook", result.message)
 
+    def test_husky_lefthook_and_lint_staged_commands_in_git_hooks_are_local(self) -> None:
+        hook = "{}:\n  commands:\n    x:\n      run: {}\n"
+        lefthook = hook.format("pre-commit", "prettier --check .") + hook.format("post-merge", "npm ci")
+        files = {
+            "lefthook.yml": lefthook,
+            ".lintstagedrc.json": json.dumps({"*.js": ["eslint --fix", 5]}),
+            ".husky/pre-push": "npm test\n",
+            **github_job("ubuntu-latest", "true"),
+        }
+        with temp_project(files) as root:
+            local = {(run.command.origin.path, run.command.line) for run in make_context(root).facts.of(LocalRun)}
+        expected = {
+            ("lefthook.yml", "sh -c prettier --check ."),
+            (".lintstagedrc.json", "sh -c eslint --fix"),
+            (".husky/pre-push", "sh .husky/pre-push"),
+        }
+        self.assertLessEqual(expected, local)
+        self.assertNotIn(("lefthook.yml", "sh -c npm ci"), local)  # not a git hook it knows
+
     def test_pre_commit_that_pre_commit_ci_runs_is_not_local(self) -> None:
         config = "ci:\n  autofix_prs: false\nrepos: []\n"
         files = {".pre-commit-config.yaml": config, "a.py": "", **github_job("ubuntu-latest", "true")}

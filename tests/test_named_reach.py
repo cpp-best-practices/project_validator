@@ -54,6 +54,13 @@ class BiomeFilesTests(unittest.TestCase):
         files = {**_TS, "biome.json": json.dumps(selection), "src/gen/b.ts": "export {};\n"}
         self.assertEqual(_units(static_analysis, files, "npx biome lint .", language="TypeScript"), {".": Status.FAIL})
 
+    def test_a_biome_configuration_that_does_not_parse_or_selects_nothing_ignores_nothing(self) -> None:
+        for configuration in ("{", json.dumps({"files": []})):
+            with self.subTest(configuration=configuration):
+                files = {**_TS, "biome.json": configuration, "src/gen/b.ts": "export {};\n"}
+                units = _units(static_analysis, files, "npx biome lint .", language="TypeScript")
+                self.assertEqual(units, {".": Status.PASS})
+
 
 class ZshyTests(unittest.TestCase):
     def test_zshy_type_checks_its_project_unless_told_never_to_fail(self) -> None:

@@ -355,6 +355,11 @@ WRAPPER_ACTIONS: dict[str, tuple[Check, dict[str, str], dict[str, object]]] = {
         {**PYTHON_PROJECT, **_PYTHON_TEST},
         _setup("vmactions/freebsd-vm@v1", {"usesh": "true", "run": "pkg install -y python\npytest tests"}),
     ),
+    "retry": (
+        tests_run,
+        {**PYTHON_PROJECT, **_PYTHON_TEST},
+        _setup("nick-fields/retry@v3", {"max_attempts": "3", "command": "pytest tests"}),
+    ),
     "racket-package-ci": (
         tests_run,
         _RACKET_PACKAGE,

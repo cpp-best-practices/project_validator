@@ -59,6 +59,21 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(str(formatting.origin), "Makefile:6:1 (format)")
         self.assertEqual(formatting.job, f"{GITHUB_WORKFLOW}:build")
 
+    def test_an_unread_action_s_command_line_inputs_run_if_it_fails_on_them(self) -> None:
+        """lerna: parallel-bash-commands' `cmd1: npx nx format:check` (upstream #587)."""
+        inputs = {"cmd1": "npx nx format:check", "cmd2": "npm test\nnpm run lint", "cmd3": "npm 'open", "cmd4": "hello"}
+        step = {"uses": "o/parallel-bash-commands@v1", "with": inputs}
+        workflow = {"jobs": {"build": {"runs-on": "ubuntu-latest", "steps": [step]}}}
+        facts = _facts({GITHUB_WORKFLOW: json.dumps(workflow)})
+        (command,) = (found for found in facts.of(Command) if not found.via)
+        self.assertEqual(command.argv, ("npx", "nx", "format:check"))
+        self.assertIn("o/parallel-bash-commands fails the step when it fails", command.requires)
+        self.assertFalse([found for found in facts.of(Unknown) if found.subject.startswith("the action")])
+
+    def test_eval_runs_its_text_unless_it_only_sets_arguments_or_a_variable(self) -> None:
+        facts = _facts(github_job("ubuntu-latest", 'eval "ruff check ."', 'eval "set -- a b"', 'eval "skip=1"'))
+        self.assertEqual(_expanded(facts), [("ruff", "check", ".")])
+
     def test_launchers_and_wrappers_run_the_command_that_follows(self) -> None:
         files = github_job(
             "ubuntu-latest", "sudo -u ci env CC=clang CXX=clang++ emcmake cmake -S .", "npx --yes", "nice -n 5"

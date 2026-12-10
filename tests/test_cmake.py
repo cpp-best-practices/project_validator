@@ -274,9 +274,12 @@ class VariableTests(unittest.TestCase):
             "find_program(TIDY NAMES clang-tidy clang-tidy-18)",
             "find_program(TIDY other)",
             "find_program(CPPCHECK cppcheck)",
+            "find_program(NONE NAMES)",
+            "find_program()",
             'set(CMAKE_CXX_CLANG_TIDY ${TIDY} "--quiet")',
             "set(CMAKE_CXX_CPPCHECK ${CPPCHECK})",
         )
+        self.assertEqual(_settings(found, "NONE"), [])
         self.assertEqual(_settings(found, "CMAKE_CXX_CLANG_TIDY"), [("clang-tidy;--quiet", ANY, False)])
         self.assertEqual(_settings(found, "CMAKE_CXX_CPPCHECK"), [("cppcheck", ANY, False)])
 

@@ -51,6 +51,10 @@ class CuratedListTests(unittest.TestCase):
         for script in (
             "await exec.exec('git', ['rev-parse', ref])",
             "await exec.exec('npm', args)",
+            "await exec.exec('git', [ref])",
+            "await exec.exec('npm' + suffix)",
+            "execSync('')",
+            "execSync('make \"x')",
             "execSync(`make ${target}`)",
             "execSync('make | tee log')",
             "const cp = require('child_process'); cp.fork(path)",
@@ -72,6 +76,7 @@ class CuratedListTests(unittest.TestCase):
         )
         self.assertEqual(calls("await exec.exec('make', [], {ignoreReturnCode: true})"), [(("make",), False)])
         self.assertEqual(calls("spawnSync('ls', [\n  '-l',\n])"), [(("ls", "-l"), False)])
+        self.assertEqual(calls("execSync('echo \\'hi\\'')"), [(("echo", "hi"), True)])
 
 
 if __name__ == "__main__":

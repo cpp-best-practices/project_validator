@@ -36,6 +36,12 @@ class MovedCheckoutTests(unittest.TestCase):
         self.assertIn(("ctest",), ran)
         self.assertEqual(unknown, [])
 
+    def test_a_step_in_the_checkout_folder_runs_at_the_root(self) -> None:
+        checkout = {"uses": "actions/checkout@v4", "with": {"path": "source"}}
+        with temp_project(_workflow(checkout, {"run": "make -C ci", "working-directory": "source"})) as root:
+            [make] = [command for command in make_context(root).facts.of(Command) if command.argv[0] == "make"]
+        self.assertEqual((make.argv, make.directory), (("make", "-C", "ci"), None))
+
     def test_another_repositorys_checkout_moves_nothing(self) -> None:
         checkout = {"uses": "actions/checkout@v4", "with": {"repository": "o/tools", "path": "tools"}}
         _, unknown = _ran(_workflow(checkout, {"run": "tools/run.sh"}))
@@ -54,6 +60,13 @@ class CibuildwheelTests(unittest.TestCase):
         step = {"uses": "pypa/cibuildwheel@v3", "with": {"config-file": "cibw.toml"}}
         ran, _ = _ran({"cibw.toml": config, **_workflow(step)})
         self.assertIn(("python", "-m", "pytest", "."), ran)
+
+    def test_a_listed_test_command_runs_each_line_and_a_broken_file_runs_none(self) -> None:
+        step = _workflow({"uses": "pypa/cibuildwheel@v3"})
+        ran, _ = _ran({"pyproject.toml": '[tool.cibuildwheel]\ntest-command = ["pytest a", "pytest b"]\n', **step})
+        self.assertTrue({("pytest", "a"), ("pytest", "b")} <= set(ran))
+        ran, _ = _ran({"pyproject.toml": "[tool.cibuildwheel\n", **step})
+        self.assertEqual(ran, [("cibuildwheel",)])
 
     def test_without_a_test_command_it_tests_nothing(self) -> None:
         ran, unknown = _ran(_workflow({"uses": "pypa/cibuildwheel@v3"}))

@@ -117,6 +117,10 @@ class CoverageTests(unittest.TestCase):
         # Enforced line coverage where branch coverage is possible.
         line_gated = self._run(github_job("ubuntu-latest", "gcovr --xml x --fail-under-line 90"))
         self.assertEqual(line_gated.status, Status.WARN, line_gated)
+        enforced = self._run(github_job("ubuntu-latest", "gcovr -r . --fail-under-line 90"))
+        self.assertEqual(
+            (enforced.status, enforced.message), (Status.WARN, "coverage is enforced, but not branch coverage")
+        )
         capture = "lcov --rc branch_coverage=1 --capture -o c.info"
         both = github_job("ubuntu-latest", capture, "genhtml --branch-coverage c.info")
         self.assertEqual(self._run(both).message.split(",")[0], "branch coverage is reported with lcov")

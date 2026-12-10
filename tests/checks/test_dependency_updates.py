@@ -146,6 +146,10 @@ class UnitsTests(unittest.TestCase):
         )
         self.assertIn("Dependabot (pip): no cooldown", result.details)
 
+    def test_renovate_s_minimum_release_age_preset_is_a_cooldown(self) -> None:
+        files = {"renovate.json": json.dumps({"extends": ["security:minimumReleaseAgeNpm"]})}
+        self.assertEqual(run({**PYTHON, **files}).status, Status.PASS)
+
     def test_each_unit_names_what_it_misses(self) -> None:
         result = run({**PYTHON, **NPM, **dependabot(("pip", "/"))})
         self.assertEqual(result.status, Status.FAIL)

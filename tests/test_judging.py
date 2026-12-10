@@ -291,3 +291,16 @@ class AuxiliaryUnitTests(unittest.TestCase):
             any("a warning, not a failure: the documentation site is not the product" in d for d in result.details),
             result,
         )
+
+
+class AfterMergeTests(unittest.TestCase):
+    def test_a_run_only_after_merge_warns_where_a_schedule_is_not_accepted(self) -> None:
+        """Ground-truth rule 5: static analysis must run before merge; a nightly run is late."""
+        nightly = "on:\n  schedule:\n    - cron: '0 6 * * 1'\njobs:\n  lint:\n    runs-on: ubuntu-latest\n"
+        files = {"a.py": "x = 1\n", ".github/workflows/n.yml": nightly + "    steps:\n      - run: ruff check .\n"}
+        with temp_project(files) as root:
+            result = static_analysis.run(make_context(root))
+        self.assertEqual(
+            (result.status, result.message, result.held),
+            (Status.WARN, "ruff check runs only after merge", "after-merge"),
+        )

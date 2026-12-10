@@ -61,6 +61,12 @@ def _units_analysis() -> Analysis:
     return dataclasses.replace(_analysis(), score=_units_score(lib=Status.PASS, app=Status.FAIL))
 
 
+def _named_analysis() -> Analysis:
+    """MIXED scored with nothing lost and code named apart."""
+    scored = dataclasses.replace(_units_score(lib=Status.PASS), scope={"auxiliary": {"tools": "a generator"}})
+    return dataclasses.replace(_analysis(), score=scored)
+
+
 def _analysis(files: dict[str, str] | None = None, *, fixture: str | None = None) -> Analysis:
     if fixture is not None:
         return analyse(make_context(FIXTURES / fixture), discover().checks)
@@ -198,7 +204,8 @@ class LanguageViewTests(unittest.TestCase):
             self.assertIn("no check judges it", tui.language_page(_analysis(), "Typst"))
 
     def test_a_run_that_read_no_structure_has_no_views(self) -> None:
-        self.assertEqual(language_views(dataclasses.replace(_analysis(), structure=None)), [])
+        unread = dataclasses.replace(_analysis(), structure=None)
+        self.assertEqual((language_views(unread), common.unit_views(unread)), ([], []))
 
     def test_the_terminal_page_shows_the_view(self) -> None:
         page = tui.language_page(_analysis(), "Python")
@@ -229,6 +236,25 @@ class UnitViewTests(unittest.TestCase):
         self.assertIn("static-analysis", unit)
         self.assertIn("Each check, by unit", tui.language_page(analysis, "Python"))
         self.assertEqual(tui.unit_page(analysis, "gone"), "There is no unit gone.")
+
+    def test_checks_of_the_whole_project_are_a_view_of_their_own(self) -> None:
+        analysis = _analysis()
+        place = Placed(ecosystem="Rust", unit="", result=Result.failed("no"))
+        whole = Report(check=TESTS_RUN, result=Result(status=Status.FAIL, message="no", places=(place,)))
+        analysis = dataclasses.replace(analysis, reports=(*analysis.reports, whole))
+        last = common.unit_views(analysis)[-1]
+        self.assertEqual((last.unit, [(found.check, found.unit) for found in last.results]), ("", [("tests-run", "")]))
+        self.assertIn("the whole project", tui.unit_page(analysis, ""))
+
+    def test_a_unit_page_with_nothing_judged_or_to_do_or_too_wide_a_grid(self) -> None:
+        analysis = _analysis()
+        self.assertIn("no check judges it", tui.unit_page(dataclasses.replace(analysis, reports=()), "."))
+        place = Placed(ecosystem="C++", unit=".", result=Result.passed("ok"))
+        passing = Report(check=TESTS_RUN, result=Result(status=Status.PASS, message="ok", places=(place,)))
+        judged = dataclasses.replace(analysis, reports=(passing,))
+        self.assertNotIn("What needs work", tui.unit_page(judged, "."))
+        with mock.patch.object(tui, "GRID_WIDTH", 10):
+            self.assertIn(f"  tests-run  {tui.status_markup(Status.PASS)} C++", tui.unit_page(judged, "."))
 
 
 class TextTests(unittest.TestCase):
@@ -296,6 +322,10 @@ class ConsoleTests(unittest.TestCase):
                 self.assertIn(expected, output)
         self.assertRegex(output, r"\d+% +\S+ +\d+ of \d+ gates in place")
         self.assertNotIn("Level", output)
+
+    def test_code_named_apart_is_listed_with_the_score(self) -> None:
+        output = self._render(_named_analysis())
+        self.assertLess(output.index("Code named apart"), output.index("auxiliary: tools (a generator)"))
 
     def test_the_header_says_how_to_see_one_check_and_what_it_means(self) -> None:
         output = self._render(_analysis())
@@ -555,6 +585,11 @@ class TuiPageTests(unittest.TestCase):
         page = tui.report_page(dataclasses.replace(report, result=Result.failed("none", "detail one")))
         self.assertIn("[dim]detail one[/]", page)
 
+    def test_with_nothing_lost_the_losses_page_says_so_and_lists_code_named_apart(self) -> None:
+        page = tui.losses_page(_named_analysis())
+        self.assertTrue(page.startswith("No points are lost."), page)
+        self.assertIn("auxiliary: tools (a generator)", page)
+
     def test_each_next_step_says_its_points_once(self) -> None:
         page = tui.next_steps(_analysis())
         self.assertRegex(page, r"\[bold green\]\+ *[\d.]+\[/\]  [\w-]+")
@@ -597,7 +632,7 @@ async def _analysed_tui() -> AsyncIterator[tuple[Any, Any]]:
 
 
 async def _drive_tui() -> list[str]:
-    """Run the TUI on MIXED: wait for the analysis, search the facts, open what was detected, then three pages."""
+    """Run the TUI on MIXED: wait for the analysis, search the facts, open what was detected, then five pages."""
     async with _analysed_tui() as (app, pilot):
         seen = [str(app.sub_title)]
         await pilot.press("slash", *"release")
@@ -608,7 +643,8 @@ async def _drive_tui() -> list[str]:
         seen.append(str(app.query_one("#pane").render()))
         analysis = app.analysis
         report = next(report for report in analysis.reports if report.check.name == "static-analysis")
-        for page, value in (("facts", "SourceFile"), ("next", None), ("report", report), ("language", "Python")):
+        pages = (("facts", "SourceFile"), ("next", None), ("report", report), ("language", "Python"), ("unit", "."))
+        for page, value in pages:
             app._page(page, value)
             seen.append(str(app.query_one("#pane").render()))
         await pilot.press("q")
@@ -721,7 +757,7 @@ class TuiAppTests(unittest.TestCase):
             self.assertIn(tui.KEY_NAMES[found], text)
 
     def test_it_reads_the_project_then_browses_it(self) -> None:
-        title, facts, detected, kind, steps, report, language = asyncio.run(_drive_tui())
+        title, facts, detected, kind, steps, report, language, unit = asyncio.run(_drive_tui())
         self.assertRegex(title, r"\d+% · \d+ of \d+ gates in place")
         self.assertIn("release", facts)
         self.assertIn("Languages and formats", detected)
@@ -729,6 +765,7 @@ class TuiAppTests(unittest.TestCase):
         self.assertIn("Next steps", steps)
         self.assertIn("Static analysers find", report)
         self.assertIn("scripts/", language)
+        self.assertIn("Each check, by language", unit)
 
     def test_its_exit_code_is_the_app_s_or_0(self) -> None:
         app = mock.Mock()

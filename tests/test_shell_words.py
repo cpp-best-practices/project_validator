@@ -7,6 +7,7 @@ import unittest
 from pathlib import Path
 
 from project_validator.facts import Command, Unknown
+from project_validator.facts.local import LocalRun
 from project_validator.facts.shell import ShellSyntaxError, command_line, quoted, split_words
 from project_validator.parsing import ParseError
 from tests.support import GITHUB_WORKFLOW, make_context, temp_project
@@ -68,6 +69,14 @@ class EmbeddedLineTests(unittest.TestCase):
             [(unknown.subject, unknown.reason) for unknown in unknowns],
             [("the pytest-cov run", "a command line it reads does not split into words: No closing quotation")],
         )
+
+    def test_a_tool_run_only_locally_hides_nothing_when_its_settings_do_not_split(self) -> None:
+        pyproject = "[tool.pytest.ini_options]\naddopts = '--cov \"x'\n"
+        files = {GITHUB_WORKFLOW: _workflow("true"), "Makefile": "test:\n\tpytest\n", "pyproject.toml": pyproject}
+        with temp_project({**files, "a.py": "x = 1\n"}) as root:
+            facts = make_context(root).facts
+        self.assertIn(("pytest",), [run.command.argv for run in facts.of(LocalRun)])
+        self.assertEqual([unknown for unknown in facts.of(Unknown) if unknown.tools == ("pytest-cov",)], [])
 
 
 class OneSplitterTests(unittest.TestCase):
