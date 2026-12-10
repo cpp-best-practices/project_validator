@@ -62,6 +62,7 @@ def _same(left: object, right: object) -> bool:
 
 def _number(value: object) -> float:
     try:
+        # Any value: float() raising is caught below and means not a number.
         return float(value)  # type: ignore[arg-type]
     except (TypeError, ValueError) as error:
         raise Unevaluated(f"{value!r} is not a number") from error
@@ -282,6 +283,7 @@ def _expanded_sequence(value: list[object], scope: Scope) -> list[object]:
     insertions = _Insertions(scope)
     for item in value:
         key = next(iter(item), None) if isinstance(item, Mapping) and len(item) == 1 else None
+        # item is the one-key Mapping tested on the line above.
         inserted = insertions.inserted(str(key), item[key]) if key is not None else None  # type: ignore[index]
         if inserted is None:
             insertions.chain = None

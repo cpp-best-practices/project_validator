@@ -92,6 +92,7 @@ def github_repository(name: str, token: str | None = None) -> Repository:  # pra
         | ({"Authorization": f"Bearer {token}"} if token else {}),
     )
     try:
+        # The URL is built here from a fixed https:// address: no file:// or custom scheme can reach urlopen.
         with urllib.request.urlopen(request, timeout=30) as response:  # noqa: S310
             data = json.load(response)
     except urllib.error.HTTPError as error:

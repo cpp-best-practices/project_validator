@@ -46,6 +46,7 @@ def _host_languages(systems: str) -> tuple[str, ...]:
     )
 
 
+# Answers of two kinds (tool answers or HostTested): no one type argument fits both.
 def _answers(language: str, facts: Facts) -> LanguageAnswers:  # type: ignore[type-arg]
     found = tests(language, facts)
     hosts = _hosts(facts)
@@ -56,6 +57,7 @@ def _answers(language: str, facts: Facts) -> LanguageAnswers:  # type: ignore[ty
             host_language, hosted = by_host
             if hosted.answer is Answer.YES:
                 by = tuple(hosted.providing())
+                # A unit answered through its host takes the host's answer kind in the same list.
                 answer = HostTested(  # type: ignore[assignment]
                     language=language, unit=answer.unit, host=host, host_language=host_language, by=by
                 )
@@ -101,6 +103,7 @@ def _judge(answer: object, *, allow_unknown: bool) -> Result:
     if isinstance(answer, HostTested):
         by = " and ".join(answer.by) or "its tests"
         return Result.passed(f"built into the {answer.host_language} package ({answer.host}), which {by} exercises")
+    # The answer is a tool answer or a HostTested; judge_tests reads both.
     return judge_tests(answer, allow_unknown=allow_unknown)  # type: ignore[arg-type]
 
 

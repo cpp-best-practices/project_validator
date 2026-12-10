@@ -86,6 +86,7 @@ def _value(node: ast.expr, text: str) -> Value:
     if isinstance(node, ast.Dict) and all(
         isinstance(key, ast.Constant) and isinstance(key.value, str) for key in node.keys
     ):
+        # Every key was checked to be an ast.Constant above; mypy does not narrow through all().
         return {key.value: _value(item, text) for key, item in zip(node.keys, node.values, strict=True)}  # type: ignore[union-attr]
     return Opaque(ast.get_source_segment(text, node) or "")
 

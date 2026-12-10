@@ -183,9 +183,13 @@ def _run_targets(command: Command, context: Context) -> list[Expansion] | None:
 
 RUN_TARGETS = CommandExpander(name="Meson run targets", expand=_run_targets)
 
-# Defined in `build`, which imports from here; re-exported.
+# Defined in `build`, which imports names defined above (an import cycle), so imported last; re-exported.
 from project_validator.build_systems.meson.build import MESON as MESON_BUILD_SYSTEM  # noqa: E402
-from project_validator.build_systems.meson.build import MESON_TESTS, MESON_WRAPS, MESON_WRAPS_MANAGER  # noqa: E402
+from project_validator.build_systems.meson.build import (  # noqa: E402 - imported last, as the line above says
+    MESON_TESTS,
+    MESON_WRAPS,
+    MESON_WRAPS_MANAGER,
+)
 
 __all__ = [
     "BUILD_SYSTEM",

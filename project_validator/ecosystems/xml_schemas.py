@@ -81,6 +81,7 @@ _XML_MODEL = re.compile(r"<\?xml-model\b[^>]*?\bhref\s*=\s*[\"']([^\"']+)[\"']")
 def _root(text: str) -> ElementTree.Element | None:
     """An XML document's root element and attributes, reading no further (and no external entity); None if it fails."""
     try:
+        # The project's own schema files; ElementTree resolves no external entities.
         events = ElementTree.iterparse(io.StringIO(text), events=("start",))  # noqa: S314
         root: ElementTree.Element | None = next((element for _, element in events), None)
     except ElementTree.ParseError:
@@ -94,6 +95,7 @@ def _schema_targets(project: Project) -> tuple[frozenset[str], frozenset[str]]:
     elements: set[str] = set()
     for path in xsd_files(project):
         try:
+            # The project's own schema files; ElementTree resolves no external entities.
             schema = ElementTree.fromstring(project.read_text(path))  # noqa: S314 - the project's own files
         except ElementTree.ParseError:
             continue
@@ -123,6 +125,7 @@ def _read_document(text: str) -> Declaration | None:
     """Where a document says its schema is (`xsi:*SchemaLocation` on the root, or `xml-model`); None if it does not
     parse (`data-wellformed` reports that)."""
     try:
+        # The project's own schema files; ElementTree resolves no external entities.
         root = ElementTree.fromstring(text)  # noqa: S314 - the project's own files, parsed without fetching anything
     except ElementTree.ParseError:
         return None

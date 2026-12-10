@@ -267,6 +267,7 @@ class Facts:
         """The facts of `kind` (or a subclass), in order."""
         if kind not in self._kinds:
             self._kinds[kind] = tuple(fact for fact in self.all if isinstance(fact, kind))
+        # Filled just above with facts that are instances of kind.
         return self._kinds[kind]  # type: ignore[return-value]
 
     def where[F: Fact](self, kind: type[F], **fields: object) -> tuple[F, ...]:

@@ -44,7 +44,9 @@ GERSEMI = format_tool(
 UNMAINTAINED = f"{UNMAINTAINED_RUN} (cmakelang, last released 2020)"
 
 
+# A claim of any tool kind: its Run type differs per kind.
 def _unmaintained(claim, replacement: str):  # type: ignore[no-untyped-def]
+    # A claim of any tool kind: its Run type differs per kind.
     def claims(command, facts):  # type: ignore[no-untyped-def]
         found = claim(command, facts)
         return None if found is None else replace(found, advisory=f"{UNMAINTAINED}; use {replacement}")

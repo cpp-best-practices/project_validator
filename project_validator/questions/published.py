@@ -59,7 +59,10 @@ def validated(path: str, entry: Entry, ran: Iterable[tuple[str, ...]]) -> str:
             return argv[0]
         if any(_starts(argv, prefix) for prefix in entry.programs):
             return program(argv)
-        if program(argv) == "check-jsonschema" and any(path.endswith(word) for word in argv[1:]):
+        # Naming the file, or a glob matching it (`.github/ISSUE_TEMPLATE/*.yml`).
+        if program(argv) == "check-jsonschema" and any(
+            path.endswith(word) or fnmatchcase(path, word.removeprefix("./")) for word in argv[1:]
+        ):
             return "check-jsonschema"
     return ""
 

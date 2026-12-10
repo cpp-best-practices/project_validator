@@ -645,10 +645,13 @@ def _with_inputs[T](value: T, inputs: Mapping[str, str], known: Known | None = N
                 return found[0] if value is None else value
 
             text = _INPUT_EXPRESSION.sub(render, text)
+        # The same JSON-like value comes back with its inputs filled in.
         return text  # type: ignore[return-value]
     if isinstance(value, Mapping):
+        # The same JSON-like value comes back with its inputs filled in.
         return {key: _with_inputs(item, inputs, known) for key, item in value.items()}  # type: ignore[return-value]
     if isinstance(value, list):
+        # The same JSON-like value comes back with its inputs filled in.
         return [_with_inputs(item, inputs, known) for item in value]  # type: ignore[return-value]
     return value
 

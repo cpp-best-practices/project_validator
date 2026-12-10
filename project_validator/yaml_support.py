@@ -48,6 +48,7 @@ def _escape_safe() -> type:
     ValueError (OverflowError before Python 3.13)."""
     yaml: Any = _yaml
 
+    # PyYAML ships no type hints: its loaders are Any.
     class Loader(yaml.SafeLoader):  # type: ignore[misc]
         def scan_flow_scalar_non_spaces(self, double: bool, start_mark: Any) -> list[str]:
             try:
@@ -66,6 +67,7 @@ def _tabs_white() -> type:
     Here: between a plain scalar's words. `_tabs_separate`: between tokens.
     """
 
+    # PyYAML ships no type hints: its loaders are Any.
     class Loader(_escape_safe()):  # type: ignore[misc]
         def white(self) -> int:
             """How many spaces and tabs are next."""
@@ -79,6 +81,7 @@ def _tabs_white() -> type:
             white = self.prefix(self.white())
             self.forward(len(white))
             if not white or self.peek() in _LINE_ENDS[1:]:
+                # PyYAML ships no type hints: its methods return Any.
                 return super().scan_plain_spaces(indent, start_mark)  # type: ignore[no-any-return]
             return [white]
 
@@ -90,6 +93,7 @@ def _tabs_separate() -> type:
     """`_tabs_white`, where a tab separates tokens (`kind: Service<TAB>`, before a comment, on an empty line), not as
     indentation."""
 
+    # PyYAML ships no type hints: its loaders are Any.
     class Loader(_tabs_white()):  # type: ignore[misc]
         def scan_to_next_token(self) -> None:
             super().scan_to_next_token()
@@ -114,6 +118,7 @@ def _yaml_1_2() -> type:
     """`_tabs_separate`, where `:` starts a plain scalar in a flow collection (`[:a, :b]`) as in YAML 1.2: when not
     followed by a space or flow indicator."""
 
+    # PyYAML ships no type hints: its loaders are Any.
     class Loader(_tabs_separate()):  # type: ignore[misc]
         def colon_scalar(self) -> bool:
             """Whether the `:` here starts a plain scalar: in a flow collection, at an entry's start (after `[`, `{` or
@@ -142,6 +147,7 @@ def _loader() -> type:
     """A safe loader that keeps values with local tags as `Tagged` instead of rejecting them."""
     yaml: Any = _yaml
 
+    # PyYAML ships no type hints: its loaders are Any.
     class Loader(_yaml_1_2()):  # type: ignore[misc]
         def construct_mapping(self, node: Any, deep: bool = False) -> dict[object, object]:
             """A mapping where a tagged collection key (`? !t {a: 1}`) is unhashable like an untagged one.
@@ -149,6 +155,7 @@ def _loader() -> type:
             A `Tagged` passes the loader's hashable-key check, so hashing its value raises TypeError here.
             """
             try:
+                # PyYAML ships no type hints: its methods return Any.
                 return super().construct_mapping(node, deep=deep)  # type: ignore[no-any-return]
             except TypeError as error:
                 raise yaml.constructor.ConstructorError(

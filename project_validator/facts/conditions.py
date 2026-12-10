@@ -135,7 +135,9 @@ class _Diagram:
                 self.apply(operation, self.child(first, variable, index), self.child(second, variable, index))
                 for index in range(len(self.values(variable)))
             )
+            # The memo key is the hashable (operation, first, second) built above.
             self.memo[key] = self.node(variable, children)  # type: ignore[index]
+        # The memo key is the hashable (operation, first, second) built above.
         return self.memo[key]  # type: ignore[index]
 
     def negate(self, node: int) -> int:

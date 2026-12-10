@@ -76,6 +76,7 @@ def _merged(first: Applies, second: Applies) -> Applies | None:
     union: frozenset[str] | None = first.allowed(different[0]) | second.allowed(different[0])
     if union == frozenset(DIMENSIONS[different[0]]):
         union = None
+    # different[0] names one of the dimension fields, each a frozenset or None.
     return dataclasses.replace(first, **{different[0]: union})  # type: ignore[arg-type]
 
 
