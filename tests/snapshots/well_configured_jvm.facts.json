@@ -72,7 +72,7 @@
       "kind": "SourceFile",
       "language": "XML",
       "license": "",
-      "lines": 110,
+      "lines": 113,
       "origin": "pom.xml",
       "role": "product"
     },
@@ -1704,6 +1704,14 @@
       "value": [
         "mutationCoverage"
       ]
+    },
+    {
+      "heuristic": false,
+      "key": "mutationThreshold",
+      "kind": "Setting",
+      "origin": "pom.xml:mutationThreshold",
+      "tool": "PIT",
+      "value": "80"
     },
     {
       "heuristic": false,

@@ -31,7 +31,7 @@ from project_validator.facts.practices import (
     requirement_reader,
 )
 from project_validator.facts.security import scanned, scanner
-from project_validator.facts.settings import SettingsReader, file_reader, json_settings, toml_settings, yaml_settings
+from project_validator.facts.settings import SettingsReader, json_settings, toml_settings, yaml_settings
 from project_validator.facts.shell import split_words
 from project_validator.facts.suppressions import Marker
 from project_validator.facts.testing import TestFiles, test_runner, tested, tests_of
@@ -474,7 +474,9 @@ FUNLEN = limiter(
 FUNCTION_LENGTH_LIMITERS = (FUNLEN, *function_length_limiters(GO_LANGUAGE))
 
 
-GREMLINS_SETTINGS = file_reader("gremlins", (".gremlins.yaml",))
+GREMLINS_SETTINGS = SettingsReader(
+    name="gremlins", files=(".gremlins.yaml",), read=lambda path, text: yaml_settings("gremlins", path, text)
+)
 
 
 # `gremlins unleash --diff` mutates only changes since a branch.

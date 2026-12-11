@@ -47,7 +47,9 @@ No build uses `-Ounchecked` or unchecked exclusivity.
 
 ## `mutation-testing`
 
-Muter (`muter`; `muter.conf.yml`).
+Muter (`muter`; `muter.conf.yml`). Muter exits 0 whatever survives, so it counts only with a check of its report in
+the same job: `muter --format json --output muter.json`, then a command reading `muter.json` (or `muter` piped into
+one) that fails on survivors.
 
 ## `code-formatting`
 

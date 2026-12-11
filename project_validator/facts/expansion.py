@@ -41,7 +41,7 @@ from project_validator.facts import (
 from project_validator.facts.arguments import starts_with
 from project_validator.facts.build import disjuncts
 from project_validator.facts.conditions import ALWAYS, DIMENSIONS, NOT, Condition, both, only
-from project_validator.facts.exit_status import Shell, masked
+from project_validator.facts.exit_status import AFTER_MERGE, ON_LABEL, TESTED, Shell, masked
 from project_validator.facts.placed import Placed
 from project_validator.facts.shell import (
     POSIX,
@@ -393,11 +393,16 @@ def _judged(
 
 def advised(facts: Iterable[Fact], advisory: str) -> Iterator[Fact]:
     """`facts` with their commands marked `advisory` (see `Command.advisory`), if set. What could not be read under a
-    command that cannot gate (a scheduled workflow's script) hides no gate (ground-truth rule 14)."""
+    command that cannot gate (a scheduled workflow's script) hides no gate (ground-truth rule 14). A command whose
+    status the script masks (`|| true`) keeps that reason when the job only runs late: it fails nothing, late or not."""
+    late = advisory.startswith((AFTER_MERGE, ON_LABEL))
     for fact in facts:
         if advisory and isinstance(fact, Unknown) and fact.hides in ("jobs", "commands"):
             continue
-        yield replace(fact, advisory=advisory) if advisory and isinstance(fact, Command) else fact
+        if not advisory or not isinstance(fact, Command) or (late and fact.advisory and fact.advisory not in TESTED):
+            yield fact
+        else:
+            yield replace(fact, advisory=advisory)
 
 
 type Seen = frozenset[str] | None

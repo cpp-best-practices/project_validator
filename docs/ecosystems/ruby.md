@@ -32,7 +32,8 @@ Sorbet (`srb tc`) or Steep (`steep check`). Strict mode: `# typed: strict` sigil
 
 ## `mutation-testing`
 
-mutant (`mutant run`; `.mutant.yml`, `mutant.yml` or `config/mutant.yml`). Changes only: `--since <revision>`.
+mutant (`mutant run`; `.mutant.yml`, `mutant.yml` or `config/mutant.yml`); it fails on an alive mutation. Changes only:
+`--since <revision>`.
 
 ## `code-formatting`
 

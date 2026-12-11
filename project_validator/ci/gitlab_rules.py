@@ -10,7 +10,8 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Mapping
 
-from project_validator.ci.github_actions import AFTER_MERGE, BY_HAND
+from project_validator.ci.github_actions import BY_HAND
+from project_validator.facts.tools import AFTER_MERGE
 
 # A job that runs in the runs CI makes.
 RUNS = True

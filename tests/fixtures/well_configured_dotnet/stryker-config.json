@@ -1,1 +1,1 @@
-{"stryker-config": {"reporters": ["progress"]}}
+{"stryker-config": {"reporters": ["progress"], "thresholds": {"high": 80, "low": 60, "break": 60}}}

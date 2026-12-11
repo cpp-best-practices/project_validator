@@ -2697,6 +2697,40 @@
       "reader": "Stryker.NET"
     },
     {
+      "heuristic": false,
+      "key": "reporters",
+      "kind": "Setting",
+      "origin": "stryker-config.json:reporters",
+      "tool": "Stryker.NET",
+      "value": [
+        "progress"
+      ]
+    },
+    {
+      "heuristic": false,
+      "key": "thresholds.high",
+      "kind": "Setting",
+      "origin": "stryker-config.json:thresholds.high",
+      "tool": "Stryker.NET",
+      "value": 80
+    },
+    {
+      "heuristic": false,
+      "key": "thresholds.low",
+      "kind": "Setting",
+      "origin": "stryker-config.json:thresholds.low",
+      "tool": "Stryker.NET",
+      "value": 60
+    },
+    {
+      "heuristic": false,
+      "key": "thresholds.break",
+      "kind": "Setting",
+      "origin": "stryker-config.json:thresholds.break",
+      "tool": "Stryker.NET",
+      "value": 60
+    },
+    {
       "kind": "ConfigurationFile",
       "origin": "tests/App.Tests/App.Tests.csproj",
       "reader": "NuGet package references"

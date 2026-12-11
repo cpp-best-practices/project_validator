@@ -175,6 +175,12 @@ class NestedTests(unittest.TestCase):
         self.assertEqual(_reason("X=$(pytest) || true", STRICT), "|| true")
         self.assertEqual(_reason("if X=$(pytest); then :; fi", STRICT), "an if condition")
 
+    def test_a_fallback_inside_a_substitution_masks_its_pipeline(self) -> None:
+        """`checked=$(mutmut results | grep -vc x || true)`: the inner `|| true` masks both commands (#556)."""
+        script = "checked=$(mutmut results | grep -vc x || true)\necho done"
+        self.assertEqual(_reasons(script, STRICT)[:2], [("mutmut", "|| true"), ("grep", "|| true")])
+        self.assertEqual(_reason("X=$(pytest | tee log)", STRICT), "")
+
 
 class ShellOfTests(unittest.TestCase):
     def test_a_shell_command_line_s_options(self) -> None:
@@ -220,6 +226,15 @@ class GitHubTests(unittest.TestCase):
     def test_a_shell_an_expression_names_is_not_judged(self) -> None:
         step = {"run": "ruff check .\necho done", "shell": "bash ${{ vars.BASH_FLAGS }} {0}"}
         self.assertEqual(_advisory({**PYTHON, **_workflow(step)}), {"ruff check": ""})
+
+    def test_a_masked_command_in_a_scheduled_workflow_stays_masked(self) -> None:
+        """Running only after merge leaves a run a weaker gate; `|| true` leaves it none (#556)."""
+        scheduled = {"on": {"schedule": [{"cron": "0 3 * * 6"}]}}
+        steps = [{"run": "ruff check . || true"}, {"run": "ruff format --check ."}]
+        workflow = {"jobs": {"check": {"runs-on": "ubuntu-latest", "steps": steps}}}
+        advisory = _advisory({**PYTHON, GITHUB_WORKFLOW: json.dumps({**scheduled, **workflow})})
+        self.assertEqual(advisory["ruff check"], "|| true")
+        self.assertTrue(advisory["ruff format"].startswith("it runs only after merge"), advisory)
 
     def test_continue_on_error_still_wins(self) -> None:
         files = {**PYTHON, **_workflow({"run": "ruff check . || true", "continue-on-error": True})}

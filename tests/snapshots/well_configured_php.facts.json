@@ -2835,6 +2835,14 @@
       "reader": "Infection"
     },
     {
+      "heuristic": true,
+      "key": "minMsi",
+      "kind": "Setting",
+      "origin": "infection.json5:minMsi",
+      "tool": "Infection",
+      "value": "80"
+    },
+    {
       "kind": "ConfigurationFile",
       "origin": "phpstan.neon.dist",
       "reader": "PHPStan"

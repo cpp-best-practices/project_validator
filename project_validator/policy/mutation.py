@@ -1,9 +1,10 @@
-"""Mutation testing policy: CI runs a mutation tester; running it on a pull request's changes only is a bonus."""
+"""Mutation testing policy: CI runs a mutation tester that fails on surviving mutants; running it on a pull request's
+changes only is a bonus. A run that only reports survivors is nothing in effect (docs/rules.md section 1, #556)."""
 
 from __future__ import annotations
 
 from project_validator.core import Result
-from project_validator.facts.mutation import INCREMENTAL, RUNS
+from project_validator.facts.mutation import INCREMENTAL, REPORTS, RUNS, gate_table
 from project_validator.policy import either, skipped_or_unknown, tools_ran
 from project_validator.policy import files as files_listed
 from project_validator.questions import Answer
@@ -19,8 +20,15 @@ def _passed(answer: ToolAnswer) -> Result:
     return Result.passed(ran)
 
 
+def _recipes(answer: ToolAnswer) -> tuple[str, ...]:
+    """How to make each run that only reports survivors fail on them (`policy/mutation.toml`)."""
+    reporting = (tool for tool, why in answer.advised() if why.startswith(REPORTS))
+    return tuple(dict.fromkeys(hint for tool in reporting if (hint := gate_table(tool).get("hint"))))
+
+
 def judge_mutation(answer: ToolAnswer, *, allow_unknown: bool) -> Result:
-    """Pass when CI runs a mutation tester; configured but not run, or none, warns."""
+    """Pass when CI runs a mutation tester that fails on survivors; one that only reports them, configured but not
+    run, or none, fails."""
     hint = f"consider running {either(answer.how(RUNS))} in CI"
     settled = skipped_or_unknown(
         answer.answer,
@@ -34,6 +42,8 @@ def judge_mutation(answer: ToolAnswer, *, allow_unknown: bool) -> Result:
         return settled
     if answer.answer is Answer.YES:
         return _passed(answer)
+    if recipes := _recipes(answer):
+        return Result.failed("no mutation testing run fails on surviving mutants", *recipes)
     if configured := [name for name, _ in answer.defined]:
         idle = (
             f"{tool} is configured ({files_listed(answer.definitions((tool,)))}) but does not run"

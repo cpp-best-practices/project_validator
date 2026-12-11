@@ -37,7 +37,8 @@ sets `dotnet_analyzer_diagnostic.severity = none` for every C# project.
 
 ## `mutation-testing`
 
-Stryker.NET (`dotnet stryker`; `stryker-config.json`). Changes only: `--since`.
+Stryker.NET (`dotnet stryker`; `stryker-config.json`). It counts only with a break threshold above 0 (`--break-at`, `-b`
+or `thresholds.break`). Changes only: `--since`.
 
 ## `code-formatting`
 

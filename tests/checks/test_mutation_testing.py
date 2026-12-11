@@ -88,7 +88,8 @@ class MutationTestingTests(unittest.TestCase):
         self.assertEqual(run_as(self, mutation_testing, WELL_CONFIGURED_JVM, JVM), expected)
 
     def test_an_incremental_run_passes_with_the_bonus(self) -> None:
-        files = {**WELL_CONFIGURED_PYTHON, **github_job("ubuntu-latest", "mutmut run 'app.*'")}
+        steps = ("mutmut run 'app.*'", 'test -z "$(mutmut results)"')
+        files = {**WELL_CONFIGURED_PYTHON, **github_job("ubuntu-latest", *steps)}
         expected = Result.passed("mutmut (pyproject.toml) runs; on the pull request's changes only (bonus)")
         self.assertEqual(self._run(files), expected)
 
@@ -111,7 +112,7 @@ class MutationTestingTests(unittest.TestCase):
             (DOTNET, WELL_CONFIGURED_DOTNET, "dotnet stryker", "Stryker.NET"),
             (PHP, WELL_CONFIGURED_PHP, "infection", "Infection"),
             (RUBY, WELL_CONFIGURED_RUBY, "mutant run", "mutant"),
-            (SWIFT, WELL_CONFIGURED_SWIFT, "muter", "Muter"),
+            (SWIFT, WELL_CONFIGURED_SWIFT, "muter --format", "Muter"),
         )
         for ecosystem, files, marker, tool in cases:
             with self.subTest(ecosystem=ecosystem.label):

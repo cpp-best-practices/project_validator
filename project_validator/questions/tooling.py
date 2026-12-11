@@ -11,13 +11,12 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, replace
 from pathlib import PurePosixPath
 
-from project_validator.ci.github_actions import AFTER_MERGE
 from project_validator.facts import Facts
 from project_validator.facts.auxiliary import selectors
 from project_validator.facts.roles import role
 from project_validator.facts.structure import Unit, tests_unit
 from project_validator.facts.testing import TEST
-from project_validator.facts.tools import WEAKER, Tool, known_tools, owner, within
+from project_validator.facts.tools import AFTER_MERGE, WEAKER, Tool, known_tools, owner, within
 from project_validator.questions import (
     Answer,
     LanguageAnswers,

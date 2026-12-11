@@ -28,6 +28,7 @@ from project_validator.facts import (
 from project_validator.facts.exit_status import ERREXIT, STRICT, Shell, shell_of
 from project_validator.facts.expansion import ELSEWHERE, advised, known_action, known_actions, required, script_facts
 from project_validator.facts.shell import CMD, POSIX, POWERSHELL, Dialect, ShellSyntaxError, split_words
+from project_validator.facts.tools import AFTER_MERGE, ON_LABEL
 from project_validator.includes import Chain, Refused, follow
 from project_validator.limits import COMPOSITE_ACTIONS, REUSABLE_WORKFLOWS
 from project_validator.platforms import detect_operating_systems, runner_architecture
@@ -674,8 +675,8 @@ _CONVERSATION_EVENTS = frozenset(
 )
 
 
-# When a job runs (ground-truth rule 5): before merge counts; after merge only warns; by hand only counts for nothing.
-AFTER_MERGE = "it runs only after merge"
+# When a job runs (ground-truth rule 5): before merge counts; after merge (`AFTER_MERGE`) only warns; by hand only
+# counts for nothing.
 BY_HAND = "it runs only by hand"
 _BEFORE_MERGE_EVENTS = frozenset({"pull_request", "pull_request_target", "merge_group"})
 _BY_HAND_EVENTS = frozenset({"workflow_dispatch", "repository_dispatch"})
@@ -742,8 +743,7 @@ def _codeless(name: str, triggers: object) -> bool:
 
 
 # A workflow run only when a pull request is labelled runs before merge, but only on the pull requests someone labels:
-# it warns (ground-truth rule 5). The label is named from the jobs' `if:`.
-ON_LABEL = "it runs only when a pull request is labelled"
+# it warns (ground-truth rule 5): `ON_LABEL`. The label is named from the jobs' `if:`.
 _LABEL_TESTS = (
     re.compile(r"labels\.\*\.name\s*,\s*['\"]([^'\"]+)['\"]"),
     re.compile(r"label\.name\s*==\s*['\"]([^'\"]+)['\"]"),

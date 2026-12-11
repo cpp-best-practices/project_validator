@@ -51,6 +51,17 @@ COSMIC_RAY = mutation_tool(
     how="cosmic-ray exec",
     runs=when(starts(("cosmic-ray", "exec")), mutated),
 )
+# mutatest reads `[mutatest]` in mutatest.ini, or `[mutatest]` / `[tool:mutatest]` in setup.cfg.
+MUTATEST_SETTINGS = SettingsReader(
+    name="mutatest",
+    files=("mutatest.ini", "setup.cfg"),
+    read=lambda path, text: ini_settings(
+        "mutatest", path, text, lambda section: "" if section in ("mutatest", "tool:mutatest") else None
+    ),
+)
 MUTATEST = mutation_tool(
-    name="mutatest", languages=PYTHON_ONLY, how="mutatest", runs=when(starts(("mutatest",)), mutated)
+    name="mutatest",
+    languages=PYTHON_ONLY,
+    how="mutatest",
+    runs=when(starts(("mutatest",)), mutated),
 )

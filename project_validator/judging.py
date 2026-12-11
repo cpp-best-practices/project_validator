@@ -18,7 +18,7 @@ from project_validator.facts import Facts
 from project_validator.facts.auxiliary import auxiliary_label
 from project_validator.facts.roles import AUXILIARY_UNITS
 from project_validator.facts.structure import SourceFile, Unit, host_built
-from project_validator.facts.tools import WEAKER, by_settings, handling
+from project_validator.facts.tools import AFTER_MERGE, ON_LABEL, WEAKER, by_settings, handling
 from project_validator.policy import Judge, unknown
 from project_validator.questions import AdvisedTools, InertTools, LanguageAnswers, RanTools, UnitAnswer
 from project_validator.questions.reach import Reach
@@ -241,11 +241,11 @@ def _failed_advised(
         tools = ", ".join(dict.fromkeys(tool for tool, _ in advised))
         weaker = "; ".join(dict.fromkeys(why.removeprefix("it ") for _, why in advised))
         return replace(result, status=Status.WARN, message=f"{tools} runs, but {weaker}").with_details(*details)
-    if all(why.startswith(_AFTER_MERGE) for _, why in advised):
+    if all(why.startswith(AFTER_MERGE) for _, why in advised):
         return _after_merge(result, advised, details, check)
-    if all(why.startswith((_AFTER_MERGE, _ON_LABEL)) for _, why in advised):
+    if all(why.startswith((AFTER_MERGE, ON_LABEL)) for _, why in advised):
         # A label a person adds runs it before merge, but only on the pull requests someone labels: short of the bar.
-        tool, why = next((tool, why) for tool, why in advised if why.startswith(_ON_LABEL))
+        tool, why = next((tool, why) for tool, why in advised if why.startswith(ON_LABEL))
         message = f"{tool} {why.removeprefix('it ')}, so it warns: a change nobody labels is not checked"
         return replace(result, status=Status.WARN, message=message, held="label").with_details(
             *details, *_automate(why)
@@ -274,7 +274,7 @@ def _advised(tool: str, why: str) -> str:
     return _ADVISED.format(tool=tool, why=why)
 
 
-_LOCAL = ("it runs only from", "it runs only in a git hook", "it runs only when a pull request is labelled")
+_LOCAL = ("it runs only from", "it runs only in a git hook", ON_LABEL)
 
 
 def _automate(why: str) -> tuple[str, ...]:
@@ -283,8 +283,6 @@ def _automate(why: str) -> tuple[str, ...]:
     return tuple(found["hint"] for found in hints if found["contains"] in why)[:1]
 
 
-_AFTER_MERGE = "it runs only after merge"
-_ON_LABEL = "it runs only when a pull request is labelled"
 # Checks a scheduled run fully meets (ground-truth rule 5).
 SCHEDULE_ACCEPTED = frozenset({"fuzz-testing", "mutation-testing", "dependency-audit", "link-check"})
 

@@ -34,7 +34,7 @@
       "kind": "SourceFile",
       "language": "YAML",
       "license": "",
-      "lines": 23,
+      "lines": 24,
       "origin": ".github/workflows/ci.yml",
       "role": "ci"
     },
@@ -813,6 +813,47 @@
     {
       "advisory": "",
       "argv": [
+        "mutmut",
+        "results"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci.yml:test[0]",
+      "kind": "Command",
+      "line": "mutmut results",
+      "origin": ".github/workflows/ci.yml:23:9 (jobs.test.steps[12].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "test",
+        "-z",
+        "$(mutmut results)"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci.yml:test[0]",
+      "kind": "Command",
+      "line": "test -z \"$(mutmut results)\"",
+      "origin": ".github/workflows/ci.yml:23:9 (jobs.test.steps[12].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
         "python",
         "tests/fuzz/fuzz_app.py",
         "-max_total_time=30"
@@ -826,7 +867,7 @@
       "job": ".github/workflows/ci.yml:test[0]",
       "kind": "Command",
       "line": "python tests/fuzz/fuzz_app.py -max_total_time=30",
-      "origin": ".github/workflows/ci.yml:23:9 (jobs.test.steps[12].run)",
+      "origin": ".github/workflows/ci.yml:24:9 (jobs.test.steps[13].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -1190,6 +1231,47 @@
     {
       "advisory": "",
       "argv": [
+        "mutmut",
+        "results"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci.yml:test[1]",
+      "kind": "Command",
+      "line": "mutmut results",
+      "origin": ".github/workflows/ci.yml:23:9 (jobs.test.steps[12].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "test",
+        "-z",
+        "$(mutmut results)"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci.yml:test[1]",
+      "kind": "Command",
+      "line": "test -z \"$(mutmut results)\"",
+      "origin": ".github/workflows/ci.yml:23:9 (jobs.test.steps[12].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
         "python",
         "tests/fuzz/fuzz_app.py",
         "-max_total_time=30"
@@ -1203,7 +1285,7 @@
       "job": ".github/workflows/ci.yml:test[1]",
       "kind": "Command",
       "line": "python tests/fuzz/fuzz_app.py -max_total_time=30",
-      "origin": ".github/workflows/ci.yml:23:9 (jobs.test.steps[12].run)",
+      "origin": ".github/workflows/ci.yml:24:9 (jobs.test.steps[13].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -1567,6 +1649,47 @@
     {
       "advisory": "",
       "argv": [
+        "mutmut",
+        "results"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci.yml:test[2]",
+      "kind": "Command",
+      "line": "mutmut results",
+      "origin": ".github/workflows/ci.yml:23:9 (jobs.test.steps[12].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "test",
+        "-z",
+        "$(mutmut results)"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci.yml:test[2]",
+      "kind": "Command",
+      "line": "test -z \"$(mutmut results)\"",
+      "origin": ".github/workflows/ci.yml:23:9 (jobs.test.steps[12].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
         "python",
         "tests/fuzz/fuzz_app.py",
         "-max_total_time=30"
@@ -1580,7 +1703,7 @@
       "job": ".github/workflows/ci.yml:test[2]",
       "kind": "Command",
       "line": "python tests/fuzz/fuzz_app.py -max_total_time=30",
-      "origin": ".github/workflows/ci.yml:23:9 (jobs.test.steps[12].run)",
+      "origin": ".github/workflows/ci.yml:24:9 (jobs.test.steps[13].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -1944,6 +2067,47 @@
     {
       "advisory": "",
       "argv": [
+        "mutmut",
+        "results"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci.yml:test[3]",
+      "kind": "Command",
+      "line": "mutmut results",
+      "origin": ".github/workflows/ci.yml:23:9 (jobs.test.steps[12].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "test",
+        "-z",
+        "$(mutmut results)"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci.yml:test[3]",
+      "kind": "Command",
+      "line": "test -z \"$(mutmut results)\"",
+      "origin": ".github/workflows/ci.yml:23:9 (jobs.test.steps[12].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
         "python",
         "tests/fuzz/fuzz_app.py",
         "-max_total_time=30"
@@ -1957,7 +2121,7 @@
       "job": ".github/workflows/ci.yml:test[3]",
       "kind": "Command",
       "line": "python tests/fuzz/fuzz_app.py -max_total_time=30",
-      "origin": ".github/workflows/ci.yml:23:9 (jobs.test.steps[12].run)",
+      "origin": ".github/workflows/ci.yml:24:9 (jobs.test.steps[13].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -2321,6 +2485,47 @@
     {
       "advisory": "",
       "argv": [
+        "mutmut",
+        "results"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci.yml:test[4]",
+      "kind": "Command",
+      "line": "mutmut results",
+      "origin": ".github/workflows/ci.yml:23:9 (jobs.test.steps[12].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "test",
+        "-z",
+        "$(mutmut results)"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci.yml:test[4]",
+      "kind": "Command",
+      "line": "test -z \"$(mutmut results)\"",
+      "origin": ".github/workflows/ci.yml:23:9 (jobs.test.steps[12].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
         "python",
         "tests/fuzz/fuzz_app.py",
         "-max_total_time=30"
@@ -2334,7 +2539,7 @@
       "job": ".github/workflows/ci.yml:test[4]",
       "kind": "Command",
       "line": "python tests/fuzz/fuzz_app.py -max_total_time=30",
-      "origin": ".github/workflows/ci.yml:23:9 (jobs.test.steps[12].run)",
+      "origin": ".github/workflows/ci.yml:24:9 (jobs.test.steps[13].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -2698,6 +2903,47 @@
     {
       "advisory": "",
       "argv": [
+        "mutmut",
+        "results"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci.yml:test[5]",
+      "kind": "Command",
+      "line": "mutmut results",
+      "origin": ".github/workflows/ci.yml:23:9 (jobs.test.steps[12].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "test",
+        "-z",
+        "$(mutmut results)"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci.yml:test[5]",
+      "kind": "Command",
+      "line": "test -z \"$(mutmut results)\"",
+      "origin": ".github/workflows/ci.yml:23:9 (jobs.test.steps[12].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
         "python",
         "tests/fuzz/fuzz_app.py",
         "-max_total_time=30"
@@ -2711,7 +2957,7 @@
       "job": ".github/workflows/ci.yml:test[5]",
       "kind": "Command",
       "line": "python tests/fuzz/fuzz_app.py -max_total_time=30",
-      "origin": ".github/workflows/ci.yml:23:9 (jobs.test.steps[12].run)",
+      "origin": ".github/workflows/ci.yml:24:9 (jobs.test.steps[13].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -3133,6 +3379,11 @@
       "kind": "ConfigurationFile",
       "origin": "README.md",
       "reader": "README license links and statements"
+    },
+    {
+      "kind": "ConfigurationFile",
+      "origin": "pyproject.toml",
+      "reader": "pyproject pins"
     },
     {
       "kind": "ConfigurationFile",
@@ -3578,7 +3829,7 @@
       "languages": [
         "Python"
       ],
-      "origin": ".github/workflows/ci.yml:23:9 (jobs.test.steps[12].run)",
+      "origin": ".github/workflows/ci.yml:24:9 (jobs.test.steps[13].run)",
       "paths": [
         "tests/fuzz/fuzz_app.py"
       ],
@@ -3900,7 +4151,7 @@
       "languages": [
         "Python"
       ],
-      "origin": ".github/workflows/ci.yml:23:9 (jobs.test.steps[12].run)",
+      "origin": ".github/workflows/ci.yml:24:9 (jobs.test.steps[13].run)",
       "paths": [
         "tests/fuzz/fuzz_app.py"
       ],
@@ -4222,7 +4473,7 @@
       "languages": [
         "Python"
       ],
-      "origin": ".github/workflows/ci.yml:23:9 (jobs.test.steps[12].run)",
+      "origin": ".github/workflows/ci.yml:24:9 (jobs.test.steps[13].run)",
       "paths": [
         "tests/fuzz/fuzz_app.py"
       ],
@@ -4544,7 +4795,7 @@
       "languages": [
         "Python"
       ],
-      "origin": ".github/workflows/ci.yml:23:9 (jobs.test.steps[12].run)",
+      "origin": ".github/workflows/ci.yml:24:9 (jobs.test.steps[13].run)",
       "paths": [
         "tests/fuzz/fuzz_app.py"
       ],
@@ -4866,7 +5117,7 @@
       "languages": [
         "Python"
       ],
-      "origin": ".github/workflows/ci.yml:23:9 (jobs.test.steps[12].run)",
+      "origin": ".github/workflows/ci.yml:24:9 (jobs.test.steps[13].run)",
       "paths": [
         "tests/fuzz/fuzz_app.py"
       ],
@@ -5188,7 +5439,7 @@
       "languages": [
         "Python"
       ],
-      "origin": ".github/workflows/ci.yml:23:9 (jobs.test.steps[12].run)",
+      "origin": ".github/workflows/ci.yml:24:9 (jobs.test.steps[13].run)",
       "paths": [
         "tests/fuzz/fuzz_app.py"
       ],

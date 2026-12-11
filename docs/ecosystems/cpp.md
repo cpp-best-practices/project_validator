@@ -113,7 +113,8 @@ or `_LIBCPP_HARDENING_MODE` (or GCC's `-fhardened`), plus `/sdl /guard:cf /DYNAM
 ## `mutation-testing`
 
 Mull (`mull-runner`; `mull.yml`; building with its compiler plugin is no run) or dextool (`dextool mutate`;
-`.dextool_mutate.toml`). Neither has a changes-only mode.
+`.dextool_mutate.toml`). Neither has a changes-only mode. `mull-runner` fails on surviving mutants unless
+`--allow-surviving` (or `--mutation-score-threshold 0`); `mull-cxx` and dextool never do, so they never count.
 
 ## `code-formatting`
 
