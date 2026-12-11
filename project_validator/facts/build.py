@@ -124,6 +124,17 @@ class BuildSetting(Fact):
     default: bool = False
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class BuildUse(Fact):
+    """Something a build file uses by name, for markers in policy tables (`policy/threads.toml`): a CMake `package`
+    (`find_package`), linked `library` or `variable` (`${CMAKE_THREAD_LIBS_INIT}`), a Meson `dependency`, or a Bazel
+    rule's `copts` or `linkopts` word."""
+
+    build_system: str
+    kind: str
+    name: str
+
+
 def implied_options(
     origin: Origin,
     build_system: str,
@@ -140,4 +151,4 @@ def implied_options(
                 )
 
 
-__all__ = ["Applies", "BuildSetting", "CompilerOption", "disjuncts", "implied_options"]
+__all__ = ["Applies", "BuildSetting", "BuildUse", "CompilerOption", "disjuncts", "implied_options"]

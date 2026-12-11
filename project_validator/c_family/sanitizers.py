@@ -2,7 +2,8 @@
 
 Found as `-fsanitize=address,undefined` (MSVC `/fsanitize=address`) in build files or CI commands, an option CI turns on
 (cmake_template's `ENABLE_SANITIZER_*`, optionally prefixed), Meson's `b_sanitize`, or a sanitizer CI image.
-ThreadSanitizer and MemorySanitizer are not asked: they cannot be combined with the other two.
+ThreadSanitizer, which cannot share a build with AddressSanitizer, is found the same ways; it is asked only in units
+whose build files show threads (`policy/threads.toml`), and elsewhere counts where found (alone, it warns).
 
 Valgrind's memcheck run by CI before merge (or CTest's `MEMORYCHECK_COMMAND` found as valgrind) finds memory
 errors, as AddressSanitizer does, so it meets that half: alone it warns that nothing checks undefined behaviour; with
@@ -12,21 +13,34 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterator
+from dataclasses import replace
 from pathlib import PurePosixPath
 
+from project_validator import policy_tables
 from project_validator.build_systems.cmake.conditions import constant
 from project_validator.ecosystems.model import C_FAMILY
 from project_validator.facts import ActionStep, CiJob, Command, Facts, resolved
 from project_validator.facts.arguments import program
-from project_validator.facts.build import BuildSetting
+from project_validator.facts.build import BuildSetting, BuildUse, CompilerOption
 from project_validator.facts.flags import flag_requirement
-from project_validator.facts.practices import Evidence, Found, Practice, PracticeName, Wording, always
+from project_validator.facts.practices import (
+    Evidence,
+    Found,
+    Place,
+    Practice,
+    PracticeName,
+    Requirement,
+    Wording,
+    always,
+)
 from project_validator.facts.testing import TestFile
+from project_validator.facts.tools import owner
 from project_validator.tools.toolchains import Flag
 
 _LIST = r"(?:[\w-]+,)*{}(?:,[\w-]+)*"
 ASAN = Flag("AddressSanitizer", rf"-fsanitize={_LIST.format('address')}|/fsanitize=address", hints=("sanitize",))
 UBSAN = Flag("UndefinedBehaviorSanitizer", rf"-fsanitize={_LIST.format('undefined')}", hints=("sanitize",))
+TSAN = Flag("ThreadSanitizer", rf"-fsanitize={_LIST.format('thread')}", hints=("sanitize",))
 _TRUE = r"(?i:ON|TRUE|YES|Y|1)\b"
 
 
@@ -35,8 +49,12 @@ def _option_names(sanitizer: str) -> re.Pattern[str]:
     return re.compile(rf"(?:^|_)ENABLE_SANITIZER_{sanitizer}$")
 
 
-_OPTIONS = {ASAN.name: _option_names("ADDRESS"), UBSAN.name: _option_names("UNDEFINED(?:_BEHAVIOR)?")}
-_MESON_VALUES = {ASAN.name: "address", UBSAN.name: "undefined"}
+_OPTIONS = {
+    ASAN.name: _option_names("ADDRESS"),
+    UBSAN.name: _option_names("UNDEFINED(?:_BEHAVIOR)?"),
+    TSAN.name: _option_names("THREAD"),
+}
+_MESON_VALUES = {ASAN.name: "address", UBSAN.name: "undefined", TSAN.name: "thread"}
 
 
 def _configured(flag: Flag) -> tuple[str, ...]:
@@ -137,21 +155,47 @@ def _fuzzed(flag: Flag) -> Found:
     return found
 
 
+def threaded(facts: Facts, at: Place | None) -> bool:
+    """Whether the unit's build files (any, when `at` is None) show threads: a name or option `policy/threads.toml`
+    lists."""
+    units = facts.shared("threaded units", lambda: _threaded_units(facts))
+    return bool(units) if at is None else at[1] in units
+
+
+def _threaded_units(facts: Facts) -> frozenset[str]:
+    from project_validator.facts.structure import Unit  # structure imports the ecosystems, which import this
+
+    markers = policy_tables.load("threads")
+    paths = (
+        *(use.origin.path for use in facts.of(BuildUse) if use.name in markers.get(use.kind, ())),
+        *(option.origin.path for option in facts.of(CompilerOption) if option.option in markers["options"]),
+    )
+    units = tuple(unit.directory for unit in facts.of(Unit)) or (".",)
+    return frozenset(owner(str(PurePosixPath(path).parent), units) for path in paths)
+
+
+def _also(flag: Flag) -> tuple[Found, ...]:
+    """What else meets the sanitizer's requirement: build settings, and for ASan and UBSan sanitizer images and fuzz
+    targets (ThreadSanitizer has neither), and for ASan valgrind's memcheck."""
+    if flag is TSAN:
+        return _settings(flag)
+    return (*_settings(flag), _images(flag), _fuzzed(flag), *((_valgrind,) if flag is ASAN else ()))
+
+
+def _requirement(flag: Flag) -> Requirement:
+    found = flag_requirement(
+        flag, C_FAMILY, configured=_configured(flag), configured_hints=("SANITIZER", "b_sanitize"), also=_also(flag)
+    )
+    return replace(found, asked=threaded) if flag is TSAN else found
+
+
+# Asked for in a unit with threads when missing: TSan needs a build of its own.
+TSAN_HINT = "ThreadSanitizer cannot share a build with AddressSanitizer: add a CI job building with -fsanitize=thread"
+
 SANITIZERS = Practice(
     name=PracticeName.SANITIZERS,
     languages=C_FAMILY,
-    requirements=always(
-        *(
-            flag_requirement(
-                flag,
-                C_FAMILY,
-                configured=_configured(flag),
-                configured_hints=("SANITIZER", "b_sanitize"),
-                also=(*_settings(flag), _images(flag), _fuzzed(flag), *((_valgrind,) if flag is ASAN else ())),
-            )
-            for flag in (ASAN, UBSAN)
-        )
-    ),
+    requirements=always(*(_requirement(flag) for flag in (ASAN, UBSAN, TSAN))),
     reads=("CMake", "Meson"),
     words=Wording(
         kind="sanitizers",

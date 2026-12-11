@@ -33,6 +33,10 @@ The debug and release profiles.
 
 Miri (`cargo +nightly miri test`) or a nightly sanitizer (`RUSTFLAGS=-Zsanitizer=address`).
 
+ThreadSanitizer is nightly only, so it is a "You could also use" note, unscored: shown when `Cargo.toml` depends on
+rayon, tokio, async-std or crossbeam, or the code has `unsafe`, and no CI command uses `-Zsanitizer=thread` (the list
+is `policy/could_also_use.toml`).
+
 ## `compiler-warnings`
 
 `cargo clippy` with `-D warnings` and `clippy::pedantic`. A later flag undoing an earlier one (`-D warnings -A

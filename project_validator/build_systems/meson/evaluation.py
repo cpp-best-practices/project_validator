@@ -95,6 +95,8 @@ class Observer(Protocol):
 
     def guard(self, frame: Frame, keyword: str, text: str) -> None: ...
 
+    def dependency(self, frame: Frame, name: str) -> None: ...
+
 
 class _TooMuch(Exception):
     pass
@@ -345,6 +347,13 @@ class Evaluation:
         names = self.names(call, frame)
         return single(Object("program", names[0] if names else ""))
 
+    def dependency(self, call: syntax.Call, frame: Frame) -> Choices:
+        """`dependency('threads')`: each name it looks for is used."""
+        names = self.names(call, frame)
+        for name in names:
+            self.observer.dependency(frame, name)
+        return single(Object(call.name))
+
     def is_variable(self, call: syntax.Call, frame: Frame) -> Choices:
         names = self.names(call, frame)
         return single(TRUE if names and names[0] in self.variables else FALSE)
@@ -367,6 +376,7 @@ _FUNCTIONS: Mapping[str, Callable[[Evaluation, syntax.Call, Frame], Choices]] = 
     "run_target": Evaluation.run_target,
     "find_program": Evaluation.find_program,
     "is_variable": Evaluation.is_variable,
+    "dependency": Evaluation.dependency,
 }
 
 __all__ = ["BUILD_FILE", "LANGUAGE", "Evaluation", "Frame", "Observer"]

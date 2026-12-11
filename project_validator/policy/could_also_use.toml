@@ -1,7 +1,9 @@
 # Tools for practices no check asks for, shown under "You could also use" when CI runs none of them (ground-truth
 # rule 13). Nothing here affects a result or the score; a tool that checks files the project has belongs in a check.
 #   tools: programs or pre-commit hook ids, any of which counts as doing it;
+#   runs: a regex on CI command lines (with their environment) that also counts as doing it;
 #   when: files the suggestion needs (globs on the path); empty means every project;
+#   dependencies (of `manager`), settings (readers' names): if given, the project needs one declared or found;
 #   why: one line on what it catches; how: the command to start with.
 
 [[tool]]
@@ -28,3 +30,17 @@ practice = "commit message lint"
 tools = ["commitlint", "gitlint", "conventional-pre-commit", "commitizen", "cz"]
 why = "commit messages follow one convention, which changelog and release tools rely on"
 how = "gitlint (or commitlint)"
+
+[[tool]]
+practice = "ThreadSanitizer for Rust"
+tools = []
+runs = '-Z\s*sanitizer=thread'
+when = ["*.rs"]
+manager = "Cargo"
+dependencies = [
+  "rayon", "tokio", "async-std", "crossbeam",
+  "crossbeam-channel", "crossbeam-deque", "crossbeam-epoch", "crossbeam-queue", "crossbeam-utils",
+]
+settings = ["Rust unsafe code"]  # project_validator/ecosystems/rust/tools.py
+why = "finds data races in threaded, async and unsafe code; available on nightly Rust"
+how = "RUSTFLAGS=-Zsanitizer=thread cargo +nightly test -Zbuild-std --target x86_64-unknown-linux-gnu"

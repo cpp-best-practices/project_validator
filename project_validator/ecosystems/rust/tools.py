@@ -6,14 +6,16 @@ import re
 from collections.abc import Iterator
 from pathlib import PurePosixPath
 
+from project_validator.core import Context
 from project_validator.ecosystems.rust import RUST_LANGUAGE, cargo_argv
-from project_validator.facts import Command, Fact, Facts, Setting, resolved
+from project_validator.facts import Command, Fact, Facts, Origin, Setting, resolved
 from project_validator.facts.analysis import analysed, analyzer
 from project_validator.facts.arguments import has_option, starts_with
 from project_validator.facts.audit import audited, auditor
 from project_validator.facts.coverage import Granularity, coverage_tool, gated_by, measured, reported
 from project_validator.facts.expansion import Action
 from project_validator.facts.formatting import Enforcement, flagged, format_tool, formatted
+from project_validator.facts.roles import role
 from project_validator.facts.security import scanned, scanner
 from project_validator.facts.settings import SettingsReader, matched_settings, settings, toml_settings
 from project_validator.facts.shell import split_words
@@ -189,6 +191,22 @@ RUST_LINT_SETTINGS = SettingsReader(
     files=("Cargo.toml", "lib.rs", "main.rs", ".cargo/config.toml", ".cargo/config"),
     read=_read_unsafe_code,
 )
+
+
+# Unsafe code: a block, function, impl, trait or extern block marked `unsafe`, on a line that is not a comment.
+_UNSAFE = re.compile(r"^(?!\s*//).*\bunsafe\s*(?:\{|fn\b|impl\b|trait\b|extern\b)", re.MULTILINE)
+UNSAFE_CODE = "Rust unsafe code"
+
+
+def _read_unsafe(context: Context) -> Iterator[Fact]:
+    """The first Rust file outside vendored code with unsafe code, if any (for "You could also use", #660)."""
+    sources = (path for path in context.project.files() if path.endswith(".rs") and role(path) != "vendored")
+    path = next((path for path in sources if _UNSAFE.search(context.project.read_text(path))), None)
+    if path is not None:
+        yield Setting(origin=Origin(path=path), tool=UNSAFE_CODE, key="unsafe", value=True, heuristic=True)
+
+
+RUST_UNSAFE_CODE = SettingsReader(name=UNSAFE_CODE, files=(), read_project=_read_unsafe)
 
 
 _CARGO_COMPILES = frozenset({"build", "check", "test", "clippy", "run", "rustc", "nextest", "llvm-cov", "tarpaulin"})

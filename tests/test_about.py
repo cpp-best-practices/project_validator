@@ -48,6 +48,30 @@ class CouldAlsoUseTests(unittest.TestCase):
     def test_nothing_is_suggested_for_a_project_without_source_files(self) -> None:
         self.assertEqual(self._suggested({"README.md": "# x\n"}), set())
 
+    def test_rust_thread_sanitizer_is_suggested_for_threaded_or_unsafe_crates(self) -> None:
+        """#660: ThreadSanitizer is nightly-only for Rust, so a note, not a requirement."""
+        manifest = '[package]\nname = "a"\nversion = "0.1.0"\n[dependencies]\n{} = "1"\n'
+        safe, unsafe = "fn main() {}\n", "fn main() {\n    unsafe { f() }\n}\n"
+        for dependency, code, suggested in (
+            ("tokio", safe, True),
+            ("crossbeam-channel", safe, True),
+            ("serde", unsafe, True),
+            ("serde", safe, False),
+            ("serde", "// unsafe {\nfn main() {}\n", False),
+        ):
+            with self.subTest(dependency=dependency, code=code):
+                found = self._suggested({"Cargo.toml": manifest.format(dependency), "src/main.rs": code})
+                self.assertEqual("ThreadSanitizer for Rust" in found, suggested)
+
+    def test_rust_thread_sanitizer_is_not_suggested_when_ci_runs_it(self) -> None:
+        files = {"Cargo.toml": '[package]\nname = "a"\n[dependencies]\nrayon = "1"\n', "src/lib.rs": ""}
+        ci = github_job("ubuntu-latest", "RUSTFLAGS=-Zsanitizer=thread cargo +nightly test -Zbuild-std")
+        self.assertNotIn("ThreadSanitizer for Rust", self._suggested({**files, **ci}))
+        self.assertNotIn(
+            "ThreadSanitizer for Rust",
+            self._suggested({"package.json": '{"dependencies": {"tokio": "1"}}', "a.js": ""}),
+        )
+
 
 class VersionsTest(unittest.TestCase):
     def test_python_shows_what_it_declares_and_pins_beside_what_ci_tests(self) -> None:
