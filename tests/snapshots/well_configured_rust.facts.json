@@ -4372,6 +4372,14 @@
       "reader": "cargo-mutants"
     },
     {
+      "heuristic": false,
+      "key": "timeout_multiplier",
+      "kind": "Setting",
+      "origin": ".cargo/mutants.toml:timeout_multiplier",
+      "tool": "cargo-mutants",
+      "value": 2.0
+    },
+    {
       "kind": "ConfigurationFile",
       "origin": ".github/dependabot.yml",
       "reader": "Dependabot configuration"

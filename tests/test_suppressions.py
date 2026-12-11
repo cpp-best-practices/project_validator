@@ -160,6 +160,35 @@ class DisabledTests(unittest.TestCase):
         self.assertIn(("clippy", "module_name_repetitions", STYLISTIC, GLOBAL, False), found)
         self.assertNotIn("pedantic", [fact[1] for fact in found])
 
+    def test_what_cargo_mutants_keeps_from_mutation(self) -> None:
+        mutants = (
+            '# Debug output is not behaviour.\nexclude_re = ["impl Debug"]\nexclude_globs = ["src/generated/*.rs"]\n'
+        )
+        files = {"Cargo.toml": '[package]\nname = "a"\n', "src/lib.rs": "", ".cargo/mutants.toml": mutants}
+        self.assertEqual(
+            _disabled(files),
+            [
+                ("cargo-mutants", "impl Debug", KEY, FILE, True),
+                ("cargo-mutants", "src/generated/*.rs", KEY, FILE, False),
+            ],
+        )
+
+    def test_what_pit_keeps_from_mutation(self) -> None:
+        pom = (
+            "<project><build><plugins><plugin><artifactId>pitest-maven</artifactId><configuration>\n"
+            "<excludedMethods>\n<param>hashCode</param> <!-- equal objects, equal hashes either way -->\n"
+            "</excludedMethods>\n<excludedClasses><param>com.x.Generated*</param></excludedClasses>\n"
+            "</configuration></plugin></plugins></build></project>\n"
+        )
+        gradle = "pitest {\n    excludedMethods = ['toString']\n}\n"
+        for name, text, expected in (
+            ("pom.xml", pom, [("PIT", "hashCode", KEY, FILE, True), ("PIT", "com.x.Generated*", KEY, FILE, False)]),
+            ("build.gradle", gradle, [("PIT", "toString", KEY, FILE, False)]),
+        ):
+            with self.subTest(name):
+                found = [fact for fact in _disabled({name: text, "src/main/java/A.java": ""}) if fact[0] == "PIT"]
+                self.assertEqual(found, expected)
+
     def test_workspace_clippy_lints_apply_in_the_crates_that_opt_in(self) -> None:
         """An allow in `[workspace.lints.clippy]` turns the lint off only in crates that inherit it (#589)."""
         workspace = '[workspace]\nmembers = ["a"]\n[workspace.lints.clippy]\nunwrap_used = "allow"\n'

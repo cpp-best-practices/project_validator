@@ -7,6 +7,7 @@ import unittest
 
 from project_validator.breaches import breaches
 from project_validator.checks.compiler_warnings import compiler_warnings
+from project_validator.checks.mutation_testing import mutation_testing
 from project_validator.checks.static_analysis import static_analysis
 from project_validator.core import Status
 from tests.support import github_job, make_context, run_check, temp_project
@@ -67,6 +68,52 @@ class RustTests(unittest.TestCase):
             [d for d in result.details if "src/lib.rs" in str(d)],
             ["src/lib.rs:6: a clippy suppression gives no reason"],
         )
+
+
+MUTMUT = github_job("ubuntu-latest", "pytest", "mutmut run", 'test -z "$(mutmut results)"')
+CARGO_MUTANTS = github_job("ubuntu-latest", "cargo test", "cargo mutants")
+STRYKER = {
+    "package.json": '{"name": "a", "devDependencies": {"@stryker-mutator/core": "8"}}\n',
+    "stryker.config.json": '{"thresholds": {"break": 80}}\n',
+    **github_job("ubuntu-latest", "npx stryker run"),
+}
+
+
+class MutationSkipTests(unittest.TestCase):
+    """A mutation skip marker switches the mutation tool off for its code: a suppression, allowed with a reason (an
+    equivalent mutant), else a breach of `mutation-testing`."""
+
+    def _breaches(self, files: dict[str, str]) -> list[str]:
+        result = run_check(mutation_testing, files)
+        return [str(detail) for detail in result.details if "suppression" in str(detail)]
+
+    def test_mutmut_s_pragma_needs_a_reason(self) -> None:
+        for source, found in (
+            ("x = 1  # pragma: no mutate\n", ["app.py:1: a mutmut suppression gives no reason"]),
+            ("x = 1  # pragma: no mutate - an equivalent mutant\n", []),
+            ("# 1 and 2 behave alike here\nx = 1  # pragma: no mutate\n", []),
+        ):
+            with self.subTest(source=source):
+                self.assertEqual(self._breaches({**PYTHON, **MUTMUT, "app.py": source}), found)
+
+    def test_a_stryker_disable_needs_a_reason(self) -> None:
+        for source, found in (
+            (
+                "// Stryker disable next-line all\nexport const a = 1;\n",
+                ["src/a.js:1: a StrykerJS suppression gives no reason"],
+            ),
+            ("// Stryker disable next-line StringLiteral: an equivalent mutant\nexport const a = 'x';\n", []),
+        ):
+            with self.subTest(source=source):
+                self.assertEqual(self._breaches({**STRYKER, "src/a.js": source}), found)
+
+    def test_a_cargo_mutants_skip_needs_a_reason(self) -> None:
+        for source, found in (
+            ("#[mutants::skip]\nfn f() {}\n", ["src/lib.rs:1: a cargo-mutants suppression gives no reason"]),
+            ("#[cfg_attr(test, mutants::skip)] // equivalent: both arms return 0\nfn f() {}\n", []),
+        ):
+            with self.subTest(source=source):
+                self.assertEqual(self._breaches({**RUST, **CARGO_MUTANTS, "src/lib.rs": source}), found)
 
 
 UNSAFE = "fn f(p: *const u8) -> u8 {\n    unsafe { *p }\n}\n"

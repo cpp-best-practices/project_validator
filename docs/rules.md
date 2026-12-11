@@ -303,6 +303,10 @@ narrow nothing.
   use needs a reason, a `// SAFETY:` comment (or `clippy::undocumented_unsafe_blocks` denied before merge). An
   `unsafe fn` or `unsafe trait` may give it in a doc comment's `# Safety` section instead (the Rust norm,
   `clippy::missing_safety_doc`). One without breaches `compiler-warnings`, the silenced tool's check (#661).
+- Mutation skip markers (mutmut `# pragma: no mutate`, Stryker `// Stryker disable`, cargo-mutants
+  `#[mutants::skip]`; in configuration cargo-mutants `exclude_re` and `exclude_globs`, PIT `excludedMethods` and
+  `excludedClasses`) switch off the mutation tool: suppressions. An equivalent mutant is the legitimate case, so each
+  needs a reason; a marker without one breaches `mutation-testing`.
 
 A suppression is an allowed exception only when it:
 
@@ -548,3 +552,5 @@ None.
 - 2026-12-11: A setting behind a guard or opt-in CI never meets is absent (the #588 rule); unsettled is UNKNOWN (#589).
 - 2026-12-11: A job skipped by same-workflow change detection runs before merge (#542, plan of 2026-12-02).
 - 2026-12-11: `fuzz-testing` rest is a kept corpus or continuous fuzzing; targets alone warn (#557).
+- 2026-12-11: Mutation skip markers are suppressions; equivalent mutants are the legitimate case, so each needs a
+  reason.

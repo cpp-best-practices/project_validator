@@ -1,6 +1,7 @@
 """The JVM's mutation testing tool: PIT, run by its Maven goal or Gradle task, or by a build wiring it in. Its
 thresholds (`mutationThreshold`, ...) are read from the `pitest-maven` plugin's configuration and the Gradle `pitest`
-block."""
+block, and so are the methods and classes it keeps from mutation (`excludedMethods`, `excludedClasses`), which are
+suppressions (docs/rules.md section 7)."""
 
 from __future__ import annotations
 
@@ -13,6 +14,7 @@ from project_validator.facts import Command, Facts, Setting, resolved
 from project_validator.facts.arguments import has_option
 from project_validator.facts.mutation import gate_table, mutated, mutation_tool
 from project_validator.facts.settings import matched_settings, settings
+from project_validator.facts.suppressions import FILE, Disabler, listed
 from project_validator.facts.tools import Run
 
 _WIRING = Wiring(
@@ -41,17 +43,45 @@ def _thresholds() -> tuple[str, ...]:
     return tuple(name for name in gate_table("PIT").get("gates", {}) if not name.startswith("-"))
 
 
+# The settings that keep code from mutation.
+EXCLUSIONS = ("excludedMethods", "excludedClasses")
+
+
 def pom_thresholds(path: str, plugin: Element) -> Iterator[Setting]:
-    """PIT's thresholds in a POM's `pitest-maven` plugin configuration, as PIT settings (the Maven reader reads it)."""
-    if (plugin.findtext("artifactId") or "").strip() == "pitest-maven":
-        found = ((name, plugin.findtext(f"configuration/{name}")) for name in _thresholds())
-        yield from settings("PIT", path, ((name, value.strip()) for name, value in found if value is not None))
+    """PIT's thresholds and exclusions in a POM's `pitest-maven` plugin configuration, as PIT settings (the Maven
+    reader reads it)."""
+    if (plugin.findtext("artifactId") or "").strip() != "pitest-maven":
+        return
+    found = ((name, plugin.findtext(f"configuration/{name}")) for name in _thresholds())
+    yield from settings("PIT", path, ((name, value.strip()) for name, value in found if value is not None))
+    for name in EXCLUSIONS:
+        values = tuple(text.strip() for item in plugin.findall(f"configuration/{name}/*") if (text := item.text))
+        yield from settings("PIT", path, ((name, values),) if values else ())
+
+
+# A Gradle list of exclusions: `excludedMethods = ['toString']`, `.set(listOf("toString"))`.
+_GRADLE_LIST = r"\b{name}\b\s*(?:=|\.set\s*\(|\.addAll\s*\()\s*(?:\[|(?:listOf|setOf)\s*\()([^\])]*)"
+_QUOTED = re.compile(r"""["']([^"'\n]+)["']""")
 
 
 def gradle_thresholds(path: str, text: str) -> Iterator[Setting]:
-    """PIT's thresholds in a Gradle script (`mutationThreshold = 80`, or `.set(80)`), as PIT settings."""
+    """PIT's thresholds (`mutationThreshold = 80`, or `.set(80)`) and exclusions in a Gradle script, as PIT
+    settings."""
     gradle = {name: (re.compile(rf"\b{name}\b\s*(?:=|\.set\s*\()\s*([^\s)]+)"), None) for name in _thresholds()}
-    return matched_settings("PIT", path, text, gradle)
+    yield from matched_settings("PIT", path, text, gradle)
+    for name in EXCLUSIONS:
+        for found in re.finditer(_GRADLE_LIST.format(name=name), text):
+            values = tuple(_QUOTED.findall(found[1]))
+            yield from settings("PIT", path, ((name, values),) if values else (), heuristic=True)
+
+
+def _excluded(setting: Setting) -> Iterator[tuple[str, ...]]:
+    """Each method or class pattern PIT keeps from mutation."""
+    if setting.key in EXCLUSIONS:
+        yield from ((pattern, FILE) for pattern in listed(setting.value))
+
+
+PIT_EXCLUDED = Disabler(tool="PIT", settings="PIT", disabled=_excluded)
 
 
 PIT = mutation_tool(
