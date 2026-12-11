@@ -321,6 +321,21 @@
         ]
       }
     ],
+    "file-soundness": [
+      {
+        "auxiliary": {},
+        "language": "Fortran",
+        "units": [
+          {
+            "answer": "impossible",
+            "checked": {},
+            "files": {},
+            "language": "Fortran",
+            "unit": "."
+          }
+        ]
+      }
+    ],
     "formatting": [
       {
         "auxiliary": {},

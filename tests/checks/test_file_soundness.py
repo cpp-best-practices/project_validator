@@ -6,7 +6,7 @@ import unittest
 from collections.abc import Mapping
 
 from project_validator.checks.file_soundness import file_soundness
-from project_validator.core import Result, Status
+from project_validator.core import Options, Result, Status
 from tests.support import github_job, make_context, temp_project
 
 
@@ -46,3 +46,27 @@ class FileSoundnessTests(unittest.TestCase):
 
     def test_vendored_files_are_not_the_projects(self) -> None:
         self.assertEqual(_run({"third_party/x/logo.png": ""}).status, Status.SKIP)
+
+    def test_a_tool_is_claimed_by_its_command_not_its_name(self) -> None:
+        for step in ("echo pngcheck", "identify docs/logo.png", "qpdf --show-npages docs/logo.png"):
+            with self.subTest(step=step):
+                self.assertEqual(_run({"docs/logo.png": ""}, step).status, Status.FAIL)
+
+    def test_a_pre_commit_hook_counts(self) -> None:
+        hooks = (
+            "repos:\n  - repo: local\n    hooks:\n      - id: png\n        entry: pngcheck\n        language: system\n"
+        )
+        result = _run({"docs/logo.png": "", ".pre-commit-config.yaml": hooks}, "make")
+        self.assertEqual(result, Result.passed("CI checks the binary files with pngcheck"))
+
+    def test_a_run_that_cannot_fail_ci_is_named_not_counted(self) -> None:
+        result = _run({"docs/logo.png": ""}, "clamscan -r . || true")
+        self.assertEqual(result.status, Status.FAIL)
+        self.assertIn("ClamAV", "\n".join(result.details))
+
+    def test_an_unread_command_makes_it_unknown_unless_allowed(self) -> None:
+        files = {"docs/logo.png": "", **github_job("ubuntu-latest", "make check"), "Makefile": "check:\n\t$(CHECK) .\n"}
+        with temp_project(files) as root:
+            self.assertEqual(file_soundness.run(make_context(root)).status, Status.ERROR)
+            allowed = file_soundness.run(make_context(root, Options(allow_unknown=True)))
+        self.assertEqual(allowed.message, "no tool checks the image files (docs/logo.png)")

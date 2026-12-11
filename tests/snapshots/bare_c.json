@@ -346,6 +346,21 @@
         ]
       }
     ],
+    "file-soundness": [
+      {
+        "auxiliary": {},
+        "language": "C",
+        "units": [
+          {
+            "answer": "impossible",
+            "checked": {},
+            "files": {},
+            "language": "C",
+            "unit": "."
+          }
+        ]
+      }
+    ],
     "formatting": [
       {
         "auxiliary": {},

@@ -347,6 +347,27 @@
         ]
       }
     ],
+    "file-soundness": [
+      {
+        "auxiliary": {},
+        "language": "Python",
+        "units": [
+          {
+            "answer": "no",
+            "checked": {
+              "archive": []
+            },
+            "files": {
+              "archive": [
+                "dist/bare-0.1.tar.gz"
+              ]
+            },
+            "language": "Python",
+            "unit": "."
+          }
+        ]
+      }
+    ],
     "formatting": [
       {
         "auxiliary": {},
