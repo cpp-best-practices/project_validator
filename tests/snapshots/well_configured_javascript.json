@@ -641,6 +641,13 @@
         "units": [
           {
             "answer": "yes",
+            "corpus": [
+              "committed seed corpus fuzz/corpus"
+            ],
+            "corpus_unknowns": [],
+            "fuzzing_times": [
+              "jazzer fuzz/add.fuzz.js fuzz/corpus: 30 seconds"
+            ],
             "language": "JavaScript",
             "other_runs": [],
             "property_files": [],
@@ -1335,7 +1342,10 @@
       "status": "PASS"
     },
     "fuzz-testing": {
-      "details": [],
+      "details": [
+        "corpus: committed seed corpus fuzz/corpus",
+        "fuzzing time of jazzer fuzz/add.fuzz.js fuzz/corpus: 30 seconds"
+      ],
       "message": "fuzz targets in 1 file(s), run by Jazzer.js",
       "status": "PASS"
     },

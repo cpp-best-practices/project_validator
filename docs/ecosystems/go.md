@@ -11,7 +11,8 @@ Recognised by `.go` sources and `go.mod`.
 ## `fuzz-testing`
 
 `func FuzzXxx(f *testing.F)` run by `go test -fuzz=<pattern>`; plain `go test` runs only the seed corpus.
-Property-based: rapid, gopter.
+Property-based: rapid, gopter. Seeds in `f.Add` calls or a committed `testdata/fuzz/<FuzzXxx>/` are a kept corpus;
+without them, WARN.
 
 ## `coverage`
 

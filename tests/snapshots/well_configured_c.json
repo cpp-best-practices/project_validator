@@ -656,6 +656,13 @@
         "units": [
           {
             "answer": "yes",
+            "corpus": [
+              "committed seed corpus fuzz_test/corpus"
+            ],
+            "corpus_unknowns": [],
+            "fuzzing_times": [
+              "CTest (fuzz_test/CMakeLists.txt): fuzz_tester_run: 10 seconds"
+            ],
             "language": "C",
             "other_runs": [
               "CTest (fuzz_test/CMakeLists.txt): fuzz_tester_run"
@@ -1624,7 +1631,10 @@
       "status": "PASS"
     },
     "fuzz-testing": {
-      "details": [],
+      "details": [
+        "corpus: committed seed corpus fuzz_test/corpus",
+        "fuzzing time of CTest (fuzz_test/CMakeLists.txt): fuzz_tester_run: 10 seconds"
+      ],
       "message": "fuzz targets in 1 file(s), run by CTest (fuzz_test/CMakeLists.txt): fuzz_tester_run",
       "status": "PASS"
     },

@@ -13,7 +13,8 @@ Recognised by `.rs` sources and `Cargo.toml`. A `+toolchain` and global options 
 ## `fuzz-testing`
 
 cargo-fuzz or AFL.rs targets (`fuzz_target!`, `afl::fuzz!`) run by `cargo fuzz run <target>` or `cargo afl fuzz`.
-Property-based: proptest, quickcheck.
+Property-based: proptest, quickcheck. A committed `fuzz/corpus/<target>/`, a corpus directory the run is given, or one
+restored by `actions/cache` is a kept corpus; without one, WARN.
 
 ## `coverage`
 

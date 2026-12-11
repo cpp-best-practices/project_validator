@@ -288,6 +288,7 @@
         "codecov.yml",
         "eslint.config.js",
         "fuzz/add.fuzz.ts",
+        "fuzz/corpus/seed",
         "package-lock.json",
         "package.json",
         "src/add.test.ts",
@@ -872,6 +873,7 @@
         "npx",
         "jazzer",
         "fuzz/add.fuzz.ts",
+        "fuzz/corpus",
         "--",
         "-max_total_time=30"
       ],
@@ -883,7 +885,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:test[0]",
       "kind": "Command",
-      "line": "npx jazzer fuzz/add.fuzz.ts -- -max_total_time=30",
+      "line": "npx jazzer fuzz/add.fuzz.ts fuzz/corpus -- -max_total_time=30",
       "origin": ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)",
       "piped": [],
       "requires": "",
@@ -894,6 +896,7 @@
       "argv": [
         "jazzer",
         "fuzz/add.fuzz.ts",
+        "fuzz/corpus",
         "--",
         "-max_total_time=30"
       ],
@@ -905,7 +908,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:test[0]",
       "kind": "Command",
-      "line": "npx jazzer fuzz/add.fuzz.ts -- -max_total_time=30",
+      "line": "npx jazzer fuzz/add.fuzz.ts fuzz/corpus -- -max_total_time=30",
       "origin": ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)",
       "piped": [],
       "requires": "",
@@ -1233,6 +1236,7 @@
         "npx",
         "jazzer",
         "fuzz/add.fuzz.ts",
+        "fuzz/corpus",
         "--",
         "-max_total_time=30"
       ],
@@ -1244,7 +1248,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:test[1]",
       "kind": "Command",
-      "line": "npx jazzer fuzz/add.fuzz.ts -- -max_total_time=30",
+      "line": "npx jazzer fuzz/add.fuzz.ts fuzz/corpus -- -max_total_time=30",
       "origin": ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)",
       "piped": [],
       "requires": "",
@@ -1255,6 +1259,7 @@
       "argv": [
         "jazzer",
         "fuzz/add.fuzz.ts",
+        "fuzz/corpus",
         "--",
         "-max_total_time=30"
       ],
@@ -1266,7 +1271,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:test[1]",
       "kind": "Command",
-      "line": "npx jazzer fuzz/add.fuzz.ts -- -max_total_time=30",
+      "line": "npx jazzer fuzz/add.fuzz.ts fuzz/corpus -- -max_total_time=30",
       "origin": ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)",
       "piped": [],
       "requires": "",
@@ -1594,6 +1599,7 @@
         "npx",
         "jazzer",
         "fuzz/add.fuzz.ts",
+        "fuzz/corpus",
         "--",
         "-max_total_time=30"
       ],
@@ -1605,7 +1611,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:test[2]",
       "kind": "Command",
-      "line": "npx jazzer fuzz/add.fuzz.ts -- -max_total_time=30",
+      "line": "npx jazzer fuzz/add.fuzz.ts fuzz/corpus -- -max_total_time=30",
       "origin": ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)",
       "piped": [],
       "requires": "",
@@ -1616,6 +1622,7 @@
       "argv": [
         "jazzer",
         "fuzz/add.fuzz.ts",
+        "fuzz/corpus",
         "--",
         "-max_total_time=30"
       ],
@@ -1627,7 +1634,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:test[2]",
       "kind": "Command",
-      "line": "npx jazzer fuzz/add.fuzz.ts -- -max_total_time=30",
+      "line": "npx jazzer fuzz/add.fuzz.ts fuzz/corpus -- -max_total_time=30",
       "origin": ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)",
       "piped": [],
       "requires": "",
@@ -1955,6 +1962,7 @@
         "npx",
         "jazzer",
         "fuzz/add.fuzz.ts",
+        "fuzz/corpus",
         "--",
         "-max_total_time=30"
       ],
@@ -1966,7 +1974,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:test[3]",
       "kind": "Command",
-      "line": "npx jazzer fuzz/add.fuzz.ts -- -max_total_time=30",
+      "line": "npx jazzer fuzz/add.fuzz.ts fuzz/corpus -- -max_total_time=30",
       "origin": ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)",
       "piped": [],
       "requires": "",
@@ -1977,6 +1985,7 @@
       "argv": [
         "jazzer",
         "fuzz/add.fuzz.ts",
+        "fuzz/corpus",
         "--",
         "-max_total_time=30"
       ],
@@ -1988,7 +1997,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:test[3]",
       "kind": "Command",
-      "line": "npx jazzer fuzz/add.fuzz.ts -- -max_total_time=30",
+      "line": "npx jazzer fuzz/add.fuzz.ts fuzz/corpus -- -max_total_time=30",
       "origin": ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)",
       "piped": [],
       "requires": "",
@@ -2316,6 +2325,7 @@
         "npx",
         "jazzer",
         "fuzz/add.fuzz.ts",
+        "fuzz/corpus",
         "--",
         "-max_total_time=30"
       ],
@@ -2327,7 +2337,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:test[4]",
       "kind": "Command",
-      "line": "npx jazzer fuzz/add.fuzz.ts -- -max_total_time=30",
+      "line": "npx jazzer fuzz/add.fuzz.ts fuzz/corpus -- -max_total_time=30",
       "origin": ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)",
       "piped": [],
       "requires": "",
@@ -2338,6 +2348,7 @@
       "argv": [
         "jazzer",
         "fuzz/add.fuzz.ts",
+        "fuzz/corpus",
         "--",
         "-max_total_time=30"
       ],
@@ -2349,7 +2360,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:test[4]",
       "kind": "Command",
-      "line": "npx jazzer fuzz/add.fuzz.ts -- -max_total_time=30",
+      "line": "npx jazzer fuzz/add.fuzz.ts fuzz/corpus -- -max_total_time=30",
       "origin": ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)",
       "piped": [],
       "requires": "",
@@ -2677,6 +2688,7 @@
         "npx",
         "jazzer",
         "fuzz/add.fuzz.ts",
+        "fuzz/corpus",
         "--",
         "-max_total_time=30"
       ],
@@ -2688,7 +2700,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:test[5]",
       "kind": "Command",
-      "line": "npx jazzer fuzz/add.fuzz.ts -- -max_total_time=30",
+      "line": "npx jazzer fuzz/add.fuzz.ts fuzz/corpus -- -max_total_time=30",
       "origin": ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)",
       "piped": [],
       "requires": "",
@@ -2699,6 +2711,7 @@
       "argv": [
         "jazzer",
         "fuzz/add.fuzz.ts",
+        "fuzz/corpus",
         "--",
         "-max_total_time=30"
       ],
@@ -2710,7 +2723,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:test[5]",
       "kind": "Command",
-      "line": "npx jazzer fuzz/add.fuzz.ts -- -max_total_time=30",
+      "line": "npx jazzer fuzz/add.fuzz.ts fuzz/corpus -- -max_total_time=30",
       "origin": ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)",
       "piped": [],
       "requires": "",
@@ -3179,6 +3192,11 @@
       "kind": "ConfigurationFile",
       "origin": "README.md",
       "reader": "README license links and statements"
+    },
+    {
+      "kind": "ConfigurationFile",
+      "origin": "README.md",
+      "reader": "README OSS-Fuzz badge"
     },
     {
       "kind": "ConfigurationFile",

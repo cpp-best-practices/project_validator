@@ -1,4 +1,5 @@
-"""Fuzz-testing policy: the project has fuzz targets and CI runs them."""
+"""Fuzz-testing policy: the project has fuzz targets and CI runs them (the core), from a corpus kept between runs or
+continuously (the rest; docs/rules.md section 2, #557)."""
 
 from __future__ import annotations
 
@@ -36,11 +37,28 @@ def judge_fuzzing(answer: FuzzAnswer, *, allow_unknown: bool) -> Result:
         return _no_targets(answer)
     found = f"fuzz targets in {len(targets)} file(s)"
     if answer.answer is Answer.YES:
-        return Result.passed(f"{found}, run by {both((*tools.providing(), *answer.other_runs))}")
+        return _rest(answer, f"{found}, run by {both((*tools.providing(), *answer.other_runs))}", allow_unknown)
     run = f"run {either(tools.how(RUNS))} in CI"
     if answer.answer is Answer.UNKNOWN and not allow_unknown:
         return unknown("whether CI runs the fuzz targets", tools.unknowns, run)
     return Result.failed(f"{found}, but no CI configuration runs {either(tools.how(RUNS))}", run)
 
 
-__all__ = ["judge_fuzzing"]
+KEEP = (
+    "commit a seed corpus the runs are given, restore the corpus between runs (actions/cache), or fuzz "
+    "continuously (ClusterFuzzLite batch mode, OSS-Fuzz)"
+)
+
+
+def _rest(answer: FuzzAnswer, found: str, allow_unknown: bool) -> Result:
+    """With the core met: pass when a corpus is kept or fuzzing is continuous, else warn (the corpus starts empty)."""
+    kept = answer.corpus
+    times = tuple(f"fuzzing time of {time}" for time in kept.times)
+    if kept.kept:
+        return Result.passed(found, *(f"corpus: {entry}" for entry in kept.kept), *times)
+    if kept.unknowns and not allow_unknown:
+        return unknown("whether the fuzz corpus is kept", kept.unknowns, KEEP, because="it is outside the repository")
+    return Result.warned(f"{found}, but the corpus starts empty on each run", KEEP, *times)
+
+
+__all__ = ["KEEP", "judge_fuzzing"]

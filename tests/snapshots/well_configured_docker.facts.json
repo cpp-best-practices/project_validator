@@ -769,6 +769,11 @@
     },
     {
       "kind": "ConfigurationFile",
+      "origin": "README.md",
+      "reader": "README OSS-Fuzz badge"
+    },
+    {
+      "kind": "ConfigurationFile",
       "origin": "site/index.html",
       "reader": "browser targets"
     },

@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from functools import partial
 
 from project_validator.components import known
-from project_validator.facts import Command, Facts, Setting, resolved
+from project_validator.facts import Command, Fact, Facts, Setting, resolved
 from project_validator.facts.arguments import program
 from project_validator.facts.testing import TestFile, TestFiles
 from project_validator.facts.tools import Claim, Definition, Run, Tool, provided
@@ -30,6 +30,20 @@ class FuzzTargets(TestFiles):
 @dataclass(frozen=True, slots=True, kw_only=True)
 class PropertyTests(TestFiles):
     """A kind of test file of property-based tests: properties checked on generated inputs, not fuzz targets."""
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class FuzzSeeds(Fact):
+    """A file giving `tool` seed inputs in code (Go's `f.Add`): a committed seed corpus."""
+
+    tool: str
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class FuzzingService(Fact):
+    """A README badge showing that `service` fuzzes the project continuously, outside the repository (OSS-Fuzz)."""
+
+    service: str
 
 
 def known_fuzz_targets() -> tuple[FuzzTargets, ...]:
@@ -108,7 +122,9 @@ def fuzzed(*, read: Iterable[Setting | str] = (), heuristic: bool = False) -> Ru
 __all__ = [
     "FUZZ",
     "RUNS",
+    "FuzzSeeds",
     "FuzzTargets",
+    "FuzzingService",
     "PropertyTests",
     "dotnet_target",
     "env_enabled",

@@ -509,6 +509,9 @@
         "units": [
           {
             "answer": "impossible",
+            "corpus": [],
+            "corpus_unknowns": [],
+            "fuzzing_times": [],
             "language": "Haskell",
             "other_runs": [],
             "property_files": [],

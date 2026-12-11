@@ -42,7 +42,7 @@
       "kind": "SourceFile",
       "language": "YAML",
       "license": "",
-      "lines": 36,
+      "lines": 41,
       "origin": ".github/workflows/ci.yml",
       "role": "ci"
     },
@@ -3236,6 +3236,21 @@
     },
     {
       "advisory": "",
+      "condition": null,
+      "env": {},
+      "inputs": {
+        "key": "zig-fuzz-${{ github.run_id }}",
+        "path": ".zig-cache",
+        "restore-keys": "zig-fuzz-"
+      },
+      "job": ".github/workflows/ci.yml:fuzz",
+      "kind": "ActionStep",
+      "origin": ".github/workflows/ci.yml:26:9 (jobs.fuzz.steps[2])",
+      "requires": "",
+      "uses": "actions/cache@5a3ec84eff668545956fd18022155c47e93e2684"
+    },
+    {
+      "advisory": "",
       "argv": [
         "timeout",
         "60",
@@ -3253,7 +3268,7 @@
       "job": ".github/workflows/ci.yml:fuzz",
       "kind": "Command",
       "line": "timeout 60 zig build test --fuzz || [ $? -eq 124 ]",
-      "origin": ".github/workflows/ci.yml:26:9 (jobs.fuzz.steps[2].run)",
+      "origin": ".github/workflows/ci.yml:31:9 (jobs.fuzz.steps[3].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -3275,11 +3290,11 @@
       "job": ".github/workflows/ci.yml:fuzz",
       "kind": "Command",
       "line": "timeout 60 zig build test --fuzz || [ $? -eq 124 ]",
-      "origin": ".github/workflows/ci.yml:26:9 (jobs.fuzz.steps[2].run)",
+      "origin": ".github/workflows/ci.yml:31:9 (jobs.fuzz.steps[3].run)",
       "piped": [],
       "requires": "",
       "via": [
-        ".github/workflows/ci.yml:26:9 (jobs.fuzz.steps[2].run)"
+        ".github/workflows/ci.yml:31:9 (jobs.fuzz.steps[3].run)"
       ]
     },
     {
@@ -3300,7 +3315,7 @@
       "job": ".github/workflows/ci.yml:fuzz",
       "kind": "Command",
       "line": "timeout 60 zig build test --fuzz || [ $? -eq 124 ]",
-      "origin": ".github/workflows/ci.yml:26:9 (jobs.fuzz.steps[2].run)",
+      "origin": ".github/workflows/ci.yml:31:9 (jobs.fuzz.steps[3].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -3315,7 +3330,7 @@
       "kind": "CiJob",
       "matrix": {},
       "name": "coverage",
-      "origin": ".github/workflows/ci.yml:27:3 (jobs.coverage)",
+      "origin": ".github/workflows/ci.yml:32:3 (jobs.coverage)",
       "os": "linux",
       "provider": "GitHub Actions",
       "services": []
@@ -3327,7 +3342,7 @@
       "inputs": {},
       "job": ".github/workflows/ci.yml:coverage",
       "kind": "ActionStep",
-      "origin": ".github/workflows/ci.yml:30:9 (jobs.coverage.steps[0])",
+      "origin": ".github/workflows/ci.yml:35:9 (jobs.coverage.steps[0])",
       "requires": "",
       "uses": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
     },
@@ -3340,7 +3355,7 @@
       },
       "job": ".github/workflows/ci.yml:coverage",
       "kind": "ActionStep",
-      "origin": ".github/workflows/ci.yml:31:9 (jobs.coverage.steps[1])",
+      "origin": ".github/workflows/ci.yml:36:9 (jobs.coverage.steps[1])",
       "requires": "",
       "uses": "mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29"
     },
@@ -3362,7 +3377,7 @@
       "job": ".github/workflows/ci.yml:coverage",
       "kind": "Command",
       "line": "sudo apt-get install -y kcov",
-      "origin": ".github/workflows/ci.yml:34:9 (jobs.coverage.steps[2].run)",
+      "origin": ".github/workflows/ci.yml:39:9 (jobs.coverage.steps[2].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -3384,11 +3399,11 @@
       "job": ".github/workflows/ci.yml:coverage",
       "kind": "Command",
       "line": "sudo apt-get install -y kcov",
-      "origin": ".github/workflows/ci.yml:34:9 (jobs.coverage.steps[2].run)",
+      "origin": ".github/workflows/ci.yml:39:9 (jobs.coverage.steps[2].run)",
       "piped": [],
       "requires": "",
       "via": [
-        ".github/workflows/ci.yml:34:9 (jobs.coverage.steps[2].run)"
+        ".github/workflows/ci.yml:39:9 (jobs.coverage.steps[2].run)"
       ]
     },
     {
@@ -3414,7 +3429,7 @@
       "job": ".github/workflows/ci.yml:coverage",
       "kind": "Command",
       "line": "zig test src/shop.zig --test-cmd kcov --test-cmd --include-pattern=src --test-cmd kcov-output --test-cmd-bin",
-      "origin": ".github/workflows/ci.yml:35:9 (jobs.coverage.steps[3].run)",
+      "origin": ".github/workflows/ci.yml:40:9 (jobs.coverage.steps[3].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -3426,7 +3441,7 @@
       "inputs": {},
       "job": ".github/workflows/ci.yml:coverage",
       "kind": "ActionStep",
-      "origin": ".github/workflows/ci.yml:36:9 (jobs.coverage.steps[4])",
+      "origin": ".github/workflows/ci.yml:41:9 (jobs.coverage.steps[4])",
       "requires": "",
       "uses": "codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f"
     },
@@ -3442,7 +3457,12 @@
     },
     {
       "kind": "StepReference",
-      "origin": ".github/workflows/ci.yml:36:9 (jobs.coverage.steps[4].uses)",
+      "origin": ".github/workflows/ci.yml:26:9 (jobs.fuzz.steps[2].uses)",
+      "reference": "actions/cache@5a3ec84eff668545956fd18022155c47e93e2684"
+    },
+    {
+      "kind": "StepReference",
+      "origin": ".github/workflows/ci.yml:41:9 (jobs.coverage.steps[4].uses)",
       "reference": "codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f"
     },
     {
@@ -4306,7 +4326,7 @@
       "job": ".github/workflows/ci.yml:coverage",
       "kind": "Job",
       "name": ".github/workflows/ci.yml: coverage",
-      "origin": ".github/workflows/ci.yml:27:3 (jobs.coverage)",
+      "origin": ".github/workflows/ci.yml:32:3 (jobs.coverage)",
       "os": "linux",
       "services": [],
       "toolchains": [
@@ -4416,6 +4436,11 @@
       "kind": "ConfigurationFile",
       "origin": "README.md",
       "reader": "README license links and statements"
+    },
+    {
+      "kind": "ConfigurationFile",
+      "origin": "README.md",
+      "reader": "README OSS-Fuzz badge"
     },
     {
       "kind": "ConfigurationFile",
@@ -5863,7 +5888,7 @@
       "languages": [
         "Zig"
       ],
-      "origin": ".github/workflows/ci.yml:26:9 (jobs.fuzz.steps[2].run)",
+      "origin": ".github/workflows/ci.yml:31:9 (jobs.fuzz.steps[3].run)",
       "paths": [],
       "provides": {
         "test": [
@@ -5879,7 +5904,7 @@
       "ungated": "",
       "unread": "",
       "via": [
-        ".github/workflows/ci.yml:26:9 (jobs.fuzz.steps[2].run)"
+        ".github/workflows/ci.yml:31:9 (jobs.fuzz.steps[3].run)"
       ]
     },
     {
@@ -5892,7 +5917,7 @@
       "languages": [
         "Zig"
       ],
-      "origin": ".github/workflows/ci.yml:26:9 (jobs.fuzz.steps[2].run)",
+      "origin": ".github/workflows/ci.yml:31:9 (jobs.fuzz.steps[3].run)",
       "paths": [],
       "provides": {
         "fuzz": [
@@ -5908,7 +5933,7 @@
       "ungated": "",
       "unread": "",
       "via": [
-        ".github/workflows/ci.yml:26:9 (jobs.fuzz.steps[2].run)"
+        ".github/workflows/ci.yml:31:9 (jobs.fuzz.steps[3].run)"
       ]
     },
     {
@@ -5921,7 +5946,7 @@
       "languages": [
         "Zig"
       ],
-      "origin": ".github/workflows/ci.yml:35:9 (jobs.coverage.steps[3].run)",
+      "origin": ".github/workflows/ci.yml:40:9 (jobs.coverage.steps[3].run)",
       "paths": [
         "src/shop.zig"
       ],
@@ -5950,7 +5975,7 @@
       "languages": [
         "Zig"
       ],
-      "origin": ".github/workflows/ci.yml:35:9 (jobs.coverage.steps[3].run)",
+      "origin": ".github/workflows/ci.yml:40:9 (jobs.coverage.steps[3].run)",
       "paths": [
         "src/shop.zig"
       ],

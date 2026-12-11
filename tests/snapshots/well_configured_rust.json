@@ -821,6 +821,13 @@
         "units": [
           {
             "answer": "yes",
+            "corpus": [
+              "committed seed corpus fuzz/corpus"
+            ],
+            "corpus_unknowns": [],
+            "fuzzing_times": [
+              "cargo fuzz run parse: 30 seconds"
+            ],
             "language": "Rust",
             "other_runs": [],
             "property_files": [],
@@ -859,6 +866,13 @@
           },
           {
             "answer": "yes",
+            "corpus": [
+              "committed seed corpus fuzz/corpus"
+            ],
+            "corpus_unknowns": [],
+            "fuzzing_times": [
+              "cargo fuzz run parse: 30 seconds"
+            ],
             "language": "Rust",
             "other_runs": [],
             "property_files": [],
@@ -1874,7 +1888,10 @@
       "status": "PASS"
     },
     "fuzz-testing": {
-      "details": [],
+      "details": [
+        "corpus: committed seed corpus fuzz/corpus",
+        "fuzzing time of cargo fuzz run parse: 30 seconds"
+      ],
       "message": "fuzz targets in 1 file(s), run by cargo-fuzz",
       "status": "PASS"
     },

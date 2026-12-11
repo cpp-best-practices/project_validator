@@ -474,6 +474,9 @@
         "units": [
           {
             "answer": "impossible",
+            "corpus": [],
+            "corpus_unknowns": [],
+            "fuzzing_times": [],
             "language": "Perl",
             "other_runs": [],
             "property_files": [],

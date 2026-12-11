@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 import unittest
 
@@ -11,7 +12,7 @@ from project_validator.c_family.fuzzing import (
     C_PROPERTY_TESTS,
     LIBFUZZER,
 )
-from project_validator.core import Result
+from project_validator.core import Result, Status
 from project_validator.ecosystems.dotnet.fuzzing import DOTNET_FUZZ_TARGETS, DOTNET_PROPERTY_TESTS, SHARPFUZZ
 from project_validator.ecosystems.go import GO_FUZZ, GO_FUZZ_TARGETS, GO_PROPERTY_TESTS, GO_TEST_FILES
 from project_validator.ecosystems.javascript.fuzzing import (
@@ -43,11 +44,20 @@ from project_validator.facts.fuzzing import (
 from project_validator.facts.roles import role
 from project_validator.facts.testing import TestFile, TestFiles
 from project_validator.facts.tools import ToolRun
-from project_validator.policy.fuzzing import judge_fuzzing
+from project_validator.policy.fuzzing import KEEP, judge_fuzzing
 from project_validator.questions import Answer
+from project_validator.questions.fuzz_corpus import NOT_SET, fuzz_time
 from project_validator.questions.fuzzing import FuzzAnswer, _other_runs, fuzzing
 from project_validator.questions.tooling import Ran, ToolAnswer
-from tests.support import command, fixture_files, github_job, make_context, temp_project
+from tests.support import (
+    GITHUB_WORKFLOW,
+    command,
+    fixture_files,
+    github_job,
+    make_context,
+    temp_project,
+    workflow_steps,
+)
 
 
 def facts_of(files: dict[str, str]) -> Facts:
@@ -297,7 +307,12 @@ class CTestLanguageTests(unittest.TestCase):
         }
         self.assertEqual(
             results["C++"],
-            Result.passed("fuzz targets in 1 file(s), run by CTest (CMakeLists.txt): fuzz_tester_run"),
+            Result.warned(
+                "fuzz targets in 1 file(s), run by CTest (CMakeLists.txt): fuzz_tester_run, but the corpus starts "
+                "empty on each run",
+                KEEP,
+                "fuzzing time of CTest (CMakeLists.txt): fuzz_tester_run: 10 seconds",
+            ),
         )
         self.assertEqual(
             results["Rust"],
@@ -553,3 +568,132 @@ class FuzzAnswerToolsTests(unittest.TestCase):
             other_runs=("google/clusterfuzzlite/actions/run_fuzzers",),
         )
         self.assertEqual(answer.tools_ran(), ("atheris",))
+
+
+def _judged(files: dict[str, str], language: str = "C++", *, allow_unknown: bool = False) -> Result:
+    return judge_fuzzing(_only_unit(language, facts_of(files)), allow_unknown=allow_unknown)
+
+
+CPP_RUN = "./build/fuzz corpus -max_total_time=60"
+CFL = "google/clusterfuzzlite/actions/run_fuzzers@v1"
+
+
+class FuzzCorpusTests(unittest.TestCase):
+    """fuzz-testing's rest: a corpus kept between runs, or continuous fuzzing (#557)."""
+
+    def test_targets_run_from_an_empty_corpus_warn_and_show_the_fuzzing_time(self) -> None:
+        result = _judged({**CPP_TARGET, **workflow_steps("mkdir -p corpus", CPP_RUN)})
+        self.assertEqual(
+            result,
+            Result.warned(
+                "fuzz targets in 1 file(s), run by libFuzzer, but the corpus starts empty on each run",
+                KEEP,
+                "fuzzing time of ./build/fuzz corpus: 60 seconds",
+            ),
+        )
+
+    def test_a_committed_seed_corpus_the_run_is_given_passes(self) -> None:
+        result = _judged({**CPP_TARGET, "corpus/seed1": "GET /\n", **workflow_steps(CPP_RUN)})
+        self.assertEqual(
+            result,
+            Result.passed(
+                "fuzz targets in 1 file(s), run by libFuzzer",
+                "corpus: committed seed corpus corpus",
+                "fuzzing time of ./build/fuzz corpus: 60 seconds",
+            ),
+        )
+
+    def test_seed_inputs_name_a_committed_corpus(self) -> None:
+        line = "./build/fuzz -seed_inputs=seeds/http,seeds/none -runs=1000"
+        result = _judged({**CPP_TARGET, "seeds/http/a": "x", **workflow_steps(line)})
+        self.assertEqual(result.status, Status.PASS)
+        self.assertIn("corpus: committed seed corpus seeds/http", result.details)
+        self.assertIn("fuzzing time of ./build/fuzz: 1000 runs", result.details)
+
+    def test_a_directory_holding_fuzz_targets_is_no_corpus(self) -> None:
+        result = _judged({**CPP_TARGET, **workflow_steps("./build/fuzz fuzz -max_total_time=60")})
+        self.assertEqual(result.status, Status.WARN)
+
+    def test_a_corpus_restored_by_a_cache_in_the_same_job_passes(self) -> None:
+        cache = {"uses": "actions/cache@v4", "with": {"path": "corpus\n", "key": "fuzz-corpus"}}
+        result = _judged({**CPP_TARGET, **workflow_steps(cache, "mkdir -p corpus", CPP_RUN)})
+        self.assertEqual(result.status, Status.PASS)
+        self.assertIn("corpus: corpus corpus restored by actions/cache", result.details)
+
+    def test_a_cache_of_another_path_keeps_nothing(self) -> None:
+        cache = {"uses": "actions/cache@v4", "with": {"path": "build", "key": "build"}}
+        self.assertEqual(_judged({**CPP_TARGET, **workflow_steps(cache, CPP_RUN)}).status, Status.WARN)
+
+    def test_clusterfuzzlite_batch_mode_fuzzes_continuously(self) -> None:
+        batch = {"uses": CFL, "with": {"mode": "batch", "fuzz-seconds": "3600"}}
+        result = _judged({**CPP_TARGET, **workflow_steps(batch)})
+        self.assertEqual(result.status, Status.PASS)
+        self.assertIn(f"corpus: ClusterFuzzLite batch fuzzing ({GITHUB_WORKFLOW})", result.details)
+        self.assertIn(f"fuzzing time of ClusterFuzzLite ({GITHUB_WORKFLOW}): 3600 seconds", result.details)
+
+    def test_clusterfuzzlite_batch_mode_counts_on_a_schedule_but_not_by_hand(self) -> None:
+        batch = {"runs-on": "ubuntu-latest", "steps": [{"uses": CFL, "with": {"mode": "batch"}}]}
+        for on, status in ((["schedule"], Status.PASS), ("workflow_dispatch", Status.WARN)):
+            workflow = {".github/workflows/batch.yml": json.dumps({"on": on, "jobs": {"batch": batch}})}
+            with self.subTest(on=on):
+                files = {**CPP_TARGET, **workflow, **workflow_steps("./build/fuzz -max_total_time=60")}
+                self.assertEqual(_judged(files).status, status)
+
+    def test_clusterfuzzlite_code_change_mode_alone_warns_and_shows_its_default_time(self) -> None:
+        result = _judged({**CPP_TARGET, **workflow_steps({"uses": CFL, "with": {"mode": "code-change"}})})
+        self.assertEqual(result.status, Status.WARN)
+        self.assertIn(
+            f"fuzzing time of ClusterFuzzLite ({GITHUB_WORKFLOW}): not set (600 seconds by default)", result.details
+        )
+
+    def test_clusterfuzzlite_corpus_storage_keeps_the_corpus(self) -> None:
+        step = {"uses": CFL, "with": {"storage-repo": "https://github.com/o/corpus.git"}}
+        self.assertEqual(_judged({**CPP_TARGET, **workflow_steps(step)}).status, Status.PASS)
+
+    def test_cifuzz_reads_the_oss_fuzz_corpus_only_shown_by_its_badge(self) -> None:
+        cifuzz = {"uses": "google/oss-fuzz/infra/cifuzz/actions/run_fuzzers@master", "with": {"fuzz-seconds": "300"}}
+        files = {**CPP_TARGET, **workflow_steps(cifuzz)}
+        self.assertEqual(_judged(files).status, Status.ERROR)
+        self.assertEqual(_judged(files, allow_unknown=True).status, Status.WARN)
+        badge = "![fuzzing](https://oss-fuzz-build-logs.storage.googleapis.com/badges/x.svg)\n"
+        result = _judged({**files, "README.md": badge})
+        self.assertEqual(result.status, Status.PASS)
+        self.assertIn("corpus: OSS-Fuzz (README.md badge)", result.details)
+
+    def test_cargo_fuzz_reads_its_committed_corpus_directory_itself(self) -> None:
+        files = {
+            "fuzz/fuzz_targets/parse.rs": "fuzz_target!(|data: &[u8]| {});\n",
+            "Cargo.toml": "[package]\nname='a'\n",
+            **workflow_steps("cargo fuzz run parse -- -max_total_time=30"),
+        }
+        warned = _judged(files, "Rust")
+        self.assertEqual(warned.status, Status.WARN)
+        self.assertIn("fuzzing time of cargo fuzz run parse: 30 seconds", warned.details)
+        passed = _judged({**files, "fuzz/corpus/parse/seed": "x"}, "Rust")
+        self.assertIn("corpus: committed seed corpus fuzz/corpus", passed.details)
+
+    def test_go_seeds_given_in_code_or_testdata_are_a_seed_corpus(self) -> None:
+        files = {"go.mod": "module a\n", **workflow_steps("go test -fuzz=FuzzParse -fuzztime 30s ./...")}
+        plain = "func FuzzParse(f *testing.F) { f.Fuzz(func(t *testing.T, b []byte) {}) }\n"
+        seeded = 'func FuzzParse(f *testing.F) {\n\tf.Add([]byte("a"))\n}\n'
+        warned = _judged({**files, "a_test.go": plain}, "Go")
+        self.assertEqual(warned.status, Status.WARN)
+        self.assertIn("fuzzing time of go test: 30s", warned.details)
+        self.assertIn("corpus: seed inputs in a_test.go", _judged({**files, "a_test.go": seeded}, "Go").details)
+        testdata = {**files, "a_test.go": plain, "testdata/fuzz/FuzzParse/seed": "go test fuzz v1\n"}
+        self.assertIn("corpus: committed seed corpus testdata/fuzz", _judged(testdata, "Go").details)
+
+
+class FuzzTimeTests(unittest.TestCase):
+    def test_the_first_time_option_is_shown_as_its_table_reads_it(self) -> None:
+        cases = {
+            ("-max_total_time=60",): "60 seconds",
+            ("-runs=100",): "100 runs",
+            ("-fuzztime", "1m"): "1m",
+            ("--fuzztime=100x",): "100x",
+            ("-dict=d.txt",): NOT_SET,
+            ("-fuzztime",): NOT_SET,
+        }
+        for words, shown in cases.items():
+            with self.subTest(words=words):
+                self.assertEqual(fuzz_time(words), shown)

@@ -1944,6 +1944,11 @@
     },
     {
       "kind": "ConfigurationFile",
+      "origin": "README.md",
+      "reader": "README OSS-Fuzz badge"
+    },
+    {
+      "kind": "ConfigurationFile",
       "origin": "analysis_options.yaml",
       "reader": "Dart analysis options"
     },

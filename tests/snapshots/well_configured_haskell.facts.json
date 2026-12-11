@@ -1905,6 +1905,11 @@
     },
     {
       "kind": "ConfigurationFile",
+      "origin": "README.md",
+      "reader": "README OSS-Fuzz badge"
+    },
+    {
+      "kind": "ConfigurationFile",
       "origin": "app.cabal",
       "reader": "GHC options"
     },

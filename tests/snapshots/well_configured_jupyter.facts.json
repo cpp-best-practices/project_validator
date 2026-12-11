@@ -698,6 +698,11 @@
     },
     {
       "kind": "ConfigurationFile",
+      "origin": "README.md",
+      "reader": "README OSS-Fuzz badge"
+    },
+    {
+      "kind": "ConfigurationFile",
       "origin": "ruff.toml",
       "reader": "ruff"
     },

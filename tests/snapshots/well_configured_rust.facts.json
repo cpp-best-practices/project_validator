@@ -276,6 +276,7 @@
         "codecov.yml",
         "fuzz/Cargo.lock",
         "fuzz/Cargo.toml",
+        "fuzz/corpus/parse/seed",
         "fuzz/fuzz_targets/parse.rs",
         "src/lib.rs"
       ]
@@ -4509,6 +4510,11 @@
       "kind": "ConfigurationFile",
       "origin": "README.md",
       "reader": "README license links and statements"
+    },
+    {
+      "kind": "ConfigurationFile",
+      "origin": "README.md",
+      "reader": "README OSS-Fuzz badge"
     },
     {
       "kind": "ConfigurationFile",

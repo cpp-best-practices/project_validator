@@ -12,7 +12,8 @@ Recognised by `.swift` sources, SwiftPM (`Package.swift`), Xcode projects, or Ba
 ## `fuzz-testing`
 
 libFuzzer targets (`@_cdecl("LLVMFuzzerTestOneInput")`, built with `-sanitize=fuzzer`), run as a product under `.build/`
-with a libFuzzer option (`.build/debug/AppFuzz -max_total_time=30`). Property-based: SwiftCheck.
+with a libFuzzer option (`.build/debug/AppFuzz -max_total_time=30`). Property-based: SwiftCheck. A committed corpus
+directory the run is given, or one restored by `actions/cache`, is a kept corpus; without one, WARN.
 
 ## `coverage`
 

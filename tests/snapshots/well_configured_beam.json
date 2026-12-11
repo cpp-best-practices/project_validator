@@ -803,6 +803,9 @@
         "units": [
           {
             "answer": "impossible",
+            "corpus": [],
+            "corpus_unknowns": [],
+            "fuzzing_times": [],
             "language": "Elixir",
             "other_runs": [],
             "property_files": [],
@@ -828,6 +831,9 @@
         "units": [
           {
             "answer": "impossible",
+            "corpus": [],
+            "corpus_unknowns": [],
+            "fuzzing_times": [],
             "language": "Erlang",
             "other_runs": [],
             "property_files": [],

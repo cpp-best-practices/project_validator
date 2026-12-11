@@ -99,6 +99,10 @@ and reviewed by the maintainer. Cores agreed so far:
   Meson's `dependency('threads')`) also need TSan in the rest (#660). Go: `-race` (plus ASan where there is cgo
   code). Rust: Miri; `-Zsanitizer=address` alone is WARN; TSan, nightly only, is a "You could also use" note where
   the crate depends on a threading or async runtime or has `unsafe` code. Other languages: in the core table.
+- **`fuzz-testing`:** CI runs the fuzz targets. Rest: a kept corpus, either committed seeds the run is given (or reads
+  itself: `fuzz/corpus/<target>`, Go's `testdata/fuzz/` and `f.Add`) or a corpus restored between runs, or continuous
+  fuzzing (ClusterFuzzLite batch mode or corpus storage; OSS-Fuzz, an outside service shown by its badge). Without the
+  rest, WARN: the corpus starts empty on each run. Each run's fuzzing time is shown, not judged (#557).
 - **Properties:** core present, the rest missing: WARN. Present and complete: PASS. Absent: FAIL.
   - `license`: core, a license declared somewhere (license file, manifest or README); rest, a license file at the
     root with the recognised full text, matching the manifest.
@@ -543,3 +547,4 @@ None.
 - 2026-12-11: Formal verifiers are a `static-analysis` tool family; proofs don't replace tests or coverage (#501).
 - 2026-12-11: A setting behind a guard or opt-in CI never meets is absent (the #588 rule); unsettled is UNKNOWN (#589).
 - 2026-12-11: A job skipped by same-workflow change detection runs before merge (#542, plan of 2026-12-02).
+- 2026-12-11: `fuzz-testing` rest is a kept corpus or continuous fuzzing; targets alone warn (#557).

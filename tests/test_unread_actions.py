@@ -8,7 +8,7 @@ import unittest
 from collections.abc import Mapping
 
 from project_validator.checks.fuzz_testing import fuzz_testing
-from project_validator.core import Status
+from project_validator.core import Options
 from project_validator.ecosystems.python import PYTHON
 from project_validator.facts import Command, Unknown
 from tests.support import (
@@ -165,7 +165,9 @@ class FuzzingActionTests(unittest.TestCase):
             with self.subTest(actions=actions):
                 files = {**WELL_CONFIGURED_PYTHON, **github_steps(*steps)}
                 self.assertEqual(project_facts(files).of(Unknown), ())
-                self.assertEqual(run_as(self, fuzz_testing, files, PYTHON).status, Status.PASS)
+                # Allowing unknowns: whether OSS-Fuzz keeps CIFuzz's corpus is outside the repository (#557).
+                result = run_as(self, fuzz_testing, files, PYTHON, options=Options(allow_unknown=True))
+                self.assertTrue(result.message.startswith("fuzz targets in 1 file(s), run by"), result)
 
 
 if __name__ == "__main__":

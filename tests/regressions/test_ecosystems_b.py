@@ -642,8 +642,9 @@ class ZigTests(unittest.TestCase):
 
     def test_zig_build_fuzz_and_test_fuzz_run_the_fuzzers(self) -> None:
         """`zig build fuzz` (a fuzz step in build.zig) and `zig build test --fuzz` (std.testing.fuzz) run the
-        project's fuzzers: Zig is judged and PASSes (tigerbeetle/tigerbeetle)."""
+        project's fuzzers: Zig is judged, and WARNs with no corpus kept between runs (tigerbeetle/tigerbeetle, #557)."""
         for line in ("zig build fuzz -- smoke", "zig build test --fuzz"):
             with self.subTest(line=line):
                 result = _run(fuzz_testing, ZIG, {**FUZZ_STEP, **github_job(CI, line)})
-                self.assertEqual(result.status, Status.PASS, result)
+                self.assertEqual(result.status, Status.WARN, result)
+                self.assertTrue(result.message.endswith("but the corpus starts empty on each run"), result)

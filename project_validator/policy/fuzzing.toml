@@ -1,0 +1,58 @@
+# fuzz-testing's core and rest (docs/rules.md section 2, #557). Core: CI runs the fuzz targets. Rest: a persisted
+# corpus (committed seeds the run is given, or a corpus restored between runs) or continuous fuzzing. Core alone is
+# WARN: the corpus starts empty on each run. Also how long each run fuzzes, shown, never judged.
+
+# libFuzzer's option naming more corpus directories, comma-separated.
+seed_options = ["-seed_inputs"]
+
+# Fuzzers whose runs take corpus directories as plain arguments (libFuzzer's interface; AFL's `-i`), each with the
+# programs that do (`*`: any, as libFuzzer targets are the project's own binaries). A committed directory holding
+# files, none of them fuzz targets, is a seed corpus.
+[arguments]
+libFuzzer = ["*"]
+"AFL++" = ["afl-fuzz"]
+atheris = ["python", "python3", "coverage"]
+Jazzer = ["jazzer"]
+"Jazzer.js" = ["jazzer"]
+cargo-fuzz = ["cargo"]
+SharpFuzz = ["libfuzzer-dotnet", "afl-fuzz"]
+
+# Corpus directories a fuzzer reads without being told (parts may be globs): committed files under one in the unit
+# are its seeds, and a cache restoring one keeps its corpus.
+[implicit]
+cargo-fuzz = "fuzz/corpus"  # fuzz/corpus/<target>
+"go test -fuzz" = "testdata/fuzz"  # testdata/fuzz/<FuzzName>
+Jazzer = "*Inputs"  # JUnit: src/test/resources/<package>/<Class>Inputs/<method>
+"zig build fuzz" = ".zig-cache"  # the fuzzer keeps its inputs in the build cache
+
+# Seed inputs a fuzz target gives in its own code, by fuzzer: the files read, and what marks a seed.
+[seeds."go test -fuzz"]
+files = ["*_test.go"]
+contains = '\(\s*(\w+)\s+\*testing\.F\s*\)(?s:.*?)\b\1\.Add\('
+
+# Steps that restore a corpus directory a later run reads (their `path` input), in the same job.
+[restore]
+actions = ["actions/cache", "actions/download-artifact", "dawidd6/action-download-artifact"]
+
+# ClusterFuzzLite: modes that fuzz continuously and keep the corpus, and the input naming its corpus storage.
+[clusterfuzzlite]
+action = "google/clusterfuzzlite/actions/run_fuzzers"
+continuous = ["batch", "prune"]
+storage = "storage-repo"
+
+# OSS-Fuzz fuzzes outside the repository (section 6): only its README badge shows it does. CIFuzz reads its corpus.
+[oss-fuzz]
+action = "google/oss-fuzz/infra/cifuzz/actions/run_fuzzers"
+badge = 'oss-fuzz-build-logs\.storage\.googleapis\.com/badges/'
+
+# How long a run fuzzes: options (`-name=value` or `-name value`) and action inputs, each with how its value reads.
+# An action input's documented default is shown when it is not set.
+[time.options]
+-max_total_time = "{} seconds"
+-runs = "{} runs"
+-fuzztime = "{}"  # go test: a duration (30s) or a count (100x)
+--fuzztime = "{}"
+-V = "{} seconds"  # afl-fuzz
+
+[time.inputs]
+fuzz-seconds = { shown = "{} seconds", default = "600" }  # ClusterFuzzLite, CIFuzz

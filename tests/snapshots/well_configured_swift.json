@@ -572,6 +572,13 @@
         "units": [
           {
             "answer": "yes",
+            "corpus": [
+              "committed seed corpus Fuzz/corpus"
+            ],
+            "corpus_unknowns": [],
+            "fuzzing_times": [
+              ".build/debug/AppFuzz Fuzz/corpus: 30 seconds"
+            ],
             "language": "Swift",
             "other_runs": [],
             "property_files": [],
@@ -1272,7 +1279,10 @@
       "status": "PASS"
     },
     "fuzz-testing": {
-      "details": [],
+      "details": [
+        "corpus: committed seed corpus Fuzz/corpus",
+        "fuzzing time of .build/debug/AppFuzz Fuzz/corpus: 30 seconds"
+      ],
       "message": "fuzz targets in 1 file(s), run by libFuzzer",
       "status": "PASS"
     },
