@@ -6,20 +6,22 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from project_validator.facts import ConfigurationFile, Facts
-from project_validator.facts.practices import advised_names, named
-from project_validator.questions import Answer, LanguageAnswers, Question, answer_dict
-from project_validator.tools.secret_scanners import CONFIGURED_SCANNERS, SECRET_SCANNERS
+from project_validator.facts.claimed import advised, claimed, running
+from project_validator.questions import Answer, LanguageAnswers, Question, answer_dict, unread_commands
+from project_validator.tools.secret_scanners import CONFIGURED_SCANNERS, SECRETS
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class SecretScanningAnswer:
-    """`scanners`: those CI or a hook runs; `configured`: those a configuration file shows are meant to run."""
+    """`scanners`: those CI or a hook runs; `configured`: those a configuration file shows are meant to run. Unknown
+    when none runs and an unread command may run one."""
 
     language: str = ""
     unit: str = "."
     answer: Answer
     scanners: tuple[str, ...] = ()
     configured: tuple[str, ...] = ()
+    unknowns: tuple[str, ...] = ()
     # Scanners CI runs only where they can't fail it, each with why (upstream #479).
     advisory: tuple[tuple[str, str], ...] = ()
 
@@ -31,15 +33,18 @@ class SecretScanningAnswer:
 
 
 def secret_scanning_answer(facts: Facts, language: str = "") -> SecretScanningAnswer:
-    scanners = tuple(named(facts, SECRET_SCANNERS))
+    runs = claimed(facts, SECRETS)
+    scanners = running(runs)
     read = {fact.reader for fact in facts.of(ConfigurationFile)}
     configured = tuple(name for name in CONFIGURED_SCANNERS if name in read)
+    unknowns = () if scanners else unread_commands(facts)
     return SecretScanningAnswer(
         language=language,
-        answer=Answer.YES if scanners else Answer.NO,
+        answer=Answer.YES if scanners else Answer.UNKNOWN if unknowns else Answer.NO,
+        unknowns=unknowns,
         scanners=scanners,
         configured=configured,
-        advisory=tuple(found for found in advised_names(facts, SECRET_SCANNERS) if found[0] not in scanners),
+        advisory=advised(runs),
     )
 
 

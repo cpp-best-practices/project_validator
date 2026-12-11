@@ -4,7 +4,7 @@ import unittest
 from collections.abc import Mapping
 
 from project_validator.checks.secret_scanning import secret_scanning
-from project_validator.core import Result, Status
+from project_validator.core import Options, Result, Status
 from project_validator.policy.secrets import HINT
 from tests.support import CI_FILES, FIXTURES, GITHUB_WORKFLOW, github_steps, make_context, temp_project
 
@@ -53,3 +53,22 @@ class SecretScanningTests(unittest.TestCase):
         self.assertEqual(
             result.message, "detect-secrets, ggshield are configured, but neither CI nor a pre-commit hook runs them"
         )
+
+    def test_a_scanner_is_claimed_by_its_command_not_its_name(self) -> None:
+        for step in ("run: echo gitleaks", "run: ./scripts/no-trufflehog.sh"):
+            with self.subTest(step=step):
+                self.assertEqual(
+                    _run({**github_steps(step), "scripts/no-trufflehog.sh": "echo done\n"}).status, Status.FAIL
+                )
+
+    def test_a_scan_that_cannot_fail_ci_is_named_not_counted(self) -> None:
+        result = _run(github_steps("run: gitleaks git . || true"))
+        self.assertEqual(result.status, Status.FAIL)
+        self.assertIn("gitleaks", "\n".join(result.details))
+
+    def test_an_unread_command_makes_it_unknown_unless_allowed(self) -> None:
+        files = {**github_steps("run: make scan"), "Makefile": "scan:\n\t$(SCANNER) .\n"}
+        with temp_project(files) as root:
+            self.assertEqual(secret_scanning.run(make_context(root)).status, Status.ERROR)
+            allowed = secret_scanning.run(make_context(root, Options(allow_unknown=True)))
+        self.assertEqual(allowed, Result.failed("no secret scanning found in CI configuration", HINT))

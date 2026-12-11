@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from project_validator.core import Result
+from project_validator.policy import unknown
 from project_validator.questions import Answer
 from project_validator.questions.secrets import SecretScanningAnswer
 
@@ -13,8 +14,9 @@ HINT = (
 
 
 def judge_secret_scanning(answer: SecretScanningAnswer, *, allow_unknown: bool) -> Result:
-    """Pass when a scanner runs; otherwise warn, since the forge's own scanning cannot be seen."""
-    del allow_unknown  # scanners are found in the configuration text: nothing is hidden
+    """Pass when a scanner runs; otherwise fail. Unknown when an unread command may run one."""
+    if answer.answer is Answer.UNKNOWN and not allow_unknown:
+        return unknown("whether CI scans for secrets", answer.unknowns, HINT)
     if answer.answer is Answer.YES:
         return Result.passed(f"secrets are scanned for with {', '.join(answer.scanners)}")
     if configured := answer.configured:
