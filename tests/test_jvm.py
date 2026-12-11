@@ -10,7 +10,7 @@ from project_validator.facts.tools import ToolRun
 from tests.support import (
     GITHUB_WORKFLOW,
     checks_named,
-    github_job,
+    ci,
     make_context,
     run_as,
     run_in_layout,
@@ -48,10 +48,6 @@ from tests.support import (
 )
 MAVEN_VERIFY = "./mvnw -B verify"
 GRADLE_CHECK = "./gradlew check"
-
-
-def _ci(*steps: str) -> dict[str, str]:
-    return github_job("ubuntu-latest", *steps)
 
 
 def _pom(plugins: str = "", dependencies: str = "") -> dict[str, str]:
@@ -105,16 +101,16 @@ class BuildLifecycleTests(unittest.TestCase):
 
     def test_a_bound_maven_plugin_runs_when_ci_verifies(self) -> None:
         spotless = _pom(_plugin("spotless-maven-plugin", "check"))
-        self.assertEqual(_maven(self, CODE_FORMATTING, {**spotless, **_ci(MAVEN_VERIFY)}).status, Status.PASS)
+        self.assertEqual(_maven(self, CODE_FORMATTING, {**spotless, **ci(MAVEN_VERIFY)}).status, Status.PASS)
         # mvn test stops before the verify phase, and an unbound plugin never runs.
-        self.assertEqual(_maven(self, CODE_FORMATTING, {**spotless, **_ci("mvn test")}).status, Status.FAIL)
+        self.assertEqual(_maven(self, CODE_FORMATTING, {**spotless, **ci("mvn test")}).status, Status.FAIL)
         unbound = _pom("<plugin><artifactId>spotless-maven-plugin</artifactId></plugin>")
-        self.assertEqual(_maven(self, CODE_FORMATTING, {**unbound, **_ci(MAVEN_VERIFY)}).status, Status.FAIL)
+        self.assertEqual(_maven(self, CODE_FORMATTING, {**unbound, **ci(MAVEN_VERIFY)}).status, Status.FAIL)
 
     def test_a_gradle_plugin_runs_with_check(self) -> None:
         build = _gradle('plugins {\n    id("com.diffplug.spotless") version "7.0.0"\n}\n')
-        self.assertEqual(_gradle_kotlin(self, CODE_FORMATTING, {**build, **_ci(GRADLE_CHECK)}).status, Status.PASS)
-        self.assertEqual(_gradle_kotlin(self, CODE_FORMATTING, {**build, **_ci("./gradlew test")}).status, Status.FAIL)
+        self.assertEqual(_gradle_kotlin(self, CODE_FORMATTING, {**build, **ci(GRADLE_CHECK)}).status, Status.PASS)
+        self.assertEqual(_gradle_kotlin(self, CODE_FORMATTING, {**build, **ci("./gradlew test")}).status, Status.FAIL)
 
     def test_spring_java_format_validates_with_the_build(self) -> None:
         """Spring Java Format's Maven `validate` goal, bound to the build, and its Gradle plugin's `checkFormat`, run
@@ -122,15 +118,15 @@ class BuildLifecycleTests(unittest.TestCase):
         maven = _pom(_plugin("spring-javaformat-maven-plugin", "validate"))
         gradle = _gradle('plugins {\n    id("io.spring.javaformat") version "0.0.47"\n}\n')
         cases = {
-            "maven": (_maven, {**maven, **_ci(MAVEN_VERIFY)}, Status.PASS),
-            "gradle": (_gradle_java, {**gradle, **_ci("./gradlew build")}, Status.PASS),
+            "maven": (_maven, {**maven, **ci(MAVEN_VERIFY)}, Status.PASS),
+            "gradle": (_gradle_java, {**gradle, **ci("./gradlew build")}, Status.PASS),
             "directly": (
                 _maven,
-                {**_pom(_plugin("spring-javaformat-maven-plugin")), **_ci("mvn spring-javaformat:validate")},
+                {**_pom(_plugin("spring-javaformat-maven-plugin")), **ci("mvn spring-javaformat:validate")},
                 Status.PASS,
             ),
-            "gradle test": (_gradle_java, {**gradle, **_ci("./gradlew test")}, Status.FAIL),
-            "apply": (_maven, {**maven, **_ci("mvn spring-javaformat:apply")}, Status.FAIL),
+            "gradle test": (_gradle_java, {**gradle, **ci("./gradlew test")}, Status.FAIL),
+            "apply": (_maven, {**maven, **ci("mvn spring-javaformat:apply")}, Status.FAIL),
         }
         for name, (run, files, status) in cases.items():
             with self.subTest(case=name):
@@ -142,7 +138,7 @@ class BuildLifecycleTests(unittest.TestCase):
             "buildSrc/src/main/kotlin/conventions.gradle.kts": 'plugins {\n    id("com.diffplug.spotless")\n}\n',
             **_gradle('plugins {\n    id("conventions")\n}\n'),
         }
-        result = _gradle_kotlin(self, CODE_FORMATTING, {**convention, **_ci(GRADLE_CHECK)})
+        result = _gradle_kotlin(self, CODE_FORMATTING, {**convention, **ci(GRADLE_CHECK)})
         self.assertEqual(
             result, Result.passed("buildSrc/src/main/kotlin/conventions.gradle.kts is defined and CI runs Spotless")
         )
@@ -154,22 +150,22 @@ class BuildLifecycleTests(unittest.TestCase):
             ("./gradlew spotlessCheck", {}),
         ):
             with self.subTest(command=command):
-                self.assertEqual(self._run(CODE_FORMATTING, {**files, **_ci(command)}).status, Status.PASS)
+                self.assertEqual(self._run(CODE_FORMATTING, {**files, **ci(command)}).status, Status.PASS)
         # Each formatter formats its own language: ktlint and ktfmt Kotlin, google-java-format Java.
         for command in ("ktlint", "ktfmt --set-exit-if-changed src", "./gradlew ktlintCheck"):
             with self.subTest(command=command):
-                self.assertEqual(_gradle_kotlin(self, CODE_FORMATTING, _ci(command)).status, Status.PASS)
-                self.assertEqual(_maven(self, CODE_FORMATTING, _ci(command)).status, Status.FAIL)
-        java = _maven(self, CODE_FORMATTING, _ci("google-java-format --set-exit-if-changed -n src/**/*.java"))
+                self.assertEqual(_gradle_kotlin(self, CODE_FORMATTING, ci(command)).status, Status.PASS)
+                self.assertEqual(_maven(self, CODE_FORMATTING, ci(command)).status, Status.FAIL)
+        java = _maven(self, CODE_FORMATTING, ci("google-java-format --set-exit-if-changed -n src/**/*.java"))
         self.assertEqual(java.status, Status.PASS)
-        rewritten = _gradle_kotlin(self, CODE_FORMATTING, _ci("ktlint -F"))
+        rewritten = _gradle_kotlin(self, CODE_FORMATTING, ci("ktlint -F"))
         self.assertEqual(
             rewritten.message, "CI runs ktlint but only to rewrite files; nothing fails when they are not formatted"
         )
 
     def test_tests_are_annotated_or_kotest_specs_under_src_test(self) -> None:
         kotest = {"src/test/kotlin/AppSpec.kt": "class AppSpec : FunSpec({})\n"}
-        self.assertEqual(self._run(TESTS_RUN, {**kotest, **_ci(GRADLE_CHECK)}).status, Status.PASS)
+        self.assertEqual(self._run(TESTS_RUN, {**kotest, **ci(GRADLE_CHECK)}).status, Status.PASS)
         self.assertEqual(self._run(TESTS_RUN, kotest).status, Status.FAIL)
         self.assertEqual(
             self._run(TESTS_RUN, {"src/main/java/AppTest.java": "@Test void a() {}\n"}).status, Status.FAIL
@@ -177,37 +173,37 @@ class BuildLifecycleTests(unittest.TestCase):
 
     def test_coverage_is_jacoco_or_kover(self) -> None:
         for files in (
-            _ci("./gradlew test jacocoTestReport"),
-            _ci("./gradlew koverXmlReport"),
-            {**_pom(_plugin("jacoco-maven-plugin", "prepare-agent", "report")), **_ci(MAVEN_VERIFY)},
+            ci("./gradlew test jacocoTestReport"),
+            ci("./gradlew koverXmlReport"),
+            {**_pom(_plugin("jacoco-maven-plugin", "prepare-agent", "report")), **ci(MAVEN_VERIFY)},
         ):
             with self.subTest(files=files):  # measured, though no threshold enforces it
                 result = self._run(COVERAGE, files)
                 self.assertEqual(result.status, Status.FAIL)
                 self.assertRegex(result.message, "coverage is (measured|reported) with .*, but no threshold fails CI")
-        prepared_only = {**_pom(_plugin("jacoco-maven-plugin", "prepare-agent")), **_ci(MAVEN_VERIFY)}
+        prepared_only = {**_pom(_plugin("jacoco-maven-plugin", "prepare-agent")), **ci(MAVEN_VERIFY)}
         self.assertEqual(self._run(COVERAGE, prepared_only).status, Status.FAIL)
 
 
 class WarningTests(unittest.TestCase):
     def test_java_needs_xlint_all(self) -> None:
         flags = _pom("<plugin><compilerArgs><arg>-Xlint:all</arg><arg>-Werror</arg></compilerArgs></plugin>")
-        result = _maven(self, COMPILER_WARNINGS, {**flags, **_ci("mvn test")})
+        result = _maven(self, COMPILER_WARNINGS, {**flags, **ci("mvn test")})
         self.assertEqual(result, Result.passed("strict JVM compiler warnings are enabled: -Xlint:all"))
-        self.assertEqual(_maven(self, WARNINGS_AS_ERRORS, {**flags, **_ci("mvn test")}).status, Status.PASS)
+        self.assertEqual(_maven(self, WARNINGS_AS_ERRORS, {**flags, **ci("mvn test")}).status, Status.PASS)
         # The build's settings are the project's, whether or not CI builds it.
         self.assertEqual(_maven(self, COMPILER_WARNINGS, flags).status, Status.PASS)
 
     def test_kotlin_warns_by_default_and_fails_on_warnings_when_told(self) -> None:
         build = _gradle('plugins { kotlin("jvm") }\nkotlin { compilerOptions { allWarningsAsErrors = true } }\n')
-        files = {**build, **_ci("./gradlew build")}
+        files = {**build, **ci("./gradlew build")}
         expected = Result.passed("strict JVM compiler warnings are enabled: Kotlin's default warnings")
         self.assertEqual(_gradle_kotlin(self, COMPILER_WARNINGS, files), expected)
         result = _gradle_kotlin(self, WARNINGS_AS_ERRORS, files)
         self.assertEqual(result, Result.passed("warnings are treated as errors with allWarningsAsErrors"))
 
     def test_mixed_java_and_kotlin_are_each_judged_by_their_own_warnings(self) -> None:
-        files = {"src/main/java/A.java": "", **_gradle('plugins { kotlin("jvm") }\n'), **_ci("./gradlew build")}
+        files = {"src/main/java/A.java": "", **_gradle('plugins { kotlin("jvm") }\n'), **ci("./gradlew build")}
         result = _gradle_kotlin(self, COMPILER_WARNINGS, files)
         self.assertEqual(
             result.message,
@@ -218,55 +214,55 @@ class WarningTests(unittest.TestCase):
 
 class SecurityTests(unittest.TestCase):
     def test_dependency_check_runs_bound_or_as_a_task(self) -> None:
-        bound = {**_pom(_plugin("dependency-check-maven", "aggregate")), **_ci(MAVEN_VERIFY)}
-        for files in (bound, _ci("./gradlew dependencyCheckAnalyze"), _ci("dependency-check.sh --scan .")):
+        bound = {**_pom(_plugin("dependency-check-maven", "aggregate")), **ci(MAVEN_VERIFY)}
+        for files in (bound, ci("./gradlew dependencyCheckAnalyze"), ci("dependency-check.sh --scan .")):
             with self.subTest(files=files):
                 self.assertEqual(run_as(self, DEPENDENCY_AUDIT, files, JVM).status, Status.PASS)
         # The Gradle plugin adds no task to check.
-        applied = {**_gradle('plugins { id("org.owasp.dependencycheck") }\n'), **_ci(GRADLE_CHECK)}
+        applied = {**_gradle('plugins { id("org.owasp.dependencycheck") }\n'), **ci(GRADLE_CHECK)}
         self.assertEqual(run_as(self, DEPENDENCY_AUDIT, applied, JVM).status, Status.FAIL)
 
     def test_security_lints_are_find_security_bugs_or_pmd_security_rules(self) -> None:
         pmd = "<plugin><artifactId>maven-pmd-plugin</artifactId><ruleset>category/java/security.xml</ruleset></plugin>"
-        files = {**_pom(pmd), **_ci(MAVEN_VERIFY)}
+        files = {**_pom(pmd), **ci(MAVEN_VERIFY)}
         # PMD's security rules count where PMD runs: its check goal, here.
         self.assertEqual(_maven(self, SECURITY_SCANNING, files).status, Status.FAIL)
-        result = _maven(self, SECURITY_SCANNING, {**_pom(pmd), **_ci("mvn pmd:check")})
+        result = _maven(self, SECURITY_SCANNING, {**_pom(pmd), **ci("mvn pmd:check")})
         self.assertEqual(result, Result.passed("CI scans the code for security problems with PMD security rules"))
         findsecbugs = _pom(
             _plugin("spotbugs-maven-plugin", "check") + "<plugin><artifactId>findsecbugs-plugin</artifactId></plugin>"
         )
-        bugs = _maven(self, SECURITY_SCANNING, {**findsecbugs, **_ci(MAVEN_VERIFY)})
+        bugs = _maven(self, SECURITY_SCANNING, {**findsecbugs, **ci(MAVEN_VERIFY)})
         self.assertEqual(bugs, Result.passed("CI scans the code for security problems with Find Security Bugs"))
         # A plugin with no execution bound to its check goal never runs; once bound, mvn verify runs it.
         self.assertEqual(
             _maven(self, STATIC_ANALYSIS, files),
             Result.failed("PMD is configured (pom.xml) but does not run", JVM_HINT),
         )
-        bound = {**_pom(_plugin("maven-pmd-plugin", "check")), **_ci(MAVEN_VERIFY)}
+        bound = {**_pom(_plugin("maven-pmd-plugin", "check")), **ci(MAVEN_VERIFY)}
         self.assertEqual(_maven(self, STATIC_ANALYSIS, bound), Result.passed("PMD (pom.xml) runs"))
 
     def test_any_analyzer_of_the_language_counts_as_static_analysis(self) -> None:
-        spotbugs = {**_pom(_plugin("spotbugs-maven-plugin")), **_ci("mvn spotbugs:check")}
+        spotbugs = {**_pom(_plugin("spotbugs-maven-plugin")), **ci("mvn spotbugs:check")}
         self.assertEqual(run_as(self, STATIC_ANALYSIS, spotbugs, JVM).status, Status.PASS)
         # Error Prone, PMD and Checkstyle analyse Java; detekt analyses Kotlin.
-        error_prone = {**_gradle('plugins { id("net.ltgt.errorprone") }\n'), **_ci(GRADLE_CHECK)}
+        error_prone = {**_gradle('plugins { id("net.ltgt.errorprone") }\n'), **ci(GRADLE_CHECK)}
         self.assertEqual(_maven(self, STATIC_ANALYSIS, error_prone).status, Status.PASS)
         self.assertEqual(_gradle_kotlin(self, STATIC_ANALYSIS, error_prone).status, Status.FAIL)
-        self.assertEqual(_gradle_kotlin(self, STATIC_ANALYSIS, _ci("./gradlew detekt")).status, Status.PASS)
-        self.assertEqual(_maven(self, STATIC_ANALYSIS, _ci("./gradlew detekt")).status, Status.FAIL)
+        self.assertEqual(_gradle_kotlin(self, STATIC_ANALYSIS, ci("./gradlew detekt")).status, Status.PASS)
+        self.assertEqual(_maven(self, STATIC_ANALYSIS, ci("./gradlew detekt")).status, Status.FAIL)
         # PMD's copy-paste detector is not its static analysis.
-        self.assertEqual(_maven(self, STATIC_ANALYSIS, _ci("pmd cpd --minimum-tokens 100")).status, Status.FAIL)
+        self.assertEqual(_maven(self, STATIC_ANALYSIS, ci("pmd cpd --minimum-tokens 100")).status, Status.FAIL)
 
     def test_detekt_cli_runs_detekt(self) -> None:
         """detekt-cli installed by an action and run in a step runs detekt (upstream #471)."""
         config = {"detekt/detekt-config.yml": "complexity:\n  active: true\n"}
         line = "detekt-cli --build-upon-default-config --config detekt/detekt-config.yml --input src/main/kotlin"
         self.assertEqual(
-            _gradle_kotlin(self, STATIC_ANALYSIS, {**config, **_ci(line)}),
+            _gradle_kotlin(self, STATIC_ANALYSIS, {**config, **ci(line)}),
             Result.passed("detekt (detekt/detekt-config.yml) runs"),
         )
-        baseline = _gradle_kotlin(self, STATIC_ANALYSIS, {**config, **_ci("detekt-cli --create-baseline")})
+        baseline = _gradle_kotlin(self, STATIC_ANALYSIS, {**config, **ci("detekt-cli --create-baseline")})
         self.assertIn(
             "detekt runs in CI but checks nothing (it only writes a baseline of what it finds)", baseline.details
         )
@@ -283,7 +279,7 @@ class SecurityTests(unittest.TestCase):
             "build.gradle.kts": "",
             "src/main/kotlin/App.kt": "class App\n",
             "detekt/detekt-config.yml": "complexity:\n  active: true\n",
-            **_ci(line),
+            **ci(line),
         }
         with temp_project(files) as root:
             result = STATIC_ANALYSIS.run(make_context(root))
@@ -300,7 +296,7 @@ class SecurityTests(unittest.TestCase):
             ("detekt --input=src/main/kotlin --config detekt.yml", ("src/main/kotlin",)),
             ("detekt-cli -i src/test/kotlin/AppTest.kt", ("src/test/kotlin/AppTest.kt",)),
         ):
-            with self.subTest(line=line), temp_project({"build.gradle.kts": "", **sources, **_ci(line)}) as root:
+            with self.subTest(line=line), temp_project({"build.gradle.kts": "", **sources, **ci(line)}) as root:
                 [run] = make_context(root).facts.where(ToolRun, tool="detekt")
                 self.assertEqual(run.paths, paths)
 
@@ -337,7 +333,7 @@ class FunctionLimitTests(unittest.TestCase):
         return run_in_layout(self, "Gradle Kotlin", FUNCTION_LIMITS, files)
 
     def test_checkstyle_method_length_limits_methods_when_checkstyle_runs(self) -> None:
-        result = self._java({**CHECKSTYLE, **_ci("mvn checkstyle:check")})
+        result = self._java({**CHECKSTYLE, **ci("mvn checkstyle:check")})
         expected = "function length is limited with Checkstyle's MethodLength (config/checkstyle/checkstyle.xml)"
         self.assertEqual(result, Result.passed(expected))
         warned = self._java(CHECKSTYLE)
@@ -345,15 +341,15 @@ class FunctionLimitTests(unittest.TestCase):
             warned.message,
             "config/checkstyle/checkstyle.xml limits function length, but CI does not run Checkstyle's MethodLength",
         )
-        unreadable = self._java({"config/checkstyle/checkstyle.xml": "<module", **_ci("mvn checkstyle:check")})
+        unreadable = self._java({"config/checkstyle/checkstyle.xml": "<module", **ci("mvn checkstyle:check")})
         self.assertEqual(unreadable.status, Status.ERROR)
 
     def test_detekt_limits_methods_unless_long_method_is_off(self) -> None:
         self.assertEqual(
-            self._kotlin(_ci("./gradlew detekt")), Result.passed("function length is limited with detekt's LongMethod")
+            self._kotlin(ci("./gradlew detekt")), Result.passed("function length is limited with detekt's LongMethod")
         )
         detekt = "config/detekt/detekt.yml"
-        threshold = {detekt: "complexity:\n  LongMethod:\n    threshold: 40\n", **_ci("./gradlew detekt")}
+        threshold = {detekt: "complexity:\n  LongMethod:\n    threshold: 40\n", **ci("./gradlew detekt")}
         self.assertEqual(
             self._kotlin(threshold), Result.passed(f"function length is limited with detekt's LongMethod ({detekt})")
         )
@@ -362,7 +358,7 @@ class FunctionLimitTests(unittest.TestCase):
             "complexity:\n  active: false\n",
         ):
             with self.subTest(config=config):
-                self.assertEqual(self._kotlin({detekt: config, **_ci("./gradlew detekt")}).status, Status.FAIL)
+                self.assertEqual(self._kotlin({detekt: config, **ci("./gradlew detekt")}).status, Status.FAIL)
 
 
 class DependencyAndOutputTests(unittest.TestCase):
@@ -377,7 +373,7 @@ class DependencyAndOutputTests(unittest.TestCase):
         self.assertEqual(locked.message, "dependencies are declared in pom.xml (Maven) and locked in .mvn/maven.config")
         lax = _maven(self, DEPENDENCY_MANAGEMENT, {**declared, ".mvn/maven.config": "-B\n"})
         self.assertEqual(lax.status, Status.WARN)
-        in_ci = _maven(self, DEPENDENCY_MANAGEMENT, {**declared, **_ci("./mvnw -B --strict-checksums verify")})
+        in_ci = _maven(self, DEPENDENCY_MANAGEMENT, {**declared, **ci("./mvnw -B --strict-checksums verify")})
         self.assertEqual(in_ci.status, Status.PASS)
 
     def test_gradle_verification_metadata_locks_dependencies(self) -> None:

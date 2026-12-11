@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import unittest
 
 from project_validator.checks.code_formatting import code_formatting
@@ -18,7 +17,19 @@ from project_validator.core import Check, Result, Status
 from project_validator.ecosystems.julia import JULIA_ECOSYSTEM, julia_code
 from project_validator.facts import Command, Unknown
 from project_validator.facts.dependencies import Locked
-from tests.support import GITHUB_WORKFLOW, command, github_job, github_steps, make_context, run_as, temp_project, uses
+from tests.support import (
+    GITHUB_WORKFLOW,
+    ci,
+    command,
+    github_action,
+    github_job,
+    github_steps,
+    make_context,
+    run_as,
+    temp_project,
+    uses,
+    workflow_steps,
+)
 
 JULIA = frozenset({"Julia"})
 TESTS = {"test/runtests.jl": 'using Test\n@testset "Shop" begin\n    @test 1 + 1 == 2\nend\n'}
@@ -37,18 +48,6 @@ JULIA_MATRIX = """\
               version: ${{ matrix.version }}
           - uses: julia-actions/julia-runtest@v1
     """
-
-
-def _ci(*steps: str) -> dict[str, str]:
-    return github_job("ubuntu-latest", *steps)
-
-
-def _steps(*steps: dict[str, object]) -> dict[str, str]:
-    return {GITHUB_WORKFLOW: json.dumps({"jobs": {"build": {"runs-on": "ubuntu-latest", "steps": list(steps)}}})}
-
-
-def _action(name: str, **inputs: str) -> dict[str, str]:
-    return _steps({"uses": name, "with": inputs} if inputs else {"uses": name})
 
 
 class RecognitionTests(unittest.TestCase):
@@ -90,18 +89,18 @@ class JuliaTests(unittest.TestCase):
 
     def test_pkg_test_runs_the_tests(self) -> None:
         for files in (
-            _ci(PKG_TEST),
-            _ci("julia --project test/runtests.jl"),
-            _action("julia-actions/julia-runtest@v1"),
+            ci(PKG_TEST),
+            ci("julia --project test/runtests.jl"),
+            github_action("julia-actions/julia-runtest@v1"),
         ):
             with self.subTest(files=files):
                 self.assertEqual(self._run(tests_run, {**TESTS, **files}).status, Status.PASS)
-        script = _steps({"run": "using Pkg\nPkg.test(coverage=true)\n", "shell": "julia --color=yes {0}"})
+        script = workflow_steps({"run": "using Pkg\nPkg.test(coverage=true)\n", "shell": "julia --color=yes {0}"})
         self.assertEqual(self._run(tests_run, {**TESTS, **script}).status, Status.PASS)
         self.assertEqual(
-            self._run(tests_run, {**TESTS, **_ci("julia --project -e 'using Pkg; Pkg.build()'")}).status, Status.FAIL
+            self._run(tests_run, {**TESTS, **ci("julia --project -e 'using Pkg; Pkg.build()'")}).status, Status.FAIL
         )
-        self.assertEqual(self._run(tests_run, _ci(PKG_TEST)).status, Status.FAIL)
+        self.assertEqual(self._run(tests_run, ci(PKG_TEST)).status, Status.FAIL)
 
     def test_code_coverage_counts_lines(self) -> None:
         measured = (
@@ -109,18 +108,18 @@ class JuliaTests(unittest.TestCase):
             "line coverage is measured with julia --code-coverage, but no threshold fails CI when it falls",
         )
         for files in (
-            _ci("julia --code-coverage=user --project -e 'using Pkg; Pkg.test()'"),
-            _ci("julia --project -e 'using Pkg; Pkg.test(coverage=true)'"),
-            _action("julia-actions/julia-runtest@v1"),
-            _action("julia-actions/julia-processcoverage@v1"),
+            ci("julia --code-coverage=user --project -e 'using Pkg; Pkg.test()'"),
+            ci("julia --project -e 'using Pkg; Pkg.test(coverage=true)'"),
+            github_action("julia-actions/julia-runtest@v1"),
+            github_action("julia-actions/julia-processcoverage@v1"),
         ):
             with self.subTest(files=files):
                 result = self._run(coverage, files)
                 self.assertEqual((result.status, result.message), measured)
         self.assertEqual(
-            self._run(coverage, _action("julia-actions/julia-runtest@v1", coverage="false")).status, Status.FAIL
+            self._run(coverage, github_action("julia-actions/julia-runtest@v1", coverage="false")).status, Status.FAIL
         )
-        self.assertEqual(self._run(coverage, _ci(PKG_TEST)).status, Status.FAIL)
+        self.assertEqual(self._run(coverage, ci(PKG_TEST)).status, Status.FAIL)
 
     def test_aqua_in_the_tests_is_the_warning_set(self) -> None:
         aqua = {"test/runtests.jl": "using Aqua\nAqua.test_all(Shop)\n"}
@@ -133,17 +132,19 @@ class JuliaTests(unittest.TestCase):
 
     def test_deprecations_are_errors_with_depwarn(self) -> None:
         passed = Result.passed("warnings are treated as errors with --depwarn=error")
-        self.assertEqual(self._run(warnings_as_errors, _ci("julia --depwarn=error -e 'using Pkg; Pkg.test()'")), passed)
+        self.assertEqual(self._run(warnings_as_errors, ci("julia --depwarn=error -e 'using Pkg; Pkg.test()'")), passed)
         self.assertEqual(
-            self._run(warnings_as_errors, _action("julia-actions/julia-runtest@v1", depwarn="error")), passed
+            self._run(warnings_as_errors, github_action("julia-actions/julia-runtest@v1", depwarn="error")), passed
         )
-        self.assertEqual(self._run(warnings_as_errors, _action("julia-actions/julia-runtest@v1")).status, Status.FAIL)
+        self.assertEqual(
+            self._run(warnings_as_errors, github_action("julia-actions/julia-runtest@v1")).status, Status.FAIL
+        )
 
     def test_jet_type_checks_when_the_tests_call_it(self) -> None:
         jet = {"test/runtests.jl": "using JET\nJET.test_package(Shop; target_defined_modules = true)\n"}
-        self.assertEqual(self._run(type_checking, {**jet, **_ci(PKG_TEST)}).message, "JET.jl runs")
+        self.assertEqual(self._run(type_checking, {**jet, **ci(PKG_TEST)}).message, "JET.jl runs")
         self.assertEqual(self._run(type_checking, jet).status, Status.FAIL)
-        self.assertEqual(self._run(type_checking, {**TESTS, **_ci(PKG_TEST)}).status, Status.FAIL)
+        self.assertEqual(self._run(type_checking, {**TESTS, **ci(PKG_TEST)}).status, Status.FAIL)
 
     def test_a_check_in_dead_code_or_a_comment_is_not_called(self) -> None:
         """Code under `if false` never runs, and a comment is no code (upstream #476)."""
@@ -153,7 +154,7 @@ class JuliaTests(unittest.TestCase):
         )
         for text in (dead, "# Aqua.test_all(Shop)\n#= JET.test_package(Shop) =#\n"):
             with self.subTest(text=text):
-                files = {"test/runtests.jl": text, **_ci(PKG_TEST)}
+                files = {"test/runtests.jl": text, **ci(PKG_TEST)}
                 self.assertEqual(self._run(compiler_warnings, files).status, Status.FAIL)
                 self.assertEqual(self._run(type_checking, files).status, Status.FAIL)
         live = {"test/runtests.jl": 'if false\n    x = "end"\nend\nAqua.test_all(Shop)  # all of it\n'}
@@ -162,31 +163,32 @@ class JuliaTests(unittest.TestCase):
     def test_juliaformatter_checks_when_the_script_fails_on_changes(self) -> None:
         checking = "julia -e 'using JuliaFormatter; format(\".\") || exit(1)'"
         self.assertEqual(
-            self._run(code_formatting, _ci(checking)), Result.passed("CI enforces the JuliaFormatter style")
+            self._run(code_formatting, ci(checking)), Result.passed("CI enforces the JuliaFormatter style")
         )
-        self.assertEqual(self._run(code_formatting, _action("julia-actions/julia-format@v4")).status, Status.PASS)
-        styled = {".JuliaFormatter.toml": 'style = "blue"\n', **_ci(checking)}
+        self.assertEqual(self._run(code_formatting, github_action("julia-actions/julia-format@v4")).status, Status.PASS)
+        styled = {".JuliaFormatter.toml": 'style = "blue"\n', **ci(checking)}
         self.assertEqual(
             self._run(code_formatting, styled).message, ".JuliaFormatter.toml is defined and CI runs JuliaFormatter"
         )
-        rewriting = _ci("julia -e 'using JuliaFormatter; format(\".\")'")
+        rewriting = ci("julia -e 'using JuliaFormatter; format(\".\")'")
         self.assertEqual(self._run(code_formatting, rewriting).status, Status.FAIL)
-        enforced = _ci("julia -e 'using JuliaFormatter; format(\".\")'", "git diff --exit-code")
+        enforced = ci("julia -e 'using JuliaFormatter; format(\".\")'", "git diff --exit-code")
         self.assertEqual(self._run(code_formatting, enforced).status, Status.PASS)
 
     def test_runic(self) -> None:
         self.assertEqual(
-            self._run(code_formatting, _ci("runic --check .")), Result.passed("CI enforces the Runic style")
+            self._run(code_formatting, ci("runic --check .")), Result.passed("CI enforces the Runic style")
         )
-        self.assertEqual(self._run(code_formatting, _ci("julia -m Runic --check .")).status, Status.PASS)
-        self.assertEqual(self._run(code_formatting, _action("fredrikekre/runic-action@v1")).status, Status.PASS)
+        self.assertEqual(self._run(code_formatting, ci("julia -m Runic --check .")).status, Status.PASS)
+        self.assertEqual(self._run(code_formatting, github_action("fredrikekre/runic-action@v1")).status, Status.PASS)
         self.assertEqual(
-            self._run(code_formatting, _action("fredrikekre/runic-action@v1", format_files="true")).status, Status.FAIL
+            self._run(code_formatting, github_action("fredrikekre/runic-action@v1", format_files="true")).status,
+            Status.FAIL,
         )
-        self.assertEqual(self._run(code_formatting, _ci("runic --inplace .")).status, Status.FAIL)
+        self.assertEqual(self._run(code_formatting, ci("runic --inplace .")).status, Status.FAIL)
 
     def test_semgrep_reads_julia_and_codeql_does_not(self) -> None:
-        semgrep = self._run(security_scanning, _ci("pipx run semgrep scan --config auto --error ."))
+        semgrep = self._run(security_scanning, ci("pipx run semgrep scan --config auto --error ."))
         self.assertEqual(semgrep.status, Status.PASS)
         self.assertEqual(
             self._run(security_scanning, github_steps("uses: github/codeql-action/analyze@v3")).status, Status.FAIL
@@ -201,14 +203,14 @@ class JuliaTests(unittest.TestCase):
         result = self._run(platform_matrix, {GITHUB_WORKFLOW: JULIA_MATRIX})
         self.assertIn("3 Julia version(s) (1, lts, pre)", result.message)
         for files, version in (
-            (_ci("docker run julia:1.10 julia -e 'using Pkg; Pkg.test()'"), "1.10"),
-            (_ci("juliaup add 1.11", PKG_TEST), "1.11"),
-            (_ci(PKG_TEST), "default"),
+            (ci("docker run julia:1.10 julia -e 'using Pkg; Pkg.test()'"), "1.10"),
+            (ci("juliaup add 1.11", PKG_TEST), "1.11"),
+            (ci(PKG_TEST), "default"),
         ):
             with self.subTest(files=files):
                 self.assertIn(f"1 Julia version(s) ({version})", self._run(platform_matrix, files).message)
         # An input called `version` names a Julia version under setup-julia only.
-        other = _steps({"uses": "fortran-lang/setup-fortran@v1", "with": {"version": "14"}}, {"run": PKG_TEST})
+        other = workflow_steps({"uses": "fortran-lang/setup-fortran@v1", "with": {"version": "14"}}, {"run": PKG_TEST})
         self.assertIn("1 Julia version(s) (default)", self._run(platform_matrix, other).message)
 
 

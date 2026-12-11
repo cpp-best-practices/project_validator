@@ -20,14 +20,10 @@ from project_validator.ecosystems import C_FAMILY
 from project_validator.ecosystems.fortran import FORTRAN_ECOSYSTEM, FPM_SETTINGS, fpm_build_types
 from project_validator.facts import Setting
 from project_validator.facts.outputs import known_build_outputs
-from tests.support import command, github_job, github_steps, make_context, run_as, run_in_layout, temp_project
+from tests.support import ci, command, github_job, github_steps, make_context, run_as, run_in_layout, temp_project
 
 FORTRAN = frozenset({"Fortran"})
 STRICT = "-Wall -Wextra -Wpedantic -Wimplicit-interface"
-
-
-def _ci(*steps: str) -> dict[str, str]:
-    return github_job("ubuntu-latest", *steps)
 
 
 class RecognitionTests(unittest.TestCase):
@@ -83,25 +79,25 @@ class FortranTests(unittest.TestCase):
         return run_in_layout(self, "fpm package", selected, files)
 
     def test_strict_warnings_on_the_command_line(self) -> None:
-        passed = self._fpm(compiler_warnings, _ci(f"gfortran {STRICT} -c src/app.f90"))
+        passed = self._fpm(compiler_warnings, ci(f"gfortran {STRICT} -c src/app.f90"))
         self.assertEqual(passed, Result.passed(f"strict Fortran compiler warning flags are enabled: {STRICT}"))
-        warned = self._fpm(compiler_warnings, _ci("gfortran -Wall -c src/app.f90"))
+        warned = self._fpm(compiler_warnings, ci("gfortran -Wall -c src/app.f90"))
         self.assertEqual(warned.status, Status.WARN)
         self.assertIn("-Wimplicit-interface", warned.message)
 
     def test_fpm_builds_with_its_debug_profile_unless_given_flags(self) -> None:
-        default = self._fpm(compiler_warnings, _ci("fpm test"))
+        default = self._fpm(compiler_warnings, ci("fpm test"))
         self.assertEqual(
             default,
             Result.warned(
                 "missing Fortran compiler warning flags: -Wpedantic", ANY_FOUND, "enable -Wpedantic", held="rest"
             ),
         )
-        overridden = self._fpm(compiler_warnings, _ci('fpm test --flag "-O2"'))
+        overridden = self._fpm(compiler_warnings, ci('fpm test --flag "-O2"'))
         self.assertEqual(overridden.status, Status.FAIL)
-        added = self._fpm(compiler_warnings, _ci('fpm test --profile debug --flag "-Wpedantic"'))
+        added = self._fpm(compiler_warnings, ci('fpm test --profile debug --flag "-Wpedantic"'))
         self.assertEqual(added.status, Status.PASS)
-        self.assertEqual(self._fpm(compiler_warnings, _ci("fpm test --profile release")).status, Status.WARN)
+        self.assertEqual(self._fpm(compiler_warnings, ci("fpm test --profile release")).status, Status.WARN)
 
     def test_each_compiler_ci_builds_with_is_asked_for_its_own_flags(self) -> None:
         files = github_steps(
@@ -110,17 +106,17 @@ class FortranTests(unittest.TestCase):
         result = self._fpm(compiler_warnings, files)
         self.assertEqual(result.status, Status.WARN)
         self.assertIn("-warn all for intel", result.message)
-        intel = self._run(warnings_as_errors, _ci("ifx -warn all -warn errors -c a.f90"))
+        intel = self._run(warnings_as_errors, ci("ifx -warn all -warn errors -c a.f90"))
         self.assertEqual(intel, Result.passed("warnings are treated as errors with -warn errors"))
 
     def test_a_standard_disables_the_dialects(self) -> None:
-        self.assertEqual(self._run(compiler_extensions, _ci("gfortran -std=f2018 -c a.f90")).status, Status.PASS)
-        self.assertEqual(self._run(compiler_extensions, _ci("gfortran -std=gnu -c a.f90")).status, Status.FAIL)
-        self.assertEqual(self._run(compiler_extensions, _ci("ifx -stand f18 -c a.f90")).status, Status.PASS)
+        self.assertEqual(self._run(compiler_extensions, ci("gfortran -std=f2018 -c a.f90")).status, Status.PASS)
+        self.assertEqual(self._run(compiler_extensions, ci("gfortran -std=gnu -c a.f90")).status, Status.FAIL)
+        self.assertEqual(self._run(compiler_extensions, ci("ifx -stand f18 -c a.f90")).status, Status.PASS)
 
     def test_hardening_asks_for_the_back_end_protections(self) -> None:
-        self.assertEqual(self._run(hardening, _ci("gfortran -fhardened -c a.f90")).status, Status.PASS)
-        result = self._run(hardening, _ci("gfortran -fstack-protector-strong -D_FORTIFY_SOURCE=3 -c a.f90"))
+        self.assertEqual(self._run(hardening, ci("gfortran -fhardened -c a.f90")).status, Status.PASS)
+        result = self._run(hardening, ci("gfortran -fstack-protector-strong -D_FORTIFY_SOURCE=3 -c a.f90"))
         self.assertEqual(result.status, Status.WARN)
         self.assertNotIn("FORTIFY", result.message)
 
@@ -131,8 +127,8 @@ class FortranTests(unittest.TestCase):
 
     def test_fpm_runs_the_test_programs(self) -> None:
         tests = {"test/check.f90": "program check\nend program check\n"}
-        self.assertEqual(self._run(tests_run, {**tests, **_ci("fpm test")}).status, Status.PASS)
-        self.assertEqual(self._run(tests_run, _ci("fpm test")).status, Status.FAIL)
+        self.assertEqual(self._run(tests_run, {**tests, **ci("fpm test")}).status, Status.PASS)
+        self.assertEqual(self._run(tests_run, ci("fpm test")).status, Status.FAIL)
 
     def test_fpm_profiles_are_build_types(self) -> None:
         self.assertEqual(fpm_build_types(command("fpm test")), frozenset({"debug"}))
@@ -151,9 +147,9 @@ class FortranTests(unittest.TestCase):
         self.assertIn("2 compiler(s) (gcc, intel)", result.message)
 
     def test_tools(self) -> None:
-        self.assertEqual(self._run(code_formatting, _ci("fprettify --diff -r src app")).status, Status.PASS)
-        self.assertEqual(self._run(code_formatting, _ci("fprettify -r src")).status, Status.FAIL)
-        self.assertEqual(self._run(static_analysis, _ci("fortitude check")).status, Status.PASS)
+        self.assertEqual(self._run(code_formatting, ci("fprettify --diff -r src app")).status, Status.PASS)
+        self.assertEqual(self._run(code_formatting, ci("fprettify -r src")).status, Status.FAIL)
+        self.assertEqual(self._run(static_analysis, ci("fortitude check")).status, Status.PASS)
 
     def test_the_fortitude_pre_commit_hook_lints_where_ci_runs_it(self) -> None:
         """fortitude's pre-commit hook runs `fortitude check --force-exclude` with its args."""
@@ -161,7 +157,7 @@ class FortranTests(unittest.TestCase):
             "repos:\n  - repo: https://github.com/PlasmaFAIR/fortitude-pre-commit\n    rev: v0.9.0\n    hooks:\n"
             "      - id: fortitude\n        args: [--fix, --preview]\n"
         )
-        files = {".pre-commit-config.yaml": hooks, **_ci("pre-commit run -a")}
+        files = {".pre-commit-config.yaml": hooks, **ci("pre-commit run -a")}
         self.assertEqual(self._run(static_analysis, files).status, Status.PASS)
 
 
@@ -184,7 +180,7 @@ class SharedBuildSystemTests(unittest.TestCase):
             f"  add_compile_options({STRICT})\n"
             "endif()\n"
         )
-        result = run_in_layout(self, "CMake Fortran", compiler_warnings, {"CMakeLists.txt": cmake, **_ci("ctest")})
+        result = run_in_layout(self, "CMake Fortran", compiler_warnings, {"CMakeLists.txt": cmake, **ci("ctest")})
         self.assertEqual(result.status, Status.PASS)
 
     def test_meson_warning_levels_pass_gfortran_flags(self) -> None:

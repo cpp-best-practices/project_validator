@@ -14,7 +14,7 @@ from project_validator.checks.warnings_as_errors import warnings_as_errors
 from project_validator.core import Check, Result, Status
 from project_validator.ecosystems.documentation import DOCUMENTATION, GENERATORS
 from tests.layouts.documentation import BOOK, MKDOCS, PAGES
-from tests.support import github_action, github_job, make_context, run_in_layout, temp_project, uses
+from tests.support import ci, github_action, make_context, run_in_layout, temp_project, uses
 
 SPHINX = {"docs/conf.py": "project = 'Shop'\nextensions = ['myst_parser']\n", "docs/index.rst": "Shop\n====\n"}
 DOCUSAURUS = {"docusaurus.config.js": "module.exports = { title: 'Shop', onBrokenLinks: 'throw' };\n"}
@@ -26,10 +26,6 @@ VITEPRESS = {
     "docs/index.md": "# Shop\n",
     "docs/package.json": '{"scripts": {"docs-build": "vitepress build"}}\n',
 }
-
-
-def _ci(*steps: str) -> dict[str, str]:
-    return github_job("ubuntu-latest", *steps)
 
 
 def _run_on(selected: Check, files: Mapping[str, str]) -> Result:
@@ -111,42 +107,42 @@ class MkDocsTests(unittest.TestCase):
     def test_the_build_is_the_test_and_strict_makes_warnings_errors(self) -> None:
         for line in ("mkdocs build", "mkdocs gh-deploy --force", "pipx run mkdocs build"):
             with self.subTest(line=line):
-                self.assertEqual(self._run(tests_run, _ci(line)).status, Status.PASS)
+                self.assertEqual(self._run(tests_run, ci(line)).status, Status.PASS)
         self.assertEqual(
             self._run(tests_run, github_action("mhausenblas/mkdocs-deploy-gh-pages@master")).status, Status.PASS
         )
-        self.assertEqual(self._run(tests_run, _ci("mkdocs serve")).status, Status.FAIL)
+        self.assertEqual(self._run(tests_run, ci("mkdocs serve")).status, Status.FAIL)
         for line in ("mkdocs build --strict", "mkdocs build -s"):
             with self.subTest(line=line):
                 self.assertEqual(
-                    self._run(warnings_as_errors, _ci(line)),
+                    self._run(warnings_as_errors, ci(line)),
                     Result.passed("warnings are treated as errors with mkdocs build --strict"),
                 )
-        self.assertEqual(self._run(warnings_as_errors, _ci("mkdocs build")).status, Status.FAIL)
+        self.assertEqual(self._run(warnings_as_errors, ci("mkdocs build")).status, Status.FAIL)
 
     def test_the_prose_linters_analyse(self) -> None:
         for files, tool in (
-            (_ci("markdownlint-cli2 docs/**/*.md"), "markdownlint"),
-            (_ci("markdownlint docs"), "markdownlint"),
+            (ci("markdownlint-cli2 docs/**/*.md"), "markdownlint"),
+            (ci("markdownlint docs"), "markdownlint"),
             (github_action("DavidAnson/markdownlint-cli2-action@v25", globs="docs/**/*.md"), "markdownlint"),
-            ({".vale.ini": "MinAlertLevel = suggestion\n", **_ci("vale docs")}, "vale (.vale.ini)"),
+            ({".vale.ini": "MinAlertLevel = suggestion\n", **ci("vale docs")}, "vale (.vale.ini)"),
             ({".vale.ini": "", **github_action("errata-ai/vale-action@v3", files="docs")}, "vale (.vale.ini)"),
         ):
             with self.subTest(files=files):
                 self.assertEqual(self._run(static_analysis, files), Result.passed(f"{tool} runs"))
-        configured = {".markdownlint.yaml": "default: true\n", **_ci("markdownlint-cli2 .")}
+        configured = {".markdownlint.yaml": "default: true\n", **ci("markdownlint-cli2 .")}
         self.assertEqual(
             self._run(static_analysis, configured), Result.passed("markdownlint (.markdownlint.yaml) runs")
         )
         # vale needs its .vale.ini; without it, it runs nothing.
-        self.assertEqual(self._run(static_analysis, _ci("vale docs")).status, Status.WARN)
-        self.assertEqual(self._run(static_analysis, _ci("mkdocs build")).status, Status.FAIL)
+        self.assertEqual(self._run(static_analysis, ci("vale docs")).status, Status.WARN)
+        self.assertEqual(self._run(static_analysis, ci("mkdocs build")).status, Status.FAIL)
 
     def test_vitepress_builds_its_site_and_leaves_its_output(self) -> None:
         """`vitepress build` renders a VitePress site, whose output and cache under .vitepress/ are to be ignored."""
-        built = _run_on(tests_run, {**VITEPRESS, **_ci("cd docs && npm run docs-build")})
+        built = _run_on(tests_run, {**VITEPRESS, **ci("cd docs && npm run docs-build")})
         self.assertEqual(built.status, Status.PASS, built)
-        unbuilt = _run_on(tests_run, {**VITEPRESS, **_ci("echo docs")})
+        unbuilt = _run_on(tests_run, {**VITEPRESS, **ci("echo docs")})
         self.assertEqual(unbuilt.status, Status.FAIL, unbuilt)
         ignored = _run_on(vcs_ignore, {**VITEPRESS, ".gitignore": "node_modules/\n"})
         self.assertIn(".vitepress/dist", " ".join((ignored.message, *ignored.details)))
@@ -160,7 +156,7 @@ class MkDocsTests(unittest.TestCase):
             "docsv/.vitepress/config.ts": "export default {}\n",
             "docsv/.vitepress/theme/versions.ts": "export const v = 1\n",
             "docsv/index.md": "# Shop\n",
-            **_ci("mypy shop.py"),
+            **ci("mypy shop.py"),
         }
         with temp_project(files) as root:
             result = type_checking.run(make_context(root))
@@ -170,17 +166,17 @@ class MkDocsTests(unittest.TestCase):
     def test_spell_checkers_and_sphinx_lint_analyse(self) -> None:
         """codespell, markdownlint-cli via `npm exec`, and sphinx-lint on a Sphinx site lint prose (upstream #280)."""
         for files, tool in (
-            (_ci("codespell docs README.md"), "codespell"),
+            (ci("codespell docs README.md"), "codespell"),
             # A script running aspell over the chapters.
-            (_ci("aspell --lang=en_US --mode=markdown list < src/ch01.md"), "aspell"),
-            (_ci("npm exec --yes -- markdownlint-cli README.md docs/"), "markdownlint"),
+            (ci("aspell --lang=en_US --mode=markdown list < src/ch01.md"), "aspell"),
+            (ci("npm exec --yes -- markdownlint-cli README.md docs/"), "markdownlint"),
         ):
             with self.subTest(files=files):
                 self.assertEqual(self._run(static_analysis, files), Result.passed(f"{tool} runs"))
-        sphinx = _run_on(static_analysis, {**SPHINX, **_ci("sphinx-lint --enable=default-role docs")})
+        sphinx = _run_on(static_analysis, {**SPHINX, **ci("sphinx-lint --enable=default-role docs")})
         self.assertEqual(sphinx, Result.passed("sphinx-lint runs"))
         # sphinx-lint reads reStructuredText: it checks no MkDocs site.
-        self.assertEqual(self._run(static_analysis, _ci("sphinx-lint docs")).status, Status.FAIL)
+        self.assertEqual(self._run(static_analysis, ci("sphinx-lint docs")).status, Status.FAIL)
 
     def test_read_the_docs_builds_the_site_its_configuration_describes(self) -> None:
         """`.readthedocs.yaml` builds Sphinx (`-W` with `fail_on_warning`), MkDocs, or `build: commands:` (#280)."""
@@ -239,21 +235,21 @@ class OtherGeneratorTests(unittest.TestCase):
         )
         for files, build, strict, output in cases:
             with self.subTest(files=files):
-                self.assertEqual(_run_on(tests_run, {**files, **_ci(build)}).status, Status.PASS)
+                self.assertEqual(_run_on(tests_run, {**files, **ci(build)}).status, Status.PASS)
                 self.assertIn(output, " ".join(_run_on(vcs_ignore, {**files, ".gitignore": "*.log\n"}).details))
                 if strict is not None:
-                    self.assertEqual(_run_on(warnings_as_errors, {**files, **_ci(strict)}).status, Status.PASS)
-                    self.assertEqual(_run_on(warnings_as_errors, {**files, **_ci(build)}).status, Status.FAIL)
+                    self.assertEqual(_run_on(warnings_as_errors, {**files, **ci(strict)}).status, Status.PASS)
+                    self.assertEqual(_run_on(warnings_as_errors, {**files, **ci(build)}).status, Status.FAIL)
 
     def test_hugo_builds_only_when_it_builds_and_docusaurus_throws_on_broken_links(self) -> None:
         for line, status in (("hugo", Status.PASS), ("hugo build", Status.PASS), ("hugo server -D", Status.FAIL)):
             with self.subTest(line=line):
-                self.assertEqual(_run_on(tests_run, {**HUGO, **_ci(line)}).status, status)
-        self.assertEqual(_run_on(warnings_as_errors, {**DOCUSAURUS, **_ci("docusaurus build")}).status, Status.PASS)
+                self.assertEqual(_run_on(tests_run, {**HUGO, **ci(line)}).status, status)
+        self.assertEqual(_run_on(warnings_as_errors, {**DOCUSAURUS, **ci("docusaurus build")}).status, Status.PASS)
         lax = {"docusaurus.config.js": "module.exports = { title: 'Shop', onBrokenLinks: 'warn' };\n"}
-        self.assertEqual(_run_on(warnings_as_errors, {**lax, **_ci("docusaurus build")}).status, Status.FAIL)
+        self.assertEqual(_run_on(warnings_as_errors, {**lax, **ci("docusaurus build")}).status, Status.FAIL)
         pages = github_action("sphinx-notes/pages@v3", sphinx_build_options="-W --keep-going")
         self.assertEqual(_run_on(tests_run, {**SPHINX, **pages}).status, Status.PASS)
         self.assertEqual(_run_on(warnings_as_errors, {**SPHINX, **pages}).status, Status.PASS)
         # mdBook has no strict switch: the check does not apply to it.
-        self.assertEqual(_run_on(warnings_as_errors, {"book.toml": BOOK, **_ci("mdbook build")}).status, Status.SKIP)
+        self.assertEqual(_run_on(warnings_as_errors, {"book.toml": BOOK, **ci("mdbook build")}).status, Status.SKIP)

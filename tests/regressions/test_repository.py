@@ -19,7 +19,7 @@ from project_validator.checks.vcs_ignore import vcs_ignore
 from project_validator.core import Check, Result, Status
 from project_validator.facts.licenses import LicenseFile
 from project_validator.project_map import ProjectStructure
-from tests.support import CMAKE_PROJECT, FIXTURES, github_job, make_context, temp_project
+from tests.support import CMAKE_PROJECT, FIXTURES, github_job, make_context, run_check, temp_project
 from tests.test_project import git
 
 MIT = (FIXTURES / "well_configured_cpp" / "LICENSE").read_text(encoding="utf-8")
@@ -389,11 +389,6 @@ UNREAD_DEPENDENCIES: dict[str, tuple[dict[str, str], str]] = {
 }
 
 
-def _run(selected: Check, files: Mapping[str, str]) -> Result:
-    with temp_project(files) as root:
-        return selected.run(make_context(root))
-
-
 def _run_tracked(selected: Check, files: Mapping[str, str]) -> Result:
     """`selected` in a git checkout tracking `files` (a plain directory walk prunes node_modules/; git lists it)."""
     with temp_project(files) as root:
@@ -420,15 +415,15 @@ class CommittedArtifactsTests(unittest.TestCase):
 class VcsIgnoreTests(unittest.TestCase):
     def assert_ignored_like(self, variant: Mapping[str, str], control: Mapping[str, str]) -> None:
         """`variant` ignores the outputs as `control` does with the literal entries the check knows."""
-        expected = _run(vcs_ignore, control)
+        expected = run_check(vcs_ignore, control)
         self.assertEqual(expected.status, Status.PASS, expected)
-        result = _run(vcs_ignore, variant)
+        result = run_check(vcs_ignore, variant)
         self.assertEqual(result.status, Status.PASS, result)
 
     def test_a_build_directory_beside_the_docs_is_not_sphinxs_output(self) -> None:
         """Sphinx builds into build/ only beside a source/ directory (#327); beside docs/ it writes _build/."""
         files = {"docs/conf.py": "project = 'x'\n", "docs/index.rst": "", "a.py": "", ".gitignore": "*.pyc\nbuild/\n"}
-        self.assertEqual(_run(vcs_ignore, files).status, Status.WARN)
+        self.assertEqual(run_check(vcs_ignore, files).status, Status.WARN)
 
     def test_ignore_entries_are_matched_with_gitignore_semantics(self) -> None:
         """Anchored paths, covering globs, a unit's target path and a whitelist ignore the output (magit, mkdocs, …)."""
@@ -445,11 +440,11 @@ class VcsIgnoreTests(unittest.TestCase):
     def test_a_nested_ignore_file_counts_only_as_its_own_kind_where_a_unit_writes(self) -> None:
         """docs/.gitignore ignores the Sphinx _build and is named; docs/.hgignore and other/.gitignore do not."""
         files = {**SPHINX_DOCS, ".gitignore": "*.pyc\n"}
-        result = _run(vcs_ignore, {**files, "docs/.gitignore": "_build\n"})
+        result = run_check(vcs_ignore, {**files, "docs/.gitignore": "_build\n"})
         self.assertIn("Documentation site: .gitignore ignores _build (docs/.gitignore)", result.message)
         for other in ("docs/.hgignore", "other/.gitignore"):
             with self.subTest(other=other):
-                result = _run(vcs_ignore, {**files, other: "_build\n"})
+                result = run_check(vcs_ignore, {**files, other: "_build\n"})
                 self.assertIn("Documentation site: .gitignore does not ignore the Sphinx site _build/", result.message)
 
 
@@ -458,7 +453,7 @@ class LicenseTests(unittest.TestCase):
         """Less common licence texts and declarations are recognised and named (clj-kondo, l3build, …)."""
         for name, (files, identifier) in LICENSE_CASES.items():
             with self.subTest(name):
-                result = _run(license_, files)
+                result = run_check(license_, files)
                 self.assertNotEqual(result.status, Status.FAIL, result)
                 self.assertIn(identifier, result.message, result)
 
@@ -474,7 +469,7 @@ class LicenseTests(unittest.TestCase):
         """A fixture's manifest is not the project's, and a combined LICENSE led by MIT agrees with MIT (poetry, …)."""
         for name, files in NOT_THE_PROJECTS_MANIFEST.items():
             with self.subTest(name):
-                result = _run(license_, files)
+                result = run_check(license_, files)
                 self.assertEqual(result.status, Status.PASS, result)
                 self.assertIn("MIT", result.message, result)
 
@@ -484,7 +479,7 @@ class StatusBadgesTests(unittest.TestCase):
         """Status badges are read in their less common forms and hosts, and not inside HTML comments (mime-db, …)."""
         for name, (readme, status, fragment) in BADGE_CASES.items():
             with self.subTest(name):
-                result = _run(status_badges, {"README.md": readme, **github_job("ubuntu-latest", "make")})
+                result = run_check(status_badges, {"README.md": readme, **github_job("ubuntu-latest", "make")})
                 self.assertEqual(result.status, status, result)
                 self.assertIn(fragment, result.message, result)
 
@@ -510,7 +505,7 @@ class SecurityPolicyTests(unittest.TestCase):
             "an obfuscated address": {"SECURITY.md": OBFUSCATED_POLICY},
         }.items():
             with self.subTest(name):
-                result = _run(security_policy, files)
+                result = run_check(security_policy, files)
                 self.assertEqual(result.status, Status.PASS, result)
 
 
@@ -521,7 +516,7 @@ class DependencyUpdatesTests(unittest.TestCase):
             with self.subTest(path):
                 manifest = "[project]\nname = 'a'\ndependencies = ['requests']\n"
                 renovate = '{"minimumReleaseAge": "3 days"}\n'
-                result = _run(dependency_updates, {path: renovate, "src/a.py": "", "pyproject.toml": manifest})
+                result = run_check(dependency_updates, {path: renovate, "src/a.py": "", "pyproject.toml": manifest})
                 expected = Result.passed("the dependencies are updated by Renovate", path)
                 self.assertEqual(result, expected)
 
@@ -531,8 +526,8 @@ class DependencyManagementTests(unittest.TestCase):
         """Empty .gitmodules, notice-only third_party/, untyped Composer, R and Julia manifests are read right."""
         for name, (files, wrong) in MISREAD_DEPENDENCIES.items():
             with self.subTest(name):
-                result = _run(dependency_management, files)
+                result = run_check(dependency_management, files)
                 self.assertNotIn(wrong, result.message, result)
         for name, (files, said) in UNREAD_DEPENDENCIES.items():
             with self.subTest(name):
-                self.assertIn(said, _run(dependency_management, files).message)
+                self.assertIn(said, run_check(dependency_management, files).message)

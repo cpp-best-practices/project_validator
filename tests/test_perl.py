@@ -17,7 +17,18 @@ from project_validator.checks.warnings_as_errors import warnings_as_errors
 from project_validator.core import Check, Result, Status
 from project_validator.ecosystems.perl import ACTIONS, PERL_ECOSYSTEM, PERL_MODULES, PROVE
 from project_validator.facts import Facts, Origin, Setting
-from tests.support import FIXTURES, GITHUB_WORKFLOW, github_job, make_context, run_as, run_in_layout, temp_project, uses
+from tests.support import (
+    FIXTURES,
+    GITHUB_WORKFLOW,
+    ci,
+    github_job,
+    make_context,
+    run_as,
+    run_check,
+    run_in_layout,
+    temp_project,
+    uses,
+)
 from tests.support import command as shell_command
 
 PERL = frozenset({"Perl"})
@@ -38,10 +49,6 @@ PERL_MATRIX = """\
               perl-version: ${{ matrix.perl }}
           - run: prove -l t
     """
-
-
-def _ci(*steps: str) -> dict[str, str]:
-    return github_job("ubuntu-latest", *steps)
 
 
 def _pragmas(text: str) -> dict[str, object]:
@@ -83,11 +90,6 @@ class RecognitionTests(unittest.TestCase):
                 self.assertFalse(uses(PERL_ECOSYSTEM, text))
 
 
-def _license(files: dict[str, str]) -> Result:
-    with temp_project(files) as root:
-        return license_.run(make_context(root))
-
-
 class PerlTests(unittest.TestCase):
     def _run(self, selected: Check, files: dict[str, str]) -> Result:
         return run_as(self, selected, files, PERL_ECOSYSTEM)
@@ -95,60 +97,60 @@ class PerlTests(unittest.TestCase):
     def test_the_test_runners_run_the_t_files(self) -> None:
         for line in ("prove -lv t", "make test", "./Build test", "dzil test", "cover -test", "yath test"):
             with self.subTest(line=line):
-                self.assertEqual(self._run(tests_run, {**TEST, **_ci(line)}).status, Status.PASS)
-        test2 = {"t/shop.t": "use Test2::V0;\nis(1, 1);\ndone_testing;\n", **_ci("prove -l t")}
+                self.assertEqual(self._run(tests_run, {**TEST, **ci(line)}).status, Status.PASS)
+        test2 = {"t/shop.t": "use Test2::V0;\nis(1, 1);\ndone_testing;\n", **ci("prove -l t")}
         self.assertEqual(self._run(tests_run, test2).status, Status.PASS)
-        self.assertEqual(self._run(tests_run, {**TEST, **_ci("perl Makefile.PL")}).status, Status.FAIL)
-        self.assertEqual(self._run(tests_run, _ci("prove -l t")).status, Status.FAIL)
+        self.assertEqual(self._run(tests_run, {**TEST, **ci("perl Makefile.PL")}).status, Status.FAIL)
+        self.assertEqual(self._run(tests_run, ci("prove -l t")).status, Status.FAIL)
 
     def test_tests_that_print_tap_themselves_are_tests(self) -> None:
         """`t/*.t` scripts that print their own TAP (`print "ok 1\\n"`), with no test module, are tests (#482)."""
         plain = {"t/XMP.t": 'BEGIN { $| = 1; print "1..2\\n"; }\nprint "ok 1\\n";\nprint "not ok 2\\n";\n'}
-        self.assertEqual(self._run(tests_run, {**plain, **_ci("make test")}).status, Status.PASS)
-        script = {"t/helper.t": 'print "loading\\n";\n', **_ci("make test")}
+        self.assertEqual(self._run(tests_run, {**plain, **ci("make test")}).status, Status.PASS)
+        script = {"t/helper.t": 'print "loading\\n";\n', **ci("make test")}
         self.assertEqual(self._run(tests_run, script).status, Status.FAIL)
 
     def test_dist_ini_declares_the_license_dzil_writes(self) -> None:
         """dist.ini's `license = Perl_5` stands in for the LICENSE Dist::Zilla writes at build time (#238); beside a
         license file, it is compared with the file."""
         dist = {"dist.ini": "name = Shop\nlicense = Perl_5\ncopyright_holder = A\n", "lib/Shop.pm": STRICT}
-        result = _license(dist)
+        result = run_check(license_, dist)
         self.assertEqual(result.message, "no license file; the manifest declares Artistic-1.0-Perl, GPL-1.0-or-later")
         mit = {**dist, "dist.ini": "name = Shop\nlicense = MIT\n", "LICENSE": MIT_TEXT}
-        self.assertEqual(_license(mit).status, Status.PASS)
+        self.assertEqual(run_check(license_, mit).status, Status.PASS)
         apache = {**mit, "dist.ini": "name = Shop\nlicense = Apache_2_0\n"}
-        self.assertIn("dist.ini declares Apache-2.0", _license(apache).details[0])
+        self.assertIn("dist.ini declares Apache-2.0", run_check(license_, apache).details[0])
 
     def test_devel_cover_counts_branches_and_conditions(self) -> None:
         for files in (
-            _ci("cover -test"),
-            _ci("prove -l t", "cover -report codecov"),
+            ci("cover -test"),
+            ci("prove -l t", "cover -report codecov"),
             github_job("ubuntu-latest", "HARNESS_PERL_SWITCHES=-MDevel::Cover prove -l t"),
         ):
             with self.subTest(files=files):
                 result = self._run(coverage, files)
                 self.assertEqual(result.status, Status.FAIL)
                 self.assertIn("branch coverage is reported with Devel::Cover", result.message)
-        self.assertEqual(self._run(coverage, _ci("prove -l t")).status, Status.FAIL)
+        self.assertEqual(self._run(coverage, ci("prove -l t")).status, Status.FAIL)
 
     def test_perltidy_and_tidyall(self) -> None:
         for line in ("perltidy --assert-tidy lib/Shop.pm", "perltidy -ast -q lib/Shop.pm", "tidyall --check-only -a"):
             with self.subTest(line=line):
-                self.assertEqual(self._run(code_formatting, _ci(line)), Result.passed("CI enforces the perltidy style"))
-        styled = {".perltidyrc": "--profile=pbp\n", **_ci("perltidy --assert-tidy lib/Shop.pm")}
+                self.assertEqual(self._run(code_formatting, ci(line)), Result.passed("CI enforces the perltidy style"))
+        styled = {".perltidyrc": "--profile=pbp\n", **ci("perltidy --assert-tidy lib/Shop.pm")}
         self.assertEqual(self._run(code_formatting, styled).message, ".perltidyrc is defined and CI runs perltidy")
         for line in ("perltidy -b lib/Shop.pm", "tidyall -a"):
             with self.subTest(line=line):
-                self.assertEqual(self._run(code_formatting, _ci(line)).status, Status.FAIL)
+                self.assertEqual(self._run(code_formatting, ci(line)).status, Status.FAIL)
 
     def test_every_module_must_use_strict_and_warnings_and_perlcritic_must_run(self) -> None:
         passed = Result.passed(
             "strict Perl pragmas and lints are enabled: use strict and use warnings in every module, perlcritic"
         )
-        self.assertEqual(self._run(compiler_warnings, _ci("perlcritic lib t")), passed)
+        self.assertEqual(self._run(compiler_warnings, ci("perlcritic lib t")), passed)
         critic_test = {"t/perlcritic.t": "use Test::Perl::Critic;\nall_critic_ok();\n"}
         self.assertEqual(self._run(compiler_warnings, critic_test), passed)
-        lax = {"lib/Shop/Cart.pm": "package Shop::Cart;\nuse strict;\n1;\n", **_ci("perlcritic lib")}
+        lax = {"lib/Shop/Cart.pm": "package Shop::Cart;\nuse strict;\n1;\n", **ci("perlcritic lib")}
         result = self._run(compiler_warnings, lax)
         # The modules that lack them are named (upstream #248), each with the pragma it lacks (exiftool's, #489).
         self.assertEqual(
@@ -161,13 +163,13 @@ class PerlTests(unittest.TestCase):
                 held="rest",
             ),
         )
-        neither = {"lib/Shop/Cart.pm": "package Shop::Cart;\n1;\n", **_ci("perlcritic lib")}
+        neither = {"lib/Shop/Cart.pm": "package Shop::Cart;\n1;\n", **ci("perlcritic lib")}
         self.assertIn(
             "use strict and use warnings in every module: missing in lib/Shop/Cart.pm (use strict, use warnings)",
             self._run(compiler_warnings, neither).details,
         )
         # Installing Perl::Critic is not running it.
-        self.assertEqual(self._run(compiler_warnings, _ci("cpanm Test::Perl::Critic")).status, Status.WARN)
+        self.assertEqual(self._run(compiler_warnings, ci("cpanm Test::Perl::Critic")).status, Status.WARN)
 
     def test_warnings_are_fatal_in_the_modules_or_the_tests(self) -> None:
         fatal = {"lib/Shop.pm": "package Shop;\nuse strict;\nuse warnings FATAL => 'all';\n1;\n"}
@@ -183,12 +185,12 @@ class PerlTests(unittest.TestCase):
         self.assertEqual(self._run(warnings_as_errors, TEST).status, Status.FAIL)
 
     def test_perlcritic_is_the_static_analyzer_and_cpan_audit_the_auditor(self) -> None:
-        configured = {".perlcriticrc": "severity = 3\n", **_ci("perlcritic lib t")}
+        configured = {".perlcriticrc": "severity = 3\n", **ci("perlcritic lib t")}
         self.assertEqual(self._run(static_analysis, configured), Result.passed("perlcritic (.perlcriticrc) runs"))
-        self.assertEqual(self._run(static_analysis, _ci("tidyall -a")), Result.passed("perlcritic runs"))
-        self.assertEqual(self._run(static_analysis, _ci("prove -l t")).status, Status.FAIL)
+        self.assertEqual(self._run(static_analysis, ci("tidyall -a")), Result.passed("perlcritic runs"))
+        self.assertEqual(self._run(static_analysis, ci("prove -l t")).status, Status.FAIL)
         self.assertEqual(
-            self._run(dependency_audit, _ci("cpan-audit deps .")),
+            self._run(dependency_audit, ci("cpan-audit deps .")),
             Result.passed("CI audits the dependencies with cpan-audit"),
         )
 
@@ -233,7 +235,7 @@ class PerlTests(unittest.TestCase):
             ("prove -l t", "default"),
         ):
             with self.subTest(line=line):
-                self.assertIn(f"1 Perl version(s) ({version})", self._run(platform_matrix, _ci(line)).message)
+                self.assertIn(f"1 Perl version(s) ({version})", self._run(platform_matrix, ci(line)).message)
 
 
 class ModuleBuildActionTests(unittest.TestCase):

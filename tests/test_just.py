@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import unittest
 
-from project_validator.facts import Command, Facts, Unknown
-from tests.support import github_job, make_context, temp_project
+from project_validator.facts import Command, Unknown
+from tests.support import github_job, project_facts
 
 # A cut-down real justfile: a variable, a dependency, default and variadic parameters, a continued body, quiet prefix.
 JUSTFILE = """\
@@ -34,14 +34,9 @@ lint:
 """
 
 
-def _facts(files: dict[str, str]) -> Facts:
-    with temp_project(files) as root:
-        return make_context(root).facts
-
-
 def _run(line: str, files: dict[str, str] | None = None) -> tuple[list[tuple[str, ...]], list[str]]:
     """What `line` runs through the justfile (each command's words), and the subjects of what is unknown."""
-    facts = _facts({"justfile": JUSTFILE, **(files or {}), **github_job("ubuntu-latest", line)})
+    facts = project_facts({"justfile": JUSTFILE, **(files or {}), **github_job("ubuntu-latest", line)})
     commands = [command.argv for command in facts.of(Command) if command.via]
     return commands, [unknown.subject for unknown in facts.of(Unknown)]
 
@@ -95,7 +90,7 @@ class JustTests(unittest.TestCase):
         self.assertEqual(_run("cd docs && just check", nested), ([("ruff", "check", ".")], []))
 
     def test_without_a_justfile_what_just_runs_is_unknown(self) -> None:
-        facts = _facts(github_job("ubuntu-latest", "just test"))
+        facts = project_facts(github_job("ubuntu-latest", "just test"))
         self.assertEqual([unknown.subject for unknown in facts.of(Unknown)], ["the justfile"])
 
     def test_set_overrides_a_variable(self) -> None:

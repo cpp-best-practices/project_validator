@@ -8,7 +8,16 @@ import unittest
 from project_validator.core import Result, Status
 from project_validator.ecosystems.php import COMPOSER_PACKAGES, PHP, VENDOR
 from project_validator.facts import Command, Facts, Unknown
-from tests.support import GITHUB_WORKFLOW, checks_named, github_job, make_context, run_as, run_in_layout, temp_project
+from tests.support import (
+    GITHUB_WORKFLOW,
+    checks_named,
+    ci,
+    github_job,
+    make_context,
+    run_as,
+    run_in_layout,
+    temp_project,
+)
 
 (
     CODE_FORMATTING,
@@ -52,10 +61,6 @@ TYPE_HINT = "consider running a type checker in CI: phpstan analyse or psalm"
 STRICT_HINT = 'consider enabling strict mode: level: 8 (or max) in phpstan.neon or errorLevel="2" in psalm.xml'
 
 
-def _ci(*steps: str) -> dict[str, str]:
-    return github_job("ubuntu-latest", *steps)
-
-
 def _composer(**fields: object) -> dict[str, str]:
     return {"composer.json": json.dumps(fields)}
 
@@ -70,16 +75,16 @@ class ComposerScriptTests(unittest.TestCase):
 
     def test_scripts_ci_runs_count_as_ci(self) -> None:
         for files in (
-            {**_scripts(cs="php-cs-fixer fix --dry-run --diff"), **_ci("composer cs")},
-            {**_scripts(check=["@lint", "@cs"], lint="phpstan", cs="phpcs"), **_ci("composer run-script check")},
-            {**_scripts(ci="@composer style", style="pint --test"), **_ci("composer run ci")},
+            {**_scripts(cs="php-cs-fixer fix --dry-run --diff"), **ci("composer cs")},
+            {**_scripts(check=["@lint", "@cs"], lint="phpstan", cs="phpcs"), **ci("composer run-script check")},
+            {**_scripts(ci="@composer style", style="pint --test"), **ci("composer run ci")},
         ):
             with self.subTest(files=files):
                 self.assertEqual(self._run(files).status, Status.PASS)
 
     def test_scripts_ci_never_runs_and_fixing_do_not_count(self) -> None:
         self.assertEqual(self._run(_scripts(cs="php-cs-fixer check")).status, Status.FAIL)
-        self.assertEqual(self._run(_ci("vendor/bin/php-cs-fixer fix", "phpcbf")).status, Status.FAIL)
+        self.assertEqual(self._run(ci("vendor/bin/php-cs-fixer fix", "phpcbf")).status, Status.FAIL)
         self.assertEqual(self._run({"composer.json": '{"scripts": "not a table"}'}).status, Status.FAIL)
         self.assertEqual(self._run({"phpcs.xml.dist": "<ruleset/>"}).status, Status.FAIL)
 
@@ -89,8 +94,8 @@ class TestAndCoverageTests(unittest.TestCase):
         pest = {"tests/Unit/AddTest.php": "<?php\n\nit('adds', fn () => expect(1 + 2)->toBe(3));\n"}
         for files in (PHPUNIT_TEST, pest):
             with self.subTest(files=files):
-                self.assertEqual(run_as(self, TESTS_RUN, {**files, **_ci("vendor/bin/pest")}, PHP).status, Status.PASS)
-        result = run_as(self, TESTS_RUN, {**PHPUNIT_TEST, **_scripts(test="phpunit"), **_ci("composer test")}, PHP)
+                self.assertEqual(run_as(self, TESTS_RUN, {**files, **ci("vendor/bin/pest")}, PHP).status, Status.PASS)
+        result = run_as(self, TESTS_RUN, {**PHPUNIT_TEST, **_scripts(test="phpunit"), **ci("composer test")}, PHP)
         self.assertEqual(
             result,
             Result.passed(
@@ -107,9 +112,9 @@ class TestAndCoverageTests(unittest.TestCase):
         """`@php artisan test` (Laravel's PHPUnit and Pest runner) runs the tests (upstream #482); `artisan serve`
         runs none."""
         scripts = _scripts(test="@php artisan test --parallel")
-        result = run_as(self, TESTS_RUN, {**PHPUNIT_TEST, **scripts, **_ci("composer test")}, PHP)
+        result = run_as(self, TESTS_RUN, {**PHPUNIT_TEST, **scripts, **ci("composer test")}, PHP)
         self.assertEqual(result.status, Status.PASS, result)
-        result = run_as(self, TESTS_RUN, {**PHPUNIT_TEST, **_ci("php artisan serve")}, PHP)
+        result = run_as(self, TESTS_RUN, {**PHPUNIT_TEST, **ci("php artisan serve")}, PHP)
         self.assertEqual(result.status, Status.FAIL, result)
 
     def test_branch_coverage_needs_path_coverage_which_is_also_the_bonus(self) -> None:
@@ -119,16 +124,16 @@ class TestAndCoverageTests(unittest.TestCase):
             "phpunit.xml.dist": '<phpunit><coverage pathCoverage="true"><report><clover/></report></coverage></phpunit>'
         }
         for files in (
-            _ci("vendor/bin/phpunit --coverage-html cov --path-coverage", "codecov"),
-            {**configured, **_ci("vendor/bin/phpunit", "codecov")},
-            {"ci.xml": configured["phpunit.xml.dist"], **_ci("phpunit -c ci.xml", "codecov")},
+            ci("vendor/bin/phpunit --coverage-html cov --path-coverage", "codecov"),
+            {**configured, **ci("vendor/bin/phpunit", "codecov")},
+            {"ci.xml": configured["phpunit.xml.dist"], **ci("phpunit -c ci.xml", "codecov")},
         ):
             with self.subTest(files=files):
                 self.assertEqual(run_as(self, COVERAGE, {**CODECOV_TARGET, **files}, PHP), expected)
         # Line coverage (PCOV, or Xdebug without --path-coverage) counts no branches; settings count only when CI runs
         # PHPUnit, and only once a report is asked for.
-        unreported = {"phpunit.xml": '<phpunit><coverage pathCoverage="true"/></phpunit>', **_ci("phpunit")}
-        for files in (_ci("phpunit --coverage-clover clover.xml"), configured, unreported):
+        unreported = {"phpunit.xml": '<phpunit><coverage pathCoverage="true"/></phpunit>', **ci("phpunit")}
+        for files in (ci("phpunit --coverage-clover clover.xml"), configured, unreported):
             with self.subTest(files=files):
                 self.assertEqual(run_as(self, COVERAGE, files, PHP).status, Status.FAIL)
 
@@ -138,7 +143,7 @@ class WarningTests(unittest.TestCase):
         for files in (
             {"phpunit.xml.dist": '<php><ini name="error_reporting" value="E_ALL"/></php>'},
             {"phpunit.xml": "<php><ini value='-1' name='error_reporting'/></php>"},
-            _ci("php -d error_reporting=-1 vendor/bin/phpunit"),
+            ci("php -d error_reporting=-1 vendor/bin/phpunit"),
             {GITHUB_WORKFLOW: SETUP_PHP_INI},
         ):
             with self.subTest(files=files):
@@ -148,7 +153,7 @@ class WarningTests(unittest.TestCase):
         self.assertEqual(run_as(self, COMPILER_WARNINGS, {"phpunit.xml": "<phpunit/>"}, PHP).status, Status.FAIL)
 
     def test_phpunit_must_fail_on_warnings_notices_and_deprecations(self) -> None:
-        every = _ci("phpunit --fail-on-warning --fail-on-notice --fail-on-deprecation")
+        every = ci("phpunit --fail-on-warning --fail-on-notice --fail-on-deprecation")
         for files in (every, {"phpunit.xml": '<phpunit failOnAllIssues="true"/>'}):
             with self.subTest(files=files):
                 self.assertEqual(run_as(self, WARNINGS_AS_ERRORS, files, PHP).status, Status.PASS)
@@ -159,7 +164,7 @@ class WarningTests(unittest.TestCase):
         """The warning names which of the three settings are set and which are missing (upstream #270)."""
         cases = {
             "failOnWarning": ({"phpunit.xml": '<phpunit failOnWarning="true"/>'}, "failOnNotice and failOnDeprecation"),
-            "failOnDeprecation": (_ci("phpunit --fail-on-deprecation"), "failOnWarning and failOnNotice"),
+            "failOnDeprecation": (ci("phpunit --fail-on-deprecation"), "failOnWarning and failOnNotice"),
         }
         for found, (files, missing) in cases.items():
             with self.subTest(found=found):
@@ -173,7 +178,7 @@ class WarningTests(unittest.TestCase):
 class SecurityTests(unittest.TestCase):
     def test_composer_audit_or_roave_security_advisories(self) -> None:
         roave = _composer(**{"require-dev": {"roave/security-advisories": "dev-latest"}})
-        for files in (_ci("composer audit --locked"), {**roave, **_ci("composer install")}):
+        for files in (ci("composer audit --locked"), {**roave, **ci("composer install")}):
             with self.subTest(files=files):
                 self.assertEqual(run_as(self, DEPENDENCY_AUDIT, files, PHP).status, Status.PASS)
         # roave/security-advisories stops Composer installing a vulnerable version; it acts where CI installs.
@@ -185,15 +190,15 @@ class SecurityTests(unittest.TestCase):
         taint = {"psalm.xml": '<psalm runTaintAnalysis="true"/>'}
         audit = {"phpcs.xml": '<ruleset><rule ref="PHPCS_SecurityAudit"/></ruleset>'}
         for files in (
-            {**taint, **_ci("vendor/bin/psalm")},
-            {**audit, **_ci("vendor/bin/phpcs")},
-            _ci("vendor/bin/psalm --taint-analysis"),
-            _ci("vendor/bin/phpcs --standard=Security src"),
+            {**taint, **ci("vendor/bin/psalm")},
+            {**audit, **ci("vendor/bin/phpcs")},
+            ci("vendor/bin/psalm --taint-analysis"),
+            ci("vendor/bin/phpcs --standard=Security src"),
         ):
             with self.subTest(files=files):
                 self.assertEqual(run_in_layout(self, "Composer PHP", SECURITY_SCANNING, files).status, Status.PASS)
         # The settings count where CI runs the tool.
-        for files in (taint, audit, _ci("vendor/bin/phpcs src")):
+        for files in (taint, audit, ci("vendor/bin/phpcs src")):
             with self.subTest(files=files):
                 self.assertEqual(run_in_layout(self, "Composer PHP", SECURITY_SCANNING, files).status, Status.FAIL)
 
@@ -201,16 +206,16 @@ class SecurityTests(unittest.TestCase):
 class AnalysisTests(unittest.TestCase):
     def test_phpmd_codesize_limits_methods_when_phpmd_runs(self) -> None:
         expected = Result.passed("function length is limited with PHPMD's ExcessiveMethodLength")
-        self.assertEqual(run_as(self, FUNCTION_LIMITS, _ci("vendor/bin/phpmd src text codesize"), PHP), expected)
+        self.assertEqual(run_as(self, FUNCTION_LIMITS, ci("vendor/bin/phpmd src text codesize"), PHP), expected)
         config = {"phpmd.xml": '<ruleset><rule ref="rulesets/codesize.xml/ExcessiveMethodLength"/></ruleset>'}
         self.assertEqual(
-            run_as(self, FUNCTION_LIMITS, {**config, **_ci("phpmd src text phpmd.xml")}, PHP),
+            run_as(self, FUNCTION_LIMITS, {**config, **ci("phpmd src text phpmd.xml")}, PHP),
             Result.passed("function length is limited with PHPMD's ExcessiveMethodLength (phpmd.xml)"),
         )
         # A rule set named on the command line is read too.
         custom = {"build/rules.xml": '<ruleset><rule ref="rulesets/codesize.xml"/></ruleset>'}
         self.assertEqual(
-            run_as(self, FUNCTION_LIMITS, {**custom, **_ci("phpmd src text build/rules.xml")}, PHP).status, Status.PASS
+            run_as(self, FUNCTION_LIMITS, {**custom, **ci("phpmd src text build/rules.xml")}, PHP).status, Status.PASS
         )
         warned = run_as(self, FUNCTION_LIMITS, config, PHP)
         self.assertEqual(
@@ -218,38 +223,38 @@ class AnalysisTests(unittest.TestCase):
         )
         excluded = '<ruleset><rule ref="rulesets/codesize.xml"><exclude name="ExcessiveMethodLength"/></rule></ruleset>'
         for files in (
-            _ci("phpmd src text cleancode"),
-            {"phpmd.xml": excluded, **_ci("phpmd src text phpmd.xml")},
+            ci("phpmd src text cleancode"),
+            {"phpmd.xml": excluded, **ci("phpmd src text phpmd.xml")},
         ):
             with self.subTest(files=files):
                 self.assertEqual(run_as(self, FUNCTION_LIMITS, files, PHP).status, Status.FAIL)
-        unreadable = {"phpmd.xml": "<ruleset", **_ci("phpmd src text phpmd.xml")}
+        unreadable = {"phpmd.xml": "<ruleset", **ci("phpmd src text phpmd.xml")}
         self.assertEqual(run_as(self, FUNCTION_LIMITS, unreadable, PHP).status, Status.ERROR)
 
     def test_phpstan_or_psalm_type_check_and_a_high_level_is_strict(self) -> None:
         cases = {
-            "PHPStan (phpstan.neon)": {"phpstan.neon": "parameters:\n    level: 9\n", **_ci("phpstan")},
-            "Psalm (psalm.xml)": {"psalm.xml": '<psalm errorLevel="1"/>', **_ci("psalm")},
-            "PHPStan": _ci("vendor/bin/phpstan analyse --level=max src"),
+            "PHPStan (phpstan.neon)": {"phpstan.neon": "parameters:\n    level: 9\n", **ci("phpstan")},
+            "Psalm (psalm.xml)": {"psalm.xml": '<psalm errorLevel="1"/>', **ci("psalm")},
+            "PHPStan": ci("vendor/bin/phpstan analyse --level=max src"),
         }
         for strict, files in cases.items():
             with self.subTest(strict=strict):
                 self.assertIn(f"strict mode bonus: {strict}", run_as(self, TYPE_CHECKING_CHECK, files, PHP).message)
-        lax = run_as(self, TYPE_CHECKING_CHECK, {"phpstan.neon": "parameters:\n    level: 5\n", **_ci("phpstan")}, PHP)
+        lax = run_as(self, TYPE_CHECKING_CHECK, {"phpstan.neon": "parameters:\n    level: 5\n", **ci("phpstan")}, PHP)
         self.assertEqual(lax, Result.passed("PHPStan (phpstan.neon) runs", STRICT_HINT))
 
     def test_any_analyzer_counts_as_static_analysis(self) -> None:
-        self.assertEqual(run_as(self, STATIC_ANALYSIS, _ci("vendor/bin/phan"), PHP), Result.passed("Phan runs"))
-        self.assertEqual(run_as(self, STATIC_ANALYSIS, _ci("composer install"), PHP).status, Status.FAIL)
+        self.assertEqual(run_as(self, STATIC_ANALYSIS, ci("vendor/bin/phan"), PHP), Result.passed("Phan runs"))
+        self.assertEqual(run_as(self, STATIC_ANALYSIS, ci("composer install"), PHP).status, Status.FAIL)
 
     def test_mago_formats_and_lints(self) -> None:
         # koel's `composer cs` and `composer lint` (upstream #486): `mago format --check`, `mago lint`, `mago analyze`.
-        files = {**_scripts(cs="mago format --check", lint="mago lint"), **_ci("composer cs", "composer lint")}
+        files = {**_scripts(cs="mago format --check", lint="mago lint"), **ci("composer cs", "composer lint")}
         self.assertEqual(run_as(self, CODE_FORMATTING, files, PHP).status, Status.PASS)
         self.assertEqual(run_as(self, STATIC_ANALYSIS, files, PHP), Result.passed("Mago runs"))
-        self.assertEqual(run_as(self, STATIC_ANALYSIS, _ci("vendor/bin/mago analyze"), PHP), Result.passed("Mago runs"))
-        self.assertEqual(run_as(self, CODE_FORMATTING, _ci("mago format"), PHP).status, Status.FAIL)
-        self.assertEqual(run_as(self, STATIC_ANALYSIS, _ci("mago format --check"), PHP).status, Status.FAIL)
+        self.assertEqual(run_as(self, STATIC_ANALYSIS, ci("vendor/bin/mago analyze"), PHP), Result.passed("Mago runs"))
+        self.assertEqual(run_as(self, CODE_FORMATTING, ci("mago format"), PHP).status, Status.FAIL)
+        self.assertEqual(run_as(self, STATIC_ANALYSIS, ci("mago format --check"), PHP).status, Status.FAIL)
 
 
 class DependencyTests(unittest.TestCase):

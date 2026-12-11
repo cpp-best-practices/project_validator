@@ -18,7 +18,18 @@ from project_validator.checks.warnings_as_errors import warnings_as_errors
 from project_validator.core import Check, Result, Status
 from project_validator.ecosystems import is_build_tree
 from project_validator.ecosystems.r import R_ECOSYSTEM, r_code
-from tests.support import GITHUB_WORKFLOW, command, github_job, github_steps, make_context, run_as, temp_project, uses
+from tests.support import (
+    GITHUB_WORKFLOW,
+    ci,
+    command,
+    github_action,
+    github_job,
+    github_steps,
+    make_context,
+    run_as,
+    temp_project,
+    uses,
+)
 
 R = frozenset({"R"})
 TESTS = {"tests/testthat/test-shop.R": 'test_that("total sums", {\n  expect_equal(total(c(1, 2)), 3)\n})\n'}
@@ -41,20 +52,11 @@ R_MATRIX = """\
     """
 
 
-def _ci(*steps: str) -> dict[str, str]:
-    return github_job("ubuntu-latest", *steps)
-
-
 def _rscript_step(script: str, env: dict[str, str] | None = None) -> dict[str, str]:
     """A GitHub job with one step whose `shell: Rscript {0}` runs `script`."""
     step: dict[str, object] = {"run": script, "shell": "Rscript {0}"}
     if env:
         step["env"] = env
-    return {GITHUB_WORKFLOW: json.dumps({"jobs": {"build": {"runs-on": "ubuntu-latest", "steps": [step]}}})}
-
-
-def _action(name: str, **inputs: str) -> dict[str, str]:
-    step = {"uses": name, "with": inputs} if inputs else {"uses": name}
     return {GITHUB_WORKFLOW: json.dumps({"jobs": {"build": {"runs-on": "ubuntu-latest", "steps": [step]}}})}
 
 
@@ -105,40 +107,40 @@ class RTests(unittest.TestCase):
             "Rscript -e 'testthat::test_local()'",
         ):
             with self.subTest(line=line):
-                self.assertEqual(self._run(tests_run, {**TESTS, **_ci(line)}).status, Status.PASS)
-        action = {**TESTS, **_action("r-lib/actions/check-r-package@v2")}
+                self.assertEqual(self._run(tests_run, {**TESTS, **ci(line)}).status, Status.PASS)
+        action = {**TESTS, **github_action("r-lib/actions/check-r-package@v2")}
         self.assertEqual(self._run(tests_run, action).status, Status.PASS)
         step = {**TESTS, **_rscript_step("rcmdcheck::rcmdcheck(args = '--no-manual')")}
         self.assertEqual(self._run(tests_run, step).status, Status.PASS)
         tinytest = {
             "inst/tinytest/test_shop.R": "expect_equal(total(1), 1)\n",
-            **_ci("Rscript -e 'tinytest::test_package(\"shop\")'"),
+            **ci("Rscript -e 'tinytest::test_package(\"shop\")'"),
         }
         self.assertEqual(self._run(tests_run, tinytest).status, Status.PASS)
-        self.assertEqual(self._run(tests_run, {**TESTS, **_ci("R CMD build .")}).status, Status.FAIL)
-        self.assertEqual(self._run(tests_run, _ci("R CMD check .")).status, Status.FAIL)
+        self.assertEqual(self._run(tests_run, {**TESTS, **ci("R CMD build .")}).status, Status.FAIL)
+        self.assertEqual(self._run(tests_run, ci("R CMD check .")).status, Status.FAIL)
 
     def test_covr_counts_lines(self) -> None:
         measured = (Status.FAIL, "line coverage is reported with covr, but no threshold fails CI when it falls")
-        result = self._run(coverage, _ci("Rscript -e 'covr::codecov()'"))
+        result = self._run(coverage, ci("Rscript -e 'covr::codecov()'"))
         self.assertEqual((result.status, result.message), measured)
         script = "cov <- covr::package_coverage(quiet = FALSE)\nprint(cov)\ncovr::to_cobertura(cov)\n"
         result = self._run(coverage, _rscript_step(script))
         self.assertEqual((result.status, result.message), measured)
-        self.assertEqual(self._run(coverage, _ci("R CMD check .")).status, Status.FAIL)
+        self.assertEqual(self._run(coverage, ci("R CMD check .")).status, Status.FAIL)
 
     def test_air_checks_and_styler_rewrites(self) -> None:
         self.assertEqual(
-            self._run(code_formatting, _ci("air format --check .")), Result.passed("CI enforces the air style")
+            self._run(code_formatting, ci("air format --check .")), Result.passed("CI enforces the air style")
         )
-        self.assertEqual(self._run(code_formatting, _ci("air format .")).status, Status.FAIL)
-        enforced = _ci("Rscript -e 'styler::style_pkg()'", "git diff --exit-code")
+        self.assertEqual(self._run(code_formatting, ci("air format .")).status, Status.FAIL)
+        enforced = ci("Rscript -e 'styler::style_pkg()'", "git diff --exit-code")
         self.assertEqual(self._run(code_formatting, enforced), Result.passed("CI enforces the styler style"))
         self.assertEqual(self._run(code_formatting, _rscript_step("styler::style_pkg()")).status, Status.FAIL)
         hooks = {
             ".pre-commit-config.yaml": "repos:\n  - repo: https://github.com/lorenzwalthert/precommit\n"
             "    rev: v0.4.3\n    hooks:\n      - id: style-files\n      - id: lintr\n",
-            **_ci("pre-commit run --all-files"),
+            **ci("pre-commit run --all-files"),
         }
         self.assertEqual(self._run(code_formatting, hooks).status, Status.PASS)
         self.assertEqual(self._run(compiler_warnings, hooks).status, Status.PASS)
@@ -147,9 +149,7 @@ class RTests(unittest.TestCase):
         passed = Result.passed("strict R lints are enabled: lintr, failing on lints (LINTR_ERROR_ON_LINT)")
         failing = _rscript_step("lintr::lint_package()", {"LINTR_ERROR_ON_LINT": "true"})
         self.assertEqual(self._run(compiler_warnings, failing), passed)
-        self.assertEqual(
-            self._run(compiler_warnings, _ci("Rscript -e 'lintr::lint_dir(error_on_lint = TRUE)'")), passed
-        )
+        self.assertEqual(self._run(compiler_warnings, ci("Rscript -e 'lintr::lint_dir(error_on_lint = TRUE)'")), passed)
         printing = self._run(compiler_warnings, _rscript_step("lintr::lint_package()"))
         self.assertEqual(
             printing,
@@ -161,29 +161,29 @@ class RTests(unittest.TestCase):
             ),
         )
         # Installing lintr is not running it.
-        installing = _action("r-lib/actions/setup-r-dependencies@v2", **{"extra-packages": "any::lintr"})
+        installing = github_action("r-lib/actions/setup-r-dependencies@v2", **{"extra-packages": "any::lintr"})
         self.assertEqual(self._run(compiler_warnings, installing).status, Status.FAIL)
 
     def test_lintr_is_the_static_analyzer(self) -> None:
         configured = {".lintr": "linters: linters_with_defaults()\n", **_rscript_step("lintr::lint_package()")}
         self.assertEqual(self._run(static_analysis, configured), Result.passed("lintr (.lintr) runs"))
         self.assertEqual(
-            self._run(static_analysis, _ci("Rscript -e 'lintr::lint_package()'")), Result.passed("lintr runs")
+            self._run(static_analysis, ci("Rscript -e 'lintr::lint_package()'")), Result.passed("lintr runs")
         )
-        self.assertEqual(self._run(static_analysis, _ci("R CMD check .")).status, Status.FAIL)
+        self.assertEqual(self._run(static_analysis, ci("R CMD check .")).status, Status.FAIL)
 
     def test_the_check_fails_on_warnings_with_rcmdcheck(self) -> None:
         passed = Result.passed('warnings are treated as errors with rcmdcheck error_on = "warning"')
-        self.assertEqual(self._run(warnings_as_errors, _action("r-lib/actions/check-r-package@v2")), passed)
+        self.assertEqual(self._run(warnings_as_errors, github_action("r-lib/actions/check-r-package@v2")), passed)
         self.assertEqual(
             self._run(warnings_as_errors, _rscript_step('rcmdcheck::rcmdcheck(error_on = "note")')), passed
         )
-        never = _action("r-lib/actions/check-r-package@v2", **{"error-on": '"never"'})
+        never = github_action("r-lib/actions/check-r-package@v2", **{"error-on": '"never"'})
         self.assertEqual(self._run(warnings_as_errors, never).status, Status.FAIL)
-        self.assertEqual(self._run(warnings_as_errors, _ci("R CMD check --as-cran .")).status, Status.FAIL)
+        self.assertEqual(self._run(warnings_as_errors, ci("R CMD check --as-cran .")).status, Status.FAIL)
 
     def test_lizard_limits_r_functions(self) -> None:
-        self.assertEqual(self._run(function_limits, _ci("lizard --length 30 --warnings_only R")).status, Status.PASS)
+        self.assertEqual(self._run(function_limits, ci("lizard --length 30 --warnings_only R")).status, Status.PASS)
 
     def test_every_session_file_must_be_ignored(self) -> None:
         self.assertEqual(self._run(vcs_ignore, {".gitignore": IGNORED}).status, Status.PASS)
@@ -203,7 +203,7 @@ class RTests(unittest.TestCase):
             ("Rscript -e 'covr::codecov()'", "default"),
         ):
             with self.subTest(line=line):
-                self.assertIn(f"1 R version(s) ({version})", self._run(platform_matrix, _ci(line)).message)
+                self.assertIn(f"1 R version(s) ({version})", self._run(platform_matrix, ci(line)).message)
         self.assertIn("0 R version(s)", self._run(platform_matrix, github_steps("run: npm test")).message)
 
 

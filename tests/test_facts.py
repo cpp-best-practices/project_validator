@@ -26,12 +26,7 @@ from project_validator.facts.shell import ShellCommand, Unsplittable, split_scri
 from project_validator.facts.structure import SourceFile, Unit
 from project_validator.facts.wellformed import DataFile
 from project_validator.parsing import Span
-from tests.support import GITHUB_WORKFLOW, make_context, temp_project
-
-
-def _facts(files: dict[str, str]) -> Facts:
-    with temp_project(files) as root:
-        return make_context(root).facts
+from tests.support import GITHUB_WORKFLOW, project_facts
 
 
 def _argvs(facts: Facts) -> list[tuple[str, ...]]:
@@ -174,7 +169,7 @@ class GitHubActionsFactTests(unittest.TestCase):
         """
 
     def setUp(self) -> None:
-        self.facts = _facts({GITHUB_WORKFLOW: self.WORKFLOW})
+        self.facts = project_facts({GITHUB_WORKFLOW: self.WORKFLOW})
 
     def test_each_matrix_combination_is_a_job(self) -> None:
         jobs = {job.id: job for job in self.facts.of(CiJob)}
@@ -234,7 +229,7 @@ class GitHubActionsFactTests(unittest.TestCase):
                       cmake -DCOVERAGE=${{ matrix.type == 'Debug' }} -DSHA=${{ github.sha }}
                       && cpack -G ${{ matrix.generator }}
             """
-        commands = _facts({GITHUB_WORKFLOW: workflow}).of(Command)
+        commands = project_facts({GITHUB_WORKFLOW: workflow}).of(Command)
         self.assertEqual(
             [command.argv for command in commands],
             [
@@ -284,7 +279,7 @@ class GitLabFactTests(unittest.TestCase):
         """
 
     def setUp(self) -> None:
-        self.facts = _facts({".gitlab-ci.yml": self.PIPELINE})
+        self.facts = project_facts({".gitlab-ci.yml": self.PIPELINE})
 
     def test_parallel_matrix_combinations_are_jobs_with_variables(self) -> None:
         jobs = self.facts.of(CiJob)
@@ -322,7 +317,7 @@ class GitLabFactTests(unittest.TestCase):
             "lint:\n  script:\n    - !reference [.setup, script]\n    - ruff check\n"
             "orphan:\n  extends: .missing\n  script: x\n"
         )
-        facts = _facts(
+        facts = project_facts(
             {
                 ".gitlab-ci.yml": pipeline,
                 "ci/build.yml": ".setup:\n  script: [uv sync]\nbuild:\n  script: cmake --build b\n",
@@ -340,7 +335,7 @@ class GitLabFactTests(unittest.TestCase):
 
     def test_windows_runners_run_powershell(self) -> None:
         script = 'cmake --build build `\n  --config Release\n$root = "C:\\work\\"'
-        facts = _facts({".gitlab-ci.yml": json.dumps({"win": {"tags": ["windows"], "script": [script]}})})
+        facts = project_facts({".gitlab-ci.yml": json.dumps({"win": {"tags": ["windows"], "script": [script]}})})
         self.assertEqual(facts.of(Unknown), ())
         self.assertIn(("cmake", "--build", "build", "--config", "Release"), [c.argv for c in facts.of(Command)])
 
@@ -351,7 +346,7 @@ class GitLabFactTests(unittest.TestCase):
             {"run": "ctest -C Release -j %NUMBER_OF_PROCESSORS%"},
         ]
         job = {"runs-on": "windows-latest", "defaults": {"run": {"shell": "cmd"}}, "steps": steps}
-        facts = _facts({GITHUB_WORKFLOW: json.dumps({"jobs": {"test": job}})})
+        facts = project_facts({GITHUB_WORKFLOW: json.dumps({"jobs": {"test": job}})})
         self.assertEqual(
             [command.argv for command in facts.of(Command)],
             [
@@ -374,7 +369,7 @@ class GitLabFactTests(unittest.TestCase):
                 {"run": "x", "shell": "perl -e '{0}"},
             ],
         }
-        facts = _facts({GITHUB_WORKFLOW: json.dumps({"jobs": {"test": job}})})
+        facts = project_facts({GITHUB_WORKFLOW: json.dumps({"jobs": {"test": job}})})
         self.assertEqual(facts.of(Unknown), ())
         [r, julia, echo, python, perl] = facts.of(Command)
         # A line shlex cannot split (unbalanced quote) is split on whitespace; the script runs last.
@@ -387,7 +382,7 @@ class GitLabFactTests(unittest.TestCase):
 
 class OtherProviderFactTests(unittest.TestCase):
     def test_unparsed_configuration_is_a_heuristic_job_with_unknown_commands(self) -> None:
-        facts = _facts({".drone.yml": "script: ctest -C Debug\n"})
+        facts = project_facts({".drone.yml": "script: ctest -C Debug\n"})
         [job] = facts.of(CiJob)
         self.assertTrue(job.heuristic)
         # Each line that could be a command is taken for one.
@@ -396,7 +391,9 @@ class OtherProviderFactTests(unittest.TestCase):
 
     def test_malformed_documents_yield_what_they_can(self) -> None:
         workflow = "jobs:\n  odd: text\n  build:\n    runs-on: ubuntu-latest\n    steps: [text, {run: ctest}]\n"
-        facts = _facts({GITHUB_WORKFLOW: workflow, ".github/workflows/list.yml": "- a\n", ".gitlab-ci.yml": "- a\n"})
+        facts = project_facts(
+            {GITHUB_WORKFLOW: workflow, ".github/workflows/list.yml": "- a\n", ".gitlab-ci.yml": "- a\n"}
+        )
         self.assertEqual(_argvs(facts), [("ctest",)])
         # ctest has no language to test here, so there is no test run; the job builds on Linux. Order: structure
         # facts, data files, repository files.
@@ -405,13 +402,13 @@ class OtherProviderFactTests(unittest.TestCase):
         self.assertEqual(found, [*yaml, AuxiliaryCode, Unit, *data, RepositoryFiles, CiJob, Command, Job])
 
     def test_invalid_yaml_is_unknown(self) -> None:
-        facts = _facts({GITHUB_WORKFLOW: "jobs: [\n"})
+        facts = project_facts({GITHUB_WORKFLOW: "jobs: [\n"})
         self.assertTrue(facts.of(CiJob)[0].heuristic)
         self.assertIn("invalid YAML", facts.of(Unknown)[0].reason)
 
     def test_a_line_read_only_in_part_is_noted_not_unknown(self) -> None:
         """What the parser cannot follow is noted, not unknown: the limit may be the parser's own."""
-        facts = _facts({".gitlab-ci.yml": 'build:\n  script:\n    - echo "open\n'})
+        facts = project_facts({".gitlab-ci.yml": 'build:\n  script:\n    - echo "open\n'})
         self.assertEqual(facts.of(PartlyRead)[0].subject, "the command 'echo \"open'")
         self.assertFalse(facts.of(Unknown))
 

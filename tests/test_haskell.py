@@ -21,7 +21,7 @@ from project_validator.ecosystems.haskell.options import GHC_OPTIONS
 from project_validator.ecosystems.haskell.tools import TEST_SUITES
 from project_validator.facts import Setting
 from project_validator.facts.build import CompilerOption
-from tests.support import fixture_files, github_job, github_steps, make_context, run_as, run_in_layout, temp_project
+from tests.support import ci, fixture_files, github_job, github_steps, make_context, run_as, run_in_layout, temp_project
 
 STRICT = "-Wall -Wcompat -Widentities -Wredundant-constraints"
 PACKAGE = """cabal-version: 3.0
@@ -72,10 +72,6 @@ BRACED = (
     "  ghc-options: -threaded\n"
     "  }\n"
 )
-
-
-def _ci(*steps: str) -> dict[str, str]:
-    return github_job("ubuntu-latest", *steps)
 
 
 class CabalTests(unittest.TestCase):
@@ -220,7 +216,7 @@ class HaskellTests(unittest.TestCase):
         self.assertEqual(everything.status, Status.PASS)
 
     def test_warnings_on_the_command_line(self) -> None:
-        passed = self._run(compiler_warnings, _ci(f'cabal build --ghc-options="{STRICT}"'))
+        passed = self._run(compiler_warnings, ci(f'cabal build --ghc-options="{STRICT}"'))
         self.assertEqual(passed, Result.passed(f"strict GHC warning flags are enabled: {STRICT}"))
 
     def test_warnings_as_errors(self) -> None:
@@ -228,53 +224,51 @@ class HaskellTests(unittest.TestCase):
         self.assertEqual(behind_a_flag, Result.passed("warnings are treated as errors with -Werror"))
         for command in ("cabal build --ghc-options=-Werror", "stack build --pedantic"):
             with self.subTest(command=command):
-                self.assertEqual(self._run(warnings_as_errors, _ci(command)).status, Status.PASS)
+                self.assertEqual(self._run(warnings_as_errors, ci(command)).status, Status.PASS)
         self.assertEqual(
-            self._run(warnings_as_errors, _ci("cabal build --ghc-options=-Werror=missing-methods")).status, Status.FAIL
+            self._run(warnings_as_errors, ci("cabal build --ghc-options=-Werror=missing-methods")).status, Status.FAIL
         )
 
     def test_tests_run(self) -> None:
-        self.assertEqual(self._cabal(tests_run, {"app.cabal": PACKAGE, **_ci("cabal test all")}).status, Status.PASS)
-        self.assertEqual(
-            self._cabal(tests_run, {"app.cabal": PACKAGE, **_ci("stack build --test")}).status, Status.PASS
-        )
-        self.assertEqual(self._cabal(tests_run, _ci("cabal test")).status, Status.FAIL)
+        self.assertEqual(self._cabal(tests_run, {"app.cabal": PACKAGE, **ci("cabal test all")}).status, Status.PASS)
+        self.assertEqual(self._cabal(tests_run, {"app.cabal": PACKAGE, **ci("stack build --test")}).status, Status.PASS)
+        self.assertEqual(self._cabal(tests_run, ci("cabal test")).status, Status.FAIL)
 
     def test_shelltest_runs_the_functional_tests(self) -> None:
         """shelltestrunner `*.test` files run by `shelltest` are tests (#266, hledger); other `.test` files are not."""
         shelltest = {"hledger/test/balance.test": "$ hledger -f- balance\n>\n                   1  a\n>= 0\n"}
-        result = self._cabal(tests_run, {**shelltest, **_ci("stack exec -- shelltest --execdir -j16 hledger/test")})
+        result = self._cabal(tests_run, {**shelltest, **ci("stack exec -- shelltest --execdir -j16 hledger/test")})
         self.assertEqual(result.status, Status.PASS)
         self.assertIn("run by shelltest", result.message)
-        other = {"checks/notes.test": "just some notes\n", **_ci("shelltest checks")}
+        other = {"checks/notes.test": "just some notes\n", **ci("shelltest checks")}
         self.assertEqual(self._cabal(tests_run, other).status, Status.FAIL)
         hpack = {"package.yaml": "name: app\nlibrary:\n  source-dirs: src\ntests:\n  spec:\n    main: Spec.hs\n"}
         self.assertEqual(
-            run_in_layout(self, "hpack package", tests_run, {**hpack, **_ci("stack test")}).status, Status.PASS
+            run_in_layout(self, "hpack package", tests_run, {**hpack, **ci("stack test")}).status, Status.PASS
         )
 
     def test_hpc_coverage_without_a_threshold_is_report_only(self) -> None:
         for command in ("cabal test --enable-coverage", "stack test --coverage", "hpc-codecov cabal:spec"):
             with self.subTest(command=command):
                 self.assertEqual(
-                    self._run(coverage, _ci(command)),
+                    self._run(coverage, ci(command)),
                     Result.failed(
                         "branch coverage is reported with HPC, but no threshold fails CI when it falls",
                         "fail CI when branch coverage falls below a threshold (gcovr --fail-under-branch, "
                         "coverage.py fail_under, a Codecov status target)",
                     ),
                 )
-        self.assertEqual(self._run(coverage, _ci("cabal test")).status, Status.FAIL)
+        self.assertEqual(self._run(coverage, ci("cabal test")).status, Status.FAIL)
 
     def test_formatting(self) -> None:
         self.assertEqual(
-            self._run(code_formatting, _ci("ormolu --mode check $(git ls-files '*.hs')")).status, Status.PASS
+            self._run(code_formatting, ci("ormolu --mode check $(git ls-files '*.hs')")).status, Status.PASS
         )
         self.assertEqual(
             self._run(code_formatting, github_steps("uses: haskell-actions/run-fourmolu@v11")).status, Status.PASS
         )
-        self.assertEqual(self._run(code_formatting, _ci("ormolu --mode inplace src")).status, Status.FAIL)
-        self.assertEqual(self._run(code_formatting, _ci("stylish-haskell -i src/App.hs")).status, Status.FAIL)
+        self.assertEqual(self._run(code_formatting, ci("ormolu --mode inplace src")).status, Status.FAIL)
+        self.assertEqual(self._run(code_formatting, ci("stylish-haskell -i src/App.hs")).status, Status.FAIL)
 
     def test_linters(self) -> None:
         self.assertEqual(
@@ -282,7 +276,7 @@ class HaskellTests(unittest.TestCase):
         )
         for command in ("hlint src", "weeder", "stan"):
             with self.subTest(command=command):
-                self.assertEqual(self._run(static_analysis, _ci(command)).status, Status.PASS)
+                self.assertEqual(self._run(static_analysis, ci(command)).status, Status.PASS)
 
     def test_ghc_versions(self) -> None:
         matrix = {"ghc": ["9.8", "9.10"], "os": ["ubuntu-latest", "macos-latest"]}

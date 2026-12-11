@@ -6,7 +6,15 @@ import unittest
 
 from project_validator.core import Result, Status
 from project_validator.ecosystems.dotnet import BUILD_OUTPUT, DOTNET, NUGET_PACKAGES
-from tests.support import GITHUB_WORKFLOW, checks_named, github_job, make_context, run_as, run_in_layout, temp_project
+from tests.support import (
+    GITHUB_WORKFLOW,
+    checks_named,
+    ci,
+    make_context,
+    run_as,
+    run_in_layout,
+    temp_project,
+)
 
 (
     CODE_FORMATTING,
@@ -38,10 +46,6 @@ from tests.support import GITHUB_WORKFLOW, checks_named, github_job, make_contex
 BUILD = "dotnet build -c Release"
 CSHARP = "MSBuild C#"
 FSHARP = "MSBuild F#"
-
-
-def _ci(*steps: str) -> dict[str, str]:
-    return github_job("ubuntu-latest", *steps)
 
 
 def _props(*properties: str, items: str = "") -> dict[str, str]:
@@ -89,25 +93,25 @@ class RecognitionTests(unittest.TestCase):
 class BuildSettingTests(unittest.TestCase):
     def test_analyzers_count_in_the_msbuild_settings_or_on_the_command_line(self) -> None:
         props = _props("AnalysisLevel=latest-recommended", "EnforceCodeStyleInBuild=true", "Nullable=enable")
-        result = run_in_layout(self, CSHARP, COMPILER_WARNINGS, {**props, **_ci(BUILD)})
+        result = run_in_layout(self, CSHARP, COMPILER_WARNINGS, {**props, **ci(BUILD)})
         self.assertEqual(result.status, Status.PASS)
         # MSBuild settings are the project's, whether or not CI builds it.
         self.assertEqual(run_in_layout(self, CSHARP, COMPILER_WARNINGS, props).status, Status.PASS)
-        partial = run_in_layout(self, CSHARP, COMPILER_WARNINGS, _ci(f"{BUILD} -p:Nullable=enable"))
+        partial = run_in_layout(self, CSHARP, COMPILER_WARNINGS, ci(f"{BUILD} -p:Nullable=enable"))
         expected = "missing .NET analyzer settings: AnalysisMode Recommended or All, EnforceCodeStyleInBuild"
         self.assertEqual(partial.message, expected)
 
     def test_fsharp_turns_on_compiler_warnings(self) -> None:
         props = _props("WarnOn=3390;1182")
-        self.assertEqual(run_in_layout(self, FSHARP, COMPILER_WARNINGS, {**props, **_ci(BUILD)}).status, Status.PASS)
-        self.assertEqual(run_in_layout(self, FSHARP, COMPILER_WARNINGS, _ci(BUILD)).status, Status.FAIL)
+        self.assertEqual(run_in_layout(self, FSHARP, COMPILER_WARNINGS, {**props, **ci(BUILD)}).status, Status.PASS)
+        self.assertEqual(run_in_layout(self, FSHARP, COMPILER_WARNINGS, ci(BUILD)).status, Status.FAIL)
 
     def test_warnings_as_errors_in_a_project_or_on_the_command_line(self) -> None:
-        for files in ({**_props("TreatWarningsAsErrors=true"), **_ci("dotnet test")}, _ci(f"{BUILD} -warnaserror")):
+        for files in ({**_props("TreatWarningsAsErrors=true"), **ci("dotnet test")}, ci(f"{BUILD} -warnaserror")):
             with self.subTest(files=files):
                 self.assertEqual(run_as(self, WARNINGS_AS_ERRORS, files, DOTNET).status, Status.PASS)
         # Making only some warnings errors is not treating warnings as errors.
-        only_some = _ci(f"{BUILD} -warnaserror:CS8602")
+        only_some = ci(f"{BUILD} -warnaserror:CS8602")
         self.assertEqual(run_as(self, WARNINGS_AS_ERRORS, only_some, DOTNET).status, Status.FAIL)
 
     def test_formatters_check_without_changing(self) -> None:
@@ -119,17 +123,17 @@ class BuildSettingTests(unittest.TestCase):
             (FSHARP, "dotnet fantomas --check ."),
         ):
             with self.subTest(command=command):
-                self.assertEqual(run_in_layout(self, layout, CODE_FORMATTING, _ci(command)).status, Status.PASS)
+                self.assertEqual(run_in_layout(self, layout, CODE_FORMATTING, ci(command)).status, Status.PASS)
                 other = FSHARP if layout == CSHARP else CSHARP
-                self.assertEqual(run_in_layout(self, other, CODE_FORMATTING, _ci(command)).status, Status.FAIL)
-        rewritten = run_in_layout(self, CSHARP, CODE_FORMATTING, _ci("dotnet format"))
+                self.assertEqual(run_in_layout(self, other, CODE_FORMATTING, ci(command)).status, Status.FAIL)
+        rewritten = run_in_layout(self, CSHARP, CODE_FORMATTING, ci("dotnet format"))
         self.assertEqual(rewritten.status, Status.FAIL)
         self.assertIn("only to rewrite files", rewritten.message)
 
 
 class TestAndCoverageTests(unittest.TestCase):
     def test_tests_need_a_test_project(self) -> None:
-        files = {**TEST_PROJECT, **_ci("dotnet test")}
+        files = {**TEST_PROJECT, **ci("dotnet test")}
         self.assertEqual(
             run_in_layout(self, CSHARP, TESTS_RUN, files),
             Result.passed(
@@ -154,30 +158,30 @@ class TestAndCoverageTests(unittest.TestCase):
             "dotnet-cake --target=Ci",
         ):
             with self.subTest(line=line):
-                self.assertEqual(run_in_layout(self, CSHARP, TESTS_RUN, {**cake, **_ci(line)}).status, Status.PASS)
+                self.assertEqual(run_in_layout(self, CSHARP, TESTS_RUN, {**cake, **ci(line)}).status, Status.PASS)
         for line in ("dotnet cake --target=Package", "dotnet cake"):
             with self.subTest(line=line):
-                self.assertEqual(run_in_layout(self, CSHARP, TESTS_RUN, {**cake, **_ci(line)}).status, Status.FAIL)
+                self.assertEqual(run_in_layout(self, CSHARP, TESTS_RUN, {**cake, **ci(line)}).status, Status.FAIL)
 
     def test_fsharp_tests_have_attributes_too(self) -> None:
         files = {"App.Tests.fsproj": '<Project Sdk="MSTest.Sdk" />', "Tests.fs": "[<Fact>]\nlet adds () = ()\n"}
-        self.assertEqual(run_in_layout(self, FSHARP, TESTS_RUN, {**files, **_ci("dotnet test")}).status, Status.PASS)
+        self.assertEqual(run_in_layout(self, FSHARP, TESTS_RUN, {**files, **ci("dotnet test")}).status, Status.PASS)
 
     def test_coverage_is_coverlet_or_microsofts_tools(self) -> None:
         settings = {"coverage.runsettings": '<DataCollector friendlyName="XPlat code coverage" />'}
         for files in (
-            _ci('dotnet test --collect "XPlat Code Coverage"'),
-            _ci("dotnet test /p:CollectCoverage=true"),
-            _ci("dotnet-coverage collect dotnet test"),
-            _ci("dotnet test --coverage --coverage-output-format cobertura"),
-            {**settings, **_ci("dotnet test --settings coverage.runsettings")},
+            ci('dotnet test --collect "XPlat Code Coverage"'),
+            ci("dotnet test /p:CollectCoverage=true"),
+            ci("dotnet-coverage collect dotnet test"),
+            ci("dotnet test --coverage --coverage-output-format cobertura"),
+            {**settings, **ci("dotnet test --settings coverage.runsettings")},
             {
                 **settings,
                 **_props("RunSettingsFilePath=./coverage.runsettings"),
-                **_ci("dotnet test"),
+                **ci("dotnet test"),
             },
-            {**_props("CollectCoverage=true"), **_ci("dotnet test")},
-            _ci("coverlet tests/bin/App.Tests.dll --target dotnet"),
+            {**_props("CollectCoverage=true"), **ci("dotnet test")},
+            ci("coverlet tests/bin/App.Tests.dll --target dotnet"),
         ):
             with self.subTest(files=files):  # measured, though no threshold enforces it
                 result = run_as(self, COVERAGE, files, DOTNET)
@@ -186,7 +190,7 @@ class TestAndCoverageTests(unittest.TestCase):
                     result.message, "^branch coverage is (measured|reported) with .*, but no threshold fails CI"
                 )
         # Settings count when CI runs the tests that read them.
-        for files in (settings, {**settings, **_ci("dotnet test")}, _props("CollectCoverage=true")):
+        for files in (settings, {**settings, **ci("dotnet test")}, _props("CollectCoverage=true")):
             with self.subTest(files=files):
                 result = run_as(self, COVERAGE, files, DOTNET)
                 self.assertEqual(result.message, "no branch coverage measurement found in what CI runs")
@@ -195,13 +199,13 @@ class TestAndCoverageTests(unittest.TestCase):
 class SecurityAndAnalysisTests(unittest.TestCase):
     def test_nuget_audit_of_every_package_or_a_vulnerable_listing(self) -> None:
         for files in (
-            {**_props("NuGetAuditMode=all"), **_ci("dotnet restore")},
-            _ci("dotnet list package --vulnerable --include-transitive"),
-            _ci("dotnet package list --vulnerable"),
+            {**_props("NuGetAuditMode=all"), **ci("dotnet restore")},
+            ci("dotnet list package --vulnerable --include-transitive"),
+            ci("dotnet package list --vulnerable"),
         ):
             with self.subTest(files=files):
                 self.assertEqual(run_as(self, DEPENDENCY_AUDIT, files, DOTNET).status, Status.PASS)
-        direct_only = {**_props("NuGetAuditMode=direct"), **_ci("dotnet restore")}
+        direct_only = {**_props("NuGetAuditMode=direct"), **ci("dotnet restore")}
         self.assertEqual(run_as(self, DEPENDENCY_AUDIT, direct_only, DOTNET).status, Status.FAIL)
 
     def test_security_analyzers_or_security_code_scan(self) -> None:
@@ -210,21 +214,21 @@ class SecurityAndAnalysisTests(unittest.TestCase):
         mode = _props("AnalysisModeSecurity=Recommended")
         for files in (editorconfig, package, mode):
             with self.subTest(files=files):
-                built = {**files, **_ci(BUILD)}
+                built = {**files, **ci(BUILD)}
                 self.assertEqual(run_in_layout(self, CSHARP, SECURITY_SCANNING, built).status, Status.PASS)
                 # The analyzers run when CI builds the project.
                 self.assertEqual(run_in_layout(self, CSHARP, SECURITY_SCANNING, files).status, Status.FAIL)
 
     def test_an_analyzer_package_is_static_analysis(self) -> None:
         package = _props(items='<ItemGroup><PackageReference Include="StyleCop.Analyzers" /></ItemGroup>')
-        result = run_in_layout(self, CSHARP, STATIC_ANALYSIS, {**package, **_ci(BUILD)})
+        result = run_in_layout(self, CSHARP, STATIC_ANALYSIS, {**package, **ci(BUILD)})
         self.assertEqual(result, Result.passed("StyleCop.Analyzers (Directory.Build.props) runs"))
         # Analyzer packages analyse C#; FSharpLint analyses F#.
-        self.assertEqual(run_in_layout(self, FSHARP, STATIC_ANALYSIS, {**package, **_ci(BUILD)}).status, Status.FAIL)
-        fsharplint = _ci("dotnet fsharplint lint App.fsproj")
+        self.assertEqual(run_in_layout(self, FSHARP, STATIC_ANALYSIS, {**package, **ci(BUILD)}).status, Status.FAIL)
+        fsharplint = ci("dotnet fsharplint lint App.fsproj")
         self.assertEqual(run_in_layout(self, FSHARP, STATIC_ANALYSIS, fsharplint).status, Status.PASS)
         self.assertEqual(
-            run_in_layout(self, CSHARP, STATIC_ANALYSIS, {**package, **_ci("dotnet restore")}).status, Status.FAIL
+            run_in_layout(self, CSHARP, STATIC_ANALYSIS, {**package, **ci("dotnet restore")}).status, Status.FAIL
         )
 
     def test_function_length_is_measured_by_lizard_except_for_fsharp(self) -> None:

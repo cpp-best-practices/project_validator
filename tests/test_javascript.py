@@ -25,6 +25,7 @@ from project_validator.ecosystems.javascript import JAVASCRIPT_ECOSYSTEM, JS_PAC
 from project_validator.facts import Command, Unknown
 from tests.support import (
     GITHUB_WORKFLOW,
+    ci,
     github_job,
     make_context,
     run_as,
@@ -47,10 +48,6 @@ STRICT_HINT = (
 )
 
 STRICT_TSCONFIG = {"tsconfig.json": '{\n  // checked strictly\n  "compilerOptions": {"strict": true,},\n}\n'}
-
-
-def _ci(*steps: str) -> dict[str, str]:
-    return github_job("ubuntu-latest", *steps)
 
 
 def _package(**fields: object) -> dict[str, str]:
@@ -88,18 +85,18 @@ class JavaScriptTests(unittest.TestCase):
 
     def test_formatting_is_enforced_by_any_formatter_in_ci_or_a_script_it_runs(self) -> None:
         for files in (
-            _ci("npx prettier --check ."),
-            _ci("biome ci"),
-            _ci("deno fmt --check"),
-            _ci("dprint check"),
-            _ci("pnpm exec oxfmt --check"),
-            {**_scripts(fmt="oxfmt"), **_ci("pnpm fmt", "git diff --exit-code")},
-            {**_scripts(fmt="prettier -c src"), **_ci("pnpm fmt")},
-            {**_scripts(check="npm run fmt", fmt="prettier -l ."), **_ci("yarn run check")},
+            ci("npx prettier --check ."),
+            ci("biome ci"),
+            ci("deno fmt --check"),
+            ci("dprint check"),
+            ci("pnpm exec oxfmt --check"),
+            {**_scripts(fmt="oxfmt"), **ci("pnpm fmt", "git diff --exit-code")},
+            {**_scripts(fmt="prettier -c src"), **ci("pnpm fmt")},
+            {**_scripts(check="npm run fmt", fmt="prettier -l ."), **ci("yarn run check")},
         ):
             with self.subTest(files=files):
                 self.assertEqual(self._run(code_formatting, files).status, Status.PASS)
-        self.assertEqual(self._run(code_formatting, _ci("npx prettier --write .")).status, Status.FAIL)
+        self.assertEqual(self._run(code_formatting, ci("npx prettier --write .")).status, Status.FAIL)
         # A script CI never runs enforces nothing.
         self.assertEqual(self._run(code_formatting, _scripts(fmt="prettier --check .")).status, Status.FAIL)
 
@@ -109,17 +106,17 @@ class JavaScriptTests(unittest.TestCase):
                 self.assertEqual(self._run(code_formatting, files).status, Status.FAIL)
 
     def test_scripts_run_their_pre_and_post_scripts_and_deno_tasks(self) -> None:
-        pre = {**_scripts(pretest="prettier --check .", test="node --test"), **_ci("npm t")}
+        pre = {**_scripts(pretest="prettier --check .", test="node --test"), **ci("npm t")}
         self.assertEqual(self._run(code_formatting, pre).status, Status.PASS)
-        deno = {"deno.json": '{"tasks": {"fmt": "deno fmt --check"}}', **_ci("deno task fmt")}
+        deno = {"deno.json": '{"tasks": {"fmt": "deno fmt --check"}}', **ci("deno task fmt")}
         self.assertEqual(self._run(code_formatting, deno).status, Status.PASS)
-        loop = {**_scripts(a="npm run b", b="npm run a"), **_ci("npm run a")}
+        loop = {**_scripts(a="npm run b", b="npm run a"), **ci("npm run a")}
         self.assertEqual(self._run(code_formatting, loop).status, Status.FAIL)
 
     def test_tests_are_test_and_spec_files(self) -> None:
         for path in ("src/app.test.ts", "app.spec.jsx", "lib/app_test.mjs", "src/__tests__/app.js"):
             with self.subTest(path=path):
-                result = self._run(tests_run, {path: "", **_ci("npx vitest run")})
+                result = self._run(tests_run, {path: "", **ci("npx vitest run")})
                 self.assertEqual(
                     result,
                     Result.passed(
@@ -135,7 +132,7 @@ class JavaScriptTests(unittest.TestCase):
         scripts = _scripts(test="vitest run")
         for command in ("npm test", "pnpm test", "node --experimental-strip-types --test", "bun test", "jest"):
             with self.subTest(command=command):
-                files = {"a.test.js": "", **scripts, **_ci(command)}
+                files = {"a.test.js": "", **scripts, **ci(command)}
                 self.assertEqual(self._run(tests_run, files).status, Status.PASS)
 
     def test_qunit_and_vite_plus_run_the_tests(self) -> None:
@@ -145,20 +142,20 @@ class JavaScriptTests(unittest.TestCase):
             ({}, "pnpm exec vp test --run --shard=1/2"),
         ):
             with self.subTest(command=command):
-                files = {"test/arrays.js": "QUnit.test('x', () => { expect(1).toBe(1) });\n", **scripts, **_ci(command)}
+                files = {"test/arrays.js": "QUnit.test('x', () => { expect(1).toBe(1) });\n", **scripts, **ci(command)}
                 self.assertEqual(self._run(tests_run, files).status, Status.PASS)
-        self.assertEqual(self._run(tests_run, {"a.test.js": "", **_ci("vp build")}).status, Status.FAIL)
+        self.assertEqual(self._run(tests_run, {"a.test.js": "", **ci("vp build")}).status, Status.FAIL)
 
     def test_coverage_is_found_in_what_ci_runs_and_the_runner_settings_it_reads(self) -> None:
         """Measured with no threshold, it is report-only."""
         cases = (
-            ("c8", _ci("npx --yes c8 node --test")),
-            ("nyc", _scripts(test="nyc mocha") | _ci("npm test")),
-            ("Jest", _JEST_COVERAGE | _ci("pnpm exec jest")),
-            ("Jest", _package(main="index.js", jest={"collectCoverage": True}) | _ci("npx jest")),
-            ("Vitest", _VITEST_COVERAGE | _scripts(test="vitest run") | _ci("npm test")),
-            ("deno test", _ci("deno test --coverage=cov")),
-            ("node --test", _ci("node --test --experimental-test-coverage")),
+            ("c8", ci("npx --yes c8 node --test")),
+            ("nyc", _scripts(test="nyc mocha") | ci("npm test")),
+            ("Jest", _JEST_COVERAGE | ci("pnpm exec jest")),
+            ("Jest", _package(main="index.js", jest={"collectCoverage": True}) | ci("npx jest")),
+            ("Vitest", _VITEST_COVERAGE | _scripts(test="vitest run") | ci("npm test")),
+            ("deno test", ci("deno test --coverage=cov")),
+            ("node --test", ci("node --test --experimental-test-coverage")),
         )
         for tool, files in cases:
             with self.subTest(tool=tool):
@@ -173,9 +170,9 @@ class JavaScriptTests(unittest.TestCase):
         """A runner's settings count only where CI runs it; Bun counts lines."""
         for files in (
             _JEST_COVERAGE,
-            _VITEST_COVERAGE | _ci("npx jest"),
-            _ci("npx vitest run", "git checkout c8a1b2"),
-            _ci("bun test --coverage"),
+            _VITEST_COVERAGE | ci("npx jest"),
+            ci("npx vitest run", "git checkout c8a1b2"),
+            ci("bun test --coverage"),
         ):
             with self.subTest(files=files):
                 self.assertEqual(self._run(coverage, files).status, Status.FAIL)
@@ -187,18 +184,18 @@ class JavaScriptTests(unittest.TestCase):
         }
         for line, message in gated.items():
             with self.subTest(line=line):
-                self.assertEqual(self._run(coverage, _ci(line)), Result.passed(message))
+                self.assertEqual(self._run(coverage, ci(line)), Result.passed(message))
         # Without `--branches`, `--check-coverage` fails on lines alone (nyc's default threshold): enforced lines.
-        lines = self._run(coverage, _ci("npx c8 --check-coverage node --test"))
+        lines = self._run(coverage, ci("npx c8 --check-coverage node --test"))
         self.assertEqual(lines.status, Status.WARN, lines)
 
     def test_a_package_manager_runs_the_binary_a_name_that_is_no_script_names(self) -> None:
         """`yarn c8 yarn test` runs the c8 binary when there is no c8 script, then the test script (upstream #188)."""
-        files = {**_package(scripts={"test": "node --test"}), **_ci("yarn c8 yarn test")}
+        files = {**_package(scripts={"test": "node --test"}), **ci("yarn c8 yarn test")}
         self.assertEqual(
             self._run(coverage, files), Result.failed(f"branch coverage is reported with c8{UNGATED}", _GATE_HINT)
         )
-        script = {**_package(scripts={"c8": "echo nothing"}), **_ci("yarn c8")}
+        script = {**_package(scripts={"c8": "echo nothing"}), **ci("yarn c8")}
         self.assertEqual(self._run(coverage, script).status, Status.FAIL)
 
     def test_one_linter_is_enough(self) -> None:
@@ -210,13 +207,13 @@ class JavaScriptTests(unittest.TestCase):
             ("oxlint .", "oxlint"),
         ):
             with self.subTest(command=command):
-                result = self._run(compiler_warnings, _ci(command))
+                result = self._run(compiler_warnings, ci(command))
                 self.assertEqual(result, Result.passed(f"strict JavaScript linters are enabled: {linter}"))
-        result = self._run(compiler_warnings, _ci("npm ci"))
+        result = self._run(compiler_warnings, ci("npm ci"))
         hint = "run eslint (or biome lint, deno lint or oxlint) in CI"
         self.assertEqual(result, Result.failed("no JavaScript linters found; enable at least eslint", hint))
         # A linter configured but never run says so, as static-analysis does (upstream #248).
-        configured = self._run(compiler_warnings, {".eslintrc.cjs": "module.exports = {};\n", **_ci("npm ci")})
+        configured = self._run(compiler_warnings, {".eslintrc.cjs": "module.exports = {};\n", **ci("npm ci")})
         self.assertEqual(
             configured,
             Result.failed(
@@ -230,40 +227,40 @@ class JavaScriptTests(unittest.TestCase):
         passing = ("eslint --max-warnings=0 .", "biome lint --error-on-warnings", "biome ci", "deno lint")
         for command in (*passing, "oxlint --deny-warnings ."):
             with self.subTest(command=command):
-                self.assertEqual(self._run(warnings_as_errors, _ci(command)).status, Status.PASS)
+                self.assertEqual(self._run(warnings_as_errors, ci(command)).status, Status.PASS)
         for command in ("eslint .", "eslint --max-warnings 10 .", "biome lint", "oxlint ."):
             with self.subTest(command=command):
-                self.assertEqual(self._run(warnings_as_errors, _ci(command)).status, Status.FAIL)
+                self.assertEqual(self._run(warnings_as_errors, ci(command)).status, Status.FAIL)
 
     def test_standard_lints_and_checks_the_formatting(self) -> None:
         # standard is ESLint with its own rules, formatting rules among them (upstream #486).
-        files = {**_scripts(lint="standard"), **_ci("npm run lint")}
+        files = {**_scripts(lint="standard"), **ci("npm run lint")}
         self.assertEqual(self._run(code_formatting, files).status, Status.PASS)
         linted = Result.passed("strict JavaScript linters are enabled: standard")
         self.assertEqual(self._run(compiler_warnings, files), linted)
         self.assertEqual(self._run(static_analysis, files), Result.passed("standard runs"))
-        fixed = {**_scripts(lint="standard --fix"), **_ci("npm run lint")}
+        fixed = {**_scripts(lint="standard --fix"), **ci("npm run lint")}
         self.assertEqual(self._run(code_formatting, fixed).status, Status.FAIL)
-        self.assertEqual(self._run(compiler_warnings, _ci("echo standard")).status, Status.FAIL)
+        self.assertEqual(self._run(compiler_warnings, ci("echo standard")).status, Status.FAIL)
 
     def test_vite_plus_runs_oxfmt_and_oxlint(self) -> None:
         # Vite+'s `vp check`, `vp lint` and `vp fmt --check` (upstream #486).
         for command in ("vp check", "vp fmt --check src", "pnpm exec vp check"):
             with self.subTest(command=command):
-                self.assertEqual(self._run(code_formatting, _ci(command)).status, Status.PASS)
+                self.assertEqual(self._run(code_formatting, ci(command)).status, Status.PASS)
         for command in ("vp fmt src", "vp check --fix"):
             with self.subTest(command=command):
-                self.assertEqual(self._run(code_formatting, _ci(command)).status, Status.FAIL)
+                self.assertEqual(self._run(code_formatting, ci(command)).status, Status.FAIL)
         for command in ("vp check", "vp lint src"):
             with self.subTest(command=command):
                 linted = Result.passed("strict JavaScript linters are enabled: oxlint")
-                self.assertEqual(self._run(compiler_warnings, _ci(command)), linted)
+                self.assertEqual(self._run(compiler_warnings, ci(command)), linted)
 
     def test_package_manager_audits_count_but_not_signature_checks(self) -> None:
         for command in ("npm audit --omit=dev", "pnpm audit", "yarn npm audit", "bun audit", "osv-scanner ."):
             with self.subTest(command=command):
-                self.assertEqual(self._run(dependency_audit, _ci(command)).status, Status.PASS)
-        self.assertEqual(self._run(dependency_audit, _ci("npm audit signatures")).status, Status.FAIL)
+                self.assertEqual(self._run(dependency_audit, ci(command)).status, Status.PASS)
+        self.assertEqual(self._run(dependency_audit, ci("npm audit signatures")).status, Status.FAIL)
 
 
 class FunctionLimitTests(unittest.TestCase):
@@ -273,7 +270,7 @@ class FunctionLimitTests(unittest.TestCase):
     def test_eslint_max_lines_per_function_limits_functions_when_eslint_runs(self) -> None:
         config = {"eslint.config.js": 'export default [{ rules: { "max-lines-per-function": ["error", 40] } }];\n'}
         expected = Result.passed("function length is limited with eslint's max-lines-per-function (eslint.config.js)")
-        self.assertEqual(self._run({**config, **_ci("npx eslint .")}), expected)
+        self.assertEqual(self._run({**config, **ci("npx eslint .")}), expected)
         warned = "eslint.config.js limits function length, but CI does not run eslint's max-lines-per-function"
         self.assertEqual(self._run(config).message, warned)
 
@@ -281,7 +278,7 @@ class FunctionLimitTests(unittest.TestCase):
         for setting in ('"off"', "0", '["off"]'):
             with self.subTest(setting=setting):
                 config = {".eslintrc.json": f'{{"rules": {{"max-lines-per-function": {setting}}}}}'}
-                result = self._run({**config, **_ci("eslint .")})
+                result = self._run({**config, **ci("eslint .")})
                 self.assertEqual(result.status, Status.FAIL)
                 self.assertIn("max-lines-per-function", result.message)
 
@@ -291,14 +288,14 @@ class StaticAnalysisTests(unittest.TestCase):
         return run_as(self, selected, files, JAVASCRIPT_ECOSYSTEM)
 
     def test_a_linter_is_the_static_analyzer(self) -> None:
-        files = {"eslint.config.js": "export default [];\n", **_scripts(lint="eslint ."), **_ci("npm run lint")}
+        files = {"eslint.config.js": "export default [];\n", **_scripts(lint="eslint ."), **ci("npm run lint")}
         self.assertEqual(self._run(static_analysis, files), Result.passed("eslint (eslint.config.js) runs"))
         warned = run_in_layout(self, "npm JavaScript", static_analysis, {"biome.json": "{}"})
         self.assertEqual(warned.message, "biome is configured (biome.json) but does not run")
 
     def test_security_lints_are_a_plugin_or_semgrep_rules(self) -> None:
         plugin = {"eslint.config.mjs": 'import security from "eslint-plugin-security";\n'}
-        for files in ({**plugin, **_ci("npx eslint .")}, _ci("semgrep scan --config p/typescript")):
+        for files in ({**plugin, **ci("npx eslint .")}, ci("semgrep scan --config p/typescript")):
             with self.subTest(files=files):
                 self.assertEqual(run_in_layout(self, "npm JavaScript", security_scanning, files).status, Status.PASS)
         # The plugin finds problems where CI runs eslint.
@@ -313,14 +310,14 @@ class TypeCheckingTests(unittest.TestCase):
         return run_in_layout(self, "Deno TypeScript", type_checking, files)
 
     def test_tsc_type_checks_and_strict_mode_is_the_bonus(self) -> None:
-        typecheck = {**_scripts(typecheck="tsc --noEmit"), **_ci("pnpm typecheck")}
+        typecheck = {**_scripts(typecheck="tsc --noEmit"), **ci("pnpm typecheck")}
         expected = "tsc (tsconfig.json) runs; strict mode bonus: tsc (tsconfig.json)"
         self.assertEqual(self._npm({**STRICT_TSCONFIG, **typecheck}), Result.passed(expected))
 
     def test_the_strictest_base_configuration_is_strict(self) -> None:
         for extends in ('"@tsconfig/strictest/tsconfig.json"', '["@tsconfig/node22", "@tsconfig/strictest"]'):
             with self.subTest(extends=extends):
-                files = {"jsconfig.json": f'{{"extends": {extends}}}', **_ci("npx tsc -p jsconfig.json")}
+                files = {"jsconfig.json": f'{{"extends": {extends}}}', **ci("npx tsc -p jsconfig.json")}
                 self.assertIn("strict mode bonus: tsc (jsconfig.json)", self._npm(files).message)
 
     def test_a_local_base_configuration_that_is_strict_makes_tsc_strict(self) -> None:
@@ -333,18 +330,18 @@ class TypeCheckingTests(unittest.TestCase):
             ("tsconfig.json", "./tsconfig.base.json", "npx tsc --project ./tsconfig.json"),
         ):
             with self.subTest(config=config, extends=extends):
-                files = {**base, config: f'{{"extends": "{extends}"}}', **_ci(command)}
+                files = {**base, config: f'{{"extends": "{extends}"}}', **ci(command)}
                 self.assertIn("; strict mode bonus: tsc (", self._npm(files).message)
 
     def test_without_strict_mode_it_is_suggested(self) -> None:
-        files = {"tsconfig.json": '{"extends": "./base.json"}', **_ci("npx vue-tsc --noEmit")}
+        files = {"tsconfig.json": '{"extends": "./base.json"}', **ci("npx vue-tsc --noEmit")}
         self.assertEqual(self._npm(files), Result.passed("tsc (tsconfig.json) runs", STRICT_HINT))
-        self.assertEqual(self._npm(_ci("npm ci")), Result.failed("no type checker runs", TYPE_HINT))
+        self.assertEqual(self._npm(ci("npm ci")), Result.failed("no type checker runs", TYPE_HINT))
 
     def test_deno_checks_strictly_unless_told_not_to(self) -> None:
         strict = "deno check runs; strict mode bonus: deno check"
-        self.assertEqual(self._deno(_ci("deno test")), Result.passed(strict))
-        lax = {"deno.json": '{"compilerOptions": {"strict": false}}', **_ci("deno check main.ts")}
+        self.assertEqual(self._deno(ci("deno test")), Result.passed(strict))
+        lax = {"deno.json": '{"compilerOptions": {"strict": false}}', **ci("deno check main.ts")}
         self.assertEqual(self._deno(lax).details, (STRICT_HINT,))
 
 

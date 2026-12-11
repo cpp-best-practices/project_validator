@@ -8,12 +8,12 @@ from project_validator.checks.data_wellformed import data_wellformed
 from project_validator.checks.security_scanning import security_scanning
 from project_validator.checks.static_analysis import static_analysis
 from project_validator.checks.tests_run import tests_run
-from project_validator.core import Check, Result, Status
+from project_validator.core import Result, Status
 from project_validator.ecosystems.kubernetes import KUBERNETES_ECOSYSTEM
 from project_validator.facts.roles import role
 from project_validator.facts.structure import Unit
 from tests.layouts.kubernetes import MANIFEST
-from tests.support import github_action, github_job, make_context, run_in_layout, temp_project, uses
+from tests.support import LayoutTestCase, ci, github_action, make_context, run_in_layout, temp_project, uses
 
 LAYOUT = "Kubernetes manifests"
 CHART = {"charts/shop/Chart.yaml": "apiVersion: v2\nname: shop\nversion: 0.1.0\n"}
@@ -28,10 +28,6 @@ TEMPLATE = {
         "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: {{ .Chart.Name }}\n"
     )
 }
-
-
-def _ci(*steps: str) -> dict[str, str]:
-    return github_job("ubuntu-latest", *steps)
 
 
 class RecognitionTests(unittest.TestCase):
@@ -79,25 +75,22 @@ class TemplateTests(unittest.TestCase):
         self.assertEqual(role("charts/shop/templates/deployment.yaml"), "template")
         self.assertEqual(role("charts/shop/templates/tests/test-connection.yaml"), "template")
         self.assertEqual(role("charts/shop/values.yaml"), "product")
-        result = run_in_layout(self, LAYOUT, data_wellformed, {**TEMPLATE, **_ci("yamllint .")})
+        result = run_in_layout(self, LAYOUT, data_wellformed, {**TEMPLATE, **ci("yamllint .")})
         self.assertEqual(result.status, Status.PASS)
         self.assertIn(
             "charts/shop/templates/deployment.yaml: not parsed, a template, rendered before it is read", result.details
         )
 
 
-class KubernetesTests(unittest.TestCase):
-    def _run(self, selected: Check, files: dict[str, str]) -> Result:
-        return run_in_layout(self, LAYOUT, selected, files)
-
+class KubernetesTests(LayoutTestCase, layout=LAYOUT):
     def test_helm_unittest_and_the_test_hooks_are_the_tests(self) -> None:
         cases = (
-            ({**UNITTEST, **_ci("helm unittest charts/shop")}, Status.PASS),
-            ({**HOOK, **_ci("ct install --charts charts/shop")}, Status.PASS),
-            ({**HOOK, **_ci("helm test shop")}, Status.PASS),
-            ({**HOOK, **_ci("ct lint-and-install")}, Status.PASS),
-            ({**UNITTEST, **_ci("helm lint charts/shop")}, Status.FAIL),
-            (_ci("helm unittest charts/shop"), Status.FAIL),
+            ({**UNITTEST, **ci("helm unittest charts/shop")}, Status.PASS),
+            ({**HOOK, **ci("ct install --charts charts/shop")}, Status.PASS),
+            ({**HOOK, **ci("helm test shop")}, Status.PASS),
+            ({**HOOK, **ci("ct lint-and-install")}, Status.PASS),
+            ({**UNITTEST, **ci("helm lint charts/shop")}, Status.FAIL),
+            (ci("helm unittest charts/shop"), Status.FAIL),
         )
         for files, status in cases:
             with self.subTest(files=files):
@@ -106,16 +99,16 @@ class KubernetesTests(unittest.TestCase):
     def test_the_lints_analyse_and_the_policy_scanners_analyse_and_scan(self) -> None:
         for line, tool in (("helm lint charts/shop", "helm lint"), ("ct lint --all", "chart-testing")):
             with self.subTest(line=line):
-                self.assertEqual(self._run(static_analysis, _ci(line)), Result.passed(f"{tool} runs"))
-                self.assertIn(self._run(security_scanning, _ci(line)).status, (Status.WARN, Status.FAIL))
+                self.assertEqual(self._run(static_analysis, ci(line)), Result.passed(f"{tool} runs"))
+                self.assertIn(self._run(security_scanning, ci(line)).status, (Status.WARN, Status.FAIL))
         for files, tool in (
-            (_ci("kube-linter lint k8s"), "kube-linter"),
+            (ci("kube-linter lint k8s"), "kube-linter"),
             (github_action("stackrox/kube-linter-action@v1", directory="k8s"), "kube-linter"),
-            (_ci("polaris audit --audit-path k8s"), "polaris"),
-            (_ci("kyverno apply policies --resource k8s/deployment.yaml"), "kyverno"),
-            (_ci("kube-score score k8s/*.yaml"), "kube-score"),
-            (_ci("checkov -d k8s"), "checkov"),
-            (_ci("trivy config k8s"), "trivy"),
+            (ci("polaris audit --audit-path k8s"), "polaris"),
+            (ci("kyverno apply policies --resource k8s/deployment.yaml"), "kyverno"),
+            (ci("kube-score score k8s/*.yaml"), "kube-score"),
+            (ci("checkov -d k8s"), "checkov"),
+            (ci("trivy config k8s"), "trivy"),
         ):
             with self.subTest(files=files):
                 self.assertEqual(self._run(static_analysis, files), Result.passed(f"{tool} runs"))
@@ -123,6 +116,6 @@ class KubernetesTests(unittest.TestCase):
                     self._run(security_scanning, files),
                     Result.passed(f"CI scans the code for security problems with {tool}"),
                 )
-        configured = {".kube-linter.yaml": "checks:\n  addAllBuiltIn: true\n", **_ci("kube-linter lint k8s")}
+        configured = {".kube-linter.yaml": "checks:\n  addAllBuiltIn: true\n", **ci("kube-linter lint k8s")}
         self.assertEqual(self._run(static_analysis, configured), Result.passed("kube-linter (.kube-linter.yaml) runs"))
-        self.assertEqual(self._run(static_analysis, _ci("kubectl apply -f k8s")).status, Status.FAIL)
+        self.assertEqual(self._run(static_analysis, ci("kubectl apply -f k8s")).status, Status.FAIL)

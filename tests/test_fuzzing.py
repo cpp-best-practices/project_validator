@@ -54,15 +54,9 @@ from tests.support import (
     command,
     fixture_files,
     github_job,
-    make_context,
-    temp_project,
+    project_facts,
     workflow_steps,
 )
-
-
-def facts_of(files: dict[str, str]) -> Facts:
-    with temp_project(files) as root:
-        return make_context(root).facts
 
 
 class FuzzAspectTests(unittest.TestCase):
@@ -123,14 +117,14 @@ PYTHON_PROJECT = {
 
 class PythonFuzzingTests(unittest.TestCase):
     def test_atheris_files_are_fuzz_targets_and_hypothesis_files_are_property_tests(self) -> None:
-        facts = facts_of(PYTHON_PROJECT)
+        facts = project_facts(PYTHON_PROJECT)
         kinds = {(t.origin.path, t.kind) for t in facts.of(TestFile)}
         self.assertIn(("tests/fuzz/fuzz_x.py", PYTHON_FUZZ_TARGETS.name), kinds)
         self.assertIn(("tests/test_p.py", PYTHON_PROPERTY_TESTS.name), kinds)
         self.assertNotIn(("tests/test_p.py", PYTHON_FUZZ_TARGETS.name), kinds)
 
     def test_only_a_call_of_atheris_setup_makes_a_fuzz_target(self) -> None:
-        facts = facts_of(
+        facts = project_facts(
             {
                 "a_pattern.py": 'import re\nP = re.compile(r"\\batheris\\.Setup")\n',
                 "a_string.py": 'MESSAGE = "call atheris.Setup(argv, f) first"\n',
@@ -143,7 +137,7 @@ class PythonFuzzingTests(unittest.TestCase):
         self.assertEqual(targets, {"tests/fuzz/fuzz_real.py"})
 
     def test_python_running_a_fuzz_target_file_is_a_run(self) -> None:
-        facts = facts_of(PYTHON_PROJECT)
+        facts = project_facts(PYTHON_PROJECT)
         self.assertIsNotNone(ATHERIS.claims(command("python tests/fuzz/fuzz_x.py corpus -max_total_time=60"), facts))
         self.assertIsNotNone(ATHERIS.claims(command("python3 -X dev tests/fuzz/fuzz_x.py"), facts))
         self.assertIsNotNone(ATHERIS.claims(command("python3.13 ./tests/fuzz/fuzz_x.py"), facts))
@@ -153,7 +147,7 @@ class PythonFuzzingTests(unittest.TestCase):
 
     def test_coverage_running_a_fuzz_target_file_is_a_run(self) -> None:
         """`coverage run scripts/fuzz.py` runs the fuzz script with Python (#199, black)."""
-        facts = facts_of(PYTHON_PROJECT)
+        facts = project_facts(PYTHON_PROJECT)
         for line in ("coverage run tests/fuzz/fuzz_x.py", "coverage run --branch ./tests/fuzz/fuzz_x.py"):
             with self.subTest(line=line):
                 self.assertIsNotNone(ATHERIS.claims(command(line), facts))
@@ -161,7 +155,7 @@ class PythonFuzzingTests(unittest.TestCase):
         self.assertIsNone(ATHERIS.claims(command("coverage report"), facts))
 
     def test_a_path_with_an_unexpanded_shell_variable_is_a_heuristic_run_only_when_it_names_fuzzing(self) -> None:
-        facts = facts_of(PYTHON_PROJECT)
+        facts = project_facts(PYTHON_PROJECT)
         for line in ("python tests/fuzz/${TARGET}", "python tests/FUZZ/${TARGET}"):
             run = ATHERIS.claims(command(line), facts)
             self.assertTrue(run is not None and run.heuristic)
@@ -176,12 +170,12 @@ class PythonFuzzingTests(unittest.TestCase):
         ):
             with self.subTest(script=script):
                 files = {**PYTHON_PROJECT, **github_job("ubuntu-latest", f"python {script}")}
-                runs = [run for run in facts_of(files).of(ToolRun) if run.tool == ATHERIS.name]
+                runs = [run for run in project_facts(files).of(ToolRun) if run.tool == ATHERIS.name]
                 self.assertEqual([run.heuristic for run in runs], [True] if heuristic else [])
 
 
 def _kinds(files: dict[str, str]) -> set[tuple[str, str]]:
-    return {(t.origin.path, t.kind) for t in facts_of(files).of(TestFile)}
+    return {(t.origin.path, t.kind) for t in project_facts(files).of(TestFile)}
 
 
 FUZZ_TESTER_REGISTRATION = "add_test(NAME fuzz_tester_run COMMAND fuzz_tester -max_total_time=10)\n"
@@ -279,13 +273,13 @@ class CFuzzingTests(unittest.TestCase):
             "CMakeLists.txt": "project(x LANGUAGES CXX)\nenable_testing()\n"
             "add_test(NAME fuzz_regression COMMAND parse_fuzzer crashes/crash-1)\n",
         }
-        [answer] = fuzzing("C++", facts_of(files)).units
+        [answer] = fuzzing("C++", project_facts(files)).units
         self.assertEqual(answer.other_runs, ())
         self.assertIn("no CI configuration runs", judge_fuzzing(answer, allow_unknown=False).message)
 
 
 def _ctest_entries(files: dict[str, str]) -> tuple[str, ...]:
-    facts = facts_of(files)
+    facts = project_facts(files)
     return tuple(entry for entry in _other_runs(facts, ".", "C++") if entry.startswith("CTest"))
 
 
@@ -301,7 +295,7 @@ MIXED_FILES = {
 
 class CTestLanguageTests(unittest.TestCase):
     def test_a_ctest_registration_is_evidence_only_for_the_languages_cmake_builds(self) -> None:
-        facts = facts_of(MIXED_FILES)
+        facts = project_facts(MIXED_FILES)
         results = {
             language: judge_fuzzing(_only_unit(language, facts), allow_unknown=False) for language in ("C++", "Rust")
         }
@@ -470,7 +464,7 @@ class SwiftFuzzingTests(unittest.TestCase):
 
 def _verdicts(files: dict[str, str], *languages: str) -> dict[str, str]:
     """What the fuzz-testing policy says for each of `languages`, as its message."""
-    facts = facts_of(files)
+    facts = project_facts(files)
     return {language: judge_fuzzing(_only_unit(language, facts), allow_unknown=False).message for language in languages}
 
 
@@ -572,7 +566,7 @@ class FuzzAnswerToolsTests(unittest.TestCase):
 
 
 def _judged(files: dict[str, str], language: str = "C++", *, allow_unknown: bool = False) -> Result:
-    return judge_fuzzing(_only_unit(language, facts_of(files)), allow_unknown=allow_unknown)
+    return judge_fuzzing(_only_unit(language, project_facts(files)), allow_unknown=allow_unknown)
 
 
 CPP_RUN = "./build/fuzz corpus -max_total_time=60"

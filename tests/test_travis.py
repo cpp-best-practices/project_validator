@@ -122,5 +122,5 @@ class TravisJobTests(unittest.TestCase):
         self.assertEqual({job.env.get("CC") for job in facts.of(CiJob)}, {"clang"})
         self.assertEqual(sorted(command.argv for command in facts.of(Command)), [("make", "a"), ("make", "b")])
 
-    def test_a_document_that_is_not_a_mapping_has_no_jobs(self) -> None:
+    def test_a_document_that_is_not_a_mapping_has_no_jobs(self) -> None:  # duplicate: ok
         self.assertEqual(_facts(["a"]).of(CiJob), ())

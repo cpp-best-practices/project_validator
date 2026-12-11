@@ -17,7 +17,7 @@ from project_validator.ecosystems.shell.tools import PESTER_SETTINGS
 from project_validator.facts import Command, Facts, Setting, resolved
 from project_validator.facts.structure import Unit
 from project_validator.runner import run_check
-from tests.support import github_job, github_steps, make_context, run_in_layout, temp_project, uses
+from tests.support import ci, github_job, github_steps, make_context, run_in_layout, temp_project, uses
 
 SCRIPTS, MODULE = "Shell scripts", "PowerShell module"
 BATS = {"tests/shop.bats": '@test "sums the prices" {\n  run total 1 2\n  [ "$output" = "3" ]\n}\n'}
@@ -27,10 +27,6 @@ PESTER = {
     "tests/Shop.Tests.ps1": "Describe 'Get-Total' {\n    It 'sums the prices' {\n        1 | Should -Be 1\n    }\n}\n"
 }
 PESTER_CONFIGURED = "$configuration = New-PesterConfiguration\n$configuration.CodeCoverage.Enabled = $true\n"
-
-
-def _ci(*steps: str) -> dict[str, str]:
-    return github_job("ubuntu-latest", *steps)
 
 
 def _windows(*steps: str) -> dict[str, str]:
@@ -104,50 +100,50 @@ class ShellTests(unittest.TestCase):
 
     def test_bats_shellspec_and_shunit2_run_their_tests(self) -> None:
         cases = (
-            ({**BATS, **_ci("bats tests")}, Status.PASS),
-            ({**SPEC, **_ci("shellspec")}, Status.PASS),
-            ({**SHUNIT2, **_ci("./tests/shop_test.sh")}, Status.PASS),
-            ({**SHUNIT2, **_ci("bash tests/shop_test.sh")}, Status.PASS),
-            ({**SHUNIT2, **_ci("shunit2 tests/shop_test.sh")}, Status.PASS),
-            ({**BATS, **_ci("shellcheck src/shop.sh")}, Status.FAIL),
-            (_ci("bats tests"), Status.FAIL),
+            ({**BATS, **ci("bats tests")}, Status.PASS),
+            ({**SPEC, **ci("shellspec")}, Status.PASS),
+            ({**SHUNIT2, **ci("./tests/shop_test.sh")}, Status.PASS),
+            ({**SHUNIT2, **ci("bash tests/shop_test.sh")}, Status.PASS),
+            ({**SHUNIT2, **ci("shunit2 tests/shop_test.sh")}, Status.PASS),
+            ({**BATS, **ci("shellcheck src/shop.sh")}, Status.FAIL),
+            (ci("bats tests"), Status.FAIL),
         )
         for files, status in cases:
             with self.subTest(files=files):
                 self.assertEqual(self._run(tests_run, files).status, status)
 
     def test_kcov_reports_lines_without_a_threshold_and_runs_the_tests_under_it(self) -> None:
-        for files in (_ci("kcov --include-path=src coverage bats tests"), _ci("shellspec --kcov")):
+        for files in (ci("kcov --include-path=src coverage bats tests"), ci("shellspec --kcov")):
             with self.subTest(files=files):
                 result = self._run(coverage, files)
                 self.assertEqual(result.status, Status.FAIL)
                 self.assertIn("line coverage is reported with kcov, but no threshold fails CI", result.message)
-        self.assertEqual(self._run(tests_run, {**BATS, **_ci("kcov coverage bats tests")}).status, Status.PASS)
-        self.assertEqual(self._run(coverage, _ci("bats tests")).status, Status.FAIL)
+        self.assertEqual(self._run(tests_run, {**BATS, **ci("kcov coverage bats tests")}).status, Status.PASS)
+        self.assertEqual(self._run(coverage, ci("bats tests")).status, Status.FAIL)
 
     def test_shfmt_checks_with_diff_or_list_and_reads_editorconfig(self) -> None:
         for line in ("shfmt -d .", "shfmt -l src", "shfmt --diff src bin", "shfmt -i 2 -d ."):
             with self.subTest(line=line):
-                self.assertEqual(self._run(code_formatting, _ci(line)), Result.passed("CI enforces the shfmt style"))
-        styled = {".editorconfig": "[*.sh]\nindent_style = space\n", **_ci("shfmt -d .")}
+                self.assertEqual(self._run(code_formatting, ci(line)), Result.passed("CI enforces the shfmt style"))
+        styled = {".editorconfig": "[*.sh]\nindent_style = space\n", **ci("shfmt -d .")}
         self.assertEqual(self._run(code_formatting, styled).message, ".editorconfig is defined and CI runs shfmt")
         for line in ("shfmt -w .", "shfmt ."):
             with self.subTest(line=line):
-                self.assertEqual(self._run(code_formatting, _ci(line)).status, Status.FAIL)
+                self.assertEqual(self._run(code_formatting, ci(line)).status, Status.FAIL)
 
     def test_shellcheck_is_the_errors_and_the_analyzer(self) -> None:
-        for files in (_ci("shellcheck src/*.sh"), github_steps("uses: ludeeus/action-shellcheck@v2")):
+        for files in (ci("shellcheck src/*.sh"), github_steps("uses: ludeeus/action-shellcheck@v2")):
             with self.subTest(files=files):
                 self.assertEqual(
                     self._run(warnings_as_errors, files),
                     Result.passed("warnings are treated as errors with shellcheck, which fails on any finding"),
                 )
                 self.assertEqual(self._run(static_analysis, files), Result.passed("shellcheck runs"))
-        configured = {".shellcheckrc": "shell=bash\n", **_ci("shellcheck src/shop.sh")}
+        configured = {".shellcheckrc": "shell=bash\n", **ci("shellcheck src/shop.sh")}
         self.assertEqual(self._run(static_analysis, configured), Result.passed("shellcheck (.shellcheckrc) runs"))
         for selected in (warnings_as_errors, static_analysis):
             with self.subTest(check=selected.name):
-                self.assertEqual(self._run(selected, _ci("bats tests")).status, Status.FAIL)
+                self.assertEqual(self._run(selected, ci("bats tests")).status, Status.FAIL)
 
 
 class PowerShellTests(unittest.TestCase):

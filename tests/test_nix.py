@@ -15,7 +15,7 @@ from project_validator.checks.vcs_ignore import vcs_ignore
 from project_validator.checks.warnings_as_errors import warnings_as_errors
 from project_validator.core import Check, Result, Status
 from project_validator.ecosystems.nix import NIX_ECOSYSTEM
-from tests.support import GITHUB_WORKFLOW, github_job, make_context, run_as, run_in_layout, temp_project, uses
+from tests.support import GITHUB_WORKFLOW, ci, github_job, make_context, run_as, run_in_layout, temp_project, uses
 
 NIX = frozenset({"Nix"})
 NIX_MATRIX = """\
@@ -32,10 +32,6 @@ NIX_MATRIX = """\
           - uses: DeterminateSystems/nix-installer-action@v23
           - run: nix build .#packages.${{ matrix.system }}.default
     """
-
-
-def _ci(*steps: str) -> dict[str, str]:
-    return github_job("ubuntu-latest", *steps)
 
 
 class RecognitionTests(unittest.TestCase):
@@ -107,22 +103,22 @@ class NixTests(unittest.TestCase):
     def test_the_flakes_checks_are_its_tests(self) -> None:
         for line in ("nix flake check", "nix flake check --all-systems", "nix build .#checks.x86_64-linux.default"):
             with self.subTest(line=line):
-                self.assertEqual(run_in_layout(self, "Nix flake", tests_run, _ci(line)).status, Status.PASS)
-        self.assertEqual(run_in_layout(self, "Nix flake", tests_run, _ci("nix build")).status, Status.FAIL)
-        self.assertEqual(run_in_layout(self, "Nix expressions", tests_run, _ci("nix flake check")).status, Status.FAIL)
+                self.assertEqual(run_in_layout(self, "Nix flake", tests_run, ci(line)).status, Status.PASS)
+        self.assertEqual(run_in_layout(self, "Nix flake", tests_run, ci("nix build")).status, Status.FAIL)
+        self.assertEqual(run_in_layout(self, "Nix expressions", tests_run, ci("nix flake check")).status, Status.FAIL)
 
     def test_the_formatters_check_or_apply(self) -> None:
         checks = ("nixfmt --check .", "nixpkgs-fmt --check .", "alejandra -c .", "nix fmt -- --check .")
         for line, tool in zip(checks, ("nixfmt", "nixfmt", "alejandra", "nix fmt"), strict=True):
             with self.subTest(line=line):
-                self.assertEqual(self._run(code_formatting, _ci(line)).status, Status.PASS)
-                self.assertIn(f"CI enforces the {tool} style", self._run(code_formatting, _ci(line)).message)
+                self.assertEqual(self._run(code_formatting, ci(line)).status, Status.PASS)
+                self.assertIn(f"CI enforces the {tool} style", self._run(code_formatting, ci(line)).message)
         for line in ("nixfmt .", "alejandra .", "nix fmt"):
             with self.subTest(line=line):
-                self.assertEqual(self._run(code_formatting, _ci(line)).status, Status.FAIL)
+                self.assertEqual(self._run(code_formatting, ci(line)).status, Status.FAIL)
 
     def test_statix_and_deadnix_are_the_lints_and_deadnix_fails_with_the_flag(self) -> None:
-        both = _ci("statix check .", "deadnix --fail .")
+        both = ci("statix check .", "deadnix --fail .")
         self.assertEqual(
             self._run(compiler_warnings, both), Result.passed("strict Nix lints are enabled: statix, deadnix")
         )
@@ -133,11 +129,11 @@ class NixTests(unittest.TestCase):
             ),
         )
         self.assertEqual(self._run(static_analysis, both), Result.passed("statix and deadnix run"))
-        lax = _ci("statix check .", "deadnix .")
+        lax = ci("statix check .", "deadnix .")
         self.assertEqual(self._run(compiler_warnings, lax).status, Status.PASS)
         self.assertEqual(self._run(warnings_as_errors, lax).status, Status.FAIL)
-        self.assertEqual(self._run(compiler_warnings, _ci("statix check .")).status, Status.WARN)
-        self.assertEqual(self._run(static_analysis, _ci("nix build")).status, Status.FAIL)
+        self.assertEqual(self._run(compiler_warnings, ci("statix check .")).status, Status.WARN)
+        self.assertEqual(self._run(static_analysis, ci("nix build")).status, Status.FAIL)
 
     def test_what_nix_runs_in_turn_is_what_the_tools_claim(self) -> None:
         for line in (
@@ -148,7 +144,7 @@ class NixTests(unittest.TestCase):
             "devenv -s x86_64-linux shell -- statix check .",
         ):
             with self.subTest(line=line):
-                self.assertEqual(self._run(static_analysis, _ci(line)), Result.passed("statix runs"))
+                self.assertEqual(self._run(static_analysis, ci(line)), Result.passed("statix runs"))
         # No command to run, or a devenv subcommand other than `shell`: nothing is claimed.
         for line in (
             "nix run nixpkgs#statix",
@@ -161,7 +157,7 @@ class NixTests(unittest.TestCase):
             "devenv --verbose",
         ):
             with self.subTest(line=line):
-                self.assertEqual(self._run(static_analysis, _ci(line)).status, Status.FAIL)
+                self.assertEqual(self._run(static_analysis, ci(line)).status, Status.FAIL)
 
     def test_the_result_symlinks_must_be_ignored(self) -> None:
         self.assertEqual(self._run(vcs_ignore, {".gitignore": "result\nresult-*\n"}).status, Status.PASS)

@@ -22,7 +22,15 @@ from project_validator.checks.tests_run import tests_run
 from project_validator.checks.type_checking import type_checking
 from project_validator.checks.warnings_as_errors import warnings_as_errors
 from project_validator.core import Check, Result, Status
-from tests.support import GITHUB_WORKFLOW, PROJECT_LAYOUTS, github_job, github_steps, make_context, temp_project
+from tests.support import (
+    GITHUB_WORKFLOW,
+    PROJECT_LAYOUTS,
+    github_job,
+    github_steps,
+    make_context,
+    run_check,
+    temp_project,
+)
 
 CI = "ubuntu-latest"
 
@@ -41,15 +49,10 @@ def _action(uses: str, **inputs: object) -> dict[str, object]:
     return {"uses": uses, "with": inputs}
 
 
-def _result(check: Check, files: Mapping[str, str]) -> Result:
-    with temp_project(files) as root:
-        return check.run(make_context(root))
-
-
 def _run(check: Check, layout: str, files: Mapping[str, str]) -> Result:
     """The result of `check` in a project of the layout called `layout` with `files` added."""
     [found] = (candidate for candidate in PROJECT_LAYOUTS if candidate.name == layout)
-    return _result(check, {**found.files, **files})
+    return run_check(check, {**found.files, **files})
 
 
 def _recognised(files: Mapping[str, str]) -> tuple[frozenset[str], frozenset[str]]:
@@ -350,7 +353,7 @@ class SqlTests(unittest.TestCase):
     def test_installcheck_runs_the_pg_regress_tests(self) -> None:
         """`make installcheck` runs the `REGRESS` tests under test/sql: the extension's SQL tests run
         (pgvector/pgvector, pgaudit/pgaudit)."""
-        result = _result(tests_run, {**PGXS_EXTENSION, **github_job(CI, "make", "make installcheck")})
+        result = run_check(tests_run, {**PGXS_EXTENSION, **github_job(CI, "make", "make installcheck")})
         self.assertIn("run by pg_regress", result.message, result)
 
     def test_an_extensions_tests_cover_its_c_and_its_tap_tests_run(self) -> None:
@@ -358,12 +361,12 @@ class SqlTests(unittest.TestCase):
         C, not "no tests found" (pgvector, pgaudit; upstream #276)."""
         for target in ("installcheck", "prove_installcheck"):
             with self.subTest(target=target):
-                result = _result(tests_run, {**PGXS_EXTENSION, **github_job(CI, "make", f"make {target}")})
+                result = run_check(tests_run, {**PGXS_EXTENSION, **github_job(CI, "make", f"make {target}")})
                 self.assertEqual(result.status, Status.PASS, result)
 
     def test_another_projects_c_is_not_told_of_an_extensions_tests(self) -> None:
         """The tests of a compiled extension count for its C, but are never suggested to C that is not one."""
-        result = _result(tests_run, {**C_MAKEFILE, **github_job(CI, "make")})
+        result = run_check(tests_run, {**C_MAKEFILE, **github_job(CI, "make")})
         self.assertNotIn("pg_regress", result.message)
         self.assertNotIn("TAP", result.message)
 
@@ -372,11 +375,11 @@ class SqlTests(unittest.TestCase):
         question answered no is a no, not unknown; a target no makefile defines is still unknown."""
         for target in ("installcheck", "prove_installcheck"):
             with self.subTest(target=target):
-                result = _result(static_analysis, {**PGXS_EXTENSION, **github_job(CI, f"make {target}")})
+                result = run_check(static_analysis, {**PGXS_EXTENSION, **github_job(CI, f"make {target}")})
                 self.assertEqual(result.status, Status.FAIL, result)
-        undefined = _result(static_analysis, {**C_MAKEFILE, **github_job(CI, "make installcheck")})
+        undefined = run_check(static_analysis, {**C_MAKEFILE, **github_job(CI, "make installcheck")})
         self.assertEqual(undefined.status, Status.ERROR, undefined)
-        not_pgxs = _result(static_analysis, {**PGXS_EXTENSION, **github_job(CI, "make lint")})
+        not_pgxs = run_check(static_analysis, {**PGXS_EXTENSION, **github_job(CI, "make lint")})
         self.assertEqual(not_pgxs.status, Status.ERROR, not_pgxs)
 
     def test_scan_build_with_status_bugs_is_a_static_analyzer_run(self) -> None:
@@ -384,10 +387,10 @@ class SqlTests(unittest.TestCase):
         finding (pgvector/pgvector)."""
         for line in ("scan-build --status-bugs make", "scan-build-18 --status-bugs -o out make -j4"):
             with self.subTest(line=line):
-                result = _result(static_analysis, {**C_MAKEFILE, **github_job(CI, line)})
+                result = run_check(static_analysis, {**C_MAKEFILE, **github_job(CI, line)})
                 self.assertEqual(result.status, Status.PASS, result)
         # Without --status-bugs it reports what it finds, and the job passes whatever it finds: report-only, it fails.
-        advisory = _result(static_analysis, {**C_MAKEFILE, **github_job(CI, "scan-build make")})
+        advisory = run_check(static_analysis, {**C_MAKEFILE, **github_job(CI, "scan-build make")})
         self.assertEqual(advisory.status, Status.FAIL, advisory)
         self.assertIn(
             "scan-build runs in CI but cannot fail it (it only reports without --status-bugs)", advisory.details
@@ -396,7 +399,7 @@ class SqlTests(unittest.TestCase):
     def test_coverity_scan_is_a_report_only_analyser(self) -> None:
         """Coverity Scan uploads to scan.coverity.com and never fails CI: report-only, it fails (upstream #282)."""
         build = github_job(CI, "cov-build --dir cov-int make", "tar czf cov.tgz cov-int")
-        advisory = _result(static_analysis, {**C_MAKEFILE, **build})
+        advisory = run_check(static_analysis, {**C_MAKEFILE, **build})
         self.assertEqual(advisory.status, Status.FAIL, advisory)
         self.assertIn(
             "Coverity Scan runs in CI but cannot fail it (it uploads to Coverity Scan, which reports)", advisory.details
@@ -561,7 +564,7 @@ class RustTests(unittest.TestCase):
     def test_a_workspace_that_only_warns_on_unsafe_code_does_not_forbid_it(self) -> None:
         """With `[workspace.lints.rust] unsafe_code = "warn"` and `unsafe {` in one crate, one other crate's
         `#![forbid(unsafe_code)]` does not make the build forbid unsafe code (astral-sh/ruff)."""
-        result = _result(security_scanning, {**UNSAFE_WORKSPACE, **github_job(CI, "cargo build --workspace")})
+        result = run_check(security_scanning, {**UNSAFE_WORKSPACE, **github_job(CI, "cargo build --workspace")})
         self.assertNotEqual(result.status, Status.PASS, result)
 
     def test_rustflags_denying_warnings_is_warnings_as_errors(self) -> None:

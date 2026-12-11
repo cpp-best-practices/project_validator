@@ -9,15 +9,11 @@ from project_validator.core import Result, Status
 from project_validator.facts.links import LINKS
 from project_validator.runner import run_check
 from tests.layouts.documentation import BOOK, MKDOCS, PAGES
-from tests.support import github_action, github_job, make_context, run_in_layout, temp_project
+from tests.support import ci, github_action, make_context, run_in_layout, temp_project
 
 CHECKED = "CI checks the documentation's links with {}"
 NOT_CHECKED = (Status.FAIL, "no link check found in CI configuration")
 SPHINX = {"docs/conf.py": 'project = "Shop"\nextensions = []\n', "docs/index.rst": "Shop\n====\n"}
-
-
-def _ci(*steps: str) -> dict[str, str]:
-    return github_job("ubuntu-latest", *steps)
 
 
 class LinkCheckTests(unittest.TestCase):
@@ -41,13 +37,13 @@ class LinkCheckTests(unittest.TestCase):
             ("linkchecker site/index.html", "LinkChecker"),
         ):
             with self.subTest(line=line):
-                result = run_in_layout(self, "MkDocs site", link_check, _ci("mkdocs build --strict", line))
+                result = run_in_layout(self, "MkDocs site", link_check, ci("mkdocs build --strict", line))
                 self.assertEqual(result, Result.passed(CHECKED.format(tool)))
-        result = run_in_layout(self, "MkDocs site", link_check, _ci("mkdocs build --strict"))
+        result = run_in_layout(self, "MkDocs site", link_check, ci("mkdocs build --strict"))
         self.assertEqual((result.status, result.message), NOT_CHECKED)
         self.assertIn("lychee --no-progress", result.details[0])
         # `lychee --dump` lists the links without checking them.
-        result = run_in_layout(self, "MkDocs site", link_check, _ci("lychee --dump 'docs/**/*.md'"))
+        result = run_in_layout(self, "MkDocs site", link_check, ci("lychee --dump 'docs/**/*.md'"))
         self.assertEqual(result.status, Status.FAIL)
 
     def test_the_lychee_action_fails_the_job_unless_told_not_to(self) -> None:
@@ -77,32 +73,32 @@ class LinkCheckTests(unittest.TestCase):
             "make -C docs linkcheck",
         ):
             with self.subTest(line=line):
-                with temp_project({**SPHINX, **_ci(line)}) as root:
+                with temp_project({**SPHINX, **ci(line)}) as root:
                     result = run_check(link_check, make_context(root))
                 self.assertEqual(result, Result.passed(CHECKED.format("sphinx linkcheck")))
-        with temp_project({**SPHINX, **_ci("sphinx-build -W docs docs/_build")}) as root:
+        with temp_project({**SPHINX, **ci("sphinx-build -W docs docs/_build")}) as root:
             result = run_check(link_check, make_context(root))
         self.assertEqual((result.status, result.message), NOT_CHECKED)
         self.assertIn("sphinx-build -b linkcheck", result.details[0])
 
     def test_mdbook_checks_links_through_its_backend(self) -> None:
         with_backend = {"book.toml": BOOK + "\n[output.html]\n\n[output.linkcheck]\nfollow-web-links = true\n"}
-        result = run_in_layout(self, "mdBook", link_check, {**with_backend, **_ci("mdbook build")})
+        result = run_in_layout(self, "mdBook", link_check, {**with_backend, **ci("mdbook build")})
         self.assertEqual(result, Result.passed(CHECKED.format("mdbook-linkcheck")))
-        result = run_in_layout(self, "mdBook", link_check, _ci("mdbook build", "mdbook-linkcheck"))
+        result = run_in_layout(self, "mdBook", link_check, ci("mdbook build", "mdbook-linkcheck"))
         self.assertEqual(result.status, Status.PASS)
-        result = run_in_layout(self, "mdBook", link_check, _ci("mdbook build"))
+        result = run_in_layout(self, "mdBook", link_check, ci("mdbook build"))
         self.assertEqual((result.status, result.message), NOT_CHECKED)
         self.assertIn("[output.linkcheck]", result.details[0])
 
     def test_mkdocs_checks_links_with_the_htmlproofer_plugin(self) -> None:
         with_plugin = {"mkdocs.yml": MKDOCS + "plugins:\n  - search\n  - htmlproofer\n"}
-        result = run_in_layout(self, "MkDocs site", link_check, {**with_plugin, **_ci("mkdocs build --strict")})
+        result = run_in_layout(self, "MkDocs site", link_check, {**with_plugin, **ci("mkdocs build --strict")})
         self.assertEqual(result, Result.passed(CHECKED.format("mkdocs-htmlproofer-plugin")))
         configured = {"mkdocs.yml": MKDOCS + "plugins:\n  - search\n  - htmlproofer:\n      raise_error: true\n"}
-        result = run_in_layout(self, "MkDocs site", link_check, {**configured, **_ci("mkdocs build --strict")})
+        result = run_in_layout(self, "MkDocs site", link_check, {**configured, **ci("mkdocs build --strict")})
         self.assertEqual(result.status, Status.PASS)
-        result = run_in_layout(self, "MkDocs site", link_check, {**with_plugin, **_ci("mkdocs serve")})
+        result = run_in_layout(self, "MkDocs site", link_check, {**with_plugin, **ci("mkdocs serve")})
         self.assertEqual(result.status, Status.FAIL)
 
     def test_a_scheduled_job_counts(self) -> None:
@@ -118,6 +114,6 @@ class LinkCheckTests(unittest.TestCase):
         )
 
     def test_does_not_apply_without_a_documentation_site(self) -> None:
-        with temp_project({"README.md": "# Shop\n", "src/main.py": "", **_ci("lychee README.md")}) as root:
+        with temp_project({"README.md": "# Shop\n", "src/main.py": "", **ci("lychee README.md")}) as root:
             result = run_check(link_check, make_context(root))
         self.assertEqual(result, Result.skipped("not applicable to Python"))

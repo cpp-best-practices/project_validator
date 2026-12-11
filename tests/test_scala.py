@@ -21,7 +21,7 @@ from project_validator.facts import Origin
 from project_validator.facts.jobs import Job
 from tests.support import (
     GITHUB_WORKFLOW,
-    github_job,
+    ci,
     github_steps,
     make_context,
     run_as,
@@ -57,10 +57,6 @@ JDK_SCALA_MATRIX = """\
               java-version: ${{ matrix.java }}
           - run: sbt ++${{ matrix.scala }} test
     """
-
-
-def _ci(*steps: str) -> dict[str, str]:
-    return github_job("ubuntu-latest", *steps)
 
 
 class TaskParsingTests(unittest.TestCase):
@@ -145,12 +141,12 @@ class ScalaTests(unittest.TestCase):
             "scala test .",
         ):
             with self.subTest(command=command):
-                self.assertEqual(self._run(tests_run, {**MUNIT, **_ci(command)}).status, Status.PASS)
-        self.assertEqual(self._run(tests_run, {**SCALATEST, **_ci("sbt test")}).status, Status.PASS)
+                self.assertEqual(self._run(tests_run, {**MUNIT, **ci(command)}).status, Status.PASS)
+        self.assertEqual(self._run(tests_run, {**SCALATEST, **ci("sbt test")}).status, Status.PASS)
         mill_layout = {"shop/test/src/ShopSuite.scala": "import utest._\n\nobject ShopSuite extends TestSuite\n"}
-        self.assertEqual(self._run(tests_run, {**mill_layout, **_ci("mill __.test")}).status, Status.PASS)
-        self.assertEqual(self._run(tests_run, {**MUNIT, **_ci("sbt compile")}).status, Status.FAIL)
-        helper = {"src/test/scala/Fixtures.scala": "object Fixtures\n", **_ci("sbt test")}
+        self.assertEqual(self._run(tests_run, {**mill_layout, **ci("mill __.test")}).status, Status.PASS)
+        self.assertEqual(self._run(tests_run, {**MUNIT, **ci("sbt compile")}).status, Status.FAIL)
+        helper = {"src/test/scala/Fixtures.scala": "object Fixtures\n", **ci("sbt test")}
         self.assertEqual(self._run(tests_run, helper).status, Status.FAIL)
 
     def test_scoverage_reports_branches_when_it_reports_but_no_threshold_fails_ci(self) -> None:
@@ -161,12 +157,12 @@ class ScalaTests(unittest.TestCase):
         ):
             with self.subTest(command=command):
                 self.assertEqual(
-                    self._run(coverage, _ci(command)),
+                    self._run(coverage, ci(command)),
                     Result.failed(f"branch coverage is reported with scoverage{UNGATED}", GATE_HINT),
                 )
-        self.assertEqual(self._run(coverage, _ci("sbt coverage test")).status, Status.FAIL)
+        self.assertEqual(self._run(coverage, ci("sbt coverage test")).status, Status.FAIL)
         self.assertEqual(
-            self._run(coverage, _ci("sbt jacoco")),
+            self._run(coverage, ci("sbt jacoco")),
             Result.failed(f"branch coverage is reported with sbt-jacoco{UNGATED}", GATE_HINT),
         )
 
@@ -179,13 +175,13 @@ class ScalaTests(unittest.TestCase):
             "scala-cli fmt --check .",
         ):
             with self.subTest(command=command):
-                result = self._run(code_formatting, {**SCALAFMT, **_ci(command)})
+                result = self._run(code_formatting, {**SCALAFMT, **ci(command)})
                 self.assertEqual(result, Result.passed(".scalafmt.conf is defined and CI runs scalafmt"))
-        self.assertEqual(self._run(code_formatting, {**SCALAFMT, **_ci("mill __.checkFormat")}).status, Status.PASS)
+        self.assertEqual(self._run(code_formatting, {**SCALAFMT, **ci("mill __.checkFormat")}).status, Status.PASS)
         for command in ("sbt scalafmtAll", "scalafmt", "scala-cli fmt .", "mill __.reformat"):
             with self.subTest(command=command):
-                self.assertEqual(self._run(code_formatting, {**SCALAFMT, **_ci(command)}).status, Status.FAIL)
-        result = self._run(code_formatting, _ci("sbt scalafmtCheckAll"))
+                self.assertEqual(self._run(code_formatting, {**SCALAFMT, **ci(command)}).status, Status.FAIL)
+        result = self._run(code_formatting, ci("sbt scalafmtCheckAll"))
         self.assertEqual(result.status, Status.FAIL)
         self.assertIn("no scalafmt configuration", result.message)
 
@@ -230,12 +226,12 @@ class ScalaTests(unittest.TestCase):
         self.assertEqual(self._run(warnings_as_errors, ci_mode).status, Status.PASS)
         mode = {"build.sbt": "ThisBuild / tpolecatDefaultOptionsMode := CiMode\n"}
         self.assertEqual(self._run(warnings_as_errors, mode).status, Status.PASS)
-        self.assertEqual(self._run(warnings_as_errors, _ci("sbt test")).status, Status.FAIL)
+        self.assertEqual(self._run(warnings_as_errors, ci("sbt test")).status, Status.FAIL)
 
     def test_sbt_typelevel_makes_warnings_fatal_on_github_actions(self) -> None:
         """sbt-typelevel's tlFatalWarnings is on in GitHub Actions unless the build turns it off (upstream #274)."""
         typelevel = {"project/plugins.sbt": 'addSbtPlugin("org.typelevel" % "sbt-typelevel" % "0.7.4")\n'}
-        result = self._run(warnings_as_errors, {**typelevel, **_ci("sbt test")})
+        result = self._run(warnings_as_errors, {**typelevel, **ci("sbt test")})
         self.assertEqual(result.status, Status.PASS, result)
         for off in (
             "ThisBuild / tlFatalWarnings := false\n",
@@ -243,14 +239,14 @@ class ScalaTests(unittest.TestCase):
             "Global / tlFatalWarnings := false\n",
         ):
             with self.subTest(off=off):
-                disabled = {**typelevel, "build.sbt": off, **_ci("sbt test")}
+                disabled = {**typelevel, "build.sbt": off, **ci("sbt test")}
                 self.assertEqual(self._run(warnings_as_errors, disabled).status, Status.FAIL)
         # Off for one subproject only still counts; sbt-http4s-org brings sbt-typelevel (http4s).
         docs_only = "lazy val docs = project.settings(\n  tlFatalWarnings := false,\n)\n"
         http4s = {"project/plugins.sbt": 'addSbtPlugin("org.http4s" % "sbt-http4s-org" % "2.0.7")\n'}
         for plugin in (typelevel, http4s):
             with self.subTest(plugin=plugin):
-                kept = {**plugin, "build.sbt": docs_only, **_ci("sbt test")}
+                kept = {**plugin, "build.sbt": docs_only, **ci("sbt test")}
                 self.assertEqual(self._run(warnings_as_errors, kept).status, Status.PASS)
         gitlab = {**typelevel, ".gitlab-ci.yml": "test:\n  script: [sbt test]\n"}
         self.assertEqual(self._run(warnings_as_errors, gitlab).status, Status.FAIL)
@@ -258,16 +254,16 @@ class ScalaTests(unittest.TestCase):
     def test_scalafix_runs_the_rules_its_configuration_names(self) -> None:
         for command in ('sbt "scalafixAll --check"', "sbt scalafix", "mill __.fix --check"):
             with self.subTest(command=command):
-                result = self._run(static_analysis, {**SCALAFIX, **_ci(command)})
+                result = self._run(static_analysis, {**SCALAFIX, **ci(command)})
                 self.assertEqual(result, Result.passed("scalafix (.scalafix.conf) runs"))
-        without_rules = self._run(static_analysis, _ci('sbt "scalafixAll --check"'))
+        without_rules = self._run(static_analysis, ci('sbt "scalafixAll --check"'))
         self.assertEqual(without_rules.status, Status.WARN)
         self.assertIn("no configuration of its checks", without_rules.message)
-        self.assertEqual(self._run(static_analysis, {**SCALAFIX, **_ci("sbt test")}).status, Status.FAIL)
+        self.assertEqual(self._run(static_analysis, {**SCALAFIX, **ci("sbt test")}).status, Status.FAIL)
 
     def test_semgrep_scans_but_codeql_does_not(self) -> None:
         self.assertEqual(
-            self._run(security_scanning, _ci("semgrep scan --config p/scala --error .")).status, Status.PASS
+            self._run(security_scanning, ci("semgrep scan --config p/scala --error .")).status, Status.PASS
         )
         self.assertEqual(
             self._run(security_scanning, github_steps("uses: github/codeql-action/analyze@v3")).status, Status.FAIL
@@ -276,8 +272,8 @@ class ScalaTests(unittest.TestCase):
     def test_dependency_check_snyk_but_not_osv_scanner_audit(self) -> None:
         for command in ("sbt dependencyCheck", "sbt dependencyCheckAggregate", "snyk test"):
             with self.subTest(command=command):
-                self.assertEqual(self._run(dependency_audit, _ci(command)).status, Status.PASS)
-        self.assertEqual(self._run(dependency_audit, _ci("osv-scanner -r .")).status, Status.FAIL)
+                self.assertEqual(self._run(dependency_audit, ci(command)).status, Status.PASS)
+        self.assertEqual(self._run(dependency_audit, ci("osv-scanner -r .")).status, Status.FAIL)
 
     # Judged in the bare fixture: outside a repository, a build tree is never read.
     def test_each_build_tool_has_its_output_directory(self) -> None:
@@ -307,9 +303,9 @@ class ScalaTests(unittest.TestCase):
             '"uses": "coursier/setup-action@v1", "with": {"jvm": "temurin:21", "apps": "sbt"}',
         )
         self.assertIn("1 JDK or Scala version(s) (JDK 21)", self._run(platform_matrix, coursier).message)
-        scala_only = _ci("scala-cli --scala 3.3.5 test .")
+        scala_only = ci("scala-cli --scala 3.3.5 test .")
         self.assertIn("(Scala 3.3.5)", self._run(platform_matrix, scala_only).message)
-        self.assertIn("(default)", self._run(platform_matrix, _ci("sbt test")).message)
+        self.assertIn("(default)", self._run(platform_matrix, ci("sbt test")).message)
 
     def test_a_cross_build_runs_every_version_the_build_names(self) -> None:
         cross = {"build.sbt": 'crossScalaVersions := Seq("2.13.16", "3.3.5")\n'}
@@ -320,15 +316,15 @@ class ScalaTests(unittest.TestCase):
         result = self._run(platform_matrix, {**cross, **jdk})
         self.assertIn("2 JDK or Scala version(s) (JDK 21 / Scala 2.13.16, JDK 21 / Scala 3.3.5)", result.message)
         # Only the `+` prefix cross-builds.
-        self.assertIn("(default)", self._run(platform_matrix, {**cross, **_ci("sbt test")}).message)
+        self.assertIn("(default)", self._run(platform_matrix, {**cross, **ci("sbt test")}).message)
         self.assertIn(
-            "(Scala 2.13.16, Scala 3.3.5)", self._run(platform_matrix, {**cross, **_ci('sbt "+core/test"')}).message
+            "(Scala 2.13.16, Scala 3.3.5)", self._run(platform_matrix, {**cross, **ci('sbt "+core/test"')}).message
         )
         mill = {"build.mill": 'object foo extends Cross[FooModule]("2.13.16", "3.3.5")\n'}
         self.assertIn(
-            "(Scala 2.13.16, Scala 3.3.5)", self._run(platform_matrix, {**mill, **_ci("mill __.test")}).message
+            "(Scala 2.13.16, Scala 3.3.5)", self._run(platform_matrix, {**mill, **ci("mill __.test")}).message
         )
-        self.assertIn("(default)", self._run(platform_matrix, {**mill, **_ci("mill foo[3.3.5].test")}).message)
+        self.assertIn("(default)", self._run(platform_matrix, {**mill, **ci("mill foo[3.3.5].test")}).message)
         # From the job alone (no facts), the axis sees only switched-to versions.
         job = Job(origin=Origin(path="ci.yml"), job="j", name="j", os="linux", compilers=frozenset())
         self.assertEqual(SCALA_VERSIONS.of_job(job), frozenset())

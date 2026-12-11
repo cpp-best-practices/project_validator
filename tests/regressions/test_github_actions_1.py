@@ -16,10 +16,10 @@ from project_validator.checks.link_check import link_check
 from project_validator.checks.sanitizers import sanitizers
 from project_validator.checks.tests_run import tests_run
 from project_validator.ci.github_expressions import Known, rendered
-from project_validator.core import Check, Result, Status
+from project_validator.core import Status
 from project_validator.facts import CiJob, Command, Unknown
 from project_validator.questions.pinning import pinning
-from tests.support import GITHUB_WORKFLOW, ci_jobs, make_context, temp_project
+from tests.support import GITHUB_WORKFLOW, ci_jobs, make_context, run_check, temp_project
 
 type Job = Mapping[str, object]
 
@@ -171,12 +171,6 @@ def _oses(files: Mapping[str, str]) -> list[str]:
     return sorted(job.os for job in ci_jobs(files))
 
 
-def _run(check: Check, files: Mapping[str, str]) -> Result:
-    """`check` on `files`, judged strictly (unknown is an error)."""
-    with temp_project(files) as root:
-        return check.run(make_context(root))
-
-
 class SameRepositoryReferenceTests(unittest.TestCase):
     def test_references_with_the_dollar_prefix_have_nothing_to_pin(self) -> None:
         """`$/.github/...` references run at the triggering commit, like `./`, so need no pin (junit5, pytest, ...)."""
@@ -185,7 +179,7 @@ class SameRepositoryReferenceTests(unittest.TestCase):
         for uses, ci in (("$/.github/actions/x", action), (f"$/{CALLED}", workflow)):
             with self.subTest(uses=uses):
                 self.assertIsNone(pinning(uses))
-                result = _run(action_pinning, {GITHUB_WORKFLOW: ci, **LOCAL_TARGETS})
+                result = run_check(action_pinning, {GITHUB_WORKFLOW: ci, **LOCAL_TARGETS})
                 self.assertEqual(result.status, Status.PASS, result)
 
     def test_the_repositorys_own_action_is_read(self) -> None:
@@ -227,7 +221,7 @@ class WorkingDirectoryTests(unittest.TestCase):
                 self.assertEqual(unknowns, [])
                 self.assertIn((("node", "t.js"), "sub"), commands)
         with self.subTest(project="felangel/bloc"):
-            result = _run(tests_run, {GITHUB_WORKFLOW: _workflow(test=BLOC_JOB), **BLOC})
+            result = run_check(tests_run, {GITHUB_WORKFLOW: _workflow(test=BLOC_JOB), **BLOC})
             self.assertNotIn(result.status, (Status.WARN, Status.FAIL), result)
 
 
@@ -259,7 +253,7 @@ class ExpressionOperandTests(unittest.TestCase):
         with self.subTest(project="pallets/flask"):
             self.assertEqual(_oses({GITHUB_WORKFLOW: _workflow(tests=FLASK_TESTS)}), ["linux", "windows"])
         with self.subTest(project="fmtlib/fmt"):
-            result = _run(sanitizers, {GITHUB_WORKFLOW: _workflow(linux=FMT_LINUX), **FMT})
+            result = run_check(sanitizers, {GITHUB_WORKFLOW: _workflow(linux=FMT_LINUX), **FMT})
             self.assertEqual(result.status, Status.PASS, result)
 
 
@@ -269,8 +263,10 @@ class AdvisoryStepTests(unittest.TestCase):
         (python/devguide, GNOME/glib)."""
         with self.subTest(provider="GitHub Actions"):
             makefile = {"Makefile": "linkcheck:\n\tsphinx-build -b linkcheck docs docs/_build/linkcheck\n"}
-            result = _run(link_check, {**SPHINX, **makefile, GITHUB_WORKFLOW: _workflow(docs=LINKCHECK_ADVISORY)})
+            result = run_check(link_check, {**SPHINX, **makefile, GITHUB_WORKFLOW: _workflow(docs=LINKCHECK_ADVISORY)})
             self.assertEqual(result.status, Status.FAIL, result)
         with self.subTest(provider="GitLab CI"):
-            result = _run(code_formatting, {**CLANG_FORMAT, ".gitlab-ci.yml": json.dumps({"style": STYLE_ADVISORY})})
+            result = run_check(
+                code_formatting, {**CLANG_FORMAT, ".gitlab-ci.yml": json.dumps({"style": STYLE_ADVISORY})}
+            )
             self.assertNotEqual(result.status, Status.PASS, result)

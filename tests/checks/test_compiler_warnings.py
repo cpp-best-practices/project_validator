@@ -225,7 +225,7 @@ class PythonCompilerWarningsTests(unittest.TestCase):
             result, Result.failed("no Python warning settings found; enable at least warnings as errors", hint)
         )
 
-    def test_c_and_cxx_flags_do_not_count(self) -> None:
+    def test_c_and_cxx_flags_do_not_count(self) -> None:  # duplicate: ok
         self.assertEqual(self._run(WELL_CONFIGURED).status, Status.FAIL)
 
 

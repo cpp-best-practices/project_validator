@@ -293,7 +293,7 @@ class RustHardeningTests(unittest.TestCase):
     def test_forbidding_unsafe_code_is_not_hardening(self) -> None:
         self.assertEqual(self._run({"src/lib.rs": "#![forbid(unsafe_code)]\n"}).status, Status.FAIL)
 
-    def test_c_and_cxx_options_do_not_count(self) -> None:
+    def test_c_and_cxx_options_do_not_count(self) -> None:  # duplicate: ok
         self.assertEqual(self._run(WELL_CONFIGURED).status, Status.FAIL)
 
 

@@ -3,18 +3,16 @@ unknown for an unread action tells the project what to do (upstream #478)."""
 
 from __future__ import annotations
 
-import json
 import unittest
-from collections.abc import Mapping
 
 from project_validator.checks.fuzz_testing import fuzz_testing
 from project_validator.core import Options
 from project_validator.ecosystems.python import PYTHON
 from project_validator.facts import Command, Unknown
 from tests.support import (
-    GITHUB_WORKFLOW,
     WELL_CONFIGURED_PYTHON,
     argvs,
+    github_action,
     github_steps,
     project_facts,
     run_as,
@@ -24,14 +22,9 @@ CIFUZZ = "google/oss-fuzz/infra/cifuzz/actions"
 CLUSTERFUZZLITE = "google/clusterfuzzlite/actions"
 
 
-def _action(uses: str, inputs: Mapping[str, str]) -> dict[str, str]:
-    steps = [{"uses": uses, "with": dict(inputs)}]
-    return {GITHUB_WORKFLOW: json.dumps({"jobs": {"build": {"runs-on": "ubuntu-latest", "steps": steps}}})}
-
-
 def _runs(uses: str, **inputs: str) -> list[tuple[str, ...]]:
     """What the action `uses` runs with `inputs` (written with `_` for `-`), where nothing it runs is unknown."""
-    facts = project_facts(_action(uses, {name.replace("_", "-"): value for name, value in inputs.items()}))
+    facts = project_facts(github_action(uses, **{name.replace("_", "-"): value for name, value in inputs.items()}))
     if facts.of(Unknown):
         raise AssertionError(facts.of(Unknown))
     return [command.argv for command in facts.of(Command) if not command.via]
@@ -58,12 +51,12 @@ class GithubScriptTests(unittest.TestCase):
         """pylint's `exec.exec('git', ['rev-parse', ...])` runs git; a computed call stays unknown."""
         script = "const sha = await exec.getExecOutput('git', ['rev-parse', 'HEAD'])"
         self.assertEqual(_runs("actions/github-script@v7", script=script), [("git", "rev-parse", "HEAD")])
-        computed = project_facts(_action("actions/github-script@v7", {"script": "await exec.exec(tool, [])"}))
+        computed = project_facts(github_action("actions/github-script@v7", script="await exec.exec(tool, [])"))
         [unknown] = computed.of(Unknown)
         self.assertIn("actions/github-script", unknown.subject)
 
     def test_an_unchecked_call_counts_only_if_the_script_checks_it(self) -> None:
-        facts = project_facts(_action("actions/github-script@v7", {"script": "spawnSync('make', ['check'])"}))
+        facts = project_facts(github_action("actions/github-script@v7", script="spawnSync('make', ['check'])"))
         [command] = [command for command in facts.of(Command) if not command.via]
         self.assertEqual(command.requires, "the script fails the step when the program fails")
 
@@ -151,7 +144,7 @@ class RunCMakeTests(unittest.TestCase):
         for written in ("-DX", "['-DX' -DY]"):
             with self.subTest(written=written):
                 inputs = {"configurePreset": "x", "configurePresetAdditionalArgs": written}
-                facts = project_facts(_action("lukka/run-cmake@v10", inputs))
+                facts = project_facts(github_action("lukka/run-cmake@v10", **inputs))
                 [unknown] = facts.of(Unknown)
                 self.assertEqual((unknown.subject, unknown.hides), ("the action lukka/run-cmake@v10", "commands"))
                 self.assertEqual(argvs(facts), [])

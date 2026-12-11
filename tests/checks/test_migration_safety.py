@@ -14,15 +14,11 @@ from project_validator.policy.migrations import judge_migration_safety
 from project_validator.questions import Answer
 from project_validator.questions.tooling import ToolAnswer
 from project_validator.runner import run_check
-from tests.support import github_action, github_job, make_context, run_in_layout, temp_project
+from tests.support import ci, github_action, make_context, run_in_layout, temp_project
 
 CHECKED = "CI checks the 1 migration file for unsafe changes with {}"
 NOT_CHECKED = (Status.WARN, "1 migration file, but no CI configuration checks them for unsafe changes")
 LAYOUT = "SQL migrations"
-
-
-def _ci(*steps: str) -> dict[str, str]:
-    return github_job("ubuntu-latest", *steps)
 
 
 class MigrationSafetyTests(unittest.TestCase):
@@ -54,7 +50,7 @@ class MigrationSafetyTests(unittest.TestCase):
         ):
             with self.subTest(line=line):
                 self.assertEqual(
-                    run_in_layout(self, LAYOUT, migration_safety, _ci(line)), Result.passed(CHECKED.format(tool))
+                    run_in_layout(self, LAYOUT, migration_safety, ci(line)), Result.passed(CHECKED.format(tool))
                 )
         for line in (
             "flyway migrate",
@@ -63,13 +59,13 @@ class MigrationSafetyTests(unittest.TestCase):
             "sqlfluff lint .",
         ):
             with self.subTest(line=line):
-                result = run_in_layout(self, LAYOUT, migration_safety, _ci(line))
+                result = run_in_layout(self, LAYOUT, migration_safety, ci(line))
                 self.assertEqual((result.status, result.message), NOT_CHECKED)
                 self.assertIn("squawk migrations/*.sql", result.details[0])
 
     def test_squawk_is_an_analysis_of_the_sql_too(self) -> None:
         self.assertEqual(
-            run_in_layout(self, LAYOUT, static_analysis, _ci("squawk migrations/*.sql")).status, Status.PASS
+            run_in_layout(self, LAYOUT, static_analysis, ci("squawk migrations/*.sql")).status, Status.PASS
         )
 
     def test_the_actions(self) -> None:
@@ -89,11 +85,11 @@ class MigrationSafetyTests(unittest.TestCase):
 
     def test_a_project_without_migrations_is_not_judged(self) -> None:
         # dbt has models, not migrations: nothing to check.
-        for files in (_ci("dbt build"), _ci("dbt build", "squawk models/*.sql")):
+        for files in (ci("dbt build"), ci("dbt build", "squawk models/*.sql")):
             with self.subTest(files=files):
                 result = run_in_layout(self, "dbt project", migration_safety, files)
                 self.assertEqual(result, Result.skipped("no migrations to judge"))
-        with temp_project({"src/main.py": "", **_ci("squawk schema.sql")}) as root:
+        with temp_project({"src/main.py": "", **ci("squawk schema.sql")}) as root:
             self.assertEqual(
                 run_check(migration_safety, make_context(root)), Result.skipped("not applicable to Python")
             )
@@ -101,7 +97,7 @@ class MigrationSafetyTests(unittest.TestCase):
     def test_several_migrations_are_counted(self) -> None:
         files = {
             "migrations/V2__amounts.sql": "alter table orders add column amount integer;\n",
-            **_ci("squawk migrations/*.sql"),
+            **ci("squawk migrations/*.sql"),
         }
         result = run_in_layout(self, LAYOUT, migration_safety, files)
         self.assertEqual(result, Result.passed("CI checks the 2 migration files for unsafe changes with squawk"))

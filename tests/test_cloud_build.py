@@ -74,5 +74,5 @@ class CloudBuildTests(unittest.TestCase):
     def test_configs_elsewhere_are_not_ci(self) -> None:
         self.assertEqual(_facts({"steps": []}, "deploy/x.cloudbuild.yaml").of(CiConfiguration), ())
 
-    def test_a_document_that_is_not_a_mapping_has_no_jobs(self) -> None:
+    def test_a_document_that_is_not_a_mapping_has_no_jobs(self) -> None:  # duplicate: ok
         self.assertEqual(_facts(["a"]).of(CiJob), ())

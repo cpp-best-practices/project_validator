@@ -8,7 +8,7 @@ from project_validator.checks.license import license_
 from project_validator.checks.warnings_as_errors import warnings_as_errors
 from project_validator.core import Result, Status
 from tests.checks.test_license import APACHE, MIT
-from tests.support import github_job, make_context, run_in_layout, temp_project
+from tests.support import github_job, make_context, run_check, run_in_layout, temp_project
 from tests.test_hints import hints_of
 
 # bubbletea's CI calls charmbracelet/meta's reusable workflows, which run gofmt, go vet, golangci-lint, govulncheck.
@@ -47,11 +47,6 @@ DEPENDENCY_ANALYZE = """\
   </plugin>
 </plugins></build></project>
 """
-
-
-def _license(files: dict[str, str]) -> Result:
-    with temp_project(files) as root:
-        return license_.run(make_context(root))
 
 
 class RemoteWorkflowsTests(unittest.TestCase):
@@ -110,7 +105,7 @@ class LicenseMetadataTests(unittest.TestCase):
         }
         for manifest, (text, declared) in cases.items():
             with self.subTest(manifest=manifest):
-                result = _license({manifest: text})
+                result = run_check(license_, {manifest: text})
                 self.assertEqual(result.status, Status.WARN, result)
                 self.assertEqual(result.message, f"no license file; {manifest} declares {declared}, without its text")
                 self.assertIn(manifest, result.details)
@@ -123,7 +118,7 @@ class LicenseMetadataTests(unittest.TestCase):
             "LICENSE.md": MIT,
             "LICENSE.note": f"The targets package includes components from other packages.\n\n{APACHE}",
         }
-        self.assertEqual(_license(files).status, Status.PASS)
+        self.assertEqual(run_check(license_, files).status, Status.PASS)
 
     def test_r_license_names_are_read_as_spdx(self) -> None:
         for field, declared in (
@@ -133,7 +128,7 @@ class LicenseMetadataTests(unittest.TestCase):
             ("Apache License (== 2.0)", "Apache-2.0"),
         ):
             with self.subTest(field=field):
-                result = _license({"DESCRIPTION": f"Package: x\nLicense: {field}\n"})
+                result = run_check(license_, {"DESCRIPTION": f"Package: x\nLicense: {field}\n"})
                 self.assertEqual(result.message, f"no license file; DESCRIPTION declares {declared}, without its text")
 
 

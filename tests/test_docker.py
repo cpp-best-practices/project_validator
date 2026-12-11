@@ -2,21 +2,27 @@
 
 from __future__ import annotations
 
-import json
 import unittest
 
 from project_validator.checks.data_wellformed import data_wellformed
 from project_validator.checks.dependency_audit import dependency_audit
 from project_validator.checks.security_scanning import security_scanning
 from project_validator.checks.static_analysis import static_analysis
-from project_validator.core import Check, Result, Status
+from project_validator.core import Result, Status
 from project_validator.ecosystems import claim_conflicts
 from project_validator.ecosystems.docker import DOCKER
 from project_validator.ecosystems.docker.dockerfile import DOCKERFILE_PARSER, Flag, Heredoc, Instruction, instructions
 from project_validator.ecosystems.model import Ecosystem
 from project_validator.facts.wellformed import ParseError
 from project_validator.parsing import Span
-from tests.support import GITHUB_WORKFLOW, github_job, make_context, run_in_layout, temp_project, uses
+from tests.support import (
+    LayoutTestCase,
+    ci,
+    github_action,
+    make_context,
+    temp_project,
+    uses,
+)
 
 LAYOUT = "Dockerfile"
 FROM = "FROM alpine:3.20\n"
@@ -37,16 +43,6 @@ EOF
 USER nginx
 expose 8080
 """
-
-
-def _ci(*steps: str) -> dict[str, str]:
-    return github_job("ubuntu-latest", *steps)
-
-
-def _action(uses: str, **inputs: str) -> dict[str, str]:
-    """A workflow whose one job uses `uses` with `inputs`."""
-    steps = [{"uses": uses, "with": inputs}]
-    return {GITHUB_WORKFLOW: json.dumps({"jobs": {"build": {"runs-on": "ubuntu-latest", "steps": steps}}})}
 
 
 def _problem(text: str) -> tuple[str, int | None]:
@@ -178,10 +174,7 @@ class ParserTests(unittest.TestCase):
             DOCKERFILE_PARSER.parse("Dockerfile", b"\xff\xfe")
 
 
-class DockerTests(unittest.TestCase):
-    def _run(self, selected: Check, files: dict[str, str]) -> Result:
-        return run_in_layout(self, LAYOUT, selected, files)
-
+class DockerTests(LayoutTestCase, layout=LAYOUT):
     def test_every_dockerfile_must_parse(self) -> None:
         self.assertEqual(self._run(data_wellformed, {}), Result.passed("1 Dockerfile file parses"))
         result = self._run(data_wellformed, {"Dockerfile": "RUN apk add curl\nFROM alpine\n"})
@@ -189,7 +182,7 @@ class DockerTests(unittest.TestCase):
         self.assertIn("Dockerfile:1:1: the first instruction is RUN, not FROM", result.details)
 
     def test_hadolint_lints_and_its_security_rules_scan(self) -> None:
-        for files in (_ci("hadolint Dockerfile"), _action("hadolint/hadolint-action@v3")):
+        for files in (ci("hadolint Dockerfile"), github_action("hadolint/hadolint-action@v3")):
             with self.subTest(files=files):
                 self.assertEqual(self._run(static_analysis, files), Result.passed("hadolint runs"))
                 result = self._run(security_scanning, files)
@@ -197,28 +190,28 @@ class DockerTests(unittest.TestCase):
                     (result.status, result.message),
                     (Status.PASS, "CI scans the code for security problems with hadolint"),
                 )
-        configured = {".hadolint.yaml": "ignored: [DL3018]\n", **_ci("hadolint Dockerfile")}
+        configured = {".hadolint.yaml": "ignored: [DL3018]\n", **ci("hadolint Dockerfile")}
         self.assertEqual(self._run(static_analysis, configured), Result.passed("hadolint (.hadolint.yaml) runs"))
-        named = {"ci/hadolint.yaml": "ignored: []\n", **_ci("hadolint --config ci/hadolint.yaml Dockerfile")}
+        named = {"ci/hadolint.yaml": "ignored: []\n", **ci("hadolint --config ci/hadolint.yaml Dockerfile")}
         self.assertEqual(self._run(static_analysis, named), Result.passed("hadolint (ci/hadolint.yaml) runs"))
-        by_action = {"ci/hadolint.yaml": "", **_action("hadolint/hadolint-action@v3", config="ci/hadolint.yaml")}
+        by_action = {"ci/hadolint.yaml": "", **github_action("hadolint/hadolint-action@v3", config="ci/hadolint.yaml")}
         self.assertEqual(self._run(static_analysis, by_action), Result.passed("hadolint (ci/hadolint.yaml) runs"))
-        self.assertEqual(self._run(static_analysis, _ci("docker build .")).status, Status.FAIL)
+        self.assertEqual(self._run(static_analysis, ci("docker build .")).status, Status.FAIL)
 
     def test_the_misconfiguration_scanners_analyse_and_scan(self) -> None:
         for files in (
-            _ci("checkov -d ."),
-            _ci("trivy config ."),
-            _ci("trivy fs --scanners misconfig,vuln ."),
-            _ci("kics scan -p ."),
-            _action("aquasecurity/trivy-action@0.30.0", **{"scan-type": "config", "scan-ref": "."}),
-            _action("bridgecrewio/checkov-action@v12"),
-            _action("checkmarx/kics-github-action@v2"),
+            ci("checkov -d ."),
+            ci("trivy config ."),
+            ci("trivy fs --scanners misconfig,vuln ."),
+            ci("kics scan -p ."),
+            github_action("aquasecurity/trivy-action@0.30.0", **{"scan-type": "config", "scan-ref": "."}),
+            github_action("bridgecrewio/checkov-action@v12"),
+            github_action("checkmarx/kics-github-action@v2"),
         ):
             with self.subTest(files=files):
                 self.assertEqual(self._run(static_analysis, files).status, Status.PASS)
                 self.assertEqual(self._run(security_scanning, files).status, Status.PASS)
-        self.assertEqual(self._run(security_scanning, _ci("trivy fs .")).status, Status.FAIL)
+        self.assertEqual(self._run(security_scanning, ci("trivy fs .")).status, Status.FAIL)
 
     def test_the_image_is_audited_for_vulnerable_packages(self) -> None:
         for line, tool in (
@@ -229,17 +222,17 @@ class DockerTests(unittest.TestCase):
         ):
             with self.subTest(line=line):
                 expected = Result.passed(f"CI audits the dependencies with {tool}")
-                self.assertEqual(self._run(dependency_audit, _ci("docker build -t shop:ci .", line)), expected)
+                self.assertEqual(self._run(dependency_audit, ci("docker build -t shop:ci .", line)), expected)
         for files, tool in (
-            (_action("aquasecurity/trivy-action@0.30.0", **{"image-ref": "shop:ci"}), "trivy"),
-            (_action("anchore/scan-action@v6", image="shop:ci"), "grype"),
-            (_action("docker/scout-action@v1", command="cves,recommendations", image="shop:ci"), "Docker Scout"),
+            (github_action("aquasecurity/trivy-action@0.30.0", **{"image-ref": "shop:ci"}), "trivy"),
+            (github_action("anchore/scan-action@v6", image="shop:ci"), "grype"),
+            (github_action("docker/scout-action@v1", command="cves,recommendations", image="shop:ci"), "Docker Scout"),
         ):
             with self.subTest(files=files):
                 self.assertEqual(
                     self._run(dependency_audit, files), Result.passed(f"CI audits the dependencies with {tool}")
                 )
-        for files in (_ci("trivy fs ."), _action("aquasecurity/trivy-action@0.30.0", **{"scan-type": "k8s"})):
+        for files in (ci("trivy fs ."), github_action("aquasecurity/trivy-action@0.30.0", **{"scan-type": "k8s"})):
             with self.subTest(files=files):
                 self.assertEqual(self._run(dependency_audit, files).status, Status.FAIL)
 

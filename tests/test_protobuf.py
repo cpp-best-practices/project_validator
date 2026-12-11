@@ -8,17 +8,13 @@ from project_validator.checks.code_formatting import code_formatting
 from project_validator.checks.schema_declared import schema_declared
 from project_validator.checks.schema_validation import schema_validation
 from project_validator.checks.static_analysis import static_analysis
-from project_validator.core import Check, Result, Status
+from project_validator.core import Result, Status
 from project_validator.ecosystems.protobuf import PROTOBUF_ECOSYSTEM
 from tests.layouts.protobuf import PROTO
-from tests.support import github_action, github_job, make_context, run_in_layout, temp_project, uses
+from tests.support import LayoutTestCase, ci, github_action, make_context, temp_project, uses
 
 LAYOUT = "Protobuf module"
 VALIDATED = "CI validates the documents against their schemas with {}"
-
-
-def _ci(*steps: str) -> dict[str, str]:
-    return github_job("ubuntu-latest", *steps)
 
 
 class RecognitionTests(unittest.TestCase):
@@ -36,10 +32,7 @@ class RecognitionTests(unittest.TestCase):
         self.assertFalse(uses(PROTOBUF_ECOSYSTEM, "go test ./..."))
 
 
-class ProtobufTests(unittest.TestCase):
-    def _run(self, selected: Check, files: dict[str, str]) -> Result:
-        return run_in_layout(self, LAYOUT, selected, files)
-
+class ProtobufTests(LayoutTestCase, layout=LAYOUT):
     def test_the_schemas_compile_with_buf_or_protoc(self) -> None:
         for line, tool in (
             ("buf build", "buf build"),
@@ -47,33 +40,33 @@ class ProtobufTests(unittest.TestCase):
             ("python -m grpc_tools.protoc -I proto --python_out=gen proto/shop/v1/shop.proto", "protoc"),
         ):
             with self.subTest(line=line):
-                self.assertEqual(self._run(schema_validation, _ci(line)), Result.passed(VALIDATED.format(tool)))
-        self.assertEqual(self._run(schema_validation, _ci("buf lint")).status, Status.FAIL)
+                self.assertEqual(self._run(schema_validation, ci(line)), Result.passed(VALIDATED.format(tool)))
+        self.assertEqual(self._run(schema_validation, ci("buf lint")).status, Status.FAIL)
 
     def test_bazel_compiles_the_schemas_its_proto_library_rules_name(self) -> None:
         """`bazelisk build //...` over proto_library rules compiles each schema with protoc (upstream #207)."""
         build = {"MODULE.bazel": "", "BUILD.bazel": 'proto_library(name = "shop_proto", srcs = ["api/shop.proto"])\n'}
         for line in ("bazelisk build //...", "bazel --batch test //api/..."):
             with self.subTest(line=line):
-                result = self._run(schema_validation, {**build, **_ci(line)})
+                result = self._run(schema_validation, {**build, **ci(line)})
                 self.assertEqual(result, Result.passed(VALIDATED.format("Bazel proto_library")))
         # Building without proto_library rules compiles no schema, nor does querying them.
         no_rules = {"MODULE.bazel": "", "BUILD.bazel": 'cc_library(name = "app")\n'}
-        self.assertEqual(self._run(schema_validation, {**no_rules, **_ci("bazel build //...")}).status, Status.FAIL)
-        self.assertEqual(self._run(schema_validation, {**build, **_ci("bazel query //...")}).status, Status.FAIL)
+        self.assertEqual(self._run(schema_validation, {**no_rules, **ci("bazel build //...")}).status, Status.FAIL)
+        self.assertEqual(self._run(schema_validation, {**build, **ci("bazel query //...")}).status, Status.FAIL)
 
     def test_buf_lints_with_the_rules_buf_yaml_sets_and_formats_with_exit_code(self) -> None:
-        self.assertEqual(self._run(static_analysis, _ci("buf lint")), Result.passed("buf lint (buf.yaml) runs"))
+        self.assertEqual(self._run(static_analysis, ci("buf lint")), Result.passed("buf lint (buf.yaml) runs"))
         # buf.yaml configures buf lint, so a CI that never runs it fails.
-        self.assertEqual(self._run(static_analysis, _ci("buf build")).status, Status.FAIL)
+        self.assertEqual(self._run(static_analysis, ci("buf build")).status, Status.FAIL)
         for line in ("buf format --diff --exit-code", "buf format -d --exit-code proto"):
             with self.subTest(line=line):
                 self.assertEqual(
-                    self._run(code_formatting, _ci(line)), Result.passed("CI enforces the buf format style")
+                    self._run(code_formatting, ci(line)), Result.passed("CI enforces the buf format style")
                 )
         for line in ("buf format -d", "buf format -w"):
             with self.subTest(line=line):
-                self.assertEqual(self._run(code_formatting, _ci(line)).status, Status.FAIL)
+                self.assertEqual(self._run(code_formatting, ci(line)).status, Status.FAIL)
 
     def test_the_buf_action_builds_lints_and_formats_unless_told_otherwise(self) -> None:
         everything = github_action("bufbuild/buf-action@v1")

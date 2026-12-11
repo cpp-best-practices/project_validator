@@ -365,7 +365,7 @@ class PythonCoverageTests(unittest.TestCase):
             ),
         )
 
-    def test_c_and_cxx_branch_coverage_does_not_count(self) -> None:
+    def test_c_and_cxx_branch_coverage_does_not_count(self) -> None:  # duplicate: ok
         self.assertEqual(self._run(WELL_CONFIGURED).status, Status.FAIL)
 
     def test_well_configured_python_project_passes(self) -> None:

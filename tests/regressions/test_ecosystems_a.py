@@ -10,14 +10,15 @@ import unittest
 from collections.abc import Mapping
 
 from project_validator.core import Check, Status
-from project_validator.facts import Command, Facts, Unknown
+from project_validator.facts import Command, Unknown
 from tests.support import (
     GITHUB_WORKFLOW,
     checks_named,
+    ci,
     github_action,
-    github_job,
     github_steps,
     make_context,
+    project_facts,
     run_in_layout,
     temp_project,
 )
@@ -38,15 +39,6 @@ CI = "ubuntu-latest"
 Case = tuple[str, Check, dict[str, str]]
 
 
-def _ci(*lines: str) -> dict[str, str]:
-    return github_job(CI, *lines)
-
-
-def _facts_of(files: Mapping[str, str]) -> Facts:
-    with temp_project(files) as root:
-        return make_context(root).facts
-
-
 def _workflow(document: dict[str, object]) -> dict[str, str]:
     """A GitHub workflow whose whole content is `document`."""
     return {GITHUB_WORKFLOW: json.dumps(document)}
@@ -58,11 +50,6 @@ def _gitlab(*lines: str, image: str | None = None) -> dict[str, str]:
     if image is not None:
         job["image"] = image
     return {".gitlab-ci.yml": json.dumps({"check": job})}
-
-
-def _facts(files: dict[str, str]) -> Facts:
-    with temp_project(files) as root:
-        return make_context(root).facts
 
 
 def _all_pass(test: unittest.TestCase, cases: Mapping[str, Case]) -> None:
@@ -143,22 +130,22 @@ class RubyTests(unittest.TestCase):
                 "warning = true": (
                     BUNDLER,
                     COMPILER_WARNINGS,
-                    {**WARNING_TASK, **MINITEST, **_ci("bundle exec rake test", "bundle exec rubocop")},
+                    {**WARNING_TASK, **MINITEST, **ci("bundle exec rake test", "bundle exec rubocop")},
                 ),
-                "ruby test/*.rb": (BUNDLER, TESTS_RUN, {**MINITEST, **_ci("ruby test/test_shop.rb --verbose")}),
+                "ruby test/*.rb": (BUNDLER, TESTS_RUN, {**MINITEST, **ci("ruby test/test_shop.rb --verbose")}),
             },
         )
 
     def test_cucumber_features_are_tests_cucumber_runs(self) -> None:
         """Cucumber features under `features/` are tests that `cucumber` runs (rspec); elsewhere they are not."""
-        _all_pass(self, {"cucumber": (BUNDLER, TESTS_RUN, {**FEATURE, **_ci("bundle exec cucumber")})})
-        stray = {"docs/shop.feature": FEATURE["features/shop.feature"], **_ci("bundle exec cucumber")}
+        _all_pass(self, {"cucumber": (BUNDLER, TESTS_RUN, {**FEATURE, **ci("bundle exec cucumber")})})
+        stray = {"docs/shop.feature": FEATURE["features/shop.feature"], **ci("bundle exec cucumber")}
         result = run_in_layout(self, BUNDLER, TESTS_RUN, stray)
         self.assertEqual(result.status, Status.FAIL, result)
 
     def test_a_runner_script_runs_the_tests(self) -> None:
         """A runner script that requires minitest/autorun runs Minitest (puma)."""
-        _all_pass(self, {"test/runner": (BUNDLER, TESTS_RUN, {**RUNNER, **MINITEST, **_ci("test/runner --verbose")})})
+        _all_pass(self, {"test/runner": (BUNDLER, TESTS_RUN, {**RUNNER, **MINITEST, **ci("test/runner --verbose")})})
 
 
 # --- Dart (#258) -----------------------------------------------------------------------------------------------------
@@ -193,7 +180,7 @@ class DartTests(unittest.TestCase):
             name: (
                 DART_PACKAGE,
                 COMPILER_WARNINGS,
-                {"analysis_options.yaml": options, **_ci("dart analyze --fatal-infos")},
+                {"analysis_options.yaml": options, **ci("dart analyze --fatal-infos")},
             )
             for name, options in LINT_OPTIONS.items()
         }
@@ -202,7 +189,7 @@ class DartTests(unittest.TestCase):
             "flutter test": (
                 FLUTTER_APPLICATION,
                 TESTS_RUN,
-                {**INTEGRATION_TEST, **_ci("cd example && flutter test integration_test/")},
+                {**INTEGRATION_TEST, **ci("cd example && flutter test integration_test/")},
             ),
         }
         _all_pass(self, {**analysed, **tested})
@@ -226,11 +213,11 @@ class GoTests(unittest.TestCase):
         _all_pass(
             self,
             {
-                "direct": ("Go module", TESTS_RUN, {**GO_TEST_FILE, **_ci("richgo test -v ./...")}),
+                "direct": ("Go module", TESTS_RUN, {**GO_TEST_FILE, **ci("richgo test -v ./...")}),
                 "make richtest": (
                     "Go module",
                     TESTS_RUN,
-                    {**GO_TEST_FILE, "Makefile": "richtest:\n\trichgo test -v ./...\n", **_ci("make richtest")},
+                    {**GO_TEST_FILE, "Makefile": "richtest:\n\trichgo test -v ./...\n", **ci("make richtest")},
                 ),
             },
         )
@@ -240,12 +227,12 @@ class MoleculeVerifierTests(unittest.TestCase):
     def test_molecule_runs_its_scenarios_testinfra_tests(self) -> None:
         """`molecule test` runs a scenario's testinfra tests (kubespray); the default verifier runs none."""
         testinfra = {"molecule/default/molecule.yml": SCENARIO_TEXT + "verifier:\n  name: testinfra\n"}
-        result = run_in_layout(self, ANSIBLE_PLAYBOOK, TESTS_RUN, {**testinfra, **VERIFIER, **_ci("molecule test")})
+        result = run_in_layout(self, ANSIBLE_PLAYBOOK, TESTS_RUN, {**testinfra, **VERIFIER, **ci("molecule test")})
         self.assertEqual(result.status, Status.PASS, result)
         # A molecule.yml outside molecule/<scenario>/ is no scenario.
         stray = {"docs/molecule.yml": "verifier:\n  name: testinfra\n"}
         result = run_in_layout(
-            self, ANSIBLE_PLAYBOOK, TESTS_RUN, {**SCENARIO, **stray, **VERIFIER, **_ci("molecule test")}
+            self, ANSIBLE_PLAYBOOK, TESTS_RUN, {**SCENARIO, **stray, **VERIFIER, **ci("molecule test")}
         )
         self.assertEqual(result.status, Status.WARN, result)
         self.assertNotIn("testinfra", result.message)  # a Python project is not told to adopt molecule
@@ -264,7 +251,7 @@ class AntsibullNoxTests(unittest.TestCase):
             '[sessions.lint]\nrun_ruff_check = true\nrun_yamllint = true\nrun_mypy = true\nmypy_config = ".mypy.ini"\n'
         )
         configured = {**COLLECTION, "antsibull-nox.toml": lint + "[sessions.ansible_test_units]\n"}
-        facts = _facts_of({**configured, **_workflow(NOX_WORKFLOW)})
+        facts = project_facts({**configured, **_workflow(NOX_WORKFLOW)})
         commands = [command.argv for command in facts.of(Command) if command.via]
         self.assertEqual(
             commands,
@@ -276,7 +263,7 @@ class AntsibullNoxTests(unittest.TestCase):
             ],
         )
         self.assertEqual([unknown.subject for unknown in facts.of(Unknown)], [])
-        named = _facts_of({**configured, **_ci("nox -e ansible-test-units")})
+        named = project_facts({**configured, **ci("nox -e ansible-test-units")})
         self.assertEqual([command.argv for command in named.of(Command) if command.via], [("ansible-test", "units")])
 
 
@@ -292,7 +279,7 @@ HADOLINT_HOOK = {
 class DockerTests(unittest.TestCase):
     def test_the_hadolint_docker_hook_runs_hadolint(self) -> None:
         """hadolint's `hadolint-docker` pre-commit hook runs hadolint (jupyter/docker-stacks)."""
-        files = {**HADOLINT_HOOK, **_ci("pre-commit run --all-files")}
+        files = {**HADOLINT_HOOK, **ci("pre-commit run --all-files")}
         with self.subTest(check=STATIC_ANALYSIS.name):
             result = run_in_layout(self, "Dockerfile", STATIC_ANALYSIS, files)
             self.assertEqual((result.status, result.message), (Status.PASS, "hadolint (.hadolint.yaml) runs"))
@@ -336,12 +323,12 @@ class AnsibleKubernetesTests(unittest.TestCase):
                 "ct additional-commands": (
                     KUBERNETES_MANIFESTS,
                     TESTS_RUN,
-                    {**UNITTESTS, **CT_CONFIG, **_ci("ct lint --config ct.yaml")},
+                    {**UNITTESTS, **CT_CONFIG, **ci("ct lint --config ct.yaml")},
                 ),
                 "unittests directory": (
                     KUBERNETES_MANIFESTS,
                     TESTS_RUN,
-                    {**UNITTESTS, **_ci("helm unittest charts/shop")},
+                    {**UNITTESTS, **ci("helm unittest charts/shop")},
                 ),
             },
         )
@@ -352,7 +339,7 @@ class AnsibleKubernetesTests(unittest.TestCase):
         files = {
             **UNITTESTS,
             "ct.yaml": f"additional-commands:\n  - {json.dumps(guarded)}\n",
-            **_ci("ct lint --config ct.yaml"),
+            **ci("ct lint --config ct.yaml"),
         }
         with temp_project(files) as root:
             facts = make_context(root).facts
@@ -434,7 +421,7 @@ class TypstTests(unittest.TestCase):
         _all_pass(
             self,
             {
-                "tt run": ("Typst document", TESTS_RUN, {**TYTANIC_TEST, **_ci("tt run")}),
+                "tt run": ("Typst document", TESTS_RUN, {**TYTANIC_TEST, **ci("tt run")}),
                 "typstyle action": ("Typst document", CODE_FORMATTING, TYPSTYLE_ACTION),
             },
         )
@@ -460,7 +447,7 @@ EARTHLY = {
     "mix.exs": "defmodule Shop.MixProject do\n  use Mix.Project\nend\n",
     "test/shop_test.exs": 'defmodule ShopTest do\n  use ExUnit.Case\n  test "adds" do\n  end\nend\n',
     "Earthfile": "VERSION 0.8\nFROM elixir:1.17\n\nintegration-test:\n    COPY . .\n    RUN mix test\n",
-    **_ci("earthly -P --ci +integration-test"),
+    **ci("earthly -P --ci +integration-test"),
 }
 
 
@@ -470,7 +457,7 @@ class BeamTests(unittest.TestCase):
         system (cowboy); an Earthly target is read or unknown (ecto)."""
         with (
             self.subTest(case="gleam"),
-            temp_project({**GLEAM, **_ci("gleam test", "gleam format --check src test")}) as root,
+            temp_project({**GLEAM, **ci("gleam test", "gleam format --check src test")}) as root,
         ):
             context = make_context(root)
             self.assertIn("Gleam", context.structure.languages)
@@ -480,7 +467,7 @@ class BeamTests(unittest.TestCase):
         with self.subTest(case="erlang.mk"), temp_project(ERLANG_MK) as root:
             self.assertEqual(make_context(root).structure.build_systems, frozenset({"erlang.mk"}))
         with self.subTest(case="earthly"):
-            facts = _facts(EARTHLY)
+            facts = project_facts(EARTHLY)
             expanded = [command.argv for command in facts.of(Command) if command.via]
             unknowns = [(unknown.subject, unknown.reason) for unknown in facts.of(Unknown)]
             self.assertTrue(

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import unittest
 from pathlib import Path
 
@@ -16,7 +15,7 @@ from project_validator.checks.warnings_as_errors import warnings_as_errors
 from project_validator.core import Check, Result, Status
 from project_validator.ecosystems import is_build_tree
 from project_validator.ecosystems.common_lisp import LISP_ECOSYSTEM
-from tests.support import GITHUB_WORKFLOW, github_job, make_context, run_as, temp_project, uses
+from tests.support import GITHUB_WORKFLOW, ci, github_action, make_context, run_as, temp_project, uses
 
 LISP = frozenset({"Common Lisp"})
 TESTS = {"tests/main.lisp": "(def-suite shop-suite)\n(test total (is (= 6 (shop:total '(1 2 3)))))\n"}
@@ -35,19 +34,6 @@ LISP_MATRIX = """\
           - uses: 40ants/setup-lisp@v4
           - run: ros run --eval '(asdf:test-system :shop)'
     """
-
-
-def _ci(*steps: str) -> dict[str, str]:
-    return github_job("ubuntu-latest", *steps)
-
-
-def _action(name: str, **inputs: str) -> dict[str, str]:
-    """A GitHub job with one step using the action `name` with `inputs`."""
-    step: dict[str, object] = {"uses": name}
-    if inputs:
-        step["with"] = inputs
-    job = {"runs-on": "ubuntu-latest", "steps": [step]}
-    return {GITHUB_WORKFLOW: json.dumps({"jobs": {"test": job}})}
 
 
 class RecognitionTests(unittest.TestCase):
@@ -79,16 +65,16 @@ class CommonLispTests(unittest.TestCase):
     def test_the_test_op_runs_the_tests(self) -> None:
         for line in (TEST_SYSTEM, "ros run --eval '(rove:run :shop/tests)'", "qlot exec rove shop.asd"):
             with self.subTest(line=line):
-                files = {**TESTS, "shop.asd": '(defsystem "shop")\n', **_ci(line)}
+                files = {**TESTS, "shop.asd": '(defsystem "shop")\n', **ci(line)}
                 self.assertEqual(self._run(tests_run, files).status, Status.PASS)
-        action = {**TESTS, **_action("40ants/run-tests@v2", **{"asdf-system": "shop"})}
+        action = {**TESTS, **github_action("40ants/run-tests@v2", **{"asdf-system": "shop"})}
         self.assertEqual(self._run(tests_run, action).status, Status.PASS)
-        parachute = {"t/shop.lisp": "(define-test total (is = 6 (shop:total '(1 2 3))))\n", **_ci(TEST_SYSTEM)}
+        parachute = {"t/shop.lisp": "(define-test total (is = 6 (shop:total '(1 2 3))))\n", **ci(TEST_SYSTEM)}
         self.assertEqual(self._run(tests_run, parachute).status, Status.PASS)
         self.assertEqual(
-            self._run(tests_run, {**TESTS, **_ci("sbcl --eval '(asdf:load-system :shop)'")}).status, Status.FAIL
+            self._run(tests_run, {**TESTS, **ci("sbcl --eval '(asdf:load-system :shop)'")}).status, Status.FAIL
         )
-        self.assertEqual(self._run(tests_run, _ci(TEST_SYSTEM)).status, Status.FAIL)
+        self.assertEqual(self._run(tests_run, ci(TEST_SYSTEM)).status, Status.FAIL)
 
     def test_sb_cover_counts_branches(self) -> None:
         ungated = Result.failed(
@@ -96,36 +82,36 @@ class CommonLispTests(unittest.TestCase):
             "fail CI when branch coverage falls below a threshold (gcovr --fail-under-branch, coverage.py fail_under, "
             "a Codecov status target)",
         )
-        on_the_line = _ci("sbcl --eval '(require :sb-cover)' --eval '(asdf:test-system :shop)'")
+        on_the_line = ci("sbcl --eval '(require :sb-cover)' --eval '(asdf:test-system :shop)'")
         self.assertEqual(self._run(coverage, on_the_line), ungated)
-        scripted = {"ci/coverage.lisp": "(require :sb-cover)\n(asdf:test-system :shop)\n", **_ci(TEST_SYSTEM)}
+        scripted = {"ci/coverage.lisp": "(require :sb-cover)\n(asdf:test-system :shop)\n", **ci(TEST_SYSTEM)}
         self.assertEqual(self._run(coverage, scripted), ungated)
-        token = _action("40ants/run-tests@v2", **{"asdf-system": "shop", "coveralls-token": "${{ secrets.T }}"})
+        token = github_action("40ants/run-tests@v2", **{"asdf-system": "shop", "coveralls-token": "${{ secrets.T }}"})
         self.assertEqual(self._run(coverage, token), ungated)
         self.assertEqual(
-            self._run(coverage, _action("40ants/run-tests@v2", **{"asdf-system": "shop"})).status, Status.FAIL
+            self._run(coverage, github_action("40ants/run-tests@v2", **{"asdf-system": "shop"})).status, Status.FAIL
         )
-        self.assertEqual(self._run(coverage, _ci(TEST_SYSTEM)).status, Status.FAIL)
+        self.assertEqual(self._run(coverage, ci(TEST_SYSTEM)).status, Status.FAIL)
 
     def test_sblint_is_the_warning_set_and_the_analyzer(self) -> None:
         self.assertEqual(
-            self._run(compiler_warnings, _ci("qlot exec sblint shop.asd")),
+            self._run(compiler_warnings, ci("qlot exec sblint shop.asd")),
             Result.passed("strict Lisp compiler lints are enabled: sblint"),
         )
         system = {"shop.asd": '(defsystem "shop")\n'}  # the system it lints is there (upstream #476)
-        self.assertEqual(self._run(static_analysis, {**system, **_ci("sblint shop.asd")}), Result.passed("sblint runs"))
-        self.assertEqual(self._run(compiler_warnings, _ci("ros install cxxxr/sblint")).status, Status.FAIL)
-        self.assertEqual(self._run(static_analysis, _ci(TEST_SYSTEM)).status, Status.FAIL)
+        self.assertEqual(self._run(static_analysis, {**system, **ci("sblint shop.asd")}), Result.passed("sblint runs"))
+        self.assertEqual(self._run(compiler_warnings, ci("ros install cxxxr/sblint")).status, Status.FAIL)
+        self.assertEqual(self._run(static_analysis, ci(TEST_SYSTEM)).status, Status.FAIL)
 
     def test_compiler_warnings_fail_the_build_with_uiop(self) -> None:
         passed = Result.passed("warnings are treated as errors with uiop:*compile-file-warnings-behaviour* :error")
-        on_the_line = _ci(
+        on_the_line = ci(
             "sbcl --eval '(setf uiop:*compile-file-warnings-behaviour* :error)' --eval '(asdf:test-system :shop)'"
         )
         self.assertEqual(self._run(warnings_as_errors, on_the_line), passed)
         in_a_script = {"ci/build.lisp": "(setf uiop:*compile-file-failure-behaviour* :error)\n"}
         self.assertEqual(self._run(warnings_as_errors, in_a_script), passed)
-        self.assertEqual(self._run(warnings_as_errors, _ci(TEST_SYSTEM)).status, Status.FAIL)
+        self.assertEqual(self._run(warnings_as_errors, ci(TEST_SYSTEM)).status, Status.FAIL)
 
     def test_compiled_files_and_qlots_directory_must_be_ignored(self) -> None:
         self.assertEqual(self._run(vcs_ignore, {".gitignore": "*.fasl\n.qlot/\n"}).status, Status.PASS)
@@ -143,5 +129,5 @@ class CommonLispTests(unittest.TestCase):
         ):
             with self.subTest(line=line):
                 self.assertIn(
-                    f"1 Lisp implementation(s) ({implementation})", self._run(platform_matrix, _ci(line)).message
+                    f"1 Lisp implementation(s) ({implementation})", self._run(platform_matrix, ci(line)).message
                 )
