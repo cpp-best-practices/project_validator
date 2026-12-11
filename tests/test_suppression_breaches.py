@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import unittest
 
+from project_validator.breaches import breaches
 from project_validator.checks.compiler_warnings import compiler_warnings
 from project_validator.checks.static_analysis import static_analysis
 from project_validator.core import Check, Result, Status
@@ -59,6 +60,70 @@ class RustTests(unittest.TestCase):
             [d for d in result.details if "src/lib.rs" in str(d)],
             ["src/lib.rs:6: a clippy suppression gives no reason"],
         )
+
+
+UNSAFE = "fn f(p: *const u8) -> u8 {\n    unsafe { *p }\n}\n"
+STRICT_CLIPPY = github_job("ubuntu-latest", "cargo clippy -- -D warnings -D clippy::pedantic")
+
+
+def _unsafe_breaches(files: dict[str, str]) -> list[str]:
+    result = _run(compiler_warnings, {**RUST, **STRICT_CLIPPY, **files})
+    return [str(detail) for detail in result.details if "unsafe" in str(detail)]
+
+
+class UnsafeRustTests(unittest.TestCase):
+    """#661: each `unsafe` switches off the compiler's safety checks, so it needs a reason (a `// SAFETY:` comment)."""
+
+    def test_an_unsafe_block_without_a_safety_comment_fails_compiler_warnings(self) -> None:
+        result = _run(compiler_warnings, {**RUST, **STRICT_CLIPPY, "src/lib.rs": UNSAFE})
+        self.assertEqual(result.status, Status.FAIL, result)
+        self.assertIn("src/lib.rs:2: an unsafe block gives no reason", result.details)
+
+    def test_a_safety_comment_above_on_or_inside_it_allows_it(self) -> None:
+        for code in (
+            "    // SAFETY: the caller passes a valid pointer\n    unsafe { *p }\n",
+            "    unsafe { *p } // SAFETY: the caller passes a valid pointer\n",
+            "    unsafe {\n        // SAFETY: the caller passes a valid pointer\n        *p\n    }\n",
+        ):
+            with self.subTest(code=code):
+                self.assertEqual(_unsafe_breaches({"src/lib.rs": f"fn f(p: *const u8) -> u8 {{\n{code}}}\n"}), [])
+
+    def test_unsafe_fn_impl_trait_and_extern_blocks_each_need_one(self) -> None:
+        code = 'pub unsafe fn f() {}\nunsafe impl Send for T {}\nunsafe trait U {}\nunsafe extern "C" {}\n'
+        self.assertEqual(
+            _unsafe_breaches({"src/lib.rs": code}),
+            [
+                "src/lib.rs:1: an unsafe fn gives no reason",
+                "src/lib.rs:2: an unsafe impl gives no reason",
+                "src/lib.rs:3: an unsafe trait gives no reason",
+                "src/lib.rs:4: an unsafe extern block gives no reason",
+            ],
+        )
+
+    def test_clippy_denying_undocumented_unsafe_blocks_before_merge_meets_it(self) -> None:
+        for name, files in {
+            "manifest": {"Cargo.toml": RUST["Cargo.toml"] + '[lints.clippy]\nundocumented_unsafe_blocks = "deny"\n'},
+            "crate attribute": {"src/main.rs": "#![deny(clippy::undocumented_unsafe_blocks)]\nfn main() {}\n"},
+            "flag": github_job("ubuntu-latest", "cargo clippy -- -D warnings -D clippy::undocumented_unsafe_blocks"),
+            "warned, warnings denied": github_job(
+                "ubuntu-latest", "cargo clippy -- -W clippy::undocumented_unsafe_blocks -D warnings"
+            ),
+        }.items():
+            with self.subTest(name=name):
+                self.assertEqual(_unsafe_breaches({"src/lib.rs": UNSAFE, **files}), [])
+
+    def test_the_lint_allowed_or_denied_without_a_clippy_run_meets_nothing(self) -> None:
+        manifest = RUST["Cargo.toml"] + '[lints.clippy]\nundocumented_unsafe_blocks = "{}"\n'
+        for level, command in (("allow", "cargo clippy -- -D warnings"), ("deny", "cargo build")):
+            with self.subTest(level=level):
+                files = {"Cargo.toml": manifest.format(level), "src/lib.rs": UNSAFE}
+                files |= github_job("ubuntu-latest", command)
+                with temp_project(files) as root:
+                    found = list(breaches(make_context(root).facts, "Rust", ".", "compiler-warnings", ()))
+                self.assertEqual(found, ["src/lib.rs:2: an unsafe block gives no reason"])
+
+    def test_unsafe_in_tests_and_vendored_code_is_not_judged(self) -> None:
+        self.assertEqual(_unsafe_breaches({"src/lib.rs": "", "tests/it.rs": UNSAFE, "vendor/x/src/lib.rs": UNSAFE}), [])
 
 
 class DenoTests(unittest.TestCase):

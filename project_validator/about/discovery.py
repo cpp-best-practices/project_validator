@@ -10,11 +10,12 @@ from typing import Any
 
 from project_validator import policy_tables
 from project_validator.about.detail import Detail
-from project_validator.facts import Command, Facts, Setting, resolved
+from project_validator.facts import Command, Facts, resolved
 from project_validator.facts.arguments import program
 from project_validator.facts.dependencies import Declared
 from project_validator.facts.practices import command_text
 from project_validator.facts.structure import SourceFile
+from project_validator.facts.suppressions import Suppressions
 
 
 def _ran(facts: Facts) -> set[str]:
@@ -42,12 +43,12 @@ def _done(entry: Mapping[str, Any], facts: Facts, ran: set[str]) -> bool:
 
 def _wanted(entry: Mapping[str, Any], facts: Facts, paths: list[str]) -> bool:
     """Whether the project has the files the entry needs (`when`) and, if it names any, one of its `manager`'s
-    `dependencies` or a finding of one of its `settings` readers."""
+    `dependencies` or a code suppression of one of its `suppressed` rules."""
     when = entry.get("when", [])
     if when and not any(fnmatchcase(path, glob) for path in paths for glob in when):
         return False
-    dependencies, readers = set(entry.get("dependencies", [])), set(entry.get("settings", []))
-    if not (dependencies or readers):
+    dependencies, suppressed = set(entry.get("dependencies", [])), set(entry.get("suppressed", []))
+    if not (dependencies or suppressed):
         return True
     declared = (
         name
@@ -55,7 +56,8 @@ def _wanted(entry: Mapping[str, Any], facts: Facts, paths: list[str]) -> bool:
         if found.manager == entry.get("manager", found.manager)
         for name in (*(found.direct or ()), *found.development)
     )
-    return bool(dependencies & set(declared)) or any(setting.tool in readers for setting in facts.of(Setting))
+    rules = {rule for found in facts.of(Suppressions) for each in found.found for rule in each.rules}
+    return bool(dependencies & set(declared)) or bool(suppressed & rules)
 
 
 def discovery(facts: Facts) -> Iterator[Detail]:

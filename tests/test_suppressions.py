@@ -293,5 +293,46 @@ class SuppressionTests(unittest.TestCase):
         self.assertEqual(found[("app.py", "mypy")], (0, 0, True))
 
 
+class UnsafeRustTests(unittest.TestCase):
+    """#661: each `unsafe` is a rustc suppression; its reason is a `// SAFETY:` comment."""
+
+    def _found(self, code: str) -> list[tuple[int, tuple[str, ...], str]]:
+        facts = project_facts({"Cargo.toml": "[package]\nname = 'a'\n", "src/lib.rs": code}).of(Suppressions)
+        return [(each.line, each.rules, each.reason) for fact in facts if fact.tool == "rustc" for each in fact.found]
+
+    def test_comments_strings_raw_identifiers_and_fn_pointer_types_are_no_uses(self) -> None:
+        code = (
+            "// unsafe { x }\n/* outer /* unsafe { */ still a comment */\n"
+            'const S: &str = "unsafe { \\" }";\nconst R: &str = r#"unsafe { "x" }"#;\n'
+            "const Q: char = '\"';\nfn r#unsafe<'a>(x: &'a u8) {}\n"
+            'type F = unsafe fn(u8);\ntype G = unsafe extern "C" fn();\nunsafe { f() }\n'
+        )
+        self.assertEqual(self._found(code), [(9, ("unsafe block",), "")])
+
+    def test_each_kind_of_use_is_named(self) -> None:
+        code = 'unsafe fn f() {}\nunsafe impl Send for T {}\nunsafe trait U {}\nunsafe extern "C" {}\nunsafe{}\n'
+        self.assertEqual(
+            [rules for _, rules, _ in self._found(code)],
+            [("unsafe fn",), ("unsafe impl",), ("unsafe trait",), ("unsafe extern block",), ("unsafe block",)],
+        )
+
+    def test_the_reason_is_the_safety_comment_above_on_or_inside_it(self) -> None:
+        code = (
+            "// SAFETY: the pointer is\n// never null\n#[inline]\nunsafe impl Send for T {}\n"
+            "let a = unsafe { *p }; // Safety: checked above\n"
+            "let b = unsafe {\n    /* SAFETY: aligned */\n    *p\n};\n"
+            "// SAFETY:\nunsafe impl Sync for T {}\n"
+            "// a comment, but no SAFETY marker\nunsafe impl Sync for U {}\n"
+        )
+        self.assertEqual(
+            [(line, reason) for line, _, reason in self._found(code)],
+            [(4, "the pointer is never null"), (5, "checked above"), (6, "aligned"), (11, ""), (13, "")],
+        )
+
+    def test_a_doc_comment_s_safety_section_is_the_reason_for_a_fn_or_trait(self) -> None:
+        code = "/// Reads it.\n///\n/// # Safety\n///\n/// `p` must be valid.\npub unsafe fn f(p: *const u8) {}\n"
+        self.assertEqual(self._found(code), [(6, ("unsafe fn",), "`p` must be valid.")])
+
+
 if __name__ == "__main__":
     unittest.main()

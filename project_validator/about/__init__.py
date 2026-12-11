@@ -14,7 +14,7 @@ from project_validator.about.detail import Detail
 from project_validator.about.discovery import discovery
 from project_validator.about.documents import documents
 from project_validator.about.history import history
-from project_validator.about.inline import inline_comments
+from project_validator.about.inline import inline_comments, suppression_reasons
 from project_validator.about.licences import licences
 from project_validator.about.named import named_code
 from project_validator.about.publishing import publishing
@@ -32,6 +32,7 @@ GROUPS: tuple[Callable[[Facts], Iterable[Detail]], ...] = (
     history,
     tools,
     inline_comments,
+    suppression_reasons,
     ci_shape,
     publishing,
     documents,

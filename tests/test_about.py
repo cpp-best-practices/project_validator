@@ -508,6 +508,21 @@ class InlineCommentsTest(unittest.TestCase):
     def test_a_project_without_such_comments_shows_nothing(self) -> None:
         self.assertNotIn("inline comments", self._tools({"app.py": "a = 1\n"}))
 
+    def test_every_suppression_is_listed_by_its_reason_identical_reasons_grouped(self) -> None:
+        code = "a = 1  # noqa: E501 - a URL\nb = 2  # noqa: E501 - a URL\nc = 3  # noqa: N802\n"
+        found = self._tools({"app.py": code})["ruff check suppression reasons"]
+        self.assertEqual('"- a URL" (2: app.py:1, app.py:2); no reason (app.py:3)', found.text)
+        self.assertEqual({"- a URL": ["app.py:1", "app.py:2"], "": ["app.py:3"]}, found.data["reasons"])
+
+    def test_unsafe_rust_is_listed_with_its_safety_reasons(self) -> None:
+        """#661: the compiler's suppressions show without a run of their own."""
+        code = "fn f(p: *const u8) {\n    // SAFETY: p is valid\n    unsafe { *p };\n    unsafe { *p };\n}\n"
+        found = _group({"Cargo.toml": "[package]\nname = 'a'\n", "src/lib.rs": code}, "Tools")
+        self.assertEqual(
+            'no reason (src/lib.rs:4); "p is valid" (src/lib.rs:3)', found["rustc suppression reasons"].text
+        )
+        self.assertEqual("rustc: 2 turn off rules that find bugs (unsafe block 2 times)", found["inline comments"].text)
+
 
 class PinnedToolTest(unittest.TestCase):
     def _tools(self, files: Mapping[str, str]) -> str:
