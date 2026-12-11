@@ -83,8 +83,9 @@ PMD CPD (`pmd cpd`) or jscpd with a `threshold`.
 
 ## `security-scanning`
 
-`unsafe_code` forbidden crate-wide (`[lints.rust]`, a crate attribute, Cargo's `rustflags` or the command line) where CI
-builds; CodeQL, GitLab SAST or semgrep.
+`unsafe_code` forbidden in every crate CI builds (each crate's `[lints.rust]`, inherited `[workspace.lints.rust]` or
+crate attribute), or build-wide (Cargo's `rustflags` or the command line); CodeQL, GitLab SAST or semgrep. A root
+package's own `[lints]` cover only that crate.
 
 ## `dependency-management`
 

@@ -210,24 +210,20 @@ def _unsafe_forbidden(command: Command, facts: Facts) -> Run | None:
 
 
 def _covers_every_crate(forbidding: list[Setting], facts: Facts) -> bool:
-    """Whether unsafe code is forbidden build-wide: at the top (root manifest, Cargo configuration) or in every
-    crate (one member crate does not cover the others)."""
+    """Whether unsafe code is forbidden build-wide: by Cargo configuration, or in every crate. A package's own
+    `[lints]` (the root's too) cover that crate only; `[workspace.lints]` cover the members that inherit them."""
     from project_validator.facts.structure import SourceFile  # structure reads the profiles
 
-    if any(_top_level(setting.path) for setting in forbidding):
+    if any(PurePosixPath(setting.path).parent.name == ".cargo" for setting in forbidding):
         return True
     crate_roots = {
         _crate_of(source.path) for source in facts.of(SourceFile) if PurePosixPath(source.path).name in _ROOTS
     }
     covered = {_crate_of(setting.path) for setting in forbidding}
-    return bool(crate_roots) and crate_roots <= covered
+    return crate_roots <= covered if crate_roots else "." in covered
 
 
 _ROOTS = frozenset({"lib.rs", "main.rs"})
-
-
-def _top_level(path: str) -> bool:
-    return path == "Cargo.toml" or PurePosixPath(path).parent.name == ".cargo"
 
 
 def _crate_of(path: str) -> str:
