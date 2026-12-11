@@ -72,7 +72,7 @@ class SecurityScanningTests(unittest.TestCase):
 
     def test_fails_without_ci(self) -> None:
         result = self._run(BARE_PROJECT)
-        expected = (Status.FAIL, "no code security scanning found in CI configuration", (C_HINT,))
+        expected = (Status.FAIL, "no code security scanning found in what CI runs", (C_HINT,))
         self.assertEqual((result.status, result.message, result.details), expected)
 
     def test_passes_with_codeql_in_every_layout_whose_languages_it_reads(self) -> None:
@@ -87,7 +87,7 @@ class SecurityScanningTests(unittest.TestCase):
                 result = run_in_every_layout(self, security_scanning, WELL_CONFIGURED, (layout,))
                 if unread:
                     self.assertNotEqual(result, _found("CodeQL"))
-                    self.assertIn("no code security scanning found in CI configuration", result.message)
+                    self.assertIn("no code security scanning found in what CI runs", result.message)
                 else:
                     self.assertEqual(result, _found("CodeQL"))
 
@@ -255,7 +255,7 @@ class SecurityLintTests(unittest.TestCase):
         self.assertEqual(result.status, Status.FAIL)
         self.assertEqual(
             result.message,
-            "C++: no code security scanning found in CI configuration; Python: CI scans the code for security "
+            "C++: no code security scanning found in what CI runs; Python: CI scans the code for security "
             "problems with bandit",
         )
 

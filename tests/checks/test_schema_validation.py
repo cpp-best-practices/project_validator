@@ -28,9 +28,7 @@ class SchemaValidationTests(unittest.TestCase):
         result = run_in_layout(
             self, "JSON Schema", schema_validation, github_job("ubuntu-latest", "prettier --check .")
         )
-        self.assertEqual(
-            (result.status, result.message), (Status.FAIL, "no schema validation found in CI configuration")
-        )
+        self.assertEqual((result.status, result.message), (Status.FAIL, "no schema validation found in what CI runs"))
         self.assertTrue(result.details[0].startswith("consider running in CI: "))
         kubernetes = github_job("ubuntu-latest", "helm template charts/shop | kubeconform -strict")
         self.assertEqual(

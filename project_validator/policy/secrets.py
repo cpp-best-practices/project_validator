@@ -24,7 +24,7 @@ def judge_secret_scanning(answer: SecretScanningAnswer, *, allow_unknown: bool) 
         return Result.failed(
             f"{', '.join(configured)} {verb} configured, but neither CI nor a pre-commit hook {runs}", HINT
         )
-    return Result.failed("no secret scanning found in CI configuration", HINT)
+    return Result.failed("no secret scanning found in what CI runs", HINT)
 
 
 __all__ = ["HINT", "judge_secret_scanning"]

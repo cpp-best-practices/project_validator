@@ -382,8 +382,8 @@ def _runner_lines(text: str) -> str:
     an anchor) includes those lines."""
     found: list[str] = []
     under: int | None = None  # indentation of a runner key whose value is below it
-    for line in text.splitlines():
-        line = _TRAILING_COMMENT.sub("", line)
+    for written in text.splitlines():
+        line = _TRAILING_COMMENT.sub("", written)
         indent = len(line) - len(line.lstrip())
         if under is not None and line.strip() and (indent > under or (indent == under and line.lstrip()[:2] == "- ")):
             found.append(line)

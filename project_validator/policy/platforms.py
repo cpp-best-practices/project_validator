@@ -130,7 +130,7 @@ def judge_build_types(answer: PlatformAnswer, *, allow_unknown: bool) -> Result:
     combinations = f"OS/{answer.axis.noun} combination(s)"
     each = f"{REQUIREMENT}, on each OS and {answer.axis.noun} CI runs on"
     if not answer.platforms:
-        message = f"no OS/{answer.axis.noun} combination found in CI configuration"
+        message = f"no OS/{answer.axis.noun} combination found in what CI runs"
         return Result.failed(
             message, f"name the OS and the {answer.axis.noun} of each CI job, and {each}", *answer.notes
         )

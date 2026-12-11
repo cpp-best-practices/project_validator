@@ -857,7 +857,7 @@
       "details": [
         "consider running gitleaks, TruffleHog (trufflesecurity/trufflehog) or detect-secrets in CI or as a pre-commit hook; GitHub's secret scanning and push protection are repository settings, which cannot be seen from here"
       ],
-      "message": "no secret scanning found in CI configuration",
+      "message": "no secret scanning found in what CI runs",
       "status": "FAIL"
     },
     "security-policy": {

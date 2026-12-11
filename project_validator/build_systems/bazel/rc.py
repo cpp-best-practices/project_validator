@@ -105,9 +105,8 @@ def _expanded(
     """`words` with each `--config=name` replaced by the options it brings (those of each of `commands`' `:name`)."""
     found: list[str] = []
     following = iter(words)
-    for word in following:
-        if word == "--config":
-            word = f"--config={next(following, '')}"
+    for given in following:
+        word = f"--config={next(following, '')}" if given == "--config" else given
         if not word.startswith("--config="):
             found.append(word)
             continue

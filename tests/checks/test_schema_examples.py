@@ -12,7 +12,7 @@ from tests.support import ci, github_action, make_context, run_in_layout, temp_p
 
 RULESET = {".spectral.yaml": "extends: spectral:oas\n"}
 CHECKED = "CI checks the schemas' examples with {}"
-NOT_CHECKED = (Status.FAIL, "no check of the schemas' examples found in CI configuration")
+NOT_CHECKED = (Status.FAIL, "no check of the schemas' examples found in what CI runs")
 
 
 class SchemaExamplesTests(unittest.TestCase):

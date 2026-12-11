@@ -446,7 +446,7 @@
       "details": [
         "consider running in CI: json-schema-diff <main branch's schema> <schema> (Sentry's crate: cargo install json-schema-diff) or npx json-schema-diff <main branch's schema> <schema> (draft-07 and before)"
       ],
-      "message": "no check for breaking schema changes found in CI configuration",
+      "message": "no check for breaking schema changes found in what CI runs",
       "status": "FAIL"
     },
     "schema-declared": {
@@ -462,21 +462,21 @@
       "details": [
         "consider running in CI: check-jsonschema --schemafile <schema> examples/valid/*.json, ajv test -s <schema> -d 'examples/valid/*.json' --valid (and -d 'examples/invalid/*.json' --invalid), jsonschema -i examples/valid/<document> <schema> or jv <schema> examples/valid/*.json"
       ],
-      "message": "no check of the schemas' examples found in CI configuration",
+      "message": "no check of the schemas' examples found in what CI runs",
       "status": "FAIL"
     },
     "schema-validation": {
       "details": [
         "consider running in CI: check-jsonschema --schemafile <schema> <documents>, ajv validate -s <schema> -d <documents> (ajv-cli), jsonschema -i <document> <schema> or jv <schema> <documents>"
       ],
-      "message": "no schema validation found in CI configuration",
+      "message": "no schema validation found in what CI runs",
       "status": "FAIL"
     },
     "secret-scanning": {
       "details": [
         "consider running gitleaks, TruffleHog (trufflesecurity/trufflehog) or detect-secrets in CI or as a pre-commit hook; GitHub's secret scanning and push protection are repository settings, which cannot be seen from here"
       ],
-      "message": "no secret scanning found in CI configuration",
+      "message": "no secret scanning found in what CI runs",
       "status": "FAIL"
     },
     "security-policy": {

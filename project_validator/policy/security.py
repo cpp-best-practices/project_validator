@@ -10,7 +10,7 @@ judge_security = advised(
     impossible="no known tool scans {language} for security problems",
     passed="CI scans the code for security problems with {tools}",
     asks="whether CI scans the code for security problems",
-    missing="no code security scanning found in CI configuration",
+    missing="no code security scanning found in what CI runs",
 )
 
 __all__ = ["judge_security"]

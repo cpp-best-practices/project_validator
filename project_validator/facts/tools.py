@@ -552,7 +552,7 @@ def _owner(directory: str, units: tuple[str, ...]) -> str:
 
 def within(path: str, directory: str) -> bool:
     """Whether `path` is `directory` or below it (both normalised, `/`-separated, "." for the root)."""
-    return directory == "." or path == directory or path.startswith(directory.rstrip("/") + "/")
+    return directory in (".", path) or path.startswith(directory.rstrip("/") + "/")
 
 
 type Condition = Callable[[Command], bool]

@@ -10,7 +10,7 @@ import re
 from collections.abc import Iterator
 from pathlib import PurePosixPath
 
-from project_validator.build_systems.cmake.conditions import constant
+from project_validator.build_systems.cmake.conditions import TRUE_CONSTANT, constant
 from project_validator.build_systems.cmake.presets import PRESET_FILES
 from project_validator.ecosystems.model import C_FAMILY
 from project_validator.facts import Facts, Setting
@@ -19,7 +19,6 @@ from project_validator.facts.practices import Evidence, Found, Practice, Practic
 from project_validator.facts.structure import BuildFile
 
 BUILD_SYSTEMS = ("CMake", "Meson")
-_TRUE = r"(?i:ON|TRUE|YES|Y|1)\b"
 _DIRECTORY = r"(?:CMAKE(?:_CURRENT)?|PROJECT)"
 _COMPARED = r"\W+(?:STREQUAL|PATH_EQUAL)\W+\$?\{?"
 # Idioms: source vs binary directory (in-source builds); the project being top level.
@@ -113,7 +112,7 @@ COMPILE_COMMANDS = _practice(
         ),
         Requirement(
             name="-DCMAKE_EXPORT_COMPILE_COMMANDS=ON",
-            runs=re.compile(rf"-DCMAKE_EXPORT_COMPILE_COMMANDS(?::BOOL)?={_TRUE}"),
+            runs=re.compile(rf"-DCMAKE_EXPORT_COMPILE_COMMANDS(?::BOOL)?={TRUE_CONSTANT}"),
             hints=("CMAKE_EXPORT_COMPILE_COMMANDS",),
         ),
         Requirement(

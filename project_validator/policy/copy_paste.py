@@ -10,7 +10,7 @@ judge_copy_paste = required(
     impossible="no known tool detects copy-paste in {language} code",
     passed="CI runs copy-paste detection with {tools}",
     asks="whether CI runs copy-paste detection",
-    missing="no copy-paste detection found in CI configuration",
+    missing="no copy-paste detection found in what CI runs",
 )
 
 __all__ = ["judge_copy_paste"]

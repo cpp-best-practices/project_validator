@@ -85,9 +85,7 @@ class JsonSchemaTests(LayoutTestCase, layout=LAYOUT):
                 )
         # Compiling a schema checks the schema, not the documents.
         result = self._run(schema_validation, ci("ajv compile -s schema/catalog.schema.json"))
-        self.assertEqual(
-            (result.status, result.message), (Status.FAIL, "no schema validation found in CI configuration")
-        )
+        self.assertEqual((result.status, result.message), (Status.FAIL, "no schema validation found in what CI runs"))
         self.assertIn("consider running in CI:", result.details[0])
 
     def test_prettier_and_biome_format_the_schemas(self) -> None:

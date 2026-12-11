@@ -20,8 +20,8 @@ def split_patterns(patterns: Iterator[str], *, gitignore: bool) -> Iterator[tupl
     """The patterns as (key, patterns); `**/` ones, and with `gitignore` slash-free ones, match anywhere."""
     anywhere: list[str] = []
     here: list[str] = []
-    for pattern in patterns:
-        pattern = pattern.strip()
+    for written in patterns:
+        pattern = written.strip()
         if not pattern or pattern.startswith(("#", "!")):
             continue
         if pattern.startswith("**/"):

@@ -100,7 +100,7 @@ def check_json(text: str) -> None:
         position = match.start(kind)
         if not _READ[kind](stack, match):
             break
-        position, done = match.end(), not stack and kind != "colon" and kind != "comma"
+        position, done = match.end(), not stack and kind not in {"colon", "comma"}
     if done:
         rest = text[position:]
         position += len(rest) - len(rest.lstrip(" \t\n\r"))

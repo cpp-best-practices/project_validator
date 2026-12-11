@@ -9,7 +9,7 @@ import re
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 
-from project_validator.parsing import ParseError, Span
+from project_validator.parsing import IDENTIFIER, ParseError, Span
 
 
 class Kind(enum.Enum):
@@ -69,7 +69,6 @@ _TOKEN = re.compile(
     """,
     re.VERBOSE | re.DOTALL,
 )
-_IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 # Block command -> (the commands that open its later branches, the command that closes it).
 BLOCKS = {
     "if": (frozenset({"elseif", "else"}), "endif"),
@@ -134,7 +133,7 @@ def invocations(text: str) -> Iterator[Invocation]:
     tokens = _tokens(text)
     for kind, name, offset in tokens:
         line = lines.of(offset)
-        if kind != "unquoted" or not _IDENTIFIER.fullmatch(name):
+        if kind != "unquoted" or not IDENTIFIER.fullmatch(name):
             raise CMakeSyntaxError(line, f"expected a command, found {name!r}")
         if next(tokens, ("", "", 0))[0] != "open":
             raise CMakeSyntaxError(line, f"expected ( after {name}")

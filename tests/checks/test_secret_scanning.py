@@ -25,7 +25,7 @@ class SecretScanningTests(unittest.TestCase):
     def test_fails_without_a_secret_scanner(self) -> None:
         for files in ({}, {GITHUB_WORKFLOW: "jobs: {}\n"}, {"docs/gitleaks.md": "gitleaks"}):
             with self.subTest(files=list(files)):
-                self.assertEqual(_run(files), Result.failed("no secret scanning found in CI configuration", HINT))
+                self.assertEqual(_run(files), Result.failed("no secret scanning found in what CI runs", HINT))
 
     def test_passes_with_any_secret_scanner_in_ci(self) -> None:
         scanners = {
@@ -71,4 +71,4 @@ class SecretScanningTests(unittest.TestCase):
         with temp_project(files) as root:
             self.assertEqual(secret_scanning.run(make_context(root)).status, Status.ERROR)
             allowed = secret_scanning.run(make_context(root, Options(allow_unknown=True)))
-        self.assertEqual(allowed, Result.failed("no secret scanning found in CI configuration", HINT))
+        self.assertEqual(allowed, Result.failed("no secret scanning found in what CI runs", HINT))

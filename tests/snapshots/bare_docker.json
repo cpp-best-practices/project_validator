@@ -295,7 +295,7 @@
       "details": [
         "consider running in CI: trivy image <image> (or aquasecurity/trivy-action, which scans an image unless told otherwise), grype <image> (or anchore/scan-action) or docker scout cves <image> (or docker/scout-action)"
       ],
-      "message": "no dependency vulnerability audit found in CI configuration",
+      "message": "no dependency vulnerability audit found in what CI runs",
       "status": "FAIL"
     },
     "dependency-management": {
@@ -399,7 +399,7 @@
       "details": [
         "consider running gitleaks, TruffleHog (trufflesecurity/trufflehog) or detect-secrets in CI or as a pre-commit hook; GitHub's secret scanning and push protection are repository settings, which cannot be seen from here"
       ],
-      "message": "no secret scanning found in CI configuration",
+      "message": "no secret scanning found in what CI runs",
       "status": "FAIL"
     },
     "security-policy": {
@@ -413,7 +413,7 @@
       "details": [
         "consider running in CI: hadolint Dockerfile (its security rules: a non-root USER, pinned versions), checkov -d ., trivy config . or kics scan -p ."
       ],
-      "message": "no code security scanning found in CI configuration",
+      "message": "no code security scanning found in what CI runs",
       "status": "FAIL"
     },
     "static-analysis": {

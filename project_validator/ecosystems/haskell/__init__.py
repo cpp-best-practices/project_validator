@@ -25,8 +25,8 @@ def _project_packages(text: str) -> tuple[str, ...]:
     except CabalSyntaxError:
         return ()
     found = []
-    for entry in re.split(r"[\s,]+", listed):
-        entry = entry.strip().rstrip("/")
+    for written in re.split(r"[\s,]+", listed):
+        entry = written.strip().rstrip("/")
         if entry.endswith(".cabal"):
             entry = str(PurePosixPath(entry).parent)
         if entry and entry not in (".", "./") and "://" not in entry:

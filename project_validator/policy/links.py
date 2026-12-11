@@ -13,7 +13,7 @@ judge_link_check = advised(
     impossible="no known tool checks the links of {language} documentation",
     passed="CI checks the documentation's links with {tools}",
     asks="whether CI checks the documentation's links",
-    missing="no link check found in CI configuration",
+    missing="no link check found in what CI runs",
 )
 
 __all__ = ["judge_link_check"]

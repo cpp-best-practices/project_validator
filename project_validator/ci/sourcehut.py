@@ -93,9 +93,9 @@ def _tasks(path: str, identity: str, tasks: object, env: Mapping[str, str], sour
             origin = Origin(path=path, at=("tasks", index, str(name)))
             found = script_facts(script, job=identity, origin=origin, env=env, directory=_HOME, shell=ERREXIT)
             for fact in found:
-                if isinstance(fact, Command):
-                    fact = replace(fact, directory=_in_project(fact.directory, source))
-                yield fact
+                yield (
+                    replace(fact, directory=_in_project(fact.directory, source)) if isinstance(fact, Command) else fact
+                )
 
 
 def sourcehut_facts(path: str, document: object, load: Load) -> Iterator[Fact]:
