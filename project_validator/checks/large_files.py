@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from fnmatch import fnmatchcase
 from pathlib import PurePosixPath
 
-from project_validator.core import Context, Detail, Result, check
+from project_validator.core import Context, Detail, Result, repository_check
 
 GITATTRIBUTES = ".gitattributes"
 # How many of the largest files are listed.
@@ -51,7 +51,9 @@ def _size(size: int) -> str:
     return f"{mib:.3g} MiB" if mib < 100 else f"{mib:.0f} MiB"
 
 
-@check(name="large-files", description="Large files are stored with Git LFS or DVC rather than committed directly")
+@repository_check(
+    name="large-files", description="Large files are stored with Git LFS or DVC rather than committed directly"
+)
 def large_files(context: Context) -> Result:
     project = context.project
     files = context.tracked_files

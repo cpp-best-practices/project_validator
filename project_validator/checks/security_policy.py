@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 
 from project_validator import policy_tables
-from project_validator.core import Context, Result, check
+from project_validator.core import Context, Result, repository_check
 from project_validator.evidence import documents
 
 # SECURITY.md, and Kubernetes' SECURITY_CONTACTS (whose header links its reporting process).
@@ -65,7 +65,7 @@ def _template_left(text: str) -> str | None:
     return None
 
 
-@check(name="security-policy", description="A security policy says how to report a vulnerability privately")
+@repository_check(name="security-policy", description="A security policy says how to report a vulnerability privately")
 def security_policy(context: Context) -> Result:
     policies = documents(context, SECURITY_POLICY)
     if not policies:
