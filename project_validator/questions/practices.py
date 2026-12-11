@@ -215,7 +215,7 @@ def practice_answer(name: str, language: str, facts: Facts, unit: str | None = N
     texts = ci_texts(facts)
     compiled = tuple(_compiled(practice, facts, compiler, texts, language, at) for compiler in compilers)
     met_ = _met(practice, compiled)
-    unknowns = _unknowns(practice, facts, compilers, language, met_=met_)
+    unknowns = _unknowns(practice, facts, compilers, at, language, met_=met_)
     found = PracticeAnswer(
         language=language,
         unit=here,
@@ -232,23 +232,20 @@ def practice_answer(name: str, language: str, facts: Facts, unit: str | None = N
 
 
 def _unknowns(
-    practice: Practice, facts: Facts, compilers: Sequence[str | None], language: str, *, met_: bool
+    practice: Practice, facts: Facts, compilers: Sequence[str | None], at: Place | None, language: str, *, met_: bool
 ) -> tuple[str, ...]:
-    """Why the practice's answer is not known: unread settings, and unless met, commands whose running is unsettled."""
-    # Unread settings of the tools its requirements name count too (a linter run under an unsettled requirement).
-    named = tuple(
-        tool for compiler in compilers for found in practice.requirements(facts, compiler) for tool in found.tools
+    """Why the practice's answer is not known: unread settings, and unless met, commands whose running is unsettled.
+    Requirements not asked at `at` hide nothing: they could not make it missing."""
+    asked = tuple(
+        found for compiler in compilers for found in practice.requirements(facts, compiler) if found.asked(facts, at)
     )
+    # Unread settings of the tools its requirements name count too (a linter run under an unsettled requirement).
+    named = tuple(tool for found in asked for tool in found.tools)
     unknowns = unknowns_for((), facts, reads=(*practice.reads, *named), language=language)
     if met_:
         return unknowns
     # Met only by commands whose running the checkout does not settle.
-    found_unsettled = (
-        why
-        for compiler in compilers
-        for found in practice.requirements(facts, compiler)
-        for why in unsettled(found, facts)
-    )
+    found_unsettled = (why for found in asked for why in unsettled(found, facts))
     return (*unknowns, *dict.fromkeys(found_unsettled))
 
 
