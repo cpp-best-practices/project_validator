@@ -5,13 +5,14 @@ from __future__ import annotations
 import re
 from collections.abc import Iterator, Mapping, Sequence
 from fnmatch import fnmatchcase
+from pathlib import PurePosixPath
 
 from project_validator.c_family.analysis import CLANG_TIDY
 from project_validator.ecosystems.model import C_FAMILY
 from project_validator.facts import Fact, Facts, Setting
 from project_validator.facts.limits import Rule, limiter, unlimited
 from project_validator.facts.settings import SettingsReader, yaml_settings
-from project_validator.facts.suppressions import GLOBAL, Disabler, Marker
+from project_validator.facts.suppressions import FILE, GLOBAL, Disabler, Marker
 from project_validator.tools.limits import function_length_limiters
 
 CLANG_TIDY_CHECK = "readability-function-size"
@@ -25,16 +26,18 @@ def _read_clang_tidy(path: str, text: str) -> Iterator[Fact]:
 CLANG_TIDY_SETTINGS = SettingsReader(name="clang-tidy", files=(".clang-tidy",), read=_read_clang_tidy)
 
 
-def _clang_tidy_disabled(setting: Setting) -> Iterator[tuple[str, str]]:
-    """The checks `Checks` turns off: each `-name` glob, or all of them if `-*` is followed by no enabled glob."""
+def _clang_tidy_disabled(setting: Setting) -> Iterator[tuple[str, ...]]:
+    """The checks `Checks` turns off: each `-name` glob, or all of them if `-*` is followed by no enabled glob. A
+    `.clang-tidy` in a subfolder turns them off for that folder's files only (docs/rules.md section 7)."""
     if setting.key != "Checks":
         return
+    scope = (GLOBAL,) if PurePosixPath(setting.path).parent == PurePosixPath() else (FILE, "**")
     globs = check_globs(setting.value)
     for at, glob in enumerate(globs):
         if glob == "-*" and not any(not later.startswith("-") for later in globs[at + 1 :]):
-            yield "*", GLOBAL
+            yield "*", *scope
         elif glob.startswith("-") and glob != "-*":
-            yield glob.removeprefix("-"), GLOBAL
+            yield glob.removeprefix("-"), *scope
 
 
 # Which checks find bugs is policy, in policy/diagnostics.toml (upstream #440).

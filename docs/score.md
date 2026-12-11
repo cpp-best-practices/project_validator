@@ -62,7 +62,7 @@ strong.
 | A lint rule that finds no bugs (naming, line length) or formatting | 0 | 0 |
 
 "In one file" is a setting for some paths: ruff's and flake8's `per-file-ignores`, an ESLint `overrides` entry or
-flat-config object with `files`.
+flat-config object with `files`, a `.clang-tidy` in a subfolder.
 
 A suppression comment in the product's code (`NOLINT`, `# noqa`, `eslint-disable`, ...) that turns off a bug-finding
 rule, or names none, weighs 0.02 per thousand lines of the tool's languages (0.005 with a reason after it). Comments
