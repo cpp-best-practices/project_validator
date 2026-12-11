@@ -1,7 +1,8 @@
 """C, C++, Objective-C and Objective-C++ compiled without compiler extensions (`-std=c++20`, not `-std=gnu++20`).
 
 CMake: `CMAKE_<LANG>_EXTENSIONS` off (CMake files, preset or command line) or a target's `<LANG>_EXTENSIONS` off.
-Meson: a standard `cpp_std` (`c_std`, `objc_std`, `objcpp_std`)."""
+Meson: a standard `cpp_std` (`c_std`); Objective-C takes `c_std` and Objective-C++ `cpp_std`, Meson having no options of
+their own."""
 
 from __future__ import annotations
 
@@ -96,5 +97,5 @@ def _practice(language: str, cmake: str, std: str, standard: str, example: str) 
 
 CXX_EXTENSIONS = _practice("C++", "CXX", "cpp_std", r"c\+\+\w+", "c++20")
 C_EXTENSIONS = _practice("C", "C", "c_std", r"c\d\w*", "c17")
-OBJCXX_EXTENSIONS = _practice("Objective-C++", "OBJCXX", "objcpp_std", r"c\+\+\w+", "c++20")
-OBJC_EXTENSIONS = _practice("Objective-C", "OBJC", "objc_std", r"c\d\w*", "c17")
+OBJCXX_EXTENSIONS = _practice("Objective-C++", "OBJCXX", "cpp_std", r"c\+\+\w+", "c++20")
+OBJC_EXTENSIONS = _practice("Objective-C", "OBJC", "c_std", r"c\d\w*", "c17")

@@ -8,7 +8,7 @@ for `CXX` in CMake names (`CMAKE_C_FLAGS`, `CMAKE_C_CLANG_TIDY`). A project of h
 C++ (`project(lib CXX)`). Only the differences are below.
 
 Objective-C (`.m`) is judged here, by its own flags (`CMAKE_OBJC_FLAGS`, `$<COMPILE_LANGUAGE:OBJC>`,
-`CMAKE_OBJC_EXTENSIONS`, Meson `objc_std`). MATLAB uses `.m` too, so it counts only in a C or C++ project, or one whose
+`CMAKE_OBJC_EXTENSIONS`; Meson's `c_std`). MATLAB uses `.m` too, so it counts only in a C or C++ project, or one whose
 build files enable Objective-C. cppcheck and dextool do not read it; PMD CPD and jscpd do.
 
 ## `tests-run`
