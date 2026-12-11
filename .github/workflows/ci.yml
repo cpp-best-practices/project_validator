@@ -1,9 +1,16 @@
 name: ci
 
+# A pull request may skip the heavy jobs (the corpus, mutation testing, fuzzing, the browsers) whose files it leaves
+# alone (tests/ci_changes.py); a push to main and a release (release.yml calls this workflow on the tag) run them all.
+# The `required` job is the one check to require: it fails unless every job that had to run passed.
 on:
   push:
     branches: [main]
   pull_request:
+  workflow_call:
+    secrets:
+      CODECOV_TOKEN:
+        required: false
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -13,6 +20,31 @@ permissions:
   contents: read
 
 jobs:
+  # Fails safe: an output is "true" only from a diff it computed, and a gated job runs unless its output is "true", so
+  # a failed detection runs everything (and fails `required`).
+  changes:
+    name: change detection
+    runs-on: ubuntu-latest
+    outputs:
+      skip_code: ${{ steps.diff.outputs.skip_code }}
+      skip_browsers: ${{ steps.diff.outputs.skip_browsers }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name == 'pull_request'
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - uses: ./.github/actions/setup-python-deps
+        if: github.event_name == 'pull_request'
+
+      - name: List the heavy jobs the pull request may skip
+        id: diff
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.base_ref }}
+        run: python -m tests.ci_changes skippable "origin/$BASE" >> "$GITHUB_OUTPUT"
+
   lint:
     name: lint
     runs-on: ubuntu-latest
@@ -22,12 +54,9 @@ jobs:
           persist-credentials: false
           fetch-depth: 0 # the changelog fragment check compares the pull request with its base
 
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - uses: ./.github/actions/setup-python-deps
         with:
-          python-version: "3.14"
-
-      - name: Install ruff
-        run: python -m pip install --require-hashes -r .github/requirements/ruff.txt
+          requirements: ruff
 
       - name: Lint
         run: ruff check --output-format=github .
@@ -48,12 +77,9 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - uses: ./.github/actions/setup-python-deps
         with:
-          python-version: "3.14"
-
-      - name: Install mypy and the project's dependencies
-        run: python -m pip install --require-hashes -r .github/requirements/typing.txt
+          requirements: typing
 
       - name: Type check
         run: mypy
@@ -73,13 +99,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        id: python
+      - uses: ./.github/actions/setup-python-deps
         with:
           python-version: ${{ matrix.python }}
-
-      - name: Install the test dependencies
-        run: python -m pip install --require-hashes -r .github/requirements/test.txt
+          requirements: test
 
       # The unittest suite, run by pytest-xdist on every core; warnings are errors in each worker. A test that runs
       # past ten minutes fails alone (the slowest takes about 90 seconds on a developer machine). The tests run in a
@@ -96,12 +119,9 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - uses: ./.github/actions/setup-python-deps
         with:
-          python-version: "3.14"
-
-      - name: Install ruff
-        run: python -m pip install --require-hashes -r .github/requirements/ruff.txt
+          requirements: ruff
 
       - name: Check formatting
         run: ruff format --check --diff .
@@ -141,12 +161,9 @@ jobs:
           cache: npm
 
       # The report tests render reports with the package of this checkout.
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - uses: ./.github/actions/setup-python-deps
         with:
-          python-version: "3.14"
-
-      - name: Install the package's dependencies
-        run: python -m pip install --require-hashes -r .github/requirements/test.txt
+          requirements: test
 
       - name: Install the JavaScript tools
         run: npm ci
@@ -167,6 +184,8 @@ jobs:
   # platforms are the engines, whatever the OS.
   browsers:
     name: browsers (Chromium, Firefox, WebKit)
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.skip_browsers != 'true' }}
     runs-on: ubuntu-latest
     env:
       PYTHON: python
@@ -181,12 +200,9 @@ jobs:
           cache: npm
 
       # The report tests render reports with the package of this checkout.
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - uses: ./.github/actions/setup-python-deps
         with:
-          python-version: "3.14"
-
-      - name: Install the package's dependencies
-        run: python -m pip install --require-hashes -r .github/requirements/test.txt
+          requirements: test
 
       - name: Install the JavaScript tools
         run: npm ci
@@ -221,12 +237,9 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - uses: ./.github/actions/setup-python-deps
         with:
-          python-version: "3.14"
-
-      - name: Install lizard
-        run: python -m pip install --require-hashes -r .github/requirements/lizard.txt
+          requirements: lizard
 
       - name: Limit function length
         run: lizard --length 30 --warnings_only project_validator tests project_reports
@@ -239,12 +252,9 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - uses: ./.github/actions/setup-python-deps
         with:
-          python-version: "3.14"
-
-      - name: Install actionlint and zizmor
-        run: python -m pip install --require-hashes -r .github/requirements/ci-lint.txt
+          requirements: ci-lint
 
       # actionlint checks run: scripts with the runner's shellcheck.
       - name: Lint the workflows
@@ -277,6 +287,8 @@ jobs:
   # job's checkouts and both recordings fit its time and disk.
   corpus:
     name: corpus (${{ matrix.shard }}/4)
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.skip_code != 'true' }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -289,12 +301,9 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - uses: ./.github/actions/setup-python-deps
         with:
-          python-version: "3.14"
-
-      - name: Install PyYAML and pathspec
-        run: python -m pip install --require-hashes -r .github/requirements/test.txt
+          requirements: test
 
       # The corpus projects are fetched at their pinned commits (once; both recordings share the checkouts) and what
       # this version says about each is recorded. A crash, or a project not detected as the ecosystem it stands for,
@@ -338,9 +347,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.14"
+      - uses: ./.github/actions/setup-python-deps
 
       - name: Install project_validator
         run: python -m pip install .
@@ -383,12 +390,9 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - uses: ./.github/actions/setup-python-deps
         with:
-          python-version: "3.14"
-
-      - name: Install the dependencies, check-jsonschema, taplo and validate-pyproject
-        run: python -m pip install --require-hashes -r .github/requirements/test.txt -r .github/requirements/schemas.txt
+          requirements: test schemas
 
       # Data the project's own self-check judges: every TOML file parses, and each file with a published schema is valid.
       - name: Check the TOML files and the files with a published schema
@@ -443,12 +447,9 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - uses: ./.github/actions/setup-python-deps
         with:
-          python-version: "3.14"
-
-      - name: Install tools
-        run: python -m pip install --require-hashes -r .github/requirements/coverage.txt
+          requirements: coverage
 
       - name: Test with branch coverage
         run: coverage run --branch -m unittest
@@ -477,3 +478,51 @@ jobs:
 
       - name: Enforce branch coverage threshold
         run: coverage report
+
+  mutation-testing:
+    name: mutation testing
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.skip_code != 'true' }}
+    uses: ./.github/workflows/mutation-testing.yml
+
+  fuzzing:
+    name: fuzzing
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.skip_code != 'true' }}
+    uses: ./.github/workflows/fuzzing.yml
+
+  # The check branch protection requires. It runs whatever happened (a skipped required check would pass).
+  required:
+    name: required
+    if: always()
+    needs:
+      - changes
+      - lint
+      - typing
+      - test
+      - formatting
+      - copy-paste-detection
+      - javascript
+      - browsers
+      - documentation
+      - function-limits
+      - ci-lint
+      - secret-scanning
+      - corpus
+      - self-validation
+      - schemas
+      - coverage
+      - mutation-testing
+      - fuzzing
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-python-deps
+
+      - name: Fail unless every job that had to run passed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: python -m tests.ci_changes verdict

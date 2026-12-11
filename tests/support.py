@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import subprocess
 import tempfile
 import textwrap
 import unittest
@@ -568,3 +569,14 @@ def dotnet_projects(
         files["src/Web/Web.csproj"] = _CSPROJ.format(more=other, references=references)
         files["src/Web/Program.cs"] = "namespace Web; public class Program {}\n"
     return files
+
+
+def git_at(root: Path, *arguments: str) -> None:
+    """Run git at `root`, quietly; a failure raises."""
+    subprocess.run(["git", "-C", str(root), *arguments], check=True, capture_output=True)  # noqa: S603, S607 - tests
+
+
+def commit_all(root: Path) -> None:
+    """Commit every file at `root`."""
+    git_at(root, "add", "-A")
+    git_at(root, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "--no-gpg-sign", "-m", "c")

@@ -1,0 +1,4 @@
+rules:
+  # It asks for `$/` in local `uses:`, which the pinned actionlint rejects: local actions and workflows keep `./`.
+  self-repository:
+    disable: true

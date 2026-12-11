@@ -1,0 +1,27 @@
+name: Set up Python and CI's tools
+description: >-
+  Python, then the hash-locked tools of each named .github/requirements/<name>.txt, for a job that has checked out the
+  repository (a local action is read from the checkout).
+inputs:
+  python-version:
+    description: The Python version to set up.
+    default: "3.14"
+  requirements:
+    description: The names of the requirements files to install, separated by spaces; none when empty.
+    default: ""
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: Install the tools
+      if: inputs.requirements != ''
+      shell: bash
+      env:
+        REQUIREMENTS: ${{ inputs.requirements }}
+      run: |
+        files=()
+        for name in $REQUIREMENTS; do files+=(-r ".github/requirements/$name.txt"); done
+        python -m pip install --require-hashes "${files[@]}"

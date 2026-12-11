@@ -4,13 +4,12 @@ from __future__ import annotations
 
 import contextlib
 import io
-import subprocess
 import unittest
 from pathlib import Path
 from unittest import mock
 
 from tests import changelog
-from tests.support import temp_project
+from tests.support import commit_all, git_at, temp_project
 
 ROOT = Path(__file__).resolve().parent.parent
 CHANGELOG = "# Changelog\n\nIntro.\n\n## 0.1.0\n\nThe first release.\n\n- First.\n"
@@ -125,21 +124,21 @@ class NeedsFragmentTests(unittest.TestCase):
 class CheckCommandTests(unittest.TestCase):
     def test_a_branch_is_checked_against_its_base(self) -> None:
         with temp_project({"project_validator/core.py": "A = 1\n"}) as root:
-            _git(root, "init", "-q", "-b", "main")
-            _commit(root)
+            git_at(root, "init", "-q", "-b", "main")
+            commit_all(root)
             (root / "project_validator" / "core.py").write_text("A = 2\n", encoding="utf-8")
-            _commit(root)
+            commit_all(root)
             code, error = _main(root, "check", "main~1")
             self.assertEqual(code, 1)
             self.assertIn("changes project_validator/ but adds no fragment to changelog.d/", error)
             (root / "changelog.d").mkdir()
             (root / "changelog.d" / "core.md").write_text("- A is 2.\n", encoding="utf-8")
-            _commit(root)
+            commit_all(root)
             self.assertEqual(_main(root, "check", "main~2"), (0, ""))
 
     def test_a_diff_that_cannot_be_computed_fails(self) -> None:
         with temp_project({}) as root:
-            _git(root, "init", "-q")
+            git_at(root, "init", "-q")
             code, error = _main(root, "check", "origin/main")
             self.assertEqual(code, 1)
             self.assertIn("cannot compare this branch with origin/main", error)
@@ -150,12 +149,3 @@ def _main(root: Path, *arguments: str) -> tuple[int, str]:
     with mock.patch.object(changelog, "ROOT", root), contextlib.redirect_stderr(stderr):
         code = changelog.main(list(arguments))
     return code, stderr.getvalue()
-
-
-def _git(root: Path, *arguments: str) -> None:
-    subprocess.run(["git", "-C", str(root), *arguments], check=True, capture_output=True)  # noqa: S603, S607 - tests
-
-
-def _commit(root: Path) -> None:
-    _git(root, "add", "-A")
-    _git(root, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "--no-gpg-sign", "-m", "c")

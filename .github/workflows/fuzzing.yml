@@ -1,18 +1,13 @@
 name: fuzzing
 
 # Each atheris target in tests/fuzz/ fuzzes for a minute, starting from the corpus its earlier runs grew, and saves it
-# back pruned; the weekly run fuzzes for ten minutes, so the runs on pull requests inherit a deeper corpus.
+# back pruned; the weekly run fuzzes for ten minutes, so the runs on pull requests inherit a deeper corpus. ci.yml calls
+# it on pull requests and pushes to main.
 on:
-  push:
-    branches: [main]
-  pull_request:
+  workflow_call:
   schedule:
     - cron: "0 5 * * 1"
   workflow_dispatch:
-
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -33,12 +28,9 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - uses: ./.github/actions/setup-python-deps
         with:
-          python-version: "3.14"
-
-      - name: Install atheris
-        run: python -m pip install --require-hashes -r .github/requirements/fuzz.txt
+          requirements: fuzz
 
       # The target and the validator modules it imports: a change to them saves the corpus under a new key, a change
       # elsewhere leaves this target's cache alone.
