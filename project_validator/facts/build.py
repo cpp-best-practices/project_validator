@@ -100,6 +100,7 @@ class CompilerOption(Fact):
     """A compiler or linker option a build file sets.
 
     Definitions are written `-DNAME=value`. `target` None means every target the build file and those below define.
+    `reaches` names the `BuildTarget`s the build applies it to (None: not worked out, as for Autotools).
     """
 
     build_system: str
@@ -107,6 +108,18 @@ class CompilerOption(Fact):
     applies: Applies
     target: str | None = None
     linking: bool = False
+    reaches: frozenset[str] | None = None
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class BuildTarget(Fact):
+    """Something a build compiles on its own (a CMake or Meson target), by `name`, defined in `directory`, with its
+    `sources`; with none known, it compiles the files below `directory` no deeper target of the build holds."""
+
+    build_system: str
+    name: str
+    directory: str
+    sources: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -151,4 +164,4 @@ def implied_options(
                 )
 
 
-__all__ = ["Applies", "BuildSetting", "BuildUse", "CompilerOption", "disjuncts", "implied_options"]
+__all__ = ["Applies", "BuildSetting", "BuildTarget", "BuildUse", "CompilerOption", "disjuncts", "implied_options"]

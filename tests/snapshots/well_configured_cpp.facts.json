@@ -5259,6 +5259,10 @@
       "linking": false,
       "option": "/W4",
       "origin": "CMakeLists.txt:13:3 (add_compile_options)",
+      "reaches": [
+        "fuzz_tester",
+        "tests"
+      ],
       "target": null
     },
     {
@@ -5272,6 +5276,10 @@
       "linking": false,
       "option": "/permissive-",
       "origin": "CMakeLists.txt:13:3 (add_compile_options)",
+      "reaches": [
+        "fuzz_tester",
+        "tests"
+      ],
       "target": null
     },
     {
@@ -5285,6 +5293,10 @@
       "linking": false,
       "option": "/sdl",
       "origin": "CMakeLists.txt:13:3 (add_compile_options)",
+      "reaches": [
+        "fuzz_tester",
+        "tests"
+      ],
       "target": null
     },
     {
@@ -5298,6 +5310,10 @@
       "linking": false,
       "option": "/guard:cf",
       "origin": "CMakeLists.txt:13:3 (add_compile_options)",
+      "reaches": [
+        "fuzz_tester",
+        "tests"
+      ],
       "target": null
     },
     {
@@ -5311,6 +5327,10 @@
       "linking": true,
       "option": "/DYNAMICBASE",
       "origin": "CMakeLists.txt:14:3 (add_link_options)",
+      "reaches": [
+        "fuzz_tester",
+        "tests"
+      ],
       "target": null
     },
     {
@@ -5324,6 +5344,10 @@
       "linking": true,
       "option": "/CETCOMPAT",
       "origin": "CMakeLists.txt:14:3 (add_link_options)",
+      "reaches": [
+        "fuzz_tester",
+        "tests"
+      ],
       "target": null
     },
     {
@@ -5335,6 +5359,10 @@
       "linking": false,
       "option": "-Wall",
       "origin": "CMakeLists.txt:16:3 (add_compile_options)",
+      "reaches": [
+        "fuzz_tester",
+        "tests"
+      ],
       "target": null
     },
     {
@@ -5346,6 +5374,10 @@
       "linking": false,
       "option": "-Wextra",
       "origin": "CMakeLists.txt:16:3 (add_compile_options)",
+      "reaches": [
+        "fuzz_tester",
+        "tests"
+      ],
       "target": null
     },
     {
@@ -5357,6 +5389,10 @@
       "linking": false,
       "option": "-Wpedantic",
       "origin": "CMakeLists.txt:16:3 (add_compile_options)",
+      "reaches": [
+        "fuzz_tester",
+        "tests"
+      ],
       "target": null
     },
     {
@@ -5368,6 +5404,10 @@
       "linking": false,
       "option": "-Wshadow",
       "origin": "CMakeLists.txt:16:3 (add_compile_options)",
+      "reaches": [
+        "fuzz_tester",
+        "tests"
+      ],
       "target": null
     },
     {
@@ -5379,6 +5419,10 @@
       "linking": false,
       "option": "-Wconversion",
       "origin": "CMakeLists.txt:16:3 (add_compile_options)",
+      "reaches": [
+        "fuzz_tester",
+        "tests"
+      ],
       "target": null
     },
     {
@@ -5390,6 +5434,10 @@
       "linking": false,
       "option": "-fstack-protector-strong",
       "origin": "CMakeLists.txt:17:3 (add_compile_options)",
+      "reaches": [
+        "fuzz_tester",
+        "tests"
+      ],
       "target": null
     },
     {
@@ -5401,6 +5449,10 @@
       "linking": false,
       "option": "-fcf-protection",
       "origin": "CMakeLists.txt:17:3 (add_compile_options)",
+      "reaches": [
+        "fuzz_tester",
+        "tests"
+      ],
       "target": null
     },
     {
@@ -5412,6 +5464,10 @@
       "linking": false,
       "option": "-fstack-clash-protection",
       "origin": "CMakeLists.txt:17:3 (add_compile_options)",
+      "reaches": [
+        "fuzz_tester",
+        "tests"
+      ],
       "target": null
     },
     {
@@ -5423,6 +5479,10 @@
       "linking": false,
       "option": "-D_FORTIFY_SOURCE=3",
       "origin": "CMakeLists.txt:18:3 (add_compile_definitions)",
+      "reaches": [
+        "fuzz_tester",
+        "tests"
+      ],
       "target": null
     },
     {
@@ -5434,6 +5494,10 @@
       "linking": false,
       "option": "-D_GLIBCXX_ASSERTIONS",
       "origin": "CMakeLists.txt:18:3 (add_compile_definitions)",
+      "reaches": [
+        "fuzz_tester",
+        "tests"
+      ],
       "target": null
     },
     {
@@ -5465,6 +5529,10 @@
       "linking": false,
       "option": "--coverage",
       "origin": "CMakeLists.txt:23:3 (add_compile_options)",
+      "reaches": [
+        "fuzz_tester",
+        "tests"
+      ],
       "target": null
     },
     {
@@ -5478,6 +5546,10 @@
       "linking": false,
       "option": "-fcondition-coverage",
       "origin": "CMakeLists.txt:23:3 (add_compile_options)",
+      "reaches": [
+        "fuzz_tester",
+        "tests"
+      ],
       "target": null
     },
     {
@@ -5491,6 +5563,10 @@
       "linking": true,
       "option": "--coverage",
       "origin": "CMakeLists.txt:24:3 (add_link_options)",
+      "reaches": [
+        "fuzz_tester",
+        "tests"
+      ],
       "target": null
     },
     {
@@ -5533,6 +5609,10 @@
       "linking": false,
       "option": "/fsanitize=address",
       "origin": "CMakeLists.txt:30:5 (add_compile_options)",
+      "reaches": [
+        "fuzz_tester",
+        "tests"
+      ],
       "target": null
     },
     {
@@ -5547,6 +5627,10 @@
       "linking": false,
       "option": "-fsanitize=address,undefined",
       "origin": "CMakeLists.txt:32:5 (add_compile_options)",
+      "reaches": [
+        "fuzz_tester",
+        "tests"
+      ],
       "target": null
     },
     {
@@ -5561,6 +5645,10 @@
       "linking": true,
       "option": "-fsanitize=address,undefined",
       "origin": "CMakeLists.txt:33:5 (add_link_options)",
+      "reaches": [
+        "fuzz_tester",
+        "tests"
+      ],
       "target": null
     },
     {
@@ -5592,6 +5680,10 @@
       "linking": false,
       "option": "-Werror",
       "origin": "CMakeLists.txt:39:3 (add_compile_options)",
+      "reaches": [
+        "fuzz_tester",
+        "tests"
+      ],
       "target": null
     },
     {
@@ -5654,6 +5746,9 @@
       "linking": false,
       "option": "-fsanitize=fuzzer,undefined,address",
       "origin": "fuzz_test/CMakeLists.txt:3:3 (target_compile_options)",
+      "reaches": [
+        "fuzz_tester"
+      ],
       "target": "fuzz_tester"
     },
     {
@@ -5665,6 +5760,9 @@
       "linking": true,
       "option": "-fsanitize=fuzzer,undefined,address",
       "origin": "fuzz_test/CMakeLists.txt:4:3 (target_link_options)",
+      "reaches": [
+        "fuzz_tester"
+      ],
       "target": "fuzz_tester"
     },
     {
@@ -5731,6 +5829,26 @@
       "kind": "Declared",
       "manager": "FetchContent",
       "origin": "cmake/Dependencies.cmake:7:1 (fetchcontent_makeavailable)"
+    },
+    {
+      "build_system": "CMake",
+      "directory": "test",
+      "kind": "BuildTarget",
+      "name": "tests",
+      "origin": "test/CMakeLists.txt:1:1 (add_executable)",
+      "sources": [
+        "test/tests.cpp"
+      ]
+    },
+    {
+      "build_system": "CMake",
+      "directory": "fuzz_test",
+      "kind": "BuildTarget",
+      "name": "fuzz_tester",
+      "origin": "fuzz_test/CMakeLists.txt:1:1 (add_executable)",
+      "sources": [
+        "fuzz_test/fuzz_tester.cpp"
+      ]
     },
     {
       "advisory": "",

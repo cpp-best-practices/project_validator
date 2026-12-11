@@ -114,6 +114,18 @@ class BuildSettingTests(unittest.TestCase):
         only_some = ci(f"{BUILD} -warnaserror:CS8602")
         self.assertEqual(run_as(self, WARNINGS_AS_ERRORS, only_some, DOTNET).status, Status.FAIL)
 
+    def test_a_project_s_settings_reach_that_project_and_shared_ones_every_project_below(self) -> None:
+        """A unit is covered when every project compiling its C# gets the setting (docs/rules.md section 4)."""
+        errors = "<Project><PropertyGroup><TreatWarningsAsErrors>true</TreatWarningsAsErrors></PropertyGroup></Project>"
+        one = {"src/App/App.csproj": errors, **TEST_PROJECT, **ci(BUILD)}
+        result = run_in_layout(self, CSHARP, WARNINGS_AS_ERRORS, one)
+        # The test project is a unit of its own, judged on the reduced tier.
+        self.assertEqual(result.status, Status.WARN)
+        reached = "tests/App.Tests: TreatWarningsAsErrors is found but reaches none of the C# files in tests/App.Tests"
+        self.assertIn(reached, result.details)
+        shared = {**_props("TreatWarningsAsErrors=true"), **TEST_PROJECT, **ci(BUILD)}
+        self.assertEqual(run_in_layout(self, CSHARP, WARNINGS_AS_ERRORS, shared).status, Status.PASS)
+
     def test_formatters_check_without_changing(self) -> None:
         # dotnet format and CSharpier format C#; Fantomas formats F#.
         for layout, command in (

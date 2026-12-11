@@ -13,6 +13,7 @@ from collections.abc import Callable, Iterable, Iterator
 from project_validator.facts import Facts
 from project_validator.facts.build import CompilerOption
 from project_validator.facts.practices import Evidence, Found, Requirement
+from project_validator.facts.scopes import Reached
 from project_validator.tools.toolchains import (
     WARNING_LEVEL_HINTS,
     WARNINGS_AS_ERRORS_SETTING_HINTS,
@@ -85,7 +86,8 @@ def build_options(flag: Flag, languages: frozenset[str]) -> Found:
             return
         for option in options:
             if flag.option.fullmatch(option.option):
-                yield Evidence(option.origin.path, option.applies.requires)
+                reached = None if option.reaches is None else Reached(option.build_system, option.reaches)
+                yield Evidence(option.origin.path, option.applies.requires, reached=reached)
 
     return found
 

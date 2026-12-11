@@ -45,7 +45,11 @@ class StaticAnalysisTests(unittest.TestCase):
         cases = (
             (WELL_CONFIGURED, (CXX,), "clang-tidy (.clang-tidy) and cppcheck run"),
             (WELL_CONFIGURED_PYTHON, (PYTHON,), "ruff check runs"),
-            (WELL_CONFIGURED_RUST, (RUST,), "clippy (Cargo.toml) runs"),
+            (
+                WELL_CONFIGURED_RUST,
+                (RUST,),
+                "the root: clippy (Cargo.toml) runs; fuzz: clippy (Cargo.toml, fuzz/Cargo.toml) runs",
+            ),
             (WELL_CONFIGURED_GO, (GO,), "go vet, staticcheck and golangci-lint (.golangci.yml) run"),
         )
         for files, ecosystems, message in cases:

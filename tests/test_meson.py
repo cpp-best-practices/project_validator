@@ -24,7 +24,7 @@ from project_validator.build_systems.meson.values import (
 )
 from project_validator.facts import Command, Fact, Setting
 from project_validator.facts import Unknown as UnknownFact
-from project_validator.facts.build import Applies, BuildSetting, CompilerOption
+from project_validator.facts.build import Applies, BuildSetting, BuildTarget, CompilerOption
 from project_validator.facts.conditions import ALWAYS, DIMENSIONS, NEVER, both, negated, only, requiring
 from tests.support import github_job, make_context, temp_project
 
@@ -377,6 +377,39 @@ def _expanded(line: str) -> list[tuple[str, ...]]:
     with temp_project({**RUN_TARGETS, **github_job("lint", line)}) as root:
         facts = make_context(root).facts
     return [fact.argv for fact in facts.of(Command) if fact.via]
+
+
+class ScopeTests(unittest.TestCase):
+    """Each option reaches the targets the build applies it to (docs/rules.md section 4, 2026-12-11)."""
+
+    def test_project_target_and_declared_dependency_arguments_reach_their_targets(self) -> None:
+        found = _facts(
+            "project('p', 'c')",
+            "add_project_arguments('-Wshadow', language: 'c')",
+            "warnings = declare_dependency(compile_args: ['-Wextra'])",
+            "passed = declare_dependency(dependencies: [warnings])",
+            "lib = static_library('lib', 'lib.c', c_args: ['-Wpedantic'], dependencies: [passed])",
+            "executable('app', 'app.c', link_with: lib)",
+            "unused = declare_dependency(compile_args: ['-Wconversion'])",
+        )
+        reaches = {fact.option: fact.reaches for fact in found if isinstance(fact, CompilerOption)}
+        del reaches["/W2"]  # warning_level 1 for MSVC
+        self.assertEqual(
+            reaches,
+            {
+                "-Wall": {"lib", "app"},
+                "-Wshadow": {"lib", "app"},
+                "-Wextra": {"lib"},
+                "-Wpedantic": {"lib"},
+                "-Wconversion": frozenset(),
+            },
+        )
+        targets = {fact.name: fact.sources for fact in found if isinstance(fact, BuildTarget)}
+        self.assertEqual(targets, {"lib": ("lib.c",), "app": ("app.c",)})
+
+    def test_without_targets_options_reach_is_not_worked_out(self) -> None:
+        found = _facts("project('p', 'c')")
+        self.assertEqual({fact.reaches for fact in found if isinstance(fact, CompilerOption)}, {None})
 
 
 class RunTargetTests(unittest.TestCase):

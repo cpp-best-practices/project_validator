@@ -1,5 +1,10 @@
 """What evaluated CMake commands set, as facts: compiler and linker options, build settings, CTest tests, test
-executables, CPM and FetchContent dependencies, and custom targets' commands."""
+executables, CPM and FetchContent dependencies, and custom targets' commands.
+
+Each option records the targets it reaches (`Collector.scoped`): a directory's (`add_compile_options`,
+`CMAKE_<LANG>_FLAGS`, `link_libraries`) reaches the targets defined at or below it after it; a target's PRIVATE ones
+that target; PUBLIC and INTERFACE ones also the targets linking it, onward over PUBLIC and INTERFACE links. Aliases
+resolve. Only targets a CMakeLists.txt (or a file it includes) defines count: not a function's nothing calls."""
 
 from __future__ import annotations
 
@@ -17,15 +22,31 @@ from project_validator.build_systems.cmake.generator_expressions import generate
 from project_validator.build_systems.cmake.syntax import Invocation
 from project_validator.build_systems.cmake.values import Item, Value, elements
 from project_validator.facts import Fact, Origin, Setting
-from project_validator.facts.build import BuildSetting, BuildUse, CompilerOption, disjuncts, implied_options
+from project_validator.facts.build import (
+    BuildSetting,
+    BuildTarget,
+    BuildUse,
+    CompilerOption,
+    disjuncts,
+    implied_options,
+)
 from project_validator.facts.conditions import ALWAYS, Condition, both
 from project_validator.facts.dependencies import Declared
 from project_validator.facts.roles import role
+from project_validator.facts.scopes import Links
 from project_validator.facts.testing import NativeModule, test_bodies
+from project_validator.facts.tools import within
 from project_validator.tools.toolchains import WARNINGS_AS_ERRORS_BY_COMPILER
 
 BUILD_SYSTEM = "CMake"
-_SCOPES = frozenset({"BEFORE", "INTERFACE", "PUBLIC", "PRIVATE"})
+# The keywords of `target_*` commands, and the scope each gives the words after it (`target_link_libraries`' old ones
+# too); before any, a link passes its interface on like PUBLIC.
+_KEYWORDS = {"PRIVATE": "PRIVATE", "PUBLIC": "PUBLIC", "INTERFACE": "INTERFACE"} | {
+    "LINK_PRIVATE": "PRIVATE",
+    "LINK_PUBLIC": "PUBLIC",
+    "LINK_INTERFACE_LIBRARIES": "INTERFACE",
+}
+_LIBRARY_KEYWORDS = frozenset({"STATIC", "SHARED", "MODULE", "OBJECT", "UNKNOWN", "EXCLUDE_FROM_ALL"})
 # Variables holding compiler (or linker) flags, for one language and configuration.
 _FLAGS = re.compile(
     r"CMAKE_(?:(?P<language>C|CXX|CUDA|OBJC|OBJCXX|Fortran)|(?P<linker>EXE|SHARED|MODULE)_LINKER)_FLAGS"
@@ -86,6 +107,52 @@ class CustomTarget:
     directory: str
 
 
+@dataclass(slots=True)
+class _Target:
+    """A target: where and when (in evaluation order) it is defined, its sources, and whether it compiles any."""
+
+    origin: Origin
+    directory: str
+    order: int
+    compiles: bool
+    sources: list[str] = field(default_factory=list)
+
+
+@dataclass(frozen=True, slots=True)
+class _Placed:
+    """Where an option was set: its directory, its place in evaluation order, and its scope (PRIVATE, PUBLIC or
+    INTERFACE) when on a target."""
+
+    directory: str
+    order: int
+    scope: str = "PRIVATE"
+
+
+@dataclass(frozen=True, slots=True)
+class _Link:
+    """A target (None: every target defined later at or below `directory`) linking `library` in `scope`."""
+
+    target: str | None
+    library: str
+    scope: str
+    directory: str
+    order: int
+
+
+def _really_evaluated(frame: Frame) -> bool:
+    """Whether evaluation got here from a CMakeLists.txt or a file it includes: not a function nothing calls, nor a
+    file nothing includes (a `cmake -P` script)."""
+    if frame.stack[:1] == () or not frame.stack[0].endswith((".txt", ".cmake")):
+        return False
+    unread = f"{frame.stack[0]} is included"
+    return not all(unread in applies.requires for applies in disjuncts(frame.condition))
+
+
+def _named(name: str) -> bool:
+    """Whether `name` is a target's own name: not empty, unexpanded, a generator expression or imported (`fmt::fmt`)."""
+    return bool(name) and not any(part in name for part in ("${", "$<", "::"))
+
+
 def _definition(text: str) -> str:
     return text if text.startswith(("-D", "/D")) else f"-D{text}"
 
@@ -125,8 +192,16 @@ class Collector:
     registered: set[str] = field(default_factory=set)
     # Each CTest registration: its fact, and the executables it runs.
     registrations: list[tuple[Setting, tuple[str, ...]]] = field(default_factory=list)
+    # For each option's reach (see `scoped`): the commands evaluated so far, the targets defined, aliases, links, and
+    # where each option was set.
+    order: int = 0
+    built: dict[str, _Target] = field(default_factory=dict)
+    aliases: dict[str, str] = field(default_factory=dict)
+    links: list[_Link] = field(default_factory=list)
+    placed: dict[CompilerOption, list[_Placed]] = field(default_factory=dict)
 
     def invoked(self, frame: Frame, invocation: Invocation, words: list[Value]) -> None:
+        self.order += 1
         if (handler := _COMMANDS.get(invocation.name)) is not None:
             handler(self, frame, invocation, words)
         elif invocation.name in _TEST_REGISTRATIONS:
@@ -149,13 +224,80 @@ class Collector:
             self.facts.append(Declared(origin=frame.origin(invocation), manager=manager))
 
     def finished(self, frame: Frame) -> None:
-        """The CMake variables a directory set last, as settings; those that hold flags, as options too."""
+        """The CMake variables a directory set last, as settings; those that hold flags, as options too, reaching
+        every target of the directory."""
+        start = len(self.facts)
         for name, items in frame.scope.variables.items():
             if items is None or not name.startswith("CMAKE_"):
                 continue
             for item in items:
                 if item.origin is not None:
                     self._variable(frame, name, item, item.origin)
+        self._place(start, _Placed(frame.directory, -1))
+
+    def _place(self, start: int, placed: _Placed) -> None:
+        """Record where the options among the facts from `start` on were set."""
+        for fact in self.facts[start:]:
+            if isinstance(fact, CompilerOption):
+                self.placed.setdefault(fact, []).append(placed)
+
+    def define(
+        self, frame: Frame, invocation: Invocation, name: str, sources: Iterable[str], *, compiles: bool
+    ) -> None:
+        """A target that `add_library()` or `add_executable()` defines, with sources."""
+        if _named(name) and _really_evaluated(frame):
+            target = _Target(frame.origin(invocation), frame.directory, self.order, compiles)
+            self.built.setdefault(name, target).sources.extend(sources)
+
+    def scoped(self) -> Iterator[Fact]:
+        """The facts, each option with the targets it reaches, and the targets that compile; as they are when no
+        target compiles."""
+        targets = {name: found for name, found in self.built.items() if found.compiles}
+        if not targets:
+            yield from self.facts
+            return
+        links = self._links(targets)
+        for fact in self.facts:
+            if isinstance(fact, CompilerOption) and fact in self.placed:
+                reached = (self._reach(fact.target, placed, targets, links) for placed in self.placed[fact])
+                yield replace(fact, reaches=frozenset().union(*reached))
+            else:
+                yield fact
+        for name, target in targets.items():
+            yield BuildTarget(
+                origin=target.origin,
+                build_system=BUILD_SYSTEM,
+                name=name,
+                directory=target.directory,
+                sources=tuple(dict.fromkeys(target.sources)),
+            )
+
+    def _links(self, targets: Mapping[str, _Target]) -> Links:
+        """Who links what, aliases resolved; `link_libraries()` links every target defined later at or below."""
+        links = Links()
+        for link in self.links:
+            library = self.aliases.get(link.library, link.library)
+            if link.target is not None:
+                consumer = self.aliases.get(link.target, link.target)
+                links.add(consumer, library, uses=link.scope != "INTERFACE", passes=link.scope != "PRIVATE")
+                continue
+            for name, target in targets.items():
+                if target.order > link.order and within(target.directory, link.directory):
+                    links.add(name, library, uses=True, passes=False)
+        return links
+
+    def _reach(self, name: str | None, placed: _Placed, targets: Mapping[str, _Target], links: Links) -> frozenset[str]:
+        """The compiling targets an option set on target `name` (None: on the directory) reaches."""
+        if name is None:
+            return frozenset(
+                found
+                for found, target in targets.items()
+                if target.order > placed.order and within(target.directory, placed.directory)
+            )
+        name = self.aliases.get(name, name)
+        own = {name} if placed.scope != "INTERFACE" and name in targets else set()
+        passed = links.consumers(name) if placed.scope != "PRIVATE" else frozenset()
+        return frozenset(own | {found for found in passed if found in targets})
 
     def test_executables(self) -> Iterator[Setting]:
         """Executables built from test sources, as (name, whether every source is a test's); those CTest runs count
@@ -195,14 +337,23 @@ class Collector:
                 )
 
     def options(
-        self, frame: Frame, invocation: Invocation, words: Iterable[Value], kind: str, target: str | None = None
+        self,
+        frame: Frame,
+        invocation: Invocation,
+        words: Iterable[Value],
+        kind: str,
+        target: str | None = None,
+        scope: str = "PRIVATE",
     ) -> None:
-        """Options as `add_compile_options()` takes them, each word (or generator expression's list) in its builds."""
+        """Options as `add_compile_options()` takes them, each word (or generator expression's list) in its builds;
+        on a `target`, in its `scope`."""
+        start = len(self.facts)
         for word in words:
             for value in generated(word.text):
                 options = [_definition(option) if kind == "definition" else option for option in elements(value.text)]
                 builds = both(frame.condition, word.when, value.when)
                 self._add(word.origin or frame.origin(invocation), builds, options, kind, target)
+        self._place(start, _Placed(frame.directory, self.order, scope))
 
     def uses(self, frame: Frame, invocation: Invocation, kind: str, names: Iterable[str]) -> None:
         origin = frame.origin(invocation)
@@ -224,9 +375,11 @@ class Collector:
         *,
         default: bool = False,
     ) -> None:
+        start = len(self.facts)
         self.facts += warnings_as_errors(
             frame.origin(invocation), name, value.text, both(frame.condition, value.when), target
         )
+        self._place(start, _Placed(frame.directory, self.order))
         for applies in disjuncts(both(frame.condition, value.when)):
             origin = frame.origin(invocation)
             self.facts.append(
@@ -282,36 +435,59 @@ def _global_options(kind: str) -> Callable[[Collector, Frame, Invocation, list[V
 
 def _target_options(kind: str) -> Callable[[Collector, Frame, Invocation, list[Value]], None]:
     def record(collector: Collector, frame: Frame, invocation: Invocation, words: list[Value]) -> None:
-        if words:
-            options = (word for word in words[1:] if word.text not in _SCOPES)
-            collector.options(frame, invocation, options, kind, words[0].text)
+        for scope, options in _by_scope(words[1:], "PRIVATE"):
+            collector.options(frame, invocation, options, kind, words[0].text, scope)
 
     return record
+
+
+def _by_scope(words: Iterable[Value], first: str) -> Iterator[tuple[str, list[Value]]]:
+    """`words` grouped by the scope keyword before them (`first` before any); `BEFORE` is dropped."""
+    scope = first
+    group: list[Value] = []
+    for word in words:
+        if word.text in _KEYWORDS or word.text == "BEFORE":
+            if group:
+                yield scope, group
+            scope, group = _KEYWORDS.get(word.text, scope), []
+        else:
+            group.append(word)
+    if group:
+        yield scope, group
 
 
 # A variable reference as written (`${CMAKE_THREAD_LIBS_INIT}`), read before evaluation empties an unset one.
 _REFERENCE = re.compile(r"\$\{(\w+)\}")
 
 
-def _linked(collector: Collector, frame: Frame, invocation: Invocation, words: list[Value], target: str | None) -> None:
-    """Flags among linked libraries (`-fsanitize=address`) are link options; the rest, and the variables written
-    among them, are recorded as used."""
-    collector.options(frame, invocation, (word for word in words if word.text.startswith("-")), "link", target)
-    libraries = (word.text for word in words if word.text and not word.text.startswith("-"))
+def _linked(
+    collector: Collector,
+    frame: Frame,
+    invocation: Invocation,
+    groups: list[tuple[str, list[Value]]],
+    target: str | None,
+) -> None:
+    """Flags among linked libraries (`-fsanitize=address`) are link options; the rest are links, and they and the
+    variables written among them are recorded as used."""
+    for scope, words in groups:
+        flags = (word for word in words if word.text.startswith("-"))
+        collector.options(frame, invocation, flags, "link", target, scope)
+        libraries = [word.text for word in words if word.text and not word.text.startswith("-")]
+        collector.links += (_Link(target, library, scope, frame.directory, collector.order) for library in libraries)
+        collector.uses(frame, invocation, "library", libraries)
     written = (name for argument in invocation.arguments for name in _REFERENCE.findall(argument.text))
-    collector.uses(frame, invocation, "library", libraries)
     collector.uses(frame, invocation, "variable", written)
 
 
 def _link_libraries(collector: Collector, frame: Frame, invocation: Invocation, words: list[Value]) -> None:
     """`target_link_libraries(target ...)`."""
     if words:
-        _linked(collector, frame, invocation, [word for word in words[1:] if word.text not in _SCOPES], words[0].text)
+        _linked(collector, frame, invocation, list(_by_scope(words[1:], "PUBLIC")), words[0].text)
 
 
 def _global_link_libraries(collector: Collector, frame: Frame, invocation: Invocation, words: list[Value]) -> None:
     """`link_libraries(...)`: linked by every target below."""
-    _linked(collector, frame, invocation, words, None)
+    _linked(collector, frame, invocation, [("PRIVATE", words)], None)
 
 
 def _find_package(collector: Collector, frame: Frame, invocation: Invocation, words: list[Value]) -> None:
@@ -541,16 +717,38 @@ def _bodies(path: str, text: str | None) -> list[bool] | None:
 
 def _add_executable(collector: Collector, frame: Frame, invocation: Invocation, words: list[Value]) -> None:
     """`add_executable(name [WIN32] sources...)`; an imported executable or an alias builds nothing."""
-    if not words or {"IMPORTED", "ALIAS"} & {word.text for word in words[1:3]}:
+    if not words or _not_built(collector, words):
         return
     _origin, sources = collector.executables.setdefault(words[0].text, (frame.origin(invocation), []))
-    sources += _sources(frame, words[1:])
+    found = list(_sources(frame, words[1:]))
+    sources += found
+    collector.define(frame, invocation, words[0].text, (path for path, _test in found), compiles=True)
+
+
+def _not_built(collector: Collector, words: list[Value]) -> bool:
+    """Whether `add_library()` or `add_executable()` defines an alias (recorded) or imported target."""
+    texts = [word.text for word in words[1:3]]
+    if texts[:1] == ["ALIAS"] and len(words) > 2:
+        collector.aliases[words[0].text] = words[2].text
+    return bool({"IMPORTED", "ALIAS"} & set(texts))
+
+
+def _add_library(collector: Collector, frame: Frame, invocation: Invocation, words: list[Value]) -> None:
+    """`add_library(name [STATIC|SHARED|OBJECT|...] sources...)`; an INTERFACE library compiles nothing."""
+    if not words or _not_built(collector, words):
+        return
+    rest = [word for word in words[1:] if word.text not in _LIBRARY_KEYWORDS]
+    interface = words[1:2] != [] and words[1].text == "INTERFACE"
+    sources = (path for path, _test in _sources(frame, rest))
+    collector.define(frame, invocation, words[0].text, sources, compiles=not interface)
 
 
 def _target_sources(collector: Collector, frame: Frame, _invocation: Invocation, words: list[Value]) -> None:
-    """`target_sources(name PRIVATE sources...)`: more sources of an executable."""
+    """`target_sources(name PRIVATE sources...)`: more sources of a target."""
     if words and words[0].text in collector.executables:
         collector.executables[words[0].text][1].extend(_sources(frame, words[1:]))
+    if words and (target := collector.built.get(words[0].text)) is not None:
+        target.sources.extend(path for path, _test in _sources(frame, words[1:]))
 
 
 def _python_module(collector: Collector, frame: Frame, invocation: Invocation, words: list[Value]) -> None:
@@ -559,6 +757,8 @@ def _python_module(collector: Collector, frame: Frame, invocation: Invocation, w
     name = words[0].text if words else ""
     module = name if name and "${" not in name else None
     collector.facts.append(NativeModule(origin=frame.origin(invocation), language="C++", host="Python", module=module))
+    sources = (path for path, _test in _sources(frame, (word for word in words[1:] if not word.text.isupper())))
+    collector.define(frame, invocation, name, sources, compiles=True)
 
 
 def _execute_process(collector: Collector, frame: Frame, invocation: Invocation, words: list[Value]) -> None:
@@ -600,6 +800,7 @@ _COMMANDS: Mapping[str, Callable[[Collector, Frame, Invocation, list[Value]], No
     "execute_process": _execute_process,
     "add_dependencies": _add_dependencies,
     "add_executable": _add_executable,
+    "add_library": _add_library,
     "target_sources": _target_sources,
     "pybind11_add_module": _python_module,
     "nanobind_add_module": _python_module,

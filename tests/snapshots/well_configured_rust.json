@@ -289,7 +289,7 @@
                     "CI (.github/workflows/ci.yml)"
                   ],
                   "clippy::pedantic": [
-                    "Cargo.toml"
+                    "fuzz/Cargo.toml"
                   ]
                 },
                 "missing": []
@@ -1616,7 +1616,8 @@
             "answer": "yes",
             "defined": {
               "clippy": [
-                "Cargo.toml"
+                "Cargo.toml",
+                "fuzz/Cargo.toml"
               ]
             },
             "known": {
@@ -2083,7 +2084,7 @@
     },
     "static-analysis": {
       "details": [],
-      "message": "clippy (Cargo.toml) runs",
+      "message": "the root: clippy (Cargo.toml) runs; fuzz: clippy (Cargo.toml, fuzz/Cargo.toml) runs",
       "status": "PASS"
     },
     "status-badges": {

@@ -48,10 +48,10 @@ def _why(answer: PracticeAnswer) -> tuple[str, ...]:
 
 
 def _unreached(answer: PracticeAnswer) -> tuple[str, ...]:
-    """`eslint runs in CI but reaches none of the TypeScript files here`."""
+    """`eslint is found but reaches none of the TypeScript files here`: CI runs it, or a build sets it, elsewhere."""
     where = "here" if answer.unit == "." else f"in {answer.unit}"
     return tuple(
-        f"{name} runs in CI but reaches none of the {answer.language} files {where}" for name in answer.unreached
+        f"{name} is found but reaches none of the {answer.language} files {where}" for name in answer.unreached
     )
 
 

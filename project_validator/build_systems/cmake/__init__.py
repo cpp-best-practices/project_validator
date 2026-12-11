@@ -8,7 +8,7 @@ from __future__ import annotations
 import posixpath
 import re
 from collections.abc import Callable, Iterable, Iterator, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import PurePosixPath
 
 from project_validator.build_systems.cmake.build import CMAKE as CMAKE_BUILD_SYSTEM
@@ -21,6 +21,7 @@ from project_validator.build_systems.cmake.run_cmake import RUN_CMAKE_ACTION
 from project_validator.core import Context, Project
 from project_validator.facts import Command, Fact, Origin, PartlyRead, Unknown, resolved
 from project_validator.facts.arguments import starts_with
+from project_validator.facts.build import BuildTarget, CompilerOption
 from project_validator.facts.expansion import CommandExpander, Expansion, Script, joined
 from project_validator.facts.roles import role
 from project_validator.facts.settings import SettingsReader
@@ -60,7 +61,7 @@ def _evaluated(files: Mapping[str, str], source: Callable[[str], str | None] = l
         )
         for name, found in collector.targets.items()
     }
-    facts = (*collector.facts, *collector.test_executables(), *_read_in_part(evaluation))
+    facts = (*collector.scoped(), *collector.test_executables(), *_read_in_part(evaluation))
     return CMakeProject(facts=tuple(dict.fromkeys(facts)), targets=targets)
 
 
@@ -100,8 +101,12 @@ def _untemplated(files: Mapping[str, str]) -> dict[str, str]:
 
 
 def _read_cmake(context: Context) -> Iterator[Fact]:
-    yield from cmake_project(context).facts
-    yield from preset_facts(_files(context.project, PRESET_FILES))
+    """The CMake files' facts, then the presets'; a preset's flags reach every target that compiles."""
+    facts = cmake_project(context).facts
+    yield from facts
+    targets = frozenset(fact.name for fact in facts if isinstance(fact, BuildTarget))
+    for fact in preset_facts(_files(context.project, PRESET_FILES)):
+        yield replace(fact, reaches=targets) if targets and isinstance(fact, CompilerOption) else fact
 
 
 CMAKE = SettingsReader(name="CMake", files=(*CMAKE_FILES, *PRESET_FILES), read_project=_read_cmake)

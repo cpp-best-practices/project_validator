@@ -37,6 +37,10 @@ sets `dotnet_analyzer_diagnostic.severity = none` for every C# project.
 
 `TreatWarningsAsErrors` or `-warnaserror`.
 
+Here and in `compiler-warnings`, a setting in a project file counts for that project; in `Directory.Build.props` (or
+`Directory.Build.targets`) for the projects below it (docs/rules.md section 4). A `.props` file a project imports is not
+read.
+
 ## `mutation-testing`
 
 Stryker.NET (`dotnet stryker`; `stryker-config.json`). It counts only with a break threshold above 0 (`--break-at`, `-b`
