@@ -374,6 +374,9 @@
         "units": [
           {
             "answer": "no",
+            "corpus": [],
+            "corpus_unknowns": [],
+            "fuzzing_times": [],
             "language": "Swift",
             "other_runs": [],
             "property_files": [],

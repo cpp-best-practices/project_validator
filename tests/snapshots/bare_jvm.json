@@ -396,6 +396,9 @@
         "units": [
           {
             "answer": "no",
+            "corpus": [],
+            "corpus_unknowns": [],
+            "fuzzing_times": [],
             "language": "Java",
             "other_runs": [],
             "property_files": [],

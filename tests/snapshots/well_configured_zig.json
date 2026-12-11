@@ -145,6 +145,11 @@
               {
                 "path": ".github/workflows/ci.yml",
                 "pinning": null,
+                "reference": "actions/cache@5a3ec84eff668545956fd18022155c47e93e2684"
+              },
+              {
+                "path": ".github/workflows/ci.yml",
+                "pinning": null,
                 "reference": "codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f"
               },
               {
@@ -413,6 +418,13 @@
         "units": [
           {
             "answer": "yes",
+            "corpus": [
+              "corpus .zig-cache restored by actions/cache"
+            ],
+            "corpus_unknowns": [],
+            "fuzzing_times": [
+              "zig build test: not set"
+            ],
             "language": "Zig",
             "other_runs": [],
             "property_files": [],
@@ -893,7 +905,7 @@
   "results": {
     "action-pinning": {
       "details": [],
-      "message": "all 7 actions are pinned to a commit",
+      "message": "all 8 actions are pinned to a commit",
       "status": "PASS"
     },
     "ci-build-types": {
@@ -989,7 +1001,10 @@
       "status": "PASS"
     },
     "fuzz-testing": {
-      "details": [],
+      "details": [
+        "corpus: corpus .zig-cache restored by actions/cache",
+        "fuzzing time of zig build test: not set"
+      ],
       "message": "fuzz targets in 1 file(s), run by zig build fuzz",
       "status": "PASS"
     },

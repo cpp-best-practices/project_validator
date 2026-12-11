@@ -217,7 +217,8 @@
         "pom.xml",
         "src/main/java/com/example/App.java",
         "src/test/java/com/example/AppFuzzTest.java",
-        "src/test/java/com/example/AppTest.java"
+        "src/test/java/com/example/AppTest.java",
+        "src/test/resources/com/example/AppFuzzTestInputs/addNeverThrows/seed"
       ]
     },
     {
@@ -1544,6 +1545,11 @@
       "kind": "ConfigurationFile",
       "origin": "README.md",
       "reader": "README license links and statements"
+    },
+    {
+      "kind": "ConfigurationFile",
+      "origin": "README.md",
+      "reader": "README OSS-Fuzz badge"
     },
     {
       "kind": "ConfigurationFile",

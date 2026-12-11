@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from project_validator.build_systems.cmake.conditions import LANGUAGE_NAMES
 from project_validator.build_systems.cmake.ctest import CTEST
@@ -15,6 +15,7 @@ from project_validator.facts.fuzzing import FUZZ, LIBFUZZER_OPTION, RUNS, proper
 from project_validator.facts.testing import TestFile
 from project_validator.facts.tools import known_tools, within
 from project_validator.questions import Answer, LanguageAnswers, Question, answer_dict, per_unit
+from project_validator.questions.fuzz_corpus import Corpus, OtherRun, corpus, fuzz_time, step_time
 from project_validator.questions.tooling import ToolAnswer, tool_answer
 
 CMAKE_LANGUAGES = frozenset(LANGUAGE_NAMES.values())
@@ -37,11 +38,13 @@ class FuzzAnswer:
     """Whether fuzz targets exist for one language in one unit and CI runs them.
 
     `tools`: what known fuzzers run and define. `property_files`: property-based test files (not fuzz targets).
-    `other_runs`: fuzzer runs that are not tools (such as a ClusterFuzzLite action), as written."""
+    `other_runs`: fuzzer runs that are not tools (such as a ClusterFuzzLite action), as written. `corpus`: what keeps
+    their corpus between runs or fuzzes continuously, and how long each run fuzzes."""
 
     tools: ToolAnswer
     property_files: tuple[str, ...]
     other_runs: tuple[str, ...]
+    corpus: Corpus = field(default_factory=Corpus)
 
     @property
     def language(self) -> str:
@@ -68,6 +71,9 @@ class FuzzAnswer:
             tools=self.tools.as_dict(),
             property_files=list(self.property_files),
             other_runs=list(self.other_runs),
+            corpus=list(self.corpus.kept),
+            corpus_unknowns=list(self.corpus.unknowns),
+            fuzzing_times=list(self.corpus.times),
         )
 
 
@@ -114,8 +120,9 @@ def _ctest_commands(facts: Facts) -> tuple[Command, ...]:
     return tuple(command for command in facts.of(Command) if CTEST.claims(command, facts) is not None)
 
 
-def _ctest_fuzz_tests(facts: Facts, unit: str) -> Iterator[str]:
-    """CTest tests of `unit` passing a libFuzzer option, when a CI ctest command's filters keep them.
+def _ctest_fuzz_tests(facts: Facts, unit: str) -> Iterator[OtherRun]:
+    """CTest tests of `unit` passing a libFuzzer option, when a CI ctest command's filters keep them, each with how
+    long it fuzzes and the paths it is given (`${CMAKE_CURRENT_SOURCE_DIR}/corpus` reads as a project path).
 
     A heuristic: the `add_test` may sit behind a CMake option CI does not turn on.
     """
@@ -130,20 +137,30 @@ def _ctest_fuzz_tests(facts: Facts, unit: str) -> Iterator[str]:
             and _fuzzes(tuple(str(word) for word in words[1:]))
             and any(_runs_test(command, str(words[0])) for command in commands)
         ):
-            yield f"CTest ({setting.origin.path}): {words[0]}"
+            arguments = tuple(str(word) for word in words[2:])
+            yield OtherRun(
+                name=f"CTest ({setting.origin.path}): {words[0]}",
+                time=fuzz_time(arguments),
+                given=tuple(word for word in arguments if not word.startswith("-") and "$" not in word),
+            )
 
 
-def _other_runs(facts: Facts, unit: str, language: str) -> tuple[str, ...]:
-    """Fuzzer runs that are not tools, as written: every ClusterFuzzLite or CIFuzz step (any language), and, for a
-    language CMake builds, `unit`'s CTest fuzz tests."""
+def _other(facts: Facts, unit: str, language: str) -> tuple[OtherRun, ...]:
+    """Fuzzer runs that are not tools, as written, each with how long it fuzzes: every ClusterFuzzLite or CIFuzz step
+    (any language), and, for a language CMake builds, `unit`'s CTest fuzz tests."""
     found = (
-        f"{name} ({step.origin.path})"
+        OtherRun(name=f"{name} ({step.origin.path})", time=step_time(step))
         for step in facts.of(ActionStep)
         for action, name in FUZZING_RUNNERS.items()
         if step.uses.startswith(action)
     )
     ctest = _ctest_fuzz_tests(facts, unit) if language in CMAKE_LANGUAGES else ()
-    return tuple(dict.fromkeys((*found, *ctest)))
+    return tuple({run.name: run for run in (*found, *ctest)}.values())
+
+
+def _other_runs(facts: Facts, unit: str, language: str) -> tuple[str, ...]:
+    """The names of the fuzzer runs that are not tools (see `_other`)."""
+    return tuple(run.name for run in _other(facts, unit, language))
 
 
 def _property_files(language: str, facts: Facts, unit: str) -> tuple[str, ...]:
@@ -156,17 +173,19 @@ def _property_files(language: str, facts: Facts, unit: str) -> tuple[str, ...]:
     return tuple(dict.fromkeys(found))
 
 
-def fuzzing(language: str, facts: Facts) -> LanguageAnswers[FuzzAnswer]:
-    tools = known_tools()
-    return per_unit(
-        language,
-        facts,
-        lambda unit, named: FuzzAnswer(
-            tools=tool_answer(FUZZ, RUNS, language, facts, tools, unit, auxiliary=named),
-            property_files=_property_files(language, facts, unit),
-            other_runs=_other_runs(facts, unit, language),
-        ),
+def _answer(language: str, facts: Facts, unit: str, named: tuple[str, ...]) -> FuzzAnswer:
+    tools = tool_answer(FUZZ, RUNS, language, facts, known_tools(), unit, auxiliary=named)
+    other = _other(facts, unit, language)
+    return FuzzAnswer(
+        tools=tools,
+        property_files=_property_files(language, facts, unit),
+        other_runs=tuple(run.name for run in other),
+        corpus=corpus(language, unit, facts, targets=tools.definitions(), other=other, auxiliary=named),
     )
+
+
+def fuzzing(language: str, facts: Facts) -> LanguageAnswers[FuzzAnswer]:
+    return per_unit(language, facts, lambda unit, named: _answer(language, facts, unit, named))
 
 
 FUZZ_QUESTION = Question(

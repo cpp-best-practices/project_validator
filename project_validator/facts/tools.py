@@ -234,6 +234,14 @@ def pathed() -> frozenset[str]:
 
 
 @functools.cache
+def _corpus_given() -> frozenset[str]:
+    """The aspects whose runs' plain words are inputs, never code: a fuzzer's corpus directories (#557)."""
+    from project_validator.facts.fuzzing import FUZZ
+
+    return frozenset({FUZZ})
+
+
+@functools.cache
 def tested() -> frozenset[str]:
     """The aspects of a run of tests (tests and coverage), whose paths are what it runs (upstream #476)."""
     from project_validator.facts.coverage import COVERAGE
@@ -1244,7 +1252,8 @@ def _tool_run(tool: Tool, command: Command, run: Run, sources: _Sources, scoped:
         provides={aspect: levels for aspect, levels in run.provides.items() if levels},
         # Naming only paths that are not there (`mvn -pl gone-module`) reaches none of the project.
         scope=()
-        if sources.foreign(command, tool.languages) or (named.missed and not named.paths and not named.unread)
+        if sources.foreign(command, tool.languages)
+        or (named.missed and not named.paths and not named.unread and not set(run.provides) <= _corpus_given())
         else _scope(command),
         read=run.read,
         via=command.via,

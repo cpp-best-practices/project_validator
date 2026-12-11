@@ -12,7 +12,14 @@ from project_validator.checks.compiler_warnings import compiler_warnings
 from project_validator.checks.coverage import coverage
 from project_validator.checks.fuzz_testing import fuzz_testing
 from project_validator.core import Check, Options, Result, Status
-from tests.support import GITHUB_WORKFLOW, PROJECT_LAYOUTS, checks_named, github_job, run_in_every_layout
+from tests.support import (
+    GITHUB_WORKFLOW,
+    PROJECT_LAYOUTS,
+    checks_named,
+    github_job,
+    run_in_every_layout,
+    workflow_steps,
+)
 
 CI_BUILD_TYPES, HARDENING, SANITIZERS, STATIC_ANALYSIS, WARNINGS_AS_ERRORS = checks_named(
     "ci-build-types", "hardening", "sanitizers", "static-analysis", "warnings-as-errors"
@@ -73,12 +80,6 @@ def _in_layout(
 ) -> Result:
     layouts = tuple(layout for layout in PROJECT_LAYOUTS if layout.name == name)
     return run_in_every_layout(test, selected, files, layouts, options)
-
-
-def _steps(*steps: str | Mapping[str, object]) -> dict[str, str]:
-    """A workflow whose one job runs `steps`: a string is a `run:` line, a mapping is the step as written."""
-    parsed = [{"run": step} if isinstance(step, str) else dict(step) for step in steps]
-    return {GITHUB_WORKFLOW: json.dumps({"jobs": {"build": {"runs-on": "ubuntu-latest", "steps": parsed}}})}
 
 
 def _cmake(flags: str, ci: Mapping[str, str] | None = None) -> dict[str, str]:
@@ -146,15 +147,15 @@ class CoverageTests(unittest.TestCase):
         """A Codecov or Coveralls upload reports coverage, report-only; vitest and codecov.yml thresholds gate it
         (PostgREST)."""
         cases = {
-            "Codecov": ("Julia package", _steps(*JULIA_COVERAGE, CODECOV), "reported"),
+            "Codecov": ("Julia package", workflow_steps(*JULIA_COVERAGE, CODECOV), "reported"),
             "Coveralls": (
                 CMAKE_CXX,
-                _steps("lcov --rc branch_coverage=1 --capture -o coverage.info", COVERALLS),
+                workflow_steps("lcov --rc branch_coverage=1 --capture -o coverage.info", COVERALLS),
                 "reported",
             ),
-            "deno": ("Deno TypeScript", _steps("deno test --coverage", CODECOV), "reported"),
-            "codecov.yml": ("Julia package", {**CODECOV_YML, **_steps(*JULIA_COVERAGE, CODECOV)}, "gated"),
-            "vitest": ("npm JavaScript", {**VITEST_THRESHOLDS, **_steps("npx vitest --coverage")}, "gated"),
+            "deno": ("Deno TypeScript", workflow_steps("deno test --coverage", CODECOV), "reported"),
+            "codecov.yml": ("Julia package", {**CODECOV_YML, **workflow_steps(*JULIA_COVERAGE, CODECOV)}, "gated"),
+            "vitest": ("npm JavaScript", {**VITEST_THRESHOLDS, **workflow_steps("npx vitest --coverage")}, "gated"),
         }
         for name, (layout, files, rung) in cases.items():
             with self.subTest(name):
@@ -167,17 +168,19 @@ class CoverageTests(unittest.TestCase):
 class FuzzTestingTests(unittest.TestCase):
     def test_cifuzz_and_a_shell_loop_over_fuzzer_binaries_run_the_targets(self) -> None:
         """CIFuzz actions run the fuzzers, as does a shell loop over fuzzer binaries (h3)."""
-        cifuzz = _steps(
+        cifuzz = workflow_steps(
             {"uses": f"{CIFUZZ}/build_fuzzers@master", "with": {"oss-fuzz-project-name": "x"}},
             {"uses": f"{CIFUZZ}/run_fuzzers@master", "with": {"oss-fuzz-project-name": "x", "fuzz-seconds": 300}},
         )
-        loop = _steps(
+        loop = workflow_steps(
             "for fuzzer in bin/fuzzer*; do\n  echo $fuzzer\n  $fuzzer -runs=100000 -max_total_time=60\ndone\n"
         )
-        for name, ci in (("CIFuzz", cifuzz), ("shell loop", loop)):
+        # The rest (#557): CIFuzz reads OSS-Fuzz's corpus, shown by its badge; the loop starts from an empty corpus.
+        badge = {"README.md": "![](https://oss-fuzz-build-logs.storage.googleapis.com/badges/x.svg)\n"}
+        for name, ci, status in (("CIFuzz", {**cifuzz, **badge}, Status.PASS), ("shell loop", loop, Status.WARN)):
             with self.subTest(name):
                 result = _in_layout(self, CMAKE_CXX, fuzz_testing, {**FUZZ_TARGET, **ci})
-                self.assertEqual(result.status, Status.PASS, result)
+                self.assertEqual(result.status, status, result)
                 self.assertIn("fuzz targets in 1 file(s), run by", result.message)
 
 

@@ -9,7 +9,7 @@
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.worker.json",
     "test": "c8 --check-coverage --branches 100 --lines 100 --all --include \"web/*.js\" --include \"project_validator/views/assets/*.js\" node --test \"tests/web/*.test.mjs\"",
     "test:browsers": "playwright test",
-    "fuzz": "jazzer tests/web/repository.fuzz.cjs --sync -- -max_total_time=60",
+    "fuzz": "jazzer tests/web/repository.fuzz.cjs tests/fuzz/corpus/repository --sync -- -max_total_time=60",
     "mutate": "stryker run --incremental"
   },
   "devDependencies": {

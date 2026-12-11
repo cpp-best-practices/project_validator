@@ -186,6 +186,7 @@
         "README.md",
         "SECURITY.md",
         "pyproject.toml",
+        "tests/fuzz/corpus/seed",
         "tests/fuzz/fuzz_app.py",
         "tests/test_app.py",
         "uv.lock"
@@ -856,6 +857,7 @@
       "argv": [
         "python",
         "tests/fuzz/fuzz_app.py",
+        "tests/fuzz/corpus",
         "-max_total_time=30"
       ],
       "condition": null,
@@ -866,7 +868,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:test[0]",
       "kind": "Command",
-      "line": "python tests/fuzz/fuzz_app.py -max_total_time=30",
+      "line": "python tests/fuzz/fuzz_app.py tests/fuzz/corpus -max_total_time=30",
       "origin": ".github/workflows/ci.yml:24:9 (jobs.test.steps[13].run)",
       "piped": [],
       "requires": "",
@@ -1274,6 +1276,7 @@
       "argv": [
         "python",
         "tests/fuzz/fuzz_app.py",
+        "tests/fuzz/corpus",
         "-max_total_time=30"
       ],
       "condition": null,
@@ -1284,7 +1287,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:test[1]",
       "kind": "Command",
-      "line": "python tests/fuzz/fuzz_app.py -max_total_time=30",
+      "line": "python tests/fuzz/fuzz_app.py tests/fuzz/corpus -max_total_time=30",
       "origin": ".github/workflows/ci.yml:24:9 (jobs.test.steps[13].run)",
       "piped": [],
       "requires": "",
@@ -1692,6 +1695,7 @@
       "argv": [
         "python",
         "tests/fuzz/fuzz_app.py",
+        "tests/fuzz/corpus",
         "-max_total_time=30"
       ],
       "condition": null,
@@ -1702,7 +1706,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:test[2]",
       "kind": "Command",
-      "line": "python tests/fuzz/fuzz_app.py -max_total_time=30",
+      "line": "python tests/fuzz/fuzz_app.py tests/fuzz/corpus -max_total_time=30",
       "origin": ".github/workflows/ci.yml:24:9 (jobs.test.steps[13].run)",
       "piped": [],
       "requires": "",
@@ -2110,6 +2114,7 @@
       "argv": [
         "python",
         "tests/fuzz/fuzz_app.py",
+        "tests/fuzz/corpus",
         "-max_total_time=30"
       ],
       "condition": null,
@@ -2120,7 +2125,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:test[3]",
       "kind": "Command",
-      "line": "python tests/fuzz/fuzz_app.py -max_total_time=30",
+      "line": "python tests/fuzz/fuzz_app.py tests/fuzz/corpus -max_total_time=30",
       "origin": ".github/workflows/ci.yml:24:9 (jobs.test.steps[13].run)",
       "piped": [],
       "requires": "",
@@ -2528,6 +2533,7 @@
       "argv": [
         "python",
         "tests/fuzz/fuzz_app.py",
+        "tests/fuzz/corpus",
         "-max_total_time=30"
       ],
       "condition": null,
@@ -2538,7 +2544,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:test[4]",
       "kind": "Command",
-      "line": "python tests/fuzz/fuzz_app.py -max_total_time=30",
+      "line": "python tests/fuzz/fuzz_app.py tests/fuzz/corpus -max_total_time=30",
       "origin": ".github/workflows/ci.yml:24:9 (jobs.test.steps[13].run)",
       "piped": [],
       "requires": "",
@@ -2946,6 +2952,7 @@
       "argv": [
         "python",
         "tests/fuzz/fuzz_app.py",
+        "tests/fuzz/corpus",
         "-max_total_time=30"
       ],
       "condition": null,
@@ -2956,7 +2963,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:test[5]",
       "kind": "Command",
-      "line": "python tests/fuzz/fuzz_app.py -max_total_time=30",
+      "line": "python tests/fuzz/fuzz_app.py tests/fuzz/corpus -max_total_time=30",
       "origin": ".github/workflows/ci.yml:24:9 (jobs.test.steps[13].run)",
       "piped": [],
       "requires": "",
@@ -3379,6 +3386,11 @@
       "kind": "ConfigurationFile",
       "origin": "README.md",
       "reader": "README license links and statements"
+    },
+    {
+      "kind": "ConfigurationFile",
+      "origin": "README.md",
+      "reader": "README OSS-Fuzz badge"
     },
     {
       "kind": "ConfigurationFile",

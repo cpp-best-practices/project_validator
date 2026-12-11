@@ -14,7 +14,9 @@ run by `dotnet test`, also from a Cake task CI runs (`dotnet cake`).
 ## `fuzz-testing`
 
 SharpFuzz targets (calling `Fuzzer.Run`, `Fuzzer.OutOfProcess.Run` or `Fuzzer.LibFuzzer.Run`) run by `libfuzzer-dotnet`,
-or by `afl-fuzz` with `dotnet` or a `.dll` after `--`. `sharpfuzz` only instruments. Property-based: FsCheck.
+or by `afl-fuzz` with `dotnet` or a `.dll` after `--`. `sharpfuzz` only instruments. Property-based: FsCheck. A
+committed corpus directory the run is given (`afl-fuzz -i seeds`), or one restored by `actions/cache`, is a kept
+corpus; without one, WARN.
 
 ## `coverage`
 

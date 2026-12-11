@@ -14,7 +14,8 @@ packages all live outside its directory (Poetry `packages` with `from`, Polylith
 ## `fuzz-testing`
 
 atheris targets (files calling `atheris.Setup` or `atheris.Fuzz`), run by `python <target>.py`. Property-based:
-Hypothesis.
+Hypothesis. A committed corpus directory the run is given (`python <target>.py corpus/`) or one restored by
+`actions/cache` is a kept corpus; without one, WARN.
 
 ## `coverage`
 

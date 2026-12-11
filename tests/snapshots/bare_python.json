@@ -400,6 +400,9 @@
         "units": [
           {
             "answer": "no",
+            "corpus": [],
+            "corpus_unknowns": [],
+            "fuzzing_times": [],
             "language": "Python",
             "other_runs": [],
             "property_files": [],

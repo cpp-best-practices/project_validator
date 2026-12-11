@@ -31,7 +31,7 @@ Safety checks stay on in release: `-Doptimize=ReleaseSafe` in CI, or ReleaseSafe
 ## `fuzz-testing`
 
 `std.testing.fuzz` in a test block (or a `fuzz` step in `build.zig`), run by `zig build test --fuzz` or `zig build
-fuzz`.
+fuzz`. A `.zig-cache` restored by `actions/cache` keeps its corpus; without it, WARN.
 
 ## `code-formatting`
 

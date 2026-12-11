@@ -273,6 +273,7 @@
         ".github/workflows/function-limits.yml",
         ".gitignore",
         ".swiftlint.yml",
+        "Fuzz/corpus/seed",
         "LICENSE",
         "Package.resolved",
         "Package.swift",
@@ -3399,6 +3400,7 @@
       "advisory": "",
       "argv": [
         ".build/debug/AppFuzz",
+        "Fuzz/corpus",
         "-max_total_time=30"
       ],
       "condition": null,
@@ -3409,7 +3411,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:fuzz",
       "kind": "Command",
-      "line": ".build/debug/AppFuzz -max_total_time=30",
+      "line": ".build/debug/AppFuzz Fuzz/corpus -max_total_time=30",
       "origin": ".github/workflows/ci.yml:31:9 (jobs.fuzz.steps[3].run)",
       "piped": [],
       "requires": "",
@@ -4290,6 +4292,11 @@
       "kind": "ConfigurationFile",
       "origin": "README.md",
       "reader": "README license links and statements"
+    },
+    {
+      "kind": "ConfigurationFile",
+      "origin": "README.md",
+      "reader": "README OSS-Fuzz badge"
     },
     {
       "kind": "ConfigurationFile",

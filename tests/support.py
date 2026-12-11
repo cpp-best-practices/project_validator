@@ -398,6 +398,12 @@ def github_action(uses: str, **inputs: str) -> dict[str, str]:
     return {GITHUB_WORKFLOW: json.dumps({"jobs": {"build": {"runs-on": "ubuntu-latest", "steps": steps}}})}
 
 
+def workflow_steps(*steps: str | Mapping[str, object]) -> dict[str, str]:
+    """A GitHub workflow whose one job runs `steps`: a string is a `run:` line, a mapping is the step as written."""
+    parsed = [{"run": step} if isinstance(step, str) else dict(step) for step in steps]
+    return {GITHUB_WORKFLOW: json.dumps({"jobs": {"build": {"runs-on": "ubuntu-latest", "steps": parsed}}})}
+
+
 def github_steps(*steps: str) -> dict[str, str]:
     """A GitHub workflow whose one job runs `steps`, each written `run: command` or `uses: action`."""
     parsed = [dict([step.split(": ", 1)]) for step in steps]

@@ -15,7 +15,8 @@ ava, borp, qunit, `node --test`, `deno test`, `bun test`, playwright or a packag
 ## `fuzz-testing`
 
 Jazzer.js targets (an exported `fuzz` function, or `it.fuzz(` tests) run by `npx jazzer <target>`, or by `jest` with
-`JAZZER_FUZZ=1` in the environment. Property-based: fast-check.
+`JAZZER_FUZZ=1` in the environment. Property-based: fast-check. A committed corpus directory `jazzer` is given, or one
+restored by `actions/cache`, is a kept corpus; without one, WARN.
 
 ## `coverage`
 

@@ -212,6 +212,7 @@
         "SECURITY.md",
         "cmake/Dependencies.cmake",
         "fuzz_test/CMakeLists.txt",
+        "fuzz_test/corpus/seed",
         "fuzz_test/fuzz_tester.cpp",
         "test/CMakeLists.txt"
       ]
@@ -5151,6 +5152,11 @@
     },
     {
       "kind": "ConfigurationFile",
+      "origin": "README.md",
+      "reader": "README OSS-Fuzz badge"
+    },
+    {
+      "kind": "ConfigurationFile",
       "origin": "cmake/Dependencies.cmake",
       "reader": "CMake"
     },
@@ -5626,6 +5632,7 @@
       "value": [
         "fuzz_tester_run",
         "fuzz_tester",
+        "fuzz_test/corpus",
         "-max_total_time=10"
       ]
     },

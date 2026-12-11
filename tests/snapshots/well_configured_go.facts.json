@@ -3562,6 +3562,21 @@
     },
     {
       "kind": "ConfigurationFile",
+      "origin": "README.md",
+      "reader": "README OSS-Fuzz badge"
+    },
+    {
+      "kind": "ConfigurationFile",
+      "origin": "app_test.go",
+      "reader": "go test -fuzz seed inputs"
+    },
+    {
+      "kind": "FuzzSeeds",
+      "origin": "app_test.go",
+      "tool": "go test -fuzz"
+    },
+    {
+      "kind": "ConfigurationFile",
       "origin": "codecov.yml",
       "reader": "Codecov"
     },

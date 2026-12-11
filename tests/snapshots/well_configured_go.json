@@ -543,6 +543,13 @@
         "units": [
           {
             "answer": "yes",
+            "corpus": [
+              "seed inputs in app_test.go"
+            ],
+            "corpus_unknowns": [],
+            "fuzzing_times": [
+              "go test: 30s"
+            ],
             "language": "Go",
             "other_runs": [],
             "property_files": [],
@@ -1235,7 +1242,10 @@
       "status": "PASS"
     },
     "fuzz-testing": {
-      "details": [],
+      "details": [
+        "corpus: seed inputs in app_test.go",
+        "fuzzing time of go test: 30s"
+      ],
       "message": "fuzz targets in 1 file(s), run by go test -fuzz",
       "status": "PASS"
     },

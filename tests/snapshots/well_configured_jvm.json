@@ -575,6 +575,13 @@
         "units": [
           {
             "answer": "yes",
+            "corpus": [
+              "committed seed corpus src/test/resources/com/example/AppFuzzTestInputs"
+            ],
+            "corpus_unknowns": [],
+            "fuzzing_times": [
+              "mvn: not set"
+            ],
             "language": "Java",
             "other_runs": [],
             "property_files": [],
@@ -1256,7 +1263,10 @@
       "status": "PASS"
     },
     "fuzz-testing": {
-      "details": [],
+      "details": [
+        "corpus: committed seed corpus src/test/resources/com/example/AppFuzzTestInputs",
+        "fuzzing time of mvn: not set"
+      ],
       "message": "fuzz targets in 1 file(s), run by Jazzer",
       "status": "PASS"
     },

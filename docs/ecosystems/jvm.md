@@ -17,6 +17,8 @@ plugins (`buildSrc`) are read.
 
 Jazzer (`@FuzzTest` methods or `fuzzerTestOneInput`), run by the `jazzer` command, or by a Maven or Gradle test command
 with `JAZZER_FUZZ=1` in the environment (without it only the seed inputs run). Property-based: jqwik, junit-quickcheck.
+Committed JUnit seeds (`src/test/resources/<package>/<Class>Inputs/`), a corpus directory the `jazzer` command is
+given, or one restored by `actions/cache` is a kept corpus; without one, WARN.
 
 ## `coverage`
 

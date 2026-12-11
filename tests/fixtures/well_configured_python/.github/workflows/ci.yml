@@ -21,4 +21,4 @@ jobs:
       - run: python -m coverage report
       - run: mutmut run
       - run: test -z "$(mutmut results)"
-      - run: python tests/fuzz/fuzz_app.py -max_total_time=30
+      - run: python tests/fuzz/fuzz_app.py tests/fuzz/corpus -max_total_time=30

@@ -45,7 +45,8 @@ libFuzzer (`LLVMFuzzerTestOneInput`) or AFL++ (`__AFL_LOOP`) targets, run by a b
 (`./fuzz_tester -max_total_time=30`), by `afl-fuzz`, or by `ctest` when an `add_test` command passes a libFuzzer option.
 Replaying crash files is no run. `ctest`'s `-R`/`-L` and `-E`/`-LE` filters must keep the fuzz test; all four are
 matched against its name, as labels are not read. A fuzz test behind a CMake option CI never sets still counts.
-Property-based: RapidCheck.
+Property-based: RapidCheck. A kept corpus: a committed directory the run is given (`./fuzz corpus/`,
+`-seed_inputs=`, `afl-fuzz -i seeds`), one restored by `actions/cache`, or ClusterFuzzLite batch mode; else WARN.
 
 ## `coverage`
 

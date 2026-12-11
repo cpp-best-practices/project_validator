@@ -44,38 +44,91 @@ class FuzzTestingTests(unittest.TestCase):
 
     def test_the_well_configured_python_project_passes(self) -> None:
         result = run_as(self, fuzz_testing, WELL_CONFIGURED_PYTHON, PYTHON)
-        self.assertEqual(result, Result.passed("fuzz targets in 1 file(s), run by atheris"))
+        self.assertEqual(
+            result,
+            Result.passed(
+                "fuzz targets in 1 file(s), run by atheris",
+                "corpus: committed seed corpus tests/fuzz/corpus",
+                "fuzzing time of python tests/fuzz/fuzz_app.py tests/fuzz/corpus: 30 seconds",
+            ),
+        )
 
     def test_the_well_configured_cxx_project_passes_through_ctest(self) -> None:
         result = run_as(self, fuzz_testing, fixture_files("well_configured_cpp"), CXX)
         self.assertEqual(
             result,
-            Result.passed("fuzz targets in 1 file(s), run by CTest (fuzz_test/CMakeLists.txt): fuzz_tester_run"),
+            Result.passed(
+                "fuzz targets in 1 file(s), run by CTest (fuzz_test/CMakeLists.txt): fuzz_tester_run",
+                "corpus: committed seed corpus fuzz_test/corpus",
+                "fuzzing time of CTest (fuzz_test/CMakeLists.txt): fuzz_tester_run: 10 seconds",
+            ),
         )
 
     def test_the_well_configured_rust_project_passes(self) -> None:
         result = run_as(self, fuzz_testing, fixture_files("well_configured_rust"), RUST)
-        self.assertEqual(result, Result.passed("fuzz targets in 1 file(s), run by cargo-fuzz"))
+        self.assertEqual(
+            result,
+            Result.passed(
+                "fuzz targets in 1 file(s), run by cargo-fuzz",
+                "corpus: committed seed corpus fuzz/corpus",
+                "fuzzing time of cargo fuzz run parse: 30 seconds",
+            ),
+        )
 
     def test_the_well_configured_go_project_passes(self) -> None:
         result = run_as(self, fuzz_testing, fixture_files("well_configured_go"), GO)
-        self.assertEqual(result, Result.passed("fuzz targets in 1 file(s), run by go test -fuzz"))
+        self.assertEqual(
+            result,
+            Result.passed(
+                "fuzz targets in 1 file(s), run by go test -fuzz",
+                "corpus: seed inputs in app_test.go",
+                "fuzzing time of go test: 30s",
+            ),
+        )
 
     def test_the_well_configured_jvm_project_passes(self) -> None:
         result = run_as(self, fuzz_testing, fixture_files("well_configured_jvm"), JVM)
-        self.assertEqual(result, Result.passed("fuzz targets in 1 file(s), run by Jazzer"))
+        self.assertEqual(
+            result,
+            Result.passed(
+                "fuzz targets in 1 file(s), run by Jazzer",
+                "corpus: committed seed corpus src/test/resources/com/example/AppFuzzTestInputs",
+                "fuzzing time of mvn: not set",
+            ),
+        )
 
     def test_the_well_configured_javascript_project_passes(self) -> None:
         result = run_as(self, fuzz_testing, fixture_files("well_configured_javascript"), JAVASCRIPT_ECOSYSTEM)
-        self.assertEqual(result, Result.passed("fuzz targets in 1 file(s), run by Jazzer.js"))
+        self.assertEqual(
+            result,
+            Result.passed(
+                "fuzz targets in 1 file(s), run by Jazzer.js",
+                "corpus: committed seed corpus fuzz/corpus",
+                "fuzzing time of jazzer fuzz/add.fuzz.js fuzz/corpus: 30 seconds",
+            ),
+        )
 
     def test_the_well_configured_dotnet_project_passes(self) -> None:
         result = run_as(self, fuzz_testing, fixture_files("well_configured_dotnet"), DOTNET)
-        self.assertEqual(result, Result.passed("fuzz targets in 1 file(s), run by SharpFuzz"))
+        self.assertEqual(
+            result,
+            Result.passed(
+                "fuzz targets in 1 file(s), run by SharpFuzz",
+                "corpus: committed seed corpus fuzz/corpus",
+                "fuzzing time of libfuzzer-dotnet: 30 seconds",
+            ),
+        )
 
     def test_the_well_configured_swift_project_passes(self) -> None:
         result = run_as(self, fuzz_testing, fixture_files("well_configured_swift"), SWIFT)
-        self.assertEqual(result, Result.passed("fuzz targets in 1 file(s), run by libFuzzer"))
+        self.assertEqual(
+            result,
+            Result.passed(
+                "fuzz targets in 1 file(s), run by libFuzzer",
+                "corpus: committed seed corpus Fuzz/corpus",
+                "fuzzing time of .build/debug/AppFuzz Fuzz/corpus: 30 seconds",
+            ),
+        )
 
     def test_the_bare_projects_fail(self) -> None:
         bare = (
@@ -122,17 +175,23 @@ class FuzzTestingTests(unittest.TestCase):
         files = {**_without_the_fuzz_step(WELL_CONFIGURED_PYTHON)}
         files |= github_steps("uses: google/clusterfuzzlite/actions/run_fuzzers@v1")
         result = run_as(self, fuzz_testing, files, PYTHON)
+        # Code-change mode alone starts from an empty corpus (#557).
         self.assertEqual(
-            result,
-            Result.passed(f"fuzz targets in 1 file(s), run by ClusterFuzzLite ({GITHUB_WORKFLOW})"),
+            (result.status, result.message),
+            (
+                Status.WARN,
+                f"fuzz targets in 1 file(s), run by ClusterFuzzLite ({GITHUB_WORKFLOW}), but the corpus starts empty "
+                "on each run",
+            ),
         )
 
     def test_both_kinds_of_run_are_named(self) -> None:
         workflow = WELL_CONFIGURED_PYTHON[GITHUB_WORKFLOW]
         files = {**WELL_CONFIGURED_PYTHON, GITHUB_WORKFLOW: f"{workflow}      - uses: {CLUSTERFUZZLITE}\n"}
+        result = run_as(self, fuzz_testing, files, PYTHON)
         self.assertEqual(
-            run_as(self, fuzz_testing, files, PYTHON),
-            Result.passed(f"fuzz targets in 1 file(s), run by atheris and ClusterFuzzLite ({GITHUB_WORKFLOW})"),
+            (result.status, result.message),
+            (Status.PASS, f"fuzz targets in 1 file(s), run by atheris and ClusterFuzzLite ({GITHUB_WORKFLOW})"),
         )
 
     def test_a_fuzzer_running_without_recognised_targets_warns(self) -> None:
