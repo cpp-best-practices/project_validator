@@ -1007,9 +1007,25 @@ def _reusable_facts(
         )
         return
     reached, target = found
+    if "with" not in job and _read_alone(reached.paths[-1], target):
+        return  # the same jobs, read where they run before merge on their own
     for label, passed in _calls(job, target, inputs):
         identity = f"{caller}{path}:{job_id}{label} → "
         yield from workflow_facts(reached.paths[-1], target, load, identity, passed, reached, inherited)
+
+
+def _read_alone(path: str, called: object) -> bool:
+    """Whether a called workflow of this repository is also read on its own, running before merge: a call passing
+    no inputs then runs the same jobs again."""
+    if remote.is_remote(path) or not isinstance(called, Mapping):
+        return False
+    triggers = called.get("on", called.get(True))
+    if isinstance(triggers, Mapping):
+        triggers = {name: value for name, value in triggers.items() if name != "workflow_call"}
+    elif isinstance(triggers, (str, list)):
+        triggers = [name for name in ([triggers] if isinstance(triggers, str) else triggers) if name != "workflow_call"]
+    alone = {**{key: value for key, value in called.items() if key not in ("on", True)}, "on": triggers}
+    return bool(_triggers(alone)) and not _cannot_gate(alone)
 
 
 def _modelled_call(path: str, job_id: str, job: Mapping[str, object], identity: str, uses: str) -> Iterator[Fact]:
