@@ -5,6 +5,10 @@ function or `name=` (and `<name>-<python>` per Python). Its commands are its `se
 `session.run_always(...)` calls, including in noxfile functions it calls. A non-string argument becomes a variable
 (`$SOURCES`), `*session.posargs` adds nothing, and a non-string program is unknown. `nox` without `-s` runs
 `nox.options.sessions`, or every session.
+
+A call behind an `if` that reads the environment (`os.environ.get("CI")`, `"CI" in os.environ`, a module-level name
+set from one) is judged like a Ruby guard (`ecosystems.ruby.guards`) against the nox command's environment: skipped
+where CI never meets it, required (unknown) where its environment does not settle it. Other conditions guard nothing.
 """
 
 from __future__ import annotations
@@ -12,11 +16,14 @@ from __future__ import annotations
 import ast
 from collections.abc import Iterator
 from dataclasses import dataclass, field
+from functools import partial
 
 from project_validator.core import Context
+from project_validator.ecosystems.ruby.guards import Lookup, holds
 from project_validator.facts import Command, Origin, Unknown, resolved
 from project_validator.facts.arguments import program
-from project_validator.facts.expansion import CommandExpander, Expansion, Invocation, found_at
+from project_validator.facts.conditions import ALWAYS, Condition, both, negated, requiring
+from project_validator.facts.expansion import CommandExpander, Expansion, Invocation, Only, found_at, variable
 from project_validator.parsing import Span
 
 NOXFILE = "noxfile.py"
@@ -36,6 +43,17 @@ class _Noxfile:
     sessions: dict[str, ast.FunctionDef] = field(default_factory=dict)
     functions: dict[str, ast.FunctionDef] = field(default_factory=dict)
     default: list[str] | None = None
+    # Module-level names and the values assigned them (`IN_CI = os.environ.get("CI") == "true"`).
+    names: dict[str, ast.expr] = field(default_factory=dict)
+
+
+@dataclass(frozen=True, slots=True)
+class _Guard:
+    """An `if` a call is behind: its test as a Ruby guard (see the module), as written, and which branch."""
+
+    test: str
+    written: str
+    holding: bool
 
 
 def _is_session(decorator: ast.expr) -> bool:
@@ -73,7 +91,80 @@ def _read(path: str, text: str) -> _Noxfile:
                 noxfile.sessions[_session_name(statement, decorator)] = statement
         elif (default := _default_sessions(statement)) is not None:
             noxfile.default = default
+        elif isinstance(statement, ast.Assign) and isinstance(target := statement.targets[0], ast.Name):
+            noxfile.names[target.id] = statement.value
     return noxfile
+
+
+_ENVIRON = ("os.environ.get", "os.getenv", "environ.get", "getenv")
+# A test that reads no variable: it guards nothing (both its branches may run).
+_OTHER = "other"
+
+
+def _read_variable(node: ast.expr) -> str | None:
+    """A variable read as Ruby's (`ENV["X"]`, `ENV.fetch("X", "d")`), or None."""
+    if isinstance(node, ast.Subscript) and ast.unparse(node.value) in ("os.environ", "environ"):
+        key = node.slice
+        return f'ENV["{key.value}"]' if isinstance(key, ast.Constant) and isinstance(key.value, str) else None
+    if not (isinstance(node, ast.Call) and ast.unparse(node.func) in _ENVIRON and node.args):
+        return None
+    name, default = node.args[0], node.args[1] if len(node.args) > 1 else None
+    if not (isinstance(name, ast.Constant) and isinstance(name.value, str)):
+        return None
+    if default is None:
+        return f'ENV["{name.value}"]'
+    given = default.value if isinstance(default, ast.Constant) else None
+    return f'ENV.fetch("{name.value}", "{given}")' if isinstance(given, str) else f'ENV.fetch("{name.value}", x)'
+
+
+def _ruby(node: ast.expr, names: dict[str, ast.expr], seen: frozenset[str] = frozenset()) -> str:
+    """A test as a Ruby guard over `ENV` (see `ecosystems.ruby.guards`); a part reading no variable is `_OTHER`."""
+    if isinstance(node, ast.Name) and node.id in names and node.id not in seen:
+        return _ruby(names[node.id], names, seen | {node.id})
+    if isinstance(node, ast.BoolOp):
+        operator = " && " if isinstance(node.op, ast.And) else " || "
+        return operator.join(f"({_ruby(value, names, seen)})" for value in node.values)
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not):
+        return f"!({_ruby(node.operand, names, seen)})"
+    if isinstance(node, ast.Compare) and len(node.ops) == 1:
+        return _compared(node.left, node.ops[0], node.comparators[0])
+    return _read_variable(node) or _OTHER
+
+
+def _compared(left: ast.expr, operator: ast.cmpop, right: ast.expr) -> str:
+    """`os.environ.get("X") == "v"`, or `"X" in os.environ`, as Ruby."""
+    named = left.value if isinstance(left, ast.Constant) and isinstance(left.value, str) else None
+    if isinstance(operator, (ast.In, ast.NotIn)) and named and ast.unparse(right) in ("os.environ", "environ"):
+        test = f'ENV.key?("{named}")'
+        return f"!{test}" if isinstance(operator, ast.NotIn) else test
+    if isinstance(operator, (ast.Eq, ast.NotEq)):
+        read, text = (_read_variable(left), right) if _read_variable(left) else (_read_variable(right), left)
+        if read and isinstance(text, ast.Constant) and isinstance(text.value, str) and '"' not in text.value:
+            return f'{read} {"==" if isinstance(operator, ast.Eq) else "!="} "{text.value}"'
+    return _OTHER
+
+
+def _guards(noxfile: _Noxfile, node: ast.If) -> tuple[_Guard, _Guard] | None:
+    """The guards of an `if`'s body and of its `else`, or None when its test reads no variable."""
+    test = _ruby(node.test, noxfile.names)
+    if "ENV" not in test:
+        return None
+    written = ast.unparse(node.test)
+    return _Guard(test, written, holding=True), _Guard(f"!({test})", written, holding=False)
+
+
+def _where(guards: tuple[_Guard, ...], lookup: Lookup) -> Condition | None:
+    """Where calls behind `guards` run: None where CI never meets one, required where its environment doesn't
+    settle one."""
+    where = ALWAYS
+    for guard in guards:
+        held = holds(guard.test, lookup)
+        if held is False:
+            return None
+        if held is None:
+            required = requiring(guard.written)
+            where = both(where, required if guard.holding else negated(required))
+    return where
 
 
 def _word(node: ast.expr) -> str | None:
@@ -85,7 +176,7 @@ def _word(node: ast.expr) -> str | None:
     return f"${ast.unparse(node.value if isinstance(node, ast.Starred) else node)}"
 
 
-def _call(noxfile: _Noxfile, name: str, call: ast.Call) -> Expansion | None:
+def _call(noxfile: _Noxfile, name: str, call: ast.Call) -> Invocation | Unknown | None:
     """The command a `session.run` call runs, or an unknown program; None for any other call."""
     if not (isinstance(call.func, ast.Attribute) and call.func.attr in _RUNS and call.args):
         return None
@@ -102,20 +193,48 @@ def _call(noxfile: _Noxfile, name: str, call: ast.Call) -> Expansion | None:
     return Invocation(argv=argv, line=ast.unparse(call), origin=origin)
 
 
-def _commands(noxfile: _Noxfile, name: str, function: ast.FunctionDef, seen: set[str]) -> Iterator[Expansion]:
-    """The commands a session function runs, including via noxfile functions it calls (each once)."""
-    seen.add(function.name)
-    for node in ast.walk(function):
-        if not isinstance(node, ast.Call):
+def _calls(
+    noxfile: _Noxfile, node: ast.AST, guards: tuple[_Guard, ...]
+) -> Iterator[tuple[ast.Call, tuple[_Guard, ...]]]:
+    """Each call in `node`, in source order, with the guards it is behind."""
+    if isinstance(node, ast.If) and (found := _guards(noxfile, node)) is not None:
+        yield from _calls(noxfile, node.test, guards)
+        for branch, guard in ((node.body, found[0]), (node.orelse, found[1])):
+            for statement in branch:
+                yield from _calls(noxfile, statement, (*guards, guard))
+        return
+    if isinstance(node, ast.Call):
+        yield node, guards
+    for child in ast.iter_child_nodes(node):
+        yield from _calls(noxfile, child, guards)
+
+
+@dataclass(frozen=True, slots=True)
+class _Session:
+    """A session being read: its name, the nox command's environment, and the functions already read."""
+
+    name: str
+    lookup: Lookup
+    seen: set[str] = field(default_factory=set)
+
+
+def _commands(
+    noxfile: _Noxfile, session: _Session, function: ast.FunctionDef, guards: tuple[_Guard, ...] = ()
+) -> Iterator[Expansion]:
+    """The commands a session function runs, including via noxfile functions it calls (each once), where its guards
+    let them."""
+    session.seen.add(function.name)
+    for node, behind in _calls(noxfile, function, guards):
+        if (where := _where(behind, session.lookup)) is None:
             continue
-        if (found := _call(noxfile, name, node)) is not None:
-            yield found
+        if (found := _call(noxfile, session.name, node)) is not None:
+            yield found if where == ALWAYS or isinstance(found, Unknown) else Only(found, where)
         elif (
             isinstance(node.func, ast.Name)
             and (called := noxfile.functions.get(node.func.id))
-            and called.name not in seen
+            and called.name not in session.seen
         ):
-            yield from _commands(noxfile, name, called, seen)
+            yield from _commands(noxfile, session, called, behind)
 
 
 def _chosen(noxfile: _Noxfile, wanted: str) -> str | None:
@@ -145,13 +264,13 @@ def _unknown(command: Command, reason: str) -> Iterator[Expansion]:
     return iter((Unknown(origin=command.origin, subject="the nox sessions", reason=reason, hides="commands"),))
 
 
-def _sessions(noxfile: _Noxfile, names: list[str], command: Command) -> Iterator[Expansion]:
+def _sessions(noxfile: _Noxfile, names: list[str], command: Command, lookup: Lookup) -> Iterator[Expansion]:
     for wanted in dict.fromkeys(names):
         if (name := _chosen(noxfile, wanted)) is None:
             reason = f"{NOXFILE} defines none"
             yield Unknown(origin=command.origin, subject=f"the nox session {wanted}", reason=reason, hides="commands")
         else:
-            yield from _commands(noxfile, name, noxfile.sessions[name], set())
+            yield from _commands(noxfile, _Session(name, lookup), noxfile.sessions[name])
 
 
 def _nox(command: Command, context: Context) -> Iterator[Expansion] | None:
@@ -174,7 +293,9 @@ def _nox(command: Command, context: Context) -> Iterator[Expansion] | None:
     if not noxfile.sessions and antsibull:
         return None  # antsibull-nox's sessions, which its own configuration defines (see the Ansible profile)
     names = _session_names(argv) or noxfile.default or list(noxfile.sessions)
-    return _sessions(noxfile, names, command)
+    from project_validator.ci import live_ci_facts  # the CI readers import the profiles
+
+    return _sessions(noxfile, names, command, partial(variable, command, facts=live_ci_facts(context)))
 
 
 NOX = CommandExpander(name="nox sessions", expand=_nox)

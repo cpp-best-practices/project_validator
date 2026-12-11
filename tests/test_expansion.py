@@ -796,6 +796,29 @@ class NoxTests(unittest.TestCase):
         )
         self.assertEqual(unknowns({}, "nox -s lint"), [("the nox sessions", "no noxfile.py is found")])
 
+    def test_a_run_behind_an_environment_guard_counts_only_where_ci_meets_it(self) -> None:
+        """An `if` reading the environment is judged against the nox command's (found in 40cef7d3); others guard
+        nothing."""
+        noxfile = (
+            "import os\nimport nox\nIN_CI = os.environ.get('CI') == 'true'\n\n@nox.session\ndef tests(session):\n"
+            "    if IN_CI:\n        session.run('pytest', '--cov')\n    else:\n        session.run('pytest')\n"
+            "    if 'SLOW' in os.environ:\n        session.run('pytest', '--slow')\n"
+            "    if not os.getenv('DOCS', ''):\n        session.run('sphinx-build', 'docs')\n"
+            "    if session.posargs:\n        session.run('coverage', 'report')\n"
+        )
+        step = {"run": "nox -s tests", "env": {"DOCS": "${{ secrets.DOCS }}"}}
+        workflow = {GITHUB_WORKFLOW: json.dumps({"jobs": {"t": {"runs-on": "ubuntu-latest", "steps": [step]}}})}
+        facts = project_facts({"noxfile.py": noxfile, **workflow})
+        ran = {command.argv: command.requires for command in facts.of(Command) if command.via}
+        self.assertEqual(
+            ran,
+            {
+                ("pytest", "--cov"): "",
+                ("sphinx-build", "docs"): "not os.getenv('DOCS', '')",
+                ("coverage", "report"): "",
+            },
+        )
+
 
 class ShellScriptTests(unittest.TestCase):
     SCRIPT: ClassVar[dict[str, str]] = {"ci/lint.sh": "#!/usr/bin/env bash\nset -e\nruff check .\n"}
