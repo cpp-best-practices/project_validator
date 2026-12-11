@@ -2,6 +2,11 @@ from __future__ import annotations
 
 import contextlib
 import io
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
 import tomllib
 import unittest
 from collections.abc import Iterator
@@ -275,6 +280,53 @@ class CliTests(unittest.TestCase):
     def test_pyyaml_can_not_be_disabled(self) -> None:
         with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
             main(["--no-yaml", str(FIXTURES / "well_configured_cpp")])
+
+
+ROOT = Path(__file__).parent.parent
+# Every output, as two runs of one commit must print it byte for byte (#613).
+OUTPUTS: tuple[tuple[str, ...], ...] = (
+    *(("--format", each, "--score") for each in ("text", "json", "markdown", "html")),
+    ("--format", "text", "--color", "always", "--verbose", "--score"),
+    ("--facts",),
+    ("--answers",),
+    ("--map",),
+)
+# The validator with its clock starting at argv[1] and moving argv[2] seconds a reading.
+CLOCKED = (
+    "import itertools, runpy, sys, time; clock = itertools.count(float(sys.argv.pop(1)), float(sys.argv.pop(1)));"
+    " time.perf_counter = lambda: next(clock); runpy.run_module('project_validator', run_name='__main__')"
+)
+# A step setting several variables before its command, whose environment the facts print.
+SHELL_VARIABLES = (
+    "on: push\njobs:\n  vars:\n    runs-on: ubuntu-latest\n    steps:\n      - run: |\n"
+    + "".join(f"          {name}=1\n" for name in ("status", "budget", "zeta", "alpha", "mid", "omega"))
+    + "          make check\n"
+)
+
+
+class DeterminismTests(unittest.TestCase):
+    """Two runs of one commit print the same bytes: from different working directories and copies, with different
+    clocks and hash seeds."""
+
+    @staticmethod
+    def _run(cwd: Path, project: str, arguments: tuple[str, ...], seed: str, clock: tuple[str, str]) -> str:
+        environment = {**os.environ, "PYTHONHASHSEED": seed, "PYTHONPATH": str(ROOT)}
+        command = [sys.executable, "-c", CLOCKED, *clock, *arguments, project]
+        return subprocess.run(  # noqa: S603 - this interpreter and the validator
+            command, cwd=cwd, env=environment, capture_output=True, text=True, check=False
+        ).stdout
+
+    def test_every_output_is_the_same_on_two_runs(self) -> None:
+        with tempfile.TemporaryDirectory() as first, tempfile.TemporaryDirectory() as second:
+            for directory in (first, second):
+                copied = shutil.copytree(FIXTURES / "well_configured_cpp", Path(directory) / "project")
+                (copied / ".github/workflows/vars.yml").write_text(SHELL_VARIABLES, encoding="utf-8")
+            for arguments in OUTPUTS:
+                with self.subTest(arguments=arguments):
+                    inside = self._run(Path(first) / "project", ".", arguments, "1", ("0", "0.01"))
+                    outside = self._run(Path(second), "project", arguments, "2", ("5", "3.7"))
+                    self.assertTrue(inside)
+                    self.assertEqual(inside, outside)
 
 
 class DependencyTests(unittest.TestCase):

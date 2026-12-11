@@ -129,6 +129,12 @@ class ShellValuesTests(unittest.TestCase):
         arms = " ".join(f"{index}) X={index};;" for index in range(shell_values.MOST_VALUES + 1))
         self.assertIsNone(_at(f"case $1 in {arms} esac\nrun $X", "X"))
 
+    def test_the_variables_at_a_command_come_in_name_order(self) -> None:
+        """So that two runs of one commit print a command's environment the same (#613)."""
+        names = ("status", "budget", "zeta", "alpha", "mid", "omega", "beta", "kappa")
+        found = values_at("".join(f"{name}=1\n" for name in names) + "run\n", {"given": "x", "able": "y"})
+        self.assertEqual(list(found[max(found, key=lambda span: span.line)]), sorted({*names, "given", "able"}))
+
 
 class ShellValuesPathTests(unittest.TestCase):
     """What ends a path, and what a function leaves where it was called."""

@@ -550,7 +550,7 @@ def values_at(
         start.variables[ARGUMENTS] = frozenset({ARGUMENT_SEPARATOR.join(arguments)})
     analysis.script(parse(script, opaque=opaque), start, script)
     return {
-        span: {name: analysis.initial(state, name) for name in {*state.variables, *given}}
+        span: {name: analysis.initial(state, name) for name in sorted({*state.variables, *given})}
         | ({OPENED: None} if state.opened else {})
         for span, state in analysis.at.items()
     }
