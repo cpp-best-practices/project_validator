@@ -337,6 +337,33 @@ class CalledWorkflowInputTests(unittest.TestCase):
         self.assertEqual(argv, [("tox", "-e", "${{ matrix.env }}")])
 
 
+class CalledAndOwnRunsTests(unittest.TestCase):
+    """A workflow that runs on its own and is also called (release.yml calls ci.yml, e24b3490)."""
+
+    def _jobs(self, own: dict[str, None] | None, call: dict[str, object]) -> list[tuple[str, str]]:
+        release = {"on": {"push": {"tags": ["v*"]}}, "jobs": {"ci": {"uses": "./.github/workflows/ci.yml", **call}}}
+        ci = {
+            "on": {"workflow_call": None, **(own or {})},
+            "jobs": {"test": {"runs-on": "ubuntu-latest", "steps": [{"run": "pytest"}]}},
+        }
+        files = {".github/workflows/release.yml": json.dumps(release), ".github/workflows/ci.yml": json.dumps(ci)}
+        with temp_project(files) as root:
+            facts = make_context(root).facts
+        return [(command.job, command.advisory) for command in facts.of(Command)]
+
+    def test_a_call_passing_nothing_of_a_workflow_run_before_merge_adds_no_copy(self) -> None:
+        own = {"pull_request": None}
+        self.assertEqual(self._jobs(own, {"secrets": "inherit"}), [(".github/workflows/ci.yml:test", "")])
+
+    def test_a_call_that_passes_inputs_or_runs_it_sooner_is_read(self) -> None:
+        called = ".github/workflows/release.yml:ci → .github/workflows/ci.yml:test"
+        with_inputs = self._jobs({"pull_request": None}, {"with": {"full": True}})
+        self.assertEqual([job for job, _ in with_inputs], [".github/workflows/ci.yml:test", called])
+        for own in (None, {"workflow_dispatch": None}):
+            with self.subTest(own=own):
+                self.assertIn(called, [job for job, _ in self._jobs(own, {})])
+
+
 class ContainerImageInputTests(unittest.TestCase):
     def test_an_image_input_that_is_empty_off_linux_is_no_container(self) -> None:
         """A `container: image:` input passed `''` means no container: the job runs on its runner."""
