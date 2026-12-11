@@ -44,12 +44,8 @@ NOT_SOURCE_SUFFIXES = frozenset(
 )
 # Java's service-provider files are named after the interface they implement (`com.example.Spi`).
 _SERVICE_PROVIDERS = "META-INF/services/"
-# Suffixes of languages build files name but no profile reads (CMake's `LANGUAGES CUDA OBJC`).
-BUILT_LANGUAGE_SUFFIXES = {
-    "CUDA": (".cu", ".cuh"),
-    "Objective-C": (".m",),
-    "Objective-C++": (".mm",),
-}
+# Suffixes of languages build files name but no profile reads (CMake's `LANGUAGES CUDA`).
+BUILT_LANGUAGE_SUFFIXES = {"CUDA": (".cu", ".cuh")}
 # Hidden top-level configuration directories. Format files there count; language files do not (a script in
 # `.github/scripts` makes no language the project's).
 CONFIGURATION_DIRECTORIES = frozenset(

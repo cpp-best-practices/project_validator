@@ -8,7 +8,7 @@ from pathlib import Path
 from project_validator.build_configurations import build_type_kinds
 from project_validator.build_systems.cmake.conditions import LANGUAGE_NAMES
 from project_validator.build_systems.cmake.syntax import CMakeSyntaxError, Invocation, Kind, invocations
-from project_validator.build_systems.model import C_FAMILY, BuildSystem
+from project_validator.build_systems.model import C_AND_CXX, BuildSystem
 from project_validator.facts import Command, resolved
 from project_validator.facts.arguments import has_option, option_values, program
 from project_validator.facts.dependencies import Lock, PackageManager
@@ -90,7 +90,7 @@ def _project_languages(invocation: Invocation) -> frozenset[str] | None:
         elif listing:
             listed.append(word)
     if not listed:
-        return C_FAMILY
+        return C_AND_CXX
     return frozenset(LANGUAGE_NAMES[word] for word in listed if word in LANGUAGE_NAMES)
 
 
@@ -112,12 +112,12 @@ def cmake_declared_languages(path: str, text: str) -> frozenset[str]:
     try:
         calls = [call for call in invocations(text) if call.name in ("project", "enable_language")]
     except CMakeSyntaxError:
-        return C_FAMILY
+        return C_AND_CXX
     languages: set[str] = set()
     for call in calls:
-        languages |= C_FAMILY if (enabled := _enabled(call)) is None else enabled
+        languages |= C_AND_CXX if (enabled := _enabled(call)) is None else enabled
     if path == "CMakeLists.txt" and not any(call.name == "project" for call in calls):
-        languages |= C_FAMILY
+        languages |= C_AND_CXX
     return frozenset(languages)
 
 

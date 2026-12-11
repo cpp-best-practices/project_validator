@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 
 from project_validator.build_systems.cmake.build import cmake_configures
-from project_validator.ecosystems.model import C_FAMILY
+from project_validator.ecosystems.model import C_AND_CXX, C_FAMILY
 from project_validator.facts import Command, Facts, resolved
 from project_validator.facts.analysis import analysed, analyzer
 from project_validator.facts.arguments import program
@@ -60,7 +60,7 @@ CLANG_TIDY = analyzer(
 )
 CPPCHECK = analyzer(
     name="cppcheck",
-    languages=C_FAMILY,
+    languages=C_AND_CXX,
     how="cppcheck (CMAKE_CXX_CPPCHECK)",
     analyses=_analyzer(re.compile(r"cppcheck(?:-htmlreport)?"), "CPPCHECK"),
     reads=("CMake",),

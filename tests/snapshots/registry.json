@@ -203,7 +203,9 @@
       },
       "languages": [
         "C",
-        "C++"
+        "C++",
+        "Objective-C",
+        "Objective-C++"
       ],
       "name": "AFL++",
       "reads": [],
@@ -431,7 +433,9 @@
       },
       "languages": [
         "C",
-        "C++"
+        "C++",
+        "Objective-C",
+        "Objective-C++"
       ],
       "name": "Coverity Scan",
       "reads": [],
@@ -471,7 +475,8 @@
       },
       "languages": [
         "C",
-        "C++"
+        "C++",
+        "Objective-C"
       ],
       "name": "DevSkim",
       "reads": [],
@@ -884,7 +889,8 @@
       },
       "languages": [
         "C",
-        "C++"
+        "C++",
+        "Objective-C"
       ],
       "name": "GitLab SAST",
       "reads": [],
@@ -1385,7 +1391,9 @@
       },
       "languages": [
         "C",
-        "C++"
+        "C++",
+        "Objective-C",
+        "Objective-C++"
       ],
       "name": "Mull",
       "reads": [],
@@ -1609,6 +1617,7 @@
         "Julia",
         "Kotlin",
         "Lua",
+        "Objective-C",
         "PHP",
         "Perl",
         "Python",
@@ -2359,7 +2368,9 @@
       },
       "languages": [
         "C",
-        "C++"
+        "C++",
+        "Objective-C",
+        "Objective-C++"
       ],
       "name": "a test script",
       "reads": [],
@@ -2503,7 +2514,9 @@
       },
       "languages": [
         "C",
-        "C++"
+        "C++",
+        "Objective-C",
+        "Objective-C++"
       ],
       "name": "astyle",
       "reads": [],
@@ -3161,7 +3174,9 @@
       },
       "languages": [
         "C",
-        "C++"
+        "C++",
+        "Objective-C",
+        "Objective-C++"
       ],
       "name": "clang-format",
       "reads": [],
@@ -3175,7 +3190,9 @@
       },
       "languages": [
         "C",
-        "C++"
+        "C++",
+        "Objective-C",
+        "Objective-C++"
       ],
       "name": "clang-tidy",
       "reads": [
@@ -3191,7 +3208,9 @@
       },
       "languages": [
         "C",
-        "C++"
+        "C++",
+        "Objective-C",
+        "Objective-C++"
       ],
       "name": "clang-tidy's readability-function-size",
       "reads": [
@@ -4243,7 +4262,9 @@
       "languages": [
         "C",
         "C++",
-        "Fortran"
+        "Fortran",
+        "Objective-C",
+        "Objective-C++"
       ],
       "name": "gcov",
       "reads": [],
@@ -4259,7 +4280,9 @@
       "languages": [
         "C",
         "C++",
-        "Fortran"
+        "Fortran",
+        "Objective-C",
+        "Objective-C++"
       ],
       "name": "gcovr",
       "reads": [
@@ -4800,6 +4823,7 @@
         "Lua",
         "Nix",
         "OCaml",
+        "Objective-C",
         "PHP",
         "Perl",
         "PowerShell",
@@ -5111,7 +5135,9 @@
       "languages": [
         "C",
         "C++",
-        "Fortran"
+        "Fortran",
+        "Objective-C",
+        "Objective-C++"
       ],
       "name": "lcov",
       "reads": [
@@ -5127,7 +5153,9 @@
       },
       "languages": [
         "C",
-        "C++"
+        "C++",
+        "Objective-C",
+        "Objective-C++"
       ],
       "name": "libFuzzer",
       "reads": [],
@@ -5200,7 +5228,9 @@
       },
       "languages": [
         "C",
-        "C++"
+        "C++",
+        "Objective-C",
+        "Objective-C++"
       ],
       "name": "lizard",
       "reads": [],
@@ -5440,7 +5470,9 @@
       },
       "languages": [
         "C",
-        "C++"
+        "C++",
+        "Objective-C",
+        "Objective-C++"
       ],
       "name": "llvm-cov",
       "reads": [],
@@ -5528,7 +5560,9 @@
       },
       "languages": [
         "C",
-        "C++"
+        "C++",
+        "Objective-C",
+        "Objective-C++"
       ],
       "name": "make check",
       "reads": [
@@ -5544,7 +5578,9 @@
       },
       "languages": [
         "C",
-        "C++"
+        "C++",
+        "Objective-C",
+        "Objective-C++"
       ],
       "name": "make test",
       "reads": [
@@ -6975,7 +7011,9 @@
       },
       "languages": [
         "C",
-        "C++"
+        "C++",
+        "Objective-C",
+        "Objective-C++"
       ],
       "name": "scan-build",
       "reads": [],
@@ -7029,7 +7067,8 @@
       },
       "languages": [
         "C",
-        "C++"
+        "C++",
+        "Objective-C"
       ],
       "name": "semgrep",
       "reads": [],
@@ -8167,7 +8206,9 @@
       },
       "languages": [
         "C",
-        "C++"
+        "C++",
+        "Objective-C",
+        "Objective-C++"
       ],
       "name": "uncrustify",
       "reads": [],

@@ -9,6 +9,7 @@ import re
 from collections.abc import Callable, Iterable
 
 from project_validator.build_systems.cmake.build import cmake_configures
+from project_validator.build_systems.model import C_AND_CXX, C_FAMILY
 from project_validator.facts import Command, Fact, Facts, Setting, resolved
 from project_validator.facts.arguments import has_option, option_values, program, short_flags
 from project_validator.facts.build import CompilerOption
@@ -17,9 +18,8 @@ from project_validator.facts.expansion import joined, launcher
 from project_validator.facts.settings import SettingsReader, key_value_settings
 from project_validator.facts.tools import Run, Tool
 
-C_AND_CXX = frozenset({"C", "C++"})
 # The languages GCC's --coverage instruments.
-GCC_LANGUAGES = C_AND_CXX | {"Fortran"}
+GCC_LANGUAGES = C_FAMILY | {"Fortran"}
 LINE, REGION, BRANCH, PATH = Granularity.LINE, Granularity.REGION, Granularity.BRANCH, Granularity.PATH
 
 # Every gcovr report except the default text one counts branches.
@@ -195,7 +195,7 @@ GCOV = coverage_tool(
 )
 LLVM_COV = coverage_tool(
     name="llvm-cov",
-    languages=C_AND_CXX,
+    languages=C_FAMILY,
     can={
         LINE: "llvm-cov report",
         REGION: "llvm-cov report",

@@ -19,6 +19,7 @@ PMD_CPD_LANGUAGES = SIMIAN_LANGUAGES | {
     "Julia",
     "Kotlin",
     "Lua",
+    "Objective-C",
     "PHP",
     "Perl",
     "Python",
