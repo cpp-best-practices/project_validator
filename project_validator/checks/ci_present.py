@@ -6,7 +6,7 @@ from pathlib import PurePosixPath
 from project_validator import policy_tables
 from project_validator.ci import CiFile
 from project_validator.ci.local_checks import entry_command
-from project_validator.core import Context, Detail, Result, check
+from project_validator.core import Context, Detail, Result, repository_check
 from project_validator.facts import ActionStep, Command, Unknown
 
 _PLACEHOLDER = policy_tables.load("placeholders")["ci"]
@@ -62,7 +62,7 @@ def _no_live_ci(context: Context) -> Result:
     return Result.failed(f"only defunct CI configuration found: {defunct}; see ci-current", ADD_CI)
 
 
-@check(name="ci-present", description="The project has continuous integration configured", ci_only=True)
+@repository_check(name="ci-present", description="The project has continuous integration configured", ci_only=True)
 def ci_present(context: Context) -> Result:
     if context.local_pipeline:
         commands = ", ".join(entry_command(ci_file.path) for ci_file in context.ci_files)

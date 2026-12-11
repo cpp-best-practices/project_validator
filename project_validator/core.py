@@ -593,3 +593,9 @@ def check(
         )
 
     return wrap
+
+
+def repository_check(*, name: str, description: str, ci_only: bool = False) -> Callable[[CheckFunction], Check]:
+    """A check of the repository as one (its files or its CI configuration), not of the tools each unit runs: those
+    are `answered_check`s. tests/test_architecture.py holds every built-in check to one of the two."""
+    return check(name=name, description=description, ci_only=ci_only)

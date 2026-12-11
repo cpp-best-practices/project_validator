@@ -9,7 +9,7 @@ from collections.abc import Iterator
 from pathlib import PurePosixPath
 
 from project_validator.checks.large_files import lfs_patterns
-from project_validator.core import Context, Detail, Result, check, reworded
+from project_validator.core import Context, Detail, Result, repository_check, reworded
 from project_validator.ecosystems import registered
 from project_validator.facts.roles import role
 from project_validator.facts.structure import SourceFile
@@ -105,7 +105,7 @@ def _defects(context: Context) -> Iterator[tuple[str, str]]:
     yield from ((found.split(":")[0], found) for found in _broken_links(context))
 
 
-@check(
+@repository_check(
     name="repository-hygiene",
     description="No Trojan Source characters, conflict markers, unportable paths, broken links or stray LFS pointers",
 )

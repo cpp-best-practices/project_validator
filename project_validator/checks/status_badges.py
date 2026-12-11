@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 
 from project_validator.ci import CiProvider
-from project_validator.core import Context, Result, check
+from project_validator.core import Context, Result, repository_check
 from project_validator.evidence import README, documents
 from project_validator.text import matching_names, pattern
 
@@ -42,7 +42,7 @@ CI_HINT = "add a CI status badge, e.g. ![ci](https://github.com/<owner>/<repo>/a
 QUALITY_HINT = "add a quality badge: coverage (Codecov, Coveralls) or analysis (SonarCloud, Codacy, OpenSSF Scorecard)"
 
 
-@check(name="status-badges", description="The README shows CI status and code quality badges")
+@repository_check(name="status-badges", description="The README shows CI status and code quality badges")
 def status_badges(context: Context) -> Result:
     readmes = documents(context, README)
     if not readmes:

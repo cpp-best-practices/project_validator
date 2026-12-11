@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import replace
 
 from project_validator.ci.defunct import Defunct
-from project_validator.core import Context, Result, check
+from project_validator.core import Context, Result, repository_check
 from project_validator.policy import both, unknown
 
 REMOVE_HINT = (
@@ -18,7 +18,7 @@ HISTORY_NOTE = (
 )
 
 
-@check(
+@repository_check(
     name="ci-current",
     description="Every CI configuration is in use, none left from a CI the project moved away from",
     ci_only=True,
