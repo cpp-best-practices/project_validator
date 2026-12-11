@@ -95,8 +95,10 @@ and reviewed by the maintainer. Cores agreed so far:
   `static-analysis`, `EnforceCodeStyleInBuild` is `code-formatting`, warnings made errors are `warnings-as-errors`.
 - **`sanitizers`:** any one run before merge (ASan, Valgrind, UBSan, TSan, MSan, Go `-race`, Miri). Rest: the rest
   of the language's standard set. C and C++: a memory checker (ASan or Valgrind) plus UBSan; any one alone, TSan or
-  MSan included, is WARN. Go: `-race` (plus ASan where there is cgo code). Rust: Miri; `-Zsanitizer=address` alone
-  is WARN. Other languages: in the core table.
+  MSan included, is WARN. C, C++ and Objective-C units whose build files show threads (`Threads::Threads`, `-pthread`,
+  Meson's `dependency('threads')`) also need TSan in the rest (#660). Go: `-race` (plus ASan where there is cgo
+  code). Rust: Miri; `-Zsanitizer=address` alone is WARN; TSan, nightly only, is a "You could also use" note where
+  the crate depends on a threading or async runtime or has `unsafe` code. Other languages: in the core table.
 - **Properties:** core present, the rest missing: WARN. Present and complete: PASS. Absent: FAIL.
   - `license`: core, a license declared somewhere (license file, manifest or README); rest, a license file at the
     root with the recognised full text, matching the manifest.
@@ -112,7 +114,9 @@ Bars that are not flags:
   enforced, so it can decay unnoticed: report-only, FAIL, like any gate that cannot fail CI. A zero threshold
   enforces nothing; a blended line-and-branch threshold (coverage.py) and a Codecov status target count. Enforced
   line or statement coverage where the language has a branch tool: WARN. Statement coverage where it is the finest
-  (Go) counts as branch. None: FAIL.
+  (Go) counts as branch. None: FAIL. MC/DC or path coverage enforced by its own threshold (gcovr
+  `--fail-under-condition` with `-fcondition-coverage`, dotnet-tarp `--tarp-fail-under-mcdc`) earns extra credit
+  (`finer_coverage` in `policy/score.toml`); measured only, a note (#511).
 - **`dependency-updates`:** FAIL: no updater, switched off (`open-pull-requests-limit: 0`, `"enabled": false`, an
   ignore matching all), or something that can be updated isn't (name it). WARN: no cooldown (Dependabot `cooldown`,
   Renovate `minimumReleaseAge`; any length). PASS: everything covered, with a cooldown.
@@ -220,6 +224,8 @@ Bars that are not flags:
 - **By hand only is FAIL:** `workflow_dispatch` only; pre-commit's `manual` stage.
 - A schedule counts fully for `fuzz-testing`, `mutation-testing`, `dependency-audit`, `link-check`.
 - A trigger expression that can't be settled: only "before merge" is UNKNOWN.
+- A job skipped when a change-detection job of the same workflow finds only files it never reads runs before merge
+  for every change it could affect (#542).
 - A background command can fail CI only when its `$!` is recorded and later named by a `wait` whose status is
   checked (`if ! wait "$pid"`, `wait "$pid" ||`, or under `set -e`; go-github's per-module loops).
 
@@ -290,8 +296,8 @@ narrow nothing.
 - A path excluded from the tool entirely: missed code, FAIL (reach, section 4).
 - A rule switched off everywhere: the project's own bar, priced in the tool's strength.
 - Unsafe Rust (`unsafe` block, fn, impl, trait) switches off the compiler's safety checks: a suppression, so each
-  use needs a reason, a `// SAFETY:` comment (or `clippy::undocumented_unsafe_blocks` denied before merge). Which
-  check it falls under is open (#661).
+  use needs a reason, a `// SAFETY:` comment (or `clippy::undocumented_unsafe_blocks` denied before merge). One
+  without breaches `compiler-warnings`, the silenced tool's check (#661).
 
 A suppression is an allowed exception only when it:
 
@@ -311,6 +317,10 @@ Anything else is a breach of the silenced tool's check (clippy, `noqa`, `NOLINT`
 configuration: the entry, for the files it covers). The score keeps the share of files without one. Allowed
 suppressions still weaken the tool's strength. The report lists every suppression with its reason and groups identical
 reasons, so filler is visible; it does not judge a reason's quality.
+
+A rule `policy/test_idioms.toml` lists as wrong for test code (`assert` in pytest, fixture passwords, chai's
+expressions, `unwrap` in Rust tests) switched off only for test paths is no suppression: no reason needed, no strength
+lost (#558). Switched off for product code, it is one like any other.
 
 ## 8. Per-check specifics
 
@@ -383,6 +393,9 @@ reasons, so filler is visible; it does not judge a reason's quality.
 - `standard` is a JavaScript linter and formatter. `golangci-lint run` with its default linters runs govet and
   staticcheck. covdefaults turns on branch coverage.
 - Security scanning (CodeQL) is not `static-analysis`.
+- Formal verifiers (CBMC, Kani, Frama-C, ESBMC, Prusti, Verus, Creusot, gnatprove, Dafny, TLA+) run before merge
+  are a `static-analysis` tool family, earning its extra credit, and a "You could also use" suggestion where the
+  language has one. A proof never stands in for tests or coverage (#501).
 
 ## 9. What the reader settles
 
@@ -517,3 +530,10 @@ None.
 - 2026-12-10: Scala Steward, which cannot wait before adopting a release, is WARN, like any updater without a
   cooldown.
 - 2026-12-10: `data-wellformed` is judged per unit (section 1), as content checks are.
+- 2026-12-11: An `unsafe` without a reason breaches `compiler-warnings` (#661).
+- 2026-12-11: Threaded C, C++ and Objective-C need TSan in the sanitizer rest, read from the build files; Rust gets a
+  note while its TSan is nightly only (#660).
+- 2026-12-11: Test-idiom rules switched off for test paths cost nothing, from a policy table (#558).
+- 2026-12-11: Enforced MC/DC or path coverage earns extra credit on the coverage slot (#511).
+- 2026-12-11: Formal verifiers are a `static-analysis` tool family; proofs don't replace tests or coverage (#501).
+- 2026-12-11: A job skipped by same-workflow change detection runs before merge (#542, plan of 2026-12-02).
