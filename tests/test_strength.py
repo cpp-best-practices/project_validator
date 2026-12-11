@@ -355,5 +355,34 @@ class EslintPathSwitchOffTests(unittest.TestCase):
         self.assertEqual(_eslint({"eslint.config.js": config}), (1.0, []))
 
 
+class ClangTidySubfolderTests(unittest.TestCase):
+    """A `.clang-tidy` in a subfolder turns checks off for that folder's files only (docs/rules.md section 7)."""
+
+    @staticmethod
+    def _clang_tidy(files: Mapping[str, str]) -> float:
+        base = {"src/main.cpp": "int main() {}\n", ".clang-tidy": "Checks: 'bugprone-*'\n"}
+        with temp_project({**base, **files}) as root:
+            return strengths(make_context(root).facts).get("clang-tidy", 1.0)
+
+    def test_a_subfolder_s_switch_off_weighs_as_one_for_some_paths(self) -> None:
+        self.assertEqual(self._clang_tidy({"src/.clang-tidy": "Checks: '-bugprone-narrowing-conversions'\n"}), 0.95)
+
+    def test_a_reason_beside_it_lowers_its_weight(self) -> None:
+        """CLI11's src/.clang-tidy."""
+        config = (
+            "InheritParentConfig: true\n# the _inl.hpp definitions are compiled once here\n"
+            'Checks: "-bugprone-narrowing-conversions"\n'
+        )
+        self.assertEqual(self._clang_tidy({"src/.clang-tidy": config}), 0.98)
+
+    def test_switching_everything_off_there_is_a_blanket_for_some_paths(self) -> None:
+        self.assertEqual(self._clang_tidy({"src/.clang-tidy": "Checks: '-*'\n"}), 0.5)
+
+    def test_the_top_level_one_is_global(self) -> None:
+        self.assertEqual(
+            self._clang_tidy({".clang-tidy": "Checks: 'bugprone-*,-bugprone-narrowing-conversions'\n"}), 0.75
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
