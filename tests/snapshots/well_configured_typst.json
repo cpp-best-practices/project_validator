@@ -181,6 +181,26 @@
         "units": []
       }
     ],
+    "copy-paste-detection": [
+      {
+        "auxiliary": {},
+        "language": "Typst",
+        "units": [
+          {
+            "advisory": {},
+            "answer": "impossible",
+            "defined": {},
+            "known": {},
+            "language": "Typst",
+            "level": "detected",
+            "runs": {},
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ]
+      }
+    ],
     "coverage": [
       {
         "auxiliary": {},
@@ -787,8 +807,8 @@
     },
     "copy-paste-detection": {
       "details": [],
-      "message": "CI runs copy-paste detection with jscpd",
-      "status": "PASS"
+      "message": "not applicable to Typst",
+      "status": "SKIP"
     },
     "coverage": {
       "details": [],

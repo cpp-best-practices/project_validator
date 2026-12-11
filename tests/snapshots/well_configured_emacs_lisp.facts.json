@@ -2959,6 +2959,132 @@
       "ungated": "",
       "unread": "",
       "via": []
+    },
+    {
+      "advisory": "",
+      "excluded": [],
+      "heuristic": false,
+      "included": [],
+      "job": ".github/workflows/copy-paste-detection.yml:copy-paste-detection",
+      "kind": "ToolRun",
+      "languages": [
+        "C#",
+        "C",
+        "C++",
+        "Clojure",
+        "Common Lisp",
+        "Dart",
+        "Elixir",
+        "Emacs Lisp",
+        "Erlang",
+        "F#",
+        "Fortran",
+        "Go",
+        "Groovy",
+        "Haskell",
+        "Java",
+        "JavaScript",
+        "Julia",
+        "Kotlin",
+        "LaTeX",
+        "Lua",
+        "Nix",
+        "OCaml",
+        "PHP",
+        "Perl",
+        "PowerShell",
+        "Python",
+        "R",
+        "Ruby",
+        "Rust",
+        "SQL",
+        "Scala",
+        "Shell",
+        "Swift",
+        "TypeScript"
+      ],
+      "origin": ".github/workflows/copy-paste-detection.yml:6:9 (jobs.copy-paste-detection.steps[1].run)",
+      "paths": [
+        "."
+      ],
+      "provides": {
+        "copy-paste": [
+          "detected"
+        ]
+      },
+      "read": [],
+      "scope": [
+        "."
+      ],
+      "stops": [],
+      "tool": "jscpd",
+      "ungated": "",
+      "unread": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "excluded": [],
+      "heuristic": false,
+      "included": [],
+      "job": ".github/workflows/copy-paste-detection.yml:copy-paste-detection",
+      "kind": "ToolRun",
+      "languages": [
+        "C#",
+        "C",
+        "C++",
+        "Clojure",
+        "Common Lisp",
+        "Dart",
+        "Elixir",
+        "Emacs Lisp",
+        "Erlang",
+        "F#",
+        "Fortran",
+        "Go",
+        "Groovy",
+        "Haskell",
+        "Java",
+        "JavaScript",
+        "Julia",
+        "Kotlin",
+        "LaTeX",
+        "Lua",
+        "Nix",
+        "OCaml",
+        "PHP",
+        "Perl",
+        "PowerShell",
+        "Python",
+        "R",
+        "Ruby",
+        "Rust",
+        "SQL",
+        "Scala",
+        "Shell",
+        "Swift",
+        "TypeScript"
+      ],
+      "origin": ".github/workflows/copy-paste-detection.yml:6:9 (jobs.copy-paste-detection.steps[1].run)",
+      "paths": [
+        "."
+      ],
+      "provides": {
+        "copy-paste": [
+          "detected"
+        ]
+      },
+      "read": [],
+      "scope": [
+        "."
+      ],
+      "stops": [],
+      "tool": "jscpd",
+      "ungated": "",
+      "unread": "",
+      "via": [
+        ".github/workflows/copy-paste-detection.yml:6:9 (jobs.copy-paste-detection.steps[1].run)"
+      ]
     }
   ],
   "map": {

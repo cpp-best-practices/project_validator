@@ -67,6 +67,9 @@
         "audit": [
           "cabal-audit"
         ],
+        "copy-paste": [
+          "jscpd"
+        ],
         "coverage": [
           "HPC"
         ],
@@ -79,7 +82,7 @@
       },
       "group": "Tools",
       "subject": "CI",
-      "text": "format: ormolu; analysis: hlint; test: cabal test; coverage: HPC; audit: cabal-audit"
+      "text": "format: ormolu; analysis: hlint; test: cabal test; coverage: HPC; audit: cabal-audit; copy-paste: jscpd"
     },
     {
       "data": {
@@ -269,6 +272,41 @@
             "language": "Haskell",
             "practice": "compiler-warnings",
             "unit": ".",
+            "unknowns": []
+          }
+        ]
+      }
+    ],
+    "copy-paste-detection": [
+      {
+        "auxiliary": {},
+        "language": "Haskell",
+        "units": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {},
+            "known": {
+              "jscpd": {
+                "can": {
+                  "detected": "jscpd (npx jscpd --threshold 0 .)"
+                },
+                "needs_definition": false,
+                "required": false
+              }
+            },
+            "language": "Haskell",
+            "level": "detected",
+            "runs": {
+              "jscpd": {
+                "levels": [
+                  "detected"
+                ],
+                "read": []
+              }
+            },
+            "unit": ".",
+            "unknown_definitions": [],
             "unknowns": []
           }
         ]

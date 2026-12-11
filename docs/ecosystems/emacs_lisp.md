@@ -31,6 +31,10 @@ package-lint and checkdoc, both: `eask lint package` and `eask lint checkdoc`, o
 
 package-lint and checkdoc.
 
+## `copy-paste-detection`
+
+jscpd with a `threshold`.
+
 ## `committed-artifacts`
 
 `*.elc`, generated `*-autoloads.el`, `.eask/` and `.cask/`.

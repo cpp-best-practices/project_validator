@@ -60,23 +60,24 @@ def ignores_everything(facts: Facts) -> str:
     return ""
 
 
-def cannot_fail(facts: Facts) -> str:
-    """Why jscpd can't fail CI: limits too high to catch anything, or no threshold at all; else "" (upstream #477).
+def cannot_fail(facts: Facts, command: Command) -> str:
+    """Why the jscpd run `command` can't fail CI: limits too high to catch anything, or no threshold at all; else ""
+    (upstream #477).
 
     The limits are policy/thresholds.toml's `copy_paste`.
     """
     table = policy_tables.load("thresholds")["copy_paste"]
-    runs = [argv for command in facts.of(Command) if (argv := arguments(command))]
-    if _unread(facts):
+    runs = [argv] if (argv := arguments(command)) else []
+    if _unread(facts, command):
         return _past_limits(facts, runs, table)
     return _past_limits(facts, runs, table) or _ungated(facts, runs, table)
 
 
-def _unread(facts: Facts) -> bool:
-    """Whether a jscpd run names a missing configuration; jscpd then fails on any finding (super-linter supplies one
+def _unread(facts: Facts, command: Command) -> bool:
+    """Whether the jscpd run names a missing configuration; jscpd then fails on any finding (super-linter supplies one
     with threshold 0, see `tools.super_linter`)."""
     read = {found.path for found in facts.of(ConfigurationFile) if found.reader == JSCPD_SETTINGS.name}
-    return any(path not in read for command in facts.of(Command) for path in _configurations(command))
+    return any(path not in read for path in _configurations(command))
 
 
 def _past_limits(facts: Facts, runs: list[tuple[str, ...]], table: Mapping[str, Any]) -> str:

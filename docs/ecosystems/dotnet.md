@@ -57,6 +57,10 @@ referenced by a project or `Directory.*.props`, with CI building. F#: FSharpLint
 `RunAnalyzers` or `EnableNETAnalyzers` false, or `AnalysisMode` None, in every C# project turns all analyzers off;
 `NoWarn` only the rules it names.
 
+## `copy-paste-detection`
+
+PMD CPD (`pmd cpd`), jscpd with a `threshold`, Duplo, Simian or CCFinderX (`ccfx`).
+
 ## `security-scanning`
 
 The analyzers' Security category (`AnalysisModeSecurity`, or `category-Security` severity warning or error in

@@ -44,7 +44,7 @@
     },
     "copy-paste-detection": {
       "aliases": [],
-      "description": "CI runs copy-paste detection (e.g. PMD CPD or jscpd)"
+      "description": "CI runs copy-paste detection over each language's code in each unit (e.g. PMD CPD or jscpd)"
     },
     "coverage": {
       "aliases": [],
@@ -222,6 +222,22 @@
       "reads": [
         "Bazel"
       ],
+      "required": []
+    },
+    {
+      "can": {
+        "copy-paste": {
+          "detected": "CCFinderX"
+        }
+      },
+      "languages": [
+        "C",
+        "C#",
+        "C++",
+        "Java"
+      ],
+      "name": "CCFinderX",
+      "reads": [],
       "required": []
     },
     {
@@ -618,6 +634,22 @@
         "Docusaurus"
       ],
       "name": "Docusaurus build",
+      "reads": [],
+      "required": []
+    },
+    {
+      "can": {
+        "copy-paste": {
+          "detected": "Duplo"
+        }
+      },
+      "languages": [
+        "C",
+        "C#",
+        "C++",
+        "Java"
+      ],
+      "name": "Duplo",
       "reads": [],
       "required": []
     },
@@ -1522,6 +1554,39 @@
     },
     {
       "can": {
+        "copy-paste": {
+          "detected": "PMD CPD (pmd cpd --dir .)"
+        }
+      },
+      "languages": [
+        "C",
+        "C#",
+        "C++",
+        "Dart",
+        "Fortran",
+        "Go",
+        "Groovy",
+        "Java",
+        "JavaScript",
+        "Julia",
+        "Kotlin",
+        "Lua",
+        "PHP",
+        "Perl",
+        "Python",
+        "Ruby",
+        "Rust",
+        "SQL",
+        "Scala",
+        "Swift",
+        "TypeScript"
+      ],
+      "name": "PMD CPD",
+      "reads": [],
+      "required": []
+    },
+    {
+      "can": {
         "security": {
           "scans": "PMD with category/java/security.xml"
         }
@@ -1839,6 +1904,25 @@
         "F#"
       ],
       "name": "SharpFuzz",
+      "reads": [],
+      "required": []
+    },
+    {
+      "can": {
+        "copy-paste": {
+          "detected": "Simian"
+        }
+      },
+      "languages": [
+        "C",
+        "C#",
+        "C++",
+        "Groovy",
+        "Java",
+        "JavaScript",
+        "Ruby"
+      ],
+      "name": "Simian",
       "reads": [],
       "required": []
     },
@@ -4498,6 +4582,52 @@
         "XML Schema"
       ],
       "name": "jing",
+      "reads": [],
+      "required": []
+    },
+    {
+      "can": {
+        "copy-paste": {
+          "detected": "jscpd (npx jscpd --threshold 0 .)"
+        }
+      },
+      "languages": [
+        "C",
+        "C#",
+        "C++",
+        "Clojure",
+        "Common Lisp",
+        "Dart",
+        "Elixir",
+        "Emacs Lisp",
+        "Erlang",
+        "F#",
+        "Fortran",
+        "Go",
+        "Groovy",
+        "Haskell",
+        "Java",
+        "JavaScript",
+        "Julia",
+        "Kotlin",
+        "LaTeX",
+        "Lua",
+        "Nix",
+        "OCaml",
+        "PHP",
+        "Perl",
+        "PowerShell",
+        "Python",
+        "R",
+        "Ruby",
+        "Rust",
+        "SQL",
+        "Scala",
+        "Shell",
+        "Swift",
+        "TypeScript"
+      ],
+      "name": "jscpd",
       "reads": [],
       "required": []
     },

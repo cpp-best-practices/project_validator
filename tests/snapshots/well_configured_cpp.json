@@ -63,6 +63,9 @@
           "cmakelint",
           "cppcheck"
         ],
+        "copy-paste": [
+          "PMD CPD"
+        ],
         "coverage": [
           "gcc -fcondition-coverage",
           "gcovr"
@@ -86,7 +89,7 @@
       },
       "group": "Tools",
       "subject": "CI",
-      "text": "format: clang-format, gersemi; analysis: clang-tidy, cmakelint, cppcheck; test: ctest; coverage: gcc -fcondition-coverage, gcovr; mutation: Mull; security: CodeQL; function-length: clang-tidy's readability-function-size"
+      "text": "format: clang-format, gersemi; analysis: clang-tidy, cmakelint, cppcheck; test: ctest; coverage: gcc -fcondition-coverage, gcovr; mutation: Mull; security: CodeQL; function-length: clang-tidy's readability-function-size; copy-paste: PMD CPD"
     },
     {
       "data": {
@@ -349,6 +352,69 @@
             "language": "C++",
             "practice": "compiler-warnings",
             "unit": ".",
+            "unknowns": []
+          }
+        ]
+      }
+    ],
+    "copy-paste-detection": [
+      {
+        "auxiliary": {},
+        "language": "C++",
+        "units": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {},
+            "known": {
+              "CCFinderX": {
+                "can": {
+                  "detected": "CCFinderX"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "Duplo": {
+                "can": {
+                  "detected": "Duplo"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "PMD CPD": {
+                "can": {
+                  "detected": "PMD CPD (pmd cpd --dir .)"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "Simian": {
+                "can": {
+                  "detected": "Simian"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "jscpd": {
+                "can": {
+                  "detected": "jscpd (npx jscpd --threshold 0 .)"
+                },
+                "needs_definition": false,
+                "required": false
+              }
+            },
+            "language": "C++",
+            "level": "detected",
+            "runs": {
+              "PMD CPD": {
+                "levels": [
+                  "detected"
+                ],
+                "read": []
+              }
+            },
+            "unit": ".",
+            "unknown_definitions": [],
             "unknowns": []
           }
         ]

@@ -18,6 +18,10 @@ chktex (`.chktexrc`) or lacheck.
 
 chktex or lacheck.
 
+## `copy-paste-detection`
+
+jscpd with a `threshold`.
+
 ## `code-formatting`
 
 `latexindent --check` (`-k`); `latexindent.yaml` or `localSettings.yaml`.

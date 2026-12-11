@@ -34,6 +34,10 @@ definition or a script.
 
 sblint.
 
+## `copy-paste-detection`
+
+jscpd with a `threshold`.
+
 ## `committed-artifacts`
 
 Compiled files (`*.fasl`, `*.lx64fsl`, `*.dx64fsl`, `*.fas`) and Qlot's `.qlot/`.

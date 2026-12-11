@@ -75,6 +75,9 @@
         "audit": [
           "npm audit"
         ],
+        "copy-paste": [
+          "jscpd"
+        ],
         "coverage": [
           "Vitest"
         ],
@@ -100,7 +103,7 @@
       },
       "group": "Tools",
       "subject": "CI",
-      "text": "format: prettier; analysis: eslint; test: a JavaScript test runner; coverage: Vitest; mutation: StrykerJS; fuzz: Jazzer.js; security: eslint-plugin-security; audit: npm audit; function-length: eslint's max-lines-per-function, lizard"
+      "text": "format: prettier; analysis: eslint; test: a JavaScript test runner; coverage: Vitest; mutation: StrykerJS; fuzz: Jazzer.js; security: eslint-plugin-security; audit: npm audit; function-length: eslint's max-lines-per-function, lizard; copy-paste: jscpd"
     },
     {
       "data": {
@@ -271,6 +274,55 @@
             "language": "JavaScript",
             "practice": "compiler-warnings",
             "unit": ".",
+            "unknowns": []
+          }
+        ]
+      }
+    ],
+    "copy-paste-detection": [
+      {
+        "auxiliary": {},
+        "language": "JavaScript",
+        "units": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {},
+            "known": {
+              "PMD CPD": {
+                "can": {
+                  "detected": "PMD CPD (pmd cpd --dir .)"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "Simian": {
+                "can": {
+                  "detected": "Simian"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "jscpd": {
+                "can": {
+                  "detected": "jscpd (npx jscpd --threshold 0 .)"
+                },
+                "needs_definition": false,
+                "required": false
+              }
+            },
+            "language": "JavaScript",
+            "level": "detected",
+            "runs": {
+              "jscpd": {
+                "levels": [
+                  "detected"
+                ],
+                "read": []
+              }
+            },
+            "unit": ".",
+            "unknown_definitions": [],
             "unknowns": []
           }
         ]

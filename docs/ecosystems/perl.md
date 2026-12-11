@@ -38,6 +38,10 @@ Test::Perl::Critic in the tests).
 
 perlcritic (directly, via tidyall or Test::Perl::Critic); policies in `.perlcriticrc` (severity 5 without).
 
+## `copy-paste-detection`
+
+PMD CPD (`pmd cpd`) or jscpd with a `threshold`.
+
 ## `dependency-audit`
 
 `cpan-audit deps .`.

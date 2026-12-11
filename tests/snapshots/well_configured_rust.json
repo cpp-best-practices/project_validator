@@ -54,6 +54,9 @@
         "audit": [
           "cargo audit"
         ],
+        "copy-paste": [
+          "jscpd"
+        ],
         "coverage": [
           "cargo-llvm-cov"
         ],
@@ -79,7 +82,7 @@
       },
       "group": "Tools",
       "subject": "CI",
-      "text": "format: rustfmt; analysis: clippy; test: cargo test; coverage: cargo-llvm-cov; mutation: cargo-mutants; fuzz: cargo-fuzz; security: CodeQL, unsafe_code forbidden; audit: cargo audit; function-length: lizard"
+      "text": "format: rustfmt; analysis: clippy; test: cargo test; coverage: cargo-llvm-cov; mutation: cargo-mutants; fuzz: cargo-fuzz; security: CodeQL, unsafe_code forbidden; audit: cargo audit; function-length: lizard; copy-paste: jscpd"
     },
     {
       "data": {
@@ -295,6 +298,82 @@
             "language": "Rust",
             "practice": "compiler-warnings",
             "unit": "fuzz",
+            "unknowns": []
+          }
+        ]
+      }
+    ],
+    "copy-paste-detection": [
+      {
+        "auxiliary": {},
+        "language": "Rust",
+        "units": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {},
+            "known": {
+              "PMD CPD": {
+                "can": {
+                  "detected": "PMD CPD (pmd cpd --dir .)"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "jscpd": {
+                "can": {
+                  "detected": "jscpd (npx jscpd --threshold 0 .)"
+                },
+                "needs_definition": false,
+                "required": false
+              }
+            },
+            "language": "Rust",
+            "level": "detected",
+            "runs": {
+              "jscpd": {
+                "levels": [
+                  "detected"
+                ],
+                "read": []
+              }
+            },
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          },
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {},
+            "known": {
+              "PMD CPD": {
+                "can": {
+                  "detected": "PMD CPD (pmd cpd --dir .)"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "jscpd": {
+                "can": {
+                  "detected": "jscpd (npx jscpd --threshold 0 .)"
+                },
+                "needs_definition": false,
+                "required": false
+              }
+            },
+            "language": "Rust",
+            "level": "detected",
+            "runs": {
+              "jscpd": {
+                "levels": [
+                  "detected"
+                ],
+                "read": []
+              }
+            },
+            "unit": "fuzz",
+            "unknown_definitions": [],
             "unknowns": []
           }
         ]

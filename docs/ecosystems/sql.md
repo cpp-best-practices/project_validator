@@ -18,6 +18,10 @@ hooks.
 `sqlfluff lint` (dialect and rules in `.sqlfluff`, `[tool.sqlfluff]`, or `[sqlfluff]` in `setup.cfg` or `tox.ini`),
 squawk, `sqlc vet`, tsqllint, or `dbt parse` / `dbt compile`.
 
+## `copy-paste-detection`
+
+PMD CPD (`pmd cpd`) or jscpd with a `threshold`.
+
 ## `tests-run`
 
 - dbt: schema tests (`tests:`, `data_tests:` or `unit_tests:` in YAML under `models/`, `seeds/` or `snapshots/`) or

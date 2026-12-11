@@ -47,6 +47,10 @@ lizard, or PHPMD's `codesize` rule `ExcessiveMethodLength`.
 
 PHPStan, Psalm, PHPMD or Phan.
 
+## `copy-paste-detection`
+
+PMD CPD (`pmd cpd`) or jscpd with a `threshold`.
+
 ## `security-scanning`
 
 Psalm's taint analysis (`--taint-analysis`, or `runTaintAnalysis` in `psalm.xml`), or phpcs with phpcs-security-audit;

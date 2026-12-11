@@ -45,6 +45,9 @@
           "PSScriptAnalyzer",
           "shellcheck"
         ],
+        "copy-paste": [
+          "jscpd"
+        ],
         "coverage": [
           "Pester",
           "kcov"
@@ -59,7 +62,7 @@
       },
       "group": "Tools",
       "subject": "CI",
-      "text": "format: shfmt; analysis: PSScriptAnalyzer, shellcheck; test: Pester, bats; coverage: Pester, kcov"
+      "text": "format: shfmt; analysis: PSScriptAnalyzer, shellcheck; test: Pester, bats; coverage: Pester, kcov; copy-paste: jscpd"
     },
     {
       "data": {
@@ -362,6 +365,74 @@
             "language": "Shell",
             "practice": "compiler-warnings",
             "unit": ".",
+            "unknowns": []
+          }
+        ]
+      }
+    ],
+    "copy-paste-detection": [
+      {
+        "auxiliary": {},
+        "language": "PowerShell",
+        "units": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {},
+            "known": {
+              "jscpd": {
+                "can": {
+                  "detected": "jscpd (npx jscpd --threshold 0 .)"
+                },
+                "needs_definition": false,
+                "required": false
+              }
+            },
+            "language": "PowerShell",
+            "level": "detected",
+            "runs": {
+              "jscpd": {
+                "levels": [
+                  "detected"
+                ],
+                "read": []
+              }
+            },
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ]
+      },
+      {
+        "auxiliary": {},
+        "language": "Shell",
+        "units": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {},
+            "known": {
+              "jscpd": {
+                "can": {
+                  "detected": "jscpd (npx jscpd --threshold 0 .)"
+                },
+                "needs_definition": false,
+                "required": false
+              }
+            },
+            "language": "Shell",
+            "level": "detected",
+            "runs": {
+              "jscpd": {
+                "levels": [
+                  "detected"
+                ],
+                "read": []
+              }
+            },
+            "unit": ".",
+            "unknown_definitions": [],
             "unknowns": []
           }
         ]

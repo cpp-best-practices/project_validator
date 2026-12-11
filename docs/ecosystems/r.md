@@ -38,6 +38,10 @@ check` alone fails only on an ERROR.
 
 lintr; linters in `.lintr`.
 
+## `copy-paste-detection`
+
+jscpd with a `threshold`.
+
 ## `function-limits`
 
 lizard.

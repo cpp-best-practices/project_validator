@@ -78,6 +78,10 @@ As [C++](cpp.md#function-limits).
 
 As [C++](cpp.md#static-analysis).
 
+## `copy-paste-detection`
+
+PMD CPD (`pmd cpd`), jscpd with a `threshold`, Duplo, Simian or CCFinderX (`ccfx`).
+
 ## `dependency-management`
 
 As [C++](cpp.md#dependency-management).

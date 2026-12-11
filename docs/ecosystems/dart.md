@@ -38,6 +38,10 @@ Both a lint set in `analysis_options.yaml` (an included `package:lints/recommend
 
 `dart analyze` (settings in `analysis_options.yaml`), custom_lint (`dart run custom_lint`) or DCM (`dcm analyze`).
 
+## `copy-paste-detection`
+
+PMD CPD (`pmd cpd`) or jscpd with a `threshold`.
+
 ## `security-scanning`
 
 semgrep.

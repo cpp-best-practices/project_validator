@@ -47,6 +47,10 @@ lizard, or RuboCop's `Metrics/MethodLength` (on by default; Standard turns Metri
 
 RuboCop or Standard (not autocorrecting), or Reek.
 
+## `copy-paste-detection`
+
+PMD CPD (`pmd cpd`), jscpd with a `threshold` or Simian.
+
 ## `security-scanning`
 
 brakeman, or RuboCop (its Security cops are on by default); CodeQL, GitLab SAST or semgrep.

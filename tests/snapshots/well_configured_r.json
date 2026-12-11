@@ -53,6 +53,9 @@
         "analysis": [
           "lintr"
         ],
+        "copy-paste": [
+          "jscpd"
+        ],
         "coverage": [
           "covr"
         ],
@@ -68,7 +71,7 @@
       },
       "group": "Tools",
       "subject": "CI",
-      "text": "format: air; analysis: lintr; test: R CMD check; coverage: covr; function-length: lizard"
+      "text": "format: air; analysis: lintr; test: R CMD check; coverage: covr; function-length: lizard; copy-paste: jscpd"
     },
     {
       "data": {
@@ -257,6 +260,41 @@
             "language": "R",
             "practice": "compiler-warnings",
             "unit": ".",
+            "unknowns": []
+          }
+        ]
+      }
+    ],
+    "copy-paste-detection": [
+      {
+        "auxiliary": {},
+        "language": "R",
+        "units": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {},
+            "known": {
+              "jscpd": {
+                "can": {
+                  "detected": "jscpd (npx jscpd --threshold 0 .)"
+                },
+                "needs_definition": false,
+                "required": false
+              }
+            },
+            "language": "R",
+            "level": "detected",
+            "runs": {
+              "jscpd": {
+                "levels": [
+                  "detected"
+                ],
+                "read": []
+              }
+            },
+            "unit": ".",
+            "unknown_definitions": [],
             "unknowns": []
           }
         ]

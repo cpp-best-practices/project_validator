@@ -182,6 +182,26 @@
         "units": []
       }
     ],
+    "copy-paste-detection": [
+      {
+        "auxiliary": {},
+        "language": "Gleam",
+        "units": [
+          {
+            "advisory": {},
+            "answer": "impossible",
+            "defined": {},
+            "known": {},
+            "language": "Gleam",
+            "level": "detected",
+            "runs": {},
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ]
+      }
+    ],
     "coverage": [
       {
         "auxiliary": {},
@@ -793,8 +813,8 @@
     },
     "copy-paste-detection": {
       "details": [],
-      "message": "CI runs copy-paste detection with jscpd",
-      "status": "PASS"
+      "message": "not applicable to Gleam",
+      "status": "SKIP"
     },
     "coverage": {
       "details": [],

@@ -55,6 +55,10 @@ lizard, or golangci-lint with `funlen` enabled (its `lines` and `statements` bot
 golangci-lint (`golangci-lint run`, or `golangci/golangci-lint-action`; `.golangci.yml`, `.toml` or `.json`), go vet or
 staticcheck. `linters: default: none` (`disable-all: true`) with none enabled checks nothing.
 
+## `copy-paste-detection`
+
+PMD CPD (`pmd cpd`) or jscpd with a `threshold`.
+
 ## `security-scanning`
 
 gosec, or golangci-lint with gosec enabled; CodeQL, GitLab SAST or semgrep.

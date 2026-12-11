@@ -77,6 +77,9 @@
         "audit": [
           "composer audit"
         ],
+        "copy-paste": [
+          "jscpd"
+        ],
         "coverage": [
           "PHPUnit"
         ],
@@ -102,7 +105,7 @@
       },
       "group": "Tools",
       "subject": "CI",
-      "text": "format: PHP-CS-Fixer; analysis: PHPStan, Psalm; type-check: PHPStan, Psalm; test: phpunit, pest or composer test; coverage: PHPUnit; mutation: Infection; security: Psalm taint analysis; audit: composer audit; function-length: lizard"
+      "text": "format: PHP-CS-Fixer; analysis: PHPStan, Psalm; type-check: PHPStan, Psalm; test: phpunit, pest or composer test; coverage: PHPUnit; mutation: Infection; security: Psalm taint analysis; audit: composer audit; function-length: lizard; copy-paste: jscpd"
     },
     {
       "data": {
@@ -273,6 +276,48 @@
             "language": "PHP",
             "practice": "compiler-warnings",
             "unit": ".",
+            "unknowns": []
+          }
+        ]
+      }
+    ],
+    "copy-paste-detection": [
+      {
+        "auxiliary": {},
+        "language": "PHP",
+        "units": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {},
+            "known": {
+              "PMD CPD": {
+                "can": {
+                  "detected": "PMD CPD (pmd cpd --dir .)"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "jscpd": {
+                "can": {
+                  "detected": "jscpd (npx jscpd --threshold 0 .)"
+                },
+                "needs_definition": false,
+                "required": false
+              }
+            },
+            "language": "PHP",
+            "level": "detected",
+            "runs": {
+              "jscpd": {
+                "levels": [
+                  "detected"
+                ],
+                "read": []
+              }
+            },
+            "unit": ".",
+            "unknown_definitions": [],
             "unknowns": []
           }
         ]

@@ -44,6 +44,10 @@ scalafmt with a `.scalafmt.conf` naming its version: `sbt scalafmtCheckAll` (`sc
 
 scalafix with rules in `.scalafix.conf`: `sbt "scalafixAll --check"` or Mill's `__.fix --check`.
 
+## `copy-paste-detection`
+
+PMD CPD (`pmd cpd`) or jscpd with a `threshold`.
+
 ## `security-scanning`
 
 semgrep or GitLab SAST.

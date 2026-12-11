@@ -67,6 +67,9 @@
         "audit": [
           "NuGet audit of every package"
         ],
+        "copy-paste": [
+          "jscpd"
+        ],
         "coverage": [
           "coverlet"
         ],
@@ -91,7 +94,7 @@
       },
       "group": "Tools",
       "subject": "CI",
-      "text": "format: dotnet format; analysis: Roslynator; test: dotnet test; coverage: coverlet; mutation: Stryker.NET; fuzz: SharpFuzz; security: .NET security analyzers; audit: NuGet audit of every package; function-length: lizard"
+      "text": "format: dotnet format; analysis: Roslynator; test: dotnet test; coverage: coverlet; mutation: Stryker.NET; fuzz: SharpFuzz; security: .NET security analyzers; audit: NuGet audit of every package; function-length: lizard; copy-paste: jscpd"
     },
     {
       "data": {
@@ -276,6 +279,69 @@
             "language": "C#",
             "practice": "compiler-warnings",
             "unit": ".",
+            "unknowns": []
+          }
+        ]
+      }
+    ],
+    "copy-paste-detection": [
+      {
+        "auxiliary": {},
+        "language": "C#",
+        "units": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {},
+            "known": {
+              "CCFinderX": {
+                "can": {
+                  "detected": "CCFinderX"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "Duplo": {
+                "can": {
+                  "detected": "Duplo"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "PMD CPD": {
+                "can": {
+                  "detected": "PMD CPD (pmd cpd --dir .)"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "Simian": {
+                "can": {
+                  "detected": "Simian"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "jscpd": {
+                "can": {
+                  "detected": "jscpd (npx jscpd --threshold 0 .)"
+                },
+                "needs_definition": false,
+                "required": false
+              }
+            },
+            "language": "C#",
+            "level": "detected",
+            "runs": {
+              "jscpd": {
+                "levels": [
+                  "detected"
+                ],
+                "read": []
+              }
+            },
+            "unit": ".",
+            "unknown_definitions": [],
             "unknowns": []
           }
         ]

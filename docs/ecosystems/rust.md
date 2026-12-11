@@ -77,6 +77,10 @@ lizard.
 `cargo clippy` or a clippy action; lints in `clippy.toml` or Cargo.toml's `[lints.clippy]`.
 `[workspace.lints]` counts only in the crates that set `lints.workspace = true`, here and for every check.
 
+## `copy-paste-detection`
+
+PMD CPD (`pmd cpd`) or jscpd with a `threshold`.
+
 ## `security-scanning`
 
 `unsafe_code` forbidden crate-wide (`[lints.rust]`, a crate attribute, Cargo's `rustflags` or the command line) where CI

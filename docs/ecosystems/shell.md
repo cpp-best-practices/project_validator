@@ -29,6 +29,10 @@ Shell: shellcheck (or `ludeeus/action-shellcheck`, `reviewdog/action-shellcheck`
 `redhat-plumbers-in-action/differential-shellcheck`; `.shellcheckrc`). PowerShell: PSScriptAnalyzer
 (`Invoke-ScriptAnalyzer`, or `microsoft/psscriptanalyzer-action`; `PSScriptAnalyzerSettings.psd1`).
 
+## `copy-paste-detection`
+
+jscpd with a `threshold`.
+
 ## `compiler-warnings`
 
 The same: shellcheck, PSScriptAnalyzer.

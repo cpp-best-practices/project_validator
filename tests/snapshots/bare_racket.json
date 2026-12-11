@@ -102,6 +102,26 @@
         "units": []
       }
     ],
+    "copy-paste-detection": [
+      {
+        "auxiliary": {},
+        "language": "Racket",
+        "units": [
+          {
+            "advisory": {},
+            "answer": "impossible",
+            "defined": {},
+            "known": {},
+            "language": "Racket",
+            "level": "detected",
+            "runs": {},
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ]
+      }
+    ],
     "coverage": [
       {
         "auxiliary": {},
@@ -663,11 +683,9 @@
       "status": "SKIP"
     },
     "copy-paste-detection": {
-      "details": [
-        "consider adding jscpd (npx jscpd .), which reads most languages, or PMD CPD, Duplo or Simian"
-      ],
-      "message": "no copy-paste detection found in CI configuration",
-      "status": "FAIL"
+      "details": [],
+      "message": "not applicable to Racket",
+      "status": "SKIP"
     },
     "coverage": {
       "details": [

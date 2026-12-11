@@ -52,6 +52,9 @@
         "audit": [
           "cpan-audit"
         ],
+        "copy-paste": [
+          "jscpd"
+        ],
         "coverage": [
           "Devel::Cover"
         ],
@@ -67,7 +70,7 @@
       },
       "group": "Tools",
       "subject": "CI",
-      "text": "format: perltidy; analysis: perlcritic; test: prove; coverage: Devel::Cover; audit: cpan-audit; function-length: lizard"
+      "text": "format: perltidy; analysis: perlcritic; test: prove; coverage: Devel::Cover; audit: cpan-audit; function-length: lizard; copy-paste: jscpd"
     },
     {
       "data": {
@@ -241,6 +244,48 @@
             "language": "Perl",
             "practice": "compiler-warnings",
             "unit": ".",
+            "unknowns": []
+          }
+        ]
+      }
+    ],
+    "copy-paste-detection": [
+      {
+        "auxiliary": {},
+        "language": "Perl",
+        "units": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {},
+            "known": {
+              "PMD CPD": {
+                "can": {
+                  "detected": "PMD CPD (pmd cpd --dir .)"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "jscpd": {
+                "can": {
+                  "detected": "jscpd (npx jscpd --threshold 0 .)"
+                },
+                "needs_definition": false,
+                "required": false
+              }
+            },
+            "language": "Perl",
+            "level": "detected",
+            "runs": {
+              "jscpd": {
+                "levels": [
+                  "detected"
+                ],
+                "read": []
+              }
+            },
+            "unit": ".",
+            "unknown_definitions": [],
             "unknowns": []
           }
         ]

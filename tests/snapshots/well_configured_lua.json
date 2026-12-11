@@ -50,6 +50,9 @@
         "analysis": [
           "luacheck"
         ],
+        "copy-paste": [
+          "jscpd"
+        ],
         "coverage": [
           "luacov"
         ],
@@ -71,7 +74,7 @@
       },
       "group": "Tools",
       "subject": "CI",
-      "text": "format: StyLua; analysis: luacheck; type-check: lua-language-server; test: busted; coverage: luacov; security: semgrep; function-length: lizard"
+      "text": "format: StyLua; analysis: luacheck; type-check: lua-language-server; test: busted; coverage: luacov; security: semgrep; function-length: lizard; copy-paste: jscpd"
     },
     {
       "data": {
@@ -254,6 +257,48 @@
             "language": "Lua",
             "practice": "compiler-warnings",
             "unit": ".",
+            "unknowns": []
+          }
+        ]
+      }
+    ],
+    "copy-paste-detection": [
+      {
+        "auxiliary": {},
+        "language": "Lua",
+        "units": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {},
+            "known": {
+              "PMD CPD": {
+                "can": {
+                  "detected": "PMD CPD (pmd cpd --dir .)"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "jscpd": {
+                "can": {
+                  "detected": "jscpd (npx jscpd --threshold 0 .)"
+                },
+                "needs_definition": false,
+                "required": false
+              }
+            },
+            "language": "Lua",
+            "level": "detected",
+            "runs": {
+              "jscpd": {
+                "levels": [
+                  "detected"
+                ],
+                "read": []
+              }
+            },
+            "unit": ".",
+            "unknown_definitions": [],
             "unknowns": []
           }
         ]

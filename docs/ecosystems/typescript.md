@@ -50,6 +50,10 @@ As [JavaScript](javascript.md#function-limits).
 
 As [JavaScript](javascript.md#static-analysis).
 
+## `copy-paste-detection`
+
+PMD CPD (`pmd cpd`) or jscpd with a `threshold`.
+
 ## `security-scanning`
 
 As [JavaScript](javascript.md#security-scanning).

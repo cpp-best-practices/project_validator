@@ -41,6 +41,10 @@ only rewrites.
 
 hlint (or haskell-actions/hlint-run), weeder or stan.
 
+## `copy-paste-detection`
+
+jscpd with a `threshold`.
+
 ## `dependency-management`
 
 A package with an executable commits `cabal.project.freeze` or `stack.yaml.lock`; a library need not.

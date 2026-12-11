@@ -47,6 +47,9 @@
     },
     {
       "data": {
+        "copy-paste": [
+          "jscpd"
+        ],
         "coverage": [
           "julia --code-coverage"
         ],
@@ -65,7 +68,7 @@
       },
       "group": "Tools",
       "subject": "CI",
-      "text": "format: JuliaFormatter; type-check: JET.jl; test: Pkg.test; coverage: julia --code-coverage; security: semgrep"
+      "text": "format: JuliaFormatter; type-check: JET.jl; test: Pkg.test; coverage: julia --code-coverage; security: semgrep; copy-paste: jscpd"
     },
     {
       "data": {
@@ -256,6 +259,48 @@
             "language": "Julia",
             "practice": "compiler-warnings",
             "unit": ".",
+            "unknowns": []
+          }
+        ]
+      }
+    ],
+    "copy-paste-detection": [
+      {
+        "auxiliary": {},
+        "language": "Julia",
+        "units": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {},
+            "known": {
+              "PMD CPD": {
+                "can": {
+                  "detected": "PMD CPD (pmd cpd --dir .)"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "jscpd": {
+                "can": {
+                  "detected": "jscpd (npx jscpd --threshold 0 .)"
+                },
+                "needs_definition": false,
+                "required": false
+              }
+            },
+            "language": "Julia",
+            "level": "detected",
+            "runs": {
+              "jscpd": {
+                "levels": [
+                  "detected"
+                ],
+                "read": []
+              }
+            },
+            "unit": ".",
+            "unknown_definitions": [],
             "unknowns": []
           }
         ]

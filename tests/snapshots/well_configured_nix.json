@@ -50,6 +50,9 @@
           "deadnix",
           "statix"
         ],
+        "copy-paste": [
+          "jscpd"
+        ],
         "format": [
           "nix fmt"
         ],
@@ -59,7 +62,7 @@
       },
       "group": "Tools",
       "subject": "CI",
-      "text": "format: nix fmt; analysis: deadnix, statix; test: nix flake check"
+      "text": "format: nix fmt; analysis: deadnix, statix; test: nix flake check; copy-paste: jscpd"
     },
     {
       "data": {
@@ -232,6 +235,41 @@
             "language": "Nix",
             "practice": "compiler-warnings",
             "unit": ".",
+            "unknowns": []
+          }
+        ]
+      }
+    ],
+    "copy-paste-detection": [
+      {
+        "auxiliary": {},
+        "language": "Nix",
+        "units": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {},
+            "known": {
+              "jscpd": {
+                "can": {
+                  "detected": "jscpd (npx jscpd --threshold 0 .)"
+                },
+                "needs_definition": false,
+                "required": false
+              }
+            },
+            "language": "Nix",
+            "level": "detected",
+            "runs": {
+              "jscpd": {
+                "levels": [
+                  "detected"
+                ],
+                "read": []
+              }
+            },
+            "unit": ".",
+            "unknown_definitions": [],
             "unknowns": []
           }
         ]

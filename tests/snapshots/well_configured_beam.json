@@ -86,6 +86,9 @@
         "audit": [
           "mix_audit"
         ],
+        "copy-paste": [
+          "jscpd"
+        ],
         "coverage": [
           "mix test --cover"
         ],
@@ -108,7 +111,7 @@
       },
       "group": "Tools",
       "subject": "CI",
-      "text": "format: erlfmt, mix format; analysis: Credo, elvis; type-check: Dialyzer; test: mix test; coverage: mix test --cover; security: Sobelow; audit: mix_audit; function-length: lizard"
+      "text": "format: erlfmt, mix format; analysis: Credo, elvis; type-check: Dialyzer; test: mix test; coverage: mix test --cover; security: Sobelow; audit: mix_audit; function-length: lizard; copy-paste: jscpd"
     },
     {
       "data": {
@@ -384,6 +387,74 @@
             "language": "Erlang",
             "practice": "compiler-warnings",
             "unit": ".",
+            "unknowns": []
+          }
+        ]
+      }
+    ],
+    "copy-paste-detection": [
+      {
+        "auxiliary": {},
+        "language": "Elixir",
+        "units": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {},
+            "known": {
+              "jscpd": {
+                "can": {
+                  "detected": "jscpd (npx jscpd --threshold 0 .)"
+                },
+                "needs_definition": false,
+                "required": false
+              }
+            },
+            "language": "Elixir",
+            "level": "detected",
+            "runs": {
+              "jscpd": {
+                "levels": [
+                  "detected"
+                ],
+                "read": []
+              }
+            },
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ]
+      },
+      {
+        "auxiliary": {},
+        "language": "Erlang",
+        "units": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {},
+            "known": {
+              "jscpd": {
+                "can": {
+                  "detected": "jscpd (npx jscpd --threshold 0 .)"
+                },
+                "needs_definition": false,
+                "required": false
+              }
+            },
+            "language": "Erlang",
+            "level": "detected",
+            "runs": {
+              "jscpd": {
+                "levels": [
+                  "detected"
+                ],
+                "read": []
+              }
+            },
+            "unit": ".",
+            "unknown_definitions": [],
             "unknowns": []
           }
         ]
