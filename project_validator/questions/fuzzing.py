@@ -6,6 +6,7 @@ import re
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 
+from project_validator import policy_tables
 from project_validator.build_systems.cmake.conditions import LANGUAGE_NAMES
 from project_validator.build_systems.cmake.ctest import CTEST
 from project_validator.facts import ActionStep, Command, Facts, Setting, resolved
@@ -80,8 +81,9 @@ class FuzzAnswer:
 _LIBFUZZER_EXPRESSION = re.compile(
     r"\$.*(?:max_total_time|runs|max_len|jobs)|(?:max_total_time|runs|max_len|jobs)=.*\$"
 )
-_INCLUDING = ("-R", "--tests-regex", "-L", "--label-regex")
-_EXCLUDING = ("-E", "--exclude-regex", "-LE", "--label-exclude")
+_CTEST = policy_tables.load("fuzzing")["ctest"]
+_INCLUDING = tuple(_CTEST["including"])
+_EXCLUDING = tuple(_CTEST["excluding"])
 
 
 def _fuzzes(words: tuple[str, ...]) -> bool:

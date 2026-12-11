@@ -13,6 +13,7 @@ from fnmatch import fnmatchcase
 
 from project_validator import policy_tables
 from project_validator.core import Detail
+from project_validator.evidence import PRE_COMMIT_CONFIGURATION
 from project_validator.facts import ActionStep, CiConfiguration, CiJob, Facts, Origin, StepReference, Unknown
 from project_validator.facts.dependencies import directory_of
 from project_validator.facts.roles import role
@@ -47,7 +48,7 @@ from project_validator.tools.updaters import (
 _READ_FROM = frozenset((*DEPENDABOT_FILES, *RENOVATE_FILES, *SCALA_STEWARD_FILES))
 PRE_COMMIT_CI = "pre-commit.ci"
 # pre-commit and pre-commit.ci read only the root's configuration.
-_PRE_COMMIT_FILES = frozenset({".pre-commit-config.yaml", ".pre-commit-config.yml"})
+_PRE_COMMIT_FILES = frozenset(PRE_COMMIT_CONFIGURATION)
 _WORKFLOWS = ".github/workflows/"
 
 

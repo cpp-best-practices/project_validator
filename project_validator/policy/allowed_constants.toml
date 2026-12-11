@@ -1,0 +1,20 @@
+# Constants that stay in code (#538). Values that decide a result are policy tables; tests/test_architecture.py fails
+# on a module-level number (other than 0 and 1) or set of strings in policy/, questions/ or checks/ unless it is named
+# here, and on a name here that no longer exists. Each is `module.NAME` = why it stays.
+
+# How much a result or view lists: never a judgement. Each view sets its own.
+[display]
+"project_validator.policy.file_soundness.LISTED" = "unchecked files named in a file-soundness result"
+"project_validator.policy.outputs.LISTED" = "committed build outputs named in a committed-artifacts result"
+"project_validator.policy.wellformed._LISTED" = "unchecked files named in a data-wellformed result"
+"project_validator.checks.large_files.LISTED" = "large files named in a large-files result"
+"project_validator.checks.repository_hygiene.LISTED" = "defects named in a repository-hygiene result"
+"project_validator.views.text.NEXT_STEPS" = "next steps the text report lists"
+"project_validator.views.console.NEXT_STEPS" = "next steps the console lists without --verbose"
+"project_reports.site.NEXT_STEPS" = "next steps a project's page lists"
+
+# Names the code itself defines, or fixed facts about a tool: changing one changes what the code means, not a judgement.
+[vocabulary]
+"project_validator.questions.reach._NOT_PRODUCT" = "the roles (facts/roles.py) that are not product code: rule 1"
+"project_validator.questions.reach._CONFIGURATION" = "how tools' configuration files are named"
+"project_validator.questions.wellformed._PRETTIER_FORMATS" = "the data formats prettier checks"

@@ -18,7 +18,9 @@ files ──► readers/extractors ──► facts ──► questions ──►
 - **Unknown is not "no".** What could not be read is a fact too. An answer that depends on it is `unknown`, which a
   policy turns into an `ERROR` unless `--allow-unknown`.
 - **Policy values live in data**: weights, key lists, thresholds and inert actions are TOML files in `policy/`, never
-  constants in code. A project cannot override them.
+  constants in code. A project cannot override them. `tests/test_architecture.py` enforces it for `policy/`,
+  `questions/` and `checks/`; `policy/allowed_constants.toml` names the constants that stay (display limits, the
+  code's own names).
 - **Checks name no language or tool.** A check is a question and a policy; languages and tools live in profiles and
   shared tool modules, and are found, never listed (`tests/test_architecture.py` enforces the imports).
 - **Policies read answers**, never files or facts.

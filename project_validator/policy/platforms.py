@@ -6,15 +6,17 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable
 
+from project_validator import policy_tables
 from project_validator.build_configurations import BuildConfiguration
 from project_validator.core import Result
 from project_validator.platforms import DEFAULT_VERSION
 from project_validator.questions import Answer
 from project_validator.questions.platforms import Platform, PlatformAnswer
 
-MINIMUM_OPERATING_SYSTEMS = 2
-MINIMUM_COMPILERS = 2
-MINIMUM_COMBINATIONS = 3
+_MINIMUMS = policy_tables.load("platforms")
+MINIMUM_OPERATING_SYSTEMS: int = _MINIMUMS["operating_systems"]
+MINIMUM_COMPILERS: int = _MINIMUMS["toolchains"]
+MINIMUM_COMBINATIONS: int = _MINIMUMS["combinations"]
 REQUIRED_CONFIGURATIONS = frozenset(
     BuildConfiguration(build_type=build_type, sanitizers=sanitizers)
     for build_type in ("debug", "release")

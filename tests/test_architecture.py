@@ -9,13 +9,14 @@ import sys
 import unittest
 from pathlib import Path
 
-from project_validator import ecosystems
+from project_validator import ecosystems, policy_tables
 from project_validator.ecosystems import BUILT_IN, PROFILES, Ecosystem, languages_of
 from tests import layouts as tests_layouts
 from tests.support import PACKAGE, package_modules
 
 CHECKS = PACKAGE / "checks"
 QUESTIONS = PACKAGE / "questions"
+POLICY = PACKAGE / "policy"
 # Other modules of `checks/` and `questions/` that read text by regex, and what they read; may only shrink (#537).
 REGEX_READERS = {
     "checks/dependency_management": "vendored notice file names and .gitmodules",
@@ -47,6 +48,36 @@ def _imported_modules(path: Path) -> set[str]:
         elif isinstance(node, ast.Import):
             found |= {alias.name for alias in node.names}
     return found
+
+
+def _is_strings(node: ast.expr) -> bool:
+    """A tuple, list or set (or `frozenset`/`tuple` of one) of two or more string literals."""
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in {"frozenset", "tuple"}:
+        node = node.args[0] if len(node.args) == 1 else node
+    elts = node.elts if isinstance(node, ast.Tuple | ast.List | ast.Set) else []
+    return len(elts) >= 2 and all(isinstance(elt, ast.Constant) and isinstance(elt.value, str) for elt in elts)
+
+
+def _is_number(node: ast.expr) -> bool:
+    """A number literal (or its negation) other than 0 and 1; booleans are not numbers here."""
+    value = node.operand if isinstance(node, ast.UnaryOp) else node
+    return isinstance(value, ast.Constant) and type(value.value) in {int, float} and value.value not in {0, 1}
+
+
+def _policy_constants(path: Path) -> set[str]:
+    """`module.NAME` for each module-level constant in `path` that looks like a policy value."""
+    module = ".".join(path.relative_to(PACKAGE.parent).with_suffix("").parts)
+    found = set()
+    for statement in ast.parse(path.read_text(encoding="utf-8")).body:
+        if isinstance(statement, ast.Assign):
+            target, value = statement.targets[0], statement.value
+        elif isinstance(statement, ast.AnnAssign) and statement.value is not None:
+            target, value = statement.target, statement.value
+        else:
+            continue
+        if isinstance(target, ast.Name) and (_is_number(value) or _is_strings(value)):
+            found.add(f"{module}.{target.id}")
+    return found - {f"{module}.__all__"}
 
 
 def _check_kinds(path: Path) -> set[str]:
@@ -110,6 +141,17 @@ class ArchitectureTests(unittest.TestCase):
         }
         self.assertEqual(found - allowed, set())
         self.assertEqual(set(REGEX_READERS) - found, set(), "a module no longer uses regex: drop it from the list")
+
+    def test_policy_values_are_tables_or_allowed_constants(self) -> None:
+        """Values that decide a result live in policy/*.toml (#538); policy/allowed_constants.toml names the rest."""
+        allowed = {name for names in policy_tables.load("allowed_constants").values() for name in names}
+        paths = sorted(path for folder in (POLICY, QUESTIONS, CHECKS) for path in folder.glob("*.py"))
+        found = set().union(*map(_policy_constants, paths))
+        self.assertEqual(found - allowed, set(), "move it to a policy table, or name it in allowed_constants.toml")
+        for name in sorted(allowed):
+            module, _, constant = name.rpartition(".")
+            with self.subTest(constant=name):
+                self.assertTrue(hasattr(importlib.import_module(module), constant), "gone: drop it from the list")
 
     def test_every_module_imports_on_its_own(self) -> None:
         """An import cycle shows up only for the module that is imported first, so each one is tried first."""

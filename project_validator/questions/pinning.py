@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
+from project_validator import policy_tables
 from project_validator.ci import CiProvider
 from project_validator.components import known
 from project_validator.facts import CiConfiguration, Facts, Origin, StepReference
@@ -17,21 +18,16 @@ from project_validator.questions import Answer, LanguageAnswers, Question, answe
 FULL_COMMIT = re.compile(r"[0-9a-f]{40}")
 SHORT_COMMIT = re.compile(r"[0-9a-f]{7,39}")
 VERSION_TAG = re.compile(r"v?\d+(?:\.\d+)*(?:[-+][\w.]+)?")
-# Actions GitHub itself publishes.
-OFFICIAL_OWNERS = ("actions/", "github/")
+_TABLE = policy_tables.load("pinning")
+OFFICIAL_OWNERS = tuple(_TABLE["official_owners"])
+LOCAL_PREFIXES = tuple(_TABLE["local_prefixes"])
+_LONGEST_PATTERN: int = _TABLE["longest_made_up_pattern"]
 
 UNPINNED = "not pinned"
 BRANCH = "pinned to a branch"
 TAG = "pinned to a tag"
 SHORT = "pinned to an abbreviated commit"
 MADE_UP = "pinned to a made-up commit: its SHA repeats a pattern"
-# A real commit's SHA repeats no pattern this short (one digit, `0123456789`): the odds are 16**-20.
-_LONGEST_PATTERN = 20
-
-
-# A same-repository action or workflow (`./.github/actions/x`, `$/.github/workflows/w.yml`) runs at the triggering
-# commit: nothing to pin.
-LOCAL_PREFIXES = ("./", "$/")
 
 
 def pinning(reference: str) -> str | None:
