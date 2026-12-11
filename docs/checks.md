@@ -42,7 +42,7 @@ and units'.
 | `ci-lint` | CI (or a pre-commit hook) lints each CI provider's configuration: actionlint or zizmor for GitHub Actions, `glab ci lint` or `gitlab-ci-local --preview` for GitLab, `circleci config validate`. Warns otherwise |
 | `copy-paste-detection` | CI runs a duplicate code detector on each language in each unit: PMD CPD, jscpd, Duplo, Simian or CCFinderX where it reads the language. Fails otherwise; jscpd with no `threshold` exits 0 whatever it finds, so it does not count |
 | `security-scanning` | CI scans each language's code in each unit for security problems: CodeQL, GitLab SAST or semgrep where they read the language, or its own security lints. Warns otherwise |
-| `secret-scanning` | CI or a pre-commit hook runs a secret scanner (gitleaks, TruffleHog, detect-secrets, ...). Warns otherwise. GitHub's own secret scanning is a setting a checkout cannot show |
+| `secret-scanning` | CI or a pre-commit hook runs a secret scanner (gitleaks, TruffleHog, detect-secrets, ggshield, Nosey Parker). Fails otherwise; unknown when an unread command may run one. GitHub's own secret scanning is a setting a checkout cannot show |
 | `dependency-management` | dependencies come from a package manager and are locked where the ecosystem expects it, in each unit. Warns when they are not locked or third-party code is committed (`third_party/`, `vendor/`, submodules) |
 | `dependency-audit` | CI checks each language's dependencies in each unit against known vulnerabilities: the language's auditor, or osv-scanner, `trivy fs`, `snyk test`, GitLab Dependency Scanning or dependency-review where they read its lock file. Warns otherwise |
 | `schema-validation` | CI validates each format's documents in each unit against their schemas. Fails otherwise |

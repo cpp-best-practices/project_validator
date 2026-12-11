@@ -1406,6 +1406,17 @@
     },
     {
       "can": {
+        "secrets": {
+          "scanned": "noseyparker scan"
+        }
+      },
+      "languages": [],
+      "name": "Nosey Parker",
+      "reads": [],
+      "required": []
+    },
+    {
+      "can": {
         "audit": {
           "runs": "a restore with <NuGetAuditMode>all</NuGetAuditMode>"
         }
@@ -2217,6 +2228,17 @@
         "SwiftLint plugin",
         "SwiftLint"
       ],
+      "required": []
+    },
+    {
+      "can": {
+        "secrets": {
+          "scanned": "TruffleHog (trufflesecurity/trufflehog)"
+        }
+      },
+      "languages": [],
+      "name": "TruffleHog",
+      "reads": [],
       "required": []
     },
     {
@@ -3778,6 +3800,17 @@
     },
     {
       "can": {
+        "secrets": {
+          "scanned": "detect-secrets"
+        }
+      },
+      "languages": [],
+      "name": "detect-secrets",
+      "reads": [],
+      "required": []
+    },
+    {
+      "can": {
         "analysis": {
           "checks": "detekt (the io.gitlab.arturbosch.detekt Gradle plugin, run by gradle check)"
         }
@@ -4223,6 +4256,28 @@
         "CMake"
       ],
       "name": "gersemi",
+      "reads": [],
+      "required": []
+    },
+    {
+      "can": {
+        "secrets": {
+          "scanned": "ggshield secret scan ci"
+        }
+      },
+      "languages": [],
+      "name": "ggshield",
+      "reads": [],
+      "required": []
+    },
+    {
+      "can": {
+        "secrets": {
+          "scanned": "gitleaks"
+        }
+      },
+      "languages": [],
+      "name": "gitleaks",
       "reads": [],
       "required": []
     },

@@ -17,7 +17,7 @@ from tests.support import PACKAGE, package_modules
 CHECKS = PACKAGE / "checks"
 QUESTIONS = PACKAGE / "questions"
 # Checks that are neither an `answered_check` nor a `repository_check` yet; names may only be removed (#537).
-GRANDFATHERED = frozenset({"ci_lint", "secret_scanning"})
+GRANDFATHERED = frozenset({"ci_lint"})
 # Other modules of `checks/` and `questions/` that read text by regex, and what they read; may only shrink (#537).
 REGEX_READERS = {
     "checks/dependency_management": "vendored notice file names and .gitmodules",
@@ -25,7 +25,6 @@ REGEX_READERS = {
     "questions/fuzz_corpus": "README badges and seed files",
     "questions/fuzzing": "ctest's own -R and -E regexes, and libFuzzer options in a test's words",
     "questions/pinning": "the form of an action's ref",
-    "questions/secrets": "secret scanners named in CI commands, until #617",
 }
 # Regex over text: `re`, and the matchers of `text.pattern`s.
 REGEX_IMPORTS = frozenset(
