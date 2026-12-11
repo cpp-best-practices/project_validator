@@ -56,7 +56,8 @@ What `--help` leaves out:
   (`ci-present`, `ci-current`, `ci-lint`, `action-pinning`, `platform-matrix`, `ci-build-types`) then warn instead of
   failing.
 - **Unknown answers.** An answer that depends on something unread is an `ERROR`: a gap in the validator, not a finding
-  about the project. `--allow-unknown` judges by what could be read.
+  about the project. `--allow-unknown` judges by what could be read. A manifest or task file that does not parse is
+  unknown, never empty: its tasks, scripts and test command may be what CI runs.
 - **Other repositories' workflows and actions** are not read: a job that calls another repository's reusable
   workflow, or only an action the validator does not know, is unknown.
 - **Exit codes:** `0` everything passed, `1` a check failed or errored, `2` usage error.

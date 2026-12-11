@@ -7,9 +7,7 @@ A `SettingsReader` reads a tool's default files (by name, anywhere) and files a 
 from __future__ import annotations
 
 import configparser
-import json
 import re
-import tomllib
 import xml.etree.ElementTree as ElementTree
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, replace
@@ -19,9 +17,9 @@ from project_validator import yaml_support
 from project_validator.components import known
 from project_validator.core import Context, Project
 from project_validator.facts import Command, ConfigurationFile, Fact, Facts, Origin, Setting, Unknown
+from project_validator.facts.manifests import load_json, load_toml, nested
 from project_validator.facts.roles import role
 from project_validator.parsing import ParseError
-from project_validator.text import strip_json_comments
 
 type Read = Callable[[str, str], Iterable[Fact]]
 
@@ -186,15 +184,14 @@ def _document_settings(
     except errors as error:
         yield unreadable(tool, path, error)
         return
-    for key in keys:
-        value = value.get(key) if isinstance(value, Mapping) else None
+    value = nested(value, *keys)
     if isinstance(value, Mapping):
         yield from settings(tool, path, flattened(value))
 
 
 def toml_settings(tool: str, path: str, text: str, *table: str) -> Iterator[Fact]:
     """The flattened settings in TOML `table` (`tool`, `coverage`)."""
-    return _document_settings(tool, path, lambda: tomllib.loads(text), tomllib.TOMLDecodeError, table)
+    return _document_settings(tool, path, lambda: load_toml(text), ValueError, table)
 
 
 def ini_settings(tool: str, path: str, text: str, sections: Callable[[str], str | None]) -> Iterator[Fact]:
@@ -212,8 +209,7 @@ def ini_settings(tool: str, path: str, text: str, sections: Callable[[str], str 
 
 def json_settings(tool: str, path: str, text: str, *keys: str, comments: bool = False) -> Iterator[Fact]:
     """The flattened settings in the JSON object at `keys`."""
-    parse = (lambda: json.loads(strip_json_comments(text))) if comments else (lambda: json.loads(text))
-    return _document_settings(tool, path, parse, json.JSONDecodeError, keys)
+    return _document_settings(tool, path, lambda: load_json(text, comments=comments), ValueError, keys)
 
 
 def yaml_settings(tool: str, path: str, text: str, *keys: str) -> Iterator[Fact]:

@@ -61,12 +61,13 @@ class CibuildwheelTests(unittest.TestCase):
         ran, _ = _ran({"cibw.toml": config, **_workflow(step)})
         self.assertIn(("python", "-m", "pytest", "."), ran)
 
-    def test_a_listed_test_command_runs_each_line_and_a_broken_file_runs_none(self) -> None:
+    def test_a_listed_test_command_runs_each_line_and_a_broken_file_is_unknown(self) -> None:
         step = _workflow({"uses": "pypa/cibuildwheel@v3"})
         ran, _ = _ran({"pyproject.toml": '[tool.cibuildwheel]\ntest-command = ["pytest a", "pytest b"]\n', **step})
         self.assertTrue({("pytest", "a"), ("pytest", "b")} <= set(ran))
-        ran, _ = _ran({"pyproject.toml": "[tool.cibuildwheel\n", **step})
+        ran, unknown = _ran({"pyproject.toml": "[tool.cibuildwheel\n", **step})
         self.assertEqual(ran, [("cibuildwheel",)])
+        self.assertIn("the cibuildwheel test command in pyproject.toml", unknown)
 
     def test_without_a_test_command_it_tests_nothing(self) -> None:
         ran, unknown = _ran(_workflow({"uses": "pypa/cibuildwheel@v3"}))

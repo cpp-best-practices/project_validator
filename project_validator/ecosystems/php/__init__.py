@@ -4,7 +4,6 @@ Composer scripts CI runs (`composer test`) count as CI configuration, like JavaS
 
 from __future__ import annotations
 
-import json
 import re
 from collections.abc import Callable
 
@@ -16,6 +15,7 @@ from project_validator.facts.arguments import option_values, program
 from project_validator.facts.axes import versions_axis
 from project_validator.facts.dependencies import Dependencies, Lock, PackageManager, lockfile_reader, manifest_reader
 from project_validator.facts.licenses import declared_license_reader
+from project_validator.facts.manifests import load_json
 from project_validator.facts.outputs import BuildOutput, directories, ignored_at_top_level
 from project_validator.facts.tools import Claim, Run, Tool, combined, defined_by
 
@@ -105,7 +105,7 @@ PLATFORM_PACKAGE = re.compile(r"^(?:php|php-64bit|hhvm|composer(?:-plugin|-runti
 
 
 def _composer(text: str) -> dict[str, object]:
-    manifest = json.loads(text)
+    manifest = load_json(text)
     return manifest if isinstance(manifest, dict) else {}
 
 

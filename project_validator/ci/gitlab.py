@@ -16,6 +16,7 @@ from project_validator.ci.gitlab_rules import after_merge, job_requirement
 from project_validator.facts import CiJob, Command, Fact, Origin, Unknown
 from project_validator.facts.exit_status import STRICT, after
 from project_validator.facts.expansion import advised, required, script_facts
+from project_validator.facts.manifests import nested
 from project_validator.facts.shell import POSIX, POWERSHELL, ShellCommand, split_script
 from project_validator.facts.updates import GITLAB_COMPONENTS, GITLAB_PROJECT_INCLUDES, Reused
 from project_validator.includes import Chain, Refused, follow
@@ -288,10 +289,7 @@ def _referenced(value: object, pipeline: Mapping[str, object], depth: int = 0) -
         and isinstance(value.value, list)
         and GITLAB_REFERENCES.allows(depth + 1)
     ):
-        found: object = pipeline
-        for key in map(str, value.value):
-            found = found.get(key) if isinstance(found, Mapping) else None
-        return _referenced(found, pipeline, depth + 1)
+        return _referenced(nested(pipeline, *map(str, value.value)), pipeline, depth + 1)
     if isinstance(value, list):
         items = (_referenced(item, pipeline, depth) for item in value)
         return [part for item in items for part in (item if isinstance(item, list) else [item])]

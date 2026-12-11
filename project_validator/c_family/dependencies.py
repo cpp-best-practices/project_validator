@@ -4,10 +4,9 @@ CPM, FetchContent and Meson wraps belong to the build systems (`project_validato
 
 from __future__ import annotations
 
-import json
-
 from project_validator.ecosystems.model import C_FAMILY
 from project_validator.facts.dependencies import Dependencies, Lock, PackageManager, manifest_reader
+from project_validator.facts.manifests import load_json
 
 
 def _declares(_path: str, _text: str) -> bool:
@@ -16,7 +15,7 @@ def _declares(_path: str, _text: str) -> bool:
 
 def _vcpkg_dependencies(_path: str, text: str) -> Dependencies:
     """The ports vcpkg.json depends on (names or objects with a name); vcpkg has no development dependencies."""
-    manifest = json.loads(text)
+    manifest = load_json(text)
     listed = manifest.get("dependencies") if isinstance(manifest, dict) else None
     names = (entry.get("name") if isinstance(entry, dict) else entry for entry in listed or ())
     return [name for name in names if isinstance(name, str)], []

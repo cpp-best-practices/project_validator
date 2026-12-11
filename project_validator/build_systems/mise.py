@@ -8,13 +8,13 @@ A task in mise.toml's `[tasks]` is a command, or a table with `run` (one or more
 from __future__ import annotations
 
 import posixpath
-import tomllib
 from collections.abc import Iterator, Mapping
 
 from project_validator.core import Context
 from project_validator.facts import Command, Origin, Unknown, resolved
 from project_validator.facts.arguments import starts_with
 from project_validator.facts.expansion import CommandExpander, Expansion, Launched, Script, found_at, inside, joined
+from project_validator.facts.manifests import Unreadable, read_toml, table_at
 from project_validator.facts.shell import quoted
 
 _CONFIGURATIONS = ("mise.toml", ".mise.toml", ".config/mise.toml", ".config/mise/config.toml", "mise/config.toml")
@@ -24,15 +24,12 @@ _WITH_VALUES = frozenset({"-C", "--cd", "-E", "--env", "-j", "--jobs", "--output
 type Tasks = Mapping[str, object]
 
 
-def _tasks(context: Context, path: str | None) -> Tasks:
-    """The `[tasks]` of a configuration; empty when it does not parse."""
+def _tasks(context: Context, path: str | None) -> Tasks | Unreadable:
+    """The `[tasks]` of a configuration."""
     if path is None:
         return {}
-    try:
-        tasks = tomllib.loads(context.project.read_text(path)).get("tasks")
-    except tomllib.TOMLDecodeError:
-        return {}
-    return tasks if isinstance(tasks, Mapping) else {}
+    document = read_toml(context.project.read_text(path))
+    return document if isinstance(document, Unreadable) else table_at(document, "tasks")
 
 
 def _words(argv: tuple[str, ...]) -> list[str]:
@@ -86,6 +83,8 @@ def _mise_run(command: Command, context: Context) -> Iterator[Expansion] | None:
         return None
     path = found_at(context, command.directory, _CONFIGURATIONS)
     tasks = _tasks(context, path)
+    if isinstance(tasks, Unreadable):
+        return iter((tasks.unknown(str(path), f"the mise task {words[0]}"),))
     if words[0] in tasks and path is not None:
         return _run(tasks, path, words[0], words[1:], set())
     if (launched := _file_task(context, command, words[0], words[1:])) is not None:

@@ -4,12 +4,12 @@ from __future__ import annotations
 
 import posixpath
 import re
-import tomllib
 from collections.abc import Iterator, Mapping
 from dataclasses import replace
 
 from project_validator.core import Context
 from project_validator.facts import Fact, Origin, Setting
+from project_validator.facts.manifests import Unreadable, read_toml
 from project_validator.facts.settings import toml_settings
 
 MANIFEST = "Cargo.toml"
@@ -19,10 +19,8 @@ def _manifest(context: Context, path: str) -> Mapping[str, object]:
     """The parsed manifest at `path`; empty if missing or unreadable (its own readers report that)."""
     if not context.project.exists(path):
         return {}
-    try:
-        return tomllib.loads(context.project.read_text(path))
-    except tomllib.TOMLDecodeError:
-        return {}
+    document = read_toml(context.project.read_text(path))
+    return {} if isinstance(document, Unreadable) else document
 
 
 def _opts_in(manifest: Mapping[str, object]) -> bool:

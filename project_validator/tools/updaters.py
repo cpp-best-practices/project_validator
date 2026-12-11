@@ -6,12 +6,12 @@ Readers match these names in any directory; the question counts only the places 
 
 from __future__ import annotations
 
-import json
 from collections.abc import Iterator, Mapping
 
 from project_validator import yaml_support
 from project_validator.ecosystems.model import ACTION_FILES
 from project_validator.facts import Fact, Origin, PartlyRead
+from project_validator.facts.manifests import load_json
 from project_validator.facts.settings import SettingsReader, unreadable
 from project_validator.facts.updates import (
     COMPOSE_IMAGES,
@@ -22,7 +22,6 @@ from project_validator.facts.updates import (
     UpdatesNothing,
     versioned_image,
 )
-from project_validator.text import strip_json_comments
 
 DEPENDABOT = "Dependabot"
 RENOVATE = "Renovate"
@@ -92,7 +91,7 @@ def _renovate(path: str, text: str) -> Iterator[Fact]:
     """
     origin = Origin(path=path)
     try:
-        config = json.loads(strip_json_comments(text)) if text.strip() else {}
+        config = load_json(text, comments=True) if text.strip() else {}
     except ValueError as error:
         yield PartlyRead(origin=origin, subject=f"the {RENOVATE} settings", reason=f"{error}; its defaults are taken")
         yield Updates(origin=origin, updater=RENOVATE)

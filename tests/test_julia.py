@@ -16,7 +16,8 @@ from project_validator.checks.vcs_ignore import vcs_ignore
 from project_validator.checks.warnings_as_errors import warnings_as_errors
 from project_validator.core import Check, Result, Status
 from project_validator.ecosystems.julia import JULIA_ECOSYSTEM, julia_code
-from project_validator.facts import Command
+from project_validator.facts import Command, Unknown
+from project_validator.facts.dependencies import Locked
 from tests.support import GITHUB_WORKFLOW, command, github_job, github_steps, make_context, run_as, temp_project, uses
 
 JULIA = frozenset({"Julia"})
@@ -71,6 +72,16 @@ class RecognitionTests(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertTrue(uses(JULIA_ECOSYSTEM, text))
         self.assertFalse(uses(JULIA_ECOSYSTEM, "npm test"))
+
+
+class UnparsableProjectTests(unittest.TestCase):
+    def test_a_project_toml_that_does_not_parse_is_unknown_not_unlocked(self) -> None:
+        files = {"Project.toml": 'name = "Shop"\n[deps\nJSON = "x"\n', "src/Shop.jl": ""}
+        with temp_project(files) as root:
+            facts = make_context(root).facts
+        unknown = [(fact.subject, fact.origin.path, fact.hides) for fact in facts.of(Unknown)]
+        self.assertEqual(unknown, [("the Pkg settings", "Project.toml", "settings")])
+        self.assertEqual(list(facts.of(Locked)), [])
 
 
 class JuliaTests(unittest.TestCase):

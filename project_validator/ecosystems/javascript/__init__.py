@@ -9,7 +9,6 @@ Package scripts CI runs (`npm run lint`) count as CI configuration.
 
 from __future__ import annotations
 
-import json
 import posixpath
 import re
 from collections.abc import Callable, Iterable, Iterator, Mapping
@@ -50,6 +49,7 @@ from project_validator.facts.expansion import (
 from project_validator.facts.formatting import Enforcement, flagged, format_tool
 from project_validator.facts.history import package_version_reader
 from project_validator.facts.licenses import declared_license_reader
+from project_validator.facts.manifests import Unreadable, load_json, nested, read_json
 from project_validator.facts.outputs import BuildOutput, directories, ignored_at_top_level
 from project_validator.facts.practices import Practice, PracticeName, Requirement, Wording, always, met, required
 from project_validator.facts.settings import (
@@ -76,7 +76,7 @@ from project_validator.facts.tools import (
     with_option,
 )
 from project_validator.facts.versions import declared_version_reader, pinned_file
-from project_validator.text import pattern, strip_json_comments
+from project_validator.text import pattern
 from project_validator.tools.audits import multi_ecosystem_audits
 from project_validator.tools.prettier import prettier_tool
 
@@ -91,10 +91,7 @@ ENTRY_POINTS = ("main", "module", "exports", "bin")
 
 def _manifest(text: str) -> dict[str, object]:
     """A package.json's fields; empty unless a JSON object."""
-    try:
-        manifest = json.loads(text)
-    except json.JSONDecodeError:
-        return {}
+    manifest = read_json(text)
     return manifest if isinstance(manifest, dict) else {}
 
 
@@ -514,10 +511,9 @@ PRETTIER_CONFIG_FILES = tuple(
 
 def _read_prettier_key(path: str, text: str) -> Iterator[Fact]:
     """The `prettier` key of package.json: its options, or the name of a shared configuration."""
-    try:
-        document = json.loads(text)
-    except json.JSONDecodeError as error:
-        yield unreadable("prettier", path, error)
+    document = read_json(text)
+    if isinstance(document, Unreadable):
+        yield unreadable("prettier", path, document.error)
         return
     if isinstance(document, dict) and "prettier" in document:
         yield from settings("prettier", path, (("prettier", plain(document["prettier"])),))
@@ -531,11 +527,7 @@ BIOME_FILES = file_reader("biome", ("biome.json", "biome.jsonc"))
 def _read_biome_files(path: str, text: str) -> Iterator[Fact]:
     """biome's file selection: `files.include` and `files.ignore` (biome 1), or `files.includes` (biome 2), whose
     `!` patterns ignore."""
-    try:
-        document = json.loads(strip_json_comments(text))
-    except ValueError:
-        return
-    files = document.get("files") if isinstance(document, dict) else None
+    files = nested(read_json(text, comments=True), "files")
     if not isinstance(files, dict):
         return
     found = _biome_selection(files)
@@ -1006,12 +998,12 @@ JS_PACKAGES = "npm packages"
 
 
 def _package_json_declares(_path: str, text: str) -> bool:
-    manifest = json.loads(text)
+    manifest = load_json(text)
     return isinstance(manifest, dict) and any(manifest.get(field) for field in DEPENDENCY_FIELDS)
 
 
 def _deno_declares(_path: str, text: str) -> bool:
-    config = json.loads(strip_json_comments(text))
+    config = load_json(text, comments=True)
     return isinstance(config, dict) and bool(config.get("imports"))
 
 
@@ -1021,7 +1013,7 @@ _OWN = ("workspace:", "file:", "link:", "portal:")
 
 def _package_json_dependencies(_path: str, text: str) -> Dependencies:
     """package.json's dependencies (including peer and optional), and its devDependencies."""
-    manifest = json.loads(text)
+    manifest = load_json(text)
 
     def named(*fields: str) -> list[str]:
         tables = [manifest.get(field) for field in fields] if isinstance(manifest, dict) else []
@@ -1057,7 +1049,7 @@ JS_PACKAGE_MANAGER = PackageManager(
 
 
 def _package_license(text: str) -> str | None:
-    manifest = json.loads(text)
+    manifest = load_json(text)
     license_ = manifest.get("license") if isinstance(manifest, dict) else None
     return license_ if isinstance(license_, str) else None
 
@@ -1069,7 +1061,7 @@ PACKAGE_JSON_LICENSE = declared_license_reader(
 
 def _engines(text: str) -> Iterator[tuple[str, bool]]:
     """package.json's `engines`: each supported runtime and its range."""
-    manifest = json.loads(text)
+    manifest = load_json(text)
     engines = manifest.get("engines") if isinstance(manifest, dict) else None
     if isinstance(engines, dict):
         found = ((name, value) for name, value in engines.items() if name in _RUNTIMES and isinstance(value, str))
@@ -1080,7 +1072,7 @@ _RUNTIMES = ("node", "deno", "bun")
 
 
 def _package_version(text: str) -> Iterator[tuple[str, bool]]:
-    manifest = json.loads(text)
+    manifest = load_json(text)
     version = manifest.get("version") if isinstance(manifest, dict) else None
     if isinstance(version, str):
         yield version, False
@@ -1191,10 +1183,7 @@ def _ci_test_packages(project: Project, facts: Facts) -> dict[str, tuple[str, ..
     for unit in facts.of(Unit):
         path = joined(unit.directory, PACKAGE_JSON)
         if unit.directory != "." and project.exists(path):
-            try:
-                document = json.loads(project.read_text(path))
-            except ValueError:
-                continue
+            document = read_json(project.read_text(path))
             if isinstance(document, Mapping):
                 manifests[unit.directory] = document
     depended = set().union(*map(_dependencies, manifests.values()))

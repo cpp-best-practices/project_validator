@@ -6,7 +6,6 @@
 from __future__ import annotations
 
 import re
-import tomllib
 from collections.abc import Iterator, Mapping
 
 from project_validator.core import Context
@@ -19,6 +18,7 @@ from project_validator.facts.coverage import Granularity, coverage_tool, measure
 from project_validator.facts.dependencies import Locked, PackageManager, lockfile_reader, manifest_reader
 from project_validator.facts.expansion import Action, CommandExpander, Expansion, Invocation
 from project_validator.facts.formatting import Enforcement, flagged, format_tool, formatted
+from project_validator.facts.manifests import Unreadable, load_toml, read_toml, table_at
 from project_validator.facts.outputs import BuildOutput, ignored_at_top_level
 from project_validator.facts.practices import Practice, PracticeName, Wording, always, required, requirement_reader
 from project_validator.facts.settings import SettingsReader, matched_settings, toml_settings
@@ -339,23 +339,18 @@ JULIA_VERSIONS = versions_axis("Julia version", "Julia", JULIA)
 # --- Dependencies: a package bounds each [deps] entry in [compat]; an environment pins them in Manifest.toml.
 
 
-def _project(text: str) -> dict[str, object]:
-    try:
-        return tomllib.loads(text)
-    except tomllib.TOMLDecodeError:
-        return {}
-
-
-def _deps(text: str) -> tuple[dict[str, object], dict[str, object]]:
-    project = _project(text)
-    deps, compat = project.get("deps"), project.get("compat")
-    return (deps if isinstance(deps, dict) else {}), (compat if isinstance(compat, dict) else {})
+def _deps(project: Mapping[str, object]) -> tuple[Mapping[str, object], Mapping[str, object]]:
+    return table_at(project, "deps"), table_at(project, "compat")
 
 
 def _bounded(path: str, text: str) -> Iterator[Fact]:
-    """A package Project.toml whose [compat] bounds every dependency counts as locked."""
-    deps, compat = _deps(text)
-    if deps and "name" in _project(text) and set(deps) <= set(compat):
+    """A package Project.toml whose [compat] bounds every dependency counts as locked. Nothing when it does not
+    parse: `PKG_DEPENDENCIES` reports it unknown."""
+    project = read_toml(text)
+    if isinstance(project, Unreadable):
+        return
+    deps, compat = _deps(project)
+    if deps and "name" in project and set(deps) <= set(compat):
         yield Locked(origin=Origin(path=path), manager="Pkg")
 
 
@@ -363,7 +358,7 @@ PKG_DEPENDENCIES = manifest_reader(
     name="Pkg dependencies",
     manager="Pkg",
     files=PROJECT_FILES,
-    declares=lambda _path, text: bool(_deps(text)[0]),
+    declares=lambda _path, text: bool(_deps(load_toml(text))[0]),
 )
 PKG_COMPAT = SettingsReader(name="Pkg compat bounds", files=PROJECT_FILES, read=_bounded)
 PKG_MANIFEST = lockfile_reader(manager="Pkg", files=("Manifest.toml", "JuliaManifest.toml"))

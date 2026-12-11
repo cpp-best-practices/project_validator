@@ -10,7 +10,6 @@ TestCafe).
 
 from __future__ import annotations
 
-import json
 import posixpath
 import re
 from collections.abc import Iterator
@@ -19,6 +18,7 @@ from project_validator.facts import Command, Facts, Origin, Setting, resolved
 from project_validator.facts.arguments import option_values, positional, starts_with
 from project_validator.facts.axes import ToolchainAxis
 from project_validator.facts.jobs import Job
+from project_validator.facts.manifests import read_json
 from project_validator.facts.roles import role
 from project_validator.facts.settings import SettingsReader
 
@@ -55,10 +55,7 @@ def _read_targets(path: str, text: str) -> Iterator[Setting]:
     elif path.endswith(".browserslistrc"):
         yield _setting(path, "browserslist", True)
     else:
-        try:
-            manifest = json.loads(text)
-        except json.JSONDecodeError:
-            return
+        manifest = read_json(text)
         if isinstance(manifest, dict):
             yield from (_setting(path, key, True) for key in ("browser", "browserslist", "bin") if key in manifest)
 

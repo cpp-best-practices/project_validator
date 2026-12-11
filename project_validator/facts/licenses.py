@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import re
-import tomllib
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 
 from project_validator.facts import Fact, Origin
+from project_validator.facts.manifests import load_toml, nested
 from project_validator.facts.settings import SettingsReader
 
 # A REUSE-style header (`SPDX-License-Identifier: MIT`) in a license file or a source.
@@ -81,8 +81,7 @@ def toml_license(table: str) -> Callable[[str], str | None]:
     SPDX expression."""
 
     def declared(text: str) -> str | None:
-        found = tomllib.loads(text).get(table)
-        license_ = found.get("license") if isinstance(found, dict) else None
+        license_ = nested(load_toml(text), table, "license")
         return license_ if isinstance(license_, str) else None
 
     return declared

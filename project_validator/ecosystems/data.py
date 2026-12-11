@@ -14,6 +14,7 @@ from xml.parsers import expat
 
 from project_validator import yaml_support
 from project_validator.ecosystems.model import Ecosystem
+from project_validator.facts.manifests import load_json, load_toml
 from project_validator.facts.wellformed import ParseError, Parser, decoded
 from project_validator.limits import JSON_NESTING
 from project_validator.text import check_json, strip_json_comments
@@ -59,7 +60,7 @@ def _parse_json(path: str, data: bytes) -> None:
         check_json(text)
         return
     try:
-        json.loads(text)
+        load_json(text)
     except json.JSONDecodeError as error:
         raise ParseError(error.msg, error.lineno, error.colno) from error
     except RecursionError:
@@ -72,7 +73,7 @@ _TOML_POSITION = re.compile(r" \(at line (\d+), column (\d+)\)$")
 
 def _parse_toml(_path: str, data: bytes) -> None:
     try:
-        tomllib.loads(decoded(data))
+        load_toml(decoded(data))
     except tomllib.TOMLDecodeError as error:
         message, position = str(error), _TOML_POSITION.search(str(error))
         if position is None:

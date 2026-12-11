@@ -25,6 +25,7 @@ from project_validator.facts.dependencies import Locked
 from project_validator.facts.exit_status import ERREXIT
 from project_validator.facts.expansion import script_facts
 from project_validator.facts.formatting import FORMAT, Enforcement, _keeps, flagged
+from project_validator.facts.manifests import Unreadable
 from project_validator.facts.structure import SourceFile
 from project_validator.facts.tools import Run, defined_by
 from project_validator.tools.audits import _gitlab_dependency_scanning
@@ -295,11 +296,11 @@ class TomlDocumentShapeTests(unittest.TestCase):
             ("pyproject.toml", "tool = 1\n", {}),
             ("pyproject.toml", "[tool]\nhatch = 1\n", {}),
             ("hatch.toml", "envs = 'test'\n", {}),
-            ("hatch.toml", "envs = [", {}),
         ]
         for path, text, expected in cases:
             with self.subTest(path=path, text=text):
                 self.assertEqual(_environments(path, text), expected)
+        self.assertIsInstance(_environments("hatch.toml", "envs = ["), Unreadable)
 
     def test_tox_tables(self) -> None:
         cases = [

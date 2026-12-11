@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import re
-import tomllib
 from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path
 
@@ -15,6 +14,7 @@ from project_validator.facts.dependencies import Dependencies, Lock, PackageMana
 from project_validator.facts.expansion import Action, joined
 from project_validator.facts.history import package_version_reader
 from project_validator.facts.licenses import declared_license_reader, toml_license
+from project_validator.facts.manifests import Unreadable, load_toml, nested, read_toml
 from project_validator.facts.outputs import BuildOutput, directories, ignored_at_top_level
 from project_validator.facts.shell import split_words
 from project_validator.facts.testing import Binder
@@ -51,10 +51,7 @@ def cargo_profile_build_types(command: Command, read: Callable[[str], str | None
     text = read(joined(command.directory, "Cargo.toml")) if profiles else None
     if not profiles or text is None:
         return frozenset()
-    try:
-        declared = tomllib.loads(text).get("profile", {})
-    except tomllib.TOMLDecodeError:
-        return frozenset()
+    declared = nested(read_toml(text), "profile")  # None when it does not parse: the build type is unknown
     name, seen = profiles[0], set()
     while isinstance(declared, dict) and name not in _BUILT_IN_PROFILES and name not in seen:
         seen.add(name)
@@ -98,10 +95,11 @@ def _scopes(manifest: dict[str, object]) -> list[object]:
 
 
 def _path_dependencies(text: str) -> tuple[str, ...]:
-    """The directories of path dependencies in any of a Cargo.toml's dependency tables."""
-    try:
-        manifest = tomllib.loads(text)
-    except tomllib.TOMLDecodeError:
+    """The directories of path dependencies in any of a Cargo.toml's dependency tables.
+
+    None when it does not parse: units carry no unknown, and `CARGO_MANIFESTS` reports the file as unknown."""
+    manifest = read_toml(text)
+    if isinstance(manifest, Unreadable):
         return ()
     holders = _scopes(manifest)
     kinds = ("dependencies", "dev-dependencies", "build-dependencies")
@@ -198,7 +196,7 @@ DEPENDENCY_TABLES = ("dependencies", "dev-dependencies", "build-dependencies")
 
 def _cargo_declares(_path: str, text: str) -> bool:
     """Whether a Cargo.toml (crate or workspace) declares dependencies."""
-    manifest = tomllib.loads(text)
+    manifest = load_toml(text)
     workspace = manifest.get("workspace")
     tables = [manifest.get(table) for table in DEPENDENCY_TABLES]
     return any(tables) or (isinstance(workspace, dict) and bool(workspace.get("dependencies")))
@@ -213,7 +211,7 @@ def _named(table: object) -> Iterator[str]:
 
 def _cargo_dependencies(_path: str, text: str) -> Dependencies:
     """A crate's and workspace's dependencies for every target; dev-dependencies are development ones."""
-    manifest = tomllib.loads(text)
+    manifest = load_toml(text)
     direct: list[str] = []
     development: list[str] = []
     for scope in _scopes(manifest):
@@ -249,7 +247,7 @@ CARGO_BINARIES = manifest_reader(
 
 def _pyo3_builds(text: str) -> bool:
     """Whether a crate (not a workspace's shared versions) depends on PyO3, so builds a Python module."""
-    manifest = tomllib.loads(text)
+    manifest = load_toml(text)
     names = (
         name for scope in _scopes(manifest) if isinstance(scope, dict) for name in _named(scope.get("dependencies"))
     )
@@ -258,7 +256,7 @@ def _pyo3_builds(text: str) -> bool:
 
 def _pyo3_module(text: str) -> str | None:
     """The module a PyO3 crate builds: its library name, else its package name with `-` as `_`."""
-    manifest = tomllib.loads(text)
+    manifest = load_toml(text)
     library, package = manifest.get("lib"), manifest.get("package")
     name = library.get("name") if isinstance(library, dict) else None
     if name is None and isinstance(package, dict) and isinstance(package.get("name"), str):

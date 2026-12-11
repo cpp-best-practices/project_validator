@@ -5,18 +5,18 @@ runs in turn (`nix develop -c pytest`) are followed. `flake.lock` as a dependenc
 from __future__ import annotations
 
 import re
-import tomllib
 from pathlib import PurePosixPath
 
 from project_validator.core import Context, Project
 from project_validator.ecosystems.model import BuildSystem, Ecosystem, toolchain_patterns
-from project_validator.facts import Command, Facts, Origin, Unknown, resolved
+from project_validator.facts import Command, Facts, Origin, resolved
 from project_validator.facts.analysis import analysed, analyzer
 from project_validator.facts.arguments import program, starts_with
 from project_validator.facts.axes import ToolchainAxis, toolchain_versions
 from project_validator.facts.expansion import CommandExpander, Expansion, Invocation, Launched, joined
 from project_validator.facts.formatting import Enforcement, flagged, format_tool
 from project_validator.facts.jobs import Job
+from project_validator.facts.manifests import Unreadable, nested, read_toml
 from project_validator.facts.outputs import BuildOutput, ignored_at_top_level
 from project_validator.facts.practices import Practice, PracticeName, Requirement, Wording, always
 from project_validator.facts.testing import TestFiles, test_runner, tested, tests_of
@@ -147,18 +147,17 @@ def _treefmt_configuration(path: str, context: Context) -> object:
     text = context.project.read_text(path)
     if path.endswith(".nix"):
         return _nix_programs(text)
-    return tomllib.loads(text).get("formatter", {})
+    document = read_toml(text)
+    return document if isinstance(document, Unreadable) else nested(document, "formatter")
 
 
 def _treefmt_formatters(command: Command, context: Context) -> list[Expansion] | None:
     argv = resolved(command)
     if not starts_with(argv, ("nix", "fmt"), ("treefmt",)) or (path := _treefmt_file(command, context)) is None:
         return None
-    try:
-        formatters = _treefmt_configuration(path, context)
-    except tomllib.TOMLDecodeError as error:
-        subject = f"the treefmt configuration {path}"
-        return [Unknown(origin=Origin(path=path), subject=subject, reason=str(error), hides="commands")]
+    formatters = _treefmt_configuration(path, context)
+    if isinstance(formatters, Unreadable):
+        return [formatters.unknown(path, f"the treefmt configuration {path}")]
     failing = any(word in ("--ci", "--fail-on-change") for word in argv)
     return [
         Invocation(argv=found, line=f"treefmt's {name} formatter", origin=Origin(path=path, at=("formatter", name)))

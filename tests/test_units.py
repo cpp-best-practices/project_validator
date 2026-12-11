@@ -7,7 +7,10 @@ import unittest
 
 from project_validator.checks.coverage import coverage
 from project_validator.cli import EXIT_FAILURE, EXIT_USAGE
-from project_validator.core import Placed, Result, Status
+from project_validator.core import Placed, Project, Result, Status
+from project_validator.ecosystems.model import toml_members
+from project_validator.ecosystems.python import _code_elsewhere
+from project_validator.ecosystems.rust import _path_dependencies
 from project_validator.facts import CiJob, Command, Unknown
 from project_validator.facts.auxiliary import Selectors, auxiliary_label
 from project_validator.facts.structure import Unit
@@ -54,6 +57,33 @@ def _units(files: dict[str, str]) -> list[tuple[str, tuple[str, ...], list[str]]
 def _coverage(files: dict[str, str]) -> Result:
     with temp_project(files) as root:
         return coverage.run(make_context(root))
+
+
+def _unreadable(files: dict[str, str]) -> list[tuple[str, str]]:
+    """The subject and file of each unknown in a project of `files`."""
+    with temp_project(files) as root:
+        return [(fact.subject, fact.origin.path) for fact in make_context(root).facts.of(Unknown)]
+
+
+class UnparsableManifestTests(unittest.TestCase):
+    """A manifest that does not parse adds no units: units carry no unknown, and its dependency reader reports it."""
+
+    def test_a_cargo_workspace_root(self) -> None:
+        self.assertEqual(toml_members("workspace")("[workspace\nmembers = ['crates/*']\n"), ())
+        files = {"Cargo.toml": "[workspace\nmembers = ['crates/*']\n", "crates/x/Cargo.toml": "[package]\n"}
+        self.assertIn(("the Cargo settings", "Cargo.toml"), _unreadable(files))
+
+    def test_a_cargo_manifest_with_path_dependencies(self) -> None:
+        broken = "[package\nname = 't'\n[dev-dependencies]\nlib = { path = '../lib' }\n"
+        self.assertEqual(_path_dependencies(broken), ())
+        files = {"app/Cargo.toml": broken, "lib/Cargo.toml": "[package]\nname = 'lib'\n"}
+        self.assertIn(("the Cargo settings", "app/Cargo.toml"), _unreadable(files))
+
+    def test_a_polylith_project(self) -> None:
+        files = {"projects/api/pyproject.toml": "[tool.polylith.bricks\n'../../bases/api' = 'api'\n"}
+        with temp_project(files) as root:
+            self.assertEqual(_code_elsewhere(Project(root)), {})
+        self.assertIn(("the Python packages settings", "projects/api/pyproject.toml"), _unreadable(files))
 
 
 class UnitTests(unittest.TestCase):

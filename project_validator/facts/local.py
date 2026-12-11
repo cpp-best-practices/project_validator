@@ -6,7 +6,6 @@ hides nothing, since it cannot gate anyway. Read from files, never run."""
 
 from __future__ import annotations
 
-import json
 import re
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
@@ -16,6 +15,7 @@ from project_validator import policy_tables, yaml_support
 from project_validator.core import Context
 from project_validator.facts import CiJob, Command, Fact, Facts, Origin, resolved
 from project_validator.facts.arguments import positional, program
+from project_validator.facts.manifests import nested, read_json
 from project_validator.facts.roles import fixture_data, role
 
 # The job local commands run in: no CI job.
@@ -59,10 +59,7 @@ def _scripts(context: Context, ran: list[Command]) -> Iterator[Command]:
     for path in context.project.files():
         if PurePosixPath(path).name != "package.json" or not _own(path):
             continue
-        try:
-            scripts = json.loads(context.project.read_text(path)).get("scripts")
-        except (ValueError, AttributeError):
-            continue
+        scripts = nested(read_json(context.project.read_text(path)), "scripts")
         for name in scripts if isinstance(scripts, dict) else ():
             if (
                 names.search(name)
@@ -164,10 +161,7 @@ def _lint_staged(context: Context) -> Iterator[Command]:
 
 
 def _json(text: str) -> dict[str, object] | None:
-    try:
-        found = json.loads(text)
-    except ValueError:
-        return None
+    found = read_json(text)
     return found if isinstance(found, dict) else None
 
 

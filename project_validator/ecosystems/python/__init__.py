@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import posixpath
 import re
-import tomllib
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import replace
 from pathlib import PurePosixPath
@@ -30,6 +29,7 @@ from project_validator.facts.expansion import Action, CommandExpander, Expansion
 from project_validator.facts.formatting import Enforcement, flagged, format_tool
 from project_validator.facts.history import package_version_reader
 from project_validator.facts.licenses import declared_license_reader, toml_license
+from project_validator.facts.manifests import Unreadable, load_toml, nested, read_toml
 from project_validator.facts.outputs import BuildOutput, directories, ignored_at_top_level
 from project_validator.facts.practices import Practice, PracticeName, Wording, always, required, requirement_reader
 from project_validator.facts.security import scanned, scanner
@@ -548,7 +548,7 @@ PYTHON_PACKAGES = "Python packages"
 
 def _pyproject_declares(_path: str, text: str) -> bool:
     """A pyproject.toml declares dependencies in `[project]`, or Poetry's, beyond Python itself."""
-    manifest = tomllib.loads(text)
+    manifest = load_toml(text)
     project = manifest.get("project")
     tool = manifest.get("tool")
     poetry = tool.get("poetry") if isinstance(tool, dict) else None
@@ -570,12 +570,6 @@ def _names(requirements: object) -> list[str]:
     return [match["name"] for match in found if match]
 
 
-def _table(container: object, *keys: str) -> object:
-    for key in keys:
-        container = container.get(key) if isinstance(container, dict) else None
-    return container
-
-
 def _poetry(table: object) -> list[str]:
     """A Poetry dependency table's packages, but Python itself and the project's own (`path = ...`)."""
     items = table.items() if isinstance(table, dict) else ()
@@ -590,19 +584,19 @@ def _groups(table: object) -> Iterable[object]:
 def _pyproject_dependencies(_path: str, text: str) -> Dependencies:
     """`[project]`'s and Poetry's dependencies and extras; dependency groups (PEP 735, Poetry, uv, PDM) are
     development ones."""
-    manifest = tomllib.loads(text)
-    direct = _names(_table(manifest, "project", "dependencies"))
-    for extra in _groups(_table(manifest, "project", "optional-dependencies")):
+    manifest = load_toml(text)
+    direct = _names(nested(manifest, "project", "dependencies"))
+    for extra in _groups(nested(manifest, "project", "optional-dependencies")):
         direct += _names(extra)
-    direct += _poetry(_table(manifest, "tool", "poetry", "dependencies"))
+    direct += _poetry(nested(manifest, "tool", "poetry", "dependencies"))
     development: list[str] = []
-    for group in _groups(_table(manifest, "dependency-groups")):
+    for group in _groups(nested(manifest, "dependency-groups")):
         development += _names(group)
-    for group in _groups(_table(manifest, "tool", "poetry", "group")):
-        development += _poetry(_table(group, "dependencies"))
-    development += _poetry(_table(manifest, "tool", "poetry", "dev-dependencies"))
-    development += _names(_table(manifest, "tool", "uv", "dev-dependencies"))
-    for group in _groups(_table(manifest, "tool", "pdm", "dev-dependencies")):
+    for group in _groups(nested(manifest, "tool", "poetry", "group")):
+        development += _poetry(nested(group, "dependencies"))
+    development += _poetry(nested(manifest, "tool", "poetry", "dev-dependencies"))
+    development += _names(nested(manifest, "tool", "uv", "dev-dependencies"))
+    for group in _groups(nested(manifest, "tool", "pdm", "dev-dependencies")):
         development += _names(group)
     return direct, development
 
@@ -610,26 +604,27 @@ def _pyproject_dependencies(_path: str, text: str) -> Dependencies:
 def _taken_from(directory: str, manifest: object) -> tuple[str, ...]:
     """Directories a pyproject.toml at `directory` takes code from: Poetry's `packages` (by `from`, else its own)
     and the keys of Polylith's `[tool.polylith.bricks]`."""
-    poetry = _table(manifest, "tool", "poetry", "packages")
+    poetry = nested(manifest, "tool", "poetry", "packages")
     entries = poetry if isinstance(poetry, list) else []
     found = [str(entry.get("from", ".")) if isinstance(entry, dict) else "." for entry in entries]
-    bricks = _table(manifest, "tool", "polylith", "bricks")
+    bricks = nested(manifest, "tool", "polylith", "bricks")
     found += [str(key) for key in bricks] if isinstance(bricks, dict) else []
     return tuple(dict.fromkeys(posixpath.normpath(posixpath.join(directory, path)) for path in found))
 
 
 def _code_elsewhere(project: Project) -> dict[str, tuple[str, ...]]:
-    """Directories whose pyproject.toml takes all code from elsewhere (Polylith bricks), with where; unparsable ones
-    are skipped."""
+    """Directories whose pyproject.toml takes all code from elsewhere (Polylith bricks), with where.
+
+    Unparsable ones are skipped: units carry no unknown, and `PYPROJECT_DEPENDENCIES` reports the file as unknown."""
     found: dict[str, tuple[str, ...]] = {}
     for path in project.files():
         if PurePosixPath(path).name != "pyproject.toml":
             continue
         directory = str(PurePosixPath(path).parent)
-        try:
-            taken = _taken_from(directory, tomllib.loads(project.read_text(path)))
-        except tomllib.TOMLDecodeError:
+        manifest = read_toml(project.read_text(path))
+        if isinstance(manifest, Unreadable):
             continue
+        taken = _taken_from(directory, manifest)
         if taken and not any(within(source, directory) for source in taken):
             found[directory] = taken
     return found

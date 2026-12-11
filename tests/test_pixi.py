@@ -77,9 +77,11 @@ class PixiTests(unittest.TestCase):
     def test_an_unset_argument_is_unknown(self) -> None:
         self.assertEqual(_run("pixi run greet"), ([], ["the pixi task greet"]))
 
+    def test_a_manifest_that_does_not_parse_is_unknown(self) -> None:
+        self.assertEqual(_run("pixi run test", {"pixi.toml": "[tasks\n"}), ([], ["the pixi task test"]))
+
     def test_what_cannot_be_read_runs_as_a_program_or_nothing(self) -> None:
-        # A manifest that does not parse, or none at all: the word is a program.
-        self.assertEqual(_run("pixi run test", {"pixi.toml": "[tasks\n"})[0], [("test",)])
+        # No manifest at all: the word is a program.
         with temp_project(github_job("ubuntu-latest", "pixi run lint")) as root:
             commands = [command.argv for command in make_context(root).facts.of(Command) if command.via]
         self.assertEqual(commands, [("lint",)])
