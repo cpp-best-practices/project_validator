@@ -34,6 +34,10 @@ luacheck (`.luacheckrc`) or selene (`selene.toml`).
 
 luacheck, or selene with a `selene.toml` naming the standard library (`std = "lua54"`).
 
+## `copy-paste-detection`
+
+PMD CPD (`pmd cpd`) or jscpd with a `threshold`.
+
 ## `type-checking`
 
 `lua-language-server --check .` on LuaCATS annotations (`.luarc.json`), emmylua_check (`.emmyrc.json`), luau-analyze for

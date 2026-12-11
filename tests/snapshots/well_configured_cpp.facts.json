@@ -10090,6 +10090,53 @@
       "ungated": "",
       "unread": "",
       "via": []
+    },
+    {
+      "advisory": "",
+      "excluded": [],
+      "heuristic": false,
+      "included": [],
+      "job": ".github/workflows/copy-paste-detection.yml:cpd",
+      "kind": "ToolRun",
+      "languages": [
+        "C#",
+        "C",
+        "C++",
+        "Dart",
+        "Fortran",
+        "Go",
+        "Groovy",
+        "Java",
+        "JavaScript",
+        "Julia",
+        "Kotlin",
+        "Lua",
+        "PHP",
+        "Perl",
+        "Python",
+        "Ruby",
+        "Rust",
+        "SQL",
+        "Scala",
+        "Swift",
+        "TypeScript"
+      ],
+      "origin": ".github/workflows/copy-paste-detection.yml:9:9 (jobs.cpd.steps[1].run)",
+      "paths": [],
+      "provides": {
+        "copy-paste": [
+          "detected"
+        ]
+      },
+      "read": [],
+      "scope": [
+        "."
+      ],
+      "stops": [],
+      "tool": "PMD CPD",
+      "ungated": "",
+      "unread": "",
+      "via": []
     }
   ],
   "map": {

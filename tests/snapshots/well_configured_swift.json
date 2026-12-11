@@ -65,6 +65,9 @@
         "audit": [
           "osv-scanner"
         ],
+        "copy-paste": [
+          "jscpd"
+        ],
         "coverage": [
           "swift test"
         ],
@@ -90,7 +93,7 @@
       },
       "group": "Tools",
       "subject": "CI",
-      "text": "format: swift-format; analysis: SwiftLint; test: swift test or xcodebuild test; coverage: swift test; mutation: Muter; fuzz: libFuzzer; security: CodeQL; audit: osv-scanner; function-length: SwiftLint's function_body_length, lizard"
+      "text": "format: swift-format; analysis: SwiftLint; test: swift test or xcodebuild test; coverage: swift test; mutation: Muter; fuzz: libFuzzer; security: CodeQL; audit: osv-scanner; function-length: SwiftLint's function_body_length, lizard; copy-paste: jscpd"
     },
     {
       "data": {
@@ -279,6 +282,48 @@
             "language": "Swift",
             "practice": "compiler-warnings",
             "unit": ".",
+            "unknowns": []
+          }
+        ]
+      }
+    ],
+    "copy-paste-detection": [
+      {
+        "auxiliary": {},
+        "language": "Swift",
+        "units": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {},
+            "known": {
+              "PMD CPD": {
+                "can": {
+                  "detected": "PMD CPD (pmd cpd --dir .)"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "jscpd": {
+                "can": {
+                  "detected": "jscpd (npx jscpd --threshold 0 .)"
+                },
+                "needs_definition": false,
+                "required": false
+              }
+            },
+            "language": "Swift",
+            "level": "detected",
+            "runs": {
+              "jscpd": {
+                "levels": [
+                  "detected"
+                ],
+                "read": []
+              }
+            },
+            "unit": ".",
+            "unknown_definitions": [],
             "unknowns": []
           }
         ]

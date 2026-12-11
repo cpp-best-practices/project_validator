@@ -85,6 +85,7 @@
     "compile-commands": [],
     "compiler-extensions": [],
     "compiler-warnings": [],
+    "copy-paste-detection": [],
     "coverage": [],
     "dependency-audit": [],
     "dependency-management": [],
@@ -388,8 +389,8 @@
     },
     "copy-paste-detection": {
       "details": [],
-      "message": "CI runs copy-paste detection with jscpd",
-      "status": "PASS"
+      "message": "not applicable to a project of no recognised language",
+      "status": "SKIP"
     },
     "coverage": {
       "details": [],

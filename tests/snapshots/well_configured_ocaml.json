@@ -46,6 +46,9 @@
     },
     {
       "data": {
+        "copy-paste": [
+          "jscpd"
+        ],
         "coverage": [
           "bisect_ppx"
         ],
@@ -61,7 +64,7 @@
       },
       "group": "Tools",
       "subject": "CI",
-      "text": "format: ocamlformat; test: dune test; coverage: bisect_ppx; security: semgrep"
+      "text": "format: ocamlformat; test: dune test; coverage: bisect_ppx; security: semgrep; copy-paste: jscpd"
     },
     {
       "data": {
@@ -227,6 +230,41 @@
             "language": "OCaml",
             "practice": "compiler-warnings",
             "unit": ".",
+            "unknowns": []
+          }
+        ]
+      }
+    ],
+    "copy-paste-detection": [
+      {
+        "auxiliary": {},
+        "language": "OCaml",
+        "units": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {},
+            "known": {
+              "jscpd": {
+                "can": {
+                  "detected": "jscpd (npx jscpd --threshold 0 .)"
+                },
+                "needs_definition": false,
+                "required": false
+              }
+            },
+            "language": "OCaml",
+            "level": "detected",
+            "runs": {
+              "jscpd": {
+                "levels": [
+                  "detected"
+                ],
+                "read": []
+              }
+            },
+            "unit": ".",
+            "unknown_definitions": [],
             "unknowns": []
           }
         ]

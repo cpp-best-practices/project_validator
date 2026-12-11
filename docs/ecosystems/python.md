@@ -63,6 +63,10 @@ lizard.
 
 `ruff check`, pylint or flake8 (also `py-actions/flake8`).
 
+## `copy-paste-detection`
+
+PMD CPD (`pmd cpd`) or jscpd with a `threshold`.
+
 ## `security-scanning`
 
 bandit, or `ruff check` with its `S` rules selected; CodeQL, GitLab SAST or semgrep.

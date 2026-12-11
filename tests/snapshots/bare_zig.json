@@ -102,6 +102,26 @@
         "units": []
       }
     ],
+    "copy-paste-detection": [
+      {
+        "auxiliary": {},
+        "language": "Zig",
+        "units": [
+          {
+            "advisory": {},
+            "answer": "impossible",
+            "defined": {},
+            "known": {},
+            "language": "Zig",
+            "level": "detected",
+            "runs": {},
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ]
+      }
+    ],
     "coverage": [
       {
         "auxiliary": {},
@@ -692,11 +712,9 @@
       "status": "SKIP"
     },
     "copy-paste-detection": {
-      "details": [
-        "consider adding jscpd (npx jscpd .), which reads most languages, or PMD CPD, Duplo or Simian"
-      ],
-      "message": "no copy-paste detection found in CI configuration",
-      "status": "FAIL"
+      "details": [],
+      "message": "not applicable to Zig",
+      "status": "SKIP"
     },
     "coverage": {
       "details": [

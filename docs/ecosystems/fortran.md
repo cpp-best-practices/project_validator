@@ -51,6 +51,10 @@ fprettify `--diff` or `--stdout`; `.fprettify.rc`.
 
 `fortitude check`.
 
+## `copy-paste-detection`
+
+PMD CPD (`pmd cpd`) or jscpd with a `threshold`.
+
 ## `function-limits`
 
 lizard.

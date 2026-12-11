@@ -52,6 +52,9 @@
         "audit": [
           "nvd-clojure"
         ],
+        "copy-paste": [
+          "jscpd"
+        ],
         "coverage": [
           "cloverage"
         ],
@@ -67,7 +70,7 @@
       },
       "group": "Tools",
       "subject": "CI",
-      "text": "format: cljfmt; analysis: clj-kondo; test: clojure.test; coverage: cloverage; security: semgrep; audit: nvd-clojure"
+      "text": "format: cljfmt; analysis: clj-kondo; test: clojure.test; coverage: cloverage; security: semgrep; audit: nvd-clojure; copy-paste: jscpd"
     },
     {
       "data": {
@@ -241,6 +244,41 @@
             "language": "Clojure",
             "practice": "compiler-warnings",
             "unit": ".",
+            "unknowns": []
+          }
+        ]
+      }
+    ],
+    "copy-paste-detection": [
+      {
+        "auxiliary": {},
+        "language": "Clojure",
+        "units": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {},
+            "known": {
+              "jscpd": {
+                "can": {
+                  "detected": "jscpd (npx jscpd --threshold 0 .)"
+                },
+                "needs_definition": false,
+                "required": false
+              }
+            },
+            "language": "Clojure",
+            "level": "detected",
+            "runs": {
+              "jscpd": {
+                "levels": [
+                  "detected"
+                ],
+                "read": []
+              }
+            },
+            "unit": ".",
+            "unknown_definitions": [],
             "unknowns": []
           }
         ]

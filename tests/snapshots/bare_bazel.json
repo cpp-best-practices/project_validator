@@ -32,6 +32,7 @@
     "compile-commands": [],
     "compiler-extensions": [],
     "compiler-warnings": [],
+    "copy-paste-detection": [],
     "coverage": [],
     "dependency-audit": [],
     "dependency-management": [],
@@ -190,11 +191,9 @@
       "status": "SKIP"
     },
     "copy-paste-detection": {
-      "details": [
-        "consider adding jscpd (npx jscpd .), which reads most languages, or PMD CPD, Duplo or Simian"
-      ],
-      "message": "no copy-paste detection found in CI configuration",
-      "status": "FAIL"
+      "details": [],
+      "message": "not applicable to a project of no recognised language",
+      "status": "SKIP"
     },
     "coverage": {
       "details": [],

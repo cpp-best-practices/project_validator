@@ -59,6 +59,9 @@
         "audit": [
           "govulncheck"
         ],
+        "copy-paste": [
+          "jscpd"
+        ],
         "coverage": [
           "go test -cover"
         ],
@@ -85,7 +88,7 @@
       },
       "group": "Tools",
       "subject": "CI",
-      "text": "format: gofmt; analysis: go vet, golangci-lint, staticcheck; test: go test; coverage: go test -cover; mutation: gremlins; fuzz: go test -fuzz; security: CodeQL, gosec; audit: govulncheck; function-length: golangci-lint's funlen, lizard"
+      "text": "format: gofmt; analysis: go vet, golangci-lint, staticcheck; test: go test; coverage: go test -cover; mutation: gremlins; fuzz: go test -fuzz; security: CodeQL, gosec; audit: govulncheck; function-length: golangci-lint's funlen, lizard; copy-paste: jscpd"
     },
     {
       "data": {
@@ -274,6 +277,48 @@
             "language": "Go",
             "practice": "compiler-warnings",
             "unit": ".",
+            "unknowns": []
+          }
+        ]
+      }
+    ],
+    "copy-paste-detection": [
+      {
+        "auxiliary": {},
+        "language": "Go",
+        "units": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {},
+            "known": {
+              "PMD CPD": {
+                "can": {
+                  "detected": "PMD CPD (pmd cpd --dir .)"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "jscpd": {
+                "can": {
+                  "detected": "jscpd (npx jscpd --threshold 0 .)"
+                },
+                "needs_definition": false,
+                "required": false
+              }
+            },
+            "language": "Go",
+            "level": "detected",
+            "runs": {
+              "jscpd": {
+                "levels": [
+                  "detected"
+                ],
+                "read": []
+              }
+            },
+            "unit": ".",
+            "unknown_definitions": [],
             "unknowns": []
           }
         ]

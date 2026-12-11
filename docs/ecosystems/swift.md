@@ -69,6 +69,10 @@ lizard, or SwiftLint's `function_body_length` (on by default).
 SwiftLint (`swiftlint`, not fixing), or its build tool plugin when CI builds the package. A `disabled_rules` list naming
 every rule is not detected.
 
+## `copy-paste-detection`
+
+PMD CPD (`pmd cpd`) or jscpd with a `threshold`.
+
 ## `dependency-management`
 
 An application (an Xcode project, or a package with an executable) commits `Package.resolved`.

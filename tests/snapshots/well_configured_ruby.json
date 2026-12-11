@@ -74,6 +74,9 @@
         "audit": [
           "bundler-audit"
         ],
+        "copy-paste": [
+          "jscpd"
+        ],
         "coverage": [
           "SimpleCov"
         ],
@@ -99,7 +102,7 @@
       },
       "group": "Tools",
       "subject": "CI",
-      "text": "format: RuboCop; analysis: RuboCop; type-check: Steep; test: rspec, rake test or rails test; coverage: SimpleCov; mutation: mutant; security: RuboCop Security cops; audit: bundler-audit; function-length: RuboCop's Metrics/MethodLength, lizard"
+      "text": "format: RuboCop; analysis: RuboCop; type-check: Steep; test: rspec, rake test or rails test; coverage: SimpleCov; mutation: mutant; security: RuboCop Security cops; audit: bundler-audit; function-length: RuboCop's Metrics/MethodLength, lizard; copy-paste: jscpd"
     },
     {
       "data": {
@@ -273,6 +276,55 @@
             "language": "Ruby",
             "practice": "compiler-warnings",
             "unit": ".",
+            "unknowns": []
+          }
+        ]
+      }
+    ],
+    "copy-paste-detection": [
+      {
+        "auxiliary": {},
+        "language": "Ruby",
+        "units": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {},
+            "known": {
+              "PMD CPD": {
+                "can": {
+                  "detected": "PMD CPD (pmd cpd --dir .)"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "Simian": {
+                "can": {
+                  "detected": "Simian"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "jscpd": {
+                "can": {
+                  "detected": "jscpd (npx jscpd --threshold 0 .)"
+                },
+                "needs_definition": false,
+                "required": false
+              }
+            },
+            "language": "Ruby",
+            "level": "detected",
+            "runs": {
+              "jscpd": {
+                "levels": [
+                  "detected"
+                ],
+                "read": []
+              }
+            },
+            "unit": ".",
+            "unknown_definitions": [],
             "unknowns": []
           }
         ]

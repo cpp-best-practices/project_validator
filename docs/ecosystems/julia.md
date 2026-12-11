@@ -37,6 +37,10 @@ JET.jl: the tests call `JET.test_package(YourPackage)` (or `report_package`) and
 JuliaFormatter's `format(".")` failing on changes (`format(".") || exit(1)`, as `julia-actions/julia-format` does);
 `.JuliaFormatter.toml`. Or Runic: `runic --check .` (or `fredrikekre/runic-action`).
 
+## `copy-paste-detection`
+
+PMD CPD (`pmd cpd`) or jscpd with a `threshold`.
+
 ## `security-scanning`
 
 semgrep.

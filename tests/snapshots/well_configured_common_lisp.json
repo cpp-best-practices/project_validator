@@ -49,6 +49,9 @@
         "analysis": [
           "sblint"
         ],
+        "copy-paste": [
+          "jscpd"
+        ],
         "coverage": [
           "sb-cover"
         ],
@@ -58,7 +61,7 @@
       },
       "group": "Tools",
       "subject": "CI",
-      "text": "analysis: sblint; test: asdf:test-system; coverage: sb-cover"
+      "text": "analysis: sblint; test: asdf:test-system; coverage: sb-cover; copy-paste: jscpd"
     },
     {
       "data": {
@@ -229,6 +232,41 @@
             "language": "Common Lisp",
             "practice": "compiler-warnings",
             "unit": ".",
+            "unknowns": []
+          }
+        ]
+      }
+    ],
+    "copy-paste-detection": [
+      {
+        "auxiliary": {},
+        "language": "Common Lisp",
+        "units": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {},
+            "known": {
+              "jscpd": {
+                "can": {
+                  "detected": "jscpd (npx jscpd --threshold 0 .)"
+                },
+                "needs_definition": false,
+                "required": false
+              }
+            },
+            "language": "Common Lisp",
+            "level": "detected",
+            "runs": {
+              "jscpd": {
+                "levels": [
+                  "detected"
+                ],
+                "read": []
+              }
+            },
+            "unit": ".",
+            "unknown_definitions": [],
             "unknowns": []
           }
         ]

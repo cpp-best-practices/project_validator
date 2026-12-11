@@ -139,6 +139,10 @@ clang-tidy and cppcheck: run directly (`run-clang-tidy` too), by `cpp-linter/cpp
 `CMAKE_CXX_CPPCHECK` set, or by a custom target CI builds. clang-tidy needs its checks chosen in a `.clang-tidy`. The
 Clang Static Analyzer counts as `scan-build --status-bugs`; plain `scan-build` and Coverity Scan only report, and warn.
 
+## `copy-paste-detection`
+
+PMD CPD (`pmd cpd`), jscpd with a `threshold`, Duplo, Simian or CCFinderX (`ccfx`).
+
 ## `dependency-management`
 
 CPM, FetchContent, vcpkg (`vcpkg.json`), Conan (`conanfile.txt`, `conanfile.py`) or Meson wraps (`subprojects/*.wrap`).

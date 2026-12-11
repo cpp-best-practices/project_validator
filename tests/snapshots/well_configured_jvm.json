@@ -63,6 +63,9 @@
         "audit": [
           "OWASP dependency-check"
         ],
+        "copy-paste": [
+          "jscpd"
+        ],
         "coverage": [
           "JaCoCo"
         ],
@@ -87,7 +90,7 @@
       },
       "group": "Tools",
       "subject": "CI",
-      "text": "format: Spotless; analysis: SpotBugs; test: mvn test or gradle test; coverage: JaCoCo; mutation: PIT; fuzz: Jazzer; security: Find Security Bugs; audit: OWASP dependency-check; function-length: lizard"
+      "text": "format: Spotless; analysis: SpotBugs; test: mvn test or gradle test; coverage: JaCoCo; mutation: PIT; fuzz: Jazzer; security: Find Security Bugs; audit: OWASP dependency-check; function-length: lizard; copy-paste: jscpd"
     },
     {
       "data": {
@@ -258,6 +261,69 @@
             "language": "Java",
             "practice": "compiler-warnings",
             "unit": ".",
+            "unknowns": []
+          }
+        ]
+      }
+    ],
+    "copy-paste-detection": [
+      {
+        "auxiliary": {},
+        "language": "Java",
+        "units": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {},
+            "known": {
+              "CCFinderX": {
+                "can": {
+                  "detected": "CCFinderX"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "Duplo": {
+                "can": {
+                  "detected": "Duplo"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "PMD CPD": {
+                "can": {
+                  "detected": "PMD CPD (pmd cpd --dir .)"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "Simian": {
+                "can": {
+                  "detected": "Simian"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "jscpd": {
+                "can": {
+                  "detected": "jscpd (npx jscpd --threshold 0 .)"
+                },
+                "needs_definition": false,
+                "required": false
+              }
+            },
+            "language": "Java",
+            "level": "detected",
+            "runs": {
+              "jscpd": {
+                "levels": [
+                  "detected"
+                ],
+                "read": []
+              }
+            },
+            "unit": ".",
+            "unknown_definitions": [],
             "unknowns": []
           }
         ]

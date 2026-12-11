@@ -225,6 +225,26 @@
         "units": []
       }
     ],
+    "copy-paste-detection": [
+      {
+        "auxiliary": {},
+        "language": "Zig",
+        "units": [
+          {
+            "advisory": {},
+            "answer": "impossible",
+            "defined": {},
+            "known": {},
+            "language": "Zig",
+            "level": "detected",
+            "runs": {},
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ]
+      }
+    ],
     "coverage": [
       {
         "auxiliary": {},
@@ -960,8 +980,8 @@
     },
     "copy-paste-detection": {
       "details": [],
-      "message": "CI runs copy-paste detection with jscpd",
-      "status": "PASS"
+      "message": "not applicable to Zig",
+      "status": "SKIP"
     },
     "coverage": {
       "details": [],

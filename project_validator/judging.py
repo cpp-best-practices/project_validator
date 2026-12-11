@@ -7,7 +7,7 @@ out unless all skip, agreeing results are said once, otherwise each is labelled 
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, replace
+from dataclasses import replace
 
 from project_validator import policy_tables
 from project_validator.breaches import breached
@@ -187,21 +187,6 @@ def auxiliary_unit_roles(facts: Facts) -> dict[str, str]:
     if not any(unit.role == "product" and (unit.languages or unit.formats) for unit in units):
         return {}
     return {unit.directory: unit.role for unit in units if unit.role in AUXILIARY_UNITS}
-
-
-@dataclass(frozen=True, slots=True)
-class Advised:
-    """For a check without a question: the tools CI runs that cannot fail it, with why (see `not_enforced`)."""
-
-    tools: tuple[tuple[str, str], ...]
-    # Tools run that check nothing, with why (see `InertTools`).
-    inert: tuple[tuple[str, str], ...] = ()
-
-    def advised(self) -> tuple[tuple[str, str], ...]:
-        return self.tools
-
-    def inert_tools(self) -> tuple[tuple[str, str], ...]:
-        return self.inert
 
 
 def not_enforced(result: Result, answer: object, check: str = "") -> Result:
@@ -525,7 +510,6 @@ def answered_check[A: UnitAnswer](
 __all__ = [
     "NOT_FOR_AUXILIARY",
     "OF_A_NATIVE_BUILD",
-    "Advised",
     "answered_check",
     "auxiliary_unit_roles",
     "by_ecosystem",

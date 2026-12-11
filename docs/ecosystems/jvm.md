@@ -64,6 +64,10 @@ SpotBugs (Java and Kotlin); PMD, Checkstyle and Error Prone (Java); detekt (Kotl
 (`spotbugs:check`, `pmd:check`, `checkstyleMain`, `detekt`), its plugin bound, or detekt's CLI. Error Prone runs on
 every build that compiles.
 
+## `copy-paste-detection`
+
+PMD CPD (`pmd cpd`), jscpd with a `threshold`, Duplo, Simian or CCFinderX (`ccfx`).
+
 ## `security-scanning`
 
 SpotBugs with Find Security Bugs, or PMD with `category/java/security.xml`; CodeQL, GitLab SAST or semgrep.

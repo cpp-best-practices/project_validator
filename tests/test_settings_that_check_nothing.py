@@ -19,6 +19,7 @@ from tests.support import (
     checked_with_steps,
     checks_named,
     dotnet_projects,
+    github_steps,
     make_context,
     said,
     temp_project,
@@ -99,9 +100,15 @@ class JscpdWithoutThresholdTests(unittest.TestCase):
             result = copy_paste_detection.run(make_context(root))
         return result.status, said(result)
 
-    def test_how_jscpd_runs_is_not_known_where_no_command_line_runs_it(self) -> None:
-        """A script CI does not expand (`bash scripts/run-jscpd.sh`) says nothing of jscpd's options."""
-        self.assertEqual(self._result("bash scripts/run-jscpd.sh")[0], Status.PASS)
+    def test_jscpd_in_a_script_ci_runs_is_judged_by_the_script_s_command_line(self) -> None:
+        """jscpd is claimed by its command, not by a script's name (`scripts/run-jscpd.sh`)."""
+        workflow = github_steps("run: bash scripts/run-jscpd.sh")
+        gated = {**workflow, "scripts/run-jscpd.sh": "npx jscpd --threshold 0 .\n"}
+        self.assertEqual(self._result_of(gated)[0], Status.PASS)
+        status, text = self._result_of({**workflow, "scripts/run-jscpd.sh": "npx jscpd .\n"})
+        self.assertEqual(status, Status.FAIL, text)
+        self.assertIn(_NO_GATE, text)
+        self.assertEqual(self._result_of({**workflow, "scripts/run-jscpd.sh": "echo done\n"})[0], Status.FAIL)
 
 
 SWIFT = {"Package.swift": "// swift-tools-version:5.9\nimport PackageDescription\n", "Sources/SnapKit/View.swift": ""}

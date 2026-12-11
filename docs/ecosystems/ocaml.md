@@ -36,6 +36,10 @@ The same, with no `(flags …)` field adding `-warn-error -a`; or `-warn-error +
 ocamlformat: `dune build @fmt` (without `--auto-promote`; `dune fmt` rewrites) or `ocamlformat --check`, with a
 `.ocamlformat` naming the version.
 
+## `copy-paste-detection`
+
+jscpd with a `threshold`.
+
 ## `security-scanning`
 
 semgrep.

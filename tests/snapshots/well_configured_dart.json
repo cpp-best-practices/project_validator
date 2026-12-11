@@ -65,6 +65,9 @@
         "audit": [
           "osv-scanner"
         ],
+        "copy-paste": [
+          "jscpd"
+        ],
         "coverage": [
           "dart test --coverage"
         ],
@@ -83,7 +86,7 @@
       },
       "group": "Tools",
       "subject": "CI",
-      "text": "format: dart format; analysis: dart analyze; test: dart test; coverage: dart test --coverage; security: semgrep; audit: osv-scanner; function-length: lizard"
+      "text": "format: dart format; analysis: dart analyze; test: dart test; coverage: dart test --coverage; security: semgrep; audit: osv-scanner; function-length: lizard; copy-paste: jscpd"
     },
     {
       "data": {
@@ -262,6 +265,48 @@
             "language": "Dart",
             "practice": "compiler-warnings",
             "unit": ".",
+            "unknowns": []
+          }
+        ]
+      }
+    ],
+    "copy-paste-detection": [
+      {
+        "auxiliary": {},
+        "language": "Dart",
+        "units": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {},
+            "known": {
+              "PMD CPD": {
+                "can": {
+                  "detected": "PMD CPD (pmd cpd --dir .)"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "jscpd": {
+                "can": {
+                  "detected": "jscpd (npx jscpd --threshold 0 .)"
+                },
+                "needs_definition": false,
+                "required": false
+              }
+            },
+            "language": "Dart",
+            "level": "detected",
+            "runs": {
+              "jscpd": {
+                "levels": [
+                  "detected"
+                ],
+                "read": []
+              }
+            },
+            "unit": ".",
+            "unknown_definitions": [],
             "unknowns": []
           }
         ]

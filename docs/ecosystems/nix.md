@@ -21,6 +21,10 @@ nixfmt, nixpkgs-fmt or alejandra with `--check`; `nix fmt -- --check .`; or tree
 
 statix (`statix check .`) and deadnix (`deadnix .`).
 
+## `copy-paste-detection`
+
+jscpd with a `threshold`.
+
 ## `compiler-warnings`
 
 Both statix and deadnix (Nix has no compiler warnings).

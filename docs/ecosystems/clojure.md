@@ -38,6 +38,10 @@ cljfmt (`cljfmt check`, `lein cljfmt check`, `clojure -M:cljfmt check`), `cljsty
 
 clj-kondo; linters in `.clj-kondo/config.edn`.
 
+## `copy-paste-detection`
+
+jscpd with a `threshold`.
+
 ## `security-scanning`
 
 semgrep.

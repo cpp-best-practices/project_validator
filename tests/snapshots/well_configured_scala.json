@@ -52,6 +52,9 @@
         "audit": [
           "sbt-dependency-check"
         ],
+        "copy-paste": [
+          "jscpd"
+        ],
         "coverage": [
           "scoverage"
         ],
@@ -70,7 +73,7 @@
       },
       "group": "Tools",
       "subject": "CI",
-      "text": "format: scalafmt; analysis: scalafix; test: sbt test; coverage: scoverage; security: semgrep; audit: sbt-dependency-check; function-length: lizard"
+      "text": "format: scalafmt; analysis: scalafix; test: sbt test; coverage: scoverage; security: semgrep; audit: sbt-dependency-check; function-length: lizard; copy-paste: jscpd"
     },
     {
       "data": {
@@ -252,6 +255,48 @@
             "language": "Scala",
             "practice": "compiler-warnings",
             "unit": ".",
+            "unknowns": []
+          }
+        ]
+      }
+    ],
+    "copy-paste-detection": [
+      {
+        "auxiliary": {},
+        "language": "Scala",
+        "units": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {},
+            "known": {
+              "PMD CPD": {
+                "can": {
+                  "detected": "PMD CPD (pmd cpd --dir .)"
+                },
+                "needs_definition": false,
+                "required": false
+              },
+              "jscpd": {
+                "can": {
+                  "detected": "jscpd (npx jscpd --threshold 0 .)"
+                },
+                "needs_definition": false,
+                "required": false
+              }
+            },
+            "language": "Scala",
+            "level": "detected",
+            "runs": {
+              "jscpd": {
+                "levels": [
+                  "detected"
+                ],
+                "read": []
+              }
+            },
+            "unit": ".",
+            "unknown_definitions": [],
             "unknowns": []
           }
         ]

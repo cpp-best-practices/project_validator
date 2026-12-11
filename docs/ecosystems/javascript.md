@@ -57,6 +57,10 @@ lizard, or eslint with `max-lines-per-function` on.
 
 eslint (or `next lint`, xo), oxlint, `biome lint` / `check` / `ci`, or `deno lint`.
 
+## `copy-paste-detection`
+
+PMD CPD (`pmd cpd`), jscpd with a `threshold` or Simian.
+
 ## `security-scanning`
 
 eslint with `eslint-plugin-security` or `@microsoft/eslint-plugin-sdl`; CodeQL, GitLab SAST or semgrep.

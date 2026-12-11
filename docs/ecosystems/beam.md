@@ -43,6 +43,10 @@ Elixir: `mix format --check-formatted`; `.formatter.exs`. Erlang: erlfmt, as `re
 
 Elixir: Credo (`mix credo`; `.credo.exs`). Erlang: elvis (with `elvis.config`) or `rebar3 xref`.
 
+## `copy-paste-detection`
+
+jscpd with a `threshold`.
+
 ## `type-checking`
 
 Dialyzer for both: `mix dialyzer` (dialyxir) or `rebar3 dialyzer`. Strict mode: its optional warnings (`dialyzer:

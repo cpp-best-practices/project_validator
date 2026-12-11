@@ -31,6 +31,9 @@
         "analysis": [
           "chktex"
         ],
+        "copy-paste": [
+          "jscpd"
+        ],
         "format": [
           "latexindent"
         ],
@@ -40,7 +43,7 @@
       },
       "group": "Tools",
       "subject": "CI",
-      "text": "format: latexindent; analysis: chktex; test: latexmk"
+      "text": "format: latexindent; analysis: chktex; test: latexmk; copy-paste: jscpd"
     },
     {
       "data": {
@@ -198,6 +201,41 @@
             "language": "LaTeX",
             "practice": "compiler-warnings",
             "unit": ".",
+            "unknowns": []
+          }
+        ]
+      }
+    ],
+    "copy-paste-detection": [
+      {
+        "auxiliary": {},
+        "language": "LaTeX",
+        "units": [
+          {
+            "advisory": {},
+            "answer": "yes",
+            "defined": {},
+            "known": {
+              "jscpd": {
+                "can": {
+                  "detected": "jscpd (npx jscpd --threshold 0 .)"
+                },
+                "needs_definition": false,
+                "required": false
+              }
+            },
+            "language": "LaTeX",
+            "level": "detected",
+            "runs": {
+              "jscpd": {
+                "levels": [
+                  "detected"
+                ],
+                "read": []
+              }
+            },
+            "unit": ".",
+            "unknown_definitions": [],
             "unknowns": []
           }
         ]
