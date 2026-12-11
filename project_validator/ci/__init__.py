@@ -10,7 +10,7 @@ from dataclasses import dataclass, replace
 from project_validator import policy_tables, remote, yaml_support
 from project_validator.build_configurations import BuildConfiguration, sanitizers_enabled
 from project_validator.ci.inert_actions import inert
-from project_validator.core import Detail, Project
+from project_validator.core import Context, Detail, Project
 from project_validator.ecosystems import build_systems, registered
 from project_validator.ecosystems.model import (
     ACTION_FILES,
@@ -496,3 +496,9 @@ def ci_facts(project: Project, ci_files: tuple[CiFile, ...], *, fetch: bool = Fa
 
     read = (_file_facts(project, ci_file, fetch=fetch) for ci_file in ci_files)
     return collected((files, relabelled(project, (fact for found in read for fact in found))))
+
+
+def live_ci_facts(context: Context) -> Facts:
+    """`ci_facts` of the live CI files, read once a run: an expander judging a guard needs the jobs' providers."""
+    project, options = context.project, context.options
+    return context.shared("live CI facts", lambda: ci_facts(project, context.live_ci_files, fetch=options.fetch))

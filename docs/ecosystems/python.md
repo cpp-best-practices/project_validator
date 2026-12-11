@@ -3,7 +3,9 @@
 Learn more: [Python](https://www.python.org/).
 
 Recognised by `.py` sources, `pyproject.toml` or `setup.py`. Tools count run directly, as `python -m`, through uv,
-Poetry, Pipenv, PDM, Hatch or pipx, and in the tox environments and hatch scripts CI runs. nox sessions are not read.
+Poetry, Pipenv, PDM, Hatch or pipx, and in the tox environments, nox sessions and hatch scripts CI runs. A nox
+`session.run` behind an `if` on the environment (`os.environ.get("CI")`) counts only where CI's environment meets it;
+unknown where it does not settle it.
 
 ## `tests-run`
 
