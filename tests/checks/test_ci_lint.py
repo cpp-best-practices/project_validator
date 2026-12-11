@@ -71,6 +71,16 @@ class CiLintTests(unittest.TestCase):
             ),
         )
 
+    def test_a_linter_is_claimed_by_its_command_not_its_name(self) -> None:
+        for step in ("run: echo actionlint", "run: zizmor-report --help", "run: gitlab-ci-local lint"):
+            with self.subTest(step=step):
+                self.assertEqual(_run(github_steps(step)).status, Status.FAIL)
+
+    def test_a_lint_that_cannot_fail_ci_is_named_not_counted(self) -> None:
+        result = _run(github_steps("run: actionlint || true"))
+        self.assertEqual(result.status, Status.FAIL)
+        self.assertIn("actionlint", "\n".join(result.details))
+
 
 class CiLintUnknownTests(unittest.TestCase):
     def test_an_unknown_answer_is_an_error_unless_allowed(self) -> None:

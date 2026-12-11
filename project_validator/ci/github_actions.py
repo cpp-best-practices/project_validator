@@ -12,7 +12,7 @@ from functools import partial
 from typing import TYPE_CHECKING, Any, cast
 
 from project_validator import policy_tables, remote, yaml_support
-from project_validator.ci import REPOSITORY, CiProvider, Load, step_references, strings
+from project_validator.ci import REPOSITORY, CiProvider, Load, ci_linter, step_references, strings
 from project_validator.ci.github_expressions import Known, evaluate, rendered, requirement
 from project_validator.facts import (
     NOTHING,
@@ -26,10 +26,18 @@ from project_validator.facts import (
     Unknown,
 )
 from project_validator.facts.exit_status import ERREXIT, STRICT, Shell, shell_of
-from project_validator.facts.expansion import ELSEWHERE, advised, known_action, known_actions, required, script_facts
+from project_validator.facts.expansion import (
+    ELSEWHERE,
+    Action,
+    advised,
+    known_action,
+    known_actions,
+    required,
+    script_facts,
+)
 from project_validator.facts.manifests import nested
 from project_validator.facts.shell import CMD, POSIX, POWERSHELL, Dialect, ShellSyntaxError, split_words
-from project_validator.facts.tools import AFTER_MERGE, ON_LABEL
+from project_validator.facts.tools import AFTER_MERGE, ON_LABEL, starts
 from project_validator.includes import Chain, Refused, follow
 from project_validator.limits import COMPOSITE_ACTIONS, REUSABLE_WORKFLOWS
 from project_validator.platforms import detect_operating_systems, runner_architecture
@@ -1116,11 +1124,23 @@ def action_references(document: object) -> list[str]:
     return [reference for reference, _ in action_references_at(document)]
 
 
+ACTIONLINT = ci_linter(
+    "actionlint",
+    "GitHub Actions",
+    "actionlint (rhysd/actionlint)",
+    starts(("actionlint",), ("actionlint-docker",), ("actionlint-system",)),
+)
+# zizmor also finds workflow security problems (template injection, persisted credentials).
+ZIZMOR = ci_linter("zizmor", "GitHub Actions", "zizmor (zizmorcore/zizmor-action)", starts(("zizmor",)))
+ACTIONLINT_ACTIONS = tuple(
+    Action(name=name, runs=lambda _inputs: (("actionlint",),))
+    for name in ("raven-actions/actionlint", "devops-actions/actionlint", "docker://rhysd/actionlint")
+)
+
+
 GITHUB_ACTIONS = CiProvider(
     name="GitHub Actions",
     directories=(".github/workflows",),
-    # zizmor also finds workflow security problems (template injection, persisted credentials).
-    linters=(pattern("actionlint", r"\bactionlint\b"), pattern("zizmor", r"\bzizmor\b")),
     lint_hint="GitHub Actions: run actionlint (rhysd/actionlint) or zizmor (zizmorcore/zizmor-action) in CI",
     badges=(
         pattern(

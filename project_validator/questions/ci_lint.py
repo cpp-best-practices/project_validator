@@ -1,17 +1,19 @@
 """CI lint question: for each CI provider used, does CI or a pre-commit hook lint its configuration? Project-wide.
 
-Linters are found in the configuration text, so heuristic reading hides nothing; an unread command (such as another
-repository's reusable workflow) may run one, making "none found" unknown.
+Linters are tools claimed by argv (`ci.ci_linter`), each providing the providers it lints. A configuration read only
+heuristically hides nothing, but an unread command (such as another repository's reusable workflow) may run one, making
+"none found" unknown.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 
-from project_validator.ci import CiProvider
+from project_validator.ci import CI_LINT, CiProvider
 from project_validator.components import known
 from project_validator.facts import CiConfiguration, Facts
-from project_validator.facts.practices import advised_names, named
+from project_validator.facts.claimed import Claimed, advised, claimed, running
+from project_validator.facts.tools import tools_for
 from project_validator.questions import Answer, LanguageAnswers, Question, answer_dict, unread_commands
 
 
@@ -54,14 +56,16 @@ class CiLintAnswer:
 
 
 def ci_lint_answer(facts: Facts, language: str = "") -> CiLintAnswer:
-    """Which CI configuration is linted, per the facts and the known providers' linters."""
+    """Which CI configuration is linted, per the facts and the known linters of each provider."""
     providers = {provider.name: provider for provider in known(CiProvider)}
+    linted = {provider for tool in tools_for(CI_LINT) for provider in tool.can[CI_LINT]}
     used = dict.fromkeys(configuration.provider for configuration in facts.of(CiConfiguration))
+    runs = claimed(facts, CI_LINT)
     found = tuple(
         ProviderLinting(
             provider=name,
-            linters=tuple(named(facts, provider.linters)) if provider is not None else (),
-            lintable=provider is not None and bool(provider.linters),
+            linters=running(runs, name),
+            lintable=name in linted,
             hint=provider.lint_hint if provider is not None else "",
         )
         for name in used
@@ -74,19 +78,16 @@ def ci_lint_answer(facts: Facts, language: str = "") -> CiLintAnswer:
         return CiLintAnswer(language=language, answer=Answer.YES, providers=found)
     unknowns = unread_commands(facts)
     answer = Answer.UNKNOWN if unknowns else Answer.NO
-    advisory = _advised(lintable, providers, facts)
+    advisory = _advised(lintable, runs)
     return CiLintAnswer(language=language, answer=answer, providers=found, unknowns=unknowns, advisory=advisory)
 
 
-def _advised(
-    lintable: list[ProviderLinting], providers: dict[str, CiProvider], facts: Facts
-) -> tuple[tuple[str, str], ...]:
+def _advised(lintable: list[ProviderLinting], runs: tuple[Claimed, ...]) -> tuple[tuple[str, str], ...]:
     """Linters of unlinted providers that CI runs only where they can't fail it, with why (#479)."""
     return tuple(
-        linter
-        for provider in lintable
-        if not provider.linters and (known_ := providers.get(provider.provider)) is not None
-        for linter in advised_names(facts, known_.linters)
+        dict.fromkeys(
+            found for provider in lintable if not provider.linters for found in advised(runs, provider.provider)
+        )
     )
 
 

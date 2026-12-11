@@ -2380,6 +2380,17 @@
     },
     {
       "can": {
+        "ci-lint": {
+          "GitHub Actions": "actionlint (rhysd/actionlint)"
+        }
+      },
+      "languages": [],
+      "name": "actionlint",
+      "reads": [],
+      "required": []
+    },
+    {
+      "can": {
         "format": {
           "apply": "air format .",
           "check": "air format --check ."
@@ -3111,6 +3122,17 @@
         "LaTeX"
       ],
       "name": "chktex",
+      "reads": [],
+      "required": []
+    },
+    {
+      "can": {
+        "ci-lint": {
+          "CircleCI": "circleci config validate"
+        }
+      },
+      "languages": [],
+      "name": "circleci config validate",
       "reads": [],
       "required": []
     },
@@ -4272,6 +4294,17 @@
     },
     {
       "can": {
+        "ci-lint": {
+          "GitLab CI": "gitlab-ci-local --preview"
+        }
+      },
+      "languages": [],
+      "name": "gitlab-ci-local --preview",
+      "reads": [],
+      "required": []
+    },
+    {
+      "can": {
         "secrets": {
           "scanned": "gitleaks"
         }
@@ -4289,6 +4322,17 @@
       },
       "languages": [],
       "name": "glTF Validator",
+      "reads": [],
+      "required": []
+    },
+    {
+      "can": {
+        "ci-lint": {
+          "GitLab CI": "glab ci lint"
+        }
+      },
+      "languages": [],
+      "name": "glab ci lint",
       "reads": [],
       "required": []
     },
@@ -7761,6 +7805,17 @@
     },
     {
       "can": {
+        "ci-lint": {
+          "GitLab CI": "the CI lint API"
+        }
+      },
+      "languages": [],
+      "name": "the CI lint API",
+      "reads": [],
+      "required": []
+    },
+    {
+      "can": {
         "schema": {
           "validates": "the com.nwalsh.gradle.relaxng.validate Gradle plugin, in a build CI runs"
         }
@@ -8361,6 +8416,17 @@
         "Zig"
       ],
       "name": "zig fmt",
+      "reads": [],
+      "required": []
+    },
+    {
+      "can": {
+        "ci-lint": {
+          "GitHub Actions": "zizmor (zizmorcore/zizmor-action)"
+        }
+      },
+      "languages": [],
+      "name": "zizmor",
       "reads": [],
       "required": []
     },
