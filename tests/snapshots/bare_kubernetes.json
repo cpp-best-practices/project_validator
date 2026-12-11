@@ -149,7 +149,7 @@
               },
               "trivy": {
                 "can": {
-                  "scans": "trivy config ."
+                  "scans": "trivy config --exit-code 1 ."
                 },
                 "needs_definition": false,
                 "required": false
@@ -233,7 +233,7 @@
               },
               "trivy": {
                 "can": {
-                  "checks": "trivy config ."
+                  "checks": "trivy config --exit-code 1 ."
                 },
                 "needs_definition": false,
                 "required": false
@@ -518,14 +518,14 @@
     },
     "security-scanning": {
       "details": [
-        "consider running in CI: kube-linter lint <manifests>, polaris audit --audit-path <manifests>, kyverno apply <policies> --resource <manifests>, kube-score score <manifests>, checkov -d ., trivy config . or kics scan -p ."
+        "consider running in CI: kube-linter lint <manifests>, polaris audit --audit-path <manifests>, kyverno apply <policies> --resource <manifests>, kube-score score <manifests>, checkov -d ., trivy config --exit-code 1 . or kics scan -p ."
       ],
       "message": "no code security scanning found in what CI runs",
       "status": "FAIL"
     },
     "static-analysis": {
       "details": [
-        "consider running helm lint <chart>, ct lint, kube-linter lint <manifests> (or stackrox/kube-linter-action), polaris audit --audit-path <manifests>, kyverno apply <policies> --resource <manifests>, kube-score score <manifests>, checkov -d ., trivy config . or kics scan -p . in CI"
+        "consider running helm lint <chart>, ct lint, kube-linter lint <manifests> (or stackrox/kube-linter-action), polaris audit --audit-path <manifests>, kyverno apply <policies> --resource <manifests>, kube-score score <manifests>, checkov -d ., trivy config --exit-code 1 . or kics scan -p . in CI"
       ],
       "message": "no static analyzer runs",
       "status": "FAIL"

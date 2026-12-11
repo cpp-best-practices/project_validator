@@ -81,7 +81,8 @@
           "Mull"
         ],
         "security": [
-          "CodeQL"
+          "CodeQL",
+          "semgrep"
         ],
         "test": [
           "ctest"
@@ -89,7 +90,7 @@
       },
       "group": "Tools",
       "subject": "CI",
-      "text": "format: clang-format, gersemi; analysis: clang-tidy, cmakelint, cppcheck; test: ctest; coverage: gcc -fcondition-coverage, gcovr; mutation: Mull; security: CodeQL; function-length: clang-tidy's readability-function-size; copy-paste: PMD CPD"
+      "text": "format: clang-format, gersemi; analysis: clang-tidy, cmakelint, cppcheck; test: ctest; coverage: gcc -fcondition-coverage, gcovr; mutation: Mull; security: CodeQL, semgrep; function-length: clang-tidy's readability-function-size; copy-paste: PMD CPD"
     },
     {
       "data": {
@@ -1178,13 +1179,15 @@
         "language": "C++",
         "units": [
           {
-            "advisory": {},
+            "advisory": {
+              "CodeQL": "it fails only GitHub's code-scanning check, on new alerts above the threshold the repository's settings choose"
+            },
             "answer": "yes",
             "defined": {},
             "known": {
               "CodeQL": {
                 "can": {
-                  "scans": "CodeQL (github/codeql-action)"
+                  "scans": ""
                 },
                 "needs_definition": false,
                 "required": false
@@ -1198,7 +1201,7 @@
               },
               "GitLab SAST": {
                 "can": {
-                  "scans": "GitLab SAST (Security/SAST.gitlab-ci.yml)"
+                  "scans": ""
                 },
                 "needs_definition": false,
                 "required": false
@@ -1214,7 +1217,7 @@
             "language": "C++",
             "level": "scans",
             "runs": {
-              "CodeQL": {
+              "semgrep": {
                 "levels": [
                   "scans"
                 ],
@@ -1833,7 +1836,7 @@
     },
     "security-scanning": {
       "details": [],
-      "message": "CI scans the code for security problems with CodeQL",
+      "message": "CI scans the code for security problems with semgrep",
       "status": "PASS"
     },
     "static-analysis": {

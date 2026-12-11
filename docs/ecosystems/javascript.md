@@ -63,7 +63,7 @@ PMD CPD (`pmd cpd`), jscpd with a `threshold` or Simian.
 
 ## `security-scanning`
 
-eslint with `eslint-plugin-security` or `@microsoft/eslint-plugin-sdl`; CodeQL, GitLab SAST or semgrep.
+eslint with `eslint-plugin-security` or `@microsoft/eslint-plugin-sdl`; semgrep failing on findings (CodeQL warns).
 
 ## `dependency-management`
 

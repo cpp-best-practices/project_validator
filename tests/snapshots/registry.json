@@ -308,7 +308,7 @@
     {
       "can": {
         "security": {
-          "scans": "CodeQL (github/codeql-action)"
+          "scans": ""
         }
       },
       "languages": [
@@ -322,7 +322,7 @@
     {
       "can": {
         "security": {
-          "scans": "CodeQL (github/codeql-action)"
+          "scans": ""
         }
       },
       "languages": [
@@ -335,7 +335,7 @@
     {
       "can": {
         "security": {
-          "scans": "CodeQL (github/codeql-action)"
+          "scans": ""
         }
       },
       "languages": [
@@ -348,7 +348,7 @@
     {
       "can": {
         "security": {
-          "scans": "CodeQL (github/codeql-action)"
+          "scans": ""
         }
       },
       "languages": [
@@ -362,7 +362,7 @@
     {
       "can": {
         "security": {
-          "scans": "CodeQL (github/codeql-action)"
+          "scans": ""
         }
       },
       "languages": [
@@ -376,7 +376,7 @@
     {
       "can": {
         "security": {
-          "scans": "CodeQL (github/codeql-action)"
+          "scans": ""
         }
       },
       "languages": [
@@ -389,7 +389,7 @@
     {
       "can": {
         "security": {
-          "scans": "CodeQL (github/codeql-action)"
+          "scans": ""
         }
       },
       "languages": [
@@ -402,7 +402,7 @@
     {
       "can": {
         "security": {
-          "scans": "CodeQL (github/codeql-action)"
+          "scans": ""
         }
       },
       "languages": [
@@ -415,7 +415,7 @@
     {
       "can": {
         "security": {
-          "scans": "CodeQL (github/codeql-action)"
+          "scans": ""
         }
       },
       "languages": [
@@ -884,7 +884,7 @@
     {
       "can": {
         "security": {
-          "scans": "GitLab SAST (Security/SAST.gitlab-ci.yml)"
+          "scans": ""
         }
       },
       "languages": [
@@ -899,7 +899,7 @@
     {
       "can": {
         "security": {
-          "scans": "GitLab SAST (Security/SAST.gitlab-ci.yml)"
+          "scans": ""
         }
       },
       "languages": [
@@ -912,7 +912,7 @@
     {
       "can": {
         "security": {
-          "scans": "GitLab SAST (Security/SAST.gitlab-ci.yml)"
+          "scans": ""
         }
       },
       "languages": [
@@ -925,7 +925,7 @@
     {
       "can": {
         "security": {
-          "scans": "GitLab SAST (Security/SAST.gitlab-ci.yml)"
+          "scans": ""
         }
       },
       "languages": [
@@ -938,7 +938,7 @@
     {
       "can": {
         "security": {
-          "scans": "GitLab SAST (Security/SAST.gitlab-ci.yml)"
+          "scans": ""
         }
       },
       "languages": [
@@ -952,7 +952,7 @@
     {
       "can": {
         "security": {
-          "scans": "GitLab SAST (Security/SAST.gitlab-ci.yml)"
+          "scans": ""
         }
       },
       "languages": [
@@ -966,7 +966,7 @@
     {
       "can": {
         "security": {
-          "scans": "GitLab SAST (Security/SAST.gitlab-ci.yml)"
+          "scans": ""
         }
       },
       "languages": [
@@ -979,7 +979,7 @@
     {
       "can": {
         "security": {
-          "scans": "GitLab SAST (Security/SAST.gitlab-ci.yml)"
+          "scans": ""
         }
       },
       "languages": [
@@ -992,7 +992,7 @@
     {
       "can": {
         "security": {
-          "scans": "GitLab SAST (Security/SAST.gitlab-ci.yml)"
+          "scans": ""
         }
       },
       "languages": [
@@ -1005,7 +1005,7 @@
     {
       "can": {
         "security": {
-          "scans": "GitLab SAST (Security/SAST.gitlab-ci.yml)"
+          "scans": ""
         }
       },
       "languages": [
@@ -1018,7 +1018,7 @@
     {
       "can": {
         "security": {
-          "scans": "GitLab SAST (Security/SAST.gitlab-ci.yml)"
+          "scans": ""
         }
       },
       "languages": [
@@ -1031,7 +1031,7 @@
     {
       "can": {
         "security": {
-          "scans": "GitLab SAST (Security/SAST.gitlab-ci.yml)"
+          "scans": ""
         }
       },
       "languages": [
@@ -7895,10 +7895,10 @@
     {
       "can": {
         "analysis": {
-          "checks": "trivy config ."
+          "checks": "trivy config --exit-code 1 ."
         },
         "security": {
-          "scans": "trivy config ."
+          "scans": "trivy config --exit-code 1 ."
         }
       },
       "languages": [
@@ -7911,10 +7911,10 @@
     {
       "can": {
         "analysis": {
-          "checks": "trivy config ."
+          "checks": "trivy config --exit-code 1 ."
         },
         "security": {
-          "scans": "trivy config ."
+          "scans": "trivy config --exit-code 1 ."
         }
       },
       "languages": [
@@ -7927,10 +7927,10 @@
     {
       "can": {
         "analysis": {
-          "checks": "trivy config ."
+          "checks": "trivy config --exit-code 1 ."
         },
         "security": {
-          "scans": "trivy config ."
+          "scans": "trivy config --exit-code 1 ."
         }
       },
       "languages": [

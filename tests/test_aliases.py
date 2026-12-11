@@ -194,6 +194,7 @@ ACTION_INPUTS: tuple[tuple[Callable[[dict[str, str]], object], dict[str, str], o
     (_trivy_action, {"image-ref": "app:1", "scan-ref": "src"}, (("trivy", "image", "app:1"),)),
     (_trivy_action, {"scan-type": "fs", "image-ref": "app:1", "scan-ref": "src"}, (("trivy", "fs", "src"),)),
     (_trivy_action, {"scan-type": "fs", "scanners": "vuln"}, (("trivy", "fs", "--scanners", "vuln", "."),)),
+    (_trivy_action, {"scan-type": "config", "exit-code": "1"}, (("trivy", "config", "--exit-code", "1", "."),)),
     (_trivy_action, {"scan-type": "vm"}, ()),
     (
         _kube_linter_action,

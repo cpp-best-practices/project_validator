@@ -85,7 +85,8 @@
           "Muter"
         ],
         "security": [
-          "CodeQL"
+          "CodeQL",
+          "semgrep"
         ],
         "test": [
           "swift test or xcodebuild test"
@@ -93,7 +94,7 @@
       },
       "group": "Tools",
       "subject": "CI",
-      "text": "format: swift-format; analysis: SwiftLint; test: swift test or xcodebuild test; coverage: swift test; mutation: Muter; fuzz: libFuzzer; security: CodeQL; audit: osv-scanner; function-length: SwiftLint's function_body_length, lizard; copy-paste: jscpd"
+      "text": "format: swift-format; analysis: SwiftLint; test: swift test or xcodebuild test; coverage: swift test; mutation: Muter; fuzz: libFuzzer; security: CodeQL, semgrep; audit: osv-scanner; function-length: SwiftLint's function_body_length, lizard; copy-paste: jscpd"
     },
     {
       "data": {
@@ -1000,13 +1001,15 @@
         "language": "Swift",
         "units": [
           {
-            "advisory": {},
+            "advisory": {
+              "CodeQL": "it fails only GitHub's code-scanning check, on new alerts above the threshold the repository's settings choose"
+            },
             "answer": "yes",
             "defined": {},
             "known": {
               "CodeQL": {
                 "can": {
-                  "scans": "CodeQL (github/codeql-action)"
+                  "scans": ""
                 },
                 "needs_definition": false,
                 "required": false
@@ -1020,7 +1023,7 @@
               },
               "GitLab SAST": {
                 "can": {
-                  "scans": "GitLab SAST (Security/SAST.gitlab-ci.yml)"
+                  "scans": ""
                 },
                 "needs_definition": false,
                 "required": false
@@ -1036,7 +1039,7 @@
             "language": "Swift",
             "level": "scans",
             "runs": {
-              "CodeQL": {
+              "semgrep": {
                 "levels": [
                   "scans"
                 ],
@@ -1444,7 +1447,7 @@
     },
     "security-scanning": {
       "details": [],
-      "message": "CI scans the code for security problems with CodeQL",
+      "message": "CI scans the code for security problems with semgrep",
       "status": "PASS"
     },
     "static-analysis": {

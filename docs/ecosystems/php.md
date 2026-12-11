@@ -54,7 +54,7 @@ PMD CPD (`pmd cpd`) or jscpd with a `threshold`.
 ## `security-scanning`
 
 Psalm's taint analysis (`--taint-analysis`, or `runTaintAnalysis` in `psalm.xml`), or phpcs with phpcs-security-audit;
-GitLab SAST or semgrep.
+semgrep failing on findings.
 
 ## `dependency-management`
 

@@ -70,7 +70,7 @@ PMD CPD (`pmd cpd`), jscpd with a `threshold`, Duplo, Simian or CCFinderX (`ccfx
 
 ## `security-scanning`
 
-SpotBugs with Find Security Bugs, or PMD with `category/java/security.xml`; CodeQL, GitLab SAST or semgrep.
+SpotBugs with Find Security Bugs, or PMD with `category/java/security.xml`; semgrep failing on findings (CodeQL warns).
 
 ## `dependency-management`
 

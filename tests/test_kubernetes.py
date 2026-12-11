@@ -108,7 +108,7 @@ class KubernetesTests(LayoutTestCase, layout=LAYOUT):
             (ci("kyverno apply policies --resource k8s/deployment.yaml"), "kyverno"),
             (ci("kube-score score k8s/*.yaml"), "kube-score"),
             (ci("checkov -d k8s"), "checkov"),
-            (ci("trivy config k8s"), "trivy"),
+            (ci("trivy config --exit-code 1 k8s"), "trivy"),
         ):
             with self.subTest(files=files):
                 self.assertEqual(self._run(static_analysis, files), Result.passed(f"{tool} runs"))

@@ -44,7 +44,7 @@ PMD CPD (`pmd cpd`) or jscpd with a `threshold`.
 
 ## `security-scanning`
 
-semgrep.
+semgrep failing on findings.
 
 ## `dependency-audit`
 

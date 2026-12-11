@@ -201,10 +201,10 @@ class DockerTests(LayoutTestCase, layout=LAYOUT):
     def test_the_misconfiguration_scanners_analyse_and_scan(self) -> None:
         for files in (
             ci("checkov -d ."),
-            ci("trivy config ."),
-            ci("trivy fs --scanners misconfig,vuln ."),
+            ci("trivy config --exit-code 1 ."),
+            ci("trivy fs --scanners misconfig,vuln --exit-code 1 ."),
             ci("kics scan -p ."),
-            github_action("aquasecurity/trivy-action@0.30.0", **{"scan-type": "config", "scan-ref": "."}),
+            github_action("aquasecurity/trivy-action@0.30.0", **{"scan-type": "config", "exit-code": "1"}),
             github_action("bridgecrewio/checkov-action@v12"),
             github_action("checkmarx/kics-github-action@v2"),
         ):
@@ -212,6 +212,19 @@ class DockerTests(LayoutTestCase, layout=LAYOUT):
                 self.assertEqual(self._run(static_analysis, files).status, Status.PASS)
                 self.assertEqual(self._run(security_scanning, files).status, Status.PASS)
         self.assertEqual(self._run(security_scanning, ci("trivy fs .")).status, Status.FAIL)
+
+    def test_trivy_exiting_0_on_findings_is_report_only(self) -> None:
+        """trivy's `--exit-code` is 0 unless given, so its findings fail nothing, for either check (#562)."""
+        for files in (
+            ci("trivy config ."),
+            ci("trivy config --exit-code 0 ."),
+            github_action("aquasecurity/trivy-action@0.30.0", **{"scan-type": "config"}),
+        ):
+            with self.subTest(files=files):
+                for check in (security_scanning, static_analysis):
+                    result = self._run(check, files)
+                    self.assertEqual(result.status, Status.FAIL, result)
+                    self.assertRegex(result.message, r"trivy (exits 0 whatever it finds|cannot fail CI)")
 
     def test_the_image_is_audited_for_vulnerable_packages(self) -> None:
         for line, tool in (

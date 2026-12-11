@@ -56,7 +56,7 @@
       "kind": "SourceFile",
       "language": "YAML",
       "license": "",
-      "lines": 15,
+      "lines": 16,
       "origin": ".github/workflows/codeql-analysis.yml",
       "role": "ci"
     },
@@ -4416,6 +4416,58 @@
       "piped": [],
       "requires": "",
       "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "pipx",
+        "run",
+        "semgrep",
+        "scan",
+        "--config",
+        "auto",
+        "--error",
+        "."
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/codeql-analysis.yml:analyze",
+      "kind": "Command",
+      "line": "pipx run semgrep scan --config auto --error .",
+      "origin": ".github/workflows/codeql-analysis.yml:16:9 (jobs.analyze.steps[4].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "semgrep",
+        "scan",
+        "--config",
+        "auto",
+        "--error",
+        "."
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/codeql-analysis.yml:analyze",
+      "kind": "Command",
+      "line": "pipx run semgrep scan --config auto --error .",
+      "origin": ".github/workflows/codeql-analysis.yml:16:9 (jobs.analyze.steps[4].run)",
+      "piped": [],
+      "requires": "",
+      "via": [
+        ".github/workflows/codeql-analysis.yml:16:9 (jobs.analyze.steps[4].run)"
+      ]
     },
     {
       "kind": "StepReference",
@@ -10226,7 +10278,7 @@
       "via": []
     },
     {
-      "advisory": "",
+      "advisory": "it fails only GitHub's code-scanning check, on new alerts above the threshold the repository's settings choose",
       "excluded": [],
       "heuristic": false,
       "included": [],
@@ -10252,6 +10304,39 @@
       "ungated": "",
       "unread": "",
       "via": []
+    },
+    {
+      "advisory": "",
+      "excluded": [],
+      "heuristic": false,
+      "included": [],
+      "job": ".github/workflows/codeql-analysis.yml:analyze",
+      "kind": "ToolRun",
+      "languages": [
+        "C",
+        "C++",
+        "Objective-C"
+      ],
+      "origin": ".github/workflows/codeql-analysis.yml:16:9 (jobs.analyze.steps[4].run)",
+      "paths": [
+        "."
+      ],
+      "provides": {
+        "security": [
+          "scans"
+        ]
+      },
+      "read": [],
+      "scope": [
+        "."
+      ],
+      "stops": [],
+      "tool": "semgrep",
+      "ungated": "",
+      "unread": "",
+      "via": [
+        ".github/workflows/codeql-analysis.yml:16:9 (jobs.analyze.steps[4].run)"
+      ]
     },
     {
       "advisory": "",

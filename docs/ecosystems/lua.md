@@ -45,7 +45,7 @@ Luau, or `tl check` for Teal.
 
 ## `security-scanning`
 
-semgrep.
+semgrep failing on findings.
 
 ## `committed-artifacts`
 

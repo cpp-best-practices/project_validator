@@ -44,7 +44,7 @@
       "kind": "SourceFile",
       "language": "YAML",
       "license": "",
-      "lines": 9,
+      "lines": 12,
       "origin": ".github/workflows/codeql.yml",
       "role": "ci"
     },
@@ -2980,6 +2980,15 @@
       "reference": "actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065"
     },
     {
+      "events": [
+        "push",
+        "pull_request"
+      ],
+      "kind": "CiTriggers",
+      "origin": ".github/workflows/codeql.yml:2:1 (on)",
+      "provider": "GitHub Actions"
+    },
+    {
       "arch": "x64",
       "builds": true,
       "env": {},
@@ -2989,7 +2998,7 @@
       "kind": "CiJob",
       "matrix": {},
       "name": "analyze",
-      "origin": ".github/workflows/codeql.yml:2:3 (jobs.analyze)",
+      "origin": ".github/workflows/codeql.yml:5:3 (jobs.analyze)",
       "os": "linux",
       "provider": "GitHub Actions",
       "services": []
@@ -3001,7 +3010,7 @@
       "inputs": {},
       "job": ".github/workflows/codeql.yml:analyze",
       "kind": "ActionStep",
-      "origin": ".github/workflows/codeql.yml:5:9 (jobs.analyze.steps[0])",
+      "origin": ".github/workflows/codeql.yml:8:9 (jobs.analyze.steps[0])",
       "requires": "",
       "uses": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
     },
@@ -3014,7 +3023,7 @@
       },
       "job": ".github/workflows/codeql.yml:analyze",
       "kind": "ActionStep",
-      "origin": ".github/workflows/codeql.yml:6:9 (jobs.analyze.steps[1])",
+      "origin": ".github/workflows/codeql.yml:9:9 (jobs.analyze.steps[1])",
       "requires": "",
       "uses": "github/codeql-action/init@9418214df1f2c4b8128c770156c409013b07d6b9"
     },
@@ -3025,7 +3034,7 @@
       "inputs": {},
       "job": ".github/workflows/codeql.yml:analyze",
       "kind": "ActionStep",
-      "origin": ".github/workflows/codeql.yml:9:9 (jobs.analyze.steps[2])",
+      "origin": ".github/workflows/codeql.yml:12:9 (jobs.analyze.steps[2])",
       "requires": "",
       "uses": "github/codeql-action/analyze@9418214df1f2c4b8128c770156c409013b07d6b9"
     },
@@ -3045,24 +3054,24 @@
       "job": ".github/workflows/codeql.yml:analyze",
       "kind": "Command",
       "line": "uses: github/codeql-action/analyze@9418214df1f2c4b8128c770156c409013b07d6b9",
-      "origin": ".github/workflows/codeql.yml:9:9 (jobs.analyze.steps[2])",
+      "origin": ".github/workflows/codeql.yml:12:9 (jobs.analyze.steps[2])",
       "piped": [],
       "requires": "",
       "via": []
     },
     {
       "kind": "StepReference",
-      "origin": ".github/workflows/codeql.yml:5:9 (jobs.analyze.steps[0].uses)",
+      "origin": ".github/workflows/codeql.yml:8:9 (jobs.analyze.steps[0].uses)",
       "reference": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
     },
     {
       "kind": "StepReference",
-      "origin": ".github/workflows/codeql.yml:6:9 (jobs.analyze.steps[1].uses)",
+      "origin": ".github/workflows/codeql.yml:9:9 (jobs.analyze.steps[1].uses)",
       "reference": "github/codeql-action/init@9418214df1f2c4b8128c770156c409013b07d6b9"
     },
     {
       "kind": "StepReference",
-      "origin": ".github/workflows/codeql.yml:9:9 (jobs.analyze.steps[2].uses)",
+      "origin": ".github/workflows/codeql.yml:12:9 (jobs.analyze.steps[2].uses)",
       "reference": "github/codeql-action/analyze@9418214df1f2c4b8128c770156c409013b07d6b9"
     },
     {
@@ -3295,7 +3304,7 @@
       "job": ".github/workflows/codeql.yml:analyze",
       "kind": "Job",
       "name": ".github/workflows/codeql.yml: analyze",
-      "origin": ".github/workflows/codeql.yml:2:3 (jobs.analyze)",
+      "origin": ".github/workflows/codeql.yml:5:3 (jobs.analyze)",
       "os": "linux",
       "services": [],
       "toolchains": []
@@ -5471,7 +5480,7 @@
       "via": []
     },
     {
-      "advisory": "",
+      "advisory": "it fails only GitHub's code-scanning check, on new alerts above the threshold the repository's settings choose",
       "excluded": [],
       "heuristic": false,
       "included": [],
@@ -5480,7 +5489,7 @@
       "languages": [
         "Python"
       ],
-      "origin": ".github/workflows/codeql.yml:9:9 (jobs.analyze.steps[2])",
+      "origin": ".github/workflows/codeql.yml:12:9 (jobs.analyze.steps[2])",
       "paths": [],
       "provides": {
         "security": [

@@ -42,7 +42,7 @@ jscpd with a `threshold`.
 
 ## `security-scanning`
 
-semgrep.
+semgrep failing on findings.
 
 ## `committed-artifacts`
 

@@ -3,17 +3,19 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from fnmatch import fnmatchcase
 from functools import cache
+from typing import Any
 
 from project_validator import policy_tables
 from project_validator.core import Context
-from project_validator.facts import Command, Facts, Origin, resolved
+from project_validator.facts import ActionStep, CiTriggers, Command, Facts, Origin, resolved
+from project_validator.facts.arguments import starts_with
 from project_validator.facts.expansion import Action, CommandExpander, Expansion, Script
 from project_validator.facts.security import scanned, scanner
 from project_validator.facts.shell import split_words
-from project_validator.facts.tools import Run, Tool, starts, when
+from project_validator.facts.tools import CODE_SCANNING, Claim, Condition, Run, Tool, any_of, starts, with_option
 
 # The marker command a GitLab template include runs as (see `project_validator.ci.gitlab`).
 GITLAB_TEMPLATE = "gitlab-template"
@@ -22,10 +24,60 @@ GITLAB_TEMPLATE = "gitlab-template"
 _SAST_TEMPLATE = re.compile(r"(?:^|/)SAST(?:\.latest)?\.gitlab-ci\.yml")
 
 
+# Why a scanner's run cannot fail CI (docs/rules.md section 1): it only reports.
+_GITLAB_REPORTS = "it only reports: blocking a merge on its findings needs GitLab's approval policies"
+_EXITS_ZERO = "it exits 0 whatever it finds"
+_UNCHECKED_UPLOAD = "it only uploads SARIF, from no pull request run, so nothing checks its alerts"
+
+
 def _gitlab_sast(command: Command, _facts: Facts) -> Run | None:
-    """GitLab's SAST template, e.g. `Security/SAST.gitlab-ci.yml`."""
+    """GitLab's SAST template, e.g. `Security/SAST.gitlab-ci.yml`: report-only."""
     argv = resolved(command)
-    return scanned() if argv[:1] == (GITLAB_TEMPLATE,) and any(map(_SAST_TEMPLATE.search, argv)) else None
+    if argv[:1] == (GITLAB_TEMPLATE,) and any(map(_SAST_TEMPLATE.search, argv)):
+        return scanned(advisory=_GITLAB_REPORTS)
+    return None
+
+
+def _analyze_uploads(step: ActionStep, table: Mapping[str, Any]) -> bool:
+    return step.uses.partition("@")[0].lower() == table["analyze"] and (
+        str(step.inputs.get("upload", "always")).strip().lower() not in table["analyze_keeps"]
+    )
+
+
+def _uploads(job: str, facts: Facts) -> bool:
+    """Whether `job` uploads SARIF to GitHub code scanning (policy/code_scanning.toml)."""
+    table = policy_tables.load("code_scanning")
+    steps = facts.where(ActionStep, job=job)
+    commands = tuple(tuple(command) for command in table["commands"])
+    return any(
+        step.uses.partition("@")[0].lower() in table["actions"] or _analyze_uploads(step, table) for step in steps
+    ) or any(starts_with(resolved(command), *commands) is not None for command in facts.where(Command, job=job))
+
+
+def _checked(job: str, facts: Facts) -> bool:
+    """Whether `job`'s workflow runs on the events GitHub's code-scanning check reports on."""
+    events = frozenset(policy_tables.load("code_scanning")["checked_events"])
+    workflow = job.partition(":")[0]
+    return any(found.origin.path == workflow and events & set(found.events) for found in facts.of(CiTriggers))
+
+
+def reported(command: Command, facts: Facts) -> str:
+    """Why a scanner run exiting 0 on findings cannot gate: weaker where a pull request's code-scanning check reads
+    its SARIF, report-only otherwise (docs/rules.md section 1)."""
+    if not _uploads(command.job, facts):
+        return _EXITS_ZERO
+    return CODE_SCANNING if _checked(command.job, facts) else _UNCHECKED_UPLOAD
+
+
+def scans_reported(matches: Condition, *, gates: Condition = lambda _command: False) -> Claim:
+    """A scanner claim: a full gate where `gates`, else judged by where its SARIF goes."""
+
+    def claim(command: Command, facts: Facts) -> Run | None:
+        if not matches(command):
+            return None
+        return scanned(advisory="" if gates(command) else reported(command, facts))
+
+    return claim
 
 
 # The languages each scanner reads, among those with a profile here. GitLab SAST adds sobelow's Elixir.
@@ -57,15 +109,13 @@ def _codeql(read: frozenset[str]) -> Tool:
     return scanner(
         name="CodeQL",
         languages=read,
-        how="CodeQL (github/codeql-action)",
-        scans=when(starts(("codeql", "database", "analyze")), scanned),
+        how="",
+        scans=scans_reported(starts(("codeql", "database", "analyze"))),
     )
 
 
 def _gitlab(read: frozenset[str]) -> Tool:
-    return scanner(
-        name="GitLab SAST", languages=read, how="GitLab SAST (Security/SAST.gitlab-ci.yml)", scans=_gitlab_sast
-    )
+    return scanner(name="GitLab SAST", languages=read, how="", scans=_gitlab_sast)
 
 
 def _semgrep(read: frozenset[str]) -> Tool:
@@ -73,20 +123,16 @@ def _semgrep(read: frozenset[str]) -> Tool:
         name="semgrep",
         languages=read,
         how="semgrep ci",
-        scans=when(starts(("semgrep", "ci"), ("semgrep", "scan"), ("semgrep", "--config")), scanned),
+        scans=scans_reported(
+            starts(("semgrep", "ci"), ("semgrep", "scan"), ("semgrep", "--config")),
+            gates=any_of(starts(("semgrep", "ci")), with_option("--error")),
+        ),
     )
 
 
 def _devskim(read: frozenset[str]) -> Tool:
-    """DevSkim: an advisory scanner (upstream #224) that only uploads SARIF; recognised, never suggested."""
-    return scanner(
-        name="DevSkim",
-        languages=read,
-        how="",
-        scans=when(
-            starts(("devskim", "analyze")), lambda: scanned(advisory="it only uploads SARIF: no finding fails CI")
-        ),
-    )
+    """DevSkim: exits 0 on findings, so it is judged by where its SARIF goes; recognised, never suggested."""
+    return scanner(name="DevSkim", languages=read, how="", scans=scans_reported(starts(("devskim", "analyze"))))
 
 
 _SCANNERS: tuple[tuple[frozenset[str], Callable[[frozenset[str]], Tool]], ...] = (

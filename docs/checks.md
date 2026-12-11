@@ -41,7 +41,7 @@ and units'.
 | `ci-current` | every CI configuration is in use. Fails when one is certainly defunct (Travis CI with travis-ci.org badges only, or a retired build environment); a `.travis.yml` nothing settles is unknown; warns when one last changed more than two years before another provider's. Skipped without CI |
 | `ci-lint` | CI (or a pre-commit hook) lints each CI provider's configuration: actionlint or zizmor for GitHub Actions, `glab ci lint`, `gitlab-ci-local --preview` or the CI lint API for GitLab, `circleci config validate`. Fails otherwise; unknown when an unread command may run one |
 | `copy-paste-detection` | CI runs a duplicate code detector on each language in each unit: PMD CPD, jscpd, Duplo, Simian or CCFinderX where it reads the language. Fails otherwise; jscpd with no `threshold` exits 0 whatever it finds, so it does not count |
-| `security-scanning` | CI scans each language's code in each unit for security problems: CodeQL, GitLab SAST or semgrep where they read the language, or its own security lints. Warns otherwise |
+| `security-scanning` | CI scans each language's code in each unit for security problems: a multi-language scanner where it reads the language, or its own security lints. A SARIF upload checked on pull requests warns |
 | `secret-scanning` | CI or a pre-commit hook runs a secret scanner (gitleaks, TruffleHog, detect-secrets, ggshield, Nosey Parker). Fails otherwise; unknown when an unread command may run one. GitHub's own secret scanning is a setting a checkout cannot show |
 | `dependency-management` | dependencies come from a package manager and are locked where the ecosystem expects it, in each unit. Warns when they are not locked or third-party code is committed (`third_party/`, `vendor/`, submodules) |
 | `dependency-audit` | CI checks each language's dependencies in each unit against known vulnerabilities: the language's auditor, or osv-scanner, `trivy fs`, `snyk test`, GitLab Dependency Scanning or dependency-review where they read its lock file. Warns otherwise |
@@ -103,6 +103,12 @@ The ecosystem pages name tools and settings; these rules apply to all of them an
 | CodeQL | C, C++, C#, Go, Java, Kotlin, JavaScript, TypeScript, Python, Ruby, Rust, Swift |
 | GitLab SAST | CodeQL's, and PHP, Scala, Elixir |
 | semgrep | GitLab SAST's, and Lua, Julia, OCaml, Clojure, Dart |
+
+- **A scanner must fail the job on findings** (`semgrep ci`, `semgrep scan --error`, `trivy config --exit-code 1`).
+  One that exits 0 and uploads SARIF to GitHub code scanning (CodeQL, DevSkim, semgrep or trivy through
+  `upload-sarif`) warns when a `pull_request` run uploads it: GitHub's code-scanning check fails only on new alerts
+  above the repository's threshold. Uploaded only on push or schedule, or not at all, it is report-only (FAIL), as is
+  GitLab SAST: blocking on it needs GitLab's approval policies.
 
 ## Known limitations
 

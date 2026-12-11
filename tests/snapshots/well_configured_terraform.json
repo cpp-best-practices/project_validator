@@ -745,7 +745,7 @@
               },
               "trivy": {
                 "can": {
-                  "scans": "trivy config ."
+                  "scans": "trivy config --exit-code 1 ."
                 },
                 "needs_definition": false,
                 "required": false
@@ -826,7 +826,7 @@
               },
               "trivy": {
                 "can": {
-                  "checks": "trivy config ."
+                  "checks": "trivy config --exit-code 1 ."
                 },
                 "needs_definition": false,
                 "required": false

@@ -32,6 +32,11 @@ apply. Dates and history are in the decision log at the end.
     are at most WARN. For Sonar that holds only when it can fail the change: a CI scanner waiting for the quality
     gate (`sonar.qualitygate.wait=true`). A scanner that only uploads is report-only (FAIL); automatic analysis
     with no CI step is an outside service (section 6).
+  - it fails only GitHub's code-scanning check: a scanner exiting 0 whose SARIF a `pull_request` run uploads to code
+    scanning (CodeQL, DevSkim, semgrep, Trivy), as that check fails only on new alerts above a threshold set in
+    the repository's settings. Uploaded only on push or schedule it is report-only (FAIL), as are GitLab's SAST
+    template (blocking needs the host's approval policies), `semgrep scan` without `--error` and `codeql database
+    analyze` without an upload. `semgrep ci` is a gate.
 - **PASS:** in effect on all of it and the bar met.
 - **SKIP:** not asked: no section on the language's ecosystem page, no named tool supports the dialect, or nothing
   to judge (`dependency-updates` with nothing to update). A SKIP names what it saw when there is something worth
@@ -554,3 +559,5 @@ None.
 - 2026-12-11: `fuzz-testing` rest is a kept corpus or continuous fuzzing; targets alone warn (#557).
 - 2026-12-11: Mutation skip markers are suppressions; equivalent mutants are the legitimate case, so each needs a
   reason.
+- 2026-12-11: A SARIF upload a pull request's code-scanning check reads is WARN; uploaded only after merge, GitLab
+  SAST, and scanners exiting 0 without an upload are report-only, FAIL (#562).

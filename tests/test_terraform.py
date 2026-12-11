@@ -74,8 +74,8 @@ class TerraformTests(unittest.TestCase):
     def test_a_misconfiguration_scanner_is_security_scanning(self) -> None:
         commands = (
             "checkov -d .",
-            "trivy config .",
-            "trivy fs --scanners vuln,misconfig .",
+            "trivy config --exit-code 1 .",
+            "trivy fs --scanners vuln,misconfig --exit-code 1 .",
             "kics scan -p .",
             "terrascan scan",
             "tfsec .",
@@ -90,8 +90,11 @@ class TerraformTests(unittest.TestCase):
     def test_the_scanners_actions_run_them(self) -> None:
         actions = (
             github_action("bridgecrewio/checkov-action@v12", directory="infra"),
-            github_action("aquasecurity/trivy-action@0.28.0", **{"scan-type": "config", "scan-ref": "."}),
-            github_action("aquasecurity/trivy-action@0.28.0", **{"scan-type": "fs", "scanners": "misconfig,secret"}),
+            github_action("aquasecurity/trivy-action@0.28.0", **{"scan-type": "config", "exit-code": "1"}),
+            github_action(
+                "aquasecurity/trivy-action@0.28.0",
+                **{"scan-type": "fs", "scanners": "misconfig,secret", "exit-code": "1"},
+            ),
             github_action("checkmarx/kics-github-action@v2"),
             github_action("tenable/terrascan-action@v1"),
             github_action("aquasecurity/tfsec-action@v1"),

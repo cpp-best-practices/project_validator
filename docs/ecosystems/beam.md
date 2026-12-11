@@ -55,8 +55,8 @@ eqWAlizer (`elp eqwalize-all`) counts for Erlang.
 
 ## `security-scanning`
 
-Sobelow (`mix sobelow --exit`, or `sobelow/action`), GitLab SAST or semgrep. Erlang alone is skipped: no scanner reads
-it.
+Sobelow (`mix sobelow --exit`, or `sobelow/action`) or semgrep failing on findings. Erlang alone is skipped: no
+scanner reads it.
 
 ## `dependency-audit`
 

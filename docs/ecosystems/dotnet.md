@@ -64,7 +64,7 @@ PMD CPD (`pmd cpd`), jscpd with a `threshold`, Duplo, Simian or CCFinderX (`ccfx
 ## `security-scanning`
 
 The analyzers' Security category (`AnalysisModeSecurity`, or `category-Security` severity warning or error in
-`.editorconfig` or `.globalconfig`) or Security Code Scan, with CI building; CodeQL, GitLab SAST or semgrep.
+`.editorconfig` or `.globalconfig`) or Security Code Scan, with CI building; semgrep failing on findings (CodeQL warns).
 
 ## `dependency-management`
 
