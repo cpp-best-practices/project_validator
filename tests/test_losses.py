@@ -7,11 +7,12 @@ import unittest
 from dataclasses import replace
 from typing import ClassVar
 
-from project_validator.analysis import Analysis
+from project_validator.analysis import Analysis, analyse
 from project_validator.core import Placed, Result, Status
 from project_validator.losses import CAUSES, in_points, losses
+from project_validator.plugins import discover
 from project_validator.score import Score, score
-from tests.support import requires_rich
+from tests.support import github_job, make_context, requires_rich, temp_project
 from tests.test_score import place, report
 
 PASS, WARN, FAIL, ERROR = Status.PASS, Status.WARN, Status.FAIL, Status.ERROR
@@ -31,7 +32,7 @@ class LossesTests(unittest.TestCase):
                 report("tests-run", WARN, place(WARN, "ctest")),
             ]
         )
-        # Of 6.5 slots by their priorities: 2 failing, 2 unknown and half of tests-run's 2 not enforced.
+        # Of 6.5 slots by their priorities: 2 failing, 2 unknown and half of tests-run's 2 short of the bar.
         self.assertEqual(_by_cause(scored), {"failing": 30.769231, "unknown": 30.769231, "warning": 15.384615})
 
     def test_the_causes_add_up_to_what_the_score_lacks(self) -> None:
@@ -106,7 +107,8 @@ class LossesTests(unittest.TestCase):
         self.assertEqual(losses(score([report("license", PASS, place(PASS, ecosystem=""))])), ())
 
     def test_every_cause_says_what_to_correct(self) -> None:
-        causes = {"failing", "unknown", "warning", "after-merge", "label", "unproven", "reach", "turned-off", "found"}
+        causes = {"failing", "unknown", "rest", "lines", "weaker", "property", "warning"}
+        causes |= {"after-merge", "label", "unproven", "reach", "turned-off", "found"}
         self.assertEqual(set(CAUSES), causes)
         for cause, (title, correct) in CAUSES.items():
             with self.subTest(cause=cause):
@@ -119,6 +121,31 @@ class LossesTests(unittest.TestCase):
                 warned = replace(place(WARN, "pytest"), result=Result(status=WARN, message="", held=held))
                 [lost] = losses(score([report("tests-run", WARN, warned)]))
                 self.assertEqual(lost.cause, held)
+
+    def test_each_warning_is_booked_under_what_it_lacks(self) -> None:
+        """Ground-truth rule 1: core-only warning flags and line coverage are separate causes, not "not enforced"."""
+        files = {
+            "CMakeLists.txt": "cmake_minimum_required(VERSION 3.20)\nproject(p CXX)\nadd_compile_options(-Wall)\n"
+            "add_executable(p main.cpp)\nenable_testing()\nadd_test(NAME p COMMAND p)\n",
+            "main.cpp": "int main() { return 0; }\n",
+            "x/__init__.py": "def f():\n    return 1\n",
+            "tests/test_x.py": "from x import f\n\n\ndef test_x():\n    assert f() == 1\n",
+            **github_job(
+                "ubuntu-latest",
+                "cmake -B b",
+                "cmake --build b",
+                "ctest --test-dir b",
+                "pytest --cov=x --cov-fail-under=90",
+            ),
+        }
+        with temp_project(files) as root:
+            scored = analyse(make_context(root), discover().checks).score
+        if scored is None:
+            self.fail("no score")
+        causes = {(lost.check, lost.ecosystem): each.cause for each in scored.losses() for lost in each.slots}
+        self.assertEqual(causes[("compiler-warnings", "C++")], "rest")
+        self.assertEqual(causes[("coverage", "Python")], "lines")
+        self.assertNotIn("warning", causes.values())
 
     def test_an_error_held_by_unproven_ci_is_booked_under_it(self) -> None:
         """Ground-truth rule 16: ci-current's error on a CI with no proof it runs is its own cause, not "unknown"."""
@@ -192,14 +219,15 @@ class LossCodeTests(unittest.TestCase):
     def setUpClass(cls) -> None:
         from tests.test_views import _analysis
 
-        cls.analysis = _analysis()
+        weaker = replace(place(WARN, "cmake-format"), result=Result(status=WARN, message="", held="weaker"))
+        cls.analysis = replace(_analysis(), score=score([report("code-formatting", WARN, weaker)]))
 
     def test_the_html_report_shows_them_as_code(self) -> None:
         from project_validator.views import html
 
         page = html.render(self.analysis)
-        self.assertIn("no <code>|| true</code>", page)
-        self.assertNotIn("`|| true`", page)
+        self.assertIn("(<code>git diff --exit-code</code>)", page)
+        self.assertNotIn("`git diff --exit-code`", page)
 
     def test_the_text_views_show_them_plain(self) -> None:
         from project_validator.views import text, tui
@@ -207,7 +235,7 @@ class LossCodeTests(unittest.TestCase):
         scored = self.analysis.score or self.fail("not scored")
         for shown in (text.score_lines(scored), [tui.losses_page(self.analysis)]):
             with self.subTest(shown=shown[0]):
-                self.assertIn("no || true", "\n".join(shown))
+                self.assertIn("(git diff --exit-code)", "\n".join(shown))
                 self.assertNotIn("`", "\n".join(shown))
 
     @requires_rich
@@ -218,15 +246,15 @@ class LossCodeTests(unittest.TestCase):
 
         stream = io.StringIO()
         console.render(self.analysis, stream, width=300)
-        self.assertIn("no || true", stream.getvalue())
-        self.assertNotIn("`|| true`", stream.getvalue())
+        self.assertIn("(git diff --exit-code)", stream.getvalue())
+        self.assertNotIn("`git diff --exit-code`", stream.getvalue())
 
     def test_a_project_page_shows_them_as_code(self) -> None:
         from project_reports import site
 
         scored = self.analysis.score or self.fail("not scored")
         card = site.losses_card(scored.as_dict())
-        self.assertIn("no <code>|| true</code>", card)
+        self.assertIn("(<code>git diff --exit-code</code>)", card)
 
 
 class ProjectReportLossTests(unittest.TestCase):

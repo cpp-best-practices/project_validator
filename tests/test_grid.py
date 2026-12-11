@@ -247,11 +247,13 @@ class MarkdownScoreTests(unittest.TestCase):
         )
 
     def test_where_points_are_lost_is_a_table_with_its_pipes_escaped(self) -> None:
-        out = render_grid([], scored=self.scored())
+        from tests.test_score import FAIL, place, report
+
+        out = render_grid([], scored=score([report("static-analysis", FAIL, place(FAIL, unit="a|b"))]))
         self.assertIn(
             "### Where points are lost\n\n| Points | Cause | What corrects it | Slots |\n|---|---|---|---|\n", out
         )
-        self.assertIn("`\\|\\| true`", out)
+        self.assertIn("C++ in a\\|b", out)
         self.assertIn("| -", out)
 
     def test_the_breakdown_is_a_table(self) -> None:

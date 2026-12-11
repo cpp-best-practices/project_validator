@@ -146,6 +146,7 @@ class CAndCxxHardeningTests(unittest.TestCase):
                 "found -fstack-protector-strong",
                 "enable _FORTIFY_SOURCE, -fcf-protection, -fstack-clash-protection, _GLIBCXX_ASSERTIONS or "
                 "_LIBCPP_HARDENING_MODE",
+                held="rest",
             ),
         )
 
@@ -178,6 +179,7 @@ class CAndCxxHardeningTests(unittest.TestCase):
                 f"missing hardening options: {GCC_OPTIONS} for clang",
                 f"found {GCC_OPTIONS} for gcc",
                 f"enable {GCC_OPTIONS} for clang",
+                held="rest",
             ),
         )
 
@@ -204,6 +206,7 @@ class CAndCxxHardeningTests(unittest.TestCase):
                 f"missing hardening options: {MSVC_OPTIONS} for msvc",
                 f"found {GCC_OPTIONS} for gcc",
                 f"enable {MSVC_OPTIONS} for msvc",
+                held="rest",
             ),
         )
 
@@ -238,6 +241,7 @@ class CAndCxxHardeningTests(unittest.TestCase):
                 f"missing hardening options: {MSVC_OPTIONS} for msvc",
                 f"found {GCC_OPTIONS} for gcc",
                 f"enable {MSVC_OPTIONS} for msvc",
+                held="rest",
             ),
         )
 

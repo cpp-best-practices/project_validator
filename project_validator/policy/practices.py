@@ -83,7 +83,9 @@ def judge_warnings(answer: PracticeAnswer, *, allow_unknown: bool) -> Result:
         return Result.failed(f"no {words.kind} found; enable at least {joined(_required(answer))}", hint, *_why(answer))
     missing = _described(answer.compiled, _missing, ", ".join)
     found = f"found {_described(answer.compiled, _found, joined)}"
-    return Result.warned(f"missing {words.kind}: {missing}", found, *answer.notes, f"enable {missing}", *_why(answer))
+    return Result.warned(
+        f"missing {words.kind}: {missing}", found, *answer.notes, f"enable {missing}", *_why(answer), held="rest"
+    )
 
 
 def judge_settings(answer: PracticeAnswer, *, allow_unknown: bool) -> Result:
@@ -111,7 +113,7 @@ def judge_settings(answer: PracticeAnswer, *, allow_unknown: bool) -> Result:
         return Result.failed(failed, hint, *_why(answer))
     missing = _described(answer.compiled, _missing, ", ".join)
     found = f"found {_described(answer.compiled, _shown, joined)}"
-    return Result.warned(f"missing {words.kind}: {missing}", found, f"enable {missing}", *_why(answer))
+    return Result.warned(f"missing {words.kind}: {missing}", found, f"enable {missing}", *_why(answer), held="rest")
 
 
 def judge_any_one(answer: PracticeAnswer, *, allow_unknown: bool) -> Result:
@@ -131,7 +133,8 @@ def judge_any_one(answer: PracticeAnswer, *, allow_unknown: bool) -> Result:
     if answer.parts_found:
         found, missing = both(answer.parts_found), both(answer.parts_missing)
         verb = "is" if len(answer.parts_found) == 1 else "are"
-        return Result.warned(f"warnings are only partly treated as errors: {found} {verb} set, not {missing}", hint)
+        message = f"warnings are only partly treated as errors: {found} {verb} set, not {missing}"
+        return Result.warned(message, hint, held="rest")
     return missed(words.failed or f"warnings are not treated as errors in {words.searched}", *_unreached(answer), hint)
 
 

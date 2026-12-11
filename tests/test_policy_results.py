@@ -74,6 +74,7 @@ class LicenseResultTests(unittest.TestCase):
             Result.warned(
                 "the license in LICENSE.note is not recognised (the others hold Apache-2.0, MIT)",
                 "use the license's standard text, or add an SPDX-License-Identifier line",
+                held="property",
             ),
         )
         alone = LicenseAnswer(language="R", answer=Answer.NO, files=(("A", frozenset()), ("B", frozenset())))

@@ -19,7 +19,7 @@ project (licence, CI) is one slot. The score is the weighted share of slots fill
 | Status | Fills |
 | --- | --- |
 | pass | the slot |
-| warn (in place, not enforced) | half |
+| warn (in place, short of the bar) | half |
 | fail | nothing |
 | skip | no slot |
 | pass, by tools that reach part of the code | that share of the slot ([what counts](checks.md#what-counts-for-every-ecosystem)) |
@@ -84,8 +84,9 @@ gate is in place.
 ## Where points are lost
 
 Every report splits what the score lacks of 100% by cause, with what corrects each: gates that fail, answers not known,
-gates not enforced (`|| true`, `continue-on-error`, a pipe without `pipefail`), tools that reach only part of the code,
-tools weakened by what is turned off, and defects the validator found.
+each kind of warning (the core without the rest, line coverage where branches can be measured, a weaker run, an
+incomplete property, a run only after merge or on labelled pull requests, other), tools that reach only part of the
+code, tools weakened by what is turned off, and defects the validator found.
 
 ## Next steps
 

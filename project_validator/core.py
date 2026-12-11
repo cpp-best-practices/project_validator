@@ -113,7 +113,7 @@ class Result:
     # For an ERROR, what the known facts alone fill: unread files may hide a run, but the runs read still count, so
     # deleting what could not be read never raises the score (upstream #478).
     floor: float = 0.0
-    # For a WARN, why the gate is held below the bar, for the ledger (`losses.CAUSES`): "after-merge", "label".
+    # For a WARN, why the gate is held below the bar, for the ledger (`losses.CAUSES`): "after-merge", "rest", ...
     held: str = ""
 
     @property
@@ -126,8 +126,8 @@ class Result:
         return cls(status=Status.PASS, message=message, details=details)
 
     @classmethod
-    def warned(cls, message: str, *details: str) -> Result:
-        return cls(status=Status.WARN, message=message, details=details)
+    def warned(cls, message: str, *details: str, held: str = "") -> Result:
+        return cls(status=Status.WARN, message=message, details=details, held=held)
 
     @classmethod
     def failed(cls, message: str, *details: str) -> Result:

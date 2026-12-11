@@ -58,7 +58,7 @@ def _rest(answer: FuzzAnswer, found: str, allow_unknown: bool) -> Result:
         return Result.passed(found, *(f"corpus: {entry}" for entry in kept.kept), *times)
     if kept.unknowns and not allow_unknown:
         return unknown("whether the fuzz corpus is kept", kept.unknowns, KEEP, because="it is outside the repository")
-    return Result.warned(f"{found}, but the corpus starts empty on each run", KEEP, *times)
+    return Result.warned(f"{found}, but the corpus starts empty on each run", KEEP, *times, held="rest")
 
 
 __all__ = ["KEEP", "judge_fuzzing"]

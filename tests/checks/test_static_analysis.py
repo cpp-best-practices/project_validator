@@ -87,7 +87,9 @@ class CAndCxxTests(unittest.TestCase):
             "CMakeLists.txt": "set(CMAKE_CXX_CLANG_TIDY clang-tidy)\nset(CMAKE_CXX_CPPCHECK cppcheck)\n",
             **CONFIGURES,
         }
-        expected = Result.warned(f"clang-tidy and cppcheck run, but {DEFAULTS.format('clang-tidy')}", C_HINT)
+        expected = Result.warned(
+            f"clang-tidy and cppcheck run, but {DEFAULTS.format('clang-tidy')}", C_HINT, held="rest"
+        )
         self.assertEqual(self._run(files), expected)
 
 

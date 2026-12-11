@@ -240,7 +240,8 @@ def _failed_advised(
         # In effect, but weaker (an unmaintained tool, a run that corrects what it can): it warns.
         tools = ", ".join(dict.fromkeys(tool for tool, _ in advised))
         weaker = "; ".join(dict.fromkeys(why.removeprefix("it ") for _, why in advised))
-        return replace(result, status=Status.WARN, message=f"{tools} runs, but {weaker}").with_details(*details)
+        message = f"{tools} runs, but {weaker}"
+        return replace(result, status=Status.WARN, message=message, held="weaker").with_details(*details)
     if all(why.startswith(AFTER_MERGE) for _, why in advised):
         return _after_merge(result, advised, details, check)
     if all(why.startswith((AFTER_MERGE, ON_LABEL)) for _, why in advised):

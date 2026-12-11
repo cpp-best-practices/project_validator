@@ -24,6 +24,7 @@ def _judge(answer: PracticeAnswer, *, allow_unknown: bool) -> Result:
         return Result.warned(
             f"sanitizers run only in the {runners}: only what they reach is checked",
             "run the tests under -fsanitize=address,undefined too",
+            held="weaker",
         )
     return result
 

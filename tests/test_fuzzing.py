@@ -312,6 +312,7 @@ class CTestLanguageTests(unittest.TestCase):
                 "empty on each run",
                 KEEP,
                 "fuzzing time of CTest (CMakeLists.txt): fuzz_tester_run: 10 seconds",
+                held="rest",
             ),
         )
         self.assertEqual(
@@ -589,6 +590,7 @@ class FuzzCorpusTests(unittest.TestCase):
                 "fuzz targets in 1 file(s), run by libFuzzer, but the corpus starts empty on each run",
                 KEEP,
                 "fuzzing time of ./build/fuzz corpus: 60 seconds",
+                held="rest",
             ),
         )
 

@@ -64,7 +64,9 @@ class JudgeFuzzCorpusTests(unittest.TestCase):
         result = judge_fuzzing(_run(Corpus(times=(TIME,))), allow_unknown=False)
         self.assertEqual(
             result,
-            Result.warned(f"{RAN}, but the corpus starts empty on each run", KEEP, f"fuzzing time of {TIME}"),
+            Result.warned(
+                f"{RAN}, but the corpus starts empty on each run", KEEP, f"fuzzing time of {TIME}", held="rest"
+            ),
         )
 
     def test_a_kept_corpus_passes_naming_it(self) -> None:

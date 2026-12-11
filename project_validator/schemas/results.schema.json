@@ -9,7 +9,7 @@
       "const": "results"
     },
     "version": {
-      "const": "5"
+      "const": "6"
     },
     "results": {
       "type": "array",
@@ -43,7 +43,21 @@
     },
     "cause": {
       "description": "Why a slot loses points.",
-      "enum": ["failing", "unknown", "warning", "after-merge", "label", "unproven", "reach", "turned-off", "found"]
+      "enum": [
+        "failing",
+        "unknown",
+        "rest",
+        "lines",
+        "weaker",
+        "property",
+        "warning",
+        "after-merge",
+        "label",
+        "unproven",
+        "reach",
+        "turned-off",
+        "found"
+      ]
     },
     "strings": {
       "type": "array",

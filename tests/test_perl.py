@@ -158,6 +158,7 @@ class PerlTests(unittest.TestCase):
                 "found perlcritic",
                 "enable use strict and use warnings in every module",
                 "use strict and use warnings in every module: missing in lib/Shop/Cart.pm (use warnings)",
+                held="rest",
             ),
         )
         neither = {"lib/Shop/Cart.pm": "package Shop::Cart;\n1;\n", **_ci("perlcritic lib")}
