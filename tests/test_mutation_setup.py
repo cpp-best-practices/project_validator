@@ -139,8 +139,12 @@ class MutationSetupTests(unittest.TestCase):
 
     def test_a_push_to_main_collects_the_stats_a_new_pull_request_starts_from(self) -> None:
         # A pull request reads only its own branch's and its base branch's caches.
+        # CI calls this workflow, so it sees CI's event: a push to main.
+        ci = yaml.safe_load((WORKFLOW.parent / "ci.yml").read_text(encoding="utf-8"))
+        self.assertEqual(ci[True]["push"], {"branches": ["main"]})
+        self.assertEqual(ci["jobs"]["mutation-testing"]["uses"], "./.github/workflows/mutation-testing.yml")
         workflow = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
-        self.assertEqual(workflow[True]["push"], {"branches": ["main"]})
+        self.assertIn("workflow_call", workflow[True])
         stats = [
             step for step in workflow["jobs"]["mutmut"]["steps"] if "mutmut print-time-estimates" in step.get("run", "")
         ]
