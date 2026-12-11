@@ -187,6 +187,22 @@ class SettingTests(unittest.TestCase):
                     unknown.reason, "SimpleCov starts only if ENV['COVERAGE'], which its environment does not settle"
                 )
                 self.assertEqual(run_as(self, COVERAGE, {**helper, **ci}, RUBY).status, Status.ERROR)
+
+    def test_a_variable_the_provider_documents_settles_a_guard(self) -> None:
+        """GitLab sets CI and GITLAB_CI to `true` in every job; other variables stay unknown there (#589)."""
+        for guard, measured in (
+            ("ENV['CI']", ("line",)),
+            ("ENV['GITLAB_CI'] == 'true'", ("line",)),
+            ("!ENV['CI']", ()),
+        ):
+            with self.subTest(guard=guard):
+                files = {
+                    "test/test_helper.rb": f"SimpleCov.start if {guard}\n",
+                    "test/app_test.rb": "",
+                    **ci_running("GitLab CI", "bundle exec rake test"),
+                }
+                self.assertEqual(_simplecov_measures(files), measured)
+                self.assertFalse([found for found in project_facts(files).of(Unknown) if found.tools == ("SimpleCov",)])
         # Started for sure, counting branches perhaps: lines are measured, branches unknown.
         branches = {"test/test_helper.rb": "SimpleCov.start do\n  enable_coverage :branch if ENV['B']\nend\n"}
         files = {**branches, "test/app_test.rb": "", **ci_running("GitLab CI", "bundle exec rake test")}
