@@ -355,6 +355,29 @@ class EslintPathSwitchOffTests(unittest.TestCase):
         self.assertEqual(_eslint({"eslint.config.js": config}), (1.0, []))
 
 
+class EslintGlobalSwitchOffTests(unittest.TestCase):
+    """Rules switched off everywhere, at an eslintrc's top or in a flat config object without `files`, are global
+    switch-offs priced in ESLint's strength (docs/rules.md section 7; found in 0c3b637f)."""
+
+    def test_a_flat_config_object_without_files_switches_off_everywhere(self) -> None:
+        config = 'export default [\n  { rules: { "no-undef": "off", eqeqeq: "error" } },\n];\n'
+        self.assertEqual(_eslint({"eslint.config.js": config}), (0.75, ["no-undef"]))
+
+    def test_an_eslintrc_s_top_level_rules_switch_off_everywhere(self) -> None:
+        for name, config in (
+            (".eslintrc.json", '{"rules": {"no-undef": 0}}\n'),
+            (".eslintrc.yml", "rules:\n  no-undef: off\n"),
+            (".eslintrc.js", "module.exports = { rules: { 'no-undef': ['off'] } };\n"),
+            ("package.json", '{"name": "app", "eslintConfig": {"rules": {"no-undef": "off"}}}\n'),
+        ):
+            with self.subTest(name):
+                self.assertEqual(_eslint({name: config}), (0.75, ["no-undef"]))
+
+    def test_rules_left_on_everywhere_are_not_switched_off(self) -> None:
+        config = 'export default [{ rules: { "no-eval": 2, "no-undef": ["warn"] } }];\n'
+        self.assertEqual(_eslint({"eslint.config.js": config}), (1.0, []))
+
+
 class ClangTidySubfolderTests(unittest.TestCase):
     """A `.clang-tidy` in a subfolder turns checks off for that folder's files only (docs/rules.md section 7)."""
 
