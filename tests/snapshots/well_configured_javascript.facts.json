@@ -2962,6 +2962,11 @@
     },
     {
       "kind": "ConfigurationFile",
+      "origin": "eslint.config.js",
+      "reader": "eslint overrides"
+    },
+    {
+      "kind": "ConfigurationFile",
       "origin": "package-lock.json",
       "reader": "npm packages lockfile"
     },
@@ -3064,6 +3069,11 @@
       "kind": "ConfigurationFile",
       "origin": "package.json",
       "reader": "eslint ignores"
+    },
+    {
+      "kind": "ConfigurationFile",
+      "origin": "package.json",
+      "reader": "eslint overrides"
     },
     {
       "kind": "ConfigurationFile",

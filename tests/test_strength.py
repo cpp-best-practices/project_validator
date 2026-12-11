@@ -308,5 +308,52 @@ class TestIdiomTests(unittest.TestCase):
         )
 
 
+_JAVASCRIPT_FILES = {
+    "package.json": '{"name": "app", "devDependencies": {"eslint": "9"}}\n',
+    "src/app.js": "export const x = 1;\n",
+    "test/app.test.js": "expect(x).to.be.true;\n",
+}
+
+
+def _eslint(files: Mapping[str, str]) -> tuple[float, list[str]]:
+    """ESLint's strength, and what it turns off that the next steps would re-enable."""
+    with temp_project({**_JAVASCRIPT_FILES, **files}) as root:
+        facts = make_context(root).facts
+    return strengths(facts).get("eslint", 1.0), [off.diagnostic for off in turned_off(facts)]
+
+
+class EslintPathSwitchOffTests(unittest.TestCase):
+    """Rules an ESLint `overrides` entry or flat-config `files` object switches off are path switch-offs (docs/rules.md
+    section 7)."""
+
+    def test_a_flat_config_object_switching_off_a_bug_finding_rule_for_product_paths_counts(self) -> None:
+        config = 'export default [\n  { files: ["src/**/*.js"], rules: { "no-undef": "off", eqeqeq: "error" } },\n];\n'
+        self.assertEqual(_eslint({"eslint.config.js": config}), (0.95, ["no-undef"]))
+
+    def test_an_eslintrc_override_counts_too(self) -> None:
+        config = '{"overrides": [{"files": ["src/*.js"], "rules": {"no-undef": 0}}]}\n'
+        for name in (".eslintrc.json", ".eslintrc"):
+            with self.subTest(name):
+                self.assertEqual(_eslint({name: config}), (0.95, ["no-undef"]))
+        yaml = "overrides:\n  - files: [src/*.js]\n    rules:\n      no-undef: off\n"
+        self.assertEqual(_eslint({".eslintrc.yml": yaml}), (0.95, ["no-undef"]))
+
+    def test_a_reason_beside_the_entry_lowers_its_weight(self) -> None:
+        config = (
+            "module.exports = {\n  overrides: [{\n    files: ['src/*.js'],\n"
+            "    // globals come from the page's script tags\n    rules: { 'no-undef': ['off'] },\n  }],\n};\n"
+        )
+        self.assertEqual(_eslint({".eslintrc.js": config}), (0.98, ["no-undef"]))
+
+    def test_a_test_idiom_switched_off_for_tests_costs_nothing(self) -> None:
+        """chai's `expect(x).to.be.true` trips no-unused-expressions."""
+        config = 'export default [{ files: ["test/**"], rules: { "no-unused-expressions": "off" } }];\n'
+        self.assertEqual(_eslint({"eslint.config.mjs": config}), (1.0, []))
+
+    def test_rules_left_on_are_not_switched_off(self) -> None:
+        config = 'export default [{ files: ["src/**"], rules: { "no-eval": 2, "no-undef": ["warn"] } }];\n'
+        self.assertEqual(_eslint({"eslint.config.js": config}), (1.0, []))
+
+
 if __name__ == "__main__":
     unittest.main()

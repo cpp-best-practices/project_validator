@@ -61,6 +61,9 @@ strong.
 | The same, with a comment saying why on its line or the line above | 0.12 | 0.02 |
 | A lint rule that finds no bugs (naming, line length) or formatting | 0 | 0 |
 
+"In one file" is a setting for some paths: ruff's and flake8's `per-file-ignores`, an ESLint `overrides` entry or
+flat-config object with `files`.
+
 A suppression comment in the product's code (`NOLINT`, `# noqa`, `eslint-disable`, ...) that turns off a bug-finding
 rule, or names none, weighs 0.02 per thousand lines of the tool's languages (0.005 with a reason after it). Comments
 weigh at most 0.5 together, and at most 0.8 of turning the same rule off. Which diagnostics find bugs is in
