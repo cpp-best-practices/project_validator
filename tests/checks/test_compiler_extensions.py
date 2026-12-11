@@ -138,6 +138,17 @@ class MesonCxxExtensionsTests(unittest.TestCase):
         self.assertEqual(run("project('app', 'c', default_options: ['c_std=gnu17'])\n"), C_FAILED)
         self.assertEqual(run("project('app', 'c')\n"), C_FAILED)
 
+    def test_objective_c_takes_c_std_and_objective_cpp_takes_cpp_std(self) -> None:
+        """Meson has no objc_std or objcpp_std: Objective-C uses c_std, Objective-C++ cpp_std (its objc.py)."""
+        for language, source, std in (("objc", "src/main.m", "c_std=c17"), ("objcpp", "src/main.mm", "cpp_std=c++20")):
+            with self.subTest(language=language):
+                meson = f"project('app', 'c', 'cpp', '{language}', default_options: ['{std}'])\n"
+                result = self._run(meson, {"src/lib.c": "", "src/lib.cpp": ""}, source=source)
+                self.assertIn(
+                    f"Objective-{'C++' if language == 'objcpp' else 'C'} compiler extensions are disabled with {std}",
+                    result.message,
+                )
+
     def test_cmake_settings_count_wherever_they_are_set(self) -> None:
         preset = '{"configurePresets": [{"name": "ci", "cacheVariables": {"CMAKE_CXX_EXTENSIONS": false}}]}'
         self.assertEqual(self._run("project('app', 'cpp')\n", {"CMakePresets.json": preset}).status, Status.PASS)
