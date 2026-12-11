@@ -14,7 +14,7 @@ from functools import cache
 from project_validator import policy_tables
 from project_validator.core import FILLS, Result, Status
 from project_validator.facts import Facts
-from project_validator.facts.suppressions import Suppression, Suppressions
+from project_validator.facts.suppressions import Suppression, Suppressions, known_markers
 from project_validator.questions.reach import product_files
 
 # Breaches named in a result's details; the rest are counted.
@@ -53,13 +53,23 @@ def _breach(found: Suppression, tool: str) -> str:
     return "" if found.justified else "gives no reason"
 
 
+def _enforced(facts: Facts, suppressions: Suppressions) -> bool:
+    """Whether CI makes every suppression of its marker give a reason in its file (clippy's
+    `undocumented_unsafe_blocks` denied for `unsafe`)."""
+    return any(
+        marker.enforced(facts, suppressions.origin.path)
+        for marker in known_markers()
+        if marker.tool == suppressions.tool and marker.enforced is not None
+    )
+
+
 def breaches(facts: Facts, language: str, unit: str, check: str, ran: tuple[str, ...]) -> Iterator[str]:
     """Each suppression in `unit`'s `language` product files that breaches `check`, as `path:line: tool ... why`."""
     paths = {source.path for source in product_files(language, unit, facts)}
     seen: set[tuple[str, int]] = set()
     for suppressions in facts.of(Suppressions):
         path = suppressions.origin.path
-        if path not in paths:
+        if path not in paths or _enforced(facts, suppressions):
             continue
         for found in suppressions.found:
             tool = found.tool or suppressions.tool
@@ -67,7 +77,7 @@ def breaches(facts: Facts, language: str, unit: str, check: str, ran: tuple[str,
                 continue
             if why := _breach(found, tool):
                 seen.add((path, found.line))
-                yield f"{path}:{found.line}: a {tool} suppression {why}"
+                yield f"{path}:{found.line}: {found.what or f'a {tool} suppression'} {why}"
 
 
 def breached(result: Result, facts: Facts, language: str, unit: str, check: str, ran: tuple[str, ...]) -> Result:

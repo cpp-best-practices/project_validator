@@ -4608,6 +4608,11 @@
       "reader": "Rust lints"
     },
     {
+      "kind": "ConfigurationFile",
+      "origin": "src/lib.rs",
+      "reader": "clippy"
+    },
+    {
       "advisory": "",
       "excluded": [],
       "heuristic": false,

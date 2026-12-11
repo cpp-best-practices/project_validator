@@ -160,6 +160,11 @@
     },
     {
       "kind": "ConfigurationFile",
+      "origin": "src/lib.rs",
+      "reader": "clippy"
+    },
+    {
+      "kind": "ConfigurationFile",
       "origin": "src/main.rs",
       "reader": "Cargo binaries"
     },
@@ -182,6 +187,11 @@
       "kind": "ConfigurationFile",
       "origin": "src/main.rs",
       "reader": "Rust lints"
+    },
+    {
+      "kind": "ConfigurationFile",
+      "origin": "src/main.rs",
+      "reader": "clippy"
     }
   ],
   "map": {

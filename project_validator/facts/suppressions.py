@@ -50,6 +50,8 @@ class Suppression:
     line: int = 0
     # The tool it silences, when its marker covers two (Rust's `#[allow]`: clippy's lints, else rustc's).
     tool: str = ""
+    reason: str = ""  # the reason it gives, as written
+    what: str = ""  # what it is, when not a comment of its tool (`an unsafe block`)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -122,12 +124,14 @@ class Disabler:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Marker:
-    """An inline suppression syntax: `pattern` (with `codes` and `reason` groups) finds one; `blanket` finds a
-    whole-file one."""
+    """An inline suppression syntax: `pattern` (with `codes` and `reason` groups) finds one, or `find` finds them in a
+    file's text; `blanket` finds a whole-file one. `enforced` says whether CI makes each give a reason in a path."""
 
     tool: str
     languages: frozenset[str]
-    pattern: re.Pattern[str]
+    pattern: re.Pattern[str] | None = None
+    find: Callable[[str], Iterable[Suppression]] | None = None
+    enforced: Callable[[Facts, str], bool] | None = None
     blanket: re.Pattern[str] | None = None
     prefix: str = ""  # code prefix the policy's names omit (`-W`, `clippy::`)
     # The tool a suppression naming no `prefix` code silences instead (rustc for `#[allow(dead_code)]`); "" for none.
@@ -246,20 +250,28 @@ _OWN_REASON = re.compile(r'\breason\s*=\s*"(?P<text>[^"]*)"')
 _BLOCK_COMMENT = re.compile(r"/\*+\s*(?P<text>.*?)\s*\*/$")
 
 
-def _reason_above(lines: list[str], number: int) -> bool:
-    """Whether the line above line `number` (1-based) is a comment giving a reason (docs/rules.md section 7)."""
+def _reason_above(lines: list[str], number: int) -> str:
+    """The reason a comment on the line above line `number` (1-based) gives, or "" (docs/rules.md section 7)."""
     if number < 2:
-        return False
+        return ""
     above = lines[number - 2].strip()
     found = _COMMENT.match(above) or _BLOCK_COMMENT.match(above)
-    return found is not None and _REASON.search(found["text"]) is not None
+    return found["text"].strip() if found is not None and _REASON.search(found["text"]) else ""
+
+
+def _given(*reasons: str) -> str:
+    """The first of `reasons` that is one (docs/rules.md section 7), or ""."""
+    return next((reason.strip() for reason in reasons if _REASON.search(reason)), "")
 
 
 def _found(text: str, marker: Marker) -> tuple[tuple[Suppression, ...], bool]:
     """Each `marker` suppression in `text`, and whether one covers the whole file."""
+    blanket = marker.blanket is not None and marker.blanket.search(text) is not None
+    if marker.find is not None:
+        return tuple(marker.find(text)), blanket
     found = []
     lines = text.splitlines()
-    for match in marker.pattern.finditer(text):
+    for match in marker.pattern.finditer(text) if marker.pattern else ():
         codes = match.groupdict().get("codes") or ""
         own = _OWN_REASON.search(codes)
         codes = _OWN_REASON.sub("", codes)
@@ -270,13 +282,8 @@ def _found(text: str, marker: Marker) -> tuple[tuple[Suppression, ...], bool]:
             tool = marker.unprefixed
         kind = KEY if finding_bugs(marker.tool, rules) else STYLISTIC
         line = text.count("\n", 0, match.start()) + 1
-        justified = (
-            bool(_REASON.search(match["reason"] or ""))
-            or (own is not None and _REASON.search(own["text"]) is not None)
-            or _reason_above(lines, line)
-        )
-        found.append(Suppression(rules=rules, justified=justified, kind=kind, line=line, tool=tool))
-    blanket = marker.blanket is not None and marker.blanket.search(text) is not None
+        reason = _given(match["reason"] or "", own["text"] if own else "", _reason_above(lines, line))
+        found.append(Suppression(rules=rules, justified=bool(reason), kind=kind, line=line, tool=tool, reason=reason))
     return tuple(found), blanket
 
 
