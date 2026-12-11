@@ -22,9 +22,9 @@
       "kind": "SourceFile",
       "language": "YAML",
       "license": "",
-      "lines": 6,
+      "lines": 8,
       "origin": ".github/dependabot.yml",
-      "role": "product"
+      "role": "ci"
     },
     {
       "ambiguous": false,
@@ -32,9 +32,9 @@
       "kind": "SourceFile",
       "language": "YAML",
       "license": "",
-      "lines": 9,
+      "lines": 11,
       "origin": ".github/workflows/ci-lint.yml",
-      "role": "product"
+      "role": "ci"
     },
     {
       "ambiguous": false,
@@ -42,9 +42,9 @@
       "kind": "SourceFile",
       "language": "YAML",
       "license": "",
-      "lines": 35,
+      "lines": 36,
       "origin": ".github/workflows/ci.yml",
-      "role": "product"
+      "role": "ci"
     },
     {
       "ambiguous": false,
@@ -54,7 +54,7 @@
       "license": "",
       "lines": 6,
       "origin": ".github/workflows/copy-paste-detection.yml",
-      "role": "product"
+      "role": "ci"
     },
     {
       "ambiguous": false,
@@ -64,7 +64,7 @@
       "license": "",
       "lines": 7,
       "origin": ".github/workflows/function-limits.yml",
-      "role": "product"
+      "role": "ci"
     },
     {
       "ambiguous": false,
@@ -74,6 +74,16 @@
       "license": "",
       "lines": 27,
       "origin": "build.zig",
+      "role": "product"
+    },
+    {
+      "ambiguous": false,
+      "generator": "",
+      "kind": "SourceFile",
+      "language": "YAML",
+      "license": "",
+      "lines": 5,
+      "origin": "codecov.yml",
       "role": "product"
     },
     {
@@ -136,7 +146,7 @@
       "line": null,
       "origin": ".github/dependabot.yml",
       "problem": null,
-      "role": "product",
+      "role": "ci",
       "unread": null
     },
     {
@@ -146,7 +156,7 @@
       "line": null,
       "origin": ".github/workflows/ci-lint.yml",
       "problem": null,
-      "role": "product",
+      "role": "ci",
       "unread": null
     },
     {
@@ -156,7 +166,7 @@
       "line": null,
       "origin": ".github/workflows/ci.yml",
       "problem": null,
-      "role": "product",
+      "role": "ci",
       "unread": null
     },
     {
@@ -166,7 +176,7 @@
       "line": null,
       "origin": ".github/workflows/copy-paste-detection.yml",
       "problem": null,
-      "role": "product",
+      "role": "ci",
       "unread": null
     },
     {
@@ -175,6 +185,16 @@
       "kind": "DataFile",
       "line": null,
       "origin": ".github/workflows/function-limits.yml",
+      "problem": null,
+      "role": "ci",
+      "unread": null
+    },
+    {
+      "column": null,
+      "format": "YAML",
+      "kind": "DataFile",
+      "line": null,
+      "origin": "codecov.yml",
       "problem": null,
       "role": "product",
       "unread": null
@@ -194,6 +214,7 @@
         "SECURITY.md",
         "build.zig",
         "build.zig.zon",
+        "codecov.yml",
         "src/main.zig",
         "src/shop.zig"
       ]
@@ -358,6 +379,102 @@
       "piped": [],
       "requires": "",
       "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "pipx",
+        "run",
+        "check-jsonschema",
+        "--builtin-schema",
+        "vendor.dependabot",
+        ".github/dependabot.yml"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci-lint.yml:ci-lint",
+      "kind": "Command",
+      "line": "pipx run check-jsonschema --builtin-schema vendor.dependabot .github/dependabot.yml",
+      "origin": ".github/workflows/ci-lint.yml:10:9 (jobs.ci-lint.steps[4].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "check-jsonschema",
+        "--builtin-schema",
+        "vendor.dependabot",
+        ".github/dependabot.yml"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci-lint.yml:ci-lint",
+      "kind": "Command",
+      "line": "pipx run check-jsonschema --builtin-schema vendor.dependabot .github/dependabot.yml",
+      "origin": ".github/workflows/ci-lint.yml:10:9 (jobs.ci-lint.steps[4].run)",
+      "piped": [],
+      "requires": "",
+      "via": [
+        ".github/workflows/ci-lint.yml:10:9 (jobs.ci-lint.steps[4].run)"
+      ]
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "pipx",
+        "run",
+        "check-jsonschema",
+        "--schemafile",
+        "https://json.schemastore.org/codecov.json",
+        "codecov.yml"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci-lint.yml:ci-lint",
+      "kind": "Command",
+      "line": "pipx run check-jsonschema --schemafile https://json.schemastore.org/codecov.json codecov.yml",
+      "origin": ".github/workflows/ci-lint.yml:11:9 (jobs.ci-lint.steps[5].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "check-jsonschema",
+        "--schemafile",
+        "https://json.schemastore.org/codecov.json",
+        "codecov.yml"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci-lint.yml:ci-lint",
+      "kind": "Command",
+      "line": "pipx run check-jsonschema --schemafile https://json.schemastore.org/codecov.json codecov.yml",
+      "origin": ".github/workflows/ci-lint.yml:11:9 (jobs.ci-lint.steps[5].run)",
+      "piped": [],
+      "requires": "",
+      "via": [
+        ".github/workflows/ci-lint.yml:11:9 (jobs.ci-lint.steps[5].run)"
+      ]
     },
     {
       "kind": "StepReference",
@@ -3303,6 +3420,17 @@
       "via": []
     },
     {
+      "advisory": "",
+      "condition": null,
+      "env": {},
+      "inputs": {},
+      "job": ".github/workflows/ci.yml:coverage",
+      "kind": "ActionStep",
+      "origin": ".github/workflows/ci.yml:36:9 (jobs.coverage.steps[4])",
+      "requires": "",
+      "uses": "codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f"
+    },
+    {
       "kind": "StepReference",
       "origin": ".github/workflows/ci.yml:12:9 (jobs.test.steps[0].uses)",
       "reference": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
@@ -3311,6 +3439,11 @@
       "kind": "StepReference",
       "origin": ".github/workflows/ci.yml:13:9 (jobs.test.steps[1].uses)",
       "reference": "mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29"
+    },
+    {
+      "kind": "StepReference",
+      "origin": ".github/workflows/ci.yml:36:9 (jobs.coverage.steps[4].uses)",
+      "reference": "codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f"
     },
     {
       "arch": "x64",
@@ -3495,7 +3628,9 @@
       "compilers": [],
       "configurations": [],
       "default_compiler": false,
-      "ecosystems": [],
+      "ecosystems": [
+        "JSON Schema"
+      ],
       "heuristic": false,
       "job": ".github/workflows/ci-lint.yml:ci-lint",
       "kind": "Job",
@@ -4222,6 +4357,7 @@
       "reader": "Dependabot configuration"
     },
     {
+      "cooldown": "yes",
       "directories": [
         "."
       ],
@@ -4313,6 +4449,19 @@
       "value": true
     },
     {
+      "kind": "ConfigurationFile",
+      "origin": "codecov.yml",
+      "reader": "Codecov"
+    },
+    {
+      "heuristic": true,
+      "key": "status target",
+      "kind": "Setting",
+      "origin": "codecov.yml:status target",
+      "tool": "Codecov",
+      "value": true
+    },
+    {
       "advisory": "",
       "excluded": [],
       "heuristic": false,
@@ -4335,6 +4484,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "zig fmt",
       "ungated": "",
       "unread": "",
@@ -4363,6 +4513,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "zig build test",
       "ungated": "",
       "unread": "",
@@ -4391,6 +4542,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "zig fmt",
       "ungated": "",
       "unread": "",
@@ -4419,6 +4571,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "zig build test",
       "ungated": "",
       "unread": "",
@@ -4447,6 +4600,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "zig fmt",
       "ungated": "",
       "unread": "",
@@ -4475,6 +4629,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "zig build test",
       "ungated": "",
       "unread": "",
@@ -4503,6 +4658,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "zig fmt",
       "ungated": "",
       "unread": "",
@@ -4531,6 +4687,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "zig build test",
       "ungated": "",
       "unread": "",
@@ -4559,6 +4716,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "zig fmt",
       "ungated": "",
       "unread": "",
@@ -4587,6 +4745,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "zig build test",
       "ungated": "",
       "unread": "",
@@ -4615,6 +4774,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "zig fmt",
       "ungated": "",
       "unread": "",
@@ -4643,6 +4803,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "zig build test",
       "ungated": "",
       "unread": "",
@@ -4671,6 +4832,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "zig fmt",
       "ungated": "",
       "unread": "",
@@ -4699,6 +4861,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "zig build test",
       "ungated": "",
       "unread": "",
@@ -4727,6 +4890,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "zig fmt",
       "ungated": "",
       "unread": "",
@@ -4755,6 +4919,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "zig build test",
       "ungated": "",
       "unread": "",
@@ -4783,6 +4948,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "zig fmt",
       "ungated": "",
       "unread": "",
@@ -4811,6 +4977,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "zig build test",
       "ungated": "",
       "unread": "",
@@ -4839,6 +5006,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "zig fmt",
       "ungated": "",
       "unread": "",
@@ -4867,6 +5035,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "zig build test",
       "ungated": "",
       "unread": "",
@@ -4895,6 +5064,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "zig fmt",
       "ungated": "",
       "unread": "",
@@ -4923,6 +5093,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "zig build test",
       "ungated": "",
       "unread": "",
@@ -4951,6 +5122,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "zig fmt",
       "ungated": "",
       "unread": "",
@@ -4979,6 +5151,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "zig build test",
       "ungated": "",
       "unread": "",
@@ -5007,6 +5180,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "zig fmt",
       "ungated": "",
       "unread": "",
@@ -5035,6 +5209,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "zig build test",
       "ungated": "",
       "unread": "",
@@ -5063,6 +5238,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "zig fmt",
       "ungated": "",
       "unread": "",
@@ -5091,6 +5267,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "zig build test",
       "ungated": "",
       "unread": "",
@@ -5119,6 +5296,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "zig fmt",
       "ungated": "",
       "unread": "",
@@ -5147,6 +5325,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "zig build test",
       "ungated": "",
       "unread": "",
@@ -5175,6 +5354,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "zig fmt",
       "ungated": "",
       "unread": "",
@@ -5203,6 +5383,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "zig build test",
       "ungated": "",
       "unread": "",
@@ -5231,6 +5412,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "zig fmt",
       "ungated": "",
       "unread": "",
@@ -5259,6 +5441,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "zig build test",
       "ungated": "",
       "unread": "",
@@ -5287,6 +5470,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "zig fmt",
       "ungated": "",
       "unread": "",
@@ -5315,6 +5499,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "zig build test",
       "ungated": "",
       "unread": "",
@@ -5343,6 +5528,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "zig fmt",
       "ungated": "",
       "unread": "",
@@ -5371,6 +5557,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "zig build test",
       "ungated": "",
       "unread": "",
@@ -5399,6 +5586,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "zig fmt",
       "ungated": "",
       "unread": "",
@@ -5427,6 +5615,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "zig build test",
       "ungated": "",
       "unread": "",
@@ -5455,6 +5644,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "zig fmt",
       "ungated": "",
       "unread": "",
@@ -5483,6 +5673,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "zig build test",
       "ungated": "",
       "unread": "",
@@ -5511,6 +5702,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "zig fmt",
       "ungated": "",
       "unread": "",
@@ -5539,6 +5731,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "zig build test",
       "ungated": "",
       "unread": "",
@@ -5567,6 +5760,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "zig fmt",
       "ungated": "",
       "unread": "",
@@ -5595,6 +5789,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "zig build test",
       "ungated": "",
       "unread": "",
@@ -5623,6 +5818,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "zig fmt",
       "ungated": "",
       "unread": "",
@@ -5651,6 +5847,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "zig build test",
       "ungated": "",
       "unread": "",
@@ -5677,6 +5874,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "zig build test",
       "ungated": "",
       "unread": "",
@@ -5705,6 +5903,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "zig build fuzz",
       "ungated": "",
       "unread": "",
@@ -5735,6 +5934,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "zig build test",
       "ungated": "",
       "unread": "",
@@ -5764,6 +5964,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "kcov",
       "ungated": "",
       "unread": "",
@@ -5793,6 +5994,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "lizard",
       "ungated": "",
       "unread": "",
@@ -5814,7 +6016,9 @@
         {
           "compilers": [],
           "configurations": [],
-          "ecosystems": [],
+          "ecosystems": [
+            "JSON Schema"
+          ],
           "name": ".github/workflows/ci-lint.yml: ci-lint",
           "os": "linux",
           "toolchains": []
@@ -6220,16 +6424,21 @@
     },
     "files": [
       {
-        "files": 5,
+        "files": 6,
         "language": "YAML",
         "places": [
           {
             "directory": ".github",
             "files": 5,
+            "role": "ci"
+          },
+          {
+            "directory": ".",
+            "files": 1,
             "role": "product"
           }
         ],
-        "share": 0.625
+        "share": 0.6667
       },
       {
         "files": 3,
@@ -6246,7 +6455,7 @@
             "role": "product"
           }
         ],
-        "share": 0.375
+        "share": 0.3333
       }
     ],
     "formats": [

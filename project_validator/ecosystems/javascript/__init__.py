@@ -13,11 +13,12 @@ import json
 import posixpath
 import re
 from collections.abc import Callable, Iterable, Iterator, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from fnmatch import fnmatchcase
 from pathlib import PurePosixPath
+from typing import Any
 
-from project_validator import yaml_support
+from project_validator import policy_tables, yaml_support
 from project_validator.core import Context, Project
 from project_validator.ecosystems.model import (
     OWN_ACTION,
@@ -39,6 +40,7 @@ from project_validator.facts.exit_status import POSIX
 from project_validator.facts.expansion import (
     CommandExpander,
     Expansion,
+    Invocation,
     Launched,
     Script,
     found_at,
@@ -61,7 +63,18 @@ from project_validator.facts.settings import (
     unreadable,
 )
 from project_validator.facts.testing import TestFiles, test_runner, tested, tests_of
-from project_validator.facts.tools import Claim, Run, Tool, all_of, defined_by, known_tools, starts, when, with_option
+from project_validator.facts.tools import (
+    Claim,
+    Run,
+    Scoping,
+    Tool,
+    all_of,
+    defined_by,
+    known_tools,
+    starts,
+    when,
+    with_option,
+)
 from project_validator.facts.versions import declared_version_reader, pinned_file
 from project_validator.text import pattern, strip_json_comments
 from project_validator.tools.audits import multi_ecosystem_audits
@@ -288,7 +301,7 @@ def _package_scripts(command: Command, context: Context) -> Iterator[Expansion] 
         reason = f"{run.name} is not a regular expression: {error}"
         return iter((Unknown(origin=command.origin, subject=f"the script {run.name}", reason=reason),))
     if not matching:
-        return _no_script(command, run, path)
+        return _no_script(command, run, path, context.project.exists(path))
     prefixes = ("pre", "", "post") if command.argv[0] in ("npm", "yarn") else ("",)
     names = [f"{prefix}{script}" for script in matching for prefix in prefixes]
     return (
@@ -299,10 +312,18 @@ def _package_scripts(command: Command, context: Context) -> Iterator[Expansion] 
     )
 
 
-def _no_script(command: Command, run: _ScriptRun, path: str) -> Iterator[Expansion] | None:
-    """What a command naming no script runs: a file (bun), a binary (without `run`), or unknown."""
+# Package managers that stop when `run` names no script (yarn and bun may run a binary of that name instead).
+_MISSING_SCRIPT_FAILS = frozenset({"npm", "pnpm"})
+
+
+def _no_script(command: Command, run: _ScriptRun, path: str, package: bool) -> Iterator[Expansion] | None:
+    """What a command naming no script runs: a file (bun), a binary (without `run`), nothing (npm and pnpm stop with
+    "Missing script", and every package manager without a package.json), or unknown (a pnpm pattern matching none)."""
     if command.argv[0] == "bun" and run.name.endswith(SOURCE_SUFFIXES):
         return None  # `bun run benchmark.ts` runs the file (upstream #486)
+    pattern = run.name.startswith("/") and run.name.endswith("/") and command.argv[0] == "pnpm"
+    if not package or (run.explicit and command.argv[0] in _MISSING_SCRIPT_FAILS and not pattern):
+        return iter(())  # the step fails, running nothing
     if not run.explicit:
         return _binary(command, run)
     return iter((Unknown(origin=command.origin, subject=f"the script {run.name}", reason=f"{path} has none"),))
@@ -368,12 +389,86 @@ def _tasks(runner: str, words: list[str], options: dict[str, str]) -> list[str]:
 
 
 def _workspace_tasks(command: Command, context: Context) -> list[Expansion] | None:
-    """Each workspace package's script for each task a monorepo task runner runs."""
+    """Each workspace package's script for each task a monorepo task runner runs; for nx, also its project.json
+    targets and the targets its nx.json plugins infer (`policy/nx.toml`)."""
     argv = resolved(command)
     if (runner := program(argv)) not in _TASK_RUNNERS:
         return None
     words, options = positional(argv, _TASK_OPTIONS)
-    return [found for task in _tasks(runner, words, options) for found in _in_workspaces(command, context, task)]
+    nx = policy_tables.load("nx") if runner == "nx" else None
+    if nx is not None and words[:1] and (builtin := nx["builtin"].get(words[0])) is not None:
+        # Its own origin, so the expansion is not taken for the command running itself.
+        origin = replace(command.origin, at=(*command.origin.at, f"nx {words[0]}"))
+        return [Invocation(argv=tuple(builtin), line=" ".join(builtin), origin=origin)]
+    found: list[Expansion] = []
+    for task in _tasks(runner, words, options):
+        scripts = _in_workspaces(command, context, task)
+        found += scripts
+        if nx is not None:
+            have = {script.directory for script in scripts if isinstance(script, Script)}
+            for member in _selected(command, context, workspace_members(context, command.directory)):
+                if member not in have:
+                    found += _nx_target(command, context, nx, member, task)
+    return found
+
+
+def _nx_target(command: Command, context: Context, nx: Mapping[str, Any], member: str, task: str) -> list[Expansion]:
+    """What nx target `task` runs in project `member`: its project.json definition, else a plugin's inferred one;
+    nothing when neither defines it (nx skips such a project)."""
+    path = joined(member, "project.json")
+    target = json_value(context, path, "targets", task)
+    if isinstance(target, dict):
+        return _nx_defined(target, nx, Origin(path=path, at=("targets", task)), member, task)
+    return _nx_inferred(context, nx, member, task)
+
+
+def _nx_defined(
+    target: dict[str, Any], nx: Mapping[str, Any], origin: Origin, member: str, task: str
+) -> list[Expansion]:
+    """What a project.json target runs: its commands, a known executor's command, or unknown."""
+    executor = str(target.get("executor", ""))
+    options = target.get("options")
+    given: dict[str, object] = options if isinstance(options, dict) else {}
+    if executor == "nx:run-commands":
+        listed = given.get("commands")
+        lines = listed if isinstance(listed, list) else [given["command"]] if "command" in given else []
+        texts = [text for line in lines if (text := _task(line))]
+        return [Script(text=text, origin=origin, directory=member, shell=POSIX) for text in texts]
+    if (argv := nx["executors"].get(executor)) is not None:
+        return _in_project(argv, origin, member)
+    reason = f"its executor {executor or '(none)'} is not read"
+    return [Unknown(origin=origin, subject=f"the nx target {task} of {member}", reason=reason)]
+
+
+def _nx_inferred(context: Context, nx: Mapping[str, Any], member: str, task: str) -> list[Expansion]:
+    """What the first known nx.json plugin taking in `member` infers for target `task`; nothing when none does."""
+    plugins = json_value(context, "nx.json", "plugins")
+    for index, plugin in enumerate(plugins if isinstance(plugins, list) else []):
+        name = plugin if isinstance(plugin, str) else plugin.get("plugin") if isinstance(plugin, dict) else None
+        settings = plugin if isinstance(plugin, dict) else {}
+        known = nx["plugins"].get(name)
+        if known is None or not _nx_includes(settings, member):
+            continue
+        options = settings.get("options")
+        named: dict[str, object] = options if isinstance(options, dict) else {}
+        if task in {named.get(option) for option in known["targets"]}:
+            return _in_project(known["argv"], Origin(path="nx.json", at=("plugins", index)), member)
+    return []
+
+
+def _in_project(argv: list[str], origin: Origin, member: str) -> list[Expansion]:
+    """A command an nx executor or plugin runs, in the project's folder."""
+    return [Script(text=" ".join(argv), origin=origin, directory=member, shell=POSIX)]
+
+
+def _nx_includes(plugin: Mapping[str, object], member: str) -> bool:
+    """Whether an nx.json plugin entry's `include`/`exclude` globs take in project `member`."""
+    probe = f"{member}/project.json"
+    include, exclude = plugin.get("include"), plugin.get("exclude")
+    included = include if isinstance(include, list) else []
+    excluded = exclude if isinstance(exclude, list) else []
+    inside = not include or any(fnmatchcase(probe, glob) for glob in included if isinstance(glob, str))
+    return inside and not any(fnmatchcase(probe, glob) for glob in excluded if isinstance(glob, str))
 
 
 WORKSPACE_TASKS = CommandExpander(name="workspace task runners", expand=_workspace_tasks)
@@ -431,6 +526,34 @@ def _read_prettier_key(path: str, text: str) -> Iterator[Fact]:
 PRETTIER_FILES = file_reader("prettier", PRETTIER_CONFIG_FILES)
 PRETTIER_IN_PACKAGE_JSON = SettingsReader(name="package.json prettier", files=(PACKAGE_JSON,), read=_read_prettier_key)
 BIOME_FILES = file_reader("biome", ("biome.json", "biome.jsonc"))
+
+
+def _read_biome_files(path: str, text: str) -> Iterator[Fact]:
+    """biome's file selection: `files.include` and `files.ignore` (biome 1), or `files.includes` (biome 2), whose
+    `!` patterns ignore."""
+    try:
+        document = json.loads(strip_json_comments(text))
+    except ValueError:
+        return
+    files = document.get("files") if isinstance(document, dict) else None
+    if not isinstance(files, dict):
+        return
+    found = _biome_selection(files)
+    yield from settings("biome files", path, ((key, value) for key, value in found if value))
+
+
+def _biome_selection(files: dict[str, Any]) -> tuple[tuple[str, list[str]], tuple[str, list[str]]]:
+    """The include and ignore patterns of biome's `files`, each with its key."""
+    patterns = [str(found) for key in ("include", "includes") for found in files.get(key) or () if found]
+    ignored = [str(found) for found in files.get("ignore") or ()] + [
+        found.lstrip("!") for found in patterns if found.startswith("!")
+    ]
+    included = [found for found in patterns if not found.startswith("!")]
+    return ("include", included), ("ignore", ignored)
+
+
+BIOME_SETTINGS = SettingsReader(name="biome files", files=("biome.json", "biome.jsonc"), read=_read_biome_files)
+BIOME_SCOPE = Scoping(tools=("biome",), settings="biome files", excludes=("ignore",), includes=("include",))
 DPRINT_FILES = file_reader("dprint", ("dprint.json", ".dprint.json"))
 OXFMT_FILES = file_reader("oxfmt", (".oxfmtrc.json", ".oxfmtrc.jsonc"))
 
@@ -467,8 +590,8 @@ JS_TEST_FILES = TestFiles(
     languages=JS_LANGUAGES,
     path=re.compile(r"(?:^|/)(?:[^/]*(?:[._]test|\.spec)\.[^/]+|__tests__/.+)$|^tests?/[^/]+\.[cm]?[jt]sx?$"),
 )
-# QUnit's CLI runs tests in node (upstream #482).
-_JS_RUNNERS = frozenset({"jest", "vitest", "mocha", "ava", "borp", "qunit"})
+# QUnit's CLI runs tests in node (upstream #482); lab is hapi's runner (@hapi/lab).
+_JS_RUNNERS = frozenset({"jest", "vitest", "mocha", "ava", "borp", "qunit", "lab"})
 # A runner's entry point run by node (`node ./node_modules/jest/bin/jest.js`).
 _RUNNER_ENTRY = re.compile(r"(?:^|/)(?:jest/bin/jest|vitest/vitest|mocha/bin/_?mocha|ava/entrypoints/cli)\.[cm]?js$")
 
@@ -494,7 +617,7 @@ def _js_tests(command: Command, _facts: Facts) -> Run | None:
 JS_TESTS = test_runner(
     name="a JavaScript test runner",
     languages=JS_LANGUAGES,
-    how="jest, vitest, mocha, node --test, deno test, bun test or playwright (or npm test)",
+    how="jest, vitest, mocha, lab, node --test, deno test, bun test or playwright (or npm test)",
     runs=_js_tests,
     tests=tests_of(JS_TEST_FILES.name),
 )
@@ -510,6 +633,8 @@ _VITEST_ENABLES = re.compile(r"\bcoverage\s*:\s*\{[^}]*\benabled\s*:\s*true\b")
 # (upstream #477).
 _THRESHOLDS_OFF = "coverage.thresholds off"
 _ZERO = r"0+(?:\.0*)?\s*[,}]"
+# Vitest type checks the test files with tsc (`typecheck.enabled`, or `--typecheck`), failing on their errors.
+_VITEST_TYPECHECKS = re.compile(r"\btypecheck\s*:\s*\{[^}]*\benabled\s*:\s*true\b")
 _VITEST_THRESHOLDS = {
     **{
         f"coverage.thresholds.{name}": (
@@ -566,8 +691,68 @@ JEST_SETTINGS = SettingsReader(
 VITEST_SETTINGS = SettingsReader(
     name="Vitest",
     files=VITEST_CONFIG_FILES,
-    read=_runner_settings("Vitest", "coverage.enabled", _VITEST_ENABLES, _VITEST_THRESHOLDS),
+    read=_runner_settings(
+        "Vitest",
+        "coverage.enabled",
+        _VITEST_ENABLES,
+        {**_VITEST_THRESHOLDS, "typecheck.enabled": (_VITEST_TYPECHECKS, True)},
+    ),
     named_by=_named_config("vitest"),
+)
+
+
+def vitest_typechecks(command: Command, facts: Facts) -> tuple[str, ...] | None:
+    """The units a vitest command type checks with tsc (`--typecheck`, or `typecheck.enabled` in its configuration),
+    else None: those holding the test files `typecheck.include` selects. What they import is not followed; the units
+    they are in are credited (ground-truth rule, 2026-12-06)."""
+    argv = resolved(command)
+    if program(argv) != "vitest":
+        return None
+    candidates = _named_config("vitest")(command) or [joined(command.directory, file) for file in VITEST_CONFIG_FILES]
+    configuration = facts.first_file("Vitest", candidates)
+    enabled = facts.setting("Vitest", "typecheck.enabled", paths=[configuration]) if configuration else None
+    flagged = _asks_for_coverage(argv, "--typecheck", "--typecheck.enabled") or argv[1:2] == ("typecheck",)
+    if not flagged and (enabled is None or enabled.value is not True):
+        return None
+    return _typechecked_units(facts, _typecheck_patterns(command, facts, configuration))
+
+
+def _typecheck_patterns(command: Command, facts: Facts, configuration: str | None) -> list[str]:
+    """The globs of the test files vitest type checks: `typecheck.include`, else its default."""
+    from project_validator.ecosystems.python.tox import braces
+
+    included = facts.setting("vitest typecheck", "include", paths=[configuration]) if configuration else None
+    written = included.value if included is not None and isinstance(included.value, tuple) else _VITEST_TYPECHECKED
+    base = str(PurePosixPath(configuration).parent) if configuration else command.directory or "."
+    return [joined(base, found) for pattern in written for found in braces(str(pattern))]
+
+
+def _typechecked_units(facts: Facts, patterns: list[str]) -> tuple[str, ...]:
+    """The units holding source files that `patterns` match."""
+    from project_validator.facts.structure import SourceFile, Unit
+    from project_validator.facts.tools import globbed, owner
+
+    units = tuple(unit.directory for unit in facts.of(Unit))
+    files = (source.origin.path for source in facts.of(SourceFile))
+    matched = (path for path in files if any(globbed(path, pattern) for pattern in patterns))
+    return tuple(dict.fromkeys(owner(str(PurePosixPath(path).parent), units) for path in matched))
+
+
+# Vitest's default typecheck.include: `**/*.{test,spec}-d.?(c|m)[jt]s?(x)`.
+_VITEST_TYPECHECKED = ("**/*.{test,spec}-d.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",)
+_TYPECHECK_INCLUDE = re.compile(r"\btypecheck\s*:\s*\{[^}]*?\binclude\s*:\s*\[([^\]]*)\]")
+
+
+def _read_vitest_typecheck(path: str, text: str) -> Iterator[Fact]:
+    """Vitest's `typecheck.include` patterns, from its configuration's code (literal strings only)."""
+    if found := _TYPECHECK_INCLUDE.search(text):
+        yield from settings(
+            "vitest typecheck", path, [("include", tuple(re.findall(r"[\'\"]([^\'\"]+)[\'\"]", found[1])))]
+        )
+
+
+VITEST_TYPECHECK_SETTINGS = SettingsReader(
+    name="vitest typecheck", files=VITEST_CONFIG_FILES, read=_read_vitest_typecheck, named_by=_named_config("vitest")
 )
 
 
@@ -647,6 +832,19 @@ def _reports_branches(name: str, how: str, measures: Claim, reads: tuple[str, ..
 
 # Istanbul and V8 coverage both measure branches.
 C8 = _reports_branches("c8", "c8", _instrumenter("c8"))
+
+
+def _lab(command: Command, _: Facts) -> Run | None:
+    """hapi's lab: `-c` measures coverage; `-t [percent]` measures it and fails below the threshold (100 by default)."""
+    argv = resolved(command)
+    if program(argv) != "lab":
+        return None
+    if has_option(argv, "-t", "--threshold"):
+        return reported(*BOTH, gated=(Granularity.LINE,))
+    return reported(*BOTH) if has_option(argv, "-c", "--coverage") else None
+
+
+LAB = _reports_branches("lab", "lab -t 100", _lab)
 NYC = _reports_branches("nyc", "nyc", _instrumenter("nyc"))
 JEST = _reports_branches(
     "Jest",
@@ -665,7 +863,7 @@ NODE_TEST = _reports_branches("node --test", "node --test --experimental-test-co
 BUN_TEST = coverage_tool(
     name="bun test", languages=JS_LANGUAGES, can={Granularity.LINE: "bun test --coverage"}, measures=_bun
 )
-# Commands that run a package's binary (`npx c8`).
+# Commands that run a package's binary (`npx c8`), or another command (`nx-cloud record -- nx test`).
 PACKAGE_RUNNERS = launcher(
     "package runners",
     (
@@ -678,6 +876,10 @@ PACKAGE_RUNNERS = launcher(
         ("yarn", "exec"),
         ("yarn", "dlx"),
         ("bun", "x"),
+        ("nub", "exec"),
+        ("nub", "x"),
+        # Nx Cloud records the command after `--` and runs it.
+        ("nx-cloud", "record", "--"),
     ),
     with_values=frozenset({"-p", "--package", "-c", "--call"}),
 )
@@ -705,7 +907,8 @@ LINTERS = (
 def _linters_required(facts: Facts, _compiler: str | None) -> tuple[Requirement, ...]:
     """One linter is enough: the ones that run, or eslint when none does."""
     linters = tuple(
-        required(linter, in_files=False, tools=(tool,)) for linter, tool in zip(LINTERS, _LINTER_TOOLS, strict=True)
+        required(linter, in_files=False, tools=(tool,), reached_by=(tool,))
+        for linter, tool in zip(LINTERS, _LINTER_TOOLS, strict=True)
     )
     running = tuple(linter for linter in linters if met(WARNINGS, linter, facts, None))
     return running or linters[:1]
@@ -720,21 +923,41 @@ WARNINGS = Practice(
     name=PracticeName.WARNINGS,
     languages=JS_LANGUAGES,
     requirements=_linters_required,
+    # Any linter meets it, so an unread run of any may hide it met.
+    reads=_LINTER_TOOLS,
     words=Wording(
         kind="JavaScript linters",
         hint="run eslint (or biome lint, deno lint or oxlint) in CI",
     ),
 )
 
+_LAB_LINTS_STRICTLY = (
+    r"(?<![\w-])lab\s(?![^\n]*\s(?:-N|--lint-warnings-threshold)[=\s]+0*[1-9])(?:[^\n]*\s)?(?:-L|--lint)(?![\w-])"
+)
+
 WARNINGS_AS_ERRORS = Practice(
     name=PracticeName.WARNINGS_AS_ERRORS,
     languages=JS_LANGUAGES,
     requirements=always(
-        required(pattern("eslint --max-warnings 0", rf"{RUNS_ESLINT}[^\n]*\s--max-warnings[=\s]+0\b"), in_files=False),
-        required(pattern("biome ci", r"\bbiome\s+ci\b|\bbiome\b[^\n]*\s--error-on-warnings\b"), in_files=False),
+        required(
+            pattern("eslint --max-warnings 0", rf"{RUNS_ESLINT}[^\n]*\s--max-warnings[=\s]+0\b"),
+            in_files=False,
+            reached_by=("eslint",),
+        ),
+        required(
+            pattern("biome ci", r"\bbiome\s+ci\b|\bbiome\b[^\n]*\s--error-on-warnings\b"),
+            in_files=False,
+            reached_by=("biome",),
+        ),
         # deno lint fails on any finding.
-        required(pattern("deno lint", RUNS_DENO_LINT), in_files=False),
-        required(pattern("oxlint --deny-warnings", rf"{RUNS_OXLINT}[^\n]*\s--deny-warnings\b"), in_files=False),
+        required(pattern("deno lint", RUNS_DENO_LINT), in_files=False, reached_by=("deno lint",)),
+        required(
+            pattern("oxlint --deny-warnings", rf"{RUNS_OXLINT}[^\n]*\s--deny-warnings\b"),
+            in_files=False,
+            reached_by=("oxlint",),
+        ),
+        # hapi's lab fails on any lint warning by default (`-N`/`--lint-warnings-threshold` 0); it lints with eslint.
+        required(pattern("lab -L", _LAB_LINTS_STRICTLY), in_files=False, reached_by=("eslint",)),
     ),
     any_one=True,
     words=Wording(

@@ -107,14 +107,14 @@ class BuildLifecycleTests(unittest.TestCase):
         spotless = _pom(_plugin("spotless-maven-plugin", "check"))
         self.assertEqual(_maven(self, CODE_FORMATTING, {**spotless, **_ci(MAVEN_VERIFY)}).status, Status.PASS)
         # mvn test stops before the verify phase, and an unbound plugin never runs.
-        self.assertEqual(_maven(self, CODE_FORMATTING, {**spotless, **_ci("mvn test")}).status, Status.WARN)
+        self.assertEqual(_maven(self, CODE_FORMATTING, {**spotless, **_ci("mvn test")}).status, Status.FAIL)
         unbound = _pom("<plugin><artifactId>spotless-maven-plugin</artifactId></plugin>")
-        self.assertEqual(_maven(self, CODE_FORMATTING, {**unbound, **_ci(MAVEN_VERIFY)}).status, Status.WARN)
+        self.assertEqual(_maven(self, CODE_FORMATTING, {**unbound, **_ci(MAVEN_VERIFY)}).status, Status.FAIL)
 
     def test_a_gradle_plugin_runs_with_check(self) -> None:
         build = _gradle('plugins {\n    id("com.diffplug.spotless") version "7.0.0"\n}\n')
         self.assertEqual(_gradle_kotlin(self, CODE_FORMATTING, {**build, **_ci(GRADLE_CHECK)}).status, Status.PASS)
-        self.assertEqual(_gradle_kotlin(self, CODE_FORMATTING, {**build, **_ci("./gradlew test")}).status, Status.WARN)
+        self.assertEqual(_gradle_kotlin(self, CODE_FORMATTING, {**build, **_ci("./gradlew test")}).status, Status.FAIL)
 
     def test_spring_java_format_validates_with_the_build(self) -> None:
         """Spring Java Format's Maven `validate` goal, bound to the build, and its Gradle plugin's `checkFormat`, run
@@ -129,7 +129,7 @@ class BuildLifecycleTests(unittest.TestCase):
                 {**_pom(_plugin("spring-javaformat-maven-plugin")), **_ci("mvn spring-javaformat:validate")},
                 Status.PASS,
             ),
-            "gradle test": (_gradle_java, {**gradle, **_ci("./gradlew test")}, Status.WARN),
+            "gradle test": (_gradle_java, {**gradle, **_ci("./gradlew test")}, Status.FAIL),
             "apply": (_maven, {**maven, **_ci("mvn spring-javaformat:apply")}, Status.FAIL),
         }
         for name, (run, files, status) in cases.items():
@@ -170,7 +170,7 @@ class BuildLifecycleTests(unittest.TestCase):
     def test_tests_are_annotated_or_kotest_specs_under_src_test(self) -> None:
         kotest = {"src/test/kotlin/AppSpec.kt": "class AppSpec : FunSpec({})\n"}
         self.assertEqual(self._run(TESTS_RUN, {**kotest, **_ci(GRADLE_CHECK)}).status, Status.PASS)
-        self.assertEqual(self._run(TESTS_RUN, kotest).status, Status.WARN)
+        self.assertEqual(self._run(TESTS_RUN, kotest).status, Status.FAIL)
         self.assertEqual(
             self._run(TESTS_RUN, {"src/main/java/AppTest.java": "@Test void a() {}\n"}).status, Status.FAIL
         )
@@ -181,8 +181,10 @@ class BuildLifecycleTests(unittest.TestCase):
             _ci("./gradlew koverXmlReport"),
             {**_pom(_plugin("jacoco-maven-plugin", "prepare-agent", "report")), **_ci(MAVEN_VERIFY)},
         ):
-            with self.subTest(files=files):
-                self.assertEqual(self._run(COVERAGE, files).status, Status.PASS)
+            with self.subTest(files=files):  # measured, though no threshold enforces it
+                result = self._run(COVERAGE, files)
+                self.assertEqual(result.status, Status.FAIL)
+                self.assertRegex(result.message, "coverage is (measured|reported) with .*, but no threshold fails CI")
         prepared_only = {**_pom(_plugin("jacoco-maven-plugin", "prepare-agent")), **_ci(MAVEN_VERIFY)}
         self.assertEqual(self._run(COVERAGE, prepared_only).status, Status.FAIL)
 
@@ -222,13 +224,13 @@ class SecurityTests(unittest.TestCase):
                 self.assertEqual(run_as(self, DEPENDENCY_AUDIT, files, JVM).status, Status.PASS)
         # The Gradle plugin adds no task to check.
         applied = {**_gradle('plugins { id("org.owasp.dependencycheck") }\n'), **_ci(GRADLE_CHECK)}
-        self.assertEqual(run_as(self, DEPENDENCY_AUDIT, applied, JVM).status, Status.WARN)
+        self.assertEqual(run_as(self, DEPENDENCY_AUDIT, applied, JVM).status, Status.FAIL)
 
     def test_security_lints_are_find_security_bugs_or_pmd_security_rules(self) -> None:
         pmd = "<plugin><artifactId>maven-pmd-plugin</artifactId><ruleset>category/java/security.xml</ruleset></plugin>"
         files = {**_pom(pmd), **_ci(MAVEN_VERIFY)}
         # PMD's security rules count where PMD runs: its check goal, here.
-        self.assertEqual(_maven(self, SECURITY_SCANNING, files).status, Status.WARN)
+        self.assertEqual(_maven(self, SECURITY_SCANNING, files).status, Status.FAIL)
         result = _maven(self, SECURITY_SCANNING, {**_pom(pmd), **_ci("mvn pmd:check")})
         self.assertEqual(result, Result.passed("CI scans the code for security problems with PMD security rules"))
         findsecbugs = _pom(
@@ -239,7 +241,7 @@ class SecurityTests(unittest.TestCase):
         # A plugin with no execution bound to its check goal never runs; once bound, mvn verify runs it.
         self.assertEqual(
             _maven(self, STATIC_ANALYSIS, files),
-            Result.warned("PMD is configured (pom.xml) but does not run", JVM_HINT),
+            Result.failed("PMD is configured (pom.xml) but does not run", JVM_HINT),
         )
         bound = {**_pom(_plugin("maven-pmd-plugin", "check")), **_ci(MAVEN_VERIFY)}
         self.assertEqual(_maven(self, STATIC_ANALYSIS, bound), Result.passed("PMD (pom.xml) runs"))
@@ -305,7 +307,7 @@ class SecurityTests(unittest.TestCase):
     def test_a_checkstyle_configuration_with_a_module_that_analyses_code_configures_it(self) -> None:
         self.assertEqual(
             _maven(self, STATIC_ANALYSIS, CHECKSTYLE),
-            Result.warned("Checkstyle is configured (config/checkstyle/checkstyle.xml) but does not run", JVM_HINT),
+            Result.failed("Checkstyle is configured (config/checkstyle/checkstyle.xml) but does not run", JVM_HINT),
         )
         structure_only = {
             "config/checkstyle/checkstyle.xml": '<module name="Checker"><module name="TreeWalker"/></module>'

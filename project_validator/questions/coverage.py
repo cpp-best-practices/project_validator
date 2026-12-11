@@ -19,6 +19,7 @@ from project_validator.questions import (
     runs_of,
     unknowns_for,
 )
+from project_validator.questions.reach import Reach, reach
 from project_validator.tools.coverage_services import CODECOV, CODECOV_TARGET, UPLOAD_ACTIONS, UPLOADERS
 
 
@@ -51,6 +52,8 @@ class CoverageAnswer:
     ungated: tuple[tuple[str, str], ...] = ()
     # Coverage tools named only in commands that check no code, with why (`InertTools`, upstream #575).
     inert: tuple[tuple[str, str], ...] = ()
+    # What the runs measure of the unit's product code, when not all of it (`--source=pkg`; rules section 4).
+    reach: Reach | None = None
 
     def __getitem__(self, granularity: Granularity) -> GranularityAnswer:
         return self.granularities[granularity]
@@ -143,6 +146,12 @@ def _with_uploads(runs: tuple[ToolRun, ...], facts: Facts) -> tuple[ToolRun, ...
     return tuple(_uploaded(run, rung) if run.job in jobs else run for run in runs)
 
 
+def _measured(run: ToolRun) -> ToolRun:
+    """`run` as what it measures: the paths a command names are the tests it runs, not the code it measures; only
+    its settings and options (`--source`, `omit`) narrow that."""
+    return replace(run, paths=(), stops=(), unread=type(run.unread)())
+
+
 def coverage_answer(
     language: str, facts: Facts, tools: Iterable[Tool], unit: str = ".", auxiliary: tuple[str, ...] = ()
 ) -> CoverageAnswer:
@@ -157,6 +166,7 @@ def coverage_answer(
         unknowns=unknowns,
         ungated=tuple(dict.fromkeys((run.tool, run.ungated) for run in runs if run.ungated)),
         inert=inert_runs(known, language, facts, (run.tool for run in runs)),
+        reach=reach(language, unit, facts, map(_measured, runs)) if runs else None,
     )
 
 

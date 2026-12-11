@@ -15,3 +15,4 @@ jobs:
       - run: bundle exec steep check
       - run: bundle exec bundle-audit check --update
       - run: bundle exec mutant run --since origin/main
+      - uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v7

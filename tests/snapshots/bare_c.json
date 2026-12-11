@@ -10,6 +10,30 @@
       "group": "Dependencies",
       "subject": "vendored code",
       "text": "2 files in third_party/"
+    },
+    {
+      "data": {
+        "how": "typos (or codespell)"
+      },
+      "group": "You could also use",
+      "subject": "spelling in code and comments",
+      "text": "typos (or codespell): finds misspelt identifiers, comments and strings, which ordinary linters skip"
+    },
+    {
+      "data": {
+        "how": "reuse lint"
+      },
+      "group": "You could also use",
+      "subject": "licence and copyright headers",
+      "text": "reuse lint: every file says its licence and copyright, so reusing a file keeps its terms"
+    },
+    {
+      "data": {
+        "how": "gitlint (or commitlint)"
+      },
+      "group": "You could also use",
+      "subject": "commit message lint",
+      "text": "gitlint (or commitlint): commit messages follow one convention, which changelog and release tools rely on"
     }
   ],
   "answers": {
@@ -1021,6 +1045,7 @@
         "units": [
           {
             "answer": "yes",
+            "checked_by": [],
             "language": "CMake",
             "parsed": [],
             "problems": [],
@@ -1060,7 +1085,7 @@
       "details": [
         "add a CI configuration that builds the project and runs its tests and checks on every change"
       ],
-      "message": "no CI configuration found (looked for AppVeyor, Azure Pipelines, CircleCI, Cirrus CI, Google Cloud Build, GitHub Actions, GitLab CI, Jenkins, Buildkite, Drone, Bitbucket Pipelines, Woodpecker, pre-commit.ci, Read the Docs, sourcehut builds, Travis CI)",
+      "message": "no CI configuration found (looked for AppVeyor, Azure Pipelines, CircleCI, Cirrus CI, Google Cloud Build, GitHub Actions, GitLab CI, Jenkins, Buildkite, Drone, Bitbucket Pipelines, Woodpecker, Kokoro, pre-commit.ci, Read the Docs, sourcehut builds, Travis CI)",
       "status": "FAIL"
     },
     "code-formatting": {
@@ -1084,7 +1109,7 @@
         "set(CMAKE_EXPORT_COMPILE_COMMANDS ON), so clang-tidy, clangd and IDEs can read the build"
       ],
       "message": "compile_commands.json is not exported",
-      "status": "WARN"
+      "status": "FAIL"
     },
     "compiler-extensions": {
       "details": [
@@ -1105,7 +1130,7 @@
         "consider adding jscpd (npx jscpd .), which reads most languages, or PMD CPD, Duplo or Simian"
       ],
       "message": "no copy-paste detection found in CI configuration",
-      "status": "WARN"
+      "status": "FAIL"
     },
     "coverage": {
       "details": [
@@ -1190,14 +1215,14 @@
         "consider running mull-runner or dextool mutate in CI"
       ],
       "message": "no mutation testing runs",
-      "status": "WARN"
+      "status": "FAIL"
     },
     "out-of-source-build": {
       "details": [
         "compare CMAKE_SOURCE_DIR with CMAKE_BINARY_DIR and message(FATAL_ERROR) when they are equal (cmake_template's PreventInSourceBuilds.cmake)"
       ],
       "message": "in-source builds are not prevented",
-      "status": "WARN"
+      "status": "FAIL"
     },
     "platform-matrix": {
       "details": [
@@ -1235,7 +1260,7 @@
     },
     "schema-validation": {
       "details": [],
-      "message": "not applicable to C",
+      "message": "no recognised ecosystem in the project",
       "status": "SKIP"
     },
     "secret-scanning": {
@@ -1243,21 +1268,21 @@
         "consider running gitleaks, TruffleHog (trufflesecurity/trufflehog) or detect-secrets in CI or as a pre-commit hook; GitHub's secret scanning and push protection are repository settings, which cannot be seen from here"
       ],
       "message": "no secret scanning found in CI configuration",
-      "status": "WARN"
+      "status": "FAIL"
     },
     "security-policy": {
       "details": [
         "add a SECURITY.md that says how to report a vulnerability privately: an email address, or GitHub's private vulnerability reporting (Settings > Code security, then link to /security/advisories/new)"
       ],
       "message": "no security policy",
-      "status": "WARN"
+      "status": "FAIL"
     },
     "security-scanning": {
       "details": [
         "consider running in CI: CodeQL (github/codeql-action), GitLab SAST (Security/SAST.gitlab-ci.yml) or semgrep ci"
       ],
       "message": "no code security scanning found in CI configuration",
-      "status": "WARN"
+      "status": "FAIL"
     },
     "static-analysis": {
       "details": [
@@ -1287,7 +1312,7 @@
         "condition the tests and developer-only options on PROJECT_IS_TOP_LEVEL, so that the project works as a subproject through FetchContent, CPM or add_subdirectory"
       ],
       "message": "nothing is guarded for use as a subproject",
-      "status": "WARN"
+      "status": "FAIL"
     },
     "type-checking": {
       "details": [],

@@ -9,6 +9,7 @@ import unittest
 
 from project_validator.analysis import Analysis, analyse
 from project_validator.checks.code_formatting import code_formatting
+from project_validator.checks.coverage import coverage
 from project_validator.checks.static_analysis import static_analysis
 from project_validator.checks.tests_run import tests_run
 from project_validator.checks.type_checking import type_checking
@@ -102,8 +103,10 @@ class FileListTests(unittest.TestCase):
 
     def test_what_find_leaves_out_is_not_reached(self) -> None:
         result = _run("find . -name '*.py' -not -path './plugins/*' | xargs ruff check")
-        self.assertEqual(result.share, 0.75, result)
-        self.assertEqual(_run("find . -name '*.py' ! -path '*/plugins/*' -print0 | xargs -0 ruff check").share, 0.75)
+        self.assertAlmostEqual(result.share, 50 / 60, msg=result)
+        self.assertAlmostEqual(
+            _run("find . -name '*.py' ! -path '*/plugins/*' -print0 | xargs -0 ruff check").share, 50 / 60
+        )
 
     def test_a_listing_it_cannot_follow_is_not_known(self) -> None:
         for line in (
@@ -121,9 +124,9 @@ class FileListTests(unittest.TestCase):
     def test_what_the_corpus_showed_is_no_file_list(self) -> None:
         """Options holding a variable (`--ignore=$warnings`) and a non-variable `$` say nothing of a run's files."""
         for line in (
-            "ruff check --ignore=$WARNINGS app plugins",
+            "ruff check --ignore=$WARNINGS app plugins scripts",
             "ruff check -DX=${{ github.repository == 'a/b' }} .",
-            "ruff check app plugins '[.]py$'",
+            "ruff check app plugins scripts '[.]py$'",
         ):
             with self.subTest(line=line):
                 self.assertEqual(_run(line).status, Status.PASS)
@@ -149,26 +152,27 @@ class FileListTests(unittest.TestCase):
         self.assertEqual(_paths("git ls-files . | xargs ruff check"), ())
 
     def test_a_listed_file_list_reaches_what_it_lists(self) -> None:
-        self.assertEqual(_run("find app -name '*.py' | xargs ruff check").share, 0.75)
+        self.assertEqual(_run("find app -name '*.py' | xargs ruff check").share, 0.5)
         self.assertEqual(_run("git ls-files '*.py' | xargs ruff check").share, 1.0)
 
 
 class ShareTests(unittest.TestCase):
-    def test_a_gate_whose_runs_miss_product_code_is_filled_by_the_share_they_reach(self) -> None:
-        result = _run("ruff check app/")
-        self.assertEqual((result.status, result.share), (Status.PASS, 0.75))
-        self.assertIn("no run reaches plugins/ (10 lines, 25% of the Python lines)", result.details)
+    def test_a_gate_whose_runs_miss_product_code_fails_keeping_the_share_they_reach(self) -> None:
+        result = _run("ruff check app/ scripts/")
+        self.assertEqual(result.status, Status.FAIL)
+        self.assertAlmostEqual(result.share, 50 / 60)
+        self.assertIn("no run reaches plugins/ (10 lines, 17% of the Python lines)", result.details)
 
     def test_runs_together_cover_what_each_names(self) -> None:
-        self.assertEqual(_run("ruff check app/", "pylint plugins").share, 1.0)
+        self.assertEqual(_run("ruff check app/ scripts/", "pylint plugins").share, 1.0)
 
     def test_a_run_that_names_no_path_covers_its_whole_directory(self) -> None:
         result = _run("ruff check .")
         self.assertEqual((result.share, result.details), (1.0, ()))
 
     def test_auxiliary_code_it_skips_takes_nothing_off(self) -> None:
-        """A run that skips tests/ and scripts/ misses none of the product's code."""
-        self.assertEqual(_run("ruff check app plugins").share, 1.0)
+        """A run that skips tests/ misses none of the product's code."""
+        self.assertEqual(_run("ruff check app plugins scripts").share, 1.0)
 
     def test_paths_that_are_not_known_are_an_error_unless_unknowns_are_allowed(self) -> None:
         """What a run given a variable reaches is unknown: neither all of the code nor none."""
@@ -191,20 +195,20 @@ class ShareTests(unittest.TestCase):
         """mypy's settings exclude plugins/, whatever files it is given."""
         files = {**PYTHON, "mypy.ini": "[mypy]\nexclude = ^plugins/\n"}
         result = _run("mypy $FILES", files=files, check=type_checking, allow_unknown=True)
-        self.assertEqual(result.share, 0.75)
+        self.assertAlmostEqual(result.share, 50 / 60)
 
     def test_a_build_file_in_the_language_takes_nothing_off(self) -> None:
         """setup.py is build code, not product code."""
         files = {**PYTHON, "setup.py": "from setuptools import setup\nsetup()\n"}
-        self.assertEqual(_run("ruff check app plugins", files=files).share, 1.0)
+        self.assertEqual(_run("ruff check app plugins scripts", files=files).share, 1.0)
 
     def test_globs_reach_what_they_match(self) -> None:
-        self.assertEqual(_run("ruff check 'app/*.py' 'plugins/*.py'").share, 1.0)
+        self.assertEqual(_run("ruff check 'app/*.py' 'plugins/*.py' 'scripts/*.py'").share, 1.0)
 
     def test_only_runs_that_enforce_the_gate_reach_code(self) -> None:
         """A formatter that only rewrites plugins/ enforces nothing there."""
-        steps = ("ruff format plugins", "ruff format --check app")
-        self.assertEqual(_run(*steps, check=code_formatting).share, 0.75)
+        steps = ("ruff format plugins", "ruff format --check app scripts")
+        self.assertAlmostEqual(_run(*steps, check=code_formatting).share, 50 / 60)
 
     def test_a_test_runner_given_paths_is_not_judged_by_what_it_reaches(self) -> None:
         self.assertEqual(_run("pytest tests/test_app.py", check=tests_run).share, 1.0)
@@ -221,7 +225,7 @@ class ShareTests(unittest.TestCase):
 
     def test_a_tools_configuration_takes_nothing_off(self) -> None:
         files = {**PYTHON, "noxfile.config.py": LINES, ".pythonrc.py": LINES}
-        self.assertEqual(_run("ruff check app plugins", files=files).share, 1.0)
+        self.assertEqual(_run("ruff check app plugins scripts", files=files).share, 1.0)
 
 
 def _configured(config: dict[str, str], line: str, check: Check = static_analysis) -> Result:
@@ -237,18 +241,64 @@ class ExcludeTests(unittest.TestCase):
             with self.subTest(setting=setting):
                 config = {"pyproject.toml": f"[project]\nname = 'app'\n[tool.ruff]\n{setting}\n"}
                 result = _configured(config, "ruff check .")
-                self.assertEqual(result.share, 0.75, result)
-                self.assertIn("no run reaches plugins/ (10 lines, 25% of the Python lines)", result.details)
+                self.assertAlmostEqual(result.share, 50 / 60, msg=result)
+                self.assertIn("no run reaches plugins/ (10 lines, 17% of the Python lines)", result.details)
 
     def test_excluding_auxiliary_code_takes_nothing_off(self) -> None:
-        config = {"ruff.toml": 'exclude = ["tests", "scripts"]\n'}
+        config = {"ruff.toml": 'exclude = ["tests"]\n'}
         self.assertEqual(_configured(config, "ruff check .").share, 1.0)
 
     def test_mypy_excludes_by_regular_expression_and_its_files_alone_are_checked(self) -> None:
         excluded = {"mypy.ini": "[mypy]\nexclude = ^plugins/\n"}
-        self.assertEqual(_configured(excluded, "mypy .", type_checking).share, 0.75)
+        self.assertAlmostEqual(_configured(excluded, "mypy .", type_checking).share, 50 / 60)  # scripts/ is product
         only = {"pyproject.toml": "[project]\nname = 'app'\n[tool.mypy]\nfiles = ['plugins']\n"}
-        self.assertEqual(_configured(only, "mypy", type_checking).share, 0.25)
+        self.assertAlmostEqual(_configured(only, "mypy", type_checking).share, 10 / 60)
+
+    def test_pyright_and_pyrefly_include_and_exclude(self) -> None:
+        """pallets/click's pyright `include = ["src", ...]` leaves its examples out."""
+        for command, config in (
+            ("pyright", "[tool.pyright]\ninclude = ['plugins']\n"),
+            ("pyright", "[tool.pyright]\nexclude = ['plugins']\n"),
+            ("pyrefly check", "[tool.pyrefly]\nproject-includes = ['plugins']\n"),
+            ("pyrefly check", "[tool.pyrefly]\nproject-excludes = ['plugins']\n"),
+        ):
+            with self.subTest(config=config):
+                share = _configured(
+                    {"pyproject.toml": f"[project]\nname = 'app'\n{config}"}, command, type_checking
+                ).share
+                self.assertAlmostEqual(share, 10 / 60 if "includes" in config or "include =" in config else 50 / 60)
+
+    def test_coverage_measures_only_its_source(self) -> None:
+        """celery/celery: `coverage run --source=celery` does not measure the examples unit's code."""
+        report = "coverage report --fail-under=90"
+        for config, line in (
+            ({}, f"coverage run --branch --source=app,plugins -m pytest && {report}"),
+            ({}, "pytest --cov=app --cov=plugins --cov-branch --cov-fail-under=90"),
+            ({".coveragerc": "[run]\nbranch = true\nsource = app, plugins\n"}, f"coverage run -m pytest && {report}"),
+            ({".coveragerc": "[run]\nbranch = true\nomit = scripts/*\n"}, f"coverage run -m pytest && {report}"),
+        ):
+            with self.subTest(config=config, line=line):
+                result = _run(line, files={**PYTHON, **config}, check=coverage)
+                self.assertEqual((result.status, result.share), (Status.FAIL, 40 / 60), result)
+        for line in (
+            f"coverage run --branch -m pytest tests && {report}",
+            "pytest tests --cov --cov-branch --cov-fail-under=90",
+        ):
+            with self.subTest(line=line):  # the tests a run selects are not what it measures
+                self.assertNotEqual(_run(line, files=PYTHON, check=coverage).status, Status.FAIL)
+
+    def test_tsc_reads_only_the_nearest_tsconfig(self) -> None:
+        """pmndrs/zustand: examples/starter's own tsconfig does not widen a root run of the root tsconfig."""
+        files = {
+            "package.json": '{"name": "app", "main": "src/index.ts"}',
+            "tsconfig.json": '{"include": ["src"]}',
+            "src/index.ts": "export const a = 1;\n" * 30,
+            "examples/starter/tsconfig.json": '{"include": ["./src/**/*"]}',
+            "examples/starter/src/main.ts": "export const b = 1;\n" * 10,
+        }
+        self.assertEqual(_run("npx tsc --noEmit", files=files, check=type_checking).share, 0.75)
+        both = _run("npx tsc --noEmit && npx tsc -p examples/starter --noEmit", files=files, check=type_checking)
+        self.assertEqual(both.share, 1.0, both)
 
     def test_typescripts_include_and_exclude(self) -> None:
         files = {
@@ -274,14 +324,14 @@ class ExcludeTests(unittest.TestCase):
     def test_a_settings_file_in_a_folder_scopes_what_is_below_it(self) -> None:
         config = {"plugins/ruff.toml": 'exclude = ["extra.py", "__init__.py"]\n'}
         result = _configured(config, "ruff check .")
-        self.assertEqual(result.share, 0.75, result)  # app/__init__.py is not below plugins/
+        self.assertAlmostEqual(result.share, 50 / 60, msg=result)  # app/__init__.py is not below plugins/
 
     def test_a_name_alone_matches_anywhere_for_ruff_but_only_where_it_is_for_tsconfig(self) -> None:
         """ruff's bare `exclude` names match at any depth, paths only that one; tsconfig's `exclude` is anchored."""
         nested = {"app/plugins/deep.py": LINES * 10, "ruff.toml": 'exclude = ["plugins"]\n'}
-        self.assertEqual(_configured(nested, "ruff check .").share, 0.6)  # both plugins/ folders
+        self.assertAlmostEqual(_configured(nested, "ruff check .").share, 50 / 70)  # both plugins/ folders
         anchored = {**nested, "ruff.toml": 'exclude = ["app/plugins"]\n'}
-        self.assertEqual(_configured(anchored, "ruff check .").share, 0.8)  # only app/plugins/
+        self.assertAlmostEqual(_configured(anchored, "ruff check .").share, 60 / 70)  # only app/plugins/
         files = {
             "package.json": '{"name": "app", "main": "src/index.ts"}',
             "src/index.ts": "export const a = 1;\n" * 30,
@@ -350,7 +400,7 @@ class ToolSettingsTests(unittest.TestCase):
         ):
             with self.subTest(config=config):
                 result = _configured({".pre-commit-config.yaml": config}, "pre-commit run --all-files")
-                self.assertEqual(result.share, 0.75, result)
+                self.assertAlmostEqual(result.share, 50 / 60, msg=result)
 
     def test_an_eslintrc_that_does_not_parse_leaves_out_nothing(self) -> None:
         config = {".eslintrc.yml": "ignorePatterns: [legacy\n"}
@@ -368,7 +418,8 @@ class DetectedTests(unittest.TestCase):
     def test_each_folder_names_the_tools_that_reach_it(self) -> None:
         analysis = self._analysis("ruff check .", "mypy app")
         self.assertIn(
-            "  Reached: Python: app/ (30 lines): ruff check, mypy; plugins/ (10 lines): ruff check, not mypy",
+            "  Reached: Python: app/ (30 lines): ruff check, mypy; scripts/ (20 lines): ruff check, not mypy; "
+            "plugins/ (10 lines): ruff check, not mypy",
             text.detected_lines(analysis),
         )
 
@@ -377,6 +428,7 @@ class DetectedTests(unittest.TestCase):
         analysis = self._analysis("mypy plugins/extra.py", "ruff check $CHANGED", files=files)
         self.assertIn(
             "  Reached: Python: app/ (30 lines): ruff check (not known), not mypy; "
+            "scripts/ (20 lines): ruff check (not known), not mypy; "
             "plugins/ (15 lines): mypy (part), ruff check (not known)",
             text.detected_lines(analysis),
         )

@@ -7,8 +7,9 @@ from __future__ import annotations
 
 import unittest
 from collections.abc import Mapping
+from typing import ClassVar
 
-from project_validator.ci.gitlab_rules import RUNS, job_requirement
+from project_validator.ci.gitlab_rules import RUNS, after_merge, job_requirement
 
 VARIABLES = {"COVERAGE": "true", "EMPTY": ""}
 
@@ -88,6 +89,29 @@ class RuleOrderTests(unittest.TestCase):
 
     def test_a_rule_that_is_no_mapping_is_passed_over(self) -> None:
         self.assertIs(_rules("junk", {"when": "always"}), RUNS)  # type: ignore[arg-type]
+
+
+class PipelineSourceTests(unittest.TestCase):
+    """glib's `.only-schedules-or-manual`: never for merge requests, manual and allowed to fail on pushes, always on
+    schedules: after merge only."""
+
+    _GLIB: ClassVar[list[dict[str, object]]] = [
+        {"if": '$CI_PIPELINE_SOURCE == "merge_request_event"', "when": "never"},
+        {"if": '$CI_PIPELINE_SOURCE == "schedule"', "when": "always"},
+        {"if": '$CI_PIPELINE_SOURCE != "schedule"', "when": "manual", "allow_failure": True},
+    ]
+
+    def test_scheduled_only_runs_after_merge(self) -> None:
+        self.assertEqual(after_merge({"rules": self._GLIB}, {}), "it runs only after merge (on: schedule)")
+
+    def test_a_merge_request_or_push_rule_runs_before_merge(self) -> None:
+        rules = [{"if": '$CI_PIPELINE_SOURCE == "merge_request_event"'}, {"if": '$CI_PIPELINE_SOURCE == "schedule"'}]
+        self.assertEqual(after_merge({"rules": rules}, {}), "")
+        self.assertEqual(after_merge({"rules": [{"if": "$CI_COMMIT_TAG"}]}, {}), "")
+
+    def test_a_job_only_started_by_hand_or_the_web_runs_by_hand(self) -> None:
+        rules = [{"if": '$CI_PIPELINE_SOURCE == "web"'}]
+        self.assertEqual(after_merge({"rules": rules}, {}), "it runs only by hand")
 
 
 class OnlyExceptTests(unittest.TestCase):

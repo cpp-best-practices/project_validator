@@ -107,7 +107,7 @@ class JsonSchemaTests(unittest.TestCase):
             self._run(schema_compatibility, _ci(RUST_INSTALL, RUST_DIFF)),
             Result.passed("CI checks the schemas for breaking changes with json-schema-diff (Rust)"),
         )
-        self.assertEqual(self._run(schema_compatibility, _ci(RUST_INSTALL)).status, Status.WARN)
+        self.assertEqual(self._run(schema_compatibility, _ci(RUST_INSTALL)).status, Status.FAIL)
 
     def test_the_rust_crate_is_told_by_how_the_job_installs_it(self) -> None:
         """cargo install, cargo binstall or a Rust tool-installing action bring Sentry's crate, which reads the
@@ -152,7 +152,7 @@ class JsonSchemaTests(unittest.TestCase):
         ):
             with self.subTest(files=files):
                 result = self._run(schema_compatibility, files)
-                self.assertEqual(result.status, Status.WARN)
+                self.assertEqual(result.status, Status.FAIL)
                 self.assertIn("the npm json-schema-diff cannot read Draft 2020-12", "\n".join(result.details))
         # On a draft-07 schema, the npm package is the tool it was.
         draft_07 = {"schema/catalog.schema.json": SCHEMA.replace("2020-12/schema", "draft-07/schema#")}

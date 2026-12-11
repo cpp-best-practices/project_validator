@@ -7,6 +7,7 @@ Not updated only warns (advice more than a defect, upstream #581). What no updat
 from __future__ import annotations
 
 from collections.abc import Iterable, Iterator
+from dataclasses import replace
 
 from project_validator.core import Detail, Result
 from project_validator.policy import both, either, skipped_or_unknown
@@ -67,8 +68,9 @@ def _hint(subject: str, directories: tuple[str, ...], found: Configured) -> str:
     return "; or ".join(configured_ or [how for _, how in ways])
 
 
-def _not_updated(message: str, missing: tuple[Updatable, ...], found: Configured) -> Result:
-    """Warn that `missing` is not updated, with how to update each subject."""
+def _not_updated(message: str, missing: tuple[Updatable, ...], found: Configured, share: float = 0.0) -> Result:
+    """Fail that `missing` is not updated, with how to update each subject; the slot keeps the updated `share`
+    (ground-truth rule, 2026-12-08: what is left out fails, as code no run reaches does)."""
     if not found.updaters:
         message = NOTHING + (f": {', '.join(found.empty)} updates nothing" if found.empty else "")
     nothing = (Detail.about(_UPDATES_NOTHING.format(path=path), (path,)) for path in found.empty)
@@ -77,25 +79,37 @@ def _not_updated(message: str, missing: tuple[Updatable, ...], found: Configured
         _hint(subject, tuple(dict.fromkeys(item.directory for item in missing if item.subject == subject)), found)
         for subject in subjects
     )
-    return Result.warned(message, *nothing, *hints, *found.files())
+    return replace(Result.failed(message, *nothing, *hints, *found.files()), floor=share if found.updaters else 0.0)
+
+
+_COOLDOWN_HINT = (
+    "wait before adopting a release, so a compromised one can be caught first: Dependabot `cooldown` "
+    "(default-days), Renovate `minimumReleaseAge`"
+)
 
 
 def _updated(found: tuple[Updatable, ...], configured: Configured, what: str) -> Result:
     by = both(dict.fromkeys(name for updatable in found for name in updatable.by))
+    hasty = tuple(
+        dict.fromkeys(why for item in found for why in configured.without_cooldown(item.subject, item.directory))
+    )
+    if hasty:
+        return Result.warned(f"{what} updated by {by}, but releases are adopted at once", *hasty, _COOLDOWN_HINT)
     return Result.passed(f"{what} updated by {by}", *configured.files())
 
 
 def _judged(found: tuple[Updatable, ...], configured: Configured, what: str, *, named: bool) -> Result:
-    """Warn where `what` is not updated (naming managers when `named`); else pass."""
+    """Fail where `what` is not updated (naming managers when `named`); else pass."""
     if missing := tuple(updatable for updatable in found if not updatable.by):
         paths = ", ".join(path for updatable in missing for path in updatable.paths)
         managers = f" ({both(dict.fromkeys(updatable.subject for updatable in missing))})" if named else ""
-        return _not_updated(f"the {what} in {paths}{managers} are not updated", missing, configured)
+        share = (len(found) - len(missing)) / len(found)
+        return _not_updated(f"the {what} in {paths}{managers} are not updated", missing, configured, share)
     return _updated(found, configured, f"the {what} are")
 
 
 def judge_updates(answer: UpdatesAnswer, *, allow_unknown: bool) -> Result:
-    """Pass when every updatable manifest is updated; else warn. Skip a unit with nothing updatable."""
+    """Pass when every updatable manifest is updated; else fail. Skip a unit with nothing updatable."""
     if not answer.declared:
         return Result.skipped("no dependencies are declared, so there are none to update")
     settled = skipped_or_unknown(

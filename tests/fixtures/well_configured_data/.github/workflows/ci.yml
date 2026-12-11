@@ -11,6 +11,7 @@ jobs:
       - run: git fetch --depth=1 origin main && git show origin/main:schema/catalog.schema.json > /tmp/base.schema.json
       - run: cargo install json-schema-diff --version 0.1.8 --locked --features build-binary
       - run: json-schema-diff /tmp/base.schema.json schema/catalog.schema.json > /tmp/diff.jsonl && ! grep -q '"is_breaking":true' /tmp/diff.jsonl
+      - run: pipx run taplo check config/app.toml
       - run: xmllint --noout --schema schema/catalog.xsd data/catalog.xml
       - run: xmllint --noout --schema schema/catalog.xsd examples/valid/*.xml
       - run: npx --yes prettier --plugin=@prettier/plugin-xml --check schema data config

@@ -23,7 +23,7 @@ def _nothing_configured(places: tuple[Placed, ...]) -> Result:
     """One warning for a project with no updater, listing each place's needs once."""
     judged = [place.result for place in places if place.result.status is not Status.SKIP]
     details = dict.fromkeys(detail for result in judged for detail in result.details)
-    return Result.warned(judged[0].message, *details)
+    return Result.failed(judged[0].message, *details)
 
 
 def _with_reused(packages: Check) -> Check:
@@ -43,7 +43,9 @@ def _with_reused(packages: Check) -> Check:
             *(units.places if judged_units else ()),
             *(Placed(ecosystem=kind, unit=".", result=result) for kind, result in reused.items()),
         )
-        if not configured(context.facts).updaters and any(place.result.status is Status.WARN for place in places):
+        if not configured(context.facts).updaters and any(
+            place.result.status in {Status.WARN, Status.FAIL} for place in places
+        ):
             return replace(_nothing_configured(places), places=places)
         results = {PACKAGES: units, **reused} if judged_units else reused
         return replace(combined(results, label=lambda key, _: key, none=""), places=places)

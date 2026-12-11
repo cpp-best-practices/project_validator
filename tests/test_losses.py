@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import unittest
+from dataclasses import replace
 from typing import ClassVar
 
 from project_validator.analysis import Analysis
@@ -45,6 +46,15 @@ class LossesTests(unittest.TestCase):
         )
         self.assertAlmostEqual(sum(found.points for found in losses(scored)), 100.0 - scored.base)
         self.assertEqual(_by_cause(scored), {"failing": 33.333333, "reach": 16.666667, "turned-off": 6.666667})  # of 6
+
+    def test_a_tool_that_misses_code_fails_but_keeps_what_it_reaches(self) -> None:
+        """Missed code fails the slot, but it fills the reached share, as if the missed code were a failing unit."""
+        missed = Result(status=FAIL, message="", share=0.75, floor=0.75)
+        scored = score(
+            [report("static-analysis", FAIL, Placed(ecosystem="C++", unit=".", result=missed, tools=("clang-tidy",)))]
+        )
+        self.assertAlmostEqual(scored.base, 75.0)
+        self.assertEqual(_by_cause(scored), {"reach": 25.0})
 
     def test_a_tool_turned_off_below_half_loses_its_whole_slot_to_what_is_turned_off(self) -> None:
         scored = score([report("static-analysis", PASS, place(PASS, "clang-tidy"))], strengths={"clang-tidy": 0.4})
@@ -96,10 +106,25 @@ class LossesTests(unittest.TestCase):
         self.assertEqual(losses(score([report("license", PASS, place(PASS, ecosystem=""))])), ())
 
     def test_every_cause_says_what_to_correct(self) -> None:
-        self.assertEqual(set(CAUSES), {"failing", "unknown", "warning", "reach", "turned-off", "found"})
+        causes = {"failing", "unknown", "warning", "after-merge", "label", "unproven", "reach", "turned-off", "found"}
+        self.assertEqual(set(CAUSES), causes)
         for cause, (title, correct) in CAUSES.items():
             with self.subTest(cause=cause):
                 self.assertTrue(title and correct)
+
+    def test_a_warning_held_by_its_timing_is_booked_under_it(self) -> None:
+        """Ground-truth rule 5: a run only on labelled pull requests or after merge loses its points to that cause."""
+        for held in ("label", "after-merge"):
+            with self.subTest(held=held):
+                warned = replace(place(WARN, "pytest"), result=Result(status=WARN, message="", held=held))
+                [lost] = losses(score([report("tests-run", WARN, warned)]))
+                self.assertEqual(lost.cause, held)
+
+    def test_an_error_held_by_unproven_ci_is_booked_under_it(self) -> None:
+        """Ground-truth rule 16: ci-current's error on a CI with no proof it runs is its own cause, not "unknown"."""
+        erred = replace(place(ERROR), result=Result(status=ERROR, message="", held="unproven"))
+        [lost] = losses(score([report("ci-current", ERROR, erred)]))
+        self.assertEqual(lost.cause, "unproven")
 
     def test_the_json_lists_the_losses(self) -> None:
         data = json.loads(json.dumps(score([report("static-analysis", FAIL, place(FAIL))]).as_dict()))

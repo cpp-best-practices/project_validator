@@ -13,6 +13,8 @@ from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Literal, cast
 
 from project_validator import policy_tables
+from project_validator.named import Named
+from project_validator.remote import is_remote
 
 if TYPE_CHECKING:
     from project_validator.ci import CiAnalysis, CiFile, CiProvider
@@ -40,8 +42,9 @@ FILLS = {Status.PASS: 1.0, Status.WARN: 0.5}
 
 
 def filled_by(status: Status, share: float, floor: float) -> float:
-    """How much of its slot a result fills, before tool strength; an ERROR fills its `floor`."""
-    return floor if status is Status.ERROR else FILLS.get(status, 0.0) * share
+    """How much of its slot a result fills, before tool strength; an ERROR or FAIL fills its `floor` (a FAIL's: the
+    share its runs reach)."""
+    return floor if status in {Status.ERROR, Status.FAIL} else FILLS.get(status, 0.0) * share
 
 
 class Detail(str):
@@ -64,8 +67,8 @@ class Detail(str):
 
     @classmethod
     def at(cls, text: str, origin: Origin) -> Detail:
-        """`text`, about `origin`'s file and line when that is a file, not the whole project."""
-        if origin.path in ("", "."):
+        """`text`, about `origin`'s file and line when that is a project file (not remote, not the whole project)."""
+        if origin.path in ("", ".") or is_remote(origin.path):
             return cls(text)
         return cls(text, file=origin.path, line=origin.span.line if origin.span else None)
 
@@ -110,6 +113,8 @@ class Result:
     # For an ERROR, what the known facts alone fill: unread files may hide a run, but the runs read still count, so
     # deleting what could not be read never raises the score (upstream #478).
     floor: float = 0.0
+    # For a WARN, why the gate is held below the bar, for the ledger (`losses.CAUSES`): "after-merge", "label".
+    held: str = ""
 
     @property
     def fill(self) -> float:
@@ -141,6 +146,7 @@ class Result:
             places=self.places,
             share=self.share,
             floor=self.floor,
+            held=self.held,
         )
 
 
@@ -169,6 +175,9 @@ class Options:
     allow_unknown: bool = False
     # The script read as the pipeline of a project without CI (upstream #384).
     local_checks: str | None = None
+    # Fetch the other repositories' workflows and actions CI names that the cache lacks, or whose ref can move
+    # (see `remote`); without it the validator never uses the network.
+    fetch: bool = False
 
 
 _SKIPPED_DIRECTORIES = frozenset({"node_modules", "__pycache__"})
@@ -199,6 +208,8 @@ class Project:
     auxiliary: tuple[str, ...] = ()
     # `--primary`: the product's code; the rest is auxiliary (upstream #386).
     primary: tuple[str, ...] = ()
+    # The repository file's auxiliary and test-data entries; test data is left out like `excluded`.
+    named: Named = field(default_factory=Named)
     # Cached listings, so the tree is walked once.
     _listed: dict[object, Collection[str]] = field(default_factory=dict, repr=False, compare=False)
 
@@ -345,8 +356,15 @@ class Project:
         )
         return ignored.returncode == 0
 
+    def _left_out(self) -> frozenset[str]:
+        """`excluded` and the repository file's test data: never judged."""
+        if "left out" not in self._listed:
+            self._listed["left out"] = frozenset({*map(str, self.excluded), *self.named.test_data})
+        return frozenset(self._listed["left out"])
+
     def _excludes(self, relative: str) -> bool:
-        return any(parent in self.excluded for parent in PurePosixPath(relative).parents)
+        path = PurePosixPath(relative)
+        return any(str(found) in self._left_out() for found in (path, *path.parents))
 
     def cmake_files(self) -> list[str]:
         return [path for path in self.files() if _is_cmake_file(PurePosixPath(path).name)]
@@ -366,12 +384,16 @@ class Project:
                 for name in subdirectories
                 if _shown(name, top=current == self.root, hidden=hidden)
                 and name not in _SKIPPED_DIRECTORIES
-                and relative / name not in self.excluded
+                and str(relative / name) not in self._left_out()
                 and (build_trees or not is_build_tree(current / name))
                 and not self._git_ignores(f"{relative / name}/")
             ]
             # Dangling symlinks are not project files.
-            found = (str(PurePosixPath(relative, name)) for name in files if _exists(current / name))
+            found = (
+                str(PurePosixPath(relative, name))
+                for name in files
+                if _exists(current / name) and str(relative / name) not in self._left_out()
+            )
             yield from (path for path in found if not self._git_ignores(path))
 
 
@@ -481,10 +503,11 @@ class Context:
         return self._extracted
 
     def _extract(self) -> Facts | ExtractionError:
+        from project_validator.containment import contain
         from project_validator.extraction import extract_facts
 
         try:
-            return extract_facts(self)
+            return contain(extract_facts(self))
         except ExtractionError as error:
             return error
         except Exception as error:  # noqa: BLE001 - any failure of an extractor is kept, to be reported once

@@ -78,9 +78,9 @@ class OneLevelPolicyTests(unittest.TestCase):
                     Result.passed("links checked by lychee, mlc"),
                 )
 
-    def test_none_warns_or_fails_with_how_to_add_one(self) -> None:
+    def test_none_fails_with_how_to_add_one(self) -> None:
         self.assertEqual(
-            advised(**WORDS)(_answer(Answer.NO), allow_unknown=False), Result.warned("no link checker", HINT)
+            advised(**WORDS)(_answer(Answer.NO), allow_unknown=False), Result.failed("no link checker", HINT)
         )
         self.assertEqual(
             required(**WORDS)(_answer(Answer.NO), allow_unknown=False), Result.failed("no link checker", HINT)

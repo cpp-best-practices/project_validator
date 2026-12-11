@@ -40,9 +40,9 @@
       "kind": "SourceFile",
       "language": "YAML",
       "license": "",
-      "lines": 10,
+      "lines": 14,
       "origin": ".github/dependabot.yml",
-      "role": "product"
+      "role": "ci"
     },
     {
       "ambiguous": false,
@@ -50,9 +50,9 @@
       "kind": "SourceFile",
       "language": "YAML",
       "license": "",
-      "lines": 9,
+      "lines": 11,
       "origin": ".github/workflows/ci-lint.yml",
-      "role": "product"
+      "role": "ci"
     },
     {
       "ambiguous": false,
@@ -60,9 +60,9 @@
       "kind": "SourceFile",
       "language": "YAML",
       "license": "",
-      "lines": 20,
+      "lines": 21,
       "origin": ".github/workflows/ci.yml",
-      "role": "product"
+      "role": "ci"
     },
     {
       "ambiguous": false,
@@ -72,7 +72,7 @@
       "license": "",
       "lines": 6,
       "origin": ".github/workflows/copy-paste-detection.yml",
-      "role": "product"
+      "role": "ci"
     },
     {
       "ambiguous": false,
@@ -82,6 +82,16 @@
       "license": "",
       "lines": 7,
       "origin": ".github/workflows/function-limits.yml",
+      "role": "ci"
+    },
+    {
+      "ambiguous": false,
+      "generator": "",
+      "kind": "SourceFile",
+      "language": "YAML",
+      "license": "",
+      "lines": 5,
+      "origin": "codecov.yml",
       "role": "product"
     },
     {
@@ -196,7 +206,7 @@
       "line": null,
       "origin": ".github/dependabot.yml",
       "problem": null,
-      "role": "product",
+      "role": "ci",
       "unread": null
     },
     {
@@ -206,7 +216,7 @@
       "line": null,
       "origin": ".github/workflows/ci-lint.yml",
       "problem": null,
-      "role": "product",
+      "role": "ci",
       "unread": null
     },
     {
@@ -216,7 +226,7 @@
       "line": null,
       "origin": ".github/workflows/ci.yml",
       "problem": null,
-      "role": "product",
+      "role": "ci",
       "unread": null
     },
     {
@@ -226,7 +236,7 @@
       "line": null,
       "origin": ".github/workflows/copy-paste-detection.yml",
       "problem": null,
-      "role": "product",
+      "role": "ci",
       "unread": null
     },
     {
@@ -235,6 +245,16 @@
       "kind": "DataFile",
       "line": null,
       "origin": ".github/workflows/function-limits.yml",
+      "problem": null,
+      "role": "ci",
+      "unread": null
+    },
+    {
+      "column": null,
+      "format": "YAML",
+      "kind": "DataFile",
+      "line": null,
+      "origin": "codecov.yml",
       "problem": null,
       "role": "product",
       "unread": null
@@ -294,6 +314,7 @@
         "LICENSE",
         "README.md",
         "SECURITY.md",
+        "codecov.yml",
         "fuzz/App.Fuzz/App.Fuzz.csproj",
         "fuzz/App.Fuzz/Program.cs",
         "fuzz/App.Fuzz/packages.lock.json",
@@ -466,6 +487,102 @@
       "piped": [],
       "requires": "",
       "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "pipx",
+        "run",
+        "check-jsonschema",
+        "--builtin-schema",
+        "vendor.dependabot",
+        ".github/dependabot.yml"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci-lint.yml:ci-lint",
+      "kind": "Command",
+      "line": "pipx run check-jsonschema --builtin-schema vendor.dependabot .github/dependabot.yml",
+      "origin": ".github/workflows/ci-lint.yml:10:9 (jobs.ci-lint.steps[4].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "check-jsonschema",
+        "--builtin-schema",
+        "vendor.dependabot",
+        ".github/dependabot.yml"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci-lint.yml:ci-lint",
+      "kind": "Command",
+      "line": "pipx run check-jsonschema --builtin-schema vendor.dependabot .github/dependabot.yml",
+      "origin": ".github/workflows/ci-lint.yml:10:9 (jobs.ci-lint.steps[4].run)",
+      "piped": [],
+      "requires": "",
+      "via": [
+        ".github/workflows/ci-lint.yml:10:9 (jobs.ci-lint.steps[4].run)"
+      ]
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "pipx",
+        "run",
+        "check-jsonschema",
+        "--schemafile",
+        "https://json.schemastore.org/codecov.json",
+        "codecov.yml"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci-lint.yml:ci-lint",
+      "kind": "Command",
+      "line": "pipx run check-jsonschema --schemafile https://json.schemastore.org/codecov.json codecov.yml",
+      "origin": ".github/workflows/ci-lint.yml:11:9 (jobs.ci-lint.steps[5].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "check-jsonschema",
+        "--schemafile",
+        "https://json.schemastore.org/codecov.json",
+        "codecov.yml"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci-lint.yml:ci-lint",
+      "kind": "Command",
+      "line": "pipx run check-jsonschema --schemafile https://json.schemastore.org/codecov.json codecov.yml",
+      "origin": ".github/workflows/ci-lint.yml:11:9 (jobs.ci-lint.steps[5].run)",
+      "piped": [],
+      "requires": "",
+      "via": [
+        ".github/workflows/ci-lint.yml:11:9 (jobs.ci-lint.steps[5].run)"
+      ]
     },
     {
       "kind": "StepReference",
@@ -650,6 +767,17 @@
     },
     {
       "advisory": "",
+      "condition": null,
+      "env": {},
+      "inputs": {},
+      "job": ".github/workflows/ci.yml:test[0]",
+      "kind": "ActionStep",
+      "origin": ".github/workflows/ci.yml:19:9 (jobs.test.steps[8])",
+      "requires": "",
+      "uses": "codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f"
+    },
+    {
+      "advisory": "",
       "argv": [
         "dotnet",
         "stryker",
@@ -664,7 +792,7 @@
       "job": ".github/workflows/ci.yml:test[0]",
       "kind": "Command",
       "line": "dotnet stryker --since",
-      "origin": ".github/workflows/ci.yml:19:9 (jobs.test.steps[8].run)",
+      "origin": ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -685,7 +813,7 @@
       "job": ".github/workflows/ci.yml:test[0]",
       "kind": "Command",
       "line": "libfuzzer-dotnet --target_path=fuzz/App.Fuzz/bin/Release/net9.0/App.Fuzz -max_total_time=30",
-      "origin": ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)",
+      "origin": ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -863,6 +991,17 @@
     },
     {
       "advisory": "",
+      "condition": null,
+      "env": {},
+      "inputs": {},
+      "job": ".github/workflows/ci.yml:test[1]",
+      "kind": "ActionStep",
+      "origin": ".github/workflows/ci.yml:19:9 (jobs.test.steps[8])",
+      "requires": "",
+      "uses": "codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f"
+    },
+    {
+      "advisory": "",
       "argv": [
         "dotnet",
         "stryker",
@@ -877,7 +1016,7 @@
       "job": ".github/workflows/ci.yml:test[1]",
       "kind": "Command",
       "line": "dotnet stryker --since",
-      "origin": ".github/workflows/ci.yml:19:9 (jobs.test.steps[8].run)",
+      "origin": ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -898,7 +1037,7 @@
       "job": ".github/workflows/ci.yml:test[1]",
       "kind": "Command",
       "line": "libfuzzer-dotnet --target_path=fuzz/App.Fuzz/bin/Release/net9.0/App.Fuzz -max_total_time=30",
-      "origin": ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)",
+      "origin": ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -1076,6 +1215,17 @@
     },
     {
       "advisory": "",
+      "condition": null,
+      "env": {},
+      "inputs": {},
+      "job": ".github/workflows/ci.yml:test[2]",
+      "kind": "ActionStep",
+      "origin": ".github/workflows/ci.yml:19:9 (jobs.test.steps[8])",
+      "requires": "",
+      "uses": "codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f"
+    },
+    {
+      "advisory": "",
       "argv": [
         "dotnet",
         "stryker",
@@ -1090,7 +1240,7 @@
       "job": ".github/workflows/ci.yml:test[2]",
       "kind": "Command",
       "line": "dotnet stryker --since",
-      "origin": ".github/workflows/ci.yml:19:9 (jobs.test.steps[8].run)",
+      "origin": ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -1111,7 +1261,7 @@
       "job": ".github/workflows/ci.yml:test[2]",
       "kind": "Command",
       "line": "libfuzzer-dotnet --target_path=fuzz/App.Fuzz/bin/Release/net9.0/App.Fuzz -max_total_time=30",
-      "origin": ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)",
+      "origin": ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -1289,6 +1439,17 @@
     },
     {
       "advisory": "",
+      "condition": null,
+      "env": {},
+      "inputs": {},
+      "job": ".github/workflows/ci.yml:test[3]",
+      "kind": "ActionStep",
+      "origin": ".github/workflows/ci.yml:19:9 (jobs.test.steps[8])",
+      "requires": "",
+      "uses": "codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f"
+    },
+    {
+      "advisory": "",
       "argv": [
         "dotnet",
         "stryker",
@@ -1303,7 +1464,7 @@
       "job": ".github/workflows/ci.yml:test[3]",
       "kind": "Command",
       "line": "dotnet stryker --since",
-      "origin": ".github/workflows/ci.yml:19:9 (jobs.test.steps[8].run)",
+      "origin": ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -1324,7 +1485,7 @@
       "job": ".github/workflows/ci.yml:test[3]",
       "kind": "Command",
       "line": "libfuzzer-dotnet --target_path=fuzz/App.Fuzz/bin/Release/net9.0/App.Fuzz -max_total_time=30",
-      "origin": ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)",
+      "origin": ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -1502,6 +1663,17 @@
     },
     {
       "advisory": "",
+      "condition": null,
+      "env": {},
+      "inputs": {},
+      "job": ".github/workflows/ci.yml:test[4]",
+      "kind": "ActionStep",
+      "origin": ".github/workflows/ci.yml:19:9 (jobs.test.steps[8])",
+      "requires": "",
+      "uses": "codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f"
+    },
+    {
+      "advisory": "",
       "argv": [
         "dotnet",
         "stryker",
@@ -1516,7 +1688,7 @@
       "job": ".github/workflows/ci.yml:test[4]",
       "kind": "Command",
       "line": "dotnet stryker --since",
-      "origin": ".github/workflows/ci.yml:19:9 (jobs.test.steps[8].run)",
+      "origin": ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -1537,7 +1709,7 @@
       "job": ".github/workflows/ci.yml:test[4]",
       "kind": "Command",
       "line": "libfuzzer-dotnet --target_path=fuzz/App.Fuzz/bin/Release/net9.0/App.Fuzz -max_total_time=30",
-      "origin": ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)",
+      "origin": ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -1715,6 +1887,17 @@
     },
     {
       "advisory": "",
+      "condition": null,
+      "env": {},
+      "inputs": {},
+      "job": ".github/workflows/ci.yml:test[5]",
+      "kind": "ActionStep",
+      "origin": ".github/workflows/ci.yml:19:9 (jobs.test.steps[8])",
+      "requires": "",
+      "uses": "codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f"
+    },
+    {
+      "advisory": "",
       "argv": [
         "dotnet",
         "stryker",
@@ -1729,7 +1912,7 @@
       "job": ".github/workflows/ci.yml:test[5]",
       "kind": "Command",
       "line": "dotnet stryker --since",
-      "origin": ".github/workflows/ci.yml:19:9 (jobs.test.steps[8].run)",
+      "origin": ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -1750,7 +1933,7 @@
       "job": ".github/workflows/ci.yml:test[5]",
       "kind": "Command",
       "line": "libfuzzer-dotnet --target_path=fuzz/App.Fuzz/bin/Release/net9.0/App.Fuzz -max_total_time=30",
-      "origin": ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)",
+      "origin": ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)",
       "piped": [],
       "requires": "",
       "via": []
@@ -1764,6 +1947,11 @@
       "kind": "StepReference",
       "origin": ".github/workflows/ci.yml:10:9 (jobs.test.steps[1].uses)",
       "reference": "actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9"
+    },
+    {
+      "kind": "StepReference",
+      "origin": ".github/workflows/ci.yml:19:9 (jobs.test.steps[8].uses)",
+      "reference": "codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f"
     },
     {
       "arch": "x64",
@@ -1948,7 +2136,9 @@
       "compilers": [],
       "configurations": [],
       "default_compiler": false,
-      "ecosystems": [],
+      "ecosystems": [
+        "JSON Schema"
+      ],
       "heuristic": false,
       "job": ".github/workflows/ci-lint.yml:ci-lint",
       "kind": "Job",
@@ -2135,6 +2325,7 @@
       "reader": "Dependabot configuration"
     },
     {
+      "cooldown": "yes",
       "directories": [
         "."
       ],
@@ -2148,6 +2339,7 @@
       "updater": "Dependabot"
     },
     {
+      "cooldown": "yes",
       "directories": [
         "."
       ],
@@ -2157,7 +2349,7 @@
       "off": [],
       "on": [],
       "only": null,
-      "origin": ".github/dependabot.yml:7:5 (updates[1])",
+      "origin": ".github/dependabot.yml:9:5 (updates[1])",
       "updater": "Dependabot"
     },
     {
@@ -2362,6 +2554,19 @@
       "kind": "ConfigurationFile",
       "origin": "README.md",
       "reader": "README license links and statements"
+    },
+    {
+      "kind": "ConfigurationFile",
+      "origin": "codecov.yml",
+      "reader": "Codecov"
+    },
+    {
+      "heuristic": true,
+      "key": "status target",
+      "kind": "Setting",
+      "origin": "codecov.yml:status target",
+      "tool": "Codecov",
+      "value": true
     },
     {
       "kind": "ConfigurationFile",
@@ -2608,6 +2813,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "NuGet audit of every package",
       "ungated": "",
       "unread": "",
@@ -2634,6 +2840,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "dotnet format",
       "ungated": "",
       "unread": "",
@@ -2662,6 +2869,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "Roslynator",
       "ungated": "",
       "unread": "",
@@ -2691,6 +2899,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "NuGet audit of every package",
       "ungated": "",
       "unread": "",
@@ -2720,6 +2929,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": ".NET security analyzers",
       "ungated": "",
       "unread": "",
@@ -2747,6 +2957,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "dotnet test",
       "ungated": "",
       "unread": "",
@@ -2775,6 +2986,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "coverlet",
       "ungated": "",
       "unread": "",
@@ -2804,35 +3016,8 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "NuGet audit of every package",
-      "ungated": "",
-      "unread": "",
-      "via": []
-    },
-    {
-      "advisory": "",
-      "excluded": [],
-      "heuristic": false,
-      "included": [],
-      "job": ".github/workflows/ci.yml:test[0]",
-      "kind": "ToolRun",
-      "languages": [
-        "C#",
-        "F#"
-      ],
-      "origin": ".github/workflows/ci.yml:19:9 (jobs.test.steps[8].run)",
-      "paths": [],
-      "provides": {
-        "mutation": [
-          "incremental",
-          "runs"
-        ]
-      },
-      "read": [],
-      "scope": [
-        "."
-      ],
-      "tool": "Stryker.NET",
       "ungated": "",
       "unread": "",
       "via": []
@@ -2851,6 +3036,35 @@
       "origin": ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)",
       "paths": [],
       "provides": {
+        "mutation": [
+          "incremental",
+          "runs"
+        ]
+      },
+      "read": [],
+      "scope": [
+        "."
+      ],
+      "stops": [],
+      "tool": "Stryker.NET",
+      "ungated": "",
+      "unread": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "excluded": [],
+      "heuristic": false,
+      "included": [],
+      "job": ".github/workflows/ci.yml:test[0]",
+      "kind": "ToolRun",
+      "languages": [
+        "C#",
+        "F#"
+      ],
+      "origin": ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)",
+      "paths": [],
+      "provides": {
         "fuzz": [
           "runs"
         ]
@@ -2859,6 +3073,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "SharpFuzz",
       "ungated": "",
       "unread": "",
@@ -2888,6 +3103,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "NuGet audit of every package",
       "ungated": "",
       "unread": "",
@@ -2914,6 +3130,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "dotnet format",
       "ungated": "",
       "unread": "",
@@ -2942,6 +3159,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "Roslynator",
       "ungated": "",
       "unread": "",
@@ -2971,6 +3189,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "NuGet audit of every package",
       "ungated": "",
       "unread": "",
@@ -3000,6 +3219,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": ".NET security analyzers",
       "ungated": "",
       "unread": "",
@@ -3027,6 +3247,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "dotnet test",
       "ungated": "",
       "unread": "",
@@ -3055,6 +3276,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "coverlet",
       "ungated": "",
       "unread": "",
@@ -3084,35 +3306,8 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "NuGet audit of every package",
-      "ungated": "",
-      "unread": "",
-      "via": []
-    },
-    {
-      "advisory": "",
-      "excluded": [],
-      "heuristic": false,
-      "included": [],
-      "job": ".github/workflows/ci.yml:test[1]",
-      "kind": "ToolRun",
-      "languages": [
-        "C#",
-        "F#"
-      ],
-      "origin": ".github/workflows/ci.yml:19:9 (jobs.test.steps[8].run)",
-      "paths": [],
-      "provides": {
-        "mutation": [
-          "incremental",
-          "runs"
-        ]
-      },
-      "read": [],
-      "scope": [
-        "."
-      ],
-      "tool": "Stryker.NET",
       "ungated": "",
       "unread": "",
       "via": []
@@ -3131,6 +3326,35 @@
       "origin": ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)",
       "paths": [],
       "provides": {
+        "mutation": [
+          "incremental",
+          "runs"
+        ]
+      },
+      "read": [],
+      "scope": [
+        "."
+      ],
+      "stops": [],
+      "tool": "Stryker.NET",
+      "ungated": "",
+      "unread": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "excluded": [],
+      "heuristic": false,
+      "included": [],
+      "job": ".github/workflows/ci.yml:test[1]",
+      "kind": "ToolRun",
+      "languages": [
+        "C#",
+        "F#"
+      ],
+      "origin": ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)",
+      "paths": [],
+      "provides": {
         "fuzz": [
           "runs"
         ]
@@ -3139,6 +3363,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "SharpFuzz",
       "ungated": "",
       "unread": "",
@@ -3168,6 +3393,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "NuGet audit of every package",
       "ungated": "",
       "unread": "",
@@ -3194,6 +3420,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "dotnet format",
       "ungated": "",
       "unread": "",
@@ -3222,6 +3449,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "Roslynator",
       "ungated": "",
       "unread": "",
@@ -3251,6 +3479,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "NuGet audit of every package",
       "ungated": "",
       "unread": "",
@@ -3280,6 +3509,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": ".NET security analyzers",
       "ungated": "",
       "unread": "",
@@ -3307,6 +3537,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "dotnet test",
       "ungated": "",
       "unread": "",
@@ -3335,6 +3566,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "coverlet",
       "ungated": "",
       "unread": "",
@@ -3364,35 +3596,8 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "NuGet audit of every package",
-      "ungated": "",
-      "unread": "",
-      "via": []
-    },
-    {
-      "advisory": "",
-      "excluded": [],
-      "heuristic": false,
-      "included": [],
-      "job": ".github/workflows/ci.yml:test[2]",
-      "kind": "ToolRun",
-      "languages": [
-        "C#",
-        "F#"
-      ],
-      "origin": ".github/workflows/ci.yml:19:9 (jobs.test.steps[8].run)",
-      "paths": [],
-      "provides": {
-        "mutation": [
-          "incremental",
-          "runs"
-        ]
-      },
-      "read": [],
-      "scope": [
-        "."
-      ],
-      "tool": "Stryker.NET",
       "ungated": "",
       "unread": "",
       "via": []
@@ -3411,6 +3616,35 @@
       "origin": ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)",
       "paths": [],
       "provides": {
+        "mutation": [
+          "incremental",
+          "runs"
+        ]
+      },
+      "read": [],
+      "scope": [
+        "."
+      ],
+      "stops": [],
+      "tool": "Stryker.NET",
+      "ungated": "",
+      "unread": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "excluded": [],
+      "heuristic": false,
+      "included": [],
+      "job": ".github/workflows/ci.yml:test[2]",
+      "kind": "ToolRun",
+      "languages": [
+        "C#",
+        "F#"
+      ],
+      "origin": ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)",
+      "paths": [],
+      "provides": {
         "fuzz": [
           "runs"
         ]
@@ -3419,6 +3653,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "SharpFuzz",
       "ungated": "",
       "unread": "",
@@ -3448,6 +3683,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "NuGet audit of every package",
       "ungated": "",
       "unread": "",
@@ -3474,6 +3710,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "dotnet format",
       "ungated": "",
       "unread": "",
@@ -3502,6 +3739,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "Roslynator",
       "ungated": "",
       "unread": "",
@@ -3531,6 +3769,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "NuGet audit of every package",
       "ungated": "",
       "unread": "",
@@ -3560,6 +3799,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": ".NET security analyzers",
       "ungated": "",
       "unread": "",
@@ -3587,6 +3827,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "dotnet test",
       "ungated": "",
       "unread": "",
@@ -3615,6 +3856,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "coverlet",
       "ungated": "",
       "unread": "",
@@ -3644,35 +3886,8 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "NuGet audit of every package",
-      "ungated": "",
-      "unread": "",
-      "via": []
-    },
-    {
-      "advisory": "",
-      "excluded": [],
-      "heuristic": false,
-      "included": [],
-      "job": ".github/workflows/ci.yml:test[3]",
-      "kind": "ToolRun",
-      "languages": [
-        "C#",
-        "F#"
-      ],
-      "origin": ".github/workflows/ci.yml:19:9 (jobs.test.steps[8].run)",
-      "paths": [],
-      "provides": {
-        "mutation": [
-          "incremental",
-          "runs"
-        ]
-      },
-      "read": [],
-      "scope": [
-        "."
-      ],
-      "tool": "Stryker.NET",
       "ungated": "",
       "unread": "",
       "via": []
@@ -3691,6 +3906,35 @@
       "origin": ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)",
       "paths": [],
       "provides": {
+        "mutation": [
+          "incremental",
+          "runs"
+        ]
+      },
+      "read": [],
+      "scope": [
+        "."
+      ],
+      "stops": [],
+      "tool": "Stryker.NET",
+      "ungated": "",
+      "unread": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "excluded": [],
+      "heuristic": false,
+      "included": [],
+      "job": ".github/workflows/ci.yml:test[3]",
+      "kind": "ToolRun",
+      "languages": [
+        "C#",
+        "F#"
+      ],
+      "origin": ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)",
+      "paths": [],
+      "provides": {
         "fuzz": [
           "runs"
         ]
@@ -3699,6 +3943,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "SharpFuzz",
       "ungated": "",
       "unread": "",
@@ -3728,6 +3973,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "NuGet audit of every package",
       "ungated": "",
       "unread": "",
@@ -3754,6 +4000,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "dotnet format",
       "ungated": "",
       "unread": "",
@@ -3782,6 +4029,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "Roslynator",
       "ungated": "",
       "unread": "",
@@ -3811,6 +4059,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "NuGet audit of every package",
       "ungated": "",
       "unread": "",
@@ -3840,6 +4089,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": ".NET security analyzers",
       "ungated": "",
       "unread": "",
@@ -3867,6 +4117,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "dotnet test",
       "ungated": "",
       "unread": "",
@@ -3895,6 +4146,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "coverlet",
       "ungated": "",
       "unread": "",
@@ -3924,35 +4176,8 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "NuGet audit of every package",
-      "ungated": "",
-      "unread": "",
-      "via": []
-    },
-    {
-      "advisory": "",
-      "excluded": [],
-      "heuristic": false,
-      "included": [],
-      "job": ".github/workflows/ci.yml:test[4]",
-      "kind": "ToolRun",
-      "languages": [
-        "C#",
-        "F#"
-      ],
-      "origin": ".github/workflows/ci.yml:19:9 (jobs.test.steps[8].run)",
-      "paths": [],
-      "provides": {
-        "mutation": [
-          "incremental",
-          "runs"
-        ]
-      },
-      "read": [],
-      "scope": [
-        "."
-      ],
-      "tool": "Stryker.NET",
       "ungated": "",
       "unread": "",
       "via": []
@@ -3971,6 +4196,35 @@
       "origin": ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)",
       "paths": [],
       "provides": {
+        "mutation": [
+          "incremental",
+          "runs"
+        ]
+      },
+      "read": [],
+      "scope": [
+        "."
+      ],
+      "stops": [],
+      "tool": "Stryker.NET",
+      "ungated": "",
+      "unread": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "excluded": [],
+      "heuristic": false,
+      "included": [],
+      "job": ".github/workflows/ci.yml:test[4]",
+      "kind": "ToolRun",
+      "languages": [
+        "C#",
+        "F#"
+      ],
+      "origin": ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)",
+      "paths": [],
+      "provides": {
         "fuzz": [
           "runs"
         ]
@@ -3979,6 +4233,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "SharpFuzz",
       "ungated": "",
       "unread": "",
@@ -4008,6 +4263,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "NuGet audit of every package",
       "ungated": "",
       "unread": "",
@@ -4034,6 +4290,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "dotnet format",
       "ungated": "",
       "unread": "",
@@ -4062,6 +4319,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "Roslynator",
       "ungated": "",
       "unread": "",
@@ -4091,6 +4349,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "NuGet audit of every package",
       "ungated": "",
       "unread": "",
@@ -4120,6 +4379,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": ".NET security analyzers",
       "ungated": "",
       "unread": "",
@@ -4147,6 +4407,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "dotnet test",
       "ungated": "",
       "unread": "",
@@ -4175,6 +4436,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "coverlet",
       "ungated": "",
       "unread": "",
@@ -4204,35 +4466,8 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "NuGet audit of every package",
-      "ungated": "",
-      "unread": "",
-      "via": []
-    },
-    {
-      "advisory": "",
-      "excluded": [],
-      "heuristic": false,
-      "included": [],
-      "job": ".github/workflows/ci.yml:test[5]",
-      "kind": "ToolRun",
-      "languages": [
-        "C#",
-        "F#"
-      ],
-      "origin": ".github/workflows/ci.yml:19:9 (jobs.test.steps[8].run)",
-      "paths": [],
-      "provides": {
-        "mutation": [
-          "incremental",
-          "runs"
-        ]
-      },
-      "read": [],
-      "scope": [
-        "."
-      ],
-      "tool": "Stryker.NET",
       "ungated": "",
       "unread": "",
       "via": []
@@ -4251,6 +4486,35 @@
       "origin": ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)",
       "paths": [],
       "provides": {
+        "mutation": [
+          "incremental",
+          "runs"
+        ]
+      },
+      "read": [],
+      "scope": [
+        "."
+      ],
+      "stops": [],
+      "tool": "Stryker.NET",
+      "ungated": "",
+      "unread": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "excluded": [],
+      "heuristic": false,
+      "included": [],
+      "job": ".github/workflows/ci.yml:test[5]",
+      "kind": "ToolRun",
+      "languages": [
+        "C#",
+        "F#"
+      ],
+      "origin": ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)",
+      "paths": [],
+      "provides": {
         "fuzz": [
           "runs"
         ]
@@ -4259,6 +4523,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "SharpFuzz",
       "ungated": "",
       "unread": "",
@@ -4288,6 +4553,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "lizard",
       "ungated": "",
       "unread": "",
@@ -4309,7 +4575,9 @@
         {
           "compilers": [],
           "configurations": [],
-          "ecosystems": [],
+          "ecosystems": [
+            "JSON Schema"
+          ],
           "name": ".github/workflows/ci-lint.yml: ci-lint",
           "os": "linux",
           "toolchains": []
@@ -4425,16 +4693,21 @@
     },
     "files": [
       {
-        "files": 5,
+        "files": 6,
         "language": "YAML",
         "places": [
           {
             "directory": ".github",
             "files": 5,
+            "role": "ci"
+          },
+          {
+            "directory": ".",
+            "files": 1,
             "role": "product"
           }
         ],
-        "share": 0.3846
+        "share": 0.4286
       },
       {
         "files": 4,
@@ -4461,7 +4734,7 @@
             "role": "test"
           }
         ],
-        "share": 0.3077
+        "share": 0.2857
       },
       {
         "files": 3,
@@ -4483,7 +4756,7 @@
             "role": "test"
           }
         ],
-        "share": 0.2308
+        "share": 0.2143
       },
       {
         "files": 1,
@@ -4495,7 +4768,7 @@
             "role": "product"
           }
         ],
-        "share": 0.0769
+        "share": 0.0714
       }
     ],
     "formats": [

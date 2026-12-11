@@ -13,6 +13,7 @@ from tests.support import (
     BARE_PROJECT,
     CI_FILES,
     GITHUB_WORKFLOW,
+    OUTSIDE_TRIGGER,
     PROJECT_LAYOUTS,
     WELL_CONFIGURED,
     WELL_CONFIGURED_RUST,
@@ -95,7 +96,10 @@ class CAndCxxHardeningTests(unittest.TestCase):
             with self.subTest(ci=provider):
                 # A heuristic scan strips the closing quote; it is taken to close at the line's end, so options read.
                 result = self._run(ci_running(provider, f"cmake -S . -B build -DCMAKE_CXX_FLAGS='{GCC_FLAGS}'"))
-                self.assertEqual(result, Result.passed(f"hardening options are enabled: {GCC_OPTIONS}"))
+                if provider in OUTSIDE_TRIGGER:
+                    self.assertEqual(result.status, Status.ERROR, result)
+                else:
+                    self.assertEqual(result, Result.passed(f"hardening options are enabled: {GCC_OPTIONS}"))
 
     def test_options_in_cmake_presets_count(self) -> None:
         preset = f'{{"configurePresets": [{{"name": "ci", "cacheVariables": {{"CMAKE_CXX_FLAGS": "{GCC_FLAGS}"}}}}]}}\n'

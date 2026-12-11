@@ -12,7 +12,7 @@ import re
 from collections.abc import Iterator, Mapping
 
 from project_validator.ci import CiProvider, Load, strings
-from project_validator.ci.gitlab_rules import job_requirement
+from project_validator.ci.gitlab_rules import after_merge, job_requirement
 from project_validator.facts import CiJob, Command, Fact, Origin, Unknown
 from project_validator.facts.exit_status import STRICT, after
 from project_validator.facts.expansion import advised, required, script_facts
@@ -112,6 +112,7 @@ def _job_facts(path: str, name: str, job: Mapping[str, object], defaults: Mappin
         env = {**strings(defaults.get("variables")), **strings(job.get("variables")), **variables}
         if (runs := job_requirement(job, env)) is False:
             continue
+        timing = after_merge(job, env)
         os = _runner_os(substitute_variables(tags, variables))
         yield CiJob(
             origin=Origin(path=path, at=(name,)),
@@ -127,7 +128,7 @@ def _job_facts(path: str, name: str, job: Mapping[str, object], defaults: Mappin
             env=env,
         )
         lines = _substituted(_scripts(path, name, job, defaults), variables)
-        facts = advised(_lines_facts(lines, identity, env, windows=os == "windows"), advisory)
+        facts = advised(_lines_facts(lines, identity, env, windows=os == "windows"), advisory or timing)
         yield from required(facts, runs if isinstance(runs, str) else "")
 
 

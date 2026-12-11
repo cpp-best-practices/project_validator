@@ -32,7 +32,8 @@ _PHP_WARNINGS_AS_ERRORS = (
         Pattern(
             "PHPUnit failOnWarning, failOnNotice and failOnDeprecation",
             re.compile(
-                rf"(?=[\s\S]*{_fails_on('failOnWarning')})(?=[\s\S]*{_fails_on('failOnNotice')})"
+                # Anchored: unanchored, search retries the lookaheads at every position (quadratic on long lines).
+                rf"\A(?=[\s\S]*{_fails_on('failOnWarning')})(?=[\s\S]*{_fails_on('failOnNotice')})"
                 rf"(?=[\s\S]*{_fails_on('failOnDeprecation')})"
             ),
         )

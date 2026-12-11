@@ -7,11 +7,13 @@ import unittest
 from collections.abc import Mapping
 from unittest import mock
 
+from project_validator.checks.data_wellformed import data_wellformed
 from project_validator.components import add_plugin_modules
-from project_validator.core import Project
+from project_validator.core import Project, Status
 from project_validator.ecosystems import isolated_registry, register
 from project_validator.facts import Origin
 from project_validator.facts.wellformed import DataFile, ParseError, Parser, data_file_facts, parsed_formats
+from project_validator.runner import run_check
 from tests.support import FORMAT_ECOSYSTEM, make_context, temp_project
 
 
@@ -106,6 +108,11 @@ class TemplateTests(unittest.TestCase):
         expected = "a template (a line opens a template block, `{%`), rendered before it is read"
         self.assertEqual(found["files/cloud-init/base.yml"].unread, expected)
         self.assertEqual((found["ci.yml"].problem, found["ci.yml"].unread), (None, expected))
+
+    def test_a_format_whose_only_files_are_templates_passes_unparsed(self) -> None:
+        with temp_project({"config.tmpl.yaml": "a: [\n", "a.py": ""}) as root:
+            result = run_check(data_wellformed, make_context(root))
+        self.assertEqual((result.status, result.message), (Status.PASS, "1 YAML file not parsed"))
 
     def test_a_template_that_parses_is_parsed_and_broken_data_is_still_broken(self) -> None:
         """CloudFormation's `*.template.json` is data that parses; a `{{` inside a line opens no block."""

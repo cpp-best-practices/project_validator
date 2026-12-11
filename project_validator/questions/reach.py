@@ -35,6 +35,9 @@ class Reach:
     reasons: tuple[str, ...] = ()
 
 
+# Roles that are not product code (rule 1): tests, CI folders, vendored code and templates.
+_NOT_PRODUCT = frozenset({"test", "vendored", "template"})
+
 # Tools' configuration written in the language (vitest.config.ts, .prettierrc.cjs): not product code.
 _CONFIGURATION = ("*.config.*", ".*")
 
@@ -55,7 +58,7 @@ def _place(path: str, unit: str) -> str:
     )
 
 
-def _product_files(language: str, unit: str, facts: Facts) -> list[SourceFile]:
+def product_files(language: str, unit: str, facts: Facts) -> list[SourceFile]:
     """The unit's product files of `language`, without build files, tools' configuration or generated files."""
     units = tuple(found.directory for found in facts.of(Unit)) or (".",)
     # A format's files may be build files (CMakeLists.txt): they are its code.
@@ -64,7 +67,7 @@ def _product_files(language: str, unit: str, facts: Facts) -> list[SourceFile]:
         source
         for source in facts.of(SourceFile)
         if source.language == language
-        and source.role == "product"
+        and source.role not in _NOT_PRODUCT  # rule 1: examples, docs, tooling and benchmarks are product
         and source.path not in builds
         and not _configuration(source.path)
         and not source.generator  # outside generators' output is not the project's to check
@@ -76,7 +79,7 @@ def reach(language: str, unit: str, facts: Facts, runs: Iterable[ToolRun]) -> Re
     """What `runs` reach of `language`'s product code in `unit`; None when they reach all of it (or it has no lines)."""
     runs = tuple(runs)
     known = [run for run in runs if not run.unread]
-    files = _product_files(language, unit, facts)
+    files = product_files(language, unit, facts)
     total = sum(source.lines for source in files)
     missed: dict[str, int] = {}
     unread: dict[str, int] = {}
@@ -119,7 +122,7 @@ def folders(language: str, unit: str, facts: Facts, runs: Iterable[ToolRun]) -> 
     runs = tuple(runs)
     tools = tuple(dict.fromkeys(run.tool for run in runs))
     placed: dict[str, list[SourceFile]] = {}
-    for source in _product_files(language, unit, facts):
+    for source in product_files(language, unit, facts):
         placed.setdefault(_place(source.path, unit), []).append(source)
     found = []
     for place, sources in placed.items():

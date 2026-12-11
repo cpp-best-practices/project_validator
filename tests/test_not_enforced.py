@@ -1,4 +1,4 @@
-"""A step that can't fail (upstream #479, #477): every check reads it as "in place but not enforced", naming why.
+"""A step that can't fail (upstream #479, #477): every check reads it as nothing in effect (FAIL), naming why.
 
 A step can't fail when its exit status is thrown away (`|| true`) or the tool is told never to fail (`--exit-zero`)."""
 
@@ -41,7 +41,7 @@ CASES = (
     (static_analysis, PYTHON, "ruff check . || true", "|| true"),
     (static_analysis, PYTHON, "pylint --exit-zero src", "--exit-zero"),
     (code_formatting, GO, 'test -z "$(gofmt -l .)" || true', "|| true"),
-    (_check("compiler-warnings"), SHELL, "shellcheck bin/shop.sh || true", "|| true"),
+    (static_analysis, SHELL, "shellcheck bin/shop.sh || true", "|| true"),
     (_check("warnings-as-errors"), SWIFT, "swift build -Xswiftc -warnings-as-errors || true", "|| true"),
     (secret_scanning, PYTHON, "gitleaks detect || echo ok", "|| echo ok"),
     (copy_paste_detection, PYTHON, "npx jscpd --threshold 5 . || true", "|| true"),
@@ -50,11 +50,11 @@ CASES = (
 
 
 class NotEnforcedTests(unittest.TestCase):
-    def test_every_check_reads_a_step_that_can_t_fail_as_not_enforced(self) -> None:
+    def test_every_check_fails_a_step_that_can_t_fail(self) -> None:
         for check, files, line, why in CASES:
             with self.subTest(check=check.name, line=line):
                 result = _result(check, files, line)
-                self.assertEqual(result.status, Status.WARN, result)
+                self.assertEqual(result.status, Status.FAIL, result)
                 self.assertTrue(any("cannot fail" in detail and why in detail for detail in result.details), result)
 
     def test_the_same_step_that_can_fail_is_in_place(self) -> None:

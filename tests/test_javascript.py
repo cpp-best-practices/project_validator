@@ -32,8 +32,14 @@ from tests.support import (
     temp_project,
 )
 
-_GATE_HINT = "consider failing CI when branch coverage falls below a threshold"
+UNGATED = ", but no threshold fails CI when it falls"
+_GATE_HINT = (
+    "fail CI when branch coverage falls below a threshold (gcovr --fail-under-branch, coverage.py fail_under, "
+    "a Codecov status target)"
+)
 _REPORT_HINT = "consider reporting branch coverage where it can be seen (a report CI publishes, a coverage service)"
+_JEST_COVERAGE = {"jest.config.js": "export default { collectCoverage: true };\n"}
+_VITEST_COVERAGE = {"vitest.config.ts": "test: { coverage: { provider: 'v8', enabled: true } }\n"}
 TYPE_HINT = "consider running a type checker in CI: tsc --noEmit or deno check"
 STRICT_HINT = (
     'consider enabling strict mode: "strict": true in the compilerOptions of tsconfig.json or deno check '
@@ -97,10 +103,10 @@ class JavaScriptTests(unittest.TestCase):
         # A script CI never runs enforces nothing.
         self.assertEqual(self._run(code_formatting, _scripts(fmt="prettier --check .")).status, Status.FAIL)
 
-    def test_a_formatter_configuration_without_ci_warns(self) -> None:
+    def test_a_formatter_configuration_without_ci_fails(self) -> None:
         for files in ({".prettierrc.json": "{}"}, _package(main="index.js", prettier={})):
             with self.subTest(files=files):
-                self.assertEqual(self._run(code_formatting, files).status, Status.WARN)
+                self.assertEqual(self._run(code_formatting, files).status, Status.FAIL)
 
     def test_scripts_run_their_pre_and_post_scripts_and_deno_tasks(self) -> None:
         pre = {**_scripts(pretest="prettier --check .", test="node --test"), **_ci("npm t")}
@@ -125,7 +131,7 @@ class JavaScriptTests(unittest.TestCase):
                 self.assertEqual(self._run(tests_run, {path: ""}).status, Status.FAIL)
 
     def test_ci_must_run_the_tests(self) -> None:
-        self.assertEqual(self._run(tests_run, {"a.test.js": ""}).status, Status.WARN)
+        self.assertEqual(self._run(tests_run, {"a.test.js": ""}).status, Status.FAIL)
         scripts = _scripts(test="vitest run")
         for command in ("npm test", "pnpm test", "node --experimental-strip-types --test", "bun test", "jest"):
             with self.subTest(command=command):
@@ -141,33 +147,33 @@ class JavaScriptTests(unittest.TestCase):
             with self.subTest(command=command):
                 files = {"test/arrays.js": "QUnit.test('x', () => { expect(1).toBe(1) });\n", **scripts, **_ci(command)}
                 self.assertEqual(self._run(tests_run, files).status, Status.PASS)
-        self.assertEqual(self._run(tests_run, {"a.test.js": "", **_ci("vp build")}).status, Status.WARN)
+        self.assertEqual(self._run(tests_run, {"a.test.js": "", **_ci("vp build")}).status, Status.FAIL)
 
     def test_coverage_is_found_in_what_ci_runs_and_the_runner_settings_it_reads(self) -> None:
-        jest = {"jest.config.js": "export default { collectCoverage: true };\n"}
-        vitest = {"vitest.config.ts": "test: { coverage: { provider: 'v8', enabled: true } }\n"}
+        """Measured with no threshold, it is report-only."""
         cases = (
             ("c8", _ci("npx --yes c8 node --test")),
             ("nyc", _scripts(test="nyc mocha") | _ci("npm test")),
-            ("Jest", jest | _ci("pnpm exec jest")),
+            ("Jest", _JEST_COVERAGE | _ci("pnpm exec jest")),
             ("Jest", _package(main="index.js", jest={"collectCoverage": True}) | _ci("npx jest")),
-            ("Vitest", vitest | _scripts(test="vitest run") | _ci("npm test")),
+            ("Vitest", _VITEST_COVERAGE | _scripts(test="vitest run") | _ci("npm test")),
             ("deno test", _ci("deno test --coverage=cov")),
             ("node --test", _ci("node --test --experimental-test-coverage")),
         )
         for tool, files in cases:
             with self.subTest(tool=tool):
                 expected = (
-                    Result.passed("branch coverage is measured with deno test", _REPORT_HINT, _GATE_HINT)
+                    Result.failed(f"branch coverage is measured with deno test{UNGATED}", _REPORT_HINT, _GATE_HINT)
                     if tool == "deno test"
-                    else Result.passed(f"branch coverage is reported with {tool}", _GATE_HINT)
+                    else Result.failed(f"branch coverage is reported with {tool}{UNGATED}", _GATE_HINT)
                 )
                 self.assertEqual(self._run(coverage, files), expected)
 
-        # A runner's settings count only where CI runs it; Bun counts lines.
+    def test_runner_coverage_settings_count_only_where_ci_runs_the_runner(self) -> None:
+        """A runner's settings count only where CI runs it; Bun counts lines."""
         for files in (
-            jest,
-            vitest | _ci("npx jest"),
+            _JEST_COVERAGE,
+            _VITEST_COVERAGE | _ci("npx jest"),
             _ci("npx vitest run", "git checkout c8a1b2"),
             _ci("bun test --coverage"),
         ):
@@ -182,14 +188,16 @@ class JavaScriptTests(unittest.TestCase):
         for line, message in gated.items():
             with self.subTest(line=line):
                 self.assertEqual(self._run(coverage, _ci(line)), Result.passed(message))
-        # Without `--branches`, `--check-coverage` fails on lines alone (nyc's default threshold).
+        # Without `--branches`, `--check-coverage` fails on lines alone (nyc's default threshold): enforced lines.
         lines = self._run(coverage, _ci("npx c8 --check-coverage node --test"))
-        self.assertEqual(lines, Result.passed("branch coverage is reported with c8", _GATE_HINT))
+        self.assertEqual(lines.status, Status.WARN, lines)
 
     def test_a_package_manager_runs_the_binary_a_name_that_is_no_script_names(self) -> None:
         """`yarn c8 yarn test` runs the c8 binary when there is no c8 script, then the test script (upstream #188)."""
         files = {**_package(scripts={"test": "node --test"}), **_ci("yarn c8 yarn test")}
-        self.assertEqual(self._run(coverage, files), Result.passed("branch coverage is reported with c8", _GATE_HINT))
+        self.assertEqual(
+            self._run(coverage, files), Result.failed(f"branch coverage is reported with c8{UNGATED}", _GATE_HINT)
+        )
         script = {**_package(scripts={"c8": "echo nothing"}), **_ci("yarn c8")}
         self.assertEqual(self._run(coverage, script).status, Status.FAIL)
 
@@ -255,7 +263,7 @@ class JavaScriptTests(unittest.TestCase):
         for command in ("npm audit --omit=dev", "pnpm audit", "yarn npm audit", "bun audit", "osv-scanner ."):
             with self.subTest(command=command):
                 self.assertEqual(self._run(dependency_audit, _ci(command)).status, Status.PASS)
-        self.assertEqual(self._run(dependency_audit, _ci("npm audit signatures")).status, Status.WARN)
+        self.assertEqual(self._run(dependency_audit, _ci("npm audit signatures")).status, Status.FAIL)
 
 
 class FunctionLimitTests(unittest.TestCase):
@@ -294,7 +302,7 @@ class StaticAnalysisTests(unittest.TestCase):
             with self.subTest(files=files):
                 self.assertEqual(run_in_layout(self, "npm JavaScript", security_scanning, files).status, Status.PASS)
         # The plugin finds problems where CI runs eslint.
-        self.assertEqual(run_in_layout(self, "npm JavaScript", security_scanning, plugin).status, Status.WARN)
+        self.assertEqual(run_in_layout(self, "npm JavaScript", security_scanning, plugin).status, Status.FAIL)
 
 
 class TypeCheckingTests(unittest.TestCase):
@@ -495,13 +503,17 @@ class ScriptExpansionTests(unittest.TestCase):
         # A name that is no script runs the binary of that name (upstream #188).
         self.assertEqual(self._expanded("pnpm vitest"), [("vitest",)])
 
-    def test_a_script_that_does_not_exist_is_unknown(self) -> None:
-        with temp_project({**PACKAGES, **github_job("ubuntu-latest", "npm run build", "deno task nope")}) as root:
-            unknown = make_context(root).facts.of(Unknown)
+    def test_a_script_that_does_not_exist_runs_nothing_where_the_manager_stops(self) -> None:
+        """npm and pnpm stop with "Missing script", as every manager does without a package.json; yarn may run a
+        binary of that name, so it is unknown."""
+        steps = ("npm run build", "pnpm run build", "yarn run build", "npm --prefix gone run test", "deno task nope")
+        with temp_project({**PACKAGES, **github_job("ubuntu-latest", *steps)}) as root:
+            facts = make_context(root).facts
         self.assertEqual(
-            [(fact.subject, fact.reason) for fact in unknown],
+            [(fact.subject, fact.reason) for fact in facts.of(Unknown)],
             [("the script build", "package.json has none"), ("the task nope", "no deno.json defines it")],
         )
+        self.assertFalse([command for command in facts.of(Command) if command.via])
 
     def test_vite_plus_runs_vitest_oxlint_and_oxfmt(self) -> None:
         # `vp test --run` (upstream #486); `vp check` checks formatting and lints the paths it is given.
@@ -521,7 +533,7 @@ class ScriptExpansionTests(unittest.TestCase):
     def test_pnpm_runs_every_script_a_regular_expression_matches(self) -> None:
         """`pnpm run "/^test:.*/"` runs every matching script, in workspace packages too (upstream #478).
 
-        A pattern that matches none, or does not compile, is unknown."""
+        A pattern that matches none, or does not compile, is unknown; npm takes it for a name, and stops without it."""
         scripts = {"test": 'pnpm run "/^test:.*/"', "test:lint": "eslint .", "test:spec": "vitest run", "spec": "x"}
         files = {
             "package.json": json.dumps({"scripts": scripts}),
@@ -545,7 +557,6 @@ class ScriptExpansionTests(unittest.TestCase):
             [
                 ("the script /^lint/", "package.json has none"),
                 ("the script /[/", "/[/ is not a regular expression: unterminated character set at position 0"),
-                ("the script /^test:/", "package.json has none"),
             ],
         )
 

@@ -7,9 +7,9 @@ import re
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, replace
 
-from project_validator import policy_tables, yaml_support
+from project_validator import policy_tables, remote, yaml_support
 from project_validator.build_configurations import BuildConfiguration, sanitizers_enabled
-from project_validator.ci.inert_actions import OFFICIAL_OWNERS, inert
+from project_validator.ci.inert_actions import inert
 from project_validator.core import Detail, Project
 from project_validator.ecosystems import build_systems, registered
 from project_validator.ecosystems.model import (
@@ -32,7 +32,7 @@ from project_validator.facts import (
     collected,
     resolved,
 )
-from project_validator.facts.expansion import script_facts
+from project_validator.facts.expansion import required, script_facts
 from project_validator.facts.jobs import Job, Toolchain
 from project_validator.facts.shell import CMD, POSIX
 from project_validator.platforms import (
@@ -295,7 +295,7 @@ def _builds_nothing(facts: Iterable[Command | ActionStep]) -> bool:
 
 
 def _runs_none(repository: str) -> bool:
-    return repository in _PLACEHOLDER_ACTIONS or (inert(repository) and not repository.startswith(OFFICIAL_OWNERS))
+    return repository in _PLACEHOLDER_ACTIONS or inert(repository)
 
 
 def _project_families(facts: Facts) -> frozenset[str]:
@@ -404,11 +404,21 @@ def _heuristic_facts(ci_file: CiFile, text: str, reason: str) -> Iterator[Fact]:
         )
         dialect = CMD if os == "windows" else POSIX
         found = script_facts(script, job=identity, origin=origin, dialect=dialect)
-        yield from (fact for fact in found if isinstance(fact, Command))
+        commands = (fact for fact in found if isinstance(fact, Command))
+        yield from required(commands, _outside_trigger(ci_file.provider.name))
     yield Unknown(origin=origin, subject=_JOBS, reason=reason, hides="jobs")
 
 
-def _file_facts(project: Project, ci_file: CiFile) -> Iterator[Fact]:
+def _outside_trigger(provider: str) -> str:
+    """What a provider whose triggers are set outside the repository needs to run a command before merge, else ""
+    (`policy/ci_setup.toml [trigger]`, rule 5)."""
+    trigger = policy_tables.load("ci_setup")["trigger"].get(provider, "")
+    if not trigger.startswith("outside"):
+        return ""
+    return f"the {provider} trigger set outside the repository runs it before merge"
+
+
+def _file_facts(project: Project, ci_file: CiFile, *, fetch: bool = False) -> Iterator[Fact]:
     provider = ci_file.provider
     text = project.read_text(ci_file.path)
     if provider.facts is None:
@@ -419,7 +429,8 @@ def _file_facts(project: Project, ci_file: CiFile) -> Iterator[Fact]:
     except yaml_support.YamlError as error:
         yield from _heuristic_facts(ci_file, text, f"invalid YAML ({error}), scanned heuristically")
         return
-    yield from provider.facts(ci_file.path, document, _loader(project))
+    found = provider.facts(ci_file.path, document, _loader(project, fetch=fetch))
+    yield from required(found, _outside_trigger(provider.name))
     if provider.step_references is not None:
         yield from step_references(ci_file.path, provider.step_references(document))
 
@@ -444,24 +455,31 @@ def _repository(project: Project) -> str | None:
     return found[1] if found else None
 
 
-def _parsed(text: str) -> object | None:
+def _parsed(text: str | None) -> object | None:
+    if text is None:
+        return None
     try:
         return yaml_support.load(text)
     except yaml_support.YamlError:
         return None
 
 
-def _loader(project: Project) -> Load:
+def _loader(project: Project, *, fetch: bool = False) -> Load:
     def load(path: str) -> object | None:
         if path == REPOSITORY:
             return _repository(project)
+        if remote.is_remote(path):
+            return _parsed(remote.read(path, fetch=fetch))
         return _parsed(project.read_text(path)) if project.exists(path) else None
 
     return load
 
 
-def ci_facts(project: Project, ci_files: tuple[CiFile, ...]) -> Facts:
-    """The CI files, jobs, and each job's commands and reusable steps."""
+def ci_facts(project: Project, ci_files: tuple[CiFile, ...], *, fetch: bool = False) -> Facts:
+    """The CI files, jobs, and each job's commands and reusable steps, other repositories' read from the cache (with
+    `fetch`, fetched when missing; see `remote`)."""
     files = (CiConfiguration(origin=Origin(path=ci_file.path), provider=ci_file.provider.name) for ci_file in ci_files)
-    read = (_file_facts(project, ci_file) for ci_file in ci_files)
-    return collected((files, *read))
+    from project_validator.ci.github_actions import relabelled
+
+    read = (_file_facts(project, ci_file, fetch=fetch) for ci_file in ci_files)
+    return collected((files, relabelled(project, (fact for found in read for fact in found))))

@@ -39,8 +39,8 @@ def judge_mutation(answer: ToolAnswer, *, allow_unknown: bool) -> Result:
             f"{tool} is configured ({files_listed(answer.definitions((tool,)))}) but does not run"
             for tool in configured
         )
-        return Result.warned("; ".join(idle), hint)
-    return Result.warned("no mutation testing runs", hint)
+        return Result.failed("; ".join(idle), hint)
+    return Result.failed("no mutation testing runs", hint)
 
 
 __all__ = ["judge_mutation"]

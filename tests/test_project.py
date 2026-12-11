@@ -204,7 +204,8 @@ class IgnoredFilesTests(unittest.TestCase):
             self._checkout(root)
             context = make_context(root)
             self.assertNotIn("C++", context.structure.languages)
-            self.assertNotEqual(data_wellformed.run(context).status, Status.FAIL)
+            result = data_wellformed.run(context)
+            self.assertNotIn("broken.json", " ".join((result.message, *result.details)))
 
     def test_a_project_in_a_directory_of_a_checkout_asks_the_checkout(self) -> None:
         """A project below the checkout's root (a monorepo member) leaves out what git ignores."""

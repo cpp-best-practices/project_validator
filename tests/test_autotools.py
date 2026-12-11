@@ -386,7 +386,7 @@ class MakeCheckTests(unittest.TestCase):
         files = {**JQ, **github_job("ubuntu-latest", "./configure", "make")}
         with temp_project(files) as root:
             result = run_check(tests_run, make_context(root))
-        self.assertEqual(result.status, Status.WARN, result.details)
+        self.assertEqual(result.status, Status.FAIL, result.details)
         self.assertIn("but no CI configuration runs make check", result.message)
 
     def test_make_check_in_a_build_tree_outside_the_checkout(self) -> None:

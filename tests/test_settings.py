@@ -220,6 +220,7 @@ ROLES = (
     # Perl's test directories: t/, and xt/ for author tests (upstream #184).
     ("t/mojolicious/json_config_lite_app.json", "test"),
     ("xt/author/pod.t", "test"),
+    ("tst/EnergyPlus/unit/Fans.unit.cc", "test"),
     # End-to-end test projects; parser test inputs (#184, #235).
     ("playground/glob-import/root/dir/node_modules/x/index.js", "test"),
     ("files/inputs/invalid.json", "test"),

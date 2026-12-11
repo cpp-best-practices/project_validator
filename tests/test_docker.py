@@ -218,7 +218,7 @@ class DockerTests(unittest.TestCase):
             with self.subTest(files=files):
                 self.assertEqual(self._run(static_analysis, files).status, Status.PASS)
                 self.assertEqual(self._run(security_scanning, files).status, Status.PASS)
-        self.assertEqual(self._run(security_scanning, _ci("trivy fs .")).status, Status.WARN)
+        self.assertEqual(self._run(security_scanning, _ci("trivy fs .")).status, Status.FAIL)
 
     def test_the_image_is_audited_for_vulnerable_packages(self) -> None:
         for line, tool in (
@@ -241,7 +241,7 @@ class DockerTests(unittest.TestCase):
                 )
         for files in (_ci("trivy fs ."), _action("aquasecurity/trivy-action@0.30.0", **{"scan-type": "k8s"})):
             with self.subTest(files=files):
-                self.assertEqual(self._run(dependency_audit, files).status, Status.WARN)
+                self.assertEqual(self._run(dependency_audit, files).status, Status.FAIL)
 
 
 class SourceNameTests(unittest.TestCase):

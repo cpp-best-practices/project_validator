@@ -5,6 +5,7 @@ from __future__ import annotations
 import posixpath
 import re
 from collections.abc import Callable, Iterator
+from dataclasses import replace
 from pathlib import PurePosixPath
 
 from project_validator.ecosystems.javascript import (
@@ -14,11 +15,12 @@ from project_validator.ecosystems.javascript import (
     JS_LANGUAGES,
     PACKAGE_JSON,
     TYPESCRIPT,
+    vitest_typechecks,
 )
 from project_validator.ecosystems.json_schema import is_json_schema
 from project_validator.facts import Command, Facts, Setting, resolved
 from project_validator.facts.analysis import Strictness, analysed, analyzer, type_checked, type_checker
-from project_validator.facts.arguments import option_values
+from project_validator.facts.arguments import has_option, option_values, program
 from project_validator.facts.expansion import joined
 from project_validator.facts.formatting import Enforcement, flagged, format_tool
 from project_validator.facts.limits import Rule, limiter, unlimited
@@ -41,7 +43,13 @@ TYPESCRIPT_SETTINGS = SettingsReader(
     read=lambda path, text: () if is_json_schema(text) else json_settings("TypeScript", path, text, comments=True),
 )
 TYPESCRIPT_SCOPE = Scoping(
-    tools=("tsc",), settings="TypeScript", excludes=("exclude",), includes=("include", "files"), how=ANCHORED
+    tools=("tsc",),
+    settings="TypeScript",
+    excludes=("exclude",),
+    includes=("include", "files"),
+    how=ANCHORED,
+    single=True,
+    config_options=("-p", "--project"),
 )
 DENO_SETTINGS = SettingsReader(
     name="Deno", files=DENO_CONFIG_FILES, read=lambda path, text: json_settings("Deno", path, text, comments=True)
@@ -57,11 +65,27 @@ def _analyses(runs: Callable[[Command], bool]) -> Callable[[Command, Facts], Run
     return lambda command, _facts: analysed() if runs(command) else None
 
 
+# lab's own ESLint configuration, used without an eslint.config.* where it runs, lints only these unless --typescript.
+_LAB_DEFAULT_FILES = ("**/*.js", "**/*.cjs", "**/*.mjs")
+
+
+def _eslint(command: Command, facts: Facts) -> Run | None:
+    """eslint, `next lint`, or hapi's `lab -L`, which fails on ESLint's errors and warnings (see `_lab_with`)."""
+    if starts(("eslint",), ("next", "lint"))(command):
+        return analysed()
+    if not _lab_with(command, "-L", "--lint"):
+        return None
+    flat = [joined(command.directory, name) for name in ESLINT_CONFIG_FILES if name.startswith("eslint.config.")]
+    if facts.first_file("eslint", flat) or _lab_with(command, "--typescript"):
+        return analysed()
+    return replace(analysed(), paths=_LAB_DEFAULT_FILES)
+
+
 ESLINT = analyzer(
     name="eslint",
     languages=JS_LANGUAGES,
     how="eslint",
-    analyses=_analyses(starts(("eslint",), ("next", "lint"))),
+    analyses=_eslint,
     rules=defined_by(files=("eslint",)),
 )
 # xo runs ESLint with its own configuration (package.json's `xo` key, or its defaults).
@@ -166,8 +190,23 @@ def _strict_settings(path: str, facts: Facts, chain: Chain | None = None) -> lis
     return found
 
 
+def _lab_with(command: Command, *options: str) -> bool:
+    """Whether hapi's lab runs with one of `options` (`-L` lints, `-Y` type checks the TypeScript definitions)."""
+    argv = resolved(command)
+    return program(argv) == "lab" and has_option(argv, *options)
+
+
 def _tsc(command: Command, facts: Facts) -> Run | None:
-    if not starts(("tsc",), ("vue-tsc",))(command):
+    """tsc, vue-tsc, or zshy, which builds with tsc's compiler API and fails on its errors unless told never to; or
+    vitest type checking its test files (see `vitest_typechecks`)."""
+    if (typechecked := vitest_typechecks(command, facts)) is not None:
+        strict = _strict_settings(joined(command.directory, "tsconfig.json"), facts)
+        return replace(type_checked(strict=bool(strict), read=strict), paths=typechecked)
+    if _lab_with(command, "-Y", "--types"):  # tsc's compiler, always strict, on the definitions and their type tests
+        return type_checked(strict=True)
+    if not starts(("tsc",), ("vue-tsc",), ("zshy",))(command):
+        return None
+    if "never" in option_values(resolved(command), "--fail-threshold"):
         return None
     strict = _strict_settings(_tsconfig(command), facts)
     return type_checked(strict=bool(strict), read=strict)
@@ -282,6 +321,12 @@ ESLINT_DISABLE = Marker(
         re.MULTILINE,
     ),
     blanket=re.compile(r"/\*\s*eslint-disable\s*\*/"),
+)
+DENO_LINT_IGNORE = Marker(
+    tool="deno lint",
+    languages=JS_LANGUAGES,
+    pattern=re.compile(r"//\s*deno-lint-ignore(?!-file)(?P<codes>(?:[ \t]+(?!--)[\w-]+)*)(?P<reason>[^\n]*)"),
+    blanket=re.compile(r"//\s*deno-lint-ignore-file\s*$", re.MULTILINE),
 )
 TS_IGNORE = Marker(
     tool="tsc",

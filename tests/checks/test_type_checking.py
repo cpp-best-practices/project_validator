@@ -66,7 +66,7 @@ class TypeCheckingTests(unittest.TestCase):
     def test_names_every_checker_that_runs(self) -> None:
         self.assertEqual(self._run(_ci("mypy .", "pyright")), Result.passed("mypy and pyright run", STRICT_HINT))
 
-    def test_warns_when_a_checker_is_configured_but_not_run(self) -> None:
+    def test_fails_when_a_checker_is_configured_but_not_run(self) -> None:
         cases = {
             "mypy.ini": ("[mypy]\n", "mypy"),
             "setup.cfg": ("[mypy]\nwarn_unused_ignores = True\n", "mypy"),
@@ -76,20 +76,21 @@ class TypeCheckingTests(unittest.TestCase):
         }
         for path, (text, checker) in cases.items():
             with self.subTest(path):
-                expected = Result.warned(f"{checker} is configured ({path}) but does not run", HINT)
-                self.assertEqual(self._run({path: text}), expected)
+                result = self._run({path: text})
+                expected = (Status.FAIL, f"{checker} is configured ({path}) but does not run", (HINT,))
+                self.assertEqual((result.status, result.message, result.details), expected)
 
     def test_pyproject_sections_configure_checkers(self) -> None:
         pyproject = (
             "[project]\nname = 'x'\n\n[tool.basedpyright]\npythonVersion = '3.13'\n\n"
             "[tool.ty.rules]\nunresolved-import = 'error'\n"
         )
-        expected = Result.warned(
+        result = self._run({"pyproject.toml": pyproject})
+        message = (
             "pyright is configured (pyproject.toml) but does not run; "
-            "ty is configured (pyproject.toml) but does not run",
-            HINT,
+            "ty is configured (pyproject.toml) but does not run"
         )
-        self.assertEqual(self._run({"pyproject.toml": pyproject}), expected)
+        self.assertEqual((result.status, result.message, result.details), (Status.FAIL, message, (HINT,)))
 
     def test_strict_mode_is_found_where_it_is_enabled(self) -> None:
         cases: tuple[tuple[str, dict[str, str], str], ...] = (

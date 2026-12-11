@@ -14,6 +14,7 @@ jobs:
       - run: cabal test --enable-coverage --flags=pedantic
       - run: cabal install hpc-codecov && hpc-codecov cabal:spec
       - run: cabal install cabal-audit && cabal-audit
+      - uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v7
   lint:
     runs-on: ubuntu-latest
     steps:

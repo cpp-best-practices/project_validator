@@ -15,6 +15,7 @@ VENDOR_DIRECTORIES = (
     "thirdparty",
     "3rdparty",
     "external",
+    "externals",
     "extern",
     "vendor",
     "vendored",
@@ -23,11 +24,26 @@ VENDOR_DIRECTORIES = (
 # The role of code below a directory with one of these names (see `role`).
 _ROLES = {
     **dict.fromkeys(VENDOR_DIRECTORIES, "vendored"),
-    # `t` and `xt` are Perl's test directories.
+    # `t` and `xt` are Perl's test directories; `tst` is a common abbreviation (EnergyPlus).
     **dict.fromkeys(
-        ("test", "tests", "testing", "testdata", "spec", "specs", "__tests__", "__test__", "fixtures", "t", "xt"),
+        (
+            "test",
+            "tests",
+            "tst",
+            "testing",
+            "testdata",
+            "spec",
+            "specs",
+            "__tests__",
+            "__test__",
+            "fixtures",
+            "t",
+            "xt",
+        ),
         "test",
     ),
+    # Jest's spellings: `__fixtures__` is test data; `__mocks__` is test code (module mocks), judged as tests.
+    **dict.fromkeys(("__fixtures__", "__mocks__"), "test"),
     # Projects and inputs a test suite runs on; a corpus is code a tool is tested on (upstream #235).
     **dict.fromkeys(("playground", "playgrounds", "inputs", "integration_test", "corpus"), "test"),
     **dict.fromkeys(
@@ -45,6 +61,24 @@ _ROLES = {
     # An IDE's alternative build beside the project's own.
     "visual_studio": "tooling",
     **dict.fromkeys(("bench", "benches", "benchmark", "benchmarks"), "benchmark"),
+    # Dev-environment and CI-service folders: their code is product (docs/rules.md section 3); named apart, it is
+    # auxiliary.
+    **dict.fromkeys(
+        (
+            ".github",
+            ".gitlab",
+            ".gitlab-ci",
+            ".circleci",
+            ".azure-pipelines",
+            ".buildkite",
+            ".ci",
+            ".devcontainer",
+            ".vscode",
+            ".idea",
+            ".husky",
+        ),
+        "ci",
+    ),
     # Files rendered before use (Helm manifests, Jinja pages): not well formed as they are.
     **dict.fromkeys(("template", "templates", "blueprint", "blueprints"), "template"),
 }
@@ -60,9 +94,12 @@ _WORDS = {
 }
 _WORD_BREAK = re.compile(r"[-_]")
 # Roles `--auxiliary` may name (see `project_validator.facts.auxiliary`); vendored code is never judged.
-AUXILIARY = frozenset({"test", "example", "docs", "tooling", "benchmark"})
-# Roles of units that are not the product's: the auxiliary ones and project templates (a generator's scaffold).
-AUXILIARY_UNITS = AUXILIARY | {"template"}
+AUXILIARY = frozenset({"test", "example", "docs", "tooling", "benchmark", "ci"})
+# Roles auxiliary without a flag: none. Tests are auxiliary as test units; examples, docs, tooling, benchmarks and the
+# code of CI and dev-environment folders are product (docs/rules.md section 3).
+DEFAULT_AUXILIARY: frozenset[str] = frozenset()
+# Roles of units that are not the product's: tests and project templates (a generator's scaffold).
+AUXILIARY_UNITS = frozenset({"test", "template"})
 
 
 # Source root directories: below them, directory names are the code's own (`com/example/App.java`), except test
@@ -70,17 +107,24 @@ AUXILIARY_UNITS = AUXILIARY | {"template"}
 _SOURCE_ROOTS = frozenset({"src", "lib", "source", "sources", "main", "include", "pkg", "internal", "app"})
 # Includes Gradle's `src/testFixtures`; parts are compared in lower case.
 _TESTS_BELOW_SOURCE_ROOTS = frozenset(
-    {"test", "tests", "testdata", "test-data", "test_data", "__tests__", "__test__", "fixtures", "testfixtures"}
+    {
+        "test",
+        "tests",
+        "testdata",
+        "test-data",
+        "test_data",
+        "__tests__",
+        "__test__",
+        "fixtures",
+        "testfixtures",
+        "__fixtures__",
+        "__mocks__",
+    }
 )
 
 
 # Test data directories: projects in them are test inputs, not the repository's projects.
-_FIXTURE_DIRECTORIES = frozenset({"fixtures", "testdata", "test-data", "test_data", "inputs", "corpus"})
-
-
-def in_source_root(path: str) -> bool:
-    """Whether `path` is below a source root (`src/`, `lib/`)."""
-    return any(part.lower() in _SOURCE_ROOTS for part in PurePosixPath(path).parts[:-1])
+_FIXTURE_DIRECTORIES = frozenset({"fixtures", "__fixtures__", "testdata", "test-data", "test_data", "inputs", "corpus"})
 
 
 def fixture_data(path: str) -> bool:
@@ -169,6 +213,7 @@ ROLE_NAMES = {
     "docs": "documentation",
     "tooling": "tooling",
     "benchmark": "benchmarks",
+    "ci": "CI and dev-environment code",
     "template": "templates",
     "vendored": "vendored code",
 }
@@ -177,11 +222,11 @@ ROLE_NAMES = {
 __all__ = [
     "AUXILIARY",
     "AUXILIARY_UNITS",
+    "DEFAULT_AUXILIARY",
     "ROLE_NAMES",
     "VENDOR_DIRECTORIES",
     "fixture_data",
     "fixture_directory",
-    "in_source_root",
     "loose_example",
     "role",
 ]

@@ -25,7 +25,7 @@ def copy_paste_detection(context: Context) -> Result:
     advised = (("jscpd", why),) if "jscpd" in detectors and (why := jscpd.cannot_fail(context.facts)) else ()
     if detectors := [found for found in detectors if found not in {**dict(inert), **dict(advised)}]:
         return Result.passed(f"CI runs copy-paste detection with {', '.join(detectors)}")
-    result = Result.warned(
+    result = Result.failed(
         "no copy-paste detection found in CI configuration",
         "consider adding jscpd (npx jscpd .), which reads most languages, or PMD CPD, Duplo or Simian",
     )

@@ -73,7 +73,14 @@ def _dependabot(path: str, text: str) -> Iterator[Fact]:
         if isinstance(entry, Mapping) and (ecosystem := entry.get("package-ecosystem")):
             found = True
             origin = Origin(path=path, at=("updates", index), span=places(("updates", index)))
-            yield Updates(origin=origin, updater=DEPENDABOT, ecosystem=str(ecosystem), directories=_directories(entry))
+            cooldown = "yes" if isinstance(entry.get("cooldown"), Mapping) and entry["cooldown"] else ""
+            yield Updates(
+                origin=origin,
+                updater=DEPENDABOT,
+                ecosystem=str(ecosystem),
+                directories=_directories(entry),
+                cooldown=cooldown,
+            )
     if not found:
         yield UpdatesNothing(origin=Origin(path=path), updater=DEPENDABOT)
 
@@ -104,7 +111,27 @@ def _renovate(path: str, text: str) -> Iterator[Fact]:
         off=tuple(name for name, enabled in toggled.items() if not enabled),
         only=tuple(map(str, only)) if isinstance(only, list) else None,
         enabled=config.get("enabled") is not False,
+        cooldown=_renovate_cooldown(config),
     )
+
+
+# Renovate's own presets that set a minimum release age.
+_COOLDOWN_PRESETS = ("security:minimumReleaseAgeNpm",)
+
+
+def _renovate_cooldown(config: Mapping[object, object]) -> str:
+    """ "yes" when Renovate waits before adopting a release, "" when not, or the outside presets it depends on."""
+    rules = config.get("packageRules")
+    scopes = [config, *(rule for rule in rules if isinstance(rule, Mapping))] if isinstance(rules, list) else [config]
+    if any(scope.get("minimumReleaseAge") or scope.get("stabilityDays") for scope in scopes):
+        return "yes"
+    extends = config.get("extends")
+    presets = [str(preset) for preset in extends] if isinstance(extends, list) else []
+    if any(preset.startswith(_COOLDOWN_PRESETS) for preset in presets):
+        return "yes"
+    # Renovate's own presets start with a scope it knows (`config:`, `:`, `security:`); others live elsewhere.
+    outside = [preset for preset in presets if preset.startswith(("github>", "gitlab>", "local>", "@", "bitbucket>"))]
+    return f"depends on {', '.join(outside)}" if outside else ""
 
 
 def _pre_commit_hooks(path: str, text: str) -> Iterator[Fact]:

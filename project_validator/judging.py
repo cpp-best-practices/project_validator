@@ -9,14 +9,16 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 
+from project_validator import policy_tables
+from project_validator.breaches import breached
 from project_validator.components import component_cache
-from project_validator.core import Check, Context, Placed, Result, Status, reworded
+from project_validator.core import FILLS, Check, Context, Placed, Result, Status, reworded
 from project_validator.ecosystems import Ecosystem, ecosystems_for, registered
 from project_validator.facts import Facts
 from project_validator.facts.auxiliary import auxiliary_label
 from project_validator.facts.roles import AUXILIARY_UNITS
 from project_validator.facts.structure import SourceFile, Unit, host_built
-from project_validator.facts.tools import by_settings, handling
+from project_validator.facts.tools import WEAKER, by_settings, handling
 from project_validator.policy import Judge, unknown
 from project_validator.questions import AdvisedTools, InertTools, LanguageAnswers, RanTools, UnitAnswer
 from project_validator.questions.reach import Reach
@@ -120,24 +122,28 @@ def check_each_ecosystem[Rules](
     return by_ecosystem(_companions(results, context.facts))
 
 
-# Product-only gates: auxiliary code (tests, examples, scripts) is neither judged nor scored for them.
-NOT_FOR_AUXILIARY = frozenset(
+# The checks auxiliary code is asked (ground-truth rule 1); for every other check it is neither judged nor scored.
+FOR_AUXILIARY = frozenset(
     {
-        "coverage",
-        "dependency-management",
-        "dependency-updates",
-        "fuzz-testing",
-        "mutation-testing",
-        "sanitizers",
-        "hardening",
-        "dependency-audit",
-        "platform-matrix",
-        "ci-build-types",
+        "code-formatting",
+        "static-analysis",
+        "type-checking",
+        "compiler-warnings",
+        "warnings-as-errors",
         "security-scanning",
-        # Template or test migrations change no deployed database.
-        "migration-safety",
+        "data-wellformed",
     }
 )
+
+
+class _NotForAuxiliary:
+    """The checks auxiliary code is not asked: all but `FOR_AUXILIARY`."""
+
+    def __contains__(self, name: object) -> bool:
+        return name not in FOR_AUXILIARY
+
+
+NOT_FOR_AUXILIARY = _NotForAuxiliary()
 
 # Native-build checks, skipped for C/C++ compiled by another ecosystem's build, which is judged as that ecosystem's
 # (upstream #186).
@@ -198,7 +204,7 @@ class Advised:
         return self.inert
 
 
-def not_enforced(result: Result, answer: object) -> Result:
+def not_enforced(result: Result, answer: object, check: str = "") -> Result:
     """Add to a non-passing result the tools CI runs that cannot fail it, and those that check nothing.
 
     Advisory tools (`continue-on-error`, `allow_failure`) turn a failure into a warning: half the gate (upstream
@@ -207,14 +213,80 @@ def not_enforced(result: Result, answer: object) -> Result:
     if result.status is Status.PASS:
         return result
     if isinstance(answer, InertTools) and (inert := answer.inert_tools()):
-        result = result.with_details(*(reworded(_INERT.format(tool=tool, why=why), why) for tool, why in inert))
-        if settled := tuple(dict.fromkeys(tool for tool, why in inert if by_settings(why))):
-            result = replace(result, message=_SETTLED.format(tools=" and ".join(settled)))
+        result = _with_inert(result, inert)
     if not isinstance(answer, AdvisedTools) or not (advised := answer.advised()):
         return result
-    if result.status is Status.FAIL:
-        result = replace(result, status=Status.WARN)
-    return result.with_details(*(reworded(_ADVISED.format(tool=tool, why=why), why) for tool, why in advised))
+    details = tuple(reworded(_advised(tool, why), why) for tool, why in advised)
+    if result.status is not Status.FAIL:
+        return result.with_details(*details)
+    return _failed_advised(result, advised, details, check)
+
+
+def _with_inert(result: Result, inert: tuple[tuple[str, str], ...]) -> Result:
+    """The result with the inert tools said; its message says so when their own settings leave them nothing."""
+    result = result.with_details(*(reworded(_INERT.format(tool=tool, why=why), why) for tool, why in inert))
+    if settled := tuple(dict.fromkeys(tool for tool, why in inert if by_settings(why))):
+        result = replace(result, message=_SETTLED.format(tools=" and ".join(settled)))
+    return result
+
+
+def _failed_advised(
+    result: Result, advised: tuple[tuple[str, str], ...], details: tuple[str, ...], check: str
+) -> Result:
+    """A failure whose tools run but cannot fail CI, placed on the ladder."""
+    # The ladder: a run that cannot fail is nothing in effect, so the result stays a failure; a run only after merge
+    # is in effect but late, so it warns (rule 5), and fully counts where a schedule is accepted.
+    if all(why.startswith(WEAKER) for _, why in advised):
+        # In effect, but weaker (an unmaintained tool, a run that corrects what it can): it warns.
+        tools = ", ".join(dict.fromkeys(tool for tool, _ in advised))
+        weaker = "; ".join(dict.fromkeys(why.removeprefix("it ") for _, why in advised))
+        return replace(result, status=Status.WARN, message=f"{tools} runs, but {weaker}").with_details(*details)
+    if all(why.startswith(_AFTER_MERGE) for _, why in advised):
+        return _after_merge(result, advised, details, check)
+    if all(why.startswith((_AFTER_MERGE, _ON_LABEL)) for _, why in advised):
+        # A label a person adds runs it before merge, but only on the pull requests someone labels: short of the bar.
+        tool, why = next((tool, why) for tool, why in advised if why.startswith(_ON_LABEL))
+        message = f"{tool} {why.removeprefix('it ')}, so it warns: a change nobody labels is not checked"
+        return replace(result, status=Status.WARN, message=message, held="label").with_details(
+            *details, *_automate(why)
+        )
+    # Detected but not automated: say what runs and why it cannot gate, not that nothing was found.
+    tool, why = advised[0]
+    more = len(dict.fromkeys(name for name, _ in advised)) - 1
+    said = why.removeprefix("it ") if why.startswith("it ") else f"cannot fail CI ({why})"
+    message = f"{tool} {said}" + (f" (and {more} more run{'s' * (more > 1)} that cannot gate)" if more > 0 else "")
+    return replace(result, message=message).with_details(*details, *_automate(why))
+
+
+def _after_merge(result: Result, advised: tuple[tuple[str, str], ...], details: tuple[str, ...], check: str) -> Result:
+    """A failure whose tools run only after merge: a pass where a schedule is accepted, else a warning."""
+    tools = ", ".join(dict.fromkeys(tool for tool, _ in advised))
+    if check in SCHEDULE_ACCEPTED:
+        return Result.passed(f"{tools} runs after merge, which counts for this check", *details)
+    message = f"{tools} runs only after merge"
+    return replace(result, status=Status.WARN, message=message, held="after-merge").with_details(*details)
+
+
+def _advised(tool: str, why: str) -> str:
+    """The detail for a run that cannot gate: local automation says where it runs, not that CI runs it."""
+    if why.startswith(_LOCAL):
+        return f"{tool} {why.removeprefix('it ')}"
+    return _ADVISED.format(tool=tool, why=why)
+
+
+_LOCAL = ("it runs only from", "it runs only in a git hook", "it runs only when a pull request is labelled")
+
+
+def _automate(why: str) -> tuple[str, ...]:
+    """How to make a run that cannot gate gate (`policy/local_automation.toml`)."""
+    hints = policy_tables.load("local_automation")["hints"]
+    return tuple(found["hint"] for found in hints if found["contains"] in why)[:1]
+
+
+_AFTER_MERGE = "it runs only after merge"
+_ON_LABEL = "it runs only when a pull request is labelled"
+# Checks a scheduled run fully meets (ground-truth rule 5).
+SCHEDULE_ACCEPTED = frozenset({"fuzz-testing", "mutation-testing", "dependency-audit", "link-check"})
 
 
 _ADVISED = "{tool} runs in CI but cannot fail it ({why})"
@@ -225,17 +297,56 @@ _SETTLED = "CI runs {tools}, but its settings leave it nothing to check"
 
 
 def _reached(result: Result, answer: object, *, allow_unknown: bool) -> Result:
-    """A pass whose tools reach only part of the code fills by that share and names missed folders (upstream #333).
-    Unknown reach is an error unless `allow_unknown`, which counts it as reached."""
-    found = getattr(answer, "reach", None)
-    if result.status is not Status.PASS or not isinstance(found, Reach):
+    """A pass or warning whose tools reach only part of the code fills by that share and names missed folders
+    (upstream #333). Unknown reach is an error unless `allow_unknown`, which counts it as reached."""
+    gated, late = getattr(answer, "reach", None), getattr(answer, "late_reach", None)
+    if result.held == "after-merge":
+        gated = late  # nothing gates: the runs after merge are the strongest
+    if result.status not in FILLS or not isinstance(gated, Reach):
         return result
+    # The strongest tool wins, per file: code only runs after merge reach warns; code no run reaches fails.
+    found = late if hasattr(answer, "late_reach") else gated  # None: the runs after merge reach the rest
+    late_only = tuple(item for item in gated.missed if found is None or item[0] not in dict(found.missed))
     language = getattr(answer, "language", "")
-    missed = tuple(_lines(_MISSED, place, lines, found.lines, language) for place, lines in found.missed)
-    unread = tuple(_lines(_UNREAD, place, lines, found.lines, language) for place, lines in found.unread)
+    missed = () if found is None else found.missed
+    said = _said(missed, late_only, gated.lines, language)
+    unread = tuple(_lines(_UNREAD, place, lines, gated.lines, language) for place, lines in gated.unread)
     if unread and not allow_unknown:
-        return unknown(f"what its runs reach of the {language} code", found.reasons, *unread, *missed)
-    return replace(result.with_details(*missed, *unread), share=found.share)
+        return unknown(f"what its runs reach of the {language} code", gated.reasons, *unread, *said)
+    result = replace(result.with_details(*said, *unread), share=gated.share)
+    if not missed:
+        return _late_only(result, late_only)
+    return _unreached(result, missed, gated.share, 1.0 if found is None else found.share)
+
+
+def _late_only(result: Result, late_only: tuple[tuple[str, int], ...]) -> Result:
+    """The result, warned when some code is reached only after merge."""
+    if not late_only:
+        return result
+    places = ", ".join(place for place, _ in late_only)
+    message = f"{result.message}, but only after merge on {places}"
+    return replace(result, status=Status.WARN, message=message, share=1.0, held="after-merge")
+
+
+def _unreached(result: Result, missed: tuple[tuple[str, int], ...], share: float, late_share: float) -> Result:
+    """The result failed for code no run reaches, keeping the credit for what the runs reach."""
+    credit = FILLS[result.status] * share + FILLS[Status.WARN] * (late_share - share)
+    # Code no run reaches fails, whether it is a unit of its own or a folder in one (ground-truth rule, 2026-12-08):
+    # the slot keeps what the runs reach, as if the missed code were a failing unit beside it.
+    where = "on none of this code" if late_share <= 0 else "not on all the code"
+    reach_it = f"make its runs reach {', '.join(place for place, _ in missed)} too"
+    failed = replace(result, status=Status.FAIL, message=f"{result.message}, but {where}", floor=credit)
+    return failed.with_details(reach_it)
+
+
+def _said(
+    missed: tuple[tuple[str, int], ...], late_only: tuple[tuple[str, int], ...], total: int, language: str
+) -> tuple[str, ...]:
+    """The details for code no run reaches, then for code only runs after merge reach."""
+    return (
+        *(_lines(_MISSED, place, lines, total, language) for place, lines in missed),
+        *(_lines(_LATE, place, lines, total, language) for place, lines in late_only),
+    )
 
 
 def _lines(template: str, place: str, lines: int, total: int, language: str) -> str:
@@ -243,6 +354,7 @@ def _lines(template: str, place: str, lines: int, total: int, language: str) -> 
 
 
 _MISSED = "no run reaches {place} ({lines} lines, {percent}% of the {language} lines)"
+_LATE = "only runs after merge reach {place} ({lines} lines, {percent}% of the {language} lines)"
 _UNREAD = "whether a run reaches {place} is not known ({lines} lines, {percent}% of the {language} lines)"
 
 
@@ -261,6 +373,7 @@ def judged[A: UnitAnswer](
     context: Context,
     answers: Callable[[str, Facts], LanguageAnswers[A]],
     judge: Judge[A],
+    check: str = "",
 ) -> Result:
     """The policy's judgement of each of `languages` in each unit; one result when they agree.
 
@@ -269,22 +382,31 @@ def judged[A: UnitAnswer](
     """
     found = _found(languages, context, answers)
     auxiliary: _Auxiliary = {(answer.language, answer.unit): named for answer, named in found if named}
-    results: dict[_Place, Result] = {}
-    roles = auxiliary_unit_roles(context.facts)
-    for answer, named in found:
-        allow_unknown = context.options.allow_unknown
-        result = _reached(
-            not_enforced(judge(answer, allow_unknown=allow_unknown), answer), answer, allow_unknown=allow_unknown
-        )
-        if (role := roles.get(answer.unit)) and not named:
-            result = _warned(result, _AUXILIARY_UNIT.format(unit=answer.unit, role=role))
-        # Auxiliary code failures are warnings; the label says why (upstream #549).
-        results[(answer.language, answer.unit)] = _warned(result) if named else result
+    results = _results(found, context, judge, check)
     none = "no unit of the project is written in these languages"
     merged, named_merged = _merged(results, auxiliary)
     folded = combined(merged, label=lambda place, kept: _label(place, kept, named_merged), none=none)
     units = dict.fromkeys(unit for _, unit in results)
     return replace(folded, places=tuple(_placed(unit, results, found, auxiliary) for unit in units))
+
+
+def _results[A: UnitAnswer](found: _Found[A], context: Context, judge: Judge[A], check: str) -> dict[_Place, Result]:
+    """Each answer's judgement, with its reach, breaches and auxiliary warnings, by place."""
+    results: dict[_Place, Result] = {}
+    roles = auxiliary_unit_roles(context.facts)
+    allow_unknown = context.options.allow_unknown
+    for answer, named in found:
+        result = _reached(
+            not_enforced(judge(answer, allow_unknown=allow_unknown), answer, check),
+            answer,
+            allow_unknown=allow_unknown,
+        )
+        result = breached(result, context.facts, answer.language, answer.unit, check, _tools_ran(answer))
+        if (role := roles.get(answer.unit)) and not named:
+            result = _warned(result, _AUXILIARY_UNIT.format(unit=answer.unit, role=role))
+        # Auxiliary code failures are warnings; the label says why (upstream #549).
+        results[(answer.language, answer.unit)] = _warned(result) if named else result
+    return results
 
 
 def _merged(results: Mapping[_Place, Result], auxiliary: _Auxiliary) -> tuple[dict[_Place, Result], _Auxiliary]:
@@ -309,7 +431,11 @@ def _placed[A: UnitAnswer](
 ) -> Placed:
     """One unit's result across its languages, with the tools that ran and any auxiliary names."""
     here = {language: result for (language, where), result in results.items() if where == unit}
-    named = sorted({name for (_, where), found_ in auxiliary.items() if where == unit for name in found_})
+    # The place is auxiliary only when all its languages are; otherwise each language says so itself.
+    every = all(auxiliary.get((language, unit)) for language in here)
+    named = (
+        sorted({name for (_, where), found_ in auxiliary.items() if where == unit for name in found_}) if every else []
+    )
     return Placed(
         ecosystem="",
         unit=unit,
@@ -329,7 +455,12 @@ def _asked[A: UnitAnswer](
 
     def asked(language: str, facts: Facts) -> LanguageAnswers[A]:
         found, roles = answers(language, facts), auxiliary_unit_roles(facts)
-        return replace(found, units=tuple(answer for answer in found.units if answer.unit not in roles or keep(answer)))
+        kept = tuple(
+            answer
+            for answer in found.units
+            if (answer.unit not in roles and not found.auxiliary.get(answer.unit)) or keep(answer)
+        )
+        return replace(found, units=kept)
 
     return asked
 
@@ -359,7 +490,9 @@ def _runner[A: UnitAnswer](
         by_ecosystem_ = {e: e.languages & now for e in registered() if e.languages & now}
         judging = _hosted(judge, context.facts) if name in OF_A_NATIVE_BUILD else judge
         return check_each_ecosystem(
-            context, by_ecosystem_, lambda judged_languages, found: judged(judged_languages, found, answers, judging)
+            context,
+            by_ecosystem_,
+            lambda judged_languages, found: judged(judged_languages, found, answers, judging, name),
         )
 
     return run

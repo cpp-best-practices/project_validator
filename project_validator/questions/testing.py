@@ -109,8 +109,21 @@ def tests(language: str, facts: Facts) -> LanguageToolAnswers:
     """Whether each unit has tests of `language`, and whether CI runs them."""
     found = _answers(language, facts)
     elsewhere = frozenset(fact.directory for fact in facts.of(CodeElsewhere))
-    units = (_through(_of_tests(answer, facts, elsewhere), facts) for answer in found.units)
-    return replace(found, units=tuple(units))
+    units = tuple(_through(_of_tests(answer, facts, elsewhere), facts) for answer in found.units)
+    return replace(found, units=tuple(_borrowed(answer, units) for answer in units))
+
+
+def _borrowed(answer: ToolAnswer, units: tuple[ToolAnswer, ...]) -> ToolAnswer:
+    """A unit whose tests are all in test units (Racket's X-test tests X and X-lib) takes their verdict and runs."""
+    lenders = [found for found in units if found.unit in answer.lent_by]
+    if not answer.lent_by or answer.answer is Answer.YES or len(lenders) != len(answer.lent_by):
+        return answer
+    runs = tuple(dict.fromkeys(ran for lender in lenders for ran in lender.runs))
+    unknowns = tuple(dict.fromkeys(unknown for lender in lenders for unknown in lender.unknowns))
+    # Every lender's tests must run: the weakest verdict among them.
+    verdicts = {lender.answer for lender in lenders}
+    verdict = next((found for found in (Answer.NO, Answer.UNKNOWN) if found in verdicts), Answer.YES)
+    return replace(answer, answer=verdict, runs=runs, unknowns=(*answer.unknowns, *unknowns))
 
 
 TESTS_QUESTION = Question(

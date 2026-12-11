@@ -7,6 +7,9 @@
 most_nodes = 10000
 # At most this many disjuncts are written out for one condition.
 most_disjuncts = 64
+# What a command requires spells out at most this many of them; past it, only the first, and the others are counted
+# (redis: 64 ways of 27 clauses each, on thousands of commands, made a 230 MB report).
+most_written = 2
 # At most this many values of one thing (a variable set in branches) are followed.
 most_choices = 32
 

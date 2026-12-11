@@ -145,7 +145,7 @@ class SkippedConstructTests(unittest.TestCase):
         """A target depending on an add_custom_command's output runs its linter when CI builds it (neovim)."""
         files = {"CMakeLists.txt": C_PROJECT + GLOB_TARGET, "scripts/x.sh": "#!/bin/sh\n", **_built_target("lintsh")}
         result = _run(static_analysis, files)
-        self.assertIn("Shell (tooling only): shellcheck runs", result.message)
+        self.assertIn("Shell: shellcheck runs", result.message)
 
     def test_a_cmake_script_test_runner_runs_the_tests_it_executes(self) -> None:
         """A target that runs busted through a `cmake -P` script runs the Lua tests (neovim)."""

@@ -40,7 +40,7 @@ def judge_fuzzing(answer: FuzzAnswer, *, allow_unknown: bool) -> Result:
     run = f"run {either(tools.how(RUNS))} in CI"
     if answer.answer is Answer.UNKNOWN and not allow_unknown:
         return unknown("whether CI runs the fuzz targets", tools.unknowns, run)
-    return Result.warned(f"{found}, but no CI configuration runs {either(tools.how(RUNS))}", run)
+    return Result.failed(f"{found}, but no CI configuration runs {either(tools.how(RUNS))}", run)
 
 
 __all__ = ["judge_fuzzing"]

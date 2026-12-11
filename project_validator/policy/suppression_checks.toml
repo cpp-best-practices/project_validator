@@ -1,0 +1,33 @@
+# Which check an inline suppression breaches when it names no rule it could name, or gives no reason (docs/rules.md
+# section 7), by the tool its marker silences (`facts.suppressions.Marker.tool`). A suppression counts only where CI
+# runs that tool, or one of `honoured_by`, on the file; a compiler's always runs where the code is built.
+[checks]
+"clang-tidy" = "static-analysis"
+"clippy" = "static-analysis"
+"compiler" = "compiler-warnings"
+"cppcheck" = "static-analysis"
+"deno lint" = "static-analysis"
+"Error Prone" = "compiler-warnings"
+"eslint" = "static-analysis"
+"flake8" = "static-analysis"
+"golangci-lint" = "static-analysis"
+"mypy" = "type-checking"
+"PHPStan" = "static-analysis"
+"pylint" = "static-analysis"
+"RuboCop" = "static-analysis"
+"ruff check" = "static-analysis"
+"rustc" = "compiler-warnings"
+"tsc" = "type-checking"
+
+# Other tools that obey a marker's syntax.
+[honoured_by]
+"mypy" = ["pyright", "basedpyright", "pyrefly", "ty"]
+"tsc" = ["deno check", "vue-tsc"]
+
+# Markers whose syntax can't name a rule: a reason alone allows them.
+[unnamed]
+tools = ["tsc"]
+
+# Tools whose suppressions run wherever the code is built, without a run of their own to find.
+[always]
+tools = ["compiler", "rustc", "Error Prone"]

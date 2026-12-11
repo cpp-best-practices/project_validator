@@ -32,6 +32,11 @@ EUNIT = {
 SUITE = {"test/shop_SUITE.erl": "-module(shop_SUITE).\n-export([all/0]).\n\nall() -> [adds].\n"}
 MIX_DEPS = {"mix.exs": 'defmodule Shop.MixProject do\n  use Mix.Project\n  defp deps, do: [{:jason, "~> 1.4"}]\nend\n'}
 # The packages providing the tools' Mix tasks: a task from a package mix.exs doesn't list is absent (upstream #476).
+UNGATED = ", but no threshold fails CI when it falls"
+LINE_GATE = (
+    "fail CI when line coverage falls below a threshold (gcovr --fail-under-branch, coverage.py fail_under, "
+    "a Codecov status target)"
+)
 TOOL_DEPS = {
     "mix.exs": "defmodule Shop.MixProject do\n  use Mix.Project\n  defp deps, do: ["
     '{:credo, "~> 1.7"}, {:sobelow, "~> 0.13"}, {:mix_audit, "~> 2.1"}, {:excoveralls, "~> 0.18"}]\nend\n'
@@ -151,7 +156,7 @@ class ElixirTests(unittest.TestCase):
     def test_exunit_tests_run_by_mix_test(self) -> None:
         self.assertEqual(self._run(tests_run, {**EXUNIT, **_ci("mix test")}).status, Status.PASS)
         self.assertEqual(self._run(tests_run, {**EXUNIT, **_ci("mix coveralls.github")}).status, Status.PASS)
-        self.assertEqual(self._run(tests_run, {**EXUNIT, **_ci("mix compile")}).status, Status.WARN)
+        self.assertEqual(self._run(tests_run, {**EXUNIT, **_ci("mix compile")}).status, Status.FAIL)
         no_tests = {"test/shop_test.exs": "defmodule ShopTest do\n  use ExUnit.Case\nend\n", **_ci("mix test")}
         self.assertEqual(self._run(tests_run, no_tests).status, Status.FAIL)
         elsewhere = {"lib/shop_test.exs": 'test "adds" do\nend\n', **_ci("mix test")}
@@ -160,16 +165,11 @@ class ElixirTests(unittest.TestCase):
     def test_coverage_is_lines_from_cover_or_excoveralls(self) -> None:
         self.assertEqual(self._run(coverage, _ci("mix test")).status, Status.FAIL)
         result = self._run(coverage, _ci("mix test --cover"))
-        self.assertEqual(
-            result,
-            Result.passed(
-                "line coverage is reported with mix test --cover",
-                "consider failing CI when line coverage falls below a threshold",
-            ),
-        )
+        self.assertEqual(result, Result.failed(f"line coverage is reported with mix test --cover{UNGATED}", LINE_GATE))
         for task in ("mix coveralls", "mix coveralls.json", "mix coveralls.github"):
             with self.subTest(task=task):
-                self.assertEqual(self._run(coverage, {**TOOL_DEPS, **_ci(task)}).status, Status.PASS)
+                result = self._run(coverage, {**TOOL_DEPS, **_ci(task)})
+                self.assertEqual(result.message, f"line coverage is reported with excoveralls{UNGATED}")
 
     def test_credo_strict_is_the_warning_set(self) -> None:
         result = self._run(compiler_warnings, _ci("mix credo --strict"))
@@ -218,14 +218,14 @@ class ElixirTests(unittest.TestCase):
         self.assertEqual(self._run(security_scanning, {**TOOL_DEPS, **_ci("mix sobelow --exit")}).status, Status.PASS)
         self.assertEqual(self._run(security_scanning, github_steps("uses: sobelow/action@v1")).status, Status.PASS)
         self.assertEqual(
-            self._run(security_scanning, github_steps("uses: github/codeql-action/analyze@v3")).status, Status.WARN
+            self._run(security_scanning, github_steps("uses: github/codeql-action/analyze@v3")).status, Status.FAIL
         )
 
     def test_mix_audit_audits_the_hex_packages(self) -> None:
         for command in ("mix deps.audit", "mix hex.audit"):
             with self.subTest(command=command):
                 self.assertEqual(self._run(dependency_audit, {**TOOL_DEPS, **_ci(command)}).status, Status.PASS)
-        self.assertEqual(self._run(dependency_audit, _ci("mix deps.get")).status, Status.WARN)
+        self.assertEqual(self._run(dependency_audit, _ci("mix deps.get")).status, Status.FAIL)
 
     def test_mix_dependencies_are_locked_by_mix_lock(self) -> None:
         result = self._run(dependency_management, MIX_DEPS)
@@ -277,7 +277,7 @@ class ErlangTests(unittest.TestCase):
         self.assertEqual(self._run(tests_run, {**EUNIT, **_ci("rebar3 eunit")}).status, Status.PASS)
         self.assertEqual(self._run(tests_run, {**SUITE, **_ci("rebar3 as test ct")}).status, Status.PASS)
         self.assertEqual(self._run(tests_run, {**EUNIT, **SUITE, **_ci("rebar3 do eunit, ct")}).status, Status.PASS)
-        self.assertEqual(self._run(tests_run, {**EUNIT, **_ci("rebar3 compile")}).status, Status.WARN)
+        self.assertEqual(self._run(tests_run, {**EUNIT, **_ci("rebar3 compile")}).status, Status.FAIL)
         self.assertEqual(self._run(tests_run, _ci("rebar3 ct")).status, Status.FAIL)
         no_tests = {"test/shop_tests.erl": "-module(shop_tests).\n", **_ci("rebar3 eunit")}
         self.assertEqual(self._run(tests_run, no_tests).status, Status.FAIL)
@@ -287,10 +287,7 @@ class ErlangTests(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertEqual(
                     self._run(coverage, _ci(command)),
-                    Result.passed(
-                        "line coverage is reported with rebar3 cover",
-                        "consider failing CI when line coverage falls below a threshold",
-                    ),
+                    Result.failed(f"line coverage is reported with rebar3 cover{UNGATED}", LINE_GATE),
                 )
         self.assertEqual(self._run(coverage, _ci("rebar3 eunit")).status, Status.FAIL)
 

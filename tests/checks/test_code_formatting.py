@@ -21,10 +21,12 @@ from tests.support import (
     BARE_PROJECT,
     CI_FILES,
     GITHUB_WORKFLOW,
+    OUTSIDE_TRIGGER,
     UNSTRUCTURED_CI_FILES,
     WELL_CONFIGURED,
     WELL_CONFIGURED_PYTHON,
     WELL_CONFIGURED_RUST,
+    assert_in_ci,
     ci_running,
     github_job,
     make_context,
@@ -91,7 +93,7 @@ class CodeFormattingTests(unittest.TestCase):
         # Defined but not run: the message names it beside clang-format, which alone is suggested.
         idle = self._run({"uncrustify.cfg": "", **github_job("ubuntu-latest", "echo build")})
         self.assertEqual(
-            idle, Result.warned("uncrustify.cfg is defined but CI does not run clang-format or uncrustify", self.HINT)
+            idle, Result.failed("uncrustify.cfg is defined but CI does not run clang-format or uncrustify", self.HINT)
         )
 
     def test_checking_commands_in_any_ci_pass(self) -> None:
@@ -104,7 +106,7 @@ class CodeFormattingTests(unittest.TestCase):
             for command in commands:
                 with self.subTest(ci=provider, command=command):
                     result = self._run({**CLANG_FORMAT, **ci_running(provider, command)})
-                    self.assertEqual(result.status, Status.PASS)
+                    self.assertEqual(result.status, Status.ERROR if provider in OUTSIDE_TRIGGER else Status.PASS)
 
     def test_rewriting_files_enforces_nothing_unless_a_change_fails_or_is_committed(self) -> None:
         rewrite = "clang-format -i src/*"
@@ -160,15 +162,15 @@ class CodeFormattingTests(unittest.TestCase):
 
     def test_printing_the_formatted_code_is_not_a_formatter_run(self) -> None:
         result = self._run({**CLANG_FORMAT, **github_job("ubuntu-latest", "clang-format --dry-run src/*")})
-        self.assertEqual(result.status, Status.WARN)
+        self.assertEqual(result.status, Status.FAIL)
 
-    def test_warns_when_ci_does_not_run_clang_format(self) -> None:
+    def test_fails_when_ci_does_not_run_clang_format(self) -> None:
         result = self._run({**CLANG_FORMAT, **github_job("ubuntu-latest", "cmake -S . -B build")})
-        self.assertEqual(result, Result.warned(".clang-format is defined but CI does not run clang-format", self.HINT))
+        self.assertEqual(result, Result.failed(".clang-format is defined but CI does not run clang-format", self.HINT))
 
     def test_mentioning_the_config_file_in_ci_does_not_count(self) -> None:
         workflow = {GITHUB_WORKFLOW: "on:\n  push:\n    paths-ignore: ['.clang-format', '_clang-format']\n"}
-        self.assertEqual(self._run({**CLANG_FORMAT, **workflow}).status, Status.WARN)
+        self.assertEqual(self._run({**CLANG_FORMAT, **workflow}).status, Status.FAIL)
 
     def test_running_clang_format_without_a_config_file_fails(self) -> None:
         result = self._run(github_job("ubuntu-latest", "clang-format --dry-run -Werror src/*.cpp"))
@@ -191,10 +193,10 @@ class CodeFormattingTests(unittest.TestCase):
                 )
                 self.assertTrue(result.details[0].startswith("not read: the jobs and commands:"), result.details)
                 allowed = self._run({**CLANG_FORMAT, **ci_running(provider, "cmake --build build")}, ALLOW_UNKNOWN)
-                self.assertEqual(allowed.status, Status.WARN)
+                self.assertEqual(allowed.status, Status.FAIL)
                 # What is read counts, unknowns or not.
                 checked = self._run({**CLANG_FORMAT, **ci_running(provider, "clang-format -n -Werror src/*")})
-                self.assertEqual(checked.status, Status.PASS)
+                self.assertEqual(checked.status, Status.ERROR if provider in OUTSIDE_TRIGGER else Status.PASS)
 
 
 class PythonCodeFormattingTests(unittest.TestCase):
@@ -213,7 +215,7 @@ class PythonCodeFormattingTests(unittest.TestCase):
             for tool, command in commands.items():
                 with self.subTest(ci=provider, tool=tool):
                     result = self._run(ci_running(provider, command))
-                    self.assertEqual(result, Result.passed(f"CI enforces the {tool} style"))
+                    assert_in_ci(self, provider, result, Result.passed(f"CI enforces the {tool} style"))
 
     def test_formatter_actions_pass(self) -> None:
         for step, tool in (
@@ -243,9 +245,9 @@ class PythonCodeFormattingTests(unittest.TestCase):
         }
         self.assertEqual(self._run(files), Result.passed("CI enforces the ruff format style"))
 
-    def test_warns_when_configured_but_ci_does_not_format(self) -> None:
+    def test_fails_when_configured_but_ci_does_not_format(self) -> None:
         files = {"pyproject.toml": "[tool.black]\nline-length = 100\n", **github_job("ubuntu-latest", "pytest")}
-        expected = Result.warned(
+        expected = Result.failed(
             "pyproject.toml is defined but CI does not run ruff format, black, autopep8 or yapf", self.HINT
         )
         self.assertEqual(self._run(files), expected)
@@ -305,7 +307,7 @@ class RustCodeFormattingTests(unittest.TestCase):
             for command in commands:
                 with self.subTest(ci=provider, command=command):
                     result = self._run(ci_running(provider, command))
-                    self.assertEqual(result, Result.passed("CI enforces the rustfmt style"))
+                    assert_in_ci(self, provider, result, Result.passed("CI enforces the rustfmt style"))
 
     def test_the_rustfmt_action_passes(self) -> None:
         result = self._run(_uses({"uses": "actions-rust-lang/rustfmt@v1"}))
@@ -317,9 +319,9 @@ class RustCodeFormattingTests(unittest.TestCase):
                 result = self._run({name: "max_width = 120\n", **github_job("ubuntu-latest", "cargo fmt --check")})
                 self.assertEqual(result, Result.passed(f"{name} is defined and CI runs rustfmt"))
 
-    def test_warns_when_ci_only_mentions_the_config_file(self) -> None:
+    def test_fails_when_ci_only_mentions_the_config_file(self) -> None:
         result = self._run({"rustfmt.toml": "edition = '2024'\n", GITHUB_WORKFLOW: "paths: ['rustfmt.toml']\n"})
-        expected = Result.warned(
+        expected = Result.failed(
             "rustfmt.toml is defined but CI does not run rustfmt", "consider a CI job that runs cargo fmt --check"
         )
         self.assertEqual(result, expected)
@@ -398,8 +400,8 @@ class AnswerTests(unittest.TestCase):
         files = {"meson.build": "project('app', 'cpp')\n", "src/a.cpp": "", "docs/conf.py": "", **CLANG_FORMAT}
         files |= github_job("ubuntu-latest", "clang-format -n -Werror src/a.cpp")
         with temp_project(files) as root:
-            # Python only in the docs is auxiliary by default (upstream #182), as it is when named.
-            self.assertEqual(code_formatting.run(make_context(root)).status, Status.WARN)
+            # Python in docs/ is product unless named: a folder name makes nothing auxiliary.
+            self.assertEqual(code_formatting.run(make_context(root)).status, Status.FAIL)
             context = make_context(root, auxiliary=("docs",))
             self.assertIn("Python", context.structure.languages)
             result = code_formatting.run(context)

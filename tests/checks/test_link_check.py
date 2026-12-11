@@ -12,7 +12,7 @@ from tests.layouts.documentation import BOOK, MKDOCS, PAGES
 from tests.support import github_action, github_job, make_context, run_in_layout, temp_project
 
 CHECKED = "CI checks the documentation's links with {}"
-NOT_CHECKED = (Status.WARN, "no link check found in CI configuration")
+NOT_CHECKED = (Status.FAIL, "no link check found in CI configuration")
 SPHINX = {"docs/conf.py": 'project = "Shop"\nextensions = []\n', "docs/index.rst": "Shop\n====\n"}
 
 
@@ -30,7 +30,7 @@ class LinkCheckTests(unittest.TestCase):
             ),
         )
 
-    def test_a_link_checker_run_on_the_site_passes_and_none_warns(self) -> None:
+    def test_a_link_checker_run_on_the_site_passes_and_none_fails(self) -> None:
         for line, tool in (
             ("lychee --no-progress 'docs/**/*.md'", "lychee"),
             ("npx --yes markdown-link-check docs/index.md", "markdown-link-check"),
@@ -48,7 +48,7 @@ class LinkCheckTests(unittest.TestCase):
         self.assertIn("lychee --no-progress", result.details[0])
         # `lychee --dump` lists the links without checking them.
         result = run_in_layout(self, "MkDocs site", link_check, _ci("lychee --dump 'docs/**/*.md'"))
-        self.assertEqual(result.status, Status.WARN)
+        self.assertEqual(result.status, Status.FAIL)
 
     def test_the_lychee_action_fails_the_job_unless_told_not_to(self) -> None:
         action = github_action("lycheeverse/lychee-action@v2", args="--no-progress 'docs/**/*.md'")
@@ -58,7 +58,7 @@ class LinkCheckTests(unittest.TestCase):
         by_default = github_action("lycheeverse/lychee-action@v2")
         self.assertEqual(run_in_layout(self, "MkDocs site", link_check, by_default).status, Status.PASS)
         reporting = github_action("lycheeverse/lychee-action@v2", fail="false")
-        self.assertEqual(run_in_layout(self, "MkDocs site", link_check, reporting).status, Status.WARN)
+        self.assertEqual(run_in_layout(self, "MkDocs site", link_check, reporting).status, Status.FAIL)
 
     def test_the_markdown_link_check_actions(self) -> None:
         for name in (
@@ -103,7 +103,7 @@ class LinkCheckTests(unittest.TestCase):
         result = run_in_layout(self, "MkDocs site", link_check, {**configured, **_ci("mkdocs build --strict")})
         self.assertEqual(result.status, Status.PASS)
         result = run_in_layout(self, "MkDocs site", link_check, {**with_plugin, **_ci("mkdocs serve")})
-        self.assertEqual(result.status, Status.WARN)
+        self.assertEqual(result.status, Status.FAIL)
 
     def test_a_scheduled_job_counts(self) -> None:
         workflow = (
@@ -112,7 +112,10 @@ class LinkCheckTests(unittest.TestCase):
         )
         files = {"mkdocs.yml": MKDOCS, **PAGES, ".github/workflows/links.yml": workflow}
         with temp_project(files) as root:
-            self.assertEqual(run_check(link_check, make_context(root)), Result.passed(CHECKED.format("lychee")))
+            result = run_check(link_check, make_context(root))
+        self.assertEqual(
+            (result.status, result.message), (Status.PASS, "lychee runs after merge, which counts for this check")
+        )
 
     def test_does_not_apply_without_a_documentation_site(self) -> None:
         with temp_project({"README.md": "# Shop\n", "src/main.py": "", **_ci("lychee README.md")}) as root:

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unittest
 
-from project_validator.facts.tools import ToolRun
+from project_validator.facts.tools import ToolRun, _first_word
 from tests.support import github_job, make_context, temp_project
 
 PROJECT = {"pyproject.toml": "[project]\nname = 'app'\n", "src/app.py": "", "tests/test_app.py": ""}
@@ -33,6 +33,10 @@ class ToolScopeTests(unittest.TestCase):
         for command in commands:
             with self.subTest(command=command):
                 self.assertEqual(self._scopes(command), {(".",)})
+
+    def test_paths_start_after_an_interpreter_s_build_script_only(self) -> None:
+        self.assertEqual(_first_word(("texlua", "build.lua", "check")), 2)
+        self.assertEqual(_first_word(("lua", "-e", "print(1)")), 1)
 
 
 class ToolsAskedTests(unittest.TestCase):

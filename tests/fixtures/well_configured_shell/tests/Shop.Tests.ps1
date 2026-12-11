@@ -1,3 +1,6 @@
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+
 BeforeAll {
     Import-Module "$PSScriptRoot/../src/Shop.psm1" -Force
 }

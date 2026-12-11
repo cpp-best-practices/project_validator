@@ -108,7 +108,7 @@ class NixTests(unittest.TestCase):
         for line in ("nix flake check", "nix flake check --all-systems", "nix build .#checks.x86_64-linux.default"):
             with self.subTest(line=line):
                 self.assertEqual(run_in_layout(self, "Nix flake", tests_run, _ci(line)).status, Status.PASS)
-        self.assertEqual(run_in_layout(self, "Nix flake", tests_run, _ci("nix build")).status, Status.WARN)
+        self.assertEqual(run_in_layout(self, "Nix flake", tests_run, _ci("nix build")).status, Status.FAIL)
         self.assertEqual(run_in_layout(self, "Nix expressions", tests_run, _ci("nix flake check")).status, Status.FAIL)
 
     def test_the_formatters_check_or_apply(self) -> None:

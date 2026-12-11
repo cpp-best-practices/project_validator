@@ -1,0 +1,4 @@
+# A unit a native build and another ecosystem's build share (meson-python, scikit-build): its native code is built
+# into that ecosystem's package, and that package's tests exercise it (`tests-run`).
+build_systems = ["CMake", "Meson", "Make", "Automake", "Autotools", "Bazel", "Ninja", "MSBuild"]
+languages = ["C", "C++"]

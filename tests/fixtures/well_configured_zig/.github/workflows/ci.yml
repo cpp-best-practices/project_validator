@@ -33,3 +33,4 @@ jobs:
           version: "0.14.1"
       - run: sudo apt-get install -y kcov
       - run: zig test src/shop.zig --test-cmd kcov --test-cmd --include-pattern=src --test-cmd kcov-output --test-cmd-bin
+      - uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v7

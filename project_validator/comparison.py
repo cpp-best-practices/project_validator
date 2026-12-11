@@ -136,6 +136,11 @@ def check_version(before: Mapping[str, object]) -> None:
 def compare(before: Mapping[str, object], after: Score) -> Comparison:
     """The score `after` against the score `before` holds (see `earlier`)."""
     check_version(before)
+    if _paths(before.get("scope")) != _paths(after.scope):
+        raise ComparisonError(
+            "the two runs judged different code (the score's scope: the repository file's entries and the lists "
+            "given on the command line): their numbers are not compared"
+        )
     slots = _earlier_slots(before.get("cells"))
     changes = [change for cell in after.cells if (change := _change(cell, slots.get(_key(cell)), after.slots))]
     regressions = [change for change in changes if _regressed(change, slots.get(_key_of(change)))]
@@ -146,6 +151,20 @@ def compare(before: Mapping[str, object], after: Score) -> Comparison:
         regressions=tuple(sorted(regressions, key=lambda change: change.points)),
         gains=tuple(sorted(gains, key=lambda change: -change.points)),
     )
+
+
+def _paths(scope: object) -> dict[str, list[str]]:
+    """A score's scope without the reasons, which can change without changing what is judged."""
+    found = scope if isinstance(scope, Mapping) else {}
+    return {key: sorted(_entries(value)) for key, value in found.items()}
+
+
+def _entries(listed: object) -> list[str]:
+    """`tools/gen` for a path -> reason entry; `--auxiliary scripts/` for an option -> names entry."""
+    found: list[str] = []
+    for key, value in listed.items() if isinstance(listed, Mapping) else ():
+        found += [f"{key} {name}" for name in value] if isinstance(value, list) else [str(key)]
+    return found
 
 
 def _key(cell: Cell) -> _Key:

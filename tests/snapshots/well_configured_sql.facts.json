@@ -14,9 +14,9 @@
       "kind": "SourceFile",
       "language": "YAML",
       "license": "",
-      "lines": 9,
+      "lines": 11,
       "origin": ".github/workflows/ci-lint.yml",
-      "role": "product"
+      "role": "ci"
     },
     {
       "ambiguous": false,
@@ -26,7 +26,7 @@
       "license": "",
       "lines": 26,
       "origin": ".github/workflows/ci.yml",
-      "role": "product"
+      "role": "ci"
     },
     {
       "ambiguous": false,
@@ -36,7 +36,7 @@
       "license": "",
       "lines": 6,
       "origin": ".github/workflows/copy-paste-detection.yml",
-      "role": "product"
+      "role": "ci"
     },
     {
       "ambiguous": false,
@@ -94,7 +94,7 @@
       "kind": "SourceFile",
       "language": "JSON",
       "license": "",
-      "lines": 4,
+      "lines": 7,
       "origin": "renovate.json",
       "role": "product"
     },
@@ -167,7 +167,7 @@
       "line": null,
       "origin": ".github/workflows/ci-lint.yml",
       "problem": null,
-      "role": "product",
+      "role": "ci",
       "unread": null
     },
     {
@@ -177,7 +177,7 @@
       "line": null,
       "origin": ".github/workflows/ci.yml",
       "problem": null,
-      "role": "product",
+      "role": "ci",
       "unread": null
     },
     {
@@ -187,7 +187,7 @@
       "line": null,
       "origin": ".github/workflows/copy-paste-detection.yml",
       "problem": null,
-      "role": "product",
+      "role": "ci",
       "unread": null
     },
     {
@@ -425,6 +425,98 @@
       "via": []
     },
     {
+      "advisory": "",
+      "argv": [
+        "pipx",
+        "run",
+        "check-jsonschema",
+        "--builtin-schema",
+        "vendor.renovate",
+        "renovate.json"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci-lint.yml:ci-lint",
+      "kind": "Command",
+      "line": "pipx run check-jsonschema --builtin-schema vendor.renovate renovate.json",
+      "origin": ".github/workflows/ci-lint.yml:10:9 (jobs.ci-lint.steps[4].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "check-jsonschema",
+        "--builtin-schema",
+        "vendor.renovate",
+        "renovate.json"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci-lint.yml:ci-lint",
+      "kind": "Command",
+      "line": "pipx run check-jsonschema --builtin-schema vendor.renovate renovate.json",
+      "origin": ".github/workflows/ci-lint.yml:10:9 (jobs.ci-lint.steps[4].run)",
+      "piped": [],
+      "requires": "",
+      "via": [
+        ".github/workflows/ci-lint.yml:10:9 (jobs.ci-lint.steps[4].run)"
+      ]
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "pipx",
+        "run",
+        "yamllint",
+        "."
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci-lint.yml:ci-lint",
+      "kind": "Command",
+      "line": "pipx run yamllint .",
+      "origin": ".github/workflows/ci-lint.yml:11:9 (jobs.ci-lint.steps[5].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "argv": [
+        "yamllint",
+        "."
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci-lint.yml:ci-lint",
+      "kind": "Command",
+      "line": "pipx run yamllint .",
+      "origin": ".github/workflows/ci-lint.yml:11:9 (jobs.ci-lint.steps[5].run)",
+      "piped": [],
+      "requires": "",
+      "via": [
+        ".github/workflows/ci-lint.yml:11:9 (jobs.ci-lint.steps[5].run)"
+      ]
+    },
+    {
       "kind": "StepReference",
       "origin": ".github/workflows/ci-lint.yml:6:9 (jobs.ci-lint.steps[0].uses)",
       "reference": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
@@ -565,7 +657,8 @@
         "sqlfluff",
         "lint",
         "models",
-        "tests"
+        "tests",
+        "migrations"
       ],
       "condition": null,
       "directory": null,
@@ -577,7 +670,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:test[0]",
       "kind": "Command",
-      "line": "sqlfluff lint models tests",
+      "line": "sqlfluff lint models tests migrations",
       "origin": ".github/workflows/ci.yml:23:9 (jobs.test.steps[4].run)",
       "piped": [],
       "requires": "",
@@ -808,7 +901,8 @@
         "sqlfluff",
         "lint",
         "models",
-        "tests"
+        "tests",
+        "migrations"
       ],
       "condition": null,
       "directory": null,
@@ -820,7 +914,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:test[1]",
       "kind": "Command",
-      "line": "sqlfluff lint models tests",
+      "line": "sqlfluff lint models tests migrations",
       "origin": ".github/workflows/ci.yml:23:9 (jobs.test.steps[4].run)",
       "piped": [],
       "requires": "",
@@ -1013,7 +1107,9 @@
       "compilers": [],
       "configurations": [],
       "default_compiler": false,
-      "ecosystems": [],
+      "ecosystems": [
+        "JSON Schema"
+      ],
       "heuristic": false,
       "job": ".github/workflows/ci-lint.yml:ci-lint",
       "kind": "Job",
@@ -1207,6 +1303,7 @@
       "reader": "Renovate configuration"
     },
     {
+      "cooldown": "yes",
       "directories": [
         "."
       ],
@@ -1232,7 +1329,8 @@
       "origin": ".github/workflows/ci.yml:23:9 (jobs.test.steps[4].run)",
       "paths": [
         "models",
-        "tests"
+        "tests",
+        "migrations"
       ],
       "provides": {
         "analysis": [
@@ -1246,6 +1344,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "sqlfluff",
       "ungated": "",
       "unread": "",
@@ -1277,6 +1376,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "squawk",
       "ungated": "",
       "unread": "",
@@ -1305,6 +1405,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "dbt parse",
       "ungated": "",
       "unread": "",
@@ -1333,6 +1434,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "dbt test",
       "ungated": "",
       "unread": "",
@@ -1351,7 +1453,8 @@
       "origin": ".github/workflows/ci.yml:23:9 (jobs.test.steps[4].run)",
       "paths": [
         "models",
-        "tests"
+        "tests",
+        "migrations"
       ],
       "provides": {
         "analysis": [
@@ -1365,6 +1468,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "sqlfluff",
       "ungated": "",
       "unread": "",
@@ -1396,6 +1500,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "squawk",
       "ungated": "",
       "unread": "",
@@ -1424,6 +1529,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "dbt parse",
       "ungated": "",
       "unread": "",
@@ -1452,6 +1558,7 @@
       "scope": [
         "."
       ],
+      "stops": [],
       "tool": "dbt test",
       "ungated": "",
       "unread": "",
@@ -1472,7 +1579,9 @@
         {
           "compilers": [],
           "configurations": [],
-          "ecosystems": [],
+          "ecosystems": [
+            "JSON Schema"
+          ],
           "name": ".github/workflows/ci-lint.yml: ci-lint",
           "os": "linux",
           "toolchains": []
@@ -1540,7 +1649,7 @@
           {
             "directory": ".github/workflows",
             "files": 3,
-            "role": "product"
+            "role": "ci"
           },
           {
             "directory": "models/staging",

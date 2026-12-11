@@ -193,6 +193,7 @@ def _wired(wiring: Wiring, kind: str, facts: Facts) -> list[Setting]:
     if kind == "maven":
         plugins = facts.where(Setting, tool="Maven", key=f"plugin.{wiring.maven_plugin}")
         goal = wiring.bound_goal
+        # A Maven plugin setting's value is a tuple of goal names.
         return [found for found in plugins if goal is None or any(map(goal.fullmatch, found.value))]  # type: ignore[call-overload]
     applied = [
         found for found in facts.where(Setting, tool="Gradle", key="plugin") if found.value == wiring.gradle_plugin

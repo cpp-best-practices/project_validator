@@ -40,6 +40,9 @@ class Run:
     inert: str = ""
     # Why its threshold gates nothing (`--fail-under=0`): in place but not enforced (upstream #477).
     ungated: str = ""
+    # The paths it reaches, when its configuration or its kind says rather than its command line (vitest's
+    # typecheck.include; a test calling all_critic_ok, which reads lib/).
+    paths: tuple[str, ...] = ()
 
 
 type Claim = Callable[[Command, Facts], Run | None]
@@ -181,11 +184,15 @@ class ToolRun(Fact):
     included: tuple[tuple[str, str, str], ...] = ()
     # Why a threshold it is given gates nothing (see `Run.ungated`).
     ungated: str = ""
+    # Nested modules it stops at (`go test ./...` in the root does not enter `tools/go.mod`'s module).
+    stops: tuple[str, ...] = ()
 
     def reaches(self, path: str) -> bool:
         """Whether the run reaches project file `path`, given the paths its command names and its settings."""
         named = not self.paths or any(within(path, found) or globbed(path, found) for found in self.paths)
-        if not named or any(_matches(path, *found) for found in self.excluded):
+        if not named or any(within(path, stop) for stop in self.stops):
+            return False
+        if any(_matches(path, *found) for found in self.excluded):
             return False
         return not self.included or any(_matches(path, *found) for found in self.included)
 
@@ -195,6 +202,11 @@ class ToolRun(Fact):
         A run in the root unit's `src/` covers the root unit; a run in a workspace member covers only that member.
         """
         units = tuple(units)
+        if any(within(unit, stop) for stop in self.stops):
+            return False
+        if self.paths and not self.unread:
+            # A run naming what it checks (`mvn -pl person-service`, `pytest tests/a`) covers only their units.
+            return any(within(unit, path) or unit == owner(path, units) for path in self.paths)
         return any(within(unit, scope) or unit == owner(scope, units) for scope in self.scope)
 
 
@@ -396,6 +408,15 @@ class Scoping:
     how: str = GLOB
     # Command-line options whose values exclude paths, relative to where it runs (ruff's `--exclude`).
     options: tuple[str, ...] = ()
+    # The tool reads one settings file, the nearest at or above where it runs (tsc, mypy), not every nested one (ruff).
+    single: bool = False
+    # Options naming the settings file or its folder instead (`tsc -p web`), relative to where it runs.
+    config_options: tuple[str, ...] = ()
+    # Command-line options whose values include paths, like `includes` (coverage.py's `--source`); a name ending in
+    # `=` is read only in that form (`--cov=pkg`: a bare `--cov` may be followed by a test path).
+    include_options: tuple[str, ...] = ()
+    # Values are Python packages or folders (coverage.py's `source`): dots are folders.
+    packages: bool = False
 
 
 def _patterns(value: object, *, regex: bool) -> tuple[str, ...]:
@@ -415,12 +436,28 @@ class _Scope:
     excluded: _Patterns = ()
     included: _Patterns = ()
     said: tuple[str, ...] = ()
+    # Patterns of tools that read one settings file (`Scoping.single`): only the nearest file's apply (see `at`).
+    single_excluded: _Patterns = ()
+    single_included: _Patterns = ()
+
+    def at(self, directory: str) -> _Scope:
+        """The scope of a run in `directory`: every pattern, but of one-file tools only the nearest file's."""
+        bases = {base for base, _, _ in (*self.single_excluded, *self.single_included) if within(directory, base)}
+        if not bases:
+            return _Scope(self.excluded, self.included, self.said)
+        nearest = max(bases, key=lambda base: (base != ".", base.count("/"), len(base)))
+        return _Scope(
+            (*self.excluded, *(found for found in self.single_excluded if found[0] == nearest)),
+            (*self.included, *(found for found in self.single_included if found[0] == nearest)),
+            self.said,
+        )
 
 
 def _scoped(tool: str, facts: Facts) -> _Scope:
     """What the settings of `tool` exclude and include (see `Scoping`)."""
-    excluded: list[tuple[str, str, str]] = []
-    included: list[tuple[str, str, str]] = []
+    lists: dict[tuple[bool, bool], list[tuple[str, str, str]]] = {
+        (s, e): [] for s in (False, True) for e in (False, True)
+    }
     said: list[str] = []
     for scoping in known(Scoping):
         if tool not in scoping.tools:
@@ -428,30 +465,65 @@ def _scoped(tool: str, facts: Facts) -> _Scope:
         for setting in facts.where(Setting, tool=scoping.settings):
             base = str(PurePosixPath(setting.path).parent)
             patterns = _patterns(setting.value, regex=scoping.how == REGEX)
-            found = [(base, pattern, scoping.how) for pattern in patterns]
+            found = [(base, _package(pattern) if scoping.packages else pattern, scoping.how) for pattern in patterns]
             if setting.key in scoping.excludes:
-                excluded += found
+                lists[scoping.single, True] += found
             elif setting.key in scoping.includes:
-                included += found
+                lists[scoping.single, False] += found
             else:
                 continue
             said += [Detail.at(f"{setting.path} {setting.key}: {', '.join(patterns)}", setting.origin)] if found else []
-    return _Scope(tuple(excluded), tuple(included), tuple(said))
+    return _Scope(
+        tuple(lists[False, True]),
+        tuple(lists[False, False]),
+        tuple(said),
+        tuple(lists[True, True]),
+        tuple(lists[True, False]),
+    )
+
+
+def _settings_directory(tool: str, command: Command) -> str:
+    """Where `command`'s run of `tool` finds its one settings file: a folder an option names, or where it runs."""
+    base = command.directory or "."
+    for scoping in known(Scoping):
+        if tool in scoping.tools:
+            for option in scoping.config_options:
+                for value in option_values(resolved(command), option):
+                    named = PurePosixPath(base, value.removeprefix("./"))
+                    folder = named.parent if named.suffix == ".json" else named
+                    return str(PurePosixPath(*folder.parts)) if folder.parts and str(folder) != "." else "."
+    return base
+
+
+def _package(value: str) -> str:
+    """A Python package name as its folder (`a.b` as `a/b`); a path stays a path."""
+    return value if "/" in value or value.endswith(".py") else value.replace(".", "/")
+
+
+def _option_values(command: Command, option: str) -> list[str]:
+    argv = resolved(command)
+    if option.endswith("="):
+        return [word.removeprefix(option) for word in argv[1:] if word.startswith(option) and word != option]
+    return option_values(argv, option)
 
 
 def _excluded_by_options(tool: str, command: Command) -> _Scope:
-    """What the options of `command` exclude from its run of `tool` (see `Scoping.options`)."""
+    """What the options of `command` exclude from, and include in, its run of `tool` (see `Scoping.options`)."""
     base = command.directory or "."
-    excluded: list[tuple[str, str, str]] = []
+    lists: dict[bool, list[tuple[str, str, str]]] = {True: [], False: []}
     said: list[str] = []
     for scoping in known(Scoping):
-        if tool in scoping.tools and scoping.options:
-            for option in scoping.options:
-                for value in option_values(resolved(command), option):
+        if tool not in scoping.tools:
+            continue
+        for excludes, options in ((True, scoping.options), (False, scoping.include_options)):
+            for option in options:
+                for value in _option_values(command, option):
                     patterns = _patterns(value, regex=scoping.how == REGEX)
-                    excluded += [(base, pattern, scoping.how) for pattern in patterns]
-                    said += [f"{option} {value}"]
-    return _Scope(tuple(excluded), (), tuple(said))
+                    lists[excludes] += [
+                        (base, _package(pattern) if scoping.packages else pattern, scoping.how) for pattern in patterns
+                    ]
+                    said += [f"{option.rstrip('=')} {value}"]
+    return _Scope(tuple(lists[True]), tuple(lists[False]), tuple(said))
 
 
 def owner(directory: str, units: Iterable[str]) -> str:
@@ -547,13 +619,30 @@ def _scope(command: Command) -> tuple[str, ...]:
     return (str(PurePosixPath(directory.removeprefix("./") or ".")),)
 
 
+# A folder that is one variable or substitution (`$dir`, `$(dirname ${M})`), as a loop over folders gives.
+_LONE_VARIABLE = re.compile(r"\$(?:\w+|\{\w+\}|\([^()]*(?:\([^()]*\)[^()]*)*\))")
+
+# Commands that stop at a nested Go module (policy/command_lines.toml).
+_BOUNDED = tuple(tuple(found) for found in policy_tables.load("command_lines")["go_module_bounded"])
 # Programs whose first word is a subcommand, never a path (policy/command_lines.toml).
 _SUBCOMMANDS = frozenset(policy_tables.load("command_lines")["programs_with_subcommands"])
+_PATHLESS = frozenset(policy_tables.load("command_lines")["pathless_programs"])
+_SCRIPT_INTERPRETERS = frozenset(policy_tables.load("command_lines")["script_interpreters"])
+_SCRIPT_SUFFIXES = frozenset(policy_tables.load("command_lines")["script_suffixes"])
+_REPORTS_MEASURED = {
+    name: frozenset(words) for name, words in policy_tables.load("command_lines")["reports_measured"].items()
+}
 
 # The characters that make a path a glob.
 _GLOB = re.compile(r"[*?\[]")
 
 # What writes a file in a command line: a redirection, tee or touch.
+# How an advisory run of an unmaintained tool starts, one that corrects what it can, and one failing only on new
+# findings: in effect, but weaker (it warns; see `judging.not_enforced`).
+UNMAINTAINED = "it is unmaintained"
+CORRECTS = "it corrects what it can and fails only on the rest"
+NEW_FINDINGS_ONLY = "it fails only on the findings a change adds"
+WEAKER = (UNMAINTAINED, CORRECTS, NEW_FINDINGS_ONLY)
 _WRITES = re.compile(r"(?:>>?|\btee\s+(?:-a\s+)?|\btouch\s+)\s*([^\s;&|<>]+)")
 
 
@@ -567,7 +656,12 @@ _VARIABLE = re.compile(r"\$[\w{(]|^`")
 
 
 def _first_word(argv: tuple[str, ...]) -> int:
-    """Where words that may name paths start: after the program and its subcommand, if any (`ruff check`)."""
+    """Where words that may name paths start: after the program and its subcommand, if any (`ruff check`), or the
+    script an interpreter runs (`texlua l3build.lua`)."""
+    if program(argv) in _SCRIPT_INTERPRETERS:
+        script = next((at for at in range(1, len(argv)) if not argv[at].startswith("-")), 0)
+        if script and PurePosixPath(argv[script]).suffix in _SCRIPT_SUFFIXES:
+            return script + 1
     if program(argv) not in _SUBCOMMANDS:
         return 1
     options = 1
@@ -714,6 +808,19 @@ def _builds(command: Command) -> bool:
     return starts_with(resolved(command), *(tuple(found) for found in builds)) is not None
 
 
+def _build_trees(command: Command) -> Iterator[str]:
+    """The build trees a configure command makes: `cmake -B build` (or `-Bbuild`), `meson setup build`."""
+    argv = resolved(command)
+    if program(argv) == "cmake":
+        for at, word in enumerate(argv):
+            if word == "-B" and at + 1 < len(argv):
+                yield argv[at + 1]
+            elif word.startswith("-B") and len(word) > 2:
+                yield word[2:]
+    elif program(argv) == "meson" and argv[1:2] == ("setup",) and len(argv) > 2 and not argv[2].startswith("-"):
+        yield argv[2]
+
+
 def _named_paths(command: Command) -> Iterator[str]:
     """The paths a command may make: its words, option values (`-Bbuild`) and redirections; never a variable."""
     directory = command.directory or "."
@@ -729,19 +836,44 @@ class _Sources:
 
     def __init__(self, facts: Facts) -> None:
         from project_validator.facts.structure import BuildFile, SourceFile
+        from project_validator.facts.testing import TestFile
 
         found = facts.of(SourceFile)
         self.builds = frozenset(build.origin.path for build in facts.of(BuildFile))
-        self.paths = frozenset(source.path for source in found)
-        self.of_path = {source.path: source.language for source in found}
+        # Test files are their language's files too (urchin's suffixless scripts are no recorded source).
+        tests = {test.origin.path: test.language for test in facts.of(TestFile)}
+        self.of_path = {**tests, **{source.path: source.language for source in found}}
+        self.paths = frozenset(self.of_path)
         self.directories = frozenset(str(parent) for path in self.paths for parent in PurePosixPath(path).parents)
         self.languages = {PurePosixPath(source.path).suffix: source.language for source in found if source.language}
         self.written: dict[str, set[str]] = {}
         self.jobs: dict[str, list[Command]] = {}
         for command in facts.of(Command):
-            self.written.setdefault(command.job, set()).update(_WRITES.findall(command.line))
+            self.written.setdefault(command.job, set()).update(_WRITES.findall(command.line), _build_trees(command))
             self.jobs.setdefault(command.job, []).append(command)
         self.tracked = _Tracked(facts)
+        from project_validator.facts.structure import Unit
+
+        # Nested Go modules, and the folders a go.work makes one workspace (where `./...` crosses modules).
+        self.go_modules = tuple(
+            unit.directory for unit in facts.of(Unit) if "Go modules" in unit.build_systems and unit.directory != "."
+        )
+        self.go_workspaces = tuple(
+            str(PurePosixPath(path).parent) for path in self.builds if PurePosixPath(path).name == "go.work"
+        )
+
+    def stops(self, command: Command) -> tuple[str, ...]:
+        """The nested Go modules a module-bounded command (policy/command_lines.toml) does not enter from where it runs,
+        unless a go.work at or above that folder joins them. A variable folder (`cd "$dir"` in a loop over modules)
+        may be any module: no stops."""
+        if not self.go_modules or not any(starts_with(resolved(command), found) is not None for found in _BOUNDED):
+            return ()
+        if _LONE_VARIABLE.fullmatch(command.directory or ""):
+            return ()
+        here = str(PurePosixPath((command.directory or ".").removeprefix("./") or "."))
+        if any(within(here, workspace) for workspace in self.go_workspaces):
+            return ()
+        return tuple(module for module in self.go_modules if module != here and within(module, here))
 
     def runner(self, command: Command) -> Command:
         """The command `command` finally runs through launchers (`uv run python -m pytest` runs `pytest`), or itself.
@@ -764,12 +896,13 @@ class _Sources:
 
         No paths (all of its scope) when it names `.` or a build file of another language (sblint's `shop.asd`).
         `unread` when a path is a variable or a listing is not followed. Paths holding none of the languages' files
-        are `missed`.
+        are `missed`; paths from a variable folder are not judged.
         """
         directory = command.directory or "."
         found: list[str] = []
         missed: list[str] = []
-        argv = resolved(command)
+        if program(argv := resolved(command)) in _PATHLESS:
+            return Listed()
         start = _first_word(argv)
         listings = [] if command.fed is None else [listed(command.fed, directory) if command.fed else _UNFED]
         for before, word in _given(argv, start):
@@ -777,15 +910,31 @@ class _Sources:
             if _variable(word):
                 listings.extend(_listing(valued, word, directory))
                 continue
+            if _LONE_VARIABLE.fullmatch(directory):
+                continue  # where a path is from a variable folder (`cd "$dir"` in a loop) is not known
             # Go's `./...` is a folder and everything below it.
             path = _joined(directory, word.removesuffix("/...").rstrip("/") or ".")
             if path in self.builds and self.of_path.get(path) not in languages:
                 return Listed()
             if self._holds(path, languages):
                 found.append(path)
-            elif word not in self.written.get(command.job, ()) and self._missing(valued, word, path, languages):
-                missed.append(word)  # a file the job writes is there when it runs (see `foreign`)
+            elif self._missed(command.job, word, path, languages, before=before, valued=valued):
+                missed.append(word)
         return replace(_with_listings(found, listings), missed=tuple(missed))
+
+    def _missed(self, job: str, word: str, path: str, languages: frozenset[str], *, before: str, valued: bool) -> bool:
+        """Whether a named word holding none of `languages`' files counts as missed."""
+        # A file the job writes is there when it runs (see `foreign`).
+        return not self._written(job, word) and (
+            # A path option's value (`mvn -pl gone-module`) names a path, even as a bare word.
+            not before or self._missing(valued, word, path, languages)
+        )
+
+    def _written(self, job: str, word: str) -> bool:
+        """Whether the job writes `word`, or a build tree holding it (`mull-runner build/tests` after `cmake -B
+        build`)."""
+        written = self.written.get(job, ())
+        return word in written or any(word.startswith(f"{tree.rstrip('/')}/") for tree in written)
 
     def _holds(self, path: str, languages: frozenset[str]) -> bool:
         """Whether `path` is a file of `languages`, a source folder, or a glob that matches source files."""
@@ -794,8 +943,8 @@ class _Sources:
         return path in self.directories or bool(_GLOB.search(path) and self.matches(path))
 
     def _missing(self, valued: bool, word: str, path: str, languages: frozenset[str]) -> bool:
-        """Whether a word is a path holding none of `languages`' files: a project file in another language, or a word
-        with a `/` or a suffix.
+        """Whether a word is a path holding none of `languages`' files: a file of the repository, a word spelled as a
+        path (`nothing/`, `/dev/null`) or with a project source suffix, or a path in one of the project's folders.
 
         Options and option values are skipped unless they have one of the languages' suffixes (`--check missing.py`).
         A bare word (`app`) may be a module or target, so it is not counted.
@@ -806,7 +955,20 @@ class _Sources:
         ours = bool(suffix) and self.languages.get(suffix) in languages
         if word.startswith("-") or "://" in word or (valued and not ours):
             return False
-        return path in self.paths or "/" in word or bool(suffix)
+        if "node_modules" in PurePosixPath(path).parts:
+            return False  # installed packages (a runner's entry point, `node ./node_modules/jest/bin/jest.js`)
+        return self._path_like(word, path, suffix)
+
+    def _path_like(self, word: str, path: str, suffix: str) -> bool:
+        """Whether a word is spelled or found as a path of the project."""
+        # A file of the repository, a folder (`nothing/`), an absolute path, a source suffix, or a path in a folder of
+        # the project; a task (`__.test`, `Test/scalafmtCheck`) or a program the build makes (`./test`) is not one.
+        parent = str(PurePosixPath(path).parent)
+        known = bool(suffix) and suffix in self.languages
+        # An MSBuild switch (`/p:CollectCoverage=true`) is no absolute path.
+        spelled = word.endswith("/") or (word.startswith("/") and ":" not in word)
+        there = path in self.paths or self.tracked.holds(path)
+        return there or known or spelled or ("/" in word and parent != "." and parent in self.directories)
 
     def unmade(self, command: Command, tool: Tool) -> str | Unknown:
         """Why a test run checks nothing: no path it reads exists in the repository or earlier in its job (#476).
@@ -972,8 +1134,12 @@ def tool_runs(facts: Facts, tools: Iterable[Tool]) -> Iterator[ToolRun | InertRu
     tools = tuple(tools)
     sources = _Sources(facts)
     scopes = functools.cache(lambda name: _scoped(name, facts))
+    from project_validator.facts.local import LOCAL, LocalRun
+
     selects = {(found.origin, found.job, found.words): found for found in facts.of(NoTestSelected)}
-    for command in facts.of(Command):
+    measured: dict[tuple[str, str], list[ToolRun]] = {}
+    # Local automation's commands too (`facts.local`): detected, though they cannot gate.
+    for command in (*facts.of(Command), *(found.command for found in facts.of(LocalRun))):
         if runs_nothing(command):
             continue  # a tool it only names is not run
         inert = _inert(command)
@@ -981,10 +1147,28 @@ def tool_runs(facts: Facts, tools: Iterable[Tool]) -> Iterator[ToolRun | InertRu
         for tool in tools:
             run = _claimed(tool, command, facts)
             if isinstance(run, Unknown):
-                yield run
+                if command.job != LOCAL:  # what local automation runs hides nothing
+                    yield run
             elif run is not None and any(run.provides.values()):
                 why = inert or (nothing.reason if nothing and set(run.provides) <= nothing.aspects else "")
-                yield from _judged(tool, command, run, why, sources, scopes(tool.name))
+                for found in _judged(tool, command, run, why, sources, scopes(tool.name)):
+                    yield _measured_by(found, command, measured)
+
+
+def _measured_by(
+    found: ToolRun | InertRun | Unknown, command: Command, measured: dict[tuple[str, str], list[ToolRun]]
+) -> ToolRun | InertRun | Unknown:
+    """A report of what earlier runs of the tool in the job measured (`coverage report`) reaches what they did."""
+    if not isinstance(found, ToolRun):
+        return found
+    argv = resolved(command)
+    runs = measured.setdefault((command.job, found.tool), [])
+    if argv[1:2] and argv[1] in _REPORTS_MEASURED.get(program(argv), ()):
+        if runs and not found.included and all(run.included for run in runs):
+            return replace(found, included=tuple(dict.fromkeys(item for run in runs for item in run.included)))
+        return found
+    runs.append(found)
+    return found
 
 
 def _judged(
@@ -1003,6 +1187,9 @@ def _judged(
     if command.requires:
         return (_required(tool, command),)
     options = _excluded_by_options(tool.name, command)
+    # Paths its options include replace those its settings include, as a command line overrides a settings file.
+    if options.included:
+        scoped = replace(scoped, included=options.included, single_included=())
     found = _tool_run(tool, command, run, sources, replace(scoped, excluded=(*scoped.excluded, *options.excluded)))
     selected = _selected_by(command)
     said = (*scoped.said, *options.said, *selected)
@@ -1031,6 +1218,7 @@ def _narrowed(found: ToolRun, missed: frozenset[str], said: Iterable[str]) -> tu
 def _tool_run(tool: Tool, command: Command, run: Run, sources: _Sources, scoped: _Scope) -> ToolRun:
     """The run of `tool` that `command` is: what it provides, where, and what it reaches there."""
     named = sources.named(command, tool.languages)
+    scoped = scoped.at(_settings_directory(tool.name, command))
     excluded, included = scoped.excluded, scoped.included
     return ToolRun(
         origin=command.origin,
@@ -1038,13 +1226,18 @@ def _tool_run(tool: Tool, command: Command, run: Run, sources: _Sources, scoped:
         tool=tool.name,
         languages=tool.languages,
         provides={aspect: levels for aspect, levels in run.provides.items() if levels},
-        scope=() if sources.foreign(command, tool.languages) else _scope(command),
+        # Naming only paths that are not there (`mvn -pl gone-module`) reaches none of the project.
+        scope=()
+        if sources.foreign(command, tool.languages) or (named.missed and not named.paths and not named.unread)
+        else _scope(command),
         read=run.read,
         via=command.via,
         heuristic=run.heuristic or (command.directory or "").startswith("$"),
         advisory=advisory_of(command) or run.advisory,
         ungated=run.ungated,
-        paths=named.paths,
+        # What the run itself says it reaches (vitest's typecheck.include, all_critic_ok's lib/) beats its arguments.
+        paths=run.paths or named.paths,
+        stops=sources.stops(command),
         unread=named.unread,
         excluded=(*excluded, *command.excluded, *((".", pattern, ANCHORED) for pattern in named.excluded)),
         # Files its caller passes (a pre-commit hook's `files:`) override its own settings, as tools do.
@@ -1067,8 +1260,12 @@ def provided(aspect: str, *levels: str | None, read: Iterable[Setting | str] = (
 __all__ = [
     "ANCHORED",
     "BY_SETTINGS",
+    "CORRECTS",
     "GLOB",
+    "NEW_FINDINGS_ONLY",
     "REGEX",
+    "UNMAINTAINED",
+    "WEAKER",
     "Claim",
     "Condition",
     "Definition",

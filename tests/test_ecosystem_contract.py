@@ -63,7 +63,8 @@ class EcosystemContractTests(unittest.TestCase):
     def test_a_well_configured_project_passes_every_check_that_applies_to_it(self) -> None:
         for ecosystem, (well_configured, _) in FIXTURES_OF.items():
             applying = _applying(well_configured)
-            languages = make_context(FIXTURES / well_configured).structure.languages
+            structure = make_context(FIXTURES / well_configured).structure
+            languages = structure.languages | structure.formats
             for name, (status, message) in _statuses(well_configured).items():
                 with self.subTest(ecosystem=ecosystem.label, check=name):
                     # Passing, but where no tool the validator knows can fail the build (`CEILINGS`).

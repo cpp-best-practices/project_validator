@@ -137,13 +137,14 @@ class CompilerWarningsTests(unittest.TestCase):
         with self.subTest("condition"):
             result = _in_layout(self, CMAKE_CXX, compiler_warnings, FMT_FLAGS)
             self.assertIn("-Wshadow for gcc", result.message)
-            found, _hint = result.details
+            found = result.details[0]
             self.assertTrue("-Wshadow" not in found or " for " in found or "5.0" in found, result)
 
 
 class CoverageTests(unittest.TestCase):
     def test_uploads_and_thresholds_reach_the_reported_and_gated_rungs(self) -> None:
-        """A Codecov or Coveralls upload reports coverage; vitest and codecov.yml thresholds gate it (PostgREST)."""
+        """A Codecov or Coveralls upload reports coverage, report-only; vitest and codecov.yml thresholds gate it
+        (PostgREST)."""
         cases = {
             "Codecov": ("Julia package", _steps(*JULIA_COVERAGE, CODECOV), "reported"),
             "Coveralls": (
@@ -158,7 +159,7 @@ class CoverageTests(unittest.TestCase):
         for name, (layout, files, rung) in cases.items():
             with self.subTest(name):
                 result = _in_layout(self, layout, coverage, files)
-                self.assertEqual(result.status, Status.PASS, result)
+                self.assertEqual(result.status, Status.PASS if rung == "gated" else Status.FAIL, result)
                 self.assertIn(f" coverage is {rung} with ", result.message)
                 self.assertFalse(any(REPORT_HINT in hint for hint in result.details), result)
 

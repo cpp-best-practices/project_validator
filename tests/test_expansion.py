@@ -59,6 +59,21 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(str(formatting.origin), "Makefile:6:1 (format)")
         self.assertEqual(formatting.job, f"{GITHUB_WORKFLOW}:build")
 
+    def test_an_unread_action_s_command_line_inputs_run_if_it_fails_on_them(self) -> None:
+        """lerna: parallel-bash-commands' `cmd1: npx nx format:check` (upstream #587)."""
+        inputs = {"cmd1": "npx nx format:check", "cmd2": "npm test\nnpm run lint", "cmd3": "npm 'open", "cmd4": "hello"}
+        step = {"uses": "o/parallel-bash-commands@v1", "with": inputs}
+        workflow = {"jobs": {"build": {"runs-on": "ubuntu-latest", "steps": [step]}}}
+        facts = _facts({GITHUB_WORKFLOW: json.dumps(workflow)})
+        (command,) = (found for found in facts.of(Command) if not found.via)
+        self.assertEqual(command.argv, ("npx", "nx", "format:check"))
+        self.assertIn("o/parallel-bash-commands fails the step when it fails", command.requires)
+        self.assertFalse([found for found in facts.of(Unknown) if found.subject.startswith("the action")])
+
+    def test_eval_runs_its_text_unless_it_only_sets_arguments_or_a_variable(self) -> None:
+        facts = _facts(github_job("ubuntu-latest", 'eval "ruff check ."', 'eval "set -- a b"', 'eval "skip=1"'))
+        self.assertEqual(_expanded(facts), [("ruff", "check", ".")])
+
     def test_launchers_and_wrappers_run_the_command_that_follows(self) -> None:
         files = github_job(
             "ubuntu-latest", "sudo -u ci env CC=clang CXX=clang++ emcmake cmake -S .", "npx --yes", "nice -n 5"
@@ -675,6 +690,12 @@ class ToxTests(unittest.TestCase):
         self.assertIn(("ruff", "check"), _tox({"pyproject.toml": pyproject}, "tox"))
         toml = '[env_run_base]\ncommands = [["pytest", "{posargs}"]]\n'
         self.assertIn(("pytest", "."), _tox({"tox.toml": toml}, "tox -e py"))
+        # Replacement tables (tox-dev/tox): posargs gives its default, extended or not; env its default or variable.
+        posargs = (
+            '{ replace = "posargs", default = ["-n", { replace = "env", name = "N", default = "auto" }, "tests"] }'
+        )
+        toml = f'[env_run_base]\ncommands = [["pytest", {posargs}], ["pytest", {{ replace = "env", name = "A" }}]]\n'
+        self.assertEqual(_tox({"tox.toml": toml}, "tox -e py"), [("pytest", "-n", "auto", "tests"), ("pytest", "$A")])
 
     def test_an_environment_s_commands_run_where_its_changedir_says(self) -> None:
         """An environment's commands run in its `changedir` (upstream #575, pytest)."""
@@ -948,10 +969,16 @@ class CiEnvironmentTests(unittest.TestCase):
                 self.assertFalse(facts.of(Unknown))
 
     def test_a_variable_assigned_twice_or_from_a_command_is_not_resolved(self) -> None:
-        for script in ("T=ruff\nT=black\n$T check .", "T=$(which ruff)\n$T check ."):
+        """Except a lookup of a program (policy/command_lines.toml's program_lookups), which stands for it."""
+        for script, found in (
+            ("T=ruff\nT=black\n$T check .", False),
+            ("T=$(ruff --print)\n$T check .", False),
+            ("T=$(which ruff)\n$T check .", True),
+        ):
             with self.subTest(script=script):
                 facts = self._facts(f"run: |\n  {script.replace(chr(10), chr(10) + '  ')}")
-                self.assertNotIn(("ruff", "check", "."), [resolved(command) for command in facts.of(Command)])
+                ran = [resolved(command) for command in facts.of(Command)]
+                self.assertEqual(("ruff", "check", ".") in ran, found)
 
     def test_scripts_ci_runs_are_held_to_the_same_rule_unless_they_source_others(self) -> None:
         """A repository script's unset program is unknown too; one that sources another file may be set by it."""
@@ -993,3 +1020,13 @@ class CiEnvironmentTests(unittest.TestCase):
         self.assertEqual(resolved(command), ("/opt/ghc/bin/ghc-9.8", "--version"))
         unresolved = self._facts('run: echo "HC=$(which ghc)" >> "$GITHUB_ENV"', "run: $HC --version")
         self.assertFalse(unresolved.of(Unknown))
+
+
+class SubstitutionFolderTests(unittest.TestCase):
+    """lazygit: `D=$(cd "$D" && pwd)` runs `cd` in a subshell, so the script's next command runs where it was."""
+
+    def test_a_cd_in_a_substitution_does_not_move_the_script(self) -> None:
+        files = github_job("ubuntu-latest", 'D=$(cd "$D" && pwd)\ngo test ./...')
+        with temp_project(files) as root:
+            found = [found.directory for found in make_context(root).facts.of(Command) if found.argv[:1] == ("go",)]
+        self.assertEqual(found, [None])

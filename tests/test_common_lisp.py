@@ -79,27 +79,29 @@ class CommonLispTests(unittest.TestCase):
     def test_the_test_op_runs_the_tests(self) -> None:
         for line in (TEST_SYSTEM, "ros run --eval '(rove:run :shop/tests)'", "qlot exec rove shop.asd"):
             with self.subTest(line=line):
-                self.assertEqual(self._run(tests_run, {**TESTS, **_ci(line)}).status, Status.PASS)
+                files = {**TESTS, "shop.asd": '(defsystem "shop")\n', **_ci(line)}
+                self.assertEqual(self._run(tests_run, files).status, Status.PASS)
         action = {**TESTS, **_action("40ants/run-tests@v2", **{"asdf-system": "shop"})}
         self.assertEqual(self._run(tests_run, action).status, Status.PASS)
         parachute = {"t/shop.lisp": "(define-test total (is = 6 (shop:total '(1 2 3))))\n", **_ci(TEST_SYSTEM)}
         self.assertEqual(self._run(tests_run, parachute).status, Status.PASS)
         self.assertEqual(
-            self._run(tests_run, {**TESTS, **_ci("sbcl --eval '(asdf:load-system :shop)'")}).status, Status.WARN
+            self._run(tests_run, {**TESTS, **_ci("sbcl --eval '(asdf:load-system :shop)'")}).status, Status.FAIL
         )
         self.assertEqual(self._run(tests_run, _ci(TEST_SYSTEM)).status, Status.FAIL)
 
     def test_sb_cover_counts_branches(self) -> None:
-        passed = Result.passed(
-            "branch coverage is reported with sb-cover",
-            "consider failing CI when branch coverage falls below a threshold",
+        ungated = Result.failed(
+            "branch coverage is reported with sb-cover, but no threshold fails CI when it falls",
+            "fail CI when branch coverage falls below a threshold (gcovr --fail-under-branch, coverage.py fail_under, "
+            "a Codecov status target)",
         )
         on_the_line = _ci("sbcl --eval '(require :sb-cover)' --eval '(asdf:test-system :shop)'")
-        self.assertEqual(self._run(coverage, on_the_line), passed)
+        self.assertEqual(self._run(coverage, on_the_line), ungated)
         scripted = {"ci/coverage.lisp": "(require :sb-cover)\n(asdf:test-system :shop)\n", **_ci(TEST_SYSTEM)}
-        self.assertEqual(self._run(coverage, scripted), passed)
+        self.assertEqual(self._run(coverage, scripted), ungated)
         token = _action("40ants/run-tests@v2", **{"asdf-system": "shop", "coveralls-token": "${{ secrets.T }}"})
-        self.assertEqual(self._run(coverage, token), passed)
+        self.assertEqual(self._run(coverage, token), ungated)
         self.assertEqual(
             self._run(coverage, _action("40ants/run-tests@v2", **{"asdf-system": "shop"})).status, Status.FAIL
         )

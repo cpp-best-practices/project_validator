@@ -107,12 +107,12 @@ class FuzzTestingTests(unittest.TestCase):
             Result.warned("only property-based tests (tests/test_p.py); no fuzz targets", PYTHON_HINT),
         )
 
-    def test_warns_when_targets_never_run(self) -> None:
+    def test_fails_when_targets_never_run(self) -> None:
         files = _without_the_fuzz_step(WELL_CONFIGURED_PYTHON)
         self.assertNotEqual(files, WELL_CONFIGURED_PYTHON)
         self.assertEqual(
             run_as(self, fuzz_testing, files, PYTHON),
-            Result.warned(
+            Result.failed(
                 "fuzz targets in 1 file(s), but no CI configuration runs python <fuzz target>.py",
                 "run python <fuzz target>.py in CI",
             ),
@@ -163,4 +163,4 @@ class FuzzTestingTests(unittest.TestCase):
                     "whether CI runs the fuzz targets is unknown: some of what it runs could not be read",
                 )
                 allowed = run_as(self, fuzz_testing, files, PYTHON, options=Options(allow_unknown=True))
-                self.assertEqual(allowed.status, Status.WARN)
+                self.assertEqual(allowed.status, Status.FAIL)

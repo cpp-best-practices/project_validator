@@ -159,8 +159,20 @@ def _toml_env(tables: Mapping[str, object], name: str) -> tuple[str, list[str]] 
     for key, table in ((f"env.{name}", own), ("env_run_base", tables.get("env_run_base"))):
         commands = table.get("commands") if isinstance(table, Mapping) else None
         if isinstance(commands, list):
-            return key, [" ".join(map(str, command)) for command in commands if isinstance(command, list)]
+            return key, [" ".join(_toml_words(command)) for command in commands if isinstance(command, list)]
     return None
+
+
+def _toml_words(value: object) -> list[str]:
+    """The words a tox.toml command argument stands for: a string, a list of them, or a replacement table: posargs
+    (its default, since CI passes none) or env (its default, else the variable)."""
+    if isinstance(value, list):
+        return [word for item in value for word in _toml_words(item)]
+    if isinstance(value, Mapping) and value.get("replace") == "posargs":
+        return _toml_words(value.get("default", []))
+    if isinstance(value, Mapping) and value.get("replace") == "env" and isinstance(value.get("name"), str):
+        return _toml_words(value["default"]) if "default" in value else [f"${value['name']}"]
+    return [str(value)]
 
 
 def _substituted(line: str) -> str:

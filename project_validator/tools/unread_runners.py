@@ -35,6 +35,11 @@ _WITH_VALUE = frozenset(
 _ENGINES = frozenset({"docker", "podman"})
 # Short options whose value may follow them in a group (`-itv "$PWD":/code`).
 _SHORT_WITH_VALUE = frozenset(option[1] for option in _WITH_VALUE if len(option) == 2)
+# A mount whose source is the project: the checkout's path however written.
+_PROJECT_SOURCE = re.compile(
+    r"^(?:\.|\./?|\$\{?(?:GITHUB_WORKSPACE|PWD|CI_PROJECT_DIR|BUILD_SOURCESDIRECTORY)\}?|\$\{\{\s*github\.workspace\s*\}\}"
+    r"|\$\(pwd\)|`pwd`)(?:/[^:,]*)?$"
+)
 
 
 def _takes_value(option: str) -> bool:
@@ -43,9 +48,20 @@ def _takes_value(option: str) -> bool:
     return not option.startswith("--") and "=" not in option and option[-1] in _SHORT_WITH_VALUE
 
 
-def _options(words: tuple[str, ...]) -> tuple[int, str | None, dict[str, str]]:
-    """Where a `docker run`'s options end (at its image), its `--entrypoint`, and the variables `-e NAME=VALUE` sets."""
-    index, entrypoint, env = 0, None, {}
+def _mounts_project(option: str, value: str) -> bool:
+    """Whether `-v SOURCE:TARGET` or `--mount type=bind,source=SOURCE,...` mounts the project."""
+    if option in ("-v", "--volume"):
+        return bool(_PROJECT_SOURCE.match(value.split(":", 1)[0]))
+    if option == "--mount":
+        fields = dict(field.partition("=")[::2] for field in value.split(","))
+        return bool(_PROJECT_SOURCE.match(fields.get("source", fields.get("src", ""))))
+    return False
+
+
+def _options(words: tuple[str, ...]) -> tuple[int, str | None, dict[str, str], bool]:
+    """Where a `docker run`'s options end (at its image), its `--entrypoint`, the variables `-e NAME=VALUE` sets, and
+    whether it mounts the project."""
+    index, entrypoint, env, mounted = 0, None, {}, False
     while index < len(words) and words[index].startswith("-"):
         option, value = words[index].partition("=")[0], words[index + 1] if index + 1 < len(words) else ""
         if "=" in words[index] and option.startswith("--"):
@@ -55,27 +71,37 @@ def _options(words: tuple[str, ...]) -> tuple[int, str | None, dict[str, str]]:
         elif option in ("-e", "--env") and "=" in value:
             name, _, setting = value.partition("=")
             env[name] = setting
+        mounted = mounted or _mounts_project(option, value)
         index += 2 if _takes_value(words[index]) else 1
-    return index, entrypoint, env
+    return index, entrypoint, env, mounted
 
 
 def _docker_run(command: Command, _context: Context) -> list[Expansion] | None:
     """The command `docker run` runs: `--entrypoint` plus the words after the image, or those words alone.
 
-    No words, or only options for the image's program, mean nothing to read.
+    No words, or only options for the image's program, run the image's own command: on the project mounted, that is
+    outside code (docs/rules.md section 1), unknown; otherwise nothing to read.
     """
     argv = resolved(command)
     if len(argv) < 2 or argv[0] not in _ENGINES or argv[1] != "run":
         return None
     words = argv[2:]
-    index, entrypoint, env = _options(words)
+    index, entrypoint, env, mounted = _options(words)
     end = index + 1
     while end < len(words) and words[index].startswith("${{") and "}}" not in words[end - 1]:
         end += 1  # an image an expression names, split at its spaces
     rest = words[end:]
     inner = (entrypoint, *rest) if entrypoint is not None else rest if rest[:1] and not rest[0].startswith("-") else ()
     contained = {**env, CONTAINER: argv[0]}
-    return [Launched(argv=inner, env=contained)] if inner and index < len(words) else None
+    if index >= len(words):
+        return None
+    if inner:
+        return [Launched(argv=inner, env=contained)]
+    if mounted:
+        image = " ".join(words[index:end])
+        reason = "it runs the image's own command on the project, outside code that is not read"
+        return [Unknown(origin=command.origin, subject=f"the container image {image}", reason=reason)]
+    return None
 
 
 # An Earthfile target: its name at the start of a line, then indented commands.

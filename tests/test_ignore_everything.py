@@ -25,6 +25,7 @@ SWIFT = {"Package.swift": "// swift-tools-version:5.9\nimport PackageDescription
 GO = {"go.mod": "module listmonk\n", "main.go": "package main\n"}
 CPP = {"src/cxxopts.cpp": "int main() { return 0; }\n", "include/cxxopts.hpp": "#pragma once\n"}
 LUA = {"lua/Comment/init.lua": "return {}\n", "Comment.nvim-scm-1.rockspec": 'package = "Comment.nvim"\n'}
+JSCPD_IGNORING = '{"ignore": ["**/*"], "threshold": 5}'
 JULIA_FORMAT = "julia -e 'using JuliaFormatter; format(\".\") || exit(1)'"
 
 
@@ -40,7 +41,7 @@ DISABLED = (
     (code_formatting, OCAML, (".ocamlformat", "version = 0.26.2\ndisable = true\n"), "dune build @fmt", "disable"),
     (static_analysis, GO, (".golangci.yml", "version: '2'\nlinters:\n  default: none\n"), "golangci-lint run", "none"),
     (static_analysis, SWIFT, (".swiftlint.yml", "only_rules: []\n"), "swiftlint --strict", "only_rules"),
-    (static_analysis, CPP, None, "cppcheck --suppress='*' --error-exitcode=1 src", "--suppress=*"),
+    (static_analysis, CPP, None, "cppcheck --suppress='*' --error-exitcode=1 src include", "--suppress=*"),
     (
         type_checking,
         LUA,
@@ -134,7 +135,7 @@ SETTLED = (
         "golangci-lint run",
         "golangci-lint",
     ),
-    (copy_paste_detection, JS, (".jscpd.json", '{"ignore": ["**/*"]}'), "npx jscpd .", "jscpd"),
+    (copy_paste_detection, JS, (".jscpd.json", JSCPD_IGNORING), "npx jscpd .", "jscpd"),
 )
 
 
@@ -152,9 +153,9 @@ class MessageTests(unittest.TestCase):
 class CopyPasteDetectionTests(unittest.TestCase):
     def test_a_jscpd_configuration_that_ignores_everything_is_not_enforced(self) -> None:
         """A jscpd configuration ignoring every file."""
-        files = {**JS, ".jscpd.json": '{"ignore": ["**/*"]}'}
+        files = {**JS, ".jscpd.json": JSCPD_IGNORING}
         result = checked_with_steps(copy_paste_detection, files, "npx jscpd .")
-        self.assertEqual(result.status, Status.WARN, result)
+        self.assertEqual(result.status, Status.FAIL, result)
         self.assertIn(".jscpd.json", said(result), result)
         self.assertEqual(checked_with_steps(copy_paste_detection, JS, "npx jscpd --threshold 5 .").status, Status.PASS)
 

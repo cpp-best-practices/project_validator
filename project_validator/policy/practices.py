@@ -30,14 +30,29 @@ def _found(compiled: Compiled) -> tuple[str, ...]:
     return tuple(name for name, _ in compiled.found)
 
 
+def _shown(compiled: Compiled) -> tuple[str, ...]:
+    """What met each requirement as the evidence shows it (valgrind memcheck), else its name."""
+    shown = dict(compiled.shown)
+    return tuple(shown.get(name, name) for name, _ in compiled.found)
+
+
 def _missing(compiled: Compiled) -> tuple[str, ...]:
     return compiled.missing
 
 
 def _why(answer: PracticeAnswer) -> tuple[str, ...]:
-    """Where each requirement is missing, and each tool that would meet one that is configured but not run."""
+    """What meets a requirement elsewhere but does not reach here, where each requirement is missing, and each tool
+    that would meet one that is configured but not run."""
     lacking = (_lacked(name, places) for name, places in answer.lacking)
-    return (*lacking, *(configured_idle(tool, paths) for tool, paths in answer.idle))
+    return (*_unreached(answer), *lacking, *(configured_idle(tool, paths) for tool, paths in answer.idle))
+
+
+def _unreached(answer: PracticeAnswer) -> tuple[str, ...]:
+    """`eslint runs in CI but reaches none of the TypeScript files here`."""
+    where = "here" if answer.unit == "." else f"in {answer.unit}"
+    return tuple(
+        f"{name} runs in CI but reaches none of the {answer.language} files {where}" for name in answer.unreached
+    )
 
 
 def _lacked(name: str, places: tuple[str, ...]) -> str:
@@ -61,6 +76,9 @@ def judge_warnings(answer: PracticeAnswer, *, allow_unknown: bool) -> Result:
     hint = words.hint or f"enable {joined(_required(answer))}"
     if answer.answer is Answer.UNKNOWN and not allow_unknown:
         return unknown(f"whether the strict {words.kind} are enabled", answer.unknowns, hint)
+    if not answer.found() and answer.unreached:
+        where = "here" if answer.unit == "." else f"in {answer.unit}"
+        return Result.failed(f"no {words.kind} reach the {answer.language} files {where}", hint, *_why(answer))
     if not answer.found():
         return Result.failed(f"no {words.kind} found; enable at least {joined(_required(answer))}", hint, *_why(answer))
     missing = _described(answer.compiled, _missing, ", ".join)
@@ -92,7 +110,7 @@ def judge_settings(answer: PracticeAnswer, *, allow_unknown: bool) -> Result:
         failed = words.failed or f"no {words.kind} found; enable {joined(_required(answer))}"
         return Result.failed(failed, hint, *_why(answer))
     missing = _described(answer.compiled, _missing, ", ".join)
-    found = f"found {_described(answer.compiled, _found, joined)}"
+    found = f"found {_described(answer.compiled, _shown, joined)}"
     return Result.warned(f"missing {words.kind}: {missing}", found, f"enable {missing}", *_why(answer))
 
 
@@ -109,12 +127,12 @@ def judge_any_one(answer: PracticeAnswer, *, allow_unknown: bool) -> Result:
     hint = words.hint or f"enable {either(_required(answer))}"
     if answer.answer is Answer.UNKNOWN and not allow_unknown:
         return unknown(words.question or "whether warnings are treated as errors", answer.unknowns, hint)
-    missed = Result.warned if words.warns else Result.failed
+    missed = Result.failed  # the ladder: nothing in effect fails
     if answer.parts_found:
         found, missing = both(answer.parts_found), both(answer.parts_missing)
         verb = "is" if len(answer.parts_found) == 1 else "are"
-        return missed(f"warnings are only partly treated as errors: {found} {verb} set, not {missing}", hint)
-    return missed(words.failed or f"warnings are not treated as errors in {words.searched}", hint)
+        return Result.warned(f"warnings are only partly treated as errors: {found} {verb} set, not {missing}", hint)
+    return missed(words.failed or f"warnings are not treated as errors in {words.searched}", *_unreached(answer), hint)
 
 
 judge_hardening = judge_settings

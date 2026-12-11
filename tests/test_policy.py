@@ -17,7 +17,7 @@ from project_validator.build_systems.cmake import evaluation as cmake_evaluation
 from project_validator.build_systems.cmake import values as cmake_values
 from project_validator.build_systems.meson import evaluation as meson_evaluation
 from project_validator.ecosystems import file_formats
-from project_validator.facts import conditions, shell_values, wellformed
+from project_validator.facts import conditions, expansion, shell_values, wellformed
 from project_validator.facts.suppressions import BLANKET, FILE, GLOBAL, KEY, STYLISTIC, known_disablers, known_markers
 from project_validator.facts.tools import known_tools
 from project_validator.plugins import discover
@@ -244,9 +244,29 @@ class SecurityContactsTableTests(unittest.TestCase):
 
 class CommandLinesTableTests(unittest.TestCase):
     def test_each_table_says_how_a_command_line_is_read(self) -> None:
-        """How command lines name what they check (upstream #471): subcommand programs (a set) and path options."""
+        """How command lines name what they check (upstream #471): subcommand programs (a set) and path options; how
+        an action's input is known to be a command line (its first word); commands bounded by a Go module; program
+        lookups; programs whose words are no paths; interpreters' build scripts; reports of what was measured."""
         table = policy_tables.load("command_lines")
-        self.assertEqual(sorted(table), ["path_options", "programs_with_subcommands"])
+        self.assertEqual(
+            sorted(table),
+            [
+                "command_starts",
+                "go_module_bounded",
+                "path_options",
+                "pathless_programs",
+                "program_lookups",
+                "programs_with_subcommands",
+                "reports_measured",
+                "script_interpreters",
+                "script_suffixes",
+            ],
+        )
+        for name in ("go_module_bounded", "program_lookups"):
+            with self.subTest(name=name):
+                self.assertTrue(all(words and all(isinstance(word, str) for word in words) for words in table[name]))
+        starts = table["command_starts"]
+        self.assertTrue(starts and all(isinstance(start, str) and start.strip() == start for start in starts))
         programs = table["programs_with_subcommands"]
         self.assertEqual(programs, sorted({program.lower() for program in programs}))
         for entry in table["path_options"]:
@@ -311,6 +331,7 @@ _LIMITS_USED = {
         "most_nodes": conditions.MOST_NODES,
         "most_disjuncts": conditions.MOST_DISJUNCTS,
         "most_choices": conditions.MOST_CHOICES,
+        "most_written": expansion.MOST_WRITTEN,
     },
     "nesting": {
         "cmake": limits.CMAKE_NESTING.most,

@@ -387,8 +387,16 @@ jobs:
         with:
           python-version: "3.14"
 
-      - name: Install the dependencies and check-jsonschema
+      - name: Install the dependencies, check-jsonschema, taplo and validate-pyproject
         run: python -m pip install --require-hashes -r .github/requirements/test.txt -r .github/requirements/schemas.txt
+
+      # Data the project's own self-check judges: every TOML file parses, and each file with a published schema is valid.
+      - name: Check the TOML files and the files with a published schema
+        run: |
+          taplo check pyproject.toml "project_validator/**/*.toml" "project_reports/*.toml" "corpus/*.toml"
+          validate-pyproject pyproject.toml
+          check-jsonschema --builtin-schema vendor.dependabot .github/dependabot.yml
+          check-jsonschema --builtin-schema vendor.github-issue-forms .github/ISSUE_TEMPLATE/*.yml
 
       # Each output of this checkout, written as an example of its format; the validator's own verdict on itself (exit
       # 1 when a check fails) is not what this job judges.

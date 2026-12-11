@@ -68,6 +68,6 @@ def file_soundness(context: Context) -> Result:
     unchecked = [kind for kind in KINDS if kind in kinds and not every and not run[kind]]
     if unchecked:
         message = "; ".join(f"no tool checks the {kind} files ({_named(kinds[kind])})" for kind in unchecked)
-        return Result.warned(message, HINT)
+        return Result.failed(message, HINT)
     tools = list(dict.fromkeys([*every, *(tool for kind in kinds for tool in run[kind])]))
     return Result.passed(f"CI checks the binary files with {', '.join(tools)}")

@@ -1,0 +1,1 @@
+- **Coverage report reach:** `coverage report --fail-under` reaches what the earlier `coverage run --source` measured.

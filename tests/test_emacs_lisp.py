@@ -93,20 +93,21 @@ class EmacsLispTests(unittest.TestCase):
             "tests/shop-test.el": '(describe "total"\n  (it "sums" (expect (shop-total \'(1 2)) :to-equal 3)))\n'
         }
         self.assertEqual(self._run(tests_run, {**buttercup, **_ci("eask test buttercup")}).status, Status.PASS)
-        self.assertEqual(self._run(tests_run, {**TESTS, **_ci("eask compile")}).status, Status.WARN)
+        self.assertEqual(self._run(tests_run, {**TESTS, **_ci("eask compile")}).status, Status.FAIL)
         self.assertEqual(self._run(tests_run, _ci("eask test ert test/*.el")).status, Status.FAIL)
 
     def test_undercover_counts_lines_when_the_tests_set_it_up(self) -> None:
-        passed = Result.passed(
-            "line coverage is reported with undercover.el",
-            "consider failing CI when line coverage falls below a threshold",
+        measured = (
+            Status.FAIL,
+            "line coverage is reported with undercover.el, but no threshold fails CI when it falls",
         )
         configured = {
             "test/shop-test.el": '(when (require \'undercover nil t)\n  (undercover "*.el"))\n(ert-deftest t ())\n'
         }
-        self.assertEqual(self._run(coverage, {**configured, **_ci("eask test ert test/*.el")}), passed)
-        forced = github_job("ubuntu-latest", "UNDERCOVER_FORCE=true cask exec ert-runner")
-        self.assertEqual(self._run(coverage, forced), passed)
+        result = self._run(coverage, {**configured, **_ci("eask test ert test/*.el")})
+        self.assertEqual((result.status, result.message), measured)
+        result = self._run(coverage, github_job("ubuntu-latest", "UNDERCOVER_FORCE=true cask exec ert-runner"))
+        self.assertEqual((result.status, result.message), measured)
         self.assertEqual(self._run(coverage, configured).status, Status.FAIL)
         self.assertEqual(self._run(coverage, {**TESTS, **_ci("eask test ert test/*.el")}).status, Status.FAIL)
 

@@ -11,11 +11,12 @@ podman.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from itertools import product
 
 from project_validator import policy_tables
+from project_validator.facts.shell import guard_of
 from project_validator.facts.shell_syntax import (
     Arithmetic,
     Assignment,
@@ -31,6 +32,8 @@ from project_validator.facts.shell_syntax import (
     Script,
     Simple,
     Subshell,
+    Substitution,
+    Test,
     Text,
     Word,
     parse,
@@ -43,6 +46,8 @@ MOST_VALUES: int = _LIMITS["most_values"]
 # function has its own.
 ARGUMENTS = "@"
 ARGUMENT_SEPARATOR = "\x1f"
+# Present (as None) where `eval`/`source` may have set any variable, so one not listed may be set too.
+OPENED = "\x1fopened"
 # Loop body passes before whatever still changes becomes unknown.
 _PASSES: int = _LIMITS["loop_passes"]
 # Distinct inputs a function body is followed with; past that, what it sets is unknown.
@@ -112,11 +117,19 @@ class _Analysis:
         return result
 
     def substituted(self, written: str, state: _State) -> Values:
-        pieces = _REFERENCE.split(written)
+        replaced: dict[str, Values] = {}
+
+        def stand_in(found: re.Match[str]) -> str:
+            """`${X//pattern/text}` as a stand-in variable holding X's values with it replaced (`_REPLACED`)."""
+            name = f"{_STAND_IN}{len(replaced)}"
+            replaced[name] = _replaced(self.initial(state, found[1]), found)
+            return "${" + name + "}"
+
+        pieces = _REFERENCE.split(_REPLACED.sub(stand_in, written))
         if any("$" in piece for piece in pieces[::3]):
             return None
         names = [braced or bare for braced, bare in zip(pieces[1::3], pieces[2::3], strict=True)]
-        choices = [self.initial(state, name) for name in names]
+        choices = [replaced[name] if name in replaced else self.initial(state, name) for name in names]
         if any(choice is None for choice in choices):
             return None
         results: set[str] = set()
@@ -166,24 +179,49 @@ class _Analysis:
         if isinstance(inner, (Loop, For)):
             return self.loop(inner, state, text)
         if isinstance(inner, Case):
-            arms = [self.script(arm.body, state.copy(), text) for arm in inner.items]
-            matched = any(pattern.value == "*" for arm in inner.items for pattern in arm.patterns)
-            return self.joined(arms if matched else [state, *arms])
-        if isinstance(inner, Function):
-            body = inner.body
-            self.functions[inner.name] = body if isinstance(body, Simple) else Compounded(body, ())
-        elif isinstance(inner, Arithmetic):
-            _unknown(state, _arithmetic_names(text[inner.start : inner.end]))
+            return self.case(inner, state, text)
+        self.noted(inner, state, text)
         return state
 
+    def case(self, command: Case, state: _State, text: str) -> _State | None:
+        """Each arm's end, joined, with the state before unless a `*` arm catches the rest."""
+        arms = [self.script(arm.body, state.copy(), text) for arm in command.items]
+        matched = any(pattern.value == "*" for arm in command.items for pattern in arm.patterns)
+        return self.joined(arms if matched else [state, *arms])
+
+    def noted(self, command: Function | Test | Arithmetic, state: _State, text: str) -> None:
+        """Record a function's body, a `[[ … ]]`'s state, or the names arithmetic may set."""
+        if isinstance(command, Function):
+            body = command.body
+            self.functions[command.name] = body if isinstance(body, Simple) else Compounded(body, ())
+        elif isinstance(command, Test):  # `[[ … ]]`: its operands are read here (`shell.Guard`)
+            self.at[command.span] = self.joined([self.at.get(command.span), state.copy()]) or state.copy()
+        elif isinstance(command, Arithmetic):
+            _unknown(state, _arithmetic_names(text[command.start : command.end]))
+
     def branches(self, command: If, state: _State, text: str) -> _State | None:
+        """Each branch's end, joined; a branch whose simple test is settled (`if [ "$#" = 0 ]` with the arguments
+        known) runs, or not, as it says (see `test_holds`)."""
         ends: list[_State | None] = []
         current: _State | None = state
         for clause in command.clauses:
             current = self.script(clause.condition, current, text)
+            holds = self.settled(clause.condition, current)
+            if holds is False:
+                continue
             ends.append(self.script(clause.body, current.copy() if current else None, text))
+            if holds:
+                return self.joined(ends)
         ends.append(self.script(command.otherwise, current, text) if command.otherwise is not None else current)
         return self.joined(ends)
+
+    def settled(self, condition: Script, state: _State | None) -> bool | None:
+        """Whether a branch's lone simple test certainly holds (True) or fails (False); None if not known."""
+        if state is None or (found := guard_of(condition)) is None:
+            return None
+        words, holds, _span = found
+        result = test_holds(words, lambda name: self.initial(state, name))
+        return None if result is None else result == holds
 
     def loop(self, command: Loop | For, state: _State, text: str) -> _State | None:
         """Join the body's effect with the prior state until stable; what still changes after `_PASSES` is unknown."""
@@ -213,6 +251,8 @@ class _Analysis:
         return self.builtin(tuple(word.value for word in command.words), command, state, text)
 
     def assigned(self, assignment: Assignment, state: _State, text: str) -> Values:
+        if assignment.elements is None and (program := _looked_up(assignment.value)):
+            return frozenset({program})
         if assignment.elements is not None or not _plain(assignment.value, text):
             return None
         return self.substituted(assignment.value.value.split("=", 1)[1], state)
@@ -220,23 +260,40 @@ class _Analysis:
     def builtin(self, argv: tuple[str, ...], command: Simple, state: _State, text: str) -> _State | None:
         """A command's effect on variables: declarations set, readers make unknown, `eval`/`source` may set any,
         `exit` ends the path, `return` the function's, and a function call runs its body."""
-        name, words = argv[0], command.words[1:]
+        name = argv[0]
+        if self.assigns(argv, command.words[1:], state, text):
+            return state
+        if name == "exit" or (name == "exec" and len(argv) > 1):
+            return None
+        if name == "return" and self.returned:
+            self.returned[-1].append(state)
+            return None
+        if name in self.functions:
+            return self.call(name, state, text)
+        return state
+
+    def assigns(self, argv: tuple[str, ...], words: tuple[Word, ...], state: _State, text: str) -> bool:
+        """Apply a command's effect on variables to `state` (see `builtin`); whether it has one."""
+        name = argv[0]
         if name in _DECLARES:
             self.declared(words, state, text)
         elif name in _READERS:
             _unknown(state, _read_names(name, argv[1:]))
+        elif name == "eval" and (set_only := lone_assignment(" ".join(argv[1:]))):
+            _unknown(state, [set_only])  # `eval "skip=\${SKIP_$1}"` sets only skip
         elif name in _OPENS:
             state.opened, state.variables = True, {}
+        elif (
+            name == "set"
+            and argv[1:2] == ("--",)
+            and all(_plain(word, text) and "$" not in word.value for word in words[1:])
+        ):
+            state.variables[ARGUMENTS] = frozenset({ARGUMENT_SEPARATOR.join(argv[2:])})  # `set -- -race ./...`
         elif name == "shift" or (name == "set" and _sets_arguments(argv[1:])):
             state.variables[ARGUMENTS] = None
-        elif name == "exit" or (name == "exec" and len(argv) > 1):
-            return None
-        elif name == "return" and self.returned:
-            self.returned[-1].append(state)
-            return None
-        elif name in self.functions:
-            return self.call(name, state, text)
-        return state
+        else:
+            return False
+        return True
 
     def declared(self, words: tuple[Word, ...], state: _State, text: str) -> None:
         arrays = any(word.value.startswith("-") and set(word.value) & {"a", "A"} for word in words)
@@ -300,11 +357,74 @@ def _unsettled(state: _State, body: Simple | Compounded, text: str) -> _State:
     """An unfollowed function body's effect: what it assigns is unknown, or everything with `eval`/`source`."""
     start, end = (body.start, body.end) if isinstance(body, Simple) else (body.command.start, body.command.end)
     written = text[start:end]
-    if re.search(r"(?:^|[;&|]\s*|\s)(?:eval|source|\.)\s", written):
+    opening = re.finditer(r"(?:^|[;&|]\s*|\s)(eval|source|\.)\s+([^\n;&|]*)", written)
+    if any(found[1] != "eval" or not lone_assignment(found[2]) for found in opening):
         return _State(opened=True)
     after = state.copy()
-    _unknown(after, assigned(written))
+    _unknown(after, [*assigned(written), *_EVAL_ASSIGNED.findall(written)])
     return after
+
+
+# A single assignment word, its name literal (`skip=\${SKIP_$1}`): an `eval` of it sets only that variable.
+_LONE_ASSIGNMENT = re.compile(r"""["']?([A-Za-z_]\w*)=[^\s"']*["']?""")
+_EVAL_ASSIGNED = re.compile(r"""\beval\s+["']?([A-Za-z_]\w*)=""")
+
+
+# A word that is one variable (`$X`, `${X}`), or the argument count (`$#`), as a test's operand.
+_LONE_NAME = re.compile(r"\$(?:([A-Za-z_]\w*)|\{([A-Za-z_]\w*)\}|(#)|\{(#)\})")
+_TEST_OPERATORS = ("=", "==", "!=")
+
+
+def _operand(word: str, lookup: Callable[[str], Values]) -> Values:
+    """What a test operand may be: a literal, or a variable's values (`lookup`); None when not known."""
+    if (lone := _LONE_NAME.fullmatch(word)) is None:
+        return None if "$" in word or "`" in word else frozenset({word})
+    if lone[3] or lone[4]:
+        arguments = lookup(ARGUMENTS)
+        counts = (len(value.split(ARGUMENT_SEPARATOR)) if value else 0 for value in arguments or ())
+        return None if arguments is None else frozenset(str(count) for count in counts)
+    return lookup(lone[1] or lone[2])
+
+
+def _test(words: tuple[str, ...], values: tuple[str, ...]) -> bool:
+    """Whether a simple test of `words` holds with its operands' `values` (see `test_holds`)."""
+    if len(words) == 2:
+        return bool(values[0]) if words[0] == "-n" else not values[0]
+    if len(words) == 1:
+        return bool(values[0])
+    return (values[0] == values[1]) != (words[1] == "!=")
+
+
+def test_holds(words: tuple[str, ...], lookup: Callable[[str], Values]) -> bool | None:
+    """Whether a simple test (`shell.Guard`'s words) holds for every value its operands may have (`lookup`): `-n`/`-z`,
+    a lone word, or `=`/`==`/`!=` against a literal (`[[`'s right side only without glob characters); None when not
+    one of these, not known, or it depends on the value (ground-truth rule, 2026-12-07)."""
+    negated = words[:1] == ("!",)
+    words = words[1:] if negated else words
+    if (operands := _test_operands(words)) is None:
+        return None
+    choices = [_operand(word, lookup) for word in operands]
+    if any(choice is None for choice in choices):
+        return None
+    results = {_test(words, chosen) for chosen in product(*(sorted(choice or ()) for choice in choices))}
+    return None if len(results) != 1 else results.pop() != negated
+
+
+def _test_operands(words: tuple[str, ...]) -> tuple[str, ...] | None:
+    """The operands of a simple test `test_holds` judges; None when it is not one."""
+    if len(words) == 2 and words[0] in ("-n", "-z"):
+        return words[1:]
+    if len(words) == 1:
+        return words
+    if len(words) == 3 and words[1] in _TEST_OPERATORS and not any(c in words[2] for c in "*?["):
+        return (words[0], words[2])
+    return None
+
+
+def lone_assignment(text: str) -> str:
+    """The variable `eval text` alone sets when `text` is one assignment word with a literal name, else ""."""
+    found = _LONE_ASSIGNMENT.fullmatch(text.strip())
+    return found[1] if found else ""
 
 
 def _empty(command: Simple | Compounded) -> bool:
@@ -316,6 +436,26 @@ def _plain(word: Word, text: str) -> bool:
     """Whether a word is only text and variables: no substitution, arithmetic, opaque text or single quote (where `$` is
     text)."""
     return all(isinstance(part, Text) for part in word.parts) and "'" not in text[word.start : word.end]
+
+
+# policy/command_lines.toml: commands that print where a program is.
+_LOOKUPS = tuple(tuple(found) for found in policy_tables.load("command_lines")["program_lookups"])
+_PROGRAM_NAME = re.compile(r"[A-Za-z0-9_][\w.+-]*")
+
+
+def _looked_up(value: Word) -> str:
+    """The program a value that is only a lookup's output names (`$(which ctest)`, `$(command -v ctest)`), else ""."""
+    substitutions = [part for part in value.parts if isinstance(part, Substitution)]
+    rest = "".join(part.text for part in value.parts if isinstance(part, Text))
+    if len(substitutions) != 1 or len(value.parts) > 2 or not rest.endswith("="):
+        return ""
+    written = substitutions[0].written
+    inner = written[2:-1] if written.startswith("$(") else written[1:-1] if written.startswith("`") else ""
+    words = inner.split()
+    for lookup in _LOOKUPS:
+        if tuple(words[:-1]) == lookup and len(words) == len(lookup) + 1 and _PROGRAM_NAME.fullmatch(words[-1]):
+            return words[-1]
+    return ""
 
 
 def _unknown(state: _State, names: Iterable[str]) -> None:
@@ -359,6 +499,21 @@ _NAMES = re.compile(r"(?:^|\s)([A-Za-z_]\w*)(?==|\s|$)")
 _LOCAL = re.compile(r"\blocal\b((?:[ \t]+[^\s;&|]+)+)")
 # `$NAME` and `${NAME}` are substituted; any other `$` (`$1`, `${X:-y}`, `$(…)`) is unknown.
 _REFERENCE = re.compile(r"\$(?:\{([A-Za-z_]\w*)\}|([A-Za-z_]\w*))")
+# `${X/pattern/text}` and `${X//pattern/text}` (every match), whose pattern and text are literal (`_replaced`).
+_REPLACED = re.compile(r"\$\{([A-Za-z_]\w*)(//?)((?:\\.|[^/}\\])*)/([^}$`]*)\}")
+_STAND_IN = "__replaced_"
+
+
+def _replaced(values: Values, found: re.Match[str]) -> Values:
+    """`values` with `found`'s pattern replaced by its text; None when a pattern is a glob or anchored (`/#`, `/%`)."""
+    pattern = found[3]
+    if values is None or not pattern or pattern[0] in "#%" or re.search(r"(?<!\\)[*?\[]", pattern):
+        return None
+    literal = re.sub(r"\\(.)", r"\1", pattern)
+    count = -1 if found[2] == "//" else 1
+    return frozenset(value.replace(literal, found[4], count) for value in values)
+
+
 # An expansion that sets a variable: `${X:=default}`.
 _ASSIGNING = re.compile(r"\$\{([A-Za-z_]\w*):?=")
 _ARITHMETIC = re.compile(r"([A-Za-z_]\w*)\s*(?:(?:[-+*/%&|^]|<<|>>)?=(?!=)|\+\+|--)|(?:\+\+|--)\s*([A-Za-z_]\w*)")
@@ -396,8 +551,18 @@ def values_at(
     analysis.script(parse(script, opaque=opaque), start, script)
     return {
         span: {name: analysis.initial(state, name) for name in {*state.variables, *given}}
+        | ({OPENED: None} if state.opened else {})
         for span, state in analysis.at.items()
     }
 
 
-__all__ = ["ARGUMENTS", "ARGUMENT_SEPARATOR", "MOST_VALUES", "Values", "assigned", "values_at"]
+__all__ = [
+    "ARGUMENTS",
+    "ARGUMENT_SEPARATOR",
+    "MOST_VALUES",
+    "OPENED",
+    "Values",
+    "assigned",
+    "test_holds",
+    "values_at",
+]

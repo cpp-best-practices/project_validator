@@ -135,7 +135,7 @@ class SqlTests(unittest.TestCase):
         self.assertEqual(found, {"dialect": "postgres", "rules.capitalisation.keywords.capitalisation_policy": "lower"})
 
     def test_squawk_sqlc_tsqllint_and_dbt_parse_are_analysis(self) -> None:
-        for command in ("squawk migrations/*.sql", "sqlc vet", "tsqllint .", "dbt parse", "dbt compile"):
+        for command in ("squawk **/*.sql", "sqlc vet", "tsqllint .", "dbt parse", "dbt compile"):
             with self.subTest(command=command):
                 self.assertEqual(self._run(static_analysis, _ci(command)).status, Status.PASS)
         self.assertEqual(self._run(static_analysis, _ci("dbt run", "sqlc generate")).status, Status.FAIL)
@@ -149,7 +149,7 @@ class SqlTests(unittest.TestCase):
         self.assertEqual(self._run(tests_run, {**no_tests, **_ci("dbt test")}).status, Status.FAIL)
         plain_query = {"tests/count.sql": "select count(*) from orders\n", **_ci("dbt test")}
         self.assertEqual(self._run(tests_run, plain_query).status, Status.FAIL)
-        self.assertEqual(self._run(tests_run, {**SCHEMA_TESTS, **_ci("dbt run")}).status, Status.WARN)
+        self.assertEqual(self._run(tests_run, {**SCHEMA_TESTS, **_ci("dbt run")}).status, Status.FAIL)
         # A YAML file that does not parse may hold tests: unknown.
         broken = {"models/schema.yml": "models: [", **_ci("dbt test")}
         self.assertEqual(self._run(tests_run, broken).status, Status.ERROR)

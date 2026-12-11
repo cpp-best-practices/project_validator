@@ -199,7 +199,7 @@ class TestGoalTests(unittest.TestCase):
         }
         result = self._tests_run(files, "make", "cd regress\nmake -j4")
         self.assertIn(
-            "C: test goals of a makefile (make test, make check) that run tests: 1 file(s), run by make test",
+            "test goals of a makefile (make test, make check) that run tests: 1 file(s), run by make test",
             result.message,
         )
 
@@ -213,30 +213,32 @@ class TestGoalTests(unittest.TestCase):
         }
         result = self._tests_run(files, "make -C tests check")
         self.assertIn(
-            "C: test goals of a makefile (make test, make check) that run tests: 1 file(s), run by make test",
+            "test goals of a makefile (make test, make check) that run tests: 1 file(s), run by make test",
             result.message,
         )
 
 
 class TestScriptTests(unittest.TestCase):
     def test_a_test_script_ci_runs_runs_the_tests(self) -> None:
-        """Test scripts run from src/ by relative path (`../tests/signature.sh`) count (Stockfish, upstream #482)."""
+        """Test scripts run from src/ by relative path (`../tests/signature.sh`) count (Stockfish, upstream #482);
+        another script leaves signature.sh unrun."""
         files = {**STOCKFISH, "tests/signature.sh": "./stockfish bench\n", "tests/instrumented.py": ""}
-        for line in ("../tests/signature.sh $benchref", "python3 ../tests/instrumented.py --none ./stockfish"):
+        for line, status in (
+            ("../tests/signature.sh $benchref", Status.PASS),
+            ("python3 ../tests/instrumented.py --none ./stockfish", Status.FAIL),
+        ):
             job = github_job("ubuntu-latest", f"cd src\nmake -j4 ARCH=x86-64 build\n{line}")
             with self.subTest(line=line), temp_project({**files, **job}) as root:
                 result = run_check(tests_run, make_context(root))
-            self.assertIn(
-                "C++: scripts kept with the tests (tests/*.sh) that CI runs: 1 file(s), run by a test script",
-                result.message,
-            )
+                self.assertEqual(result.status, status, result.message)
+                self.assertIn("scripts kept with the tests (tests/*.sh) that CI runs: 1 file(s)", result.message)
 
     def test_a_test_script_kept_in_the_unit_it_tests(self) -> None:
         files = {"src/Makefile": KILO["Makefile"], "src/kilo.c": KILO["kilo.c"], "src/tests/run.sh": "./kilo\n"}
         with temp_project({**files, **github_job("ubuntu-latest", "make -C src", "src/tests/run.sh")}) as root:
             result = run_check(tests_run, make_context(root))
         self.assertIn(
-            "C: scripts kept with the tests (tests/*.sh) that CI runs: 1 file(s), run by a test script", result.message
+            "scripts kept with the tests (tests/*.sh) that CI runs: 1 file(s), run by a test script", result.message
         )
 
     def test_the_file_a_command_runs(self) -> None:

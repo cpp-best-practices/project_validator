@@ -29,16 +29,25 @@ def _steps(context: Context, live: tuple[CiFile, ...]) -> list[tuple[str, bool]]
     """Each step the live CI runs, by program or action, with whether it does nothing; None when not all of it was
     read."""
     paths = {ci_file.path for ci_file in live}
+
+    def in_live(path: str, job: str) -> bool:
+        # A step of another repository's workflow (`remote`) is the live file's whose job called it.
+        return path in paths or job.partition(":")[0] in paths
+
     facts = context.facts
-    if any(found.origin.path in paths and found.hides in ("jobs", "commands") for found in facts.of(Unknown)):
+    if any(
+        in_live(found.origin.path, found.job) and found.hides in ("jobs", "commands") for found in facts.of(Unknown)
+    ):
         return None
     commands = [
         (name, does_nothing(name, command.argv[1:]))
         for command in facts.of(Command)
-        if command.argv and (command.via[0] if command.via else command.origin).path in paths
+        if command.argv and in_live((command.via[0] if command.via else command.origin).path, command.job)
         for name in (PurePosixPath(command.argv[0]).name,)
     ]
-    actions = (step.uses.partition("@")[0].lower() for step in facts.of(ActionStep) if step.origin.path in paths)
+    actions = (
+        step.uses.partition("@")[0].lower() for step in facts.of(ActionStep) if in_live(step.origin.path, step.job)
+    )
     return commands + [(action, does_nothing(action)) for action in actions]
 
 

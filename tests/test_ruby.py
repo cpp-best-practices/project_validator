@@ -64,7 +64,7 @@ class RakeTests(unittest.TestCase):
         self.assertEqual(run_as(self, CODE_FORMATTING, files, RUBY), Result.passed("CI enforces the RuboCop style"))
         # Without rake in CI, the Rakefile runs nothing.
         self.assertEqual(
-            run_as(self, TESTS_RUN, {**RAKEFILE, **SPEC, **_ci("bundle install")}, RUBY).status, Status.WARN
+            run_as(self, TESTS_RUN, {**RAKEFILE, **SPEC, **_ci("bundle install")}, RUBY).status, Status.FAIL
         )
 
     def test_ruby_s_runs_the_program_it_names(self) -> None:
@@ -101,13 +101,8 @@ class SettingTests(unittest.TestCase):
         for command in ("bundle exec rake", "bin/rails test", "bundle exec rspec spec/models"):
             with self.subTest(command=command):
                 result = run_as(self, COVERAGE, {**branch, **specs, **_ci(command)}, RUBY)
-                self.assertEqual(
-                    result,
-                    Result.passed(
-                        "branch coverage is reported with SimpleCov",
-                        "consider failing CI when branch coverage falls below a threshold",
-                    ),
-                )
+                measured = "branch coverage is reported with SimpleCov, but no threshold fails CI when it falls"
+                self.assertEqual((result.status, result.message), (Status.FAIL, measured))
         # SimpleCov starts when the tests run, and counts lines unless told to count branches too.
         lines = {"spec/spec_helper.rb": 'require "simplecov"\nSimpleCov.start\n', **_ci("bundle exec rspec")}
         for files in (branch, {**branch, **_ci("bundle exec rubocop")}, lines):
@@ -152,7 +147,7 @@ class SettingTests(unittest.TestCase):
             run_as(self, FUNCTION_LIMITS, {**configured, **_ci("rubocop")}, RUBY),
             Result.passed("function length is limited with RuboCop's Metrics/MethodLength (.rubocop.yml)"),
         )
-        self.assertEqual(run_as(self, FUNCTION_LIMITS, configured, RUBY).status, Status.WARN)
+        self.assertEqual(run_as(self, FUNCTION_LIMITS, configured, RUBY).status, Status.FAIL)  # configured, not run
         for config in ("Metrics/MethodLength:\n  Enabled: false\n", "Metrics:\n  Enabled: false\n"):
             with self.subTest(config=config):
                 files = {".rubocop.yml": config, **_ci("rubocop")}
@@ -173,7 +168,7 @@ class SecurityAndTypingTests(unittest.TestCase):
         rubocop = run_in_layout(self, "Bundler Ruby", SECURITY_SCANNING, _ci("bundle exec rubocop"))
         self.assertEqual(rubocop, Result.passed("CI scans the code for security problems with RuboCop Security cops"))
         autocorrect = run_in_layout(self, "Bundler Ruby", SECURITY_SCANNING, _ci("bundle exec rubocop -A"))
-        self.assertEqual(autocorrect.status, Status.WARN)
+        self.assertEqual(autocorrect.status, Status.WARN)  # fix mode: a linter fails only on what it can't fix
 
     def test_sorbet_or_steep_type_check_and_strict_sigils_are_the_bonus(self) -> None:
         sorbet = {"lib/app.rb": "# typed: strict\nmodule App; end\n", **_ci("bundle exec srb tc")}

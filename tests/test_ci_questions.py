@@ -109,11 +109,11 @@ class SecretScanningTests(unittest.TestCase):
             judge_secret_scanning(answer, allow_unknown=False), Result.passed("secrets are scanned for with gitleaks")
         )
 
-    def test_configured_but_not_run_warns(self) -> None:
+    def test_configured_but_not_run_fails(self) -> None:
         with temp_project({".gitleaks.toml": ""}) as root:
             answer = secret_scanning_answer(make_context(root).facts)
         self.assertEqual((answer.answer, answer.scanners, answer.configured), (Answer.NO, (), ("gitleaks",)))
-        self.assertEqual(judge_secret_scanning(answer, allow_unknown=False).status, Status.WARN)
+        self.assertEqual(judge_secret_scanning(answer, allow_unknown=False).status, Status.FAIL)
         self.assertIn(
             "gitleaks is configured, but neither CI nor a pre-commit hook runs it",
             judge_secret_scanning(answer, allow_unknown=False).message,

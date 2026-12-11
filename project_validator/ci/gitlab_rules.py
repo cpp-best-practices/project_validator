@@ -10,6 +10,8 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Mapping
 
+from project_validator.ci.github_actions import AFTER_MERGE, BY_HAND
+
 # A job that runs in the runs CI makes.
 RUNS = True
 # What a manual job requires.
@@ -217,4 +219,37 @@ def job_requirement(job: Mapping[str, object], variables: Mapping[str, str]) -> 
     return _only_except(job, variables)
 
 
-__all__ = ["MANUAL", "RUNS", "Outcome", "job_requirement"]
+# Pipeline sources: what a merge request or a push to its branch runs, and what runs only after merge.
+_BEFORE_MERGE = ("merge_request_event", "push", "external_pull_request_event")
+_SCHEDULED = "schedule"
+
+
+def after_merge(job: Mapping[str, object], variables: Mapping[str, str]) -> str:
+    """Why a job whose rules test `$CI_PIPELINE_SOURCE` runs only after merge or by hand, else "": its rules run it on
+    no merge request or push (or only as allowed to fail), but on a schedule or when started (glib's sanitizers)."""
+    rules = job.get("rules")
+    if not isinstance(rules, list) or "CI_PIPELINE_SOURCE" not in str(rules):
+        return ""
+
+    def outcome(source: str) -> tuple[Outcome, bool]:
+        given = {**variables, "CI_PIPELINE_SOURCE": source}
+        matched = _matched(rules, given)
+        allowed = isinstance(matched, Mapping) and matched.get("allow_failure") is True
+        return _rules(rules, given), allowed
+
+    if any(found is RUNS and not allowed for found, allowed in map(outcome, _BEFORE_MERGE)):
+        return ""
+    if outcome(_SCHEDULED)[0] is RUNS:
+        return f"{AFTER_MERGE} (on: schedule)"
+    return BY_HAND
+
+
+def _matched(rules: list[object], variables: Mapping[str, str]) -> object:
+    """The first rule that certainly matches, if any."""
+    for rule in rules:
+        if isinstance(rule, Mapping) and (rule.get("if") is None or _truth(str(rule["if"]), variables) is True):
+            return rule
+    return None
+
+
+__all__ = ["MANUAL", "RUNS", "Outcome", "after_merge", "job_requirement"]

@@ -9,7 +9,7 @@
       "const": "results"
     },
     "version": {
-      "const": "3"
+      "const": "5"
     },
     "results": {
       "type": "array",
@@ -43,7 +43,7 @@
     },
     "cause": {
       "description": "Why a slot loses points.",
-      "enum": ["failing", "unknown", "warning", "reach", "turned-off", "found"]
+      "enum": ["failing", "unknown", "warning", "after-merge", "label", "unproven", "reach", "turned-off", "found"]
     },
     "strings": {
       "type": "array",
@@ -221,6 +221,19 @@
           "items": {
             "$ref": "#/$defs/losses"
           }
+        },
+        "scope": {
+          "description": "What decided which code was judged, when anything did: the repository file's auxiliary and test-data entries (path to reason) and the lists given on the command line. --compare refuses scores whose paths differ.",
+          "type": "object",
+          "properties": {
+            "auxiliary": { "type": "object", "additionalProperties": { "type": "string" } },
+            "test-data": { "type": "object", "additionalProperties": { "type": "string" } },
+            "command line": {
+              "type": "object",
+              "additionalProperties": { "type": "array", "items": { "type": "string" } }
+            }
+          },
+          "additionalProperties": false
         }
       },
       "required": [

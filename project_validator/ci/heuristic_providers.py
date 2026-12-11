@@ -2,7 +2,13 @@
 
 from __future__ import annotations
 
-from project_validator.ci import CiProvider
+import re
+from collections.abc import Iterator
+
+from project_validator.ci import CiProvider, Load
+from project_validator.facts import CiJob, Fact, Origin
+from project_validator.facts.exit_status import ERREXIT
+from project_validator.facts.expansion import script_facts
 from project_validator.text import pattern
 
 JENKINS = CiProvider(
@@ -34,4 +40,31 @@ OCAML_CI = CiProvider(
     name="OCaml-CI",
     badges=(pattern("OCaml-CI", r"ocaml\.ci\.dev/badge/|ci\.ocamllabs\.io/badge/"),),
     configured_elsewhere=True,
+)
+# Kokoro, Google's CI: a job's `.cfg` names the script it runs (`build_file: "<repository>/path/to/script.sh"`, the
+# checkout being under its repository's name); jobs and triggers live on Google's side.
+_KOKORO_JOB = re.compile(r"^build_file:", re.MULTILINE)
+_BUILD_FILE = re.compile(r'^build_file:\s*"(?P<path>[^"]+)"', re.MULTILINE)
+
+
+def kokoro_facts(path: str, document: object, _load: Load) -> Iterator[Fact]:
+    """The job of a Kokoro `.cfg`: the script its `build_file` names, run from the project's root."""
+    if not isinstance(document, str) or (found := _BUILD_FILE.search(document)) is None:
+        return
+    script = found["path"].partition("/")[2]
+    if not script:
+        return
+    origin = Origin(path=path, at=("build_file",))
+    yield CiJob(origin=Origin(path=path), id=path, provider=KOKORO.name, name=path, os="linux", image="", env={})
+    yield from script_facts(f"./{script}", job=path, origin=origin, env={}, directory=".", shell=ERREXIT)
+
+
+KOKORO = CiProvider(
+    name="Kokoro",
+    directories=("kokoro", ".kokoro"),
+    suffixes=(".cfg",),
+    configured_elsewhere=True,
+    anywhere=lambda text: _KOKORO_JOB.search(text) is not None,
+    facts=kokoro_facts,
+    parse=str,
 )

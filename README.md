@@ -46,7 +46,8 @@ the next steps, most valuable first. Exit codes: `0` all passed, `1` a check fai
 Also at [cpp-best-practices.github.io/project_validator](https://cpp-best-practices.github.io/project_validator/).
 
 - Using it: [Usage](docs/usage.md), [Fixing findings](docs/fixing.md), [Checks](docs/checks.md),
-  [the score](docs/score.md), [the ecosystem pages](docs/ecosystems), [Project reports](project_reports/README.md).
+  [the rules](docs/rules.md), [the score](docs/score.md), [the ecosystem pages](docs/ecosystems),
+  [Project reports](project_reports/README.md).
 - Changing it: [CONTRIBUTING.md](CONTRIBUTING.md), [the architecture](docs/architecture.md),
   [Writing a plugin](docs/plugins.md).
 

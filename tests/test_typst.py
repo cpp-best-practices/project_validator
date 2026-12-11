@@ -36,7 +36,7 @@ class TypstTests(unittest.TestCase):
                 self.assertEqual(
                     self._run(tests_run, _ci(line)), Result.passed("documents (*.typ): 1 file(s), run by typst compile")
                 )
-        self.assertEqual(self._run(tests_run, _ci("typst watch main.typ")).status, Status.WARN)
+        self.assertEqual(self._run(tests_run, _ci("typst watch main.typ")).status, Status.FAIL)
         for line, tool in (("typstyle --check main.typ", "typstyle"), ("typstfmt --check main.typ", "typstfmt")):
             with self.subTest(line=line):
                 self.assertEqual(self._run(code_formatting, _ci(line)), Result.passed(f"CI enforces the {tool} style"))

@@ -139,11 +139,12 @@ LIMITS = (
 
 
 class LimitsReadTests(unittest.TestCase):
-    def test_a_limit_no_function_reaches_is_in_place_but_not_enforced(self) -> None:
+    def test_a_limit_no_function_reaches_is_not_enforced(self) -> None:
+        """A limit that cannot fail CI is nothing in effect: it fails (docs/rules.md section 1)."""
         for files, _, line, named in LIMITS:
             with self.subTest(named=named):
                 result = checked_with_steps(function_limits, files, line)
-                self.assertEqual(result.status, Status.WARN, result)
+                self.assertEqual(result.status, Status.FAIL, result)
                 self.assertIn("cannot fail it", said(result), result)
                 self.assertIn(named, said(result), result)
 
@@ -161,7 +162,7 @@ class LimitsReadTests(unittest.TestCase):
         ):
             with self.subTest(settings=settings):
                 result = checked_with_steps(copy_paste_detection, {**JS, ".jscpd.json": settings}, "npx jscpd .")
-                self.assertEqual(result.status, Status.WARN, result)
+                self.assertEqual(result.status, Status.FAIL, result)
                 self.assertIn("jscpd runs in CI but cannot fail it", said(result), result)
                 self.assertIn(named, said(result), result)
 

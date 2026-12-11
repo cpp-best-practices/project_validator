@@ -10,10 +10,13 @@ import dataclasses
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from types import MappingProxyType
-from typing import Any, Protocol, cast, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, cast, runtime_checkable
 
 from project_validator.parsing import Span
 from project_validator.templates import SHELL, known
+
+if TYPE_CHECKING:
+    from _typeshed import DataclassInstance
 
 type Location = tuple[str | int, ...]
 
@@ -193,6 +196,9 @@ class Unknown(Fact):
     tools: tuple[str, ...] = ()
     # Languages whose questions it counts for (upstream #273); empty means every language.
     languages: frozenset[str] = frozenset()
+    # The CI job whose commands led to it, when it was found following them (a script the job runs): see
+    # `containment`.
+    job: str = ""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -261,6 +267,7 @@ class Facts:
         """The facts of `kind` (or a subclass), in order."""
         if kind not in self._kinds:
             self._kinds[kind] = tuple(fact for fact in self.all if isinstance(fact, kind))
+        # Filled just above with facts that are instances of kind.
         return self._kinds[kind]  # type: ignore[return-value]
 
     def where[F: Fact](self, kind: type[F], **fields: object) -> tuple[F, ...]:
@@ -315,9 +322,7 @@ def _plain(value: object) -> object:
     if isinstance(value, Plain):
         return value.as_dict()  # e.g. an `Applies`
     if dataclasses.is_dataclass(value) and not isinstance(value, type):
-        # A nested dataclass value: its non-empty fields.
-        fields = ((item.name, getattr(value, item.name)) for item in dataclasses.fields(value))
-        return {name: _plain(item) for name, item in fields if item is not None and item != frozenset()}
+        return _plain_fields(value)
     if isinstance(value, Mapping):
         return {str(key): _plain(item) for key, item in value.items()}
     if isinstance(value, tuple):
@@ -325,6 +330,16 @@ def _plain(value: object) -> object:
     if isinstance(value, frozenset):
         return sorted((_plain(item) for item in value), key=repr)
     return value
+
+
+def _plain_fields(value: DataclassInstance) -> dict[str, object]:
+    """A nested dataclass value's non-empty fields, JSON-ready."""
+    fields = (
+        (item.name, getattr(value, item.name))
+        for item in dataclasses.fields(value)
+        if not item.metadata.get("derived")  # as for a fact's own fields (`as_dict`)
+    )
+    return {name: _plain(item) for name, item in fields if item is not None and item != frozenset()}
 
 
 def collected(groups: Iterable[Iterable[Fact]]) -> Facts:

@@ -57,15 +57,15 @@ class CiLintTests(unittest.TestCase):
         result = _run({GITHUB_WORKFLOW: "jobs: {}\n", ".pre-commit-config.yaml": hooks})
         self.assertEqual(result, Result.passed("CI lints its configuration (GitHub Actions: zizmor)"))
 
-    def test_warns_naming_each_provider_left_unlinted(self) -> None:
+    def test_fails_naming_each_provider_left_unlinted(self) -> None:
         self.assertEqual(
             _run({GITHUB_WORKFLOW: "jobs: {}\n"}),
-            Result.warned("CI does not lint its GitHub Actions configuration", GITHUB_HINT),
+            Result.failed("CI does not lint its GitHub Actions configuration", GITHUB_HINT),
         )
         result = _run({**github_steps("run: actionlint"), ".gitlab-ci.yml": "", CI_FILES["Jenkins"]: ""})
         self.assertEqual(
             result,
-            Result.warned(
+            Result.failed(
                 "CI does not lint its GitLab CI configuration",
                 "GitLab CI: run glab ci lint (or gitlab-ci-local --preview) in CI",
             ),
@@ -81,4 +81,4 @@ class CiLintUnknownTests(unittest.TestCase):
         with temp_project(files) as root:
             self.assertEqual(ci_lint.run(make_context(root)).status, Status.ERROR)
             allowed = ci_lint.run(make_context(root, Options(allow_unknown=True)))
-        self.assertEqual(allowed, Result.warned("CI does not lint its GitHub Actions configuration", GITHUB_HINT))
+        self.assertEqual(allowed, Result.failed("CI does not lint its GitHub Actions configuration", GITHUB_HINT))

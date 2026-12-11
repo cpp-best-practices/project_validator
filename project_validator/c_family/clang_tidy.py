@@ -53,7 +53,8 @@ PRAGMA_IGNORED = Marker(
     tool="compiler",
     languages=C_FAMILY,
     pattern=re.compile(
-        r'#\s*pragma\s+(?:(?:GCC|clang)\s+diagnostic\s+ignored\s+"(?P<codes>[^"]+)"|warning\s*\(\s*disable\s*:[^)]*\))'
+        # GCC and Clang's `ignored "-Wname"`; MSVC's `warning(disable : 4244 4267)`.
+        r'#\s*pragma\s+(?:(?:GCC|clang)\s+diagnostic\s+ignored\s+"|warning\s*\(\s*disable\s*:\s*)(?P<codes>[^")]+)[")]'
         r"(?P<reason>[^\n]*)"
     ),
     prefix="-W",

@@ -6,5 +6,5 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - run: pipx install gersemi cmakelang
       - run: gersemi --check .
-      - run: cmake-lint CMakeLists.txt cmake/Shop.cmake
+      - run: cmakelint CMakeLists.txt cmake/Shop.cmake
       - run: cmake -S . -B build -Werror=dev

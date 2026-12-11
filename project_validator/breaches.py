@@ -1,0 +1,88 @@
+"""Inline suppressions that breach a check (docs/rules.md section 7): one that names no rule its syntax could name,
+or gives no reason, fails the check of the tool it silences for the unit holding it, naming file and line.
+
+`policy/suppression_checks.toml` says which check each tool's suppressions breach. A suppression counts only where CI
+runs the tool it silences (or one obeying its syntax); a compiler's wherever the code is built.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterator, Mapping
+from dataclasses import dataclass, replace
+from functools import cache
+
+from project_validator import policy_tables
+from project_validator.core import FILLS, Result, Status
+from project_validator.facts import Facts
+from project_validator.facts.suppressions import Suppression, Suppressions
+from project_validator.questions.reach import product_files
+
+# Breaches named in a result's details; the rest are counted.
+_SHOWN = 5
+
+
+@dataclass(frozen=True, slots=True)
+class _Policy:
+    checks: Mapping[str, str]
+    honoured_by: Mapping[str, tuple[str, ...]]
+    unnamed: frozenset[str]
+    always: frozenset[str]
+
+
+@cache
+def _policy() -> _Policy:
+    table = policy_tables.load("suppression_checks")
+    return _Policy(
+        checks=dict(table["checks"]),
+        honoured_by={tool: tuple(names) for tool, names in table["honoured_by"].items()},
+        unnamed=frozenset(table["unnamed"]["tools"]),
+        always=frozenset(table["always"]["tools"]),
+    )
+
+
+def _runs(tool: str, ran: tuple[str, ...]) -> bool:
+    """Whether CI runs `tool`, or a tool obeying its suppressions, or it needs no run of its own."""
+    policy = _policy()
+    return tool in policy.always or any(name in ran for name in (tool, *policy.honoured_by.get(tool, ())))
+
+
+def _breach(found: Suppression, tool: str) -> str:
+    """Why `found` breaches its check, or "" when it is an allowed exception."""
+    if not found.rules and tool not in _policy().unnamed:
+        return "names no rule"
+    return "" if found.justified else "gives no reason"
+
+
+def breaches(facts: Facts, language: str, unit: str, check: str, ran: tuple[str, ...]) -> Iterator[str]:
+    """Each suppression in `unit`'s `language` product files that breaches `check`, as `path:line: tool ... why`."""
+    paths = {source.path for source in product_files(language, unit, facts)}
+    seen: set[tuple[str, int]] = set()
+    for suppressions in facts.of(Suppressions):
+        path = suppressions.origin.path
+        if path not in paths:
+            continue
+        for found in suppressions.found:
+            tool = found.tool or suppressions.tool
+            if _policy().checks.get(tool) != check or not _runs(tool, ran) or (path, found.line) in seen:
+                continue
+            if why := _breach(found, tool):
+                seen.add((path, found.line))
+                yield f"{path}:{found.line}: a {tool} suppression {why}"
+
+
+def breached(result: Result, facts: Facts, language: str, unit: str, check: str, ran: tuple[str, ...]) -> Result:
+    """A pass or warning that fails for the suppressions in the unit that breach `check`, naming them."""
+    if result.status not in FILLS or result.status is Status.FAIL or not check:
+        return result
+    found = tuple(breaches(facts, language, unit, check, ran))
+    if not found:
+        return result
+    more = len(found) - _SHOWN
+    said = (*found[:_SHOWN], *([f"and {more} more"] if more > 0 else ()))
+    message = (
+        f"{result.message}, but {len(found)} suppression{'s' if len(found) > 1 else ''} without a named rule or reason"
+    )
+    return replace(result.with_details(*said), status=Status.FAIL, message=message, floor=FILLS[result.status])
+
+
+__all__ = ["breached", "breaches"]

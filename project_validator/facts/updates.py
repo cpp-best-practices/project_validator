@@ -53,6 +53,9 @@ class Updates(Fact):
     off: tuple[str, ...] = ()
     only: tuple[str, ...] | None = None
     enabled: bool = True
+    # A wait before adopting a release (Dependabot `cooldown`, Renovate `minimumReleaseAge`): "yes", "" for none,
+    # or what it depends on (a preset from another repository).
+    cooldown: str = ""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

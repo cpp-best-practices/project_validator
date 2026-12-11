@@ -14,7 +14,15 @@ from project_validator.facts import Facts
 from project_validator.facts.audit import AUDIT, RUNS
 from project_validator.policy.audit import judge_audit
 from project_validator.questions.tooling import tool_answer
-from tests.support import CI_FILES, GITHUB_WORKFLOW, WELL_CONFIGURED_PYTHON, ci_running, github_job, run_as
+from tests.support import (
+    CI_FILES,
+    GITHUB_WORKFLOW,
+    OUTSIDE_TRIGGER,
+    WELL_CONFIGURED_PYTHON,
+    ci_running,
+    github_job,
+    run_as,
+)
 
 ECOSYSTEMS = (PYTHON, RUST, GO)
 
@@ -74,7 +82,7 @@ class DependencyAuditTests(unittest.TestCase):
                     self.assertEqual(self._run(ecosystem, _steps(step)).status, Status.PASS)
         # trivy's action scans an image unless told to scan the file system.
         image = _steps({"uses": "aquasecurity/trivy-action@0.30.0", "with": {"image-ref": "app:latest"}})
-        self.assertEqual(self._run(PYTHON, image).status, Status.WARN)
+        self.assertEqual(self._run(PYTHON, image).status, Status.FAIL)
 
     def test_dependency_review_fails_a_pull_request_that_adds_a_vulnerable_dependency(self) -> None:
         # `fail-on-severity: high` (upstream #486); it fails on any severity by default and only warns with
@@ -84,30 +92,33 @@ class DependencyAuditTests(unittest.TestCase):
             for ecosystem in ECOSYSTEMS:
                 with self.subTest(step=step, ecosystem=ecosystem.label):
                     self.assertEqual(self._run(ecosystem, _steps(step)).status, Status.PASS)
-        warned = self._run(PYTHON, _steps({"uses": review, "with": {"warn-only": "true"}}))
-        self.assertEqual(warned.status, Status.WARN)
+        warn_only = self._run(PYTHON, _steps({"uses": review, "with": {"warn-only": "true"}}))
+        self.assertEqual(warn_only.status, Status.FAIL)
 
     def test_auditing_in_any_ci_counts(self) -> None:
         for provider in CI_FILES:
             with self.subTest(ci=provider):
                 result = self._run(GO, ci_running(provider, "govulncheck ./..."))
-                self.assertEqual(result, Result.passed("CI audits the dependencies with govulncheck"))
+                if provider in OUTSIDE_TRIGGER:
+                    self.assertEqual(result.status, Status.ERROR, result)
+                else:
+                    self.assertEqual(result, Result.passed("CI audits the dependencies with govulncheck"))
 
-    def test_warns_without_an_audit(self) -> None:
+    def test_fails_without_an_audit(self) -> None:
         for ecosystem in ECOSYSTEMS:
             with self.subTest(ecosystem=ecosystem.label):
                 result = self._run(ecosystem, github_job("ubuntu-latest", "echo no audit"))
-                self.assertEqual(result.status, Status.WARN)
+                self.assertEqual(result.status, Status.FAIL)
                 self.assertEqual(result.message, "no dependency vulnerability audit found in CI configuration")
 
     def test_cargo_deny_without_its_advisories_check_does_not_count(self) -> None:
         for command in ("cargo deny check bans", "cargo-deny check licenses sources"):
             with self.subTest(command):
                 result = self._run(RUST, github_job("ubuntu-latest", command))
-                self.assertEqual(result.status, Status.WARN)
+                self.assertEqual(result.status, Status.FAIL)
 
     def test_another_ecosystems_auditor_does_not_count(self) -> None:
-        self.assertEqual(self._run(RUST, github_job("ubuntu-latest", "pip-audit")).status, Status.WARN)
+        self.assertEqual(self._run(RUST, github_job("ubuntu-latest", "pip-audit")).status, Status.FAIL)
 
     def test_passes_with_the_well_configured_fixture(self) -> None:
         result = self._run(PYTHON, dict(WELL_CONFIGURED_PYTHON))

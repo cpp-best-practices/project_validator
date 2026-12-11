@@ -1,17 +1,48 @@
-"""CI validates each format's documents against their schemas (e.g. check-jsonschema, kubeconform)."""
+"""CI validates each format's documents against their schemas (e.g. check-jsonschema, kubeconform), and data files
+with a published schema (rule 12)."""
 
 from __future__ import annotations
 
+from dataclasses import replace
+
+from project_validator.core import Check, Context, Result, Status
 from project_validator.facts.schema import SCHEMA
 from project_validator.judging import answered_check
+from project_validator.policy.published_schemas import published
 from project_validator.policy.schema import judge_schema_validation
 from project_validator.questions.schema import schema_validation as schema_answers
 
-schema_validation = answered_check(
-    name="schema-validation",
-    description="CI validates each format's documents in each unit against their schemas (check-jsonschema, ajv, "
-    "kubeconform, helm lint --strict)",
-    aspect=SCHEMA,
-    answers=schema_answers,
-    judge=judge_schema_validation,
-)
+
+def own_check() -> Check:
+    """The formats' own part: documents validated against their schemas, per unit."""
+    return answered_check(
+        name="schema-validation",
+        description="CI validates each format's documents in each unit against their schemas (check-jsonschema, "
+        "ajv, kubeconform, helm lint --strict), and data files with a published schema",
+        aspect=SCHEMA,
+        answers=schema_answers,
+        judge=judge_schema_validation,
+    )
+
+
+# Held in a mapping so that discovery finds one check here: `schema_validation`.
+_INNER: dict[str, Check] = {"check": own_check()}
+
+_ORDER = {Status.FAIL: 5, Status.ERROR: 4, Status.WARN: 3, Status.PASS: 2, Status.SKIP: 1}
+
+
+def _run(context: Context) -> Result:
+    own = _INNER["check"].run(context)
+    found = published(context)
+    if found is None:
+        return own
+    places = (*(own.places if own.status is not Status.SKIP else ()), found)
+    worst = max((place.result for place in places), key=lambda result: _ORDER.get(result.status, 0))
+    if own.status is Status.SKIP:
+        return replace(found.result, places=places)
+    message = f"{own.message}; Published schemas: {found.result.message}"
+    return replace(own, status=worst.status, message=message, places=places)
+
+
+# Every project: a file with a published schema (dependabot.yml) may be in any of them.
+schema_validation = replace(_INNER["check"], run=_run, languages_from=frozenset)

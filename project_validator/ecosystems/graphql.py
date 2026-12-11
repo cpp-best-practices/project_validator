@@ -113,10 +113,11 @@ ROVER = compatibility_checker(
 
 
 def _graphql_inspector_action(inputs: Mapping[str, str]) -> tuple[tuple[str, ...], ...]:
-    """The action diffs against its `schema` input; with `fail-on-breaking: false` it only annotates."""
+    """The action diffs the `schema` input (`main:schema.graphql`: the file, against its version on `main`); with
+    `fail-on-breaking: false` it only annotates."""
     if inputs.get("fail-on-breaking", "true").strip().lower() == "false":
         return ()
-    return (("graphql-inspector", "diff", *inputs.get("schema", "").split()),)
+    return (("graphql-inspector", "diff", *(word.rpartition(":")[2] for word in inputs.get("schema", "").split())),)
 
 
 GRAPHQL_INSPECTOR_ACTION = Action(name="graphql-hive/graphql-inspector", runs=_graphql_inspector_action)

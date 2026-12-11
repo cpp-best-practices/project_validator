@@ -32,6 +32,7 @@ from project_validator.facts.updates import (
 from project_validator.questions import Answer, LanguageAnswers, Question, answer_dict, units_of, unread
 from project_validator.questions.dependencies import declared_in
 from project_validator.questions.pinning import LOCAL_PREFIXES
+from project_validator.remote import is_remote
 from project_validator.tools.updaters import (
     DEPENDABOT,
     DEPENDABOT_FILES,
@@ -145,6 +146,23 @@ class Configured:
     def updating(self, subject: str, directory: str) -> tuple[str, ...]:
         """The labels of the updaters that update `subject` in `directory`, each once."""
         return tuple(dict.fromkeys(found.label for found in self.updaters if found.updates(subject, directory)))
+
+    def without_cooldown(self, subject: str, directory: str) -> tuple[str, ...]:
+        """Why each updater of `subject` in `directory` adopts releases at once: "" when it waits.
+
+        Empty when any updater of it waits, or none can (pre-commit.ci, Scala Steward)."""
+        found = [updater for updater in self.updaters if updater.updates(subject, directory)]
+        able = [updater for updater in found if updater.fact is not None]
+        if not able or any(updater.fact is not None and updater.fact.cooldown == "yes" for updater in able):
+            return ()
+        return tuple(
+            dict.fromkeys(
+                f"{updater.label}: cooldown {updater.fact.cooldown}"
+                if updater.fact is not None and updater.fact.cooldown
+                else f"{updater.label}: no cooldown"
+                for updater in able
+            )
+        )
 
     def configures(self, updater: str) -> bool:
         return any(found.name == updater for found in self.updaters)
@@ -303,7 +321,8 @@ def _references(facts: Facts) -> Iterator[tuple[str, str, str]]:
             if fact.kind != PRE_COMMIT_HOOKS or fact.origin.path in _PRE_COMMIT_FILES
         ),
     )
-    return (reference for reference in found if not _not_judged(reference[2]))
+    # A fetched outside action's own references are its owner's to update, not the project's.
+    return (reference for reference in found if not _not_judged(reference[2]) and not is_remote(reference[2]))
 
 
 def reused_answers(facts: Facts) -> tuple[ReusedAnswer, ...]:

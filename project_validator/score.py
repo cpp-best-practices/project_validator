@@ -117,6 +117,8 @@ class Cell:
     unit_size: float = 1.0
     # Each tool's strength (see `project_validator.strength`), in `tools` order; empty when none is weakened.
     strengths: tuple[float, ...] = ()
+    # See `Result.held`.
+    held: str = ""
 
     @property
     def strength(self) -> float:
@@ -166,16 +168,19 @@ class Cell:
         """What the slot lacks, in slots, by cause (see `project_validator.losses`); sums to weight minus filled."""
         found = FILLS.get(self.status, 0.0)
         if self.check in FINDINGS:
-            yield "found", self.weight
+            yield self.held or "found", self.weight
         elif self.status is Status.ERROR:
-            yield "unknown", self.weight * (1.0 - self.reach)
+            yield self.held or "unknown", self.weight * (1.0 - self.reach)
+            yield "turned-off", self.weight * self.reach * (1.0 - self.strength)
+        elif self.status is Status.FAIL and self.reach:  # runs reach part of the code (see `Result.floor`)
+            yield "reach", self.weight * (1.0 - self.reach)
             yield "turned-off", self.weight * self.reach * (1.0 - self.strength)
         elif not found:
-            yield "failing", self.weight
+            yield self.held or "failing", self.weight
         elif self.strength < COVERED:
             yield "turned-off", self.weight
         else:
-            yield "warning", self.weight * (1.0 - found)
+            yield self.held or "warning", self.weight * (1.0 - found)
             yield "reach", self.weight * found * (1.0 - self.share)
             yield "turned-off", self.weight * found * self.share * (1.0 - self.strength)
 
@@ -266,6 +271,8 @@ class Score:
     next_steps: tuple[NextStep, ...] = field(default=())
     # Tool -> (config turn-off, suppression-comment turn-off), from `project_validator.strength.causes`.
     weakened: Mapping[str, tuple[float, float]] = field(default_factory=dict)
+    # What decided which code was judged (`NamedCode.scope`); empty when nothing did.
+    scope: Mapping[str, object] = field(default_factory=dict)
 
     @property
     def base(self) -> float:
@@ -331,6 +338,7 @@ class Score:
         return losses(self)
 
     def as_dict(self) -> dict[str, object]:
+        scope = {"scope": dict(self.scope)} if self.scope else {}
         return {
             "version": SCORE_VERSION,
             "percent": round(self.percent, 2),
@@ -345,6 +353,7 @@ class Score:
             "cells": [cell.as_dict() for cell in self.cells],
             "next_steps": [step.as_dict() for step in self.next_steps],
             "losses": [lost.as_dict() for lost in self.losses()],
+            **scope,
         }
 
 
@@ -440,6 +449,7 @@ def _cell(check: str, ecosystem: str, unit: str, tier: str, result: Result, tool
         hint=hint(result.details),
         share=result.share,
         floor=result.floor,
+        held=result.held if result.status is not Status.PASS else "",
     )
 
 

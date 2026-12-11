@@ -7,3 +7,6 @@ jobs:
       - run: pipx run zizmor .github
       - uses: rhysd/actionlint@914e7df21a07ef503a81201c76d2b11c789d3fca # v1.7.12
       - run: gitleaks git --redact .
+      - run: pipx run check-jsonschema --builtin-schema vendor.renovate renovate.json
+      - run: pipx run yamllint .
+      - run: pipx run check-jsonschema --schemafile https://json.schemastore.org/codecov.json codecov.yml

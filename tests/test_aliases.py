@@ -204,7 +204,7 @@ ACTION_INPUTS: tuple[tuple[Callable[[dict[str, str]], object], dict[str, str], o
     (
         _graphql_inspector_action,
         {"schema": "main:schema.graphql"},
-        (("graphql-inspector", "diff", "main:schema.graphql"),),
+        (("graphql-inspector", "diff", "schema.graphql"),),
     ),
     (_graphql_inspector_action, {"schema": "main:s.graphql", "fail-on-breaking": " False "}, ()),
     (

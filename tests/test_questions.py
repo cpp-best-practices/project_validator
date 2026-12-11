@@ -69,7 +69,11 @@ def _run(tool: str, run: Run, scope: tuple[str, ...] = (".",)) -> ToolRun:
 
 LINE, STATEMENT, BRANCH, PATH = Granularity.LINE, Granularity.STATEMENT, Granularity.BRANCH, Granularity.PATH
 REPORT_HINT = "consider reporting branch coverage where it can be seen (a report CI publishes, a coverage service)"
-GATE_HINT = "consider failing CI when branch coverage falls below a threshold"
+GATE_HINT = (
+    "fail CI when branch coverage falls below a threshold (gcovr --fail-under-branch, coverage.py fail_under, "
+    "a Codecov status target)"
+)
+UNGATED = ", but no threshold fails CI when it falls"
 TOOLS = (_tool("cov", {"Lang"}, LINE, BRANCH), _tool("paths", {"Lang"}, PATH), _tool("other", {"Other"}, BRANCH))
 
 
@@ -166,16 +170,17 @@ class CoveragePolicyTests(unittest.TestCase):
 
     def test_the_message_says_the_rung_reached_and_suggests_the_next(self) -> None:
         cases = (
-            (measured(BRANCH), "branch coverage is measured with cov", (REPORT_HINT, GATE_HINT)),
-            (reported(BRANCH), "branch coverage is reported with cov", (GATE_HINT,)),
-            (reported(BRANCH, gated=(BRANCH,)), "branch coverage is gated with cov", ()),
+            (measured(BRANCH), Result.failed(f"branch coverage is measured with cov{UNGATED}", REPORT_HINT, GATE_HINT)),
+            (reported(BRANCH), Result.failed(f"branch coverage is reported with cov{UNGATED}", GATE_HINT)),
+            (
+                reported(BRANCH, gated=(BRANCH,)),
+                Result.passed("branch coverage is gated with cov", "consider adding path coverage (e.g. paths --path)"),
+            ),
         )
-        for run, message, hints in cases:
+        for run, expected in cases:
             with self.subTest(run=run):
                 judged = judge_coverage(coverage_answer("Lang", Facts((_run("cov", run),)), TOOLS), allow_unknown=False)
-                self.assertEqual(
-                    judged, Result.passed(message, *hints, "consider adding path coverage (e.g. paths --path)")
-                )
+                self.assertEqual(judged, expected)
         mixed = Facts((_run("cov", measured(BRANCH)), _run("gate", reported(BRANCH, gated=(BRANCH,)))))
         self.assertEqual(
             judge_coverage(coverage_answer("Lang", mixed, TOOLS), allow_unknown=False).message,
@@ -197,10 +202,10 @@ class CoveragePolicyTests(unittest.TestCase):
                 )
 
     def test_path_coverage_is_a_bonus(self) -> None:
-        both = Facts((_measured("cov", BRANCH), _measured("paths", PATH)))
+        both = Facts((_run("cov", reported(BRANCH, gated=(BRANCH,))), _measured("paths", PATH)))
         self.assertEqual(
             judge_coverage(coverage_answer("Lang", both, TOOLS), allow_unknown=False).message,
-            "branch coverage is measured with cov; path coverage bonus: measured with paths (not reported)",
+            "branch coverage is gated with cov; path coverage bonus: measured with paths (not reported)",
         )
 
 
@@ -231,11 +236,13 @@ class LanguagesOfOneEcosystemTests(unittest.TestCase):
             result = coverage.run(make_context(root))
         self.assertEqual(
             result.message,
-            "C: branch coverage is measured with ccov; C++: line coverage is measured with xxcov",
+            f"C: branch coverage is measured with ccov{UNGATED}; C++: line coverage is measured with xxcov{UNGATED}",
         )
         # A language no known tool handles is not judged by the check at all.
         with _known_tools(c_only), temp_project(files) as root:
-            self.assertEqual(coverage.run(make_context(root)).message, "branch coverage is measured with ccov")
+            self.assertEqual(
+                coverage.run(make_context(root)).message, f"branch coverage is measured with ccov{UNGATED}"
+            )
 
 
 class UnitTests(unittest.TestCase):

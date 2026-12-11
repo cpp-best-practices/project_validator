@@ -12,10 +12,12 @@ from project_validator.facts import Command
 from tests.support import (
     CI_FILES,
     GITHUB_WORKFLOW,
+    OUTSIDE_TRIGGER,
     UNSTRUCTURED_CI_FILES,
     WELL_CONFIGURED,
     WELL_CONFIGURED_PYTHON,
     WELL_CONFIGURED_RUST,
+    assert_in_ci,
     ci_running,
     github_job,
     make_context,
@@ -25,8 +27,14 @@ from tests.support import (
 )
 
 ALLOW_UNKNOWN = Options(allow_unknown=True)
+
+
 REPORT_HINT = "consider reporting branch coverage where it can be seen (a report CI publishes, a coverage service)"
-GATE_HINT = "consider failing CI when branch coverage falls below a threshold"
+GATE_HINT = (
+    "fail CI when branch coverage falls below a threshold (gcovr --fail-under-branch, coverage.py fail_under, "
+    "a Codecov status target)"
+)
+CODECOV_TARGET = {"codecov.yml": "coverage:\n  status:\n    project:\n      default:\n        target: 90%\n"}
 C_PATH_HINT = (
     "consider adding path coverage (e.g. lcov --mcdc-coverage, gcov --conditions, llvm-cov show -show-mcdc, "
     "gcc -fcondition-coverage, gcc -fpath-coverage, clang -fcoverage-mcdc)"
@@ -46,7 +54,8 @@ class CoverageTests(unittest.TestCase):
             with self.subTest(ci=provider):
                 result = self._run(ci_running(provider, "gcovr --txt-metric line"), ALLOW_UNKNOWN)
                 self.assertEqual(result.status, Status.FAIL)
-                self.assertIn("line coverage is reported with gcovr", result.details)
+                if provider not in OUTSIDE_TRIGGER:
+                    self.assertIn("line coverage is reported with gcovr", result.details)
 
     def test_what_ci_configuration_that_is_not_parsed_hides_is_an_error_unless_allowed(self) -> None:
         for provider in UNSTRUCTURED_CI_FILES:
@@ -60,14 +69,18 @@ class CoverageTests(unittest.TestCase):
                 self.assertTrue(result.details[0].startswith("not read: the jobs and commands:"), result.details)
                 self.assertEqual(result.details[-1], "pass --allow-unknown to judge only what could be read")
                 allowed = self._run(ci_running(provider, "gcovr"), ALLOW_UNKNOWN)
-                self.assertEqual(allowed.message, "no branch coverage measurement found in what CI runs")
+                # Only what is known to run before merge is judged: an outside trigger's run is not.
+                measured = "coverage is measured, but not branch coverage, and no threshold fails CI"
+                unmeasured = "no branch coverage measurement found in what CI runs"
+                self.assertEqual(allowed.message, unmeasured if provider in OUTSIDE_TRIGGER else measured)
 
     def test_branch_coverage_without_path_coverage_suggests_it(self) -> None:
         for provider in CI_FILES:
             with self.subTest(ci=provider):
-                result = self._run(ci_running(provider, "lcov --rc branch_coverage=1 --capture"))
-                expected = Result.passed("branch coverage is measured with lcov", REPORT_HINT, GATE_HINT, C_PATH_HINT)
-                self.assertEqual(result, expected)
+                result = self._run(
+                    ci_running(provider, "lcov --rc branch_coverage=1 --capture --fail-under-branches 80")
+                )
+                assert_in_ci(self, provider, result, Result.passed("branch coverage is gated with lcov", C_PATH_HINT))
 
     def test_path_coverage_is_reported_as_a_bonus(self) -> None:
         result = self._run(WELL_CONFIGURED)
@@ -78,25 +91,42 @@ class CoverageTests(unittest.TestCase):
         )
 
     def test_measured_reported_and_gated_are_told_apart(self) -> None:
-        """Measured (counters collected) < reported (numbers shown) < gated (CI fails under a threshold) (#170)."""
-        cases = {
+        """Measured (counters collected) < reported (numbers shown) < gated (CI fails under a threshold) (#170).
+        Only gated passes: measured or reported alone is report-only (upstream #453)."""
+        ungated = {
             "lcov --rc branch_coverage=1 --capture -o cov.info": ("measured with lcov", (REPORT_HINT, GATE_HINT)),
             "genhtml --branch-coverage cov.info": ("reported with lcov", (GATE_HINT,)),
-            "lcov --list cov.info --rc branch_coverage=1 --fail-under-branches 80": ("gated with lcov", ()),
             "gcovr --xml x": ("reported with gcovr", (GATE_HINT,)),
-            "gcovr --xml x --fail-under-branch 90": ("gated with gcovr", ()),
-            "gcovr --xml x --fail-under-line 90": ("reported with gcovr", (GATE_HINT,)),
         }
-        for line, (reached, hints) in cases.items():
+        for line, (reached, hints) in ungated.items():
             with self.subTest(line=line):
                 result = self._run(github_job("ubuntu-latest", line))
-                self.assertEqual(result, Result.passed(f"branch coverage is {reached}", *hints, C_PATH_HINT))
+                expected = Result.failed(
+                    f"branch coverage is {reached}, but no threshold fails CI when it falls", *hints
+                )
+                self.assertEqual(result, expected)
+        for line, tool in (
+            ("lcov --list cov.info --rc branch_coverage=1 --fail-under-branches 80", "lcov"),
+            ("gcovr --xml x --fail-under-branch 90", "gcovr"),
+        ):
+            with self.subTest(line=line):
+                expected = Result.passed(f"branch coverage is gated with {tool}", C_PATH_HINT)
+                self.assertEqual(self._run(github_job("ubuntu-latest", line)), expected)
+
+    def test_gated_lines_warn_and_genhtml_reports_branches_only_when_asked(self) -> None:
+        # Enforced line coverage where branch coverage is possible.
+        line_gated = self._run(github_job("ubuntu-latest", "gcovr --xml x --fail-under-line 90"))
+        self.assertEqual(line_gated.status, Status.WARN, line_gated)
+        enforced = self._run(github_job("ubuntu-latest", "gcovr -r . --fail-under-line 90"))
+        self.assertEqual(
+            (enforced.status, enforced.message), (Status.WARN, "coverage is enforced, but not branch coverage")
+        )
         capture = "lcov --rc branch_coverage=1 --capture -o c.info"
         both = github_job("ubuntu-latest", capture, "genhtml --branch-coverage c.info")
-        self.assertEqual(self._run(both).message, "branch coverage is reported with lcov")
+        self.assertEqual(self._run(both).message.split(",")[0], "branch coverage is reported with lcov")
         # genhtml shows branches only when asked to.
         lines_only = github_job("ubuntu-latest", capture, "genhtml c.info")
-        self.assertEqual(self._run(lines_only).message, "branch coverage is measured with lcov")
+        self.assertEqual(self._run(lines_only).message.split(",")[0], "branch coverage is measured with lcov")
 
     def test_the_path_coverage_bonus_says_its_rung(self) -> None:
         cases = {
@@ -112,12 +142,14 @@ class CoverageTests(unittest.TestCase):
                 )
 
     def test_every_gcovr_report_but_the_default_text_counts_branches(self) -> None:
+        branch = "branch coverage is reported with gcovr, but no threshold fails CI when it falls"
         for options in ("--xml coverage.xml", "--html-details out.html", "--txt-metric branch", "-b", "--sonarqube x"):
             with self.subTest(options=options):
-                self.assertEqual(self._run(github_job("ubuntu-latest", f"gcovr {options}")).status, Status.PASS)
-        self.assertEqual(self._run(github_job("ubuntu-latest", "gcovr -r .")).status, Status.FAIL)
+                self.assertEqual(self._run(github_job("ubuntu-latest", f"gcovr {options}")).message, branch)
+        line = "coverage is measured, but not branch coverage, and no threshold fails CI"
+        self.assertEqual(self._run(github_job("ubuntu-latest", "gcovr -r .")).message, line)
         configured = {"gcovr.cfg": "# reports\nxml = coverage.xml\n", **github_job("ubuntu-latest", "gcovr")}
-        self.assertEqual(self._run(configured).status, Status.PASS)
+        self.assertEqual(self._run(configured).message, branch)
 
     def test_lcov_reads_the_configuration_file_it_names_or_the_lcovrc_beside_it(self) -> None:
         rc = "# counters\nbranch_coverage = 1\n"
@@ -128,7 +160,10 @@ class CoverageTests(unittest.TestCase):
         for name, (path, line) in cases.items():
             with self.subTest(configuration=name):
                 files = {path: rc, **github_job("ubuntu-latest", line)}
-                self.assertEqual(self._run(files).message, "branch coverage is measured with lcov")
+                self.assertEqual(
+                    self._run(files).message,
+                    "branch coverage is measured with lcov, but no threshold fails CI when it falls",
+                )
         unconfigured = self._run(github_job("ubuntu-latest", "lcov --capture -o c.info"), ALLOW_UNKNOWN)
         self.assertEqual(unconfigured.status, Status.FAIL)
 
@@ -143,22 +178,24 @@ class CoverageTests(unittest.TestCase):
         self.assertIn(("ctest", "-C", "Debug"), commands)
 
     def test_gcov_and_llvm_cov(self) -> None:
+        """Each gated by a Codecov target on its upload."""
         for line, expected in (
-            ("gcov -b main.gcda", "branch coverage is reported with gcov"),
-            ("x86_64-linux-gnu-gcov-14 --branch-counts main.gcda", "branch coverage is reported with gcov"),
-            ("llvm-cov gcov -bc main.gcda", "branch coverage is reported with llvm-cov"),
-            ("llvm-cov-18 report ./test -instr-profile=x.profdata", "branch coverage is reported with llvm-cov"),
+            ("gcov -b main.gcda", "branch coverage is gated with gcov"),
+            ("x86_64-linux-gnu-gcov-14 --branch-counts main.gcda", "branch coverage is gated with gcov"),
+            ("llvm-cov gcov -bc main.gcda", "branch coverage is gated with llvm-cov"),
+            ("llvm-cov-18 report ./test -instr-profile=x.profdata", "branch coverage is gated with llvm-cov"),
             (
                 "llvm-cov show ./test -show-branches=count -show-mcdc",
-                "branch coverage is reported with llvm-cov; path coverage bonus: reported with llvm-cov",
+                "branch coverage is gated with llvm-cov; path coverage bonus: gated with llvm-cov",
             ),
             (
                 "gcov -b --conditions main.gcda",
-                "branch coverage is reported with gcov; path coverage bonus: reported with gcov",
+                "branch coverage is gated with gcov; path coverage bonus: gated with gcov",
             ),
         ):
             with self.subTest(line=line):
-                self.assertEqual(self._run(github_job("ubuntu-latest", line)).message, expected)
+                files = {**CODECOV_TARGET, **github_job("ubuntu-latest", line, "codecov")}
+                self.assertEqual(self._run(files).message, expected)
         for line in (
             "gcov main.gcda",
             "llvm-cov show ./test",
@@ -169,33 +206,35 @@ class CoverageTests(unittest.TestCase):
                 self.assertEqual(self._run(github_job("ubuntu-latest", line)).status, Status.FAIL)
 
     def test_path_coverage_instrumentation_on_the_command_line_or_in_the_cmake_files_configured(self) -> None:
-        flags = github_job("ubuntu-latest", "cmake -S . -B b -DCMAKE_CXX_FLAGS='-fcoverage-mcdc'", "llvm-cov report")
+        gate = "gcovr --xml x --fail-under-branch 90"
+        flags = github_job("ubuntu-latest", "cmake -S . -B b -DCMAKE_CXX_FLAGS='-fcoverage-mcdc'", gate)
         self.assertEqual(
             self._run(flags).message,
-            "branch coverage is reported with llvm-cov; path coverage bonus: measured with clang -fcoverage-mcdc "
+            "branch coverage is gated with gcovr; path coverage bonus: measured with clang -fcoverage-mcdc "
             "(not reported)",
         )
         cmake = {"CMakeLists.txt": "add_compile_options(-fpath-coverage)\n"}
-        configured = self._run({**cmake, **github_job("ubuntu-latest", "cmake -S . -B b", "gcovr --xml x")})
+        configured = self._run({**cmake, **github_job("ubuntu-latest", "cmake -S . -B b", gate)})
         self.assertEqual(
             configured.message,
-            "branch coverage is reported with gcovr; path coverage bonus: measured with gcc -fpath-coverage "
+            "branch coverage is gated with gcovr; path coverage bonus: measured with gcc -fpath-coverage "
             "(not reported)",
         )
         # Building does not read the CMake files, and a comment sets nothing.
         commented = {"CMakeLists.txt": "# add_compile_options(-fpath-coverage)\n"}
         for files in (
-            {**cmake, **github_job("ubuntu-latest", "cmake --build b", "gcovr --xml x")},
-            {**commented, **github_job("ubuntu-latest", "cmake -S . -B b", "gcovr --xml x")},
+            {**cmake, **github_job("ubuntu-latest", "cmake --build b", gate)},
+            {**commented, **github_job("ubuntu-latest", "cmake -S . -B b", gate)},
         ):
             with self.subTest(files=files):
-                expected = Result.passed("branch coverage is reported with gcovr", GATE_HINT, C_PATH_HINT)
+                expected = Result.passed("branch coverage is gated with gcovr", C_PATH_HINT)
                 self.assertEqual(self._run(files), expected)
 
     def test_launchers_run_the_tool(self) -> None:
-        for line in ("uvx gcovr --xml x", "pipx run --spec gcovr gcovr --xml x", "python3 -m gcovr --xml x"):
+        for line in ("uvx gcovr", "pipx run --spec gcovr gcovr", "python3 -m gcovr"):
             with self.subTest(line=line):
-                self.assertEqual(self._run(github_job("ubuntu-latest", line)).status, Status.PASS)
+                gated = github_job("ubuntu-latest", f"{line} --xml x --fail-under-branch 90")
+                self.assertEqual(self._run(gated).status, Status.PASS)
         self.assertEqual(self._run(github_job("ubuntu-latest", "npx --yes", "uvx --from gcovr")).status, Status.FAIL)
 
     def test_python_branch_coverage_does_not_count_for_c_and_cxx(self) -> None:
@@ -209,26 +248,24 @@ class PythonCoverageTests(unittest.TestCase):
     def _run(self, files: dict[str, str]) -> Result:
         return run_as(self, coverage, files, PYTHON)
 
-    def test_coverage_py_branch_measurement_in_any_ci_passes_without_a_path_coverage_hint(self) -> None:
+    def test_coverage_py_branch_gate_in_any_ci_passes_without_a_path_coverage_hint(self) -> None:
         for provider in CI_FILES:
             with self.subTest(ci=provider):
-                result = self._run(ci_running(provider, "python -m coverage run --branch -m pytest"))
-                self.assertEqual(
-                    result, Result.passed("branch coverage is measured with coverage.py", REPORT_HINT, GATE_HINT)
-                )
+                commands = ("python -m coverage run --branch -m pytest", "python -m coverage report --fail-under=90")
+                result = self._run(ci_running(provider, *commands))
+                assert_in_ci(self, provider, result, Result.passed("branch coverage is gated with coverage.py"))
 
     def test_coverage_py_reports_what_the_job_measured_and_gates_with_fail_under(self) -> None:
         """`coverage run` measures; `coverage report`/`xml`/`json`/`html` reports; `fail_under` gates."""
         run = "coverage run --branch -m pytest"
-        cases = {
-            ("coverage report",): ("reported", (GATE_HINT,)),
-            ("coverage xml -o cov.xml",): ("reported", (GATE_HINT,)),
-            ("coverage report --fail-under=90",): ("gated", ()),
-        }
-        for reports, (reached, hints) in cases.items():
-            with self.subTest(reports=reports):
-                result = self._run(github_job("ubuntu-latest", run, *reports))
-                self.assertEqual(result, Result.passed(f"branch coverage is {reached} with coverage.py", *hints))
+        reported = Result.failed(
+            "branch coverage is reported with coverage.py, but no threshold fails CI when it falls", GATE_HINT
+        )
+        for report in ("coverage report", "coverage xml -o cov.xml"):
+            with self.subTest(report=report):
+                self.assertEqual(self._run(github_job("ubuntu-latest", run, report)), reported)
+        flagged = self._run(github_job("ubuntu-latest", run, "coverage report --fail-under=90"))
+        self.assertEqual(flagged, Result.passed("branch coverage is gated with coverage.py"))
         setting = {"pyproject.toml": "[tool.coverage.report]\nfail_under = 99\n"}
         gated = self._run({**setting, **github_job("ubuntu-latest", run, "coverage report")})
         self.assertEqual(gated, Result.passed("branch coverage is gated with coverage.py"))
@@ -237,11 +274,17 @@ class PythonCoverageTests(unittest.TestCase):
             **github_job("ubuntu-latest", run),
             ".github/workflows/r.yml": github_job("x", "coverage report")[GITHUB_WORKFLOW],
         }
-        self.assertEqual(self._run(other).message, "branch coverage is measured with coverage.py")
+        self.assertEqual(
+            self._run(other).message,
+            "branch coverage is measured with coverage.py, but no threshold fails CI when it falls",
+        )
 
-    def test_pytest_cov_branch_passes(self) -> None:
+    def test_pytest_cov_branch_passes_with_a_threshold(self) -> None:
         result = self._run(github_job("ubuntu-latest", "pytest --cov=app --cov-branch"))
-        self.assertEqual(result, Result.passed("branch coverage is reported with pytest-cov", GATE_HINT))
+        expected = Result.failed(
+            "branch coverage is reported with pytest-cov, but no threshold fails CI when it falls", GATE_HINT
+        )
+        self.assertEqual(result, expected)
         gated = self._run(github_job("ubuntu-latest", "pytest --cov=app --cov-branch --cov-fail-under=95"))
         self.assertEqual(gated, Result.passed("branch coverage is gated with pytest-cov"))
 
@@ -255,11 +298,11 @@ class PythonCoverageTests(unittest.TestCase):
         for name, section in sections.items():
             for line in ("coverage run -m pytest", "pytest --cov"):
                 with self.subTest(name, line=line):
-                    files = {name: f"{section}\nsource = ['app']\nbranch = true\n"}
+                    files = {name: f"{section}\nbranch = true\n"}
                     result = self._run({**files, **github_job("ubuntu-latest", line)})
-                    self.assertEqual(result.status, Status.PASS)
+                    self.assertTrue(result.message.startswith("branch coverage is "), result)
         named = {"ci/coverage.ini": "[run]\nbranch = on\n", **github_job("x", "coverage run --rcfile=ci/coverage.ini")}
-        self.assertEqual(self._run(named).status, Status.PASS)
+        self.assertTrue(self._run(named).message.startswith("branch coverage is "))
 
     def test_a_setting_counts_only_when_ci_runs_what_reads_it(self) -> None:
         setting = {"pyproject.toml": "[tool.coverage.run]\nbranch = true\n"}
@@ -286,7 +329,7 @@ class PythonCoverageTests(unittest.TestCase):
         ):
             with self.subTest(files=files):
                 result = self._run({**files, **github_job("ubuntu-latest", "uv run --with pytest-cov pytest")})
-                self.assertEqual(result, Result.passed("branch coverage is reported with pytest-cov", GATE_HINT))
+                self.assertEqual(result.message.split(",")[0], "branch coverage is reported with pytest-cov")
 
     def test_python_runs_a_module_as_its_command(self) -> None:
         for line in (
@@ -294,10 +337,11 @@ class PythonCoverageTests(unittest.TestCase):
             "python3.12 -W error -X dev -m pytest --cov --cov-branch",
         ):
             with self.subTest(line=line):
-                self.assertEqual(self._run(github_job("ubuntu-latest", line)).status, Status.PASS)
+                self.assertTrue(self._run(github_job("ubuntu-latest", line)).message.startswith("branch coverage is "))
         for line in ("python -c 'import coverage' --branch", "python -m", "python -W error", "python cov.py --branch"):
             with self.subTest(line=line):
-                self.assertEqual(self._run(github_job("ubuntu-latest", line)).status, Status.FAIL)
+                result = self._run(github_job("ubuntu-latest", line))
+                self.assertEqual(result.message, "no branch coverage measurement found in what CI runs")
 
     def test_settings_that_do_not_parse_are_unknown(self) -> None:
         broken = {"setup.cfg": "[coverage:run\nbranch = true\n", **github_job("ubuntu-latest", "coverage run -m x")}
@@ -306,7 +350,7 @@ class PythonCoverageTests(unittest.TestCase):
         self.assertTrue(result.details[0].startswith("not read: the coverage.py settings: "), result.details)
         # Settings of tools that do not measure the language's coverage do not matter.
         unrelated = {"phpunit.xml": "<phpunit>", **github_job("ubuntu-latest", "coverage run --branch -m x")}
-        self.assertEqual(self._run(unrelated).status, Status.PASS)
+        self.assertTrue(self._run(unrelated).message.startswith("branch coverage is measured"))
 
     def test_line_coverage_fails(self) -> None:
         result = self._run(
@@ -315,7 +359,7 @@ class PythonCoverageTests(unittest.TestCase):
         self.assertEqual(
             result,
             Result.failed(
-                "no branch coverage measurement found in what CI runs",
+                "coverage is measured, but not branch coverage, and no threshold fails CI",
                 "line coverage is measured with coverage.py",
                 "consider measuring branch coverage in CI: coverage run --branch, pytest --cov --cov-branch",
             ),
@@ -335,7 +379,7 @@ class RustCoverageTests(unittest.TestCase):
     def _run(self, files: dict[str, str]) -> Result:
         return run_as(self, coverage, files, RUST)
 
-    def test_branch_coverage_tools_in_any_ci_pass_and_suggest_mcdc(self) -> None:
+    def test_gated_branch_coverage_tools_in_any_ci_pass_and_suggest_mcdc(self) -> None:
         tools = {
             "cargo-llvm-cov": "cargo +nightly llvm-cov --branch --lcov",
             "cargo-tarpaulin": "cargo tarpaulin --branch --out xml",
@@ -344,30 +388,34 @@ class RustCoverageTests(unittest.TestCase):
         for provider in CI_FILES:
             for tool, command in tools.items():
                 with self.subTest(ci=provider, tool=tool):
-                    result = self._run(ci_running(provider, command))
-                    expected = Result.passed(f"branch coverage is reported with {tool}", GATE_HINT, RUST_PATH_HINT)
-                    self.assertEqual(result, expected)
+                    result = self._run({**CODECOV_TARGET, **ci_running(provider, command, "codecov")})
+                    expected = Result.passed(f"branch coverage is gated with {tool}", RUST_PATH_HINT)
+                    assert_in_ci(self, provider, result, expected)
 
     def test_mcdc_coverage_is_reported_as_a_bonus(self) -> None:
         self.assertEqual(
             self._run(dict(WELL_CONFIGURED_RUST)),
             Result.passed(
-                "branch coverage is reported with cargo-llvm-cov; path coverage bonus: reported with cargo-llvm-cov",
-                GATE_HINT,
+                "branch coverage is gated with cargo-llvm-cov; path coverage bonus: gated with cargo-llvm-cov"
             ),
         )
-        gated = github_job("ubuntu-latest", "cargo llvm-cov --branch --fail-under-lines 90")
-        self.assertEqual(self._run(gated).message, "branch coverage is reported with cargo-llvm-cov")
-        self.assertEqual(self._run(gated).details, (GATE_HINT, RUST_PATH_HINT))
-        flags = github_job("ubuntu-latest", 'RUSTFLAGS="-Zcoverage-options=mcdc" cargo +nightly llvm-cov --branch')
-        self.assertEqual(self._run(flags).message.rsplit(": ", 1)[1], "measured with rustc MC/DC (not reported)")
+        flags = github_job(
+            "ubuntu-latest", 'RUSTFLAGS="-Zcoverage-options=mcdc" cargo +nightly llvm-cov --branch', "codecov"
+        )
+        self.assertEqual(
+            self._run({**CODECOV_TARGET, **flags}).message.rsplit(": ", 1)[1],
+            "gated with rustc MC/DC",
+        )
+        # A line threshold where branches are measured enforces line coverage only.
+        line_gated = self._run(github_job("ubuntu-latest", "cargo llvm-cov --branch --fail-under-lines 90"))
+        self.assertEqual(line_gated.status, Status.WARN, line_gated)
 
     def test_line_coverage_fails(self) -> None:
         result = self._run(github_job("ubuntu-latest", "cargo llvm-cov --lcov"))
         self.assertEqual(
             result,
             Result.failed(
-                "no branch coverage measurement found in what CI runs",
+                "coverage is measured, but not branch coverage, and no threshold fails CI",
                 "line coverage is reported with cargo-llvm-cov",
                 "region coverage is reported with cargo-llvm-cov",
                 "consider measuring branch coverage in CI: cargo llvm-cov --branch, cargo tarpaulin --branch, "
@@ -387,6 +435,7 @@ class MixedLanguageCoverageTests(unittest.TestCase):
         )
 
     def test_passes_when_every_language_reports_branch_coverage(self) -> None:
-        python = {".github/workflows/python.yml": github_job("x", "coverage run --branch -m x")[GITHUB_WORKFLOW]}
+        steps = ("coverage run --branch -m x", "coverage report --fail-under=90")
+        python = {".github/workflows/python.yml": github_job("x", *steps)[GITHUB_WORKFLOW]}
         files = {**WELL_CONFIGURED, **python}
         self.assertEqual(run_as(self, coverage, files, CXX, PYTHON).status, Status.PASS)

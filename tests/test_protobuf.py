@@ -64,8 +64,8 @@ class ProtobufTests(unittest.TestCase):
 
     def test_buf_lints_with_the_rules_buf_yaml_sets_and_formats_with_exit_code(self) -> None:
         self.assertEqual(self._run(static_analysis, _ci("buf lint")), Result.passed("buf lint (buf.yaml) runs"))
-        # buf.yaml configures buf lint, so a CI that never runs it warns.
-        self.assertEqual(self._run(static_analysis, _ci("buf build")).status, Status.WARN)
+        # buf.yaml configures buf lint, so a CI that never runs it fails.
+        self.assertEqual(self._run(static_analysis, _ci("buf build")).status, Status.FAIL)
         for line in ("buf format --diff --exit-code", "buf format -d --exit-code proto"):
             with self.subTest(line=line):
                 self.assertEqual(
@@ -82,7 +82,7 @@ class ProtobufTests(unittest.TestCase):
         self.assertEqual(self._run(code_formatting, everything).status, Status.PASS)
         only_build = github_action("bufbuild/buf-action@v1", lint="false", format="false", breaking="false")
         self.assertEqual(self._run(schema_validation, only_build).status, Status.PASS)
-        self.assertEqual(self._run(static_analysis, only_build).status, Status.WARN)
+        self.assertEqual(self._run(static_analysis, only_build).status, Status.FAIL)
         self.assertEqual(self._run(code_formatting, only_build).status, Status.FAIL)
 
 

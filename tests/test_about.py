@@ -12,7 +12,7 @@ from pathlib import Path
 from project_validator.about import Detail, about
 from project_validator.analysis import analyse
 from project_validator.views import html, text
-from tests.support import json_output, make_context, temp_project
+from tests.support import github_job, json_output, make_context, temp_project
 from tests.test_cli import run_cli
 
 WORKFLOW = ".github/workflows/ci.yml"
@@ -34,6 +34,19 @@ def _python_ci(*versions: str) -> dict[str, str]:
 
 
 PYPROJECT = '[project]\nname = "app"\nrequires-python = "{}"\n'
+
+
+class CouldAlsoUseTests(unittest.TestCase):
+    def _suggested(self, files: Mapping[str, str]) -> set[str]:
+        return {detail.subject for detail in _about(files) if detail.group == "You could also use"}
+
+    def test_a_practice_ci_runs_a_tool_for_is_not_suggested(self) -> None:
+        suggested = self._suggested({"a.py": "", **github_job("ubuntu-latest", "X=1", "typos")})
+        self.assertNotIn("spelling in code and comments", suggested)
+        self.assertIn("commit message lint", suggested)
+
+    def test_nothing_is_suggested_for_a_project_without_source_files(self) -> None:
+        self.assertEqual(self._suggested({"README.md": "# x\n"}), set())
 
 
 class VersionsTest(unittest.TestCase):

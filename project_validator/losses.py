@@ -5,8 +5,10 @@ Next steps say what would add points; this says what costs them (`CAUSES`), so a
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 
+from project_validator.named import COMMAND_LINE
 from project_validator.score import Cell, Score, slot_dict, where
 from project_validator.words import counted
 
@@ -20,6 +22,19 @@ CAUSES: dict[str, tuple[str, str]] = {
     "warning": (
         "Gates in place but not enforced",
         "let the step fail CI: no `|| true`, `continue-on-error` or pipe without pipefail, and warnings as errors",
+    ),
+    "after-merge": (
+        "Gates that run only after merge",
+        "run them on pull requests too, so a change is checked before it lands",
+    ),
+    "label": (
+        "Gates that run only on labelled pull requests",
+        "run them on every pull request, or have a workflow label every pull request: a label a person must add can "
+        "be forgotten",
+    ),
+    "unproven": (
+        "CI configurations with no proof they run",
+        "show that the CI runs (its status badge in the README), or remove its configuration if it no longer runs",
     ),
     "reach": ("Tools that reach only part of the code", "point the tools at all of the product's code"),
     "turned-off": (
@@ -122,6 +137,28 @@ def _detail(cell: Cell, cause: str, weakened: dict[str, tuple[float, float]]) ->
     )
 
 
+# The ledger's list of what decided which code was judged (`Score.scope`): it costs no points itself.
+NAMED_TITLE = "Code named apart"
+NAMED_NOTE = "what decided which code was judged; it costs no points itself"
+_NAMED = {"auxiliary": "auxiliary", "test-data": "test data, not judged"}
+
+
+def named_entries(scope: Mapping[str, object]) -> list[str]:
+    """`auxiliary: tools (a generator run by hand)` per repository file entry, then `--auxiliary tools/: given on the
+    command line, not from the repository` per option."""
+    found: list[str] = []
+    for key, label in _NAMED.items():
+        entries = scope.get(key)
+        found += [f"{label}: {path} ({reason})" for path, reason in _items(entries)]
+    for option, names in _items(scope.get("command line")):
+        found.append(f"{option} {' '.join(map(str, names if isinstance(names, list) else ()))}: {COMMAND_LINE}")
+    return found
+
+
+def _items(found: object) -> list[tuple[object, object]]:
+    return list(found.items()) if isinstance(found, Mapping) else []
+
+
 def losses(scored: Score) -> tuple[Losses, ...]:
     """Each cause with the slots it costs in `scored`, heaviest first; empty for a full score."""
     weakened = dict(scored.weakened)
@@ -139,4 +176,4 @@ def losses(scored: Score) -> tuple[Losses, ...]:
     return tuple(sorted(found, key=lambda each: -each.points))
 
 
-__all__ = ["CAUSES", "Losses", "Lost", "in_points", "losses"]
+__all__ = ["CAUSES", "NAMED_NOTE", "NAMED_TITLE", "Losses", "Lost", "in_points", "losses", "named_entries"]

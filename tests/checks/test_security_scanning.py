@@ -58,10 +58,10 @@ class SecurityScanningTests(unittest.TestCase):
         self.assertLessEqual({"C", "C++", "Python", "Go", "Rust"}, security_scanning.languages)
 
     def test_devskim_only_uploads_its_findings(self) -> None:
-        """DevSkim-Action only uploads SARIF: an advisory scanner, a warning alone, never suggested (upstream #224)."""
+        """DevSkim-Action only uploads SARIF: report-only, a failure alone, never suggested (upstream #224)."""
         devskim = {"uses": "microsoft/DevSkim-Action@v1"}
         alone = self._run(_steps(devskim))
-        self.assertEqual(alone.status, Status.WARN, alone)
+        self.assertEqual(alone.status, Status.FAIL, alone)
         self.assertIn(
             "DevSkim runs in CI but cannot fail it (it only uploads SARIF: no finding fails CI)", alone.details
         )
@@ -69,10 +69,10 @@ class SecurityScanningTests(unittest.TestCase):
         both = self._run(_steps(devskim, {"uses": "github/codeql-action/analyze@v3"}))
         self.assertEqual(both, _found("CodeQL"))
 
-    def test_warns_without_ci(self) -> None:
-        self.assertEqual(
-            self._run(BARE_PROJECT), Result.warned("no code security scanning found in CI configuration", C_HINT)
-        )
+    def test_fails_without_ci(self) -> None:
+        result = self._run(BARE_PROJECT)
+        expected = (Status.FAIL, "no code security scanning found in CI configuration", (C_HINT,))
+        self.assertEqual((result.status, result.message, result.details), expected)
 
     def test_passes_with_codeql_in_every_layout_whose_languages_it_reads(self) -> None:
         # A language some scanner reads but CodeQL does not (Lua, Dockerfile) is judged apart; one nothing scans
@@ -115,7 +115,7 @@ class SecurityScanningTests(unittest.TestCase):
 
     def test_codeql_outside_ci_does_not_count(self) -> None:
         result = self._run({"CMakeLists.txt": "# uses: github/codeql-action/analyze@v3\n"})
-        self.assertEqual(result.status, Status.WARN)
+        self.assertEqual(result.status, Status.FAIL)
 
     def test_what_ci_configuration_that_is_not_parsed_hides_is_an_error(self) -> None:
         for provider in UNSTRUCTURED_CI_FILES:
@@ -167,10 +167,10 @@ class SecurityLintTests(unittest.TestCase):
 
     def test_python_lints_without_security_rules_do_not_count(self) -> None:
         result = self._run(github_job("x", "pip install bandit ruff && ruff check --select SIM"), "Python")
-        self.assertEqual(result.status, Status.WARN)
+        self.assertEqual(result.status, Status.FAIL)
         # A selection in settings counts where CI runs ruff check.
         self.assertEqual(
-            self._run({"pyproject.toml": "[tool.ruff.lint]\nselect = ['S']\n"}, "Python").status, Status.WARN
+            self._run({"pyproject.toml": "[tool.ruff.lint]\nselect = ['S']\n"}, "Python").status, Status.FAIL
         )
 
     def test_forbidding_unsafe_rust_in_any_spelling_counts_where_cargo_builds(self) -> None:
@@ -216,11 +216,11 @@ class SecurityLintTests(unittest.TestCase):
             with self.subTest(files=files):
                 self.assertEqual(self._run(files, "Go"), _found(tool))
         without = {".golangci.yml": "linters:\n  enable: [revive]\n", **github_job("x", "golangci-lint run")}
-        self.assertEqual(self._run(without, "Go").status, Status.WARN)
+        self.assertEqual(self._run(without, "Go").status, Status.FAIL)
 
     def test_each_language_is_judged_and_findings_are_labelled(self) -> None:
         result = self._run(github_job("x", "bandit -r python"), "C++", "Python")
-        self.assertEqual(result.status, Status.WARN)
+        self.assertEqual(result.status, Status.FAIL)
         self.assertEqual(
             result.message,
             "C++: no code security scanning found in CI configuration; Python: CI scans the code for security "

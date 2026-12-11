@@ -8,6 +8,7 @@ from project_validator.ecosystems import C_FAMILY
 from tests.support import (
     BARE_PROJECT,
     CI_FILES,
+    OUTSIDE_TRIGGER,
     UNSTRUCTURED_CI_FILES,
     WELL_CONFIGURED,
     c_family_layouts_built_with,
@@ -59,6 +60,8 @@ class CxxExtensionsTests(unittest.TestCase):
                 result = _cxx({"CMakeLists.txt": "project(p LANGUAGES CXX)\n", **configure}, self)
                 if provider in UNSTRUCTURED_CI_FILES:
                     self.assertIn(result.status, (Status.PASS, Status.ERROR))
+                elif provider in OUTSIDE_TRIGGER:
+                    self.assertEqual(result.status, Status.ERROR, result)
                 else:
                     expected = "C++ compiler extensions are disabled with -DCMAKE_CXX_EXTENSIONS=OFF"
                     self.assertEqual(result, Result.passed(expected))

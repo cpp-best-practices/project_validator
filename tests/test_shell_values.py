@@ -58,6 +58,22 @@ class ShellValuesTests(unittest.TestCase):
             with self.subTest(script=script):
                 self.assertNotIsInstance(_at(script, "X"), frozenset)
 
+    def test_a_lookup_of_a_program_stands_for_it(self) -> None:
+        """policy/command_lines.toml's program_lookups (libgit2's `CTEST=$(which ctest)`); nothing else is read."""
+        for script in ("X=$(which ctest)\nrun $X", "X=`command -v ctest`\nrun $X", 'X="$(type -P ctest)"\nrun $X'):
+            with self.subTest(script=script):
+                self.assertEqual(_at(script, "X"), frozenset({"ctest"}))
+        for script in ("X=$(which $T)\nrun $X", "X=$(which ctest)/bin\nrun $X", "X=$(which -a ctest)\nrun $X"):
+            with self.subTest(script=script):
+                self.assertNotIsInstance(_at(script, "X"), frozenset)
+
+    def test_an_eval_of_one_assignment_sets_only_that_variable(self) -> None:
+        """libgit2's `should_run`, called with more arguments than are followed: its eval sets only `skip`."""
+        calls = "".join(f"should_run {name}\n" for name in ("A", "B", "C", "D", "E", "F", "G", "H"))
+        script = f'X=1\nshould_run() {{ eval "skip=\\${{SKIP_${{1}}}}"; }}\n{calls}run $X'
+        self.assertEqual(_at(script, "X"), frozenset({"1"}))
+        self.assertNotIsInstance(_at('X=1\neval "$1=2"\nrun $X', "X"), frozenset)
+
     def test_a_value_the_script_is_given_holds_until_it_is_set(self) -> None:
         self.assertEqual(_at("run $X", "X", given={"X": "a"}), frozenset({"a"}))
         self.assertEqual(_at("if b; then X=c; fi\nrun $X", "X", given={"X": "a"}), frozenset({"a", "c"}))
@@ -92,10 +108,22 @@ class ShellValuesTests(unittest.TestCase):
 
         self.assertEqual(arguments('run "$@"'), frozenset({"--lint\x1fx"}))
         self.assertIsNone(arguments('shift\nrun "$@"'))
-        self.assertIsNone(arguments('set -- a b\nrun "$@"'))
+        self.assertEqual(arguments('set -- a b\nrun "$@"'), frozenset({"a\x1fb"}))  # literal words: known
+        self.assertIsNone(arguments('set -- "$X" b\nrun "$@"'))
+        self.assertIsNone(arguments('set a b\nrun "$@"'))
         self.assertEqual(arguments('set -euo pipefail\nset -e\nrun "$@"'), frozenset({"--lint\x1fx"}))
         self.assertIsNone(arguments('f() {\n  run "$@"\n}\nf a\n', line=2))
         self.assertEqual(arguments('f() {\n  :\n}\nf a\nrun "$@"\n'), frozenset({"--lint\x1fx"}))
+
+    def test_a_literal_replacement_is_known(self) -> None:
+        """apache maven-verify: `GOAL="${GOAL//\\?run-its/run-its}"` on Maven 3 (ground-truth rule, 2026-12-07)."""
+        goal = {"GOAL": '-P "?run-its" verify'}
+        self.assertEqual(
+            _at('GOAL="${GOAL//\\?run-its/run-its}"\nrun', "GOAL", given=goal), frozenset({'-P "run-its" verify'})
+        )
+        self.assertEqual(_at('X="${A/b/c}${A//b/d}"\nrun', "X", given={"A": "abba"}), frozenset({"acbaadda"}))
+        for unknown in ("${GOAL//*/x}", "${GOAL/#-P/x}", "${GOAL//a/$Y}"):
+            self.assertIsNone(_at(f'GOAL="{unknown}"\nrun', "GOAL", given=goal), unknown)
 
     def test_too_many_values_are_not_known(self) -> None:
         arms = " ".join(f"{index}) X={index};;" for index in range(shell_values.MOST_VALUES + 1))

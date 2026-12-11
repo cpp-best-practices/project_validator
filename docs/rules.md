@@ -1,0 +1,519 @@
+# Ground-truth rules
+
+These rules override `docs/checks.md` and the ecosystem pages where they differ. Where they say nothing, the docs
+apply. Dates and history are in the decision log at the end.
+
+## Principles
+
+1. **Judge the process, not the snapshot.** What is judged is the process that keeps code conforming. The status
+   says whether that process has a hole; the score says how big the hole is.
+2. **One ladder** for every check, language and unit. Importance changes a check's weight, never its status.
+3. **All code is product** unless it is tests, the documentation site, test data, vendored, or named by the project
+   in the repository.
+4. **Worst of.** Every unit and language is judged on its own code; the project's status is the worst cell.
+5. **Only the repository counts.** Exceptions must be written in it, named and reasoned, and are listed in the
+   report. Anything that depends on what is outside it is UNKNOWN, named, and hides only what it could change.
+6. **A tool counts by what it really does,** not by its name or its owner.
+
+## 1. The ladder
+
+- **FAIL:** some product code has nothing in effect, or lacks the check's core (section 2). Nothing in effect means:
+  - absent, or switched off;
+  - configured but never run by CI, or run only by hand (section 5);
+  - run so it can't fail: `|| true`, `continue-on-error`, a pipe without `pipefail`, a report-only mode;
+  - not reaching the code: a missed unit, folder or file (section 4).
+- **WARN:** in effect on all of it, but weaker than the bar:
+  - the core is there but the rest is missing ("misses flags", section 2);
+  - it measures lines where branches are required;
+  - it runs only after merge (section 5);
+  - it runs only on pull requests someone labels (the message says so; a label a workflow adds to every pull
+    request is automatic: PASS);
+  - its strength can't be confirmed: rules that live off the repository (SonarCloud, SonarQube quality profiles)
+    are at most WARN. For Sonar that holds only when it can fail the change: a CI scanner waiting for the quality
+    gate (`sonar.qualitygate.wait=true`). A scanner that only uploads is report-only (FAIL); automatic analysis
+    with no CI step is an outside service (section 6).
+- **PASS:** in effect on all of it and the bar met.
+- **SKIP:** not asked: no section on the language's ecosystem page, no named tool supports the dialect, or nothing
+  to judge (`dependency-updates` with nothing to update). A SKIP names what it saw when there is something worth
+  a look (docs-site code no test reaches: its files and lines).
+- **UNKNOWN:** whether it is in effect depends on something not in the repository (an outside workflow may run
+  nothing). Say what.
+
+FAIL for nothing in effect holds for every check, `mutation-testing` included; it replaces "warns otherwise" in the
+docs. A clean tree with no gate is still FAIL: a snapshot is not a gate. The ledger books each WARN under its own
+cause (after merge, label, ...).
+
+**"In effect"** depends on the kind of check:
+
+- **Gate** (tests, lint, formatting, warnings as errors, type checking, sanitizers): runs before merge and its
+  failure fails the job.
+- **Measurement** (`coverage`): measured in CI and enforced by a threshold that fails CI; measured only is
+  report-only.
+- **Setting or service** (`dependency-updates`, shell strict mode): present and not switched off.
+- **Property** of the repository or build (`security-policy`, `license`, `compile-commands`, `status-badges`,
+  `out-of-source-build`, `top-level-guard`): present.
+
+**Status and score.** A FAIL keeps the share of code its gates reach; a WARN scores a flat 0.5. So a pre-merge gate
+missing 5% (FAIL, 0.95) can outscore an after-merge gate on everything (WARN, 0.5). The share is not capped: a cap
+would make the score depend on layout.
+
+**Evidence beats configuration.** A file in the repository that breaks a check a CI gate seems to run shows the gate
+is not in effect for it (an ignore, a path filter, a mode that can't fail): FAIL, naming the file and the gate.
+Applied where a breach is seen without running tools: a data file that doesn't parse though CI runs a parse check,
+a schema file that fails its schema though CI validates it. (Strict mode has no gate to catch: it is judged directly
+by the core rule, section 2.) Test data, vendored and outside-generated code, and allowed suppressions
+(section 7) are not breaches.
+
+## 2. Core and rest
+
+Each check names its core in a policy table. Without the core: FAIL. Core but not the rest: WARN. Both: PASS.
+
+**The strongest tool wins,** for every check several tools can do. Each file takes the strongest tool reaching it; the
+check is the worst across files. Stronger means a better rung (before merge, after merge, UNKNOWN or unproven, by hand
+or absent), then core and rest over core alone. A weaker tool never lowers a file's verdict, and an unknown one never
+hides a PASS, nor a FAIL that rests on the repository (a breaching suppression) or on a known gate already reaching the
+file: an unknown stands for runs that may exist, not for undoing what is written. A suppression counts only when it
+silences a file's strongest tool (`# noqa` silences ruff too).
+
+The core is the setting that makes the gate act on the language's standard set (its recommended warnings fail the
+build; one sanitizer runs). The rest goes beyond it (extra warning groups, a second sanitizer). A setting covering
+only named warnings is never the core. The per-language table lives in the policy files, drafted by this principle
+and reviewed by the maintainer. Cores agreed so far:
+
+- **Shell strict mode:** `-e` (PowerShell: `$ErrorActionPreference = 'Stop'`). Rest: `-u` and, for bash and zsh,
+  `pipefail`.
+- **`compiler-warnings`:** `-Wall` or its equivalent. Rest: `-Wextra` and the rest.
+- **`warnings-as-errors`:** a flag making a category or all warnings errors (`-Werror`, `-D warnings`,
+  `-D clippy::all`, `-bb`). One named warning (`-Werror=x`) is not. Rest: all warnings. Python (`-W error`,
+  `PYTHONWARNINGS=error`, pytest `filterwarnings = error`) is asked, reaching the code that runs with it, as for
+  `compiler-warnings`.
+- **`compiler-warnings` by language:** where warnings are on by default (C#, F#, Kotlin, Rust, Python's test run), the
+  core is the defaults not lowered. Java: `-Xlint`; Scala: `-deprecation -feature -unchecked`. Rest: C# `Nullable` plus
+  `AnalysisMode` Recommended or All; F# `<WarnOn>`; Java `-Xlint:all`; Scala `-Xlint`; Rust an allow-by-default group;
+  Python `-X dev`; Kotlin none. Python code is reached by a CI run of it (a test runner or the script itself), as
+  compiling reaches compiled code; code nothing runs is missed. Each tool counts under its own check: clippy is
+  `static-analysis`, `EnforceCodeStyleInBuild` is `code-formatting`, warnings made errors are `warnings-as-errors`.
+- **`sanitizers`:** any one run before merge (ASan, Valgrind, UBSan, TSan, MSan, Go `-race`, Miri). Rest: the rest
+  of the language's standard set. C and C++: a memory checker (ASan or Valgrind) plus UBSan; any one alone, TSan or
+  MSan included, is WARN. Go: `-race` (plus ASan where there is cgo code). Rust: Miri; `-Zsanitizer=address` alone
+  is WARN. Other languages: in the core table.
+- **Properties:** core present, the rest missing: WARN. Present and complete: PASS. Absent: FAIL.
+  - `license`: core, a license declared somewhere (license file, manifest or README); rest, a license file at the
+    root with the recognised full text, matching the manifest.
+  - `security-policy`: core, a SECURITY.md of the project's own (not GitHub's unedited template); rest, it says how
+    to report privately (an email, a link, or private vulnerability reporting).
+  - `status-badges`: core, any status badge; rest, both a CI badge and a quality badge.
+  - `out-of-source-build`, `compile-commands`, `top-level-guard`: one setting each (any one guard form for
+    `top-level-guard`), no rest: present PASS, absent FAIL.
+
+Bars that are not flags:
+
+- **`coverage`:** branch coverage measured in CI and enforced by a threshold that fails CI: PASS. Measured but not
+  enforced, so it can decay unnoticed: report-only, FAIL, like any gate that cannot fail CI. A zero threshold
+  enforces nothing; a blended line-and-branch threshold (coverage.py) and a Codecov status target count. Enforced
+  line or statement coverage where the language has a branch tool: WARN. Statement coverage where it is the finest
+  (Go) counts as branch. None: FAIL.
+- **`dependency-updates`:** FAIL: no updater, switched off (`open-pull-requests-limit: 0`, `"enabled": false`, an
+  ignore matching all), or something that can be updated isn't (name it). WARN: no cooldown (Dependabot `cooldown`,
+  Renovate `minimumReleaseAge`; any length). PASS: everything covered, with a cooldown.
+- **`data-wellformed`:** a file that doesn't parse, or that nothing in CI parses: FAIL. CI parsing all: PASS.
+- **`schema-validation`:** any file with a published schema not validated in CI: FAIL.
+
+## 3. Product, auxiliary, test data
+
+- **Product:** all code outside vendored directories (known names, submodules, or named in the repository file),
+  wherever it is and whatever its size: `scripts/`, `tools/`, `ci/`, `docs/`, `examples/`, `benchmarks/`, a root
+  `release.sh`, one C file in a C++ project, a generator in `src/`, a testing library, code in hidden service folders
+  (`.github/`, `.ci/`, `.devcontainer/`, ...). Build files (CMake, Bazel, Meson) are product at full strength.
+- **Every language in every unit is asked every check;** the score weighs each by its share of the lines. There is
+  no automatic "main language".
+- **Reduced tier:** its FAIL is shown as WARN, but scored as a failure at half weight, never as a WARN's credit.
+  Three ways in:
+  - **Tests,** automatically: identified by test directories, test file names, test frameworks. Fuzz harnesses
+    (by their entry point or framework) are tests; whether they run is `fuzz-testing`'s question, not `tests-run`'s.
+  - **The documentation site,** automatically: identified by its configuration (Sphinx, MkDocs, Jekyll, VitePress,
+    ...; plain Markdown by a root `docs/` folder) and judged by its own page, which lists each generator met. Code the
+    site's configuration is or names (its config file, `.vitepress/`, Sphinx extensions on its path, `html_js_files`,
+    `html_static_path`, and what those load at build time: theme imports, data loaders) is the site's, still asked
+    by its language, except `tests-run` and `coverage` (SKIP). Code its pages only display (`<<<` snippets) is
+    product, like `examples/`. Other code inside `docs/` is product; an app that serves the documentation (Next.js)
+    is product.
+  - **Named auxiliary code:** anything else, only when the project names it in the repository file.
+
+  Both automatic roles are identified by their tools, never guessed from folder names.
+- **Auxiliary code (tests and named) is asked only** `code-formatting`, `static-analysis`, `type-checking`,
+  `compiler-warnings`, `warnings-as-errors` and `security-scanning`. Not asked: tests, coverage, sanitizers,
+  fuzzing, mutation, hardening, platform matrix, dependency checks.
+- **Failsafe:** auxiliary code at 33% or more of a unit's code lines (tests and vendored code not counted) is all
+  product, named auxiliary code included.
+- **Test data** (deliberately bad code: fixtures, test inputs, rule examples) is not judged. Known layouts are
+  recognised: `fixtures/`, `testdata/`, `corpus/`, ..., and known spellings of an established convention (Jest's
+  `__fixtures__`; `__mocks__` is test code, judged as tests). Anything else fails until the project names it in the
+  repository file. No new name patterns: pylint's `doc/data/messages/*/bad.py` fails until named. A tool's own
+  exclude settings declare nothing, with one exception: test files a test runner's configuration keeps out of
+  collection (pytest `norecursedirs`, Jest `testPathIgnorePatterns`, Vitest `exclude`) on every platform CI runs
+  are test data. The report
+  lists each such path and the setting that excluded it.
+- **The repository file,** `.project_validator.toml` at the root, holds the auxiliary, test-data and vendored names,
+  each with its reason (for vendored, the upstream). Vendored code is not judged and still counts as committed
+  third-party code for `dependency-management`. Files or directories, exact paths, no wildcards (a wildcard silently
+  exempts product code). The report and ledger list every entry.
+
+  ```toml
+  [auxiliary]
+  "tools/gen" = "code generator run by hand"
+  [test-data]
+  "doc/data/messages" = "rule examples, deliberately bad"
+  [vendored]
+  "lib/models/dav.js" = "copy of tsdav 2.0.3"
+  ```
+
+- **On the command line,** `--auxiliary`, `--primary` and `--exclude` work only for trying things: the report says
+  "given on the command line, not from the repository", the score records the lists used, and
+  `--compare`/`--no-regression` refuse two runs whose lists differ.
+
+## 4. Units, languages, reach
+
+- One grid of units by languages ("unit" in code and UI). A language's verdict is the worst of its units'; a unit's
+  the worst of its languages'; the project's the worst cell. This is also the CI gate: one failing unit fails the
+  run.
+- Every check is judged per unit, by the unit's own code: run checks (tests, analysis, coverage, sanitizers,
+  compiler flags, ...) and content checks (strict mode, function limits, schemas) alike.
+- **Reach:** a tool-based check (formatting, analysis, type checking, warnings, coverage) whose tools miss any
+  product code is FAIL, whether a whole unit or one folder, with no size threshold. Name each missed folder with its
+  lines and share. Example: rich's `mypy -p rich` misses `examples/`, `benchmarks/`, `tools/`.
+  Code only an untargeted platform compiles (build tags, platform guards in build files) is missed unless a CI
+  job builds or analyses it for that platform.
+- **Declarations** (`.d.ts`, `.pyi`) hold nothing that executes: `coverage` and `sanitizers` SKIP them, naming
+  their files and lines. Type tests (tsd, `lab -Y`, Vitest typecheck, `*.test-d.ts`, mypy `stubtest`) count as
+  their tests: `tests-run` asks a unit and language holding only declarations for them; beside tested code they
+  need none of their own. Other checks ask them as usual.
+- **Build-time code** (Rust `proc-macro = true` crates, `build.rs`, and crates only those depend on) runs in the
+  compiler or the build, where no sanitizer reaches: `sanitizers` SKIPs it, saying so. What it generates is sanitized
+  where its users run. Other checks ask it as usual.
+- **Templates** (`dotnet new`, cookiecutter, copier, a `create-*` script's files) are product in their target
+  language, whatever their markup: reached when CI instantiates them and runs the checks on the result
+  (CleanArchitecture's `dotnet new ca-sln`, then build and test), else missed; one with several targets in each.
+  An in-repo generator's templates (`.liquid`, `.j2`), whose output is committed and judged itself, are the
+  generator's source in their template language.
+- **Discovery:** every file kind with a known checker gets a verdict wherever it lives, CI and hidden folders
+  included (data files in `.github`, `.devcontainer`). Nothing checking it is FAIL, naming the tool. Silence about a
+  checkable file is the worst outcome.
+- **No ecosystem page:** code in a language with no page is listed as "not judged: no ecosystem page" with its
+  lines, unscored. Pages are added for the languages met that have checkers (Meson, Perl, Cython); Objective-C and
+  Objective-C++ are judged by the C and C++ pages. Developer-environment files (`.nvim.lua`, `flake.nix`,
+  `.devcontainer/`) are product unless named.
+- **Units with no tests:** `tests-run`, `coverage`, `sanitizers` and `mutation-testing` are all judged, and FAIL.
+- Tools for practices no check asks for (spelling, licence headers, `.editorconfig`, commit messages) are listed
+  under "You could also use", unscored. A tool that checks files the project has belongs in a check.
+
+## 5. When a job runs
+
+- **Before merge counts:** `pull_request`; `merge_group`; a push to any branch (no branch filter, or only
+  `branches-ignore`); GitLab with no `rules`/`only`, or merge-request pipelines. Any other provider runs at its own
+  default trigger unless its configuration narrows it (`policy/ci_setup.toml`); a trigger set outside the repository
+  (Jenkins, Buildkite, Cloud Build) is UNKNOWN for before merge.
+- **`pull_request_target`** counts only when the job checks out the pull request's code: `actions/checkout` with
+  `ref:` the head sha, head ref or merge ref, or the same `git fetch`. Otherwise it cannot fail the change: no gate
+  credit, and its unknowns hide nothing.
+- **After merge only is WARN:** a schedule; a push limited to the default or release branches; a tag-only run.
+- **By hand only is FAIL:** `workflow_dispatch` only; pre-commit's `manual` stage.
+- A schedule counts fully for `fuzz-testing`, `mutation-testing`, `dependency-audit`, `link-check`.
+- A trigger expression that can't be settled: only "before merge" is UNKNOWN.
+- A background command can fail CI only when its `$!` is recorded and later named by a `wait` whose status is
+  checked (`if ! wait "$pid"`, `wait "$pid" ||`, or under `set -e`; go-github's per-module loops).
+
+## 6. Outside the repository
+
+The validator judges the project's own definition, including the CI code it names in other repositories; never host
+or service state.
+
+**Unknowns are contained.** An unknown hides a check only if what it might run could change that check's status:
+
+- **By language:** an unknown inside a CI job hides only the languages that job is known to build (setup actions,
+  toolchains, compilers, commands it reads). A job that shows none hides every language. An unknown outside jobs (an
+  unreadable script) hides every language.
+- **By timing:** by hand, `continue-on-error`, or `pull_request_target` without the pull request's code hides
+  nothing (FAIL either way). A schedule or tag-only run hides nothing where a pre-merge gate already passes; where
+  the check would otherwise FAIL it hides the after-merge WARN; it hides fully the checks a schedule counts for.
+
+**Outside workflows and actions** (a reusable workflow from another repository, a shared library, an action whose
+behaviour can't be known, given commands as inputs):
+
+- Fetched from any public host CI names (self-hosted GitLab such as `gitlab.gnome.org` included), whole: an action
+  with the files it runs, a GitLab component or remote `include:`.
+- Never trusted by name or owner; GitHub's own actions are listed by name, with what their documentation says they run,
+  like any other (`policy/inert_actions.toml`). CodeQL's `autobuild` runs nothing for interpreted languages and, for
+  compiled ones, the build system its documented order picks (a build script, autotools, CMake, make; `dotnet build`;
+  Gradle, Maven; `go build`): read as that command. None matching is unknown, in that language. A `github-script`
+  call starting a literal program with literal arguments is that command (gating only if the call throws on failure);
+  a computed one is unknown. `--fetch` fetches what
+  CI names into a cache (pinned refs once; tags and branches again each `--fetch`); judging reads only the cache.
+- Without the cache: each check that part could decide is UNKNOWN, naming it and saying `--fetch` reads it. It can
+  only add gates, so it hides only a check that would otherwise be FAIL or WARN, never a PASS. It hides only in the
+  languages its job is known to build (rule 14), all of them if none is known; `with:` inputs naming a command, tool
+  or path narrow that to the languages they show.
+- The ground truth is labelled from the same cache.
+- Private ones stay UNKNOWN, saying why: no override, no tokens, no project-written claims.
+- `ci-present` passes if CI runs on push or pull request. `dependency-updates` is still judged.
+
+**Outside configuration** (a parent POM, a Renovate preset from another repository, an ESLint shareable config,
+`tsconfig` `extends` from a package, a Gradle convention plugin): treated as outside workflows, fetched by `--fetch`
+from git hosts or package registries. A tool's built-in presets (`config:recommended`, `eslint:recommended`,
+Checkstyle's `sun_checks.xml`) are part of the tool, known from its documentation.
+
+**Container images that run checks** (an image run with its own entrypoint or scripts; not a job's `container:`, whose
+steps are read) are outside code too: `--fetch` reads the image's config from the registry (no layers) and fetches the
+repository and revision its OCI labels name. With no labels, UNKNOWN, saying so. A tool named in the command narrows
+what it hides; a mounted checkout with none named hides every language. Network and mount options and variable names
+narrow nothing.
+
+**Which CI runs.** Nothing in a repository proves any CI runs.
+
+- CI its host runs by default (GitHub Actions, GitLab CI, SourceHut) is assumed to, wherever the repository is
+  mirrored. The git remote decides nothing.
+- A provider that needs setup outside the repository (an app installed, a project imported, a pipeline or trigger
+  created: every provider in `policy/ci_setup.toml` but the host's own) earns gate credit only with evidence in the
+  repository that it runs: a live status badge in the README, history keeping it current beside other CI, or for Read
+  the Docs a link to the site it builds. Its configuration (`.travis.yml`, `.readthedocs.yaml`, a `ci:` section for
+  pre-commit.ci) is not evidence. Without it, the checks it would decide are UNKNOWN, limited to what it runs, saying
+  why; `ci-current` is UNKNOWN on it (an error unless `--allow-unknown`), booked as "CI configurations with no proof
+  they run". pre-commit.ci does not run the hooks its `ci: skip` names.
+- When such an unproven service is the only CI, `ci-present` is UNKNOWN too, naming it and the proof it needs (a
+  badge); with proof, PASS.
+- No definition in the repository (a TeamCity server with no `.teamcity/`): absent, `ci-present` FAIL.
+- Defunct CI (certain evidence, or left behind) is excluded and counted against in `ci-current`.
+
+## 7. Suppressions
+
+- Rules switched off inline, or for some paths in configuration: a suppression, judged below.
+- A path excluded from the tool entirely: missed code, FAIL (reach, section 4).
+- A rule switched off everywhere: the project's own bar, priced in the tool's strength.
+- Unsafe Rust (`unsafe` block, fn, impl, trait) switches off the compiler's safety checks: a suppression, so each
+  use needs a reason, a `// SAFETY:` comment (or `clippy::undocumented_unsafe_blocks` denied before merge). Which
+  check it falls under is open (#661).
+
+A suppression is an allowed exception only when it:
+
+1. **says what it switches off.** A tool with rules names them (`E501`, `no-console`); naming none is a breach
+   where the syntax can name one (`# type: ignore[code]`). Where it can't (`@ts-expect-error`, `@ts-ignore`), the
+   reason alone allows it. A formatter covers a marked region (`off`...`on`) or one statement or item (`fmt: skip`,
+   `prettier-ignore`, `#[rustfmt::skip]`) and needs no reason; an `off` never turned back on is file-wide, allowed
+   only with a reason.
+2. **gives a reason:** non-empty text beyond the markers, in the tool's own syntax (ESLint `-- reason`,
+   Rust `reason = "..."`) or a comment on the same line or the line above (doc comments too), in every language. For
+   configuration (ruff `per-file-ignores`, ESLint `overrides`, a `.clang-tidy` in a subfolder): a comment beside the
+   entry. A file format with no comments (JSON) is judged on rule 1 alone.
+
+Anything else is a breach of the silenced tool's check (clippy, `noqa`, `NOLINT`, `eslint-disable`:
+`static-analysis`; a rustc lint, `#pragma warning`: `compiler-warnings`; `@ts-ignore`, `type: ignore`:
+`type-checking`; a formatter marker: `code-formatting`). The check FAILs for that unit, naming file and line (for
+configuration: the entry, for the files it covers). The score keeps the share of files without one. Allowed
+suppressions still weaken the tool's strength. The report lists every suppression with its reason and groups identical
+reasons, so filler is visible; it does not judge a reason's quality.
+
+## 8. Per-check specifics
+
+### Tests (`tests-run`)
+
+- Every test file the unit owns, or that another unit's tests are known to lend it, is selected by a run before
+  merge. One no run selects is FAIL, naming it. A unit with product code and no tests, own or lent, is FAIL, however
+  small (a facade); its message points to `[auxiliary]` in the repository file for examples and demos.
+- Selection is read literally: whole-suite commands (`pytest`, `go test ./...`, `cargo test`, `ctest`) select all;
+  paths, packages and `-p` narrow it; selection not read (`-k` expressions, variables) is UNKNOWN for that unit.
+- Whether the code is exercised is `coverage`'s question, for tests and fuzzers alike.
+- **Code the host's build compiles** (C or C++ in a Python extension, an R package's `src/`, cgo) passes
+  `tests-run` when the host's tests run: they load and exercise it. The message says so. `coverage` and
+  `sanitizers` are still asked of that code itself (gcov after pytest; an ASan build). Code the host doesn't build
+  (a JavaScript package in a Python project) needs tests of its own.
+- Vitest's typecheck (`--typecheck`, `typecheck.enabled`) is `type-checking` for the units holding the test files
+  its `typecheck.include` selects; imports are not followed.
+
+### Fix mode (`clang-format -i`, `prettier --write`, `ruff check --fix`, MegaLinter `APPLY_FIXES`)
+
+- Counts as running the tool when the fix fails the job (`git diff --exit-code` after it, pre-commit) or lands in
+  the change (autofix.ci, pre-commit.ci autofix, a step committing fixes to the pull request): the merged code meets
+  the bar.
+- Otherwise the fixes are thrown away: a formatter is report-only (FAIL); a linter is WARN, failing only on what it
+  can't fix (core without the rest).
+
+### Shell
+
+- `compiler-warnings` is strict mode in every script with a shebang, and in every `.ps1`, shebang or not. Complete
+  forms: `set -euo pipefail` (bash, zsh), `set -eu` (sh), `Set-StrictMode -Version Latest` and
+  `$ErrorActionPreference = 'Stop'` (PowerShell). Shebang flags count.
+- Judged per script by the core rule (section 2): bash or zsh with only `set -eu` is WARN, as is PowerShell with
+  `$ErrorActionPreference = 'Stop'` but no `Set-StrictMode`. A unit is the worst of its scripts. A later `set +e` or
+  `set +u` undoes it. `trap ... ERR` doesn't replace `set -e`.
+- `static-analysis`: shellcheck runs. `warnings-as-errors`: shellcheck fails on any finding.
+- zsh: not asked `static-analysis` or `warnings-as-errors` (shellcheck doesn't support it). zunit tests are asked;
+  `code-formatting` is asked (shfmt supports zsh).
+
+### Sanitizers
+
+- Valgrind's memcheck before merge finds memory errors as ASan does. It is recognised as `valgrind`,
+  `ctest -T memcheck`, `meson test --wrapper valgrind`, or CTest's `MEMORYCHECK_COMMAND` found as valgrind in the
+  build, behind an option like a sanitizer flag.
+- A memory checker alone (ASan, Valgrind) or UBSan alone: WARN, naming what is missing ("found valgrind memcheck",
+  UBSan missing). Both: PASS.
+- Fuzzers run under sanitizers before merge (CIFuzz, ClusterFuzzLite) are judged like any sanitizer run. Reach is
+  what the fuzz build compiles and links: a unit it never builds FAILs. Units it builds are WARN: time-boxed random
+  inputs are weaker than the tests under sanitizers. CIFuzz and ClusterFuzzLite are known from their documentation:
+  they build and run the fuzzers under sanitizers in their `language` (C and C++ by default), and run no formatter,
+  linter, test suite or warning flags. Their build script (`google/oss-fuzz/projects/<name>/`, `.clusterfuzzlite/`)
+  is outside configuration where it is not in the repository; uncached, only `sanitizers` and `fuzz-testing` reach
+  is UNKNOWN.
+- Schedule-only fuzzing is after merge: WARN for `sanitizers` on both counts.
+
+### Build files
+
+- CMake formatting: gersemi; cmake-format (unmaintained) is WARN. CMake static analysis: cmakelint; cmake-lint
+  (from cmakelang) is WARN.
+
+### Data files
+
+- `data-wellformed` tools to name: check-json/check-yaml/check-toml, yamllint, taplo check, xmllint.
+- `schema-validation` applies to data files with a published schema: a filename table from SchemaStore's catalog in
+  the policy files (`dependabot.yml`, `.pre-commit-config.yaml`, `CITATION.cff`, `codecov.yml`, `vcpkg.json`,
+  `CMakePresets.json`, `package.json`, `tsconfig.json`, ...). CI validates them with `check-jsonschema
+  --builtin-schema` or a SchemaStore schema; the FAIL names files and command. Workflow files stay with `ci-lint`.
+
+### Tools the pages don't name
+
+- `standard` is a JavaScript linter and formatter. `golangci-lint run` with its default linters runs govet and
+  staticcheck. covdefaults turns on branch coverage.
+- Security scanning (CodeQL) is not `static-analysis`.
+
+## 9. What the reader settles
+
+- A variable assigned a program lookup (`$(which X)`, `$(command -v X)`, `$(type -P X)`) stands for X. No other
+  command substitution is read.
+- Shell tests `[ -n/-z "$X" ]`, `[[ ]]`, `test`, and `=`/`==`/`!=` against literals are evaluated when X is known
+  unset (a GitHub job never sets it) or holds a literal; only the branch they settle runs. Other tests leave either
+  branch possible (lazygit's coverage branch).
+- A Make target with no rule that names a checked-in file (redis `make commands.def` via `.DEFAULT:`) is
+  regeneration: no unknown. `.DEFAULT:` recipes are not interpreted. (For now.)
+
+## Open questions
+
+None.
+
+## Decision log
+
+- 2026-12-05: Rules agreed: the ladder; product and auxiliary code; per-language verdicts; shell; job timing.
+- 2026-12-05: Partial reach judged with no size threshold; test data recognised by known layouts, exact names only.
+- 2026-12-05: Code the host's build compiles passes `tests-run` on the host's tests; coverage, sanitizers still asked.
+- 2026-12-05: Data files: `data-wellformed` on the ladder; `schema-validation` by SchemaStore filename table.
+- 2026-12-05: Rule 13, discovery: every checkable file gets a verdict; optional tools suggested, unscored.
+- 2026-12-05: Rule 14, unknowns are contained to the languages their job is known to build.
+- 2026-12-06: Every `.ps1` is asked strict mode, shebang or not.
+- 2026-12-06: Outside reusable workflows never trusted by name or owner; `with:` inputs decide what they hide.
+- 2026-12-06: Vitest typecheck is `type-checking` for the units holding the selected test files.
+- 2026-12-06: A variable assigned a program lookup stands for the program.
+- 2026-12-06: Rule 16: host-run CI is assumed to run; CI needing outside setup must show evidence.
+- 2026-12-06: `pull_request_target` trial (decided 2026-12-08).
+- 2026-12-07: Units and languages are one grid; worst-of in both views; named "unit".
+- 2026-12-07: Make target with no rule naming a checked-in file is regeneration (for now).
+- 2026-12-07: Outside workflows and actions are judged from a `--fetch` cache; supersedes the question-4 relabelling.
+- 2026-12-07 (A): Background jobs can fail CI only through a checked `wait` on the recorded `$!`.
+- 2026-12-07 (A+B): Shell tests against known-unset or literal values are evaluated.
+- 2026-12-07 (C): Private outside workflows stay UNKNOWN; a local `--workflow-source` is the next step if needed.
+- 2026-12-07: Units with no tests skip coverage, sanitizers, mutation. Reversed 2026-12-08.
+- 2026-12-08: A FAIL's score keeps the share that has a gate.
+- 2026-12-08: An uncached outside workflow hides only checks short of PASS, in its job's languages; ground truth reads
+  the `--fetch` cache.
+- 2026-12-08: Docs generators met get rows (Rspress, Writerside, Doxygen, gi-docgen, Maven site); code the site's
+  configuration names is the site's.
+- 2026-12-08: Fuzz harnesses are tests; their running is `fuzz-testing`'s, not `tests-run`'s.
+- 2026-12-08: Platform-only code no CI job targets is missed (reach FAIL).
+- 2026-12-08: A suppression breaches the silenced tool's check; a reason suffices where the syntax can't name a rule;
+  formatter regions need no reason.
+- 2026-12-08: Cores for C#, F#, JVM, Rust, Python; warnings-as-errors rest is all warnings; clippy,
+  `EnforceCodeStyleInBuild`, Python errors moved to their own checks.
+- 2026-12-08: Languages with no page listed as not judged; pages for Meson, Perl, Cython; Objective-C under C/C++;
+  dev-environment files stay product.
+- 2026-12-08: The strongest tool wins, per file; check is worst across files; suppressions count against the strongest
+  tool.
+- 2026-12-08: One CI provider table: host-run needs no proof; setup elsewhere needs a badge or history, never its config
+  (pre-commit.ci `ci:` included); each runs at its own default trigger, checked in its docs (all before merge, Read the
+  Docs included); outside triggers UNKNOWN.
+- 2026-12-08: The repository file gains `[vendored]`: path = upstream; not judged, still committed third-party code.
+- 2026-12-08: One file out of conformance or out of reach is FAIL; a clean tree with no gate is FAIL.
+- 2026-12-08: Evidence beats configuration.
+- 2026-12-08: Unreached code is FAIL whether a unit or a folder (a folder was WARN); partial reach FAIL (was WARN).
+- 2026-12-08: Strict mode judged per script by the core rule, and per unit (was across the language's scripts).
+- 2026-12-08: Content checks judged per unit (were by share across the language's files).
+- 2026-12-08 (A and X): `tests-run` judged by which test files runs select, read literally.
+- 2026-12-08: `dependency-updates` with something not updated is FAIL (was WARN).
+- 2026-12-08: UBSan alone is WARN, like Valgrind alone.
+- 2026-12-08 (B): Fuzzers under sanitizers before merge are sanitizer runs: built units WARN, unbuilt FAIL.
+- 2026-12-08: Unparsed data files FAIL (was WARN); unchecked file kinds FAIL (was at least WARN); unvalidated
+  schema files FAIL (some was WARN).
+- 2026-12-08: pylint's `doc/data/messages/*/bad.py` fails until named (was WARN).
+- 2026-12-08 (A): An unknown hides a check only if what it might run could change that check's status.
+- 2026-12-08: Units with no tests FAIL coverage, sanitizers and mutation testing: skipping rewarded having no tests.
+- 2026-12-08 (B): Other languages: every language asked every check; valve is naming auxiliary code in the
+  repository file. Supersedes plan #552's "judged for containment and hygiene".
+- 2026-12-08 (B): Status and score: FAIL keeps its reached share, uncapped; flat 0.5 WARN (per-kind weights a
+  possible follow-up).
+- 2026-12-08 (B): Auxiliary by default: only tests; hidden service folders are product.
+- 2026-12-08 (B): The documentation site stays an automatic reduced tier beside tests.
+- 2026-12-08 (B): Partial flags: core and rest per check. (A): any one sanitizer is the core. (A): the principle
+  for every other language.
+- 2026-12-08 (B): Outside services: one rule, evidence or UNKNOWN. Supersedes rule 15 and part of rule 16.
+- 2026-12-08 (A): `pull_request_target` is a gate only when the job checks out the pull request's code.
+- 2026-12-08 (A): Properties are a fourth kind of check; `docs/checks.md` "warns otherwise" lines to be corrected.
+- 2026-12-08 (A): Unrecognised test data fails until named; files or directories, exact paths.
+- 2026-12-08 (B): Valve on the command line is for trying things; a scored result uses the repository file.
+- 2026-12-08 (B): Inline suppressions allowed only when named and reasoned.
+- 2026-12-08 (A): Rules switched off for paths in configuration are suppressions; excluded paths are missed code.
+- 2026-12-08 (A): Sanitizer rest is the language's standard set (C/C++ memory plus UBSan; Go `-race`; Rust Miri).
+- 2026-12-08: Unsafe Rust is a suppression of the compiler's checks: each use needs a reason (`// SAFETY:`); issue #661.
+- 2026-12-08 (A): Sonar by setup: scanner waiting for the gate WARN; upload only FAIL; automatic analysis an outside
+  service.
+- 2026-12-08 (B): Strict mode is not an evidence breach; it is judged directly by the core rule.
+- 2026-12-08 (A): Property cores: license declared; own SECURITY.md; any badge; single settings have no rest.
+- 2026-12-08 (A): A tag-only run is after merge (WARN), like a schedule; frequency is not judged.
+- 2026-12-08 (A): `ci-current` on an unproven outside CI service is UNKNOWN (an error unless `--allow-unknown`).
+- 2026-12-08 (A): An unproven outside service as the only CI makes `ci-present` UNKNOWN (was PASS).
+- 2026-12-08 (A): PowerShell with `Stop` but no `Set-StrictMode` is WARN (core without the rest).
+- 2026-12-08: The repository file is `.project_validator.toml`: `[auxiliary]` and `[test-data]`, path = reason.
+- 2026-12-08: Docs-site code isn't asked `tests-run` or `coverage` (SKIP); a SKIP names what it saw when worth a look.
+- 2026-12-08: Python warnings reach is any CI run of the code; code nothing runs is missed (FAIL), like code nothing
+  compiles.
+- 2026-12-08: Fix mode counts when the fix fails the job or lands in the change; otherwise a formatter is FAIL, a linter
+  WARN.
+- 2026-12-08: A unit with no tests stays FAIL however small; examples are named `[auxiliary]`, and the message says so.
+- 2026-12-08: A reason may be a comment on the same line or the line above in every language, own syntax or not.
+- 2026-12-08: Configuration extended or inherited from outside is treated as outside workflows; a tool's built-in
+  presets are the tool's.
+- 2026-12-08: GitHub's own actions are known by name, not by owner; `github-script` starting programs is unknown; Kokoro
+  is a provider with an outside trigger.
+- 2026-12-08: Test files a test runner's configuration keeps out of collection are test data, listed with the setting;
+  other exclude settings still declare nothing.
+- 2026-12-08: Templates are product in their target language, reached by being instantiated and checked; untested
+  templates are missed.
+- 2026-12-08: Declaration files (`.d.ts`, `.pyi`) skip coverage and sanitizers; their tests are type tests.
+- 2026-12-08: Proc-macro crates and build scripts skip sanitizers; other checks as usual.
+- 2026-12-08: Container images that run checks are outside code, fetched by their OCI source and revision labels, never
+  their layers.
+- 2026-12-08: `--fetch` fetches from any public host CI names, and an action whole with the files it runs.
+- 2026-12-09: CodeQL `autobuild` is read as the build its documented order picks; nothing for interpreted languages.
+- 2026-12-09: Python warnings-as-errors is asked, reaching the code that runs with it; an unknown never lifts a FAIL
+  resting on the repository or a known gate.
+- 2026-12-09: CIFuzz and ClusterFuzzLite are known from their documentation; only their fuzz build is outside
+  configuration.
+- 2026-12-09: Crates only build-time code depends on are build-time; job containers aren't check images; lone
+  declarations need type tests; doc comments are reasons; platform-only test excludes aren't test data; generator
+  templates are the generator's source; site code includes what its build loads, displayed snippets are product.
+- 2026-12-09: A `github-script` call with a literal program and arguments is read as that command; computed calls stay
+  unknown.
+- 2026-12-09: A configuration CI never tests doesn't exist for judging: a flag behind an option CI never turns on is
+  FAIL, not WARN (upstream #588).
+- 2026-12-09: Coverage needs enforcing: measured with no threshold that fails CI is report-only, FAIL (upstream #453).
+- 2026-12-10: A run weaker than enforcing is WARN, alike for fix mode, an unmaintained tool and a tool that fails
+  only on new findings (Differential ShellCheck).
+- 2026-12-10: A limit configured but not run is FAIL, like any check nothing runs.
+- 2026-12-10: Scala Steward, which cannot wait before adopting a release, is WARN, like any updater without a
+  cooldown.
+- 2026-12-10: `data-wellformed` is judged per unit (section 1), as content checks are.

@@ -14,6 +14,7 @@ from typing import Any
 from unittest import mock
 
 import project_validator
+from project_validator import policy_tables
 from project_validator.core import Check, Context, Options, Project, Result, Status
 from project_validator.ecosystems import BUILT_IN, C_FAMILY, Ecosystem, ecosystems_for, registered
 from project_validator.ecosystems.c import C
@@ -137,14 +138,14 @@ UNRECOGNISED_LAYOUTS = tuple(layout for layout in PROJECT_LAYOUTS if not (layout
 NON_CMAKE_C_FAMILY_LAYOUTS = tuple(layout for layout in C_FAMILY_LAYOUTS if not layout.uses_cmake)
 
 
-def _first_config_file(files: tuple[str, ...], directories: tuple[str, ...]) -> str:
-    return files[0] if files else f"{directories[0]}/ci.yml"
+def _first_config_file(files: tuple[str, ...], directories: tuple[str, ...], suffixes: tuple[str, ...]) -> str:
+    return files[0] if files else f"{directories[0]}/ci{suffixes[0]}"
 
 
 # CI provider name -> a path its configuration is found at.
 # Providers also recognised by content (pre-commit.ci) are tested on their own.
 CI_FILES = {
-    provider.name: _first_config_file(provider.files, provider.directories)
+    provider.name: _first_config_file(provider.files, provider.directories, provider.suffixes)
     for provider in discover().providers
     if (provider.files or provider.directories) and provider.recognises is None
 }
@@ -175,7 +176,7 @@ def run_in_every_layout(
         layouts = c_family_layouts(selected)
     results: dict[str, Result] = {}
     # Formats a layout's own files bring (a CMake layout's CMake code) are left out of every layout's result.
-    brought = frozenset().union(*(_brought_formats(layout) for layout in layouts))
+    brought = frozenset().union(*(_brought_formats(layout) for layout in layouts), _ci_languages(files, layouts))
     for layout in layouts:
         with temp_project({**layout.files, **files}) as root:
             result = selected.run(make_context(root, options, auxiliary=auxiliary))
@@ -185,6 +186,16 @@ def run_in_every_layout(
         with test.subTest(layout=name):
             test.assertEqual(result, expected)
     return expected
+
+
+def _ci_languages(files: Mapping[str, str], layouts: Iterable[ProjectLayout]) -> frozenset[str]:
+    """The labels of languages only the CI scripts in `files` bring (a Kokoro job's shell script), no layout's own."""
+    scripts = {path: text for path, text in files.items() if path.startswith(("kokoro/", ".kokoro/"))}
+    if not scripts:
+        return frozenset()
+    with temp_project(scripts) as root:
+        found = make_context(root).structure.languages - frozenset().union(*(layout.languages for layout in layouts))
+    return frozenset(ecosystem.label for ecosystem in registered() if ecosystem.languages & found)
 
 
 _BROUGHT: dict[str, frozenset[str]] = {}
@@ -202,7 +213,7 @@ def _brought_formats(layout: ProjectLayout) -> frozenset[str]:
 
 
 def _without_formats(result: Result, labels: frozenset[str]) -> Result:
-    """`result` without the places of the format ecosystems `labels`, refolded; unchanged when it has none of them or
+    """`result` without the places of the ecosystems `labels`, refolded; unchanged when it has none of them or
     a place of another unit."""
     if not labels or not any(place.ecosystem in labels for place in result.places):
         return result
@@ -241,6 +252,18 @@ UNSTRUCTURED_CI_FILES = {
     if provider.name in CI_FILES and provider.facts is None
 }
 GITHUB_WORKFLOW = ".github/workflows/ci.yml"
+# Providers whose trigger is set outside the repository: whether they run before merge is unknown (rule 5).
+OUTSIDE_TRIGGER = frozenset(
+    name for name, trigger in policy_tables.load("ci_setup")["trigger"].items() if trigger.startswith("outside")
+)
+
+
+def assert_in_ci(test: unittest.TestCase, provider: str, result: Result, expected: Result) -> None:
+    """`expected` from CI `provider`, or an error where a trigger set outside the repository runs it (unknown)."""
+    if provider in OUTSIDE_TRIGGER:
+        test.assertEqual(result.status, Status.ERROR, result)
+    else:
+        test.assertEqual(result, expected)
 
 
 def run_as(
@@ -409,6 +432,10 @@ def ci_running(provider: str, *commands: str) -> dict[str, str]:
     """A CI configuration of `provider` (see `CI_FILES`) with a job that runs `commands`."""
     if provider == "GitHub Actions":
         return github_job("ubuntu-latest", *commands)
+    if provider == "Kokoro":
+        script = "kokoro/ci.sh"
+        body = "#!/bin/bash\n" + "".join(f"{c}\n" for c in commands)
+        return {CI_FILES[provider]: f'build_file: "project/{script}"\n', script: body}
     if (document := _CI_DOCUMENTS.get(provider)) is not None:
         return {CI_FILES[provider]: json.dumps(document(list(commands)))}
     return {CI_FILES[provider]: "".join(f"script: {command}\n" for command in commands)}
@@ -471,9 +498,13 @@ def json_output(output: str, kind: str) -> Any:
 # Checks that apply only where the project holds files of these formats; a fixture with none skips them.
 CONTENT_CHECKS: Mapping[str, frozenset[str]] = {"file-soundness": BINARY}
 
-# The best result a well-configured project can get from a check where no known tool can fail the build: Racket's
-# one analyser only reports (upstream #278).
-CEILINGS: Mapping[tuple[str, str], Status] = {("Racket", "static-analysis"): Status.WARN}
+# The best result a well-configured fixture can get from a check where no known tool of its own can pass it: Racket's
+# one analyser only reports (upstream #278), which fails (docs/rules.md section 1); GraphQL operations are linted
+# only by graphql-eslint, whose eslint configuration would make the fixture a JavaScript project.
+CEILINGS: Mapping[tuple[str, str], Status] = {
+    ("Racket", "static-analysis"): Status.FAIL,
+    ("GraphQL", "static-analysis"): Status.FAIL,
+}
 
 
 def capped(languages: Iterable[str]) -> frozenset[str]:

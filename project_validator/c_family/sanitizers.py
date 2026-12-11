@@ -2,19 +2,26 @@
 
 Found as `-fsanitize=address,undefined` (MSVC `/fsanitize=address`) in build files or CI commands, an option CI turns on
 (cmake_template's `ENABLE_SANITIZER_*`, optionally prefixed), Meson's `b_sanitize`, or a sanitizer CI image.
-ThreadSanitizer and MemorySanitizer are not asked: they cannot be combined with the other two."""
+ThreadSanitizer and MemorySanitizer are not asked: they cannot be combined with the other two.
+
+Valgrind's memcheck run by CI before merge (or CTest's `MEMORYCHECK_COMMAND` found as valgrind) finds memory
+errors, as AddressSanitizer does, so it meets that half: alone it warns that nothing checks undefined behaviour; with
+UndefinedBehaviorSanitizer it passes."""
 
 from __future__ import annotations
 
 import re
 from collections.abc import Iterator
+from pathlib import PurePosixPath
 
 from project_validator.build_systems.cmake.conditions import constant
 from project_validator.ecosystems.model import C_FAMILY
-from project_validator.facts import CiJob, Facts
+from project_validator.facts import ActionStep, CiJob, Command, Facts, resolved
+from project_validator.facts.arguments import program
 from project_validator.facts.build import BuildSetting
 from project_validator.facts.flags import flag_requirement
 from project_validator.facts.practices import Evidence, Found, Practice, PracticeName, Wording, always
+from project_validator.facts.testing import TestFile
 from project_validator.tools.toolchains import Flag
 
 _LIST = r"(?:[\w-]+,)*{}(?:,[\w-]+)*"
@@ -74,6 +81,62 @@ def _images(flag: Flag) -> Found:
     return found
 
 
+# memcheck, valgrind's default tool; another `--tool=` (callgrind, massif) checks nothing.
+_VALGRIND_TOOL = re.compile(r"--tool=(\S+)")
+
+
+def _memcheck(argv: tuple[str, ...]) -> bool:
+    """Whether a command runs memcheck: `valgrind …`, `ctest -T memcheck`, `meson test --wrapper valgrind`."""
+    name = program(argv)
+    line = " ".join(argv)
+    tools = _VALGRIND_TOOL.findall(line)
+    if tools and "memcheck" not in tools:
+        return False
+    if name == "valgrind":
+        return True
+    if name == "ctest":
+        return any(word.lower() == "memcheck" for word in argv[1:]) or "-DMemCheck" in line
+    if name == "meson":
+        return bool(re.search(r"--(?:wrapper|wrap)[= ]\S*valgrind", line))
+    return False
+
+
+def _valgrind(facts: Facts, _compiler: str | None) -> Iterator[Evidence]:
+    """CI commands that run valgrind's memcheck and can fail a change before merge, and CTest's memory checker found
+    as valgrind in the build files (behind an option, like a sanitizer flag)."""
+    for command in facts.of(Command):
+        if not command.advisory and _memcheck(resolved(command)):
+            yield Evidence(f"CI ({command.origin.path}: valgrind memcheck)", shown="valgrind memcheck")
+    for setting in facts.of(BuildSetting):
+        if setting.name == "MEMORYCHECK_COMMAND" and PurePosixPath(setting.value).name == "valgrind":
+            yield Evidence(setting.origin.path, setting.applies.requires, shown="valgrind memcheck")
+
+
+# The sanitizer ClusterFuzzLite and CIFuzz build fuzzers with, unless `sanitizer:` says.
+_FUZZ_DEFAULT = "address"
+_FUZZ_SANITIZERS = {ASAN.name: "address", UBSAN.name: "undefined"}
+# What fuzz targets running under a sanitizer is shown as: only what they reach (ground-truth rule 8), so it warns.
+FUZZED = "fuzz targets"
+
+
+def _fuzzed(flag: Flag) -> Found:
+    """ClusterFuzzLite or CIFuzz running the fuzzers under the sanitizer, where they can fail a change."""
+    from project_validator.c_family.fuzzing import C_FUZZ_TARGETS
+    from project_validator.questions.fuzzing import FUZZING_RUNNERS
+
+    wanted = _FUZZ_SANITIZERS[flag.name]
+
+    def found(facts: Facts, _compiler: str | None) -> Iterator[Evidence]:
+        # Only the languages the fuzz targets are written in: the fuzzers reach nothing else.
+        languages = frozenset(test.language for test in facts.of(TestFile) if test.kind == C_FUZZ_TARGETS.name)
+        for step in facts.of(ActionStep) if languages else ():
+            runner = FUZZING_RUNNERS.get(step.uses.partition("@")[0])
+            if runner and not step.advisory and step.inputs.get("sanitizer", _FUZZ_DEFAULT).strip() == wanted:
+                yield Evidence(f"CI ({step.origin.path}: {runner})", shown=f"{runner} {FUZZED}", languages=languages)
+
+    return found
+
+
 SANITIZERS = Practice(
     name=PracticeName.SANITIZERS,
     languages=C_FAMILY,
@@ -84,7 +147,7 @@ SANITIZERS = Practice(
                 C_FAMILY,
                 configured=_configured(flag),
                 configured_hints=("SANITIZER", "b_sanitize"),
-                also=(*_settings(flag), _images(flag)),
+                also=(*_settings(flag), _images(flag), _fuzzed(flag), *((_valgrind,) if flag is ASAN else ())),
             )
             for flag in (ASAN, UBSAN)
         )

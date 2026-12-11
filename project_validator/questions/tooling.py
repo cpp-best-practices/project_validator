@@ -11,12 +11,13 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, replace
 from pathlib import PurePosixPath
 
+from project_validator.ci.github_actions import AFTER_MERGE
 from project_validator.facts import Facts
 from project_validator.facts.auxiliary import selectors
 from project_validator.facts.roles import role
 from project_validator.facts.structure import Unit, tests_unit
 from project_validator.facts.testing import TEST
-from project_validator.facts.tools import Tool, known_tools, owner, within
+from project_validator.facts.tools import WEAKER, Tool, known_tools, owner, within
 from project_validator.questions import (
     Answer,
     LanguageAnswers,
@@ -80,6 +81,9 @@ class ToolAnswer:
     lent_by: tuple[str, ...] = ()
     # How much of the unit's product code the providing runs reach, when not all.
     reach: Reach | None = None
+    # The same with runs only after merge added: code they alone reach takes their rung, a warning (the strongest
+    # tool wins, per file).
+    late_reach: Reach | None = None
     # Tests question only: test-like files in examples or test data that no CI run runs (kept out of `defined`), and
     # whether the unit has code of its own (see `project_validator.facts.structure.CodeElsewhere`).
     fixtures: tuple[str, ...] = ()
@@ -175,7 +179,9 @@ def _relevant(path: str, unit: str, facts: Facts, auxiliary: tuple[str, ...], *,
         return True
     named = selectors(facts).apart(path, unit if configuration else None)
     inside = within(directory, unit) and _owner(path, facts) == unit
-    return inside and role(path) != "vendored" and (not named or named in auxiliary)
+    # A test in a CI folder still tests the unit (an action's self-test workflow, `uses: ./`).
+    tests_in_ci = not configuration and named == "ci"
+    return inside and role(path) != "vendored" and (not named or named in auxiliary or tests_in_ci)
 
 
 def _owner(path: str, facts: Facts) -> str:
@@ -265,6 +271,13 @@ def _verdict(level: str, runs: tuple[Ran, ...], unknowns: tuple[str, ...]) -> An
     return Answer.YES if any(level in ran.levels for ran in runs) else Answer.UNKNOWN if unknowns else Answer.NO
 
 
+def _impossible(aspect: str, level: str, language: str, unit: str, auxiliary: tuple[str, ...]) -> ToolAnswer:
+    """The answer when no known tool can provide `aspect` for `language`."""
+    return ToolAnswer(
+        aspect=aspect, language=language, unit=unit, level=level, answer=Answer.IMPOSSIBLE, auxiliary=auxiliary
+    )
+
+
 def tool_answer(
     aspect: str,
     level: str,
@@ -276,16 +289,15 @@ def tool_answer(
     auxiliary: tuple[str, ...] = (),
 ) -> ToolAnswer:
     """Whether CI provides `aspect` at `level` for `language` in `unit` (or its `auxiliary` code); what `tools` can."""
-    answer = ToolAnswer(
-        aspect=aspect, language=language, unit=unit, level=level, answer=Answer.IMPOSSIBLE, auxiliary=auxiliary
-    )
+    answer = _impossible(aspect, level, language, unit, auxiliary)
     if not (known := tuple(tool for tool in tools if aspect in tool.can and language in tool.languages)):
         return answer
     return replace(
         answer,
         runs=(runs := _runs(aspect, language, unit, facts, auxiliary)),
         answer=_verdict(level, runs, unknowns := unknowns_for(known, facts, language=language)),
-        reach=_reach(aspect, level, language, unit, facts),
+        reach=_reach(aspect, level, language, unit, facts, auxiliary),
+        late_reach=_reach(aspect, level, language, unit, facts, auxiliary, late=True),
         defined=(defined := _defined(aspect, known, facts, unit, auxiliary)),
         lent_by=lending_units(defined, facts, unit),
         placeholders=_placeholders(aspect, known, facts, unit, auxiliary),
@@ -297,11 +309,26 @@ def tool_answer(
     )
 
 
-def _reach(aspect: str, level: str, language: str, unit: str, facts: Facts) -> Reach | None:
-    """How much of the unit's product code the runs providing `level` reach, for aspects run on given paths."""
+def _reach(
+    aspect: str,
+    level: str,
+    language: str,
+    unit: str,
+    facts: Facts,
+    auxiliary: tuple[str, ...] = (),
+    *,
+    late: bool = False,
+) -> Reach | None:
+    """How much of the unit's code (or its `auxiliary` code) the runs providing `level` reach, for aspects run on
+    given paths; `late` adds the runs only after merge."""
     if aspect not in PATHED:
         return None
-    found = runs_of(aspect, language, unit, facts)
+    found = runs_of(aspect, language, unit, facts, auxiliary=auxiliary)
+    advised = runs_of(aspect, language, unit, facts, advisory=True, auxiliary=auxiliary)
+    # A weaker run (unmaintained, or correcting what it can) is in effect (it warns): what it reaches counts.
+    found = (*found, *(run for run in advised if run.advisory.startswith(WEAKER)))
+    if late:
+        found = (*found, *(run for run in advised if run.advisory.startswith(AFTER_MERGE)))
     return reach(language, unit, facts, (run for run in found if level in run.provides[aspect]))
 
 

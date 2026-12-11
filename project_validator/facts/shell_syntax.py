@@ -20,6 +20,7 @@ import re
 from bisect import bisect_right
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
+from typing import TypeGuard
 
 from project_validator.limits import SHELL_COMPOUNDS, SHELL_NESTING, SHELL_QUOTING
 from project_validator.parsing import ParseError, Span
@@ -329,7 +330,7 @@ class _Token:
     word: Word | None = None
 
 
-def _is(token: _Token | None, *operators: str) -> bool:
+def _is(token: _Token | None, *operators: str) -> TypeGuard[_Token]:
     """Whether `token` is one of `operators`, not a word with the same text (a quoted `'>'`)."""
     return token is not None and token.kind == "operator" and token.text in operators
 
@@ -783,6 +784,11 @@ class _Parser:
         index = self.index + offset
         return self.tokens[index] if index < len(self.tokens) else None
 
+    def next_is(self, kind: str) -> bool:
+        """Whether the next token is of `kind`."""
+        token = self.peek()
+        return token is not None and token.kind == kind
+
     def take(self) -> _Token:
         token = self.tokens[self.index]
         self.index += 1
@@ -872,7 +878,7 @@ class _Parser:
     # commands
 
     def command(self) -> Simple | Compounded:
-        start = self.peek().start if self.peek() is not None else 0  # type: ignore[union-attr]
+        start = token.start if (token := self.peek()) is not None else 0
         compound = self.compound(start)
         if compound is None:
             return self.simple(start)
@@ -921,7 +927,7 @@ class _Parser:
     def adjacent(self, text: str) -> bool:
         """Whether the second token is `text` with no space before it (`((`)."""
         first, second = self.peek(), self.peek(1)
-        return first is not None and _is(second, text) and second.start == first.end  # type: ignore[union-attr]
+        return first is not None and _is(second, text) and second.start == first.end
 
     def function_name(self) -> bool:
         """Whether a function definition starts here: `name()`."""
@@ -948,6 +954,7 @@ class _Parser:
             elif self.opens_array(token):
                 words.append(self.array_argument())
             else:
+                # Only word tokens are left here, and a word token has its word.
                 words.append(self.take().word)  # type: ignore[arg-type]
         end = self.last_end(start)
         return Simple(tuple(assignments), tuple(words), tuple(redirections), start, end, self.span(start, end))
@@ -962,7 +969,7 @@ class _Parser:
         assert word is not None  # noqa: S101 - a word token has its word
         name = token.text.split("=", 1)[0].removesuffix("+")
         following = self.peek()
-        if token.text.endswith("=") and _is(following, "(") and following.start == token.end:  # type: ignore[union-attr]
+        if token.text.endswith("=") and _is(following, "(") and following.start == token.end:
             return Assignment(name, word, self.array_elements())
         return Assignment(name, word)
 
@@ -974,7 +981,7 @@ class _Parser:
             and token.text.endswith("=")
             and _ASSIGNMENT.fullmatch(token.text) is not None
             and _is(following, "(")
-            and following.start == token.end  # type: ignore[union-attr]
+            and following.start == token.end
         )
 
     def array_elements(self) -> tuple[Word, ...]:
@@ -1004,8 +1011,8 @@ class _Parser:
         )
 
     def redirection(self) -> Redirection:
-        descriptor = self.take().text if self.peek() is not None and self.peek().kind == "number" else None  # type: ignore[union-attr]
-        operator = self.take().text if self.peek() is not None and self.peek().kind == "operator" else ""  # type: ignore[union-attr]
+        descriptor = self.take().text if self.next_is("number") else None
+        operator = self.take().text if self.next_is("operator") else ""
         target = None
         if (token := self.peek()) is not None and token.kind in ("word", "number"):
             self.index += 1
@@ -1124,7 +1131,7 @@ class _Parser:
 
     def for_(self, start: int) -> For:
         keyword = self.take().text
-        variable = self.take().text if self.peek() is not None and self.peek().kind == "word" else ""  # type: ignore[union-attr]
+        variable = self.take().text if self.next_is("word") else ""
         if not variable and self.operator("("):
             self.arithmetic(start)  # for (( … ))
         words = self.for_words()
@@ -1151,7 +1158,7 @@ class _Parser:
 
     def case(self, start: int) -> Case:
         self.index += 1
-        subject = self.take().word if self.peek() is not None and self.peek().kind == "word" else None  # type: ignore[union-attr]
+        subject = self.take().word if self.next_is("word") else None
         self.newlines()
         self.expect("in", "case", start)
         items = []

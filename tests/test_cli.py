@@ -101,7 +101,7 @@ class CliTests(unittest.TestCase):
 
     def test_mixed_language_project_passes_when_every_language_is_well_configured(self) -> None:
         python = {
-            "pyproject.toml": "[tool.coverage.run]\nbranch = true\n",
+            "pyproject.toml": "[tool.coverage.run]\nbranch = true\n[tool.coverage.report]\nfail_under = 80\n",
             "tests/test_bindings.py": "",
             ".github/workflows/python.yml": WELL_CONFIGURED_PYTHON[".github/workflows/ci.yml"],
         }
@@ -145,9 +145,9 @@ class CliTests(unittest.TestCase):
     def test_skipping_every_failure_succeeds(self) -> None:
         for layout in PROJECT_LAYOUTS:
             with layout_project(self, layout, BARE_PROJECT) as root:
-                self.assertEqual(
-                    run_cli("--skip", f"ci-present,license,status-badges,{COMPILER_CHECKS}", str(root))[0], EXIT_SUCCESS
-                )
+                results = json_output(run_cli("--format", "json", str(root))[1], "results")
+                failing = ",".join(entry["check"] for entry in results if entry["status"] in ("FAIL", "ERROR"))
+                self.assertEqual(run_cli("--skip", failing, str(root))[0], EXIT_SUCCESS)
 
     def test_a_failing_extractor_is_one_error_on_stderr_and_fails_the_run(self) -> None:
         def failing(project: object) -> Iterator[Fact]:

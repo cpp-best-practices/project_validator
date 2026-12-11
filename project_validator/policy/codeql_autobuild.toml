@@ -1,0 +1,45 @@
+# What CodeQL's `autobuild` runs (docs/rules.md section 6): for each compiled language family, the first build its
+# documentation's order finds at the root, read as that command. Interpreted languages build nothing.
+# Sources: docs.github.com "CodeQL code scanning for compiled languages", sections "About autobuild" per language.
+[[families]]
+language = "C/C++"
+builds = [
+    { file = "build", run = "./build" },
+    { file = "build.sh", run = "./build.sh" },
+    { file = "configure", run = "./configure && make" },
+    { file = "CMakeLists.txt", run = "cmake -S . -B _codeql_build && cmake --build _codeql_build" },
+    { file = "Makefile", run = "make" },
+    { file = "GNUmakefile", run = "make" },
+    { file = "makefile", run = "make" },
+]
+
+[[families]]
+language = "C#"
+builds = [
+    { glob = "*.sln", run = "dotnet build" },
+    { glob = "*.csproj", run = "dotnet build" },
+    { file = "build.sh", run = "./build.sh" },
+]
+
+[[families]]
+language = "Java/Kotlin"
+builds = [
+    { file = "gradlew", run = "./gradlew testClasses" },
+    { file = "build.gradle", run = "gradle testClasses" },
+    { file = "build.gradle.kts", run = "gradle testClasses" },
+    { file = "pom.xml", run = "mvn clean package -DskipTests" },
+    { file = "build.xml", run = "ant" },
+]
+
+[[families]]
+language = "Go"
+builds = [
+    { file = "Makefile", run = "make" },
+    { file = "go.mod", run = "go build ./..." },
+]
+
+[[families]]
+language = "Swift"
+builds = [
+    { file = "Package.swift", run = "swift build" },
+]

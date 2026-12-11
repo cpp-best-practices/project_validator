@@ -45,7 +45,7 @@ def judge_formatting(answer: ToolAnswer, *, allow_unknown: bool) -> Result:
             f"CI runs {', '.join(applied)} but only to rewrite files; nothing fails when they are not formatted", hint
         )
     if files := answer.definitions():
-        return Result.warned(f"{files_listed(files)} is defined but CI does not run {names}", hint)
+        return Result.failed(f"{files_listed(files)} is defined but CI does not run {names}", hint)
     if all(tool.needs_definition for tool in answer.known):
         return Result.failed(f"no {names} configuration found; formatting is not defined", hint)
     return Result.failed(f"CI never runs {names}; its formatting is not enforced", hint)

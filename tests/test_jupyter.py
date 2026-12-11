@@ -70,7 +70,7 @@ class JupyterTests(unittest.TestCase):
         # pytest without the plugin, or a conversion without executing, runs no notebook.
         for line in ("pytest tests", "jupyter nbconvert --to html notebooks/prices.ipynb"):
             with self.subTest(line=line):
-                self.assertEqual(self._run(tests_run, _ci(line)).status, Status.WARN)
+                self.assertEqual(self._run(tests_run, _ci(line)).status, Status.FAIL)
 
     def test_ruff_and_nbqa_format_and_lint_the_notebooks(self) -> None:
         for line in ("ruff format --check notebooks", "nbqa black --check notebooks", "nbqa ruff format --check ."):

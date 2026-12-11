@@ -130,8 +130,9 @@ class PercentTests(unittest.TestCase):
         self.assertAlmostEqual(scored(reports).percent, 100 * 1 / 1.5)
 
     def test_auxiliary_code_is_not_asked_for_the_product_only_gates(self) -> None:
-        for check in sorted(NOT_FOR_AUXILIARY):
+        for check in ("tests-run", "coverage", "sanitizers", "fuzz-testing", "mutation-testing", "dependency-audit"):
             with self.subTest(check=check):
+                self.assertIn(check, NOT_FOR_AUXILIARY)
                 reports = [report(check, FAIL, place(PASS), place(FAIL, ecosystem="Python", auxiliary=("test",)))]
                 self.assertEqual(scored(reports).percent, 100)
 
@@ -248,7 +249,7 @@ class PriorityTests(unittest.TestCase):
 
     def test_the_priority_weighs_auxiliary_and_project_slots_too(self) -> None:
         reports = [
-            report("tests-run", PASS, place(PASS), place(FAIL, ecosystem="Python", auxiliary=("test",))),
+            report("static-analysis", PASS, place(PASS), place(FAIL, ecosystem="Python", auxiliary=("test",))),
             project_wide("license", PASS),
         ]
         self.assertEqual([cell.weight for cell in scored(reports).cells], [2.0, 1.0, 0.5])
@@ -427,8 +428,8 @@ class GateTests(unittest.TestCase):
         self.assertEqual(shortfalls(in_place), [])
 
     def test_a_required_check_needs_every_slot_in_place(self) -> None:
-        tests = report(
-            "tests-run",
+        analysis = report(
+            "static-analysis",
             FAIL,
             place(PASS),
             place(FAIL, unit="lib"),
@@ -436,11 +437,13 @@ class GateTests(unittest.TestCase):
             place(PASS, ecosystem="Python"),
             place(PASS, ecosystem="Python", auxiliary=("test",)),
         )
-        found = scored(tests, report("coverage", FAIL, place(FAIL)))
-        self.assertEqual(shortfalls(found, require=("tests-run",)), ["tests-run: 2 of 5 slots not in place"])
+        found = scored(analysis, report("coverage", FAIL, place(FAIL)))
         self.assertEqual(
-            shortfalls(found, require=("coverage", "tests-run")),
-            ["coverage: 1 of 1 slots not in place", "tests-run: 2 of 5 slots not in place"],
+            shortfalls(found, require=("static-analysis",)), ["static-analysis: 2 of 5 slots not in place"]
+        )
+        self.assertEqual(
+            shortfalls(found, require=("coverage", "static-analysis")),
+            ["coverage: 1 of 1 slots not in place", "static-analysis: 2 of 5 slots not in place"],
         )
 
     def test_a_required_check_with_no_slots_is_met(self) -> None:
@@ -539,7 +542,10 @@ class SizeTests(unittest.TestCase):
         self.assertEqual(cells[0].weight, FLOOR * PRIORITY["tests-run"])
 
     def test_project_and_auxiliary_slots_and_a_single_language_score_as_before(self) -> None:
-        reports = [project_wide("ci-present", PASS), report("tests-run", FAIL, place(FAIL, auxiliary=("tooling",)))]
+        reports = [
+            project_wide("ci-present", PASS),
+            report("static-analysis", FAIL, place(FAIL, auxiliary=("tooling",))),
+        ]
         weights = [cell.weight for cell in score(reports, sizes={("C++", "."): 0.6}).cells]
         self.assertEqual(weights, [2.0, 1.0])
         alone = [report("tests-run", PASS, place(PASS)), report("coverage", FAIL, place(FAIL))]
@@ -586,7 +592,7 @@ class SizeTests(unittest.TestCase):
     def test_an_auxiliary_slot_never_weighs_more_than_the_product_s_would(self) -> None:
         """Naming test data auxiliary must not make its gaps cost more than leaving it as the product."""
         aux = place(FAIL, ecosystem="Shell", auxiliary=("test",))
-        reports = [report("tests-run", FAIL, place(FAIL, ecosystem="Rust"), place(FAIL, ecosystem="Shell"), aux)]
+        reports = [report("static-analysis", FAIL, place(FAIL, ecosystem="Rust"), place(FAIL, ecosystem="Shell"), aux)]
         weights = [cell.weight for cell in score(reports, sizes={("Rust", "."): 1.0, ("Shell", "."): 0.0}).cells]
         self.assertEqual(weights, [2.0, FLOOR * 2, FLOOR * 2])
         self.assertEqual(score(reports, sizes={("Rust", "."): 0.4, ("Shell", "."): 0.6}).cells[2].weight, 1.0)
@@ -645,7 +651,9 @@ class UnitSizeTests(unittest.TestCase):
     def test_an_auxiliary_slot_never_weighs_more_than_its_languages_core_slot(self) -> None:
         core = place(FAIL, ecosystem="Shell", unit="web")
         aux = place(FAIL, ecosystem="Shell", unit="web", auxiliary=("test",))
-        weights = [cell.weight for cell in score([report("tests-run", FAIL, core, aux)], units={"web": 0.2}).cells]
+        weights = [
+            cell.weight for cell in score([report("static-analysis", FAIL, core, aux)], units={"web": 0.2}).cells
+        ]
         self.assertEqual([round(weight, 6) for weight in weights], [0.4, 0.2])
 
     def test_a_units_share_is_of_the_projects_product_lines(self) -> None:
@@ -706,9 +714,10 @@ class UnknownFloorTests(unittest.TestCase):
         without = self._scored(files)
         with_labeller = self._scored({**files, ".github/workflows/label.yml": _LABELLER})
         cells = {cell["check"]: cell for cell in with_labeller["cells"]}
-        self.assertEqual(cells["static-analysis"]["status"], "ERROR")  # what the labeller runs is not known
-        self.assertGreater(cells["static-analysis"]["filled"], 0)  # but the advisory ruff run is: half the slot
-        self.assertGreaterEqual(with_labeller["percent"], without["percent"])
+        # A labeller (only on labelling) checks no change, so what it runs hides nothing (upstream #587): the gate is
+        # judged on the advisory ruff run, which is not in effect.
+        self.assertEqual(cells["static-analysis"]["status"], "FAIL")
+        self.assertEqual(with_labeller["percent"], without["percent"])
 
     def test_an_unknown_slot_fills_its_floor_and_lacks_the_rest_as_unknown(self) -> None:
         unknown = Result(status=ERROR, message="not known", floor=0.5)

@@ -10,7 +10,7 @@ import re
 import subprocess
 import time
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path, PurePosixPath
 
 from project_validator import __version__
@@ -18,7 +18,7 @@ from project_validator.about import Detail, about
 from project_validator.core import Check, Context, ExtractionError, Observer, Progress
 from project_validator.ecosystems import formats
 from project_validator.facts import Facts
-from project_validator.facts.auxiliary import selectors
+from project_validator.facts.auxiliary import NamedCode, selectors
 from project_validator.facts.roles import AUXILIARY
 from project_validator.facts.structure import SourceFile
 from project_validator.project_map import ProjectStructure
@@ -264,9 +264,7 @@ def _finished(
         structure=None if error is not None else context.structure,
         facts=facts,
         reports=reports,
-        score=score(reports, sizes(facts), strengths(facts), turned_off(facts), causes(facts), units=unit_sizes(facts))
-        if scored and error is None
-        else None,
+        score=_score(reports, facts) if scored and error is None else None,
         stages=stages,
         roles=roles(facts, selectors(facts).roles if error is None else ()),
         seconds=time.perf_counter() - started,
@@ -275,6 +273,11 @@ def _finished(
         ignored=context.project.ignored(),
         about=about(facts) if error is None else (),
     )
+
+
+def _score(reports: Sequence[Report], facts: Facts) -> Score:
+    found = score(reports, sizes(facts), strengths(facts), turned_off(facts), causes(facts), units=unit_sizes(facts))
+    return replace(found, scope={key: value for code in facts.of(NamedCode) for key, value in code.scope().items()})
 
 
 def from_reports(context: Context, reports: Sequence[Report]) -> Analysis:

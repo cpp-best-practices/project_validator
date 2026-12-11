@@ -81,6 +81,30 @@
       "group": "CI",
       "subject": "the CI",
       "text": "runs on pull_request, push; pull requests from forks run it; 6 jobs on 2 OSes (linux, macos) and 2 architectures (arm64, x64)"
+    },
+    {
+      "data": {
+        "how": "typos (or codespell)"
+      },
+      "group": "You could also use",
+      "subject": "spelling in code and comments",
+      "text": "typos (or codespell): finds misspelt identifiers, comments and strings, which ordinary linters skip"
+    },
+    {
+      "data": {
+        "how": "reuse lint"
+      },
+      "group": "You could also use",
+      "subject": "licence and copyright headers",
+      "text": "reuse lint: every file says its licence and copyright, so reusing a file keeps its terms"
+    },
+    {
+      "data": {
+        "how": "gitlint (or commitlint)"
+      },
+      "group": "You could also use",
+      "subject": "commit message lint",
+      "text": "gitlint (or commitlint): commit messages follow one convention, which changelog and release tools rely on"
     }
   ],
   "answers": {
@@ -816,6 +840,9 @@
         "units": [
           {
             "answer": "yes",
+            "checked_by": [
+              "check-jsonschema"
+            ],
             "language": "YAML",
             "parsed": [
               ".github/dependabot.yml",
@@ -900,7 +927,7 @@
     },
     "data-wellformed": {
       "details": [],
-      "message": "4 YAML files parse",
+      "message": "4 YAML files parse, and CI checks them with check-jsonschema",
       "status": "PASS"
     },
     "dependency-audit": {
@@ -1009,8 +1036,8 @@
     },
     "schema-validation": {
       "details": [],
-      "message": "not applicable to Nix",
-      "status": "SKIP"
+      "message": "CI validates all 1 file(s) with a published schema",
+      "status": "PASS"
     },
     "secret-scanning": {
       "details": [],

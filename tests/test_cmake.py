@@ -274,9 +274,12 @@ class VariableTests(unittest.TestCase):
             "find_program(TIDY NAMES clang-tidy clang-tidy-18)",
             "find_program(TIDY other)",
             "find_program(CPPCHECK cppcheck)",
+            "find_program(NONE NAMES)",
+            "find_program()",
             'set(CMAKE_CXX_CLANG_TIDY ${TIDY} "--quiet")',
             "set(CMAKE_CXX_CPPCHECK ${CPPCHECK})",
         )
+        self.assertEqual(_settings(found, "NONE"), [])
         self.assertEqual(_settings(found, "CMAKE_CXX_CLANG_TIDY"), [("clang-tidy;--quiet", ANY, False)])
         self.assertEqual(_settings(found, "CMAKE_CXX_CPPCHECK"), [("cppcheck", ANY, False)])
 
@@ -1108,7 +1111,7 @@ class TestExecutableTests(unittest.TestCase):
 
     def test_test_executables_not_run_by_ci(self) -> None:
         result = self._result(PYBIND11, "cmake -S . -B build", "cmake --build build")
-        self.assertEqual(result.status, Status.WARN, result.message)
+        self.assertEqual(result.status, Status.FAIL, result.message)
         self.assertIn(
             "test executables (add_executable of test sources) that a custom target or CI runs: 2 file(s)",
             result.message,
@@ -1135,7 +1138,7 @@ class TestExecutableTests(unittest.TestCase):
         for line in ("./bin/luanti --version", "luanti --run-unittests"):
             with self.subTest(line=line):
                 result = self._result(LUANTI, line)
-                self.assertEqual(result.status, Status.WARN, result.message)
+                self.assertEqual(result.status, Status.FAIL, result.message)
 
     def test_which_executables_are_built_from_test_sources(self) -> None:
         found = _listed(

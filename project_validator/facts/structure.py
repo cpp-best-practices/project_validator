@@ -18,9 +18,9 @@ from project_validator.core import Project
 from project_validator.ecosystems import Ecosystem, Kind, build_systems, families, formats, registered
 from project_validator.ecosystems.model import C_FAMILY
 from project_validator.facts import Fact, Facts, Origin
-from project_validator.facts.auxiliary import AuxiliaryCode, Selectors
+from project_validator.facts.auxiliary import AuxiliaryCode, NamedCode, Selectors
 from project_validator.facts.licenses import SPDX_IDENTIFIER
-from project_validator.facts.roles import AUXILIARY, fixture_data, in_source_root, role
+from project_validator.facts.roles import AUXILIARY, AUXILIARY_UNITS, fixture_data, role
 from project_validator.facts.tools import owner, within
 
 # Suffixes of files that are never source code (documents, media, archives, binaries, plain data). They, and editor
@@ -52,7 +52,23 @@ BUILT_LANGUAGE_SUFFIXES = {
 }
 # Hidden top-level configuration directories. Format files there count; language files do not (a script in
 # `.github/scripts` makes no language the project's).
-CONFIGURATION_DIRECTORIES = frozenset({".github", ".gitlab", ".circleci", ".buildkite", ".devcontainer", ".vscode"})
+CONFIGURATION_DIRECTORIES = frozenset(
+    {
+        ".github",
+        ".gitlab",
+        ".gitlab-ci",
+        ".circleci",
+        ".azure-pipelines",
+        ".buildkite",
+        ".ci",
+        ".devcontainer",
+        ".vscode",
+        ".idea",
+        ".husky",
+    }
+)
+# Hidden directories holding product code (rule 1): a VitePress site's theme, ClusterFuzzLite's build, Storybook.
+PRODUCT_HIDDEN = frozenset({"**/.vitepress", ".clusterfuzzlite", "**/.storybook"})
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -415,17 +431,13 @@ def _sources(project: Project, generated: frozenset[str]) -> Iterator[SourceFile
     """The project's sources (formats also in configuration directories), minus editor and tool settings and
     `generated` code."""
     known, settings = _source_suffixes(), _settings(project)
-    for path in _outside(project.files(hidden=CONFIGURATION_DIRECTORIES), generated):
+    for path in _outside(project.files(hidden=CONFIGURATION_DIRECTORIES | PRODUCT_HIDDEN), generated):
         if PurePosixPath(path).name in _EDITOR_SETTINGS or path in settings:
             continue
         found = known.get(PurePosixPath(path).suffix)
         if found is None and (named := _by_name(path)) is not None:
             found = named[1:]
-        if (
-            found is not None
-            and (found[1] == "format" or not _configuration(path))
-            and not _binary(project, path, found[0])
-        ):
+        if found is not None and not _binary(project, path, found[0]):
             purpose, lines = _role_and_lines(project, path, found[0])
             yield SourceFile(
                 origin=Origin(path=path), language=found[0], role=purpose, lines=lines, **_head(project, path, lines)
@@ -605,7 +617,7 @@ def _languages_by_purpose(facts: Facts) -> tuple[set[str], set[str]]:
     auxiliary: set[str] = set()
     for source in facts.of(SourceFile):
         if source.language is not None and not source.vendored:
-            (auxiliary if source.role in AUXILIARY else product).add(source.language)
+            (auxiliary if source.role in AUXILIARY_UNITS else product).add(source.language)
     return product, auxiliary
 
 
@@ -627,49 +639,6 @@ def _built(facts: Facts, sources: set[str]) -> set[str]:
     """The languages non-auxiliary build files declare (see `given_way`)."""
     built = (build for build in facts.of(BuildFile) if role(_directory(build), directory=True) not in AUXILIARY)
     return given_way((language for build in built for language in build.languages), sources)
-
-
-# A language with at most this many product files, under this share of lines and none in a source folder, is stray.
-STRAY_FILES = 3
-STRAY_SHARE = 0.02
-
-
-def _few_and_small(found: list[SourceFile], total: int) -> bool:
-    """Whether a language's sources are few, small and outside source folders."""
-    small = sum(source.lines for source in found) < STRAY_SHARE * total
-    return len(found) <= STRAY_FILES and small and not any(in_source_root(source.path) for source in found)
-
-
-def _product_sources(facts: Facts) -> dict[str, list[SourceFile]]:
-    """Own non-auxiliary sources, by language."""
-    by_language: dict[str, list[SourceFile]] = {}
-    for source in facts.of(SourceFile):
-        if source.language and not source.vendored and source.role not in AUXILIARY:
-            by_language.setdefault(source.language, []).append(source)
-    return by_language
-
-
-def _kin(languages: set[str]) -> set[str]:
-    """All languages sharing an ecosystem or family with `languages`."""
-    groups = (*(ecosystem.languages for ecosystem in registered()), *families())
-    return {language for group in groups if group & languages for language in group}
-
-
-def _stray_languages(facts: Facts) -> frozenset[str]:
-    """Languages in only a few stray product files, such as a root helper script (upstream #182).
-
-    Stray: at most `STRAY_FILES` files, under `STRAY_SHARE` of lines, none in a source folder, not declared by a build
-    file, and no kin language in the product. Empty when no product language would be left."""
-    by_language = _product_sources(facts)
-    total = sum(source.lines for found in by_language.values() for source in found)
-    ruled_out = _built(facts, set(by_language)) | set(formats())
-    stray = {
-        language
-        for language, found in by_language.items()
-        if language not in ruled_out and _few_and_small(found, total)
-    }
-    product = set(by_language) - stray - set(formats())
-    return frozenset(stray - _kin(product)) if product else frozenset()
 
 
 def _plain_formats(facts: Facts) -> set[str]:
@@ -807,16 +776,39 @@ def structure_facts(project: Project) -> Iterator[Fact]:
     accounted = {*(path for _, path in found), *(source.path for source in sources), *located}
     yield from _unrecognised(files, accounted, recognised)
     every = Facts((*plain, *ambiguous))
+    # Ground-truth rule 1: a language only in tests or CI folders is auxiliary; none for being in a few stray files.
     implied = _auxiliary_languages(every)
-    named = Selectors.parse(project.auxiliary, implied, project.primary, _stray_languages(every))
-    yield AuxiliaryCode(
+    listed = tuple(project.named.auxiliary)
+    named = Selectors.parse(project.auxiliary, implied, project.primary, (), listed)
+    yield _auxiliary_code(project, implied, named)
+    if (code := _named_code(project)).scope():
+        yield code
+    yield from _with_code_elsewhere(project, every, tuple(_units(project, every, named)))
+
+
+def _auxiliary_code(project: Project, implied: Iterable[str], named: Selectors) -> AuxiliaryCode:
+    """What makes code auxiliary: the names given, the languages implied, `--primary`, and stray-file languages."""
+    return AuxiliaryCode(
         origin=Origin(path="."),
         named=tuple(project.auxiliary),
         implied=tuple(sorted(implied)),
         primary=tuple(project.primary),
         stray=tuple(sorted(named.stray)),
     )
-    yield from _with_code_elsewhere(project, every, tuple(_units(project, every, named)))
+
+
+def _named_code(project: Project) -> NamedCode:
+    """The code the repository file and the options name."""
+    return NamedCode(
+        origin=Origin(path="."),
+        auxiliary=tuple(project.named.auxiliary.items()),
+        test_data=tuple(project.named.test_data.items()),
+        given=(
+            ("--auxiliary", project.auxiliary),
+            ("--primary", project.primary),
+            ("--exclude", tuple(sorted(map(str, project.excluded)))),
+        ),
+    )
 
 
 def host_built(facts: Facts) -> dict[tuple[str, str], str]:

@@ -92,15 +92,15 @@ class MutationTestingTests(unittest.TestCase):
         expected = Result.passed("mutmut (pyproject.toml) runs; on the pull request's changes only (bonus)")
         self.assertEqual(self._run(files), expected)
 
-    def test_warns_when_nothing_runs(self) -> None:
-        self.assertEqual(self._run(BARE_PYTHON_WITH_CI), Result.warned("no mutation testing runs", PYTHON_HINT))
+    def test_fails_when_nothing_runs(self) -> None:
+        self.assertEqual(self._run(BARE_PYTHON_WITH_CI), Result.failed("no mutation testing runs", PYTHON_HINT))
 
-    def test_warns_when_configured_but_not_run(self) -> None:
+    def test_fails_when_configured_but_not_run(self) -> None:
         pyproject = "[project]\nname='a'\n[tool.mutmut]\nsource_paths=['src']\n"
-        expected = Result.warned("mutmut is configured (pyproject.toml) but does not run", PYTHON_HINT)
+        expected = Result.failed("mutmut is configured (pyproject.toml) but does not run", PYTHON_HINT)
         self.assertEqual(self._run({**BARE_PYTHON_WITH_CI, "pyproject.toml": pyproject}), expected)
 
-    def test_a_tool_that_no_step_runs_warns_in_every_profile(self) -> None:
+    def test_a_tool_that_no_step_runs_fails_in_every_profile(self) -> None:
         workflow = ".github/workflows/ci.yml"
         cases = (
             (PYTHON, WELL_CONFIGURED_PYTHON, "mutmut run", "mutmut"),
@@ -127,7 +127,7 @@ class MutationTestingTests(unittest.TestCase):
         self._assert_idle(result, None)
 
     def _assert_idle(self, result: Result, tool: str | None) -> None:
-        self.assertEqual(result.status, Status.WARN)
+        self.assertEqual(result.status, Status.FAIL)
         if tool is None:
             self.assertEqual(result.message, "no mutation testing runs")
         else:
@@ -143,4 +143,4 @@ class MutationTestingTests(unittest.TestCase):
             with self.subTest(ci=provider):
                 files = {**fixture_files("bare_python"), **ci_running(provider, "pytest")}
                 self.assertEqual(self._run(files).status, Status.ERROR)
-                self.assertEqual(self._run(files, Options(allow_unknown=True)).status, Status.WARN)
+                self.assertEqual(self._run(files, Options(allow_unknown=True)).status, Status.FAIL)

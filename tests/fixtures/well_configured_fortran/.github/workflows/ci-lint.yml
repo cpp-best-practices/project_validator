@@ -7,3 +7,5 @@ jobs:
       - run: pipx run zizmor .github
       - uses: rhysd/actionlint@914e7df21a07ef503a81201c76d2b11c789d3fca # v1.7.12
       - run: gitleaks git --redact .
+      - run: pipx run check-jsonschema --builtin-schema vendor.dependabot .github/dependabot.yml
+      - run: pipx run check-jsonschema --schemafile https://cmake.org/cmake/help/latest/_downloads/3e2d73bff478d88a7de0de736ba5e361/schema.json CMakePresets.json

@@ -15,7 +15,7 @@ def advised(*, level: str, impossible: str, passed: str, asks: str, missing: str
 
     Messages: `passed` (with `{tools}`), `missing`, `impossible` (with `{language}`), and `asks` for an unknown answer.
     """
-    return _one_level(Result.warned, level=level, impossible=impossible, passed=passed, asks=asks, missing=missing)
+    return _one_level(Result.failed, level=level, impossible=impossible, passed=passed, asks=asks, missing=missing)
 
 
 def required(*, level: str, impossible: str, passed: str, asks: str, missing: str) -> Judge[ToolAnswer]:

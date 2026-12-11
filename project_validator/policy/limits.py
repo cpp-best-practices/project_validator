@@ -63,7 +63,8 @@ def judge_limits(answer: ToolAnswer, *, allow_unknown: bool) -> Result:
         return _without_limits(answer, running)
     if files := answer.definitions():
         defining = tuple(name for name, _ in answer.defined)
-        return Result.warned(
+        # Configured but not run (or run where it cannot fail): nothing in effect (docs/rules.md section 1).
+        return Result.failed(
             f"{files_listed(files)} limits function length, but CI does not run {either(defining)}", _hint(answer)
         )
     return Result.failed("function length is never limited", *_turned_off(answer), _hint(answer))

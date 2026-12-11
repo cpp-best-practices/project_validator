@@ -1,0 +1,6 @@
+# Custom step shells (`shell: <wrapper> {0}`) that an action installs to run the step's script in a POSIX shell
+# somewhere else, so the script is read as a shell script (`ci.github_actions.custom_shell`). Each with what installs
+# it.
+[wrappers]
+"msys2" = "msys2/setup-msys2: the script runs in MSYS2's bash"
+"cpa.sh" = "cross-platform-actions/action: the script runs in the virtual machine's shell"

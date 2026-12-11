@@ -11,13 +11,24 @@ import enum
 import re
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass, field
+from pathlib import PurePosixPath
 
 from project_validator import policy_tables
 from project_validator.components import known
 from project_validator.facts import ActionStep, Command, Fact, Facts, Origin, Setting, resolved
+from project_validator.facts.conditions import NOT
 from project_validator.facts.expansion import action_repository
 from project_validator.facts.settings import SettingsReader
-from project_validator.facts.tools import InertRun, ToolRun, advisory_of, checks_nothing, runs_nothing, undone
+from project_validator.facts.tools import (
+    NEW_FINDINGS_ONLY,
+    InertRun,
+    ToolRun,
+    advisory_of,
+    checks_nothing,
+    owner,
+    runs_nothing,
+    undone,
+)
 from project_validator.text import Pattern
 
 
@@ -42,6 +53,8 @@ class Evidence:
     requires: frozenset[str] = frozenset()
     # What was found, when it says more than the requirement's name (`c_std=c11`).
     shown: str | None = None
+    # The languages it meets the requirement for, when not all (fuzz targets reach only their own); empty is any.
+    languages: frozenset[str] = frozenset()
 
     def __str__(self) -> str:
         return f"{self.where} (when {' and '.join(sorted(self.requires))})" if self.requires else self.where
@@ -85,6 +98,9 @@ class Requirement:
     # Whether a tool run must fail on every finding; a run failing only on new findings (see `new_findings_only`) is
     # then in place but not enforced (upstream #487).
     every_finding: bool = False
+    # The tools whose runs on a matched command decide which units and languages it meets the requirement for
+    # (`lab -L` through its eslint run, `go test -race` through go test); empty: wherever the command is.
+    reached_by: tuple[str, ...] = ()
 
     @property
     def in_files(self) -> re.Pattern[str] | None:
@@ -98,9 +114,10 @@ def required(
     tools: tuple[str, ...] = (),
     cancelled: Callable[[Setting, Facts], str] = _kept,
     noted: Callable[[Setting, Facts], str] = _kept,
+    reached_by: tuple[str, ...] = (),
 ) -> Requirement:
     """A requirement a named pattern matches in CI commands and, if `in_files`, settings files, or a run of `tools`
-    meets (see `Requirement` for `cancelled` and `noted`)."""
+    meets (see `Requirement` for `cancelled`, `noted` and `reached_by`)."""
     return Requirement(
         name=pattern.name,
         runs=pattern.regex,
@@ -108,6 +125,7 @@ def required(
         tools=tools,
         cancelled=cancelled,
         noted=noted,
+        reached_by=reached_by,
     )
 
 
@@ -220,24 +238,35 @@ class Texts:
 
     found: tuple[tuple[Fact, str], ...]
     matched: dict[tuple[str, int, tuple[str, ...]], tuple[Fact, ...]] = field(default_factory=dict)
+    # Each distinct text, searched once: a script a matrix runs in every combination repeats its lines.
+    texts: dict[str, None] = field(default_factory=dict)
 
     def matching(self, pattern: re.Pattern[str], hints: tuple[str, ...] = ()) -> tuple[Fact, ...]:
         """The commands and steps whose text `pattern` matches (those holding none of `hints` are not searched)."""
         key = (pattern.pattern, pattern.flags, hints)
         if key not in self.matched:
-            searched = ((fact, text) for fact, text in self.found if not hints or any(hint in text for hint in hints))
-            self.matched[key] = tuple(fact for fact, text in searched if pattern.search(text))
+            if not self.texts:
+                self.texts.update(dict.fromkeys(text for _, text in self.found))
+            hits = {
+                text
+                for text in self.texts
+                if (not hints or any(hint in text for hint in hints)) and pattern.search(text)
+            }
+            self.matched[key] = tuple(fact for fact, text in self.found if text in hits)
         return self.matched[key]
 
 
 def ci_texts(facts: Facts) -> Texts:
     """The texts requirements are matched in: every reusable step, and every command that can fail CI except those
-    that run nothing (`echo jscpd`, see `runs_nothing`) or check no code (`g++ -Werror /dev/null`, see
-    `checks_nothing`)."""
+    that run nothing (`echo jscpd`, see `runs_nothing`), check no code (`g++ -Werror /dev/null`, see
+    `checks_nothing`), or run only under a requirement the checkout does not settle (their tools' unknowns decide)."""
     commands = (
         found
         for found in facts.of(Command)
-        if not runs_nothing(found) and not checks_nothing(found, facts) and not advisory_of(found)
+        if not runs_nothing(found)
+        and not checks_nothing(found, facts)
+        and not advisory_of(found)
+        and not found.requires
     )
     return facts.shared(
         "ci texts",
@@ -245,6 +274,25 @@ def ci_texts(facts: Facts) -> Texts:
             (*((command, command_text(command, undone(command)[0])) for command in commands), *_steps(facts))
         ),
     )
+
+
+def unsettled(requirement: Requirement, facts: Facts) -> tuple[str, ...]:
+    """What the checkout does not settle about the CI commands meeting `requirement` that `ci_texts` leaves out for
+    it (a Cloud Build step runs only if a trigger outside the repository runs it): each `line: requires`."""
+    if requirement.runs is None:
+        return ()
+    found = facts.shared(
+        "unsettled ci texts",
+        lambda: Texts(
+            tuple(
+                (command, command_text(command))
+                for command in facts.of(Command)
+                if command.requires and not advisory_of(command) and not runs_nothing(command)
+            )
+        ),
+    )
+    matched = found.matching(requirement.runs, requirement.hints)
+    return tuple(dict.fromkeys(f"{fact.line}: {fact.requires}" for fact in matched if isinstance(fact, Command)))
 
 
 def not_enforced(command: Command) -> str:
@@ -266,31 +314,146 @@ def advisory_texts(facts: Facts) -> Texts:
     )
 
 
+type Place = tuple[str, str]
+"""A language and a unit, where a practice is asked."""
+
+
 def met(
-    practice: Practice, requirement: Requirement, facts: Facts, compiler: str | None, texts: Texts | None = None
+    practice: Practice,
+    requirement: Requirement,
+    facts: Facts,
+    compiler: str | None,
+    texts: Texts | None = None,
+    at: Place | None = None,
 ) -> tuple[Evidence, ...]:
     """Where a requirement is met: matching CI commands and steps (`texts`, default all), tool runs, settings files,
-    and the facts `found` picks out."""
-    searched = ci_texts(facts) if texts is None else texts
-    matched = searched.matching(requirement.runs, requirement.hints) if requirement.runs is not None else ()
-    # A tool run that checks nothing (eslint ignoring every file) meets nothing.
-    inert = {(run.origin, run.job) for run in facts.of(InertRun) if run.tool in requirement.tools}
-    commands = (
-        Evidence(f"CI ({fact.origin.path})")
-        for fact in matched
-        if not isinstance(fact, Command) or (fact.origin, fact.job) not in inert
-    )
-    runs = (
-        Evidence(f"CI ({run.origin.path})")
-        for run in facts.of(ToolRun)
-        if run.tool in requirement.tools and not run.advisory and not _partly(requirement, run, facts)
-    )
+    and the facts `found` picks out. `at`: only commands and runs that reach that language's files in that unit
+    (ground-truth rule, 2026-12-07: practice checks per unit, by reach)."""
+    commands = _ci_commands(requirement, facts, ci_texts(facts) if texts is None else texts, at)
+    runs = _ci_runs(requirement, facts, at)
     settings = (
         Evidence(setting.path)
         for setting in _meeting(practice.reads, requirement, facts)
         if not requirement.cancelled(setting, facts)
     )
-    return tuple(dict.fromkeys((*commands, *runs, *settings, *requirement.found(facts, compiler))))
+    found = (evidence for evidence in requirement.found(facts, compiler) if _switched_on(evidence, facts))
+    return tuple(dict.fromkeys((*commands, *runs, *settings, *found)))
+
+
+def _ci_commands(requirement: Requirement, facts: Facts, texts: Texts, at: Place | None) -> tuple[Evidence, ...]:
+    """The CI commands and steps among `texts` meeting `requirement`, reaching `at` if given."""
+    matched = texts.matching(requirement.runs, requirement.hints) if requirement.runs is not None else ()
+    # A tool run that checks nothing (eslint ignoring every file) meets nothing.
+    inert = {(run.origin, run.job) for run in facts.of(InertRun) if run.tool in requirement.tools}
+    return tuple(
+        Evidence(f"CI ({fact.origin.path})")
+        for fact in matched
+        if (not isinstance(fact, Command) or (fact.origin, fact.job) not in inert)
+        and (at is None or _command_reaches(fact, requirement, at, facts))
+    )
+
+
+def _ci_runs(requirement: Requirement, facts: Facts, at: Place | None) -> tuple[Evidence, ...]:
+    """The tool runs meeting `requirement`: gating, in full, and reaching `at` if given."""
+    return tuple(
+        Evidence(f"CI ({run.origin.path})")
+        for run in facts.of(ToolRun)
+        if run.tool in requirement.tools
+        and not run.advisory
+        and not _partly(requirement, run, facts)
+        and (at is None or run_reaches(run, at, facts))
+    )
+
+
+def _switched_on(evidence: Evidence, facts: Facts) -> bool:
+    """Whether the build options `evidence` is behind hold in some CI build: an `option()` holds where a CI configure
+    sets it on, or by its default where none sets it (docs/rules.md: a gate is a run before merge). Switches that are
+    not options stay as before."""
+    options = facts.shared("cmake options", lambda: _cmake_options(facts))
+    configured = facts.shared("ci cmake definitions", lambda: _ci_definitions(facts))
+    for switch in evidence.requires:
+        name = switch.removeprefix(NOT)
+        if name not in options:
+            continue
+        values = configured.get(name) or {options[name]}
+        if not any(value is not (switch != name) for value in values):
+            return False
+    return True
+
+
+def _cmake_options(facts: Facts) -> dict[str, bool]:
+    """Each CMake `option()`, by name, with whether its default is on."""
+    from project_validator.build_systems.cmake.conditions import constant  # the build systems read this module
+    from project_validator.facts.build import BuildSetting
+
+    return {
+        setting.name: bool(constant(setting.value))
+        for setting in facts.of(BuildSetting)
+        if setting.build_system == "CMake" and setting.origin.at[:1] == ("option",)
+    }
+
+
+def _ci_definitions(facts: Facts) -> dict[str, set[bool]]:
+    """The values CI's cmake configures give variables with `-D`, by name: on, off, or both across commands."""
+    from project_validator.build_systems.cmake.build import cmake_configures, definitions
+    from project_validator.build_systems.cmake.conditions import constant
+
+    found: dict[str, set[bool]] = {}
+    for command in facts.of(Command):
+        argv = resolved(command)
+        if cmake_configures(argv):
+            for name, value in definitions(argv).items():
+                found.setdefault(name, set()).add(constant(value) is not False)
+    return found
+
+
+def _command_reaches(fact: Fact, requirement: Requirement, at: Place, facts: Facts) -> bool:
+    """Whether a matched command meets `requirement` at `at`: one of its runs of the `reached_by` tools reaches it; a
+    command with no such run meets it wherever it is, as before."""
+    if not requirement.reached_by or not isinstance(fact, Command):
+        return True
+    runs = [
+        run for run in _runs_by_command(facts).get((fact.origin, fact.job), ()) if run.tool in requirement.reached_by
+    ]
+    return not runs or any(run_reaches(run, at, facts) for run in runs)
+
+
+def _runs_by_command(facts: Facts) -> dict[tuple[Origin, str], tuple[ToolRun, ...]]:
+    def build() -> dict[tuple[Origin, str], tuple[ToolRun, ...]]:
+        found: dict[tuple[Origin, str], list[ToolRun]] = {}
+        for run in facts.of(ToolRun):
+            found.setdefault((run.origin, run.job), []).append(run)
+        return {key: tuple(runs) for key, runs in found.items()}
+
+    return facts.shared("tool runs by command", build)
+
+
+def run_reaches(run: ToolRun, at: Place, facts: Facts) -> bool:
+    """Whether `run` reaches some of the language's files in the unit; with none there, whether it covers the unit."""
+    from project_validator.facts.structure import Unit  # structure imports the ecosystems, which import this
+
+    _language, unit = at
+    units = tuple(found.directory for found in facts.of(Unit)) or (".",)
+    if not run.covers(unit, units):
+        return False
+    files = _files_of(facts).get(at, ())
+    return not files or any(run.reaches(path) for path in files)
+
+
+def _files_of(facts: Facts) -> dict[Place, tuple[str, ...]]:
+    """Each language's own source files (not vendored or generated by another tool) in each unit."""
+    from project_validator.facts.structure import SourceFile, Unit  # see `run_reaches`
+
+    def build() -> dict[Place, tuple[str, ...]]:
+        units = tuple(found.directory for found in facts.of(Unit)) or (".",)
+        found: dict[Place, list[str]] = {}
+        for source in facts.of(SourceFile):
+            if source.role != "vendored" and not source.generator and source.language:
+                unit = owner(str(PurePosixPath(source.path).parent), units)
+                found.setdefault((source.language, unit), []).append(source.path)
+        return {key: tuple(paths) for key, paths in found.items()}
+
+    return facts.shared("source files by language and unit", build)
 
 
 def _meeting(reads: tuple[str, ...], requirement: Requirement, facts: Facts) -> Iterator[Setting]:
@@ -337,7 +500,8 @@ def new_findings_only(run: ToolRun, facts: Facts) -> str:
     `new_findings_only` (Differential ShellCheck, upstream #487); else ""."""
     table = policy_tables.load("inert_commands")["new_findings_only"]
     steps = (step for step in facts.of(ActionStep) if (step.origin, step.job) == (run.origin, run.job))
-    return next((str(table[name]) for step in steps if (name := action_repository(step.uses)) in table), "")
+    names = (str(table[name]) for step in steps if (name := action_repository(step.uses)) in table)
+    return next((f"{NEW_FINDINGS_ONLY} ({found})" for found in names), "")
 
 
 def advised_names(facts: Facts, patterns: Iterable[Pattern]) -> tuple[tuple[str, str], ...]:
@@ -391,4 +555,5 @@ __all__ = [
     "practices_of",
     "required",
     "requirement_reader",
+    "unsettled",
 ]

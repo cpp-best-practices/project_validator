@@ -61,6 +61,46 @@ class ShellCommand:
     piped: tuple[tuple[str, ...], ...] = ()
     # Where it is in the script; not part of equality.
     span: Span | None = field(default=None, compare=False)
+    # The simple tests that must hold for it to run (see `Guard`); not part of equality.
+    guards: tuple[Guard, ...] = field(default=(), compare=False)
+    # Run in the background (`&`): the variables its `$!` is recorded in before the next background command, and the
+    # loop variables that go over them (`pids="$pids $!"`, `for pid in $pids`); see `exit_status.masked`.
+    recorded: tuple[str, ...] = field(default=(), compare=False)
+
+
+# A simple test an `if`/`elif` branch runs under: the test's words (`-n`, `$X`, without `[`/`]` or `test`), whether
+# it must hold (False for a later branch or `else`), and where the test is. Only a lone `[ … ]`, `test …` or `[[ … ]]`
+# condition gives one; other conditions leave their branches unguarded.
+type Guard = tuple[tuple[str, ...], bool, Span]
+
+
+def guard_of(condition: Script) -> Guard | None:
+    """The guard a lone test as a branch's condition gives, or None."""
+    if len(condition.items) != 1 or len((chain := condition.items[0].list).pipelines) != 1:
+        return None
+    pipeline = chain.pipelines[0]
+    if len(pipeline.commands) != 1:
+        return None
+    command = pipeline.commands[0]
+    span = command.span if isinstance(command, Simple) else command.command.span
+    if isinstance(command, Simple):
+        words = tuple(word.value for word in command.words)
+        if words[:1] == ("[",) and words[-1:] == ("]",):
+            words = words[1:-1]
+        elif words[:1] == ("test",):
+            words = words[1:]
+        else:
+            return None
+    elif isinstance(command, Compounded) and isinstance(command.command, Test):
+        words = tuple(word.value for word in command.command.words)
+    else:
+        return None
+    return words, not pipeline.negated, span
+
+
+def _unless(guards: list[Guard | None]) -> tuple[Guard, ...]:
+    """What a later branch (or `else`) needs: each earlier test that gave a guard failed."""
+    return tuple((words, not holds, span) for found in guards if found is not None for words, holds, span in (found,))
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -123,6 +163,21 @@ class _Found:
     rest: tuple[Pipeline, ...] = ()
     checked: bool = False
     piped: tuple[tuple[str, ...], ...] = ()
+    guards: tuple[Guard, ...] = ()
+    recorded: tuple[str, ...] = ()
+
+
+# An assignment of the last background job's process id (`pid=$!`, `PIDS="$PIDS $!"`, `pids+=($!)`).
+_RECORDS_PID = re.compile(r"(?<![\w$])([A-Za-z_]\w*)\+?=(?:\(|\"[^\"\n]*?|[^\s;&|\"(]*)\$!")
+
+
+def _recorded(text: str, region: str) -> tuple[str, ...]:
+    """The variables `region` records `$!` in, and the `for` loop variables in `text` that go over them."""
+    names = list(dict.fromkeys(_RECORDS_PID.findall(region)))
+    for name in tuple(names):
+        over = re.compile(rf"\bfor\s+([A-Za-z_]\w*)\s+in\s+[^;\n]*\$\{{?{name}\b")
+        names.extend(alias for alias in over.findall(text) if alias not in names)
+    return tuple(names)
 
 
 @dataclass(slots=True)
@@ -134,6 +189,7 @@ class _Level:
     dialect: Dialect
     found: list[_Found] = field(default_factory=list)
     substitutions: list[Word] = field(default_factory=list)  # the words that hold them, in order
+    guards: tuple[Guard, ...] = ()  # the tests the branch being walked runs under
 
     def line(self, offset: int) -> int:
         return self.root.line_of(offset)
@@ -187,7 +243,7 @@ class _Level:
         env = tuple((assignment.name, _assigned(assignment)) for assignment in command.assignments)
         if argv or (command.assignments and any(next(word.substitutions(), None) for word in _words_of(command))):
             # An assignment alone (`X=$(detekt-cli …)`) runs nothing itself, but has its substitution's status.
-            self.found.append(_Found(command, argv, env, operator, condition, rest, piped=piped))
+            self.found.append(_Found(command, argv, env, operator, condition, rest, piped=piped, guards=self.guards))
 
     def powershell_words(self, command: Simple, argv: tuple[str, ...], condition: str) -> tuple[tuple[str, ...], str]:
         """PowerShell words with leading keywords dropped (a condition keyword applies up to `then`/`do` on its line);
@@ -224,11 +280,18 @@ class _Level:
         self.inherit(before, inner.end, operator, rest)
 
     def branches(self, command: If) -> None:
+        outer, earlier = self.guards, list[Guard | None]()
         for clause in command.clauses:
+            self.guards = outer + _unless(earlier)
             self.script(clause.condition, clause.keyword)
+            guard = guard_of(clause.condition)
+            self.guards = outer + _unless(earlier) + ((guard,) if guard is not None else ())
             self.script(clause.body, "")
+            earlier.append(guard)
         if command.otherwise is not None:
+            self.guards = outer + _unless(earlier)
             self.script(command.otherwise, "")
+        self.guards = outer
 
     def other(self, command: object) -> None:
         if isinstance(command, For):
@@ -268,6 +331,10 @@ class _Level:
             else:
                 region = self.text[found.command.end : self.root.lines[line][1]]
             found.checked = bool(READS_STATUS.search(region))
+        background = [index for index, found in enumerate(commands) if found.operator == "&"]
+        for number, index in enumerate(background):
+            end = commands[background[number + 1]].command.start if number + 1 < len(background) else len(self.text)
+            commands[index].recorded = _recorded(self.text, self.text[commands[index].command.end : end])
 
     def fallback(self, found: _Found) -> str:
         """`ShellCommand.fallback`: "" when it fails again (`exit 1`), tests the status, or goes past the line."""
@@ -351,6 +418,8 @@ class _Level:
             checked=found.checked,
             piped=found.piped,
             span=found.command.span,
+            guards=found.guards,
+            recorded=found.recorded,
         )
 
 
@@ -468,10 +537,12 @@ __all__ = [
     "POWERSHELL",
     "READS_STATUS",
     "Dialect",
+    "Guard",
     "ShellCommand",
     "ShellSyntaxError",
     "Unsplittable",
     "command_line",
+    "guard_of",
     "quoted",
     "split_script",
     "split_words",

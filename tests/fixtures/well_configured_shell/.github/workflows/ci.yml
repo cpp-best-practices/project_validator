@@ -9,6 +9,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: bats-core/bats-action@3566550e0f594451ac0f58fcbfdeca93aa29a45e # 4.1.0
       - run: kcov --include-path=src coverage bats tests
+      - uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v7
   lint:
     runs-on: ubuntu-latest
     steps:
@@ -28,3 +29,4 @@ jobs:
           Install-Module Pester, PSScriptAnalyzer -Force -Scope CurrentUser
           Invoke-ScriptAnalyzer -Path . -Recurse -Settings PSScriptAnalyzerSettings.psd1 -EnableExit
           Invoke-Pester -Path tests -CodeCoverage src/Shop.psm1 -Output Detailed
+      - uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v7

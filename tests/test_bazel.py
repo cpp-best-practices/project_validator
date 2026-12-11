@@ -116,7 +116,7 @@ class TestRunTests(unittest.TestCase):
 
     def test_building_runs_no_test(self) -> None:
         result = self._run({**CXX, **github_job("ubuntu-latest", "bazel build //...")})
-        self.assertEqual(result.status, Status.WARN)
+        self.assertEqual(result.status, Status.FAIL)
         self.assertIn("no CI configuration runs", result.message)
 
 

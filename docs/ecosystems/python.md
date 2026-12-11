@@ -29,6 +29,10 @@ The toolchains are Python versions.
 
 Warnings are errors: `-W error`, `PYTHONWARNINGS=error`, or pytest `filterwarnings = error`.
 
+## `warnings-as-errors`
+
+The same settings, in the CI runs of the code: code no run reaches with them is missed.
+
 ## `type-checking`
 
 mypy (or dmypy), pyright, basedpyright, pyrefly or ty. Strict mode: mypy's `strict = true` or `--strict`, or pyright's

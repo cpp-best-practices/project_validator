@@ -115,7 +115,7 @@ class MkDocsTests(unittest.TestCase):
         self.assertEqual(
             self._run(tests_run, github_action("mhausenblas/mkdocs-deploy-gh-pages@master")).status, Status.PASS
         )
-        self.assertEqual(self._run(tests_run, _ci("mkdocs serve")).status, Status.WARN)
+        self.assertEqual(self._run(tests_run, _ci("mkdocs serve")).status, Status.FAIL)
         for line in ("mkdocs build --strict", "mkdocs build -s"):
             with self.subTest(line=line):
                 self.assertEqual(
@@ -147,12 +147,13 @@ class MkDocsTests(unittest.TestCase):
         built = _run_on(tests_run, {**VITEPRESS, **_ci("cd docs && npm run docs-build")})
         self.assertEqual(built.status, Status.PASS, built)
         unbuilt = _run_on(tests_run, {**VITEPRESS, **_ci("echo docs")})
-        self.assertEqual(unbuilt.status, Status.WARN, unbuilt)
+        self.assertEqual(unbuilt.status, Status.FAIL, unbuilt)
         ignored = _run_on(vcs_ignore, {**VITEPRESS, ".gitignore": "node_modules/\n"})
         self.assertIn(".vitepress/dist", " ".join((ignored.message, *ignored.details)))
 
-    def test_a_vitepress_theme_is_the_sites_code_not_the_products(self) -> None:
-        """A VitePress theme's TypeScript is docs code: beside a Python product, it needs no type checker."""
+    def test_a_vitepress_theme_is_product_code(self) -> None:
+        """A VitePress theme's TypeScript is the site's code, and docs are product (docs/rules.md section 3): it needs a
+        type checker."""
         files = {
             "pyproject.toml": "[project]\nname = 'shop'\n",
             "shop.py": "",
@@ -163,7 +164,8 @@ class MkDocsTests(unittest.TestCase):
         }
         with temp_project(files) as root:
             result = type_checking.run(make_context(root))
-        self.assertNotEqual(result.status, Status.FAIL, result)
+        self.assertEqual(result.status, Status.FAIL, result)
+        self.assertIn("TypeScript: no type checker runs", result.message)
 
     def test_spell_checkers_and_sphinx_lint_analyse(self) -> None:
         """codespell, markdownlint-cli via `npm exec`, and sphinx-lint on a Sphinx site lint prose (upstream #280)."""
@@ -244,7 +246,7 @@ class OtherGeneratorTests(unittest.TestCase):
                     self.assertEqual(_run_on(warnings_as_errors, {**files, **_ci(build)}).status, Status.FAIL)
 
     def test_hugo_builds_only_when_it_builds_and_docusaurus_throws_on_broken_links(self) -> None:
-        for line, status in (("hugo", Status.PASS), ("hugo build", Status.PASS), ("hugo server -D", Status.WARN)):
+        for line, status in (("hugo", Status.PASS), ("hugo build", Status.PASS), ("hugo server -D", Status.FAIL)):
             with self.subTest(line=line):
                 self.assertEqual(_run_on(tests_run, {**HUGO, **_ci(line)}).status, status)
         self.assertEqual(_run_on(warnings_as_errors, {**DOCUSAURUS, **_ci("docusaurus build")}).status, Status.PASS)

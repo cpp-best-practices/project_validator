@@ -66,9 +66,16 @@ def masked(commands: Sequence[ShellCommand], shell: Shell, *, followed: bool = F
     """
     last = -1 if followed else max((index for index, command in enumerate(commands) if not command.nested), default=-1)
     reasons = []
+    waits: list[tuple[ShellCommand, str]] = []
     for index, command in enumerate(commands):
         reasons.append("" if command.nested or command.argv[0] == "set" else _reason(commands, index, shell, last))
+        if command.argv[0] == "wait" and not command.nested:
+            waits.append((command, _reason(commands, index, shell, last, background=False)))
         shell = after((command,), shell)
+    # A background command whose `$!` a `wait` with a read status names can fail it (ground-truth rule, 2026-12-07).
+    for index in range(len(commands)):
+        if reasons[index] == _BACKGROUND and _waited(commands[_end(commands, index, _JOINS)].recorded, waits):
+            reasons[index] = ""
     # A substitution's commands precede their enclosing command and share its status (upstream #479).
     for index in reversed(range(len(commands) - 1)):
         if commands[index].nested:
@@ -102,13 +109,30 @@ def _end(commands: Sequence[ShellCommand], index: int, joined: frozenset[str]) -
     return index
 
 
-def _reason(commands: Sequence[ShellCommand], index: int, shell: Shell, last: int) -> str:
+_BACKGROUND = "run in the background"
+
+
+def _waited(recorded: Sequence[str], waits: Sequence[tuple[ShellCommand, str]]) -> bool:
+    """Whether a `wait` names one of the `recorded` variables (`wait "$pid"`) and its status is read: it can fail the
+    script, is a condition (`if ! wait "$pid"`), is followed by `||`, or `$?` is read after it."""
+    names = {f"${name}" for name in recorded} | {f"${{{name}}}" for name in recorded}
+    return any(
+        any(
+            argument in names or argument.startswith(tuple(f"${{{name}[" for name in recorded))
+            for argument in wait.argv[1:]
+        )
+        and (not reason or wait.condition or wait.operator == "||" or wait.checked)
+        for wait, reason in waits
+    )
+
+
+def _reason(commands: Sequence[ShellCommand], index: int, shell: Shell, last: int, *, background: bool = True) -> str:
     command = commands[index]
     pipeline, listed = _end(commands, index, _PIPES), _end(commands, index, _JOINS)
     if command.condition:
         return _CONDITIONS[command.condition]
-    if commands[listed].operator == "&":
-        return "run in the background"
+    if background and commands[listed].operator == "&":
+        return _BACKGROUND
     if command.operator in _PIPES and not shell.pipefail and not commands[pipeline].checked:
         return f"piped into {commands[index + 1].argv[0]} without pipefail"
     if fallback := commands[pipeline].fallback:

@@ -49,7 +49,7 @@ class JscpdWithoutThresholdTests(unittest.TestCase):
         ):
             with self.subTest(line=line, files=files):
                 status, text = self._result(line, **files)
-                self.assertEqual(status, Status.WARN, text)
+                self.assertEqual(status, Status.FAIL, text)
                 self.assertIn(_NO_GATE, text)
 
     def test_a_threshold_or_an_exit_code_makes_it_a_gate(self) -> None:
@@ -74,7 +74,7 @@ class JscpdWithoutThresholdTests(unittest.TestCase):
 
     def test_a_threshold_on_its_command_line_no_share_passes_cannot_fail(self) -> None:
         status, text = self._result("npx jscpd --threshold 100 .")
-        self.assertEqual(status, Status.WARN, text)
+        self.assertEqual(status, Status.FAIL, text)
         self.assertIn("jscpd runs in CI but cannot fail it (its options let everything through: --threshold 100)", text)
 
     def test_a_configuration_the_project_does_not_hold_is_no_advisory_run(self) -> None:
@@ -86,13 +86,13 @@ class JscpdWithoutThresholdTests(unittest.TestCase):
         workflow = _super_linter()
         self.assertEqual(self._result_of(workflow)[0], Status.PASS)
         status, text = self._result_of({**workflow, ".github/linters/.jscpd.json": '{"reporters": ["console"]}'})
-        self.assertEqual(status, Status.WARN, text)
+        self.assertEqual(status, Status.FAIL, text)
         self.assertIn(_NO_GATE, text)
         self.assertEqual(
             self._result_of({**workflow, ".github/linters/.jscpd.json": '{"threshold": 2}'})[0], Status.PASS
         )
         renamed = _super_linter(LINTER_RULES_PATH="lint", JSCPD_CONFIG_FILE="cpd.json")
-        self.assertEqual(self._result_of({**renamed, "lint/cpd.json": "{}"})[0], Status.WARN)
+        self.assertEqual(self._result_of({**renamed, "lint/cpd.json": "{}"})[0], Status.FAIL)
 
     def _result_of(self, files: dict[str, str]) -> tuple[Status, str]:
         with temp_project({**JS, **files}) as root:

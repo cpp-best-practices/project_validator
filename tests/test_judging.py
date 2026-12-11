@@ -101,6 +101,15 @@ def _passes(answer: ToolAnswer, /, *, allow_unknown: bool = False) -> Result:
     return Result.passed("ok")
 
 
+# What the judge sees running a check twice, without and with `allow_unknown`: each language's answer in turn.
+_JUDGED = [
+    ("Go", "format", "check", False),
+    ("Python", "format", "check", False),
+    ("Go", "format", "check", True),
+    ("Python", "format", "check", True),
+]
+
+
 class AnsweredCheckTests(unittest.TestCase):
     def _check(self, *, aspect: str | None = None, languages: Callable[[], frozenset[str]] | None = None) -> Check:
         return answered_check(
@@ -142,17 +151,11 @@ class AnsweredCheckTests(unittest.TestCase):
         with temp_project({"a.py": "x = 1\n", "b.go": "package b\n"}) as root:
             result = check.run(make_context(root))
             allowed = check.run(make_context(root, Options(allow_unknown=True)))
-        self.assertEqual((result.status, result.message), (Status.PASS, "Go: Go ok; Python: Python ok"))
+        # The judge names no tool, so no run reaches the code (reach, rule 4).
+        message = "Go: Go ok, but on none of this code; Python: Python ok, but on none of this code"
+        self.assertEqual((result.status, result.message), (Status.FAIL, message))
         self.assertEqual(allowed.message, result.message)
-        self.assertEqual(
-            seen,
-            [
-                ("Go", "format", "check", False),
-                ("Python", "format", "check", False),
-                ("Go", "format", "check", True),
-                ("Python", "format", "check", True),
-            ],
-        )
+        self.assertEqual(seen, _JUDGED)
 
     def test_an_aspect_or_languages_is_required(self) -> None:
         with self.assertRaisesRegex(TypeError, "aspect or languages"):
@@ -256,17 +259,16 @@ BENCHMARK = MappingProxyType(
 
 
 class AuxiliaryUnitTests(unittest.TestCase):
-    """A test, benchmark, example, docs or tooling unit only warns, while a product unit is judged too (#183)."""
+    """A test or docs unit only warns, while a product unit is judged too (#183); benchmarks are product (rule 3)."""
 
     def _result(self, files: Mapping[str, str]) -> Result:
         with temp_project(files) as root:
             return static_analysis.run(make_context(root))
 
-    def test_a_benchmark_units_failure_beside_a_passing_product_warns(self) -> None:
+    def test_a_benchmark_units_failure_beside_a_passing_product_fails(self) -> None:
         result = self._result({**PRODUCT, **BENCHMARK})
-        self.assertEqual(result.status, Status.WARN, result)
-        # Rust only in the benchmark is auxiliary (upstream #182): the label says so once (upstream #549).
-        self.assertIn("Rust (benchmarks only): ", result.message, result)
+        self.assertEqual(result.status, Status.FAIL, result)
+        self.assertIn("Rust: no static analyzer runs", result.message, result)
         self.assertFalse(any("auxiliary code" in detail for detail in result.details), result)
         self.assertFalse(any("benches is benchmark code" in detail for detail in result.details), result)
 
@@ -288,4 +290,17 @@ class AuxiliaryUnitTests(unittest.TestCase):
         self.assertTrue(
             any("a warning, not a failure: the documentation site is not the product" in d for d in result.details),
             result,
+        )
+
+
+class AfterMergeTests(unittest.TestCase):
+    def test_a_run_only_after_merge_warns_where_a_schedule_is_not_accepted(self) -> None:
+        """Ground-truth rule 5: static analysis must run before merge; a nightly run is late."""
+        nightly = "on:\n  schedule:\n    - cron: '0 6 * * 1'\njobs:\n  lint:\n    runs-on: ubuntu-latest\n"
+        files = {"a.py": "x = 1\n", ".github/workflows/n.yml": nightly + "    steps:\n      - run: ruff check .\n"}
+        with temp_project(files) as root:
+            result = static_analysis.run(make_context(root))
+        self.assertEqual(
+            (result.status, result.message, result.held),
+            (Status.WARN, "ruff check runs only after merge", "after-merge"),
         )

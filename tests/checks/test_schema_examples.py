@@ -1,4 +1,4 @@
-"""Schema examples: CI checks the examples shipped with schemas, or warns; formats with no example checker skip."""
+"""Schema examples: CI checks the examples shipped with schemas, or fails; formats with no example checker skip."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from tests.support import github_action, github_job, make_context, run_in_layout
 
 RULESET = {".spectral.yaml": "extends: spectral:oas\n"}
 CHECKED = "CI checks the schemas' examples with {}"
-NOT_CHECKED = (Status.WARN, "no check of the schemas' examples found in CI configuration")
+NOT_CHECKED = (Status.FAIL, "no check of the schemas' examples found in CI configuration")
 
 
 def _ci(*steps: str) -> dict[str, str]:
@@ -67,7 +67,7 @@ class SchemaExamplesTests(unittest.TestCase):
         with temp_project({"events.yaml": ASYNCAPI, **RULESET, **_ci("spectral lint events.yaml")}) as root:
             self.assertEqual(schema_examples.run(make_context(root)), Result.passed(CHECKED.format("spectral")))
         with temp_project({"events.yaml": ASYNCAPI, **_ci("asyncapi validate events.yaml")}) as root:
-            self.assertEqual(schema_examples.run(make_context(root)).status, Status.WARN)
+            self.assertEqual(schema_examples.run(make_context(root)).status, Status.FAIL)
 
     def test_xml_schema_examples_are_checked_by_a_validator_run_on_them(self) -> None:
         for line, tool in (

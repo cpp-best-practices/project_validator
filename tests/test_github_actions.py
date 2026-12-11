@@ -269,6 +269,17 @@ class AdvisoryStepTests(unittest.TestCase):
             with self.subTest(on=on):
                 self.assertEqual(self._triggered(on), [""])
 
+    def test_a_workflow_run_only_after_merge_or_by_hand_gates_nothing(self) -> None:
+        merged = "it runs only after merge (on: push)"
+        for on, advisory in (
+            ("workflow_dispatch", "it runs only by hand (on: workflow_dispatch)"),
+            ({"push": {"branches": ["main"]}, "workflow_dispatch": None}, merged),
+            ({"push": {"branches": "release/*"}}, merged),
+            ({"push": {"branches": ["feature/*"]}}, ""),
+        ):
+            with self.subTest(on=on):
+                self.assertEqual(self._triggered(on), [advisory])
+
     def test_an_unknown_continue_on_error_is_advisory_and_unknown(self) -> None:
         workflow = {
             "jobs": {
@@ -306,6 +317,24 @@ class CalledWorkflowInputTests(unittest.TestCase):
     def test_a_value_that_is_not_known_leaves_the_input_unknown_not_its_default(self) -> None:
         passed = "${{ github.event_name == 'workflow_dispatch' && inputs.node-version || '24' }}"
         self.assertEqual(self._commands(passed), [("echo", "${{ inputs.node-version }}")])
+
+    def test_a_matrix_input_that_is_not_json_leaves_the_matrix_as_written(self) -> None:
+        caller = {"jobs": {"call": {"uses": "./.github/workflows/w.yml", "with": {"envs": "type"}}}}
+        matrix = {"env": "${{ inputs.envs }}"}
+        called = {
+            "on": {"workflow_call": {"inputs": {"envs": {"type": "string"}}}},
+            "jobs": {
+                "t": {
+                    "runs-on": "ubuntu-latest",
+                    "strategy": {"matrix": matrix},
+                    "steps": [{"run": "tox -e ${{ matrix.env }}"}],
+                }
+            },
+        }
+        files = {GITHUB_WORKFLOW: json.dumps(caller), ".github/workflows/w.yml": json.dumps(called)}
+        with temp_project(files) as root:
+            argv = [command.argv for command in make_context(root).facts.of(Command)]
+        self.assertEqual(argv, [("tox", "-e", "${{ matrix.env }}")])
 
 
 class ContainerImageInputTests(unittest.TestCase):

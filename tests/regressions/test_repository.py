@@ -520,7 +520,8 @@ class DependencyUpdatesTests(unittest.TestCase):
         for path in RENOVATE_PATHS:
             with self.subTest(path):
                 manifest = "[project]\nname = 'a'\ndependencies = ['requests']\n"
-                result = _run(dependency_updates, {path: "{}\n", "src/a.py": "", "pyproject.toml": manifest})
+                renovate = '{"minimumReleaseAge": "3 days"}\n'
+                result = _run(dependency_updates, {path: renovate, "src/a.py": "", "pyproject.toml": manifest})
                 expected = Result.passed("the dependencies are updated by Renovate", path)
                 self.assertEqual(result, expected)
 

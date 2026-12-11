@@ -1,0 +1,10 @@
+# Variables a GitHub-hosted runner sets in every job (the runner itself and its images), so a script that never
+# assigns them may still read them: never taken as unset (`expansion.unset`).
+prefixes = ["GITHUB_", "RUNNER_", "ACTIONS_", "ANDROID_", "DOTNET_", "GOROOT_", "JAVA_HOME", "PIPX_", "HOMEBREW_", "LEIN_"]
+names = [
+  "CI", "HOME", "PATH", "PWD", "USER", "SHELL", "HOSTNAME", "LANG", "TMPDIR", "OLDPWD", "SHLVL", "TERM",
+  "ImageOS", "ImageVersion", "AGENT_TOOLSDIRECTORY", "ACCEPT_EULA", "ANT_HOME", "AZURE_EXTENSION_DIR",
+  "BOOTSTRAP_HASKELL_NONINTERACTIVE", "CHROME_BIN", "CHROMEWEBDRIVER", "CONDA", "DEBIAN_FRONTEND", "EDGEWEBDRIVER",
+  "GECKOWEBDRIVER", "GHCUP_INSTALL_BASE_PREFIX", "GRADLE_HOME", "NVM_DIR", "POWERSHELL_DISTRIBUTION_CHANNEL",
+  "SELENIUM_JAR_PATH", "SWIFT_PATH", "VCPKG_INSTALLATION_ROOT", "XDG_CONFIG_HOME", "XDG_RUNTIME_DIR",
+]

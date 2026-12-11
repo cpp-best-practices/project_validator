@@ -32,10 +32,12 @@ advice = [
   "remove",
   "run",
   "set",
+  "start",
   "track",
   "turn",
   "update",
   "use",
+  "validate",
   "verify",
 ]
 

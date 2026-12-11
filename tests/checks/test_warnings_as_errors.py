@@ -9,11 +9,14 @@ from project_validator.ecosystems import C_FAMILY
 from tests.support import (
     BARE_PROJECT,
     CI_FILES,
+    OUTSIDE_TRIGGER,
     WELL_CONFIGURED,
     c_family_layouts_built_with,
     ci_running,
     github_job,
+    make_context,
     run_in_every_layout,
+    temp_project,
 )
 
 SEARCHED = "warnings are not treated as errors in CI configuration or the build files"
@@ -38,8 +41,7 @@ class WarningsAsErrorsTests(unittest.TestCase):
     # Languages with a warnings-as-errors switch: C/C++ (-Werror, /WX), JVM, .NET, JavaScript (eslint
     # --max-warnings 0) and PHP (PHPUnit failOn*). Other languages are judged by compiler-warnings.
     def test_declares_the_languages_it_judges(self) -> None:
-        self.assertLessEqual(C_FAMILY | {"JavaScript", "Java"}, warnings_as_errors.languages)
-        self.assertNotIn("Python", warnings_as_errors.languages)
+        self.assertLessEqual(C_FAMILY | {"JavaScript", "Java", "Python"}, warnings_as_errors.languages)
 
     def test_fails_without_warnings_as_errors(self) -> None:
         result = self._run(BARE_PROJECT)
@@ -79,14 +81,21 @@ class WarningsAsErrorsTests(unittest.TestCase):
         for provider in CI_FILES:
             with self.subTest(ci=provider):
                 configure = ci_running(provider, "cmake -S . -B build -DCMAKE_COMPILE_WARNING_AS_ERROR:BOOL=ON")
-                self.assertEqual(self._run(configure), Result.passed("warnings are treated as errors with -Werror"))
+                result = self._run(configure)
+                if provider in OUTSIDE_TRIGGER:
+                    self.assertEqual(result.status, Status.ERROR, result)
+                else:
+                    self.assertEqual(result, Result.passed("warnings are treated as errors with -Werror"))
 
     def test_passes_with_werror_in_any_ci(self) -> None:
         for provider in CI_FILES:
             with self.subTest(ci=provider):
                 result = self._run(ci_running(provider, "cmake -S . -B build -DCMAKE_CXX_FLAGS=-Werror"))
-                self.assertEqual(result.status, Status.PASS)
-                self.assertEqual(result.message, "warnings are treated as errors with -Werror")
+                if provider in OUTSIDE_TRIGGER:
+                    self.assertEqual(result.status, Status.ERROR, result)
+                else:
+                    self.assertEqual(result.status, Status.PASS)
+                    self.assertEqual(result.message, "warnings are treated as errors with -Werror")
 
     def test_passes_with_the_cmake_variable_in_a_preset(self) -> None:
         for value in ('"ON"', "true", '{"type": "BOOL", "value": "ON"}'):
@@ -154,4 +163,25 @@ class MesonWarningsAsErrorsTests(unittest.TestCase):
                 "CMakePresets.json": '{"cacheVariables": {"CMAKE_COMPILE_WARNING_AS_ERROR": "ON"}}',
             }
         )
+        self.assertEqual(result.status, Status.FAIL)
+
+
+class PythonWarningsAsErrorsTests(unittest.TestCase):
+    """Python's warnings made errors (`-W error`, PYTHONWARNINGS, pytest's filterwarnings) are its warnings-as-errors
+    (docs/rules.md section 2)."""
+
+    def _run(self, files: dict[str, str]) -> Result:
+        with temp_project({"pyproject.toml": "[project]\nname = 'app'\n", "app.py": "", **files}) as root:
+            return warnings_as_errors.run(make_context(root))
+
+    def test_any_spelling_passes(self) -> None:
+        for files in (
+            github_job("ubuntu-latest", "python -W error -m pytest"),
+            {**github_job("ubuntu-latest", "pytest"), "pytest.ini": "[pytest]\nfilterwarnings = error\n"},
+        ):
+            with self.subTest(files=files):
+                self.assertEqual(self._run(files).status, Status.PASS)
+
+    def test_fails_without_one(self) -> None:
+        result = self._run(github_job("ubuntu-latest", "python -m pytest"))
         self.assertEqual(result.status, Status.FAIL)

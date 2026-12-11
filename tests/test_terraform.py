@@ -94,7 +94,7 @@ class TerraformTests(unittest.TestCase):
                 self.assertEqual(self._run(security_scanning, _ci(command)).status, Status.PASS)
         for command in ("trivy fs .", "trivy image app:latest", "terraform validate"):
             with self.subTest(command=command):
-                self.assertEqual(self._run(security_scanning, _ci(command)).status, Status.WARN)
+                self.assertEqual(self._run(security_scanning, _ci(command)).status, Status.FAIL)
 
     def test_the_scanners_actions_run_them(self) -> None:
         actions = (
@@ -109,7 +109,7 @@ class TerraformTests(unittest.TestCase):
             with self.subTest(action=files[GITHUB_WORKFLOW]):
                 self.assertEqual(self._run(security_scanning, files).status, Status.PASS)
         # trivy scans an image by default, not the configuration.
-        self.assertEqual(self._run(security_scanning, _action("aquasecurity/trivy-action@0.28.0")).status, Status.WARN)
+        self.assertEqual(self._run(security_scanning, _action("aquasecurity/trivy-action@0.28.0")).status, Status.FAIL)
 
     def test_terraform_test_runs_the_tftest_files(self) -> None:
         self.assertEqual(self._run(tests_run, {**TEST_FILE, **_ci("terraform test")}).status, Status.PASS)
@@ -117,7 +117,7 @@ class TerraformTests(unittest.TestCase):
         self.assertEqual(self._run(tests_run, tofu).status, Status.PASS)
         self.assertEqual(self._run(tests_run, _ci("terraform test")).status, Status.FAIL)
         # Tests that CI never runs.
-        self.assertEqual(self._run(tests_run, {**TEST_FILE, **_ci("terraform plan")}).status, Status.WARN)
+        self.assertEqual(self._run(tests_run, {**TEST_FILE, **_ci("terraform plan")}).status, Status.FAIL)
 
     def test_providers_are_locked_by_the_lockfile(self) -> None:
         self.assertEqual(self._run(dependency_management, {**PROVIDERS, **LOCKFILE}).status, Status.PASS)

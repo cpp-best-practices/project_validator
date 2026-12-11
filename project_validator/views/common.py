@@ -262,12 +262,72 @@ def files_by_language(analysis: Analysis) -> list[tuple[str, str, str]]:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class LanguageResult:
-    """What one check says of a language in one unit."""
+    """What one check says of a language in one unit: a cell of the grid of units by languages."""
 
     check: str
     status: Status
     message: str
     place: str
+    # The unit's name as the views show it (`the root`, `tools`, `tests (tests only)`), "" for the whole project.
+    unit: str = ""
+
+
+def worst(statuses: Iterable[Status]) -> Status:
+    """The worst of `statuses`, SKIP when there are none: a language's verdict across its units, or a unit's across
+    its languages."""
+    return min(statuses, key=STATUS_ORDER.index, default=Status.SKIP)
+
+
+def unit_name(place: Placed) -> str:
+    """`the root`, `tools`, `tests (tests only)`; "" for the whole project."""
+    if place.unit == "":
+        return ""
+    auxiliary = f" ({auxiliary_label(place.auxiliary)})" if place.auxiliary else ""
+    return f"{folder(place.unit, slash=False)}{auxiliary}"
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class UnitView:
+    """One unit's view: how it is built, and what each check says of each of its languages."""
+
+    unit: str  # "." the root, "" the whole project
+    role: str
+    systems: str
+    results: tuple[LanguageResult, ...]  # `place` holds the language
+
+
+def _unit_results(placed: list[tuple[Report, Placed]], unit: str) -> tuple[LanguageResult, ...]:
+    """What each check says of each of `unit`'s languages ("": the whole project)."""
+    return tuple(
+        LanguageResult(
+            check=str(report.check.name),
+            status=place.result.status,
+            message=place.result.message,
+            place=place.ecosystem + (f" ({auxiliary_label(place.auxiliary)})" if place.auxiliary else ""),
+            unit=unit_name(place),
+        )
+        for report, place in placed
+        if place.unit == unit
+    )
+
+
+def unit_views(analysis: Analysis) -> list[UnitView]:
+    """Each unit's view, the root first, then the whole project's checks when there are some."""
+    if analysis.structure is None:
+        return []
+    placed = [(report, place) for report in analysis.reports for place in judged_places(report)]
+    views = [
+        UnitView(
+            unit=found.directory,
+            role=found.role,
+            systems=", ".join(found.build_systems) or "none",
+            results=_unit_results(placed, found.directory),
+        )
+        for found in sorted(analysis.structure.units, key=lambda found: (found.directory != ".", found.directory))
+    ]
+    if whole := _unit_results(placed, ""):
+        views.append(UnitView(unit="", role="", systems="", results=whole))
+    return views
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -295,6 +355,7 @@ def language_views(analysis: Analysis) -> list[LanguageView]:
                 status=place.result.status,
                 message=place.result.message,
                 place=place_label(place),
+                unit=unit_name(place),
             )
             for report in analysis.reports
             for place in judged_places(report)
@@ -364,6 +425,7 @@ __all__ = [
     "Group",
     "LanguageResult",
     "LanguageView",
+    "UnitView",
     "branch_label",
     "ci_summary",
     "counts",
@@ -387,6 +449,9 @@ __all__ = [
     "role_line",
     "shown_places",
     "summary",
+    "unit_name",
+    "unit_views",
     "units",
     "unrecognised",
+    "worst",
 ]

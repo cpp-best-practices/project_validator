@@ -21,6 +21,30 @@
       "group": "Size",
       "subject": "Shell",
       "text": "5 lines: 5 in the product"
+    },
+    {
+      "data": {
+        "how": "typos (or codespell)"
+      },
+      "group": "You could also use",
+      "subject": "spelling in code and comments",
+      "text": "typos (or codespell): finds misspelt identifiers, comments and strings, which ordinary linters skip"
+    },
+    {
+      "data": {
+        "how": "reuse lint"
+      },
+      "group": "You could also use",
+      "subject": "licence and copyright headers",
+      "text": "reuse lint: every file says its licence and copyright, so reusing a file keeps its terms"
+    },
+    {
+      "data": {
+        "how": "gitlint (or commitlint)"
+      },
+      "group": "You could also use",
+      "subject": "commit message lint",
+      "text": "gitlint (or commitlint): commit messages follow one convention, which changelog and release tools rely on"
     }
   ],
   "answers": {
@@ -1173,7 +1197,7 @@
       "details": [
         "add a CI configuration that builds the project and runs its tests and checks on every change"
       ],
-      "message": "no CI configuration found (looked for AppVeyor, Azure Pipelines, CircleCI, Cirrus CI, Google Cloud Build, GitHub Actions, GitLab CI, Jenkins, Buildkite, Drone, Bitbucket Pipelines, Woodpecker, pre-commit.ci, Read the Docs, sourcehut builds, Travis CI)",
+      "message": "no CI configuration found (looked for AppVeyor, Azure Pipelines, CircleCI, Cirrus CI, Google Cloud Build, GitHub Actions, GitLab CI, Jenkins, Buildkite, Drone, Bitbucket Pipelines, Woodpecker, Kokoro, pre-commit.ci, Read the Docs, sourcehut builds, Travis CI)",
       "status": "FAIL"
     },
     "code-formatting": {
@@ -1200,10 +1224,10 @@
     },
     "compiler-warnings": {
       "details": [
-        "PowerShell: run Invoke-ScriptAnalyzer -Path . -Recurse in CI; PSScriptAnalyzerSettings.psd1 holds its settings",
-        "Shell: run shellcheck over the scripts in CI (shellcheck scripts/*.sh, or ludeeus/action-shellcheck); .shellcheckrc holds its settings"
+        "src/Shop.ps1: lacks Set-StrictMode -Version Latest, $ErrorActionPreference = 'Stop'",
+        "start each script with Set-StrictMode and $ErrorActionPreference = 'Stop'"
       ],
-      "message": "PowerShell: no PowerShell lints found; enable at least PSScriptAnalyzer; Shell: no shell lints found; enable at least shellcheck",
+      "message": "strict mode is off in all 1 script(s)",
       "status": "FAIL"
     },
     "copy-paste-detection": {
@@ -1211,7 +1235,7 @@
         "consider adding jscpd (npx jscpd .), which reads most languages, or PMD CPD, Duplo or Simian"
       ],
       "message": "no copy-paste detection found in CI configuration",
-      "status": "WARN"
+      "status": "FAIL"
     },
     "coverage": {
       "details": [
@@ -1325,7 +1349,7 @@
     },
     "schema-validation": {
       "details": [],
-      "message": "not applicable to PowerShell, Shell",
+      "message": "no recognised ecosystem in the project",
       "status": "SKIP"
     },
     "secret-scanning": {
@@ -1333,14 +1357,14 @@
         "consider running gitleaks, TruffleHog (trufflesecurity/trufflehog) or detect-secrets in CI or as a pre-commit hook; GitHub's secret scanning and push protection are repository settings, which cannot be seen from here"
       ],
       "message": "no secret scanning found in CI configuration",
-      "status": "WARN"
+      "status": "FAIL"
     },
     "security-policy": {
       "details": [
         "add a SECURITY.md that says how to report a vulnerability privately: an email address, or GitHub's private vulnerability reporting (Settings > Code security, then link to /security/advisories/new)"
       ],
       "message": "no security policy",
-      "status": "WARN"
+      "status": "FAIL"
     },
     "security-scanning": {
       "details": [],

@@ -52,6 +52,12 @@
       "kind": "ConfigurationFile",
       "origin": "src/Shop.ps1",
       "reader": "Pester"
+    },
+    {
+      "kind": "StrictMode",
+      "lacks": "Set-StrictMode -Version Latest, $ErrorActionPreference = 'Stop'",
+      "language": "PowerShell",
+      "origin": "src/Shop.ps1"
     }
   ],
   "map": {

@@ -402,6 +402,15 @@ def _set(collector: Collector, frame: Frame, invocation: Invocation, words: list
         collector.setting(frame, invocation, texts[0], Value(value, words[0].when), None, default=True)
 
 
+def _find_program(collector: Collector, frame: Frame, invocation: Invocation, words: list[Value]) -> None:
+    """`find_program(VAR name...)`: the variable holds the first name searched for, in the builds it runs in (CTest's
+    `MEMORYCHECK_COMMAND` found as valgrind runs the tests under it)."""
+    texts = [word.text for word in words]
+    names = texts[texts.index("NAMES") + 1 :] if "NAMES" in texts else texts[1:2]
+    if texts and names:
+        collector.setting(frame, invocation, texts[0], Value(names[0], words[0].when), None)
+
+
 def _enable_testing(collector: Collector, frame: Frame, invocation: Invocation, _words: list[Value]) -> None:
     collector.ctest(frame, invocation, "enables", True)
 
@@ -551,6 +560,7 @@ _COMMANDS: Mapping[str, Callable[[Collector, Frame, Invocation, list[Value]], No
     "if": _guard,
     "elseif": _guard,
     "set": _set,
+    "find_program": _find_program,
     "string": _string,
     "file": _resolve,
     "get_filename_component": _resolve,

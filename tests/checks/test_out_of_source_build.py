@@ -33,13 +33,13 @@ class BuildLayoutTests(unittest.TestCase):
         for selected in (out_of_source_build, compile_commands, top_level_guard):
             self.assertEqual(selected.languages, C_FAMILY)
 
-    def test_the_well_configured_project_passes_and_the_bare_one_warns(self) -> None:
+    def test_the_well_configured_project_passes_and_the_bare_one_fails(self) -> None:
         for selected in (out_of_source_build, compile_commands, top_level_guard):
             for layout in c_family_layouts_built_with(selected, "CMake"):
                 with layout_project(self, layout, WELL_CONFIGURED) as root:
                     self.assertEqual(selected.run(make_context(root)).status, Status.PASS, (selected.name, layout.name))
             with self.subTest(check=selected.name):
-                self.assertEqual(run_in_layout(self, "CMake C++", selected, BARE_PROJECT).status, Status.WARN)
+                self.assertEqual(run_in_layout(self, "CMake C++", selected, BARE_PROJECT).status, Status.FAIL)
 
     def test_a_project_without_build_files_is_not_judged(self) -> None:
         for selected in (out_of_source_build, compile_commands, top_level_guard):
@@ -64,12 +64,12 @@ class OutOfSourceBuildTests(unittest.TestCase):
                 )
                 self.assertEqual(result, Result.passed(f"in-source builds are prevented by {found}"))
 
-    def test_the_disabling_variables_pass_and_nothing_warns(self) -> None:
+    def test_the_disabling_variables_pass_and_switched_off_fails(self) -> None:
         for build in ("set(CMAKE_DISABLE_IN_SOURCE_BUILD ON)\n", "set(CMAKE_DISABLE_SOURCE_CHANGES ON)\n"):
             with self.subTest(build=build):
                 self.assertEqual(in_cmake_project(self, out_of_source_build, build).status, Status.PASS)
         result = in_cmake_project(self, out_of_source_build, "set(CMAKE_DISABLE_IN_SOURCE_BUILD OFF)\n")
-        self.assertEqual(result.status, Status.WARN)
+        self.assertEqual(result.status, Status.FAIL)
         self.assertEqual(result.message, "in-source builds are not prevented")
         self.assertIn("PreventInSourceBuilds.cmake", result.details[0])
 

@@ -22,6 +22,8 @@ from project_validator.runner import run_check
 from tests.layouts.openapi import ASYNCAPI, OPENAPI
 from tests.support import github_job, make_context, temp_project
 
+# A CI job parsing the JSON and YAML files.
+PARSED = github_job("ubuntu-latest", "check-json .", "check-yaml .")
 # JSON files whose tools accept `//` comments and trailing commas.
 JSONC_BY_CONVENTION = {
     "pyrightconfig.json": '{\n  "disableBytesTypePromotions": false, // TODO: change once 3.12 is the minimum\n}\n',
@@ -107,13 +109,13 @@ class DataWellformedTests(unittest.TestCase):
         """JSON whose tool accepts `//` comments and trailing commas parses (llama.cpp, koreader and others)."""
         for path, text in JSONC_BY_CONVENTION.items():
             with self.subTest(path=path):
-                result = _run(data_wellformed, {path: text})
+                result = _run(data_wellformed, {path: text, **PARSED})
                 self.assertEqual(result.status, Status.PASS, result.details)
 
     def test_yaml_flow_scalars_may_start_with_a_colon_and_templates_are_not_judged(self) -> None:
         """A `:`-scalar in `[...]` is valid YAML 1.2 (drift); a `@TOKEN@` template is not failed (junit5)."""
         with self.subTest(files="flow scalars"):
-            result = _run(data_wellformed, FLOW_COLON_SCALARS)
+            result = _run(data_wellformed, {**FLOW_COLON_SCALARS, **PARSED})
             self.assertEqual(result.status, Status.PASS, result.details)
         with self.subTest(files="template"):
             result = _run(data_wellformed, TEMPLATE_PLACEHOLDERS)
@@ -158,7 +160,7 @@ class JsonSchemaAndOpenApiGapTests(unittest.TestCase):
         ):
             with self.subTest(package=package):
                 files = {**UNKNOWN_TEST_PROGRAM, "package.json": json.dumps(package)}
-                self.assertEqual(_run(tests_run, files).status, Status.WARN)
+                self.assertEqual(_run(tests_run, files).status, Status.FAIL)
 
     def test_a_schema_named_like_a_configuration_is_not_one(self) -> None:
         """A JSON Schema called tsconfig.json is not a TypeScript configuration (SchemaStore)."""

@@ -19,6 +19,7 @@ from project_validator.core import Check, Result, Status
 from project_validator.ecosystems.dart import DART_ECOSYSTEM
 from tests.support import GITHUB_WORKFLOW, github_job, github_steps, make_context, run_as, temp_project, uses
 
+CODECOV_TARGET = {"codecov.yml": "coverage:\n  status:\n    project:\n      default:\n        target: 90%\n"}
 TEST = {"test/shop_test.dart": "import 'package:test/test.dart';\n\nvoid main() {\n  test('adds', () {});\n}\n"}
 RECOMMENDED = {"analysis_options.yaml": "include: package:lints/recommended.yaml\n"}
 APPLICATION = {
@@ -128,7 +129,7 @@ class DartTests(unittest.TestCase):
                 self.assertEqual(self._run(tests_run, {**TEST, **_ci(command)}).status, Status.PASS)
         widgets = {"test/widget_test.dart": "void main() {\n  testWidgets('renders', (tester) async {});\n}\n"}
         self.assertEqual(self._run(tests_run, {**widgets, **_ci("flutter test")}).status, Status.PASS)
-        self.assertEqual(self._run(tests_run, {**TEST, **_ci("dart analyze")}).status, Status.WARN)
+        self.assertEqual(self._run(tests_run, {**TEST, **_ci("dart analyze")}).status, Status.FAIL)
         helper = {"test/helpers.dart": "void setUpAll() {}\n", **_ci("dart test")}
         self.assertEqual(self._run(tests_run, helper).status, Status.FAIL)
 
@@ -139,16 +140,8 @@ class DartTests(unittest.TestCase):
             "dart run coverage:test_with_coverage --branch-coverage",
         ):
             with self.subTest(command=command):
-                result = self._run(coverage, _ci(command))
-                self.assertEqual(
-                    result,
-                    Result.passed(
-                        "branch coverage is measured with dart test --coverage",
-                        "consider reporting branch coverage where it can be seen (a report CI publishes, a coverage "
-                        "service)",
-                        "consider failing CI when branch coverage falls below a threshold",
-                    ),
-                )
+                result = self._run(coverage, {**CODECOV_TARGET, **_ci(command, "codecov")})
+                self.assertEqual(result, Result.passed("branch coverage is gated with dart test --coverage"))
         for command in ("dart test --coverage=coverage", "flutter test --coverage", "very_good test --coverage"):
             with self.subTest(command=command):
                 self.assertEqual(self._run(coverage, _ci(command)).status, Status.FAIL)
@@ -195,14 +188,14 @@ class DartTests(unittest.TestCase):
     def test_semgrep_scans_but_codeql_does_not(self) -> None:
         self.assertEqual(self._run(security_scanning, _ci("semgrep ci")).status, Status.PASS)
         self.assertEqual(
-            self._run(security_scanning, github_steps("uses: github/codeql-action/analyze@v3")).status, Status.WARN
+            self._run(security_scanning, github_steps("uses: github/codeql-action/analyze@v3")).status, Status.FAIL
         )
 
     def test_osv_scanner_and_trivy_read_the_lockfile_but_snyk_does_not(self) -> None:
         for command in ("osv-scanner -r .", "trivy fs ."):
             with self.subTest(command=command):
                 self.assertEqual(self._run(dependency_audit, _ci(command)).status, Status.PASS)
-        self.assertEqual(self._run(dependency_audit, _ci("snyk test")).status, Status.WARN)
+        self.assertEqual(self._run(dependency_audit, _ci("snyk test")).status, Status.FAIL)
 
     def test_an_application_commits_its_lockfile_and_a_package_leaves_it_out(self) -> None:
         result = self._run(dependency_management, APPLICATION)
