@@ -2605,6 +2605,19 @@
     {
       "kind": "ConfigurationFile",
       "origin": "fuzz/App.Fuzz/App.Fuzz.csproj",
+      "reader": "MSBuild packages"
+    },
+    {
+      "build_system": "MSBuild",
+      "directory": "fuzz/App.Fuzz",
+      "kind": "BuildTarget",
+      "name": "fuzz/App.Fuzz/App.Fuzz.csproj",
+      "origin": "fuzz/App.Fuzz/App.Fuzz.csproj",
+      "sources": []
+    },
+    {
+      "kind": "ConfigurationFile",
+      "origin": "fuzz/App.Fuzz/App.Fuzz.csproj",
       "reader": "MSBuild"
     },
     {
@@ -2671,6 +2684,19 @@
       "kind": "ConfigurationFile",
       "origin": "src/App/App.csproj",
       "reader": "MSBuild warning settings"
+    },
+    {
+      "kind": "ConfigurationFile",
+      "origin": "src/App/App.csproj",
+      "reader": "MSBuild packages"
+    },
+    {
+      "build_system": "MSBuild",
+      "directory": "src/App",
+      "kind": "BuildTarget",
+      "name": "src/App/App.csproj",
+      "origin": "src/App/App.csproj",
+      "sources": []
     },
     {
       "kind": "ConfigurationFile",
@@ -2763,6 +2789,19 @@
       "kind": "ConfigurationFile",
       "origin": "tests/App.Tests/App.Tests.csproj",
       "reader": "MSBuild warning settings"
+    },
+    {
+      "kind": "ConfigurationFile",
+      "origin": "tests/App.Tests/App.Tests.csproj",
+      "reader": "MSBuild packages"
+    },
+    {
+      "build_system": "MSBuild",
+      "directory": "tests/App.Tests",
+      "kind": "BuildTarget",
+      "name": "tests/App.Tests/App.Tests.csproj",
+      "origin": "tests/App.Tests/App.Tests.csproj",
+      "sources": []
     },
     {
       "kind": "ConfigurationFile",

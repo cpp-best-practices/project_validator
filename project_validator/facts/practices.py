@@ -2,7 +2,8 @@
 
 A `Practice`, defined by the language's profile, asks for all of its `Requirement`s or any one. A requirement is met
 by a CI command (`runs`, matched with its environment), by settings files (`requirement_reader`, heuristic), or by
-facts its `found` picks out (for C and C++, the `CompilerOption`s of the compiler being judged).
+facts its `found` picks out (for C and C++, the `CompilerOption`s of the compiler being judged). A setting the build
+scopes counts in a unit only where it covers every target (see `scopes`).
 """
 
 from __future__ import annotations
@@ -10,7 +11,7 @@ from __future__ import annotations
 import enum
 import re
 from collections.abc import Callable, Iterable, Iterator, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import PurePosixPath
 
 from project_validator import policy_tables
@@ -18,6 +19,7 @@ from project_validator.components import known
 from project_validator.facts import ActionStep, Command, Fact, Facts, Origin, Setting, resolved
 from project_validator.facts.conditions import NOT
 from project_validator.facts.expansion import action_repository
+from project_validator.facts.scopes import Reached, covering
 from project_validator.facts.settings import SettingsReader
 from project_validator.facts.tools import (
     NEW_FINDINGS_ONLY,
@@ -55,6 +57,8 @@ class Evidence:
     shown: str | None = None
     # The languages it meets the requirement for, when not all (fuzz targets reach only their own); empty is any.
     languages: frozenset[str] = frozenset()
+    # The build targets it reaches, when the build scopes it (see `scopes`); None: wherever the practice is asked.
+    reached: Reached | None = None
 
     def __str__(self) -> str:
         return f"{self.where} (when {' and '.join(sorted(self.requires))})" if self.requires else self.where
@@ -76,6 +80,10 @@ def _kept(_setting: Setting, _facts: Facts) -> str:
 
 def _everywhere(_facts: Facts, _at: Place | None) -> bool:
     return True
+
+
+def _unscoped(_setting: Setting, _facts: Facts) -> Reached | None:
+    return None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -231,6 +239,8 @@ class Practice:
     # Parts of a requirement asking several settings at once (PHPUnit's failOnWarning, failOnNotice…): when not met,
     # those found are named beside those missing.
     parts: tuple[Requirement, ...] = ()
+    # The build targets a settings-file match reaches, when the build scopes it (Cargo's [lints]); None: everywhere.
+    scope: Callable[[Setting, Facts], Reached | None] = _unscoped
 
 
 def known_practices() -> tuple[Practice, ...]:
@@ -334,16 +344,21 @@ def met(
 ) -> tuple[Evidence, ...]:
     """Where a requirement is met: matching CI commands and steps (`texts`, default all), tool runs, settings files,
     and the facts `found` picks out. `at`: only commands and runs that reach that language's files in that unit
-    (ground-truth rule, 2026-12-07: practice checks per unit, by reach)."""
+    (ground-truth rule, 2026-12-07: practice checks per unit, by reach), and settings the build applies to every
+    target there (2026-12-11)."""
     commands = _ci_commands(requirement, facts, ci_texts(facts) if texts is None else texts, at)
     runs = _ci_runs(requirement, facts, at)
     settings = (
-        Evidence(setting.path)
+        Evidence(setting.path, reached=practice.scope(setting, facts))
         for setting in _meeting(practice.reads, requirement, facts)
         if not requirement.cancelled(setting, facts)
     )
     found = (evidence for evidence in requirement.found(facts, compiler) if _switched_on(evidence, facts))
-    return tuple(dict.fromkeys((*commands, *runs, *settings, *found)))
+    scoped = (*settings, *found)
+    if at is not None:
+        counted = covering((evidence.reached for evidence in scoped if evidence.reached), at, facts)
+        scoped = tuple(evidence for evidence in scoped if evidence.reached is None or evidence.reached in counted)
+    return tuple(dict.fromkeys((*commands, *runs, *(replace(evidence, reached=None) for evidence in scoped))))
 
 
 def _ci_commands(requirement: Requirement, facts: Facts, texts: Texts, at: Place | None) -> tuple[Evidence, ...]:

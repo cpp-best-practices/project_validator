@@ -97,6 +97,12 @@ class Observer(Protocol):
 
     def dependency(self, frame: Frame, name: str) -> None: ...
 
+    def built(self, frame: Frame, name: str, sources: tuple[str, ...], uses: tuple[str, ...]) -> None:
+        """A build target, its sources, and the declared dependencies (`declare_dependency`) it uses."""
+
+    def declared(self, frame: Frame, name: str, uses: tuple[str, ...]) -> None:
+        """A declared dependency, by a name of its own, and those it passes on."""
+
 
 class _TooMuch(Exception):
     pass
@@ -300,9 +306,13 @@ class Evaluation:
         return single(Object(call.name))
 
     def target(self, call: syntax.Call, frame: Frame) -> Choices:
-        """A build target: its own arguments per language, link arguments, and options."""
+        """A build target: its own arguments per language, link arguments, options, sources and dependencies."""
         names = self.names(call, frame)
         name = names[0] if names else None
+        if name:
+            listed = (*names[1:], *(text for text, _ in strings(self.keyword(call, "sources", frame))))
+            sources = tuple(posixpath.normpath(posixpath.join(frame.directory, text)) for text in listed)
+            self.observer.built(frame, name, sources, self._declared(call, frame))
         for keyword, value in call.arguments.keywords:
             if keyword in TARGET_ARGUMENTS or keyword == "link_args":
                 language = TARGET_ARGUMENTS.get(keyword)
@@ -347,6 +357,21 @@ class Evaluation:
         names = self.names(call, frame)
         return single(Object("program", names[0] if names else ""))
 
+    def declare_dependency(self, call: syntax.Call, frame: Frame) -> Choices:
+        """`declare_dependency(compile_args: ..., link_args: ..., dependencies: ...)`, named by where it is: its
+        arguments are those of the targets using it."""
+        name = str(frame.origin(call.name))
+        for keyword in ("compile_args", "link_args"):
+            found = strings(self.keyword(call, keyword, frame))
+            self.observer.options(frame, call.name, found, name, linking=keyword == "link_args")
+        self.observer.declared(frame, name, self._declared(call, frame))
+        return single(Object(call.name, name))
+
+    def _declared(self, call: syntax.Call, frame: Frame) -> tuple[str, ...]:
+        """The declared dependencies among a call's `dependencies:`."""
+        found = (value for value, _ in elements(self.keyword(call, "dependencies", frame)))
+        return tuple(value.name for value in found if isinstance(value, Object) and value.kind == "declare_dependency")
+
     def dependency(self, call: syntax.Call, frame: Frame) -> Choices:
         """`dependency('threads')`: each name it looks for is used."""
         names = self.names(call, frame)
@@ -377,6 +402,7 @@ _FUNCTIONS: Mapping[str, Callable[[Evaluation, syntax.Call, Frame], Choices]] = 
     "find_program": Evaluation.find_program,
     "is_variable": Evaluation.is_variable,
     "dependency": Evaluation.dependency,
+    "declare_dependency": Evaluation.declare_dependency,
 }
 
 __all__ = ["BUILD_FILE", "LANGUAGE", "Evaluation", "Frame", "Observer"]

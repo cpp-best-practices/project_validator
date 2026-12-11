@@ -89,6 +89,19 @@
     {
       "kind": "ConfigurationFile",
       "origin": "src/App/App.csproj",
+      "reader": "MSBuild packages"
+    },
+    {
+      "build_system": "MSBuild",
+      "directory": "src/App",
+      "kind": "BuildTarget",
+      "name": "src/App/App.csproj",
+      "origin": "src/App/App.csproj",
+      "sources": []
+    },
+    {
+      "kind": "ConfigurationFile",
+      "origin": "src/App/App.csproj",
       "reader": "MSBuild"
     },
     {

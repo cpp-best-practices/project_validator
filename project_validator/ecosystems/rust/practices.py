@@ -10,8 +10,11 @@ from pathlib import PurePosixPath
 from project_validator.core import Context
 from project_validator.ecosystems.rust import CARGO_OPTIONS, RUST_LANGUAGE
 from project_validator.ecosystems.rust.lints import MANIFEST, lint_inheritors, workspace_lint_tables
-from project_validator.facts import Fact
+from project_validator.facts import Fact, Facts, Setting
+from project_validator.facts.build import BuildTarget
 from project_validator.facts.practices import Practice, PracticeName, Wording, always, required, requirement_reader
+from project_validator.facts.scopes import Reached, package_reader, reached_below
+from project_validator.facts.tools import owner
 from project_validator.text import Pattern
 
 CARGO_CONFIG_FILES = (".cargo/config.toml", ".cargo/config")
@@ -64,11 +67,35 @@ RUST_WARNING_SETTINGS = replace(
 )
 
 
+CARGO_PACKAGES = package_reader("Cargo", (MANIFEST,), re.compile(r"^\s*\[package\]", re.MULTILINE))
+
+
+def _reached(setting: Setting, facts: Facts, *, below: bool) -> Reached:
+    """The packages a setting reaches: Cargo configuration's, every package below it; a manifest's or crate root's,
+    its own package, or with `below` (a workspace's profiles) also those under it."""
+    folder = PurePosixPath(setting.path).parent
+    if folder.name == ".cargo":
+        return reached_below("Cargo", facts, str(folder.parent), below=True)
+    packages = tuple(target.directory for target in facts.where(BuildTarget, build_system="Cargo"))
+    return reached_below("Cargo", facts, owner(str(folder), packages), below=below)
+
+
+def _lints_reach(setting: Setting, facts: Facts) -> Reached:
+    """`[lints]` and a crate root's `#![deny(...)]` reach their own package (#589)."""
+    return _reached(setting, facts, below=False)
+
+
+def _profile_reach(setting: Setting, facts: Facts) -> Reached:
+    """A manifest's `[profile]` reaches its workspace: the packages at and below it."""
+    return _reached(setting, facts, below=True)
+
+
 WARNINGS = Practice(
     name=PracticeName.WARNINGS,
     languages=RUST_LANGUAGE,
     requirements=always(*_RUST_LINTS),
     reads=(RUST_WARNING_SETTINGS.name,),
+    scope=_lints_reach,
     words=Wording(
         kind="Rust lint settings",
         separator=" ",
@@ -84,6 +111,7 @@ WARNINGS_AS_ERRORS = Practice(
     languages=RUST_LANGUAGE,
     requirements=always(_RUST_LINTS[1]),
     reads=(RUST_WARNING_SETTINGS.name,),
+    scope=_lints_reach,
     words=Wording(
         kind="warnings as errors",
         searched="CI configuration, Cargo.toml, .cargo/config.toml or the crate roots",
@@ -111,6 +139,7 @@ HARDENING = Practice(
     languages=RUST_LANGUAGE,
     requirements=always(_OVERFLOW_CHECKS),
     reads=(RUST_HARDENING_SETTINGS.name,),
+    scope=_profile_reach,
     words=Wording(
         kind="hardening options",
         hint="set overflow-checks = true in [profile.release] of Cargo.toml",

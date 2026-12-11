@@ -41,7 +41,9 @@ rayon, tokio, async-std or crossbeam, or the product code has `unsafe`, and no C
 ## `compiler-warnings`
 
 `cargo clippy` with `-D warnings` and `clippy::pedantic`. A later flag undoing an earlier one (`-D warnings -A
-warnings`) counts as not enforced. `-D warnings` in `RUSTDOCFLAGS` does not count.
+warnings`) counts as not enforced. `-D warnings` in `RUSTDOCFLAGS` does not count. A package's `[lints]` (inherited
+`[workspace.lints]` too) and its crate roots' `#![deny(...)]` count for that package; `.cargo/config.toml` for every
+package below it (docs/rules.md section 4). The same holds for `warnings-as-errors`.
 
 Each `unsafe` block, fn, impl, trait and extern block in product code is a suppression of the compiler's checks
 ([#661](https://github.com/cpp-best-practices/project_validator/issues/661)): without a reason it fails the check,
@@ -57,7 +59,8 @@ reaches. The report lists each with its reason.
 
 ## `hardening`
 
-`overflow-checks` in release builds.
+`overflow-checks` in release builds. A manifest's `[profile.release]` counts for the packages at and below it (Cargo reads
+profiles from the workspace root).
 
 ## `mutation-testing`
 

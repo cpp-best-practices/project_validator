@@ -21,7 +21,8 @@ apply. Dates and history are in the decision log at the end.
   - absent, or switched off;
   - configured but never run by CI, or run only by hand (section 5);
   - run so it can't fail: `|| true`, `continue-on-error`, a pipe without `pipefail`, a report-only mode;
-  - not reaching the code: a missed unit, folder or file (section 4).
+  - not reaching the code: a missed unit, folder or file (section 4), or a setting the build does not apply to it
+    (a setting counts where the build applies it).
 - **WARN:** in effect on all of it, but weaker than the bar:
   - the core is there but the rest is missing ("misses flags", section 2);
   - it measures lines where branches are required;
@@ -197,6 +198,23 @@ Bars that are not flags:
   lines and share. Example: rich's `mypy -p rich` misses `examples/`, `benchmarks/`, `tools/`.
   Code only an untargeted platform compiles (build tags, platform guards in build files) is missed unless a CI
   job builds or analyses it for that platform.
+- **A setting counts where the build applies it:** a practice setting (warnings, pedantic, warnings as errors,
+  hardening, sanitizers and like compiler or lint settings) counts for the code it reaches through the build's own
+  scoping; a unit is covered when every target compiling its code there gets it.
+  - CMake: a directory's settings (`add_compile_options`, `CMAKE_<LANG>_FLAGS`, `add_definitions`, `link_libraries`)
+    reach the targets defined at or below it afterwards; `target_compile_options` PRIVATE that target; PUBLIC and
+    INTERFACE travel along `target_link_libraries` (one hop over a PRIVATE link, onward over PUBLIC or INTERFACE);
+    aliases resolve; conditions are kept. A target belongs where its sources are, or with sources not read, to the
+    files below its directory. Only targets the build files define count (not a function nothing calls).
+  - Meson: `add_project_arguments` the whole project, a target's `c_args`/`cpp_args` that target,
+    `declare_dependency(compile_args:)` the targets using it through `dependencies:`.
+  - Cargo: `[lints]` its own package, `[workspace.lints]` only members with `lints.workspace = true`, Cargo
+    configuration (`.cargo/config`) everything below. MSBuild: `Directory.Build.props` the projects below, a project
+    file itself.
+  - Bazel: `.bazelrc` everything. Other ecosystems keep code reach (above).
+  - Known limits: code no read target compiles keeps every setting of its build; Bazel `copts`, Autotools and Make
+    flags count build-wide; a `.props` file a project imports is not read; a CMake function past its call limit sets
+    nothing for the later targets.
 - **Declarations** (`.d.ts`, `.pyi`) hold nothing that executes: `coverage` and `sanitizers` SKIP them, naming
   their files and lines. Type tests (tsd, `lab -Y`, Vitest typecheck, `*.test-d.ts`, mypy `stubtest`) count as
   their tests: `tests-run` asks a unit and language holding only declarations for them; beside tested code they
@@ -561,3 +579,5 @@ None.
   reason.
 - 2026-12-11: A SARIF upload a pull request's code-scanning check reads is WARN; uploaded only after merge, GitLab
   SAST, and scanners exiting 0 without an upload are report-only, FAIL (#562).
+- 2026-12-11: A setting counts where the build applies it: per target through the build's own scoping, a unit when
+  every target compiling its code gets it.

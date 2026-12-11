@@ -16,6 +16,15 @@ Build files are read, never run.
 
 - **CMake**: every branch is followed, so a flag under `if(MSVC)` counts for MSVC builds only. Conditions are followed
   up to a bound per command; past it the builds are unknown.
+- **Where a flag counts** (docs/rules.md section 4): a unit is covered when every target compiling its sources gets the
+  flag. CMake: a directory's flags (`add_compile_options`, `CMAKE_<LANG>_FLAGS`, `add_definitions`, `link_libraries`)
+  reach the targets defined at or below it afterwards; a target's PRIVATE flags that target; its PUBLIC and INTERFACE
+  flags also the targets linking it, onward over PUBLIC and INTERFACE links, aliases resolved. So flags on an INTERFACE
+  target count where targets link it (cmake_template's `myproject_warnings`), and nowhere when nothing does. A target
+  belongs where its sources are; one whose sources are not read (a `file(GLOB)` list), to the files below its
+  directory. Meson: `add_project_arguments` and `default_options` reach every target, a target's `c_args` that target,
+  `declare_dependency(compile_args:)` the targets listing it in `dependencies:`. Presets reach every target. Code no
+  read target compiles, Autotools and Bazel `copts` keep the flags of the whole build.
 - **Bazel**: the tests are test rules in BUILD files (`cc_test`; a rule tests the language of its sources, else of its
   kind), run by `bazel test` or `bazel coverage`. `--compilation_mode` is the build type (`dbg` Debug, `opt` Release).
   `.bazelrc` options count for the commands they apply to (`common`, each `--config` named), so `--copt=-Werror` there

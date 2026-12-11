@@ -1,13 +1,14 @@
 """Meson, read without running it: meson.build is evaluated (`evaluation`) with meson.options defaults.
 
 The facts are compiler and linker options and build settings (`default_options`), each with its builds, and tests.
-`meson compile <target>` (or `ninja <target>`) runs a run target's command.
+An option reaches the targets the build applies it to: a project's every target, a target's that target, a declared
+dependency's the targets using it. `meson compile <target>` (or `ninja <target>`) runs a run target's command.
 """
 
 from __future__ import annotations
 
 from collections.abc import Iterator, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import PurePosixPath
 
 from project_validator.build_systems.meson import syntax
@@ -15,10 +16,18 @@ from project_validator.build_systems.meson.evaluation import BUILD_FILE, Evaluat
 from project_validator.core import Context, Project
 from project_validator.facts import Command, Fact, Origin, Setting, Unknown, resolved
 from project_validator.facts.arguments import positional, starts_with
-from project_validator.facts.build import BuildSetting, BuildUse, CompilerOption, disjuncts, implied_options
+from project_validator.facts.build import (
+    BuildSetting,
+    BuildTarget,
+    BuildUse,
+    CompilerOption,
+    disjuncts,
+    implied_options,
+)
 from project_validator.facts.conditions import both
 from project_validator.facts.expansion import CommandExpander, Expansion, Script
 from project_validator.facts.roles import role
+from project_validator.facts.scopes import Links
 from project_validator.facts.settings import SettingsReader
 from project_validator.facts.shell import command_line
 from project_validator.tools.toolchains import GCC_LIKE, MSVC, WARNINGS_AS_ERRORS_BY_COMPILER, ByCompiler
@@ -49,6 +58,9 @@ _IMPLIED: dict[tuple[str, str], ByCompiler] = {
 class Collector:
     facts: list[Fact] = field(default_factory=list)
     targets: dict[str, list[tuple[tuple[str, ...], Origin, str]]] = field(default_factory=dict)
+    # Build targets (with their facts) and declared dependencies, and who uses which, for each option's reach.
+    compiled: dict[str, BuildTarget] = field(default_factory=dict)
+    links: Links = field(default_factory=Links)
 
     def options(self, frame: Frame, name: str, found: Found, target: str | None, *, linking: bool) -> None:
         origin = frame.origin(name)
@@ -97,6 +109,33 @@ class Collector:
     def run_target(self, frame: Frame, name: str, command: tuple[str, ...]) -> None:
         self.targets.setdefault(name, []).append((command, frame.origin("run_target"), frame.directory))
 
+    def built(self, frame: Frame, name: str, sources: tuple[str, ...], uses: tuple[str, ...]) -> None:
+        target = BuildTarget(
+            origin=frame.origin("target"), build_system=BUILD_SYSTEM, name=name, directory=frame.directory
+        )
+        found = self.compiled.setdefault(name, target)
+        self.compiled[name] = replace(found, sources=tuple(dict.fromkeys((*found.sources, *sources))))
+        for used in uses:
+            self.links.add(name, used, uses=True, passes=False)
+
+    def declared(self, _frame: Frame, name: str, uses: tuple[str, ...]) -> None:
+        for used in uses:
+            self.links.add(name, used, uses=False, passes=True)
+
+    def scoped(self) -> Iterator[Fact]:
+        """The facts, each option with the targets it reaches, and the targets; as they are without targets."""
+        if not self.compiled:
+            yield from self.facts
+            return
+        every = frozenset(self.compiled)
+        for fact in self.facts:
+            if isinstance(fact, CompilerOption):
+                reaches = every if fact.target is None else self.links.consumers(fact.target) | {fact.target}
+                yield replace(fact, reaches=reaches & every)
+            else:
+                yield fact
+        yield from self.compiled.values()
+
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class MesonProject:
@@ -121,7 +160,7 @@ def _evaluated(files: Mapping[str, str]) -> MesonProject:
         for path, problem in evaluation.problems.items()
     )
     targets = {name: tuple(found) for name, found in collector.targets.items()}
-    return MesonProject(facts=tuple(dict.fromkeys((*collector.facts, *problems))), targets=targets)
+    return MesonProject(facts=tuple(dict.fromkeys((*collector.scoped(), *problems))), targets=targets)
 
 
 def _files(project: Project) -> dict[str, str]:

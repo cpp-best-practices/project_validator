@@ -102,7 +102,7 @@
       "kind": "SourceFile",
       "language": "TOML",
       "license": "",
-      "lines": 20,
+      "lines": 23,
       "origin": "fuzz/Cargo.toml",
       "role": "test"
     },
@@ -4463,6 +4463,19 @@
     {
       "kind": "ConfigurationFile",
       "origin": "Cargo.toml",
+      "reader": "Cargo packages"
+    },
+    {
+      "build_system": "Cargo",
+      "directory": ".",
+      "kind": "BuildTarget",
+      "name": "Cargo.toml",
+      "origin": "Cargo.toml",
+      "sources": []
+    },
+    {
+      "kind": "ConfigurationFile",
+      "origin": "Cargo.toml",
       "reader": "Rust build settings"
     },
     {
@@ -4601,6 +4614,27 @@
       "reader": "Rust lint settings"
     },
     {
+      "heuristic": true,
+      "key": "clippy::pedantic",
+      "kind": "Setting",
+      "origin": "fuzz/Cargo.toml",
+      "tool": "Rust lint settings",
+      "value": true
+    },
+    {
+      "kind": "ConfigurationFile",
+      "origin": "fuzz/Cargo.toml",
+      "reader": "Cargo packages"
+    },
+    {
+      "build_system": "Cargo",
+      "directory": "fuzz",
+      "kind": "BuildTarget",
+      "name": "fuzz/Cargo.toml",
+      "origin": "fuzz/Cargo.toml",
+      "sources": []
+    },
+    {
       "kind": "ConfigurationFile",
       "origin": "fuzz/Cargo.toml",
       "reader": "Rust build settings"
@@ -4614,6 +4648,22 @@
       "kind": "ConfigurationFile",
       "origin": "fuzz/Cargo.toml",
       "reader": "clippy"
+    },
+    {
+      "heuristic": false,
+      "key": "pedantic.level",
+      "kind": "Setting",
+      "origin": "fuzz/Cargo.toml:pedantic.level",
+      "tool": "clippy",
+      "value": "warn"
+    },
+    {
+      "heuristic": false,
+      "key": "pedantic.priority",
+      "kind": "Setting",
+      "origin": "fuzz/Cargo.toml:pedantic.priority",
+      "tool": "clippy",
+      "value": -1
     },
     {
       "kind": "ConfigurationFile",

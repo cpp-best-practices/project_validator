@@ -20,7 +20,27 @@ from tests.support import (
     github_job,
     run_as,
     run_in_every_layout,
+    run_in_layout,
 )
+
+# cmake_template's layout: warnings on an INTERFACE target, set by a function, linked through an alias.
+CMAKE_TEMPLATE = {
+    "CMakeLists.txt": "include(cmake/CompilerWarnings.cmake)\n"
+    "add_library(myproject_warnings INTERFACE)\n"
+    "myproject_set_project_warnings(myproject_warnings)\n"
+    "add_library(myproject::myproject_warnings ALIAS myproject_warnings)\n"
+    "add_subdirectory(src)\n",
+    "cmake/CompilerWarnings.cmake": "function(myproject_set_project_warnings target)\n"
+    "  target_compile_options(${target} INTERFACE -Wall -Wextra -Wpedantic -Wshadow -Wconversion\n"
+    "    $<$<CXX_COMPILER_ID:MSVC>:/W4;/permissive->)\n"
+    "endfunction()\n",
+    "src/CMakeLists.txt": "add_library(sample_library sample_library.cpp)\n"
+    "target_link_libraries(sample_library PRIVATE myproject::myproject_warnings)\n"
+    "add_executable(intro main.cpp)\n"
+    "target_link_libraries(intro PRIVATE myproject::myproject_warnings sample_library)\n",
+    "src/sample_library.cpp": "int f() { return 0; }\n",
+    "src/main.cpp": "int main() { return 0; }\n",
+}
 
 
 class CompilerWarningsTests(unittest.TestCase):
@@ -60,6 +80,19 @@ class CompilerWarningsTests(unittest.TestCase):
         self.assertEqual(negated.message, "missing compiler warning flags: -Wshadow")
         target = "add_library(x a.cpp)\ntarget_compile_options(x PRIVATE -Wno-shadow)\n"
         self.assertEqual(self._run({"CMakeLists.txt": options + target}).status, Status.PASS)
+
+    def test_flags_count_for_the_targets_the_build_applies_them_to(self) -> None:
+        """cpp-best-practices/cmake_template: every target links the warnings target (docs/rules.md section 4)."""
+        self.assertEqual(run_in_layout(self, "CMake C++", compiler_warnings, CMAKE_TEMPLATE).status, Status.PASS)
+        unlinked = {
+            **CMAKE_TEMPLATE,
+            "src/CMakeLists.txt": CMAKE_TEMPLATE["src/CMakeLists.txt"].replace(
+                " myproject::myproject_warnings sample_library", " sample_library"
+            ),
+        }
+        result = run_in_layout(self, "CMake C++", compiler_warnings, unlinked)
+        self.assertEqual(result.status, Status.FAIL)
+        self.assertIn("-Wall is found but reaches none of the C++ files here", result.details)
 
     def test_w_silences_every_warning_project_wide(self) -> None:
         options = f"add_compile_options({self.GCC_FLAGS})\n"
@@ -266,6 +299,22 @@ class RustCompilerWarningsTests(unittest.TestCase):
         for manifest, status in ((crate, Status.WARN), (f"{crate}[lints]\nworkspace = true\n", Status.PASS)):
             with self.subTest(manifest=manifest):
                 self.assertEqual(self._run({**workspace, "a/Cargo.toml": manifest}).status, status)
+
+    def test_lints_reach_their_own_package_and_cargo_configuration_every_package_below(self) -> None:
+        """A package's `[lints]` miss a nested package; `.cargo/config.toml` above both reaches it."""
+        files = {
+            "Cargo.toml": '[package]\nname = "app"\n\n[lints.rust]\nwarnings = "deny"\n\n'
+            '[lints.clippy]\npedantic = "warn"\n',
+            "src/lib.rs": "",
+            "tool/Cargo.toml": '[package]\nname = "tool"\n',
+            "tool/src/main.rs": "",
+            **github_job("ubuntu-latest", "cargo clippy"),
+        }
+        result = self._run(files)
+        self.assertEqual(result.status, Status.WARN)
+        self.assertIn("tool: -D warnings is found but reaches none of the Rust files in tool", result.details)
+        config = {".cargo/config.toml": '[build]\nrustflags = ["-D", "warnings", "-W", "clippy::pedantic"]\n'}
+        self.assertEqual(self._run({**files, **config}).status, Status.PASS)
 
     def test_warns_and_lists_missing_lints(self) -> None:
         result = self._run(github_job("ubuntu-latest", "cargo clippy -- -Dwarnings"))

@@ -15,7 +15,7 @@ from project_validator.build_systems.cmake.values import Item
 from project_validator.checks.tests_run import tests_run
 from project_validator.core import Result, Status
 from project_validator.facts import Command, Fact, Origin, PartlyRead, Setting, Unknown, conditions
-from project_validator.facts.build import Applies, BuildSetting, CompilerOption
+from project_validator.facts.build import Applies, BuildSetting, BuildTarget, CompilerOption
 from project_validator.facts.conditions import DIMENSIONS, either, requiring
 from project_validator.facts.dependencies import Declared
 from project_validator.limits import CMAKE_NESTING
@@ -638,6 +638,119 @@ PRESETS = {
         {"name": 3},
     ]
 }
+
+
+def _reaches(found: tuple[Fact, ...], option: str) -> frozenset[str] | None:
+    """The targets the options spelled `option` reach, together; None when not worked out."""
+    reached = [fact.reaches for fact in found if isinstance(fact, CompilerOption) and fact.option == option]
+    return None if None in reached else frozenset().union(*(each for each in reached if each is not None))
+
+
+# cmake_template's layout: warnings on an INTERFACE target set by a function, linked through its alias.
+TEMPLATE = {
+    "CMakeLists.txt": _lines(
+        "project(myproject LANGUAGES CXX)",
+        "include(cmake/CompilerWarnings.cmake)",
+        "add_library(myproject_warnings INTERFACE)",
+        "myproject_set_project_warnings(myproject_warnings)",
+        "add_library(myproject::myproject_warnings ALIAS myproject_warnings)",
+        "add_library(unused_warnings INTERFACE)",
+        "target_compile_options(unused_warnings INTERFACE -Wconversion)",
+        "add_subdirectory(src)",
+        "add_compile_options(-Wshadow)",
+        "add_subdirectory(test)",
+    ),
+    "cmake/CompilerWarnings.cmake": _lines(
+        "function(myproject_set_project_warnings project_name)",
+        "  target_compile_options(${project_name} INTERFACE $<$<COMPILE_LANGUAGE:CXX>:-Wall;-Wextra>)",
+        "endfunction()",
+    ),
+    "src/CMakeLists.txt": _lines(
+        "add_library(sample_library sample_library.cpp)",
+        "target_link_libraries(sample_library PRIVATE myproject::myproject_warnings)",
+        "target_compile_options(sample_library PRIVATE -Wpedantic PUBLIC -Wundef)",
+    ),
+    "test/CMakeLists.txt": _lines(
+        "add_executable(tests tests.cpp)",
+        "target_link_libraries(tests PRIVATE myproject::myproject_warnings sample_library)",
+    ),
+}
+
+
+class ScopeTests(unittest.TestCase):
+    """Each option reaches the targets the build applies it to (docs/rules.md section 4, 2026-12-11)."""
+
+    def test_an_interface_target_s_options_reach_the_targets_linking_it_through_its_alias(self) -> None:
+        found = _facts(TEMPLATE)
+        self.assertEqual(_reaches(found, "-Wall"), {"sample_library", "tests"})
+        targets = {fact.name: fact.sources for fact in found if isinstance(fact, BuildTarget)}
+        self.assertEqual(targets, {"sample_library": ("src/sample_library.cpp",), "tests": ("test/tests.cpp",)})
+
+    def test_an_interface_target_nothing_links_reaches_nothing(self) -> None:
+        self.assertEqual(_reaches(_facts(TEMPLATE), "-Wconversion"), frozenset())
+
+    def test_a_directory_s_options_reach_only_targets_defined_after_them_at_or_below(self) -> None:
+        self.assertEqual(_reaches(_facts(TEMPLATE), "-Wshadow"), {"tests"})
+
+    def test_private_options_stay_on_their_target_and_public_ones_go_one_link_further(self) -> None:
+        found = _facts(TEMPLATE)
+        self.assertEqual(_reaches(found, "-Wpedantic"), {"sample_library"})
+        self.assertEqual(_reaches(found, "-Wundef"), {"sample_library", "tests"})
+
+    def test_an_interface_passes_on_over_public_links_only(self) -> None:
+        found = _listed(
+            "add_library(flags INTERFACE)",
+            "target_compile_options(flags INTERFACE -Wall)",
+            "add_library(public_user a.c)",
+            "target_link_libraries(public_user PUBLIC flags)",
+            "add_library(private_user b.c)",
+            "target_link_libraries(private_user PRIVATE flags)",
+            "add_executable(app main.c)",
+            "target_link_libraries(app public_user private_user)",
+        )
+        self.assertEqual(_reaches(found, "-Wall"), {"public_user", "private_user", "app"})
+        found = _listed(
+            "add_library(flags INTERFACE)",
+            "target_compile_options(flags INTERFACE -Wall)",
+            "add_library(user b.c)",
+            "target_link_libraries(user PRIVATE flags)",
+            "add_executable(app main.c)",
+            "target_link_libraries(app PRIVATE user)",
+        )
+        self.assertEqual(_reaches(found, "-Wall"), {"user"})
+
+    def test_flags_variables_and_link_libraries_reach_the_directory_s_targets(self) -> None:
+        found = _listed(
+            "add_executable(early early.c)",
+            "add_library(flags INTERFACE)",
+            "target_compile_options(flags INTERFACE -Wextra)",
+            "link_libraries(flags)",
+            "add_executable(late late.c)",
+            'set(CMAKE_C_FLAGS "-Wall")',
+        )
+        self.assertEqual(_reaches(found, "-Wall"), {"early", "late"})
+        self.assertEqual(_reaches(found, "-Wextra"), {"late"})
+
+    def test_targets_count_only_where_the_build_defines_them(self) -> None:
+        """Not in a lone `cmake -P` script, a function nothing calls, or a command not read (`qt_add_executable`)."""
+        found = _facts(
+            {
+                "CMakeLists.txt": _lines(
+                    "add_executable(app a.cpp)",
+                    "qt_add_executable(gui b.cpp)",
+                    "target_compile_options(gui PRIVATE -Wall)",
+                    "function(unused)",
+                    "  add_executable(never c.cpp)",
+                    "endfunction()",
+                ),
+                "cmake/check.cmake": "add_executable(script d.cpp)\n",
+            }
+        )
+        self.assertEqual([fact.name for fact in found if isinstance(fact, BuildTarget)], ["app"])
+        self.assertEqual(_reaches(found, "-Wall"), frozenset())
+
+    def test_without_targets_options_reach_is_not_worked_out(self) -> None:
+        self.assertIsNone(_reaches(_listed("add_compile_options(-Wall)"), "-Wall"))
 
 
 class PresetTests(unittest.TestCase):
