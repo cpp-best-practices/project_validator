@@ -53,7 +53,7 @@ PMD CPD (`pmd cpd`), jscpd with a `threshold` or Simian.
 
 ## `security-scanning`
 
-brakeman, or RuboCop (its Security cops are on by default); CodeQL, GitLab SAST or semgrep.
+brakeman, or RuboCop (its Security cops are on by default); semgrep failing on findings (CodeQL warns).
 
 ## `dependency-management`
 

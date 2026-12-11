@@ -821,7 +821,7 @@
             "known": {
               "GitLab SAST": {
                 "can": {
-                  "scans": "GitLab SAST (Security/SAST.gitlab-ci.yml)"
+                  "scans": ""
                 },
                 "needs_definition": false,
                 "required": false

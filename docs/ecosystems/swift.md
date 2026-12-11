@@ -58,7 +58,7 @@ one) that fails on survivors.
 
 ## `security-scanning`
 
-CodeQL, GitLab SAST or semgrep.
+semgrep failing on findings (CodeQL warns).
 
 ## `function-limits`
 

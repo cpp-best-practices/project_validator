@@ -118,13 +118,15 @@ _TRIVY_SCAN_TYPES = {
 
 
 def _trivy_action(inputs: Mapping[str, str]) -> tuple[tuple[str, ...], ...]:
-    """`aquasecurity/trivy-action` as `trivy <scan-type> [--scanners …] <ref>`; the default scan type is image."""
+    """`aquasecurity/trivy-action` as `trivy <scan-type> [--scanners …] [--exit-code …] <ref>`; the default scan type
+    is image."""
     words = _TRIVY_SCAN_TYPES.get(inputs.get("scan-type", "image"))
     if words is None:
         return ()
     scanners = ("--scanners", inputs["scanners"]) if inputs.get("scanners") else ()
+    exit_code = ("--exit-code", inputs["exit-code"]) if inputs.get("exit-code") else ()
     reference = inputs.get("image-ref", ".") if words == ("image",) else inputs.get("scan-ref", ".")
-    return (("trivy", *words, *scanners, reference),)
+    return (("trivy", *words, *scanners, *exit_code, reference),)
 
 
 TRIVY_ACTION = Action(name="aquasecurity/trivy-action", runs=_trivy_action)

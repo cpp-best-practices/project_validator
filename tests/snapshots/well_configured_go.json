@@ -945,13 +945,15 @@
         "language": "Go",
         "units": [
           {
-            "advisory": {},
+            "advisory": {
+              "CodeQL": "it fails only GitHub's code-scanning check, on new alerts above the threshold the repository's settings choose"
+            },
             "answer": "yes",
             "defined": {},
             "known": {
               "CodeQL": {
                 "can": {
-                  "scans": "CodeQL (github/codeql-action)"
+                  "scans": ""
                 },
                 "needs_definition": false,
                 "required": false
@@ -965,7 +967,7 @@
               },
               "GitLab SAST": {
                 "can": {
-                  "scans": "GitLab SAST (Security/SAST.gitlab-ci.yml)"
+                  "scans": ""
                 },
                 "needs_definition": false,
                 "required": false
@@ -995,12 +997,6 @@
             "language": "Go",
             "level": "scans",
             "runs": {
-              "CodeQL": {
-                "levels": [
-                  "scans"
-                ],
-                "read": []
-              },
               "gosec": {
                 "levels": [
                   "scans"
@@ -1400,7 +1396,7 @@
     },
     "security-scanning": {
       "details": [],
-      "message": "CI scans the code for security problems with gosec, CodeQL",
+      "message": "CI scans the code for security problems with gosec",
       "status": "PASS"
     },
     "static-analysis": {

@@ -19,7 +19,8 @@ hooks (`templates/tests/*.yaml` with `helm.sh/hook: test`) run by `helm test` or
 ## `security-scanning`
 
 kube-linter, checkov (`bridgecrewio/checkov-action`), `trivy config` (`aquasecurity/trivy-action` with `scan-type:
-config`), KICS (`checkmarx/kics-github-action`), polaris, kyverno or kube-score.
+config`), KICS (`checkmarx/kics-github-action`), polaris, kyverno or kube-score. trivy needs a non-zero `--exit-code`
+(the action's `exit-code`), here and in `static-analysis`, else counts as a SARIF upload ([checks](../checks.md)).
 
 ## `schema-validation`
 

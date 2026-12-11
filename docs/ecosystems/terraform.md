@@ -19,7 +19,9 @@ Recognised by `.tf`, `.tofu` and `.tfvars` files, with the project's `.hcl` file
 
 checkov (`checkov -d .`, `bridgecrewio/checkov-action`), trivy (`trivy config .`, or `trivy fs` with `misconfig` in
 `--scanners`; `aquasecurity/trivy-action` with `scan-type: config`), KICS (`kics scan`, `checkmarx/kics-github-action`),
-terrascan (`terrascan scan`, `tenable/terrascan-action`) or tfsec (`aquasecurity/tfsec-action`).
+terrascan (`terrascan scan`, `tenable/terrascan-action`) or tfsec (`aquasecurity/tfsec-action`). trivy needs a non-zero
+`--exit-code` (the action's `exit-code`), here and in `static-analysis`, else counts as a SARIF upload
+([checks](../checks.md)).
 
 ## `tests-run`
 

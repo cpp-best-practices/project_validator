@@ -649,12 +649,16 @@ _REPORTS_MEASURED = {
 _GLOB = re.compile(r"[*?\[]")
 
 # What writes a file in a command line: a redirection, tee or touch.
-# How an advisory run of an unmaintained tool starts, one that corrects what it can, and one failing only on new
-# findings: in effect, but weaker (it warns; see `judging.not_enforced`).
+# How an advisory run of an unmaintained tool starts, one that corrects what it can, one failing only on new
+# findings, and one whose SARIF a pull request's code-scanning check reads: in effect, but weaker (it warns; see
+# `judging.not_enforced`).
 UNMAINTAINED = "it is unmaintained"
 CORRECTS = "it corrects what it can and fails only on the rest"
 NEW_FINDINGS_ONLY = "it fails only on the findings a change adds"
-WEAKER = (UNMAINTAINED, CORRECTS, NEW_FINDINGS_ONLY)
+CODE_SCANNING = (
+    "it fails only GitHub's code-scanning check, on new alerts above the threshold the repository's settings choose"
+)
+WEAKER = (UNMAINTAINED, CORRECTS, NEW_FINDINGS_ONLY, CODE_SCANNING)
 _WRITES = re.compile(r"(?:>>?|\btee\s+(?:-a\s+)?|\btouch\s+)\s*([^\s;&|<>]+)")
 
 
@@ -1301,6 +1305,7 @@ __all__ = [
     "AFTER_MERGE",
     "ANCHORED",
     "BY_SETTINGS",
+    "CODE_SCANNING",
     "CORRECTS",
     "GLOB",
     "NEW_FINDINGS_ONLY",

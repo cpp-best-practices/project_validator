@@ -18,7 +18,9 @@ misconfigurations in `--scanners`) or KICS.
 ## `security-scanning`
 
 The same tools: hadolint's security rules, checkov (`bridgecrewio/checkov-action`), `trivy config`
-(`aquasecurity/trivy-action` with `scan-type: config`), KICS (`checkmarx/kics-github-action`).
+(`aquasecurity/trivy-action` with `scan-type: config`), KICS (`checkmarx/kics-github-action`). trivy needs a non-zero
+`--exit-code` (the action's `exit-code`), here and in `static-analysis`, else counts as a SARIF upload
+([checks](../checks.md)).
 
 ## `dependency-audit`
 

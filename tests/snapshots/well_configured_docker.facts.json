@@ -449,6 +449,8 @@
       "argv": [
         "trivy",
         "config",
+        "--exit-code",
+        "1",
         "."
       ],
       "condition": null,

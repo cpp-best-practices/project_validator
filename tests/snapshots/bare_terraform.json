@@ -577,7 +577,7 @@
               },
               "trivy": {
                 "can": {
-                  "scans": "trivy config ."
+                  "scans": "trivy config --exit-code 1 ."
                 },
                 "needs_definition": false,
                 "required": false
@@ -647,7 +647,7 @@
               },
               "trivy": {
                 "can": {
-                  "checks": "trivy config ."
+                  "checks": "trivy config --exit-code 1 ."
                 },
                 "needs_definition": false,
                 "required": false
@@ -941,14 +941,14 @@
     },
     "security-scanning": {
       "details": [
-        "consider running in CI: checkov -d ., trivy config ., kics scan -p ., terrascan scan or tfsec . (now trivy)"
+        "consider running in CI: checkov -d ., trivy config --exit-code 1 ., kics scan -p ., terrascan scan or tfsec . (now trivy)"
       ],
       "message": "no code security scanning found in what CI runs",
       "status": "FAIL"
     },
     "static-analysis": {
       "details": [
-        "consider running terraform init -backend=false && terraform validate, tflint (rulesets in .tflint.hcl), checkov -d ., trivy config ., kics scan -p ., terrascan scan or tfsec . (now trivy) in CI"
+        "consider running terraform init -backend=false && terraform validate, tflint (rulesets in .tflint.hcl), checkov -d ., trivy config --exit-code 1 ., kics scan -p ., terrascan scan or tfsec . (now trivy) in CI"
       ],
       "message": "no static analyzer runs",
       "status": "FAIL"

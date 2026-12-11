@@ -50,7 +50,7 @@ PMD CPD (`pmd cpd`) or jscpd with a `threshold`.
 
 ## `security-scanning`
 
-semgrep or GitLab SAST.
+semgrep failing on findings.
 
 ## `dependency-audit`
 

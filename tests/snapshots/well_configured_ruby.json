@@ -933,7 +933,7 @@
             "known": {
               "CodeQL": {
                 "can": {
-                  "scans": "CodeQL (github/codeql-action)"
+                  "scans": ""
                 },
                 "needs_definition": false,
                 "required": false
@@ -947,7 +947,7 @@
               },
               "GitLab SAST": {
                 "can": {
-                  "scans": "GitLab SAST (Security/SAST.gitlab-ci.yml)"
+                  "scans": ""
                 },
                 "needs_definition": false,
                 "required": false

@@ -1455,13 +1455,15 @@
         "language": "Rust",
         "units": [
           {
-            "advisory": {},
+            "advisory": {
+              "CodeQL": "it fails only GitHub's code-scanning check, on new alerts above the threshold the repository's settings choose"
+            },
             "answer": "yes",
             "defined": {},
             "known": {
               "CodeQL": {
                 "can": {
-                  "scans": "CodeQL (github/codeql-action)"
+                  "scans": ""
                 },
                 "needs_definition": false,
                 "required": false
@@ -1475,7 +1477,7 @@
               },
               "GitLab SAST": {
                 "can": {
-                  "scans": "GitLab SAST (Security/SAST.gitlab-ci.yml)"
+                  "scans": ""
                 },
                 "needs_definition": false,
                 "required": false
@@ -1498,12 +1500,6 @@
             "language": "Rust",
             "level": "scans",
             "runs": {
-              "CodeQL": {
-                "levels": [
-                  "scans"
-                ],
-                "read": []
-              },
               "unsafe_code forbidden": {
                 "levels": [
                   "scans"
@@ -1518,13 +1514,15 @@
             "unknowns": []
           },
           {
-            "advisory": {},
+            "advisory": {
+              "CodeQL": "it fails only GitHub's code-scanning check, on new alerts above the threshold the repository's settings choose"
+            },
             "answer": "yes",
             "defined": {},
             "known": {
               "CodeQL": {
                 "can": {
-                  "scans": "CodeQL (github/codeql-action)"
+                  "scans": ""
                 },
                 "needs_definition": false,
                 "required": false
@@ -1538,7 +1536,7 @@
               },
               "GitLab SAST": {
                 "can": {
-                  "scans": "GitLab SAST (Security/SAST.gitlab-ci.yml)"
+                  "scans": ""
                 },
                 "needs_definition": false,
                 "required": false
@@ -1561,12 +1559,6 @@
             "language": "Rust",
             "level": "scans",
             "runs": {
-              "CodeQL": {
-                "levels": [
-                  "scans"
-                ],
-                "read": []
-              },
               "unsafe_code forbidden": {
                 "levels": [
                   "scans"
@@ -2086,7 +2078,7 @@
     },
     "security-scanning": {
       "details": [],
-      "message": "CI scans the code for security problems with unsafe_code forbidden, CodeQL",
+      "message": "CI scans the code for security problems with unsafe_code forbidden",
       "status": "PASS"
     },
     "static-analysis": {

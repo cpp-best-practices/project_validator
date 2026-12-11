@@ -955,13 +955,15 @@
         "language": "Python",
         "units": [
           {
-            "advisory": {},
+            "advisory": {
+              "CodeQL": "it fails only GitHub's code-scanning check, on new alerts above the threshold the repository's settings choose"
+            },
             "answer": "yes",
             "defined": {},
             "known": {
               "CodeQL": {
                 "can": {
-                  "scans": "CodeQL (github/codeql-action)"
+                  "scans": ""
                 },
                 "needs_definition": false,
                 "required": false
@@ -975,7 +977,7 @@
               },
               "GitLab SAST": {
                 "can": {
-                  "scans": "GitLab SAST (Security/SAST.gitlab-ci.yml)"
+                  "scans": ""
                 },
                 "needs_definition": false,
                 "required": false
@@ -1005,12 +1007,6 @@
             "language": "Python",
             "level": "scans",
             "runs": {
-              "CodeQL": {
-                "levels": [
-                  "scans"
-                ],
-                "read": []
-              },
               "bandit": {
                 "levels": [
                   "scans"
@@ -1513,7 +1509,7 @@
     },
     "security-scanning": {
       "details": [],
-      "message": "CI scans the code for security problems with bandit, CodeQL",
+      "message": "CI scans the code for security problems with bandit",
       "status": "PASS"
     },
     "static-analysis": {

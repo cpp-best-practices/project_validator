@@ -44,7 +44,7 @@ jscpd with a `threshold`.
 
 ## `security-scanning`
 
-semgrep.
+semgrep failing on findings.
 
 ## `dependency-audit`
 

@@ -10,7 +10,7 @@ from project_validator.facts import Facts
 from project_validator.facts.security import SCANS, SECURITY
 from project_validator.policy.security import judge_security
 from project_validator.questions.tooling import tool_answer
-from project_validator.tools.scanners import CODEQL_LANGUAGES, multi_language_scanners
+from project_validator.tools.scanners import SEMGREP_LANGUAGES, multi_language_scanners
 from tests.layouts.model import ProjectLayout
 from tests.support import (
     BARE_PROJECT,
@@ -27,9 +27,9 @@ from tests.support import (
     temp_project,
 )
 
-C_HINT = (
-    "consider running in CI: CodeQL (github/codeql-action), GitLab SAST (Security/SAST.gitlab-ci.yml) or semgrep ci"
-)
+C_HINT = "consider running in CI: semgrep ci"
+CODEQL = {"uses": "github/codeql-action/analyze@v3"}
+UPLOAD = {"uses": "github/codeql-action/upload-sarif@v3", "with": {"sarif_file": "results.sarif"}}
 
 
 def _layouts_of(*languages: str) -> tuple[ProjectLayout, ...]:
@@ -41,8 +41,13 @@ def _layouts_of(*languages: str) -> tuple[ProjectLayout, ...]:
     )
 
 
-def _steps(*steps: Mapping[str, object]) -> dict[str, str]:
-    return {GITHUB_WORKFLOW: json.dumps({"jobs": {"scan": {"runs-on": "ubuntu-latest", "steps": list(steps)}}})}
+def _steps(*steps: Mapping[str, object], on: tuple[str, ...] = ("pull_request",)) -> dict[str, str]:
+    job = {"runs-on": "ubuntu-latest", "steps": list(steps)}
+    return {GITHUB_WORKFLOW: json.dumps({"on": list(on), "jobs": {"scan": job}})}
+
+
+def _runs(*commands: str) -> list[dict[str, str]]:
+    return [{"run": command} for command in commands]
 
 
 def _found(*tools: str) -> Result:
@@ -58,38 +63,82 @@ class SecurityScanningTests(unittest.TestCase):
     def test_applies_to_the_languages_its_scanners_handle(self) -> None:
         self.assertLessEqual({"C", "C++", "Python", "Go", "Rust"}, security_scanning.languages)
 
-    def test_devskim_only_uploads_its_findings(self) -> None:
-        """DevSkim-Action only uploads SARIF: report-only, a failure alone, never suggested (upstream #224)."""
-        devskim = {"uses": "microsoft/DevSkim-Action@v1"}
-        alone = self._run(_steps(devskim))
-        self.assertEqual(alone.status, Status.FAIL, alone)
-        self.assertIn(
-            "DevSkim runs in CI but cannot fail it (it only uploads SARIF: no finding fails CI)", alone.details
+    def test_sarif_checked_on_pull_requests_is_a_weaker_run(self) -> None:
+        """A SARIF upload fails only GitHub's code-scanning check, on new alerts above a threshold the repository's
+        settings choose: weaker than a gate (#562)."""
+        cases: tuple[tuple[str, tuple[Mapping[str, object], ...]], ...] = (
+            ("CodeQL", (CODEQL,)),
+            (
+                "CodeQL",
+                (
+                    *_runs("codeql database analyze db --format=sarif-latest --output=r.sarif"),
+                    *_runs("codeql github upload-results --sarif=r.sarif"),
+                ),
+            ),
+            ("DevSkim", ({"uses": "microsoft/DevSkim-Action@v1"}, UPLOAD)),
+            ("semgrep", (*_runs("semgrep scan --config auto --sarif --output results.sarif"), UPLOAD)),
         )
-        self.assertNotIn("DevSkim", C_HINT)
-        both = self._run(_steps(devskim, {"uses": "github/codeql-action/analyze@v3"}))
-        self.assertEqual(both, _found("CodeQL"))
+        for tool, steps in cases:
+            with self.subTest(tool=tool, steps=steps):
+                result = self._run(_steps(*steps))
+                self.assertEqual((result.status, result.held), (Status.WARN, "weaker"), result)
+                self.assertIn(f"{tool} runs, but fails only GitHub's code-scanning check", result.message)
+                self.assertIn(C_HINT, result.details)
+
+    def test_sarif_uploaded_only_after_merge_is_report_only(self) -> None:
+        """No pull request run uploads it, so no code-scanning check reads it (#562)."""
+        for on in (("push",), ("push", "schedule")):
+            with self.subTest(on=on):
+                result = self._run(_steps(CODEQL, on=on))
+                self.assertEqual(result.status, Status.FAIL, result)
+                self.assertIn("CodeQL only uploads SARIF, from no pull request run", result.message)
+
+    def test_scanners_that_exit_zero_without_an_upload_are_report_only(self) -> None:
+        for tool, steps in (
+            ("CodeQL", ({**CODEQL, "with": {"upload": "never"}},)),
+            ("CodeQL", _runs("codeql database analyze db --format=sarif-latest --output=r.sarif")),
+            ("semgrep", _runs("semgrep scan --config auto")),
+            ("semgrep", _runs("semgrep --config p/ci .")),
+            ("DevSkim", ({"uses": "microsoft/DevSkim-Action@v1"},)),
+        ):
+            with self.subTest(tool=tool, steps=steps):
+                result = self._run(_steps(*steps))
+                self.assertEqual(result.status, Status.FAIL, result)
+                self.assertIn(f"{tool} exits 0 whatever it finds", result.message)
+
+    def test_gitlab_sast_is_report_only(self) -> None:
+        """Blocking a merge on its findings needs GitLab's approval policies, set on the host (#562)."""
+        for template in ("Security/SAST.gitlab-ci.yml", "Jobs/SAST.latest.gitlab-ci.yml"):
+            with self.subTest(template=template):
+                result = self._run({".gitlab-ci.yml": f"include:\n  - template: {template}\n"})
+                self.assertEqual(result.status, Status.FAIL, result)
+                self.assertIn("GitLab SAST only reports", result.message)
+
+    def test_a_scanner_failing_the_job_itself_is_a_gate(self) -> None:
+        for command in ("semgrep ci", "semgrep scan --config auto --error", "semgrep --config p/ci --error ."):
+            with self.subTest(command=command):
+                self.assertEqual(self._run(_steps(*_runs(command), CODEQL)), _found("semgrep"))
 
     def test_fails_without_ci(self) -> None:
         result = self._run(BARE_PROJECT)
         expected = (Status.FAIL, "no code security scanning found in what CI runs", (C_HINT,))
         self.assertEqual((result.status, result.message, result.details), expected)
 
-    def test_passes_with_codeql_in_every_layout_whose_languages_it_reads(self) -> None:
-        # A language some scanner reads but CodeQL does not (Lua, Dockerfile) is judged apart; one nothing scans
-        # (Zig) is skipped, leaving the fixture's C++ to CodeQL. zizmor's action scan is judged apart too.
+    def test_passes_with_semgrep_in_every_layout_whose_languages_it_reads(self) -> None:
+        # A language some scanner reads but semgrep does not (Dockerfile) is judged apart; one nothing scans
+        # (Zig) is skipped, leaving the fixture's C++ to semgrep. zizmor's action scan is judged apart too.
         for layout in PROJECT_LAYOUTS:
             if "GitHub Action" in layout.formats:
                 continue
             scanned_somehow = (layout.languages | layout.formats) & security_scanning.languages
-            unread = scanned_somehow - CODEQL_LANGUAGES
+            unread = scanned_somehow - SEMGREP_LANGUAGES
             with self.subTest(layout=layout.name):
                 result = run_in_every_layout(self, security_scanning, WELL_CONFIGURED, (layout,))
                 if unread:
-                    self.assertNotEqual(result, _found("CodeQL"))
+                    self.assertNotEqual(result, _found("semgrep"))
                     self.assertIn("no code security scanning found in what CI runs", result.message)
                 else:
-                    self.assertEqual(result, _found("CodeQL"))
+                    self.assertEqual(result, _found("semgrep"))
 
     def test_the_scanners_read_their_languages_only(self) -> None:
         self.assertEqual([tool.name for tool in multi_language_scanners(frozenset({"Lua"}))], ["semgrep"])
@@ -103,16 +152,10 @@ class SecurityScanningTests(unittest.TestCase):
                     tool.languages, frozenset({"Python", "Lua"}) if tool.name == "semgrep" else frozenset({"Python"})
                 )
 
-    def test_multi_language_scanners(self) -> None:
-        for files, tool in (
-            (_steps({"uses": "github/codeql-action/analyze@v3"}), "CodeQL"),
-            ({".gitlab-ci.yml": "include:\n  - template: Security/SAST.gitlab-ci.yml\n"}, "GitLab SAST"),
-            ({".gitlab-ci.yml": "include:\n  - template: Jobs/SAST.latest.gitlab-ci.yml\n"}, "GitLab SAST"),
-            (github_job("x", "semgrep ci"), "semgrep"),
-            (_steps({"uses": "returntocorp/semgrep-action@v1"}), "semgrep"),
-        ):
-            with self.subTest(tool=tool, files=files):
-                self.assertEqual(self._run(files), _found(tool))
+    def test_semgrep_ci_from_any_ci_or_its_action_is_a_gate(self) -> None:
+        for files in (github_job("x", "semgrep ci"), _steps({"uses": "returntocorp/semgrep-action@v1"})):
+            with self.subTest(files=files):
+                self.assertEqual(self._run(files), _found("semgrep"))
 
     def test_codeql_outside_ci_does_not_count(self) -> None:
         result = self._run({"CMakeLists.txt": "# uses: github/codeql-action/analyze@v3\n"})

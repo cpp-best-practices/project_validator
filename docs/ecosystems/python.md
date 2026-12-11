@@ -71,7 +71,7 @@ PMD CPD (`pmd cpd`) or jscpd with a `threshold`.
 
 ## `security-scanning`
 
-bandit, or `ruff check` with its `S` rules selected; CodeQL, GitLab SAST or semgrep.
+bandit, or `ruff check` with its `S` rules selected; semgrep failing on findings (CodeQL warns).
 
 ## `dependency-management`
 

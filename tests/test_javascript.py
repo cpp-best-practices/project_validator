@@ -295,7 +295,7 @@ class StaticAnalysisTests(unittest.TestCase):
 
     def test_security_lints_are_a_plugin_or_semgrep_rules(self) -> None:
         plugin = {"eslint.config.mjs": 'import security from "eslint-plugin-security";\n'}
-        for files in ({**plugin, **ci("npx eslint .")}, ci("semgrep scan --config p/typescript")):
+        for files in ({**plugin, **ci("npx eslint .")}, ci("semgrep scan --config p/typescript --error")):
             with self.subTest(files=files):
                 self.assertEqual(run_in_layout(self, "npm JavaScript", security_scanning, files).status, Status.PASS)
         # The plugin finds problems where CI runs eslint.

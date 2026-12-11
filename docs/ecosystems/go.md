@@ -61,7 +61,7 @@ PMD CPD (`pmd cpd`) or jscpd with a `threshold`.
 
 ## `security-scanning`
 
-gosec, or golangci-lint with gosec enabled; CodeQL, GitLab SAST or semgrep.
+gosec, or golangci-lint with gosec enabled; semgrep failing on findings (CodeQL warns).
 
 ## `dependency-management`
 

@@ -1,0 +1,10 @@
+# What uploads SARIF to GitHub code scanning (docs/rules.md section 1): a scanner whose findings reach it only that way
+# fails only GitHub's "Code scanning results" check, which runs on pull requests and fails on new alerts alone.
+# Sources: docs.github.com "Uploading a SARIF file to GitHub" and github/codeql-action's analyze/action.yml.
+actions = ["github/codeql-action/upload-sarif"]
+commands = [["codeql", "github", "upload-results"]]
+# The CodeQL analyze action uploads unless its `upload` input is one of these ("failure-only" uploads on a failed job).
+analyze = "github/codeql-action/analyze"
+analyze_keeps = ["never", "false", "failure-only"]
+# The events whose runs the code-scanning check reports on.
+checked_events = ["pull_request"]

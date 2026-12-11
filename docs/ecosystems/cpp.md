@@ -127,7 +127,7 @@ Artistic Style (`.astylerc`) and uncrustify (`uncrustify.cfg`, `--check`) count 
 
 ## `security-scanning`
 
-CodeQL, GitLab SAST or semgrep.
+semgrep failing on findings (CodeQL warns).
 
 ## `function-limits`
 

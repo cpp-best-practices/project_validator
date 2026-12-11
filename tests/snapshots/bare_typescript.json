@@ -737,7 +737,7 @@
             "known": {
               "CodeQL": {
                 "can": {
-                  "scans": "CodeQL (github/codeql-action)"
+                  "scans": ""
                 },
                 "needs_definition": false,
                 "required": false
@@ -751,7 +751,7 @@
               },
               "GitLab SAST": {
                 "can": {
-                  "scans": "GitLab SAST (Security/SAST.gitlab-ci.yml)"
+                  "scans": ""
                 },
                 "needs_definition": false,
                 "required": false
@@ -1192,7 +1192,7 @@
     },
     "security-scanning": {
       "details": [
-        "consider running in CI: eslint with eslint-plugin-security, CodeQL (github/codeql-action), GitLab SAST (Security/SAST.gitlab-ci.yml) or semgrep ci"
+        "consider running in CI: eslint with eslint-plugin-security or semgrep ci"
       ],
       "message": "no code security scanning found in what CI runs",
       "status": "FAIL"
