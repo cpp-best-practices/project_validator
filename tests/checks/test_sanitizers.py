@@ -228,6 +228,61 @@ class ThreadSanitizerTests(unittest.TestCase):
         statuses = {place.unit: place.result.status for place in result.places}
         self.assertEqual(statuses, {".": Status.WARN, "tools": Status.PASS})
 
+    def test_an_unsettled_tsan_run_leaves_a_unit_without_threads_known(self) -> None:
+        """A TSan run CI may skip could only meet what is not asked there: no unknown (UNKNOWN is for doubts that could
+        change the answer)."""
+        step = {"if": "vars.TSAN == 'true'", "run": 'cmake -B t -DCMAKE_CXX_FLAGS="-fsanitize=thread"'}
+        workflow = {"on": "pull_request", "jobs": {"tsan": {"runs-on": "ubuntu-latest", "steps": [step]}}}
+        ci = {".github/workflows/tsan.yml": json.dumps(workflow)}
+        ubsan = "add_compile_options(-fsanitize=undefined)\n"
+        self.assertEqual(_cmake(self, ubsan, ci).status, Status.WARN)
+        self.assertEqual(_cmake(self, ubsan + "find_package(Threads)\n", ci).status, Status.ERROR)
+
+    def test_a_bazelrc_config_turning_tsan_on_counts(self) -> None:
+        files = {
+            "MODULE.bazel": 'module(name = "app")\n',
+            "BUILD.bazel": 'cc_binary(name = "app", srcs = ["app.cc"])\n',
+            "app.cc": "int main() { return 0; }\n",
+            ".bazelrc": "build:tsan --copt=-fsanitize=thread --linkopt=-fsanitize=thread\n",
+            **github_job("ubuntu-latest", "bazel test --config=tsan //..."),
+        }
+        with temp_project(files) as root:
+            self.assertEqual(sanitizers.run(make_context(root)), TSAN_ALONE)
+
+
+class MemorySanitizerTests(unittest.TestCase):
+    """docs/rules.md section 2: MSan alone meets the core (WARN); it is no memory checker for the rest."""
+
+    def test_memory_sanitizer_alone_warns(self) -> None:
+        msan_alone = Result.warned(
+            "missing sanitizers: AddressSanitizer, UndefinedBehaviorSanitizer",
+            "found MemorySanitizer",
+            "enable AddressSanitizer, UndefinedBehaviorSanitizer",
+        )
+        for build, ci in (
+            ("add_compile_options(-fsanitize=memory)\n", None),
+            ('option(myproject_ENABLE_SANITIZER_MEMORY "" ON)\n', None),
+            ("", github_job("ubuntu-latest", 'cmake -B m -DCMAKE_CXX_FLAGS="-fsanitize=memory"')),
+        ):
+            with self.subTest(build=build, ci=ci):
+                self.assertEqual(_cmake(self, build, ci), msan_alone)
+        build = "project('app', 'cpp', default_options: ['b_sanitize=memory'])\n"
+        self.assertEqual(run_in_layout(self, "Meson C++", sanitizers, {"meson.build": build}), msan_alone)
+
+    def test_memory_sanitizer_does_not_stand_in_for_asan(self) -> None:
+        self.assertEqual(
+            _cmake(self, "add_compile_options(-fsanitize=memory,undefined)\n"),
+            Result.warned(
+                "missing sanitizers: AddressSanitizer",
+                "found UndefinedBehaviorSanitizer, MemorySanitizer",
+                "enable AddressSanitizer",
+            ),
+        )
+
+    def test_it_is_never_asked_for(self) -> None:
+        self.assertEqual(_cmake(self, ASAN_UBSAN), BOTH)
+        self.assertEqual(_cmake(self, "").message, NONE.message)
+
 
 class ValgrindTests(unittest.TestCase):
     """Valgrind's memcheck in CI before merge finds memory errors, as ASan does, but not undefined behaviour."""

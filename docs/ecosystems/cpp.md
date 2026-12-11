@@ -69,8 +69,9 @@ Counted per OS/compiler combination.
 AddressSanitizer and UndefinedBehaviorSanitizer (any one alone warns): `-fsanitize=address,undefined` (MSVC
 `/fsanitize=address`) in build files or a CI command; cmake_template's `ENABLE_SANITIZER_ADDRESS` and
 `ENABLE_SANITIZER_UNDEFINED_BEHAVIOR` on by default or set by CI; Meson's `b_sanitize`; or an R sanitizer image
-(`r-devel-san`, `r-devel-gcc-san`, `r-devel-clang-san`: both; `r-devel-ubsan-clang`: UBSan only). MemorySanitizer is
-not asked.
+(`r-devel-san`, `r-devel-gcc-san`, `r-devel-clang-san`: both; `r-devel-ubsan-clang`: UBSan only). MemorySanitizer
+(`-fsanitize=memory`, `ENABLE_SANITIZER_MEMORY`, `b_sanitize=memory`) counts where found but is never asked, and does
+not stand in for ASan.
 
 ThreadSanitizer (`-fsanitize=thread`, `ENABLE_SANITIZER_THREAD`, `b_sanitize=thread`) counts wherever found, and is
 asked too in a unit whose build files show threads: CMake `find_package(Threads)`, `Threads::Threads`,
