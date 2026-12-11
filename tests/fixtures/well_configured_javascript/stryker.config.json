@@ -1,1 +1,1 @@
-{"testRunner": "jest"}
+{"testRunner": "jest", "thresholds": {"high": 80, "low": 60, "break": 60}}

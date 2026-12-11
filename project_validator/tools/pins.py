@@ -1,4 +1,5 @@
-"""Pinned tool versions in pre-commit config, requirements and package.json, as `PinnedTool` facts (upstream #412).
+"""Pinned tool versions in pre-commit config, requirements, pyproject.toml and package.json, as `PinnedTool` facts
+(upstream #412).
 
 A pre-commit hook takes its repository's `rev:`, or the version a `# frozen:` comment names beside a commit.
 """
@@ -7,6 +8,7 @@ from __future__ import annotations
 
 import json
 import re
+import tomllib
 from collections.abc import Iterator
 
 from project_validator import yaml_support
@@ -42,6 +44,25 @@ def _requirements(path: str, text: str) -> Iterator[Fact]:
             yield PinnedTool(origin=Origin(path=path), package=found["package"], version=version)
 
 
+def _pyproject(path: str, text: str) -> Iterator[Fact]:
+    """The `==` pins of `[project]` dependencies and optional dependencies, and of `[dependency-groups]`."""
+    try:
+        document = tomllib.loads(text)
+    except tomllib.TOMLDecodeError:
+        return
+    project = document.get("project")
+    project = project if isinstance(project, dict) else {}
+    optional, groups = project.get("optional-dependencies"), document.get("dependency-groups")
+    lists = [
+        project.get("dependencies"),
+        *(optional.values() if isinstance(optional, dict) else ()),
+        *(groups.values() if isinstance(groups, dict) else ()),
+    ]
+    for listed in lists:
+        for written in listed if isinstance(listed, list) else ():
+            yield from _requirements(path, written) if isinstance(written, str) else ()
+
+
 def _package_json(path: str, text: str) -> Iterator[Fact]:
     try:
         manifest = json.loads(text)
@@ -58,6 +79,9 @@ PRE_COMMIT_PINS = SettingsReader(
     name="pre-commit pins", files=(".pre-commit-config.yaml", ".pre-commit-config.yml"), read=_pre_commit
 )
 REQUIREMENT_PINS = SettingsReader(
-    name="requirement pins", files=("*requirements*.txt", "requirements/*.txt"), read=_requirements
+    name="requirement pins",
+    files=("*requirements*.txt", "requirements/*.txt", "*requirements*.in", "requirements/*.in"),
+    read=_requirements,
 )
+PYPROJECT_PINS = SettingsReader(name="pyproject pins", files=("pyproject.toml",), read=_pyproject)
 PACKAGE_JSON_PINS = SettingsReader(name="package.json pins", files=("package.json",), read=_package_json)

@@ -1,0 +1,116 @@
+# How each mutation tool fails CI on the mutants that survive (#556). A run that cannot is report-only: FAIL, like
+# any gate that cannot fail (docs/rules.md section 1). A masked exit status (`|| true`, `continue-on-error`) is
+# judged as for every tool.
+#
+# Per tool, by its name:
+# - `fails`: a run fails on survivors with nothing set (cargo-mutants exits 2 on a missed mutant); `never` lists its
+#   programs that never do (Mull's old `mull-cxx`).
+# - `gates`: settings (dotted keys of the tool's settings, where the command runs or at the root) and options (they
+#   start with `-`) that fail it on survivors. One gates when its value is `above` (or `below`) the bound; any other
+#   value enforces nothing (a break of 0). Given at such a value, it overrides `fails`.
+# - `allows`: options that let survivors pass.
+# - `checks`: commands in the same CI job that fail on the survivors a run leaves (mutmut 3 always exits 0): a
+#   `program` with its `gates`, a command fed `fed_by`'s output or running it in a substitution (`$(…)`), one naming
+#   the report `reads`, or one naming the report file the run's `reads_output` options give. Their status must be
+#   able to fail CI, or be tested by the script (`if`, `!`, `&&`).
+# - `fails_before`: a pinned `package` whose every pinned version is below `major` fails on survivors (mutmut 2).
+# - `alone`: why it reports only, when it has no gate to name.
+# - `hint`: the shortest working setup.
+
+# Commands that only pass on what they read, so they check nothing.
+passes_through = ["cat", "tee", "sort", "uniq", "head", "tail", "echo", "printf"]
+
+# StrykerJS: `thresholds.break` (default null, never fails); no command-line option sets it.
+[tools.StrykerJS]
+gates = { "thresholds.break" = { above = 0 } }
+hint = 'set `"thresholds": { "break": 80 }` in stryker.config.json, so a score below 80 fails CI'
+
+# Stryker.NET: `thresholds.break` in stryker-config.json, or `--break-at` / `-b` (default 0, never fails).
+[tools."Stryker.NET"]
+gates = { "thresholds.break" = { above = 0 }, "--break-at" = { above = 0 }, "-b" = { above = 0 } }
+hint = "run `dotnet stryker --break-at 80` (or set thresholds.break in stryker-config.json)"
+
+# PIT: `mutationThreshold` and `testStrengthThreshold` (default 0) and `maxSurviving` (default -1) fail the build;
+# `coverageThreshold` is line coverage, not survivors.
+[tools.PIT]
+hint = "set PIT's mutationThreshold (`<mutationThreshold>80</mutationThreshold>`; Gradle: `mutationThreshold = 80`)"
+
+[tools.PIT.gates]
+mutationThreshold = { above = 0 }
+testStrengthThreshold = { above = 0 }
+maxSurviving = { above = -1 }
+"-DmutationThreshold" = { above = 0 }
+"-DtestStrengthThreshold" = { above = 0 }
+"-DmaxSurviving" = { above = -1 }
+
+# Infection: `--min-msi` / `--min-covered-msi`, or `minMsi` / `minCoveredMsi` in infection.json5; none by default.
+[tools.Infection]
+hint = 'run `infection --min-msi=80`, or set `"minMsi": 80` in infection.json5'
+
+[tools.Infection.gates]
+minMsi = { above = 0 }
+minCoveredMsi = { above = 0 }
+"--min-msi" = { above = 0 }
+"--min-covered-msi" = { above = 0 }
+
+# gremlins: `--threshold-efficacy` or `unleash.threshold.efficacy` (default 0, not enforced; exit 10 below it).
+# Mutant coverage (`--threshold-mcover`) counts uncovered mutants, not survivors.
+[tools.gremlins]
+gates = { "unleash.threshold.efficacy" = { above = 0 }, "--threshold-efficacy" = { above = 0 } }
+hint = "run `gremlins unleash --threshold-efficacy 80`, or set unleash.threshold.efficacy in .gremlins.yaml"
+
+# mutatest: `--exception N` / `-x N` (or `exception` in mutatest.ini / setup.cfg) fails at N survivors.
+[tools.mutatest]
+gates = { exception = { above = 0 }, "--exception" = { above = 0 }, "-x" = { above = 0 } }
+hint = "run `mutatest --exception 1`, so a surviving mutant fails CI"
+
+# mutmut 3: `mutmut run` and `mutmut results` exit 0 whatever survives; `mutmut results` lists the mutants not killed.
+# mutmut 2 exits 2 on a survivor unless `--CI`.
+[tools.mutmut]
+fails_before = { package = "mutmut", major = 3 }
+allows = ["--CI"]
+checks = [{ fed_by = ["mutmut", "results"] }, { reads = "mutmut-cicd-stats.json" }]
+alone = "it exits 0 whatever survives, and nothing in its job checks `mutmut results`"
+hint = 'after `mutmut run`, fail the job on survivors: `test -z "$(mutmut results)"`'
+
+# cosmic-ray: `cosmic-ray exec` exits 0; `cr-rate --fail-over N` fails above a survival rate of N percent.
+[tools.cosmic-ray]
+checks = [{ program = ["cr-rate"], gates = { "--fail-over" = { below = 100 } } }]
+alone = "cosmic-ray exec exits 0 whatever survives, and no `cr-rate --fail-over` below 100 in its job checks it"
+hint = "after `cosmic-ray exec`, run `cr-rate --fail-over 0 <session>.sqlite`, so a surviving mutant fails CI"
+
+# cargo-mutants exits 2 on a missed mutant.
+[tools.cargo-mutants]
+fails = true
+hint = "let `cargo mutants` fail the job: it exits 2 on a missed mutant"
+
+# mutant exits non-zero on an alive mutation.
+[tools.mutant]
+fails = true
+hint = "let `mutant run` fail the job: it exits non-zero on an alive mutation"
+
+# mull-runner fails on survivors since Mull 0.20, unless `--allow-surviving`; `--mutation-score-threshold` (default
+# 100) lowers the bar. `mull-cxx`, removed before then, never failed.
+[tools.Mull]
+fails = true
+never = ["mull-cxx"]
+allows = ["--allow-surviving"]
+gates = { "--mutation-score-threshold" = { above = 0 } }
+hint = "run `mull-runner` without --allow-surviving, so a surviving mutant fails CI"
+
+[tools."dextool mutate"]
+alone = "it has no option to fail on them"
+hint = "dextool mutate cannot fail CI on survivors: run Mull's mull-runner, which does"
+
+[tools.go-mutesting]
+alone = "it exits 0 whatever survives"
+hint = "go-mutesting cannot fail CI on survivors: run `gremlins unleash --threshold-efficacy 80` instead"
+
+# Muter exits 0 whatever survives. `--format json` writes `totalAppliedMutationOperators` and `numberOfKilledMutants`,
+# to stdout or the `--output` / `-o` file.
+[tools.Muter]
+checks = [{ fed_by = ["muter"] }, { reads_output = ["--output", "-o"] }]
+alone = "it exits 0 whatever survives, and nothing in its job checks its report"
+hint = """\
+  run `muter --format json --output muter.json`, then fail on survivors: \
+  `jq -e '.numberOfKilledMutants == .totalAppliedMutationOperators' muter.json`"""

@@ -60,7 +60,8 @@ reaches. The report lists each with its reason.
 
 ## `mutation-testing`
 
-cargo-mutants (`cargo mutants`; `.cargo/mutants.toml`). Changes only: `--in-diff changes.diff`.
+cargo-mutants (`cargo mutants`; `.cargo/mutants.toml`); it fails on a missed mutant, `--check` (build only) is no run.
+Changes only: `--in-diff changes.diff`.
 
 ## `code-formatting`
 

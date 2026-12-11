@@ -19,6 +19,7 @@ from project_validator.components import component_cache, known
 from project_validator.core import Detail
 from project_validator.facts import NOTHING, Command, ConfigurationFile, Fact, Facts, Origin, Setting, Unknown, resolved
 from project_validator.facts.arguments import COMPILERS, given_options, has_option, option_values, program, starts_with
+from project_validator.facts.exit_status import AFTER_MERGE, ON_LABEL
 from project_validator.facts.file_lists import Listed, listed, substituted
 from project_validator.facts.shell import ShellSyntaxError
 
@@ -1248,7 +1249,7 @@ def _tool_run(tool: Tool, command: Command, run: Run, sources: _Sources, scoped:
         read=run.read,
         via=command.via,
         heuristic=run.heuristic or (command.directory or "").startswith("$"),
-        advisory=advisory_of(command) or run.advisory,
+        advisory=_advisory(command, run),
         ungated=run.ungated,
         # What the run itself says it reaches (vitest's typecheck.include, all_critic_ok's lib/) beats its arguments.
         paths=run.paths or named.paths,
@@ -1258,6 +1259,15 @@ def _tool_run(tool: Tool, command: Command, run: Run, sources: _Sources, scoped:
         # Files its caller passes (a pre-commit hook's `files:`) override its own settings, as tools do.
         included=command.included or included,
     )
+
+
+def _advisory(command: Command, run: Run) -> str:
+    """Why the run can't fail CI, else "". A run that can't fail by itself (it only reports) stays so when it runs
+    late: lateness only weakens a gate."""
+    found = advisory_of(command)
+    if run.advisory and not run.advisory.startswith(WEAKER) and found.startswith((AFTER_MERGE, ON_LABEL)):
+        return run.advisory
+    return found or run.advisory
 
 
 def provided(aspect: str, *levels: str | None, read: Iterable[Setting | str] = (), heuristic: bool = False) -> Run:
@@ -1273,11 +1283,13 @@ def provided(aspect: str, *levels: str | None, read: Iterable[Setting | str] = (
 
 
 __all__ = [
+    "AFTER_MERGE",
     "ANCHORED",
     "BY_SETTINGS",
     "CORRECTS",
     "GLOB",
     "NEW_FINDINGS_ONLY",
+    "ON_LABEL",
     "REGEX",
     "UNMAINTAINED",
     "WEAKER",

@@ -43,6 +43,11 @@ mypy (or dmypy), pyright, basedpyright, pyrefly or ty. Strict mode: mypy's `stri
 mutmut (`mutmut run`; `[tool.mutmut]` or setup.cfg's `[mutmut]`), cosmic-ray (`cosmic-ray exec`) or mutatest. Changes
 only: `mutmut run` given mutant names (`mutmut run 'pkg.module.*'`).
 
+A run counts only when something fails CI on surviving mutants. mutmut 2 fails on them (unless `--CI`) where the
+project pins it below 3. mutmut 3 always exits 0, so its job must check the results: a command reading `mutmut results`
+(`test -z "$(mutmut results)"`) or `mutmut-cicd-stats.json`. cosmic-ray needs `cr-rate --fail-over` below 100 in its
+job; mutatest needs `--exception` (`-x`).
+
 ## `code-formatting`
 
 `ruff format --check` (or `--diff`; `[tool.ruff]`, ruff.toml or .ruff.toml), `black --check` (or `--diff`;

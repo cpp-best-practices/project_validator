@@ -76,11 +76,20 @@ def masked(commands: Sequence[ShellCommand], shell: Shell, *, followed: bool = F
     for index in range(len(commands)):
         if reasons[index] == _BACKGROUND and _waited(commands[_end(commands, index, _JOINS)].recorded, waits):
             reasons[index] = ""
-    # A substitution's commands precede their enclosing command and share its status (upstream #479).
+    # A substitution's commands precede their enclosing command and share its status (upstream #479), unless an
+    # `||` inside the substitution masks their pipeline (`$(a | b || true)`).
     for index in reversed(range(len(commands) - 1)):
         if commands[index].nested:
-            reasons[index] = reasons[index + 1]
+            fallback = _nested_fallback(commands, index)
+            reasons[index] = f"|| {fallback}" if fallback else reasons[index + 1]
     return reasons
+
+
+def _nested_fallback(commands: Sequence[ShellCommand], index: int) -> str:
+    """The `||` command that can succeed after the substitution pipeline `commands[index]` is in, else ""."""
+    while commands[index].operator in _PIPES and index + 1 < len(commands) and commands[index + 1].nested:
+        index += 1
+    return commands[index].fallback
 
 
 def after(commands: Sequence[ShellCommand], shell: Shell) -> Shell:
@@ -98,6 +107,13 @@ _CONDITIONS = {
     "until": "an until condition",
     "!": "negated by !",
 }
+# How the reason starts for a command run late: after merge, or only on the pull requests someone labels.
+AFTER_MERGE = "it runs only after merge"
+ON_LABEL = "it runs only when a pull request is labelled"
+_BEFORE_AND = "before && in the middle of the script"
+# Reasons that mean the script tests the command's status (`if grep …; then exit 1; fi`, `! grep …`,
+# `grep … && exit 1`): a check's failure can still fail CI through what tests it.
+TESTED = frozenset({*_CONDITIONS.values(), _BEFORE_AND})
 _PIPES = frozenset({"|", "|&"})
 _JOINS = frozenset({"&&", "||", *_PIPES})
 
@@ -141,7 +157,19 @@ def _reason(commands: Sequence[ShellCommand], index: int, shell: Shell, last: in
         return ""
     if not shell.errexit:
         return "followed by other commands without set -e"
-    return "before && in the middle of the script" if commands[pipeline].operator == "&&" else ""
+    return _BEFORE_AND if commands[pipeline].operator == "&&" else ""
 
 
-__all__ = ["ERREXIT", "POSIX", "STRICT", "Shell", "after", "masked", "set_options", "shell_of"]
+__all__ = [
+    "AFTER_MERGE",
+    "ERREXIT",
+    "ON_LABEL",
+    "POSIX",
+    "STRICT",
+    "TESTED",
+    "Shell",
+    "after",
+    "masked",
+    "set_options",
+    "shell_of",
+]

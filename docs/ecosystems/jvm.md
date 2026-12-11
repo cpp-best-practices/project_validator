@@ -41,7 +41,9 @@ javac's `-Xlint:all`. A Kotlin-only project passes on Kotlin's defaults.
 
 PIT: `mvn pitest:mutationCoverage`, the `pitest` Gradle task, `pitest-maven` with a `mutationCoverage` goal bound, or a
 Gradle task depending on `pitest` (the plugin does not attach it to `check`: add `check.dependsOn("pitest")`). Changes
-only: `pitest:scmMutationCoverage` or `-DwithHistory`.
+only: `pitest:scmMutationCoverage` or `-DwithHistory`. It counts only when it fails on survivors: `mutationThreshold` or
+`testStrengthThreshold` above 0, or `maxSurviving` of 0 or more (plugin configuration, Gradle `pitest` block, or
+`-D`); `coverageThreshold` is line coverage.
 
 ## `code-formatting`
 

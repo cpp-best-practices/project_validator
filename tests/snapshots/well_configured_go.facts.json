@@ -851,7 +851,9 @@
         "github.com/go-gremlins/gremlins/cmd/gremlins@v0.5.0",
         "unleash",
         "--diff",
-        "origin/main"
+        "origin/main",
+        "--threshold-efficacy",
+        "80"
       ],
       "condition": null,
       "directory": null,
@@ -861,7 +863,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:test[0]",
       "kind": "Command",
-      "line": "go run github.com/go-gremlins/gremlins/cmd/gremlins@v0.5.0 unleash --diff origin/main",
+      "line": "go run github.com/go-gremlins/gremlins/cmd/gremlins@v0.5.0 unleash --diff origin/main --threshold-efficacy 80",
       "origin": ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)",
       "piped": [],
       "requires": "",
@@ -873,7 +875,9 @@
         "gremlins",
         "unleash",
         "--diff",
-        "origin/main"
+        "origin/main",
+        "--threshold-efficacy",
+        "80"
       ],
       "condition": null,
       "directory": null,
@@ -883,7 +887,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:test[0]",
       "kind": "Command",
-      "line": "go run github.com/go-gremlins/gremlins/cmd/gremlins@v0.5.0 unleash --diff origin/main",
+      "line": "go run github.com/go-gremlins/gremlins/cmd/gremlins@v0.5.0 unleash --diff origin/main --threshold-efficacy 80",
       "origin": ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)",
       "piped": [],
       "requires": "",
@@ -1261,7 +1265,9 @@
         "github.com/go-gremlins/gremlins/cmd/gremlins@v0.5.0",
         "unleash",
         "--diff",
-        "origin/main"
+        "origin/main",
+        "--threshold-efficacy",
+        "80"
       ],
       "condition": null,
       "directory": null,
@@ -1271,7 +1277,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:test[1]",
       "kind": "Command",
-      "line": "go run github.com/go-gremlins/gremlins/cmd/gremlins@v0.5.0 unleash --diff origin/main",
+      "line": "go run github.com/go-gremlins/gremlins/cmd/gremlins@v0.5.0 unleash --diff origin/main --threshold-efficacy 80",
       "origin": ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)",
       "piped": [],
       "requires": "",
@@ -1283,7 +1289,9 @@
         "gremlins",
         "unleash",
         "--diff",
-        "origin/main"
+        "origin/main",
+        "--threshold-efficacy",
+        "80"
       ],
       "condition": null,
       "directory": null,
@@ -1293,7 +1301,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:test[1]",
       "kind": "Command",
-      "line": "go run github.com/go-gremlins/gremlins/cmd/gremlins@v0.5.0 unleash --diff origin/main",
+      "line": "go run github.com/go-gremlins/gremlins/cmd/gremlins@v0.5.0 unleash --diff origin/main --threshold-efficacy 80",
       "origin": ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)",
       "piped": [],
       "requires": "",
@@ -1671,7 +1679,9 @@
         "github.com/go-gremlins/gremlins/cmd/gremlins@v0.5.0",
         "unleash",
         "--diff",
-        "origin/main"
+        "origin/main",
+        "--threshold-efficacy",
+        "80"
       ],
       "condition": null,
       "directory": null,
@@ -1681,7 +1691,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:test[2]",
       "kind": "Command",
-      "line": "go run github.com/go-gremlins/gremlins/cmd/gremlins@v0.5.0 unleash --diff origin/main",
+      "line": "go run github.com/go-gremlins/gremlins/cmd/gremlins@v0.5.0 unleash --diff origin/main --threshold-efficacy 80",
       "origin": ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)",
       "piped": [],
       "requires": "",
@@ -1693,7 +1703,9 @@
         "gremlins",
         "unleash",
         "--diff",
-        "origin/main"
+        "origin/main",
+        "--threshold-efficacy",
+        "80"
       ],
       "condition": null,
       "directory": null,
@@ -1703,7 +1715,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:test[2]",
       "kind": "Command",
-      "line": "go run github.com/go-gremlins/gremlins/cmd/gremlins@v0.5.0 unleash --diff origin/main",
+      "line": "go run github.com/go-gremlins/gremlins/cmd/gremlins@v0.5.0 unleash --diff origin/main --threshold-efficacy 80",
       "origin": ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)",
       "piped": [],
       "requires": "",
@@ -2081,7 +2093,9 @@
         "github.com/go-gremlins/gremlins/cmd/gremlins@v0.5.0",
         "unleash",
         "--diff",
-        "origin/main"
+        "origin/main",
+        "--threshold-efficacy",
+        "80"
       ],
       "condition": null,
       "directory": null,
@@ -2091,7 +2105,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:test[3]",
       "kind": "Command",
-      "line": "go run github.com/go-gremlins/gremlins/cmd/gremlins@v0.5.0 unleash --diff origin/main",
+      "line": "go run github.com/go-gremlins/gremlins/cmd/gremlins@v0.5.0 unleash --diff origin/main --threshold-efficacy 80",
       "origin": ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)",
       "piped": [],
       "requires": "",
@@ -2103,7 +2117,9 @@
         "gremlins",
         "unleash",
         "--diff",
-        "origin/main"
+        "origin/main",
+        "--threshold-efficacy",
+        "80"
       ],
       "condition": null,
       "directory": null,
@@ -2113,7 +2129,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:test[3]",
       "kind": "Command",
-      "line": "go run github.com/go-gremlins/gremlins/cmd/gremlins@v0.5.0 unleash --diff origin/main",
+      "line": "go run github.com/go-gremlins/gremlins/cmd/gremlins@v0.5.0 unleash --diff origin/main --threshold-efficacy 80",
       "origin": ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)",
       "piped": [],
       "requires": "",
@@ -2491,7 +2507,9 @@
         "github.com/go-gremlins/gremlins/cmd/gremlins@v0.5.0",
         "unleash",
         "--diff",
-        "origin/main"
+        "origin/main",
+        "--threshold-efficacy",
+        "80"
       ],
       "condition": null,
       "directory": null,
@@ -2501,7 +2519,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:test[4]",
       "kind": "Command",
-      "line": "go run github.com/go-gremlins/gremlins/cmd/gremlins@v0.5.0 unleash --diff origin/main",
+      "line": "go run github.com/go-gremlins/gremlins/cmd/gremlins@v0.5.0 unleash --diff origin/main --threshold-efficacy 80",
       "origin": ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)",
       "piped": [],
       "requires": "",
@@ -2513,7 +2531,9 @@
         "gremlins",
         "unleash",
         "--diff",
-        "origin/main"
+        "origin/main",
+        "--threshold-efficacy",
+        "80"
       ],
       "condition": null,
       "directory": null,
@@ -2523,7 +2543,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:test[4]",
       "kind": "Command",
-      "line": "go run github.com/go-gremlins/gremlins/cmd/gremlins@v0.5.0 unleash --diff origin/main",
+      "line": "go run github.com/go-gremlins/gremlins/cmd/gremlins@v0.5.0 unleash --diff origin/main --threshold-efficacy 80",
       "origin": ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)",
       "piped": [],
       "requires": "",
@@ -2901,7 +2921,9 @@
         "github.com/go-gremlins/gremlins/cmd/gremlins@v0.5.0",
         "unleash",
         "--diff",
-        "origin/main"
+        "origin/main",
+        "--threshold-efficacy",
+        "80"
       ],
       "condition": null,
       "directory": null,
@@ -2911,7 +2933,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:test[5]",
       "kind": "Command",
-      "line": "go run github.com/go-gremlins/gremlins/cmd/gremlins@v0.5.0 unleash --diff origin/main",
+      "line": "go run github.com/go-gremlins/gremlins/cmd/gremlins@v0.5.0 unleash --diff origin/main --threshold-efficacy 80",
       "origin": ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)",
       "piped": [],
       "requires": "",
@@ -2923,7 +2945,9 @@
         "gremlins",
         "unleash",
         "--diff",
-        "origin/main"
+        "origin/main",
+        "--threshold-efficacy",
+        "80"
       ],
       "condition": null,
       "directory": null,
@@ -2933,7 +2957,7 @@
       "included": [],
       "job": ".github/workflows/ci.yml:test[5]",
       "kind": "Command",
-      "line": "go run github.com/go-gremlins/gremlins/cmd/gremlins@v0.5.0 unleash --diff origin/main",
+      "line": "go run github.com/go-gremlins/gremlins/cmd/gremlins@v0.5.0 unleash --diff origin/main --threshold-efficacy 80",
       "origin": ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)",
       "piped": [],
       "requires": "",

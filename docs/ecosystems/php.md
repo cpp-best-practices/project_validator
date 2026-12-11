@@ -32,7 +32,8 @@ PHPStan or Psalm. Strict mode: PHPStan `level` 8 or higher, or Psalm `errorLevel
 
 ## `mutation-testing`
 
-Infection (`infection.json5` or `infection.json`). Changes only: `--git-diff-filter` or `--git-diff-lines`.
+Infection (`infection.json5` or `infection.json`). It counts only with a minimum MSI (`--min-msi`, `--min-covered-msi`,
+`minMsi` or `minCoveredMsi`). Changes only: `--git-diff-filter` or `--git-diff-lines`.
 
 ## `code-formatting`
 

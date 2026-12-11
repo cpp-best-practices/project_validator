@@ -3053,6 +3053,38 @@
       "reader": "StrykerJS"
     },
     {
+      "heuristic": false,
+      "key": "testRunner",
+      "kind": "Setting",
+      "origin": "stryker.config.json:testRunner",
+      "tool": "StrykerJS",
+      "value": "jest"
+    },
+    {
+      "heuristic": false,
+      "key": "thresholds.high",
+      "kind": "Setting",
+      "origin": "stryker.config.json:thresholds.high",
+      "tool": "StrykerJS",
+      "value": 80
+    },
+    {
+      "heuristic": false,
+      "key": "thresholds.low",
+      "kind": "Setting",
+      "origin": "stryker.config.json:thresholds.low",
+      "tool": "StrykerJS",
+      "value": 60
+    },
+    {
+      "heuristic": false,
+      "key": "thresholds.break",
+      "kind": "Setting",
+      "origin": "stryker.config.json:thresholds.break",
+      "tool": "StrykerJS",
+      "value": 60
+    },
+    {
       "advisory": "",
       "excluded": [],
       "heuristic": false,

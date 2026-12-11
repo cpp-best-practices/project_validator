@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import json
 import unittest
 from collections.abc import Mapping
 
 from project_validator.c_family.mutation import DEXTOOL, MULL
+from project_validator.checks.mutation_testing import mutation_testing
+from project_validator.core import Result, Status
 from project_validator.ecosystems.dotnet.mutation import STRYKER_NET
 from project_validator.ecosystems.go import GO_MUTESTING, GREMLINS
 from project_validator.ecosystems.javascript.mutation import STRYKER_JS
@@ -17,9 +20,18 @@ from project_validator.ecosystems.rust.mutation import CARGO_MUTANTS
 from project_validator.ecosystems.swift import MUTER
 from project_validator.facts import Facts, Origin
 from project_validator.facts.build import Applies, CompilerOption
-from project_validator.facts.mutation import INCREMENTAL, MUTATION, RUNS, incremental_when, mutated, mutation_tool
-from project_validator.facts.tools import Run, ToolRun
-from tests.support import command, github_job, make_context, temp_project
+from project_validator.facts.mutation import (
+    INCREMENTAL,
+    MUTATION,
+    REPORTS,
+    RUNS,
+    gate_table,
+    incremental_when,
+    mutated,
+    mutation_tool,
+)
+from project_validator.facts.tools import InertRun, Run, Tool, ToolRun
+from tests.support import GITHUB_WORKFLOW, command, github_job, make_context, temp_project
 
 
 class MutationAspectTests(unittest.TestCase):
@@ -63,6 +75,11 @@ class IncrementalWhenTests(unittest.TestCase):
 def ci_tool_runs(files: dict[str, str]) -> tuple[ToolRun, ...]:
     with temp_project(files) as root:
         return make_context(root).facts.of(ToolRun)
+
+
+def make_context_runs(files: dict[str, str]) -> tuple[InertRun, ...]:
+    with temp_project(files) as root:
+        return make_context(root).facts.of(InertRun)
 
 
 def settings_facts_of(files: dict[str, str]) -> Facts:
@@ -294,3 +311,268 @@ class SwiftMutationTests(unittest.TestCase):
     def test_defined_by_muter_conf_yml(self) -> None:
         facts = settings_facts_of({"muter.conf.yml": "executable: /usr/bin/swift\n"})
         self.assertEqual(MUTER.defined(MUTATION, facts), ("muter.conf.yml",))
+
+
+def _advisory(tool: Tool, line: str, files: dict[str, str] | None = None) -> str:
+    """Why `tool`'s run of `line` can't fail CI on surviving mutants, in a project of `files`; "" when it can."""
+    run = tool.claims(command(line), settings_facts_of(files) if files else Facts())
+    if run is None:
+        raise AssertionError(f"no run claimed: {line}")
+    return run.advisory
+
+
+def _job_advisory(tool: str, files: dict[str, str], *steps: str) -> str:
+    """The advisory reason of `tool`'s run in a project of `files` whose one GitHub job runs `steps`."""
+    [found] = [
+        run.advisory for run in ci_tool_runs({**files, **github_job("ubuntu-latest", *steps)}) if run.tool == tool
+    ]
+    return found
+
+
+class SurvivorGateTests(unittest.TestCase):
+    """A run counts only when something fails CI on the mutants that survive it (docs/rules.md section 1, #556)."""
+
+    def assertGated(self, tool: Tool, line: str, files: dict[str, str] | None = None) -> None:
+        self.assertEqual(_advisory(tool, line, files), "", line)
+
+    def assertReportOnly(self, tool: Tool, line: str, files: dict[str, str] | None = None, why: str = "") -> None:
+        found = _advisory(tool, line, files)
+        self.assertTrue(found.startswith(REPORTS), (line, found))
+        self.assertIn(why, found)
+
+    def test_stryker_js_fails_only_under_a_break_threshold(self) -> None:
+        def config(text: str, name: str = "stryker.config.json") -> dict[str, str]:
+            return {name: text}
+
+        self.assertGated(STRYKER_JS, "stryker run", config('{"thresholds": {"high": 80, "low": 60, "break": 60}}'))
+        js = "export default { thresholds: { high: 80, low: 60, break: 50 } };"
+        self.assertGated(STRYKER_JS, "stryker run", config(js, "stryker.config.mjs"))
+        self.assertGated(STRYKER_JS, "stryker run", config('{"thresholds": {"break": 60}}', ".stryker.conf.json"))
+        self.assertReportOnly(STRYKER_JS, "stryker run", config("{}"), "no thresholds.break set")
+        for value in ("0", "null"):
+            found = config(f'{{"thresholds": {{"break": {value}}}}}')
+            self.assertReportOnly(STRYKER_JS, "stryker run", found, f"thresholds.break of {value}")
+        self.assertReportOnly(
+            STRYKER_JS, "stryker run", config("export default { thresholds: { break: null } };", "stryker.conf.js")
+        )
+
+    def test_stryker_js_reads_the_configuration_its_command_names(self) -> None:
+        files = {"ci/stryker.json": '{"thresholds": {"break": 60}}'}
+        self.assertEqual(_job_advisory("StrykerJS", {**files, "index.js": ""}, "npx stryker run ci/stryker.json"), "")
+
+    def test_stryker_net_fails_under_break_at_or_its_configuration_s_break(self) -> None:
+        for line in ("dotnet stryker --break-at 60", "dotnet stryker -b 60", "dotnet stryker --break-at:60"):
+            self.assertGated(STRYKER_NET, line)
+        config = {"stryker-config.json": '{"stryker-config": {"thresholds": {"high": 80, "low": 60, "break": 60}}}'}
+        self.assertGated(STRYKER_NET, "dotnet stryker", config)
+        self.assertReportOnly(STRYKER_NET, "dotnet stryker", None, "no thresholds.break or --break-at or -b set")
+        self.assertReportOnly(STRYKER_NET, "dotnet stryker --break-at 0", None, "--break-at of 0 fails on none")
+
+    def test_a_threshold_whose_value_is_not_known_is_unknown(self) -> None:
+        run = STRYKER_NET.claims(command("dotnet stryker --break-at $BREAK"), Facts())
+        self.assertEqual(
+            run and run.unsettled, "whether it fails on surviving mutants: --break-at is $BREAK, not a number"
+        )
+        self.assertEqual(run and run.provides, {MUTATION: frozenset()})
+
+    def test_pit_fails_under_a_mutation_or_test_strength_threshold_or_a_survivor_limit(self) -> None:
+        def pom(configuration: str) -> dict[str, str]:
+            return _pom(
+                PIT_PLUGIN.replace("<executions>", f"<configuration>{configuration}</configuration><executions>")
+            )
+
+        for setting in (
+            "<mutationThreshold>80</mutationThreshold>",
+            "<testStrengthThreshold>70</testStrengthThreshold>",
+            "<maxSurviving>0</maxSurviving>",
+        ):
+            self.assertGated(PIT, "mvn verify", pom(setting))
+        self.assertGated(PIT, "mvn pitest:mutationCoverage -DmutationThreshold=80", _pom())
+        self.assertReportOnly(
+            PIT, "mvn verify", pom("<coverageThreshold>80</coverageThreshold>"), "no mutationThreshold"
+        )
+        self.assertReportOnly(
+            PIT, "mvn verify", pom("<mutationThreshold>0</mutationThreshold>"), "mutationThreshold of 0"
+        )
+        self.assertReportOnly(PIT, "mvn verify", pom("<maxSurviving>-1</maxSurviving>"), "maxSurviving of -1")
+
+    def test_pit_reads_the_gradle_pitest_block(self) -> None:
+        plugin = 'plugins {\n    id("info.solidsoft.pitest") version "1.15.0"\n}\n'
+        for block in ("pitest {\n    mutationThreshold = 80\n}\n", "pitest {\n    mutationThreshold.set(80)\n}\n"):
+            self.assertGated(PIT, "./gradlew pitest", {"build.gradle.kts": plugin + block})
+        self.assertReportOnly(PIT, "./gradlew pitest", {"build.gradle.kts": plugin}, "no mutationThreshold")
+
+    def test_infection_fails_under_a_minimum_msi(self) -> None:
+        for line in ("infection --min-msi=80", "vendor/bin/infection --min-covered-msi 90"):
+            self.assertGated(INFECTION, line)
+        self.assertGated(INFECTION, "infection", {"infection.json5": "{\n  // gate\n  minMsi: 80,\n}\n"})
+        self.assertGated(INFECTION, "infection", {"infection.json": '{"minCoveredMsi": 90}'})
+        self.assertReportOnly(INFECTION, "infection", {"infection.json5": "{}"}, "no minMsi")
+
+    def test_gremlins_fails_under_an_efficacy_threshold_not_a_coverage_one(self) -> None:
+        self.assertGated(GREMLINS, "gremlins unleash --threshold-efficacy 80")
+        self.assertGated(GREMLINS, "gremlins unleash", {".gremlins.yaml": "unleash:\n  threshold:\n    efficacy: 80\n"})
+        self.assertReportOnly(GREMLINS, "gremlins unleash --threshold-mcover 80")
+        self.assertReportOnly(GREMLINS, "gremlins unleash --threshold-efficacy=0", None, "of 0")
+
+    def test_mutatest_fails_at_its_exception_count(self) -> None:
+        for line in ("mutatest -x 1", "mutatest --exception 3"):
+            self.assertGated(MUTATEST, line)
+        self.assertGated(MUTATEST, "mutatest", {"mutatest.ini": "[mutatest]\nexception = 1\n"})
+        self.assertGated(MUTATEST, "mutatest", {"setup.cfg": "[tool:mutatest]\nexception = 1\n"})
+        self.assertReportOnly(MUTATEST, "mutatest -n 10")
+
+    def test_cargo_mutants_and_mutant_fail_on_survivors_by_default(self) -> None:
+        self.assertGated(CARGO_MUTANTS, "cargo mutants --in-diff changes.diff")
+        self.assertGated(MUTANT, "mutant run")
+
+    def test_cargo_mutants_check_only_builds_the_mutants(self) -> None:
+        files = {"Cargo.toml": "[package]\nname='a'\n", "src/lib.rs": ""}
+        runs = make_context_runs({**files, **github_job("ubuntu-latest", "cargo mutants --check")})
+        self.assertEqual(
+            [(run.tool, run.reason) for run in runs],
+            [("cargo-mutants", "it only builds the mutants: no test runs against them")],
+        )
+
+    def test_mull_runner_fails_on_survivors_unless_allowed(self) -> None:
+        self.assertGated(MULL, "mull-runner build/tests")
+        self.assertGated(MULL, "mull-runner --mutation-score-threshold 80 build/tests")
+        self.assertReportOnly(
+            MULL, "mull-runner --allow-surviving build/tests", None, "--allow-surviving lets them pass"
+        )
+        self.assertReportOnly(MULL, "mull-runner --mutation-score-threshold 0 build/tests", None, "of 0")
+        self.assertReportOnly(MULL, "mull-cxx -test-framework=GoogleTest a.out", None, "mull-cxx never fails on them")
+
+    def test_tools_with_no_survivor_gate_only_report(self) -> None:
+        self.assertReportOnly(DEXTOOL, "dextool mutate test", None, "it has no option to fail on them")
+        self.assertReportOnly(GO_MUTESTING, "go-mutesting ./...", None, "it exits 0 whatever survives")
+        self.assertReportOnly(MUTER, "muter", None, "it exits 0 whatever survives, and nothing in its job checks")
+
+    def test_mutmut_counts_with_a_check_of_its_results_in_its_job(self) -> None:
+        """mutmut 3's `mutmut run` and `mutmut results` exit 0 whatever survives: the job must check the results."""
+        python = {"pyproject.toml": "[project]\nname='a'\n", "a.py": ""}
+        for check in (
+            'test -z "$(mutmut results)"',
+            "mutmut results | grep -q survived && exit 1",
+            "! mutmut results | grep -q survived",
+            "if mutmut results | grep -q survived; then exit 1; fi",
+            "mutmut export-cicd-stats\njq -e '.survived == 0' mutants/mutmut-cicd-stats.json",
+        ):
+            self.assertEqual(_job_advisory("mutmut", python, "mutmut run", check), "", check)
+        for check in (
+            "mutmut results",
+            "mutmut results | tee results.txt",
+            "mutmut results | grep -q survived || true",
+        ):
+            found = _job_advisory("mutmut", python, "mutmut run", check)
+            self.assertTrue(found.startswith(REPORTS), (check, found))
+        self.assertTrue(_job_advisory("mutmut", python, "mutmut run").startswith(REPORTS))
+
+    def test_muter_counts_with_a_check_of_its_report_in_its_job(self) -> None:
+        """Muter exits 0 whatever survives; a check of its JSON report (`--output`, or piped) is the gate."""
+        swift = {"Package.swift": "// swift-tools-version:5.9\n", "Sources/App/App.swift": ""}
+        check = "jq -e '.numberOfKilledMutants == .totalAppliedMutationOperators'"
+        for run, test in (
+            ("muter --format json --output muter.json", f"{check} muter.json"),
+            ("muter --format json -o reports/muter.json", f"{check} reports/muter.json"),
+            ("set -o pipefail\nmuter --format json | " + check, None),
+        ):
+            steps = (run,) if test is None else (run, test)
+            self.assertEqual(_job_advisory("Muter", swift, *steps), "", steps)
+        for steps in (
+            ("muter",),
+            ("muter --output muter.json", "cat muter.json"),
+            ("muter -o a.json", f"{check} b.json"),
+        ):
+            self.assertTrue(_job_advisory("Muter", swift, *steps).startswith(REPORTS), steps)
+
+    def test_mutmut_2_fails_on_survivors_where_the_project_pins_it(self) -> None:
+        """mutmut 2 exits 2 on a survivor (unless --CI); only mutmut 3 needs a check of its results."""
+        python = {"pyproject.toml": "[project]\nname='a'\n", "a.py": ""}
+        for pinned in (
+            {"requirements-dev.txt": "mutmut==2.4.5\n"},
+            {"requirements.in": "mutmut==2.4.5\n"},
+            {"pyproject.toml": "[project]\nname='a'\n[project.optional-dependencies]\ntest = ['mutmut==2.4.5']\n"},
+            {"pyproject.toml": "[project]\nname='a'\n[dependency-groups]\ndev = ['mutmut==2.4.4']\n"},
+        ):
+            self.assertEqual(_job_advisory("mutmut", {**python, **pinned}, "mutmut run"), "", pinned)
+        self.assertEqual(_job_advisory("mutmut", python, "pip install mutmut==2.4.5", "mutmut run"), "")
+        for steps in (("pip install mutmut==3.10.0", "mutmut run"), ("pip install mutmut==2.4.5", "mutmut run --CI")):
+            self.assertTrue(_job_advisory("mutmut", python, *steps).startswith(REPORTS), steps)
+        both = {"requirements.txt": "mutmut==2.4.5\n", "ci/requirements.txt": "mutmut==3.10.0\n"}
+        self.assertTrue(_job_advisory("mutmut", {**python, **both}, "mutmut run").startswith(REPORTS))
+
+    def test_a_check_in_another_job_does_not_count(self) -> None:
+        python = {"pyproject.toml": "[project]\nname='a'\n", "a.py": ""}
+        jobs = {
+            "mutate": {"runs-on": "ubuntu-latest", "steps": [{"run": "mutmut run"}]},
+            "check": {"runs-on": "ubuntu-latest", "steps": [{"run": 'test -z "$(mutmut results)"'}]},
+        }
+        [run] = [
+            run for run in ci_tool_runs({**python, GITHUB_WORKFLOW: json.dumps({"jobs": jobs})}) if run.tool == "mutmut"
+        ]
+        self.assertTrue(run.advisory.startswith(REPORTS))
+
+    def test_cosmic_ray_counts_with_cr_rate_failing_over_a_rate_below_100(self) -> None:
+        python = {"pyproject.toml": "[project]\nname='a'\n", "a.py": "", "cr.toml": ""}
+        run = "cosmic-ray exec cr.toml session.sqlite"
+        self.assertEqual(_job_advisory("cosmic-ray", python, run, "cr-rate --fail-over 0 session.sqlite"), "")
+        for check in ("cr-rate --fail-over 100 session.sqlite", "cr-rate session.sqlite"):
+            self.assertTrue(_job_advisory("cosmic-ray", python, run, check).startswith(REPORTS), check)
+
+    def test_a_masked_run_cannot_fail_whatever_its_gate(self) -> None:
+        rust = {"Cargo.toml": "[package]\nname='a'\n", "src/lib.rs": ""}
+        self.assertEqual(_job_advisory("cargo-mutants", rust, "cargo mutants || true"), "|| true")
+        js = {"index.js": "", "stryker.config.json": '{"thresholds": {"break": 60}}'}
+        self.assertEqual(_job_advisory("StrykerJS", js, "npx stryker run || true"), "|| true")
+
+
+class MutationTestingCheckTests(unittest.TestCase):
+    def _result(self, files: dict[str, str], workflow: dict[str, object] | None = None) -> Result:
+        with temp_project(files if workflow is None else {**files, GITHUB_WORKFLOW: json.dumps(workflow)}) as root:
+            return mutation_testing.run(make_context(root))
+
+    def test_a_gated_run_passes(self) -> None:
+        files = {"index.js": "", "stryker.config.json": '{"thresholds": {"break": 60}}'}
+        result = self._result({**files, **github_job("ubuntu-latest", "npx stryker run")})
+        self.assertEqual(result.status, Status.PASS, result)
+
+    def test_a_report_only_run_fails_with_the_tool_s_recipe(self) -> None:
+        files = {"index.js": "", "stryker.config.json": "{}"}
+        result = self._result({**files, **github_job("ubuntu-latest", "npx stryker run")})
+        self.assertEqual(result.status, Status.FAIL, result)
+        self.assertEqual(result.message, "StrykerJS only reports surviving mutants: no thresholds.break set")
+        self.assertIn(gate_table("StrykerJS")["hint"], result.details)
+
+    def test_a_scheduled_report_only_run_still_fails(self) -> None:
+        """A schedule counts fully for mutation testing (section 5), but only for a run that can fail."""
+        python = {"pyproject.toml": "[project]\nname='a'\n", "a.py": ""}
+        steps = [{"run": "mutmut run"}]
+        workflow: dict[str, object] = {
+            "on": {"schedule": [{"cron": "0 3 * * 6"}]},
+            "jobs": {"m": {"runs-on": "ubuntu-latest", "steps": steps}},
+        }
+        result = self._result(python, workflow)
+        self.assertEqual(result.status, Status.FAIL, result)
+        self.assertIn(gate_table("mutmut")["hint"], result.details)
+        steps.append({"run": 'test -z "$(mutmut results)"'})
+        self.assertEqual(self._result(python, workflow).status, Status.PASS)
+
+    def test_every_tool_has_a_recipe(self) -> None:
+        for tool in (
+            STRYKER_JS,
+            STRYKER_NET,
+            PIT,
+            INFECTION,
+            GREMLINS,
+            GO_MUTESTING,
+            MUTMUT,
+            COSMIC_RAY,
+            MUTATEST,
+            CARGO_MUTANTS,
+            MUTANT,
+            MULL,
+            DEXTOOL,
+            MUTER,
+        ):
+            self.assertTrue(gate_table(tool.name).get("hint"), tool.name)

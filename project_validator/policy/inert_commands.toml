@@ -31,7 +31,10 @@ builds = [
 # coverage report and can fail CI).
 [[programs]]
 program = ["cargo", "mutants"]
-options = { "--list" = "it only lists the mutants", "--list-files" = "it only lists the files it would mutate" }
+[programs.options]
+"--list" = "it only lists the mutants"
+"--list-files" = "it only lists the files it would mutate"
+"--check" = "it only builds the mutants: no test runs against them"
 
 [[programs]]
 program = ["pytest"]

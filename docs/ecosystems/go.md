@@ -37,6 +37,8 @@ Programs built with `-buildmode=pie`. A module with no `package main` is skipped
 ## `mutation-testing`
 
 gremlins (`gremlins unleash`; `.gremlins.yaml`) or go-mutesting. Changes only: `gremlins unleash --diff <branch>`.
+gremlins counts only with an efficacy threshold (`--threshold-efficacy` or `unleash.threshold.efficacy`);
+go-mutesting never fails on surviving mutants, so it never counts.
 
 ## `code-formatting`
 

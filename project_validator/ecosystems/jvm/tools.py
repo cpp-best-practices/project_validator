@@ -20,6 +20,7 @@ from project_validator.ecosystems.jvm import (
     undeclared,
     wired_run,
 )
+from project_validator.ecosystems.jvm.mutation import gradle_thresholds, pom_thresholds
 from project_validator.facts import Command, Fact, Facts, Origin, Setting, Unknown
 from project_validator.facts.audit import audited, auditor
 from project_validator.facts.coverage import Granularity, coverage_tool, reported
@@ -92,6 +93,7 @@ def _read_maven_plugins(path: str, text: str) -> Iterator[Setting]:
         artifact = (plugin.findtext("artifactId") or "").strip()
         goals = tuple((goal.text or "").strip() for goal in plugin.iter("goal"))
         yield from settings("Maven", path, ((f"plugin.{artifact}", goals),))
+        yield from pom_thresholds(path, plugin)
     # The POM's artifact and its parent's, to spot an external parent that may declare plugins (`jvm.undeclared`).
     ids = (("artifact", root.findtext("artifactId")), ("parent", root.findtext("parent/artifactId")))
     yield from settings("Maven", path, ((key, value.strip()) for key, value in ids if value and value.strip()))
@@ -107,10 +109,11 @@ _GRADLE_TASK_LINK = re.compile(r"\b(?:finalizedBy|dependsOn)\b\s*\(?\s*(?:tasks\
 
 
 def _read_gradle_settings(path: str, text: str) -> Iterator[Setting]:
-    """The plugins a Gradle build applies and the tasks it links (`finalizedBy`), regex-matched."""
+    """The plugins a Gradle build applies and the tasks it links (`finalizedBy`), regex-matched; PIT's thresholds."""
     yield from matched_settings(
         "Gradle", path, text, {"plugin": (_GRADLE_PLUGIN_ID, None), "task": (_GRADLE_TASK_LINK, None)}
     )
+    yield from gradle_thresholds(path, text)
 
 
 # Every Gradle script: convention plugins under buildSrc apply plugins too.

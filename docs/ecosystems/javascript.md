@@ -40,7 +40,8 @@ A linter: eslint, `biome lint` or `biome ci`, `deno lint`, or oxlint.
 
 ## `mutation-testing`
 
-StrykerJS (`stryker run`; `stryker.config.*` or `stryker.conf.*`). Changes only: `--incremental`.
+StrykerJS (`stryker run`; `stryker.config.*` or `stryker.conf.*`, or the file `stryker run` names). It counts only
+with `thresholds.break` above 0, which fails a run below that score. Changes only: `--incremental`.
 
 ## `code-formatting`
 

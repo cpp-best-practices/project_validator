@@ -1,8 +1,9 @@
 # How a tool's command line names the files it checks (upstream #471), giving `ToolRun.paths` (upstream #333).
 
 # Programs whose words are never project paths: GitLab's template include marker (`gitlab-template
-# Security/SAST.gitlab-ci.yml`, see `ci.gitlab`) names a template GitLab ships.
-pathless_programs = ["gitlab-template"]
+# Security/SAST.gitlab-ci.yml`, see `ci.gitlab`) names a template GitLab ships; cosmic-ray names its configuration and
+# session files, and the configuration names the code.
+pathless_programs = ["gitlab-template", "cosmic-ray"]
 
 # Interpreters whose first word, when it has a script's suffix, is a build script they run (`texlua l3build.lua
 # check`): no path the run reads. Not python and the like: there the script is often the test itself.
