@@ -17,7 +17,7 @@ from project_validator.build_systems.cmake.generator_expressions import generate
 from project_validator.build_systems.cmake.syntax import Invocation
 from project_validator.build_systems.cmake.values import Item, Value, elements
 from project_validator.facts import Fact, Origin, Setting
-from project_validator.facts.build import BuildSetting, CompilerOption, disjuncts, implied_options
+from project_validator.facts.build import BuildSetting, BuildUse, CompilerOption, disjuncts, implied_options
 from project_validator.facts.conditions import ALWAYS, Condition, both
 from project_validator.facts.dependencies import Declared
 from project_validator.facts.roles import role
@@ -204,6 +204,10 @@ class Collector:
                 builds = both(frame.condition, word.when, value.when)
                 self._add(word.origin or frame.origin(invocation), builds, options, kind, target)
 
+    def uses(self, frame: Frame, invocation: Invocation, kind: str, names: Iterable[str]) -> None:
+        origin = frame.origin(invocation)
+        self.facts += (BuildUse(origin=origin, build_system=BUILD_SYSTEM, kind=kind, name=name) for name in names)
+
     def ctest(self, frame: Frame, invocation: Invocation, key: str, value: object) -> None:
         self.facts.append(Setting(origin=frame.origin(invocation), tool="CTest", key=key, value=value))
 
@@ -285,11 +289,34 @@ def _target_options(kind: str) -> Callable[[Collector, Frame, Invocation, list[V
     return record
 
 
+# A variable reference as written (`${CMAKE_THREAD_LIBS_INIT}`), read before evaluation empties an unset one.
+_REFERENCE = re.compile(r"\$\{(\w+)\}")
+
+
+def _linked(collector: Collector, frame: Frame, invocation: Invocation, words: list[Value], target: str | None) -> None:
+    """Flags among linked libraries (`-fsanitize=address`) are link options; the rest, and the variables written
+    among them, are recorded as used."""
+    collector.options(frame, invocation, (word for word in words if word.text.startswith("-")), "link", target)
+    libraries = (word.text for word in words if word.text and not word.text.startswith("-"))
+    written = (name for argument in invocation.arguments for name in _REFERENCE.findall(argument.text))
+    collector.uses(frame, invocation, "library", libraries)
+    collector.uses(frame, invocation, "variable", written)
+
+
 def _link_libraries(collector: Collector, frame: Frame, invocation: Invocation, words: list[Value]) -> None:
-    """Flags among the libraries a target links (`-fsanitize=address`) are link options."""
+    """`target_link_libraries(target ...)`."""
     if words:
-        flags = (word for word in words[1:] if word.text.startswith("-"))
-        collector.options(frame, invocation, flags, "link", words[0].text)
+        _linked(collector, frame, invocation, [word for word in words[1:] if word.text not in _SCOPES], words[0].text)
+
+
+def _global_link_libraries(collector: Collector, frame: Frame, invocation: Invocation, words: list[Value]) -> None:
+    """`link_libraries(...)`: linked by every target below."""
+    _linked(collector, frame, invocation, words, None)
+
+
+def _find_package(collector: Collector, frame: Frame, invocation: Invocation, words: list[Value]) -> None:
+    """`find_package(Threads REQUIRED)`: the package is used."""
+    collector.uses(frame, invocation, "package", (word.text for word in words[:1]))
 
 
 def _add_definitions(collector: Collector, frame: Frame, invocation: Invocation, words: list[Value]) -> None:
@@ -552,6 +579,8 @@ _COMMANDS: Mapping[str, Callable[[Collector, Frame, Invocation, list[Value]], No
     "target_compile_definitions": _target_options("definition"),
     "target_link_options": _target_options("link"),
     "target_link_libraries": _link_libraries,
+    "link_libraries": _global_link_libraries,
+    "find_package": _find_package,
     "target_compile_features": _compile_features,
     "set_target_properties": _set_target_properties,
     "set_property": _set_property,

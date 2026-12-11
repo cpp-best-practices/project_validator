@@ -18,6 +18,7 @@ from project_validator.build_systems.bazel.syntax import Rule, rules
 from project_validator.build_systems.model import BuildSystem
 from project_validator.facts import Command, Fact, Facts, Origin, Setting, Unknown, resolved
 from project_validator.facts.arguments import option_values
+from project_validator.facts.build import BuildUse
 from project_validator.facts.settings import SettingsReader, unreadable
 from project_validator.facts.testing import test_runner, tested
 from project_validator.facts.tools import Definition, Run
@@ -104,8 +105,11 @@ def _test_rule(path: str, rule: Rule, name: str) -> Iterator[Fact]:
         )
 
 
+_OPTIONS = ("copts", "linkopts")
+
+
 def _read_build_file(path: str, text: str) -> Iterator[Fact]:
-    """The kinds of rule a BUILD file calls, and its test rules."""
+    """The kinds of rule a BUILD file calls, its test rules, and the compiler and linker options its rules list."""
     found, problems = rules(text)
     if problems and not found:
         first = problems[0]
@@ -117,6 +121,20 @@ def _read_build_file(path: str, text: str) -> Iterator[Fact]:
     for rule in found:
         if rule.kind.endswith("_test") and rule.name is not None:
             yield from _test_rule(path, rule, rule.name)
+        yield from _options(path, rule)
+
+
+def _options(path: str, rule: Rule) -> Iterator[BuildUse]:
+    """The words a rule's `copts` and `linkopts` list, as written (`-pthread`)."""
+    for kind in _OPTIONS:
+        listed = rule.attributes.get(kind)
+        words = listed if isinstance(listed, list) else ()
+        origin = Origin(path=path, at=(rule.name or rule.kind, kind))
+        yield from (
+            BuildUse(origin=origin, build_system=BAZEL_NAME, kind=kind, name=word)
+            for word in words
+            if isinstance(word, str)
+        )
 
 
 BAZEL_BUILD_FILES = SettingsReader(name=BAZEL_NAME, files=("BUILD", "BUILD.bazel"), read=_read_build_file)

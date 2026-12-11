@@ -15,7 +15,7 @@ from project_validator.build_systems.meson.evaluation import BUILD_FILE, Evaluat
 from project_validator.core import Context, Project
 from project_validator.facts import Command, Fact, Origin, Setting, Unknown, resolved
 from project_validator.facts.arguments import positional, starts_with
-from project_validator.facts.build import BuildSetting, CompilerOption, disjuncts, implied_options
+from project_validator.facts.build import BuildSetting, BuildUse, CompilerOption, disjuncts, implied_options
 from project_validator.facts.conditions import both
 from project_validator.facts.expansion import CommandExpander, Expansion, Script
 from project_validator.facts.roles import role
@@ -85,6 +85,11 @@ class Collector:
                     default=default,
                 )
             )
+
+    def dependency(self, frame: Frame, name: str) -> None:
+        self.facts.append(
+            BuildUse(origin=frame.origin("dependency"), build_system=BUILD_SYSTEM, kind="dependency", name=name)
+        )
 
     def test(self, frame: Frame) -> None:
         self.facts.append(Setting(origin=frame.origin("test"), tool=BUILD_SYSTEM, key="test", value=True))

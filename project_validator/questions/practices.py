@@ -114,7 +114,7 @@ def _compiled(
             # Shown as found only when all of it says the same kind of thing (valgrind alone, not beside an ASan flag).
             if all(found_.shown for found_ in evidence) and (what := evidence[0].shown):
                 shown.append((requirement.name, what))
-        else:
+        elif requirement.asked(facts, at):
             missing.append(requirement.name)
     return Compiled(compiler=compiler, found=tuple(found), missing=tuple(missing), shown=tuple(shown))
 

@@ -1,0 +1,11 @@
+# What in a C or C++ unit's build files shows it uses threads (docs/rules.md section 2, #660): its sanitizer rest then
+# asks for ThreadSanitizer too. Each key is a kind of name a build file uses (see `BuildUse`); `options` are compile or
+# link options in any build file.
+
+package = ["Threads"]  # CMake find_package()
+library = ["Threads::Threads", "pthread"]  # CMake target_link_libraries() and link_libraries()
+variable = ["CMAKE_THREAD_LIBS_INIT"]  # CMake, written among linked libraries
+dependency = ["threads"]  # Meson dependency()
+copts = ["-pthread"]  # Bazel
+linkopts = ["-pthread", "-lpthread"]  # Bazel
+options = ["-pthread", "-lpthread"]

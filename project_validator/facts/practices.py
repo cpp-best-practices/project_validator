@@ -62,6 +62,9 @@ class Evidence:
 
 type Found = Callable[[Facts, str | None], Iterable[Evidence]]
 
+type Place = tuple[str, str]
+"""A language and a unit, where a practice is asked."""
+
 
 def _nothing(_facts: Facts, _compiler: str | None) -> Iterator[Evidence]:
     return iter(())
@@ -69,6 +72,10 @@ def _nothing(_facts: Facts, _compiler: str | None) -> Iterator[Evidence]:
 
 def _kept(_setting: Setting, _facts: Facts) -> str:
     return ""
+
+
+def _everywhere(_facts: Facts, _at: Place | None) -> bool:
+    return True
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -101,6 +108,9 @@ class Requirement:
     # The tools whose runs on a matched command decide which units and languages it meets the requirement for
     # (`lab -L` through its eslint run, `go test -race` through go test); empty: wherever the command is.
     reached_by: tuple[str, ...] = ()
+    # Whether it is asked at a place (None: anywhere); found where not asked, it still counts (ThreadSanitizer in a
+    # unit without threads).
+    asked: Callable[[Facts, Place | None], bool] = _everywhere
 
     @property
     def in_files(self) -> re.Pattern[str] | None:
@@ -312,10 +322,6 @@ def advisory_texts(facts: Facts) -> Texts:
     return facts.shared(
         "advisory ci texts", lambda: Texts(tuple((command, command_text(command)) for command in commands))
     )
-
-
-type Place = tuple[str, str]
-"""A language and a unit, where a practice is asked."""
 
 
 def met(

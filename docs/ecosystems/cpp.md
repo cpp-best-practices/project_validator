@@ -66,11 +66,17 @@ Counted per OS/compiler combination.
 
 ## `sanitizers`
 
-AddressSanitizer and UndefinedBehaviorSanitizer (one alone warns): `-fsanitize=address,undefined` (MSVC
+AddressSanitizer and UndefinedBehaviorSanitizer (any one alone warns): `-fsanitize=address,undefined` (MSVC
 `/fsanitize=address`) in build files or a CI command; cmake_template's `ENABLE_SANITIZER_ADDRESS` and
 `ENABLE_SANITIZER_UNDEFINED_BEHAVIOR` on by default or set by CI; Meson's `b_sanitize`; or an R sanitizer image
-(`r-devel-san`, `r-devel-gcc-san`, `r-devel-clang-san`: both; `r-devel-ubsan-clang`: UBSan only). ThreadSanitizer and
-MemorySanitizer are not asked.
+(`r-devel-san`, `r-devel-gcc-san`, `r-devel-clang-san`: both; `r-devel-ubsan-clang`: UBSan only). MemorySanitizer is
+not asked.
+
+ThreadSanitizer (`-fsanitize=thread`, `ENABLE_SANITIZER_THREAD`, `b_sanitize=thread`) counts wherever found, and is
+asked too in a unit whose build files show threads: CMake `find_package(Threads)`, `Threads::Threads`,
+`${CMAKE_THREAD_LIBS_INIT}` or `pthread` linked; `-pthread` or `-lpthread` in options; Meson `dependency('threads')`;
+Bazel `copts` or `linkopts` with them (the list is `policy/threads.toml`). There, ASan and UBSan without TSan warn,
+suggesting a separate TSan job: TSan cannot share a build with ASan.
 
 ## `compiler-warnings`
 

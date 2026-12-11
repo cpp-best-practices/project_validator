@@ -1,4 +1,5 @@
-"""The sanitizers check: C and C++ build with ASan and UBSan in some configuration (one warns, neither fails); Rust
+"""The sanitizers check: C and C++ build with ASan and UBSan in some configuration, and TSan where threads are used
+(one warns, none fails); Rust
 runs Miri or builds with -Zsanitizer; Go runs the race detector."""
 
 from __future__ import annotations
@@ -7,6 +8,7 @@ import json
 import unittest
 from typing import ClassVar
 
+from project_validator.c_family.sanitizers import TSAN_HINT
 from project_validator.checks.sanitizers import sanitizers
 from project_validator.core import Result, Status
 from project_validator.ecosystems import C_FAMILY
@@ -92,12 +94,13 @@ class CAndCxxSanitizersTests(unittest.TestCase):
         self.assertEqual(
             _cmake(self, "add_compile_options(-fsanitize=undefined,thread)\n"),
             Result.warned(
-                "missing sanitizers: AddressSanitizer", "found UndefinedBehaviorSanitizer", "enable AddressSanitizer"
+                "missing sanitizers: AddressSanitizer",
+                "found UndefinedBehaviorSanitizer, ThreadSanitizer",
+                "enable AddressSanitizer",
             ),
         )
 
-    def test_other_sanitizers_and_the_fuzzer_alone_are_not_asked_for(self) -> None:
-        self.assertEqual(_cmake(self, "add_compile_options(-fsanitize=thread)\n").status, Status.FAIL)
+    def test_the_fuzzer_alone_is_no_sanitizer(self) -> None:
         self.assertEqual(_cmake(self, "add_compile_options(-fsanitize=fuzzer)\n").status, Status.FAIL)
         self.assertEqual(_cmake(self, "add_compile_options(-fsanitize-address-use-after-scope)\n").status, Status.FAIL)
 
@@ -135,6 +138,95 @@ class CAndCxxSanitizersTests(unittest.TestCase):
             ),
         )
         self.assertEqual(meson("").status, Status.FAIL)
+
+
+TSAN_ALONE = Result.warned(
+    "missing sanitizers: AddressSanitizer, UndefinedBehaviorSanitizer",
+    "found ThreadSanitizer",
+    "enable AddressSanitizer, UndefinedBehaviorSanitizer",
+)
+NO_TSAN = Result.warned(
+    "missing sanitizers: ThreadSanitizer",
+    "found AddressSanitizer, UndefinedBehaviorSanitizer",
+    "enable ThreadSanitizer",
+    TSAN_HINT,
+)
+ALL_THREE = Result.passed("sanitizers are enabled: AddressSanitizer, UndefinedBehaviorSanitizer, ThreadSanitizer")
+ASAN_UBSAN = "add_compile_options(-fsanitize=address,undefined)\n"
+
+
+class ThreadSanitizerTests(unittest.TestCase):
+    """docs/rules.md section 2 (#660): ThreadSanitizer alone meets the core; units whose build files show threads also
+    need it in the rest."""
+
+    def test_thread_sanitizer_alone_warns(self) -> None:
+        tsan_job = github_job("ubuntu-latest", 'cmake -B tsan -DCMAKE_CXX_FLAGS="-fsanitize=thread"')
+        for build, ci in (
+            ("add_compile_options(-fsanitize=thread)\n", None),
+            ('option(myproject_ENABLE_SANITIZER_THREAD "" ON)\n', None),
+            ("", tsan_job),
+        ):
+            with self.subTest(build=build, ci=ci):
+                self.assertEqual(_cmake(self, build, ci), TSAN_ALONE)
+
+    def test_a_unit_without_threads_passes_without_it(self) -> None:
+        self.assertEqual(_cmake(self, ASAN_UBSAN), BOTH)
+        self.assertEqual(_cmake(self, ASAN_UBSAN + "add_compile_options(-fsanitize=thread)\n"), ALL_THREE)
+
+    def test_cmake_threads_need_it_beside_asan_and_ubsan(self) -> None:
+        for threads in (
+            "find_package(Threads REQUIRED)\n",
+            "target_link_libraries(app PRIVATE Threads::Threads)\n",
+            "target_link_libraries(app PRIVATE ${CMAKE_THREAD_LIBS_INIT})\n",
+            "link_libraries(pthread)\n",
+            "target_link_libraries(app PRIVATE -pthread)\n",
+            "add_compile_options(-pthread)\n",
+        ):
+            with self.subTest(threads=threads):
+                self.assertEqual(_cmake(self, ASAN_UBSAN + threads), NO_TSAN)
+        ci = github_job("ubuntu-latest", "cmake -B tsan -Dmyproject_ENABLE_SANITIZER_THREAD=ON")
+        self.assertEqual(_cmake(self, ASAN_UBSAN + "find_package(Threads)\n", ci), ALL_THREE)
+
+    def test_threads_with_no_sanitizer_name_all_three(self) -> None:
+        result = _cmake(self, "find_package(Threads)\n")
+        self.assertEqual(
+            result.message, "no sanitizers found; enable AddressSanitizer, UndefinedBehaviorSanitizer, ThreadSanitizer"
+        )
+        self.assertEqual(result.details[-1], TSAN_HINT)
+
+    def test_meson_threads_dependency_needs_it(self) -> None:
+        build = "project('app', 'cpp', default_options: ['b_sanitize=address,undefined'])\nt = dependency('threads')\n"
+        self.assertEqual(run_in_layout(self, "Meson C++", sanitizers, {"meson.build": build}), NO_TSAN)
+        ci = github_job("ubuntu-latest", "meson setup tsan -Db_sanitize=thread")
+        result = run_in_layout(self, "Meson C++", sanitizers, {"meson.build": build, **ci})
+        self.assertEqual(result, ALL_THREE)
+
+    def test_bazel_linkopts_with_pthread_need_it(self) -> None:
+        files = {
+            "MODULE.bazel": 'module(name = "app")\n',
+            "BUILD.bazel": 'cc_binary(name = "app", srcs = ["app.cc"], linkopts = ["-pthread"])\n',
+            "app.cc": "int main() { return 0; }\n",
+        }
+        asan = github_job(
+            "ubuntu-latest", "bazel test --copt=-fsanitize=address,undefined --linkopt=-fsanitize=address //..."
+        )
+        with temp_project({**files, **asan}) as root:
+            self.assertEqual(sanitizers.run(make_context(root)).message, "missing sanitizers: ThreadSanitizer")
+        files["BUILD.bazel"] = files["BUILD.bazel"].replace('"-pthread"', '"-lm"')
+        with temp_project({**files, **asan}) as root:
+            self.assertEqual(sanitizers.run(make_context(root)).status, Status.PASS)
+
+    def test_only_the_unit_with_threads_needs_it(self) -> None:
+        files = {
+            "CMakeLists.txt": "project(a LANGUAGES CXX)\nfind_package(Threads)\n" + ASAN_UBSAN,
+            "a.cpp": "int a() { return 1; }\n",
+            "tools/meson.build": "project('b', 'cpp', default_options: ['b_sanitize=address,undefined'])\n",
+            "tools/b.cpp": "int b() { return 1; }\n",
+        }
+        with temp_project(files) as root:
+            result = sanitizers.run(make_context(root))
+        statuses = {place.unit: place.result.status for place in result.places}
+        self.assertEqual(statuses, {".": Status.WARN, "tools": Status.PASS})
 
 
 class ValgrindTests(unittest.TestCase):
