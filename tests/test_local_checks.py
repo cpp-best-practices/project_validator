@@ -6,6 +6,7 @@ import unittest
 
 from project_validator.ci.local_checks import LOCAL_CHECKS, entry_command, local_check_files
 from project_validator.core import Options, Status
+from project_validator.facts import Unknown
 from project_validator.plugins import discover
 from project_validator.runner import run_check
 from tests.support import make_context, temp_project
@@ -47,6 +48,13 @@ class EntryPointTests(unittest.TestCase):
         }
         with temp_project(files) as root:
             self.assertEqual(local_check_files(make_context(root).project), ())
+
+    def test_a_package_that_does_not_parse_may_hold_the_check_script_so_it_is_unknown(self) -> None:
+        with temp_project({"package.json": '{"scripts": {'}) as root:
+            context = make_context(root)
+            self.assertEqual([found.path for found in local_check_files(context.project)], ["package.json"])
+            unknown = [fact.subject for fact in context.facts.of(Unknown) if fact.hides == "commands"]
+        self.assertEqual(unknown, ["the script check"])
 
     def test_real_ci_is_the_pipeline_when_there_is_some(self) -> None:
         with temp_project({**PYTHON, ".github/workflows/ci.yml": WORKFLOW}) as root:

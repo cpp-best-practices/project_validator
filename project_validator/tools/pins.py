@@ -63,6 +63,8 @@ def _pyproject(path: str, text: str) -> Iterator[Fact]:
 
 
 def _package_json(path: str, text: str) -> Iterator[Fact]:
+    """The exact pins of `devDependencies` and `dependencies`. None when it does not parse:
+    `PACKAGE_JSON_DEPENDENCIES` reports it unknown."""
     manifest = read_json(text)
     for table in ("devDependencies", "dependencies"):
         listed = nested(manifest, table)

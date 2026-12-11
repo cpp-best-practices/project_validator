@@ -3,13 +3,14 @@ from __future__ import annotations
 import unittest
 
 from project_validator.evidence import json_value
+from project_validator.facts.manifests import Unreadable
 from tests.support import make_context, temp_project
 
 
 class JsonValueTests(unittest.TestCase):
-    def test_a_file_that_does_not_parse_has_no_values(self) -> None:
+    def test_a_file_that_does_not_parse_is_unreadable_not_missing(self) -> None:
         with temp_project({"package.json": '{"license": '}) as root:
-            self.assertIsNone(json_value(make_context(root), "package.json", "license"))
+            self.assertIsInstance(json_value(make_context(root), "package.json", "license"), Unreadable)
 
     def test_a_value_below_one_that_is_not_an_object_is_missing(self) -> None:
         with temp_project({"package.json": '{"license": "MIT"}'}) as root:

@@ -355,6 +355,14 @@ class WorkspaceScriptTests(unittest.TestCase):
         unknown = {found.subject: found.reason for found in facts.of(Unknown)}
         self.assertEqual(unknown["the nx target lint of packages/b2"], "its executor custom:lint is not read")
 
+    def test_an_nx_target_in_a_file_that_does_not_parse_is_unknown(self) -> None:
+        files = {**NX, "packages/a/project.json": "{", "nx.json": "{", **_workflow(("nx run-many -t test", None))}
+        with temp_project(files) as root:
+            facts = make_context(root).facts
+        unknown = {found.subject: found.origin.path for found in facts.of(Unknown) if found.hides == "commands"}
+        self.assertEqual(unknown["the nx target test of packages/a"], "packages/a/project.json")
+        self.assertEqual(unknown["the nx target test of packages/c"], "nx.json")
+
 
 def _roles(files: dict[str, str]) -> dict[str, str]:
     with temp_project(files) as root:

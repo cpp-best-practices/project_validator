@@ -36,7 +36,8 @@ _OTHER_PACKAGES = re.compile(
 
 
 def _beside_a_package(project: Project) -> bool:
-    """Whether the root holds another package's manifest, or a package.json with workspaces."""
+    """Whether the root holds another package's manifest, or a package.json with workspaces (not one that does not
+    parse: `PACKAGE_JSON_DEPENDENCIES` reports it unknown)."""
     if any(_OTHER_PACKAGES.fullmatch(path) for path in project.files() if "/" not in path):
         return True
     if not project.exists("package.json"):

@@ -512,6 +512,15 @@ class ScriptExpansionTests(unittest.TestCase):
         )
         self.assertFalse([command for command in facts.of(Command) if command.via])
 
+    def test_a_script_or_task_in_a_file_that_does_not_parse_is_unknown(self) -> None:
+        broken = {"package.json": '{"workspaces": ["web"]}', "web/package.json": "{", "deno.json": "{"}
+        steps = ("npm --prefix web test", "npm run lint --workspaces", "deno task fmt")
+        with temp_project({**broken, **github_job("ubuntu-latest", *steps)}) as root:
+            facts = make_context(root).facts
+        unknown = [(fact.subject, fact.origin.path) for fact in facts.of(Unknown) if fact.hides == "commands"]
+        expected = [("the script test", "web/package.json"), ("the script lint", "web/package.json")]
+        self.assertEqual(unknown, [*expected, ("the task fmt", "deno.json")])
+
     def test_vite_plus_runs_vitest_oxlint_and_oxfmt(self) -> None:
         # `vp test --run` (upstream #486); `vp check` checks formatting and lints the paths it is given.
         self.assertEqual(

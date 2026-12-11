@@ -16,6 +16,7 @@ from project_validator.facts.coverage import Granularity, coverage_tool, reporte
 from project_validator.facts.expansion import CommandExpander, Expansion, Script, joined, launcher
 from project_validator.facts.formatting import Enforcement, flagged, format_tool
 from project_validator.facts.limits import Rule, limiter, unlimited
+from project_validator.facts.manifests import Unreadable
 from project_validator.facts.security import scanned, scanner
 from project_validator.facts.settings import (
     SettingsReader,
@@ -79,6 +80,8 @@ def _composer_scripts(command: Command, context: Context) -> Iterator[Expansion]
         return None
     path = joined(options.get("--working-dir") or options.get("-d") or command.directory, COMPOSER_JSON)
     scripts = json_value(context, path, "scripts")
+    if isinstance(scripts, Unreadable):
+        return iter((scripts.unknown(path, f"the Composer command {words[0]}"),))
     scripts = scripts if isinstance(scripts, dict) else {}
     names, explicit = _script_names(words)
     if explicit and names and names[0] not in scripts:
