@@ -213,6 +213,7 @@ class HaskellTests(unittest.TestCase):
                 "missing GHC warning flags: -Wredundant-constraints",
                 "found -Wall -Wcompat -Widentities",
                 "enable -Wredundant-constraints",
+                held="rest",
             ),
         )
         everything = self._cabal(compiler_warnings, {"app.cabal": "library\n  ghc-options: -Weverything\n"})

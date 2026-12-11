@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from project_validator.core import Detail, Result
+from dataclasses import replace
+
+from project_validator.core import Detail, Result, Status
 from project_validator.questions.license import LicenseAnswer
 
 HINT = "add a LICENSE file with the text of a license (see https://choosealicense.com)"
@@ -79,8 +81,14 @@ def judge_license(answer: LicenseAnswer, *, allow_unknown: bool) -> Result:
     """No license file fails; warn instead when packages have their own, or a manifest or the README names one.
 
     An unrecognised file, a file that only names its license, or a manifest that disagrees also warns. Never unknown.
+    Each warning is an incomplete property (docs/rules.md section 2).
     """
     del allow_unknown
+    result = _judged(answer)
+    return replace(result, held="property") if result.status is Status.WARN else result
+
+
+def _judged(answer: LicenseAnswer) -> Result:
     if not answer.files and answer.packages:
         names = ", ".join(sorted(answer.packages_licenses())) or "unrecognised licenses"
         return Result.warned(

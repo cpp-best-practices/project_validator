@@ -102,6 +102,7 @@ class LicenseTests(unittest.TestCase):
         result = _run({"LICENSE": "All rights reserved.\n", "COPYING": MIT})
         self.assertEqual(result.status, Status.WARN)
         self.assertEqual(result.message, "the license in LICENSE is not recognised (the others hold MIT)")
+        self.assertEqual(result.held, "property")  # the ledger books it as an incomplete property
 
     def test_a_note_about_the_license_files_beside_them_is_no_license(self) -> None:
         """A note pointing at the license files beside it (CRAN's `MIT + file LICENSE` stub, a COPYING saying which
@@ -190,6 +191,7 @@ class ReadmeAndPrefaceTests(unittest.TestCase):
                         f"no license file; README.md says the project is under {licenses}, without its text",
                         HINT,
                         "README.md",
+                        held="property",
                     ),
                 )
 
@@ -262,6 +264,7 @@ class DeclaredLicenseTests(unittest.TestCase):
                 "the manifest declares another license than the license files",
                 "pyproject.toml declares Apache-2.0, but the license files are MIT",
                 "make the manifest's license and the license files agree",
+                held="property",
             ),
         )
 

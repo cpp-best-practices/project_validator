@@ -19,10 +19,21 @@ CAUSES: dict[str, tuple[str, str]] = {
         "Gates whose answer is not known",
         "make what CI runs readable (each check's details say what could not be read)",
     ),
-    "warning": (
-        "Gates in place but not enforced",
-        "let the step fail CI: no `|| true`, `continue-on-error` or pipe without pipefail, and warnings as errors",
+    "rest": (
+        "Gates with the core but not the rest",
+        "add what each check names as missing (more warning flags, a second sanitizer, a kept fuzz corpus, ...)",
     ),
+    "lines": (
+        "Coverage enforced on lines where branches can be",
+        "measure branch coverage and fail CI when it falls below a threshold",
+    ),
+    "weaker": (
+        "Runs weaker than enforcing",
+        "replace an unmaintained tool, fail the job on what a fixer changes (`git diff --exit-code`), and fail on "
+        "all findings, not only new ones",
+    ),
+    "property": ("Properties present but incomplete", "complete them as each check says"),
+    "warning": ("Checks short of the bar for other reasons", "do what each check's message says it lacks"),
     "after-merge": (
         "Gates that run only after merge",
         "run them on pull requests too, so a change is checked before it lands",

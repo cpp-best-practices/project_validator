@@ -172,7 +172,10 @@ class ClojureTests(unittest.TestCase):
         self.assertEqual(
             partial,
             Result.warned(
-                "missing Clojure lints: *warn-on-reflection*", "found clj-kondo", "enable *warn-on-reflection*"
+                "missing Clojure lints: *warn-on-reflection*",
+                "found clj-kondo",
+                "enable *warn-on-reflection*",
+                held="rest",
             ),
         )
         # Installing clj-kondo is not running it.

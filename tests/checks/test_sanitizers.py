@@ -81,6 +81,7 @@ class CAndCxxSanitizersTests(unittest.TestCase):
                 "missing sanitizers: UndefinedBehaviorSanitizer",
                 "found AddressSanitizer",
                 "enable UndefinedBehaviorSanitizer",
+                held="rest",
             ),
         )
         self.assertEqual(
@@ -89,6 +90,7 @@ class CAndCxxSanitizersTests(unittest.TestCase):
                 "missing sanitizers: UndefinedBehaviorSanitizer",
                 "found AddressSanitizer",
                 "enable UndefinedBehaviorSanitizer",
+                held="rest",
             ),
         )
         self.assertEqual(
@@ -97,6 +99,7 @@ class CAndCxxSanitizersTests(unittest.TestCase):
                 "missing sanitizers: AddressSanitizer",
                 "found UndefinedBehaviorSanitizer, ThreadSanitizer",
                 "enable AddressSanitizer",
+                held="rest",
             ),
         )
 
@@ -135,6 +138,7 @@ class CAndCxxSanitizersTests(unittest.TestCase):
                 "missing sanitizers: UndefinedBehaviorSanitizer",
                 "found AddressSanitizer",
                 "enable UndefinedBehaviorSanitizer",
+                held="rest",
             ),
         )
         self.assertEqual(meson("").status, Status.FAIL)
@@ -144,12 +148,14 @@ TSAN_ALONE = Result.warned(
     "missing sanitizers: AddressSanitizer, UndefinedBehaviorSanitizer",
     "found ThreadSanitizer",
     "enable AddressSanitizer, UndefinedBehaviorSanitizer",
+    held="rest",
 )
 NO_TSAN = Result.warned(
     "missing sanitizers: ThreadSanitizer",
     "found AddressSanitizer, UndefinedBehaviorSanitizer",
     "enable ThreadSanitizer",
     TSAN_HINT,
+    held="rest",
 )
 ALL_THREE = Result.passed("sanitizers are enabled: AddressSanitizer, UndefinedBehaviorSanitizer, ThreadSanitizer")
 ASAN_UBSAN = "add_compile_options(-fsanitize=address,undefined)\n"
@@ -258,6 +264,7 @@ class MemorySanitizerTests(unittest.TestCase):
             "missing sanitizers: AddressSanitizer, UndefinedBehaviorSanitizer",
             "found MemorySanitizer",
             "enable AddressSanitizer, UndefinedBehaviorSanitizer",
+            held="rest",
         )
         for build, ci in (
             ("add_compile_options(-fsanitize=memory)\n", None),
@@ -276,6 +283,7 @@ class MemorySanitizerTests(unittest.TestCase):
                 "missing sanitizers: AddressSanitizer",
                 "found UndefinedBehaviorSanitizer, MemorySanitizer",
                 "enable AddressSanitizer",
+                held="rest",
             ),
         )
 
@@ -301,6 +309,7 @@ class ValgrindTests(unittest.TestCase):
                         "missing sanitizers: UndefinedBehaviorSanitizer",
                         "found valgrind memcheck",
                         "enable UndefinedBehaviorSanitizer",
+                        held="rest",
                     ),
                 )
 
@@ -344,6 +353,7 @@ class FuzzedTests(unittest.TestCase):
             Result.warned(
                 "sanitizers run only in the ClusterFuzzLite fuzz targets: only what they reach is checked",
                 "run the tests under -fsanitize=address,undefined too",
+                held="weaker",
             ),
         )
 

@@ -28,7 +28,7 @@ def _missing(answer: CoverageAnswer, required: Granularity, *, allow_unknown: bo
         return unknown(f"whether CI measures {required} coverage", answer.unknowns, *coarser, known)
     enforced = _enforced_coarser(answer, required) is not None
     if coarser and enforced:  # rule 8: enforced, but coarser than required
-        return Result.warned(f"coverage is enforced, but not {required} coverage", *coarser, known)
+        return Result.warned(f"coverage is enforced, but not {required} coverage", *coarser, known, held="lines")
     if coarser:  # report-only (docs/rules.md section 1)
         return Result.failed(
             f"coverage is measured, but not {required} coverage, and no threshold fails CI", *coarser, known
@@ -84,7 +84,9 @@ def judge_coverage(answer: CoverageAnswer, *, allow_unknown: bool) -> Result:
     if answer[required].rung is not Rung.GATED:
         coarser = _enforced_coarser(answer, required)
         if coarser is not None:  # enforced, but on lines: weaker than the bar
-            return Result.warned(f"{message}; {coarser} coverage is enforced, but no {required} threshold", *hints)
+            return Result.warned(
+                f"{message}; {coarser} coverage is enforced, but no {required} threshold", *hints, held="lines"
+            )
         # report-only, like any gate that cannot fail CI (docs/rules.md section 1)
         return Result.failed(f"{message}, but no threshold fails CI when it falls", *hints)
     path = answer[Granularity.PATH]

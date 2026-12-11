@@ -50,7 +50,7 @@ def judge_analysis(answer: ToolAnswer, *, allow_unknown: bool) -> Result:
         defaults = (f"{tool} has no configuration of its checks, so it runs only its defaults" for tool in undefined)
         problems = [*_idle(answer, answer.required_idle()), *defaults]
         if problems:
-            return Result.warned(f"{tools_ran(answer)}, but {'; '.join(problems)}", *hints)
+            return Result.warned(f"{tools_ran(answer)}, but {'; '.join(problems)}", *hints, held="rest")
         return Result.passed(tools_ran(answer))
     if configured := [name for name, _ in answer.defined]:
         return Result.failed("; ".join(_idle(answer, tuple(configured))), *hints)
