@@ -72,9 +72,9 @@ key_of = "flake8"
 [tsc]
 key = ["*"]
 
-# The tools below are named only for their inline suppressions (`eslint-disable`, `//nolint`, `rubocop:disable`): a
-# comment that turns off only rules not listed here turns off lint rules that find no bugs, which costs nothing. A
-# tool not named in this file finds bugs with every rule (cppcheck, Error Prone, PHPStan).
+# The tools below are named for their inline suppressions (`eslint-disable`, `//nolint`, `rubocop:disable`) and
+# ESLint's path switch-offs: one that turns off only rules not listed here turns off lint rules that find no bugs, which
+# costs nothing. A tool not named in this file finds bugs with every rule (cppcheck, Error Prone, PHPStan).
 
 # eslint: its core rules of the "possible problems" kind, and the rules of the TypeScript, React hooks and security
 # plugins that find bugs; not its suggestions (`no-console`, `max-len`, `prefer-const`) nor its layout rules.

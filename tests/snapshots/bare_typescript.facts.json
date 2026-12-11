@@ -158,6 +158,11 @@
       "kind": "ConfigurationFile",
       "origin": "package.json",
       "reader": "eslint ignores"
+    },
+    {
+      "kind": "ConfigurationFile",
+      "origin": "package.json",
+      "reader": "eslint overrides"
     }
   ],
   "map": {
