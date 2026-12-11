@@ -78,6 +78,8 @@ FLAG_VARIABLES: Mapping[str, Condition] = {
 SYMBOLIC = frozenset(DIMENSION_VARIABLES) | frozenset(FLAG_VARIABLES)
 
 _TRUE = frozenset({"1", "ON", "YES", "TRUE", "Y"})
+# A true constant as a regex, any case: `-DOPTION=on`.
+TRUE_CONSTANT = rf"(?i:{'|'.join(sorted(_TRUE, key=lambda word: (-len(word), word)))})\b"
 _FALSE = frozenset({"0", "OFF", "NO", "FALSE", "N", "IGNORE", "NOTFOUND", ""})
 
 
@@ -245,6 +247,7 @@ __all__ = [
     "LANGUAGE",
     "PLATFORM",
     "SYMBOLIC",
+    "TRUE_CONSTANT",
     "Operand",
     "Variables",
     "condition",

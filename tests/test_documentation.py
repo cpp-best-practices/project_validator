@@ -16,6 +16,10 @@ PLUGINS = ROOT / "docs" / "plugins.md"
 ECOSYSTEM_PAGES = ROOT / "docs" / "ecosystems"
 CHECK_ROW = re.compile(r"^\| `(?P<check>[a-z0-9-]+)` \|", re.MULTILINE)
 CHECK_HEADING = re.compile(r"^## `(?P<check>[a-z0-9-]+)`$", re.MULTILINE)
+# A `*.py` or `*.toml` file, or a path under `project_validator/`, not inside a URL.
+NAMED_PATH = re.compile(r"(?<![\w./:-])((?:[\w.-]+/)*[\w.-]+\.(?:py|toml)|project_validator/[\w./-]*[\w/])(?![\w/])")
+# Paths the docs name in a user's project, or tools' names: not this repository's files.
+USER_FACING = frozenset({"scripts/release.py", "check.py", ".project_validator.toml", "coverage.py"})
 
 
 def _checks_section() -> str:
@@ -29,6 +33,22 @@ class ChecksPageTests(unittest.TestCase):
     def test_every_check_is_documented_once(self) -> None:
         rows = [row["check"] for row in CHECK_ROW.finditer(_checks_section())]
         self.assertEqual(sorted(rows), sorted(found.name for found in discover().checks))
+
+
+class NamedPathTests(unittest.TestCase):
+    def test_every_path_the_docs_name_exists(self) -> None:
+        """Paths are this repository's (`tests/...`) or the package's (`policy/score.toml`); patterns are skipped."""
+        for doc in sorted([*(ROOT / "docs").glob("*.md"), ROOT / "README.md"]):
+            named = {
+                found for found in NAMED_PATH.findall(doc.read_text(encoding="utf-8")) if not set(found) & set("*<>")
+            }
+            missing = {
+                path
+                for path in named - USER_FACING
+                if not any((ROOT / base / path).exists() for base in ("", "project_validator"))
+            }
+            with self.subTest(doc=doc.name):
+                self.assertEqual(missing, set())
 
 
 class EcosystemPageTests(unittest.TestCase):

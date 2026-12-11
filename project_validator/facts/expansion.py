@@ -351,7 +351,7 @@ def _environments(
 
 def _choices(reached: Mapping[str, Values], argv: tuple[str, ...]) -> tuple[list[str], list[list[str]]]:
     """Multi-valued variables `argv` names, with their values; none past `MOST_VALUES` combinations."""
-    named = {name for word in argv for pair in _REFERENCE.findall(word) for name in pair if name}
+    named = {name for word in argv for pair in SHELL.pattern.findall(word) for name in pair if name}
     several = sorted(name for name, value in reached.items() if value and len(value) > 1 and name in named)
     choices = [sorted(reached[name] or ()) for name in several]
     return ([], []) if prod(map(len, choices)) > MOST_VALUES else (several, choices)
@@ -463,7 +463,6 @@ def _given_languages(words: Iterable[str]) -> frozenset[str]:
 # A program name that is wholly an expression (`${{ matrix.runs.test }}`).
 _EXPRESSION_NAME = re.compile(r"\$\{\{[^{}]*\}\}")
 # `$NAME` and `${NAME}` in a command's words.
-_REFERENCE = re.compile(r"\$(?:\{([A-Za-z_]\w*)\}|([A-Za-z_]\w*))")
 # Variables the shell sets itself.
 _SHELL_SET = frozenset({"0", "_", "BASH", "SHELL"})
 
@@ -584,7 +583,8 @@ def _absorbed(ways: list[frozenset[str]]) -> list[frozenset[str]]:
     """`ways` without each "NOT X" that another way already covers with X in its place, so the text does not depend on
     the order the requirements were first met ("A or B and NOT A" and "B or A and NOT B" are both "A or B")."""
     simpler = list(ways)
-    for index, way in enumerate(simpler):
+    for index, first in enumerate(simpler):
+        way = first
         for literal in sorted(found for found in way if found.startswith(NOT)):
             flipped = way - {literal} | {literal.removeprefix(NOT)}
             if any(other <= flipped for at, other in enumerate(simpler) if at != index):

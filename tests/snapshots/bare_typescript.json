@@ -1039,7 +1039,7 @@
       "details": [
         "consider running in CI: PMD CPD (pmd cpd --dir .) or jscpd (npx jscpd --threshold 0 .)"
       ],
-      "message": "no copy-paste detection found in CI configuration",
+      "message": "no copy-paste detection found in what CI runs",
       "status": "FAIL"
     },
     "coverage": {
@@ -1061,7 +1061,7 @@
       "details": [
         "consider running in CI: npm audit, pnpm audit, yarn npm audit, bun audit, yarn audit, GitLab Dependency Scanning (Security/Dependency-Scanning.gitlab-ci.yml), osv-scanner, trivy fs, snyk test or actions/dependency-review-action"
       ],
-      "message": "no dependency vulnerability audit found in CI configuration",
+      "message": "no dependency vulnerability audit found in what CI runs",
       "status": "FAIL"
     },
     "dependency-management": {
@@ -1180,7 +1180,7 @@
       "details": [
         "consider running gitleaks, TruffleHog (trufflesecurity/trufflehog) or detect-secrets in CI or as a pre-commit hook; GitHub's secret scanning and push protection are repository settings, which cannot be seen from here"
       ],
-      "message": "no secret scanning found in CI configuration",
+      "message": "no secret scanning found in what CI runs",
       "status": "FAIL"
     },
     "security-policy": {
@@ -1194,7 +1194,7 @@
       "details": [
         "consider running in CI: eslint with eslint-plugin-security, CodeQL (github/codeql-action), GitLab SAST (Security/SAST.gitlab-ci.yml) or semgrep ci"
       ],
-      "message": "no code security scanning found in CI configuration",
+      "message": "no code security scanning found in what CI runs",
       "status": "FAIL"
     },
     "static-analysis": {

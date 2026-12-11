@@ -18,7 +18,7 @@ from dataclasses import replace
 from pathlib import PurePosixPath
 
 from project_validator import policy_tables
-from project_validator.build_systems.cmake.conditions import constant
+from project_validator.build_systems.cmake.conditions import TRUE_CONSTANT, constant
 from project_validator.ecosystems.model import C_FAMILY
 from project_validator.facts import ActionStep, CiJob, Command, Facts, resolved
 from project_validator.facts.arguments import program
@@ -43,7 +43,6 @@ ASAN = Flag("AddressSanitizer", rf"-fsanitize={_LIST.format('address')}|/fsaniti
 UBSAN = Flag("UndefinedBehaviorSanitizer", rf"-fsanitize={_LIST.format('undefined')}", hints=("sanitize",))
 TSAN = Flag("ThreadSanitizer", rf"-fsanitize={_LIST.format('thread')}", hints=("sanitize",))
 MSAN = Flag("MemorySanitizer", rf"-fsanitize={_LIST.format('memory')}", hints=("sanitize",))
-_TRUE = r"(?i:ON|TRUE|YES|Y|1)\b"
 
 
 def _option_names(sanitizer: str) -> re.Pattern[str]:
@@ -63,7 +62,7 @@ _MESON_VALUES = {ASAN.name: "address", UBSAN.name: "undefined", TSAN.name: "thre
 def _configured(flag: Flag) -> tuple[str, ...]:
     """CI command-line settings that turn the sanitizer on: the CMake option or Meson's `-Db_sanitize=...`."""
     option = _OPTIONS[flag.name].pattern.removeprefix("(?:^|_)").removesuffix("$")
-    return (rf"\w*{option}(?::BOOL)?={_TRUE}", rf"b_sanitize={_LIST.format(_MESON_VALUES[flag.name])}\b")
+    return (rf"\w*{option}(?::BOOL)?={TRUE_CONSTANT}", rf"b_sanitize={_LIST.format(_MESON_VALUES[flag.name])}\b")
 
 
 def _settings(flag: Flag) -> tuple[Found]:

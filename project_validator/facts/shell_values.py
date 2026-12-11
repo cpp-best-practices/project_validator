@@ -39,6 +39,7 @@ from project_validator.facts.shell_syntax import (
     parse,
 )
 from project_validator.parsing import Span
+from project_validator.templates import SHELL
 
 _LIMITS = policy_tables.load("limits")["shell"]
 MOST_VALUES: int = _LIMITS["most_values"]
@@ -125,7 +126,7 @@ class _Analysis:
             replaced[name] = _replaced(self.initial(state, found[1]), found)
             return "${" + name + "}"
 
-        pieces = _REFERENCE.split(_REPLACED.sub(stand_in, written))
+        pieces = SHELL.pattern.split(_REPLACED.sub(stand_in, written))
         if any("$" in piece for piece in pieces[::3]):
             return None
         names = [braced or bare for braced, bare in zip(pieces[1::3], pieces[2::3], strict=True)]
@@ -498,7 +499,6 @@ _NAME = re.compile(r"[A-Za-z_]\w*")
 _NAMES = re.compile(r"(?:^|\s)([A-Za-z_]\w*)(?==|\s|$)")
 _LOCAL = re.compile(r"\blocal\b((?:[ \t]+[^\s;&|]+)+)")
 # `$NAME` and `${NAME}` are substituted; any other `$` (`$1`, `${X:-y}`, `$(…)`) is unknown.
-_REFERENCE = re.compile(r"\$(?:\{([A-Za-z_]\w*)\}|([A-Za-z_]\w*))")
 # `${X/pattern/text}` and `${X//pattern/text}` (every match), whose pattern and text are literal (`_replaced`).
 _REPLACED = re.compile(r"\$\{([A-Za-z_]\w*)(//?)((?:\\.|[^/}\\])*)/([^}$`]*)\}")
 _STAND_IN = "__replaced_"

@@ -13,9 +13,8 @@ import bisect
 import re
 from dataclasses import dataclass
 
-from project_validator.parsing import Problem, Span
+from project_validator.parsing import IDENTIFIER, Problem, Span
 
-_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 # Autoconf's macro families, which are calls even without parentheses (`AC_PROG_CC`).
 _FAMILY = re.compile(r"(?:A[CMSXU]|LT|PKG|gl|m4|_A[CM])_\w+")
 
@@ -87,7 +86,7 @@ class _Reader:
             if skip := self._quoted(position):
                 position = skip
                 continue
-            if (match := _NAME.match(self.text, position, self.end)) and self._starts_word(position):
+            if (match := IDENTIFIER.match(self.text, position, self.end)) and self._starts_word(position):
                 called = self._macro(match)
                 if called is not None:
                     self.shell.append((piece, position))

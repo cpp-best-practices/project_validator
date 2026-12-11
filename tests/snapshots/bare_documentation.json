@@ -443,7 +443,7 @@
       "details": [
         "consider running in CI: lychee --no-progress 'docs/**/*.md' (or lycheeverse/lychee-action), markdown-link-check docs/*.md (or gaurav-nelson/github-action-markdown-link-check), linkinator site --recurse, muffet http://localhost:8000 (the served site), htmltest site, htmlproofer ./_site, linkchecker site/index.html or mkdocs build with htmlproofer in mkdocs.yml's plugins"
       ],
-      "message": "no link check found in CI configuration",
+      "message": "no link check found in what CI runs",
       "status": "FAIL"
     },
     "migration-safety": {
@@ -503,7 +503,7 @@
       "details": [
         "consider running gitleaks, TruffleHog (trufflesecurity/trufflehog) or detect-secrets in CI or as a pre-commit hook; GitHub's secret scanning and push protection are repository settings, which cannot be seen from here"
       ],
-      "message": "no secret scanning found in CI configuration",
+      "message": "no secret scanning found in what CI runs",
       "status": "FAIL"
     },
     "security-policy": {

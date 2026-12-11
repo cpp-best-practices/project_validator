@@ -11,7 +11,7 @@ from project_validator.facts.schema import COMPATIBILITY
 from tests.support import ci, github_action, run_in_layout
 
 CHECKED = "CI checks the schemas for breaking changes with {}"
-NOT_CHECKED = (Status.FAIL, "no check for breaking schema changes found in CI configuration")
+NOT_CHECKED = (Status.FAIL, "no check for breaking schema changes found in what CI runs")
 
 
 class SchemaCompatibilityTests(unittest.TestCase):

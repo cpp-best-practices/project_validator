@@ -13,7 +13,7 @@ judge_audit = advised(
     impossible="no known tool audits the dependencies of {language}",
     passed="CI audits the dependencies with {tools}",
     asks="whether CI audits the dependencies",
-    missing="no dependency vulnerability audit found in CI configuration",
+    missing="no dependency vulnerability audit found in what CI runs",
 )
 
 __all__ = ["judge_audit"]

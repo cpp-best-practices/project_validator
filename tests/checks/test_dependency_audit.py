@@ -109,7 +109,7 @@ class DependencyAuditTests(unittest.TestCase):
             with self.subTest(ecosystem=ecosystem.label):
                 result = self._run(ecosystem, github_job("ubuntu-latest", "echo no audit"))
                 self.assertEqual(result.status, Status.FAIL)
-                self.assertEqual(result.message, "no dependency vulnerability audit found in CI configuration")
+                self.assertEqual(result.message, "no dependency vulnerability audit found in what CI runs")
 
     def test_cargo_deny_without_its_advisories_check_does_not_count(self) -> None:
         for command in ("cargo deny check bans", "cargo-deny check licenses sources"):

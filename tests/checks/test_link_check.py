@@ -12,7 +12,7 @@ from tests.layouts.documentation import BOOK, MKDOCS, PAGES
 from tests.support import ci, github_action, make_context, run_in_layout, temp_project
 
 CHECKED = "CI checks the documentation's links with {}"
-NOT_CHECKED = (Status.FAIL, "no link check found in CI configuration")
+NOT_CHECKED = (Status.FAIL, "no link check found in what CI runs")
 SPHINX = {"docs/conf.py": 'project = "Shop"\nextensions = []\n', "docs/index.rst": "Shop\n====\n"}
 
 

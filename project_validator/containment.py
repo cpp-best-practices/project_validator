@@ -12,7 +12,7 @@ from __future__ import annotations
 from dataclasses import replace
 
 from project_validator.ecosystems import registered
-from project_validator.facts import CiJob, Facts, Unknown
+from project_validator.facts import CiJob, Fact, Facts, Unknown
 from project_validator.facts.jobs import Job
 
 
@@ -32,13 +32,14 @@ def contain(facts: Facts) -> Facts:
         return facts
     languages_of = {ecosystem.label: ecosystem.languages for ecosystem in registered()}
     by_id, by_key = _job_ecosystems(facts)
-    kept = []
+    kept: list[Fact] = []
     for fact in facts:
         if isinstance(fact, Unknown) and fact.hides in ("jobs", "commands"):
             used = _ecosystems_of(fact, by_id, by_key)
             languages = frozenset().union(*(languages_of.get(label, frozenset()) for label in used))
             if languages and not fact.languages:
-                fact = replace(fact, languages=languages)
+                kept.append(replace(fact, languages=languages))
+                continue
         kept.append(fact)
     return Facts(tuple(kept))
 

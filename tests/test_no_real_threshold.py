@@ -141,9 +141,9 @@ class CoverageFloorTests(unittest.TestCase):
                 self.assertIn(f"fails no run ({why}", said(result), result)
 
     def test_a_real_floor_gates(self) -> None:
-        for files, lines, why in FLOORS:
+        for floors, lines, why in FLOORS:
             real = tuple(line.replace(" 0", " 80").replace("=0", "=80") for line in lines)
-            files = {path: text.replace("= 0", "= 80").replace(": 0", ": 80") for path, text in files.items()}
+            files = {path: text.replace("= 0", "= 80").replace(": 0", ": 80") for path, text in floors.items()}
             with self.subTest(why=why):
                 self.assertTrue(_gated(files, *real))
 

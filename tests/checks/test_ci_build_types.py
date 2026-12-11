@@ -45,7 +45,7 @@ class CiBuildTypesTests(unittest.TestCase):
 
     def test_fails_without_a_known_platform(self) -> None:
         result = self._run({".github/workflows/ci.yml": "jobs: {}\n"})
-        self.assertEqual(result.message, "no OS/compiler combination found in CI configuration")
+        self.assertEqual(result.message, "no OS/compiler combination found in what CI runs")
 
     def test_passes_with_debug_and_release_with_and_without_sanitizers_everywhere(self) -> None:
         result = self._run(WELL_CONFIGURED)
@@ -119,7 +119,7 @@ class RustCiBuildTypesTests(unittest.TestCase):
 
     def test_fails_without_a_known_platform(self) -> None:
         result = self._run({GITHUB_WORKFLOW: "jobs: {}\n"})
-        self.assertEqual(result.message, "no OS/Rust toolchain combination found in CI configuration")
+        self.assertEqual(result.message, "no OS/Rust toolchain combination found in what CI runs")
 
     def test_fails_when_only_release_is_built_without_sanitizers(self) -> None:
         release_only = "cargo +stable build --release && cargo +stable test --release"

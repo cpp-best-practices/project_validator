@@ -1,4 +1,5 @@
-"""What every reader shares: positions (`Span`), parse failures (`ParseError`, `Problem`) and line continuations.
+"""What every reader shares: positions (`Span`), parse failures (`ParseError`, `Problem`), line continuations and
+`IDENTIFIER`.
 
 Every reader's syntax error is a `ParseError`, so callers can catch any of them, and a fact built from one
 (`project_validator.facts.settings.unreadable`) says where it went wrong.
@@ -6,8 +7,12 @@ Every reader's syntax error is a `ParseError`, so callers can catch any of them,
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+
+# A name as CMake commands, m4 macros and shell variables are written: ASCII letters, digits and `_`.
+IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
 
 @dataclass(frozen=True, slots=True)

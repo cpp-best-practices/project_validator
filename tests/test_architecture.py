@@ -34,6 +34,8 @@ REGEX_IMPORTS = frozenset(
         "project_validator.text.matching_names",
     }
 )
+# Reads of other objects' private attributes in tests (ruff's SLF001); may only fall (#608).
+PRIVATE_ACCESSES_IN_TESTS = 47
 PROFILE_MODULES = frozenset(
     f"project_validator.ecosystems.{module.name}"
     for module in pkgutil.iter_modules(ecosystems.__path__)
@@ -108,6 +110,55 @@ def _test_functions() -> dict[str, set[str]]:
             if isinstance(node, ast.FunctionDef) and "# duplicate: ok" not in lines[node.lineno - 1]:
                 modules[_normalised_body(node)].add(str(path.relative_to(TESTS)))
     return modules
+
+
+def _own_code() -> list[Path]:
+    """Every Python file of the validator, its reports and its tests, fixtures aside."""
+    roots = (PACKAGE, PACKAGE.parent / "project_reports", TESTS)
+    return sorted(path for root in roots for path in root.rglob("*.py") if FIXTURES not in path.parents)
+
+
+def _bound(statement: ast.stmt) -> list[str]:
+    """The names a statement of a module or class body binds: a definition, or an assignment's names. Overloads and
+    property setters and deleters rebind on purpose."""
+    if isinstance(statement, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
+        decorators = [ast.unparse(found) for found in statement.decorator_list]
+        rebinds = (
+            found in {"overload", "typing.overload"} or found.endswith((".setter", ".deleter")) for found in decorators
+        )
+        return [] if any(rebinds) else [statement.name]
+    if isinstance(statement, ast.Assign):
+        return [target.id for target in statement.targets if isinstance(target, ast.Name)]
+    if isinstance(statement, ast.AnnAssign) and statement.value is not None and isinstance(statement.target, ast.Name):
+        return [statement.target.id]
+    return []
+
+
+def _bound_twice(path: Path) -> list[str]:
+    """`owner.name` for each name bound twice in one module or class body (not inside `if` or `try`)."""
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    bodies = [
+        ("module", tree.body),
+        *((node.name, node.body) for node in ast.walk(tree) if isinstance(node, ast.ClassDef)),
+    ]
+    twice = []
+    for owner, body in bodies:
+        names = [name for statement in body for name in _bound(statement)]
+        twice += sorted(f"{owner}.{name}" for name in set(names) if names.count(name) > 1)
+    return twice
+
+
+def _private_accesses(path: Path) -> int:
+    """How often `path` reads another object's private attribute (ruff's SLF001): `x._name`, not `self._name`."""
+    count = 0
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        if not isinstance(node, ast.Attribute) or not node.attr.startswith("_") or node.attr.startswith("__"):
+            continue
+        owner = node.value
+        own = isinstance(owner, ast.Name) and owner.id in {"self", "cls", "mcs"}
+        parent = isinstance(owner, ast.Call) and isinstance(owner.func, ast.Name) and owner.func.id == "super"
+        count += node.attr != "_" and not own and not parent
+    return count
 
 
 def _check_kinds(path: Path) -> set[str]:
@@ -187,6 +238,16 @@ class ArchitectureTests(unittest.TestCase):
         """jscpd misses short helpers (#539): a body three modules define belongs in tests/support.py."""
         copied = {body: sorted(found) for body, found in _test_functions().items() if len(found) >= 3}
         self.assertEqual(copied, {}, "move it to tests/support.py, or mark a per-module test `# duplicate: ok`")
+
+    def test_no_name_is_bound_twice_in_one_body(self) -> None:
+        """The second definition silently replaces the first (#608)."""
+        twice = {str(path.relative_to(PACKAGE.parent)): found for path in _own_code() if (found := _bound_twice(path))}
+        self.assertEqual(twice, {})
+
+    def test_tests_read_private_attributes_ever_less(self) -> None:
+        """Tests reaching into private attributes (#608) may only fall: lower the count when it does."""
+        found = sum(_private_accesses(path) for path in _own_code() if TESTS in path.parents)
+        self.assertEqual(found, PRIVATE_ACCESSES_IN_TESTS)
 
     def test_every_module_imports_on_its_own(self) -> None:
         """An import cycle shows up only for the module that is imported first, so each one is tried first."""

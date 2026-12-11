@@ -13,7 +13,7 @@ from tests.support import LayoutTestCase, ci, github_action, make_context, temp_
 
 LAYOUT = "Data Package"
 VALIDATED = "CI validates the documents against their schemas with {}"
-NOT_VALIDATED = (Status.FAIL, "no schema validation found in CI configuration")
+NOT_VALIDATED = (Status.FAIL, "no schema validation found in what CI runs")
 PROFILE_V1 = '{\n  "profile": "tabular-data-package",\n  "name": "shop",\n  "resources": []\n}\n'
 PACKAGE_YAML = "profile: tabular-data-package\nname: shop\nresources: []\n"
 TABLE_SCHEMA = '{\n  "fields": [{ "name": "code", "type": "string" }]\n}\n'

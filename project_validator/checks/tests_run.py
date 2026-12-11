@@ -50,21 +50,26 @@ def _host_languages(systems: str) -> tuple[str, ...]:
 def _answers(language: str, facts: Facts) -> LanguageAnswers:  # type: ignore[type-arg]
     found = tests(language, facts)
     hosts = _hosts(facts)
-    units = []
-    for answer in found.units:
-        host = hosts.get((answer.unit, language))
-        if host is not None and answer.answer is not Answer.YES and (by_host := _host_answer(answer, host, facts)):
-            host_language, hosted = by_host
-            if hosted.answer is Answer.YES:
-                by = tuple(hosted.providing())
-                # A unit answered through its host takes the host's answer kind in the same list.
-                answer = HostTested(  # type: ignore[assignment]
-                    language=language, unit=answer.unit, host=host, host_language=host_language, by=by
-                )
-            else:
-                answer = replace(hosted, language=language)
-        units.append(answer)
+    units = [_through_host(answer, language, hosts.get((answer.unit, language)), facts) for answer in found.units]
     return replace(found, units=tuple(units))
+
+
+def _through_host(answer: ToolAnswer, language: str, host: str | None, facts: Facts) -> ToolAnswer:
+    """A unit's answer, or the answer through its host when it has one and its own is not yes."""
+    if host is None or answer.answer is Answer.YES or not (by_host := _host_answer(answer, host, facts)):
+        return answer
+    host_language, hosted = by_host
+    if hosted.answer is not Answer.YES:
+        return replace(hosted, language=language)
+    by = tuple(hosted.providing())
+    # A unit answered through its host takes the host's answer kind in the same list.
+    return HostTested(  # type: ignore[return-value]
+        language=language,
+        unit=answer.unit,
+        host=host,
+        host_language=host_language,
+        by=by,
+    )
 
 
 def _hosts(facts: Facts) -> dict[tuple[str, str], str]:
