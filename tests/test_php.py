@@ -354,3 +354,9 @@ class ScriptExpansionTests(unittest.TestCase):
         facts = self._facts("composer validate --strict", "composer run-script deploy")
         self.assertEqual([command.argv for command in facts.of(Command) if command.via], [])
         self.assertEqual([fact.subject for fact in facts.of(Unknown)], ["the script deploy"])
+
+    def test_a_script_in_a_composer_json_that_does_not_parse_is_unknown(self) -> None:
+        with temp_project({"composer.json": "{", **github_job("ubuntu-latest", "composer test")}) as root:
+            facts = make_context(root).facts
+        unknown = [(fact.subject, fact.origin.path) for fact in facts.of(Unknown) if fact.hides == "commands"]
+        self.assertEqual(unknown, [("the Composer command test", "composer.json")])

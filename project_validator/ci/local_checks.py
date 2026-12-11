@@ -15,7 +15,7 @@ from project_validator.ci import CiFile, CiProvider, Load
 from project_validator.core import Project
 from project_validator.facts import CiJob, Fact, Origin
 from project_validator.facts.expansion import script_facts
-from project_validator.facts.manifests import nested, read_json
+from project_validator.facts.manifests import Unreadable, nested, read_json
 
 # Check scripts, in search order.
 SCRIPTS = tuple(
@@ -48,8 +48,11 @@ def entry_command(path: str) -> str:
 
 
 def _has_check_script(project: Project, path: str) -> bool:
-    scripts = nested(read_json(project.read_text(path)), "scripts")
-    return isinstance(scripts, dict) and "check" in scripts
+    """Whether the manifest has a `check` script; a manifest that does not parse may, and its job's script is
+    unknown."""
+    document = read_json(project.read_text(path))
+    scripts = nested(document, "scripts")
+    return isinstance(document, Unreadable) or (isinstance(scripts, dict) and "check" in scripts)
 
 
 def _entry_points(project: Project) -> Iterator[str]:

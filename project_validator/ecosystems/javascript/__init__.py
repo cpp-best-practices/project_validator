@@ -90,7 +90,9 @@ ENTRY_POINTS = ("main", "module", "exports", "bin")
 
 
 def _manifest(text: str) -> dict[str, object]:
-    """A package.json's fields; empty unless a JSON object."""
+    """A package.json's fields; empty unless a JSON object.
+
+    Empty when it does not parse: units carry no unknown, and `PACKAGE_JSON_DEPENDENCIES` reports the file."""
     manifest = read_json(text)
     return manifest if isinstance(manifest, dict) else {}
 
@@ -271,12 +273,20 @@ def _matching(program: str, name: str, scripts: Mapping[str, str]) -> list[str]:
     return [script for script in scripts if pattern.search(script)]
 
 
+def _scripts_in(context: Context, path: str) -> dict[str, str] | Unreadable:
+    """The scripts of the package.json at `path`."""
+    listed = json_value(context, path, "scripts")
+    return listed if isinstance(listed, Unreadable) else _json_strings(listed)
+
+
 def _in_workspaces(command: Command, context: Context, name: str) -> list[Expansion]:
     """Script `name` in each selected workspace package that has it."""
     found: list[Expansion] = []
     for member in _selected(command, context, workspace_members(context, command.directory)):
         path = joined(member, PACKAGE_JSON)
-        scripts = _json_strings(json_value(context, path, "scripts"))
+        if isinstance(scripts := _scripts_in(context, path), Unreadable):
+            found.append(scripts.unknown(path, f"the script {name}"))
+            continue
         for script in _matching(command.argv[0], name, scripts):
             origin = Origin(path=path, at=("scripts", script))
             found.append(Script(text=scripts[script], origin=origin, directory=member, shell=POSIX))
@@ -292,7 +302,8 @@ def _package_scripts(command: Command, context: Context) -> Iterator[Expansion] 
         if any(word.partition("=")[0] in _WORKSPACE_FLAGS for word in command.argv[1:]):
             return iter(_in_workspaces(command, context, run.name))
         path = joined(run.directory or command.directory, PACKAGE_JSON)
-        scripts = _json_strings(json_value(context, path, "scripts"))
+        if isinstance(scripts := _scripts_in(context, path), Unreadable):
+            return iter((scripts.unknown(path, f"the script {run.name}"),))
         matching = _matching(command.argv[0], run.name, scripts)
     except re.error as error:
         reason = f"{run.name} is not a regular expression: {error}"
@@ -414,6 +425,8 @@ def _nx_target(command: Command, context: Context, nx: Mapping[str, Any], member
     nothing when neither defines it (nx skips such a project)."""
     path = joined(member, "project.json")
     target = json_value(context, path, "targets", task)
+    if isinstance(target, Unreadable):
+        return [target.unknown(path, f"the nx target {task} of {member}")]
     if isinstance(target, dict):
         return _nx_defined(target, nx, Origin(path=path, at=("targets", task)), member, task)
     return _nx_inferred(context, nx, member, task)
@@ -440,6 +453,8 @@ def _nx_defined(
 def _nx_inferred(context: Context, nx: Mapping[str, Any], member: str, task: str) -> list[Expansion]:
     """What the first known nx.json plugin taking in `member` infers for target `task`; nothing when none does."""
     plugins = json_value(context, "nx.json", "plugins")
+    if isinstance(plugins, Unreadable):
+        return [plugins.unknown("nx.json", f"the nx target {task} of {member}")]
     for index, plugin in enumerate(plugins if isinstance(plugins, list) else []):
         name = plugin if isinstance(plugin, str) else plugin.get("plugin") if isinstance(plugin, dict) else None
         settings = plugin if isinstance(plugin, dict) else {}
@@ -490,7 +505,10 @@ def _deno_tasks(command: Command, context: Context) -> Iterator[Expansion] | Non
     name, directory = words[0], joined(command.directory, options.get("--cwd") or ".")
     named = options.get("--config") or options.get("-c")
     path = found_at(context, directory, [named] if named else DENO_CONFIG_FILES)
-    if path is None or (text := _task(json_value(context, path, "tasks", name, comments=True))) is None:
+    defined = json_value(context, path, "tasks", name, comments=True) if path is not None else None
+    if path is not None and isinstance(defined, Unreadable):
+        return iter((defined.unknown(path, f"the task {name}"),))
+    if path is None or (text := _task(defined)) is None:
         return iter((Unknown(origin=command.origin, subject=f"the task {name}", reason="no deno.json defines it"),))
     return iter((Script(text=text, origin=Origin(path=path, at=("tasks", name)), directory=directory),))
 

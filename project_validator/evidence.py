@@ -9,12 +9,13 @@ from project_validator.core import Context
 from project_validator.facts.manifests import Unreadable, nested, read_json
 
 
-def json_value(context: Context, path: str, *keys: str, comments: bool = False) -> object | None:
-    """The value at `keys` in JSON file `path` (JSONC with `comments`); None if missing or unparsable."""
+def json_value(context: Context, path: str, *keys: str, comments: bool = False) -> object:
+    """The value at `keys` in JSON file `path` (JSONC with `comments`): None if missing, `Unreadable` if the file
+    does not parse."""
     if not context.project.exists(path):
         return None
     value = read_json(context.project.read_text(path), comments=comments)
-    return None if isinstance(value, Unreadable) else nested(value, *keys)
+    return value if isinstance(value, Unreadable) else nested(value, *keys)
 
 
 # pre-commit's configuration: a hook it runs counts as evidence like a CI step.
