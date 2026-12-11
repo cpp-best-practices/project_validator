@@ -1,6 +1,7 @@
 name: mutation testing
 
-# On a pull request it mutates the functions the pull request changes and reports the survivors without failing. The
+# On a pull request it mutates the functions the pull request changes and fails when any survive: kill each with a test,
+# or, for an equivalent mutant, skip it with `# pragma: no mutate` and the reason. The
 # verdicts are cached between runs, so a push re-tests only what changed; a push to main collects, from nothing, the map
 # of tests to functions that a new pull request's first run starts from (a pull request reads its base branch's caches).
 on:
@@ -122,6 +123,8 @@ jobs:
               echo 'no survivors'
             fi
           } >> "$GITHUB_STEP_SUMMARY"
+          # Fail on any survivor: kill it with a test, or skip an equivalent mutant with "# pragma: no mutate" and the reason.
+          ! mutmut results | python tests/mutation_cache.py survivors patterns.txt | grep -v ': not checked$'
 
       - name: Keep the verdicts for the next run
         if: always() && hashFiles('mutants/mutmut-stats.json') != ''
