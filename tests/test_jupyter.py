@@ -9,17 +9,13 @@ from project_validator.checks.data_wellformed import data_wellformed
 from project_validator.checks.static_analysis import static_analysis
 from project_validator.checks.tests_run import tests_run
 from project_validator.checks.vcs_ignore import vcs_ignore
-from project_validator.core import Check, Result, Status
+from project_validator.core import Result, Status
 from project_validator.ecosystems.jupyter import JUPYTER_ECOSYSTEM, NOTEBOOK_PARSER
 from project_validator.facts.wellformed import ParseError
 from tests.layouts.jupyter import PRICES, notebook
-from tests.support import github_job, make_context, run_in_layout, temp_project, uses
+from tests.support import LayoutTestCase, ci, make_context, temp_project, uses
 
 LAYOUT = "Jupyter notebooks"
-
-
-def _ci(*steps: str) -> dict[str, str]:
-    return github_job("ubuntu-latest", *steps)
 
 
 def _problem(text: str) -> str:
@@ -50,10 +46,7 @@ class RecognitionAndParsingTests(unittest.TestCase):
         self.assertFalse(uses(JUPYTER_ECOSYSTEM, "pytest"))
 
 
-class JupyterTests(unittest.TestCase):
-    def _run(self, selected: Check, files: dict[str, str]) -> Result:
-        return run_in_layout(self, LAYOUT, selected, files)
-
+class JupyterTests(LayoutTestCase, layout=LAYOUT):
     def test_the_notebooks_run_as_tests(self) -> None:
         for line in (
             "pytest --nbmake notebooks",
@@ -64,29 +57,29 @@ class JupyterTests(unittest.TestCase):
         ):
             with self.subTest(line=line):
                 self.assertEqual(
-                    self._run(tests_run, _ci(line)),
+                    self._run(tests_run, ci(line)),
                     Result.passed("notebooks (*.ipynb): 1 file(s), run by notebook execution"),
                 )
         # pytest without the plugin, or a conversion without executing, runs no notebook.
         for line in ("pytest tests", "jupyter nbconvert --to html notebooks/prices.ipynb"):
             with self.subTest(line=line):
-                self.assertEqual(self._run(tests_run, _ci(line)).status, Status.FAIL)
+                self.assertEqual(self._run(tests_run, ci(line)).status, Status.FAIL)
 
     def test_ruff_and_nbqa_format_and_lint_the_notebooks(self) -> None:
         for line in ("ruff format --check notebooks", "nbqa black --check notebooks", "nbqa ruff format --check ."):
             with self.subTest(line=line):
-                self.assertEqual(self._run(code_formatting, _ci(line)).status, Status.PASS)
+                self.assertEqual(self._run(code_formatting, ci(line)).status, Status.PASS)
         for line in ("ruff format notebooks", "nbqa black notebooks"):
             with self.subTest(line=line):
-                self.assertEqual(self._run(code_formatting, _ci(line)).status, Status.FAIL)
+                self.assertEqual(self._run(code_formatting, ci(line)).status, Status.FAIL)
         for line in ("ruff check notebooks", "nbqa ruff notebooks", "nbqa flake8 notebooks", "nbqa pylint notebooks"):
             with self.subTest(line=line):
-                self.assertEqual(self._run(static_analysis, _ci(line)), Result.passed("ruff check runs"))
-        configured = {"ruff.toml": "line-length = 100\n", **_ci("ruff check notebooks")}
+                self.assertEqual(self._run(static_analysis, ci(line)), Result.passed("ruff check runs"))
+        configured = {"ruff.toml": "line-length = 100\n", **ci("ruff check notebooks")}
         self.assertEqual(self._run(static_analysis, configured), Result.passed("ruff check (ruff.toml) runs"))
         for line in ("nbqa ruff format --check .", "nbqa isort notebooks", "ruff format --check notebooks"):
             with self.subTest(line=line):
-                self.assertEqual(self._run(static_analysis, _ci(line)).status, Status.FAIL)
+                self.assertEqual(self._run(static_analysis, ci(line)).status, Status.FAIL)
 
     def test_the_checkpoints_are_ignored_and_never_committed(self) -> None:
         self.assertEqual(self._run(vcs_ignore, {".gitignore": ".ipynb_checkpoints/\n"}).status, Status.PASS)

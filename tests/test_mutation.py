@@ -31,7 +31,7 @@ from project_validator.facts.mutation import (
     mutation_tool,
 )
 from project_validator.facts.tools import InertRun, Run, Tool, ToolRun
-from tests.support import GITHUB_WORKFLOW, command, github_job, make_context, temp_project
+from tests.support import GITHUB_WORKFLOW, command, github_job, make_context, project_facts, temp_project
 
 
 class MutationAspectTests(unittest.TestCase):
@@ -82,11 +82,6 @@ def make_context_runs(files: dict[str, str]) -> tuple[InertRun, ...]:
         return make_context(root).facts.of(InertRun)
 
 
-def settings_facts_of(files: dict[str, str]) -> Facts:
-    with temp_project(files) as root:
-        return make_context(root).facts
-
-
 def provided(run: Run | None) -> Mapping[str, frozenset[str]]:
     if run is None:
         raise AssertionError("no run claimed")
@@ -129,9 +124,9 @@ class PythonMutationTests(unittest.TestCase):
         self.assertIsNotNone(MUTATEST.claims(command("mutatest -s src -n 50"), Facts()))
 
     def test_mutmut_is_defined_by_its_pyproject_table_or_setup_cfg_section(self) -> None:
-        facts = settings_facts_of({"pyproject.toml": "[tool.mutmut]\nsource_paths = ['src']\n"})
+        facts = project_facts({"pyproject.toml": "[tool.mutmut]\nsource_paths = ['src']\n"})
         self.assertEqual(MUTMUT.defined(MUTATION, facts), ("pyproject.toml",))
-        facts = settings_facts_of({"setup.cfg": "[mutmut]\npaths_to_mutate=src\n"})
+        facts = project_facts({"setup.cfg": "[mutmut]\npaths_to_mutate=src\n"})
         self.assertEqual(MUTMUT.defined(MUTATION, facts), ("setup.cfg",))
 
 
@@ -156,7 +151,7 @@ class CMutationTests(unittest.TestCase):
         self.assertIsNone(DEXTOOL.claims(command("dextool admin"), Facts()))
 
     def test_mull_is_defined_by_mull_yml(self) -> None:
-        facts = settings_facts_of({"mull.yml": "mutators: [cxx_add_to_sub]\n", ".dextool_mutate.toml": "[x]\n"})
+        facts = project_facts({"mull.yml": "mutators: [cxx_add_to_sub]\n", ".dextool_mutate.toml": "[x]\n"})
         self.assertEqual(MULL.defined(MUTATION, facts), ("mull.yml",))
         self.assertEqual(DEXTOOL.defined(MUTATION, facts), (".dextool_mutate.toml",))
 
@@ -174,9 +169,9 @@ class RustMutationTests(unittest.TestCase):
             self.assertFalse(run and run.heuristic, line)
 
     def test_cargo_mutants_is_defined_by_cargo_mutants_toml(self) -> None:
-        facts = settings_facts_of({"Cargo.toml": "[package]\nname='a'\n", ".cargo/mutants.toml": "timeout = 60\n"})
+        facts = project_facts({"Cargo.toml": "[package]\nname='a'\n", ".cargo/mutants.toml": "timeout = 60\n"})
         self.assertEqual(CARGO_MUTANTS.defined(MUTATION, facts), (".cargo/mutants.toml",))
-        self.assertEqual(CARGO_MUTANTS.defined(MUTATION, settings_facts_of({"mutants.toml": ""})), ())
+        self.assertEqual(CARGO_MUTANTS.defined(MUTATION, project_facts({"mutants.toml": ""})), ())
 
 
 class GoMutationTests(unittest.TestCase):
@@ -222,14 +217,14 @@ class JavaScriptMutationTests(unittest.TestCase):
 
     def test_defined_by_its_config_file(self) -> None:
         for name in ("stryker.config.json", "stryker.config.mjs", "stryker.config.js", "stryker.config.cjs"):
-            self.assertEqual(STRYKER_JS.defined(MUTATION, settings_facts_of({name: "{}"})), (name,), name)
-        facts = settings_facts_of({"stryker.conf.json": "{}"})
+            self.assertEqual(STRYKER_JS.defined(MUTATION, project_facts({name: "{}"})), (name,), name)
+        facts = project_facts({"stryker.conf.json": "{}"})
         self.assertEqual(STRYKER_JS.defined(MUTATION, facts), ("stryker.conf.json",))
 
 
 class JvmMutationTests(unittest.TestCase):
     def _claim(self, line: str, files: dict[str, str]) -> Run | None:
-        return PIT.claims(command(line), settings_facts_of(files))
+        return PIT.claims(command(line), project_facts(files))
 
     def test_the_goal_on_the_command_line_is_a_run(self) -> None:
         for line in ("mvn org.pitest:pitest-maven:mutationCoverage", "mvn pitest:mutationCoverage"):
@@ -238,7 +233,7 @@ class JvmMutationTests(unittest.TestCase):
     def test_pit_bound_to_verify_runs(self) -> None:
         run = self._claim("mvn verify", _pom(PIT_PLUGIN))
         self.assertEqual(provided(run), RUN_ONLY)
-        self.assertEqual(PIT.defined(MUTATION, settings_facts_of(_pom(PIT_PLUGIN))), ("pom.xml",))
+        self.assertEqual(PIT.defined(MUTATION, project_facts(_pom(PIT_PLUGIN))), ("pom.xml",))
 
     def test_verify_without_the_plugin_is_not_a_run(self) -> None:
         self.assertIsNone(self._claim("mvn verify", _pom()))
@@ -267,7 +262,7 @@ class DotnetMutationTests(unittest.TestCase):
             self.assertEqual(provided(STRYKER_NET.claims(command(line), Facts())), RUN_INCREMENTALLY, line)
 
     def test_defined_by_stryker_config_json(self) -> None:
-        facts = settings_facts_of({"stryker-config.json": "{}"})
+        facts = project_facts({"stryker-config.json": "{}"})
         self.assertEqual(STRYKER_NET.defined(MUTATION, facts), ("stryker-config.json",))
 
 
@@ -283,7 +278,7 @@ class PhpMutationTests(unittest.TestCase):
 
     def test_defined_by_infection_json5(self) -> None:
         for name in ("infection.json5", "infection.json", "infection.json5.dist", "infection.json.dist"):
-            self.assertEqual(INFECTION.defined(MUTATION, settings_facts_of({name: "{}"})), (name,), name)
+            self.assertEqual(INFECTION.defined(MUTATION, project_facts({name: "{}"})), (name,), name)
 
 
 class RubyMutationTests(unittest.TestCase):
@@ -299,7 +294,7 @@ class RubyMutationTests(unittest.TestCase):
 
     def test_defined_by_mutant_yml(self) -> None:
         for name in (".mutant.yml", "mutant.yml", "config/mutant.yml"):
-            self.assertEqual(MUTANT.defined(MUTATION, settings_facts_of({name: "integration: rspec\n"})), (name,), name)
+            self.assertEqual(MUTANT.defined(MUTATION, project_facts({name: "integration: rspec\n"})), (name,), name)
 
 
 class SwiftMutationTests(unittest.TestCase):
@@ -309,13 +304,13 @@ class SwiftMutationTests(unittest.TestCase):
         self.assertIsNone(MUTER.claims(command("swift test"), Facts()))
 
     def test_defined_by_muter_conf_yml(self) -> None:
-        facts = settings_facts_of({"muter.conf.yml": "executable: /usr/bin/swift\n"})
+        facts = project_facts({"muter.conf.yml": "executable: /usr/bin/swift\n"})
         self.assertEqual(MUTER.defined(MUTATION, facts), ("muter.conf.yml",))
 
 
 def _advisory(tool: Tool, line: str, files: dict[str, str] | None = None) -> str:
     """Why `tool`'s run of `line` can't fail CI on surviving mutants, in a project of `files`; "" when it can."""
-    run = tool.claims(command(line), settings_facts_of(files) if files else Facts())
+    run = tool.claims(command(line), project_facts(files) if files else Facts())
     if run is None:
         raise AssertionError(f"no run claimed: {line}")
     return run.advisory

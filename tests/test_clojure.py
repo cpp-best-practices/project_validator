@@ -20,8 +20,8 @@ from project_validator.ecosystems import is_build_tree
 from project_validator.ecosystems.clojure import CLOJURE_ECOSYSTEM, cli_aliases
 from tests.support import (
     GITHUB_WORKFLOW,
+    ci,
     command,
-    github_job,
     github_steps,
     make_context,
     run_as,
@@ -50,10 +50,6 @@ JDK_MATRIX = """\
               cli: latest
           - run: clojure -M:test
     """
-
-
-def _ci(*steps: str) -> dict[str, str]:
-    return github_job("ubuntu-latest", *steps)
 
 
 class RecognitionTests(unittest.TestCase):
@@ -122,11 +118,11 @@ class ClojureTests(unittest.TestCase):
             "bin/kaocha",
         ):
             with self.subTest(line=line):
-                self.assertEqual(self._run(tests_run, {**TESTS, **_ci(line)}).status, Status.PASS)
+                self.assertEqual(self._run(tests_run, {**TESTS, **ci(line)}).status, Status.PASS)
         speclj = {"spec/shop/core_spec.clj": '(describe "total" (it "sums" (should= 3 (total [1 2]))))\n'}
-        self.assertEqual(self._run(tests_run, {**speclj, **_ci("lein spec")}).status, Status.PASS)
-        self.assertEqual(self._run(tests_run, {**TESTS, **_ci("clojure -T:build jar")}).status, Status.FAIL)
-        self.assertEqual(self._run(tests_run, _ci("clojure -M:test")).status, Status.FAIL)
+        self.assertEqual(self._run(tests_run, {**speclj, **ci("lein spec")}).status, Status.PASS)
+        self.assertEqual(self._run(tests_run, {**TESTS, **ci("clojure -T:build jar")}).status, Status.FAIL)
+        self.assertEqual(self._run(tests_run, ci("clojure -M:test")).status, Status.FAIL)
 
     def test_cloverage_counts_forms_but_without_a_threshold_fails(self) -> None:
         ungated = Result.failed(
@@ -141,8 +137,8 @@ class ClojureTests(unittest.TestCase):
             "clojure -M:cloverage -p src -s test",
         ):
             with self.subTest(line=line):
-                self.assertEqual(self._run(coverage, _ci(line)), ungated)
-        self.assertEqual(self._run(coverage, _ci("clojure -M:test")).status, Status.FAIL)
+                self.assertEqual(self._run(coverage, ci(line)), ungated)
+        self.assertEqual(self._run(coverage, ci("clojure -M:test")).status, Status.FAIL)
 
     def test_the_formatters(self) -> None:
         for line in (
@@ -153,22 +149,22 @@ class ClojureTests(unittest.TestCase):
             "zprint --check src/shop/core.clj",
         ):
             with self.subTest(line=line):
-                self.assertEqual(self._run(code_formatting, _ci(line)).status, Status.PASS)
-        styled = {".cljfmt.edn": "{}", **_ci("cljfmt check")}
+                self.assertEqual(self._run(code_formatting, ci(line)).status, Status.PASS)
+        styled = {".cljfmt.edn": "{}", **ci("cljfmt check")}
         self.assertEqual(self._run(code_formatting, styled).message, ".cljfmt.edn is defined and CI runs cljfmt")
         for line in ("cljfmt fix", "clojure -M:cljfmt fix", "cljstyle fix", "zprint -w src/shop/core.clj"):
             with self.subTest(line=line):
-                self.assertEqual(self._run(code_formatting, _ci(line)).status, Status.FAIL)
-        self.assertEqual(self._run(code_formatting, _ci("clojure -M:cljfmt")).status, Status.FAIL)
+                self.assertEqual(self._run(code_formatting, ci(line)).status, Status.FAIL)
+        self.assertEqual(self._run(code_formatting, ci("clojure -M:cljfmt")).status, Status.FAIL)
 
     def test_clj_kondo_and_warn_on_reflection_are_the_warning_set(self) -> None:
         passed = Result.passed("strict Clojure lints are enabled: clj-kondo, *warn-on-reflection*")
-        self.assertEqual(self._run(compiler_warnings, {**REFLECTION, **_ci("clj-kondo --lint src test")}), passed)
+        self.assertEqual(self._run(compiler_warnings, {**REFLECTION, **ci("clj-kondo --lint src test")}), passed)
         globals_ = {"project.clj": '(defproject shop "0.1" :global-vars {*warn-on-reflection* true})\n'}
         self.assertEqual(
-            run_in_layout(self, "Leiningen project", compiler_warnings, {**globals_, **_ci("lein clj-kondo")}), passed
+            run_in_layout(self, "Leiningen project", compiler_warnings, {**globals_, **ci("lein clj-kondo")}), passed
         )
-        partial = self._run(compiler_warnings, _ci("clojure -M:clj-kondo --lint src"))
+        partial = self._run(compiler_warnings, ci("clojure -M:clj-kondo --lint src"))
         self.assertEqual(
             partial,
             Result.warned(
@@ -188,25 +184,25 @@ class ClojureTests(unittest.TestCase):
 
     def test_clj_kondo_fails_on_warnings_unless_told_otherwise(self) -> None:
         passed = Result.passed("warnings are treated as errors with clj-kondo failing on warnings")
-        self.assertEqual(self._run(warnings_as_errors, _ci("clj-kondo --lint src test")), passed)
+        self.assertEqual(self._run(warnings_as_errors, ci("clj-kondo --lint src test")), passed)
         self.assertEqual(
-            self._run(warnings_as_errors, _ci("clj-kondo --lint src --fail-level error")).status, Status.FAIL
+            self._run(warnings_as_errors, ci("clj-kondo --lint src --fail-level error")).status, Status.FAIL
         )
-        self.assertEqual(self._run(warnings_as_errors, _ci("clojure -M:test")).status, Status.FAIL)
+        self.assertEqual(self._run(warnings_as_errors, ci("clojure -M:test")).status, Status.FAIL)
 
     def test_clj_kondo_is_the_analyzer_and_nvd_the_auditor(self) -> None:
-        configured = {".clj-kondo/config.edn": "{:linters {}}\n", **_ci("clj-kondo --lint src")}
+        configured = {".clj-kondo/config.edn": "{:linters {}}\n", **ci("clj-kondo --lint src")}
         self.assertEqual(
             self._run(static_analysis, configured), Result.passed("clj-kondo (.clj-kondo/config.edn) runs")
         )
-        self.assertEqual(self._run(static_analysis, _ci("lein test")).status, Status.FAIL)
+        self.assertEqual(self._run(static_analysis, ci("lein test")).status, Status.FAIL)
         for line in ("clojure -M:nvd", "lein nvd check", "clj-watson scan -p deps.edn"):
             with self.subTest(line=line):
-                self.assertEqual(self._run(dependency_audit, _ci(line)).status, Status.PASS)
+                self.assertEqual(self._run(dependency_audit, ci(line)).status, Status.PASS)
 
     def test_semgrep_reads_clojure_and_codeql_does_not(self) -> None:
         codeql = github_steps("uses: github/codeql-action/analyze@v3")
-        self.assertIn("semgrep", self._run(security_scanning, _ci("semgrep ci")).message)
+        self.assertIn("semgrep", self._run(security_scanning, ci("semgrep ci")).message)
         self.assertEqual(self._run(security_scanning, codeql).status, Status.FAIL)
 
     def test_the_outputs_of_each_build_system_must_be_ignored(self) -> None:
@@ -227,4 +223,4 @@ class ClojureTests(unittest.TestCase):
     def test_the_platform_matrix_counts_jdk_versions(self) -> None:
         result = self._run(platform_matrix, {GITHUB_WORKFLOW: JDK_MATRIX})
         self.assertIn("2 JDK version(s) (17, 21)", result.message)
-        self.assertIn("1 JDK version(s) (default)", self._run(platform_matrix, _ci("lein test")).message)
+        self.assertIn("1 JDK version(s) (default)", self._run(platform_matrix, ci("lein test")).message)

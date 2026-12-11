@@ -19,6 +19,7 @@ from project_validator.ecosystems.ocaml import DUNE_TEST_STANZAS, OCAML_ECOSYSTE
 from project_validator.facts import Setting
 from tests.support import (
     GITHUB_WORKFLOW,
+    ci,
     command,
     github_job,
     github_steps,
@@ -47,10 +48,6 @@ OCAML_MATRIX = """\
               ocaml-compiler: ${{ matrix.ocaml-compiler }}
           - run: opam exec -- dune build
     """
-
-
-def _ci(*steps: str) -> dict[str, str]:
-    return github_job("ubuntu-latest", *steps)
 
 
 def _stanzas(dune: str) -> list[tuple[str, object]]:
@@ -131,13 +128,13 @@ class OCamlTests(unittest.TestCase):
             "opam exec -- dune test",
         ):
             with self.subTest(line=line):
-                self.assertEqual(self._run(tests_run, {**TEST_STANZA, **_ci(line)}).status, Status.PASS)
+                self.assertEqual(self._run(tests_run, {**TEST_STANZA, **ci(line)}).status, Status.PASS)
         inline = {"src/dune": "(library\n (name shop)\n (inline_tests)\n (preprocess (pps ppx_expect)))\n"}
-        self.assertEqual(self._run(tests_run, {**inline, **_ci("dune test")}).status, Status.PASS)
+        self.assertEqual(self._run(tests_run, {**inline, **ci("dune test")}).status, Status.PASS)
         # In a dune project (without dune-project, test/ is a unit of its own and the message names both units).
-        unrun = run_in_layout(self, "dune project", tests_run, {**TEST_STANZA, **_ci("dune build")})
+        unrun = run_in_layout(self, "dune project", tests_run, {**TEST_STANZA, **ci("dune build")})
         self.assertEqual(unrun.status, Status.FAIL)
-        self.assertEqual(self._run(tests_run, _ci("dune test")).status, Status.FAIL)
+        self.assertEqual(self._run(tests_run, ci("dune test")).status, Status.FAIL)
 
     def test_bisect_ppx_counts_branches(self) -> None:
         for line in (
@@ -146,29 +143,29 @@ class OCamlTests(unittest.TestCase):
             "bisect-ppx-report send-to Codecov",
         ):
             with self.subTest(line=line):
-                result = self._run(coverage, _ci(line))
+                result = self._run(coverage, ci(line))
                 self.assertEqual((result.status, result.message), MEASURED)
         legacy = self._run(coverage, github_job("ubuntu-latest", "BISECT_ENABLE=yes dune runtest"))
         self.assertEqual((legacy.status, legacy.message), MEASURED)
-        self.assertEqual(self._run(coverage, _ci("dune test")).status, Status.FAIL)
+        self.assertEqual(self._run(coverage, ci("dune test")).status, Status.FAIL)
 
     def test_ocamlformat_needs_its_file_and_a_check(self) -> None:
         style = {".ocamlformat": "version = 0.27.0\n"}
         # Every layout file is given: a missing one is checked by no run (upstream #476).
         for line in ("dune build @fmt", "dune build @lib/fmt", "ocamlformat --check $(git ls-files '*.ml')"):
             with self.subTest(line=line):
-                result = self._run(code_formatting, {**style, **_ci(line)})
+                result = self._run(code_formatting, {**style, **ci(line)})
                 self.assertEqual(result, Result.passed(".ocamlformat is defined and CI runs ocamlformat"))
-        self.assertEqual(self._run(code_formatting, _ci("dune build @fmt")).status, Status.FAIL)
+        self.assertEqual(self._run(code_formatting, ci("dune build @fmt")).status, Status.FAIL)
         for line in ("dune fmt", "dune build @fmt --auto-promote"):
             with self.subTest(line=line):
-                self.assertEqual(self._run(code_formatting, {**style, **_ci(line)}).status, Status.FAIL)
+                self.assertEqual(self._run(code_formatting, {**style, **ci(line)}).status, Status.FAIL)
         # Plain ocamlformat prints the formatted code: it is not a formatter run.
-        self.assertEqual(self._run(code_formatting, {**style, **_ci("ocamlformat lib/shop.ml")}).status, Status.FAIL)
+        self.assertEqual(self._run(code_formatting, {**style, **ci("ocamlformat lib/shop.ml")}).status, Status.FAIL)
 
     def test_dune_fmt_preview_checks_the_formatting(self) -> None:
         """`dune fmt --preview` is `dune build @fmt` without promotion: it fails on unformatted files (ocaml/dune)."""
-        result = self._run(code_formatting, {".ocamlformat": "version = 0.27.0\n", **_ci("dune fmt --preview")})
+        result = self._run(code_formatting, {".ocamlformat": "version = 0.27.0\n", **ci("dune fmt --preview")})
         self.assertEqual(result, Result.passed(".ocamlformat is defined and CI runs ocamlformat"))
 
     def test_the_dev_profile_is_the_strict_warning_set(self) -> None:
@@ -180,7 +177,7 @@ class OCamlTests(unittest.TestCase):
             "ocamlfind ocamlopt -w +a -c shop.ml",
         ):
             with self.subTest(line=line):
-                self.assertEqual(self._run(compiler_warnings, _ci(line)), passed)
+                self.assertEqual(self._run(compiler_warnings, ci(line)), passed)
         for line in (
             "dune build --profile release",
             "dune build -p shop",
@@ -188,7 +185,7 @@ class OCamlTests(unittest.TestCase):
             "ocamlfind ocamlopt -c shop.ml",
         ):
             with self.subTest(line=line):
-                self.assertEqual(self._run(compiler_warnings, _ci(line)).status, Status.FAIL)
+                self.assertEqual(self._run(compiler_warnings, ci(line)).status, Status.FAIL)
 
     def test_flags_that_drop_the_profiles_warnings(self) -> None:
         for flags in (
@@ -197,25 +194,25 @@ class OCamlTests(unittest.TestCase):
             "(flags (:standard -warn-error -a))",
         ):
             with self.subTest(flags=flags):
-                files = {"lib/dune": f"(library\n (name shop)\n {flags})\n", **_ci("dune build")}
+                files = {"lib/dune": f"(library\n (name shop)\n {flags})\n", **ci("dune build")}
                 self.assertEqual(self._run(compiler_warnings, files).status, Status.PASS)
         for flags in ("(flags (-w +a-4-9))", "(flags (:standard -w -a))", "(env (dev (flags (:standard -w -a+8))))"):
             with self.subTest(flags=flags):
-                files = {"lib/dune": f"(library\n (name shop)\n {flags})\n", **_ci("dune build")}
+                files = {"lib/dune": f"(library\n (name shop)\n {flags})\n", **ci("dune build")}
                 self.assertEqual(self._run(compiler_warnings, files).status, Status.FAIL)
 
     def test_the_dev_profile_makes_warnings_errors(self) -> None:
         passed = Result.passed("warnings are treated as errors with dune's dev profile (or -warn-error +a)")
-        self.assertEqual(self._run(warnings_as_errors, _ci("dune build")), passed)
-        self.assertEqual(self._run(warnings_as_errors, _ci("ocamlopt -warn-error +a -c shop.ml")), passed)
-        self.assertEqual(self._run(warnings_as_errors, _ci("dune build --release")).status, Status.FAIL)
-        dropped = {"dune": "(env\n (dev\n  (flags (:standard -warn-error -a))))\n", **_ci("dune build")}
+        self.assertEqual(self._run(warnings_as_errors, ci("dune build")), passed)
+        self.assertEqual(self._run(warnings_as_errors, ci("ocamlopt -warn-error +a -c shop.ml")), passed)
+        self.assertEqual(self._run(warnings_as_errors, ci("dune build --release")).status, Status.FAIL)
+        dropped = {"dune": "(env\n (dev\n  (flags (:standard -warn-error -a))))\n", **ci("dune build")}
         self.assertEqual(self._run(warnings_as_errors, dropped).status, Status.FAIL)
-        kept = {"dune": "(env\n (dev\n  (flags (:standard -w +a-4))))\n", **_ci("dune build")}
+        kept = {"dune": "(env\n (dev\n  (flags (:standard -w +a-4))))\n", **ci("dune build")}
         self.assertEqual(self._run(warnings_as_errors, kept).status, Status.PASS)
 
     def test_semgrep_reads_ocaml_and_codeql_does_not(self) -> None:
-        semgrep = self._run(security_scanning, _ci("semgrep ci"))
+        semgrep = self._run(security_scanning, ci("semgrep ci"))
         self.assertEqual(semgrep, Result.passed("CI scans the code for security problems with semgrep"))
         codeql = self._run(security_scanning, github_steps("uses: github/codeql-action/analyze@v3"))
         self.assertEqual(codeql.status, Status.FAIL)
@@ -235,7 +232,7 @@ class OCamlTests(unittest.TestCase):
             ("opam exec -- dune build", "default"),
         ):
             with self.subTest(line=line):
-                self.assertIn(f"1 OCaml version(s) ({version})", self._run(platform_matrix, _ci(line)).message)
+                self.assertIn(f"1 OCaml version(s) ({version})", self._run(platform_matrix, ci(line)).message)
         steps = github_steps("uses: ocaml/setup-ocaml@v3", "run: dune build")
         steps[GITHUB_WORKFLOW] = steps[GITHUB_WORKFLOW].replace(
             '"uses": "ocaml/setup-ocaml@v3"',

@@ -19,8 +19,8 @@ from project_validator.checks.security_scanning import security_scanning
 from project_validator.checks.static_analysis import static_analysis
 from project_validator.checks.tests_run import tests_run
 from project_validator.checks.vcs_ignore import vcs_ignore
-from project_validator.core import Check, Result, Status
-from tests.support import GITHUB_WORKFLOW, github_job, github_steps, make_context, temp_project
+from project_validator.core import Check, Status
+from tests.support import GITHUB_WORKFLOW, github_job, github_steps, run_check
 
 RUNS = github_job  # a GitHub workflow with one job that runs the steps given
 
@@ -183,12 +183,6 @@ CLAIMED_FROM_A_FILE = (
 )
 
 
-def _run(check: Check, files: Mapping[str, str]) -> Result:
-    """The result of `check` in a throw-away project of `files`, judged strictly (unknown is an error)."""
-    with temp_project(files) as root:
-        return check.run(make_context(root))
-
-
 def _without_language(text: str) -> str:
     """`text` without the language in its "Language in unit: " prefix, so same-unit repeats compare equal."""
     return LANGUAGE_PREFIX.sub(lambda match: f"{match['unit'] or ''}: ".lstrip(), text, count=1)
@@ -196,7 +190,7 @@ def _without_language(text: str) -> str:
 
 def _repeated(check: Check, files: Mapping[str, str]) -> list[str]:
     """The clauses and details of `check` in `files` that are said more than once (the language left aside)."""
-    result = _run(check, files)
+    result = run_check(check, files)
     texts = [_without_language(text) for text in (*result.message.split("; "), *result.details)]
     return sorted({text for text in texts if texts.count(text) > 1})
 
@@ -218,7 +212,7 @@ class TestsRunWordingTests(unittest.TestCase):
         """A pass names the runner CI uses (fmt: ctest); site configuration and notebooks are not tests (monolog)."""
         for name, files, says, never_says in TESTS_RUN_WORDING:
             with self.subTest(name):
-                message = _run(tests_run, files).message
+                message = run_check(tests_run, files).message
                 if says:
                     self.assertIn(says, message)
                 if never_says:
@@ -229,12 +223,12 @@ class DataWellformedSummaryTests(unittest.TestCase):
     def test_a_pass_summarises_and_agrees_with_the_detection(self) -> None:
         """Chart templates are counted, not listed (helm-charts); test data alone is not "no XML file" (pandoc)."""
         with self.subTest("templates"):
-            details = _run(data_wellformed, {**HELM_CHART, **TEMPLATES}).details
+            details = run_check(data_wellformed, {**HELM_CHART, **TEMPLATES}).details
             listed = [detail for detail in details if any(path in detail for path in TEMPLATES)]
             self.assertEqual(listed, [])
         for format_, files in TEST_DATA_ONLY.items():
             with self.subTest(format_):
-                message = _run(data_wellformed, {**files, "src/a.py": ""}).message
+                message = run_check(data_wellformed, {**files, "src/a.py": ""}).message
                 self.assertNotIn(f"no {format_} file to parse", message)
 
 
@@ -243,7 +237,7 @@ class FunctionLimitsWordingTests(unittest.TestCase):
         """When the host tool runs without the length rule, the message says the rule is not enabled (cli/cli, h3)."""
         for name, files, host in RULE_NOT_ENABLED:
             with self.subTest(name):
-                result = _run(function_limits, files)
+                result = run_check(function_limits, files)
                 self.assertEqual(result.status, Status.FAIL, result)
                 self.assertIn(host, result.message)
                 self.assertNotRegex(result.message, r"CI runs .+, but without a function length limit")
@@ -255,12 +249,12 @@ class SmallMessageTests(unittest.TestCase):
         reusable workflow (terraform-null-label)."""
         with self.subTest("c_std"):
             meson = {"meson.build": "project('x', 'c', default_options: ['c_std=c11'])\n", "a.c": ""}
-            self.assertIn("c_std=c11", _run(compiler_extensions, meson).message)
+            self.assertIn("c_std=c11", run_check(compiler_extensions, meson).message)
         with self.subTest("raco fmt"):
-            hints = [detail for detail in _run(code_formatting, RACKET).details if detail.startswith("consider")]
+            hints = [detail for detail in run_check(code_formatting, RACKET).details if detail.startswith("consider")]
             self.assertTrue(hints and "raco fmt" in hints[0], hints)
         with self.subTest("reusable workflow"):
-            self.assertIn("reusable workflow", _run(action_pinning, REUSABLE_WORKFLOW).message)
+            self.assertIn("reusable workflow", run_check(action_pinning, REUSABLE_WORKFLOW).message)
 
 
 class ConfiguredClaimTests(unittest.TestCase):
@@ -268,6 +262,6 @@ class ConfiguredClaimTests(unittest.TestCase):
         """A tool counts only when its section enables it: buf, Checkstyle, staticcheck, gosec (cli/cli)."""
         for name, check, files in CLAIMED_FROM_A_FILE:
             with self.subTest(name):
-                result = _run(check, files)
+                result = run_check(check, files)
                 self.assertNotEqual(result.status, Status.PASS, result)
                 self.assertNotIn("is configured", result.message)

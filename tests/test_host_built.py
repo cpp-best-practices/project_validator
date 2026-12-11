@@ -7,7 +7,6 @@ checks read the flags the host build passes (`Makevars`, `extconf.rb`).
 from __future__ import annotations
 
 import unittest
-from collections.abc import Mapping
 
 from project_validator.checks.ci_build_types import ci_build_types
 from project_validator.checks.compile_commands import compile_commands
@@ -16,9 +15,9 @@ from project_validator.checks.compiler_warnings import compiler_warnings
 from project_validator.checks.hardening import hardening
 from project_validator.checks.static_analysis import static_analysis
 from project_validator.checks.warnings_as_errors import warnings_as_errors
-from project_validator.core import Check, Placed, Result, Status
+from project_validator.core import Placed, Result, Status
 from project_validator.facts.structure import host_built
-from tests.support import make_context, temp_project
+from tests.support import make_context, run_check, temp_project
 
 WORKFLOW = """\
 on: push
@@ -55,11 +54,6 @@ def _place(result: Result, language: str) -> Placed:
     return found[0]
 
 
-def _run(check: Check, files: Mapping[str, str]) -> Result:
-    with temp_project(files) as root:
-        return check.run(make_context(root))
-
-
 class HostBuiltTests(unittest.TestCase):
     def test_native_code_with_no_build_of_its_own_belongs_to_its_unit_s_build(self) -> None:
         with temp_project(R_PACKAGE) as root:
@@ -72,20 +66,20 @@ class HostBuiltTests(unittest.TestCase):
     def test_the_checks_of_a_cxx_build_of_its_own_skip_it(self) -> None:
         for check in (ci_build_types, compiler_extensions, compile_commands):
             with self.subTest(check=check.name):
-                place = _place(_run(check, R_PACKAGE), "C++")
+                place = _place(run_check(check, R_PACKAGE), "C++")
                 self.assertEqual(place.result.status, Status.SKIP, place.result)
                 self.assertIn("built by its R package build, not a C or C++ build of its own", place.result.message)
 
     def test_the_hygiene_checks_still_judge_it(self) -> None:
-        self.assertEqual(_place(_run(static_analysis, R_PACKAGE), "C++").result.status, Status.FAIL)
+        self.assertEqual(_place(run_check(static_analysis, R_PACKAGE), "C++").result.status, Status.FAIL)
 
     def test_the_flags_the_host_build_passes_are_read(self) -> None:
         makevars = {**R_PACKAGE, "src/Makevars": "PKG_CXXFLAGS = -Wall -Wextra -Wpedantic -Wshadow -Wconversion\n"}
-        self.assertEqual(_place(_run(compiler_warnings, makevars), "C++").result.status, Status.PASS)
-        self.assertEqual(_place(_run(compiler_warnings, R_PACKAGE), "C++").result.status, Status.FAIL)
+        self.assertEqual(_place(run_check(compiler_warnings, makevars), "C++").result.status, Status.PASS)
+        self.assertEqual(_place(run_check(compiler_warnings, R_PACKAGE), "C++").result.status, Status.FAIL)
         hardened = {**R_PACKAGE, "src/Makevars": "PKG_CPPFLAGS = -D_FORTIFY_SOURCE=2\n"}
-        self.assertNotEqual(_place(_run(hardening, hardened), "C++").result.status, Status.FAIL)
-        self.assertEqual(_place(_run(warnings_as_errors, GEM), "C").result.status, Status.PASS)
+        self.assertNotEqual(_place(run_check(hardening, hardened), "C++").result.status, Status.FAIL)
+        self.assertEqual(_place(run_check(warnings_as_errors, GEM), "C").result.status, Status.PASS)
 
 
 if __name__ == "__main__":

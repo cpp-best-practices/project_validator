@@ -8,10 +8,17 @@ import unittest
 from project_validator.checks.code_formatting import code_formatting
 from project_validator.checks.schema_compatibility import schema_compatibility
 from project_validator.checks.schema_validation import schema_validation
-from project_validator.core import Check, Result, Status
+from project_validator.core import Result, Status
 from project_validator.ecosystems.json_schema import JSON_SCHEMA_ECOSYSTEM
 from tests.layouts.json_schema import CATALOG, SCHEMA
-from tests.support import GITHUB_WORKFLOW, github_job, make_context, run_in_layout, temp_project, uses
+from tests.support import (
+    GITHUB_WORKFLOW,
+    LayoutTestCase,
+    ci,
+    make_context,
+    temp_project,
+    uses,
+)
 
 LAYOUT = "JSON Schema"
 DIALECT_ONLY = '{\n  "$schema": "https://json-schema.org/draft/2020-12/schema",\n  "type": "object"\n}\n'
@@ -33,10 +40,6 @@ for schema in schema/*.schema.json; do
   if grep '"is_breaking":true' "$RUNNER_TEMP/diff.jsonl"; then exit 1; fi
 done
 """
-
-
-def _ci(*steps: str) -> dict[str, str]:
-    return github_job("ubuntu-latest", *steps)
 
 
 class RecognitionTests(unittest.TestCase):
@@ -65,10 +68,7 @@ class RecognitionTests(unittest.TestCase):
         self.assertFalse(uses(JSON_SCHEMA_ECOSYSTEM, "npm test"))
 
 
-class JsonSchemaTests(unittest.TestCase):
-    def _run(self, selected: Check, files: dict[str, str]) -> Result:
-        return run_in_layout(self, LAYOUT, selected, files)
-
+class JsonSchemaTests(LayoutTestCase, layout=LAYOUT):
     def test_the_validators_validate_the_documents(self) -> None:
         for line, tool in (
             ("check-jsonschema --schemafile schema/catalog.schema.json data/catalog.json", "check-jsonschema"),
@@ -80,11 +80,11 @@ class JsonSchemaTests(unittest.TestCase):
         ):
             with self.subTest(line=line):
                 self.assertEqual(
-                    self._run(schema_validation, _ci(line)),
+                    self._run(schema_validation, ci(line)),
                     Result.passed(f"CI validates the documents against their schemas with {tool}"),
                 )
         # Compiling a schema checks the schema, not the documents.
-        result = self._run(schema_validation, _ci("ajv compile -s schema/catalog.schema.json"))
+        result = self._run(schema_validation, ci("ajv compile -s schema/catalog.schema.json"))
         self.assertEqual(
             (result.status, result.message), (Status.FAIL, "no schema validation found in CI configuration")
         )
@@ -93,21 +93,21 @@ class JsonSchemaTests(unittest.TestCase):
     def test_prettier_and_biome_format_the_schemas(self) -> None:
         for line in ("prettier --check .", "npx prettier -l schema", "biome format .", "biome ci .", "biome check ."):
             with self.subTest(line=line):
-                self.assertEqual(self._run(code_formatting, _ci(line)).status, Status.PASS)
-        configured = {".prettierrc": '{ "printWidth": 100 }\n', **_ci("prettier --check .")}
+                self.assertEqual(self._run(code_formatting, ci(line)).status, Status.PASS)
+        configured = {".prettierrc": '{ "printWidth": 100 }\n', **ci("prettier --check .")}
         self.assertEqual(self._run(code_formatting, configured).message, ".prettierrc is defined and CI runs prettier")
         for line in ("prettier --write .", "biome format --write .", "biome check --fix ."):
             with self.subTest(line=line):
-                self.assertEqual(self._run(code_formatting, _ci(line)).status, Status.FAIL)
+                self.assertEqual(self._run(code_formatting, ci(line)).status, Status.FAIL)
 
     def test_json_schema_diff_checks_the_schemas_for_breaking_changes(self) -> None:
         """Sentry's json-schema-diff (the Rust crate, which reads Draft 2020-12) as this repository's CI runs it: fails
         on a breaking change from the base branch's schema that the format's version does not own up to."""
         self.assertEqual(
-            self._run(schema_compatibility, _ci(RUST_INSTALL, RUST_DIFF)),
+            self._run(schema_compatibility, ci(RUST_INSTALL, RUST_DIFF)),
             Result.passed("CI checks the schemas for breaking changes with json-schema-diff (Rust)"),
         )
-        self.assertEqual(self._run(schema_compatibility, _ci(RUST_INSTALL)).status, Status.FAIL)
+        self.assertEqual(self._run(schema_compatibility, ci(RUST_INSTALL)).status, Status.FAIL)
 
     def test_the_rust_crate_is_told_by_how_the_job_installs_it(self) -> None:
         """cargo install, cargo binstall or a Rust tool-installing action bring Sentry's crate, which reads the
@@ -128,9 +128,9 @@ class JsonSchemaTests(unittest.TestCase):
             )
         }
         for files in (
-            _ci(RUST_INSTALL, DIFF),
-            _ci("cargo binstall --no-confirm json-schema-diff@0.1.8", DIFF),
-            _ci("cargo-binstall -y json-schema-diff", DIFF),
+            ci(RUST_INSTALL, DIFF),
+            ci("cargo binstall --no-confirm json-schema-diff@0.1.8", DIFF),
+            ci("cargo-binstall -y json-schema-diff", DIFF),
             action,
         ):
             with self.subTest(files=files):
@@ -144,11 +144,11 @@ class JsonSchemaTests(unittest.TestCase):
         npm, package.json, or no install step at all bring it."""
         package = {"package.json": json.dumps({"devDependencies": {"json-schema-diff": "1.0.0"}})}
         for files in (
-            _ci(f"npx json-schema-diff {BASE} schema/catalog.schema.json"),
-            _ci("npm install -g json-schema-diff", DIFF),
-            {**package, **_ci(DIFF)},
-            _ci(DIFF),
-            _ci(RUST_INSTALL, f"npx json-schema-diff {BASE} schema/catalog.schema.json"),
+            ci(f"npx json-schema-diff {BASE} schema/catalog.schema.json"),
+            ci("npm install -g json-schema-diff", DIFF),
+            {**package, **ci(DIFF)},
+            ci(DIFF),
+            ci(RUST_INSTALL, f"npx json-schema-diff {BASE} schema/catalog.schema.json"),
         ):
             with self.subTest(files=files):
                 result = self._run(schema_compatibility, files)
@@ -156,5 +156,5 @@ class JsonSchemaTests(unittest.TestCase):
                 self.assertIn("the npm json-schema-diff cannot read Draft 2020-12", "\n".join(result.details))
         # On a draft-07 schema, the npm package is the tool it was.
         draft_07 = {"schema/catalog.schema.json": SCHEMA.replace("2020-12/schema", "draft-07/schema#")}
-        result = self._run(schema_compatibility, {**draft_07, **_ci(f"npx json-schema-diff {BASE} x.schema.json")})
+        result = self._run(schema_compatibility, {**draft_07, **ci(f"npx json-schema-diff {BASE} x.schema.json")})
         self.assertEqual(result, Result.passed("CI checks the schemas for breaking changes with json-schema-diff"))

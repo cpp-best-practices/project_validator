@@ -10,9 +10,9 @@ from collections.abc import Mapping
 
 from project_validator.checks.code_formatting import code_formatting
 from project_validator.checks.static_analysis import static_analysis
-from project_validator.core import Check, Result, Status
+from project_validator.core import Status
 from project_validator.facts.tools import ToolRun
-from tests.support import GITHUB_WORKFLOW, make_context, temp_project
+from tests.support import GITHUB_WORKFLOW, make_context, run_check, temp_project
 
 PYTHON = {
     "pyproject.toml": "[project]\nname = 'app'\n\n[tool.ruff]\nline-length = 100\n",
@@ -22,11 +22,6 @@ PYTHON = {
 
 def _workflow(*steps: Mapping[str, object], **job: object) -> dict[str, str]:
     return {GITHUB_WORKFLOW: json.dumps({"jobs": {"check": {"runs-on": "ubuntu-latest", "steps": steps, **job}}})}
-
-
-def _result(check: Check, files: dict[str, str]) -> Result:
-    with temp_project(files) as root:
-        return check.run(make_context(root))
 
 
 class AdvisoryRunTests(unittest.TestCase):
@@ -40,13 +35,13 @@ class AdvisoryRunTests(unittest.TestCase):
 
     def test_an_advisory_run_is_no_gate_and_the_finding_says_it_runs(self) -> None:
         files = {**PYTHON, **_workflow({"run": "ruff format --check .", "continue-on-error": True})}
-        result = _result(code_formatting, files)
+        result = run_check(code_formatting, files)
         self.assertEqual(result.status, Status.FAIL, result)  # it cannot fail CI
         self.assertIn("ruff format runs in CI but cannot fail it (continue-on-error)", result.details, result)
 
     def test_a_gating_run_beside_an_advisory_one_passes(self) -> None:
         steps = ({"run": "ruff check .", "continue-on-error": True}, {"run": "ruff check src"})
-        result = _result(static_analysis, {**PYTHON, **_workflow(*steps)})
+        result = run_check(static_analysis, {**PYTHON, **_workflow(*steps)})
         self.assertEqual(result.status, Status.PASS, result)
         self.assertFalse([detail for detail in result.details if "cannot fail" in detail], result)
 
@@ -66,6 +61,6 @@ class AdvisoryRunTests(unittest.TestCase):
 
     def test_an_allow_failure_job_runs_its_tools_advisedly(self) -> None:
         pipeline = {"style": {"script": ["ruff format --check ."], "allow_failure": True}}
-        result = _result(code_formatting, {**PYTHON, ".gitlab-ci.yml": json.dumps(pipeline)})
+        result = run_check(code_formatting, {**PYTHON, ".gitlab-ci.yml": json.dumps(pipeline)})
         self.assertNotEqual(result.status, Status.PASS, result)
         self.assertIn("ruff format runs in CI but cannot fail it (allow_failure)", result.details, result)

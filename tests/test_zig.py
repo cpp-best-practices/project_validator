@@ -19,8 +19,8 @@ from project_validator.ecosystems import is_build_tree
 from project_validator.ecosystems.zig import ZIG_ECOSYSTEM, zig_build_types
 from tests.support import (
     GITHUB_WORKFLOW,
+    ci,
     command,
-    github_job,
     github_steps,
     make_context,
     run_as,
@@ -73,10 +73,6 @@ ZIG_MATRIX = """\
     """
 
 
-def _ci(*steps: str) -> dict[str, str]:
-    return github_job("ubuntu-latest", *steps)
-
-
 class RecognitionTests(unittest.TestCase):
     def test_sources_and_the_build_files(self) -> None:
         with temp_project({"src/main.zig": ""}) as root:
@@ -119,9 +115,9 @@ class ZigTests(unittest.TestCase):
     def test_zig_build_test_runs_the_test_blocks(self) -> None:
         for line in ("zig build test", "zig build test --summary all", "zig test src/shop.zig"):
             with self.subTest(line=line):
-                self.assertEqual(self._run(tests_run, {**TESTS, **_ci(line)}).status, Status.PASS)
-        self.assertEqual(self._run(tests_run, {**TESTS, **_ci("zig build")}).status, Status.FAIL)
-        self.assertEqual(self._run(tests_run, _ci("zig build test")).status, Status.FAIL)
+                self.assertEqual(self._run(tests_run, {**TESTS, **ci(line)}).status, Status.PASS)
+        self.assertEqual(self._run(tests_run, {**TESTS, **ci("zig build")}).status, Status.FAIL)
+        self.assertEqual(self._run(tests_run, ci("zig build test")).status, Status.FAIL)
 
     def test_a_step_that_depends_on_the_test_step_runs_the_tests(self) -> None:
         """A build.zig step that depends on the `test` step runs the tests (zigup's `zig build ci`, upstream #482); a
@@ -129,9 +125,9 @@ class ZigTests(unittest.TestCase):
         build = {"build.zig": ZIGUP_BUILD}
         for line in ("zig build ci --summary all", "zig build release", "zig build test"):
             with self.subTest(line=line):
-                self.assertEqual(self._run(tests_run, {**build, **_ci(line)}).status, Status.PASS)
-        self.assertEqual(self._run(tests_run, {**build, **_ci("zig build run")}).status, Status.FAIL)
-        self.assertEqual(self._run(tests_run, {**TESTS, **_ci("zig build ci")}).status, Status.FAIL)
+                self.assertEqual(self._run(tests_run, {**build, **ci(line)}).status, Status.PASS)
+        self.assertEqual(self._run(tests_run, {**build, **ci("zig build run")}).status, Status.FAIL)
+        self.assertEqual(self._run(tests_run, {**TESTS, **ci("zig build ci")}).status, Status.FAIL)
 
     def test_kcov_counts_lines(self) -> None:
         measured = (Status.FAIL, "line coverage is reported with kcov, but no threshold fails CI when it falls")
@@ -140,36 +136,36 @@ class ZigTests(unittest.TestCase):
             ("zig build test", "kcov --include-pattern=src out zig-out/bin/test"),
         ):
             with self.subTest(steps=steps):
-                result = self._run(coverage, {**TESTS, **_ci(*steps)})
+                result = self._run(coverage, {**TESTS, **ci(*steps)})
                 self.assertEqual((result.status, result.message), measured)
-        self.assertEqual(self._run(coverage, _ci("zig build test")).status, Status.FAIL)
+        self.assertEqual(self._run(coverage, ci("zig build test")).status, Status.FAIL)
 
     def test_zig_fmt(self) -> None:
         self.assertEqual(
-            self._run(code_formatting, _ci("zig fmt --check .")), Result.passed("CI enforces the zig fmt style")
+            self._run(code_formatting, ci("zig fmt --check .")), Result.passed("CI enforces the zig fmt style")
         )
-        self.assertEqual(self._run(code_formatting, _ci("zig fmt .")).status, Status.FAIL)
+        self.assertEqual(self._run(code_formatting, ci("zig fmt .")).status, Status.FAIL)
 
     def test_a_release_safe_build_is_the_hardened_one(self) -> None:
         layout = "Zig build"
         passed = Result.passed("hardening options are enabled: ReleaseSafe")
         for line in ("zig build -Doptimize=ReleaseSafe", "zig test src/shop.zig -O ReleaseSafe"):
             with self.subTest(line=line):
-                self.assertEqual(run_in_layout(self, layout, hardening, _ci(line)), passed)
+                self.assertEqual(run_in_layout(self, layout, hardening, ci(line)), passed)
         preferred = {"build.zig": EXECUTABLE.replace("b.installArtifact(exe);", PREFERRED)}
         self.assertEqual(run_in_layout(self, layout, hardening, preferred), passed)
         self.assertEqual(
-            run_in_layout(self, layout, hardening, _ci("zig build -Doptimize=ReleaseFast")).status, Status.FAIL
+            run_in_layout(self, layout, hardening, ci("zig build -Doptimize=ReleaseFast")).status, Status.FAIL
         )
         self.assertEqual(run_in_layout(self, layout, hardening, {"build.zig": LIBRARY}).status, Status.SKIP)
-        self.assertEqual(run_in_layout(self, "Zig sources", hardening, _ci("zig build")).status, Status.SKIP)
+        self.assertEqual(run_in_layout(self, "Zig sources", hardening, ci("zig build")).status, Status.SKIP)
 
     def test_ci_builds_debug_and_a_release_mode_with_and_without_sanitizers(self) -> None:
         self.assertEqual(self._run(ci_build_types, {GITHUB_WORKFLOW: ZIG_MATRIX}).status, Status.PASS)
-        self.assertEqual(self._run(ci_build_types, _ci("zig build test")).status, Status.FAIL)
+        self.assertEqual(self._run(ci_build_types, ci("zig build test")).status, Status.FAIL)
 
     def test_lizard_limits_zig_functions(self) -> None:
-        self.assertEqual(self._run(function_limits, _ci("lizard --length 30 --warnings_only src")).status, Status.PASS)
+        self.assertEqual(self._run(function_limits, ci("lizard --length 30 --warnings_only src")).status, Status.PASS)
 
     def test_the_cache_and_out_directories_must_be_ignored(self) -> None:
         self.assertEqual(self._run(vcs_ignore, {".gitignore": ".zig-cache/\nzig-out/\n"}).status, Status.PASS)
@@ -181,8 +177,8 @@ class ZigTests(unittest.TestCase):
         self.assertIn("2 Zig version(s) (0.13.0, 0.14.1)", result.message)
         for files, version in (
             (github_steps("uses: korandoru/setup-zig@v1", "run: zig build test"), "default"),
-            (_ci("zigup fetch 0.15.0-dev.351+64ef45eb0", "zig build test"), "0.15.0-dev.351+64ef45eb0"),
-            (_ci("zig build test"), "default"),
+            (ci("zigup fetch 0.15.0-dev.351+64ef45eb0", "zig build test"), "0.15.0-dev.351+64ef45eb0"),
+            (ci("zig build test"), "default"),
         ):
             with self.subTest(files=files):
                 self.assertIn(f"1 Zig version(s) ({version})", self._run(platform_matrix, files).message)

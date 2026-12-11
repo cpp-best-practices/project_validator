@@ -16,14 +16,10 @@ from project_validator.checks.tests_run import tests_run
 from project_validator.checks.vcs_ignore import vcs_ignore
 from project_validator.core import Check, Result, Status
 from project_validator.ecosystems.go import GO
-from tests.support import GITHUB_WORKFLOW, github_job, run_as
+from tests.support import GITHUB_WORKFLOW, ci, run_as
 
 TEST_FILE = {"app_test.go": 'package app\n\nimport "testing"\n\nfunc TestAdd(t *testing.T) { t.Helper() }\n'}
 FUNLEN_CONFIG = {".golangci.yml": "linters:\n  enable:\n    - funlen\n"}
-
-
-def _ci(*steps: str) -> dict[str, str]:
-    return github_job("ubuntu-latest", *steps)
 
 
 class GoTests(unittest.TestCase):
@@ -33,9 +29,9 @@ class GoTests(unittest.TestCase):
     def test_formatting_is_enforced_by_any_gofmt_style_tool(self) -> None:
         for command in ('test -z "$(gofmt -l .)"', "gofumpt -l .", "goimports -l .", "golangci-lint fmt --diff"):
             with self.subTest(command=command):
-                self.assertEqual(self._run(code_formatting, _ci(command)).status, Status.PASS)
-        self.assertEqual(self._run(code_formatting, _ci("golangci-lint run")).status, Status.FAIL)
-        self.assertEqual(self._run(code_formatting, _ci("gofmt -w . && go fmt ./...")).status, Status.FAIL)
+                self.assertEqual(self._run(code_formatting, ci(command)).status, Status.PASS)
+        self.assertEqual(self._run(code_formatting, ci("golangci-lint run")).status, Status.FAIL)
+        self.assertEqual(self._run(code_formatting, ci("gofmt -w . && go fmt ./...")).status, Status.FAIL)
 
     def test_the_go_linters_are_static_analysis_too(self) -> None:
         """go vet and staticcheck, alone or in golangci-lint's defaults, count for warnings and analysis (#248)."""
@@ -45,7 +41,7 @@ class GoTests(unittest.TestCase):
             ("golangci-lint run", "golangci-lint"),
         ):
             with self.subTest(command=command):
-                self.assertEqual(self._run(static_analysis, _ci(command)), Result.passed(f"{tool} runs"))
+                self.assertEqual(self._run(static_analysis, ci(command)), Result.passed(f"{tool} runs"))
         action = {
             GITHUB_WORKFLOW: "jobs:\n  s:\n    runs-on: ubuntu-latest\n"
             "    steps:\n      - uses: dominikh/staticcheck-action@v1\n"
@@ -53,13 +49,13 @@ class GoTests(unittest.TestCase):
         self.assertEqual(self._run(static_analysis, action), Result.passed("staticcheck runs"))
 
     def test_go_run_launches_the_program_its_package_names(self) -> None:
-        pinned = _ci("go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.6.1 run ./...")
+        pinned = ci("go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.6.1 run ./...")
         config = {".golangci.yml": "linters:\n  enable: [revive]\n"}
         self.assertEqual(
             self._run(static_analysis, {**config, **pinned}), Result.passed("golangci-lint (.golangci.yml) runs")
         )
         # The project's own code (`go run .`) is no tool.
-        self.assertEqual(self._run(static_analysis, {**config, **_ci("go run . lint", "go run")}).status, Status.FAIL)
+        self.assertEqual(self._run(static_analysis, {**config, **ci("go run . lint", "go run")}).status, Status.FAIL)
 
     def test_golangci_lint_runs_the_formatters_its_configuration_enables(self) -> None:
         action = {
@@ -85,11 +81,11 @@ class GoTests(unittest.TestCase):
         self.assertEqual(self._run(code_formatting, broken).status, Status.ERROR)
 
     def test_golangci_lint_runs_both_required_linters(self) -> None:
-        result = self._run(compiler_warnings, _ci("golangci-lint run ./..."))
+        result = self._run(compiler_warnings, ci("golangci-lint run ./..."))
         self.assertEqual(result, Result.passed("strict Go linters are enabled: go vet, staticcheck"))
 
     def test_golangci_lint_configuration_can_turn_the_required_linters_off(self) -> None:
-        run = _ci("golangci-lint run ./...")
+        run = ci("golangci-lint run ./...")
         both = Result.passed("strict Go linters are enabled: go vet, staticcheck")
         none = (Status.FAIL, "no Go linters found; enable at least go vet, staticcheck")
         cases = (
@@ -114,13 +110,13 @@ class GoTests(unittest.TestCase):
                 self.assertEqual(self._run(compiler_warnings, {".golangci.yml": config, **run}), both)
 
     def test_go_vet_alone_is_not_enough(self) -> None:
-        result = self._run(compiler_warnings, _ci("go vet ./..."))
+        result = self._run(compiler_warnings, ci("go vet ./..."))
         self.assertEqual(result.status, Status.WARN)
         self.assertEqual(result.message, "missing Go linters: staticcheck")
 
     def test_coverage_needs_a_cover_flag(self) -> None:
-        self.assertEqual(self._run(coverage, _ci("go test ./...")).status, Status.FAIL)
-        result = self._run(coverage, _ci("go test -covermode=atomic ./..."))
+        self.assertEqual(self._run(coverage, ci("go test ./...")).status, Status.FAIL)
+        result = self._run(coverage, ci("go test -covermode=atomic ./..."))
         self.assertEqual(
             (result.status, result.message),
             (
@@ -137,13 +133,13 @@ class GoTests(unittest.TestCase):
         result = self._run(tests_run, TEST_FILE)
         self.assertEqual(result.status, Status.FAIL)
         self.assertIn("no CI configuration runs go test", result.message)
-        self.assertEqual(self._run(tests_run, {**TEST_FILE, **_ci("gotestsum ./...")}).status, Status.PASS)
+        self.assertEqual(self._run(tests_run, {**TEST_FILE, **ci("gotestsum ./...")}).status, Status.PASS)
 
     def test_programs_must_be_position_independent_executables(self) -> None:
-        self.assertEqual(self._run(hardening, _ci("go build ./...")).status, Status.FAIL)
+        self.assertEqual(self._run(hardening, ci("go build ./...")).status, Status.FAIL)
         for build in ("go build -buildmode=pie ./...", "GOFLAGS: -buildmode=pie"):
             with self.subTest(build):
-                result = self._run(hardening, _ci(build))
+                result = self._run(hardening, ci(build))
                 self.assertEqual(result, Result.passed("hardening options are enabled: -buildmode=pie"))
         goreleaser = {".goreleaser.yaml": "builds:\n  - buildmode: pie\n"}
         self.assertEqual(self._run(hardening, goreleaser).status, Status.PASS)
@@ -155,16 +151,16 @@ class GoTests(unittest.TestCase):
 
     # Vulnerability scans and security lints are not binary hardening.
     def test_govulncheck_and_gosec_are_not_hardening(self) -> None:
-        self.assertEqual(self._run(hardening, _ci("govulncheck ./...", "gosec ./...")).status, Status.FAIL)
+        self.assertEqual(self._run(hardening, ci("govulncheck ./...", "gosec ./...")).status, Status.FAIL)
 
     def test_funlen_limits_functions_when_golangci_lint_runs(self) -> None:
-        result = self._run(function_limits, {**FUNLEN_CONFIG, **_ci("golangci-lint run")})
+        result = self._run(function_limits, {**FUNLEN_CONFIG, **ci("golangci-lint run")})
         self.assertEqual(
             result, Result.passed("function length is limited with golangci-lint's funlen (.golangci.yml)")
         )
         for config in ("linters:\n  enable-all: true\n", "version: '2'\nlinters:\n  default: all\n"):
             with self.subTest(config=config):
-                files = {".golangci.yml": config, **_ci("golangci-lint run")}
+                files = {".golangci.yml": config, **ci("golangci-lint run")}
                 self.assertEqual(self._run(function_limits, files).status, Status.PASS)
 
     def test_funlen_without_golangci_lint_in_ci_warns(self) -> None:
@@ -178,8 +174,8 @@ class GoTests(unittest.TestCase):
             "CI runs golangci-lint, but its funlen rule is off or has no limit; set funlen enabled in .golangci.yml",
             "set funlen enabled in .golangci.yml",
         )
-        self.assertEqual(self._run(function_limits, _ci("golangci-lint run")), expected)
-        disabled = {".golangci.yml": "linters:\n  enable-all: true\n  disable: [funlen]\n", **_ci("golangci-lint run")}
+        self.assertEqual(self._run(function_limits, ci("golangci-lint run")), expected)
+        disabled = {".golangci.yml": "linters:\n  enable-all: true\n  disable: [funlen]\n", **ci("golangci-lint run")}
         self.assertEqual(self._run(function_limits, disabled), expected)
 
     def test_test_binaries_and_profiles_must_be_ignored(self) -> None:

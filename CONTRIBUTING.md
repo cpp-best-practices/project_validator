@@ -32,6 +32,8 @@ CI runs the tests with pytest in a random order (`pip install --require-hashes -
 
 mutmut copies the tree to `mutants/`; after a first run, `git -C mutants init && git -C mutants add -A` lets the tests
 that read git pass there. A test bounds the work it guards by counting it (`tests.support.calls`), never by timing it.
+Shared test helpers live in `tests/support.py`: a test fails when three test modules define the same function
+(mark a per-module test `# duplicate: ok`).
 
 ## Adding a check or an ecosystem
 

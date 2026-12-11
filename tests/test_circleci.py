@@ -241,7 +241,7 @@ class CircleCiJobTests(unittest.TestCase):
         }
         self.assertEqual(argvs(_facts(config)), [("make",), ("pytest",), ("pytest",)])
 
-    def test_a_document_that_is_not_a_mapping_has_no_jobs(self) -> None:
+    def test_a_document_that_is_not_a_mapping_has_no_jobs(self) -> None:  # duplicate: ok
         self.assertEqual(_facts(["a"]).of(CiJob), ())
 
 

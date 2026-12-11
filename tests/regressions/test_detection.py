@@ -13,7 +13,7 @@ from project_validator.checks.data_wellformed import data_wellformed
 from project_validator.checks.schema_declared import schema_declared
 from project_validator.checks.static_analysis import static_analysis
 from project_validator.checks.tests_run import tests_run
-from project_validator.core import Check, Result, Status
+from project_validator.core import Status
 from project_validator.facts.auxiliary import STRAY, AuxiliaryCode, Selectors
 from project_validator.facts.jobs import Job
 from project_validator.facts.roles import fixture_data, role
@@ -21,7 +21,7 @@ from project_validator.project_map import ProjectStructure
 from project_validator.questions.testing import tests
 from tests.layouts.openapi import OPENAPI
 from tests.layouts.xml_schemas import XSD
-from tests.support import GITHUB_WORKFLOW, ci_jobs, github_job, github_steps, make_context, temp_project
+from tests.support import GITHUB_WORKFLOW, ci_jobs, github_job, github_steps, make_context, run_check, temp_project
 
 RUST = {
     "Cargo.toml": '[package]\nname = "shop"\nversion = "0.1.0"\n',
@@ -73,12 +73,6 @@ CLANG_MULTILIB = {
 }
 
 
-def _result(check: Check, files: Mapping[str, str]) -> Result:
-    """What `check` says of a throw-away project of `files`."""
-    with temp_project(files) as root:
-        return check.run(make_context(root))
-
-
 def _structure(files: Mapping[str, str]) -> ProjectStructure:
     """The map of a throw-away project of `files`."""
     with temp_project(files) as root:
@@ -107,7 +101,7 @@ class AuxiliaryLanguageTests(unittest.TestCase):
         """C test fixtures beside a Rust crate are test data; a docs script is product, asked for tests (ripgrep)."""
         files = {**RUST, "tests/fixtures/sleeper.c": "int main() {}\n", "docs/theme.js": "x\n"}
         self.assertEqual(_root_unit_languages(files), frozenset({"Rust", "JavaScript"}))
-        result = _result(tests_run, {**files, **github_job("ubuntu-latest", "cargo test")})
+        result = run_check(tests_run, {**files, **github_job("ubuntu-latest", "cargo test")})
         self.assertEqual(result.status, Status.FAIL, result)
         self.assertIn("JavaScript: no tests found", result.message)
 
@@ -116,7 +110,7 @@ class AuxiliaryLanguageTests(unittest.TestCase):
         crate = {**RUST, "src/lib.rs": "fn f() { assert!(true); }\n" * 200}
         stray = {**crate, "install.sh": "#!/bin/sh\ncargo install --path .\n", "completions/bash/x": ""}
         self.assertEqual(_root_unit_languages(stray), frozenset({"Rust", "Shell"}))
-        result = _result(tests_run, {**stray, **github_job("ubuntu-latest", "cargo test")})
+        result = run_check(tests_run, {**stray, **github_job("ubuntu-latest", "cargo test")})
         self.assertIn("Shell: no tests found", result.message)
 
     def test_a_language_of_more_files_or_lines_or_in_a_source_folder_is_the_products(self) -> None:
@@ -161,7 +155,7 @@ class AuxiliaryLanguageTests(unittest.TestCase):
         """Notebooks that are test inputs are auxiliary; tests-run does not fail for them (black)."""
         notebook = '{"nbformat": 4, "nbformat_minor": 5, "metadata": {}, "cells": []}\n'
         files = {**RUST, "tests/data/jupyter/a.ipynb": notebook, **github_job("ubuntu-latest", "cargo test")}
-        result = _result(tests_run, files)
+        result = run_check(tests_run, files)
         self.assertNotEqual(result.status, Status.FAIL, result)
         self.assertIn("Jupyter (tests only)", result.message)
 
@@ -198,7 +192,7 @@ class RoleBelowSourceRootTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertEqual(role(path), "test")
                 self.assertTrue(fixture_data(path))
-        result = _result(committed_artifacts, {"deps.edn": "{}\n", "src/a.clj": "(ns a)\n", "corpus/x/A.class": ""})
+        result = run_check(committed_artifacts, {"deps.edn": "{}\n", "src/a.clj": "(ns a)\n", "corpus/x/A.class": ""})
         self.assertEqual(result.status, Status.PASS, result)
 
     def test_a_jest_test_directory_is_the_test_role(self) -> None:
@@ -213,7 +207,7 @@ class RoleBelowSourceRootTests(unittest.TestCase):
 
     def test_malformed_test_data_below_a_source_root_is_reported_not_judged(self) -> None:
         """A deliberately broken fixture under src/test/resources is test data and does not fail the project."""
-        result = _result(
+        result = run_check(
             data_wellformed, {**JAVA, MAVEN_TEST_RESOURCE: "{\n", **github_job("ubuntu-latest", "mvn verify")}
         )
         self.assertEqual(result.status, Status.PASS, result)
@@ -236,7 +230,7 @@ class NixDevShellTests(unittest.TestCase):
         )
         for files in cases:
             with self.subTest(files=sorted(files)):
-                result = _result(tests_run, {**RUST, **files})
+                result = run_check(tests_run, {**RUST, **files})
                 self.assertNotEqual(result.status, Status.FAIL, result)
 
 
@@ -244,7 +238,7 @@ class RacketMultiPackageTests(unittest.TestCase):
     def test_the_test_package_tests_its_siblings(self) -> None:
         """In Racket's X, X-lib, X-test layout, the -test package's suite tests X and X-lib (typed-racket)."""
         ci = github_job("ubuntu-latest", "raco pkg install --auto foo-lib/ foo-test/", "raco test foo-test/")
-        result = _result(tests_run, {**RACKET_PACKAGES, **ci})
+        result = run_check(tests_run, {**RACKET_PACKAGES, **ci})
         self.assertEqual(result.status, Status.PASS, result)
 
 
@@ -253,7 +247,7 @@ class ContentFormatOwnershipTests(unittest.TestCase):
         """A content-detected format is judged in the unit holding it, not the root (docbook, hledger-web)."""
         docbook = {"sub/build.gradle": "plugins { id 'java' }\n", "sub/src/main/java/A.java": "", "sub/a.xsd": BARE_XSD}
         with self.subTest(project="docbook"):
-            result = _result(schema_declared, docbook)
+            result = run_check(schema_declared, docbook)
             self.assertEqual(result.status, Status.FAIL, result)
             self.assertIn("sub/a.xsd: no targetNamespace", result.details)
         hledger = {
@@ -263,7 +257,7 @@ class ContentFormatOwnershipTests(unittest.TestCase):
             "web/config/openapi.yaml": OPENAPI,
         }
         with self.subTest(project="hledger"):
-            result = _result(schema_declared, hledger)
+            result = run_check(schema_declared, hledger)
             self.assertEqual(result.message, "1 OpenAPI file declares its version (openapi) and info.version")
 
 
@@ -281,11 +275,11 @@ class TestUnitRunTests(unittest.TestCase):
                 "ubuntu-latest", "cd test_suite && cargo test", "cd test_suite && cargo clippy -- -D warnings"
             ),
         }
-        self.assertEqual(_result(tests_run, files).status, Status.PASS)
-        self.assertIn("serde: no static analyzer runs", _result(static_analysis, files).message)
+        self.assertEqual(run_check(tests_run, files).status, Status.PASS)
+        self.assertIn("serde: no static analyzer runs", run_check(static_analysis, files).message)
         # serde owns no tests of its own: the message says whose they are (#230).
         self.assertIn(
-            "serde: #[test] functions: 1 file(s) in test_suite, run by cargo test", _result(tests_run, files).message
+            "serde: #[test] functions: 1 file(s) in test_suite, run by cargo test", run_check(tests_run, files).message
         )
 
 
@@ -303,7 +297,7 @@ class TestUnitCreditTests(unittest.TestCase):
             "tests-integration/tests/a.rs": "#[test]\nfn a() { assert!(true); }\n",
             **github_job("ubuntu-latest", "cargo test --workspace"),
         }
-        places = {place.unit: place.result.status for place in _result(tests_run, files).places}
+        places = {place.unit: place.result.status for place in run_check(tests_run, files).places}
         expected = {
             "tokio": Status.PASS,
             "benches": Status.FAIL,

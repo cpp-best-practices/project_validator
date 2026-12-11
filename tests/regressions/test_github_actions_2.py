@@ -18,7 +18,7 @@ from project_validator.checks.tests_run import tests_run
 from project_validator.checks.warnings_as_errors import warnings_as_errors
 from project_validator.core import Check, Result, Status
 from project_validator.facts import CiJob
-from tests.support import GITHUB_WORKFLOW, ci_jobs, make_context, temp_project
+from tests.support import GITHUB_WORKFLOW, ci_jobs, make_context, run_check, temp_project
 
 SHA = "17d859ba0a6af9ffcaac5c70608fed36ed33e32a"
 LINUX = "ubuntu-latest"
@@ -75,12 +75,6 @@ def _labels(files: Mapping[str, str]) -> set[str]:
     """Every toolchain (`Rust 9.14.1`) and compiler (`gcc`) the CI jobs of `files` are seen running."""
     jobs = ci_jobs(files)
     return {str(found) for job in jobs for found in job.toolchains} | {name for job in jobs for name in job.compilers}
-
-
-def _run(check: Check, files: Mapping[str, str]) -> Result:
-    """The result of `check` in a throw-away project of `files`, judged strictly (unknown is an error)."""
-    with temp_project(files) as root:
-        return check.run(make_context(root))
 
 
 # Label -> (files, toolchain language, the version sets a correct reading may give).
@@ -281,7 +275,7 @@ class CiLintUnknownTests(unittest.TestCase):
         files = _workflow(
             {"zizmor": {"uses": f"org/shared/.github/workflows/zizmor.yml@{SHA}"}}, path=".github/workflows/zizmor.yml"
         )
-        result = _run(ci_lint, files)
+        result = run_check(ci_lint, files)
         self.assertEqual(result.status, Status.ERROR, result)
 
 
@@ -306,7 +300,7 @@ class JobNameRenderingTests(unittest.TestCase):
                     self.assertNotIn("${{", name)
                     self.assertNotIn("\n", name)
         with self.subTest("magit: uses: | block scalar"):
-            for detail in _run(action_pinning, MAGIT_USES_BLOCK).details:
+            for detail in run_check(action_pinning, MAGIT_USES_BLOCK).details:
                 self.assertNotIn("\n", detail)
 
 
@@ -315,7 +309,7 @@ class PreCommitRunnerTests(unittest.TestCase):
         """pre-commit.ci (shown by a README badge) and prek-action run the hooks, enforcing formatting (pytest)."""
         for label, files in PRE_COMMIT_RUNNERS.items():
             with self.subTest(label):
-                result = _run(code_formatting, files)
+                result = run_check(code_formatting, files)
                 self.assertEqual(result.status, Status.PASS, result)
 
 
@@ -324,7 +318,7 @@ class ToolchainVersionCountingTests(unittest.TestCase):
         """Versions spelled two ways (3/3.x) count once; unpinned jobs add none; 3.14t stays distinct from 3.14."""
         for label, (project, jobs, expected) in VERSION_COUNTS.items():
             with self.subTest(label):
-                result = _run(platform_matrix, {**project, **_workflow(jobs)})
+                result = run_check(platform_matrix, {**project, **_workflow(jobs)})
                 self.assertIn(expected, result.message)
 
 

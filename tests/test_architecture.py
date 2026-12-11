@@ -7,13 +7,15 @@ import importlib
 import pkgutil
 import sys
 import unittest
+from collections import defaultdict
 from pathlib import Path
 
 from project_validator import ecosystems, policy_tables
 from project_validator.ecosystems import BUILT_IN, PROFILES, Ecosystem, languages_of
 from tests import layouts as tests_layouts
-from tests.support import PACKAGE, package_modules
+from tests.support import FIXTURES, PACKAGE, package_modules
 
+TESTS = Path(__file__).parent
 CHECKS = PACKAGE / "checks"
 QUESTIONS = PACKAGE / "questions"
 POLICY = PACKAGE / "policy"
@@ -78,6 +80,34 @@ def _policy_constants(path: Path) -> set[str]:
         if isinstance(target, ast.Name) and (_is_number(value) or _is_strings(value)):
             found.add(f"{module}.{target.id}")
     return found - {f"{module}.__all__"}
+
+
+def _normalised_body(function: ast.FunctionDef) -> str:
+    """A function's body without its docstring, its parameters renamed by position."""
+    arguments = function.args
+    every = [*arguments.posonlyargs, *arguments.args, *arguments.kwonlyargs, arguments.vararg, arguments.kwarg]
+    renamed = {argument.arg: f"_{index}" for index, argument in enumerate(every) if argument is not None}
+    body = function.body[1:] if ast.get_docstring(function) is not None else function.body
+    copy = ast.parse("\n".join(map(ast.unparse, body)))
+    for node in ast.walk(copy):
+        if isinstance(node, ast.Name) and node.id in renamed:
+            node.id = renamed[node.id]
+    return f"{len(renamed)}:{ast.unparse(copy)}"
+
+
+def _test_functions() -> dict[str, set[str]]:
+    """Each normalised body of a function in the test code, with the modules defining it; `# duplicate: ok` on the
+    `def` line leaves a function out."""
+    modules: dict[str, set[str]] = defaultdict(set)
+    for path in sorted(TESTS.rglob("*.py")):
+        if FIXTURES in path.parents:
+            continue
+        text = path.read_text(encoding="utf-8")
+        lines = text.splitlines()
+        for node in ast.walk(ast.parse(text)):
+            if isinstance(node, ast.FunctionDef) and "# duplicate: ok" not in lines[node.lineno - 1]:
+                modules[_normalised_body(node)].add(str(path.relative_to(TESTS)))
+    return modules
 
 
 def _check_kinds(path: Path) -> set[str]:
@@ -152,6 +182,11 @@ class ArchitectureTests(unittest.TestCase):
             module, _, constant = name.rpartition(".")
             with self.subTest(constant=name):
                 self.assertTrue(hasattr(importlib.import_module(module), constant), "gone: drop it from the list")
+
+    def test_no_function_is_copied_into_three_test_modules(self) -> None:
+        """jscpd misses short helpers (#539): a body three modules define belongs in tests/support.py."""
+        copied = {body: sorted(found) for body, found in _test_functions().items() if len(found) >= 3}
+        self.assertEqual(copied, {}, "move it to tests/support.py, or mark a per-module test `# duplicate: ok`")
 
     def test_every_module_imports_on_its_own(self) -> None:
         """An import cycle shows up only for the module that is imported first, so each one is tried first."""

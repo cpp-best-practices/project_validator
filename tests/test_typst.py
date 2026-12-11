@@ -10,11 +10,7 @@ from project_validator.checks.tests_run import tests_run
 from project_validator.core import Check, Result, Status
 from project_validator.ecosystems.typst import TYPST_ECOSYSTEM
 from tests.layouts.typst import DOCUMENT
-from tests.support import github_job, make_context, run_as, run_in_layout, temp_project, uses
-
-
-def _ci(*steps: str) -> dict[str, str]:
-    return github_job("ubuntu-latest", *steps)
+from tests.support import ci, make_context, run_as, run_in_layout, temp_project, uses
 
 
 class TypstTests(unittest.TestCase):
@@ -34,15 +30,15 @@ class TypstTests(unittest.TestCase):
         for line in ("typst compile main.typ", "typst c main.typ main.pdf"):
             with self.subTest(line=line):
                 self.assertEqual(
-                    self._run(tests_run, _ci(line)), Result.passed("documents (*.typ): 1 file(s), run by typst compile")
+                    self._run(tests_run, ci(line)), Result.passed("documents (*.typ): 1 file(s), run by typst compile")
                 )
-        self.assertEqual(self._run(tests_run, _ci("typst watch main.typ")).status, Status.FAIL)
+        self.assertEqual(self._run(tests_run, ci("typst watch main.typ")).status, Status.FAIL)
         for line, tool in (("typstyle --check main.typ", "typstyle"), ("typstfmt --check main.typ", "typstfmt")):
             with self.subTest(line=line):
-                self.assertEqual(self._run(code_formatting, _ci(line)), Result.passed(f"CI enforces the {tool} style"))
+                self.assertEqual(self._run(code_formatting, ci(line)), Result.passed(f"CI enforces the {tool} style"))
         for line in ("typstyle -i main.typ", "typstfmt main.typ"):
             with self.subTest(line=line):
-                self.assertEqual(self._run(code_formatting, _ci(line)).status, Status.FAIL)
+                self.assertEqual(self._run(code_formatting, ci(line)).status, Status.FAIL)
         # Typst has no lint beyond its compiler.
-        skipped = run_in_layout(self, "Typst document", compiler_warnings, _ci("typst compile main.typ"))
+        skipped = run_in_layout(self, "Typst document", compiler_warnings, ci("typst compile main.typ"))
         self.assertEqual(skipped.status, Status.SKIP)

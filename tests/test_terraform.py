@@ -15,7 +15,7 @@ from project_validator.checks.tests_run import tests_run
 from project_validator.checks.vcs_ignore import vcs_ignore
 from project_validator.core import Check, Result, Status
 from project_validator.ecosystems.terraform import TERRAFORM_ECOSYSTEM
-from tests.support import GITHUB_WORKFLOW, github_job, github_steps, make_context, run_as, temp_project, uses
+from tests.support import GITHUB_WORKFLOW, ci, github_action, github_steps, make_context, run_as, temp_project, uses
 
 PROVIDERS = {
     "main.tf": 'terraform {\n  required_providers {\n    random = { source = "hashicorp/random" }\n  }\n}\n',
@@ -28,15 +28,6 @@ PRE_COMMIT = {
         "    hooks:\n      - id: terraform_fmt\n      - id: terraform_validate\n      - id: terraform_trivy\n"
     )
 }
-
-
-def _ci(*steps: str) -> dict[str, str]:
-    return github_job("ubuntu-latest", *steps)
-
-
-def _action(name: str, **inputs: str) -> dict[str, str]:
-    step = {"uses": name, "with": inputs} if inputs else {"uses": name}
-    return {GITHUB_WORKFLOW: json.dumps({"jobs": {"scan": {"runs-on": "ubuntu-latest", "steps": [step]}}})}
 
 
 class RecognitionTests(unittest.TestCase):
@@ -62,11 +53,11 @@ class TerraformTests(unittest.TestCase):
     def test_fmt_check_enforces_the_formatting_and_plain_fmt_does_not(self) -> None:
         for command in ("terraform fmt -check -recursive", "tofu fmt -check"):
             with self.subTest(command=command):
-                self.assertEqual(self._run(code_formatting, _ci(command)).status, Status.PASS)
-        self.assertEqual(self._run(code_formatting, _ci("terraform fmt -recursive")).status, Status.FAIL)
+                self.assertEqual(self._run(code_formatting, ci(command)).status, Status.PASS)
+        self.assertEqual(self._run(code_formatting, ci("terraform fmt -recursive")).status, Status.FAIL)
 
     def test_the_pre_commit_terraform_hooks_count(self) -> None:
-        files = {**PRE_COMMIT, **_ci("pre-commit run --all-files")}
+        files = {**PRE_COMMIT, **ci("pre-commit run --all-files")}
         self.assertEqual(self._run(code_formatting, files).status, Status.PASS)
         self.assertEqual(self._run(static_analysis, files).status, Status.PASS)
         self.assertEqual(self._run(security_scanning, files).status, Status.PASS)
@@ -74,11 +65,11 @@ class TerraformTests(unittest.TestCase):
     def test_validate_tflint_and_the_scanners_are_static_analysis(self) -> None:
         for command in ("terraform init -backend=false && terraform validate", "tofu validate", "checkov -d ."):
             with self.subTest(command=command):
-                self.assertEqual(self._run(static_analysis, _ci(command)).status, Status.PASS)
-        with_rules = {".tflint.hcl": 'plugin "aws" {\n  enabled = true\n}\n', **_ci("tflint --init", "tflint")}
+                self.assertEqual(self._run(static_analysis, ci(command)).status, Status.PASS)
+        with_rules = {".tflint.hcl": 'plugin "aws" {\n  enabled = true\n}\n', **ci("tflint --init", "tflint")}
         self.assertEqual(self._run(static_analysis, with_rules), Result.passed("tflint (.tflint.hcl) runs"))
-        self.assertEqual(self._run(static_analysis, _ci("tflint")), Result.passed("tflint runs"))
-        self.assertEqual(self._run(static_analysis, _ci("terraform init", "terraform plan")).status, Status.FAIL)
+        self.assertEqual(self._run(static_analysis, ci("tflint")), Result.passed("tflint runs"))
+        self.assertEqual(self._run(static_analysis, ci("terraform init", "terraform plan")).status, Status.FAIL)
 
     def test_a_misconfiguration_scanner_is_security_scanning(self) -> None:
         commands = (
@@ -91,33 +82,35 @@ class TerraformTests(unittest.TestCase):
         )
         for command in commands:
             with self.subTest(command=command):
-                self.assertEqual(self._run(security_scanning, _ci(command)).status, Status.PASS)
+                self.assertEqual(self._run(security_scanning, ci(command)).status, Status.PASS)
         for command in ("trivy fs .", "trivy image app:latest", "terraform validate"):
             with self.subTest(command=command):
-                self.assertEqual(self._run(security_scanning, _ci(command)).status, Status.FAIL)
+                self.assertEqual(self._run(security_scanning, ci(command)).status, Status.FAIL)
 
     def test_the_scanners_actions_run_them(self) -> None:
         actions = (
-            _action("bridgecrewio/checkov-action@v12", directory="infra"),
-            _action("aquasecurity/trivy-action@0.28.0", **{"scan-type": "config", "scan-ref": "."}),
-            _action("aquasecurity/trivy-action@0.28.0", **{"scan-type": "fs", "scanners": "misconfig,secret"}),
-            _action("checkmarx/kics-github-action@v2"),
-            _action("tenable/terrascan-action@v1"),
-            _action("aquasecurity/tfsec-action@v1"),
+            github_action("bridgecrewio/checkov-action@v12", directory="infra"),
+            github_action("aquasecurity/trivy-action@0.28.0", **{"scan-type": "config", "scan-ref": "."}),
+            github_action("aquasecurity/trivy-action@0.28.0", **{"scan-type": "fs", "scanners": "misconfig,secret"}),
+            github_action("checkmarx/kics-github-action@v2"),
+            github_action("tenable/terrascan-action@v1"),
+            github_action("aquasecurity/tfsec-action@v1"),
         )
         for files in actions:
             with self.subTest(action=files[GITHUB_WORKFLOW]):
                 self.assertEqual(self._run(security_scanning, files).status, Status.PASS)
         # trivy scans an image by default, not the configuration.
-        self.assertEqual(self._run(security_scanning, _action("aquasecurity/trivy-action@0.28.0")).status, Status.FAIL)
+        self.assertEqual(
+            self._run(security_scanning, github_action("aquasecurity/trivy-action@0.28.0")).status, Status.FAIL
+        )
 
     def test_terraform_test_runs_the_tftest_files(self) -> None:
-        self.assertEqual(self._run(tests_run, {**TEST_FILE, **_ci("terraform test")}).status, Status.PASS)
-        tofu = {"tests/a.tofutest.hcl": "", **_ci("tofu test")}
+        self.assertEqual(self._run(tests_run, {**TEST_FILE, **ci("terraform test")}).status, Status.PASS)
+        tofu = {"tests/a.tofutest.hcl": "", **ci("tofu test")}
         self.assertEqual(self._run(tests_run, tofu).status, Status.PASS)
-        self.assertEqual(self._run(tests_run, _ci("terraform test")).status, Status.FAIL)
+        self.assertEqual(self._run(tests_run, ci("terraform test")).status, Status.FAIL)
         # Tests that CI never runs.
-        self.assertEqual(self._run(tests_run, {**TEST_FILE, **_ci("terraform plan")}).status, Status.FAIL)
+        self.assertEqual(self._run(tests_run, {**TEST_FILE, **ci("terraform plan")}).status, Status.FAIL)
 
     def test_providers_are_locked_by_the_lockfile(self) -> None:
         self.assertEqual(self._run(dependency_management, {**PROVIDERS, **LOCKFILE}).status, Status.PASS)

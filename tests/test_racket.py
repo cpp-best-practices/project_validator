@@ -16,7 +16,16 @@ from project_validator.core import Check, Result, Status
 from project_validator.ecosystems import is_build_tree
 from project_validator.ecosystems.racket import RACKET_ECOSYSTEM
 from project_validator.facts.structure import Unit
-from tests.support import GITHUB_WORKFLOW, github_job, github_steps, make_context, run_as, temp_project, uses
+from tests.support import (
+    GITHUB_WORKFLOW,
+    ci,
+    github_steps,
+    make_context,
+    run_as,
+    run_check,
+    temp_project,
+    uses,
+)
 
 RACKET = frozenset({"Racket"})
 TESTS = {"shop.rkt": "#lang racket/base\n(module+ test\n  (require rackunit)\n  (check-equal? 1 1))\n"}
@@ -36,10 +45,6 @@ RACKET_MATRIX = """\
               variant: ${{ matrix.variant }}
           - run: raco test .
     """
-
-
-def _ci(*steps: str) -> dict[str, str]:
-    return github_job("ubuntu-latest", *steps)
 
 
 class TestPackageTests(unittest.TestCase):
@@ -91,11 +96,6 @@ class RecognitionTests(unittest.TestCase):
         self.assertFalse(uses(RACKET_ECOSYSTEM, "npm test"))
 
 
-def _license(files: dict[str, str]) -> Result:
-    with temp_project(files) as root:
-        return license_.run(make_context(root))
-
-
 class RacketTests(unittest.TestCase):
     def _run(self, selected: Check, files: dict[str, str]) -> Result:
         return run_as(self, selected, files, RACKET_ECOSYSTEM)
@@ -103,11 +103,11 @@ class RacketTests(unittest.TestCase):
     def test_raco_test_runs_the_rackunit_tests(self) -> None:
         for line in ("raco test .", "raco test -x -p shop", "raco cover ."):
             with self.subTest(line=line):
-                self.assertEqual(self._run(tests_run, {**TESTS, **_ci(line)}).status, Status.PASS)
+                self.assertEqual(self._run(tests_run, {**TESTS, **ci(line)}).status, Status.PASS)
         required = {"tests/shop-test.rkt": '#lang racket/base\n(require rackunit "../shop.rkt")\n(check-true #t)\n'}
-        self.assertEqual(self._run(tests_run, {**required, **_ci("raco test tests")}).status, Status.PASS)
-        self.assertEqual(self._run(tests_run, {**TESTS, **_ci("raco make main.rkt")}).status, Status.FAIL)
-        self.assertEqual(self._run(tests_run, _ci("raco test .")).status, Status.FAIL)
+        self.assertEqual(self._run(tests_run, {**required, **ci("raco test tests")}).status, Status.PASS)
+        self.assertEqual(self._run(tests_run, {**TESTS, **ci("raco make main.rkt")}).status, Status.FAIL)
+        self.assertEqual(self._run(tests_run, ci("raco test .")).status, Status.FAIL)
 
     def test_info_rkt_declares_the_license_as_an_spdx_expression(self) -> None:
         """A package's info.rkt license counts as a declaration (typed-racket, upstream #189)."""
@@ -125,7 +125,7 @@ class RacketTests(unittest.TestCase):
         }
         for declaration, (licenses, declared) in cases.items():
             with self.subTest(declaration):
-                result = _license({"info.rkt": f"#lang info\n{declaration}\n", **licenses})
+                result = run_check(license_, {"info.rkt": f"#lang info\n{declaration}\n", **licenses})
                 if declared:
                     self.assertEqual(result.status, Status.WARN, result)
                     self.assertIn(f"info.rkt declares {declared}, but", result.details[0])
@@ -141,10 +141,10 @@ class RacketTests(unittest.TestCase):
             "master/racket/src/LICENSE-MIT.txt\nfor the full text of the licenses.\n"
         )
         declared = {"typed-racket-lib/info.rkt": "#lang info\n(define license '(Apache-2.0 OR MIT))\n"}
-        result = _license({"LICENSE": pointer, **declared})
+        result = run_check(license_, {"LICENSE": pointer, **declared})
         self.assertEqual(result.message, "the project is licensed under Apache-2.0, MIT")
         other = {**declared, "typed-racket-lib/info.rkt": "#lang info\n(define license 'BSD-3-Clause)\n"}
-        self.assertEqual(_license({"LICENSE": pointer, **other}).status, Status.WARN)
+        self.assertEqual(run_check(license_, {"LICENSE": pointer, **other}).status, Status.WARN)
 
     def test_a_license_file_the_readme_links_to_is_the_projects(self) -> None:
         """A license file in a subdirectory counts when the README links to it (frog, #189)."""
@@ -157,13 +157,13 @@ class RacketTests(unittest.TestCase):
         )
         readme = "# Frog\n\n[![License](https://img.shields.io/badge/license-BSD-118811.svg)](frog/LICENSE)\n"
         files = {"README.md": readme, "frog/LICENSE": bsd, "frog/main.rkt": "#lang racket/base\n"}
-        self.assertEqual(_license(files).message, "the project is licensed under BSD-2-Clause")
-        self.assertEqual(_license({**files, "README.md": "# Frog\n"}).message, "no license file")
+        self.assertEqual(run_check(license_, files).message, "the project is licensed under BSD-2-Clause")
+        self.assertEqual(run_check(license_, {**files, "README.md": "# Frog\n"}).message, "no license file")
 
     def test_raco_cover_measures_expressions_but_no_threshold_fails_ci(self) -> None:
         for line in ("raco cover .", "raco cover -f codecov -d coverage ."):
             with self.subTest(line=line):
-                result = self._run(coverage, _ci(line))
+                result = self._run(coverage, ci(line))
                 self.assertEqual(
                     result,
                     Result.failed(
@@ -172,7 +172,7 @@ class RacketTests(unittest.TestCase):
                         "coverage.py fail_under, a Codecov status target)",
                     ),
                 )
-        self.assertEqual(self._run(coverage, _ci("raco test .")).status, Status.FAIL)
+        self.assertEqual(self._run(coverage, ci("raco test .")).status, Status.FAIL)
 
     def test_resyntax_is_a_report_only_analyser(self) -> None:
         """Resyntax only reports, never fails the build: report-only, so FAIL (upstream #278)."""
@@ -183,7 +183,7 @@ class RacketTests(unittest.TestCase):
             "raco resyntax fix --directory .",
         ):
             with self.subTest(line=line):
-                result = self._run(static_analysis, _ci(line))
+                result = self._run(static_analysis, ci(line))
                 self.assertEqual(result.status, Status.FAIL, result)
                 self.assertIn(
                     "Resyntax runs in CI but cannot fail it (it only reports, as a review or a pull request of fixes)",
@@ -192,17 +192,17 @@ class RacketTests(unittest.TestCase):
                 # It already runs, so it is not suggested again.
                 self.assertFalse([detail for detail in result.details if detail.startswith("consider running")])
         # Without an analyser, it fails.
-        missing = self._run(static_analysis, _ci("raco test ."))
+        missing = self._run(static_analysis, ci("raco test ."))
         self.assertEqual(missing.status, Status.FAIL, missing)
         self.assertIn("resyntax", " ".join((missing.message, *missing.details)))
 
     def test_raco_fmt_rewrites_and_the_diff_enforces(self) -> None:
-        enforced = _ci("raco fmt -i $(git ls-files '*.rkt')", "git diff --exit-code")
+        enforced = ci("raco fmt -i $(git ls-files '*.rkt')", "git diff --exit-code")
         self.assertEqual(self._run(code_formatting, enforced), Result.passed("CI enforces the raco fmt style"))
         main = {"main.rkt": "#lang racket\n"}  # what it formats is there (upstream #476)
-        self.assertEqual(self._run(code_formatting, {**main, **_ci("raco fmt -i main.rkt")}).status, Status.FAIL)
+        self.assertEqual(self._run(code_formatting, {**main, **ci("raco fmt -i main.rkt")}).status, Status.FAIL)
         # Without -i, raco fmt only prints.
-        self.assertEqual(self._run(code_formatting, {**main, **_ci("raco fmt main.rkt")}).status, Status.FAIL)
+        self.assertEqual(self._run(code_formatting, {**main, **ci("raco fmt main.rkt")}).status, Status.FAIL)
 
     def test_compiled_directories_must_be_ignored(self) -> None:
         for ignored in ("compiled/\n", "**/compiled/\n", "compiled\n"):
@@ -231,8 +231,8 @@ class RacketTests(unittest.TestCase):
         # CS is the default variant from Racket 8.0 on: only BC is named.
         self.assertIn("4 Racket version(s) (8.12, 8.12 BC, stable, stable BC)", result.message)
         for files, version in (
-            (_ci("docker run racket/racket:8.14-full raco test ."), "8.14"),
-            (_ci("raco test ."), "default"),
+            (ci("docker run racket/racket:8.14-full raco test ."), "8.14"),
+            (ci("raco test ."), "default"),
         ):
             with self.subTest(files=files):
                 self.assertIn(f"1 Racket version(s) ({version})", self._run(platform_matrix, files).message)

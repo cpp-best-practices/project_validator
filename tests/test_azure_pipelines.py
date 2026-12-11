@@ -281,5 +281,5 @@ class AzurePipelinesTests(unittest.TestCase):
         jobs = ci_jobs({**files, "azure-pipelines.yml": files["ci/steps.yml"]})
         self.assertEqual([job.job for job in jobs], ["azure-pipelines.yml:job"])
 
-    def test_a_document_that_is_not_a_mapping_has_no_jobs(self) -> None:
+    def test_a_document_that_is_not_a_mapping_has_no_jobs(self) -> None:  # duplicate: ok
         self.assertEqual(_facts(["a"]).of(CiJob), ())

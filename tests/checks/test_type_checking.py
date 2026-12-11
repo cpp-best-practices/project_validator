@@ -8,17 +8,13 @@ from project_validator.ecosystems.cpp import CXX
 from project_validator.ecosystems.go import GO
 from project_validator.ecosystems.python import PYTHON
 from project_validator.ecosystems.rust import RUST
-from tests.support import FIXTURES, WELL_CONFIGURED_PYTHON, github_job, make_context, run_as
+from tests.support import FIXTURES, WELL_CONFIGURED_PYTHON, ci, github_job, make_context, run_as
 
 HINT = "consider running a type checker in CI: mypy, pyright (or basedpyright), pyrefly check or ty check"
 STRICT_HINT = (
     "consider enabling strict mode: strict = true in [tool.mypy] (or mypy --strict) or pyright's "
     "typeCheckingMode = strict"
 )
-
-
-def _ci(*commands: str) -> dict[str, str]:
-    return github_job("ubuntu-latest", *commands)
 
 
 class TypeCheckingTests(unittest.TestCase):
@@ -39,7 +35,7 @@ class TypeCheckingTests(unittest.TestCase):
         self.assertEqual(type_checking.run(make_context(FIXTURES / "well_configured_cpp")).status, Status.SKIP)
 
     def test_fails_when_no_type_checker_runs(self) -> None:
-        self.assertEqual(self._run(_ci("pytest")), Result.failed("no type checker runs", HINT))
+        self.assertEqual(self._run(ci("pytest")), Result.failed("no type checker runs", HINT))
 
     def test_any_type_checker_passes_and_suggests_strict_mode(self) -> None:
         cases = {
@@ -51,10 +47,10 @@ class TypeCheckingTests(unittest.TestCase):
         }
         for command, checker in cases.items():
             with self.subTest(command):
-                self.assertEqual(self._run(_ci(command)), Result.passed(f"{checker} runs", STRICT_HINT))
+                self.assertEqual(self._run(ci(command)), Result.passed(f"{checker} runs", STRICT_HINT))
 
     def test_ty_must_be_checking(self) -> None:
-        self.assertEqual(self._run(_ci("pip install ty")).status, Status.FAIL)
+        self.assertEqual(self._run(ci("pip install ty")).status, Status.FAIL)
 
     def test_a_pre_commit_hook_runs_mypy_where_pre_commit_runs(self) -> None:
         hooks = "repos:\n  - repo: https://github.com/pre-commit/mirrors-mypy\n    hooks:\n      - id: mypy\n"
@@ -64,7 +60,7 @@ class TypeCheckingTests(unittest.TestCase):
         self.assertEqual(self._run(never).status, Status.FAIL)
 
     def test_names_every_checker_that_runs(self) -> None:
-        self.assertEqual(self._run(_ci("mypy .", "pyright")), Result.passed("mypy and pyright run", STRICT_HINT))
+        self.assertEqual(self._run(ci("mypy .", "pyright")), Result.passed("mypy and pyright run", STRICT_HINT))
 
     def test_fails_when_a_checker_is_configured_but_not_run(self) -> None:
         cases = {
@@ -107,7 +103,7 @@ class TypeCheckingTests(unittest.TestCase):
         )
         for where, files, command in cases:
             with self.subTest(where):
-                result = self._run({**files, **_ci(command)})
+                result = self._run({**files, **ci(command)})
                 self.assertEqual(result.status, Status.PASS)
                 self.assertTrue(result.message.endswith(f"; strict mode bonus: {where}"), result.message)
 
@@ -117,5 +113,5 @@ class TypeCheckingTests(unittest.TestCase):
             "setup.cfg": "[mypy]\nwarn_unused_ignores = True\n\n[other]\nstrict = true\n",
             "pyrightconfig.json": '{"typeCheckingMode": "basic"}',
         }
-        result = self._run({**files, **_ci("mypy src")})
+        result = self._run({**files, **ci("mypy src")})
         self.assertEqual(result.details, (STRICT_HINT,))

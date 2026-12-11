@@ -10,7 +10,7 @@ from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from pathlib import Path
 from types import MappingProxyType
-from typing import Any
+from typing import Any, ClassVar
 from unittest import mock
 
 import project_validator
@@ -287,6 +287,19 @@ def run_in_layout(test: unittest.TestCase, name: str, selected: Check, files: Ma
     return run_in_every_layout(test, selected, files, layouts)
 
 
+class LayoutTestCase(unittest.TestCase):
+    """Tests of one layout, named in the class line: `class AnsibleTests(LayoutTestCase, layout="Ansible playbook")`."""
+
+    layout: ClassVar[str]
+
+    def __init_subclass__(cls, *, layout: str, **kwargs: Any) -> None:
+        super().__init_subclass__(**kwargs)
+        cls.layout = layout
+
+    def _run(self, selected: Check, files: Mapping[str, str]) -> Result:
+        return run_in_layout(self, self.layout, selected, files)
+
+
 def command(line: str, env: Mapping[str, str] = NO_FILES) -> Command:
     """The command `line` as a CI job would run it, with `env` as its environment."""
     [found] = (
@@ -363,10 +376,20 @@ def github_job(runs_on: str, *steps: str, matrix: Mapping[str, object] | None = 
     return {GITHUB_WORKFLOW: json.dumps({"jobs": {"build": job}})}
 
 
+def ci(*steps: str) -> dict[str, str]:
+    """A GitHub workflow whose one job, on Ubuntu, runs `steps`."""
+    return github_job("ubuntu-latest", *steps)
+
+
+def run_check(selected: Check, files: Mapping[str, str]) -> Result:
+    """The result of `selected` in a project of `files`."""
+    with temp_project(files) as root:
+        return selected.run(make_context(root))
+
+
 def checked_with_steps(selected: Check, files: Mapping[str, str], *steps: str) -> Result:
     """The result of `selected` in a project of `files` whose one GitHub job runs `steps`."""
-    with temp_project({**files, **github_job("ubuntu-latest", *steps)}) as root:
-        return selected.run(make_context(root))
+    return run_check(selected, {**files, **ci(*steps)})
 
 
 def said(result: Result) -> str:
@@ -376,8 +399,7 @@ def said(result: Result) -> str:
 
 def facts_with_steps(files: Mapping[str, str], *steps: str) -> Facts:
     """The facts of a project of `files` whose one GitHub job runs `steps`."""
-    with temp_project({**files, **github_job("ubuntu-latest", *steps)}) as root:
-        return make_context(root).facts
+    return project_facts({**files, **ci(*steps)})
 
 
 def project_facts(files: Mapping[str, str]) -> Facts:
@@ -393,8 +415,8 @@ def github_action_env(uses: str, env: Mapping[str, str] | None = None) -> dict[s
 
 
 def github_action(uses: str, **inputs: str) -> dict[str, str]:
-    """A GitHub workflow whose one job uses the action `uses` with `inputs`."""
-    steps = [{"uses": uses, "with": inputs}]
+    """A GitHub workflow whose one job uses the action `uses`, with `inputs` if any."""
+    steps = [{"uses": uses, "with": inputs} if inputs else {"uses": uses}]
     return {GITHUB_WORKFLOW: json.dumps({"jobs": {"build": {"runs-on": "ubuntu-latest", "steps": steps}}})}
 
 

@@ -8,15 +8,11 @@ from project_validator.checks.schema_examples import schema_examples
 from project_validator.core import Result, Status
 from project_validator.facts.schema import EXAMPLES
 from tests.layouts.openapi import ASYNCAPI
-from tests.support import github_action, github_job, make_context, run_in_layout, temp_project
+from tests.support import ci, github_action, make_context, run_in_layout, temp_project
 
 RULESET = {".spectral.yaml": "extends: spectral:oas\n"}
 CHECKED = "CI checks the schemas' examples with {}"
 NOT_CHECKED = (Status.FAIL, "no check of the schemas' examples found in CI configuration")
-
-
-def _ci(*steps: str) -> dict[str, str]:
-    return github_job("ubuntu-latest", *steps)
 
 
 class SchemaExamplesTests(unittest.TestCase):
@@ -35,7 +31,7 @@ class SchemaExamplesTests(unittest.TestCase):
             ("jv schema/catalog.schema.json Examples/catalog.json", "jv"),
         ):
             with self.subTest(line=line):
-                result = run_in_layout(self, "JSON Schema", schema_examples, _ci(line))
+                result = run_in_layout(self, "JSON Schema", schema_examples, ci(line))
                 self.assertEqual(result, Result.passed(CHECKED.format(tool)))
         # Validating data is not checking examples, nor is a path that merely contains the word.
         for line in (
@@ -44,29 +40,29 @@ class SchemaExamplesTests(unittest.TestCase):
             "ajv compile -s schema/catalog.schema.json",
         ):
             with self.subTest(line=line):
-                result = run_in_layout(self, "JSON Schema", schema_examples, _ci(line))
+                result = run_in_layout(self, "JSON Schema", schema_examples, ci(line))
                 self.assertEqual((result.status, result.message), NOT_CHECKED)
                 self.assertIn("ajv test -s <schema>", result.details[0])
 
     def test_api_description_examples_are_checked_by_the_linters_rules_or_contract_tests(self) -> None:
         for files, tool in (
-            ({**RULESET, **_ci("spectral lint openapi.yaml")}, "spectral"),
+            ({**RULESET, **ci("spectral lint openapi.yaml")}, "spectral"),
             ({**RULESET, **github_action("stoplightio/spectral-action@v0.8", file_glob="openapi.yaml")}, "spectral"),
-            (_ci("redocly lint openapi.yaml"), "redocly"),
-            (_ci("vacuum lint openapi.yaml"), "vacuum"),
-            (_ci("schemathesis run openapi.yaml --url http://localhost:8080"), "schemathesis"),
-            (_ci("st run openapi.yaml --url http://localhost:8080"), "schemathesis"),
-            (_ci("dredd openapi.yaml http://localhost:8080"), "dredd"),
+            (ci("redocly lint openapi.yaml"), "redocly"),
+            (ci("vacuum lint openapi.yaml"), "vacuum"),
+            (ci("schemathesis run openapi.yaml --url http://localhost:8080"), "schemathesis"),
+            (ci("st run openapi.yaml --url http://localhost:8080"), "schemathesis"),
+            (ci("dredd openapi.yaml http://localhost:8080"), "dredd"),
         ):
             with self.subTest(files=files):
                 result = run_in_layout(self, "OpenAPI description", schema_examples, files)
                 self.assertEqual(result, Result.passed(CHECKED.format(tool)))
         # swagger-cli validates the description's structure, not its examples.
-        result = run_in_layout(self, "OpenAPI description", schema_examples, _ci("swagger-cli validate openapi.yaml"))
+        result = run_in_layout(self, "OpenAPI description", schema_examples, ci("swagger-cli validate openapi.yaml"))
         self.assertEqual((result.status, result.message), NOT_CHECKED)
-        with temp_project({"events.yaml": ASYNCAPI, **RULESET, **_ci("spectral lint events.yaml")}) as root:
+        with temp_project({"events.yaml": ASYNCAPI, **RULESET, **ci("spectral lint events.yaml")}) as root:
             self.assertEqual(schema_examples.run(make_context(root)), Result.passed(CHECKED.format("spectral")))
-        with temp_project({"events.yaml": ASYNCAPI, **_ci("asyncapi validate events.yaml")}) as root:
+        with temp_project({"events.yaml": ASYNCAPI, **ci("asyncapi validate events.yaml")}) as root:
             self.assertEqual(schema_examples.run(make_context(root)).status, Status.FAIL)
 
     def test_xml_schema_examples_are_checked_by_a_validator_run_on_them(self) -> None:
@@ -76,7 +72,7 @@ class SchemaExamplesTests(unittest.TestCase):
             ("jing schema/catalog.rng examples/*.xml", "jing"),
         ):
             with self.subTest(line=line):
-                result = run_in_layout(self, "XML Schema", schema_examples, _ci(line))
+                result = run_in_layout(self, "XML Schema", schema_examples, ci(line))
                 self.assertEqual(result, Result.passed(CHECKED.format(tool)))
         for line in (
             "xmllint --noout --schema schema/catalog.xsd data/catalog.xml",
@@ -84,11 +80,11 @@ class SchemaExamplesTests(unittest.TestCase):
             "jing schema/catalog.rng data/catalog.xml",
         ):
             with self.subTest(line=line):
-                result = run_in_layout(self, "XML Schema", schema_examples, _ci(line))
+                result = run_in_layout(self, "XML Schema", schema_examples, ci(line))
                 self.assertEqual((result.status, result.message), NOT_CHECKED)
 
     def test_a_format_with_no_example_checker_is_not_asked(self) -> None:
         for layout in ("Protobuf module", "Data Package", "CMake C++"):
             with self.subTest(layout=layout):
-                result = run_in_layout(self, layout, schema_examples, _ci("buf build"))
+                result = run_in_layout(self, layout, schema_examples, ci("buf build"))
                 self.assertEqual(result.status, Status.SKIP)

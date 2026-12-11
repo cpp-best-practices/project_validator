@@ -9,19 +9,15 @@ from project_validator.checks.code_formatting import code_formatting
 from project_validator.checks.schema_compatibility import schema_compatibility
 from project_validator.checks.schema_validation import schema_validation
 from project_validator.checks.static_analysis import static_analysis
-from project_validator.core import Check, Result, Status
+from project_validator.core import Result, Status
 from project_validator.ecosystems.graphql import GRAPHQL_ECOSYSTEM
 from tests.layouts.graphql import OPERATION, SCHEMA
-from tests.support import github_action, github_job, make_context, run_in_layout, temp_project, uses
+from tests.support import LayoutTestCase, ci, github_action, make_context, temp_project, uses
 
 LAYOUT = "GraphQL schema"
 VALIDATED = "CI validates the documents against their schemas with {}"
 COMPATIBLE = "CI checks the schemas for breaking changes with {}"
 VALIDATE = "npx --yes @graphql-inspector/cli validate 'operations/**/*.graphql' schema/schema.graphql"
-
-
-def _ci(*steps: str) -> dict[str, str]:
-    return github_job("ubuntu-latest", *steps)
 
 
 def _formats(files: dict[str, str]) -> tuple[frozenset[str], frozenset[str]]:
@@ -69,10 +65,7 @@ class RecognitionTests(unittest.TestCase):
         self.assertFalse(uses(GRAPHQL_ECOSYSTEM, "npm test"))
 
 
-class GraphQLTests(unittest.TestCase):
-    def _run(self, selected: Check, files: dict[str, str]) -> Result:
-        return run_in_layout(self, LAYOUT, selected, files)
-
+class GraphQLTests(LayoutTestCase, layout=LAYOUT):
     def test_the_operations_are_validated_against_the_schema(self) -> None:
         for line, tool in (
             (VALIDATE, "graphql-inspector"),
@@ -81,8 +74,8 @@ class GraphQLTests(unittest.TestCase):
             ("npx @graphql-codegen/cli", "graphql-codegen"),
         ):
             with self.subTest(line=line):
-                self.assertEqual(self._run(schema_validation, _ci(line)), Result.passed(VALIDATED.format(tool)))
-        self.assertEqual(self._run(schema_validation, _ci("graphql-schema-linter schema")).status, Status.FAIL)
+                self.assertEqual(self._run(schema_validation, ci(line)), Result.passed(VALIDATED.format(tool)))
+        self.assertEqual(self._run(schema_validation, ci("graphql-schema-linter schema")).status, Status.FAIL)
 
     def test_a_diff_fails_on_breaking_changes(self) -> None:
         for line, tool in (
@@ -91,12 +84,12 @@ class GraphQLTests(unittest.TestCase):
             ("rover subgraph check shop@current --name catalog --schema schema/schema.graphql", "rover"),
         ):
             with self.subTest(line=line):
-                self.assertEqual(self._run(schema_compatibility, _ci(line)), Result.passed(COMPATIBLE.format(tool)))
+                self.assertEqual(self._run(schema_compatibility, ci(line)), Result.passed(COMPATIBLE.format(tool)))
         # A diff builds both schemas, so it validates too; a validation is no diff.
-        diff = _ci("graphql-inspector diff main:schema/schema.graphql schema/schema.graphql")
+        diff = ci("graphql-inspector diff main:schema/schema.graphql schema/schema.graphql")
         self.assertEqual(self._run(schema_validation, diff).status, Status.PASS)
-        self.assertEqual(self._run(schema_compatibility, _ci(VALIDATE)).status, Status.FAIL)
-        self.assertEqual(self._run(schema_compatibility, _ci("rover graph publish shop@current")).status, Status.FAIL)
+        self.assertEqual(self._run(schema_compatibility, ci(VALIDATE)).status, Status.FAIL)
+        self.assertEqual(self._run(schema_compatibility, ci("rover graph publish shop@current")).status, Status.FAIL)
 
     def test_the_inspector_action_diffs_unless_told_not_to_fail(self) -> None:
         action = github_action("graphql-hive/graphql-inspector@master", schema="main:schema/schema.graphql")
@@ -113,14 +106,14 @@ class GraphQLTests(unittest.TestCase):
             "no run reaches operations/ (7 lines, 32% of the GraphQL lines)",
             "make its runs reach operations/ too",
         )
-        linted = self._run(static_analysis, _ci("graphql-schema-linter 'schema/**/*.graphql'"))
+        linted = self._run(static_analysis, ci("graphql-schema-linter 'schema/**/*.graphql'"))
         self.assertEqual(linted.status, Status.FAIL)
         self.assertEqual(
             (linted.message, linted.details), ("graphql-schema-linter runs, but not on all the code", reaches)
         )
         with_rules = {
             ".graphql-schema-linterrc": '{ "rules": ["types-have-descriptions"] }',
-            **_ci("graphql-schema-linter schema"),
+            **ci("graphql-schema-linter schema"),
         }
         configured = self._run(static_analysis, with_rules)
         self.assertEqual(
@@ -128,21 +121,21 @@ class GraphQLTests(unittest.TestCase):
         )
         # It reads the schema, not the operations: the gate covers part of the code (#333).
         self.assertEqual(configured.details, reaches)
-        self.assertEqual(self._run(static_analysis, _ci("prettier --check .")).status, Status.FAIL)
+        self.assertEqual(self._run(static_analysis, ci("prettier --check .")).status, Status.FAIL)
 
     def test_eslint_lints_graphql_with_its_plugin(self) -> None:
         # An eslint configuration file is JavaScript, so that project has two ecosystems; a package.json alone is not.
         config = (
             'import graphql from "@graphql-eslint/eslint-plugin";\nexport default [graphql.configs["flat/schema"]];\n'
         )
-        with_plugin = {"eslint.config.mjs": config, **_ci("npx eslint .")}
+        with_plugin = {"eslint.config.mjs": config, **ci("npx eslint .")}
         self.assertIn("GraphQL: graphql-eslint runs", self._run(static_analysis, with_plugin).message)
         package = '{ "devDependencies": { "@graphql-eslint/eslint-plugin": "^4.0.0" } }\n'
-        with_dependency = {"package.json": package, **_ci("npx eslint .")}
+        with_dependency = {"package.json": package, **ci("npx eslint .")}
         self.assertEqual(self._run(static_analysis, with_dependency), Result.passed("graphql-eslint runs"))
-        without = {"eslint.config.mjs": "export default [];\n", **_ci("npx eslint .")}
+        without = {"eslint.config.mjs": "export default [];\n", **ci("npx eslint .")}
         self.assertIn("GraphQL: no static analyzer runs", self._run(static_analysis, without).message)
 
     def test_prettier_formats_the_schema(self) -> None:
-        self.assertEqual(self._run(code_formatting, _ci("npx prettier --check .")).status, Status.PASS)
-        self.assertEqual(self._run(code_formatting, _ci("npx prettier --write .")).status, Status.FAIL)
+        self.assertEqual(self._run(code_formatting, ci("npx prettier --check .")).status, Status.PASS)
+        self.assertEqual(self._run(code_formatting, ci("npx prettier --write .")).status, Status.FAIL)

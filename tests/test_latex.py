@@ -12,13 +12,9 @@ from project_validator.checks.vcs_ignore import vcs_ignore
 from project_validator.core import Check, Result, Status
 from project_validator.ecosystems.latex import LATEX_ECOSYSTEM
 from tests.layouts.latex import DOCUMENT
-from tests.support import github_action, github_job, make_context, run_as, temp_project, uses
+from tests.support import ci, github_action, make_context, run_as, temp_project, uses
 
 LATEX = frozenset({"LaTeX"})
-
-
-def _ci(*steps: str) -> dict[str, str]:
-    return github_job("ubuntu-latest", *steps)
 
 
 class RecognitionTests(unittest.TestCase):
@@ -66,7 +62,7 @@ class L3buildLuaTests(unittest.TestCase):
             "shop-tools.lua": "local M = {}\nreturn M\n",
             "testfiles/a.lvt": "\\input{regression-test}\n",
             "testfiles/a.tlg": "",
-            **_ci("l3build check"),
+            **ci("l3build check"),
         }
         with temp_project(package) as root:
             result = tests_run.run(make_context(root))
@@ -78,7 +74,7 @@ class LatexTests(unittest.TestCase):
         return run_as(self, selected, files, LATEX_ECOSYSTEM)
 
     def test_the_documents_compile(self) -> None:
-        for files in (_ci("latexmk -pdf main.tex"), _ci("xelatex main.tex"), _ci("tectonic -X build")):
+        for files in (ci("latexmk -pdf main.tex"), ci("xelatex main.tex"), ci("tectonic -X build")):
             with self.subTest(files=files):
                 self.assertEqual(
                     self._run(tests_run, files),
@@ -90,27 +86,27 @@ class LatexTests(unittest.TestCase):
         ):
             with self.subTest(files=files):
                 self.assertEqual(self._run(tests_run, files).status, Status.PASS)
-        self.assertEqual(self._run(tests_run, _ci("chktex main.tex")).status, Status.FAIL)
+        self.assertEqual(self._run(tests_run, ci("chktex main.tex")).status, Status.FAIL)
 
     def test_chktex_is_the_lint_and_latexindent_the_formatter(self) -> None:
         self.assertEqual(
-            self._run(compiler_warnings, _ci("chktex -q main.tex")),
+            self._run(compiler_warnings, ci("chktex -q main.tex")),
             Result.passed("strict LaTeX lints are enabled: chktex"),
         )
-        self.assertEqual(self._run(static_analysis, _ci("lacheck main.tex")), Result.passed("lacheck runs"))
-        configured = {".chktexrc": "CmdLine { -q }\n", **_ci("chktex main.tex")}
+        self.assertEqual(self._run(static_analysis, ci("lacheck main.tex")), Result.passed("lacheck runs"))
+        configured = {".chktexrc": "CmdLine { -q }\n", **ci("chktex main.tex")}
         self.assertEqual(self._run(static_analysis, configured), Result.passed("chktex (.chktexrc) runs"))
-        self.assertEqual(self._run(compiler_warnings, _ci("latexmk main.tex")).status, Status.FAIL)
+        self.assertEqual(self._run(compiler_warnings, ci("latexmk main.tex")).status, Status.FAIL)
         for line in ("latexindent --check main.tex", "latexindent -k main.tex"):
             with self.subTest(line=line):
                 self.assertEqual(
-                    self._run(code_formatting, _ci(line)), Result.passed("CI enforces the latexindent style")
+                    self._run(code_formatting, ci(line)), Result.passed("CI enforces the latexindent style")
                 )
-        styled = {"latexindent.yaml": "defaultIndent: '  '\n", **_ci("latexindent -k main.tex")}
+        styled = {"latexindent.yaml": "defaultIndent: '  '\n", **ci("latexindent -k main.tex")}
         self.assertEqual(
             self._run(code_formatting, styled).message, "latexindent.yaml is defined and CI runs latexindent"
         )
-        self.assertEqual(self._run(code_formatting, _ci("latexindent -w main.tex")).status, Status.FAIL)
+        self.assertEqual(self._run(code_formatting, ci("latexindent -w main.tex")).status, Status.FAIL)
 
     def test_what_compiling_leaves_is_ignored(self) -> None:
         ignored = {".gitignore": "*.aux\n*.log\n*.fls\n*.fdb_latexmk\n*.synctex.gz\n"}

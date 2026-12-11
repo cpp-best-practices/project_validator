@@ -17,7 +17,7 @@ from project_validator.checks.vcs_ignore import vcs_ignore
 from project_validator.checks.warnings_as_errors import warnings_as_errors
 from project_validator.core import Check, Result, Status
 from project_validator.ecosystems.dart import DART_ECOSYSTEM
-from tests.support import GITHUB_WORKFLOW, github_job, github_steps, make_context, run_as, temp_project, uses
+from tests.support import GITHUB_WORKFLOW, ci, github_steps, make_context, run_as, temp_project, uses
 
 CODECOV_TARGET = {"codecov.yml": "coverage:\n  status:\n    project:\n      default:\n        target: 90%\n"}
 TEST = {"test/shop_test.dart": "import 'package:test/test.dart';\n\nvoid main() {\n  test('adds', () {});\n}\n"}
@@ -40,10 +40,6 @@ DART_SDK_MATRIX = """\
               sdk: ${{ matrix.sdk }}
           - run: dart test
     """
-
-
-def _ci(*steps: str) -> dict[str, str]:
-    return github_job("ubuntu-latest", *steps)
 
 
 class RecognitionTests(unittest.TestCase):
@@ -126,11 +122,11 @@ class DartTests(unittest.TestCase):
     def test_tests_run_by_dart_or_flutter_test(self) -> None:
         for command in ("dart test", "flutter test", "dart run test", "very_good test"):
             with self.subTest(command=command):
-                self.assertEqual(self._run(tests_run, {**TEST, **_ci(command)}).status, Status.PASS)
+                self.assertEqual(self._run(tests_run, {**TEST, **ci(command)}).status, Status.PASS)
         widgets = {"test/widget_test.dart": "void main() {\n  testWidgets('renders', (tester) async {});\n}\n"}
-        self.assertEqual(self._run(tests_run, {**widgets, **_ci("flutter test")}).status, Status.PASS)
-        self.assertEqual(self._run(tests_run, {**TEST, **_ci("dart analyze")}).status, Status.FAIL)
-        helper = {"test/helpers.dart": "void setUpAll() {}\n", **_ci("dart test")}
+        self.assertEqual(self._run(tests_run, {**widgets, **ci("flutter test")}).status, Status.PASS)
+        self.assertEqual(self._run(tests_run, {**TEST, **ci("dart analyze")}).status, Status.FAIL)
+        helper = {"test/helpers.dart": "void setUpAll() {}\n", **ci("dart test")}
         self.assertEqual(self._run(tests_run, helper).status, Status.FAIL)
 
     def test_coverage_needs_branch_coverage(self) -> None:
@@ -140,53 +136,53 @@ class DartTests(unittest.TestCase):
             "dart run coverage:test_with_coverage --branch-coverage",
         ):
             with self.subTest(command=command):
-                result = self._run(coverage, {**CODECOV_TARGET, **_ci(command, "codecov")})
+                result = self._run(coverage, {**CODECOV_TARGET, **ci(command, "codecov")})
                 self.assertEqual(result, Result.passed("branch coverage is gated with dart test --coverage"))
         for command in ("dart test --coverage=coverage", "flutter test --coverage", "very_good test --coverage"):
             with self.subTest(command=command):
-                self.assertEqual(self._run(coverage, _ci(command)).status, Status.FAIL)
-        self.assertEqual(self._run(coverage, _ci("dart test", "very_good test")).status, Status.FAIL)
+                self.assertEqual(self._run(coverage, ci(command)).status, Status.FAIL)
+        self.assertEqual(self._run(coverage, ci("dart test", "very_good test")).status, Status.FAIL)
 
     def test_dart_format_enforces_when_it_sets_the_exit_code(self) -> None:
         for command in ("dart format --output=none --set-exit-if-changed .", "dart format --set-exit-if-changed lib"):
             with self.subTest(command=command):
                 self.assertEqual(
-                    self._run(code_formatting, _ci(command)), Result.passed("CI enforces the dart format style")
+                    self._run(code_formatting, ci(command)), Result.passed("CI enforces the dart format style")
                 )
-        self.assertEqual(self._run(code_formatting, _ci("dart format .")).status, Status.FAIL)
-        self.assertEqual(self._run(code_formatting, _ci("dart format --output=none .")).status, Status.FAIL)
-        self.assertEqual(self._run(code_formatting, _ci("dart format -o show .")).status, Status.FAIL)
+        self.assertEqual(self._run(code_formatting, ci("dart format .")).status, Status.FAIL)
+        self.assertEqual(self._run(code_formatting, ci("dart format --output=none .")).status, Status.FAIL)
+        self.assertEqual(self._run(code_formatting, ci("dart format -o show .")).status, Status.FAIL)
 
     def test_a_lint_set_and_dart_analyze_are_the_warning_set(self) -> None:
-        result = self._run(compiler_warnings, {**RECOMMENDED, **_ci("dart analyze")})
+        result = self._run(compiler_warnings, {**RECOMMENDED, **ci("dart analyze")})
         expected = "strict Dart analyzer settings are enabled: a lint set in analysis_options.yaml, dart analyze"
         self.assertEqual(result, Result.passed(expected))
         for include in ("package:flutter_lints/flutter.yaml", "package:very_good_analysis/analysis_options.yaml"):
             with self.subTest(include=include):
-                files = {"analysis_options.yaml": f"include: {include}\n", **_ci("flutter analyze")}
+                files = {"analysis_options.yaml": f"include: {include}\n", **ci("flutter analyze")}
                 self.assertEqual(self._run(compiler_warnings, files).status, Status.PASS)
-        self.assertEqual(self._run(compiler_warnings, _ci("dart analyze")).status, Status.WARN)
-        self.assertEqual(self._run(compiler_warnings, {**RECOMMENDED, **_ci("dart test")}).status, Status.WARN)
-        core = {"analysis_options.yaml": "include: package:lints/core.yaml\n", **_ci("dart analyze")}
+        self.assertEqual(self._run(compiler_warnings, ci("dart analyze")).status, Status.WARN)
+        self.assertEqual(self._run(compiler_warnings, {**RECOMMENDED, **ci("dart test")}).status, Status.WARN)
+        core = {"analysis_options.yaml": "include: package:lints/core.yaml\n", **ci("dart analyze")}
         self.assertEqual(self._run(compiler_warnings, core).status, Status.WARN)
 
     def test_fatal_infos_make_the_lints_errors(self) -> None:
-        self.assertEqual(self._run(warnings_as_errors, _ci("dart analyze --fatal-infos")).status, Status.PASS)
-        self.assertEqual(self._run(warnings_as_errors, _ci("flutter analyze --fatal-infos .")).status, Status.PASS)
-        self.assertEqual(self._run(warnings_as_errors, _ci("dart analyze")).status, Status.FAIL)
+        self.assertEqual(self._run(warnings_as_errors, ci("dart analyze --fatal-infos")).status, Status.PASS)
+        self.assertEqual(self._run(warnings_as_errors, ci("flutter analyze --fatal-infos .")).status, Status.PASS)
+        self.assertEqual(self._run(warnings_as_errors, ci("dart analyze")).status, Status.FAIL)
 
     def test_dart_analyze_custom_lint_and_dcm_are_static_analysis(self) -> None:
         self.assertEqual(
-            self._run(static_analysis, {**RECOMMENDED, **_ci("dart analyze")}),
+            self._run(static_analysis, {**RECOMMENDED, **ci("dart analyze")}),
             Result.passed("dart analyze (analysis_options.yaml) runs"),
         )
-        self.assertEqual(self._run(static_analysis, _ci("flutter analyze")), Result.passed("dart analyze runs"))
-        self.assertEqual(self._run(static_analysis, _ci("dart run custom_lint")).status, Status.PASS)
-        self.assertEqual(self._run(static_analysis, _ci("dcm analyze lib")).status, Status.PASS)
-        self.assertEqual(self._run(static_analysis, _ci("dart test")).status, Status.FAIL)
+        self.assertEqual(self._run(static_analysis, ci("flutter analyze")), Result.passed("dart analyze runs"))
+        self.assertEqual(self._run(static_analysis, ci("dart run custom_lint")).status, Status.PASS)
+        self.assertEqual(self._run(static_analysis, ci("dcm analyze lib")).status, Status.PASS)
+        self.assertEqual(self._run(static_analysis, ci("dart test")).status, Status.FAIL)
 
     def test_semgrep_scans_but_codeql_does_not(self) -> None:
-        self.assertEqual(self._run(security_scanning, _ci("semgrep ci")).status, Status.PASS)
+        self.assertEqual(self._run(security_scanning, ci("semgrep ci")).status, Status.PASS)
         self.assertEqual(
             self._run(security_scanning, github_steps("uses: github/codeql-action/analyze@v3")).status, Status.FAIL
         )
@@ -194,8 +190,8 @@ class DartTests(unittest.TestCase):
     def test_osv_scanner_and_trivy_read_the_lockfile_but_snyk_does_not(self) -> None:
         for command in ("osv-scanner -r .", "trivy fs ."):
             with self.subTest(command=command):
-                self.assertEqual(self._run(dependency_audit, _ci(command)).status, Status.PASS)
-        self.assertEqual(self._run(dependency_audit, _ci("snyk test")).status, Status.FAIL)
+                self.assertEqual(self._run(dependency_audit, ci(command)).status, Status.PASS)
+        self.assertEqual(self._run(dependency_audit, ci("snyk test")).status, Status.FAIL)
 
     def test_an_application_commits_its_lockfile_and_a_package_leaves_it_out(self) -> None:
         result = self._run(dependency_management, APPLICATION)
@@ -238,4 +234,4 @@ class DartTests(unittest.TestCase):
             "    steps:\n      - run: dart test\n"
         }
         self.assertIn("(Dart 3.5)", self._run(platform_matrix, image).message)
-        self.assertIn("(default)", self._run(platform_matrix, _ci("flutter test")).message)
+        self.assertIn("(default)", self._run(platform_matrix, ci("flutter test")).message)

@@ -5,7 +5,6 @@ Each test asserts the correct behaviour; when the bug is fixed it passes unexpec
 from __future__ import annotations
 
 import unittest
-from collections.abc import Mapping
 
 from project_validator.build_systems.meson import syntax
 from project_validator.checks.compiler_extensions import compiler_extensions
@@ -15,8 +14,8 @@ from project_validator.checks.sanitizers import sanitizers
 from project_validator.checks.static_analysis import static_analysis
 from project_validator.checks.tests_run import tests_run
 from project_validator.checks.top_level_guard import top_level_guard
-from project_validator.core import Check, Result, Status
-from tests.support import CMAKE_PROJECT, github_job, make_context, temp_project
+from project_validator.core import Status
+from tests.support import CMAKE_PROJECT, github_job, run_check
 
 C_PROJECT = "cmake_minimum_required(VERSION 3.21)\nproject(x LANGUAGES C)\n"
 CXX_SOURCE = {"src/a.cpp": ""}
@@ -93,12 +92,6 @@ SUPPORTS_ASAN = (
 )
 
 
-def _run(check: Check, files: Mapping[str, str]) -> Result:
-    """The result of `check` in a throw-away project of `files`, judged strictly (unknown is an error)."""
-    with temp_project(files) as root:
-        return check.run(make_context(root))
-
-
 def _built_target(target: str) -> dict[str, str]:
     """A GitHub workflow that configures the project and builds its custom target `target`."""
     return github_job("ubuntu-latest", "cmake -S . -B build", f"cmake --build build --target {target}")
@@ -109,7 +102,7 @@ class TopLevelGuardIdiomTests(unittest.TestCase):
         """A variable computed from a pre-3.21 top-level idiom guards the tests (fmt, Catch2, glfw...)."""
         for flag in STANDALONE_FLAGS:
             with self.subTest(flag=flag):
-                result = _run(top_level_guard, {"CMakeLists.txt": flag + TESTS_GUARDED, **CXX_SOURCE})
+                result = run_check(top_level_guard, {"CMakeLists.txt": flag + TESTS_GUARDED, **CXX_SOURCE})
                 self.assertEqual(result.status, Status.PASS, result)
 
     def test_the_directories_compared_after_resolving_symlinks_prevent_in_source_builds(self) -> None:
@@ -117,7 +110,7 @@ class TopLevelGuardIdiomTests(unittest.TestCase):
         for prevent in RESOLVED_IN_SOURCE:
             with self.subTest(prevent=prevent.splitlines()[0]):
                 files = {"CMakeLists.txt": CMAKE_PROJECT + "include(cmake/PreventInSourceBuilds.cmake)\n"}
-                result = _run(
+                result = run_check(
                     out_of_source_build, {**files, "cmake/PreventInSourceBuilds.cmake": prevent, **CXX_SOURCE}
                 )
                 self.assertEqual(result.status, Status.PASS, result)
@@ -127,7 +120,7 @@ class SkippedConstructTests(unittest.TestCase):
     def test_the_compile_flags_property_holds_compiler_options(self) -> None:
         """Flags set through COMPILE_FLAGS count; the check lists only the missing ones (googletest)."""
         build = 'add_library(x src/a.cpp)\nset_target_properties(x PROPERTIES COMPILE_FLAGS "-Wall -Wshadow")\n'
-        result = _run(compiler_warnings, {"CMakeLists.txt": CMAKE_PROJECT + build, **CXX_SOURCE})
+        result = run_check(compiler_warnings, {"CMakeLists.txt": CMAKE_PROJECT + build, **CXX_SOURCE})
         self.assertEqual(result.status, Status.WARN, result)
         self.assertIn("-Wpedantic", result.message)
 
@@ -138,13 +131,13 @@ class SkippedConstructTests(unittest.TestCase):
             "if(UNIX AND BUILD_SHARED_LIBS)\n  set(GLFW_LIB_NAME glfw)\nelse()\n  set(GLFW_LIB_NAME glfw3)\nendif()\n"
             "set_target_properties(glfw PROPERTIES OUTPUT_NAME ${GLFW_LIB_NAME} C_STANDARD 99 C_EXTENSIONS OFF)\n"
         )
-        result = _run(compiler_extensions, {"CMakeLists.txt": C_PROJECT + build, "a.c": ""})
+        result = run_check(compiler_extensions, {"CMakeLists.txt": C_PROJECT + build, "a.c": ""})
         self.assertEqual(result.status, Status.PASS, result)
 
     def test_a_wrapper_around_add_custom_command_runs_its_linter(self) -> None:
         """A target depending on an add_custom_command's output runs its linter when CI builds it (neovim)."""
         files = {"CMakeLists.txt": C_PROJECT + GLOB_TARGET, "scripts/x.sh": "#!/bin/sh\n", **_built_target("lintsh")}
-        result = _run(static_analysis, files)
+        result = run_check(static_analysis, files)
         self.assertIn("Shell: shellcheck runs", result.message)
 
     def test_a_cmake_script_test_runner_runs_the_tests_it_executes(self) -> None:
@@ -153,10 +146,10 @@ class SkippedConstructTests(unittest.TestCase):
         runner = f"add_custom_target(unittest COMMAND {script})\n"
         direct = "add_custom_target(unittest COMMAND busted test/unit)\n"
         ci = _built_target("unittest")
-        expected = _run(tests_run, {"CMakeLists.txt": C_PROJECT + direct, **LUA_SPEC, **ci})
+        expected = run_check(tests_run, {"CMakeLists.txt": C_PROJECT + direct, **LUA_SPEC, **ci})
         self.assertNotIn("no CI configuration runs busted", expected.message)
         files = {"CMakeLists.txt": C_PROJECT + runner, "cmake/RunTests.cmake": RUN_TESTS_SCRIPT, **LUA_SPEC, **ci}
-        self.assertEqual(_run(tests_run, files).message, expected.message)
+        self.assertEqual(run_check(tests_run, files).message, expected.message)
 
     def test_a_package_config_template_is_not_a_build_file(self) -> None:
         """A template starting with @PACKAGE_INIT@ is skipped, not an unread build file (fortran-lang/stdlib)."""
@@ -164,7 +157,7 @@ class SkippedConstructTests(unittest.TestCase):
             '@PACKAGE_INIT@\n\nif(NOT TARGET "@PROJECT_NAME@::@PROJECT_NAME@")\n  include("x-targets.cmake")\nendif()\n'
         )
         files = {"CMakeLists.txt": CMAKE_PROJECT, "config/template.cmake": template, **CXX_SOURCE}
-        result = _run(compiler_warnings, files)
+        result = run_check(compiler_warnings, files)
         self.assertEqual(result.status, Status.FAIL, result)
         self.assertIn("no compiler warning flags found", result.message)
 
@@ -182,6 +175,6 @@ class SanitizerOptionDefaultTests(unittest.TestCase):
         """An option defaulting to a variable set in several branches takes each value in its builds (cmake_template).
 
         Reading only the first value ("OFF") made AddressSanitizer look missing."""
-        result = _run(sanitizers, {"CMakeLists.txt": CMAKE_PROJECT + SUPPORTS_ASAN, **CXX_SOURCE})
+        result = run_check(sanitizers, {"CMakeLists.txt": CMAKE_PROJECT + SUPPORTS_ASAN, **CXX_SOURCE})
         self.assertEqual(result.status, Status.PASS, result)
         self.assertIn("AddressSanitizer", result.message)

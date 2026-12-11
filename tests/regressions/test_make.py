@@ -9,8 +9,14 @@ import json
 import unittest
 
 from project_validator.core import Status
-from project_validator.facts import Command, Facts, Unknown
-from tests.support import GITHUB_WORKFLOW, checks_named, github_job, make_context, run_in_layout, temp_project
+from project_validator.facts import Command, Unknown
+from tests.support import (
+    GITHUB_WORKFLOW,
+    checks_named,
+    github_job,
+    project_facts,
+    run_in_layout,
+)
 
 COMPILER_WARNINGS, STATIC_ANALYSIS, TESTS_RUN, WARNINGS_AS_ERRORS = checks_named(
     "compiler-warnings", "static-analysis", "tests-run", "warnings-as-errors"
@@ -18,18 +24,13 @@ COMPILER_WARNINGS, STATIC_ANALYSIS, TESTS_RUN, WARNINGS_AS_ERRORS = checks_named
 CI = "ubuntu-latest"
 
 
-def _facts(files: dict[str, str]) -> Facts:
-    with temp_project(files) as root:
-        return make_context(root).facts
-
-
 def _expanded(files: dict[str, str]) -> list[tuple[str, ...]]:
     """The commands CI's commands run in turn (through a makefile, a task runner, a launcher)."""
-    return [command.argv for command in _facts(files).of(Command) if command.via]
+    return [command.argv for command in project_facts(files).of(Command) if command.via]
 
 
 def _unknowns(files: dict[str, str]) -> list[tuple[str, str]]:
-    return [(unknown.subject, unknown.reason) for unknown in _facts(files).of(Unknown)]
+    return [(unknown.subject, unknown.reason) for unknown in project_facts(files).of(Unknown)]
 
 
 def _make(makefile: str, *lines: str, **files: str) -> dict[str, str]:

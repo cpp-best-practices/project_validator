@@ -13,7 +13,15 @@ from project_validator.ecosystems.ruby.tools import CUCUMBER, RUBY_TESTS
 from project_validator.facts import Facts, Unknown
 from project_validator.facts.expansion import UNSETTLED
 from project_validator.facts.tools import ToolRun
-from tests.support import GITHUB_WORKFLOW, checks_named, ci_running, github_job, project_facts, run_as, run_in_layout
+from tests.support import (
+    GITHUB_WORKFLOW,
+    checks_named,
+    ci,
+    ci_running,
+    project_facts,
+    run_as,
+    run_in_layout,
+)
 from tests.support import command as shell_command
 
 (
@@ -53,10 +61,6 @@ TYPE_HINT = "consider running a type checker in CI: srb tc (Sorbet) or steep che
 STRICT_HINT = "consider enabling strict mode: # typed: strict files (Sorbet) or D::Ruby.strict in the Steepfile"
 
 
-def _ci(*steps: str) -> dict[str, str]:
-    return github_job("ubuntu-latest", *steps)
-
-
 def _simplecov_measures(files: dict[str, str]) -> tuple[str, ...]:
     """The granularities SimpleCov's runs measure in a project of `files`, finest last."""
     runs = (run for run in project_facts(files).of(ToolRun) if run.tool == "SimpleCov")
@@ -66,7 +70,7 @@ def _simplecov_measures(files: dict[str, str]) -> tuple[str, ...]:
 
 class RakeTests(unittest.TestCase):
     def test_the_rakefile_counts_when_ci_runs_rake(self) -> None:
-        files = {**RAKEFILE, **SPEC, **_ci("bundle exec rake")}
+        files = {**RAKEFILE, **SPEC, **ci("bundle exec rake")}
         self.assertEqual(
             run_as(self, TESTS_RUN, files, RUBY),
             Result.passed(
@@ -76,32 +80,32 @@ class RakeTests(unittest.TestCase):
         self.assertEqual(run_as(self, CODE_FORMATTING, files, RUBY), Result.passed("CI enforces the RuboCop style"))
         # Without rake in CI, the Rakefile runs nothing.
         self.assertEqual(
-            run_as(self, TESTS_RUN, {**RAKEFILE, **SPEC, **_ci("bundle install")}, RUBY).status, Status.FAIL
+            run_as(self, TESTS_RUN, {**RAKEFILE, **SPEC, **ci("bundle install")}, RUBY).status, Status.FAIL
         )
 
     def test_ruby_s_runs_the_program_it_names(self) -> None:
         """`ruby -S bundle exec cucumber` runs the `bundle` script on the PATH, which runs cucumber (#257)."""
-        files = {"features/site.feature": "Feature: site\n", **_ci("time ruby -S bundle exec cucumber --color")}
+        files = {"features/site.feature": "Feature: site\n", **ci("time ruby -S bundle exec cucumber --color")}
         self.assertEqual(run_as(self, TESTS_RUN, files, RUBY).status, Status.PASS)
-        files = {**SPEC, **_ci("jruby -w -I lib -S rspec spec")}
+        files = {**SPEC, **ci("jruby -w -I lib -S rspec spec")}
         self.assertEqual(run_as(self, TESTS_RUN, files, RUBY).status, Status.PASS)
 
     def test_tasks_in_rakelib_count_too(self) -> None:
-        files = {"rakelib/lint.rake": "require 'standard/rake'\n", **_ci("rake standard")}
+        files = {"rakelib/lint.rake": "require 'standard/rake'\n", **ci("rake standard")}
         self.assertEqual(run_as(self, CODE_FORMATTING, files, RUBY).status, Status.PASS)
 
     def test_autocorrecting_enforces_nothing(self) -> None:
         for command in ("rubocop -A", "standardrb --fix"):
             with self.subTest(command=command):
-                self.assertEqual(run_as(self, CODE_FORMATTING, _ci(command), RUBY).status, Status.FAIL)
+                self.assertEqual(run_as(self, CODE_FORMATTING, ci(command), RUBY).status, Status.FAIL)
         self.assertEqual(
-            run_as(self, CODE_FORMATTING, _ci("bundle exec stree check lib/**/*.rb"), RUBY).status, Status.PASS
+            run_as(self, CODE_FORMATTING, ci("bundle exec stree check lib/**/*.rb"), RUBY).status, Status.PASS
         )
 
     def test_tests_are_specs_or_minitest_files(self) -> None:
         for path in ("spec/models/user_spec.rb", "test/app_test.rb", "test/unit/test_app.rb"):
             with self.subTest(path=path):
-                self.assertEqual(run_as(self, TESTS_RUN, {path: "", **_ci("rails test")}, RUBY).status, Status.PASS)
+                self.assertEqual(run_as(self, TESTS_RUN, {path: "", **ci("rails test")}, RUBY).status, Status.PASS)
         self.assertEqual(run_as(self, TESTS_RUN, {"lib/app_spec.rb": ""}, RUBY).status, Status.FAIL)
 
 
@@ -112,12 +116,12 @@ class SettingTests(unittest.TestCase):
         specs = {"spec/models/user_spec.rb": "describe 'user' do\nend\n"}
         for command in ("bundle exec rake", "bin/rails test", "bundle exec rspec spec/models"):
             with self.subTest(command=command):
-                result = run_as(self, COVERAGE, {**branch, **specs, **_ci(command)}, RUBY)
+                result = run_as(self, COVERAGE, {**branch, **specs, **ci(command)}, RUBY)
                 measured = "branch coverage is reported with SimpleCov, but no threshold fails CI when it falls"
                 self.assertEqual((result.status, result.message), (Status.FAIL, measured))
         # SimpleCov starts when the tests run, and counts lines unless told to count branches too.
-        lines = {"spec/spec_helper.rb": 'require "simplecov"\nSimpleCov.start\n', **_ci("bundle exec rspec")}
-        for files in (branch, {**branch, **_ci("bundle exec rubocop")}, lines):
+        lines = {"spec/spec_helper.rb": 'require "simplecov"\nSimpleCov.start\n', **ci("bundle exec rspec")}
+        for files in (branch, {**branch, **ci("bundle exec rubocop")}, lines):
             with self.subTest(files=files):
                 self.assertEqual(run_as(self, COVERAGE, files, RUBY).status, Status.FAIL)
 
@@ -140,7 +144,7 @@ class SettingTests(unittest.TestCase):
             ("if RUBY_ENGINE == 'ruby'\n  SimpleCov.start\nend\n", "bundle exec rake test", ("line",)),
         ):
             with self.subTest(helper=helper, command=command):
-                files = {"test/test_helper.rb": helper, "test/app_test.rb": "", **_ci(command)}
+                files = {"test/test_helper.rb": helper, "test/app_test.rb": "", **ci(command)}
                 self.assertEqual(_simplecov_measures(files), measured)
 
     def test_simplecov_configuration_starts_only_where_ci_requires_simplecov(self) -> None:
@@ -155,7 +159,7 @@ class SettingTests(unittest.TestCase):
             ({}, "bundle exec rspec", ("line", "branch")),
         ):
             with self.subTest(files=files, command=command):
-                self.assertEqual(_simplecov_measures({**simplecov, **files, **_ci(command)}), measured)
+                self.assertEqual(_simplecov_measures({**simplecov, **files, **ci(command)}), measured)
 
     def test_simplecov_branches_behind_a_guard_count_only_where_ci_sets_it(self) -> None:
         helper = "SimpleCov.start do\n  enable_coverage :branch if ENV['BRANCHES'] == 'true'\nend\n"
@@ -165,7 +169,7 @@ class SettingTests(unittest.TestCase):
             ("BRANCHES=true bundle exec rspec", ("line", "branch")),
         ):
             with self.subTest(command=command):
-                files = {"spec/spec_helper.rb": helper, "spec/app_spec.rb": "", **_ci(command)}
+                files = {"spec/spec_helper.rb": helper, "spec/app_spec.rb": "", **ci(command)}
                 self.assertEqual(_simplecov_measures(files), measured)
         # The variable set for the step counts like one set on the command line.
         step = {"run": "bundle exec rspec", "env": {"BRANCHES": "true"}}
@@ -178,15 +182,15 @@ class SettingTests(unittest.TestCase):
         helper = {"test/test_helper.rb": "SimpleCov.start if ENV['COVERAGE']\n", "test/app_test.rb": ""}
         step = {"run": "bundle exec rake test", "env": {"COVERAGE": "${{ secrets.COVERAGE }}"}}
         secret = {GITHUB_WORKFLOW: json.dumps({"jobs": {"t": {"runs-on": "ubuntu-latest", "steps": [step]}}})}
-        for ci in (ci_running("GitLab CI", "bundle exec rake test"), secret):
-            with self.subTest(ci=ci):
-                facts = project_facts({**helper, **ci})
-                self.assertEqual(_simplecov_measures({**helper, **ci}), ())
+        for workflow in (ci_running("GitLab CI", "bundle exec rake test"), secret):
+            with self.subTest(workflow=workflow):
+                facts = project_facts({**helper, **workflow})
+                self.assertEqual(_simplecov_measures({**helper, **workflow}), ())
                 [unknown] = (found for found in facts.of(Unknown) if found.tools == ("SimpleCov",))
                 self.assertEqual(
                     unknown.reason, "SimpleCov starts only if ENV['COVERAGE'], which its environment does not settle"
                 )
-                self.assertEqual(run_as(self, COVERAGE, {**helper, **ci}, RUBY).status, Status.ERROR)
+                self.assertEqual(run_as(self, COVERAGE, {**helper, **workflow}, RUBY).status, Status.ERROR)
 
     def test_a_variable_the_provider_documents_settles_a_guard(self) -> None:
         """GitLab sets CI and GITLAB_CI to `true` in every job; other variables stay unknown there (#589)."""
@@ -214,13 +218,13 @@ class SettingTests(unittest.TestCase):
 
     def test_ruby_warnings_and_a_linter_are_both_needed(self) -> None:
         for files in (
-            _ci("RUBYOPT=-w bundle exec rspec", "bundle exec rubocop"),
-            {".rspec": "--warnings\n", **_ci("bundle exec rubocop")},
-            {"test/test_helper.rb": "$VERBOSE = true\n", **_ci("standardrb")},
+            ci("RUBYOPT=-w bundle exec rspec", "bundle exec rubocop"),
+            {".rspec": "--warnings\n", **ci("bundle exec rubocop")},
+            {"test/test_helper.rb": "$VERBOSE = true\n", **ci("standardrb")},
         ):
             with self.subTest(files=files):
                 self.assertEqual(run_as(self, COMPILER_WARNINGS, files, RUBY).status, Status.PASS)
-        missing = run_as(self, COMPILER_WARNINGS, _ci("bundle exec rubocop"), RUBY)
+        missing = run_as(self, COMPILER_WARNINGS, ci("bundle exec rubocop"), RUBY)
         self.assertEqual(missing.message, "missing Ruby warning settings: Ruby warnings")
 
     def test_a_disabled_method_length_names_the_setting_and_asks_for_a_limit(self) -> None:
@@ -231,32 +235,32 @@ class SettingTests(unittest.TestCase):
             ".rubocop.yml turns RuboCop's Metrics/MethodLength off (Metrics/MethodLength.Enabled: false): turn it back"
             " on, with a limit"
         )
-        running = run_as(self, FUNCTION_LIMITS, {**config, **_ci("bundle exec rubocop")}, RUBY)
+        running = run_as(self, FUNCTION_LIMITS, {**config, **ci("bundle exec rubocop")}, RUBY)
         self.assertEqual(running.status, Status.FAIL)
         self.assertEqual(running.details, (turned_off,))
-        not_running = run_as(self, FUNCTION_LIMITS, {**config, **_ci("bundle exec rspec")}, RUBY)
+        not_running = run_as(self, FUNCTION_LIMITS, {**config, **ci("bundle exec rspec")}, RUBY)
         self.assertEqual(not_running.message, "function length is never limited")
         self.assertEqual(not_running.details[0], turned_off)
         every_metric = run_as(
-            self, FUNCTION_LIMITS, {".rubocop.yml": "Metrics:\n  Enabled: false\n", **_ci("rubocop")}, RUBY
+            self, FUNCTION_LIMITS, {".rubocop.yml": "Metrics:\n  Enabled: false\n", **ci("rubocop")}, RUBY
         )
         self.assertIn("(Metrics.Enabled: false)", every_metric.details[0])
 
     def test_method_length_is_limited_by_rubocop_unless_disabled(self) -> None:
         expected = Result.passed("function length is limited with RuboCop's Metrics/MethodLength")
-        self.assertEqual(run_as(self, FUNCTION_LIMITS, _ci("bundle exec rubocop --parallel"), RUBY), expected)
+        self.assertEqual(run_as(self, FUNCTION_LIMITS, ci("bundle exec rubocop --parallel"), RUBY), expected)
         configured = {".rubocop.yml": "Metrics/MethodLength:\n  Max: 20\n"}
         self.assertEqual(
-            run_as(self, FUNCTION_LIMITS, {**configured, **_ci("rubocop")}, RUBY),
+            run_as(self, FUNCTION_LIMITS, {**configured, **ci("rubocop")}, RUBY),
             Result.passed("function length is limited with RuboCop's Metrics/MethodLength (.rubocop.yml)"),
         )
         self.assertEqual(run_as(self, FUNCTION_LIMITS, configured, RUBY).status, Status.FAIL)  # configured, not run
         for config in ("Metrics/MethodLength:\n  Enabled: false\n", "Metrics:\n  Enabled: false\n"):
             with self.subTest(config=config):
-                files = {".rubocop.yml": config, **_ci("rubocop")}
+                files = {".rubocop.yml": config, **ci("rubocop")}
                 self.assertEqual(run_as(self, FUNCTION_LIMITS, files, RUBY).status, Status.FAIL)
         # Standard turns the Metrics cops off.
-        self.assertEqual(run_as(self, FUNCTION_LIMITS, _ci("standardrb"), RUBY).status, Status.FAIL)
+        self.assertEqual(run_as(self, FUNCTION_LIMITS, ci("standardrb"), RUBY).status, Status.FAIL)
 
 
 class EnvironmentGuardTests(unittest.TestCase):
@@ -298,30 +302,30 @@ class SecurityAndTypingTests(unittest.TestCase):
     def test_bundler_audit_audits_the_gems(self) -> None:
         for command in ("bundle audit check --update", "bundle exec bundler-audit"):
             with self.subTest(command=command):
-                self.assertEqual(run_as(self, DEPENDENCY_AUDIT, _ci(command), RUBY).status, Status.PASS)
+                self.assertEqual(run_as(self, DEPENDENCY_AUDIT, ci(command), RUBY).status, Status.PASS)
 
     def test_brakeman_or_rubocop_security_cops(self) -> None:
-        result = run_in_layout(self, "Bundler Ruby", SECURITY_SCANNING, _ci("bundle exec brakeman"))
+        result = run_in_layout(self, "Bundler Ruby", SECURITY_SCANNING, ci("bundle exec brakeman"))
         self.assertEqual(result, Result.passed("CI scans the code for security problems with brakeman"))
-        rubocop = run_in_layout(self, "Bundler Ruby", SECURITY_SCANNING, _ci("bundle exec rubocop"))
+        rubocop = run_in_layout(self, "Bundler Ruby", SECURITY_SCANNING, ci("bundle exec rubocop"))
         self.assertEqual(rubocop, Result.passed("CI scans the code for security problems with RuboCop Security cops"))
-        autocorrect = run_in_layout(self, "Bundler Ruby", SECURITY_SCANNING, _ci("bundle exec rubocop -A"))
+        autocorrect = run_in_layout(self, "Bundler Ruby", SECURITY_SCANNING, ci("bundle exec rubocop -A"))
         self.assertEqual(autocorrect.status, Status.WARN)  # fix mode: a linter fails only on what it can't fix
 
     def test_sorbet_or_steep_type_check_and_strict_sigils_are_the_bonus(self) -> None:
-        sorbet = {"lib/app.rb": "# typed: strict\nmodule App; end\n", **_ci("bundle exec srb tc")}
+        sorbet = {"lib/app.rb": "# typed: strict\nmodule App; end\n", **ci("bundle exec srb tc")}
         self.assertEqual(
             run_as(self, TYPE_CHECKING_CHECK, sorbet, RUBY),
             Result.passed("Sorbet runs; strict mode bonus: Sorbet (lib/app.rb)"),
         )
-        lax = {"Steepfile": "target :lib do\nend\n", **_ci("steep check")}
+        lax = {"Steepfile": "target :lib do\nend\n", **ci("steep check")}
         self.assertEqual(
             run_as(self, TYPE_CHECKING_CHECK, lax, RUBY),
             Result.passed("Steep (Steepfile) runs", STRICT_HINT),
         )
 
     def test_reek_is_static_analysis(self) -> None:
-        self.assertEqual(run_as(self, STATIC_ANALYSIS, _ci("bundle exec reek"), RUBY), Result.passed("Reek runs"))
+        self.assertEqual(run_as(self, STATIC_ANALYSIS, ci("bundle exec reek"), RUBY), Result.passed("Reek runs"))
 
 
 class DependencyTests(unittest.TestCase):

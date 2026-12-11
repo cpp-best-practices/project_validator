@@ -6,10 +6,10 @@ import unittest
 
 from project_validator.checks.license import license_ as license_check
 from project_validator.checks.schema_validation import schema_validation
-from project_validator.core import Check, Result, Status
+from project_validator.core import Result, Status
 from project_validator.ecosystems.tabular_data import TABULAR_DATA_ECOSYSTEM
 from tests.layouts.tabular_data import COUNTRIES, DATAPACKAGE
-from tests.support import github_action, github_job, make_context, run_in_layout, temp_project, uses
+from tests.support import LayoutTestCase, ci, github_action, make_context, temp_project, uses
 
 LAYOUT = "Data Package"
 VALIDATED = "CI validates the documents against their schemas with {}"
@@ -17,10 +17,6 @@ NOT_VALIDATED = (Status.FAIL, "no schema validation found in CI configuration")
 PROFILE_V1 = '{\n  "profile": "tabular-data-package",\n  "name": "shop",\n  "resources": []\n}\n'
 PACKAGE_YAML = "profile: tabular-data-package\nname: shop\nresources: []\n"
 TABLE_SCHEMA = '{\n  "fields": [{ "name": "code", "type": "string" }]\n}\n'
-
-
-def _ci(*steps: str) -> dict[str, str]:
-    return github_job("ubuntu-latest", *steps)
 
 
 class RecognitionTests(unittest.TestCase):
@@ -61,10 +57,7 @@ class RecognitionTests(unittest.TestCase):
         self.assertFalse(uses(TABULAR_DATA_ECOSYSTEM, "npm test"))
 
 
-class TabularDataTests(unittest.TestCase):
-    def _run(self, selected: Check, files: dict[str, str]) -> Result:
-        return run_in_layout(self, LAYOUT, selected, files)
-
+class TabularDataTests(LayoutTestCase, layout=LAYOUT):
     def test_the_validators_validate_the_tables_against_their_schemas(self) -> None:
         for line, tool in (
             ("frictionless validate datapackage.json", "frictionless"),
@@ -75,11 +68,11 @@ class TabularDataTests(unittest.TestCase):
             ("csvlint -s schema/countries.json data/countries.csv", "csvlint"),
         ):
             with self.subTest(line=line):
-                self.assertEqual(self._run(schema_validation, _ci(line)), Result.passed(VALIDATED.format(tool)))
+                self.assertEqual(self._run(schema_validation, ci(line)), Result.passed(VALIDATED.format(tool)))
         # Describing a package reads it; csvlint without a schema only checks well-formedness.
         for line in ("frictionless describe datapackage.json", "csvlint data/countries.csv"):
             with self.subTest(line=line):
-                result = self._run(schema_validation, _ci(line))
+                result = self._run(schema_validation, ci(line))
                 self.assertEqual((result.status, result.message), NOT_VALIDATED)
                 self.assertIn("consider running in CI: frictionless validate datapackage.json", result.details[0])
 

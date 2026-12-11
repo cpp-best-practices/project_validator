@@ -17,6 +17,7 @@ from project_validator.ecosystems import is_build_tree
 from project_validator.ecosystems.emacs_lisp import ELISP_ECOSYSTEM
 from tests.support import (
     GITHUB_WORKFLOW,
+    ci,
     github_job,
     github_steps,
     make_context,
@@ -42,10 +43,6 @@ EMACS_MATRIX = """\
               version: ${{ matrix.emacs-version }}
           - run: eask test ert test/*.el
     """
-
-
-def _ci(*steps: str) -> dict[str, str]:
-    return github_job("ubuntu-latest", *steps)
 
 
 class RecognitionTests(unittest.TestCase):
@@ -88,13 +85,13 @@ class EmacsLispTests(unittest.TestCase):
             "emacs -Q -batch -L . -l test/shop-test.el -f ert-run-tests-batch-and-exit",
         ):
             with self.subTest(line=line):
-                self.assertEqual(self._run(tests_run, {**TESTS, **_ci(line)}).status, Status.PASS)
+                self.assertEqual(self._run(tests_run, {**TESTS, **ci(line)}).status, Status.PASS)
         buttercup = {
             "tests/shop-test.el": '(describe "total"\n  (it "sums" (expect (shop-total \'(1 2)) :to-equal 3)))\n'
         }
-        self.assertEqual(self._run(tests_run, {**buttercup, **_ci("eask test buttercup")}).status, Status.PASS)
-        self.assertEqual(self._run(tests_run, {**TESTS, **_ci("eask compile")}).status, Status.FAIL)
-        self.assertEqual(self._run(tests_run, _ci("eask test ert test/*.el")).status, Status.FAIL)
+        self.assertEqual(self._run(tests_run, {**buttercup, **ci("eask test buttercup")}).status, Status.PASS)
+        self.assertEqual(self._run(tests_run, {**TESTS, **ci("eask compile")}).status, Status.FAIL)
+        self.assertEqual(self._run(tests_run, ci("eask test ert test/*.el")).status, Status.FAIL)
 
     def test_undercover_counts_lines_when_the_tests_set_it_up(self) -> None:
         measured = (
@@ -104,35 +101,35 @@ class EmacsLispTests(unittest.TestCase):
         configured = {
             "test/shop-test.el": '(when (require \'undercover nil t)\n  (undercover "*.el"))\n(ert-deftest t ())\n'
         }
-        result = self._run(coverage, {**configured, **_ci("eask test ert test/*.el")})
+        result = self._run(coverage, {**configured, **ci("eask test ert test/*.el")})
         self.assertEqual((result.status, result.message), measured)
         result = self._run(coverage, github_job("ubuntu-latest", "UNDERCOVER_FORCE=true cask exec ert-runner"))
         self.assertEqual((result.status, result.message), measured)
         self.assertEqual(self._run(coverage, configured).status, Status.FAIL)
-        self.assertEqual(self._run(coverage, {**TESTS, **_ci("eask test ert test/*.el")}).status, Status.FAIL)
+        self.assertEqual(self._run(coverage, {**TESTS, **ci("eask test ert test/*.el")}).status, Status.FAIL)
 
     def test_package_lint_and_checkdoc_are_the_lints(self) -> None:
         passed = Result.passed("strict Emacs Lisp lints are enabled: package-lint, checkdoc")
-        self.assertEqual(self._run(compiler_warnings, _ci("eask lint package", "eask lint checkdoc")), passed)
-        self.assertEqual(self._run(compiler_warnings, _ci("melpazoid")), passed)
-        only_one = self._run(compiler_warnings, _ci("eask lint package"))
+        self.assertEqual(self._run(compiler_warnings, ci("eask lint package", "eask lint checkdoc")), passed)
+        self.assertEqual(self._run(compiler_warnings, ci("melpazoid")), passed)
+        only_one = self._run(compiler_warnings, ci("eask lint package"))
         self.assertEqual(
             only_one,
             Result.warned("missing Emacs Lisp lints: checkdoc", "found package-lint", "enable checkdoc", held="rest"),
         )
-        self.assertEqual(self._run(static_analysis, _ci("eask lint checkdoc")), Result.passed("checkdoc runs"))
-        self.assertEqual(self._run(compiler_warnings, _ci("eask compile")).status, Status.FAIL)
+        self.assertEqual(self._run(static_analysis, ci("eask lint checkdoc")), Result.passed("checkdoc runs"))
+        self.assertEqual(self._run(compiler_warnings, ci("eask compile")).status, Status.FAIL)
 
     def test_byte_compile_warnings_fail_the_build(self) -> None:
-        strict = self._run(warnings_as_errors, _ci("eask compile --strict"))
+        strict = self._run(warnings_as_errors, ci("eask compile --strict"))
         self.assertEqual(strict, Result.passed("warnings are treated as errors with eask compile --strict"))
-        on_the_line = _ci("emacs -batch --eval '(setq byte-compile-error-on-warn t)' -f batch-byte-compile shop.el")
+        on_the_line = ci("emacs -batch --eval '(setq byte-compile-error-on-warn t)' -f batch-byte-compile shop.el")
         self.assertEqual(self._run(warnings_as_errors, on_the_line).status, Status.PASS)
         makefile = {
             "Makefile": "compile:\n\temacs -batch --eval '(setq byte-compile-error-on-warn t)' -f batch-byte-compile\n"
         }
         self.assertEqual(self._run(warnings_as_errors, makefile).status, Status.PASS)
-        self.assertEqual(self._run(warnings_as_errors, _ci("eask compile")).status, Status.FAIL)
+        self.assertEqual(self._run(warnings_as_errors, ci("eask compile")).status, Status.FAIL)
 
     def test_a_setting_in_a_comment_is_not_set(self) -> None:
         """A comment naming the setting sets nothing (upstream #476); a string that holds a `;` is no comment."""
@@ -148,18 +145,18 @@ class EmacsLispTests(unittest.TestCase):
     def test_eldev_tests_lints_and_compiles_strictly(self) -> None:
         # projectile's CI (upstream #486): Eldev's options come before its command.
         self.assertEqual(
-            self._run(tests_run, {**TESTS, **_ci("eldev -p -dtT -C test --expect 680")}).status, Status.PASS
+            self._run(tests_run, {**TESTS, **ci("eldev -p -dtT -C test --expect 680")}).status, Status.PASS
         )
         passed = Result.passed("strict Emacs Lisp lints are enabled: package-lint, checkdoc")
-        self.assertEqual(self._run(compiler_warnings, _ci("eldev -dtT lint re", "eldev -dtT lint doc package")), passed)
-        self.assertEqual(self._run(static_analysis, _ci("eldev lint doc")), Result.passed("checkdoc runs"))
-        self.assertEqual(self._run(static_analysis, _ci("eldev -dtT lint re")), Result.passed("relint runs"))
-        strict = self._run(warnings_as_errors, _ci("eldev -dtT -C compile --warnings-as-errors"))
+        self.assertEqual(self._run(compiler_warnings, ci("eldev -dtT lint re", "eldev -dtT lint doc package")), passed)
+        self.assertEqual(self._run(static_analysis, ci("eldev lint doc")), Result.passed("checkdoc runs"))
+        self.assertEqual(self._run(static_analysis, ci("eldev -dtT lint re")), Result.passed("relint runs"))
+        strict = self._run(warnings_as_errors, ci("eldev -dtT -C compile --warnings-as-errors"))
         self.assertEqual(
             strict, Result.passed("warnings are treated as errors with eldev compile --warnings-as-errors")
         )
-        self.assertEqual(self._run(warnings_as_errors, _ci("eldev compile")).status, Status.FAIL)
-        self.assertEqual(self._run(compiler_warnings, _ci("eldev lint re")).status, Status.FAIL)
+        self.assertEqual(self._run(warnings_as_errors, ci("eldev compile")).status, Status.FAIL)
+        self.assertEqual(self._run(compiler_warnings, ci("eldev lint re")).status, Status.FAIL)
         self.assertTrue(uses(ELISP_ECOSYSTEM, "eldev test"))
 
     def test_the_outputs_of_the_package_and_its_tool_must_be_ignored(self) -> None:
@@ -178,8 +175,8 @@ class EmacsLispTests(unittest.TestCase):
         result = self._run(platform_matrix, {GITHUB_WORKFLOW: EMACS_MATRIX})
         self.assertIn("2 Emacs version(s) (29.4, snapshot)", result.message)
         for files, version in (
-            (_ci("docker run silex/emacs:30.1 eask test ert"), "30.1"),
-            (_ci("eask test ert test/*.el"), "default"),
+            (ci("docker run silex/emacs:30.1 eask test ert"), "30.1"),
+            (ci("eask test ert test/*.el"), "default"),
         ):
             with self.subTest(files=files):
                 self.assertIn(f"1 Emacs version(s) ({version})", self._run(platform_matrix, files).message)

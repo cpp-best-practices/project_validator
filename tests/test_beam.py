@@ -20,7 +20,7 @@ from project_validator.checks.vcs_ignore import vcs_ignore
 from project_validator.checks.warnings_as_errors import warnings_as_errors
 from project_validator.core import Check, Result, Status
 from project_validator.ecosystems.beam import BEAM, mix_aliases, mix_tasks, rebar3_tasks
-from tests.support import GITHUB_WORKFLOW, github_job, github_steps, make_context, run_in_layout, temp_project, uses
+from tests.support import GITHUB_WORKFLOW, ci, github_steps, make_context, run_in_layout, temp_project, uses
 
 MIX = "Mix Elixir"
 REBAR3 = "rebar3 Erlang"
@@ -57,10 +57,6 @@ ELIXIR_OTP_MATRIX = """\
               otp-version: ${{ matrix.otp }}
               elixir-version: ${{ matrix.elixir }}
     """
-
-
-def _ci(*steps: str) -> dict[str, str]:
-    return github_job("ubuntu-latest", *steps)
 
 
 class TaskParsingTests(unittest.TestCase):
@@ -133,12 +129,12 @@ class ElixirTests(unittest.TestCase):
         return run_in_layout(self, MIX, selected, files)
 
     def test_mix_format_enforces_the_formatting_when_it_checks(self) -> None:
-        checks = self._run(code_formatting, {".formatter.exs": "[inputs: []]\n", **_ci("mix format --check-formatted")})
+        checks = self._run(code_formatting, {".formatter.exs": "[inputs: []]\n", **ci("mix format --check-formatted")})
         self.assertEqual(checks, Result.passed(".formatter.exs is defined and CI runs mix format"))
-        self.assertEqual(self._run(code_formatting, _ci("mix format --check-formatted")).status, Status.PASS)
-        self.assertEqual(self._run(code_formatting, _ci("mix do format --check-formatted, test")).status, Status.PASS)
-        self.assertEqual(self._run(code_formatting, _ci("mix format")).status, Status.FAIL)
-        self.assertEqual(self._run(code_formatting, _ci("mix format --dry-run")).status, Status.FAIL)
+        self.assertEqual(self._run(code_formatting, ci("mix format --check-formatted")).status, Status.PASS)
+        self.assertEqual(self._run(code_formatting, ci("mix do format --check-formatted, test")).status, Status.PASS)
+        self.assertEqual(self._run(code_formatting, ci("mix format")).status, Status.FAIL)
+        self.assertEqual(self._run(code_formatting, ci("mix format --dry-run")).status, Status.FAIL)
 
     def test_an_alias_runs_the_task_lines_it_lists(self) -> None:
         aliases = {
@@ -147,75 +143,75 @@ class ElixirTests(unittest.TestCase):
             'test: ["ecto.create", "test"]]\n'
             "end\n"
         }
-        self.assertEqual(self._run(code_formatting, {**aliases, **_ci("mix lint")}).status, Status.PASS)
-        self.assertEqual(self._run(compiler_warnings, {**aliases, **_ci("mix lint")}).status, Status.PASS)
+        self.assertEqual(self._run(code_formatting, {**aliases, **ci("mix lint")}).status, Status.PASS)
+        self.assertEqual(self._run(compiler_warnings, {**aliases, **ci("mix lint")}).status, Status.PASS)
         # An alias that runs the task it is named after runs it once.
-        self.assertEqual(self._run(tests_run, {**aliases, **EXUNIT, **_ci("mix test")}).status, Status.PASS)
-        self.assertEqual(self._run(code_formatting, {**aliases, **_ci("mix test")}).status, Status.FAIL)
+        self.assertEqual(self._run(tests_run, {**aliases, **EXUNIT, **ci("mix test")}).status, Status.PASS)
+        self.assertEqual(self._run(code_formatting, {**aliases, **ci("mix test")}).status, Status.FAIL)
 
     def test_exunit_tests_run_by_mix_test(self) -> None:
-        self.assertEqual(self._run(tests_run, {**EXUNIT, **_ci("mix test")}).status, Status.PASS)
-        self.assertEqual(self._run(tests_run, {**EXUNIT, **_ci("mix coveralls.github")}).status, Status.PASS)
-        self.assertEqual(self._run(tests_run, {**EXUNIT, **_ci("mix compile")}).status, Status.FAIL)
-        no_tests = {"test/shop_test.exs": "defmodule ShopTest do\n  use ExUnit.Case\nend\n", **_ci("mix test")}
+        self.assertEqual(self._run(tests_run, {**EXUNIT, **ci("mix test")}).status, Status.PASS)
+        self.assertEqual(self._run(tests_run, {**EXUNIT, **ci("mix coveralls.github")}).status, Status.PASS)
+        self.assertEqual(self._run(tests_run, {**EXUNIT, **ci("mix compile")}).status, Status.FAIL)
+        no_tests = {"test/shop_test.exs": "defmodule ShopTest do\n  use ExUnit.Case\nend\n", **ci("mix test")}
         self.assertEqual(self._run(tests_run, no_tests).status, Status.FAIL)
-        elsewhere = {"lib/shop_test.exs": 'test "adds" do\nend\n', **_ci("mix test")}
+        elsewhere = {"lib/shop_test.exs": 'test "adds" do\nend\n', **ci("mix test")}
         self.assertEqual(self._run(tests_run, elsewhere).status, Status.FAIL)
 
     def test_coverage_is_lines_from_cover_or_excoveralls(self) -> None:
-        self.assertEqual(self._run(coverage, _ci("mix test")).status, Status.FAIL)
-        result = self._run(coverage, _ci("mix test --cover"))
+        self.assertEqual(self._run(coverage, ci("mix test")).status, Status.FAIL)
+        result = self._run(coverage, ci("mix test --cover"))
         self.assertEqual(result, Result.failed(f"line coverage is reported with mix test --cover{UNGATED}", LINE_GATE))
         for task in ("mix coveralls", "mix coveralls.json", "mix coveralls.github"):
             with self.subTest(task=task):
-                result = self._run(coverage, {**TOOL_DEPS, **_ci(task)})
+                result = self._run(coverage, {**TOOL_DEPS, **ci(task)})
                 self.assertEqual(result.message, f"line coverage is reported with excoveralls{UNGATED}")
 
     def test_credo_strict_is_the_warning_set(self) -> None:
-        result = self._run(compiler_warnings, _ci("mix credo --strict"))
+        result = self._run(compiler_warnings, ci("mix credo --strict"))
         self.assertEqual(result, Result.passed("strict Elixir linters are enabled: mix credo --strict"))
-        self.assertEqual(self._run(compiler_warnings, _ci("mix credo")).status, Status.FAIL)
-        configured = {".credo.exs": '%{configs: [%{name: "default", strict: true}]}\n', **_ci("mix credo")}
+        self.assertEqual(self._run(compiler_warnings, ci("mix credo")).status, Status.FAIL)
+        configured = {".credo.exs": '%{configs: [%{name: "default", strict: true}]}\n', **ci("mix credo")}
         self.assertEqual(self._run(compiler_warnings, configured).status, Status.PASS)
 
     def test_warnings_as_errors_in_ci_or_in_mix_exs(self) -> None:
         for command in ("mix compile --warnings-as-errors", "mix test --warnings-as-errors"):
             with self.subTest(command=command):
-                self.assertEqual(self._run(warnings_as_errors, _ci(command)).status, Status.PASS)
+                self.assertEqual(self._run(warnings_as_errors, ci(command)).status, Status.PASS)
         option = {
             "mix.exs": "defmodule Shop.MixProject do\n  use Mix.Project\n"
             "  def project, do: [elixirc_options: [warnings_as_errors: true]]\nend\n"
         }
-        self.assertEqual(self._run(warnings_as_errors, {**option, **_ci("mix compile")}).status, Status.PASS)
-        self.assertEqual(self._run(warnings_as_errors, _ci("mix compile")).status, Status.FAIL)
+        self.assertEqual(self._run(warnings_as_errors, {**option, **ci("mix compile")}).status, Status.PASS)
+        self.assertEqual(self._run(warnings_as_errors, ci("mix compile")).status, Status.FAIL)
 
     def test_credo_is_static_analysis_with_or_without_its_configuration(self) -> None:
-        self.assertEqual(self._run(static_analysis, {**TOOL_DEPS, **_ci("mix credo")}), Result.passed("Credo runs"))
-        configured = {".credo.exs": "%{configs: []}\n", **TOOL_DEPS, **_ci("mix do compile, credo --strict")}
+        self.assertEqual(self._run(static_analysis, {**TOOL_DEPS, **ci("mix credo")}), Result.passed("Credo runs"))
+        configured = {".credo.exs": "%{configs: []}\n", **TOOL_DEPS, **ci("mix do compile, credo --strict")}
         self.assertEqual(self._run(static_analysis, configured), Result.passed("Credo (.credo.exs) runs"))
-        self.assertEqual(self._run(static_analysis, _ci("mix compile")).status, Status.FAIL)
+        self.assertEqual(self._run(static_analysis, ci("mix compile")).status, Status.FAIL)
 
     def test_recode_is_static_analysis(self) -> None:
         """`mix recode` fails on the issues its checks find (each task's `exit_code`)."""
         deps = {
             "mix.exs": 'defmodule Shop.MixProject do\n  use Mix.Project\n  defp deps, do: [{:recode, "~> 0.8"}]\nend\n'
         }
-        configured = {".recode.exs": '[version: "0.8.0", tasks: []]\n', **deps, **_ci("mix recode --dry")}
+        configured = {".recode.exs": '[version: "0.8.0", tasks: []]\n', **deps, **ci("mix recode --dry")}
         self.assertEqual(self._run(static_analysis, configured), Result.passed("Recode (.recode.exs) runs"))
-        self.assertEqual(self._run(static_analysis, _ci("mix recode")).status, Status.FAIL)
+        self.assertEqual(self._run(static_analysis, ci("mix recode")).status, Status.FAIL)
 
     def test_dialyzer_type_checks_and_its_optional_warnings_are_strict(self) -> None:
-        self.assertEqual(self._run(type_checking, _ci("mix dialyzer")), Result.passed("Dialyzer runs", mock.ANY))
+        self.assertEqual(self._run(type_checking, ci("mix dialyzer")), Result.passed("Dialyzer runs", mock.ANY))
         flags = {
             "mix.exs": "defmodule Shop.MixProject do\n  use Mix.Project\n"
             "  def project, do: [dialyzer: [flags: [:underspecs, :unmatched_returns]]]\nend\n"
         }
-        result = self._run(type_checking, {**flags, **_ci("mix dialyzer")})
+        result = self._run(type_checking, {**flags, **ci("mix dialyzer")})
         self.assertEqual(result.message, "Dialyzer runs; strict mode bonus: Dialyzer (mix.exs)")
-        self.assertEqual(self._run(type_checking, _ci("mix test")).status, Status.FAIL)
+        self.assertEqual(self._run(type_checking, ci("mix test")).status, Status.FAIL)
 
     def test_sobelow_scans_phoenix_applications(self) -> None:
-        self.assertEqual(self._run(security_scanning, {**TOOL_DEPS, **_ci("mix sobelow --exit")}).status, Status.PASS)
+        self.assertEqual(self._run(security_scanning, {**TOOL_DEPS, **ci("mix sobelow --exit")}).status, Status.PASS)
         self.assertEqual(self._run(security_scanning, github_steps("uses: sobelow/action@v1")).status, Status.PASS)
         self.assertEqual(
             self._run(security_scanning, github_steps("uses: github/codeql-action/analyze@v3")).status, Status.FAIL
@@ -224,8 +220,8 @@ class ElixirTests(unittest.TestCase):
     def test_mix_audit_audits_the_hex_packages(self) -> None:
         for command in ("mix deps.audit", "mix hex.audit"):
             with self.subTest(command=command):
-                self.assertEqual(self._run(dependency_audit, {**TOOL_DEPS, **_ci(command)}).status, Status.PASS)
-        self.assertEqual(self._run(dependency_audit, _ci("mix deps.get")).status, Status.FAIL)
+                self.assertEqual(self._run(dependency_audit, {**TOOL_DEPS, **ci(command)}).status, Status.PASS)
+        self.assertEqual(self._run(dependency_audit, ci("mix deps.get")).status, Status.FAIL)
 
     def test_mix_dependencies_are_locked_by_mix_lock(self) -> None:
         result = self._run(dependency_management, MIX_DEPS)
@@ -267,67 +263,65 @@ class ErlangTests(unittest.TestCase):
     def test_erlfmt_enforces_the_formatting_when_it_checks(self) -> None:
         for command in ("rebar3 fmt --check", "rebar3 fmt -c", "erlfmt --check src/*.erl", "rebar3 do fmt --check, ct"):
             with self.subTest(command=command):
-                self.assertEqual(
-                    self._run(code_formatting, _ci(command)), Result.passed("CI enforces the erlfmt style")
-                )
-        self.assertEqual(self._run(code_formatting, _ci("rebar3 fmt")).status, Status.FAIL)
-        self.assertEqual(self._run(code_formatting, _ci("erlfmt -w src/*.erl")).status, Status.FAIL)
+                self.assertEqual(self._run(code_formatting, ci(command)), Result.passed("CI enforces the erlfmt style"))
+        self.assertEqual(self._run(code_formatting, ci("rebar3 fmt")).status, Status.FAIL)
+        self.assertEqual(self._run(code_formatting, ci("erlfmt -w src/*.erl")).status, Status.FAIL)
 
     def test_eunit_and_common_test_run_by_rebar3(self) -> None:
-        self.assertEqual(self._run(tests_run, {**EUNIT, **_ci("rebar3 eunit")}).status, Status.PASS)
-        self.assertEqual(self._run(tests_run, {**SUITE, **_ci("rebar3 as test ct")}).status, Status.PASS)
-        self.assertEqual(self._run(tests_run, {**EUNIT, **SUITE, **_ci("rebar3 do eunit, ct")}).status, Status.PASS)
-        self.assertEqual(self._run(tests_run, {**EUNIT, **_ci("rebar3 compile")}).status, Status.FAIL)
-        self.assertEqual(self._run(tests_run, _ci("rebar3 ct")).status, Status.FAIL)
-        no_tests = {"test/shop_tests.erl": "-module(shop_tests).\n", **_ci("rebar3 eunit")}
+        self.assertEqual(self._run(tests_run, {**EUNIT, **ci("rebar3 eunit")}).status, Status.PASS)
+        self.assertEqual(self._run(tests_run, {**SUITE, **ci("rebar3 as test ct")}).status, Status.PASS)
+        self.assertEqual(self._run(tests_run, {**EUNIT, **SUITE, **ci("rebar3 do eunit, ct")}).status, Status.PASS)
+        self.assertEqual(self._run(tests_run, {**EUNIT, **ci("rebar3 compile")}).status, Status.FAIL)
+        self.assertEqual(self._run(tests_run, ci("rebar3 ct")).status, Status.FAIL)
+        no_tests = {"test/shop_tests.erl": "-module(shop_tests).\n", **ci("rebar3 eunit")}
         self.assertEqual(self._run(tests_run, no_tests).status, Status.FAIL)
 
     def test_rebar3_cover_reports_lines(self) -> None:
         for command in ("rebar3 cover", "rebar3 do eunit --cover, cover", "rebar3 ct -c", "rebar3 as test cover"):
             with self.subTest(command=command):
                 self.assertEqual(
-                    self._run(coverage, _ci(command)),
+                    self._run(coverage, ci(command)),
                     Result.failed(f"line coverage is reported with rebar3 cover{UNGATED}", LINE_GATE),
                 )
-        self.assertEqual(self._run(coverage, _ci("rebar3 eunit")).status, Status.FAIL)
+        self.assertEqual(self._run(coverage, ci("rebar3 eunit")).status, Status.FAIL)
 
     def test_the_optional_warnings_and_elvis_are_the_warning_set(self) -> None:
         options = {"rebar.config": "{erl_opts, [debug_info, warn_missing_spec, warn_export_vars]}.\n"}
-        result = self._run(compiler_warnings, {**options, **_ci("rebar3 lint")})
+        result = self._run(compiler_warnings, {**options, **ci("rebar3 lint")})
         self.assertEqual(result, Result.passed("strict Erlang warnings are enabled: warn_* erl_opts, elvis"))
-        self.assertEqual(self._run(compiler_warnings, {**options, **_ci("elvis rock")}).status, Status.PASS)
-        self.assertEqual(self._run(compiler_warnings, {**options, **_ci("rebar3 compile")}).status, Status.WARN)
-        self.assertEqual(self._run(compiler_warnings, _ci("rebar3 lint")).status, Status.WARN)
+        self.assertEqual(self._run(compiler_warnings, {**options, **ci("elvis rock")}).status, Status.PASS)
+        self.assertEqual(self._run(compiler_warnings, {**options, **ci("rebar3 compile")}).status, Status.WARN)
+        self.assertEqual(self._run(compiler_warnings, ci("rebar3 lint")).status, Status.WARN)
 
     def test_warnings_as_errors_in_erl_opts_or_erlc(self) -> None:
         options = {"rebar.config": "{erl_opts, [debug_info, warnings_as_errors]}.\n"}
         self.assertEqual(self._run(warnings_as_errors, options).status, Status.PASS)
-        self.assertEqual(self._run(warnings_as_errors, _ci("erlc -Werror -o ebin src/*.erl")).status, Status.PASS)
-        self.assertEqual(self._run(warnings_as_errors, _ci("rebar3 compile")).status, Status.FAIL)
+        self.assertEqual(self._run(warnings_as_errors, ci("erlc -Werror -o ebin src/*.erl")).status, Status.PASS)
+        self.assertEqual(self._run(warnings_as_errors, ci("rebar3 compile")).status, Status.FAIL)
 
     def test_elvis_and_xref_are_static_analysis(self) -> None:
-        configured = {"elvis.config": "[{elvis, [{config, []}]}].\n", **_ci("rebar3 lint")}
+        configured = {"elvis.config": "[{elvis, [{config, []}]}].\n", **ci("rebar3 lint")}
         self.assertEqual(self._run(static_analysis, configured), Result.passed("elvis (elvis.config) runs"))
-        self.assertEqual(self._run(static_analysis, _ci("elvis rock")), Result.passed("elvis runs"))
-        self.assertEqual(self._run(static_analysis, _ci("rebar3 xref")), Result.passed("rebar3 xref runs"))
-        self.assertEqual(self._run(static_analysis, _ci("rebar3 dialyzer")).status, Status.FAIL)
+        self.assertEqual(self._run(static_analysis, ci("elvis rock")), Result.passed("elvis runs"))
+        self.assertEqual(self._run(static_analysis, ci("rebar3 xref")), Result.passed("rebar3 xref runs"))
+        self.assertEqual(self._run(static_analysis, ci("rebar3 dialyzer")).status, Status.FAIL)
 
     def test_dialyzer_and_eqwalizer_type_check(self) -> None:
-        self.assertEqual(self._run(type_checking, _ci("rebar3 dialyzer")).status, Status.PASS)
+        self.assertEqual(self._run(type_checking, ci("rebar3 dialyzer")).status, Status.PASS)
         warnings = {"rebar.config": "{dialyzer, [{warnings, [unmatched_returns, underspecs]}]}.\n"}
-        result = self._run(type_checking, {**warnings, **_ci("rebar3 as test dialyzer")})
+        result = self._run(type_checking, {**warnings, **ci("rebar3 as test dialyzer")})
         self.assertEqual(result.message, "Dialyzer runs; strict mode bonus: Dialyzer (rebar.config)")
-        self.assertEqual(self._run(type_checking, _ci("elp eqwalize-all")), Result.passed("eqWAlizer runs", mock.ANY))
+        self.assertEqual(self._run(type_checking, ci("elp eqwalize-all")), Result.passed("eqWAlizer runs", mock.ANY))
 
     def test_nothing_scans_erlang(self) -> None:
-        self.assertEqual(self._run(security_scanning, _ci("mix sobelow")).status, Status.SKIP)
+        self.assertEqual(self._run(security_scanning, ci("mix sobelow")).status, Status.SKIP)
 
     def test_rebar3_dependencies_are_locked_by_rebar_lock(self) -> None:
         self.assertEqual(self._run(dependency_management, REBAR_DEPS).status, Status.WARN)
         locked = {**REBAR_DEPS, "rebar.lock": '{"1.2.0",\n[{<<"jsx">>,{pkg,<<"jsx">>,<<"3.1.0">>},0}]}.\n'}
         self.assertEqual(self._run(dependency_management, locked).status, Status.PASS)
         # No auditor reads rebar.lock (mix_audit reads Mix projects).
-        self.assertEqual(self._run(dependency_audit, _ci("osv-scanner -r .")).status, Status.SKIP)
+        self.assertEqual(self._run(dependency_audit, ci("osv-scanner -r .")).status, Status.SKIP)
 
     def test_a_rebar3_project_has_no_deps_directory_to_ignore(self) -> None:
         self.assertEqual(self._run(vcs_ignore, {".gitignore": "_build/\nerl_crash.dump\n"}).status, Status.PASS)

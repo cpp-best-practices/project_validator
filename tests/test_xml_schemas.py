@@ -11,7 +11,7 @@ from project_validator.checks.tests_run import tests_run
 from project_validator.core import Check, Result, Status
 from project_validator.ecosystems.xml_schemas import XML_SCHEMAS_ECOSYSTEM
 from tests.layouts.xml_schemas import XSD, XSL
-from tests.support import github_job, make_context, run_in_layout, temp_project, uses
+from tests.support import ci, make_context, run_in_layout, temp_project, uses
 
 VALIDATED = "CI validates the documents against their schemas with {}"
 XSPEC = {
@@ -29,10 +29,6 @@ DTD = {
     "dtd/names.ent": "<!ENTITY shop 'Shop'>\n",
     "dtd/pool.mod": "<!ELEMENT para (#PCDATA)>\n",
 }
-
-
-def _ci(*steps: str) -> dict[str, str]:
-    return github_job("ubuntu-latest", *steps)
 
 
 class RecognitionTests(unittest.TestCase):
@@ -91,41 +87,41 @@ class XmlSchemaTests(unittest.TestCase):
             ("onvdl nvdl/catalog.nvdl data/catalog.xml", "onvdl"),
         ):
             with self.subTest(line=line):
-                self.assertEqual(self._run(schema_validation, _ci(line)), Result.passed(VALIDATED.format(tool)))
+                self.assertEqual(self._run(schema_validation, ci(line)), Result.passed(VALIDATED.format(tool)))
         # A Gradle plugin the build runs validates RELAX NG schemas (docbook).
         gradle = {"build.gradle": "plugins {\n  id 'com.nwalsh.gradle.relaxng.validate' version '0.0.8'\n}\n"}
         self.assertEqual(
-            self._run(schema_validation, {**gradle, **_ci("./gradlew build")}),
+            self._run(schema_validation, {**gradle, **ci("./gradlew build")}),
             Result.passed(VALIDATED.format("the RELAX NG validation Gradle plugin")),
         )
-        self.assertEqual(self._run(schema_validation, {**gradle, **_ci("./gradlew tasks")}).status, Status.FAIL)
+        self.assertEqual(self._run(schema_validation, {**gradle, **ci("./gradlew tasks")}).status, Status.FAIL)
         # xmllint without a schema only parses.
-        self.assertEqual(self._run(schema_validation, _ci("xmllint --noout data/catalog.xml")).status, Status.FAIL)
+        self.assertEqual(self._run(schema_validation, ci("xmllint --noout data/catalog.xml")).status, Status.FAIL)
         # Validating parses the schema and the document; nothing parsing them is FAIL.
-        validated = _ci("xmllint --noout --schema schema/catalog.xsd data/catalog.xml")
+        validated = ci("xmllint --noout --schema schema/catalog.xsd data/catalog.xml")
         self.assertEqual(self._run(data_wellformed, validated).status, Status.PASS)
         self.assertEqual(self._run(data_wellformed, {}).status, Status.FAIL)
 
     def test_prettier_formats_the_schemas(self) -> None:
-        checked = _ci("npx --yes prettier --plugin=@prettier/plugin-xml --check schema")
+        checked = ci("npx --yes prettier --plugin=@prettier/plugin-xml --check schema")
         self.assertEqual(self._run(code_formatting, checked), Result.passed("CI enforces the prettier style"))
-        self.assertEqual(self._run(code_formatting, _ci("prettier --write schema")).status, Status.FAIL)
+        self.assertEqual(self._run(code_formatting, ci("prettier --write schema")).status, Status.FAIL)
 
 
 class XsltTests(unittest.TestCase):
     def test_xspec_runs_the_stylesheets_suites(self) -> None:
         for line in ("xspec.sh -t tests/total.xspec", "xspec -t tests/total.xspec", "xspec.bat -t tests/total.xspec"):
             with self.subTest(line=line):
-                result = run_in_layout(self, "XSLT stylesheet", tests_run, {**XSPEC, **_ci(line)})
+                result = run_in_layout(self, "XSLT stylesheet", tests_run, {**XSPEC, **ci(line)})
                 self.assertEqual(result, Result.passed("XSpec suites (*.xspec): 1 file(s), run by XSpec"))
         self.assertEqual(
-            run_in_layout(self, "XSLT stylesheet", tests_run, {**XSPEC, **_ci("prettier --check .")}).status,
+            run_in_layout(self, "XSLT stylesheet", tests_run, {**XSPEC, **ci("prettier --check .")}).status,
             Status.FAIL,
         )
         self.assertEqual(
-            run_in_layout(self, "XSLT stylesheet", tests_run, _ci("xspec.sh -t tests/total.xspec")).status, Status.FAIL
+            run_in_layout(self, "XSLT stylesheet", tests_run, ci("xspec.sh -t tests/total.xspec")).status, Status.FAIL
         )
         # A schema project has no stylesheet to test.
         self.assertEqual(
-            run_in_layout(self, "XML Schema", tests_run, _ci("xspec.sh -t tests/total.xspec")).status, Status.SKIP
+            run_in_layout(self, "XML Schema", tests_run, ci("xspec.sh -t tests/total.xspec")).status, Status.SKIP
         )
