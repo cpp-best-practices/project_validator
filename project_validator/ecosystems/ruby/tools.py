@@ -324,7 +324,7 @@ def _simplecov(command: Command, facts: Facts) -> Run | None:
     if program(argv) not in _TEST_RUNNERS or (program(argv) == "rails" and argv[1:2] != ("test",)):
         return None
     read = facts.settings("SimpleCov", paths=[joined(command.directory, path) for path in TEST_HELPERS])
-    lookup = partial(variable, command)
+    lookup = partial(variable, command, facts=facts)
     if (start := _start_condition(facts, read)) is None or (started := holds(start, lookup)) is False:
         return None
     if started is None:

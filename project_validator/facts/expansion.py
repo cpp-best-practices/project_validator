@@ -30,6 +30,7 @@ from project_validator.facts import (
     CiJob,
     Command,
     Fact,
+    Facts,
     Origin,
     PartlyRead,
     Selection,
@@ -486,10 +487,11 @@ def _from_runner(name: str) -> bool:
 UNSET, UNSETTLED = None, object()
 
 
-def variable(command: Command, name: str) -> object:
-    """`name`'s value where `command` runs: as its job and script set it, a GitHub-hosted runner's own value (`CI`),
-    `UNSET` when a job's whole environment leaves it unset (see `whole_environment`), else `UNSETTLED`."""
-    value = command.env.get(name, _RUNNER["values"].get(name) if whole_environment(command) else None)
+def variable(command: Command, name: str, facts: Facts) -> object:
+    """`name`'s value where `command` runs: as its job and script set it, or as its CI provider documents it always
+    (`CI`); `UNSET` when a job's whole environment leaves it unset (see `whole_environment`), else `UNSETTLED`."""
+    provider = next((job.provider for job in facts.where(CiJob, id=command.job)), "")
+    value = command.env.get(name, _RUNNER["providers"].get(provider, {}).get("values", {}).get(name))
     if value is not None:
         return UNSETTLED if "$" in value else value
     return UNSET if whole_environment(command) and not _from_runner(name) else UNSETTLED

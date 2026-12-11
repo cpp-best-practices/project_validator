@@ -8,5 +8,43 @@ names = [
   "GECKOWEBDRIVER", "GHCUP_INSTALL_BASE_PREFIX", "GRADLE_HOME", "NVM_DIR", "POWERSHELL_DISTRIBUTION_CHANNEL",
   "SELENIUM_JAR_PATH", "SWIFT_PATH", "VCPKG_INSTALLATION_ROOT", "XDG_CONFIG_HOME", "XDG_RUNTIME_DIR",
 ]
-# The values the runner gives some of them.
+
+# Variables each CI provider documents with a fixed value in every job, so a guard on them settles there (#589).
+# AppVeyor (`True`, but `true` on Ubuntu images) and Jenkins, sourcehut, Cloud Build and Read the Docs (no fixed
+# value documented) are left out.
+
+# https://docs.github.com/en/actions/reference/workflows-and-actions/variables
+[providers."GitHub Actions"]
 values = { CI = "true", GITHUB_ACTIONS = "true" }
+
+# https://docs.gitlab.com/ci/variables/predefined_variables/
+[providers."GitLab CI"]
+values = { CI = "true", GITLAB_CI = "true" }
+
+# https://circleci.com/docs/reference/variables/
+[providers.CircleCI]
+values = { CI = "true", CIRCLECI = "true" }
+
+# https://docs.travis-ci.com/user/environment-variables/
+[providers."Travis CI"]
+values = { CI = "true", TRAVIS = "true" }
+
+# https://learn.microsoft.com/en-us/azure/devops/pipelines/build/variables
+[providers."Azure Pipelines"]
+values = { TF_BUILD = "True" }
+
+# https://support.atlassian.com/bitbucket-cloud/docs/variables-and-secrets/
+[providers."Bitbucket Pipelines"]
+values = { CI = "true" }
+
+# https://buildkite.com/docs/pipelines/configure/environment-variables
+[providers.Buildkite]
+values = { CI = "true", BUILDKITE = "true" }
+
+# https://docs.drone.io/pipeline/environment/reference/
+[providers.Drone]
+values = { CI = "true", DRONE = "true" }
+
+# https://woodpecker-ci.org/docs/usage/environment
+[providers.Woodpecker]
+values = { CI = "woodpecker" }

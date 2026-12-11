@@ -408,8 +408,8 @@ lost (#558). Switched off for product code, it is one like any other.
 - A Make target with no rule that names a checked-in file (redis `make commands.def` via `.DEFAULT:`) is
   regeneration: no unknown. `.DEFAULT:` recipes are not interpreted. (For now.)
 - A setting behind an environment guard (Ruby `if ENV["COVERAGE"]`) counts only where the command's environment meets
-  it, read like the shell tests above; unsettled is UNKNOWN. Cargo's `[workspace.lints]` counts only in crates that set
-  `lints.workspace = true` (#589).
+  it, read like the shell tests above, with the variables each CI provider documents in every job (`CI=true`);
+  unsettled is UNKNOWN. Cargo's `[workspace.lints]` counts only in crates that set `lints.workspace = true` (#589).
 
 ## Open questions
 
