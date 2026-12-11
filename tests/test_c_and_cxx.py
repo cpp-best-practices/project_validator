@@ -7,7 +7,7 @@ from collections.abc import Mapping
 
 from project_validator.checks.compiler_extensions import compiler_extensions
 from project_validator.core import Status
-from project_validator.runner import select
+from project_validator.runner import run_check, select
 from tests.support import checks_named, make_context, temp_project
 
 CMAKE_DEFAULT = "cmake_minimum_required(VERSION 3.21)\nproject(app)\nadd_executable(app {sources})\n"
@@ -139,3 +139,42 @@ class PerLanguageFlagsTests(unittest.TestCase):
     def test_flags_for_every_language_count_for_both(self) -> None:
         found = self._warnings_as_errors("project(app C CXX)\nadd_compile_options(-Werror)\n")
         self.assertEqual(found, {"C": Status.PASS, "C++": Status.PASS})
+
+
+class ObjectiveCTests(unittest.TestCase):
+    """Objective-C is judged with C and Objective-C++ with C++, each by its own flags (docs/rules.md section 4)."""
+
+    def test_objective_c_sources_beside_c_are_objective_c(self) -> None:
+        """glfw's Cocoa backend: `.m` files in a C project."""
+        files = {"CMakeLists.txt": "project(glfw C)\n", "src/init.c": "", "src/cocoa_init.m": ""}
+        self.assertEqual(_languages(files), ["C", "Objective-C"])
+
+    def test_objective_cxx_sources_beside_cxx_are_objective_cxx(self) -> None:
+        """SFML's iOS entry point: a `.mm` file in a C++ project."""
+        self.assertEqual(_languages({"src/main.cpp": "", "src/MainiOS.mm": ""}), ["C++", "Objective-C++"])
+
+    def test_a_m_file_without_c_or_cxx_is_not_objective_c(self) -> None:
+        """MATLAB uses `.m` too."""
+        self.assertEqual(_languages({"plot.m": "x = 1;\n", "main.py": ""}), ["Python"])
+
+    def test_a_build_file_enabling_objective_c_makes_its_sources_count(self) -> None:
+        files = {"CMakeLists.txt": "project(app OBJC)\nadd_executable(app main.m)\n", "main.m": ""}
+        self.assertEqual(_languages(files), ["Objective-C"])
+
+    def test_the_c_family_checks_judge_objective_c(self) -> None:
+        files = {"CMakeLists.txt": "project(app OBJC)\nadd_executable(app main.m)\n", "main.m": ""}
+        with temp_project(files) as root:
+            context = make_context(root)
+            for check in checks_named("compiler-warnings", "sanitizers", "static-analysis", "compiler-extensions"):
+                with self.subTest(check.name):
+                    self.assertIs(run_check(check, context).status, Status.FAIL)
+
+    def test_objective_c_is_judged_by_its_own_flags(self) -> None:
+        from project_validator.checks.warnings_as_errors import warnings_as_errors
+
+        cmake = 'project(app C OBJC)\nset(CMAKE_OBJC_FLAGS "${CMAKE_OBJC_FLAGS} -Werror")\n'
+        with temp_project({"CMakeLists.txt": cmake, "src/main.c": "", "src/view.m": ""}) as root:
+            result = warnings_as_errors.run(make_context(root))
+        message = next(place.result.message for place in result.places if place.ecosystem == "C")
+        self.assertIn("C: warnings are not treated as errors", message)
+        self.assertIn("Objective-C: warnings are treated as errors with -Werror", message)

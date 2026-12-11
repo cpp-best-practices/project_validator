@@ -5,6 +5,7 @@ from __future__ import annotations
 import unittest
 
 from project_validator.build_systems.make import parse_makefile
+from project_validator.build_systems.model import C_FAMILY
 from project_validator.c_family.test_scripts import script
 from project_validator.checks.compiler_warnings import compiler_warnings
 from project_validator.checks.tests_run import tests_run
@@ -131,7 +132,8 @@ class OptionTests(unittest.TestCase):
         found = [fact for fact in _facts({"Makefile": makefile, "app.c": ""}) if isinstance(fact, CompilerOption)]
         options = {(fact.option, fact.applies.languages, fact.linking) for fact in found}
         both = frozenset({"C", "C++"})
-        expected = {("-O2", C, False), ("-Wshadow", C, False), ("-DNDEBUG", both, False), ("-Wl,-z,relro", both, True)}
+        linked = ("-Wl,-z,relro", C_FAMILY, True)
+        expected = {("-O2", C, False), ("-Wshadow", C, False), ("-DNDEBUG", both, False), linked}
         self.assertEqual(options, expected)
 
     def test_a_target_s_own_flags_are_set_on_it(self) -> None:

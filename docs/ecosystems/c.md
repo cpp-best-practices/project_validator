@@ -1,10 +1,15 @@
 # C
 
-Learn more: [C](https://en.wikipedia.org/wiki/C_(programming_language)).
+Learn more: [C](https://en.wikipedia.org/wiki/C_(programming_language)),
+[Objective-C](https://en.wikipedia.org/wiki/Objective-C).
 
 Recognised by `.c` sources and the build systems of [C++](cpp.md#build-systems), whose page holds every rule: read `C`
 for `CXX` in CMake names (`CMAKE_C_FLAGS`, `CMAKE_C_CLANG_TIDY`). A project of headers alone is C unless its build says
 C++ (`project(lib CXX)`). Only the differences are below.
+
+Objective-C (`.m`) is judged here, by its own flags (`CMAKE_OBJC_FLAGS`, `$<COMPILE_LANGUAGE:OBJC>`,
+`CMAKE_OBJC_EXTENSIONS`, Meson `objc_std`). MATLAB uses `.m` too, so it counts only in a C or C++ project, or one whose
+build files enable Objective-C. cppcheck and dextool do not read it; PMD CPD and jscpd do.
 
 ## `tests-run`
 

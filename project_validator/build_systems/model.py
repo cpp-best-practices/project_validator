@@ -11,7 +11,11 @@ from pathlib import Path
 
 from project_validator.facts import Command
 
-C_FAMILY = frozenset({"C", "C++"})
+# C and C++, which CMake enables by default; with Objective-C and Objective-C++, judged by the C and C++ pages
+# (docs/rules.md section 4), the C family.
+C_AND_CXX = frozenset({"C", "C++"})
+OBJECTIVE_C = frozenset({"Objective-C", "Objective-C++"})
+C_FAMILY = C_AND_CXX | OBJECTIVE_C
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -60,4 +64,4 @@ def standalone_package(_text: str) -> bool:
     return True
 
 
-__all__ = ["C_FAMILY", "BuildSystem", "standalone_package"]
+__all__ = ["C_AND_CXX", "C_FAMILY", "OBJECTIVE_C", "BuildSystem", "standalone_package"]

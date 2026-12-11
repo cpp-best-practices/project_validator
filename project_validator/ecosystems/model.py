@@ -10,14 +10,16 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Literal
 
-from project_validator.build_systems.model import C_FAMILY, BuildSystem
+from project_validator.build_systems.model import C_AND_CXX, C_FAMILY, OBJECTIVE_C, BuildSystem
 from project_validator.core import Project
 from project_validator.facts import Facts
 from project_validator.facts.arguments import starts_with
 from project_validator.facts.manifests import nested, read_toml
 
 __all__ = [
+    "C_AND_CXX",
     "C_FAMILY",
+    "OBJECTIVE_C",
     "VERSION",
     "BuildSystem",
     "Ecosystem",

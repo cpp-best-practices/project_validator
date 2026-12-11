@@ -5641,7 +5641,9 @@
       "languages": [
         "C",
         "C++",
-        "Fortran"
+        "Fortran",
+        "Objective-C",
+        "Objective-C++"
       ],
       "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
       "paths": [],
@@ -5763,7 +5765,9 @@
       "languages": [
         "C",
         "C++",
-        "Fortran"
+        "Fortran",
+        "Objective-C",
+        "Objective-C++"
       ],
       "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
       "paths": [],
@@ -5885,7 +5889,9 @@
       "languages": [
         "C",
         "C++",
-        "Fortran"
+        "Fortran",
+        "Objective-C",
+        "Objective-C++"
       ],
       "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
       "paths": [],
@@ -6007,7 +6013,9 @@
       "languages": [
         "C",
         "C++",
-        "Fortran"
+        "Fortran",
+        "Objective-C",
+        "Objective-C++"
       ],
       "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
       "paths": [],
@@ -6129,7 +6137,9 @@
       "languages": [
         "C",
         "C++",
-        "Fortran"
+        "Fortran",
+        "Objective-C",
+        "Objective-C++"
       ],
       "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
       "paths": [],
@@ -6251,7 +6261,9 @@
       "languages": [
         "C",
         "C++",
-        "Fortran"
+        "Fortran",
+        "Objective-C",
+        "Objective-C++"
       ],
       "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
       "paths": [],
@@ -6373,7 +6385,9 @@
       "languages": [
         "C",
         "C++",
-        "Fortran"
+        "Fortran",
+        "Objective-C",
+        "Objective-C++"
       ],
       "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
       "paths": [],
@@ -6495,7 +6509,9 @@
       "languages": [
         "C",
         "C++",
-        "Fortran"
+        "Fortran",
+        "Objective-C",
+        "Objective-C++"
       ],
       "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
       "paths": [],
@@ -6617,7 +6633,9 @@
       "languages": [
         "C",
         "C++",
-        "Fortran"
+        "Fortran",
+        "Objective-C",
+        "Objective-C++"
       ],
       "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
       "paths": [],
@@ -6739,7 +6757,9 @@
       "languages": [
         "C",
         "C++",
-        "Fortran"
+        "Fortran",
+        "Objective-C",
+        "Objective-C++"
       ],
       "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
       "paths": [],
@@ -6861,7 +6881,9 @@
       "languages": [
         "C",
         "C++",
-        "Fortran"
+        "Fortran",
+        "Objective-C",
+        "Objective-C++"
       ],
       "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
       "paths": [],
@@ -6983,7 +7005,9 @@
       "languages": [
         "C",
         "C++",
-        "Fortran"
+        "Fortran",
+        "Objective-C",
+        "Objective-C++"
       ],
       "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
       "paths": [],
@@ -7270,6 +7294,7 @@
         "Lua",
         "Nix",
         "OCaml",
+        "Objective-C",
         "PHP",
         "Perl",
         "PowerShell",
@@ -7332,6 +7357,7 @@
         "Lua",
         "Nix",
         "OCaml",
+        "Objective-C",
         "PHP",
         "Perl",
         "PowerShell",

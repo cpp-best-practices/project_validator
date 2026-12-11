@@ -1,12 +1,14 @@
 # C++
 
-Learn more: [C++](https://isocpp.org/).
+Learn more: [C++](https://isocpp.org/), [Objective-C++](https://en.wikipedia.org/wiki/Objective-C#Objective-C++).
 
 Recognised by `.cpp`, `.cc`, `.cxx`, `.hpp`, `.hh`, `.hxx`, `.ixx` and `.cppm` sources, and by CMake, Meson, Bazel or
 Autotools. With no build system, the project is judged as a CMake one. C++ and [C](c.md) are judged separately, each by
 its own flags (`CMAKE_CXX_FLAGS`, `$<COMPILE_LANGUAGE:CXX>`; flags for every language count for both). A `.h` or `.inc`
 header takes the language of most sources below its nearest directory that has any. The CMake code itself is judged as
-[CMake](cmake.md).
+[CMake](cmake.md). Objective-C++ (`.mm`) is judged here and Objective-C with [C](c.md), each by its own flags
+(`CMAKE_OBJCXX_FLAGS`, `$<COMPILE_LANGUAGE:OBJCXX>`, Meson `objcpp_std`), once the project is C or C++ or its build
+files enable them (docs/rules.md section 4).
 
 ## Build systems
 

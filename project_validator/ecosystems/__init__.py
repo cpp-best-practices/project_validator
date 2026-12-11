@@ -16,6 +16,7 @@ from types import ModuleType
 from project_validator.components import component_cache, forget, isolated_plugins
 from project_validator.core import Check
 from project_validator.ecosystems.model import (
+    C_AND_CXX,
     C_FAMILY,
     BuildSystem,
     Ecosystem,
@@ -180,6 +181,7 @@ def is_build_tree(directory: Path) -> bool:
 
 __all__ = [
     "BUILT_IN",
+    "C_AND_CXX",
     "C_FAMILY",
     "PROFILES",
     "BuildSystem",

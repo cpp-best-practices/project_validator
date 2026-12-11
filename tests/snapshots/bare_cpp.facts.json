@@ -64,7 +64,9 @@
       "kind": "CommittedOutput",
       "languages": [
         "C",
-        "C++"
+        "C++",
+        "Objective-C",
+        "Objective-C++"
       ],
       "origin": "main.o",
       "output": "the object files (*.o)"
@@ -73,7 +75,9 @@
       "kind": "CommittedOutput",
       "languages": [
         "C",
-        "C++"
+        "C++",
+        "Objective-C",
+        "Objective-C++"
       ],
       "origin": "main.o",
       "output": "the build directory"

@@ -1,10 +1,11 @@
-"""C and C++ mutation testing: Mull (`mull-runner`, `mull-cxx`) and dextool mutate.
+"""C-family mutation testing: Mull (`mull-runner`, `mull-cxx`), which mutates the LLVM code Clang makes of any of
+them, and dextool mutate, C and C++ only.
 
 Mull's compiler plugin only embeds mutants; a build with it is not a run."""
 
 from __future__ import annotations
 
-from project_validator.ecosystems.model import C_FAMILY
+from project_validator.ecosystems.model import C_AND_CXX, C_FAMILY
 from project_validator.facts.mutation import mutated, mutation_tool
 from project_validator.facts.settings import file_reader
 from project_validator.facts.tools import defined_by, starts, when
@@ -21,7 +22,7 @@ MULL = mutation_tool(
 )
 DEXTOOL = mutation_tool(
     name="dextool mutate",
-    languages=C_FAMILY,
+    languages=C_AND_CXX,
     how="dextool mutate",
     runs=when(starts(("dextool", "mutate")), mutated),
     defined=defined_by(files=(DEXTOOL_SETTINGS.name,)),

@@ -5,7 +5,7 @@ from typing import Any, cast
 from unittest import mock
 
 from project_validator.core import Check, Result, Status
-from project_validator.ecosystems import C_FAMILY, isolated_registry, register
+from project_validator.ecosystems import C_AND_CXX, C_FAMILY, isolated_registry, register
 from project_validator.plugins import discover
 from project_validator.runner import run_check
 from tests.support import (
@@ -81,7 +81,7 @@ class ProjectStructureTests(unittest.TestCase):
     def test_meson_languages_come_from_the_project_declaration(self) -> None:
         cases = {
             "project('demo', 'rust')": {"Rust"},
-            "project('demo', ['c', 'cpp'], version: '1.0')": set(C_FAMILY),
+            "project('demo', ['c', 'cpp'], version: '1.0')": set(C_AND_CXX),
             "project(\n  'demo', # 'c'\n  'cpp',\n  default_options: ['cpp_std=c++20'],\n)": {"C++"},
             "project('demo', version: run_command('cat', 'VERSION').stdout())": set(),
             "project()": set(),

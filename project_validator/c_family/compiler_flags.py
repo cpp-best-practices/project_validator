@@ -96,17 +96,22 @@ def _errors_practice(language: str) -> Practice:
 
 
 C_WARNINGS, CXX_WARNINGS = _warnings_practice("C"), _warnings_practice("C++")
+OBJC_WARNINGS, OBJCXX_WARNINGS = _warnings_practice("Objective-C"), _warnings_practice("Objective-C++")
 C_WARNINGS_AS_ERRORS, CXX_WARNINGS_AS_ERRORS = _errors_practice("C"), _errors_practice("C++")
+OBJC_WARNINGS_AS_ERRORS, OBJCXX_WARNINGS_AS_ERRORS = _errors_practice("Objective-C"), _errors_practice("Objective-C++")
 
 # --- hardening
 
-# C++ standard library assertions: hardening for C++ only.
+# C++ standard library assertions: hardening for C++ and Objective-C++ only.
 CXX_LIBRARY_HARDENING = frozenset({"_GLIBCXX_ASSERTIONS or _LIBCPP_HARDENING_MODE"})
+_WITH_CXX_LIBRARY = frozenset({"C++", "Objective-C++"})
 
 
 def _hardening_flags(language: str, compiler: str) -> tuple[Flag, ...]:
     flags = hardening_flags(compiler)
-    return flags if language == "C++" else tuple(flag for flag in flags if flag.name not in CXX_LIBRARY_HARDENING)
+    if language in _WITH_CXX_LIBRARY:
+        return flags
+    return tuple(flag for flag in flags if flag.name not in CXX_LIBRARY_HARDENING)
 
 
 def _hardening(language: str) -> Callable[[Facts, str | None], tuple[Requirement, ...]]:
@@ -117,7 +122,8 @@ def _hardening(language: str) -> Callable[[Facts, str | None], tuple[Requirement
 
 def _hardening_practice(language: str) -> Practice:
     """Hardening for `language`; C is not asked for the C++ standard library's assertions."""
-    gcc = [flag.name for flag in GCC_HARDENING if language == "C++" or flag.name not in CXX_LIBRARY_HARDENING]
+    library = language in _WITH_CXX_LIBRARY
+    gcc = [flag.name for flag in GCC_HARDENING if library or flag.name not in CXX_LIBRARY_HARDENING]
     return Practice(
         name=PracticeName.HARDENING,
         languages=frozenset({language}),
@@ -133,3 +139,4 @@ def _hardening_practice(language: str) -> Practice:
 
 
 C_HARDENING, CXX_HARDENING = _hardening_practice("C"), _hardening_practice("C++")
+OBJC_HARDENING, OBJCXX_HARDENING = _hardening_practice("Objective-C"), _hardening_practice("Objective-C++")

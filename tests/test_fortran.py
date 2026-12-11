@@ -16,7 +16,7 @@ from project_validator.checks.static_analysis import static_analysis
 from project_validator.checks.tests_run import tests_run
 from project_validator.checks.warnings_as_errors import warnings_as_errors
 from project_validator.core import Check, Result, Status
-from project_validator.ecosystems import C_FAMILY
+from project_validator.ecosystems import C_AND_CXX
 from project_validator.ecosystems.fortran import FORTRAN_ECOSYSTEM, FPM_SETTINGS, fpm_build_types
 from project_validator.facts import Setting
 from project_validator.facts.outputs import known_build_outputs
@@ -37,21 +37,21 @@ class RecognitionTests(unittest.TestCase):
             "project(app LANGUAGES Fortran)": FORTRAN,
             "project(app VERSION 1.0 LANGUAGES C Fortran)": FORTRAN | {"C"},
             "project(app Fortran CXX)": FORTRAN | {"C++"},
-            "project(app)": C_FAMILY,
-            "project(app VERSION 2.0)": C_FAMILY,
+            "project(app)": C_AND_CXX,
+            "project(app VERSION 2.0)": C_AND_CXX,
             "project(app NONE)\nenable_language(Fortran)": FORTRAN,
-            "project(app NONE)\nenable_language(${LANGUAGE})": C_FAMILY,
+            "project(app NONE)\nenable_language(${LANGUAGE})": C_AND_CXX,
             # After another keyword's value, languages are listed only after LANGUAGES.
-            "project(app VERSION 1.0 Fortran)": C_FAMILY,
-            "project(app LANGUAGES ${LANGS})": C_FAMILY,
-            "project(": C_FAMILY,
+            "project(app VERSION 1.0 Fortran)": C_AND_CXX,
+            "project(app LANGUAGES ${LANGS})": C_AND_CXX,
+            "project(": C_AND_CXX,
         }
         for text, languages in cases.items():
             with self.subTest(text=text):
                 self.assertEqual(cmake_declared_languages("CMakeLists.txt", text), languages)
 
     def test_only_the_top_level_cmake_file_has_an_implicit_project(self) -> None:
-        self.assertEqual(cmake_declared_languages("CMakeLists.txt", "add_executable(app main.f90)"), C_FAMILY)
+        self.assertEqual(cmake_declared_languages("CMakeLists.txt", "add_executable(app main.f90)"), C_AND_CXX)
         self.assertEqual(cmake_declared_languages("src/CMakeLists.txt", "add_executable(app main.f90)"), frozenset())
 
     def test_a_fortran_cmake_project_is_not_a_c_project(self) -> None:

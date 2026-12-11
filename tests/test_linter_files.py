@@ -12,6 +12,7 @@ from pathlib import Path
 import project_validator
 from project_validator.checks.code_formatting import code_formatting
 from project_validator.core import Status
+from project_validator.ecosystems.model import OBJECTIVE_C
 from project_validator.facts import Facts, Unknown
 from project_validator.facts.tools import InertRun, ToolRun
 from project_validator.tools import megalinter, super_linter
@@ -29,10 +30,11 @@ _SUPER_LINTER = "super-linter/super-linter@v7"
 
 
 def _languages(facts: Facts, tool: str) -> tuple[set[str], set[str]]:
-    """The languages `tool` runs for, and those it runs for but checks nothing of."""
+    """The languages `tool` runs for, and those it runs for but checks nothing of; languages the project has no files
+    of (Objective-C) are left out, as no file selection can leave them out."""
     ran = {language for run in facts.of(ToolRun) if run.tool == tool for language in run.languages}
     inert = {language for run in facts.of(InertRun) if run.tool == tool for language in run.languages}
-    return ran, inert
+    return ran - OBJECTIVE_C, inert - OBJECTIVE_C
 
 
 class LinterFilesTests(unittest.TestCase):
