@@ -561,6 +561,21 @@
         ]
       }
     ],
+    "file-soundness": [
+      {
+        "auxiliary": {},
+        "language": "JavaScript",
+        "units": [
+          {
+            "answer": "impossible",
+            "checked": {},
+            "files": {},
+            "language": "JavaScript",
+            "unit": "."
+          }
+        ]
+      }
+    ],
     "formatting": [
       {
         "auxiliary": {},

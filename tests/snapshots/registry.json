@@ -289,6 +289,22 @@
     },
     {
       "can": {
+        "file-soundness": {
+          "3D model": "ClamAV (clamscan -r .)",
+          "PDF document": "ClamAV (clamscan -r .)",
+          "archive": "ClamAV (clamscan -r .)",
+          "audio or video": "ClamAV (clamscan -r .)",
+          "font": "ClamAV (clamscan -r .)",
+          "image": "ClamAV (clamscan -r .)"
+        }
+      },
+      "languages": [],
+      "name": "ClamAV",
+      "reads": [],
+      "required": []
+    },
+    {
+      "can": {
         "security": {
           "scans": "CodeQL (github/codeql-action)"
         }
@@ -1063,6 +1079,17 @@
         "Hugo"
       ],
       "name": "Hugo build",
+      "reads": [],
+      "required": []
+    },
+    {
+      "can": {
+        "file-soundness": {
+          "image": "magick identify -regard-warnings"
+        }
+      },
+      "languages": [],
+      "name": "ImageMagick",
       "reads": [],
       "required": []
     },
@@ -2249,6 +2276,22 @@
       "reads": [
         "Xcode"
       ],
+      "required": []
+    },
+    {
+      "can": {
+        "file-soundness": {
+          "3D model": "YARA",
+          "PDF document": "YARA",
+          "archive": "YARA",
+          "audio or video": "YARA",
+          "font": "YARA",
+          "image": "YARA"
+        }
+      },
+      "languages": [],
+      "name": "YARA",
+      "reads": [],
       "required": []
     },
     {
@@ -3982,6 +4025,17 @@
     },
     {
       "can": {
+        "file-soundness": {
+          "audio or video": "ffprobe -v error"
+        }
+      },
+      "languages": [],
+      "name": "ffprobe",
+      "reads": [],
+      "required": []
+    },
+    {
+      "can": {
         "analysis": {
           "checks": "flake8"
         }
@@ -4009,6 +4063,17 @@
       "reads": [
         "Maven"
       ],
+      "required": []
+    },
+    {
+      "can": {
+        "file-soundness": {
+          "font": "fontbakery"
+        }
+      },
+      "languages": [],
+      "name": "fontbakery",
+      "reads": [],
       "required": []
     },
     {
@@ -4158,6 +4223,17 @@
         "CMake"
       ],
       "name": "gersemi",
+      "reads": [],
+      "required": []
+    },
+    {
+      "can": {
+        "file-soundness": {
+          "3D model": "gltf_validator"
+        }
+      },
+      "languages": [],
+      "name": "glTF Validator",
       "reads": [],
       "required": []
     },
@@ -4582,6 +4658,17 @@
         "XML Schema"
       ],
       "name": "jing",
+      "reads": [],
+      "required": []
+    },
+    {
+      "can": {
+        "file-soundness": {
+          "image": "jpeginfo"
+        }
+      },
+      "languages": [],
+      "name": "jpeginfo",
       "reads": [],
       "required": []
     },
@@ -6179,6 +6266,17 @@
     },
     {
       "can": {
+        "file-soundness": {
+          "image": "pngcheck"
+        }
+      },
+      "languages": [],
+      "name": "pngcheck",
+      "reads": [],
+      "required": []
+    },
+    {
+      "can": {
         "audit": {
           "runs": "pnpm audit"
         }
@@ -6377,6 +6475,17 @@
         "pytest",
         "coverage.py"
       ],
+      "required": []
+    },
+    {
+      "can": {
+        "file-soundness": {
+          "PDF document": "qpdf --check"
+        }
+      },
+      "languages": [],
+      "name": "qpdf",
+      "reads": [],
       "required": []
     },
     {
@@ -8059,6 +8168,17 @@
         "mdBook"
       ],
       "name": "vale",
+      "reads": [],
+      "required": []
+    },
+    {
+      "can": {
+        "file-soundness": {
+          "PDF document": "veraPDF"
+        }
+      },
+      "languages": [],
+      "name": "veraPDF",
       "reads": [],
       "required": []
     },

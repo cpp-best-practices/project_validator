@@ -261,6 +261,21 @@
         ]
       }
     ],
+    "file-soundness": [
+      {
+        "auxiliary": {},
+        "language": "SQL",
+        "units": [
+          {
+            "answer": "impossible",
+            "checked": {},
+            "files": {},
+            "language": "SQL",
+            "unit": "."
+          }
+        ]
+      }
+    ],
     "formatting": [
       {
         "auxiliary": {},

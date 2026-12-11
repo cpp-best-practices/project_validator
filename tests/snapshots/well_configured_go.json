@@ -496,6 +496,21 @@
         ]
       }
     ],
+    "file-soundness": [
+      {
+        "auxiliary": {},
+        "language": "Go",
+        "units": [
+          {
+            "answer": "impossible",
+            "checked": {},
+            "files": {},
+            "language": "Go",
+            "unit": "."
+          }
+        ]
+      }
+    ],
     "formatting": [
       {
         "auxiliary": {},

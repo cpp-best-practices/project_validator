@@ -112,6 +112,7 @@
     "dependency-audit": [],
     "dependency-management": [],
     "dependency-updates": [],
+    "file-soundness": [],
     "formatting": [],
     "function-limits": [],
     "fuzz-testing": [],

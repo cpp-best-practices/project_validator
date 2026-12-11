@@ -17,7 +17,7 @@ from tests.support import PACKAGE, package_modules
 CHECKS = PACKAGE / "checks"
 QUESTIONS = PACKAGE / "questions"
 # Checks that are neither an `answered_check` nor a `repository_check` yet; names may only be removed (#537).
-GRANDFATHERED = frozenset({"ci_lint", "file_soundness", "secret_scanning"})
+GRANDFATHERED = frozenset({"ci_lint", "secret_scanning"})
 # Other modules of `checks/` and `questions/` that read text by regex, and what they read; may only shrink (#537).
 REGEX_READERS = {
     "checks/dependency_management": "vendored notice file names and .gitmodules",

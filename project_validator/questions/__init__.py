@@ -204,6 +204,17 @@ def unknowns_for(
     )
 
 
+# The subject of what a CI configuration read only heuristically leaves out (see `ci.heuristic_notes`).
+_HEURISTIC = "the jobs and commands:"
+
+
+def unread_commands(facts: Facts) -> tuple[str, ...]:
+    """Unread jobs or commands, which may run any tool. A configuration read only heuristically hides none: each of
+    its lines is read as a command."""
+    hidden = unknowns_for((), facts, hiding=("jobs", "commands"))
+    return tuple(found for found in hidden if not found.startswith(_HEURISTIC))
+
+
 def unread(fact: Unknown) -> Detail:
     """What was not read, as a `subject: reason (origin)` detail at its origin."""
     return Detail.at(f"{fact.subject}: {fact.reason} ({fact.origin})", fact.origin)
@@ -263,4 +274,5 @@ __all__ = [
     "units_of",
     "unknowns_for",
     "unread",
+    "unread_commands",
 ]

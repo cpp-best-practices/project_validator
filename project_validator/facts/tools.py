@@ -1098,6 +1098,12 @@ def _claimed(tool: Tool, command: Command, facts: Facts) -> Run | Unknown | None
     return _unsettled(tool, command, run.unsettled) if run and run.unsettled and not any(run.provides.values()) else run
 
 
+def claimed_by(tool: Tool, command: Command, facts: Facts) -> Run | None:
+    """The run of `tool` that `command` is, if any; None also where a command line it reads does not split."""
+    run = _claimed(tool, command, facts)
+    return run if isinstance(run, Run) else None
+
+
 def _required(tool: Tool, command: Command) -> Unknown:
     """Unknown: the command runs `tool` only under a requirement the checkout does not settle."""
     return _unsettled(tool, command, f"{command.line!r} runs only if {command.requires}")
@@ -1315,6 +1321,8 @@ __all__ = [
     "all_of",
     "any_of",
     "by_settings",
+    "checks_nothing",
+    "claimed_by",
     "combined",
     "defined_by",
     "either",

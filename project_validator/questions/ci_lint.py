@@ -12,7 +12,7 @@ from project_validator.ci import CiProvider
 from project_validator.components import known
 from project_validator.facts import CiConfiguration, Facts
 from project_validator.facts.practices import advised_names, named
-from project_validator.questions import Answer, LanguageAnswers, Question, answer_dict, unknowns_for
+from project_validator.questions import Answer, LanguageAnswers, Question, answer_dict, unread_commands
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -53,9 +53,6 @@ class CiLintAnswer:
         )
 
 
-_HEURISTIC = "the jobs and commands:"
-
-
 def ci_lint_answer(facts: Facts, language: str = "") -> CiLintAnswer:
     """Which CI configuration is linted, per the facts and the known providers' linters."""
     providers = {provider.name: provider for provider in known(CiProvider)}
@@ -75,7 +72,7 @@ def ci_lint_answer(facts: Facts, language: str = "") -> CiLintAnswer:
         return CiLintAnswer(language=language, answer=Answer.IMPOSSIBLE, providers=found)
     if all(provider.linters for provider in lintable):
         return CiLintAnswer(language=language, answer=Answer.YES, providers=found)
-    unknowns = _hidden(facts)
+    unknowns = unread_commands(facts)
     answer = Answer.UNKNOWN if unknowns else Answer.NO
     advisory = _advised(lintable, providers, facts)
     return CiLintAnswer(language=language, answer=answer, providers=found, unknowns=unknowns, advisory=advisory)
@@ -91,12 +88,6 @@ def _advised(
         if not provider.linters and (known_ := providers.get(provider.provider)) is not None
         for linter in advised_names(facts, known_.linters)
     )
-
-
-def _hidden(facts: Facts) -> tuple[str, ...]:
-    """Unread jobs or commands that may run a linter; heuristic "jobs and commands" unknowns hide nothing here."""
-    hidden = unknowns_for((), facts, hiding=("jobs", "commands"))
-    return tuple(found for found in hidden if not found.startswith(_HEURISTIC))
 
 
 def ci_linting(language: str, facts: Facts) -> LanguageAnswers[CiLintAnswer]:
