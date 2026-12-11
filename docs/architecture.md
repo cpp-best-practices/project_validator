@@ -106,8 +106,9 @@ Every result that does not pass carries a hint (`hints.py`, `policy/hints.toml`)
 
 A check (`checks/`) names its question and policy (`answered_check`). `judging.py` keeps each place (one ecosystem in
 one unit), so no view re-judges. A check of the repository as one, its files or its CI configuration, is a
-`repository_check`. `tests/test_architecture.py` holds every built-in check to one of the two, except a shrinking list
-(#537), and lets only repository checks and listed modules of `checks/` and `questions/` use regex.
+`repository_check`; its tools, reading no language, are claimed by argv through `facts/claimed.py`.
+`tests/test_architecture.py` holds every built-in check to one of the two, and lets only repository checks and listed
+modules of `checks/` and `questions/` use regex.
 
 ### Ids and locations
 

@@ -11,13 +11,15 @@ import json
 import re
 from collections.abc import Iterator, Mapping
 
-from project_validator.ci import CiProvider, Load, strings
+from project_validator.ci import CiProvider, Load, ci_linter, strings
 from project_validator.ci.gitlab_rules import after_merge, job_requirement
-from project_validator.facts import CiJob, Command, Fact, Origin, Unknown
+from project_validator.facts import CiJob, Command, Fact, Origin, Unknown, resolved
+from project_validator.facts.arguments import program
 from project_validator.facts.exit_status import STRICT, after
 from project_validator.facts.expansion import advised, required, script_facts
 from project_validator.facts.manifests import nested
 from project_validator.facts.shell import POSIX, POWERSHELL, ShellCommand, split_script
+from project_validator.facts.tools import all_of, starts, with_option
 from project_validator.facts.updates import GITLAB_COMPONENTS, GITLAB_PROJECT_INCLUDES, Reused
 from project_validator.includes import Chain, Refused, follow
 from project_validator.limits import GITLAB_EXTENDS, GITLAB_INCLUDES, GITLAB_REFERENCES
@@ -332,14 +334,29 @@ def pipeline_facts(path: str, document: object, load: Load | None = None) -> Ite
         yield from _job_facts(sources.get(name, path), name, referenced, defaults)
 
 
+# GitLab's CI lint API (`/api/v4/projects/<id>/ci/lint`), as a URL a command is given.
+_LINT_API = re.compile(r"/api/v4/projects/\S*/ci/lint\b")
+
+
+def _lint_api(command: Command) -> bool:
+    """Whether `command` calls the CI lint API (`curl $CI_API/api/v4/projects/42/ci/lint`)."""
+    argv = resolved(command)
+    return program(argv) in {"curl", "wget", "http", "glab"} and any(_LINT_API.search(word) for word in argv[1:])
+
+
+GLAB_CI_LINT = ci_linter("glab ci lint", "GitLab CI", "glab ci lint", starts(("glab", "ci", "lint")))
+GITLAB_CI_LOCAL = ci_linter(
+    "gitlab-ci-local --preview",
+    "GitLab CI",
+    "gitlab-ci-local --preview",
+    all_of(starts(("gitlab-ci-local",)), with_option("--preview")),
+)
+LINT_API = ci_linter("the CI lint API", "GitLab CI", "the CI lint API", _lint_api)
+
+
 GITLAB_CI = CiProvider(
     name="GitLab CI",
     files=(".gitlab-ci.yml",),
-    linters=(
-        pattern("glab ci lint", r"\bglab\s+ci\s+lint\b"),
-        pattern("gitlab-ci-local --preview", r"\bgitlab-ci-local\b[^\n]*--preview\b"),
-        pattern("the CI lint API", r"/api/v4/projects/\S*/ci/lint\b"),
-    ),
     lint_hint="GitLab CI: run glab ci lint (or gitlab-ci-local --preview) in CI",
     badges=(pattern("GitLab CI", r"/badges/[^\s)\]]+/pipeline\.svg|img\.shields\.io/gitlab/pipeline-status/"),),
     facts=pipeline_facts,

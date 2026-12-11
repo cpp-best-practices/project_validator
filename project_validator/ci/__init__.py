@@ -35,6 +35,7 @@ from project_validator.facts import (
 from project_validator.facts.expansion import required, script_facts
 from project_validator.facts.jobs import Job, Toolchain
 from project_validator.facts.shell import CMD, POSIX
+from project_validator.facts.tools import Condition, Run, Tool, provided, when
 from project_validator.platforms import (
     COMPILING_ECOSYSTEMS,
     RUNNER_DEFAULT_COMPILERS,
@@ -57,14 +58,26 @@ _README = re.compile(r"README(?:\.\w+)?", re.IGNORECASE)
 _PLACEHOLDER_ACTIONS = frozenset(policy_tables.load("placeholders")["ci"]["actions"])
 
 
+# The aspect of the tools that lint CI configuration; each provides it at the providers it lints.
+CI_LINT = "ci-lint"
+
+
+def ci_linter(name: str, provider: str, how: str, runs: Condition) -> Tool:
+    """A tool that lints `provider`'s configuration, claimed by its command (`runs`), suggested as `how`."""
+
+    def run() -> Run:
+        return provided(CI_LINT, provider)
+
+    return Tool(name=name, languages=frozenset(), can={CI_LINT: {provider: how}}, claims=when(runs, run))
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class CiProvider:
     name: str
     files: tuple[str, ...] = ()
     directories: tuple[str, ...] = ()
     suffixes: tuple[str, ...] = (".yml", ".yaml")
-    # Tools that lint this provider's configuration, and how to add one.
-    linters: tuple[Pattern, ...] = ()
+    # How to add a linter of its configuration (its linters are `ci_linter` tools).
     lint_hint: str = ""
     # The provider's README status badges.
     badges: tuple[Pattern, ...] = ()

@@ -16,12 +16,9 @@ from tests.support import PACKAGE, package_modules
 
 CHECKS = PACKAGE / "checks"
 QUESTIONS = PACKAGE / "questions"
-# Checks that are neither an `answered_check` nor a `repository_check` yet; names may only be removed (#537).
-GRANDFATHERED = frozenset({"ci_lint"})
 # Other modules of `checks/` and `questions/` that read text by regex, and what they read; may only shrink (#537).
 REGEX_READERS = {
     "checks/dependency_management": "vendored notice file names and .gitmodules",
-    "questions/ci_lint": "linters named in CI commands, until #619",
     "questions/fuzz_corpus": "README badges and seed files",
     "questions/fuzzing": "ctest's own -R and -E regexes, and libFuzzer options in a test's words",
     "questions/pinning": "the form of an action's ref",
@@ -32,7 +29,6 @@ REGEX_IMPORTS = frozenset(
         "re",
         "project_validator.text.pattern",
         "project_validator.text.matching_names",
-        "project_validator.facts.practices.named",
     }
 )
 PROFILE_MODULES = frozenset(
@@ -98,15 +94,15 @@ class ArchitectureTests(unittest.TestCase):
                 self.assertEqual([language for language in languages if f'"{language}"' in text], [])
 
     def test_every_check_is_answered_or_of_the_repository(self) -> None:
-        """A plain `check` with its own logic is the shape #537 retires; only the grandfathered modules keep it."""
+        """A plain `check` with its own logic is the shape #537 retired."""
         kinds = {path.stem: _check_kinds(path) for path in _check_modules()}
         plain = {stem for stem, made in kinds.items() if not made or made - {"answered_check", "repository_check"}}
-        self.assertEqual(plain, GRANDFATHERED)
+        self.assertEqual(plain, set())
 
     def test_only_repository_checks_and_listed_modules_use_regex(self) -> None:
         """Commands are claimed by argv (facts/arguments.py); a regex over command text also matches an `echo`."""
         repository = {f"checks/{path.stem}" for path in _check_modules() if "repository_check" in _check_kinds(path)}
-        allowed = repository | {f"checks/{stem}" for stem in GRANDFATHERED} | set(REGEX_READERS)
+        allowed = repository | set(REGEX_READERS)
         found = {
             f"{path.parent.name}/{path.stem}"
             for path in sorted([*CHECKS.glob("*.py"), *QUESTIONS.glob("*.py")])

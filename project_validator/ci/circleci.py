@@ -19,11 +19,12 @@ from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, replace
 
 from project_validator import policy_tables
-from project_validator.ci import CiProvider, Load, strings
+from project_validator.ci import CiProvider, Load, ci_linter, strings
 from project_validator.facts import CiJob, Fact, Origin, Unknown
 from project_validator.facts.exit_status import STRICT, Shell, shell_of
 from project_validator.facts.expansion import advised, script_facts
 from project_validator.facts.shell import CMD, POSIX, POWERSHELL, Dialect
+from project_validator.facts.tools import starts
 from project_validator.facts.updates import CIRCLECI_ORBS, Reused
 from project_validator.platforms import detect_operating_systems
 from project_validator.text import pattern
@@ -460,10 +461,14 @@ def circleci_facts(path: str, document: object, _load: Load) -> Iterator[Fact]:
         yield from _job_facts(config, name, {}, ("jobs", name), _Run(identity=f"{path}:{name}", shown=name, matrix={}))
 
 
+CIRCLECI_CONFIG_VALIDATE = ci_linter(
+    "circleci config validate", "CircleCI", "circleci config validate", starts(("circleci", "config", "validate"))
+)
+
+
 CIRCLECI = CiProvider(
     name="CircleCI",
     files=(".circleci/config.yml",),
-    linters=(pattern("circleci config validate", r"\bcircleci\s+config\s+validate\b"),),
     lint_hint="CircleCI: run circleci config validate in CI",
     badges=(
         pattern(

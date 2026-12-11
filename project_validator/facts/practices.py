@@ -510,26 +510,6 @@ def new_findings_only(run: ToolRun, facts: Facts) -> str:
     return next((f"{NEW_FINDINGS_ONLY} ({found})" for found in names), "")
 
 
-def advised_names(facts: Facts, patterns: Iterable[Pattern]) -> tuple[tuple[str, str], ...]:
-    """The `patterns` matched only by CI commands that can't fail CI, each with why (upstream #479); see `named`."""
-    found = advisory_texts(facts).found
-    return tuple(
-        dict.fromkeys(
-            (pattern.name, not_enforced(fact))
-            for pattern in patterns
-            for fact, text in found
-            if isinstance(fact, Command) and pattern.regex.search(text)
-        )
-    )
-
-
-def named(facts: Facts, patterns: Iterable[Pattern]) -> list[str]:
-    """The names of the `patterns` a CI command, reusable step or pre-commit hook matches, in order."""
-    hooks = (str(setting.value) for setting in facts.where(Setting, tool="pre-commit", key="hook"))
-    texts = (*(text for _, text in ci_texts(facts).found), *hooks)
-    return list(dict.fromkeys(pattern.name for pattern in patterns for text in texts if pattern.regex.search(text)))
-
-
 def _steps(facts: Facts) -> Iterator[tuple[ActionStep, str]]:
     """Each reusable step CI uses, as `uses: owner/repo@ref` and its inputs, one per line."""
     for step in facts.of(ActionStep):
@@ -547,7 +527,6 @@ __all__ = [
     "PracticeName",
     "Requirement",
     "Wording",
-    "advised_names",
     "advisory_texts",
     "always",
     "ci_texts",
@@ -555,7 +534,6 @@ __all__ = [
     "handled",
     "known_practices",
     "met",
-    "named",
     "new_findings_only",
     "notes",
     "practices_of",
