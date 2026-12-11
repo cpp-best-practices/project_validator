@@ -42,11 +42,12 @@ if TYPE_CHECKING:
 # disables are free; 6 ruff and flake8 one family (upstream #440); 7 disabling non-bug lint rules is free, slots fill
 # by strongest tool (upstream #295); 8 priorities replace levels (upstream #492); 9 defect-finding gates outweigh
 # formatting; 10 unknowns fill their floor (upstream #478); 11 mutation testing reweighed; 12 unit share of project
-# (upstream #483); 13 jscpd without a threshold only warns (upstream #477).
-SCORE_VERSION = "13"
+# (upstream #483); 13 jscpd without a threshold only warns (upstream #477); 14 rules wrong for test code are free
+# there (#558).
+SCORE_VERSION = "14"
 # Digest of the scored policy files (`policy_tables.SCORED`): a test fails if they change without a new SCORE_VERSION
 # and prints the new digest.
-POLICY_DIGEST = "1d1091eeb912dce7"
+POLICY_DIGEST = "64bf8b9675525a71"
 
 # The policy tables, with their reasons: policy/score.toml (upstream #440).
 _TABLE = policy_tables.load("score")

@@ -36,6 +36,7 @@ from project_validator.score import (
     weight_of,
 )
 from project_validator.strength import BELOW, COVERED, DENSITY, JUSTIFIED_DENSITY, MOST_DENSITY, WEIGHTS
+from project_validator.test_idioms import listed
 from project_validator.tools import licenses
 from tests.support import temp_project
 
@@ -135,6 +136,22 @@ class DiagnosticsTableTests(unittest.TestCase):
         self.assertIn("sign bit", disabler.why("hicpp-signed-bitwise"))
         self.assertEqual(disabler.kind("readability-magic-numbers"), STYLISTIC)
         self.assertEqual(disabler.kind("*"), BLANKET)
+
+
+class TestIdiomsTableTests(unittest.TestCase):
+    def test_each_entry_is_a_tool_that_suppresses_with_only_known_fields(self) -> None:
+        table = policy_tables.load("test_idioms")
+        suppressing = {disabler.tool for disabler in known_disablers()} | {marker.tool for marker in known_markers()}
+        for tool, entry in table.items():
+            with self.subTest(tool=tool):
+                self.assertIn(tool, suppressing)
+                self.assertLessEqual(set(entry), {"rules", "rules_of"})
+                self.assertIn(entry.get("rules_of", tool), table)
+
+    def test_ruff_borrows_flake8s_codes_and_adds_its_own(self) -> None:
+        self.assertEqual(listed("ruff check"), listed("flake8") | {"PLR2004"})
+        self.assertIn("S101", listed("flake8"))
+        self.assertEqual(listed("cppcheck"), frozenset())
 
 
 class ScoreTableTests(unittest.TestCase):

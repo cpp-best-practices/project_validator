@@ -66,6 +66,10 @@ rule, or names none, weighs 0.02 per thousand lines of the tool's languages (0.0
 weigh at most 0.5 together, and at most 0.8 of turning the same rule off. Which diagnostics find bugs is in
 `policy/diagnostics.toml` (every rule of a tool it does not name does); the weights in `policy/strength.toml`.
 
+A rule `policy/test_idioms.toml` lists as wrong for test code (ruff's `S101` for pytest's `assert`, clippy's
+`unwrap_used`) weighs nothing when turned off only for test files: in a per-file entry whose paths are all tests
+(`"tests/*" = ["S101"]`), or a comment in a test file. It needs no reason there. Turned off for product code, it counts.
+
 clang-tidy's checks against undefined behaviour (`cppcoreguidelines-pro-bounds-*`, `pro-type-reinterpret-cast`,
 `pro-type-union-access`, `hicpp-no-array-decay`, `hicpp-signed-bitwise`) find bugs. A comment naming a glob that covers
 a check (`# cppcoreguidelines-pro-bounds-*: parsers index by design`) is the reason for each check it covers.

@@ -8,6 +8,7 @@ everywhere (`-*`, `ALL`, `-w`) leaves nothing. Code suppressions of bug-finding 
 product lines of the tool's languages (`JUSTIFIED_DENSITY` if justified), at most `MOST_DENSITY`; suppressing only
 rules that find no bugs weighs nothing. Each rule's comments weigh below `BELOW` times turning the rule off, per file
 and everywhere. A file suppressed whole weighs as a one-file blanket. Numbers: `policy/strength.toml` (upstream #440).
+Rules wrong for test code, switched off only there, weigh nothing (`test_idioms`, #558).
 """
 
 from __future__ import annotations
@@ -20,6 +21,7 @@ from project_validator.facts import Facts
 from project_validator.facts.structure import SourceFile
 from project_validator.facts.suppressions import BLANKET, FILE, GLOBAL, KEY, Disabled, Suppressions, finding_bugs
 from project_validator.facts.tools import known_tools
+from project_validator.test_idioms import TestCode
 
 _TABLE = policy_tables.load("strength")  # its comments say why each number is what it is
 # The strength a gate's strongest tool needs for the gate to count.
@@ -37,9 +39,15 @@ DENSITY, JUSTIFIED_DENSITY, MOST_DENSITY, BELOW = (
 )
 
 
+def _counted(facts: Facts) -> list[Disabled]:
+    """What the configuration turns off, but rules wrong for test code turned off only there."""
+    tests = TestCode(facts)
+    return [disabled for disabled in facts.of(Disabled) if not tests.free(disabled)]
+
+
 def _weights(facts: Facts) -> dict[str, float]:
     found: dict[str, float] = {}
-    for disabled in facts.of(Disabled):
+    for disabled in _counted(facts):
         found[disabled.tool] = (
             found.get(disabled.tool, 0.0) + WEIGHTS[disabled.kind, disabled.scope, disabled.justified]
         )
@@ -55,9 +63,13 @@ def _held(justified: list[bool], rule: str, scope: str, thousands: float) -> flo
 def _comments(facts: Facts) -> dict[tuple[str, str], dict[str, list[bool]]]:
     """Per (tool, bug-finding rule) the code's comments turn off: per file, whether each comment is justified."""
     found: dict[tuple[str, str], dict[str, list[bool]]] = {}
+    tests = TestCode(facts)
     for suppressions in facts.of(Suppressions):
         for each in suppressions.found:
-            for rule in finding_bugs(suppressions.tool, each.rules):
+            rules = tests.counted(suppressions.tool, suppressions.origin.path, each.rules)
+            if each.rules and not rules:
+                continue
+            for rule in finding_bugs(suppressions.tool, rules):
                 files = found.setdefault((suppressions.tool, rule), {})
                 files.setdefault(suppressions.origin.path, []).append(each.justified)
     return found
@@ -106,7 +118,7 @@ def turned_off(facts: Facts) -> tuple[TurnedOff, ...]:
             weight=WEIGHTS[disabled.kind, disabled.scope, disabled.justified],
             why=disabled.why,
         )
-        for disabled in facts.of(Disabled)
+        for disabled in _counted(facts)
         if disabled.kind in (BLANKET, KEY)
     )
     return tuple(sorted(found, key=lambda off: -off.weight))

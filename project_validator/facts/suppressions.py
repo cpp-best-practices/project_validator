@@ -35,6 +35,7 @@ class Disabled(Fact):
     scope: str = GLOBAL
     justified: bool = False
     why: str = ""  # what the diagnostic guards against, if known
+    glob: str = ""  # the paths a `FILE` one covers, relative to its settings file (`tests/*`)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -109,11 +110,11 @@ def diagnostics(tool: str) -> Diagnostics:
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Disabler:
     """How a settings reader's settings turn off `tool` diagnostics: `disabled` yields (diagnostic, scope) per
-    setting."""
+    setting, and for a `FILE` scope the glob of the paths it covers."""
 
     tool: str
     settings: str
-    disabled: Callable[[Setting], Iterable[tuple[str, str]]]
+    disabled: Callable[[Setting], Iterable[tuple[str, ...]]]
 
     def why(self, diagnostic: str) -> str:
         return diagnostics(self.tool).why(diagnostic)
@@ -160,18 +161,19 @@ def listed(value: object) -> tuple[str, ...]:
     return tuple(part.strip() for part in str(value).replace("\n", ",").split(",") if part.strip())
 
 
-def keyed(*keys: str, per_file: tuple[str, ...] = ()) -> Callable[[Setting], Iterator[tuple[str, str]]]:
-    """Diagnostics listed under `keys` (global) and the `per_file` tables (keyed `<table>.<glob>`)."""
+def keyed(*keys: str, per_file: tuple[str, ...] = ()) -> Callable[[Setting], Iterator[tuple[str, ...]]]:
+    """Diagnostics listed under `keys` (global) and the `per_file` tables (keyed `<table>.<glob>`), with their glob."""
 
-    def disabled(setting: Setting) -> Iterator[tuple[str, str]]:
+    def disabled(setting: Setting) -> Iterator[tuple[str, ...]]:
         if setting.key in keys:
             yield from ((code, GLOBAL) for code in listed(setting.value))
-        elif any(setting.key.startswith(f"{table}.") for table in per_file):
-            yield from ((code, FILE) for code in listed(setting.value))
+        elif table := next((table for table in per_file if setting.key.startswith(f"{table}.")), None):
+            glob = setting.key.removeprefix(f"{table}.")
+            yield from ((code, FILE, glob) for code in listed(setting.value))
         elif setting.key in per_file:  # flake8's per-file-ignores: `path: codes` lines
             for line in str(setting.value).splitlines():
-                _, colon, codes = line.partition(":")
-                yield from ((code, FILE) for code in listed(codes) if colon)
+                glob, colon, codes = line.partition(":")
+                yield from ((code, FILE, glob.strip()) for code in listed(codes) if colon)
 
     return disabled
 
@@ -210,7 +212,7 @@ def disabled_facts(project: Project, facts: Facts, disablers: Iterable[Disabler]
     texts: dict[str, str] = {}
     for disabler in disablers:
         for setting in facts.where(Setting, tool=disabler.settings):
-            for diagnostic, scope in disabler.disabled(setting):
+            for diagnostic, scope, *glob in disabler.disabled(setting):
                 if setting.path not in texts:
                     texts[setting.path] = project.read_text(setting.path) if project.exists(setting.path) else ""
                 yield Disabled(
@@ -221,6 +223,7 @@ def disabled_facts(project: Project, facts: Facts, disablers: Iterable[Disabler]
                     scope=scope,
                     justified=_justified(texts[setting.path], diagnostic),
                     why=disabler.why(diagnostic),
+                    glob="".join(glob),
                 )
 
 
