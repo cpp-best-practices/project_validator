@@ -72,6 +72,14 @@ key_of = "flake8"
 [tsc]
 key = ["*"]
 
+# What a mutation tool's configuration keeps from mutation (cargo-mutants' `exclude_re` and `exclude_globs`, PIT's
+# `excludedMethods` and `excludedClasses`): each hides mutants the tests might not kill.
+[cargo-mutants]
+key = ["*"]
+
+[PIT]
+key = ["*"]
+
 # The tools below are named for their inline suppressions (`eslint-disable`, `//nolint`, `rubocop:disable`) and
 # ESLint's path switch-offs: one that turns off only rules not listed here turns off lint rules that find no bugs, which
 # costs nothing. A tool not named in this file finds bugs with every rule (cppcheck, Error Prone, PHPStan).

@@ -1,5 +1,6 @@
 """JavaScript's mutation testing tool: StrykerJS, configured in `stryker.config.*` or `stryker.conf.*` (or a dotted
-name), whose `thresholds.break` fails a run below a mutation score."""
+name), whose `thresholds.break` fails a run below a mutation score. `// Stryker disable` is a suppression
+(docs/rules.md section 7)."""
 
 from __future__ import annotations
 
@@ -10,8 +11,9 @@ from project_validator.ecosystems.javascript import JS_LANGUAGES
 from project_validator.facts import Command, Fact, resolved
 from project_validator.facts.arguments import positional, starts_with
 from project_validator.facts.expansion import joined
-from project_validator.facts.mutation import incremental_when, mutation_tool
+from project_validator.facts.mutation import STRYKER_DISABLE, incremental_when, mutation_tool
 from project_validator.facts.settings import SettingsReader, json_settings, settings
+from project_validator.facts.suppressions import Marker
 from project_validator.facts.tools import defined_by
 
 _CONFIG_FILES = tuple(
@@ -52,3 +54,4 @@ STRYKER_JS = mutation_tool(
     defined=defined_by(files=(STRYKER_SETTINGS.name,)),
     incremental_how="stryker run --incremental",
 )
+STRYKER_JS_DISABLE = Marker(tool="StrykerJS", languages=JS_LANGUAGES, pattern=STRYKER_DISABLE)

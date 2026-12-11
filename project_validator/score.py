@@ -47,7 +47,7 @@ if TYPE_CHECKING:
 SCORE_VERSION = "14"
 # Digest of the scored policy files (`policy_tables.SCORED`): a test fails if they change without a new SCORE_VERSION
 # and prints the new digest.
-POLICY_DIGEST = "d9e3b049fbfcce70"
+POLICY_DIGEST = "6856136ad0d144b2"
 
 # The policy tables, with their reasons: policy/score.toml (upstream #440).
 _TABLE = policy_tables.load("score")

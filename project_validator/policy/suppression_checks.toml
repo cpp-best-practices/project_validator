@@ -2,6 +2,7 @@
 # section 7), by the tool its marker silences (`facts.suppressions.Marker.tool`). A suppression counts only where CI
 # runs that tool, or one of `honoured_by`, on the file; a compiler's always runs where the code is built.
 [checks]
+"cargo-mutants" = "mutation-testing"
 "clang-tidy" = "static-analysis"
 "clippy" = "static-analysis"
 "compiler" = "compiler-warnings"
@@ -11,12 +12,15 @@
 "eslint" = "static-analysis"
 "flake8" = "static-analysis"
 "golangci-lint" = "static-analysis"
+"mutmut" = "mutation-testing"
 "mypy" = "type-checking"
 "PHPStan" = "static-analysis"
 "pylint" = "static-analysis"
 "RuboCop" = "static-analysis"
 "ruff check" = "static-analysis"
 "rustc" = "compiler-warnings"
+"Stryker.NET" = "mutation-testing"
+"StrykerJS" = "mutation-testing"
 "tsc" = "type-checking"
 
 # Other tools that obey a marker's syntax.
@@ -24,9 +28,10 @@
 "mypy" = ["pyright", "basedpyright", "pyrefly", "ty"]
 "tsc" = ["deno check", "vue-tsc"]
 
-# Markers whose syntax can't name a rule: a reason alone allows them.
+# Markers whose syntax can't name a rule: a reason alone allows them. A mutation skip marker skips every mutant of its
+# line or function (Stryker's names its mutators, or `all`).
 [unnamed]
-tools = ["tsc"]
+tools = ["cargo-mutants", "mutmut", "tsc"]
 
 # Tools whose suppressions run wherever the code is built, without a run of their own to find.
 [always]

@@ -17,6 +17,12 @@ from project_validator.facts.pins import normal, pins
 from project_validator.facts.tools import Claim, Definition, Run, Tool, advisory_of, provided, settings_read, starts
 
 MUTATION = "mutation"
+# A Stryker skip marker (StrykerJS, Stryker.NET): `// Stryker disable [next-line|once] <mutators|all>[: reason]`.
+STRYKER_DISABLE = re.compile(
+    r"(?://|/\*)\s*Stryker\s+disable(?:\s+(?:next-line|once))?\s+(?P<codes>[\w, ]+?)\s*"
+    r"(?::(?P<reason>[^\n*]*))?(?:\*/|$)",
+    re.IGNORECASE | re.MULTILINE,
+)
 RUNS = "runs"
 INCREMENTAL = "incremental"
 
@@ -214,6 +220,7 @@ __all__ = [
     "MUTATION",
     "REPORTS",
     "RUNS",
+    "STRYKER_DISABLE",
     "gate_table",
     "incremental_when",
     "mutated",

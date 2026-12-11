@@ -178,8 +178,8 @@ def keyed(*keys: str, per_file: tuple[str, ...] = ()) -> Callable[[Setting], Ite
     return disabled
 
 
-# Comment text after `#`, `//` or `;`.
-_COMMENT = re.compile(r"(?:#|//|;)\s*(?P<text>.*)$")
+# Comment text after `#`, `//`, `;` or `<!--`.
+_COMMENT = re.compile(r"(?:#|//|;|<!--)\s*(?P<text>.*)$")
 _REASON = re.compile(r"\w{2,}|https?://")
 
 

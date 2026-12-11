@@ -1,13 +1,16 @@
-"""Python's mutation testing tools (mutmut, cosmic-ray, mutatest), and the settings that configure mutmut."""
+"""Python's mutation testing tools (mutmut, cosmic-ray, mutatest), the settings that configure mutmut, and its skip
+marker, a suppression (docs/rules.md section 7)."""
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable
 
 from project_validator.ecosystems.python import PYTHON_ONLY
 from project_validator.facts import Command, Fact, Facts, resolved
 from project_validator.facts.mutation import mutated, mutation_tool
 from project_validator.facts.settings import SettingsReader, ini_settings, toml_settings
+from project_validator.facts.suppressions import Marker
 from project_validator.facts.tools import Run, defined_by, starts, when
 
 
@@ -44,6 +47,12 @@ MUTMUT = mutation_tool(
     reads=("mutmut",),
     defined=defined_by(settings=("mutmut",)),
     incremental_how="mutmut run <module>.* for the changed modules",
+)
+# mutmut skips a line marked `# pragma: no mutate`; the reason follows it or sits on the line above.
+MUTMUT_NO_MUTATE = Marker(
+    tool="mutmut",
+    languages=PYTHON_ONLY,
+    pattern=re.compile(r"#\s*pragma:\s*no\s+mutate\b(?P<codes>)(?P<reason>[^\n]*)"),
 )
 COSMIC_RAY = mutation_tool(
     name="cosmic-ray",

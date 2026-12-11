@@ -1,11 +1,12 @@
 """The .NET mutation testing tool: Stryker.NET (`dotnet stryker`), configured in `stryker-config.json` (its
-`stryker-config` object)."""
+`stryker-config` object). `// Stryker disable` is a suppression (docs/rules.md section 7)."""
 
 from __future__ import annotations
 
 from project_validator.ecosystems.dotnet import DOTNET_LANGUAGES
-from project_validator.facts.mutation import incremental_when, mutation_tool
+from project_validator.facts.mutation import STRYKER_DISABLE, incremental_when, mutation_tool
 from project_validator.facts.settings import SettingsReader, json_settings
+from project_validator.facts.suppressions import Marker
 from project_validator.facts.tools import defined_by
 
 STRYKER_NET_SETTINGS = SettingsReader(
@@ -22,3 +23,4 @@ STRYKER_NET = mutation_tool(
     defined=defined_by(files=(STRYKER_NET_SETTINGS.name,)),
     incremental_how="dotnet stryker --since",
 )
+STRYKER_NET_DISABLE = Marker(tool="Stryker.NET", languages=DOTNET_LANGUAGES, pattern=STRYKER_DISABLE)
