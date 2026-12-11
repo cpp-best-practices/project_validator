@@ -222,6 +222,19 @@ class SecurityLintTests(unittest.TestCase):
         files = {**_workspace("unsafe_code = 'forbid'"), **named}
         self.assertEqual(checked_with_steps(security_scanning, files, "cargo build").status, Status.PASS)
 
+    def test_the_root_package_s_own_lints_cover_only_its_crate(self) -> None:
+        """A root package's `[lints]` apply to it alone; members need `[workspace.lints]` (found in 40cef7d3)."""
+        root = {
+            "Cargo.toml": "[package]\nname = 'app'\n[workspace]\nmembers = ['a']\n"
+            "[lints.rust]\nunsafe_code = 'forbid'\n",
+            "src/main.rs": "",
+        }
+        result = checked_with_steps(
+            security_scanning, {**root, **_crate("a", opts_in=False)}, "cargo build --workspace"
+        )
+        self.assertEqual(result.status, Status.FAIL)
+        self.assertEqual(checked_with_steps(security_scanning, root, "cargo build").status, Status.PASS)
+
     def test_module_level_or_allowed_unsafe_code_does_not_count(self) -> None:
         build = github_job("x", "cargo build")
         for files in (
