@@ -7,12 +7,12 @@ standards from build settings).
 
 from __future__ import annotations
 
-import tomllib
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 
 from project_validator.components import known
 from project_validator.facts import Fact, Facts, Origin
+from project_validator.facts.manifests import load_toml, nested
 from project_validator.facts.settings import SettingsReader
 
 
@@ -56,12 +56,9 @@ def toml_version(*paths: tuple[str, ...], pinned: bool = False) -> Declares:
     """The string at the first of `paths` (`("project", "requires-python")`) a TOML file has."""
 
     def declares(text: str) -> Iterator[tuple[str, bool]]:
-        document = tomllib.loads(text)
+        document = load_toml(text)
         for path in paths:
-            found: object = document
-            for key in path:
-                found = found.get(key) if isinstance(found, dict) else None
-            if isinstance(found, str):
+            if isinstance(found := nested(document, *path), str):
                 yield found, pinned
                 return
 

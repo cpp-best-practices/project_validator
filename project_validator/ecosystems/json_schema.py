@@ -18,6 +18,7 @@ from project_validator.facts import ActionStep, Command, Facts, resolved
 from project_validator.facts.arguments import program, starts_with
 from project_validator.facts.declaration import Declaration, Declares, SchemaDeclaration, declaring
 from project_validator.facts.formatting import Enforcement, flagged, format_tool
+from project_validator.facts.manifests import load_json
 from project_validator.facts.schema import (
     compatibility_checked,
     compatibility_checker,
@@ -70,7 +71,7 @@ _OLD_DRAFT = re.compile(r"draft-0[3467]\b")
 def _read_schema(text: str) -> Declaration | None:
     """A schema's dialect (`$schema`) and `$id` (`id` in draft-04 and before); None unless it parses as an object."""
     try:
-        schema = json.loads(text)
+        schema = load_json(text)
     except (json.JSONDecodeError, RecursionError):
         return None
     if not isinstance(schema, dict):

@@ -9,7 +9,6 @@ self-tests (upstream #227).
 
 from __future__ import annotations
 
-import json
 import re
 from collections.abc import Mapping
 
@@ -17,6 +16,7 @@ from project_validator.core import Project
 from project_validator.ecosystems.model import ACTION_FILES, Ecosystem
 from project_validator.facts.analysis import analysed, analyzer
 from project_validator.facts.expansion import Action
+from project_validator.facts.manifests import read_json
 from project_validator.facts.security import scanned, scanner
 from project_validator.facts.settings import file_reader
 from project_validator.facts.testing import TestFiles, test_runner, tested, tests_of
@@ -41,10 +41,7 @@ def _beside_a_package(project: Project) -> bool:
         return True
     if not project.exists("package.json"):
         return False
-    try:
-        manifest = json.loads(project.read_text("package.json"))
-    except ValueError:
-        return False
+    manifest = read_json(project.read_text("package.json"))
     return isinstance(manifest, dict) and "workspaces" in manifest
 
 

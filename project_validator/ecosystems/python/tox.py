@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import configparser
 import re
-import tomllib
 from collections.abc import Iterator, Mapping
 from pathlib import PurePosixPath
 
@@ -18,6 +17,7 @@ from project_validator.core import Context
 from project_validator.facts import Command, Origin, Unknown, resolved
 from project_validator.facts.arguments import positional, program
 from project_validator.facts.expansion import CommandExpander, Expansion, Script, found_at
+from project_validator.facts.manifests import Unreadable, nested, read_toml, table_at
 from project_validator.templates import Syntax
 
 _FILES = ("tox.ini", "tox.toml", "pyproject.toml")
@@ -142,20 +142,17 @@ def _ini_envs(parser: configparser.ConfigParser, name: str) -> list[tuple[str, s
 
 
 def _toml_tables(path: str, text: str) -> Mapping[str, object] | None:
-    try:
-        document: object = tomllib.loads(text)
-    except tomllib.TOMLDecodeError:
+    """tox.toml, or pyproject.toml's `[tool.tox]`; None when it does not parse (the caller's unknown) or is empty."""
+    document = read_toml(text)
+    if isinstance(document, Unreadable):
         return None
-    if PurePosixPath(path).name == "pyproject.toml":
-        tool = document.get("tool") if isinstance(document, Mapping) else None
-        document = tool.get("tox") if isinstance(tool, Mapping) else None
-    return document if isinstance(document, Mapping) and document else None
+    found = table_at(document, "tool", "tox") if PurePosixPath(path).name == "pyproject.toml" else document
+    return found or None
 
 
 def _toml_env(tables: Mapping[str, object], name: str) -> tuple[str, list[str]] | None:
     """The table defining environment `name`'s commands (each a list of arguments), and those commands."""
-    envs = tables.get("env")
-    own = envs.get(name) if isinstance(envs, Mapping) else None
+    own = nested(tables, "env", name)
     for key, table in ((f"env.{name}", own), ("env_run_base", tables.get("env_run_base"))):
         commands = table.get("commands") if isinstance(table, Mapping) else None
         if isinstance(commands, list):

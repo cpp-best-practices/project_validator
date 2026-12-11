@@ -7,17 +7,17 @@ tests run. Not yet judged: ansible-lint `--strict` as warnings-as-errors, and ta
 from __future__ import annotations
 
 import re
-import tomllib
 from collections.abc import Iterator, Mapping
 from pathlib import PurePosixPath
 
 from project_validator.core import Context, Project
 from project_validator.ecosystems.model import Ecosystem
 from project_validator.ecosystems.python import PYTHON_ONLY, PYTHON_TEST_FILES
-from project_validator.facts import Command, Fact, Facts, Origin, Unknown, resolved
+from project_validator.facts import Command, Fact, Facts, Origin, resolved
 from project_validator.facts.analysis import analysed, analyzer
 from project_validator.facts.arguments import option_values, program
 from project_validator.facts.expansion import Action, CommandExpander, Expansion, Invocation, found_at
+from project_validator.facts.manifests import Unreadable, read_toml, table_at
 from project_validator.facts.security import scanned, scanner
 from project_validator.facts.settings import SettingsReader, file_reader, yaml_settings
 from project_validator.facts.testing import TestFiles, test_runner, tested, tests_of
@@ -215,11 +215,10 @@ def _antsibull_nox_sessions(command: Command, context: Context) -> list[Expansio
     argv = resolved(command)
     if program(argv) != "nox" or (path := found_at(context, command.directory, _ANTSIBULL_NOX)) is None:
         return None
-    try:
-        sessions = tomllib.loads(context.project.read_text(path)).get("sessions", {})
-    except tomllib.TOMLDecodeError as error:
-        subject = f"the antsibull-nox configuration {path}"
-        return [Unknown(origin=Origin(path=path), subject=subject, reason=str(error), hides="commands")]
+    document = read_toml(context.project.read_text(path))
+    if isinstance(document, Unreadable):
+        return [document.unknown(path, f"the antsibull-nox configuration {path}")]
+    sessions = table_at(document, "sessions")
     named = {name.replace("-", "_") for name in option_values(argv, "-e", "-s", "--session", "--sessions")}
     chosen = {name: value for name, value in sessions.items() if not named or any(name in found for found in named)}
     found: list[Expansion] = [

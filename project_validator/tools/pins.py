@@ -6,13 +6,12 @@ A pre-commit hook takes its repository's `rev:`, or the version a `# frozen:` co
 
 from __future__ import annotations
 
-import json
 import re
-import tomllib
 from collections.abc import Iterator
 
 from project_validator import yaml_support
 from project_validator.facts import Fact, Origin
+from project_validator.facts.manifests import Unreadable, nested, read_json, read_toml
 from project_validator.facts.pins import PinnedTool, exact
 from project_validator.facts.settings import SettingsReader
 
@@ -45,10 +44,10 @@ def _requirements(path: str, text: str) -> Iterator[Fact]:
 
 
 def _pyproject(path: str, text: str) -> Iterator[Fact]:
-    """The `==` pins of `[project]` dependencies and optional dependencies, and of `[dependency-groups]`."""
-    try:
-        document = tomllib.loads(text)
-    except tomllib.TOMLDecodeError:
+    """The `==` pins of `[project]` dependencies and optional dependencies, and of `[dependency-groups]`. None when
+    it does not parse: `PYPROJECT_DEPENDENCIES` reports it unknown."""
+    document = read_toml(text)
+    if isinstance(document, Unreadable):
         return
     project = document.get("project")
     project = project if isinstance(project, dict) else {}
@@ -64,12 +63,9 @@ def _pyproject(path: str, text: str) -> Iterator[Fact]:
 
 
 def _package_json(path: str, text: str) -> Iterator[Fact]:
-    try:
-        manifest = json.loads(text)
-    except ValueError:
-        return
-    for table in ("devDependencies", "dependencies") if isinstance(manifest, dict) else ():
-        listed = manifest.get(table)
+    manifest = read_json(text)
+    for table in ("devDependencies", "dependencies"):
+        listed = nested(manifest, table)
         for package, written in listed.items() if isinstance(listed, dict) else ():
             if isinstance(written, str) and (version := exact(written)) and not written.startswith("v"):
                 yield PinnedTool(origin=Origin(path=path), package=package, version=version)

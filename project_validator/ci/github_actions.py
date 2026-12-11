@@ -27,6 +27,7 @@ from project_validator.facts import (
 )
 from project_validator.facts.exit_status import ERREXIT, STRICT, Shell, shell_of
 from project_validator.facts.expansion import ELSEWHERE, advised, known_action, known_actions, required, script_facts
+from project_validator.facts.manifests import nested
 from project_validator.facts.shell import CMD, POSIX, POWERSHELL, Dialect, ShellSyntaxError, split_words
 from project_validator.facts.tools import AFTER_MERGE, ON_LABEL
 from project_validator.includes import Chain, Refused, follow
@@ -359,9 +360,7 @@ class _Combination:
     def substituted(self, value: object) -> dict[str, str]:
         """A mapping's values substituted; a mapping the matrix holds (`env: ${{ matrix.platform.env }}`) too."""
         if isinstance(value, str) and (named := _MATRIX_VALUE.fullmatch(value.strip())):
-            found: object = self.combination
-            for part in named[1].split("."):
-                found = found.get(part) if isinstance(found, Mapping) else None
+            found = nested(self.combination, *named[1].split("."))
             value = found if isinstance(found, Mapping) else value
         return {key: self.substitute(text) for key, text in strings(value).items()}
 

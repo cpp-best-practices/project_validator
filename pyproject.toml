@@ -66,11 +66,29 @@ target-version = "py312"
 extend-exclude = ["tests/fixtures/bare_jupyter"]
 
 [tool.ruff.lint]
-select = ["E", "W", "F", "FA", "I", "B", "BLE", "C4", "PIE", "RET", "S", "SIM", "UP", "RUF"]
+select = ["E", "W", "F", "FA", "I", "B", "BLE", "C4", "PIE", "RET", "S", "SIM", "UP", "RUF", "TID251"]
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+# The project's TOML and JSON files are parsed in facts/manifests.py, so a parse error is never taken for "none".
+"tomllib.load".msg = "use project_validator.facts.manifests"
+"tomllib.loads".msg = "use project_validator.facts.manifests"
+"json.load".msg = "use project_validator.facts.manifests"
+"json.loads".msg = "use project_validator.facts.manifests"
 
 [tool.ruff.lint.per-file-ignores]
 # The fixtures are other projects' code, written as their authors would.
 "tests/fixtures/**" = ["I002"]
+# Not project files: the parser helpers, the validator's own data and output, and JSON written inside CI text.
+"project_validator/facts/manifests.py" = ["TID251"]
+"project_validator/policy_tables.py" = ["TID251"]  # the validator's policy tables
+"project_validator/schemas/__init__.py" = ["TID251"]  # the validator's JSON schemas
+"project_validator/comparison.py" = ["TID251"]  # an earlier run's JSON output
+"project_reports/**" = ["TID251"]  # the validator's results and the reports' own data
+"tests/**" = ["TID251"]  # tests read the validator's output
+"project_validator/ci/__init__.py" = ["TID251"]  # a matrix value written as JSON
+"project_validator/ci/github_actions.py" = ["TID251"]  # a matrix rendered from `fromJSON`
+"project_validator/ci/github_expressions.py" = ["TID251"]  # the `fromJSON` function
+"project_validator/tools/unread_runners.py" = ["TID251"]  # a Docker exec-form command in a CI step
 
 [tool.ruff.lint.isort]
 # Annotations are deferred everywhere (`from __future__ import annotations`), so forward references need no quotes

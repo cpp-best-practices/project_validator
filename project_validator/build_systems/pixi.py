@@ -11,13 +11,13 @@ from __future__ import annotations
 
 import posixpath
 import re
-import tomllib
 from collections.abc import Iterator, Mapping
 
 from project_validator.core import Context
 from project_validator.facts import Command, Origin, Unknown, resolved
 from project_validator.facts.arguments import starts_with
 from project_validator.facts.expansion import CommandExpander, Expansion, Launched, Script, found_at, inside, joined
+from project_validator.facts.manifests import Unreadable, read_toml, table_at
 from project_validator.facts.shell import quoted
 
 _MANIFESTS = ("pixi.toml", "pyproject.toml")
@@ -27,12 +27,6 @@ _INTERPOLATION = re.compile(r"\{\{\s*(?P<name>[\w-]+)\s*\}\}")
 type Tasks = dict[str, Mapping[str, object]]
 
 
-def _table(value: object, *keys: str) -> Mapping[str, object]:
-    for key in keys:
-        value = value.get(key) if isinstance(value, Mapping) else None
-    return value if isinstance(value, Mapping) else {}
-
-
 def _task(value: object) -> Mapping[str, object] | None:
     """A task as a table: a command alone is its `cmd`."""
     if isinstance(value, (str, list)):
@@ -40,19 +34,18 @@ def _task(value: object) -> Mapping[str, object] | None:
     return value if isinstance(value, Mapping) else None
 
 
-def parse_tasks(path: str, text: str) -> Tasks:
-    """The tasks of a pixi manifest, then each feature's and platform's (first definition wins); empty if unparsable."""
-    try:
-        document: Mapping[str, object] = tomllib.loads(text)
-    except tomllib.TOMLDecodeError:
-        return {}
+def parse_tasks(path: str, text: str) -> Tasks | Unreadable:
+    """The tasks of a pixi manifest, then each feature's and platform's (first definition wins)."""
+    document: Mapping[str, object] | Unreadable = read_toml(text)
+    if isinstance(document, Unreadable):
+        return document
     if path.endswith("pyproject.toml"):
-        document = _table(document, "tool", "pixi")
-    scopes = [document, *_table(document, "feature").values()]
-    tables = [table for scope in scopes for table in (scope, *_table(scope, "target").values())]
+        document = table_at(document, "tool", "pixi")
+    scopes = [document, *table_at(document, "feature").values()]
+    tables = [table for scope in scopes for table in (scope, *table_at(scope, "target").values())]
     tasks: Tasks = {}
     for table in tables:
-        for name, value in _table(table, "tasks").items():
+        for name, value in table_at(table, "tasks").items():
             if (task := _task(value)) is not None:
                 tasks.setdefault(name, task)
     return tasks
@@ -170,6 +163,8 @@ def _pixi_run(command: Command, context: Context) -> Iterator[Expansion] | None:
         return None
     path = _manifest(context, command, named)
     tasks = parse_tasks(path, context.project.read_text(path)) if path else {}
+    if isinstance(tasks, Unreadable):
+        return iter((tasks.unknown(str(path), f"the pixi task {words[0]}"),))
     if words[0] not in tasks:
         return iter((Launched(argv=tuple(words)),))  # a program, run in the environment
     return _run(tasks, str(path), words[0], words[1:], set())

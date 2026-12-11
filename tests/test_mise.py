@@ -59,6 +59,11 @@ class MiseTests(unittest.TestCase):
         self.assertEqual(_run("mise run lint", files)[0], [("mise-tasks/lint",), ("shellcheck", "*.sh")])
         self.assertEqual(_run("mise run fmt:check", files)[0], [(".mise/tasks/fmt/check",), ("shfmt", "-d", ".")])
 
+    def test_a_configuration_that_does_not_parse_is_unknown(self) -> None:
+        # It may define the task, so a file task of that name is not taken in its place.
+        files = {"mise.toml": "[tasks\n", "mise-tasks/lint": "#!/bin/sh\nshellcheck *.sh\n"}
+        self.assertEqual(_run("mise run lint", files), ([], ["the mise task lint"]))
+
     def test_a_task_no_configuration_defines_is_unknown(self) -> None:
         self.assertEqual(_run("mise run test")[1], ["the mise task lint"])
         self.assertEqual(_run("mise run nope")[1], ["the mise task nope"])

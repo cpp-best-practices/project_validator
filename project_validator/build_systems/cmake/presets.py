@@ -10,6 +10,7 @@ from project_validator.build_systems.cmake.commands import variable_facts
 from project_validator.build_systems.cmake.conditions import PLATFORM
 from project_validator.facts import Fact, Origin, Unknown
 from project_validator.facts.conditions import ALWAYS, NEVER, Condition, both, either, negated, requiring
+from project_validator.facts.manifests import load_json
 
 PRESET_FILES = ("CMakePresets.json", "CMakeUserPresets.json")
 _HOST = "${hostSystemName}"
@@ -84,7 +85,7 @@ def _condition(condition: object) -> Condition:
 
 
 def _presets(path: str, text: str) -> dict[str, Preset]:
-    data = json.loads(text)
+    data = load_json(text)
     presets = data.get("configurePresets", []) if isinstance(data, Mapping) else []
     return {
         preset["name"]: preset

@@ -7,7 +7,6 @@ nothing. The other schema practices of #85 are not yet built."""
 
 from __future__ import annotations
 
-import json
 import re
 from collections.abc import Iterator, Mapping
 from pathlib import PurePosixPath
@@ -18,6 +17,7 @@ from project_validator.ecosystems.model import Ecosystem
 from project_validator.facts.declaration import Declaration, Declares, declaring
 from project_validator.facts.expansion import Action
 from project_validator.facts.licenses import declared_license_reader
+from project_validator.facts.manifests import Unreadable, read_json
 from project_validator.facts.schema import validated, validator
 from project_validator.facts.tools import all_of, starts, when, with_option
 
@@ -129,9 +129,8 @@ FRICTIONLESS_REPOSITORY = Action(name="frictionlessdata/repository", runs=_frict
 
 def _data_package_licenses(text: str) -> str | None:
     """A Data Package descriptor's `licenses[].name`, as an SPDX OR expression."""
-    try:
-        document = json.loads(text)
-    except json.JSONDecodeError:
+    document = read_json(text)
+    if isinstance(document, Unreadable):
         try:
             document = yaml_support.load(text)
         except yaml_support.YamlError:

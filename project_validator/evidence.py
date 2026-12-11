@@ -2,33 +2,19 @@
 
 from __future__ import annotations
 
-import json
 import re
 from collections.abc import Iterable
 
 from project_validator.core import Context
-from project_validator.text import strip_json_comments
-
-
-def _at(value: object, keys: tuple[str, ...]) -> object | None:
-    """The value at `keys` in nested tables; None when one is missing."""
-    for key in keys:
-        if not isinstance(value, dict):
-            return None
-        value = value.get(key)
-    return value
+from project_validator.facts.manifests import Unreadable, nested, read_json
 
 
 def json_value(context: Context, path: str, *keys: str, comments: bool = False) -> object | None:
     """The value at `keys` in JSON file `path` (JSONC with `comments`); None if missing or unparsable."""
     if not context.project.exists(path):
         return None
-    text = context.project.read_text(path)
-    try:
-        value: object = json.loads(strip_json_comments(text) if comments else text)
-    except json.JSONDecodeError:
-        return None
-    return _at(value, keys)
+    value = read_json(context.project.read_text(path), comments=comments)
+    return None if isinstance(value, Unreadable) else nested(value, *keys)
 
 
 # pre-commit's configuration: a hook it runs counts as evidence like a CI step.

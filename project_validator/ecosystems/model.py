@@ -6,7 +6,6 @@ Each ecosystem's knowledge lives in its profile module beside this one; judging 
 from __future__ import annotations
 
 import re
-import tomllib
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Literal
@@ -15,6 +14,7 @@ from project_validator.build_systems.model import C_FAMILY, BuildSystem
 from project_validator.core import Project
 from project_validator.facts import Facts
 from project_validator.facts.arguments import starts_with
+from project_validator.facts.manifests import nested, read_toml
 
 __all__ = [
     "C_FAMILY",
@@ -32,15 +32,13 @@ __all__ = [
 
 
 def toml_members(*table: str) -> Callable[[str], tuple[str, ...]]:
-    """Workspace members listed under `members` in TOML `table` (Cargo's `workspace`, uv's `tool.uv.workspace`)."""
+    """Workspace members listed under `members` in TOML `table` (Cargo's `workspace`, uv's `tool.uv.workspace`).
+
+    None when the file does not parse: units carry no unknown, and the manifest's dependency reader reports the
+    file as unknown."""
 
     def members(text: str) -> tuple[str, ...]:
-        try:
-            value: object = tomllib.loads(text)
-        except tomllib.TOMLDecodeError:
-            return ()
-        for key in (*table, "members"):
-            value = value.get(key) if isinstance(value, Mapping) else None
+        value = nested(read_toml(text), *table, "members")
         return tuple(str(member) for member in value) if isinstance(value, list) else ()
 
     return members

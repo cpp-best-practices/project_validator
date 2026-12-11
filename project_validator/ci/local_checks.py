@@ -7,7 +7,6 @@ level: checks only CI can satisfy (`Check.ci_only`) warn instead of failing.
 
 from __future__ import annotations
 
-import json
 import re
 from collections.abc import Iterator
 from pathlib import PurePosixPath
@@ -16,6 +15,7 @@ from project_validator.ci import CiFile, CiProvider, Load
 from project_validator.core import Project
 from project_validator.facts import CiJob, Fact, Origin
 from project_validator.facts.expansion import script_facts
+from project_validator.facts.manifests import nested, read_json
 
 # Check scripts, in search order.
 SCRIPTS = tuple(
@@ -48,10 +48,7 @@ def entry_command(path: str) -> str:
 
 
 def _has_check_script(project: Project, path: str) -> bool:
-    try:
-        scripts = json.loads(project.read_text(path)).get("scripts")
-    except (ValueError, AttributeError):
-        return False
+    scripts = nested(read_json(project.read_text(path)), "scripts")
     return isinstance(scripts, dict) and "check" in scripts
 
 

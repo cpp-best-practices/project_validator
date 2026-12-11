@@ -7,10 +7,11 @@ code. Auxiliary code is judged in the reduced tier; test data is not judged.
 
 from __future__ import annotations
 
-import tomllib
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
+
+from project_validator.facts.manifests import load_toml
 
 FILE_NAME = ".project_validator.toml"
 _TABLES = {"auxiliary": "auxiliary", "test-data": "test_data"}
@@ -33,8 +34,8 @@ def read_named(root: Path) -> Named:
     if not path.is_file():
         return Named()
     try:
-        document = tomllib.loads(path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as error:
+        document = load_toml(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:  # UnicodeDecodeError and TOMLDecodeError are ValueErrors
         raise ValueError(f"{FILE_NAME}: {error}") from error
     if unknown := sorted(set(document) - set(_TABLES)):
         raise ValueError(f"{FILE_NAME}: unknown table {', '.join(unknown)}; only {', '.join(_TABLES)}")

@@ -14,6 +14,7 @@ from project_validator.facts import Command, Facts, resolved
 from project_validator.facts.analysis import analysed, analyzer
 from project_validator.facts.arguments import has_option, program, starts_with
 from project_validator.facts.formatting import Enforcement, flagged, format_tool
+from project_validator.facts.manifests import load_json
 from project_validator.facts.outputs import BuildOutput, directories, ignored_at_top_level
 from project_validator.facts.testing import TestFiles, test_runner, tested, tests_of
 from project_validator.facts.tools import Run, defined_by, either, when
@@ -38,7 +39,7 @@ JUPYTER_ECOSYSTEM = Ecosystem(
 def _parse_notebook(_path: str, data: bytes) -> None:
     """A notebook is a JSON object with an integer `nbformat` and a list of `cells`."""
     try:
-        notebook = json.loads(decoded(data))
+        notebook = load_json(decoded(data))
     except json.JSONDecodeError as error:
         raise ParseError(error.msg, error.lineno, error.colno) from error
     if not isinstance(notebook, dict):
