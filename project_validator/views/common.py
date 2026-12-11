@@ -208,8 +208,9 @@ def _about_label(group: str, subject: str) -> str:
 
 
 def reading(analysis: Analysis) -> str:
-    """`1,500 facts in 0.31 s`, plus how many git-ignored paths were left out and how many places were read in part."""
-    found = [f"{len(analysis.facts.all):,} facts in {analysis.seconds:.2f} s"]
+    """`1,500 facts`, plus how many git-ignored paths were left out and how many places were read in part; no timings,
+    so two runs of one commit print the same (#613)."""
+    found = [f"{len(analysis.facts.all):,} facts"]
     if count := len(analysis.ignored):
         found.append(f"{counted(count, 'path')} git ignores left out")
     if count := len(partly_read(analysis)):

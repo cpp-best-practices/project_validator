@@ -113,7 +113,7 @@ class _Renderer:
 
     def header(self, analysis: Analysis) -> None:
         title = self.text.assemble(("project_validator ", "bold"), (analysis.validator, "dim"))
-        top = self.text.assemble((analysis.display_name, f"bold {ACCENT}"), "  ", (str(analysis.project), "dim"))
+        top = self.text.assemble((analysis.display_name, f"bold {ACCENT}"))
         if analysis.git.commit:
             top.append(f"  {branch_label(analysis.git)} @ {analysis.git.commit[:10]}", style="dim")
         body: list[Any] = [top]
@@ -164,7 +164,7 @@ class _Renderer:
         self.print(self.facts(analysis))
         if self.verbose:
             for stage in analysis.stages:
-                self.print(self.text(f"    {stage.name}: {stage.found:,} facts in {stage.seconds:.3f} s", style="dim"))
+                self.print(self.text(f"    {stage.name}: {stage.found:,} facts", style="dim"))
         self.print()
 
     def about(self, analysis: Analysis) -> None:

@@ -156,7 +156,7 @@ class CommonTests(unittest.TestCase):
         """Files git ignores are not read; the report says how many were left out, if any (#316)."""
         self.assertNotIn("ignore", common.reading(_analysis()))
         left_out = dataclasses.replace(_analysis(), ignored=("generated/", "debug.log"))
-        self.assertRegex(common.reading(left_out), r"facts in \d+\.\d\d s; 2 paths git ignores left out$")
+        self.assertRegex(common.reading(left_out), r"\d facts; 2 paths git ignores left out$")
 
     def test_what_was_read_only_in_part_is_said_and_listed(self) -> None:
         """A script the parser follows only in part is noted where the report says what was read, not judged."""
@@ -165,7 +165,7 @@ class CommonTests(unittest.TestCase):
         noted = PartlyRead(origin=Origin(path="ci.sh"), subject="the command 'echo \"x'", reason="No closing quotation")
         analysis = _analysis()
         analysis = dataclasses.replace(analysis, facts=Facts((*analysis.facts, noted)))
-        self.assertRegex(common.reading(analysis), r"facts in \d+\.\d\d s; 1 place read only in part$")
+        self.assertRegex(common.reading(analysis), r"\d facts; 1 place read only in part$")
         self.assertIn(
             "  Read in part: the command 'echo \"x': No closing quotation (ci.sh)", text.detected_lines(analysis)
         )
@@ -266,7 +266,7 @@ class TextTests(unittest.TestCase):
         self.assertIn("Code of tests: tests/ (1 file, C++): judged as the product; --auxiliary test", detected)
         self.assertIn("Code of vendored code: third_party/ (1 file, C): other projects' code: never judged", detected)
         self.assertIn("  CI: none found", detected)
-        self.assertRegex(detected, r"  Read: [\d,]+ facts in \d+\.\d\d s")
+        self.assertRegex(detected, r"(?m)^  Read: [\d,]+ facts$")
         self.assertIn("[FAIL] ci-present:", results)
         self.assertRegex(report, r"\n\d+ checks: \d+ passed")
 
