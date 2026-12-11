@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from pathlib import PurePosixPath
 
 from project_validator.ecosystems.rust import RUST_LANGUAGE, cargo_argv
+from project_validator.ecosystems.rust.lints import inherited_settings
 from project_validator.facts import Command, Fact, Facts, Setting, resolved
 from project_validator.facts.analysis import analysed, analyzer
 from project_validator.facts.arguments import has_option, starts_with
@@ -177,17 +178,20 @@ def _read_unsafe_code(path: str, text: str) -> Iterator[Fact]:
     if PurePosixPath(path).parent.name == ".cargo":
         yield from _cargo_configuration(path, text)
     elif PurePosixPath(path).name == "Cargo.toml":
-        for table in (("lints", "rust"), ("workspace", "lints", "rust")):
-            found = toml_settings("Rust lints", path, text, *table)
-            yield from (fact for fact in found if not isinstance(fact, Setting) or fact.key.startswith("unsafe_code"))
+        yield from _unsafe_code_lints(toml_settings("Rust lints", path, text, "lints", "rust"))
     else:
         yield from matched_settings("Rust lints", path, text, {"unsafe_code": (_FORBIDS_UNSAFE, "forbid")})
+
+
+def _unsafe_code_lints(found: Iterable[Fact]) -> Iterator[Fact]:
+    return (fact for fact in found if not isinstance(fact, Setting) or fact.key.startswith("unsafe_code"))
 
 
 RUST_LINT_SETTINGS = SettingsReader(
     name="Rust lints",
     files=("Cargo.toml", "lib.rs", "main.rs", ".cargo/config.toml", ".cargo/config"),
     read=_read_unsafe_code,
+    read_project=lambda context: _unsafe_code_lints(inherited_settings(context, "Rust lints", "rust")),
 )
 
 
@@ -299,21 +303,20 @@ _UNSAFE_REASONS = re.compile(r"#!\[\s*(deny|forbid|warn)\s*\([^)]*\bclippy::undo
 
 
 def _read_lints(path: str, text: str) -> Iterator[Fact]:
-    """clippy's settings: clippy.toml, Cargo.toml's `[lints.clippy]` or `[workspace.lints.clippy]`, or a crate root's
-    level for `undocumented_unsafe_blocks`."""
+    """clippy's settings: clippy.toml, Cargo.toml's `[lints.clippy]`, or a crate root's level for
+    `undocumented_unsafe_blocks`. `[workspace.lints.clippy]` counts in the crates that inherit it."""
     if path.endswith(".rs"):
         return matched_settings("clippy", path, text, {"undocumented_unsafe_blocks": (_UNSAFE_REASONS, None)})
     if PurePosixPath(path).name != "Cargo.toml":
         return toml_settings("clippy", path, text)
-    return (
-        fact
-        for table in (("lints", "clippy"), ("workspace", "lints", "clippy"))
-        for fact in toml_settings("clippy", path, text, *table)
-    )
+    return toml_settings("clippy", path, text, "lints", "clippy")
 
 
 CLIPPY_SETTINGS = SettingsReader(
-    name="clippy", files=("clippy.toml", ".clippy.toml", "Cargo.toml", "lib.rs", "main.rs"), read=_read_lints
+    name="clippy",
+    files=("clippy.toml", ".clippy.toml", "Cargo.toml", "lib.rs", "main.rs"),
+    read=_read_lints,
+    read_project=lambda context: inherited_settings(context, "clippy", "clippy"),
 )
 
 

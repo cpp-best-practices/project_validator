@@ -3,17 +3,20 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
+from dataclasses import replace
+from functools import partial
 from pathlib import PurePosixPath
 
 from project_validator.core import Context
 from project_validator.ecosystems.ruby import RUBY_LANGUAGE, RUBY_ONLY, TEST_HELPERS
+from project_validator.ecosystems.ruby.guards import all_of, any_of, guarded, holds
 from project_validator.facts import Command, Fact, Facts, Origin, Setting, resolved
 from project_validator.facts.analysis import Strictness, analysed, analyzer, type_checked, type_checker
 from project_validator.facts.arguments import has_option, positional, program, starts_with
 from project_validator.facts.audit import audited, auditor
 from project_validator.facts.coverage import Granularity, coverage_tool, reported
-from project_validator.facts.expansion import CommandExpander, Expansion, Launched, joined, launcher
+from project_validator.facts.expansion import CommandExpander, Expansion, Launched, joined, launcher, variable
 from project_validator.facts.formatting import Enforcement, flagged, format_tool, formatted
 from project_validator.facts.limits import Rule, limiter, unlimited
 from project_validator.facts.security import scanned, scanner
@@ -263,29 +266,75 @@ SIMPLECOV_STARTED = re.compile(r"\bSimpleCov\.start\b")
 SIMPLECOV_BRANCHES = re.compile(r"\b(?:enable|primary)_coverage\s*\(?\s*:branch\b")
 
 
+# Requiring SimpleCov loads .simplecov; .rspec may require it for every run.
+SIMPLECOV_REQUIRED = re.compile(
+    r"""\brequire\s*\(?\s*["']simplecov["']|^\s*(?:--require|-r)[\s=]*simplecov\s*$""", re.M
+)
+_SIMPLECOV_CONFIG = ".simplecov"
+
+
 def _read_simplecov_settings(path: str, text: str) -> Iterator[Setting]:
-    """Whether a test helper (or .simplecov) starts SimpleCov, and whether it counts branches (regex)."""
-    started = SIMPLECOV_STARTED.search(text) or path.endswith(".simplecov")
-    patterns = {"enable_coverage": (SIMPLECOV_BRANCHES, "branch")}
-    yield from settings("SimpleCov", path, (("start", True),) if started else (), heuristic=True)
-    yield from matched_settings("SimpleCov", path, text, patterns)
+    """Whether a file requires SimpleCov, whether a test helper (or .simplecov) starts it, and whether it counts
+    branches (regex); each with the environment guard it is behind, if any (`<key>.when`)."""
+    found: list[tuple[str, object]] = []
+    for key, pattern, value in (
+        ("require", SIMPLECOV_REQUIRED, True),
+        ("start", SIMPLECOV_STARTED, True),
+        ("enable_coverage", SIMPLECOV_BRANCHES, "branch"),
+    ):
+        guard = guarded(text, pattern) if PurePosixPath(path).name != ".rspec" or key == "require" else None
+        if key == "start" and guard is None and PurePosixPath(path).name == _SIMPLECOV_CONFIG:
+            guard = ""  # .simplecov is SimpleCov's own configuration, loaded when it is required
+        found += [(key, value), *([(f"{key}.when", guard)] if guard else [])] if guard is not None else []
+    yield from settings("SimpleCov", path, found, heuristic=True)
 
 
 SIMPLECOV_SETTINGS = SettingsReader(
-    name="SimpleCov", files=tuple(PurePosixPath(path).name for path in TEST_HELPERS), read=_read_simplecov_settings
+    name="SimpleCov",
+    files=(*(PurePosixPath(path).name for path in TEST_HELPERS), ".rspec", *RAKEFILES, "*.rake"),
+    read=_read_simplecov_settings,
 )
 
 
+def _condition(read: Iterable[Setting], key: str) -> dict[str, str]:
+    """Each file doing `key` (`start`), with the condition it does it under ("" for always)."""
+    read = tuple(read)
+    guards = {setting.path: str(setting.value) for setting in read if setting.key == f"{key}.when"}
+    return {setting.path: guards.get(setting.path, "") for setting in read if setting.key == key}
+
+
+def _start_condition(facts: Facts, read: tuple[Setting, ...]) -> str | None:
+    """The condition SimpleCov starts under, None if nothing starts it. .simplecov starts it once required; if
+    nothing seen requires it, something unseen does (`RUBYOPT=-rsimplecov`)."""
+    starts = _condition(read, "start")
+    if not starts:
+        return None
+    requires = _condition(facts.settings("SimpleCov"), "require")
+    required = any_of(requires.values()) if requires else ""
+    return any_of(
+        all_of((guard, required)) if PurePosixPath(path).name == _SIMPLECOV_CONFIG else guard
+        for path, guard in starts.items()
+    )
+
+
 def _simplecov(command: Command, facts: Facts) -> Run | None:
-    """SimpleCov, started by .simplecov or a test helper when CI runs tests; lines, plus branches if enabled."""
+    """SimpleCov, started by .simplecov or a test helper when CI runs tests; lines, plus branches if enabled. A
+    start or setting behind an environment guard counts only where the command's environment meets it (#589)."""
     argv = resolved(command)
     if program(argv) not in _TEST_RUNNERS or (program(argv) == "rails" and argv[1:2] != ("test",)):
         return None
     read = facts.settings("SimpleCov", paths=[joined(command.directory, path) for path in TEST_HELPERS])
-    if not any(setting.key == "start" for setting in read):
+    lookup = partial(variable, command)
+    if (start := _start_condition(facts, read)) is None or (started := holds(start, lookup)) is False:
         return None
-    branch = any(setting.key == "enable_coverage" for setting in read)
-    return reported(Granularity.LINE, Granularity.BRANCH if branch else None, read=read)
+    if started is None:
+        return Run(provides={}, unsettled=f"SimpleCov starts only if {start}, which its environment does not settle")
+    enabling = _condition(read, "enable_coverage")
+    branches = any_of(enabling.values())
+    branch = holds(branches, lookup) if enabling else False
+    run = reported(Granularity.LINE, Granularity.BRANCH if branch else None, read=read)
+    unsettled = f"SimpleCov counts branches only if {branches}, which its environment does not settle"
+    return replace(run, unsettled=unsettled) if branch is None else run
 
 
 SIMPLECOV = coverage_tool(

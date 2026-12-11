@@ -73,6 +73,7 @@ lizard.
 ## `static-analysis`
 
 `cargo clippy` or a clippy action; lints in `clippy.toml` or Cargo.toml's `[lints.clippy]`.
+`[workspace.lints]` counts only in the crates that set `lints.workspace = true`, here and for every check.
 
 ## `security-scanning`
 

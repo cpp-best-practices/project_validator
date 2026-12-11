@@ -407,6 +407,9 @@ lost (#558). Switched off for product code, it is one like any other.
   branch possible (lazygit's coverage branch).
 - A Make target with no rule that names a checked-in file (redis `make commands.def` via `.DEFAULT:`) is
   regeneration: no unknown. `.DEFAULT:` recipes are not interpreted. (For now.)
+- A setting behind an environment guard (Ruby `if ENV["COVERAGE"]`) counts only where the command's environment meets
+  it, read like the shell tests above; unsettled is UNKNOWN. Cargo's `[workspace.lints]` counts only in crates that set
+  `lints.workspace = true` (#589).
 
 ## Open questions
 
@@ -538,4 +541,5 @@ None.
 - 2026-12-11: Test-idiom rules switched off for test paths cost nothing, from a policy table (#558).
 - 2026-12-11: Enforced MC/DC or path coverage earns extra credit on the coverage slot (#511).
 - 2026-12-11: Formal verifiers are a `static-analysis` tool family; proofs don't replace tests or coverage (#501).
+- 2026-12-11: A setting behind a guard or opt-in CI never meets is absent (the #588 rule); unsettled is UNKNOWN (#589).
 - 2026-12-11: A job skipped by same-workflow change detection runs before merge (#542, plan of 2026-12-02).

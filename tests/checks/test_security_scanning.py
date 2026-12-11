@@ -19,6 +19,7 @@ from tests.support import (
     UNSTRUCTURED_CI_FILES,
     WELL_CONFIGURED,
     c_family_layouts_built_with,
+    checked_with_steps,
     ci_running,
     github_job,
     make_context,
@@ -128,6 +129,18 @@ class SecurityScanningTests(unittest.TestCase):
         self.assertEqual(judge_security(answer, allow_unknown=False).status, Status.SKIP)
 
 
+def _workspace(lints: str, members: tuple[str, ...] = ("a",)) -> dict[str, str]:
+    """A Cargo workspace of `members` with `lints` in `[workspace.lints.rust]`."""
+    listed = ", ".join(f'"{member}"' for member in members)
+    return {"Cargo.toml": f"[workspace]\nmembers = [{listed}]\n\n[workspace.lints.rust]\n{lints}\n"}
+
+
+def _crate(name: str, *, opts_in: bool) -> dict[str, str]:
+    """A member crate `name`, which inherits the workspace's lints if it `opts_in`."""
+    lints = "\n[lints]\nworkspace = true\n" if opts_in else ""
+    return {f"{name}/Cargo.toml": f'[package]\nname = "{name}"\n{lints}', f"{name}/src/lib.rs": ""}
+
+
 class SecurityLintTests(unittest.TestCase):
     def _run(self, files: dict[str, str], *languages: str) -> Result:
         layouts = _layouts_of(*languages)
@@ -178,7 +191,10 @@ class SecurityLintTests(unittest.TestCase):
         spellings = {
             "Cargo lints": {"Cargo.toml": '[lints.rust]\nunsafe_code = "forbid"\n'},
             "Cargo lint table": {"Cargo.toml": "[lints.rust]\nunsafe_code = { level = 'deny' }\n"},
-            "workspace lints": {"Cargo.toml": "[workspace.lints.rust]\nunsafe_code = 'forbid'\n"},
+            "workspace lints": {
+                "Cargo.toml": "lints.workspace = true\n[package]\nname = 'app'\n[workspace]\n"
+                "[workspace.lints.rust]\nunsafe_code = 'forbid'\n"
+            },
             "crate attribute": {"src/main.rs": "#![forbid(unsafe_code)]\n"},
             "library attribute": {"src/lib.rs": "#![deny(missing_docs, unsafe_code)]\n"},
             "rustflags": {".cargo/config.toml": '[build]\nrustflags = ["-F", "unsafe_code"]\n'},
@@ -189,6 +205,22 @@ class SecurityLintTests(unittest.TestCase):
         for command in ("cargo rustc -- --forbid unsafe_code", "RUSTFLAGS='-D unsafe_code' cargo test"):
             with self.subTest(command):
                 self.assertEqual(self._run(github_job("x", command), "Rust"), _found("unsafe_code forbidden"))
+
+    def test_workspace_lints_forbid_unsafe_code_only_in_the_crates_that_opt_in(self) -> None:
+        """tauri-nextjs-template's `[workspace.lints]` reach no crate: none sets `lints.workspace = true` (#589)."""
+        workspace = _workspace("unsafe_code = 'forbid'", members=("a", "b"))
+        for opted_in, status in (((), Status.FAIL), (("a",), Status.FAIL), (("a", "b"), Status.PASS)):
+            with self.subTest(opted_in=opted_in):
+                crates = {**_crate("a", opts_in="a" in opted_in), **_crate("b", opts_in="b" in opted_in)}
+                result = checked_with_steps(security_scanning, {**workspace, **crates}, "cargo build --workspace")
+                self.assertEqual(result.status, status)
+        # The dotted key in a crate that names its workspace.
+        named = {
+            "a/Cargo.toml": 'lints.workspace = true\n[package]\nname = "a"\nworkspace = ".."\n',
+            "a/src/lib.rs": "",
+        }
+        files = {**_workspace("unsafe_code = 'forbid'"), **named}
+        self.assertEqual(checked_with_steps(security_scanning, files, "cargo build").status, Status.PASS)
 
     def test_module_level_or_allowed_unsafe_code_does_not_count(self) -> None:
         build = github_job("x", "cargo build")

@@ -252,6 +252,19 @@ class RustCompilerWarningsTests(unittest.TestCase):
                 result = self._run({name: text, **github_job("ubuntu-latest", "cargo clippy -- -W clippy::pedantic")})
                 self.assertEqual(result.status, Status.PASS)
 
+    def test_workspace_lints_count_only_where_a_crate_opts_in(self) -> None:
+        """`[workspace.lints]` applies only to crates that set `lints.workspace = true` (#589)."""
+        workspace = {
+            "Cargo.toml": '[workspace]\nmembers = ["a"]\n\n[workspace.lints.rust]\nwarnings = "deny"\n\n'
+            '[workspace.lints.clippy]\npedantic = { level = "warn", priority = -1 }\n',
+            "a/src/lib.rs": "",
+            **github_job("ubuntu-latest", "cargo clippy --workspace"),
+        }
+        crate = '[package]\nname = "a"\n'
+        for manifest, status in ((crate, Status.WARN), (f"{crate}[lints]\nworkspace = true\n", Status.PASS)):
+            with self.subTest(manifest=manifest):
+                self.assertEqual(self._run({**workspace, "a/Cargo.toml": manifest}).status, status)
+
     def test_warns_and_lists_missing_lints(self) -> None:
         result = self._run(github_job("ubuntu-latest", "cargo clippy -- -Dwarnings"))
         self.assertEqual(
