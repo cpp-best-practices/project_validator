@@ -1,6 +1,6 @@
-"""ESLint rules switched off for some paths (docs/rules.md section 7): an eslintrc's `overrides` entry, or a flat
-config object with `files`, whose `rules` set a rule to `"off"` or `0`. Each is a per-file `Disabled` with the entry's
-glob; rules switched off everywhere are not read here.
+"""ESLint rules switched off (docs/rules.md section 7): `rules` setting a rule to `"off"` or `0`. In an eslintrc's
+`overrides` entry, or a flat config object with `files`, each is a per-file `Disabled` with the entry's glob; at an
+eslintrc's top, or in a flat config object without `files`, a global one (switched off everywhere).
 
 JSON and YAML eslintrcs (and package.json's `eslintConfig`) are parsed; JavaScript ones are scanned for object
 literals holding both `files` and `rules`, with literal strings only.
@@ -20,7 +20,7 @@ from project_validator.facts.settings import SettingsReader, settings
 from project_validator.facts.suppressions import Disabler, keyed
 
 _TOOL = "eslint overrides"
-_OFF = "off"  # the settings key: `off.<glob>` -> the rules off there
+_OFF = "off"  # the settings key: `off.<glob>` -> the rules off there; `off` alone -> the rules off everywhere
 
 _STRING = re.compile(r"""(["'`])((?:(?!\1)[^\\]|\\.)*)\1""")
 _KEY = re.compile(r"""\s*(?:(["'])(?P<quoted>(?:(?!\1)[^\\]|\\.)*)\1|(?P<name>[\w$-]+))\s*:""")
@@ -42,16 +42,23 @@ def _globs(files: object) -> tuple[str, ...]:
     return tuple(found for item in files for found in _globs(item)) if isinstance(files, list) else ()
 
 
-def _document_entries(document: object) -> Iterator[tuple[tuple[str, ...], tuple[str, ...]]]:
-    """(globs, rules off) of each `overrides` entry in an eslintrc document, nested ones too."""
-    overrides = document.get("overrides") if isinstance(document, Mapping) else None
+def _rules_off(entry: Mapping[object, object]) -> tuple[str, ...]:
+    rules = entry.get("rules")
+    return tuple(str(name) for name, severity in rules.items() if _off(severity)) if isinstance(rules, Mapping) else ()
+
+
+def _document_entries(document: object, top: bool = True) -> Iterator[tuple[tuple[str, ...] | None, tuple[str, ...]]]:
+    """(globs, rules off) of an eslintrc document's top (globs None: everywhere) and each `overrides` entry, nested
+    ones too."""
+    if not isinstance(document, Mapping):
+        return
+    if top:
+        yield None, _rules_off(document)
+    overrides = document.get("overrides")
     for entry in overrides if isinstance(overrides, list) else ():
-        if not isinstance(entry, Mapping):
-            continue
-        rules = entry.get("rules")
-        off = tuple(name for name, severity in rules.items() if _off(severity)) if isinstance(rules, Mapping) else ()
-        yield _globs(entry.get("files")), off
-        yield from _document_entries(entry)
+        if isinstance(entry, Mapping):
+            yield _globs(entry.get("files")), _rules_off(entry)
+            yield from _document_entries(entry, top=False)
 
 
 def _document(name: str, text: str) -> object:
@@ -126,15 +133,16 @@ def _members(masked: str, text: str, start: int, end: int, pairs: Mapping[int, i
     return members
 
 
-def _script_entries(text: str) -> Iterator[tuple[tuple[str, ...], tuple[str, ...]]]:
-    """(globs, rules off) of each object literal with both `files` and `rules` in a JavaScript config."""
+def _script_entries(text: str) -> Iterator[tuple[tuple[str, ...] | None, tuple[str, ...]]]:
+    """(globs, rules off) of each object literal with `rules` in a JavaScript config; globs None without `files`
+    (everywhere)."""
     masked = _masked(text)
     pairs = _pairs(masked)
     for start, end in pairs.items():
         if masked[start] != "{":
             continue
         members = _members(masked, text, start, end, pairs)
-        if "files" not in members or "rules" not in members:
+        if "rules" not in members:
             continue
         rules_start, rules_end = members["rules"]
         opening = rules_start + len(masked[rules_start:rules_end]) - len(masked[rules_start:rules_end].lstrip())
@@ -142,6 +150,9 @@ def _script_entries(text: str) -> Iterator[tuple[tuple[str, ...], tuple[str, ...
             continue
         rules = _members(masked, text, opening, pairs[opening], pairs)
         off = tuple(name for name, (begin, finish) in rules.items() if _SEVERITY_OFF.match(text[begin:finish]))
+        if "files" not in members:
+            yield None, off
+            continue
         files_start, files_end = members["files"]
         yield tuple(found[2] for found in _STRING.finditer(text, files_start, files_end)), off
 
@@ -150,10 +161,12 @@ def _read(path: str, text: str) -> Iterator[Setting]:
     name = PurePosixPath(path).name
     script = name.endswith((".js", ".cjs", ".mjs", ".ts", ".mts", ".cts"))
     entries = _script_entries(text) if script else _document_entries(_document(name, text))
-    found = [(f"{_OFF}.{glob}", off) for globs, off in entries if off for glob in globs]
-    return settings(_TOOL, path, found)
+    listed = [(globs, off) for globs, off in entries if off]
+    everywhere = tuple(dict.fromkeys(rule for globs, off in listed if globs is None for rule in off))
+    found = [(f"{_OFF}.{glob}", off) for globs, off in listed if globs is not None for glob in globs]
+    return settings(_TOOL, path, [*([(_OFF, everywhere)] if everywhere else []), *found])
 
 
 ESLINT_OVERRIDES = SettingsReader(name=_TOOL, files=(*ESLINT_CONFIG_FILES, PACKAGE_JSON), read=_read)
 # Which rules find bugs is policy, in policy/diagnostics.toml.
-ESLINT_DISABLED = Disabler(tool="eslint", settings=_TOOL, disabled=keyed(per_file=(_OFF,)))
+ESLINT_DISABLED = Disabler(tool="eslint", settings=_TOOL, disabled=keyed(_OFF, per_file=(_OFF,)))
