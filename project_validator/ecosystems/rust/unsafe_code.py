@@ -160,6 +160,34 @@ class _Source:
             found = here + found
         return found
 
+    def _ends_line(self, at: int) -> bool:
+        end = self.lexed.code.find("\n", at)
+        return not self.lexed.code[at + 1 : None if end < 0 else end].strip()
+
+    def statement_line(self, at: int) -> int:
+        """The line the statement holding offset `at` starts on: clippy's undocumented_unsafe_blocks walks up through
+        enclosing expressions (calls, method chains, `let`) to it. Scanning back, a `;`, an unclosed `{`, a `}` ending
+        its line, or a `,` outside parentheses (a match arm, a field) ends the walk."""
+        code, depth, comma, start = self.lexed.code, 0, -1, -1
+        for back in range(at - 1, -1, -1):
+            char = code[back]
+            if char in ")]" or (char == "}" and (depth or not self._ends_line(back))):
+                depth += 1
+            elif char in "([{" and depth:
+                depth -= 1
+            elif depth:
+                continue
+            elif char in "([":
+                comma = -1  # inside arguments: the call is the enclosing expression
+            elif char in ";{}":
+                start = back
+                break
+            elif char == "," and comma < 0:
+                comma = back
+        start = max(start, comma)
+        offset = len(code) - len(code[start + 1 :].lstrip())
+        return bisect_right(self.starts, offset) - 1
+
     def inside(self, brace: int) -> list[_Comment]:
         """The comments inside the braces opening at `brace`."""
         code, depth = self.lexed.code, 0
@@ -186,9 +214,13 @@ def _reason(comments: list[_Comment], *, section: bool) -> str | None:
 def _use(source: _Source, found: re.Match[str]) -> Suppression:
     kind = _KINDS[found.lastgroup or "block"]
     line = bisect_right(source.starts, found.start()) - 1
+    statement = source.statement_line(found.start())
     near = source.above(line) + source.comments.get(line, [])
+    if statement < line:
+        near = source.above(statement) + near
     if kind in ("block", "extern block"):
         near += source.inside(found.end() - 1)
+    near = list(dict.fromkeys(near))  # the statement's comments may be the line's
     reason = " ".join((_reason(near, section=kind in ("fn", "trait")) or "").split())
     reason = reason if _REASON.search(reason) else ""
     return Suppression(

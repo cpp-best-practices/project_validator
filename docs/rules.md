@@ -296,8 +296,9 @@ narrow nothing.
 - A path excluded from the tool entirely: missed code, FAIL (reach, section 4).
 - A rule switched off everywhere: the project's own bar, priced in the tool's strength.
 - Unsafe Rust (`unsafe` block, fn, impl, trait) switches off the compiler's safety checks: a suppression, so each
-  use needs a reason, a `// SAFETY:` comment (or `clippy::undocumented_unsafe_blocks` denied before merge). One
-  without breaches `compiler-warnings`, the silenced tool's check (#661).
+  use needs a reason, a `// SAFETY:` comment (or `clippy::undocumented_unsafe_blocks` denied before merge). An
+  `unsafe fn` or `unsafe trait` may give it in a doc comment's `# Safety` section instead (the Rust norm,
+  `clippy::missing_safety_doc`). One without breaches `compiler-warnings`, the silenced tool's check (#661).
 
 A suppression is an allowed exception only when it:
 
@@ -531,6 +532,7 @@ None.
   cooldown.
 - 2026-12-10: `data-wellformed` is judged per unit (section 1), as content checks are.
 - 2026-12-11: An `unsafe` without a reason breaches `compiler-warnings` (#661).
+- 2026-12-11: An `unsafe fn` or `unsafe trait` may give its reason in a `# Safety` doc section (#661).
 - 2026-12-11: Threaded C, C++ and Objective-C need TSan in the sanitizer rest, read from the build files; Rust gets a
   note while its TSan is nightly only (#660).
 - 2026-12-11: Test-idiom rules switched off for test paths cost nothing, from a policy table (#558).

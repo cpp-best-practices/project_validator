@@ -44,8 +44,9 @@ warnings`) counts as not enforced. `-D warnings` in `RUSTDOCFLAGS` does not coun
 
 Each `unsafe` block, fn, impl, trait and extern block in product code is a suppression of the compiler's checks
 ([#661](https://github.com/cpp-best-practices/project_validator/issues/661)): without a reason it fails the check,
-naming file and line. The reason is a `// SAFETY:` comment on its line, the lines above (attributes between are fine)
-or inside the block; for a fn or trait also a doc comment's `# Safety` section. A clippy run before merge with
+naming file and line. The reason is a `// SAFETY:` comment on its line, the lines above it or above the statement
+holding it (a multi-line `let`, a method chain; as clippy reads it; attributes between are fine) or inside the block;
+for a fn or trait also a doc comment's `# Safety` section. A clippy run before merge with
 `clippy::undocumented_unsafe_blocks` denied (its level, `-D`, or warned with `-D warnings`) meets it for the files it
 reaches. The report lists each with its reason.
 

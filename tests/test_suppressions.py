@@ -329,6 +329,19 @@ class UnsafeRustTests(unittest.TestCase):
             [(4, "the pointer is never null"), (5, "checked above"), (6, "aligned"), (11, ""), (13, "")],
         )
 
+    def test_a_safety_comment_above_the_statement_holding_it_counts_as_clippy_s_does(self) -> None:
+        """clippy's undocumented_unsafe_blocks walks up through enclosing expressions to the statement."""
+        code = (
+            "fn f() {\n    // SAFETY: p is valid\n    let x =\n        unsafe { *p };\n"
+            "    // SAFETY: the chain keeps p alive\n    let y = foo\n        .bar(1, 2)\n"
+            "        .baz(unsafe { *p });\n"
+            "    // SAFETY: only for z\n    let z = 1;\n    let w =\n        unsafe { *p };\n}\n"
+        )
+        self.assertEqual(
+            [(line, reason) for line, _, reason in self._found(code)],
+            [(4, "p is valid"), (8, "the chain keeps p alive"), (12, "")],
+        )
+
     def test_a_doc_comment_s_safety_section_is_the_reason_for_a_fn_or_trait(self) -> None:
         code = "/// Reads it.\n///\n/// # Safety\n///\n/// `p` must be valid.\npub unsafe fn f(p: *const u8) {}\n"
         self.assertEqual(self._found(code), [(6, ("unsafe fn",), "`p` must be valid.")])
