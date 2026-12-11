@@ -5,6 +5,12 @@
 # libFuzzer's option naming more corpus directories, comma-separated.
 seed_options = ["-seed_inputs"]
 
+# ctest's options selecting the tests it runs: a fuzz target registered as a test runs only when every including regex
+# finds it and no excluding one does.
+[ctest]
+including = ["-R", "--tests-regex", "-L", "--label-regex"]
+excluding = ["-E", "--exclude-regex", "-LE", "--label-exclude"]
+
 # Fuzzers whose runs take corpus directories as plain arguments (libFuzzer's interface; AFL's `-i`), each with the
 # programs that do (`*`: any, as libFuzzer targets are the project's own binaries). A committed directory holding
 # files, none of them fuzz targets, is a seed corpus.

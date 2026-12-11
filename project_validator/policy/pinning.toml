@@ -1,0 +1,10 @@
+# action-pinning: which references are GitHub's own or local, and what marks a made-up commit.
+
+# Owners of the actions GitHub itself publishes: `allow_official_tags` lets these be pinned to tags.
+official_owners = ["actions/", "github/"]
+# A same-repository action or workflow (`./.github/actions/x`, `$/.github/workflows/w.yml`) runs at the triggering
+# commit: nothing to pin.
+local_prefixes = ["./", "$/"]
+# A full SHA repeating a pattern at most this long (one digit, `0123456789`) is made up (upstream #480): a real
+# commit's does so with odds of 16**-20.
+longest_made_up_pattern = 20

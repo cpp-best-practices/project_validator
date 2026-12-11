@@ -1,0 +1,6 @@
+# platform-matrix's minimums: CI runs on at least this many operating systems and toolchains (compilers, interpreters,
+# engine versions), and this many OS/toolchain combinations in all. An axis without OSes (a database's engine
+# versions) needs only the toolchains.
+operating_systems = 2
+toolchains = 2
+combinations = 3
