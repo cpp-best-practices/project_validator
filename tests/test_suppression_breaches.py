@@ -35,6 +35,18 @@ class PythonTests(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertEqual(_run(static_analysis, {**PYTHON, **RUFF, "app.py": text}).status, Status.PASS)
 
+    def test_a_comment_in_a_test_file_turning_off_only_rules_wrong_for_tests_needs_no_reason(self) -> None:
+        """`test_app.py` is a test by its name; `S101` (assert) is wrong for pytest code (#558)."""
+        test = "def test_x():\n    assert 1  # noqa: S101\n"
+        result = _run(static_analysis, {**PYTHON, **RUFF, "app.py": "x = 1\n", "test_app.py": test})
+        self.assertEqual(result.status, Status.PASS, result)
+
+    def test_other_rules_beside_them_or_the_same_in_product_code_still_need_one(self) -> None:
+        files = {"test_app.py": "def test_x():\n    assert 1  # noqa: S101, E501\n", "app.py": "x = 1  # noqa: S101\n"}
+        result = _run(static_analysis, {**PYTHON, **RUFF, **files})
+        self.assertIn("test_app.py:2: a ruff check suppression gives no reason", result.details)
+        self.assertIn("app.py:1: a ruff check suppression gives no reason", result.details)
+
     def test_it_counts_only_where_ci_runs_the_tool(self) -> None:
         files = {**PYTHON, **github_job("ubuntu-latest", "pylint app.py"), "app.py": "x = 1  # noqa\n"}
         self.assertEqual(_run(static_analysis, files).status, Status.PASS)

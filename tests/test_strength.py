@@ -19,8 +19,9 @@ from project_validator.facts.suppressions import (
     Suppression,
     Suppressions,
 )
+from project_validator.facts.testing import TestFile
 from project_validator.score import score
-from project_validator.strength import COVERED, TurnedOff, strengths, turned_off
+from project_validator.strength import COVERED, DENSITY, TurnedOff, strengths, turned_off
 from tests.support import make_context, temp_project
 from tests.test_score import place, report
 
@@ -169,10 +170,6 @@ class ScoreTests(unittest.TestCase):
         self.assertEqual(found.filled, found.slots)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class ReenableTests(unittest.TestCase):
     """The best next step: re-enable a bug-finding diagnostic and fix what it finds."""
 
@@ -243,3 +240,73 @@ class ReenableTests(unittest.TestCase):
         self.assertEqual(
             (found.tool, found.diagnostic, found.path), ("clang-tidy", "bugprone-narrowing-conversions", ".clang-tidy")
         )
+
+
+_PYTHON_FILES = {
+    "pyproject.toml": "[project]\nname = 'app'\n",
+    "app/__init__.py": "x = 1\n",
+    "tests/test_app.py": "def test_x():\n    assert 1\n",
+    "test_root.py": "def test_y():\n    assert 1\n",
+}
+
+
+def _python(files: Mapping[str, str]) -> tuple[float, list[str]]:
+    """ruff's strength, and what it turns off that the next steps would re-enable."""
+    with temp_project({**_PYTHON_FILES, **files}) as root:
+        facts = make_context(root).facts
+    return strengths(facts).get("ruff check", 1.0), [off.diagnostic for off in turned_off(facts)]
+
+
+def _ruff_per_file(entries: str) -> dict[str, str]:
+    return {"ruff.toml": f"[lint.per-file-ignores]\n{entries}"}
+
+
+class TestIdiomTests(unittest.TestCase):
+    """Rules `policy/test_idioms.toml` lists as wrong for test code cost nothing turned off only for tests (#558)."""
+
+    def test_listed_rules_turned_off_for_test_paths_cost_nothing(self) -> None:
+        """From the httpx trial: `"tests/**" = ["S101"]` cost static-analysis strength."""
+        for glob in ("tests/*", "tests/**", "**/tests/**", "test_*.py"):
+            with self.subTest(glob=glob):
+                self.assertEqual(_python(_ruff_per_file(f'"{glob}" = ["S101", "S105", "S106", "S311"]\n')), (1.0, []))
+
+    def test_flake8s_per_file_ignores_too(self) -> None:
+        files = {".flake8": "[flake8]\nper-file-ignores =\n    tests/*: S101,S105\n    test_*.py: S101\n"}
+        with temp_project({**_PYTHON_FILES, **files}) as root:
+            facts = make_context(root).facts
+        self.assertNotIn("flake8", strengths(facts))
+        self.assertEqual(turned_off(facts), ())
+
+    def test_in_a_mixed_entry_only_the_unlisted_rules_count(self) -> None:
+        self.assertEqual(_python(_ruff_per_file('"tests/*" = ["S101", "B008"]\n')), (0.95, ["B008"]))
+
+    def test_the_same_rules_turned_off_for_product_code_count(self) -> None:
+        for glob in ("app/*", "*", "*.py", "!tests/*"):
+            with self.subTest(glob=glob):
+                self.assertEqual(_python(_ruff_per_file(f'"{glob}" = ["S101"]\n')), (0.95, ["S101"]))
+
+    def test_listed_rules_turned_off_everywhere_count(self) -> None:
+        self.assertEqual(_python({"ruff.toml": '[lint]\nignore = ["S101"]\n'}), (0.75, ["S101"]))
+
+    def test_a_comment_in_a_test_file_turning_off_only_listed_rules_costs_nothing(self) -> None:
+        """`test_root.py` is a test by its name, though not in a test folder."""
+        found = _strength(*self._inline("test_root.py", ("S101",), ("S101", "B008")), tool="ruff check")
+        self.assertAlmostEqual(found, 1.0 - DENSITY)  # B008 alone
+
+    def test_the_same_comment_in_product_code_counts(self) -> None:
+        found = _strength(*self._inline("app/__init__.py", ("S101",)), tool="ruff check")
+        self.assertAlmostEqual(found, 1.0 - DENSITY)
+
+    @staticmethod
+    def _inline(path: str, *rules: tuple[str, ...]) -> tuple[object, ...]:
+        found = tuple(Suppression(rules=named, kind=KEY, line=line) for line, named in enumerate(rules, 1))
+        return (
+            SourceFile(origin=Origin(path="app/__init__.py"), language="Python", lines=990),
+            SourceFile(origin=Origin(path="test_root.py"), language="Python", lines=10),
+            TestFile(origin=Origin(path="test_root.py"), language="Python", kind="pytest"),
+            Suppressions(origin=Origin(path=path), tool="ruff check", found=found),
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()

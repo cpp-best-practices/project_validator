@@ -192,9 +192,9 @@ class ToolRun(Fact):
         named = not self.paths or any(within(path, found) or globbed(path, found) for found in self.paths)
         if not named or any(within(path, stop) for stop in self.stops):
             return False
-        if any(_matches(path, *found) for found in self.excluded):
+        if any(pattern_matches(path, *found) for found in self.excluded):
             return False
-        return not self.included or any(_matches(path, *found) for found in self.included)
+        return not self.included or any(pattern_matches(path, *found) for found in self.included)
 
     def covers(self, unit: str, units: Iterable[str] = (".",)) -> bool:
         """Whether the run covers the code of `unit`: the units at or below its directory, and the unit that owns it.
@@ -376,7 +376,7 @@ def globbed(path: str, pattern: str) -> bool:
     return fnmatchcase(path, pattern) or ("**/" in pattern and fnmatchcase(path, pattern.replace("**/", "")))
 
 
-def _matches(path: str, base: str, pattern: str, how: str) -> bool:
+def pattern_matches(path: str, base: str, pattern: str, how: str) -> bool:
     """Whether a settings pattern from a file in `base` matches project file `path` (see `GLOB`)."""
     if base not in (".", "") and not within(path, base):
         return False
@@ -1285,6 +1285,7 @@ __all__ = [
     "handling",
     "known_tools",
     "owner",
+    "pattern_matches",
     "provided",
     "runs_nothing",
     "setting_off",

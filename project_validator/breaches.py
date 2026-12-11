@@ -16,6 +16,7 @@ from project_validator.core import FILLS, Result, Status
 from project_validator.facts import Facts
 from project_validator.facts.suppressions import Suppression, Suppressions, known_markers
 from project_validator.questions.reach import product_files
+from project_validator.test_idioms import TestCode
 
 # Breaches named in a result's details; the rest are counted.
 _SHOWN = 5
@@ -67,6 +68,7 @@ def breaches(facts: Facts, language: str, unit: str, check: str, ran: tuple[str,
     """Each suppression in `unit`'s `language` product files that breaches `check`, as `path:line: tool ... why`."""
     paths = {source.path for source in product_files(language, unit, facts)}
     seen: set[tuple[str, int]] = set()
+    tests: TestCode | None = None
     for suppressions in facts.of(Suppressions):
         path = suppressions.origin.path
         if path not in paths or _enforced(facts, suppressions):
@@ -76,6 +78,9 @@ def breaches(facts: Facts, language: str, unit: str, check: str, ran: tuple[str,
             if _policy().checks.get(tool) != check or not _runs(tool, ran) or (path, found.line) in seen:
                 continue
             if why := _breach(found, tool):
+                tests = tests or TestCode(facts)
+                if found.rules and not tests.counted(tool, path, found.rules):
+                    continue  # rules wrong for test code, in a test file: no suppression (#558)
                 seen.add((path, found.line))
                 yield f"{path}:{found.line}: {found.what or f'a {tool} suppression'} {why}"
 

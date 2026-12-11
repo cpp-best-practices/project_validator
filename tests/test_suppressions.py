@@ -115,6 +115,15 @@ class DisabledTests(unittest.TestCase):
         )
         self.assertIn(("ruff check", "ALL", BLANKET, GLOBAL, False), _disabled({"ruff.toml": 'ignore = ["ALL"]\n'}))
 
+    def test_a_per_file_entry_keeps_its_glob(self) -> None:
+        files = {
+            "app.py": "",
+            "ruff.toml": '[lint.per-file-ignores]\n"tests/*.py" = ["S101"]\n',
+            ".flake8": "[flake8]\nper-file-ignores =\n    test_*.py: S101\n",
+        }
+        found = {(fact.tool, fact.glob) for fact in project_facts(files).of(Disabled)}
+        self.assertEqual(found, {("ruff check", "tests/*.py"), ("flake8", "test_*.py")})
+
     def test_flake8_pylint_and_mypy(self) -> None:
         files = {
             "app.py": "",
