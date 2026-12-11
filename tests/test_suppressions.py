@@ -160,6 +160,15 @@ class DisabledTests(unittest.TestCase):
         self.assertIn(("clippy", "module_name_repetitions", STYLISTIC, GLOBAL, False), found)
         self.assertNotIn("pedantic", [fact[1] for fact in found])
 
+    def test_workspace_clippy_lints_apply_in_the_crates_that_opt_in(self) -> None:
+        """An allow in `[workspace.lints.clippy]` turns the lint off only in crates that inherit it (#589)."""
+        workspace = '[workspace]\nmembers = ["a"]\n[workspace.lints.clippy]\nunwrap_used = "allow"\n'
+        crate = '[package]\nname = "a"\n'
+        for manifest, found in ((crate, []), (f"{crate}[lints]\nworkspace = true\n", ["unwrap_used"])):
+            with self.subTest(manifest=manifest):
+                files = {"Cargo.toml": workspace, "a/Cargo.toml": manifest, "a/src/lib.rs": ""}
+                self.assertEqual([fact[1] for fact in _disabled(files) if fact[0] == "clippy"], found)
+
     def test_only_the_codes_of_bug_finding_plugins_are_key(self) -> None:
         """Bug-finding plugins' codes (S101, F401, B008) are key; others (SIM102, FLY002, BLE001) are not."""
         ruff = {"ruff.toml": 'ignore = ["S101", "SIM102", "F401", "FLY002", "B008", "BLE001", "B"]\n', "app.py": ""}

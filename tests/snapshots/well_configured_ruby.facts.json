@@ -2392,6 +2392,11 @@
     },
     {
       "kind": "ConfigurationFile",
+      "origin": ".rspec",
+      "reader": "SimpleCov"
+    },
+    {
+      "kind": "ConfigurationFile",
       "origin": ".rubocop.yml",
       "reader": "RuboCop"
     },
@@ -2483,6 +2488,11 @@
     },
     {
       "kind": "ConfigurationFile",
+      "origin": "Rakefile",
+      "reader": "SimpleCov"
+    },
+    {
+      "kind": "ConfigurationFile",
       "origin": "Steepfile",
       "reader": "Steep"
     },
@@ -2549,6 +2559,14 @@
       "kind": "ConfigurationFile",
       "origin": "spec/spec_helper.rb",
       "reader": "SimpleCov"
+    },
+    {
+      "heuristic": true,
+      "key": "require",
+      "kind": "Setting",
+      "origin": "spec/spec_helper.rb:require",
+      "tool": "SimpleCov",
+      "value": true
     },
     {
       "heuristic": true,

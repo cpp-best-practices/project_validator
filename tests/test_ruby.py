@@ -2,13 +2,18 @@
 
 from __future__ import annotations
 
+import json
+import re
 import unittest
 
 from project_validator.core import Result, Status
 from project_validator.ecosystems.ruby import BUNDLE, BUNDLER_PACKAGES, RUBY
+from project_validator.ecosystems.ruby.guards import guarded, holds
 from project_validator.ecosystems.ruby.tools import CUCUMBER, RUBY_TESTS
-from project_validator.facts import Facts
-from tests.support import GITHUB_WORKFLOW, checks_named, github_job, run_as, run_in_layout
+from project_validator.facts import Facts, Unknown
+from project_validator.facts.expansion import UNSETTLED
+from project_validator.facts.tools import ToolRun
+from tests.support import GITHUB_WORKFLOW, checks_named, ci_running, github_job, project_facts, run_as, run_in_layout
 from tests.support import command as shell_command
 
 (
@@ -50,6 +55,13 @@ STRICT_HINT = "consider enabling strict mode: # typed: strict files (Sorbet) or 
 
 def _ci(*steps: str) -> dict[str, str]:
     return github_job("ubuntu-latest", *steps)
+
+
+def _simplecov_measures(files: dict[str, str]) -> tuple[str, ...]:
+    """The granularities SimpleCov's runs measure in a project of `files`, finest last."""
+    runs = (run for run in project_facts(files).of(ToolRun) if run.tool == "SimpleCov")
+    found = {level for run in runs for level in run.provides.get("coverage", ())}
+    return tuple(level for level in ("line", "branch") if level in found)
 
 
 class RakeTests(unittest.TestCase):
@@ -109,6 +121,81 @@ class SettingTests(unittest.TestCase):
             with self.subTest(files=files):
                 self.assertEqual(run_as(self, COVERAGE, files, RUBY).status, Status.FAIL)
 
+    def test_simplecov_behind_an_environment_guard_starts_only_where_ci_sets_it(self) -> None:
+        """sinatra starts SimpleCov only `if ENV['COVERAGE']`, which no CI job sets: no coverage is measured (#589)."""
+        sinatra = (
+            "if ENV['COVERAGE']\n  require 'simplecov'\n  SimpleCov.start do\n    enable_coverage :branch\n  end\nend\n"
+        )
+        for helper, command, measured in (
+            (sinatra, "bundle exec rake test", ()),
+            (sinatra, "COVERAGE=1 bundle exec rake test", ("line", "branch")),
+            (sinatra, "export COVERAGE=true && bundle exec rake test", ("line", "branch")),
+            ("SimpleCov.start if ENV.fetch('COVERAGE', false)\n", "bundle exec rake test", ()),
+            ("ENV['COVERAGE'] == 'true' && SimpleCov.start\n", "COVERAGE=false bundle exec rake test", ()),
+            ("return unless ENV['COVERAGE']\nSimpleCov.start\n", "COVERAGE=1 bundle exec rake test", ("line",)),
+            ("unless ENV['NO_COVERAGE']\n  SimpleCov.start\nend\n", "bundle exec rake test", ("line",)),
+            ("unless ENV['NO_COVERAGE']\n  SimpleCov.start\nend\n", "NO_COVERAGE=1 bundle exec rake test", ()),
+            # GitHub's runner sets CI; a test that reads no variable is no guard.
+            ("SimpleCov.start if ENV['CI']\n", "bundle exec rake test", ("line",)),
+            ("if RUBY_ENGINE == 'ruby'\n  SimpleCov.start\nend\n", "bundle exec rake test", ("line",)),
+        ):
+            with self.subTest(helper=helper, command=command):
+                files = {"test/test_helper.rb": helper, "test/app_test.rb": "", **_ci(command)}
+                self.assertEqual(_simplecov_measures(files), measured)
+
+    def test_simplecov_configuration_starts_only_where_ci_requires_simplecov(self) -> None:
+        """rubocop's .simplecov starts SimpleCov, but only its Rakefile requires it, `if ENV['COVERAGE']` (#589)."""
+        simplecov = {".simplecov": "SimpleCov.start do\n  enable_coverage :branch\nend\n", "spec/app_spec.rb": ""}
+        rakefile = {"Rakefile": "require 'simplecov' if ENV['COVERAGE']\nRSpec::Core::RakeTask.new(:spec)\n"}
+        for files, command, measured in (
+            (rakefile, "bundle exec rake spec", ()),
+            (rakefile, "COVERAGE=1 bundle exec rake spec", ("line", "branch")),
+            ({**rakefile, ".rspec": "--require simplecov\n"}, "bundle exec rake spec", ("line", "branch")),
+            # Required by nothing seen: by something unseen (RUBYOPT).
+            ({}, "bundle exec rspec", ("line", "branch")),
+        ):
+            with self.subTest(files=files, command=command):
+                self.assertEqual(_simplecov_measures({**simplecov, **files, **_ci(command)}), measured)
+
+    def test_simplecov_branches_behind_a_guard_count_only_where_ci_sets_it(self) -> None:
+        helper = "SimpleCov.start do\n  enable_coverage :branch if ENV['BRANCHES'] == 'true'\nend\n"
+        for command, measured in (
+            ("bundle exec rspec", ("line",)),
+            ("BRANCHES=false bundle exec rspec", ("line",)),
+            ("BRANCHES=true bundle exec rspec", ("line", "branch")),
+        ):
+            with self.subTest(command=command):
+                files = {"spec/spec_helper.rb": helper, "spec/app_spec.rb": "", **_ci(command)}
+                self.assertEqual(_simplecov_measures(files), measured)
+        # The variable set for the step counts like one set on the command line.
+        step = {"run": "bundle exec rspec", "env": {"BRANCHES": "true"}}
+        workflow = {GITHUB_WORKFLOW: json.dumps({"jobs": {"t": {"runs-on": "ubuntu-latest", "steps": [step]}}})}
+        files = {"spec/spec_helper.rb": helper, "spec/app_spec.rb": "", **workflow}
+        self.assertEqual(_simplecov_measures(files), ("line", "branch"))
+
+    def test_a_guard_the_environment_does_not_settle_is_unknown(self) -> None:
+        """GitLab jobs get variables from the project's settings too, and a secret's value is not known."""
+        helper = {"test/test_helper.rb": "SimpleCov.start if ENV['COVERAGE']\n", "test/app_test.rb": ""}
+        step = {"run": "bundle exec rake test", "env": {"COVERAGE": "${{ secrets.COVERAGE }}"}}
+        secret = {GITHUB_WORKFLOW: json.dumps({"jobs": {"t": {"runs-on": "ubuntu-latest", "steps": [step]}}})}
+        for ci in (ci_running("GitLab CI", "bundle exec rake test"), secret):
+            with self.subTest(ci=ci):
+                facts = project_facts({**helper, **ci})
+                self.assertEqual(_simplecov_measures({**helper, **ci}), ())
+                [unknown] = (found for found in facts.of(Unknown) if found.tools == ("SimpleCov",))
+                self.assertEqual(
+                    unknown.reason, "SimpleCov starts only if ENV['COVERAGE'], which its environment does not settle"
+                )
+                self.assertEqual(run_as(self, COVERAGE, {**helper, **ci}, RUBY).status, Status.ERROR)
+        # Started for sure, counting branches perhaps: lines are measured, branches unknown.
+        branches = {"test/test_helper.rb": "SimpleCov.start do\n  enable_coverage :branch if ENV['B']\nend\n"}
+        files = {**branches, "test/app_test.rb": "", **ci_running("GitLab CI", "bundle exec rake test")}
+        self.assertEqual(_simplecov_measures(files), ("line",))
+        [unknown] = (found for found in project_facts(files).of(Unknown) if found.tools == ("SimpleCov",))
+        self.assertEqual(
+            unknown.reason, "SimpleCov counts branches only if ENV['B'], which its environment does not settle"
+        )
+
     def test_ruby_warnings_and_a_linter_are_both_needed(self) -> None:
         for files in (
             _ci("RUBYOPT=-w bundle exec rspec", "bundle exec rubocop"),
@@ -154,6 +241,41 @@ class SettingTests(unittest.TestCase):
                 self.assertEqual(run_as(self, FUNCTION_LIMITS, files, RUBY).status, Status.FAIL)
         # Standard turns the Metrics cops off.
         self.assertEqual(run_as(self, FUNCTION_LIMITS, _ci("standardrb"), RUBY).status, Status.FAIL)
+
+
+class EnvironmentGuardTests(unittest.TestCase):
+    def test_the_guard_around_a_line_is_read_from_its_blocks(self) -> None:
+        start = re.compile(r"\bSimpleCov\.start\b")
+        for text, guard in (
+            ("SimpleCov.start\n", ""),
+            ("# SimpleCov.start\n=begin\nSimpleCov.start\n=end\n", None),
+            ("if ENV['A']\n  x\nelsif ENV['B']\n  SimpleCov.start\nend\n", "(!(ENV['A'])) && (ENV['B'])"),
+            ("unless ENV['A']\n  x\nelse\n  SimpleCov.start\nend\n", "!(!(ENV['A']))"),
+            ("if ENV['A'] then SimpleCov.start end\n", "ENV['A']"),
+            ("if ENV['A']\n  [1].each do |x|\n    y\n  end\nend\nSimpleCov.start\n", ""),
+            ("SimpleCov.start if ENV['A']\nSimpleCov.start unless ENV['B']\n", "(ENV['A']) || (!(ENV['B']))"),
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(guarded(text, start), guard)
+
+    def test_a_guard_holds_by_the_variables_ruby_reads(self) -> None:
+        values = {"SET": "1", "EMPTY": "", "TRUE": "True"}
+        for condition, expected in (
+            ("ENV['EMPTY']", True),  # any string is true in Ruby
+            ("ENV['UNSET']", False),
+            ("ENV.key?('SET') && !ENV.key?('UNSET')", True),
+            ("ENV.fetch('UNSET', 'yes') == 'yes'", True),
+            ("ENV.fetch('UNSET', nil)", False),
+            ("ENV['TRUE'].to_s.downcase == 'true'", True),
+            ("'1' != ENV['SET']", False),
+            ("ENV['UNSET'].nil? and not ENV['EMPTY'].empty?", False),
+            ("ENV['SET'].to_i > 0", None),  # not followed
+            ("ENV['UNSET'].to_i > 0", False),  # a guard CI never sets
+            ("ENV['SET'] || ENV.fetch('UNSET', computed)", True),
+        ):
+            with self.subTest(condition=condition):
+                self.assertEqual(holds(condition, values.get), expected)
+        self.assertIsNone(holds("ENV['X'] && RUBY_ENGINE == 'ruby'", lambda _name: UNSETTLED))
 
 
 class SecurityAndTypingTests(unittest.TestCase):

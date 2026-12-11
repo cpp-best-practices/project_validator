@@ -3,8 +3,14 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Iterator
+from dataclasses import replace
+from pathlib import PurePosixPath
 
+from project_validator.core import Context
 from project_validator.ecosystems.rust import CARGO_OPTIONS, RUST_LANGUAGE
+from project_validator.ecosystems.rust.lints import MANIFEST, lint_inheritors, workspace_lint_tables
+from project_validator.facts import Fact
 from project_validator.facts.practices import Practice, PracticeName, Wording, always, required, requirement_reader
 from project_validator.text import Pattern
 
@@ -38,7 +44,24 @@ RUST_LINT_SETTINGS_FILES = (*CARGO_CONFIG_FILES, "Cargo.toml", "lib.rs", "main.r
 _RUST_LINTS = tuple(required(lint) for lint in RUST_LINTS)
 
 
-RUST_WARNING_SETTINGS = requirement_reader("Rust lint settings", RUST_LINT_SETTINGS_FILES, _RUST_LINTS)
+def _own_lints(path: str, text: str) -> str:
+    """A file's text without `[workspace.lints]`, which counts only in the crates that inherit it (#589)."""
+    return workspace_lint_tables(text)[0] if PurePosixPath(path).name == MANIFEST else text
+
+
+_read_inherited = requirement_reader("Rust lint settings", (), _RUST_LINTS).read
+
+
+def _inherited_warning_settings(context: Context) -> Iterator[Fact]:
+    for crate, workspace in lint_inheritors(context):
+        tables = workspace_lint_tables(context.project.read_text(workspace))[1]
+        yield from _read_inherited(crate, tables)
+
+
+RUST_WARNING_SETTINGS = replace(
+    requirement_reader("Rust lint settings", RUST_LINT_SETTINGS_FILES, _RUST_LINTS, code=_own_lints),
+    read_project=_inherited_warning_settings,
+)
 
 
 WARNINGS = Practice(

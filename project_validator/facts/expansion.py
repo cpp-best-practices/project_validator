@@ -35,6 +35,7 @@ from project_validator.facts import (
     Selection,
     Unknown,
     resolved,
+    whole_environment,
 )
 from project_validator.facts.arguments import starts_with
 from project_validator.facts.build import disjuncts
@@ -481,6 +482,19 @@ def _from_runner(name: str) -> bool:
     return name in _RUNNER["names"] or name.startswith(tuple(_RUNNER["prefixes"]))
 
 
+# What a variable holds where a command runs, when not text: unset, or not known.
+UNSET, UNSETTLED = None, object()
+
+
+def variable(command: Command, name: str) -> object:
+    """`name`'s value where `command` runs: as its job and script set it, a GitHub-hosted runner's own value (`CI`),
+    `UNSET` when a job's whole environment leaves it unset (see `whole_environment`), else `UNSETTLED`."""
+    value = command.env.get(name, _RUNNER["values"].get(name) if whole_environment(command) else None)
+    if value is not None:
+        return UNSETTLED if "$" in value else value
+    return UNSET if whole_environment(command) and not _from_runner(name) else UNSETTLED
+
+
 def _ruled_out(
     guards: tuple[Guard, ...],
     values: Mapping[Span, Mapping[str, Values]],
@@ -923,6 +937,8 @@ __all__ = [
     "CONTAINER",
     "ELSEWHERE",
     "IN_CONTAINER",
+    "UNSET",
+    "UNSETTLED",
     "Action",
     "CommandExpander",
     "Expansion",
@@ -945,4 +961,5 @@ __all__ = [
     "launcher",
     "required",
     "script_facts",
+    "variable",
 ]

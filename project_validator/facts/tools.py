@@ -43,6 +43,9 @@ class Run:
     # The paths it reaches, when its configuration or its kind says rather than its command line (vitest's
     # typecheck.include; a test calling all_critic_ok, which reads lib/).
     paths: tuple[str, ...] = ()
+    # Why some of what it provides is not known (a setting behind a guard CI may or may not meet): it becomes an
+    # `Unknown` beside what is known (#589).
+    unsettled: str = ""
 
 
 type Claim = Callable[[Command, Facts], Run | None]
@@ -1077,19 +1080,21 @@ def _joined(directory: str, path: str) -> str:
 
 
 def _claimed(tool: Tool, command: Command, facts: Facts) -> Run | Unknown | None:
-    """The run of `tool` that `command` is, if any; unknown when a command line it reads does not parse."""
+    """The run of `tool` that `command` is, if any; unknown when a command line it reads does not parse, or when
+    what it provides is (a tool started behind a guard its environment does not settle)."""
     try:
-        return tool.claims(command, facts)
+        run = tool.claims(command, facts)
     except ShellSyntaxError as error:
-        reason = f"a command line it reads does not split into words: {error}"
-        return Unknown(
-            origin=command.origin, subject=f"the {tool.name} run", reason=reason, hides="settings", tools=(tool.name,)
-        )
+        return _unsettled(tool, command, f"a command line it reads does not split into words: {error}")
+    return _unsettled(tool, command, run.unsettled) if run and run.unsettled and not any(run.provides.values()) else run
 
 
 def _required(tool: Tool, command: Command) -> Unknown:
     """Unknown: the command runs `tool` only under a requirement the checkout does not settle."""
-    reason = f"{command.line!r} runs only if {command.requires}"
+    return _unsettled(tool, command, f"{command.line!r} runs only if {command.requires}")
+
+
+def _unsettled(tool: Tool, command: Command, reason: str) -> Unknown:
     return Unknown(
         origin=command.origin, subject=f"the {tool.name} run", reason=reason, hides="settings", tools=(tool.name,)
     )
@@ -1172,6 +1177,16 @@ def _measured_by(
 
 
 def _judged(
+    tool: Tool, command: Command, run: Run, inert: str, sources: _Sources, scoped: _Scope
+) -> tuple[ToolRun | InertRun | Unknown, ...]:
+    """`_judged_run`, with what it leaves unsettled (#589) unknown beside it."""
+    from project_validator.facts.local import LOCAL
+
+    found = _judged_run(tool, command, run, inert, sources, scoped)
+    return (*found, _unsettled(tool, command, run.unsettled)) if run.unsettled and command.job != LOCAL else found
+
+
+def _judged_run(
     tool: Tool, command: Command, run: Run, inert: str, sources: _Sources, scoped: _Scope
 ) -> tuple[ToolRun | InertRun | Unknown, ...]:
     """The run of `tool` that `command` is, inert or narrowed where it checks nothing, or unknown.

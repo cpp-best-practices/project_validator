@@ -14,6 +14,8 @@ Cucumber features run by `cucumber`.
 ## `coverage`
 
 SimpleCov with `enable_coverage :branch` (in `.simplecov` or a test helper), with CI running the tests.
+A start, a `require "simplecov"` or `enable_coverage` behind an environment guard (`if ENV["COVERAGE"]`) counts only
+where the test command's environment meets it; UNKNOWN where the job's environment doesn't settle it.
 
 ## `platform-matrix`
 
