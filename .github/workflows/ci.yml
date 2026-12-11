@@ -278,6 +278,8 @@ jobs:
       # The action runs the latest TruffleHog image unless told which: pin it to the release's digest. Update it
       # together with the action.
       - name: Scan the new commits for secrets
+        # A tag's commits were scanned when they reached main; a tag push has no earlier commit to diff from.
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
         uses: trufflesecurity/trufflehog@4ef51f69ca6347aaa76a5e64a87eac9c0c909f71 # v3.100.1
         with:
           version: 3.99.8@sha256:674b2f187620a19df77f44cf9a7d77efcc581a5662accef2f2739cbb46ba4a3a
