@@ -30,6 +30,10 @@ CI runs the tests with pytest in a random order (`pip install --require-hashes -
 | `pages` | `python tests/build_site.py _site` (needs `Markdown`) |
 | `corpus` | `python -m corpus record out/head` then `python -m corpus diff out/base out/head` ([the corpus](corpus/README.md)) |
 
+A pull request that changes only files a heavy job never reads skips it: the corpus, mutation testing and fuzzing
+skip prose and the documentation site's sources, the browsers prose alone (`tests/ci_changes.py`). When unsure, all
+run. The `required` job, the check to require, fails unless every job that had to run passed.
+
 mutmut copies the tree to `mutants/`; after a first run, `git -C mutants init && git -C mutants add -A` lets the tests
 that read git pass there. A test bounds the work it guards by counting it (`tests.support.calls`), never by timing it.
 Shared test helpers live in `tests/support.py`: a test fails when three test modules define the same function
@@ -50,8 +54,8 @@ A pull request that changes `project_validator/` adds a fragment, or carries the
 1. Set `__version__` in `project_validator/__init__.py`.
 2. Run `python -m tests.changelog assemble <version>`, which moves the fragments into the version's section of
    [CHANGELOG.md](CHANGELOG.md). Review and merge.
-3. Push the tag `v<version>`. The release workflow checks that tag, version and changelog agree, builds and tests the
-   wheel, publishes to PyPI and makes the GitHub release.
+3. Push the tag `v<version>`. The release workflow runs the full CI on it, checks that tag, version and changelog
+   agree, builds and tests the wheel, publishes to PyPI and makes the GitHub release.
 
 ## Dependency policy
 
@@ -67,8 +71,9 @@ optional.
 | [textual](https://github.com/Textualize/textual) `>=1.0` | optional (`tui`, `all`) | the TUI |
 | coverage.py, ruff, mypy, lizard, jscpd, mutmut, pytest, atheris, the npm tools | development and CI only | the quality gates; never imported by the validator |
 
-CI's tools are locked with hashes: `.github/requirements/<job>.in` names a job's tools and `<job>.txt` pins them. To
-change one, edit the `.in` file and run, in `.github/requirements`:
+CI's tools are locked with hashes: `.github/requirements/<job>.in` names a job's tools and `<job>.txt` pins them; a
+job installs them with `.github/actions/setup-python-deps` (`requirements: <job>`). To change one, edit the `.in`
+file and run, in `.github/requirements`:
 
 ```sh
 pip-compile --generate-hashes --allow-unsafe --strip-extras --no-emit-index-url --output-file=<job>.txt <job>.in

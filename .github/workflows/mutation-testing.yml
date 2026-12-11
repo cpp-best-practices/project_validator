@@ -4,14 +4,9 @@ name: mutation testing
 # or, for an equivalent mutant, skip it with `# pragma: no mutate` and the reason. The
 # verdicts are cached between runs, so a push re-tests only what changed; a push to main collects, from nothing, the map
 # of tests to functions that a new pull request's first run starts from (a pull request reads its base branch's caches).
+# ci.yml calls it, on pull requests and pushes to main; its concurrency covers this.
 on:
-  pull_request:
-  push:
-    branches: [main]
-
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  workflow_call:
 
 permissions:
   contents: read
@@ -27,12 +22,9 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - uses: ./.github/actions/setup-python-deps
         with:
-          python-version: "3.14"
-
-      - name: Install mutmut and the tests' dependencies
-        run: python -m pip install --require-hashes -r .github/requirements/mutation.txt
+          requirements: mutation
 
       # The verdicts of the newest earlier run (this pull request's, else main's), kept apart from mutants/ until
       # mutmut has made its copy of the tree; tests/mutation_cache.py merges them in.
@@ -157,12 +149,9 @@ jobs:
           cache: npm
 
       # The report tests render reports with the package of this checkout.
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - uses: ./.github/actions/setup-python-deps
         with:
-          python-version: "3.14"
-
-      - name: Install the package's dependencies
-        run: python -m pip install --require-hashes -r .github/requirements/test.txt
+          requirements: test
 
       - name: Install the JavaScript tools
         run: npm ci

@@ -2,8 +2,9 @@ version: 2
 # A release is taken a week after it is published, so a compromised one can be pulled first; security updates
 # are not delayed.
 updates:
+  # The workflows, and the local actions they share.
   - package-ecosystem: "github-actions"
-    directory: "/"
+    directories: ["/", "/.github/actions/*"]
     schedule:
       interval: "weekly"
     cooldown:

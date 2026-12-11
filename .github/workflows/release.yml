@@ -4,6 +4,7 @@ name: release
 # wheel installs and runs, publishes both to PyPI with trusted publishing (OIDC: no token is stored), and makes a
 # GitHub release with the version's CHANGELOG.md section. The tag must match `project_validator.__version__` and have
 # that section, and changelog.d/ must hold no fragment not yet assembled into it (upstream #540), or nothing is built.
+# Nor is anything built unless the full CI passes on the tagged commit (upstream #542).
 on:
   push:
     tags: ["v*"]
@@ -12,25 +13,30 @@ permissions:
   contents: read
 
 jobs:
+  # Every job of ci.yml, none skipped: a tag is not a pull request.
+  ci:
+    name: ci
+    uses: ./.github/workflows/ci.yml
+    secrets:
+      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+
   build:
     name: build and check the distributions
+    needs: ci
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - uses: ./.github/actions/setup-python-deps
         with:
-          python-version: "3.14"
+          requirements: release
 
       - name: Check the tag against the version and the changelog
         env:
           TAG: ${{ github.ref_name }}
         run: python tests/release_check.py "$TAG" --notes notes.md
-
-      - name: Install the build tools
-        run: python -m pip install --require-hashes -r .github/requirements/release.txt
 
       # Without isolation, the build uses the hash-locked setuptools installed above.
       - name: Build the sdist and the wheel

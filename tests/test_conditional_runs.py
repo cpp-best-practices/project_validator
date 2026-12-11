@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import unittest
+from pathlib import Path
 
 from project_validator.checks.static_analysis import static_analysis
 from project_validator.core import Result, Status
@@ -15,6 +16,7 @@ from project_validator.facts import Command
 from tests.support import GITHUB_WORKFLOW, make_context, temp_project
 
 PYTHON = {"pyproject.toml": "[project]\nname = 'app'\n", "app/__init__.py": ""}
+ROOT = Path(__file__).resolve().parent.parent
 PASSED = Status.PASS
 
 
@@ -72,6 +74,28 @@ class GithubConditionTests(unittest.TestCase):
             files = {GITHUB_WORKFLOW: json.dumps(caller), ".github/workflows/lint.yml": json.dumps(called)}
             with self.subTest(value=value):
                 self.assertEqual(_run(files).status, expected)
+
+    def test_a_job_skipped_by_change_detection_runs_before_merge(self) -> None:
+        """Rule 5 (#542): a job a change-detection job of the same workflow skips still runs on pull requests."""
+        changes = {"runs-on": "ubuntu-latest", "outputs": {"skip": "${{ steps.d.outputs.skip }}"}, "steps": []}
+        condition = "${{ !cancelled() && needs.changes.outputs.skip != 'true' }}"
+        files = _workflow({}, needs="changes", **{"if": condition})
+        workflow = json.loads(files[GITHUB_WORKFLOW]) | {"on": "pull_request"}
+        workflow["jobs"]["changes"] = changes
+        self.assertEqual(_run({GITHUB_WORKFLOW: json.dumps(workflow)}).status, Status.PASS)
+
+    def test_our_heavy_jobs_skipped_by_change_detection_run_before_merge(self) -> None:
+        """Our ci.yml (#542): the corpus, the browsers, mutation testing and fuzzing, gated by its `changes` job."""
+        github = ROOT / ".github"
+        files = {path.relative_to(ROOT).as_posix(): path.read_text() for path in github.rglob("*.y*ml")}
+        with temp_project({**PYTHON, **files}) as root:
+            commands = make_context(root).facts.of(Command)
+        prefix = f"{GITHUB_WORKFLOW}:"
+        for job in ("corpus[0]", "browsers", "mutation-testing → ", "fuzzing → "):
+            with self.subTest(job=job):
+                found = [command for command in commands if command.job.startswith(prefix + job)]
+                self.assertTrue(found)
+                self.assertTrue(any(not command.requires and not command.advisory for command in found))
 
     def test_a_variable_an_earlier_step_may_set_is_the_runs(self) -> None:
         """A step may set an output only when a secret is there, and an action may set any."""
