@@ -313,7 +313,7 @@ class DeterminismTests(unittest.TestCase):
         environment = {**os.environ, "PYTHONHASHSEED": seed, "PYTHONPATH": str(ROOT)}
         command = [sys.executable, "-c", CLOCKED, *clock, *arguments, project]
         return subprocess.run(  # noqa: S603 - this interpreter and the validator
-            command, cwd=cwd, env=environment, capture_output=True, text=True, check=False
+            command, cwd=cwd, env=environment, capture_output=True, text=True, encoding="utf-8", check=False
         ).stdout
 
     def test_every_output_is_the_same_on_two_runs(self) -> None:
