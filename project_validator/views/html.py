@@ -792,12 +792,15 @@ TOPBAR = (
 def render(analysis: Analysis) -> str:
     """The HTML report of `analysis`, as one self-contained document: no clock or timings, so two runs of one commit
     give the same bytes (#613)."""
-    navigation = "".join(f'<a href="#{anchor}">{e(label)}</a>' for anchor, label in SECTIONS)
     sections = (_hero, _overview, _detected, _results, _matrix, _facts, _run)
     body = (
         "".join(section(analysis) for section in sections[:5]) + _losses(analysis.score) + _next_steps(analysis.score)
     )
     body += "".join(section(analysis) for section in sections[5:])
+    # Only the sections this report has: one that could not be read has no matrix, losses or next steps.
+    navigation = "".join(
+        f'<a href="#{anchor}">{e(label)}</a>' for anchor, label in SECTIONS if f'id="{anchor}"' in body
+    )
     return (
         '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
         '<meta name="viewport" content="width=device-width, initial-scale=1">\n'

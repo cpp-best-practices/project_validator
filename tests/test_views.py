@@ -414,6 +414,17 @@ class HtmlTests(unittest.TestCase):
         cls.tags = _Tags()
         cls.tags.feed(cls.document)
 
+    def test_every_section_the_navigation_links_is_in_the_report(self) -> None:
+        """compiler-explorer's report, whose facts could not be extracted, linked to sections it did not have."""
+        error = ExtractionError("local automation", IndexError("tuple index out of range"))
+        for analysis in (
+            self.analysis,
+            dataclasses.replace(self.analysis, structure=None, error=error, score=None, reports=()),
+        ):
+            document = html.render(analysis)
+            for anchor in re.findall(r'href="#([\w-]+)"', document):
+                self.assertIn(f'id="{anchor}"', document)
+
     def test_the_hero_shows_the_counts_once_and_the_run_says_them_in_words(self) -> None:
         page = self.document
         hero = page[page.index('id="overview"') : page.index("</section>", page.index('id="overview"'))]
