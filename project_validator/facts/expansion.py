@@ -706,7 +706,7 @@ def _followed(
     """The expansions to follow, each with its builds.
 
     None if a definition would run itself again. Skips expansions holding in no build of `where`, and launched commands
-    no shorter than the launcher's (so launching ends)."""
+    no shorter than the launcher's words as run, variables expanded (so launching ends)."""
     held = [
         (found.expansion, both(where, found.when)) if isinstance(found, Only) else (found, where)
         for found in expansions
@@ -716,7 +716,7 @@ def _followed(
     if any(found.origin in chain for found in definitions if not (isinstance(found, Script) and found.inline)):
         return
     for found, when in held:
-        if when and (not isinstance(found, Launched) or len(found.argv) < len(command.argv)):
+        if when and (not isinstance(found, Launched) or len(found.argv) < len(resolved(command))):
             yield found, when
 
 
