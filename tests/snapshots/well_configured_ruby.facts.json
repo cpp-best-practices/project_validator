@@ -2614,6 +2614,7 @@
           "check"
         ]
       },
+      "reached": null,
       "read": [
         "Rakefile"
       ],
@@ -2645,6 +2646,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [
         "Rakefile"
       ],
@@ -2679,6 +2681,7 @@
           "line"
         ]
       },
+      "reached": null,
       "read": [
         "spec/spec_helper.rb"
       ],
@@ -2710,6 +2713,7 @@
           "scans"
         ]
       },
+      "reached": null,
       "read": [
         "Rakefile"
       ],
@@ -2742,6 +2746,7 @@
           "measures"
         ]
       },
+      "reached": null,
       "read": [
         "Rakefile"
       ],
@@ -2774,6 +2779,7 @@
           "strict"
         ]
       },
+      "reached": null,
       "read": [
         "Steepfile"
       ],
@@ -2805,6 +2811,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -2835,6 +2842,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -2867,6 +2875,7 @@
           "check"
         ]
       },
+      "reached": null,
       "read": [
         "Rakefile"
       ],
@@ -2898,6 +2907,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [
         "Rakefile"
       ],
@@ -2932,6 +2942,7 @@
           "line"
         ]
       },
+      "reached": null,
       "read": [
         "spec/spec_helper.rb"
       ],
@@ -2963,6 +2974,7 @@
           "scans"
         ]
       },
+      "reached": null,
       "read": [
         "Rakefile"
       ],
@@ -2995,6 +3007,7 @@
           "measures"
         ]
       },
+      "reached": null,
       "read": [
         "Rakefile"
       ],
@@ -3027,6 +3040,7 @@
           "strict"
         ]
       },
+      "reached": null,
       "read": [
         "Steepfile"
       ],
@@ -3058,6 +3072,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -3088,6 +3103,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -3120,6 +3136,7 @@
           "check"
         ]
       },
+      "reached": null,
       "read": [
         "Rakefile"
       ],
@@ -3151,6 +3168,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [
         "Rakefile"
       ],
@@ -3185,6 +3203,7 @@
           "line"
         ]
       },
+      "reached": null,
       "read": [
         "spec/spec_helper.rb"
       ],
@@ -3216,6 +3235,7 @@
           "scans"
         ]
       },
+      "reached": null,
       "read": [
         "Rakefile"
       ],
@@ -3248,6 +3268,7 @@
           "measures"
         ]
       },
+      "reached": null,
       "read": [
         "Rakefile"
       ],
@@ -3280,6 +3301,7 @@
           "strict"
         ]
       },
+      "reached": null,
       "read": [
         "Steepfile"
       ],
@@ -3311,6 +3333,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -3341,6 +3364,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -3373,6 +3397,7 @@
           "check"
         ]
       },
+      "reached": null,
       "read": [
         "Rakefile"
       ],
@@ -3404,6 +3429,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [
         "Rakefile"
       ],
@@ -3438,6 +3464,7 @@
           "line"
         ]
       },
+      "reached": null,
       "read": [
         "spec/spec_helper.rb"
       ],
@@ -3469,6 +3496,7 @@
           "scans"
         ]
       },
+      "reached": null,
       "read": [
         "Rakefile"
       ],
@@ -3501,6 +3529,7 @@
           "measures"
         ]
       },
+      "reached": null,
       "read": [
         "Rakefile"
       ],
@@ -3533,6 +3562,7 @@
           "strict"
         ]
       },
+      "reached": null,
       "read": [
         "Steepfile"
       ],
@@ -3564,6 +3594,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -3594,6 +3625,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -3626,6 +3658,7 @@
           "check"
         ]
       },
+      "reached": null,
       "read": [
         "Rakefile"
       ],
@@ -3657,6 +3690,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [
         "Rakefile"
       ],
@@ -3691,6 +3725,7 @@
           "line"
         ]
       },
+      "reached": null,
       "read": [
         "spec/spec_helper.rb"
       ],
@@ -3722,6 +3757,7 @@
           "scans"
         ]
       },
+      "reached": null,
       "read": [
         "Rakefile"
       ],
@@ -3754,6 +3790,7 @@
           "measures"
         ]
       },
+      "reached": null,
       "read": [
         "Rakefile"
       ],
@@ -3786,6 +3823,7 @@
           "strict"
         ]
       },
+      "reached": null,
       "read": [
         "Steepfile"
       ],
@@ -3817,6 +3855,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -3847,6 +3886,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -3879,6 +3919,7 @@
           "check"
         ]
       },
+      "reached": null,
       "read": [
         "Rakefile"
       ],
@@ -3910,6 +3951,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [
         "Rakefile"
       ],
@@ -3944,6 +3986,7 @@
           "line"
         ]
       },
+      "reached": null,
       "read": [
         "spec/spec_helper.rb"
       ],
@@ -3975,6 +4018,7 @@
           "scans"
         ]
       },
+      "reached": null,
       "read": [
         "Rakefile"
       ],
@@ -4007,6 +4051,7 @@
           "measures"
         ]
       },
+      "reached": null,
       "read": [
         "Rakefile"
       ],
@@ -4039,6 +4084,7 @@
           "strict"
         ]
       },
+      "reached": null,
       "read": [
         "Steepfile"
       ],
@@ -4070,6 +4116,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -4100,6 +4147,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -4165,6 +4213,7 @@
           "detected"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -4228,6 +4277,7 @@
           "detected"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -4260,6 +4310,7 @@
           "measures"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."

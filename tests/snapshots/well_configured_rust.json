@@ -1616,7 +1616,6 @@
             "answer": "yes",
             "defined": {
               "clippy": [
-                "Cargo.toml",
                 "fuzz/Cargo.toml"
               ]
             },
@@ -2084,7 +2083,7 @@
     },
     "static-analysis": {
       "details": [],
-      "message": "the root: clippy (Cargo.toml) runs; fuzz: clippy (Cargo.toml, fuzz/Cargo.toml) runs",
+      "message": "the root: clippy (Cargo.toml) runs; fuzz: clippy (fuzz/Cargo.toml) runs",
       "status": "PASS"
     },
     "status-badges": {

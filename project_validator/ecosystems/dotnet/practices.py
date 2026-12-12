@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import re
-from pathlib import PurePosixPath
 
 from project_validator.ecosystems.dotnet import (
     CSHARP,
@@ -11,14 +10,13 @@ from project_validator.ecosystems.dotnet import (
     FSHARP,
     PROJECT_FILES,
     SETTINGS_FILES,
-    SHARED_SETTINGS,
     cancelled_by,
     categories_off,
     msbuild_property,
+    projects_reached,
 )
-from project_validator.facts import Facts, Setting
 from project_validator.facts.practices import Practice, PracticeName, Wording, always, required, requirement_reader
-from project_validator.facts.scopes import Reached, package_reader, reached_below
+from project_validator.facts.scopes import package_reader
 from project_validator.text import Pattern, pattern
 
 ANALYSIS_MODE = Pattern(
@@ -75,22 +73,13 @@ DOTNET_WARNING_SETTINGS = requirement_reader(
 MSBUILD_PROJECTS = package_reader("MSBuild", PROJECT_FILES)
 
 
-def _projects_reached(setting: Setting, facts: Facts) -> Reached:
-    """A project file's settings reach that project; Directory.Build.props (and the other files MSBuild reads above
-    every project) the projects below it."""
-    path = PurePosixPath(setting.path)
-    if path.name in SHARED_SETTINGS:
-        return reached_below("MSBuild", facts, str(path.parent), below=True)
-    return Reached("MSBuild", frozenset({setting.path}))
-
-
 # The .NET analyzers cover C# only.
 CSHARP_WARNINGS = Practice(
     name=PracticeName.WARNINGS,
     languages=frozenset({CSHARP}),
     requirements=always(*_CSHARP_WARNINGS),
     reads=(DOTNET_WARNING_SETTINGS.name,),
-    scope=_projects_reached,
+    scope=projects_reached,
     words=Wording(
         kind=".NET analyzer settings",
         hint="set <AnalysisMode>All</AnalysisMode>, <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild> and "
@@ -104,7 +93,7 @@ FSHARP_WARNINGS_PRACTICE = Practice(
     languages=frozenset({FSHARP}),
     requirements=always(*_FSHARP_WARNINGS),
     reads=(DOTNET_WARNING_SETTINGS.name,),
-    scope=_projects_reached,
+    scope=projects_reached,
     words=Wording(
         kind=".NET analyzer settings",
         hint="turn on F# warnings with <WarnOn> (or --warnon:)",
@@ -118,7 +107,7 @@ WARNINGS_AS_ERRORS = Practice(
     requirements=always(*_DOTNET_WARNINGS_AS_ERRORS),
     any_one=True,
     reads=(DOTNET_WARNING_SETTINGS.name,),
-    scope=_projects_reached,
+    scope=projects_reached,
     words=Wording(
         kind="warnings as errors",
         searched="the MSBuild settings or CI configuration",

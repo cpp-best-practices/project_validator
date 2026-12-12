@@ -14,9 +14,10 @@ from pathlib import PurePosixPath
 from project_validator.facts import Facts
 from project_validator.facts.auxiliary import selectors
 from project_validator.facts.roles import role
+from project_validator.facts.scopes import Place, applied
 from project_validator.facts.structure import Unit, tests_unit
 from project_validator.facts.testing import TEST
-from project_validator.facts.tools import AFTER_MERGE, WEAKER, Tool, known_tools, owner, within
+from project_validator.facts.tools import AFTER_MERGE, WEAKER, Tool, known_tools, owner, unscoped, within
 from project_validator.questions import (
     Answer,
     LanguageAnswers,
@@ -24,6 +25,7 @@ from project_validator.questions import (
     inert_runs,
     per_unit,
     runs_of,
+    unapplied,
     unknowns_for,
 )
 from project_validator.questions.reach import PATHED, Reach, reach
@@ -76,6 +78,8 @@ class ToolAnswer:
     advisory: tuple[tuple[str, str], ...] = ()
     # Tools CI names only in commands that check no code, with why.
     inert: tuple[tuple[str, str], ...] = ()
+    # Tools build settings run here, but not on every target compiling the language's files (see `scopes`).
+    unapplied: tuple[str, ...] = ()
     # When every defining file here belongs to separate test units, those units.
     lent_by: tuple[str, ...] = ()
     # How much of the unit's product code the providing runs reach, when not all.
@@ -163,6 +167,7 @@ class ToolAnswer:
             advisory=dict(self.advisory),
             # Only where some tool is named in a command that checks nothing (upstream #476).
             **({"inert": dict(self.inert)} if self.inert else {}),
+            **({"unapplied": list(self.unapplied)} if self.unapplied else {}),
             # Only for the tests question's answers that have them (upstream #482).
             **({"fixtures": list(self.fixtures)} if self.fixtures else {}),
             **({} if self.holds_code else {"holds_code": False}),
@@ -233,10 +238,18 @@ def _applies(aspect: str, facts: Facts, unit: str, auxiliary: tuple[str, ...]) -
     return applies
 
 
-def _defined(aspect: str, known: tuple[Tool, ...], facts: Facts, unit: str, auxiliary: tuple[str, ...]) -> _Defined:
-    """Each known tool defined in files that apply to `unit`, with those files."""
-    applies = _applies(aspect, facts, unit, auxiliary)
-    found = ((tool.name, tuple(path for path in tool.defined(aspect, facts) if applies(tool, path))) for tool in known)
+def _defined(aspect: str, known: tuple[Tool, ...], facts: Facts, at: Place, auxiliary: tuple[str, ...]) -> _Defined:
+    """Each known tool defined in files that apply to the unit (`at`), with those files: by their paths, and those the
+    build scopes where it applies them (docs/rules.md section 4)."""
+    applies = _applies(aspect, facts, at[1], auxiliary)
+
+    def kept(tool: Tool) -> tuple[str, ...]:
+        definition = tool.definitions.get(aspect)
+        scope = unscoped if definition is None else definition.scope
+        paths = (path for path in tool.defined(aspect, facts) if applies(tool, path))
+        return applied(paths, lambda path: scope(path, facts), at, facts)
+
+    found = ((tool.name, kept(tool)) for tool in known)
     return tuple((name, paths) for name, paths in found if paths)
 
 
@@ -297,7 +310,7 @@ def tool_answer(
         answer=_verdict(level, runs, unknowns := unknowns_for(known, facts, language=language)),
         reach=_reach(aspect, level, language, unit, facts, auxiliary),
         late_reach=_reach(aspect, level, language, unit, facts, auxiliary, late=True),
-        defined=(defined := _defined(aspect, known, facts, unit, auxiliary)),
+        defined=(defined := _defined(aspect, known, facts, (language, unit), auxiliary)),
         lent_by=lending_units(defined, facts, unit),
         placeholders=_placeholders(aspect, known, facts, unit, auxiliary),
         known=tuple(_known(tool, aspect) for tool in known),
@@ -305,6 +318,7 @@ def tool_answer(
         unknown_definitions=unknowns_for(known, facts, hiding=("settings",), language=language),
         advisory=_advisory(aspect, language, unit, facts, auxiliary, runs),
         inert=inert_runs(known, language, facts, (found.name for found in runs)),
+        unapplied=unapplied(aspect, language, unit, facts, auxiliary=auxiliary),
     )
 
 

@@ -78,7 +78,8 @@ lizard.
 ## `static-analysis`
 
 `cargo clippy` or a clippy action; lints in `clippy.toml` or Cargo.toml's `[lints.clippy]`.
-`[workspace.lints]` counts only in the crates that set `lints.workspace = true`, here and for every check.
+`[workspace.lints]` counts only in the crates that set `lints.workspace = true`, here and for every check. A package's
+`[lints.clippy]` configures only that package, the root's too; `clippy.toml` counts by its path.
 
 ## `copy-paste-detection`
 

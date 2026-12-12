@@ -147,8 +147,10 @@ lizard, or clang-tidy with `readability-function-size` enabled in `.clang-tidy` 
 
 clang-tidy and cppcheck: run directly (`run-clang-tidy` too), by `cpp-linter/cpp-linter-action`,
 `ZedThree/clang-tidy-review` or `deep5050/cppcheck-action`, by a CI build with `CMAKE_CXX_CLANG_TIDY` or
-`CMAKE_CXX_CPPCHECK` set, or by a custom target CI builds. clang-tidy needs its checks chosen in a `.clang-tidy`. The
-Clang Static Analyzer counts as `scan-build --status-bugs`; plain `scan-build` and Coverity Scan only report, and warn.
+`CMAKE_CXX_CPPCHECK` set, or by a custom target CI builds. Set in CMake files, the variable or target property
+(`CXX_CLANG_TIDY`) counts where the build applies it, as flags do: a unit counts when every target compiling its sources
+gets it. clang-tidy needs its checks chosen in a `.clang-tidy`. The Clang Static Analyzer counts as
+`scan-build --status-bugs`; plain `scan-build` and Coverity Scan only report, and warn.
 
 ## `copy-paste-detection`
 

@@ -8,7 +8,7 @@ MSBuild). Code no known target compiles keeps every setting of the build, as bef
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from pathlib import PurePosixPath
 
@@ -44,6 +44,23 @@ def covering(reached: Iterable[Reached], at: Place, facts: Facts) -> frozenset[R
         elif wanted <= frozenset().union(*(each.targets for each in found)):
             counted.update(each for each in found if each.targets & wanted)
     return frozenset(counted)
+
+
+def applied[T](found: Iterable[T], reached: Callable[[T], Reached | None], at: Place, facts: Facts) -> tuple[T, ...]:
+    """Those of `found` that count at `at`: each the build does not scope (`reached` None), and those `covering`
+    keeps."""
+    scoped = [(each, reached(each)) for each in found]
+    counted = covering((where for _each, where in scoped if where is not None), at, facts)
+    return tuple(each for each, where in scoped if where is None or where in counted)
+
+
+def joined(found: Iterable[Reached | None]) -> Reached | None:
+    """What settings of one build reach together: None when one of them is not scoped, or none is given."""
+    found = tuple(found)
+    if not found or None in found:
+        return None
+    reached = [each for each in found if each is not None]
+    return Reached(reached[0].build, frozenset().union(*(each.targets for each in reached)))
 
 
 def _compiling(build: str, facts: Facts) -> Mapping[Place, frozenset[str]]:
@@ -126,4 +143,4 @@ class Links:
         return frozenset(consumer for held in holders for consumer, uses, _passes in self.edges.get(held, ()) if uses)
 
 
-__all__ = ["Links", "Place", "Reached", "covering", "package_reader", "reached_below"]
+__all__ = ["Links", "Place", "Reached", "applied", "covering", "joined", "package_reader", "reached_below"]

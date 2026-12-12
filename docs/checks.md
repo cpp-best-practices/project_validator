@@ -95,7 +95,9 @@ The ecosystem pages name tools and settings; these rules apply to all of them an
 - **A setting counts where the build applies it.** A compiler or lint setting in a build file (warnings, warnings as
   errors, hardening, sanitizers) counts in a unit when every target compiling the unit's code gets it through the
   build's own scoping: a CMake target's flags reach the targets linking it, a Cargo package's `[lints]` that package,
-  `Directory.Build.props` the projects below it. The ecosystem pages say how each build scopes.
+  `Directory.Build.props` the projects below it. So do analyzer settings in build files (`CMAKE_CXX_CLANG_TIDY`, an
+  analyzer package reference, `[lints.clippy]`); tool configuration files (`.clang-tidy`, clippy's own) count by
+  their path. The ecosystem pages say how each build scopes.
 - **A threshold must be able to fail.** A coverage floor of 0 gates nothing, and a function length limit of 1000 or
   more is no limit (`policy/thresholds.toml`).
 - **A formatter must check, not rewrite** (`black --check`, not `black .`), unless the job then fails on the change or

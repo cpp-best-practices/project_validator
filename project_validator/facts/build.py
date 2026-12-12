@@ -126,7 +126,8 @@ class BuildTarget(Fact):
 class BuildSetting(Fact):
     """A build system setting and its value, such as `CMAKE_CXX_EXTENSIONS` or Meson's `werror`.
 
-    A `default` is what an option or cache variable takes unless configured otherwise.
+    A `default` is what an option or cache variable takes unless configured otherwise. `reaches` as for
+    `CompilerOption`.
     """
 
     build_system: str
@@ -135,6 +136,7 @@ class BuildSetting(Fact):
     applies: Applies
     target: str | None = None
     default: bool = False
+    reaches: frozenset[str] | None = None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

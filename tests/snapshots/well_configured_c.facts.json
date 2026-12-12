@@ -5492,6 +5492,10 @@
       "kind": "BuildSetting",
       "name": "ENABLE_COVERAGE",
       "origin": "CMakeLists.txt:20:1 (option)",
+      "reaches": [
+        "fuzz_tester",
+        "tests"
+      ],
       "target": null,
       "value": "OFF"
     },
@@ -5561,6 +5565,10 @@
       "kind": "BuildSetting",
       "name": "ENABLE_SANITIZERS",
       "origin": "CMakeLists.txt:26:1 (option)",
+      "reaches": [
+        "fuzz_tester",
+        "tests"
+      ],
       "target": null,
       "value": "OFF"
     },
@@ -5643,6 +5651,10 @@
       "kind": "BuildSetting",
       "name": "WARNINGS_AS_ERRORS",
       "origin": "CMakeLists.txt:36:1 (option)",
+      "reaches": [
+        "fuzz_tester",
+        "tests"
+      ],
       "target": null,
       "value": "ON"
     },
@@ -5778,6 +5790,10 @@
       "kind": "BuildSetting",
       "name": "CMAKE_C_EXTENSIONS",
       "origin": "CMakeLists.txt:8:1 (set)",
+      "reaches": [
+        "fuzz_tester",
+        "tests"
+      ],
       "target": null,
       "value": "OFF"
     },
@@ -5788,6 +5804,10 @@
       "kind": "BuildSetting",
       "name": "CMAKE_EXPORT_COMPILE_COMMANDS",
       "origin": "CMakeLists.txt:9:1 (set)",
+      "reaches": [
+        "fuzz_tester",
+        "tests"
+      ],
       "target": null,
       "value": "ON"
     },
@@ -5845,6 +5865,7 @@
           "path"
         ]
       },
+      "reached": null,
       "read": [
         "CMakeLists.txt"
       ],
@@ -5877,6 +5898,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -5910,6 +5932,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -5945,6 +5968,7 @@
           "line"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -5975,6 +5999,7 @@
           "checks"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -6006,6 +6031,7 @@
           "measures"
         ]
       },
+      "reached": null,
       "read": [
         ".clang-tidy"
       ],
@@ -6036,6 +6062,7 @@
           "checks"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -6066,6 +6093,7 @@
           "path"
         ]
       },
+      "reached": null,
       "read": [
         "CMakeLists.txt"
       ],
@@ -6098,6 +6126,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -6131,6 +6160,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -6166,6 +6196,7 @@
           "line"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -6196,6 +6227,7 @@
           "checks"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -6227,6 +6259,7 @@
           "measures"
         ]
       },
+      "reached": null,
       "read": [
         ".clang-tidy"
       ],
@@ -6257,6 +6290,7 @@
           "checks"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -6287,6 +6321,7 @@
           "path"
         ]
       },
+      "reached": null,
       "read": [
         "CMakeLists.txt"
       ],
@@ -6319,6 +6354,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -6352,6 +6388,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -6387,6 +6424,7 @@
           "line"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -6417,6 +6455,7 @@
           "checks"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -6448,6 +6487,7 @@
           "measures"
         ]
       },
+      "reached": null,
       "read": [
         ".clang-tidy"
       ],
@@ -6478,6 +6518,7 @@
           "checks"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -6508,6 +6549,7 @@
           "path"
         ]
       },
+      "reached": null,
       "read": [
         "CMakeLists.txt"
       ],
@@ -6540,6 +6582,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -6573,6 +6616,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -6608,6 +6652,7 @@
           "line"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -6638,6 +6683,7 @@
           "checks"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -6669,6 +6715,7 @@
           "measures"
         ]
       },
+      "reached": null,
       "read": [
         ".clang-tidy"
       ],
@@ -6699,6 +6746,7 @@
           "checks"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -6729,6 +6777,7 @@
           "path"
         ]
       },
+      "reached": null,
       "read": [
         "CMakeLists.txt"
       ],
@@ -6761,6 +6810,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -6794,6 +6844,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -6829,6 +6880,7 @@
           "line"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -6859,6 +6911,7 @@
           "checks"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -6890,6 +6943,7 @@
           "measures"
         ]
       },
+      "reached": null,
       "read": [
         ".clang-tidy"
       ],
@@ -6920,6 +6974,7 @@
           "checks"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -6950,6 +7005,7 @@
           "path"
         ]
       },
+      "reached": null,
       "read": [
         "CMakeLists.txt"
       ],
@@ -6982,6 +7038,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -7015,6 +7072,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -7050,6 +7108,7 @@
           "line"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -7080,6 +7139,7 @@
           "checks"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -7111,6 +7171,7 @@
           "measures"
         ]
       },
+      "reached": null,
       "read": [
         ".clang-tidy"
       ],
@@ -7141,6 +7202,7 @@
           "checks"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -7171,6 +7233,7 @@
           "path"
         ]
       },
+      "reached": null,
       "read": [
         "CMakeLists.txt"
       ],
@@ -7203,6 +7266,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -7236,6 +7300,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -7271,6 +7336,7 @@
           "line"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -7301,6 +7367,7 @@
           "checks"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -7332,6 +7399,7 @@
           "measures"
         ]
       },
+      "reached": null,
       "read": [
         ".clang-tidy"
       ],
@@ -7362,6 +7430,7 @@
           "checks"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -7392,6 +7461,7 @@
           "path"
         ]
       },
+      "reached": null,
       "read": [
         "CMakeLists.txt"
       ],
@@ -7424,6 +7494,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -7457,6 +7528,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -7492,6 +7564,7 @@
           "line"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -7522,6 +7595,7 @@
           "checks"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -7553,6 +7627,7 @@
           "measures"
         ]
       },
+      "reached": null,
       "read": [
         ".clang-tidy"
       ],
@@ -7583,6 +7658,7 @@
           "checks"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -7613,6 +7689,7 @@
           "path"
         ]
       },
+      "reached": null,
       "read": [
         "CMakeLists.txt"
       ],
@@ -7645,6 +7722,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -7678,6 +7756,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -7713,6 +7792,7 @@
           "line"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -7743,6 +7823,7 @@
           "checks"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -7774,6 +7855,7 @@
           "measures"
         ]
       },
+      "reached": null,
       "read": [
         ".clang-tidy"
       ],
@@ -7804,6 +7886,7 @@
           "checks"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -7834,6 +7917,7 @@
           "path"
         ]
       },
+      "reached": null,
       "read": [
         "CMakeLists.txt"
       ],
@@ -7866,6 +7950,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -7899,6 +7984,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -7934,6 +8020,7 @@
           "line"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -7964,6 +8051,7 @@
           "checks"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -7995,6 +8083,7 @@
           "measures"
         ]
       },
+      "reached": null,
       "read": [
         ".clang-tidy"
       ],
@@ -8025,6 +8114,7 @@
           "checks"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -8055,6 +8145,7 @@
           "path"
         ]
       },
+      "reached": null,
       "read": [
         "CMakeLists.txt"
       ],
@@ -8087,6 +8178,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -8120,6 +8212,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -8155,6 +8248,7 @@
           "line"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -8185,6 +8279,7 @@
           "checks"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -8216,6 +8311,7 @@
           "measures"
         ]
       },
+      "reached": null,
       "read": [
         ".clang-tidy"
       ],
@@ -8246,6 +8342,7 @@
           "checks"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -8276,6 +8373,7 @@
           "path"
         ]
       },
+      "reached": null,
       "read": [
         "CMakeLists.txt"
       ],
@@ -8308,6 +8406,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -8341,6 +8440,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -8376,6 +8476,7 @@
           "line"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -8406,6 +8507,7 @@
           "checks"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -8437,6 +8539,7 @@
           "measures"
         ]
       },
+      "reached": null,
       "read": [
         ".clang-tidy"
       ],
@@ -8467,6 +8570,7 @@
           "checks"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -8497,6 +8601,7 @@
           "path"
         ]
       },
+      "reached": null,
       "read": [
         "CMakeLists.txt"
       ],
@@ -8529,6 +8634,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -8562,6 +8668,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -8597,6 +8704,7 @@
           "line"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -8627,6 +8735,7 @@
           "checks"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -8658,6 +8767,7 @@
           "measures"
         ]
       },
+      "reached": null,
       "read": [
         ".clang-tidy"
       ],
@@ -8688,6 +8798,7 @@
           "checks"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -8718,6 +8829,7 @@
           "path"
         ]
       },
+      "reached": null,
       "read": [
         "CMakeLists.txt"
       ],
@@ -8750,6 +8862,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -8783,6 +8896,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -8818,6 +8932,7 @@
           "line"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -8848,6 +8963,7 @@
           "checks"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -8879,6 +8995,7 @@
           "measures"
         ]
       },
+      "reached": null,
       "read": [
         ".clang-tidy"
       ],
@@ -8909,6 +9026,7 @@
           "checks"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -8939,6 +9057,7 @@
           "path"
         ]
       },
+      "reached": null,
       "read": [
         "CMakeLists.txt"
       ],
@@ -8971,6 +9090,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -9004,6 +9124,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -9039,6 +9160,7 @@
           "line"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -9069,6 +9191,7 @@
           "checks"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -9100,6 +9223,7 @@
           "measures"
         ]
       },
+      "reached": null,
       "read": [
         ".clang-tidy"
       ],
@@ -9130,6 +9254,7 @@
           "checks"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -9160,6 +9285,7 @@
           "path"
         ]
       },
+      "reached": null,
       "read": [
         "CMakeLists.txt"
       ],
@@ -9192,6 +9318,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -9225,6 +9352,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -9260,6 +9388,7 @@
           "line"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -9290,6 +9419,7 @@
           "checks"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -9321,6 +9451,7 @@
           "measures"
         ]
       },
+      "reached": null,
       "read": [
         ".clang-tidy"
       ],
@@ -9351,6 +9482,7 @@
           "checks"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -9381,6 +9513,7 @@
           "path"
         ]
       },
+      "reached": null,
       "read": [
         "CMakeLists.txt"
       ],
@@ -9413,6 +9546,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -9446,6 +9580,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -9481,6 +9616,7 @@
           "line"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -9511,6 +9647,7 @@
           "checks"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -9542,6 +9679,7 @@
           "measures"
         ]
       },
+      "reached": null,
       "read": [
         ".clang-tidy"
       ],
@@ -9572,6 +9710,7 @@
           "checks"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -9602,6 +9741,7 @@
           "path"
         ]
       },
+      "reached": null,
       "read": [
         "CMakeLists.txt"
       ],
@@ -9634,6 +9774,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -9667,6 +9808,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -9702,6 +9844,7 @@
           "line"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -9732,6 +9875,7 @@
           "checks"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -9763,6 +9907,7 @@
           "measures"
         ]
       },
+      "reached": null,
       "read": [
         ".clang-tidy"
       ],
@@ -9793,6 +9938,7 @@
           "checks"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -9823,6 +9969,7 @@
           "path"
         ]
       },
+      "reached": null,
       "read": [
         "CMakeLists.txt"
       ],
@@ -9855,6 +10002,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -9888,6 +10036,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -9923,6 +10072,7 @@
           "line"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -9953,6 +10103,7 @@
           "checks"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -9984,6 +10135,7 @@
           "measures"
         ]
       },
+      "reached": null,
       "read": [
         ".clang-tidy"
       ],
@@ -10014,6 +10166,7 @@
           "checks"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -10044,6 +10197,7 @@
           "path"
         ]
       },
+      "reached": null,
       "read": [
         "CMakeLists.txt"
       ],
@@ -10076,6 +10230,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -10109,6 +10264,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -10144,6 +10300,7 @@
           "line"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -10174,6 +10331,7 @@
           "checks"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -10205,6 +10363,7 @@
           "measures"
         ]
       },
+      "reached": null,
       "read": [
         ".clang-tidy"
       ],
@@ -10235,6 +10394,7 @@
           "checks"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -10267,6 +10427,7 @@
           "check"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -10298,6 +10459,7 @@
           "check"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -10328,6 +10490,7 @@
           "checks"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -10358,6 +10521,7 @@
           "path"
         ]
       },
+      "reached": null,
       "read": [
         "CMakeLists.txt"
       ],
@@ -10388,6 +10552,7 @@
           "scans"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -10419,6 +10584,7 @@
           "scans"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -10469,6 +10635,7 @@
           "detected"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."

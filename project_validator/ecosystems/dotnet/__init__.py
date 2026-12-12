@@ -7,7 +7,8 @@ count as CI configuration when CI builds the project.
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Mapping
+from dataclasses import replace
 from fnmatch import fnmatchcase
 from pathlib import Path, PurePosixPath
 
@@ -20,6 +21,7 @@ from project_validator.facts.axes import versions_axis
 from project_validator.facts.dependencies import PackageManager, lockfile_reader, manifest_reader
 from project_validator.facts.licenses import declared_license_reader
 from project_validator.facts.outputs import BuildOutput, directories, ignored_at_top_level
+from project_validator.facts.scopes import Reached, joined, reached_below
 from project_validator.facts.tools import BY_SETTINGS, Claim, Definition, Run, unless_off
 
 CSHARP = "C#"
@@ -176,23 +178,33 @@ def _covers(path: str, project: str) -> bool:
     return PurePosixPath(path).name in _ABOVE and (str(folder) == "." or PurePosixPath(project).is_relative_to(folder))
 
 
+def projects_reached(path: str, facts: Facts) -> Reached:
+    """A project file's settings reach that project; Directory.Build.props (and the other files MSBuild reads above
+    every project) the projects below it."""
+    if PurePosixPath(path).name in SHARED_SETTINGS:
+        return reached_below("MSBuild", facts, str(PurePosixPath(path).parent), below=True)
+    return Reached("MSBuild", frozenset({path}))
+
+
+def _references(facts: Facts, prefix: str) -> list[Setting]:
+    references = facts.where(Setting, tool="MSBuild", key="PackageReference")
+    return [found for found in references if str(found.value).lower().startswith(prefix.lower())]
+
+
 def _analyzer_package(prefix: str) -> Claim:
-    """An analyzer NuGet package, which runs on every build of a project referencing it."""
+    """An analyzer NuGet package, which runs on every build of the projects referencing it."""
 
     def analyses(command: Command, facts: Facts) -> Run | None:
-        references = facts.where(Setting, tool="MSBuild", key="PackageReference")
-        read = [found for found in references if str(found.value).lower().startswith(prefix.lower())]
-        return analysed(read=read) if builds_project(command) and read else None
+        if not builds_project(command) or not (read := _references(facts, prefix)):
+            return None
+        reached = joined(projects_reached(found.path, facts) for found in read)
+        return replace(analysed(read=read), reached=reached)
 
     return analyses
 
 
 def _analyzer_definition(prefix: str) -> Definition:
-    def found(facts: Facts) -> Iterator[str]:
-        references = facts.where(Setting, tool="MSBuild", key="PackageReference")
-        return (found.path for found in references if str(found.value).lower().startswith(prefix.lower()))
-
-    return Definition(found=found)
+    return Definition(found=lambda facts: (found.path for found in _references(facts, prefix)), scope=projects_reached)
 
 
 # The SDK's own analyzers count as compiler warnings; static analysis needs an extra package.

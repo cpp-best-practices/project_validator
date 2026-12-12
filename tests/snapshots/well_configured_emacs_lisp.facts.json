@@ -2359,6 +2359,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -2390,6 +2391,7 @@
           "line"
         ]
       },
+      "reached": null,
       "read": [
         "test/shop-test.el"
       ],
@@ -2422,6 +2424,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -2453,6 +2456,7 @@
           "line"
         ]
       },
+      "reached": null,
       "read": [
         "test/shop-test.el"
       ],
@@ -2485,6 +2489,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -2516,6 +2521,7 @@
           "line"
         ]
       },
+      "reached": null,
       "read": [
         "test/shop-test.el"
       ],
@@ -2548,6 +2554,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -2579,6 +2586,7 @@
           "line"
         ]
       },
+      "reached": null,
       "read": [
         "test/shop-test.el"
       ],
@@ -2611,6 +2619,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -2642,6 +2651,7 @@
           "line"
         ]
       },
+      "reached": null,
       "read": [
         "test/shop-test.el"
       ],
@@ -2674,6 +2684,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -2705,6 +2716,7 @@
           "line"
         ]
       },
+      "reached": null,
       "read": [
         "test/shop-test.el"
       ],
@@ -2737,6 +2749,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -2768,6 +2781,7 @@
           "line"
         ]
       },
+      "reached": null,
       "read": [
         "test/shop-test.el"
       ],
@@ -2800,6 +2814,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -2831,6 +2846,7 @@
           "line"
         ]
       },
+      "reached": null,
       "read": [
         "test/shop-test.el"
       ],
@@ -2863,6 +2879,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -2894,6 +2911,7 @@
           "line"
         ]
       },
+      "reached": null,
       "read": [
         "test/shop-test.el"
       ],
@@ -2923,6 +2941,7 @@
           "checks"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -2950,6 +2969,7 @@
           "checks"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -3013,6 +3033,7 @@
           "detected"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -3076,6 +3097,7 @@
           "detected"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."

@@ -19,17 +19,19 @@ from project_validator.components import known
 from project_validator.facts import ActionStep, Command, Fact, Facts, Origin, Setting, resolved
 from project_validator.facts.conditions import NOT
 from project_validator.facts.expansion import action_repository
-from project_validator.facts.scopes import Reached, covering
+from project_validator.facts.scopes import Reached, applied
 from project_validator.facts.settings import SettingsReader
 from project_validator.facts.tools import (
     NEW_FINDINGS_ONLY,
     InertRun,
+    Scope,
     ToolRun,
     advisory_of,
     checks_nothing,
     owner,
     runs_nothing,
     undone,
+    unscoped,
 )
 from project_validator.text import Pattern
 
@@ -80,10 +82,6 @@ def _kept(_setting: Setting, _facts: Facts) -> str:
 
 def _everywhere(_facts: Facts, _at: Place | None) -> bool:
     return True
-
-
-def _unscoped(_setting: Setting, _facts: Facts) -> Reached | None:
-    return None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -239,8 +237,8 @@ class Practice:
     # Parts of a requirement asking several settings at once (PHPUnit's failOnWarning, failOnNotice…): when not met,
     # those found are named beside those missing.
     parts: tuple[Requirement, ...] = ()
-    # The build targets a settings-file match reaches, when the build scopes it (Cargo's [lints]); None: everywhere.
-    scope: Callable[[Setting, Facts], Reached | None] = _unscoped
+    # Where a settings-file match reaches, when the build scopes it (Cargo's [lints]).
+    scope: Scope = unscoped
 
 
 def known_practices() -> tuple[Practice, ...]:
@@ -349,15 +347,14 @@ def met(
     commands = _ci_commands(requirement, facts, ci_texts(facts) if texts is None else texts, at)
     runs = _ci_runs(requirement, facts, at)
     settings = (
-        Evidence(setting.path, reached=practice.scope(setting, facts))
+        Evidence(setting.path, reached=practice.scope(setting.path, facts))
         for setting in _meeting(practice.reads, requirement, facts)
         if not requirement.cancelled(setting, facts)
     )
     found = (evidence for evidence in requirement.found(facts, compiler) if _switched_on(evidence, facts))
     scoped = (*settings, *found)
     if at is not None:
-        counted = covering((evidence.reached for evidence in scoped if evidence.reached), at, facts)
-        scoped = tuple(evidence for evidence in scoped if evidence.reached is None or evidence.reached in counted)
+        scoped = applied(scoped, lambda evidence: evidence.reached, at, facts)
     return tuple(dict.fromkeys((*commands, *runs, *(replace(evidence, reached=None) for evidence in scoped))))
 
 

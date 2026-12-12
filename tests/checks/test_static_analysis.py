@@ -20,6 +20,8 @@ from tests.support import (
     WELL_CONFIGURED_GO,
     WELL_CONFIGURED_PYTHON,
     WELL_CONFIGURED_RUST,
+    checked_with_steps,
+    dotnet_projects,
     github_job,
     run_as,
     run_in_every_layout,
@@ -48,7 +50,7 @@ class StaticAnalysisTests(unittest.TestCase):
             (
                 WELL_CONFIGURED_RUST,
                 (RUST,),
-                "the root: clippy (Cargo.toml) runs; fuzz: clippy (Cargo.toml, fuzz/Cargo.toml) runs",
+                "the root: clippy (Cargo.toml) runs; fuzz: clippy (fuzz/Cargo.toml) runs",
             ),
             (WELL_CONFIGURED_GO, (GO,), "go vet, staticcheck and golangci-lint (.golangci.yml) run"),
         )
@@ -95,6 +97,37 @@ class CAndCxxTests(unittest.TestCase):
             f"clang-tidy and cppcheck run, but {DEFAULTS.format('clang-tidy')}", C_HINT, held="rest"
         )
         self.assertEqual(self._run(files), expected)
+
+    def test_an_analyzer_target_property_counts_only_where_every_target_gets_it(self) -> None:
+        """uber/h3 sets C_CLANG_TIDY on its library only: its apps and tests are not analysed."""
+        cmake = (
+            "cmake_minimum_required(VERSION 3.20)\nproject(p CXX)\nadd_library(core core.cpp)\n"
+            "add_executable(app main.cpp)\nset_target_properties({} PROPERTIES CXX_CLANG_TIDY clang-tidy)\n"
+        )
+        files = {"core.cpp": "int f() { return 1; }\n", "main.cpp": "int main() {}\n", **CLANG_TIDY_CONFIG}
+        cases = (
+            ("core", "the build runs clang-tidy on only some of the targets compiling the C++ files here"),
+            ("core app", "clang-tidy (.clang-tidy) runs"),
+        )
+        for targets, message in cases:
+            with self.subTest(targets):
+                project = {**files, "CMakeLists.txt": cmake.format(targets)}
+                result = checked_with_steps(static_analysis, project, "cmake -S . -B build")
+                self.assertIn(f"C++: {message}", result.message)
+
+
+class DotnetTests(unittest.TestCase):
+    def test_an_analyzer_package_counts_only_where_every_project_references_it(self) -> None:
+        roslynator = '<PackageReference Include="Roslynator.Analyzers" Version="4.12.0" />'
+        cases = (
+            (dotnet_projects(project=roslynator, other=""), Status.FAIL, "the build runs Roslynator on only some"),
+            (dotnet_projects(project=roslynator, other=roslynator), Status.PASS, "Roslynator ("),
+        )
+        for files, status, message in cases:
+            with self.subTest(status):
+                result = checked_with_steps(static_analysis, files, "dotnet build")
+                self.assertEqual(result.status, status, result)
+                self.assertTrue(result.message.startswith(message), result)
 
 
 class ActionAndAnswerTests(unittest.TestCase):
@@ -180,6 +213,25 @@ class RustTests(unittest.TestCase):
     def test_clippy_toml_configures_it(self) -> None:
         files = {"clippy.toml": "msrv = '1.80'\n", **github_job("ubuntu-latest", "cargo clippy -- -D warnings")}
         self.assertEqual(run_as(self, static_analysis, files, RUST), Result.passed("clippy (clippy.toml) runs"))
+
+    def test_manifest_lints_configure_clippy_in_their_own_package_only(self) -> None:
+        """A root package's [lints.clippy] does not configure a member; inherited [workspace.lints] does."""
+        root = "[package]\nname = 'a'\nversion = '0.1.0'\n\n[workspace]\nmembers = ['member']\n"
+        member = "[package]\nname = 'm'\nversion = '0.1.0'\n"
+        files = {"src/lib.rs": "pub fn a() {}\n", "member/src/lib.rs": "pub fn m() {}\n"}
+        cases = (
+            (f"{root}\n[lints.clippy]\npedantic = 'warn'\n", member, "member: clippy runs"),
+            (
+                f"{root}\n[workspace.lints.clippy]\npedantic = 'warn'\n",
+                f"{member}\n[lints]\nworkspace = true\n",
+                "member: clippy (member/Cargo.toml) runs",
+            ),
+        )
+        for manifest, member_manifest, message in cases:
+            with self.subTest(message):
+                project = {**files, "Cargo.toml": manifest, "member/Cargo.toml": member_manifest}
+                result = checked_with_steps(static_analysis, project, "cargo clippy --workspace")
+                self.assertIn(message, result.message)
 
     def test_fails_without_clippy(self) -> None:
         result = run_as(self, static_analysis, github_job("ubuntu-latest", "cargo test"), RUST)
