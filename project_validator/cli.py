@@ -473,12 +473,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         _print_listing(plugins.checks, arguments)
         return EXIT_SUCCESS
     if arguments.explain:
-        try:
-            (found,) = select(plugins.checks, [arguments.explain])
-        except SelectionError as error:
-            return _usage_error(parser, str(error))
-        print("\n".join(explain(found, tuple(plugins.checks)).lines()))
-        return EXIT_SUCCESS
+        return _explain(parser, plugins.checks, arguments.explain)
     for required in (yaml_support, gitignore):
         if not required.available():
             return _usage_error(parser, required.MISSING_MESSAGE)
@@ -487,6 +482,16 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     context = Context(_project(arguments), plugins.providers, _options(arguments))
     return _run(parser, arguments, context, selected)
+
+
+def _explain(parser: argparse.ArgumentParser, checks: Sequence[Check], name: str) -> int:
+    """`--explain NAME`: what the check asks and why."""
+    try:
+        (found,) = select(checks, [name])
+    except SelectionError as error:
+        return _usage_error(parser, str(error))
+    print("\n".join(explain(found, tuple(checks)).lines()))
+    return EXIT_SUCCESS
 
 
 def _required(available: Sequence[Check], selected: Sequence[Check], names: list[str]) -> list[str]:
