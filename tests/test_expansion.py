@@ -84,6 +84,22 @@ class EngineTests(unittest.TestCase):
         )
         self.assertEqual(launched[("cmake", "-S", ".")], {"CC": "clang", "CXX": "clang++"})
 
+    def test_a_launcher_runs_its_command_when_variables_expand_to_more_words(self) -> None:
+        """libgit2: a composite action exports its `cmake-global-options` input, and ci/build.sh runs
+        `env PATH=... "${CMAKE}" ${CMAKE_GLOBAL_OPTIONS} ...`."""
+        action = {
+            "inputs": {"options": {"type": "string"}},
+            "runs": {"using": "composite", "steps": [{"run": 'export OPTS="${{ inputs.options }}"\nci/build.sh'}]},
+        }
+        step = {"uses": "./.github/actions/build", "with": {"options": "-DA=ON -DB=ON -DENABLE_WERROR=ON"}}
+        files = {
+            ".github/actions/build/action.yml": json.dumps(action),
+            "ci/build.sh": 'env PATH="${BUILD_PATH}" cmake ${OPTS} -S .\n',
+            GITHUB_WORKFLOW: json.dumps({"jobs": {"build": {"runs-on": "ubuntu-latest", "steps": [step]}}}),
+        }
+        launched = [resolved(found) for found in project_facts(files).of(Command) if found.argv[:1] != ("env",)]
+        self.assertIn(("cmake", "-DA=ON", "-DB=ON", "-DENABLE_WERROR=ON", "-S", "."), launched)
+
     def test_xargs_runs_its_command_with_the_arguments_it_reads(self) -> None:
         files = github_job("ubuntu-latest", "git ls-files '*.cpp' | xargs -n 1 -P4 clang-format --dry-run -Werror")
         launched = [command.argv for command in project_facts(files).of(Command) if command.via]
