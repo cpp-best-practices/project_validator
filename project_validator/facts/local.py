@@ -54,7 +54,9 @@ def _scripts(context: Context, ran: list[Command]) -> Iterator[Command]:
     """package.json scripts that check code (by name) and that no CI command runs. A package.json that does not
     parse has none here: what local automation cannot read hides nothing (see the module)."""
     called = {
-        (command.origin.path, str(command.origin.at[1])) for command in ran if command.origin.at[:1] == ("scripts",)
+        (command.origin.path, str(command.origin.at[1]))
+        for command in ran
+        if PurePosixPath(command.origin.path).name == "package.json" and command.origin.at[:1] == ("scripts",)
     }
     names = re.compile(_TABLE["script_names"], re.IGNORECASE)
     for path in context.project.files():

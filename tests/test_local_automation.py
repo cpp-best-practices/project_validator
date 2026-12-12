@@ -36,6 +36,16 @@ class LocalAutomationTests(unittest.TestCase):
             self.assertFalse(context.facts.of(LocalRun))
             self.assertEqual(run_check(code_formatting, context).status, Status.PASS)
 
+    def test_a_makefile_target_named_scripts_is_not_a_package_script(self) -> None:
+        """compiler-explorer: CI runs `make dist`, which needs a `scripts` target; reading its commands as package.json
+        scripts crashed the extraction."""
+        makefile = "dist: scripts\n\techo dist\n\nscripts:\n\tmkdir -p out/scripts\n"
+        files = {**_FILES, **_package(), "Makefile": makefile, **github_job("ubuntu-latest", "make dist")}
+        with temp_project(files) as root:
+            result = run_check(code_formatting, make_context(root))
+        self.assertEqual(result.status, Status.FAIL)
+        self.assertIn("prettier runs only from the format:check script in package.json", result.message)
+
     def test_a_git_hook_is_named_and_earns_nothing(self) -> None:
         package = _package(scripts={}, **{"lint-staged": {"*.js": "prettier --check"}})
         files = {**_FILES, **package, **github_job("ubuntu-latest", "node --version")}
