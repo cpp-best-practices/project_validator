@@ -15,7 +15,18 @@ from project_validator.checks.vcs_ignore import vcs_ignore
 from project_validator.checks.warnings_as_errors import warnings_as_errors
 from project_validator.core import Check, Result, Status
 from project_validator.ecosystems.nix import NIX_ECOSYSTEM
-from tests.support import GITHUB_WORKFLOW, ci, github_job, make_context, run_as, run_in_layout, temp_project, uses
+from project_validator.facts import Unknown
+from tests.support import (
+    GITHUB_WORKFLOW,
+    ci,
+    github_job,
+    make_context,
+    project_facts,
+    run_as,
+    run_in_layout,
+    temp_project,
+    uses,
+)
 
 NIX = frozenset({"Nix"})
 NIX_MATRIX = """\
@@ -116,6 +127,10 @@ class NixTests(unittest.TestCase):
         for line in ("nixfmt .", "alejandra .", "nix fmt"):
             with self.subTest(line=line):
                 self.assertEqual(self._run(code_formatting, ci(line)).status, Status.FAIL)
+
+    def test_a_treefmt_configuration_that_does_not_parse_is_unknown(self) -> None:
+        facts = project_facts({"treefmt.toml": "[formatter\n", **github_job("ubuntu-latest", "nix fmt -- --ci")})
+        self.assertEqual([unknown.subject for unknown in facts.of(Unknown)], ["the treefmt configuration treefmt.toml"])
 
     def test_statix_and_deadnix_are_the_lints_and_deadnix_fails_with_the_flag(self) -> None:
         both = ci("statix check .", "deadnix --fail .")

@@ -340,12 +340,13 @@ class CalledWorkflowInputTests(unittest.TestCase):
 class CalledAndOwnRunsTests(unittest.TestCase):
     """A workflow that runs on its own and is also called (release.yml calls ci.yml, e24b3490)."""
 
-    def _jobs(self, own: dict[str, None] | None, call: dict[str, object]) -> list[tuple[str, str]]:
+    def _jobs(
+        self, own: dict[str, None] | None, call: dict[str, object], *, triggered: bool = True
+    ) -> list[tuple[str, str]]:
         release = {"on": {"push": {"tags": ["v*"]}}, "jobs": {"ci": {"uses": "./.github/workflows/ci.yml", **call}}}
-        ci = {
-            "on": {"workflow_call": None, **(own or {})},
-            "jobs": {"test": {"runs-on": "ubuntu-latest", "steps": [{"run": "pytest"}]}},
-        }
+        ci: dict[str, object] = {"jobs": {"test": {"runs-on": "ubuntu-latest", "steps": [{"run": "pytest"}]}}}
+        if triggered:
+            ci["on"] = {"workflow_call": None, **(own or {})}
         files = {".github/workflows/release.yml": json.dumps(release), ".github/workflows/ci.yml": json.dumps(ci)}
         with temp_project(files) as root:
             facts = make_context(root).facts
@@ -362,6 +363,8 @@ class CalledAndOwnRunsTests(unittest.TestCase):
         for own in (None, {"workflow_dispatch": None}):
             with self.subTest(own=own):
                 self.assertIn(called, [job for job, _ in self._jobs(own, {})])
+        # A called workflow without `on` never runs on its own.
+        self.assertIn(called, [job for job, _ in self._jobs(None, {}, triggered=False)])
 
 
 class ContainerImageInputTests(unittest.TestCase):

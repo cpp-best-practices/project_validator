@@ -8,7 +8,7 @@ from collections.abc import Iterator, Mapping
 from dataclasses import replace
 
 from project_validator.core import Context
-from project_validator.facts import Fact, Facts, Origin, Setting
+from project_validator.facts import Fact, Facts, Origin
 from project_validator.facts.build import BuildTarget
 from project_validator.facts.manifests import Unreadable, read_toml
 from project_validator.facts.scopes import Reached, reached_below
@@ -62,9 +62,9 @@ def inherited_settings(context: Context, tool: str, table: str) -> Iterator[Fact
     """`[workspace.lints.<table>]` as settings of `tool` in each crate that inherits it, where they apply."""
     for crate, workspace in lint_inheritors(context):
         text = context.project.read_text(workspace)
+        # The workspace manifest parsed (`lint_inheritors` read it), so each fact is a setting.
         for fact in toml_settings(tool, workspace, text, "workspace", "lints", table):
-            if isinstance(fact, Setting):
-                yield replace(fact, origin=Origin(path=crate, at=("lints", "workspace")))
+            yield replace(fact, origin=Origin(path=crate, at=("lints", "workspace")))
 
 
 def package_reach(path: str, facts: Facts, *, below: bool = False) -> Reached:

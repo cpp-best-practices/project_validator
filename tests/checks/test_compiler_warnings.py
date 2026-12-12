@@ -299,6 +299,13 @@ class RustCompilerWarningsTests(unittest.TestCase):
         for manifest, status in ((crate, Status.WARN), (f"{crate}[lints]\nworkspace = true\n", Status.PASS)):
             with self.subTest(manifest=manifest):
                 self.assertEqual(self._run({**workspace, "a/Cargo.toml": manifest}).status, status)
+        # A crate that opts in with no workspace above it inherits nothing.
+        alone = {
+            "Cargo.toml": f"{crate}[lints]\nworkspace = true\n",
+            "src/lib.rs": "",
+            **github_job("ubuntu-latest", "cargo clippy"),
+        }
+        self.assertEqual(self._run(alone).status, Status.WARN)
 
     def test_lints_reach_their_own_package_and_cargo_configuration_every_package_below(self) -> None:
         """A package's `[lints]` miss a nested package; `.cargo/config.toml` above both reaches it."""

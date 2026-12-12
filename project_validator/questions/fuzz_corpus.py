@@ -162,8 +162,7 @@ def _commands(language: str, unit: str, facts: Facts, auxiliary: tuple[str, ...]
     tools = {tool.name: tool for tool in known_tools() if FUZZ in tool.can and language in tool.languages}
     seen: set[int] = set()
     for run in runs_of(FUZZ, language, unit, facts, auxiliary=auxiliary):
-        if (tool := tools.get(run.tool)) is None:
-            continue
+        tool = tools[run.tool]  # a fuzz run is a `fuzzer` tool's, which can fuzz the run's languages
         for command in facts.of(Command):
             same = command.origin == run.origin and command.job == run.job
             if same and id(command) not in seen and tool.claims(command, facts):

@@ -354,6 +354,23 @@ class EslintPathSwitchOffTests(unittest.TestCase):
         config = 'export default [{ files: ["src/**"], rules: { "no-eval": 2, "no-undef": ["warn"] } }];\n'
         self.assertEqual(_eslint({"eslint.config.js": config}), (1.0, []))
 
+    def test_a_yaml_eslintrc_without_extension_and_array_severities_count(self) -> None:
+        """An extensionless `.eslintrc` may be YAML; `["off", {...}]` is off; a non-object entry is skipped."""
+        config = "overrides:\n  - src/*.js\n  - files: src/*.js\n    rules:\n      no-undef: [off, {}]\n"
+        self.assertEqual(_eslint({".eslintrc": config}), (0.95, ["no-undef"]))
+
+    def test_escaped_quotes_and_rules_held_in_a_variable_in_a_script_config(self) -> None:
+        """An escaped quote does not end a string; `rules` naming a variable is not read."""
+        config = (
+            "const shared = { 'no-undef': 'off' };\nexport default [\n"
+            "  { files: ['src/it\\'s/*.js'], rules: { 'no-undef': 'off' } },\n"
+            "  { files: ['lib/*.js'], rules: shared },\n];\n"
+        )
+        self.assertEqual(_eslint({"eslint.config.js": config}), (0.95, ["no-undef"]))
+
+    def test_an_eslintrc_that_does_not_parse_switches_nothing_off(self) -> None:
+        self.assertEqual(_eslint({".eslintrc.json": '{"overrides": [\n'}), (1.0, []))
+
 
 class EslintGlobalSwitchOffTests(unittest.TestCase):
     """Rules switched off everywhere, at an eslintrc's top or in a flat config object without `files`, are global

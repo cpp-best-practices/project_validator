@@ -14,6 +14,7 @@ from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, field, replace
 from itertools import groupby, takewhile
 from pathlib import PurePosixPath
+from typing import cast
 
 from project_validator import policy_tables
 from project_validator.build_systems.cmake.conditions import CONFIGURATION, LANGUAGE, constant
@@ -236,10 +237,9 @@ class Collector:
         self._place(start, _Placed(frame.directory, -1))
 
     def _place(self, start: int, placed: _Placed) -> None:
-        """Record where the options and settings among the facts from `start` on were set."""
+        """Record where the facts from `start` on were set: the callers add only options and settings."""
         for fact in self.facts[start:]:
-            if isinstance(fact, CompilerOption | BuildSetting):
-                self.placed.setdefault(fact, []).append(placed)
+            self.placed.setdefault(cast("CompilerOption | BuildSetting", fact), []).append(placed)
 
     def define(
         self, frame: Frame, invocation: Invocation, name: str, sources: Iterable[str], *, compiles: bool

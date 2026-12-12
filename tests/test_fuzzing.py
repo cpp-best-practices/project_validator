@@ -616,6 +616,33 @@ class FuzzCorpusTests(unittest.TestCase):
         self.assertEqual(result.status, Status.PASS)
         self.assertIn("corpus: corpus corpus restored by actions/cache", result.details)
 
+    def test_a_cache_s_other_paths_are_skipped(self) -> None:
+        """Blank lines, home and absolute paths are no corpus in the repository."""
+        cache = {"uses": "actions/cache@v4", "with": {"path": "~/.cache/pip\n\n/tmp/x\ncorpus\n", "key": "fuzz"}}
+        result = _judged({**CPP_TARGET, **workflow_steps(cache, "mkdir -p corpus", CPP_RUN)})
+        self.assertIn("corpus: corpus corpus restored by actions/cache", result.details)
+
+    def test_a_corpus_outside_the_repository_is_no_committed_corpus(self) -> None:
+        for line in ("./build/fuzz /corpus -runs=10", "./build/fuzz $CORPUS -runs=10"):
+            with self.subTest(line=line):
+                self.assertEqual(
+                    _judged({**CPP_TARGET, "corpus/seed1": "x", **workflow_steps(line)}).status, Status.WARN
+                )
+
+    def test_another_language_s_seed_inputs_seed_nothing(self) -> None:
+        go_seeded = (
+            'func FuzzParse(f *testing.F) {\n\tf.Add([]byte("a"))\n\tf.Fuzz(func(t *testing.T, b []byte) {})\n}\n'
+        )
+        files = {
+            "fuzz/fuzz_targets/parse.rs": "fuzz_target!(|data: &[u8]| {});\n",
+            "Cargo.toml": "[package]\nname='a'\n",
+            "go.mod": "module a\n",
+            "a_test.go": go_seeded,
+            **workflow_steps("cargo fuzz run parse -- -runs=10", "go test -fuzz=FuzzParse -fuzztime 30s ./..."),
+        }
+        self.assertEqual(_judged(files, "Rust").status, Status.WARN)
+        self.assertIn("corpus: seed inputs in a_test.go", _judged(files, "Go").details)
+
     def test_a_cache_of_another_path_keeps_nothing(self) -> None:
         cache = {"uses": "actions/cache@v4", "with": {"path": "build", "key": "build"}}
         self.assertEqual(_judged({**CPP_TARGET, **workflow_steps(cache, CPP_RUN)}).status, Status.WARN)

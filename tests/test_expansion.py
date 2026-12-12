@@ -835,6 +835,26 @@ class NoxTests(unittest.TestCase):
             },
         )
 
+    def test_guards_joined_by_and_or_reading_environ_by_key_are_judged(self) -> None:
+        """`os.environ["X"]` and `and`/`or` read the environment; a variable named by a value, a comparison without
+        one, or one other than `==`, `!=` and `in`, guard nothing."""
+        noxfile = (
+            "import os, sys\nimport nox\n\n@nox.session\ndef tests(session):\n"
+            "    if os.environ['CI'] == 'true' and 'SLOW' in os.environ:\n        session.run('pytest', '--slow')\n"
+            "    if os.environ['CI'] != 'true' or os.getenv(NAME):\n        session.run('pytest', '--local')\n"
+            "    if sys.platform == 'linux':\n        session.run('pytest', '--linux')\n"
+            "    if os.environ.get('TOKEN') is not None:\n        session.run('pytest', '--upload')\n"
+        )
+        facts = project_facts({"noxfile.py": noxfile, **github_job("ubuntu-latest", "nox -s tests")})
+        ran = {command.argv: command.requires for command in facts.of(Command) if command.via}
+        self.assertEqual(ran, {("pytest", "--local"): "", ("pytest", "--linux"): "", ("pytest", "--upload"): ""})
+
+
+class HatchTests(unittest.TestCase):
+    def test_a_hatch_configuration_that_does_not_parse_is_unknown(self) -> None:
+        facts = project_facts({"hatch.toml": "envs = [\n", **github_job("ubuntu-latest", "hatch run test:cov")})
+        self.assertEqual([unknown.subject for unknown in facts.of(Unknown)], ["the hatch script test:cov"])
+
 
 class ShellScriptTests(unittest.TestCase):
     SCRIPT: ClassVar[dict[str, str]] = {"ci/lint.sh": "#!/usr/bin/env bash\nset -e\nruff check .\n"}

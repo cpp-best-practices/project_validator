@@ -274,6 +274,7 @@ class EnvironmentGuardTests(unittest.TestCase):
             ("if ENV['A'] then SimpleCov.start end\n", "ENV['A']"),
             ("if ENV['A']\n  [1].each do |x|\n    y\n  end\nend\nSimpleCov.start\n", ""),
             ("SimpleCov.start if ENV['A']\nSimpleCov.start unless ENV['B']\n", "(ENV['A']) || (!(ENV['B']))"),
+            ("end\nSimpleCov.start if ENV['A']\n", "ENV['A']"),  # a stray `end` closes nothing
         ):
             with self.subTest(text=text):
                 self.assertEqual(guarded(text, start), guard)
@@ -292,6 +293,10 @@ class EnvironmentGuardTests(unittest.TestCase):
             ("ENV['SET'].to_i > 0", None),  # not followed
             ("ENV['UNSET'].to_i > 0", False),  # a guard CI never sets
             ("ENV['SET'] || ENV.fetch('UNSET', computed)", True),
+            ("ENV['UNSET'].to_s.empty?", True),
+            ("ENV['UNSET']&.downcase == 'true'", False),
+            ("(ENV['SET']", True),  # an unclosed parenthesis closes at the end
+            ("ENV.fetch('UNSET'", True),  # a call cut short reads nothing: no guard
         ):
             with self.subTest(condition=condition):
                 self.assertEqual(holds(condition, values.get), expected)

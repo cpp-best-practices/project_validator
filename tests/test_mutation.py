@@ -369,6 +369,13 @@ class SurvivorGateTests(unittest.TestCase):
             run and run.unsettled, "whether it fails on surviving mutants: --break-at is $BREAK, not a number"
         )
         self.assertEqual(run and run.provides, {MUTATION: frozenset()})
+        # A boolean is no number either.
+        config = project_facts({"stryker.config.json": '{"thresholds": {"break": false}}'})
+        run = STRYKER_JS.claims(command("stryker run"), config)
+        self.assertEqual(
+            run and run.unsettled,
+            "whether it fails on surviving mutants: thresholds.break is False in stryker.config.json, not a number",
+        )
 
     def test_pit_fails_under_a_mutation_or_test_strength_threshold_or_a_survivor_limit(self) -> None:
         def pom(configuration: str) -> dict[str, str]:
@@ -511,7 +518,8 @@ class SurvivorGateTests(unittest.TestCase):
     def test_cosmic_ray_counts_with_cr_rate_failing_over_a_rate_below_100(self) -> None:
         python = {"pyproject.toml": "[project]\nname='a'\n", "a.py": "", "cr.toml": ""}
         run = "cosmic-ray exec cr.toml session.sqlite"
-        self.assertEqual(_job_advisory("cosmic-ray", python, run, "cr-rate --fail-over 0 session.sqlite"), "")
+        check = "cr-rate --fail-over 0 session.sqlite"
+        self.assertEqual(_job_advisory("cosmic-ray", python, "pip install cosmic-ray", run, check), "")
         for check in ("cr-rate --fail-over 100 session.sqlite", "cr-rate session.sqlite"):
             self.assertTrue(_job_advisory("cosmic-ray", python, run, check).startswith(REPORTS), check)
 
