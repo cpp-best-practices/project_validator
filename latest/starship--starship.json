@@ -1,0 +1,3191 @@
+{
+  "checks": [
+    {
+      "check": "action-pinning",
+      "message": "all 32 actions are pinned to a commit",
+      "status": "PASS"
+    },
+    {
+      "check": "ci-build-types",
+      "message": "7 of 7 OS/Rust toolchain combination(s) do not build Debug and Release, each with and without sanitizers",
+      "status": "FAIL"
+    },
+    {
+      "check": "ci-current",
+      "message": "no CI configuration is known to be defunct",
+      "status": "PASS"
+    },
+    {
+      "check": "ci-lint",
+      "message": "CI lints its configuration (GitHub Actions: zizmor)",
+      "status": "PASS"
+    },
+    {
+      "check": "ci-present",
+      "message": "CI configuration found for GitHub Actions",
+      "status": "PASS"
+    },
+    {
+      "check": "code-formatting",
+      "message": "JavaScript: .dprint.json is defined but CI does not run prettier, deno fmt, oxfmt, dprint, standard or biome; JSON Schema: CI never runs prettier or biome; its formatting is not enforced; Lua: CI never runs StyLua; its formatting is not enforced; Rust: .rustfmt.toml is defined and CI runs rustfmt; Shell: the root: CI enforces the shfmt style, but not on all the code; docs: CI never runs shfmt; its formatting is not enforced; TypeScript: .dprint.json is defined but CI does not run prettier, deno fmt, oxfmt, dprint or biome",
+      "status": "FAIL"
+    },
+    {
+      "check": "committed-artifacts",
+      "message": "no build outputs are committed",
+      "status": "PASS"
+    },
+    {
+      "check": "compile-commands",
+      "message": "not applicable to JavaScript, Lua, PowerShell, Rust, Shell, TypeScript",
+      "status": "SKIP"
+    },
+    {
+      "check": "compiler-extensions",
+      "message": "not applicable to JavaScript, Lua, PowerShell, Rust, Shell, TypeScript",
+      "status": "SKIP"
+    },
+    {
+      "check": "compiler-warnings",
+      "message": "JavaScript: no JavaScript linters found; enable at least eslint; Lua: no Lua linters found; enable at least luacheck, selene; Rust: missing Rust lint settings: clippy::pedantic, but 23 suppressions without a named rule or reason; Shell: PowerShell in the root: strict mode is off in 3 of 4 script(s); Shell in the root: strict mode is off in 2 of 5 script(s); Shell in docs: strict mode is on in all 1 script(s); TypeScript: no JavaScript linters found; enable at least eslint",
+      "status": "FAIL"
+    },
+    {
+      "check": "copy-paste-detection",
+      "message": "JavaScript: no copy-paste detection found in what CI runs; Lua: no copy-paste detection found in what CI runs; Rust: no copy-paste detection found in what CI runs; Shell: no copy-paste detection found in what CI runs; TypeScript: no copy-paste detection found in what CI runs",
+      "status": "FAIL"
+    },
+    {
+      "check": "coverage",
+      "message": "JavaScript: no branch coverage measurement found in what CI runs; Lua: no line coverage measurement found in what CI runs; Rust: coverage is enforced, but not branch coverage; Shell: PowerShell in the root: no statement coverage measurement found in what CI runs; Shell in the root: no line coverage measurement found in what CI runs; Shell in docs: no line coverage measurement found in what CI runs; TypeScript: no branch coverage measurement found in what CI runs",
+      "status": "FAIL"
+    },
+    {
+      "check": "data-wellformed",
+      "message": "Data: JSON in the root: 2 JSON files parse today, but nothing in CI checks them; JSON in docs: 1 JSON file parses today, but nothing in CI checks it (2 more are read by npm); TOML in the root: 7 TOML files parse, and CI checks them with taplo; TOML in docs: 12 TOML files parse, and CI checks them with taplo; YAML in the root: 4 YAML files parse today, but nothing in CI checks them (9 more are read by GitHub Actions); File formats: BMP in the root: 2 BMP files parse; GIF in the root: 1 GIF file parses; ICO in the root: 1 ICO file parses; PNG in the root: 16 PNG files parse; PNG in docs: 14 PNG files parse; Property list in the root: 2 Property list files parse; SVG in the root: 2 SVG files parse; SVG in docs: 1 SVG file parses",
+      "status": "FAIL"
+    },
+    {
+      "check": "dependency-audit",
+      "message": "JavaScript: no dependency vulnerability audit found in what CI runs; Rust: cargo deny cannot fail CI (continue-on-error); TypeScript: no dependency vulnerability audit found in what CI runs",
+      "status": "FAIL"
+    },
+    {
+      "check": "dependency-management",
+      "message": "JavaScript: dependencies are declared in docs/package.json (npm packages) and locked in docs/package-lock.json; Rust: dependencies are declared in Cargo.toml (Cargo) and locked in Cargo.lock; TypeScript: dependencies are declared in docs/package.json (npm packages) and locked in docs/package-lock.json",
+      "status": "PASS"
+    },
+    {
+      "check": "dependency-updates",
+      "message": "packages: the dependencies are updated by Renovate, but releases are adopted at once; GitHub Actions: the references are updated by Renovate, but releases are adopted at once",
+      "status": "WARN"
+    },
+    {
+      "check": "file-soundness",
+      "message": "no tool checks the image files (docs/public/icon.png, docs/public/logo-uwu.png, docs/public/logo.png and 31 more); no tool checks the font files (docs/public/nerd-font.woff2); no tool checks the audio or video files (docs/public/demo.mp4, docs/public/demo.webm)",
+      "status": "FAIL"
+    },
+    {
+      "check": "function-limits",
+      "message": "JavaScript: function length is never limited; Lua: function length is never limited; Rust: function length is never limited; TypeScript: function length is never limited",
+      "status": "FAIL"
+    },
+    {
+      "check": "fuzz-testing",
+      "message": "JavaScript: no fuzz targets found (Jazzer.js fuzz targets (an exported fuzz function or .fuzz())); Rust: only property-based tests (src/painted.rs); no fuzz targets; TypeScript: no fuzz targets found (Jazzer.js fuzz targets (an exported fuzz function or .fuzz()))",
+      "status": "FAIL"
+    },
+    {
+      "check": "hardening",
+      "message": "no hardening options found; enable release overflow-checks",
+      "status": "FAIL"
+    },
+    {
+      "check": "large-files",
+      "message": "no committed file is larger than 5 MiB",
+      "status": "PASS"
+    },
+    {
+      "check": "license",
+      "message": "the project is licensed under ISC",
+      "status": "PASS"
+    },
+    {
+      "check": "link-check",
+      "message": "no link check found in what CI runs",
+      "status": "FAIL"
+    },
+    {
+      "check": "migration-safety",
+      "message": "not applicable to JavaScript, Lua, PowerShell, Rust, Shell, TypeScript",
+      "status": "SKIP"
+    },
+    {
+      "check": "mutation-testing",
+      "message": "JavaScript: no mutation testing runs; Rust: no mutation testing runs; TypeScript: no mutation testing runs",
+      "status": "FAIL"
+    },
+    {
+      "check": "out-of-source-build",
+      "message": "not applicable to JavaScript, Lua, PowerShell, Rust, Shell, TypeScript",
+      "status": "SKIP"
+    },
+    {
+      "check": "platform-matrix",
+      "message": "JavaScript: CI covers 2 OS(es) (linux, macos), 1 runtime version(s) (26.14.0), 2 combination(s); expected at least 2 runtime versions (found 1), at least 3 OS/runtime version combinations (found 2); Lua: CI covers 0 OS(es) (none), 0 Lua version(s) (none), 0 combination(s); expected at least 2 operating systems (found 0), at least 2 Lua versions (found 0), at least 3 OS/Lua version combinations (found 0); Rust: CI covers 3 OS(es) (linux, macos, windows), 2 Rust toolchain(s) (nightly, stable), 6 combination(s); TypeScript: CI covers 2 OS(es) (linux, macos), 1 runtime version(s) (26.14.0), 2 combination(s); expected at least 2 runtime versions (found 1), at least 3 OS/runtime version combinations (found 2)",
+      "status": "FAIL"
+    },
+    {
+      "check": "repository-hygiene",
+      "message": "no conflict markers, control characters, unportable paths or broken links",
+      "status": "PASS"
+    },
+    {
+      "check": "sanitizers",
+      "message": "no sanitizer runs in CI; run cargo +nightly miri test or build with -Zsanitizer=address",
+      "status": "FAIL"
+    },
+    {
+      "check": "schema-compatibility",
+      "message": "no check for breaking schema changes found in what CI runs",
+      "status": "FAIL"
+    },
+    {
+      "check": "schema-declared",
+      "message": "1 JSON Schema file does not declare its dialect ($schema) and $id",
+      "status": "FAIL"
+    },
+    {
+      "check": "schema-examples",
+      "message": "no check of the schemas' examples found in what CI runs",
+      "status": "FAIL"
+    },
+    {
+      "check": "schema-validation",
+      "message": "no schema validation found in what CI runs; Published schemas: 4 of 6 file(s) with a published schema are not validated in CI",
+      "status": "FAIL"
+    },
+    {
+      "check": "secret-scanning",
+      "message": "no secret scanning found in what CI runs",
+      "status": "FAIL"
+    },
+    {
+      "check": "security-policy",
+      "message": "SECURITY.md says how to report a vulnerability",
+      "status": "PASS"
+    },
+    {
+      "check": "security-scanning",
+      "message": "JavaScript: no code security scanning found in what CI runs; Lua: no code security scanning found in what CI runs; Rust: no code security scanning found in what CI runs; TypeScript: no code security scanning found in what CI runs",
+      "status": "FAIL"
+    },
+    {
+      "check": "static-analysis",
+      "message": "Documentation site: no static analyzer runs; JavaScript: no static analyzer runs; Lua: no static analyzer runs; Rust: clippy (Cargo.toml, clippy.toml) runs, but 6 suppressions without a named rule or reason; Shell: PowerShell in the root: no static analyzer runs; Shell in the root: shellcheck runs, but not on all the code; Shell in docs: no static analyzer runs; TypeScript: no static analyzer runs",
+      "status": "FAIL"
+    },
+    {
+      "check": "status-badges",
+      "message": "README.md shows a CI badge (GitHub Actions) but no quality badge",
+      "status": "WARN"
+    },
+    {
+      "check": "tests-run",
+      "message": "Documentation site: the VitePress site's configuration: 1 file(s), run by VitePress build; JavaScript: no tests found (*.test.*, *.spec.*, __tests__/ or test/ files); Lua: no tests found (busted specs (spec/**/*_spec.lua)); Rust: #[test] functions: 134 file(s), run by cargo test; Shell: PowerShell in the root: no tests found (Pester tests (*.Tests.ps1)); Shell in the root: no tests found (bats tests (*.bats), zunit tests (*.zunit), urchin tests (shell scripts without a suffix under test/), shellspec specs (spec/*_spec.sh) or shunit2 tests (*_test.sh)); Shell in docs: no tests found (bats tests (*.bats), zunit tests (*.zunit), urchin tests (shell scripts without a suffix under test/), shellspec specs (spec/*_spec.sh) or shunit2 tests (*_test.sh)); TypeScript: no tests found (*.test.*, *.spec.*, __tests__/ or test/ files)",
+      "status": "FAIL"
+    },
+    {
+      "check": "top-level-guard",
+      "message": "not applicable to JavaScript, Lua, PowerShell, Rust, Shell, TypeScript",
+      "status": "SKIP"
+    },
+    {
+      "check": "type-checking",
+      "message": "Lua: no type checker runs; TypeScript: no type checker runs",
+      "status": "FAIL"
+    },
+    {
+      "check": "vcs-ignore",
+      "message": "Documentation site: .gitignore ignores docs/.vitepress/dist/; .gitignore ignores docs/.vitepress/cache/; JavaScript: .gitignore ignores docs/node_modules; Lua: .gitignore does not ignore luacov's output; Rust: .gitignore ignores target/; TypeScript: .gitignore ignores docs/node_modules",
+      "status": "WARN"
+    },
+    {
+      "check": "warnings-as-errors",
+      "message": "JavaScript: warnings are not treated as errors in CI configuration or the package scripts it runs; Rust: warnings are treated as errors with -D warnings; Shell: PowerShell in the root: warnings are not treated as errors in CI configuration; Shell in the root: warnings are treated as errors with shellcheck, which fails on any finding; Shell in docs: warnings are not treated as errors in CI configuration; TypeScript: warnings are not treated as errors in CI configuration or the package scripts it runs",
+      "status": "FAIL"
+    }
+  ],
+  "commit": "c00f8dc51a7b185c770e8cefa5296b3ba588e38b",
+  "evaluated": "2026-12-12T18:18:11Z",
+  "kind": "application",
+  "language": "Rust",
+  "lines": 58954,
+  "name": "starship/starship",
+  "score": {
+    "base": 26.45,
+    "breakdown": {
+      "": [
+        5.5,
+        7.5
+      ],
+      "Data": [
+        0,
+        1.1
+      ],
+      "Documentation site": [
+        3.5,
+        5.5
+      ],
+      "GitHub Actions": [
+        0.5,
+        1
+      ],
+      "JSON Schema": [
+        0,
+        4.5
+      ],
+      "JavaScript": [
+        2,
+        22
+      ],
+      "Lua": [
+        0.03,
+        1.5
+      ],
+      "Published schemas": [
+        0.33,
+        1
+      ],
+      "Rust": [
+        11.86,
+        24.68
+      ],
+      "Shell": [
+        2.04,
+        12.65
+      ],
+      "TypeScript": [
+        2,
+        23.5
+      ]
+    },
+    "cells": [
+      {
+        "check": "action-pinning",
+        "ecosystem": "",
+        "extra": 0,
+        "filled": 1.0,
+        "place": "check-action-pinning--project",
+        "status": "PASS",
+        "strength": 1,
+        "tier": "project",
+        "tools": [],
+        "unit": "",
+        "weight": 1.0
+      },
+      {
+        "check": "ci-build-types",
+        "ecosystem": "Rust",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-ci-build-types--rust--root",
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.9679133559390657
+      },
+      {
+        "check": "ci-lint",
+        "ecosystem": "",
+        "extra": 0,
+        "filled": 1.0,
+        "place": "check-ci-lint--project",
+        "status": "PASS",
+        "strength": 1,
+        "tier": "project",
+        "tools": [],
+        "unit": "",
+        "weight": 1.0
+      },
+      {
+        "check": "ci-present",
+        "ecosystem": "",
+        "extra": 0,
+        "filled": 2.0,
+        "place": "check-ci-present--project",
+        "status": "PASS",
+        "strength": 1,
+        "tier": "project",
+        "tools": [],
+        "unit": "",
+        "weight": 2.0
+      },
+      {
+        "check": "code-formatting",
+        "ecosystem": "JavaScript",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-code-formatting--javascript--docs",
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": "docs",
+        "weight": 0.5
+      },
+      {
+        "check": "code-formatting",
+        "ecosystem": "JSON Schema",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-code-formatting--json-schema--docs",
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": "docs",
+        "weight": 0.5
+      },
+      {
+        "check": "code-formatting",
+        "ecosystem": "Lua",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-code-formatting--lua--root",
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.05
+      },
+      {
+        "check": "code-formatting",
+        "ecosystem": "Rust",
+        "extra": 0,
+        "filled": 0.48395667796953284,
+        "place": "check-code-formatting--rust--root",
+        "status": "PASS",
+        "strength": 1,
+        "tier": "core",
+        "tools": [
+          "rustfmt"
+        ],
+        "unit": ".",
+        "weight": 0.48395667796953284
+      },
+      {
+        "check": "code-formatting",
+        "ecosystem": "Shell",
+        "extra": 0,
+        "filled": 0.038000000000000006,
+        "place": "check-code-formatting--shell--root",
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [
+          "shfmt"
+        ],
+        "unit": ".",
+        "weight": 0.05
+      },
+      {
+        "check": "code-formatting",
+        "ecosystem": "Shell",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-code-formatting--shell--docs",
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": "docs",
+        "weight": 0.5
+      },
+      {
+        "check": "code-formatting",
+        "ecosystem": "TypeScript",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-code-formatting--typescript--docs",
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": "docs",
+        "weight": 0.5
+      },
+      {
+        "check": "compiler-warnings",
+        "ecosystem": "JavaScript",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-compiler-warnings--javascript--docs",
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": "docs",
+        "weight": 2.0
+      },
+      {
+        "check": "compiler-warnings",
+        "ecosystem": "Lua",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-compiler-warnings--lua--root",
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.2
+      },
+      {
+        "check": "compiler-warnings",
+        "ecosystem": "Rust",
+        "extra": 0,
+        "filled": 0.9679133559390657,
+        "place": "check-compiler-warnings--rust--root",
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 1.9358267118781314
+      },
+      {
+        "check": "compiler-warnings",
+        "ecosystem": "Shell",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-compiler-warnings--shell--root",
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.2
+      },
+      {
+        "check": "compiler-warnings",
+        "ecosystem": "Shell",
+        "extra": 0,
+        "filled": 2.0,
+        "place": "check-compiler-warnings--shell--docs",
+        "status": "PASS",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": "docs",
+        "weight": 2.0
+      },
+      {
+        "check": "compiler-warnings",
+        "ecosystem": "TypeScript",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-compiler-warnings--typescript--docs",
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": "docs",
+        "weight": 2.0
+      },
+      {
+        "check": "copy-paste-detection",
+        "ecosystem": "JavaScript",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-copy-paste-detection--javascript--docs",
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": "docs",
+        "weight": 1.0
+      },
+      {
+        "check": "copy-paste-detection",
+        "ecosystem": "Lua",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-copy-paste-detection--lua--root",
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.1
+      },
+      {
+        "check": "copy-paste-detection",
+        "ecosystem": "Rust",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-copy-paste-detection--rust--root",
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.9679133559390657
+      },
+      {
+        "check": "copy-paste-detection",
+        "ecosystem": "Shell",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-copy-paste-detection--shell--root",
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.1
+      },
+      {
+        "check": "copy-paste-detection",
+        "ecosystem": "Shell",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-copy-paste-detection--shell--docs",
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": "docs",
+        "weight": 1.0
+      },
+      {
+        "check": "copy-paste-detection",
+        "ecosystem": "TypeScript",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-copy-paste-detection--typescript--docs",
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": "docs",
+        "weight": 1.0
+      },
+      {
+        "check": "coverage",
+        "ecosystem": "JavaScript",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-coverage--javascript--docs",
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": "docs",
+        "weight": 2.0
+      },
+      {
+        "check": "coverage",
+        "ecosystem": "Lua",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-coverage--lua--root",
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.2
+      },
+      {
+        "check": "coverage",
+        "ecosystem": "Rust",
+        "extra": 0,
+        "filled": 0.9679133559390657,
+        "place": "check-coverage--rust--root",
+        "status": "WARN",
+        "strength": 1,
+        "tier": "core",
+        "tools": [
+          "cargo-llvm-cov"
+        ],
+        "unit": ".",
+        "weight": 1.9358267118781314
+      },
+      {
+        "check": "coverage",
+        "ecosystem": "Shell",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-coverage--shell--root",
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.2
+      },
+      {
+        "check": "coverage",
+        "ecosystem": "Shell",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-coverage--shell--docs",
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": "docs",
+        "weight": 2.0
+      },
+      {
+        "check": "coverage",
+        "ecosystem": "TypeScript",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-coverage--typescript--docs",
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": "docs",
+        "weight": 2.0
+      },
+      {
+        "check": "data-wellformed",
+        "ecosystem": "Data",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-data-wellformed--data--root",
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.1
+      },
+      {
+        "check": "data-wellformed",
+        "ecosystem": "Data",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-data-wellformed--data--docs",
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": "docs",
+        "weight": 1.0
+      },
+      {
+        "check": "dependency-audit",
+        "ecosystem": "JavaScript",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-dependency-audit--javascript--docs",
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": "docs",
+        "weight": 1.5
+      },
+      {
+        "check": "dependency-audit",
+        "ecosystem": "Rust",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-dependency-audit--rust--root",
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 1.4518700339085986
+      },
+      {
+        "check": "dependency-audit",
+        "ecosystem": "TypeScript",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-dependency-audit--typescript--docs",
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": "docs",
+        "weight": 1.5
+      },
+      {
+        "check": "dependency-management",
+        "ecosystem": "JavaScript",
+        "extra": 0,
+        "filled": 1.0,
+        "place": "check-dependency-management--javascript--docs",
+        "status": "PASS",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": "docs",
+        "weight": 1.0
+      },
+      {
+        "check": "dependency-management",
+        "ecosystem": "Rust",
+        "extra": 0,
+        "filled": 0.9679133559390657,
+        "place": "check-dependency-management--rust--root",
+        "status": "PASS",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.9679133559390657
+      },
+      {
+        "check": "dependency-management",
+        "ecosystem": "TypeScript",
+        "extra": 0,
+        "filled": 1.0,
+        "place": "check-dependency-management--typescript--docs",
+        "status": "PASS",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": "docs",
+        "weight": 1.0
+      },
+      {
+        "check": "dependency-updates",
+        "ecosystem": "JavaScript",
+        "extra": 0,
+        "filled": 0.5,
+        "place": "check-dependency-updates--javascript--docs",
+        "status": "WARN",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": "docs",
+        "weight": 1.0
+      },
+      {
+        "check": "dependency-updates",
+        "ecosystem": "Rust",
+        "extra": 0,
+        "filled": 0.48395667796953284,
+        "place": "check-dependency-updates--rust--root",
+        "status": "WARN",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.9679133559390657
+      },
+      {
+        "check": "dependency-updates",
+        "ecosystem": "TypeScript",
+        "extra": 0,
+        "filled": 0.5,
+        "place": "check-dependency-updates--typescript--docs",
+        "status": "WARN",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": "docs",
+        "weight": 1.0
+      },
+      {
+        "check": "dependency-updates",
+        "ecosystem": "GitHub Actions",
+        "extra": 0,
+        "filled": 0.5,
+        "place": "check-dependency-updates--github-actions--root",
+        "status": "WARN",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 1.0
+      },
+      {
+        "check": "file-soundness",
+        "ecosystem": "",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-file-soundness--project",
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "project",
+        "tools": [],
+        "unit": "",
+        "weight": 1.0
+      },
+      {
+        "check": "function-limits",
+        "ecosystem": "JavaScript",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-function-limits--javascript--docs",
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": "docs",
+        "weight": 1.0
+      },
+      {
+        "check": "function-limits",
+        "ecosystem": "Lua",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-function-limits--lua--root",
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.1
+      },
+      {
+        "check": "function-limits",
+        "ecosystem": "Rust",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-function-limits--rust--root",
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.9679133559390657
+      },
+      {
+        "check": "function-limits",
+        "ecosystem": "TypeScript",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-function-limits--typescript--docs",
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": "docs",
+        "weight": 1.0
+      },
+      {
+        "check": "fuzz-testing",
+        "ecosystem": "JavaScript",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-fuzz-testing--javascript--docs",
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": "docs",
+        "weight": 1.5
+      },
+      {
+        "check": "fuzz-testing",
+        "ecosystem": "Rust",
+        "extra": 0,
+        "filled": 0.7259350169542993,
+        "place": "check-fuzz-testing--rust--root",
+        "status": "WARN",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 1.4518700339085986
+      },
+      {
+        "check": "fuzz-testing",
+        "ecosystem": "TypeScript",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-fuzz-testing--typescript--docs",
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": "docs",
+        "weight": 1.5
+      },
+      {
+        "check": "hardening",
+        "ecosystem": "Rust",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-hardening--rust--root",
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.9679133559390657
+      },
+      {
+        "check": "license",
+        "ecosystem": "",
+        "extra": 0,
+        "filled": 0.5,
+        "place": "check-license--project",
+        "status": "PASS",
+        "strength": 1,
+        "tier": "project",
+        "tools": [],
+        "unit": "",
+        "weight": 0.5
+      },
+      {
+        "check": "link-check",
+        "ecosystem": "Documentation site",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-link-check--documentation-site--docs",
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": "docs",
+        "weight": 1.0
+      },
+      {
+        "check": "mutation-testing",
+        "ecosystem": "JavaScript",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-mutation-testing--javascript--docs",
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": "docs",
+        "weight": 1.5
+      },
+      {
+        "check": "mutation-testing",
+        "ecosystem": "Rust",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-mutation-testing--rust--root",
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 1.4518700339085986
+      },
+      {
+        "check": "mutation-testing",
+        "ecosystem": "TypeScript",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-mutation-testing--typescript--docs",
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": "docs",
+        "weight": 1.5
+      },
+      {
+        "check": "platform-matrix",
+        "ecosystem": "JavaScript",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-platform-matrix--javascript--root",
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 1.0
+      },
+      {
+        "check": "platform-matrix",
+        "ecosystem": "Lua",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-platform-matrix--lua--root",
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.1
+      },
+      {
+        "check": "platform-matrix",
+        "ecosystem": "Rust",
+        "extra": 0,
+        "filled": 0.9679133559390657,
+        "place": "check-platform-matrix--rust--root",
+        "status": "PASS",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.9679133559390657
+      },
+      {
+        "check": "platform-matrix",
+        "ecosystem": "TypeScript",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-platform-matrix--typescript--root",
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 1.0
+      },
+      {
+        "check": "sanitizers",
+        "ecosystem": "Rust",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-sanitizers--rust--root",
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 1.4518700339085986
+      },
+      {
+        "check": "schema-compatibility",
+        "ecosystem": "JSON Schema",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-schema-compatibility--json-schema--docs",
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": "docs",
+        "weight": 1.0
+      },
+      {
+        "check": "schema-declared",
+        "ecosystem": "JSON Schema",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-schema-declared--json-schema--docs",
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": "docs",
+        "weight": 1.0
+      },
+      {
+        "check": "schema-examples",
+        "ecosystem": "JSON Schema",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-schema-examples--json-schema--docs",
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": "docs",
+        "weight": 1.0
+      },
+      {
+        "check": "schema-validation",
+        "ecosystem": "JSON Schema",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-schema-validation--json-schema--docs",
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": "docs",
+        "weight": 1.0
+      },
+      {
+        "check": "schema-validation",
+        "ecosystem": "Published schemas",
+        "extra": 0,
+        "filled": 0.3333333333333333,
+        "place": "check-schema-validation--published-schemas--root",
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 1.0
+      },
+      {
+        "check": "secret-scanning",
+        "ecosystem": "",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-secret-scanning--project",
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "project",
+        "tools": [],
+        "unit": "",
+        "weight": 1.0
+      },
+      {
+        "check": "security-policy",
+        "ecosystem": "",
+        "extra": 0,
+        "filled": 1.0,
+        "place": "check-security-policy--project",
+        "status": "PASS",
+        "strength": 1,
+        "tier": "project",
+        "tools": [],
+        "unit": "",
+        "weight": 1.0
+      },
+      {
+        "check": "security-scanning",
+        "ecosystem": "JavaScript",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-security-scanning--javascript--docs",
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": "docs",
+        "weight": 1.5
+      },
+      {
+        "check": "security-scanning",
+        "ecosystem": "Lua",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-security-scanning--lua--root",
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.15000000000000002
+      },
+      {
+        "check": "security-scanning",
+        "ecosystem": "Rust",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-security-scanning--rust--root",
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 1.4518700339085986
+      },
+      {
+        "check": "security-scanning",
+        "ecosystem": "TypeScript",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-security-scanning--typescript--docs",
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": "docs",
+        "weight": 1.5
+      },
+      {
+        "check": "static-analysis",
+        "ecosystem": "Documentation site",
+        "extra": 0,
+        "filled": 1.0,
+        "place": "check-static-analysis--documentation-site--docs",
+        "status": "WARN",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": "docs",
+        "weight": 2.0
+      },
+      {
+        "check": "static-analysis",
+        "ecosystem": "JavaScript",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-static-analysis--javascript--docs",
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": "docs",
+        "weight": 2.0
+      },
+      {
+        "check": "static-analysis",
+        "ecosystem": "Lua",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-static-analysis--lua--root",
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.2
+      },
+      {
+        "check": "static-analysis",
+        "ecosystem": "Rust",
+        "extra": 0,
+        "filled": 1.9358267118781314,
+        "place": "check-static-analysis--rust--root",
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [
+          "clippy"
+        ],
+        "unit": ".",
+        "weight": 1.9358267118781314
+      },
+      {
+        "check": "static-analysis",
+        "ecosystem": "Shell",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-static-analysis--shell--root",
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [
+          "shellcheck"
+        ],
+        "unit": ".",
+        "weight": 0.2
+      },
+      {
+        "check": "static-analysis",
+        "ecosystem": "Shell",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-static-analysis--shell--docs",
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": "docs",
+        "weight": 2.0
+      },
+      {
+        "check": "static-analysis",
+        "ecosystem": "TypeScript",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-static-analysis--typescript--docs",
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": "docs",
+        "weight": 2.0
+      },
+      {
+        "check": "tests-run",
+        "ecosystem": "Documentation site",
+        "extra": 0,
+        "filled": 2.0,
+        "place": "check-tests-run--documentation-site--docs",
+        "status": "PASS",
+        "strength": 1,
+        "tier": "core",
+        "tools": [
+          "VitePress build"
+        ],
+        "unit": "docs",
+        "weight": 2.0
+      },
+      {
+        "check": "tests-run",
+        "ecosystem": "JavaScript",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-tests-run--javascript--docs",
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": "docs",
+        "weight": 2.0
+      },
+      {
+        "check": "tests-run",
+        "ecosystem": "Lua",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-tests-run--lua--root",
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.2
+      },
+      {
+        "check": "tests-run",
+        "ecosystem": "Rust",
+        "extra": 0,
+        "filled": 1.9358267118781314,
+        "place": "check-tests-run--rust--root",
+        "status": "PASS",
+        "strength": 1,
+        "tier": "core",
+        "tools": [
+          "cargo test"
+        ],
+        "unit": ".",
+        "weight": 1.9358267118781314
+      },
+      {
+        "check": "tests-run",
+        "ecosystem": "Shell",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-tests-run--shell--root",
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.2
+      },
+      {
+        "check": "tests-run",
+        "ecosystem": "Shell",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-tests-run--shell--docs",
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": "docs",
+        "weight": 2.0
+      },
+      {
+        "check": "tests-run",
+        "ecosystem": "TypeScript",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-tests-run--typescript--docs",
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": "docs",
+        "weight": 2.0
+      },
+      {
+        "check": "type-checking",
+        "ecosystem": "Lua",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-type-checking--lua--root",
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.15000000000000002
+      },
+      {
+        "check": "type-checking",
+        "ecosystem": "TypeScript",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-type-checking--typescript--docs",
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": "docs",
+        "weight": 1.5
+      },
+      {
+        "check": "vcs-ignore",
+        "ecosystem": "Documentation site",
+        "extra": 0,
+        "filled": 0.5,
+        "place": "check-vcs-ignore--documentation-site--root",
+        "status": "PASS",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.5
+      },
+      {
+        "check": "vcs-ignore",
+        "ecosystem": "JavaScript",
+        "extra": 0,
+        "filled": 0.5,
+        "place": "check-vcs-ignore--javascript--root",
+        "status": "PASS",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.5
+      },
+      {
+        "check": "vcs-ignore",
+        "ecosystem": "Lua",
+        "extra": 0,
+        "filled": 0.025,
+        "place": "check-vcs-ignore--lua--root",
+        "status": "WARN",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.05
+      },
+      {
+        "check": "vcs-ignore",
+        "ecosystem": "Rust",
+        "extra": 0,
+        "filled": 0.48395667796953284,
+        "place": "check-vcs-ignore--rust--root",
+        "status": "PASS",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.48395667796953284
+      },
+      {
+        "check": "vcs-ignore",
+        "ecosystem": "TypeScript",
+        "extra": 0,
+        "filled": 0.5,
+        "place": "check-vcs-ignore--typescript--root",
+        "status": "PASS",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.5
+      },
+      {
+        "check": "warnings-as-errors",
+        "ecosystem": "JavaScript",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-warnings-as-errors--javascript--docs",
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": "docs",
+        "weight": 2.0
+      },
+      {
+        "check": "warnings-as-errors",
+        "ecosystem": "Rust",
+        "extra": 0,
+        "filled": 1.9358267118781314,
+        "place": "check-warnings-as-errors--rust--root",
+        "status": "PASS",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 1.9358267118781314
+      },
+      {
+        "check": "warnings-as-errors",
+        "ecosystem": "Shell",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-warnings-as-errors--shell--root",
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": ".",
+        "weight": 0.2
+      },
+      {
+        "check": "warnings-as-errors",
+        "ecosystem": "Shell",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-warnings-as-errors--shell--docs",
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": "docs",
+        "weight": 2.0
+      },
+      {
+        "check": "warnings-as-errors",
+        "ecosystem": "TypeScript",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-warnings-as-errors--typescript--docs",
+        "status": "FAIL",
+        "strength": 1,
+        "tier": "core",
+        "tools": [],
+        "unit": "docs",
+        "weight": 2.0
+      }
+    ],
+    "extra": 0.0,
+    "filled": 27.75,
+    "held": 0.0,
+    "losses": [
+      {
+        "cause": "failing",
+        "correct": "put the gate in place in CI (each is a next step)",
+        "points": 66.45,
+        "slots": [
+          {
+            "check": "compiler-warnings",
+            "detail": "",
+            "ecosystem": "JavaScript",
+            "place": "check-compiler-warnings--javascript--docs",
+            "points": 1.91,
+            "unit": "docs"
+          },
+          {
+            "check": "compiler-warnings",
+            "detail": "",
+            "ecosystem": "TypeScript",
+            "place": "check-compiler-warnings--typescript--docs",
+            "points": 1.91,
+            "unit": "docs"
+          },
+          {
+            "check": "coverage",
+            "detail": "",
+            "ecosystem": "JavaScript",
+            "place": "check-coverage--javascript--docs",
+            "points": 1.91,
+            "unit": "docs"
+          },
+          {
+            "check": "coverage",
+            "detail": "",
+            "ecosystem": "Shell",
+            "place": "check-coverage--shell--docs",
+            "points": 1.91,
+            "unit": "docs"
+          },
+          {
+            "check": "coverage",
+            "detail": "",
+            "ecosystem": "TypeScript",
+            "place": "check-coverage--typescript--docs",
+            "points": 1.91,
+            "unit": "docs"
+          },
+          {
+            "check": "static-analysis",
+            "detail": "",
+            "ecosystem": "JavaScript",
+            "place": "check-static-analysis--javascript--docs",
+            "points": 1.91,
+            "unit": "docs"
+          },
+          {
+            "check": "static-analysis",
+            "detail": "",
+            "ecosystem": "Shell",
+            "place": "check-static-analysis--shell--docs",
+            "points": 1.91,
+            "unit": "docs"
+          },
+          {
+            "check": "static-analysis",
+            "detail": "",
+            "ecosystem": "TypeScript",
+            "place": "check-static-analysis--typescript--docs",
+            "points": 1.91,
+            "unit": "docs"
+          },
+          {
+            "check": "tests-run",
+            "detail": "",
+            "ecosystem": "JavaScript",
+            "place": "check-tests-run--javascript--docs",
+            "points": 1.91,
+            "unit": "docs"
+          },
+          {
+            "check": "tests-run",
+            "detail": "",
+            "ecosystem": "Shell",
+            "place": "check-tests-run--shell--docs",
+            "points": 1.91,
+            "unit": "docs"
+          },
+          {
+            "check": "tests-run",
+            "detail": "",
+            "ecosystem": "TypeScript",
+            "place": "check-tests-run--typescript--docs",
+            "points": 1.91,
+            "unit": "docs"
+          },
+          {
+            "check": "warnings-as-errors",
+            "detail": "",
+            "ecosystem": "JavaScript",
+            "place": "check-warnings-as-errors--javascript--docs",
+            "points": 1.91,
+            "unit": "docs"
+          },
+          {
+            "check": "warnings-as-errors",
+            "detail": "",
+            "ecosystem": "Shell",
+            "place": "check-warnings-as-errors--shell--docs",
+            "points": 1.91,
+            "unit": "docs"
+          },
+          {
+            "check": "warnings-as-errors",
+            "detail": "",
+            "ecosystem": "TypeScript",
+            "place": "check-warnings-as-errors--typescript--docs",
+            "points": 1.91,
+            "unit": "docs"
+          },
+          {
+            "check": "dependency-audit",
+            "detail": "",
+            "ecosystem": "JavaScript",
+            "place": "check-dependency-audit--javascript--docs",
+            "points": 1.43,
+            "unit": "docs"
+          },
+          {
+            "check": "dependency-audit",
+            "detail": "",
+            "ecosystem": "TypeScript",
+            "place": "check-dependency-audit--typescript--docs",
+            "points": 1.43,
+            "unit": "docs"
+          },
+          {
+            "check": "fuzz-testing",
+            "detail": "",
+            "ecosystem": "JavaScript",
+            "place": "check-fuzz-testing--javascript--docs",
+            "points": 1.43,
+            "unit": "docs"
+          },
+          {
+            "check": "fuzz-testing",
+            "detail": "",
+            "ecosystem": "TypeScript",
+            "place": "check-fuzz-testing--typescript--docs",
+            "points": 1.43,
+            "unit": "docs"
+          },
+          {
+            "check": "mutation-testing",
+            "detail": "",
+            "ecosystem": "JavaScript",
+            "place": "check-mutation-testing--javascript--docs",
+            "points": 1.43,
+            "unit": "docs"
+          },
+          {
+            "check": "mutation-testing",
+            "detail": "",
+            "ecosystem": "TypeScript",
+            "place": "check-mutation-testing--typescript--docs",
+            "points": 1.43,
+            "unit": "docs"
+          },
+          {
+            "check": "security-scanning",
+            "detail": "",
+            "ecosystem": "JavaScript",
+            "place": "check-security-scanning--javascript--docs",
+            "points": 1.43,
+            "unit": "docs"
+          },
+          {
+            "check": "security-scanning",
+            "detail": "",
+            "ecosystem": "TypeScript",
+            "place": "check-security-scanning--typescript--docs",
+            "points": 1.43,
+            "unit": "docs"
+          },
+          {
+            "check": "type-checking",
+            "detail": "",
+            "ecosystem": "TypeScript",
+            "place": "check-type-checking--typescript--docs",
+            "points": 1.43,
+            "unit": "docs"
+          },
+          {
+            "check": "dependency-audit",
+            "detail": "",
+            "ecosystem": "Rust",
+            "place": "check-dependency-audit--rust--root",
+            "points": 1.38,
+            "unit": "."
+          },
+          {
+            "check": "mutation-testing",
+            "detail": "",
+            "ecosystem": "Rust",
+            "place": "check-mutation-testing--rust--root",
+            "points": 1.38,
+            "unit": "."
+          },
+          {
+            "check": "sanitizers",
+            "detail": "",
+            "ecosystem": "Rust",
+            "place": "check-sanitizers--rust--root",
+            "points": 1.38,
+            "unit": "."
+          },
+          {
+            "check": "security-scanning",
+            "detail": "",
+            "ecosystem": "Rust",
+            "place": "check-security-scanning--rust--root",
+            "points": 1.38,
+            "unit": "."
+          },
+          {
+            "check": "copy-paste-detection",
+            "detail": "",
+            "ecosystem": "JavaScript",
+            "place": "check-copy-paste-detection--javascript--docs",
+            "points": 0.95,
+            "unit": "docs"
+          },
+          {
+            "check": "copy-paste-detection",
+            "detail": "",
+            "ecosystem": "Shell",
+            "place": "check-copy-paste-detection--shell--docs",
+            "points": 0.95,
+            "unit": "docs"
+          },
+          {
+            "check": "copy-paste-detection",
+            "detail": "",
+            "ecosystem": "TypeScript",
+            "place": "check-copy-paste-detection--typescript--docs",
+            "points": 0.95,
+            "unit": "docs"
+          },
+          {
+            "check": "file-soundness",
+            "detail": "",
+            "ecosystem": "",
+            "place": "check-file-soundness--project",
+            "points": 0.95,
+            "unit": ""
+          },
+          {
+            "check": "function-limits",
+            "detail": "",
+            "ecosystem": "JavaScript",
+            "place": "check-function-limits--javascript--docs",
+            "points": 0.95,
+            "unit": "docs"
+          },
+          {
+            "check": "function-limits",
+            "detail": "",
+            "ecosystem": "TypeScript",
+            "place": "check-function-limits--typescript--docs",
+            "points": 0.95,
+            "unit": "docs"
+          },
+          {
+            "check": "link-check",
+            "detail": "",
+            "ecosystem": "Documentation site",
+            "place": "check-link-check--documentation-site--docs",
+            "points": 0.95,
+            "unit": "docs"
+          },
+          {
+            "check": "platform-matrix",
+            "detail": "",
+            "ecosystem": "JavaScript",
+            "place": "check-platform-matrix--javascript--root",
+            "points": 0.95,
+            "unit": "."
+          },
+          {
+            "check": "platform-matrix",
+            "detail": "",
+            "ecosystem": "TypeScript",
+            "place": "check-platform-matrix--typescript--root",
+            "points": 0.95,
+            "unit": "."
+          },
+          {
+            "check": "schema-compatibility",
+            "detail": "",
+            "ecosystem": "JSON Schema",
+            "place": "check-schema-compatibility--json-schema--docs",
+            "points": 0.95,
+            "unit": "docs"
+          },
+          {
+            "check": "schema-declared",
+            "detail": "",
+            "ecosystem": "JSON Schema",
+            "place": "check-schema-declared--json-schema--docs",
+            "points": 0.95,
+            "unit": "docs"
+          },
+          {
+            "check": "schema-examples",
+            "detail": "",
+            "ecosystem": "JSON Schema",
+            "place": "check-schema-examples--json-schema--docs",
+            "points": 0.95,
+            "unit": "docs"
+          },
+          {
+            "check": "schema-validation",
+            "detail": "",
+            "ecosystem": "JSON Schema",
+            "place": "check-schema-validation--json-schema--docs",
+            "points": 0.95,
+            "unit": "docs"
+          },
+          {
+            "check": "secret-scanning",
+            "detail": "",
+            "ecosystem": "",
+            "place": "check-secret-scanning--project",
+            "points": 0.95,
+            "unit": ""
+          },
+          {
+            "check": "ci-build-types",
+            "detail": "",
+            "ecosystem": "Rust",
+            "place": "check-ci-build-types--rust--root",
+            "points": 0.92,
+            "unit": "."
+          },
+          {
+            "check": "copy-paste-detection",
+            "detail": "",
+            "ecosystem": "Rust",
+            "place": "check-copy-paste-detection--rust--root",
+            "points": 0.92,
+            "unit": "."
+          },
+          {
+            "check": "function-limits",
+            "detail": "",
+            "ecosystem": "Rust",
+            "place": "check-function-limits--rust--root",
+            "points": 0.92,
+            "unit": "."
+          },
+          {
+            "check": "hardening",
+            "detail": "",
+            "ecosystem": "Rust",
+            "place": "check-hardening--rust--root",
+            "points": 0.92,
+            "unit": "."
+          },
+          {
+            "check": "code-formatting",
+            "detail": "",
+            "ecosystem": "JSON Schema",
+            "place": "check-code-formatting--json-schema--docs",
+            "points": 0.48,
+            "unit": "docs"
+          },
+          {
+            "check": "code-formatting",
+            "detail": "",
+            "ecosystem": "JavaScript",
+            "place": "check-code-formatting--javascript--docs",
+            "points": 0.48,
+            "unit": "docs"
+          },
+          {
+            "check": "code-formatting",
+            "detail": "",
+            "ecosystem": "Shell",
+            "place": "check-code-formatting--shell--docs",
+            "points": 0.48,
+            "unit": "docs"
+          },
+          {
+            "check": "code-formatting",
+            "detail": "",
+            "ecosystem": "TypeScript",
+            "place": "check-code-formatting--typescript--docs",
+            "points": 0.48,
+            "unit": "docs"
+          },
+          {
+            "check": "compiler-warnings",
+            "detail": "",
+            "ecosystem": "Lua",
+            "place": "check-compiler-warnings--lua--root",
+            "points": 0.19,
+            "unit": "."
+          },
+          {
+            "check": "compiler-warnings",
+            "detail": "",
+            "ecosystem": "Shell",
+            "place": "check-compiler-warnings--shell--root",
+            "points": 0.19,
+            "unit": "."
+          },
+          {
+            "check": "coverage",
+            "detail": "",
+            "ecosystem": "Lua",
+            "place": "check-coverage--lua--root",
+            "points": 0.19,
+            "unit": "."
+          },
+          {
+            "check": "coverage",
+            "detail": "",
+            "ecosystem": "Shell",
+            "place": "check-coverage--shell--root",
+            "points": 0.19,
+            "unit": "."
+          },
+          {
+            "check": "static-analysis",
+            "detail": "",
+            "ecosystem": "Lua",
+            "place": "check-static-analysis--lua--root",
+            "points": 0.19,
+            "unit": "."
+          },
+          {
+            "check": "static-analysis",
+            "detail": "",
+            "ecosystem": "Shell",
+            "place": "check-static-analysis--shell--root",
+            "points": 0.19,
+            "unit": "."
+          },
+          {
+            "check": "tests-run",
+            "detail": "",
+            "ecosystem": "Lua",
+            "place": "check-tests-run--lua--root",
+            "points": 0.19,
+            "unit": "."
+          },
+          {
+            "check": "tests-run",
+            "detail": "",
+            "ecosystem": "Shell",
+            "place": "check-tests-run--shell--root",
+            "points": 0.19,
+            "unit": "."
+          },
+          {
+            "check": "warnings-as-errors",
+            "detail": "",
+            "ecosystem": "Shell",
+            "place": "check-warnings-as-errors--shell--root",
+            "points": 0.19,
+            "unit": "."
+          },
+          {
+            "check": "security-scanning",
+            "detail": "",
+            "ecosystem": "Lua",
+            "place": "check-security-scanning--lua--root",
+            "points": 0.14,
+            "unit": "."
+          },
+          {
+            "check": "type-checking",
+            "detail": "",
+            "ecosystem": "Lua",
+            "place": "check-type-checking--lua--root",
+            "points": 0.14,
+            "unit": "."
+          },
+          {
+            "check": "copy-paste-detection",
+            "detail": "",
+            "ecosystem": "Lua",
+            "place": "check-copy-paste-detection--lua--root",
+            "points": 0.1,
+            "unit": "."
+          },
+          {
+            "check": "copy-paste-detection",
+            "detail": "",
+            "ecosystem": "Shell",
+            "place": "check-copy-paste-detection--shell--root",
+            "points": 0.1,
+            "unit": "."
+          },
+          {
+            "check": "function-limits",
+            "detail": "",
+            "ecosystem": "Lua",
+            "place": "check-function-limits--lua--root",
+            "points": 0.1,
+            "unit": "."
+          },
+          {
+            "check": "platform-matrix",
+            "detail": "",
+            "ecosystem": "Lua",
+            "place": "check-platform-matrix--lua--root",
+            "points": 0.1,
+            "unit": "."
+          },
+          {
+            "check": "code-formatting",
+            "detail": "",
+            "ecosystem": "Lua",
+            "place": "check-code-formatting--lua--root",
+            "points": 0.05,
+            "unit": "."
+          }
+        ],
+        "title": "Gates that fail"
+      },
+      {
+        "cause": "warning",
+        "correct": "do what each check's message says it lacks",
+        "points": 3.56,
+        "slots": [
+          {
+            "check": "static-analysis",
+            "detail": "",
+            "ecosystem": "Documentation site",
+            "place": "check-static-analysis--documentation-site--docs",
+            "points": 0.95,
+            "unit": "docs"
+          },
+          {
+            "check": "fuzz-testing",
+            "detail": "",
+            "ecosystem": "Rust",
+            "place": "check-fuzz-testing--rust--root",
+            "points": 0.69,
+            "unit": "."
+          },
+          {
+            "check": "dependency-updates",
+            "detail": "",
+            "ecosystem": "GitHub Actions",
+            "place": "check-dependency-updates--github-actions--root",
+            "points": 0.48,
+            "unit": "."
+          },
+          {
+            "check": "dependency-updates",
+            "detail": "",
+            "ecosystem": "JavaScript",
+            "place": "check-dependency-updates--javascript--docs",
+            "points": 0.48,
+            "unit": "docs"
+          },
+          {
+            "check": "dependency-updates",
+            "detail": "",
+            "ecosystem": "TypeScript",
+            "place": "check-dependency-updates--typescript--docs",
+            "points": 0.48,
+            "unit": "docs"
+          },
+          {
+            "check": "dependency-updates",
+            "detail": "",
+            "ecosystem": "Rust",
+            "place": "check-dependency-updates--rust--root",
+            "points": 0.46,
+            "unit": "."
+          },
+          {
+            "check": "vcs-ignore",
+            "detail": "",
+            "ecosystem": "Lua",
+            "place": "check-vcs-ignore--lua--root",
+            "points": 0.02,
+            "unit": "."
+          }
+        ],
+        "title": "Checks short of the bar for other reasons"
+      },
+      {
+        "cause": "reach",
+        "correct": "point the tools at all of the product's code",
+        "points": 1.57,
+        "slots": [
+          {
+            "check": "compiler-warnings",
+            "detail": "",
+            "ecosystem": "Rust",
+            "place": "check-compiler-warnings--rust--root",
+            "points": 0.92,
+            "unit": "."
+          },
+          {
+            "check": "schema-validation",
+            "detail": "",
+            "ecosystem": "Published schemas",
+            "place": "check-schema-validation--published-schemas--root",
+            "points": 0.64,
+            "unit": "."
+          },
+          {
+            "check": "code-formatting",
+            "detail": "",
+            "ecosystem": "Shell",
+            "place": "check-code-formatting--shell--root",
+            "points": 0.01,
+            "unit": "."
+          }
+        ],
+        "title": "Tools that reach only part of the code"
+      },
+      {
+        "cause": "found",
+        "correct": "fix what the check reports",
+        "points": 1.05,
+        "slots": [
+          {
+            "check": "data-wellformed",
+            "detail": "",
+            "ecosystem": "Data",
+            "place": "check-data-wellformed--data--docs",
+            "points": 0.95,
+            "unit": "docs"
+          },
+          {
+            "check": "data-wellformed",
+            "detail": "",
+            "ecosystem": "Data",
+            "place": "check-data-wellformed--data--root",
+            "points": 0.1,
+            "unit": "."
+          }
+        ],
+        "title": "Defects the validator found"
+      },
+      {
+        "cause": "lines",
+        "correct": "measure branch coverage and fail CI when it falls below a threshold",
+        "points": 0.92,
+        "slots": [
+          {
+            "check": "coverage",
+            "detail": "",
+            "ecosystem": "Rust",
+            "place": "check-coverage--rust--root",
+            "points": 0.92,
+            "unit": "."
+          }
+        ],
+        "title": "Coverage enforced on lines where branches can be"
+      }
+    ],
+    "next_steps": [
+      {
+        "check": "compiler-warnings",
+        "ecosystem": "JavaScript",
+        "hint": "run eslint (or biome lint, deno lint or oxlint) in CI",
+        "id": "step-compiler-warnings--javascript--docs",
+        "message": "no JavaScript linters found; enable at least eslint",
+        "place": "check-compiler-warnings--javascript--docs",
+        "points": 1.91,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "docs"
+      },
+      {
+        "check": "compiler-warnings",
+        "ecosystem": "TypeScript",
+        "hint": "run eslint (or biome lint, deno lint or oxlint) in CI",
+        "id": "step-compiler-warnings--typescript--docs",
+        "message": "no JavaScript linters found; enable at least eslint",
+        "place": "check-compiler-warnings--typescript--docs",
+        "points": 1.91,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "docs"
+      },
+      {
+        "check": "coverage",
+        "ecosystem": "JavaScript",
+        "hint": "consider measuring branch coverage in CI: c8, lab -t 100, nyc, jest --coverage, vitest --coverage, deno test --coverage, node --test --experimental-test-coverage",
+        "id": "step-coverage--javascript--docs",
+        "message": "no branch coverage measurement found in what CI runs",
+        "place": "check-coverage--javascript--docs",
+        "points": 1.91,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "docs"
+      },
+      {
+        "check": "coverage",
+        "ecosystem": "Shell",
+        "hint": "consider measuring line coverage in CI: kcov <report directory> bats tests (or shellspec --kcov)",
+        "id": "step-coverage--shell--docs",
+        "message": "no line coverage measurement found in what CI runs",
+        "place": "check-coverage--shell--docs",
+        "points": 1.91,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "docs"
+      },
+      {
+        "check": "coverage",
+        "ecosystem": "TypeScript",
+        "hint": "consider measuring branch coverage in CI: c8, lab -t 100, nyc, jest --coverage, vitest --coverage, deno test --coverage, node --test --experimental-test-coverage",
+        "id": "step-coverage--typescript--docs",
+        "message": "no branch coverage measurement found in what CI runs",
+        "place": "check-coverage--typescript--docs",
+        "points": 1.91,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "docs"
+      },
+      {
+        "check": "static-analysis",
+        "ecosystem": "JavaScript",
+        "hint": "consider running eslint, xo, standard, oxlint, deno lint or biome lint in CI",
+        "id": "step-static-analysis--javascript--docs",
+        "message": "no static analyzer runs",
+        "place": "check-static-analysis--javascript--docs",
+        "points": 1.91,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "docs"
+      },
+      {
+        "check": "static-analysis",
+        "ecosystem": "Shell",
+        "hint": "consider running shellcheck <scripts> (or ludeeus/action-shellcheck) in CI",
+        "id": "step-static-analysis--shell--docs",
+        "message": "no static analyzer runs",
+        "place": "check-static-analysis--shell--docs",
+        "points": 1.91,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "docs"
+      },
+      {
+        "check": "static-analysis",
+        "ecosystem": "TypeScript",
+        "hint": "consider running eslint, xo, oxlint, deno lint or biome lint in CI",
+        "id": "step-static-analysis--typescript--docs",
+        "message": "no static analyzer runs",
+        "place": "check-static-analysis--typescript--docs",
+        "points": 1.91,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "docs"
+      },
+      {
+        "check": "tests-run",
+        "ecosystem": "JavaScript",
+        "hint": "add tests (*.test.*, *.spec.*, __tests__/ or test/ files), and run them in CI with jest, vitest, mocha, lab, node --test, deno test, bun test or playwright (or npm test)",
+        "id": "step-tests-run--javascript--docs",
+        "message": "no tests found (*.test.*, *.spec.*, __tests__/ or test/ files)",
+        "place": "check-tests-run--javascript--docs",
+        "points": 1.91,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "docs"
+      },
+      {
+        "check": "tests-run",
+        "ecosystem": "Shell",
+        "hint": "add tests (bats tests (*.bats), zunit tests (*.zunit), urchin tests (shell scripts without a suffix under test/), shellspec specs (spec/*_spec.sh) or shunit2 tests (*_test.sh)), and run them in CI with bats tests, zunit, urchin test, shellspec or ./tests/shop_test.sh (a script that sources shunit2)",
+        "id": "step-tests-run--shell--docs",
+        "message": "no tests found (bats tests (*.bats), zunit tests (*.zunit), urchin tests (shell scripts without a suffix under test/), shellspec specs (spec/*_spec.sh) or shunit2 tests (*_test.sh))",
+        "place": "check-tests-run--shell--docs",
+        "points": 1.91,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "docs"
+      },
+      {
+        "check": "tests-run",
+        "ecosystem": "TypeScript",
+        "hint": "add tests (*.test.*, *.spec.*, __tests__/ or test/ files), and run them in CI with jest, vitest, mocha, lab, node --test, deno test, bun test or playwright (or npm test)",
+        "id": "step-tests-run--typescript--docs",
+        "message": "no tests found (*.test.*, *.spec.*, __tests__/ or test/ files)",
+        "place": "check-tests-run--typescript--docs",
+        "points": 1.91,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "docs"
+      },
+      {
+        "check": "warnings-as-errors",
+        "ecosystem": "JavaScript",
+        "hint": "run eslint with --max-warnings 0 (or biome ci, deno lint or oxlint --deny-warnings), so that a lint warning fails CI",
+        "id": "step-warnings-as-errors--javascript--docs",
+        "message": "warnings are not treated as errors in CI configuration or the package scripts it runs",
+        "place": "check-warnings-as-errors--javascript--docs",
+        "points": 1.91,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "docs"
+      },
+      {
+        "check": "warnings-as-errors",
+        "ecosystem": "Shell",
+        "hint": "run shellcheck in CI: it fails on any finding",
+        "id": "step-warnings-as-errors--shell--docs",
+        "message": "warnings are not treated as errors in CI configuration",
+        "place": "check-warnings-as-errors--shell--docs",
+        "points": 1.91,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "docs"
+      },
+      {
+        "check": "warnings-as-errors",
+        "ecosystem": "TypeScript",
+        "hint": "run eslint with --max-warnings 0 (or biome ci, deno lint or oxlint --deny-warnings), so that a lint warning fails CI",
+        "id": "step-warnings-as-errors--typescript--docs",
+        "message": "warnings are not treated as errors in CI configuration or the package scripts it runs",
+        "place": "check-warnings-as-errors--typescript--docs",
+        "points": 1.91,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "docs"
+      },
+      {
+        "check": "dependency-audit",
+        "ecosystem": "JavaScript",
+        "hint": "consider running in CI: npm audit, pnpm audit, yarn npm audit, bun audit, yarn audit, GitLab Dependency Scanning (Security/Dependency-Scanning.gitlab-ci.yml), osv-scanner, trivy fs, snyk test or actions/dependency-review-action",
+        "id": "step-dependency-audit--javascript--docs",
+        "message": "no dependency vulnerability audit found in what CI runs",
+        "place": "check-dependency-audit--javascript--docs",
+        "points": 1.43,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "docs"
+      },
+      {
+        "check": "dependency-audit",
+        "ecosystem": "TypeScript",
+        "hint": "consider running in CI: npm audit, pnpm audit, yarn npm audit, bun audit, yarn audit, GitLab Dependency Scanning (Security/Dependency-Scanning.gitlab-ci.yml), osv-scanner, trivy fs, snyk test or actions/dependency-review-action",
+        "id": "step-dependency-audit--typescript--docs",
+        "message": "no dependency vulnerability audit found in what CI runs",
+        "place": "check-dependency-audit--typescript--docs",
+        "points": 1.43,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "docs"
+      },
+      {
+        "check": "fuzz-testing",
+        "ecosystem": "JavaScript",
+        "hint": "consider adding npx jazzer <target> -- -max_total_time=30 (or jest with JAZZER_FUZZ=1)",
+        "id": "step-fuzz-testing--javascript--docs",
+        "message": "no fuzz targets found (Jazzer.js fuzz targets (an exported fuzz function or .fuzz()))",
+        "place": "check-fuzz-testing--javascript--docs",
+        "points": 1.43,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "docs"
+      },
+      {
+        "check": "fuzz-testing",
+        "ecosystem": "TypeScript",
+        "hint": "consider adding npx jazzer <target> -- -max_total_time=30 (or jest with JAZZER_FUZZ=1)",
+        "id": "step-fuzz-testing--typescript--docs",
+        "message": "no fuzz targets found (Jazzer.js fuzz targets (an exported fuzz function or .fuzz()))",
+        "place": "check-fuzz-testing--typescript--docs",
+        "points": 1.43,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "docs"
+      },
+      {
+        "check": "mutation-testing",
+        "ecosystem": "JavaScript",
+        "hint": "consider running stryker run in CI",
+        "id": "step-mutation-testing--javascript--docs",
+        "message": "no mutation testing runs",
+        "place": "check-mutation-testing--javascript--docs",
+        "points": 1.43,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "docs"
+      },
+      {
+        "check": "mutation-testing",
+        "ecosystem": "TypeScript",
+        "hint": "consider running stryker run in CI",
+        "id": "step-mutation-testing--typescript--docs",
+        "message": "no mutation testing runs",
+        "place": "check-mutation-testing--typescript--docs",
+        "points": 1.43,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "docs"
+      },
+      {
+        "check": "security-scanning",
+        "ecosystem": "JavaScript",
+        "hint": "consider running in CI: eslint with eslint-plugin-security or semgrep ci",
+        "id": "step-security-scanning--javascript--docs",
+        "message": "no code security scanning found in what CI runs",
+        "place": "check-security-scanning--javascript--docs",
+        "points": 1.43,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "docs"
+      },
+      {
+        "check": "security-scanning",
+        "ecosystem": "TypeScript",
+        "hint": "consider running in CI: eslint with eslint-plugin-security or semgrep ci",
+        "id": "step-security-scanning--typescript--docs",
+        "message": "no code security scanning found in what CI runs",
+        "place": "check-security-scanning--typescript--docs",
+        "points": 1.43,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "docs"
+      },
+      {
+        "check": "type-checking",
+        "ecosystem": "TypeScript",
+        "hint": "consider running a type checker in CI: tsc --noEmit or deno check",
+        "id": "step-type-checking--typescript--docs",
+        "message": "no type checker runs",
+        "place": "check-type-checking--typescript--docs",
+        "points": 1.43,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "docs"
+      },
+      {
+        "check": "dependency-audit",
+        "ecosystem": "Rust",
+        "hint": "consider running in CI: cargo audit, cargo deny check advisories, GitLab Dependency Scanning (Security/Dependency-Scanning.gitlab-ci.yml), osv-scanner, trivy fs, snyk test or actions/dependency-review-action",
+        "id": "step-dependency-audit--rust--root",
+        "message": "cargo deny cannot fail CI (continue-on-error)",
+        "place": "check-dependency-audit--rust--root",
+        "points": 1.38,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "."
+      },
+      {
+        "check": "mutation-testing",
+        "ecosystem": "Rust",
+        "hint": "consider running cargo mutants in CI",
+        "id": "step-mutation-testing--rust--root",
+        "message": "no mutation testing runs",
+        "place": "check-mutation-testing--rust--root",
+        "points": 1.38,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "."
+      },
+      {
+        "check": "sanitizers",
+        "ecosystem": "Rust",
+        "hint": "run cargo +nightly miri test, or build with RUSTFLAGS=-Zsanitizer=address on nightly, in CI",
+        "id": "step-sanitizers--rust--root",
+        "message": "no sanitizer runs in CI; run cargo +nightly miri test or build with -Zsanitizer=address",
+        "place": "check-sanitizers--rust--root",
+        "points": 1.38,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "."
+      },
+      {
+        "check": "security-scanning",
+        "ecosystem": "Rust",
+        "hint": "consider running in CI: unsafe_code = \"forbid\" in [lints.rust] or semgrep ci",
+        "id": "step-security-scanning--rust--root",
+        "message": "no code security scanning found in what CI runs",
+        "place": "check-security-scanning--rust--root",
+        "points": 1.38,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "."
+      },
+      {
+        "check": "copy-paste-detection",
+        "ecosystem": "JavaScript",
+        "hint": "consider running in CI: PMD CPD (pmd cpd --dir .), jscpd (npx jscpd --threshold 0 .) or Simian",
+        "id": "step-copy-paste-detection--javascript--docs",
+        "message": "no copy-paste detection found in what CI runs",
+        "place": "check-copy-paste-detection--javascript--docs",
+        "points": 0.95,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "docs"
+      },
+      {
+        "check": "copy-paste-detection",
+        "ecosystem": "Shell",
+        "hint": "consider running in CI: jscpd (npx jscpd --threshold 0 .)",
+        "id": "step-copy-paste-detection--shell--docs",
+        "message": "no copy-paste detection found in what CI runs",
+        "place": "check-copy-paste-detection--shell--docs",
+        "points": 0.95,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "docs"
+      },
+      {
+        "check": "copy-paste-detection",
+        "ecosystem": "TypeScript",
+        "hint": "consider running in CI: PMD CPD (pmd cpd --dir .) or jscpd (npx jscpd --threshold 0 .)",
+        "id": "step-copy-paste-detection--typescript--docs",
+        "message": "no copy-paste detection found in what CI runs",
+        "place": "check-copy-paste-detection--typescript--docs",
+        "points": 0.95,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "docs"
+      },
+      {
+        "check": "data-wellformed",
+        "ecosystem": "Data",
+        "hint": "JSON: check them in CI: the check-json pre-commit hook, check-jsonschema or prettier --check",
+        "id": "step-data-wellformed--data--docs",
+        "message": "JSON: 1 JSON file parses today, but nothing in CI checks it (2 more are read by npm); TOML: 12 TOML files parse, and CI checks them with taplo",
+        "place": "check-data-wellformed--data--docs",
+        "points": 0.95,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "docs"
+      },
+      {
+        "check": "file-soundness",
+        "ecosystem": "",
+        "hint": "run ClamAV (clamscan -r .) over the repository, or a tool that decodes each kind of file (magick identify -regard-warnings, pngcheck, qpdf --check, fontbakery, ffprobe -v error, gltf_validator)",
+        "id": "step-file-soundness--project",
+        "message": "no tool checks the image files (docs/public/icon.png, docs/public/logo-uwu.png, docs/public/logo.png and 31 more); no tool checks the font files (docs/public/nerd-font.woff2); no tool checks the audio or video files (docs/public/demo.mp4, docs/public/demo.webm)",
+        "place": "check-file-soundness--project",
+        "points": 0.95,
+        "status": "FAIL",
+        "tier": "project",
+        "unit": ""
+      },
+      {
+        "check": "function-limits",
+        "ecosystem": "JavaScript",
+        "hint": "consider running in CI: eslint with max-lines-per-function on or lizard --length 30",
+        "id": "step-function-limits--javascript--docs",
+        "message": "function length is never limited",
+        "place": "check-function-limits--javascript--docs",
+        "points": 0.95,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "docs"
+      },
+      {
+        "check": "function-limits",
+        "ecosystem": "TypeScript",
+        "hint": "consider running in CI: eslint with max-lines-per-function on or lizard --length 30",
+        "id": "step-function-limits--typescript--docs",
+        "message": "function length is never limited",
+        "place": "check-function-limits--typescript--docs",
+        "points": 0.95,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "docs"
+      },
+      {
+        "check": "link-check",
+        "ecosystem": "Documentation site",
+        "hint": "consider running in CI: lychee --no-progress 'docs/**/*.md' (or lycheeverse/lychee-action), markdown-link-check docs/*.md (or gaurav-nelson/github-action-markdown-link-check), linkinator site --recurse, muffet http://localhost:8000 (the served site), htmltest site, htmlproofer ./_site or linkchecker site/index.html",
+        "id": "step-link-check--documentation-site--docs",
+        "message": "no link check found in what CI runs",
+        "place": "check-link-check--documentation-site--docs",
+        "points": 0.95,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "docs"
+      },
+      {
+        "check": "platform-matrix",
+        "ecosystem": "JavaScript",
+        "hint": "add to the CI matrix, so that it runs on 2 operating systems and 2 runtime versions, 3 combinations in all",
+        "id": "step-platform-matrix--javascript--root",
+        "message": "CI covers 2 OS(es) (linux, macos), 1 runtime version(s) (26.14.0), 2 combination(s); expected at least 2 runtime versions (found 1), at least 3 OS/runtime version combinations (found 2)",
+        "place": "check-platform-matrix--javascript--root",
+        "points": 0.95,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "."
+      },
+      {
+        "check": "platform-matrix",
+        "ecosystem": "TypeScript",
+        "hint": "add to the CI matrix, so that it runs on 2 operating systems and 2 runtime versions, 3 combinations in all",
+        "id": "step-platform-matrix--typescript--root",
+        "message": "CI covers 2 OS(es) (linux, macos), 1 runtime version(s) (26.14.0), 2 combination(s); expected at least 2 runtime versions (found 1), at least 3 OS/runtime version combinations (found 2)",
+        "place": "check-platform-matrix--typescript--root",
+        "points": 0.95,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "."
+      },
+      {
+        "check": "schema-compatibility",
+        "ecosystem": "JSON Schema",
+        "hint": "consider running in CI: json-schema-diff <main branch's schema> <schema> (Sentry's crate: cargo install json-schema-diff) or npx json-schema-diff <main branch's schema> <schema> (draft-07 and before)",
+        "id": "step-schema-compatibility--json-schema--docs",
+        "message": "no check for breaking schema changes found in what CI runs",
+        "place": "check-schema-compatibility--json-schema--docs",
+        "points": 0.95,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "docs"
+      },
+      {
+        "check": "schema-declared",
+        "ecosystem": "JSON Schema",
+        "hint": "declare dialect ($schema) and $id in docs/public/config-schema.json",
+        "id": "step-schema-declared--json-schema--docs",
+        "message": "1 JSON Schema file does not declare its dialect ($schema) and $id",
+        "place": "check-schema-declared--json-schema--docs",
+        "points": 0.95,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "docs"
+      },
+      {
+        "check": "schema-examples",
+        "ecosystem": "JSON Schema",
+        "hint": "consider running in CI: check-jsonschema --schemafile <schema> examples/valid/*.json, ajv test -s <schema> -d 'examples/valid/*.json' --valid (and -d 'examples/invalid/*.json' --invalid), jsonschema -i examples/valid/<document> <schema> or jv <schema> examples/valid/*.json",
+        "id": "step-schema-examples--json-schema--docs",
+        "message": "no check of the schemas' examples found in what CI runs",
+        "place": "check-schema-examples--json-schema--docs",
+        "points": 0.95,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "docs"
+      },
+      {
+        "check": "schema-validation",
+        "ecosystem": "JSON Schema",
+        "hint": "consider running in CI: check-jsonschema --schemafile <schema> <documents>, ajv validate -s <schema> -d <documents> (ajv-cli), jsonschema -i <document> <schema> or jv <schema> <documents>",
+        "id": "step-schema-validation--json-schema--docs",
+        "message": "no schema validation found in what CI runs",
+        "place": "check-schema-validation--json-schema--docs",
+        "points": 0.95,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "docs"
+      },
+      {
+        "check": "secret-scanning",
+        "ecosystem": "",
+        "hint": "consider running gitleaks, TruffleHog (trufflesecurity/trufflehog) or detect-secrets in CI or as a pre-commit hook; GitHub's secret scanning and push protection are repository settings, which cannot be seen from here",
+        "id": "step-secret-scanning--project",
+        "message": "no secret scanning found in what CI runs",
+        "place": "check-secret-scanning--project",
+        "points": 0.95,
+        "status": "FAIL",
+        "tier": "project",
+        "unit": ""
+      },
+      {
+        "check": "static-analysis",
+        "ecosystem": "Documentation site",
+        "hint": "consider running markdownlint-cli2 (or DavidAnson/markdownlint-cli2-action) or vale docs (or errata-ai/vale-action) in CI",
+        "id": "step-static-analysis--documentation-site--docs",
+        "message": "no static analyzer runs",
+        "place": "check-static-analysis--documentation-site--docs",
+        "points": 0.95,
+        "status": "WARN",
+        "tier": "core",
+        "unit": "docs"
+      },
+      {
+        "check": "ci-build-types",
+        "ecosystem": "Rust",
+        "hint": "build Debug and Release, each with and without sanitizers, on each OS and Rust toolchain CI runs on",
+        "id": "step-ci-build-types--rust--root",
+        "message": "7 of 7 OS/Rust toolchain combination(s) do not build Debug and Release, each with and without sanitizers",
+        "place": "check-ci-build-types--rust--root",
+        "points": 0.92,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "."
+      },
+      {
+        "check": "compiler-warnings",
+        "ecosystem": "Rust",
+        "hint": "enable clippy::pedantic",
+        "id": "step-compiler-warnings--rust--root",
+        "message": "missing Rust lint settings: clippy::pedantic, but 23 suppressions without a named rule or reason",
+        "place": "check-compiler-warnings--rust--root",
+        "points": 0.92,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "."
+      },
+      {
+        "check": "copy-paste-detection",
+        "ecosystem": "Rust",
+        "hint": "consider running in CI: PMD CPD (pmd cpd --dir .) or jscpd (npx jscpd --threshold 0 .)",
+        "id": "step-copy-paste-detection--rust--root",
+        "message": "no copy-paste detection found in what CI runs",
+        "place": "check-copy-paste-detection--rust--root",
+        "points": 0.92,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "."
+      },
+      {
+        "check": "coverage",
+        "ecosystem": "Rust",
+        "hint": "consider measuring branch coverage in CI: cargo llvm-cov --branch, cargo tarpaulin --branch, grcov --branch",
+        "id": "step-coverage--rust--root",
+        "message": "coverage is enforced, but not branch coverage",
+        "place": "check-coverage--rust--root",
+        "points": 0.92,
+        "status": "WARN",
+        "tier": "core",
+        "unit": "."
+      },
+      {
+        "check": "function-limits",
+        "ecosystem": "Rust",
+        "hint": "consider running in CI: lizard --length 30",
+        "id": "step-function-limits--rust--root",
+        "message": "function length is never limited",
+        "place": "check-function-limits--rust--root",
+        "points": 0.92,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "."
+      },
+      {
+        "check": "hardening",
+        "ecosystem": "Rust",
+        "hint": "set overflow-checks = true in [profile.release] of Cargo.toml",
+        "id": "step-hardening--rust--root",
+        "message": "no hardening options found; enable release overflow-checks",
+        "place": "check-hardening--rust--root",
+        "points": 0.92,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "."
+      },
+      {
+        "check": "fuzz-testing",
+        "ecosystem": "Rust",
+        "hint": "consider adding cargo fuzz run <target> -- -max_total_time=60",
+        "id": "step-fuzz-testing--rust--root",
+        "message": "only property-based tests (src/painted.rs); no fuzz targets",
+        "place": "check-fuzz-testing--rust--root",
+        "points": 0.69,
+        "status": "WARN",
+        "tier": "core",
+        "unit": "."
+      },
+      {
+        "check": "schema-validation",
+        "ecosystem": "Published schemas",
+        "hint": ".codecov.yml: validate against https://json.schemastore.org/codecov.json",
+        "id": "step-schema-validation--published-schemas--root",
+        "message": "4 of 6 file(s) with a published schema are not validated in CI",
+        "place": "check-schema-validation--published-schemas--root",
+        "points": 0.64,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "."
+      },
+      {
+        "check": "code-formatting",
+        "ecosystem": "JSON Schema",
+        "hint": "consider a CI job that runs prettier --check . (or biome format . (or biome ci .))",
+        "id": "step-code-formatting--json-schema--docs",
+        "message": "CI never runs prettier or biome; its formatting is not enforced",
+        "place": "check-code-formatting--json-schema--docs",
+        "points": 0.48,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "docs"
+      },
+      {
+        "check": "code-formatting",
+        "ecosystem": "JavaScript",
+        "hint": "consider a CI job that runs prettier --check . (or deno fmt --check, oxfmt --check, dprint check, standard or biome ci)",
+        "id": "step-code-formatting--javascript--docs",
+        "message": ".dprint.json is defined but CI does not run prettier, deno fmt, oxfmt, dprint, standard or biome",
+        "place": "check-code-formatting--javascript--docs",
+        "points": 0.48,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "docs"
+      },
+      {
+        "check": "code-formatting",
+        "ecosystem": "Shell",
+        "hint": "consider a CI job that runs shfmt -d .",
+        "id": "step-code-formatting--shell--docs",
+        "message": "CI never runs shfmt; its formatting is not enforced",
+        "place": "check-code-formatting--shell--docs",
+        "points": 0.48,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "docs"
+      },
+      {
+        "check": "code-formatting",
+        "ecosystem": "TypeScript",
+        "hint": "consider a CI job that runs prettier --check . (or deno fmt --check, oxfmt --check, dprint check or biome ci)",
+        "id": "step-code-formatting--typescript--docs",
+        "message": ".dprint.json is defined but CI does not run prettier, deno fmt, oxfmt, dprint or biome",
+        "place": "check-code-formatting--typescript--docs",
+        "points": 0.48,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "docs"
+      },
+      {
+        "check": "dependency-updates",
+        "ecosystem": "GitHub Actions",
+        "hint": "",
+        "id": "step-dependency-updates--github-actions--root",
+        "message": "the references are updated by Renovate, but releases are adopted at once",
+        "place": "check-dependency-updates--github-actions--root",
+        "points": 0.48,
+        "status": "WARN",
+        "tier": "core",
+        "unit": "."
+      },
+      {
+        "check": "dependency-updates",
+        "ecosystem": "JavaScript",
+        "hint": "",
+        "id": "step-dependency-updates--javascript--docs",
+        "message": "the dependencies are updated by Renovate, but releases are adopted at once",
+        "place": "check-dependency-updates--javascript--docs",
+        "points": 0.48,
+        "status": "WARN",
+        "tier": "core",
+        "unit": "docs"
+      },
+      {
+        "check": "dependency-updates",
+        "ecosystem": "TypeScript",
+        "hint": "",
+        "id": "step-dependency-updates--typescript--docs",
+        "message": "the dependencies are updated by Renovate, but releases are adopted at once",
+        "place": "check-dependency-updates--typescript--docs",
+        "points": 0.48,
+        "status": "WARN",
+        "tier": "core",
+        "unit": "docs"
+      },
+      {
+        "check": "dependency-updates",
+        "ecosystem": "Rust",
+        "hint": "",
+        "id": "step-dependency-updates--rust--root",
+        "message": "the dependencies are updated by Renovate, but releases are adopted at once",
+        "place": "check-dependency-updates--rust--root",
+        "points": 0.46,
+        "status": "WARN",
+        "tier": "core",
+        "unit": "."
+      },
+      {
+        "check": "compiler-warnings",
+        "ecosystem": "Lua",
+        "hint": "run luacheck (with a .luacheckrc) or selene (with a selene.toml) in CI",
+        "id": "step-compiler-warnings--lua--root",
+        "message": "no Lua linters found; enable at least luacheck, selene",
+        "place": "check-compiler-warnings--lua--root",
+        "points": 0.19,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "."
+      },
+      {
+        "check": "compiler-warnings",
+        "ecosystem": "Shell",
+        "hint": "PowerShell: start each script with Set-StrictMode and $ErrorActionPreference = 'Stop'",
+        "id": "step-compiler-warnings--shell--root",
+        "message": "PowerShell: strict mode is off in 3 of 4 script(s); Shell: strict mode is off in 2 of 5 script(s)",
+        "place": "check-compiler-warnings--shell--root",
+        "points": 0.19,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "."
+      },
+      {
+        "check": "coverage",
+        "ecosystem": "Lua",
+        "hint": "consider measuring line coverage in CI: busted --coverage (luacov)",
+        "id": "step-coverage--lua--root",
+        "message": "no line coverage measurement found in what CI runs",
+        "place": "check-coverage--lua--root",
+        "points": 0.19,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "."
+      },
+      {
+        "check": "coverage",
+        "ecosystem": "Shell",
+        "hint": "PowerShell: consider measuring statement coverage in CI: Invoke-Pester -CodeCoverage <scripts> (or -CI, or CodeCoverage.Enabled = $true in its configuration)",
+        "id": "step-coverage--shell--root",
+        "message": "PowerShell: no statement coverage measurement found in what CI runs; Shell: no line coverage measurement found in what CI runs",
+        "place": "check-coverage--shell--root",
+        "points": 0.19,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "."
+      },
+      {
+        "check": "static-analysis",
+        "ecosystem": "Lua",
+        "hint": "consider running luacheck . or selene . in CI",
+        "id": "step-static-analysis--lua--root",
+        "message": "no static analyzer runs",
+        "place": "check-static-analysis--lua--root",
+        "points": 0.19,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "."
+      },
+      {
+        "check": "static-analysis",
+        "ecosystem": "Shell",
+        "hint": "PowerShell: consider running Invoke-ScriptAnalyzer -Path . -Recurse -EnableExit in CI",
+        "id": "step-static-analysis--shell--root",
+        "message": "PowerShell: no static analyzer runs; Shell: shellcheck runs, but not on all the code",
+        "place": "check-static-analysis--shell--root",
+        "points": 0.19,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "."
+      },
+      {
+        "check": "tests-run",
+        "ecosystem": "Lua",
+        "hint": "add tests (busted specs (spec/**/*_spec.lua)), and run them in CI with busted (or luarocks test)",
+        "id": "step-tests-run--lua--root",
+        "message": "no tests found (busted specs (spec/**/*_spec.lua))",
+        "place": "check-tests-run--lua--root",
+        "points": 0.19,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "."
+      },
+      {
+        "check": "tests-run",
+        "ecosystem": "Shell",
+        "hint": "PowerShell: add tests (Pester tests (*.Tests.ps1)), and run them in CI with Invoke-Pester -Path tests",
+        "id": "step-tests-run--shell--root",
+        "message": "PowerShell: no tests found (Pester tests (*.Tests.ps1)); Shell: no tests found (bats tests (*.bats), zunit tests (*.zunit), urchin tests (shell scripts without a suffix under test/), shellspec specs (spec/*_spec.sh) or shunit2 tests (*_test.sh))",
+        "place": "check-tests-run--shell--root",
+        "points": 0.19,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "."
+      },
+      {
+        "check": "warnings-as-errors",
+        "ecosystem": "Shell",
+        "hint": "PowerShell: give Invoke-ScriptAnalyzer -EnableExit, so that a finding fails the job",
+        "id": "step-warnings-as-errors--shell--root",
+        "message": "PowerShell: warnings are not treated as errors in CI configuration; Shell: warnings are treated as errors with shellcheck, which fails on any finding",
+        "place": "check-warnings-as-errors--shell--root",
+        "points": 0.19,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "."
+      },
+      {
+        "check": "security-scanning",
+        "ecosystem": "Lua",
+        "hint": "consider running in CI: semgrep ci",
+        "id": "step-security-scanning--lua--root",
+        "message": "no code security scanning found in what CI runs",
+        "place": "check-security-scanning--lua--root",
+        "points": 0.14,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "."
+      },
+      {
+        "check": "type-checking",
+        "ecosystem": "Lua",
+        "hint": "consider running a type checker in CI: lua-language-server --check . (with LuaCATS annotations), emmylua_check . (with LuaCATS annotations), luau-analyze . or tl check <file.tl> (Teal)",
+        "id": "step-type-checking--lua--root",
+        "message": "no type checker runs",
+        "place": "check-type-checking--lua--root",
+        "points": 0.14,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "."
+      },
+      {
+        "check": "copy-paste-detection",
+        "ecosystem": "Lua",
+        "hint": "consider running in CI: PMD CPD (pmd cpd --dir .) or jscpd (npx jscpd --threshold 0 .)",
+        "id": "step-copy-paste-detection--lua--root",
+        "message": "no copy-paste detection found in what CI runs",
+        "place": "check-copy-paste-detection--lua--root",
+        "points": 0.1,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "."
+      },
+      {
+        "check": "copy-paste-detection",
+        "ecosystem": "Shell",
+        "hint": "consider running in CI: jscpd (npx jscpd --threshold 0 .)",
+        "id": "step-copy-paste-detection--shell--root",
+        "message": "no copy-paste detection found in what CI runs",
+        "place": "check-copy-paste-detection--shell--root",
+        "points": 0.1,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "."
+      },
+      {
+        "check": "data-wellformed",
+        "ecosystem": "Data",
+        "hint": "JSON: check them in CI: the check-json pre-commit hook, check-jsonschema or prettier --check",
+        "id": "step-data-wellformed--data--root",
+        "message": "JSON: 2 JSON files parse today, but nothing in CI checks them; TOML: 7 TOML files parse, and CI checks them with taplo; YAML: 4 YAML files parse today, but nothing in CI checks them (9 more are read by GitHub Actions)",
+        "place": "check-data-wellformed--data--root",
+        "points": 0.1,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "."
+      },
+      {
+        "check": "function-limits",
+        "ecosystem": "Lua",
+        "hint": "consider running in CI: lizard --length 30",
+        "id": "step-function-limits--lua--root",
+        "message": "function length is never limited",
+        "place": "check-function-limits--lua--root",
+        "points": 0.1,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "."
+      },
+      {
+        "check": "platform-matrix",
+        "ecosystem": "Lua",
+        "hint": "add to the CI matrix, so that it runs on 2 operating systems and 2 Lua versions, 3 combinations in all",
+        "id": "step-platform-matrix--lua--root",
+        "message": "CI covers 0 OS(es) (none), 0 Lua version(s) (none), 0 combination(s); expected at least 2 operating systems (found 0), at least 2 Lua versions (found 0), at least 3 OS/Lua version combinations (found 0)",
+        "place": "check-platform-matrix--lua--root",
+        "points": 0.1,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "."
+      },
+      {
+        "check": "code-formatting",
+        "ecosystem": "Lua",
+        "hint": "consider a CI job that runs stylua --check .",
+        "id": "step-code-formatting--lua--root",
+        "message": "CI never runs StyLua; its formatting is not enforced",
+        "place": "check-code-formatting--lua--root",
+        "points": 0.05,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "."
+      },
+      {
+        "check": "vcs-ignore",
+        "ecosystem": "Lua",
+        "hint": "consider ignoring luacov.*.out",
+        "id": "step-vcs-ignore--lua--root",
+        "message": ".gitignore does not ignore luacov's output",
+        "place": "check-vcs-ignore--lua--root",
+        "points": 0.02,
+        "status": "WARN",
+        "tier": "core",
+        "unit": "."
+      },
+      {
+        "check": "code-formatting",
+        "ecosystem": "Shell",
+        "hint": "make its runs reach src/ too",
+        "id": "step-code-formatting--shell--root",
+        "message": "CI enforces the shfmt style, but not on all the code",
+        "place": "check-code-formatting--shell--root",
+        "points": 0.01,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "."
+      },
+      {
+        "check": "static-analysis",
+        "ecosystem": "Rust",
+        "hint": "",
+        "id": "step-static-analysis--rust--root",
+        "message": "clippy (Cargo.toml, clippy.toml) runs, but 6 suppressions without a named rule or reason",
+        "place": "check-static-analysis--rust--root",
+        "points": 0.0,
+        "status": "FAIL",
+        "tier": "core",
+        "unit": "."
+      }
+    ],
+    "percent": 26.45,
+    "slots": 104.93,
+    "summary": "26% · 30 of 97 gates in place",
+    "units": {
+      "": [
+        5.5,
+        7.5
+      ],
+      ".": [
+        14.25,
+        32.93
+      ],
+      "docs": [
+        8,
+        64.5
+      ]
+    },
+    "version": "14"
+  },
+  "seed": true,
+  "unknowns": 18,
+  "validator": "69c816b16e49180f6385d7ab5c0314f034d52305"
+}

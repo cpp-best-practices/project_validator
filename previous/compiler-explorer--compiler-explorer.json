@@ -1,0 +1,1605 @@
+{
+  "checks": [
+    {
+      "check": "action-pinning",
+      "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+      "status": "ERROR"
+    },
+    {
+      "check": "ci-build-types",
+      "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+      "status": "ERROR"
+    },
+    {
+      "check": "ci-current",
+      "message": "no CI configuration is known to be defunct",
+      "status": "PASS"
+    },
+    {
+      "check": "ci-lint",
+      "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+      "status": "ERROR"
+    },
+    {
+      "check": "ci-present",
+      "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+      "status": "ERROR"
+    },
+    {
+      "check": "code-formatting",
+      "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+      "status": "ERROR"
+    },
+    {
+      "check": "committed-artifacts",
+      "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+      "status": "ERROR"
+    },
+    {
+      "check": "compile-commands",
+      "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+      "status": "ERROR"
+    },
+    {
+      "check": "compiler-extensions",
+      "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+      "status": "ERROR"
+    },
+    {
+      "check": "compiler-warnings",
+      "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+      "status": "ERROR"
+    },
+    {
+      "check": "copy-paste-detection",
+      "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+      "status": "ERROR"
+    },
+    {
+      "check": "coverage",
+      "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+      "status": "ERROR"
+    },
+    {
+      "check": "data-wellformed",
+      "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+      "status": "ERROR"
+    },
+    {
+      "check": "dependency-audit",
+      "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+      "status": "ERROR"
+    },
+    {
+      "check": "dependency-management",
+      "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+      "status": "ERROR"
+    },
+    {
+      "check": "dependency-updates",
+      "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+      "status": "ERROR"
+    },
+    {
+      "check": "file-soundness",
+      "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+      "status": "ERROR"
+    },
+    {
+      "check": "function-limits",
+      "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+      "status": "ERROR"
+    },
+    {
+      "check": "fuzz-testing",
+      "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+      "status": "ERROR"
+    },
+    {
+      "check": "hardening",
+      "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+      "status": "ERROR"
+    },
+    {
+      "check": "large-files",
+      "message": "2 committed files are larger than 5 MiB",
+      "status": "WARN"
+    },
+    {
+      "check": "license",
+      "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+      "status": "ERROR"
+    },
+    {
+      "check": "link-check",
+      "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+      "status": "ERROR"
+    },
+    {
+      "check": "migration-safety",
+      "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+      "status": "ERROR"
+    },
+    {
+      "check": "mutation-testing",
+      "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+      "status": "ERROR"
+    },
+    {
+      "check": "out-of-source-build",
+      "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+      "status": "ERROR"
+    },
+    {
+      "check": "platform-matrix",
+      "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+      "status": "ERROR"
+    },
+    {
+      "check": "repository-hygiene",
+      "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+      "status": "ERROR"
+    },
+    {
+      "check": "sanitizers",
+      "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+      "status": "ERROR"
+    },
+    {
+      "check": "schema-compatibility",
+      "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+      "status": "ERROR"
+    },
+    {
+      "check": "schema-declared",
+      "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+      "status": "ERROR"
+    },
+    {
+      "check": "schema-examples",
+      "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+      "status": "ERROR"
+    },
+    {
+      "check": "schema-validation",
+      "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+      "status": "ERROR"
+    },
+    {
+      "check": "secret-scanning",
+      "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+      "status": "ERROR"
+    },
+    {
+      "check": "security-policy",
+      "message": "SECURITY.md says how to report a vulnerability",
+      "status": "PASS"
+    },
+    {
+      "check": "security-scanning",
+      "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+      "status": "ERROR"
+    },
+    {
+      "check": "static-analysis",
+      "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+      "status": "ERROR"
+    },
+    {
+      "check": "status-badges",
+      "message": "README.md shows CI (GitHub Actions) and quality (Codecov) badges",
+      "status": "PASS"
+    },
+    {
+      "check": "tests-run",
+      "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+      "status": "ERROR"
+    },
+    {
+      "check": "top-level-guard",
+      "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+      "status": "ERROR"
+    },
+    {
+      "check": "type-checking",
+      "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+      "status": "ERROR"
+    },
+    {
+      "check": "vcs-ignore",
+      "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+      "status": "ERROR"
+    },
+    {
+      "check": "warnings-as-errors",
+      "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+      "status": "ERROR"
+    }
+  ],
+  "commit": "c5915f2c4ee33feeeb4032ae67c72474e6a36fea",
+  "error": "the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+  "evaluated": "2026-12-11T19:37:43Z",
+  "kind": "application",
+  "language": "TypeScript",
+  "name": "compiler-explorer/compiler-explorer",
+  "score": {
+    "base": 2.06,
+    "breakdown": {
+      "": [
+        1,
+        48.5
+      ]
+    },
+    "cells": [
+      {
+        "check": "action-pinning",
+        "ecosystem": "",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-action-pinning--project",
+        "status": "ERROR",
+        "strength": 1,
+        "tier": "project",
+        "tools": [],
+        "unit": "",
+        "weight": 1.0
+      },
+      {
+        "check": "ci-build-types",
+        "ecosystem": "",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-ci-build-types--project",
+        "status": "ERROR",
+        "strength": 1,
+        "tier": "project",
+        "tools": [],
+        "unit": "",
+        "weight": 1.0
+      },
+      {
+        "check": "ci-lint",
+        "ecosystem": "",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-ci-lint--project",
+        "status": "ERROR",
+        "strength": 1,
+        "tier": "project",
+        "tools": [],
+        "unit": "",
+        "weight": 1.0
+      },
+      {
+        "check": "ci-present",
+        "ecosystem": "",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-ci-present--project",
+        "status": "ERROR",
+        "strength": 1,
+        "tier": "project",
+        "tools": [],
+        "unit": "",
+        "weight": 2.0
+      },
+      {
+        "check": "code-formatting",
+        "ecosystem": "",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-code-formatting--project",
+        "status": "ERROR",
+        "strength": 1,
+        "tier": "project",
+        "tools": [],
+        "unit": "",
+        "weight": 0.5
+      },
+      {
+        "check": "committed-artifacts",
+        "ecosystem": "",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-committed-artifacts--project",
+        "status": "ERROR",
+        "strength": 1,
+        "tier": "project",
+        "tools": [],
+        "unit": "",
+        "weight": 1.0
+      },
+      {
+        "check": "compile-commands",
+        "ecosystem": "",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-compile-commands--project",
+        "status": "ERROR",
+        "strength": 1,
+        "tier": "project",
+        "tools": [],
+        "unit": "",
+        "weight": 1.0
+      },
+      {
+        "check": "compiler-extensions",
+        "ecosystem": "",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-compiler-extensions--project",
+        "status": "ERROR",
+        "strength": 1,
+        "tier": "project",
+        "tools": [],
+        "unit": "",
+        "weight": 1.0
+      },
+      {
+        "check": "compiler-warnings",
+        "ecosystem": "",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-compiler-warnings--project",
+        "status": "ERROR",
+        "strength": 1,
+        "tier": "project",
+        "tools": [],
+        "unit": "",
+        "weight": 2.0
+      },
+      {
+        "check": "copy-paste-detection",
+        "ecosystem": "",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-copy-paste-detection--project",
+        "status": "ERROR",
+        "strength": 1,
+        "tier": "project",
+        "tools": [],
+        "unit": "",
+        "weight": 1.0
+      },
+      {
+        "check": "coverage",
+        "ecosystem": "",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-coverage--project",
+        "status": "ERROR",
+        "strength": 1,
+        "tier": "project",
+        "tools": [],
+        "unit": "",
+        "weight": 2.0
+      },
+      {
+        "check": "data-wellformed",
+        "ecosystem": "",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-data-wellformed--project",
+        "status": "ERROR",
+        "strength": 1,
+        "tier": "project",
+        "tools": [],
+        "unit": "",
+        "weight": 1.0
+      },
+      {
+        "check": "dependency-audit",
+        "ecosystem": "",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-dependency-audit--project",
+        "status": "ERROR",
+        "strength": 1,
+        "tier": "project",
+        "tools": [],
+        "unit": "",
+        "weight": 1.5
+      },
+      {
+        "check": "dependency-management",
+        "ecosystem": "",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-dependency-management--project",
+        "status": "ERROR",
+        "strength": 1,
+        "tier": "project",
+        "tools": [],
+        "unit": "",
+        "weight": 1.0
+      },
+      {
+        "check": "dependency-updates",
+        "ecosystem": "",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-dependency-updates--project",
+        "status": "ERROR",
+        "strength": 1,
+        "tier": "project",
+        "tools": [],
+        "unit": "",
+        "weight": 1.0
+      },
+      {
+        "check": "file-soundness",
+        "ecosystem": "",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-file-soundness--project",
+        "status": "ERROR",
+        "strength": 1,
+        "tier": "project",
+        "tools": [],
+        "unit": "",
+        "weight": 1.0
+      },
+      {
+        "check": "function-limits",
+        "ecosystem": "",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-function-limits--project",
+        "status": "ERROR",
+        "strength": 1,
+        "tier": "project",
+        "tools": [],
+        "unit": "",
+        "weight": 1.0
+      },
+      {
+        "check": "fuzz-testing",
+        "ecosystem": "",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-fuzz-testing--project",
+        "status": "ERROR",
+        "strength": 1,
+        "tier": "project",
+        "tools": [],
+        "unit": "",
+        "weight": 1.5
+      },
+      {
+        "check": "hardening",
+        "ecosystem": "",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-hardening--project",
+        "status": "ERROR",
+        "strength": 1,
+        "tier": "project",
+        "tools": [],
+        "unit": "",
+        "weight": 1.0
+      },
+      {
+        "check": "large-files",
+        "ecosystem": "",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-large-files--project",
+        "status": "WARN",
+        "strength": 1,
+        "tier": "project",
+        "tools": [],
+        "unit": "",
+        "weight": 1.0
+      },
+      {
+        "check": "license",
+        "ecosystem": "",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-license--project",
+        "status": "ERROR",
+        "strength": 1,
+        "tier": "project",
+        "tools": [],
+        "unit": "",
+        "weight": 0.5
+      },
+      {
+        "check": "link-check",
+        "ecosystem": "",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-link-check--project",
+        "status": "ERROR",
+        "strength": 1,
+        "tier": "project",
+        "tools": [],
+        "unit": "",
+        "weight": 1.0
+      },
+      {
+        "check": "migration-safety",
+        "ecosystem": "",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-migration-safety--project",
+        "status": "ERROR",
+        "strength": 1,
+        "tier": "project",
+        "tools": [],
+        "unit": "",
+        "weight": 1.0
+      },
+      {
+        "check": "mutation-testing",
+        "ecosystem": "",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-mutation-testing--project",
+        "status": "ERROR",
+        "strength": 1,
+        "tier": "project",
+        "tools": [],
+        "unit": "",
+        "weight": 1.5
+      },
+      {
+        "check": "out-of-source-build",
+        "ecosystem": "",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-out-of-source-build--project",
+        "status": "ERROR",
+        "strength": 1,
+        "tier": "project",
+        "tools": [],
+        "unit": "",
+        "weight": 1.0
+      },
+      {
+        "check": "platform-matrix",
+        "ecosystem": "",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-platform-matrix--project",
+        "status": "ERROR",
+        "strength": 1,
+        "tier": "project",
+        "tools": [],
+        "unit": "",
+        "weight": 1.0
+      },
+      {
+        "check": "repository-hygiene",
+        "ecosystem": "",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-repository-hygiene--project",
+        "status": "ERROR",
+        "strength": 1,
+        "tier": "project",
+        "tools": [],
+        "unit": "",
+        "weight": 1.0
+      },
+      {
+        "check": "sanitizers",
+        "ecosystem": "",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-sanitizers--project",
+        "status": "ERROR",
+        "strength": 1,
+        "tier": "project",
+        "tools": [],
+        "unit": "",
+        "weight": 1.5
+      },
+      {
+        "check": "schema-compatibility",
+        "ecosystem": "",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-schema-compatibility--project",
+        "status": "ERROR",
+        "strength": 1,
+        "tier": "project",
+        "tools": [],
+        "unit": "",
+        "weight": 1.0
+      },
+      {
+        "check": "schema-declared",
+        "ecosystem": "",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-schema-declared--project",
+        "status": "ERROR",
+        "strength": 1,
+        "tier": "project",
+        "tools": [],
+        "unit": "",
+        "weight": 1.0
+      },
+      {
+        "check": "schema-examples",
+        "ecosystem": "",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-schema-examples--project",
+        "status": "ERROR",
+        "strength": 1,
+        "tier": "project",
+        "tools": [],
+        "unit": "",
+        "weight": 1.0
+      },
+      {
+        "check": "schema-validation",
+        "ecosystem": "",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-schema-validation--project",
+        "status": "ERROR",
+        "strength": 1,
+        "tier": "project",
+        "tools": [],
+        "unit": "",
+        "weight": 1.0
+      },
+      {
+        "check": "secret-scanning",
+        "ecosystem": "",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-secret-scanning--project",
+        "status": "ERROR",
+        "strength": 1,
+        "tier": "project",
+        "tools": [],
+        "unit": "",
+        "weight": 1.0
+      },
+      {
+        "check": "security-policy",
+        "ecosystem": "",
+        "extra": 0,
+        "filled": 1.0,
+        "place": "check-security-policy--project",
+        "status": "PASS",
+        "strength": 1,
+        "tier": "project",
+        "tools": [],
+        "unit": "",
+        "weight": 1.0
+      },
+      {
+        "check": "security-scanning",
+        "ecosystem": "",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-security-scanning--project",
+        "status": "ERROR",
+        "strength": 1,
+        "tier": "project",
+        "tools": [],
+        "unit": "",
+        "weight": 1.5
+      },
+      {
+        "check": "static-analysis",
+        "ecosystem": "",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-static-analysis--project",
+        "status": "ERROR",
+        "strength": 1,
+        "tier": "project",
+        "tools": [],
+        "unit": "",
+        "weight": 2.0
+      },
+      {
+        "check": "tests-run",
+        "ecosystem": "",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-tests-run--project",
+        "status": "ERROR",
+        "strength": 1,
+        "tier": "project",
+        "tools": [],
+        "unit": "",
+        "weight": 2.0
+      },
+      {
+        "check": "top-level-guard",
+        "ecosystem": "",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-top-level-guard--project",
+        "status": "ERROR",
+        "strength": 1,
+        "tier": "project",
+        "tools": [],
+        "unit": "",
+        "weight": 1.0
+      },
+      {
+        "check": "type-checking",
+        "ecosystem": "",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-type-checking--project",
+        "status": "ERROR",
+        "strength": 1,
+        "tier": "project",
+        "tools": [],
+        "unit": "",
+        "weight": 1.5
+      },
+      {
+        "check": "vcs-ignore",
+        "ecosystem": "",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-vcs-ignore--project",
+        "status": "ERROR",
+        "strength": 1,
+        "tier": "project",
+        "tools": [],
+        "unit": "",
+        "weight": 0.5
+      },
+      {
+        "check": "warnings-as-errors",
+        "ecosystem": "",
+        "extra": 0,
+        "filled": 0.0,
+        "place": "check-warnings-as-errors--project",
+        "status": "ERROR",
+        "strength": 1,
+        "tier": "project",
+        "tools": [],
+        "unit": "",
+        "weight": 2.0
+      }
+    ],
+    "extra": 0.0,
+    "filled": 1,
+    "held": 0.0,
+    "losses": [
+      {
+        "cause": "unknown",
+        "correct": "make what CI runs readable (each check's details say what could not be read)",
+        "points": 89.69,
+        "slots": [
+          {
+            "check": "ci-present",
+            "detail": "",
+            "ecosystem": "",
+            "place": "check-ci-present--project",
+            "points": 4.12,
+            "unit": ""
+          },
+          {
+            "check": "compiler-warnings",
+            "detail": "",
+            "ecosystem": "",
+            "place": "check-compiler-warnings--project",
+            "points": 4.12,
+            "unit": ""
+          },
+          {
+            "check": "coverage",
+            "detail": "",
+            "ecosystem": "",
+            "place": "check-coverage--project",
+            "points": 4.12,
+            "unit": ""
+          },
+          {
+            "check": "static-analysis",
+            "detail": "",
+            "ecosystem": "",
+            "place": "check-static-analysis--project",
+            "points": 4.12,
+            "unit": ""
+          },
+          {
+            "check": "tests-run",
+            "detail": "",
+            "ecosystem": "",
+            "place": "check-tests-run--project",
+            "points": 4.12,
+            "unit": ""
+          },
+          {
+            "check": "warnings-as-errors",
+            "detail": "",
+            "ecosystem": "",
+            "place": "check-warnings-as-errors--project",
+            "points": 4.12,
+            "unit": ""
+          },
+          {
+            "check": "dependency-audit",
+            "detail": "",
+            "ecosystem": "",
+            "place": "check-dependency-audit--project",
+            "points": 3.09,
+            "unit": ""
+          },
+          {
+            "check": "fuzz-testing",
+            "detail": "",
+            "ecosystem": "",
+            "place": "check-fuzz-testing--project",
+            "points": 3.09,
+            "unit": ""
+          },
+          {
+            "check": "mutation-testing",
+            "detail": "",
+            "ecosystem": "",
+            "place": "check-mutation-testing--project",
+            "points": 3.09,
+            "unit": ""
+          },
+          {
+            "check": "sanitizers",
+            "detail": "",
+            "ecosystem": "",
+            "place": "check-sanitizers--project",
+            "points": 3.09,
+            "unit": ""
+          },
+          {
+            "check": "security-scanning",
+            "detail": "",
+            "ecosystem": "",
+            "place": "check-security-scanning--project",
+            "points": 3.09,
+            "unit": ""
+          },
+          {
+            "check": "type-checking",
+            "detail": "",
+            "ecosystem": "",
+            "place": "check-type-checking--project",
+            "points": 3.09,
+            "unit": ""
+          },
+          {
+            "check": "action-pinning",
+            "detail": "",
+            "ecosystem": "",
+            "place": "check-action-pinning--project",
+            "points": 2.06,
+            "unit": ""
+          },
+          {
+            "check": "ci-build-types",
+            "detail": "",
+            "ecosystem": "",
+            "place": "check-ci-build-types--project",
+            "points": 2.06,
+            "unit": ""
+          },
+          {
+            "check": "ci-lint",
+            "detail": "",
+            "ecosystem": "",
+            "place": "check-ci-lint--project",
+            "points": 2.06,
+            "unit": ""
+          },
+          {
+            "check": "compile-commands",
+            "detail": "",
+            "ecosystem": "",
+            "place": "check-compile-commands--project",
+            "points": 2.06,
+            "unit": ""
+          },
+          {
+            "check": "compiler-extensions",
+            "detail": "",
+            "ecosystem": "",
+            "place": "check-compiler-extensions--project",
+            "points": 2.06,
+            "unit": ""
+          },
+          {
+            "check": "copy-paste-detection",
+            "detail": "",
+            "ecosystem": "",
+            "place": "check-copy-paste-detection--project",
+            "points": 2.06,
+            "unit": ""
+          },
+          {
+            "check": "dependency-management",
+            "detail": "",
+            "ecosystem": "",
+            "place": "check-dependency-management--project",
+            "points": 2.06,
+            "unit": ""
+          },
+          {
+            "check": "dependency-updates",
+            "detail": "",
+            "ecosystem": "",
+            "place": "check-dependency-updates--project",
+            "points": 2.06,
+            "unit": ""
+          },
+          {
+            "check": "file-soundness",
+            "detail": "",
+            "ecosystem": "",
+            "place": "check-file-soundness--project",
+            "points": 2.06,
+            "unit": ""
+          },
+          {
+            "check": "function-limits",
+            "detail": "",
+            "ecosystem": "",
+            "place": "check-function-limits--project",
+            "points": 2.06,
+            "unit": ""
+          },
+          {
+            "check": "hardening",
+            "detail": "",
+            "ecosystem": "",
+            "place": "check-hardening--project",
+            "points": 2.06,
+            "unit": ""
+          },
+          {
+            "check": "link-check",
+            "detail": "",
+            "ecosystem": "",
+            "place": "check-link-check--project",
+            "points": 2.06,
+            "unit": ""
+          },
+          {
+            "check": "migration-safety",
+            "detail": "",
+            "ecosystem": "",
+            "place": "check-migration-safety--project",
+            "points": 2.06,
+            "unit": ""
+          },
+          {
+            "check": "out-of-source-build",
+            "detail": "",
+            "ecosystem": "",
+            "place": "check-out-of-source-build--project",
+            "points": 2.06,
+            "unit": ""
+          },
+          {
+            "check": "platform-matrix",
+            "detail": "",
+            "ecosystem": "",
+            "place": "check-platform-matrix--project",
+            "points": 2.06,
+            "unit": ""
+          },
+          {
+            "check": "schema-compatibility",
+            "detail": "",
+            "ecosystem": "",
+            "place": "check-schema-compatibility--project",
+            "points": 2.06,
+            "unit": ""
+          },
+          {
+            "check": "schema-declared",
+            "detail": "",
+            "ecosystem": "",
+            "place": "check-schema-declared--project",
+            "points": 2.06,
+            "unit": ""
+          },
+          {
+            "check": "schema-examples",
+            "detail": "",
+            "ecosystem": "",
+            "place": "check-schema-examples--project",
+            "points": 2.06,
+            "unit": ""
+          },
+          {
+            "check": "schema-validation",
+            "detail": "",
+            "ecosystem": "",
+            "place": "check-schema-validation--project",
+            "points": 2.06,
+            "unit": ""
+          },
+          {
+            "check": "secret-scanning",
+            "detail": "",
+            "ecosystem": "",
+            "place": "check-secret-scanning--project",
+            "points": 2.06,
+            "unit": ""
+          },
+          {
+            "check": "top-level-guard",
+            "detail": "",
+            "ecosystem": "",
+            "place": "check-top-level-guard--project",
+            "points": 2.06,
+            "unit": ""
+          },
+          {
+            "check": "code-formatting",
+            "detail": "",
+            "ecosystem": "",
+            "place": "check-code-formatting--project",
+            "points": 1.03,
+            "unit": ""
+          },
+          {
+            "check": "license",
+            "detail": "",
+            "ecosystem": "",
+            "place": "check-license--project",
+            "points": 1.03,
+            "unit": ""
+          },
+          {
+            "check": "vcs-ignore",
+            "detail": "",
+            "ecosystem": "",
+            "place": "check-vcs-ignore--project",
+            "points": 1.03,
+            "unit": ""
+          }
+        ],
+        "title": "Gates whose answer is not known"
+      },
+      {
+        "cause": "found",
+        "correct": "fix what the check reports",
+        "points": 8.25,
+        "slots": [
+          {
+            "check": "committed-artifacts",
+            "detail": "",
+            "ecosystem": "",
+            "place": "check-committed-artifacts--project",
+            "points": 2.06,
+            "unit": ""
+          },
+          {
+            "check": "data-wellformed",
+            "detail": "",
+            "ecosystem": "",
+            "place": "check-data-wellformed--project",
+            "points": 2.06,
+            "unit": ""
+          },
+          {
+            "check": "large-files",
+            "detail": "",
+            "ecosystem": "",
+            "place": "check-large-files--project",
+            "points": 2.06,
+            "unit": ""
+          },
+          {
+            "check": "repository-hygiene",
+            "detail": "",
+            "ecosystem": "",
+            "place": "check-repository-hygiene--project",
+            "points": 2.06,
+            "unit": ""
+          }
+        ],
+        "title": "Defects the validator found"
+      }
+    ],
+    "next_steps": [
+      {
+        "check": "ci-present",
+        "ecosystem": "",
+        "hint": "",
+        "id": "step-ci-present--project",
+        "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+        "place": "check-ci-present--project",
+        "points": 4.12,
+        "status": "ERROR",
+        "tier": "project",
+        "unit": ""
+      },
+      {
+        "check": "compiler-warnings",
+        "ecosystem": "",
+        "hint": "",
+        "id": "step-compiler-warnings--project",
+        "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+        "place": "check-compiler-warnings--project",
+        "points": 4.12,
+        "status": "ERROR",
+        "tier": "project",
+        "unit": ""
+      },
+      {
+        "check": "coverage",
+        "ecosystem": "",
+        "hint": "",
+        "id": "step-coverage--project",
+        "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+        "place": "check-coverage--project",
+        "points": 4.12,
+        "status": "ERROR",
+        "tier": "project",
+        "unit": ""
+      },
+      {
+        "check": "static-analysis",
+        "ecosystem": "",
+        "hint": "",
+        "id": "step-static-analysis--project",
+        "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+        "place": "check-static-analysis--project",
+        "points": 4.12,
+        "status": "ERROR",
+        "tier": "project",
+        "unit": ""
+      },
+      {
+        "check": "tests-run",
+        "ecosystem": "",
+        "hint": "",
+        "id": "step-tests-run--project",
+        "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+        "place": "check-tests-run--project",
+        "points": 4.12,
+        "status": "ERROR",
+        "tier": "project",
+        "unit": ""
+      },
+      {
+        "check": "warnings-as-errors",
+        "ecosystem": "",
+        "hint": "",
+        "id": "step-warnings-as-errors--project",
+        "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+        "place": "check-warnings-as-errors--project",
+        "points": 4.12,
+        "status": "ERROR",
+        "tier": "project",
+        "unit": ""
+      },
+      {
+        "check": "dependency-audit",
+        "ecosystem": "",
+        "hint": "",
+        "id": "step-dependency-audit--project",
+        "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+        "place": "check-dependency-audit--project",
+        "points": 3.09,
+        "status": "ERROR",
+        "tier": "project",
+        "unit": ""
+      },
+      {
+        "check": "fuzz-testing",
+        "ecosystem": "",
+        "hint": "",
+        "id": "step-fuzz-testing--project",
+        "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+        "place": "check-fuzz-testing--project",
+        "points": 3.09,
+        "status": "ERROR",
+        "tier": "project",
+        "unit": ""
+      },
+      {
+        "check": "mutation-testing",
+        "ecosystem": "",
+        "hint": "",
+        "id": "step-mutation-testing--project",
+        "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+        "place": "check-mutation-testing--project",
+        "points": 3.09,
+        "status": "ERROR",
+        "tier": "project",
+        "unit": ""
+      },
+      {
+        "check": "sanitizers",
+        "ecosystem": "",
+        "hint": "",
+        "id": "step-sanitizers--project",
+        "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+        "place": "check-sanitizers--project",
+        "points": 3.09,
+        "status": "ERROR",
+        "tier": "project",
+        "unit": ""
+      },
+      {
+        "check": "security-scanning",
+        "ecosystem": "",
+        "hint": "",
+        "id": "step-security-scanning--project",
+        "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+        "place": "check-security-scanning--project",
+        "points": 3.09,
+        "status": "ERROR",
+        "tier": "project",
+        "unit": ""
+      },
+      {
+        "check": "type-checking",
+        "ecosystem": "",
+        "hint": "",
+        "id": "step-type-checking--project",
+        "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+        "place": "check-type-checking--project",
+        "points": 3.09,
+        "status": "ERROR",
+        "tier": "project",
+        "unit": ""
+      },
+      {
+        "check": "action-pinning",
+        "ecosystem": "",
+        "hint": "",
+        "id": "step-action-pinning--project",
+        "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+        "place": "check-action-pinning--project",
+        "points": 2.06,
+        "status": "ERROR",
+        "tier": "project",
+        "unit": ""
+      },
+      {
+        "check": "ci-build-types",
+        "ecosystem": "",
+        "hint": "",
+        "id": "step-ci-build-types--project",
+        "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+        "place": "check-ci-build-types--project",
+        "points": 2.06,
+        "status": "ERROR",
+        "tier": "project",
+        "unit": ""
+      },
+      {
+        "check": "ci-lint",
+        "ecosystem": "",
+        "hint": "",
+        "id": "step-ci-lint--project",
+        "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+        "place": "check-ci-lint--project",
+        "points": 2.06,
+        "status": "ERROR",
+        "tier": "project",
+        "unit": ""
+      },
+      {
+        "check": "committed-artifacts",
+        "ecosystem": "",
+        "hint": "",
+        "id": "step-committed-artifacts--project",
+        "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+        "place": "check-committed-artifacts--project",
+        "points": 2.06,
+        "status": "ERROR",
+        "tier": "project",
+        "unit": ""
+      },
+      {
+        "check": "compile-commands",
+        "ecosystem": "",
+        "hint": "",
+        "id": "step-compile-commands--project",
+        "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+        "place": "check-compile-commands--project",
+        "points": 2.06,
+        "status": "ERROR",
+        "tier": "project",
+        "unit": ""
+      },
+      {
+        "check": "compiler-extensions",
+        "ecosystem": "",
+        "hint": "",
+        "id": "step-compiler-extensions--project",
+        "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+        "place": "check-compiler-extensions--project",
+        "points": 2.06,
+        "status": "ERROR",
+        "tier": "project",
+        "unit": ""
+      },
+      {
+        "check": "copy-paste-detection",
+        "ecosystem": "",
+        "hint": "",
+        "id": "step-copy-paste-detection--project",
+        "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+        "place": "check-copy-paste-detection--project",
+        "points": 2.06,
+        "status": "ERROR",
+        "tier": "project",
+        "unit": ""
+      },
+      {
+        "check": "data-wellformed",
+        "ecosystem": "",
+        "hint": "",
+        "id": "step-data-wellformed--project",
+        "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+        "place": "check-data-wellformed--project",
+        "points": 2.06,
+        "status": "ERROR",
+        "tier": "project",
+        "unit": ""
+      },
+      {
+        "check": "dependency-management",
+        "ecosystem": "",
+        "hint": "",
+        "id": "step-dependency-management--project",
+        "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+        "place": "check-dependency-management--project",
+        "points": 2.06,
+        "status": "ERROR",
+        "tier": "project",
+        "unit": ""
+      },
+      {
+        "check": "dependency-updates",
+        "ecosystem": "",
+        "hint": "",
+        "id": "step-dependency-updates--project",
+        "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+        "place": "check-dependency-updates--project",
+        "points": 2.06,
+        "status": "ERROR",
+        "tier": "project",
+        "unit": ""
+      },
+      {
+        "check": "file-soundness",
+        "ecosystem": "",
+        "hint": "",
+        "id": "step-file-soundness--project",
+        "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+        "place": "check-file-soundness--project",
+        "points": 2.06,
+        "status": "ERROR",
+        "tier": "project",
+        "unit": ""
+      },
+      {
+        "check": "function-limits",
+        "ecosystem": "",
+        "hint": "",
+        "id": "step-function-limits--project",
+        "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+        "place": "check-function-limits--project",
+        "points": 2.06,
+        "status": "ERROR",
+        "tier": "project",
+        "unit": ""
+      },
+      {
+        "check": "hardening",
+        "ecosystem": "",
+        "hint": "",
+        "id": "step-hardening--project",
+        "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+        "place": "check-hardening--project",
+        "points": 2.06,
+        "status": "ERROR",
+        "tier": "project",
+        "unit": ""
+      },
+      {
+        "check": "large-files",
+        "ecosystem": "",
+        "hint": "track large files with Git LFS (git lfs track '*.bin') or DVC (dvc add), or keep them out of the repository",
+        "id": "step-large-files--project",
+        "message": "2 committed files are larger than 5 MiB",
+        "place": "check-large-files--project",
+        "points": 2.06,
+        "status": "WARN",
+        "tier": "project",
+        "unit": ""
+      },
+      {
+        "check": "link-check",
+        "ecosystem": "",
+        "hint": "",
+        "id": "step-link-check--project",
+        "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+        "place": "check-link-check--project",
+        "points": 2.06,
+        "status": "ERROR",
+        "tier": "project",
+        "unit": ""
+      },
+      {
+        "check": "migration-safety",
+        "ecosystem": "",
+        "hint": "",
+        "id": "step-migration-safety--project",
+        "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+        "place": "check-migration-safety--project",
+        "points": 2.06,
+        "status": "ERROR",
+        "tier": "project",
+        "unit": ""
+      },
+      {
+        "check": "out-of-source-build",
+        "ecosystem": "",
+        "hint": "",
+        "id": "step-out-of-source-build--project",
+        "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+        "place": "check-out-of-source-build--project",
+        "points": 2.06,
+        "status": "ERROR",
+        "tier": "project",
+        "unit": ""
+      },
+      {
+        "check": "platform-matrix",
+        "ecosystem": "",
+        "hint": "",
+        "id": "step-platform-matrix--project",
+        "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+        "place": "check-platform-matrix--project",
+        "points": 2.06,
+        "status": "ERROR",
+        "tier": "project",
+        "unit": ""
+      },
+      {
+        "check": "repository-hygiene",
+        "ecosystem": "",
+        "hint": "",
+        "id": "step-repository-hygiene--project",
+        "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+        "place": "check-repository-hygiene--project",
+        "points": 2.06,
+        "status": "ERROR",
+        "tier": "project",
+        "unit": ""
+      },
+      {
+        "check": "schema-compatibility",
+        "ecosystem": "",
+        "hint": "",
+        "id": "step-schema-compatibility--project",
+        "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+        "place": "check-schema-compatibility--project",
+        "points": 2.06,
+        "status": "ERROR",
+        "tier": "project",
+        "unit": ""
+      },
+      {
+        "check": "schema-declared",
+        "ecosystem": "",
+        "hint": "",
+        "id": "step-schema-declared--project",
+        "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+        "place": "check-schema-declared--project",
+        "points": 2.06,
+        "status": "ERROR",
+        "tier": "project",
+        "unit": ""
+      },
+      {
+        "check": "schema-examples",
+        "ecosystem": "",
+        "hint": "",
+        "id": "step-schema-examples--project",
+        "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+        "place": "check-schema-examples--project",
+        "points": 2.06,
+        "status": "ERROR",
+        "tier": "project",
+        "unit": ""
+      },
+      {
+        "check": "schema-validation",
+        "ecosystem": "",
+        "hint": "",
+        "id": "step-schema-validation--project",
+        "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+        "place": "check-schema-validation--project",
+        "points": 2.06,
+        "status": "ERROR",
+        "tier": "project",
+        "unit": ""
+      },
+      {
+        "check": "secret-scanning",
+        "ecosystem": "",
+        "hint": "",
+        "id": "step-secret-scanning--project",
+        "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+        "place": "check-secret-scanning--project",
+        "points": 2.06,
+        "status": "ERROR",
+        "tier": "project",
+        "unit": ""
+      },
+      {
+        "check": "top-level-guard",
+        "ecosystem": "",
+        "hint": "",
+        "id": "step-top-level-guard--project",
+        "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+        "place": "check-top-level-guard--project",
+        "points": 2.06,
+        "status": "ERROR",
+        "tier": "project",
+        "unit": ""
+      },
+      {
+        "check": "code-formatting",
+        "ecosystem": "",
+        "hint": "",
+        "id": "step-code-formatting--project",
+        "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+        "place": "check-code-formatting--project",
+        "points": 1.03,
+        "status": "ERROR",
+        "tier": "project",
+        "unit": ""
+      },
+      {
+        "check": "license",
+        "ecosystem": "",
+        "hint": "",
+        "id": "step-license--project",
+        "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+        "place": "check-license--project",
+        "points": 1.03,
+        "status": "ERROR",
+        "tier": "project",
+        "unit": ""
+      },
+      {
+        "check": "vcs-ignore",
+        "ecosystem": "",
+        "hint": "",
+        "id": "step-vcs-ignore--project",
+        "message": "not judged: the facts could not be extracted: local automation raised IndexError: tuple index out of range",
+        "place": "check-vcs-ignore--project",
+        "points": 1.03,
+        "status": "ERROR",
+        "tier": "project",
+        "unit": ""
+      }
+    ],
+    "percent": 2.06,
+    "slots": 48.5,
+    "summary": "2% · 1 of 41 gates in place",
+    "units": {
+      "": [
+        1,
+        48.5
+      ]
+    },
+    "version": "13"
+  },
+  "seed": true,
+  "unknowns": 0,
+  "validator": "f610310b02c8c5812b9b96553de20b5c1331f0ed"
+}
