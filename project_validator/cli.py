@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import io
 import json
 import os
 import sys
@@ -449,7 +450,14 @@ def _path_problem(arguments: argparse.Namespace) -> str | None:
     return None
 
 
+def _utf8_output() -> None:
+    """Reports piped or redirected are UTF-8 files, whatever the locale's code page (Windows' cp1252 has no ✅)."""
+    if not sys.stdout.isatty() and isinstance(sys.stdout, io.TextIOWrapper):
+        sys.stdout.reconfigure(encoding="utf-8")
+
+
 def main(argv: Sequence[str] | None = None) -> int:
+    _utf8_output()
     parser = _parser()
     arguments = parser.parse_args(argv)
     try:

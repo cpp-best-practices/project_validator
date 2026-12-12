@@ -329,6 +329,22 @@ class DeterminismTests(unittest.TestCase):
                     self.assertEqual(inside, outside)
 
 
+class EncodingTests(unittest.TestCase):
+    def test_a_piped_report_is_utf8_whatever_the_code_page(self) -> None:
+        """Windows CI: a pipe in cp1252 could not take the report's ✅, and the run printed nothing."""
+        environment = {**os.environ, "PYTHONIOENCODING": "cp1252", "PYTHONPATH": str(ROOT)}
+        command = [
+            sys.executable,
+            "-m",
+            "project_validator",
+            "--format",
+            "markdown",
+            str(FIXTURES / "well_configured_cpp"),
+        ]
+        ran = subprocess.run(command, env=environment, capture_output=True, check=False)  # noqa: S603 - this interpreter
+        self.assertIn("✅", ran.stdout.decode("utf-8"))
+
+
 class DependencyTests(unittest.TestCase):
     def test_pyyaml_is_a_required_dependency(self) -> None:
         pyproject = tomllib.loads((Path(__file__).parent.parent / "pyproject.toml").read_text(encoding="utf-8"))
