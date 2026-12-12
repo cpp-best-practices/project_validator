@@ -158,7 +158,9 @@ class UnsafeRustTests(unittest.TestCase):
         for name, files in {
             "manifest": {"Cargo.toml": RUST["Cargo.toml"] + '[lints.clippy]\nundocumented_unsafe_blocks = "deny"\n'},
             "crate attribute": {"src/main.rs": "#![deny(clippy::undocumented_unsafe_blocks)]\nfn main() {}\n"},
-            "flag": github_job("ubuntu-latest", "cargo clippy -- -D warnings -D clippy::undocumented_unsafe_blocks"),
+            "flag, after a build": github_job(
+                "ubuntu-latest", "cargo build", "cargo clippy -- -D warnings -D clippy::undocumented_unsafe_blocks"
+            ),
             "warned, warnings denied": github_job(
                 "ubuntu-latest", "cargo clippy -- -W clippy::undocumented_unsafe_blocks -D warnings"
             ),

@@ -585,6 +585,10 @@ class CrossLanguageTestsTests(unittest.TestCase):
 
     def test_whether_the_host_s_tests_run_unknown_leaves_the_module_s_unknown(self) -> None:
         files = {**PYBIND11_EXAMPLE, **github_job("ubuntu-latest", "pip install .", "./ci/test.sh")}
-        result = self._result(files, ".", "C++")
-        self.assertEqual(result.status, Status.ERROR)
-        self.assertTrue(result.message.startswith("whether CI runs the tests is unknown"), result.message)
+        # Also when the module's name is not read, so the code has no tests of its own: the host's answer holds.
+        cmake = PYBIND11_EXAMPLE["CMakeLists.txt"].replace("pybind11_add_module(example", "pybind11_add_module(${NAME}")
+        for found in (files, {**files, "CMakeLists.txt": cmake}):
+            with self.subTest(cmake=found["CMakeLists.txt"]):
+                result = self._result(found, ".", "C++")
+                self.assertEqual(result.status, Status.ERROR)
+                self.assertTrue(result.message.startswith("whether CI runs the tests is unknown"), result.message)

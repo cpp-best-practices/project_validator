@@ -389,6 +389,15 @@ class UnsafeRustTests(unittest.TestCase):
             [(4, "p is valid"), (8, "the chain keeps p alive"), (12, "")],
         )
 
+    def test_a_safety_comment_above_a_match_arm_is_that_arm_s_only(self) -> None:
+        code = "let v = match k {\n    // SAFETY: a is valid\n    A => unsafe { f() },\n    B => unsafe { g() },\n};\n"
+        self.assertEqual([(line, reason) for line, _, reason in self._found(code)], [(3, "a is valid"), (4, "")])
+
+    def test_a_source_cut_short_still_yields_its_uses(self) -> None:
+        """An escaped char literal is skipped whole; an unclosed block or comment runs to the end."""
+        code = "const C: char = '\\'';\nfn f() {\n    unsafe { g('{') /* SAFETY: g is pure"
+        self.assertEqual(self._found(code), [(3, ("unsafe block",), "g is pure")])
+
     def test_a_doc_comment_s_safety_section_is_the_reason_for_a_fn_or_trait(self) -> None:
         code = "/// Reads it.\n///\n/// # Safety\n///\n/// `p` must be valid.\npub unsafe fn f(p: *const u8) {}\n"
         self.assertEqual(self._found(code), [(6, ("unsafe fn",), "`p` must be valid.")])

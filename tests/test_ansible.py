@@ -9,12 +9,15 @@ from project_validator.checks.static_analysis import static_analysis
 from project_validator.checks.tests_run import tests_run
 from project_validator.core import Result, Status
 from project_validator.ecosystems.ansible import ANSIBLE_ECOSYSTEM
+from project_validator.facts import Unknown
 from tests.layouts.ansible import PLAYBOOK
 from tests.support import (
     LayoutTestCase,
     ci,
     github_action,
+    github_job,
     make_context,
+    project_facts,
     temp_project,
     uses,
 )
@@ -102,3 +105,9 @@ class AnsibleTests(LayoutTestCase, layout=LAYOUT):
         for line in ("trivy config .", "ansible-playbook site.yml"):
             with self.subTest(line=line):
                 self.assertEqual(self._run(static_analysis, ci(line)).status, Status.FAIL)
+
+    def test_an_antsibull_nox_configuration_that_does_not_parse_is_unknown(self) -> None:
+        facts = project_facts({"antsibull-nox.toml": "[sessions\n", **github_job("ubuntu-latest", "nox -e lint")})
+        self.assertEqual(
+            [unknown.subject for unknown in facts.of(Unknown)], ["the antsibull-nox configuration antsibull-nox.toml"]
+        )

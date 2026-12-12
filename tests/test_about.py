@@ -508,6 +508,10 @@ class InlineCommentsTest(unittest.TestCase):
     def test_a_project_without_such_comments_shows_nothing(self) -> None:
         self.assertNotIn("inline comments", self._tools({"app.py": "a = 1\n"}))
 
+    def test_a_file_skipped_whole_has_no_inline_comments_to_count(self) -> None:
+        files = {"app.py": "# pylint: skip-file\na = 1\n", **_workflow(["push"], {"run": "pylint app.py"})}
+        self.assertNotIn("inline comments", _group(files, "Tools"))
+
     def test_every_suppression_is_listed_by_its_reason_identical_reasons_grouped(self) -> None:
         code = "a = 1  # noqa: E501 - a URL\nb = 2  # noqa: E501 - a URL\nc = 3  # noqa: N802\n"
         found = self._tools({"app.py": code})["ruff check suppression reasons"]
