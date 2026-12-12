@@ -57,7 +57,9 @@ C#: lizard. F# is skipped: no known tool.
 ## `static-analysis`
 
 C#: an analyzer package beyond the SDK's (Roslynator, SonarAnalyzer, StyleCop.Analyzers or Meziantou.Analyzer)
-referenced by a project or `Directory.*.props`, with CI building. F#: FSharpLint (`dotnet fsharplint lint`).
+referenced by a project or `Directory.*.props`, with CI building; a unit counts when every C# project in it references
+one (a project file for that project, `Directory.Build.props` for those below). F#: FSharpLint
+(`dotnet fsharplint lint`).
 `RunAnalyzers` or `EnableNETAnalyzers` false, or `AnalysisMode` None, in every C# project turns all analyzers off;
 `NoWarn` only the rules it names.
 

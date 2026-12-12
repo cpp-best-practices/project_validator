@@ -11,9 +11,14 @@ from project_validator.questions.tooling import ToolAnswer
 
 
 def _idle(answer: ToolAnswer, tools: tuple[str, ...]) -> list[str]:
-    """Each of `tools`, which CI does not run, as configured or not."""
+    """Each of `tools`, which CI does not run, as configured or not, or run by the build on only some targets."""
+    where = "here" if answer.unit == "." else f"in {answer.unit}"
     return [
-        configured_idle(tool, files) if (files := answer.definitions((tool,))) else f"{tool} does not run"
+        f"the build runs {tool} on only some of the targets compiling the {answer.language} files {where}"
+        if tool in answer.unapplied
+        else configured_idle(tool, files)
+        if (files := answer.definitions((tool,)))
+        else f"{tool} does not run"
         for tool in tools
     ]
 
@@ -52,8 +57,8 @@ def judge_analysis(answer: ToolAnswer, *, allow_unknown: bool) -> Result:
         if problems:
             return Result.warned(f"{tools_ran(answer)}, but {'; '.join(problems)}", *hints, held="rest")
         return Result.passed(tools_ran(answer))
-    if configured := [name for name, _ in answer.defined]:
-        return Result.failed("; ".join(_idle(answer, tuple(configured))), *hints)
+    if idle := tuple(dict.fromkeys((*answer.unapplied, *(name for name, _ in answer.defined)))):
+        return Result.failed("; ".join(_idle(answer, idle)), *hints)
     return Result.failed("no static analyzer runs", *hints)
 
 

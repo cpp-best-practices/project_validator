@@ -2892,6 +2892,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [
         "Directory.Build.props"
       ],
@@ -2921,6 +2922,7 @@
           "check"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -2946,6 +2948,14 @@
       "provides": {
         "analysis": [
           "checks"
+        ]
+      },
+      "reached": {
+        "build": "MSBuild",
+        "targets": [
+          "fuzz/App.Fuzz/App.Fuzz.csproj",
+          "src/App/App.csproj",
+          "tests/App.Tests/App.Tests.csproj"
         ]
       },
       "read": [
@@ -2978,6 +2988,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [
         "Directory.Build.props"
       ],
@@ -3008,6 +3019,7 @@
           "scans"
         ]
       },
+      "reached": null,
       "read": [
         "Directory.Build.props"
       ],
@@ -3038,6 +3050,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -3067,6 +3080,7 @@
           "line"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -3095,6 +3109,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [
         "Directory.Build.props"
       ],
@@ -3126,6 +3141,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -3154,6 +3170,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -3182,6 +3199,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [
         "Directory.Build.props"
       ],
@@ -3211,6 +3229,7 @@
           "check"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -3236,6 +3255,14 @@
       "provides": {
         "analysis": [
           "checks"
+        ]
+      },
+      "reached": {
+        "build": "MSBuild",
+        "targets": [
+          "fuzz/App.Fuzz/App.Fuzz.csproj",
+          "src/App/App.csproj",
+          "tests/App.Tests/App.Tests.csproj"
         ]
       },
       "read": [
@@ -3268,6 +3295,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [
         "Directory.Build.props"
       ],
@@ -3298,6 +3326,7 @@
           "scans"
         ]
       },
+      "reached": null,
       "read": [
         "Directory.Build.props"
       ],
@@ -3328,6 +3357,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -3357,6 +3387,7 @@
           "line"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -3385,6 +3416,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [
         "Directory.Build.props"
       ],
@@ -3416,6 +3448,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -3444,6 +3477,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -3472,6 +3506,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [
         "Directory.Build.props"
       ],
@@ -3501,6 +3536,7 @@
           "check"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -3526,6 +3562,14 @@
       "provides": {
         "analysis": [
           "checks"
+        ]
+      },
+      "reached": {
+        "build": "MSBuild",
+        "targets": [
+          "fuzz/App.Fuzz/App.Fuzz.csproj",
+          "src/App/App.csproj",
+          "tests/App.Tests/App.Tests.csproj"
         ]
       },
       "read": [
@@ -3558,6 +3602,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [
         "Directory.Build.props"
       ],
@@ -3588,6 +3633,7 @@
           "scans"
         ]
       },
+      "reached": null,
       "read": [
         "Directory.Build.props"
       ],
@@ -3618,6 +3664,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -3647,6 +3694,7 @@
           "line"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -3675,6 +3723,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [
         "Directory.Build.props"
       ],
@@ -3706,6 +3755,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -3734,6 +3784,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -3762,6 +3813,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [
         "Directory.Build.props"
       ],
@@ -3791,6 +3843,7 @@
           "check"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -3816,6 +3869,14 @@
       "provides": {
         "analysis": [
           "checks"
+        ]
+      },
+      "reached": {
+        "build": "MSBuild",
+        "targets": [
+          "fuzz/App.Fuzz/App.Fuzz.csproj",
+          "src/App/App.csproj",
+          "tests/App.Tests/App.Tests.csproj"
         ]
       },
       "read": [
@@ -3848,6 +3909,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [
         "Directory.Build.props"
       ],
@@ -3878,6 +3940,7 @@
           "scans"
         ]
       },
+      "reached": null,
       "read": [
         "Directory.Build.props"
       ],
@@ -3908,6 +3971,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -3937,6 +4001,7 @@
           "line"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -3965,6 +4030,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [
         "Directory.Build.props"
       ],
@@ -3996,6 +4062,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -4024,6 +4091,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -4052,6 +4120,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [
         "Directory.Build.props"
       ],
@@ -4081,6 +4150,7 @@
           "check"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -4106,6 +4176,14 @@
       "provides": {
         "analysis": [
           "checks"
+        ]
+      },
+      "reached": {
+        "build": "MSBuild",
+        "targets": [
+          "fuzz/App.Fuzz/App.Fuzz.csproj",
+          "src/App/App.csproj",
+          "tests/App.Tests/App.Tests.csproj"
         ]
       },
       "read": [
@@ -4138,6 +4216,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [
         "Directory.Build.props"
       ],
@@ -4168,6 +4247,7 @@
           "scans"
         ]
       },
+      "reached": null,
       "read": [
         "Directory.Build.props"
       ],
@@ -4198,6 +4278,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -4227,6 +4308,7 @@
           "line"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -4255,6 +4337,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [
         "Directory.Build.props"
       ],
@@ -4286,6 +4369,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -4314,6 +4398,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -4342,6 +4427,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [
         "Directory.Build.props"
       ],
@@ -4371,6 +4457,7 @@
           "check"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -4396,6 +4483,14 @@
       "provides": {
         "analysis": [
           "checks"
+        ]
+      },
+      "reached": {
+        "build": "MSBuild",
+        "targets": [
+          "fuzz/App.Fuzz/App.Fuzz.csproj",
+          "src/App/App.csproj",
+          "tests/App.Tests/App.Tests.csproj"
         ]
       },
       "read": [
@@ -4428,6 +4523,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [
         "Directory.Build.props"
       ],
@@ -4458,6 +4554,7 @@
           "scans"
         ]
       },
+      "reached": null,
       "read": [
         "Directory.Build.props"
       ],
@@ -4488,6 +4585,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -4517,6 +4615,7 @@
           "line"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -4545,6 +4644,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [
         "Directory.Build.props"
       ],
@@ -4576,6 +4676,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -4604,6 +4705,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -4667,6 +4769,7 @@
           "detected"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -4730,6 +4833,7 @@
           "detected"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -4762,6 +4866,7 @@
           "measures"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."

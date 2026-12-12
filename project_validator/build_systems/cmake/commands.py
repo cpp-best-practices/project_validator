@@ -1,7 +1,7 @@
 """What evaluated CMake commands set, as facts: compiler and linker options, build settings, CTest tests, test
 executables, CPM and FetchContent dependencies, and custom targets' commands.
 
-Each option records the targets it reaches (`Collector.scoped`): a directory's (`add_compile_options`,
+Each option and setting records the targets it reaches (`Collector.scoped`): a directory's (`add_compile_options`,
 `CMAKE_<LANG>_FLAGS`, `link_libraries`) reaches the targets defined at or below it after it; a target's PRIVATE ones
 that target; PUBLIC and INTERFACE ones also the targets linking it, onward over PUBLIC and INTERFACE links. Aliases
 resolve. Only targets a CMakeLists.txt (or a file it includes) defines count: not a function's nothing calls."""
@@ -198,7 +198,7 @@ class Collector:
     built: dict[str, _Target] = field(default_factory=dict)
     aliases: dict[str, str] = field(default_factory=dict)
     links: list[_Link] = field(default_factory=list)
-    placed: dict[CompilerOption, list[_Placed]] = field(default_factory=dict)
+    placed: dict[CompilerOption | BuildSetting, list[_Placed]] = field(default_factory=dict)
 
     def invoked(self, frame: Frame, invocation: Invocation, words: list[Value]) -> None:
         self.order += 1
@@ -236,9 +236,9 @@ class Collector:
         self._place(start, _Placed(frame.directory, -1))
 
     def _place(self, start: int, placed: _Placed) -> None:
-        """Record where the options among the facts from `start` on were set."""
+        """Record where the options and settings among the facts from `start` on were set."""
         for fact in self.facts[start:]:
-            if isinstance(fact, CompilerOption):
+            if isinstance(fact, CompilerOption | BuildSetting):
                 self.placed.setdefault(fact, []).append(placed)
 
     def define(
@@ -250,15 +250,15 @@ class Collector:
             self.built.setdefault(name, target).sources.extend(sources)
 
     def scoped(self) -> Iterator[Fact]:
-        """The facts, each option with the targets it reaches, and the targets that compile; as they are when no
-        target compiles."""
+        """The facts, each option and setting with the targets it reaches, and the targets that compile; as they are
+        when no target compiles."""
         targets = {name: found for name, found in self.built.items() if found.compiles}
         if not targets:
             yield from self.facts
             return
         links = self._links(targets)
         for fact in self.facts:
-            if isinstance(fact, CompilerOption) and fact in self.placed:
+            if isinstance(fact, CompilerOption | BuildSetting) and fact in self.placed:
                 reached = (self._reach(fact.target, placed, targets, links) for placed in self.placed[fact])
                 yield replace(fact, reaches=frozenset().union(*reached))
             else:
@@ -379,7 +379,6 @@ class Collector:
         self.facts += warnings_as_errors(
             frame.origin(invocation), name, value.text, both(frame.condition, value.when), target
         )
-        self._place(start, _Placed(frame.directory, self.order))
         for applies in disjuncts(both(frame.condition, value.when)):
             origin = frame.origin(invocation)
             self.facts.append(
@@ -393,6 +392,7 @@ class Collector:
                     default=default,
                 )
             )
+        self._place(start, _Placed(frame.directory, self.order))
 
 
 def variable_facts(origin: Origin, name: str, value: str, builds: Condition) -> Iterator[Fact]:

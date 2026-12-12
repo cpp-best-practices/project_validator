@@ -13,6 +13,7 @@ from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, replace
 from fnmatch import fnmatchcase
 from pathlib import PurePosixPath
+from typing import TYPE_CHECKING
 
 from project_validator import policy_tables
 from project_validator.components import component_cache, known
@@ -23,7 +24,17 @@ from project_validator.facts.exit_status import AFTER_MERGE, ON_LABEL
 from project_validator.facts.file_lists import Listed, listed, substituted
 from project_validator.facts.shell import ShellSyntaxError
 
+if TYPE_CHECKING:
+    from project_validator.facts.scopes import Reached  # scopes reads `owner` and `within` from here
+
 type Levels = frozenset[str]
+
+type Scope = Callable[[str, Facts], Reached | None]
+"""The build targets a setting in a file reaches, when the build scopes it (see `scopes`); None: everywhere."""
+
+
+def unscoped(_path: str, _facts: Facts) -> Reached | None:
+    return None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -47,6 +58,8 @@ class Run:
     # Why some of what it provides is not known (a setting behind a guard CI may or may not meet): it becomes an
     # `Unknown` beside what is known (#589).
     unsettled: str = ""
+    # The build targets it runs on, when build settings run it (CMake's `CMAKE_CXX_CLANG_TIDY`); None: all.
+    reached: Reached | None = None
 
 
 type Claim = Callable[[Command, Facts], Run | None]
@@ -116,6 +129,8 @@ class Definition:
     from_test_units: bool = False
     # (file, what it is) for definitions that define nothing (a CTest test that runs `true`) (upstream #480).
     placeholders: Callable[[Facts], Iterable[tuple[str, str]]] = lambda _facts: ()
+    # Where a defining file applies, when the build scopes it (Cargo's `[lints.clippy]`); else by its path.
+    scope: Scope = unscoped
 
 
 def defined_by(
@@ -124,8 +139,10 @@ def defined_by(
     named: Iterable[str] = (),
     settings: Iterable[str] = (),
     default: bool = True,
+    scope: Scope = unscoped,
 ) -> Definition:
-    """Defined by files of the readers `files`, files `named` so (even empty), or settings of the tools `settings`."""
+    """Defined by files of the readers `files`, files `named` so (even empty), or settings of the tools `settings`;
+    those the build scopes count where it applies them (`scope`)."""
     readers, names, tools = frozenset(files), frozenset(named), frozenset(settings)
 
     def found(facts: Facts) -> Iterator[str]:
@@ -134,7 +151,7 @@ def defined_by(
                 yield fact.path
         yield from (setting.path for setting in facts.of(Setting) if setting.tool in tools)
 
-    return Definition(found=found, default=default)
+    return Definition(found=found, default=default, scope=scope)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -190,6 +207,8 @@ class ToolRun(Fact):
     ungated: str = ""
     # Nested modules it stops at (`go test ./...` in the root does not enter `tools/go.mod`'s module).
     stops: tuple[str, ...] = ()
+    # See `Run.reached`.
+    reached: Reached | None = None
 
     def reaches(self, path: str) -> bool:
         """Whether the run reaches project file `path`, given the paths its command names and its settings."""
@@ -1277,6 +1296,7 @@ def _tool_run(tool: Tool, command: Command, run: Run, sources: _Sources, scoped:
         excluded=(*excluded, *command.excluded, *((".", pattern, ANCHORED) for pattern in named.excluded)),
         # Files its caller passes (a pre-commit hook's `files:`) override its own settings, as tools do.
         included=command.included or included,
+        reached=run.reached,
     )
 
 
@@ -1319,6 +1339,7 @@ __all__ = [
     "InertRun",
     "Levels",
     "Run",
+    "Scope",
     "Scoping",
     "Tool",
     "ToolRun",
@@ -1344,6 +1365,7 @@ __all__ = [
     "tools_for",
     "undone",
     "unless_off",
+    "unscoped",
     "when",
     "with_option",
     "within",

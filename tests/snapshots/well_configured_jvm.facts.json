@@ -1746,6 +1746,7 @@
           "checks"
         ]
       },
+      "reached": null,
       "read": [
         "pom.xml"
       ],
@@ -1777,6 +1778,7 @@
           "scans"
         ]
       },
+      "reached": null,
       "read": [
         "pom.xml"
       ],
@@ -1808,6 +1810,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [
         "pom.xml"
       ],
@@ -1839,6 +1842,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -1871,6 +1875,7 @@
           "line"
         ]
       },
+      "reached": null,
       "read": [
         "pom.xml"
       ],
@@ -1902,6 +1907,7 @@
           "check"
         ]
       },
+      "reached": null,
       "read": [
         "pom.xml"
       ],
@@ -1933,6 +1939,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [
         "pom.xml"
       ],
@@ -1964,6 +1971,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -1993,6 +2001,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -2022,6 +2031,7 @@
           "checks"
         ]
       },
+      "reached": null,
       "read": [
         "pom.xml"
       ],
@@ -2053,6 +2063,7 @@
           "scans"
         ]
       },
+      "reached": null,
       "read": [
         "pom.xml"
       ],
@@ -2084,6 +2095,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [
         "pom.xml"
       ],
@@ -2115,6 +2127,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -2147,6 +2160,7 @@
           "line"
         ]
       },
+      "reached": null,
       "read": [
         "pom.xml"
       ],
@@ -2178,6 +2192,7 @@
           "check"
         ]
       },
+      "reached": null,
       "read": [
         "pom.xml"
       ],
@@ -2209,6 +2224,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [
         "pom.xml"
       ],
@@ -2240,6 +2256,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -2269,6 +2286,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -2298,6 +2316,7 @@
           "checks"
         ]
       },
+      "reached": null,
       "read": [
         "pom.xml"
       ],
@@ -2329,6 +2348,7 @@
           "scans"
         ]
       },
+      "reached": null,
       "read": [
         "pom.xml"
       ],
@@ -2360,6 +2380,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [
         "pom.xml"
       ],
@@ -2391,6 +2412,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -2423,6 +2445,7 @@
           "line"
         ]
       },
+      "reached": null,
       "read": [
         "pom.xml"
       ],
@@ -2454,6 +2477,7 @@
           "check"
         ]
       },
+      "reached": null,
       "read": [
         "pom.xml"
       ],
@@ -2485,6 +2509,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [
         "pom.xml"
       ],
@@ -2516,6 +2541,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -2545,6 +2571,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -2574,6 +2601,7 @@
           "checks"
         ]
       },
+      "reached": null,
       "read": [
         "pom.xml"
       ],
@@ -2605,6 +2633,7 @@
           "scans"
         ]
       },
+      "reached": null,
       "read": [
         "pom.xml"
       ],
@@ -2636,6 +2665,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [
         "pom.xml"
       ],
@@ -2667,6 +2697,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -2699,6 +2730,7 @@
           "line"
         ]
       },
+      "reached": null,
       "read": [
         "pom.xml"
       ],
@@ -2730,6 +2762,7 @@
           "check"
         ]
       },
+      "reached": null,
       "read": [
         "pom.xml"
       ],
@@ -2761,6 +2794,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [
         "pom.xml"
       ],
@@ -2792,6 +2826,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -2821,6 +2856,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -2850,6 +2886,7 @@
           "checks"
         ]
       },
+      "reached": null,
       "read": [
         "pom.xml"
       ],
@@ -2881,6 +2918,7 @@
           "scans"
         ]
       },
+      "reached": null,
       "read": [
         "pom.xml"
       ],
@@ -2912,6 +2950,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [
         "pom.xml"
       ],
@@ -2943,6 +2982,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -2975,6 +3015,7 @@
           "line"
         ]
       },
+      "reached": null,
       "read": [
         "pom.xml"
       ],
@@ -3006,6 +3047,7 @@
           "check"
         ]
       },
+      "reached": null,
       "read": [
         "pom.xml"
       ],
@@ -3037,6 +3079,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [
         "pom.xml"
       ],
@@ -3068,6 +3111,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -3097,6 +3141,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -3126,6 +3171,7 @@
           "checks"
         ]
       },
+      "reached": null,
       "read": [
         "pom.xml"
       ],
@@ -3157,6 +3203,7 @@
           "scans"
         ]
       },
+      "reached": null,
       "read": [
         "pom.xml"
       ],
@@ -3188,6 +3235,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [
         "pom.xml"
       ],
@@ -3219,6 +3267,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -3251,6 +3300,7 @@
           "line"
         ]
       },
+      "reached": null,
       "read": [
         "pom.xml"
       ],
@@ -3282,6 +3332,7 @@
           "check"
         ]
       },
+      "reached": null,
       "read": [
         "pom.xml"
       ],
@@ -3313,6 +3364,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [
         "pom.xml"
       ],
@@ -3344,6 +3396,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -3373,6 +3426,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -3436,6 +3490,7 @@
           "detected"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -3499,6 +3554,7 @@
           "detected"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -3532,6 +3588,7 @@
           "measures"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."

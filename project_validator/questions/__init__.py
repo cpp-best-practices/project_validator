@@ -16,6 +16,7 @@ from project_validator.core import Detail
 from project_validator.ecosystems import Kind
 from project_validator.facts import Facts, Unknown
 from project_validator.facts.auxiliary import Selectors, selectors
+from project_validator.facts.scopes import applied
 from project_validator.facts.structure import SourceFile, Unit, tests_unit
 from project_validator.facts.testing import TEST
 from project_validator.facts.tools import InertRun, Tool, ToolRun, owner
@@ -160,8 +161,23 @@ def runs_of(
     """CI runs of tools providing `aspect` for `language` in `unit`.
 
     Runs only in `--auxiliary` code are left out unless the answer is about that code (`auxiliary`: what named it).
-    Runs that cannot fail the pipeline are left out, or, with `advisory`, are the only ones returned.
+    Runs that cannot fail the pipeline are left out, or, with `advisory`, are the only ones returned. Runs that build
+    settings start count where the build applies them (see `scopes`).
     """
+    found = _runs_reaching(aspect, language, unit, facts, auxiliary, advisory=advisory)
+    return applied(found, lambda run: run.reached, (language, unit), facts)
+
+
+def unapplied(aspect: str, language: str, unit: str, facts: Facts, *, auxiliary: Iterable[str] = ()) -> tuple[str, ...]:
+    """Tools that build settings run in `unit`, but not on every target compiling `language` there."""
+    found = _runs_reaching(aspect, language, unit, facts, auxiliary, advisory=False)
+    counted = runs_of(aspect, language, unit, facts, auxiliary=auxiliary)
+    return tuple(dict.fromkeys(run.tool for run in found if run not in counted))
+
+
+def _runs_reaching(
+    aspect: str, language: str, unit: str, facts: Facts, auxiliary: Iterable[str], *, advisory: bool
+) -> tuple[ToolRun, ...]:
     units = [found.directory for found in facts.of(Unit)] or ["."]
     concerns, named = frozenset(auxiliary), selectors(facts)
     in_test_unit = tests_unit(facts) if aspect == TEST else None
@@ -271,6 +287,7 @@ __all__ = [
     "language_wide",
     "per_unit",
     "runs_of",
+    "unapplied",
     "units_of",
     "unknowns_for",
     "unread",

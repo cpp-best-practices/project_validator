@@ -8,9 +8,12 @@ from collections.abc import Iterator, Mapping
 from dataclasses import replace
 
 from project_validator.core import Context
-from project_validator.facts import Fact, Origin, Setting
+from project_validator.facts import Fact, Facts, Origin, Setting
+from project_validator.facts.build import BuildTarget
 from project_validator.facts.manifests import Unreadable, read_toml
+from project_validator.facts.scopes import Reached, reached_below
 from project_validator.facts.settings import toml_settings
+from project_validator.facts.tools import owner
 
 MANIFEST = "Cargo.toml"
 
@@ -62,6 +65,17 @@ def inherited_settings(context: Context, tool: str, table: str) -> Iterator[Fact
         for fact in toml_settings(tool, workspace, text, "workspace", "lints", table):
             if isinstance(fact, Setting):
                 yield replace(fact, origin=Origin(path=crate, at=("lints", "workspace")))
+
+
+def package_reach(path: str, facts: Facts, *, below: bool = False) -> Reached:
+    """The packages a setting in `path` reaches: Cargo configuration's, every package below it; a manifest's (its
+    `[lints]`, inherited `[workspace.lints]` counted in the inheriting manifest) or crate root's, its own package, or
+    with `below` (a workspace's profiles) also those under it (#589)."""
+    folder = posixpath.dirname(path) or "."
+    if posixpath.basename(folder) == ".cargo":
+        return reached_below("Cargo", facts, posixpath.dirname(folder) or ".", below=True)
+    packages = tuple(target.directory for target in facts.where(BuildTarget, build_system="Cargo"))
+    return reached_below("Cargo", facts, owner(folder, packages), below=below)
 
 
 # A TOML table header (`[workspace.lints.rust]`), and whether it is one of the workspace lint tables.

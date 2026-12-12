@@ -7,6 +7,7 @@ Each runs directly, through a launcher or action, or within the build when CMake
 from __future__ import annotations
 
 import re
+from dataclasses import replace
 
 from project_validator.build_systems.cmake.build import cmake_configures
 from project_validator.ecosystems.model import C_AND_CXX, C_FAMILY
@@ -15,6 +16,7 @@ from project_validator.facts.analysis import analysed, analyzer
 from project_validator.facts.arguments import program
 from project_validator.facts.build import BuildSetting
 from project_validator.facts.expansion import Action
+from project_validator.facts.scopes import Reached, joined
 from project_validator.facts.tools import Claim, Run, defined_by, starts, when
 from project_validator.tools.scanners import multi_language_scanners
 
@@ -22,19 +24,17 @@ from project_validator.tools.scanners import multi_language_scanners
 _ANALYZER_SETTING = re.compile(r"(?:CMAKE_)?(?:C|CXX|OBJC|OBJCXX)_(CLANG_TIDY|CPPCHECK)")
 
 
-def _analyzer_settings(facts: Facts, variable: str) -> list[str]:
-    """The files of CMake settings (variables, target properties, presets) that run the analyzer `variable`."""
+def _analyzer_settings(facts: Facts, variable: str) -> list[BuildSetting]:
+    """The CMake settings (variables, target properties, presets) that run the analyzer `variable`."""
     found = (setting for setting in facts.of(BuildSetting) if setting.value and setting.build_system == "CMake")
     return [
-        setting.origin.path
-        for setting in found
-        if (match := _ANALYZER_SETTING.fullmatch(setting.name)) and match[1] == variable
+        setting for setting in found if (match := _ANALYZER_SETTING.fullmatch(setting.name)) and match[1] == variable
     ]
 
 
 def _analyzer(programs: re.Pattern[str], variable: str) -> Claim:
-    """A run of the analyzer `programs`, or a CMake configure whose build runs it (`variable` set on the command line
-    or in CMake files and presets)."""
+    """A run of the analyzer `programs`, or a CMake configure whose build runs it (`variable` set on the command line,
+    or in CMake files and presets: then on the targets those settings reach)."""
 
     def analyses(command: Command, facts: Facts) -> Run | None:
         argv = resolved(command)
@@ -44,8 +44,10 @@ def _analyzer(programs: re.Pattern[str], variable: str) -> Claim:
             return None
         if any(re.match(rf"-DCMAKE_\w+_{variable}(?::\w+)?=.", word) for word in argv):
             return analysed()
-        read = _analyzer_settings(facts, variable)
-        return analysed(read=read) if read else None
+        if not (found := _analyzer_settings(facts, variable)):
+            return None
+        reached = joined(None if each.reaches is None else Reached("CMake", each.reaches) for each in found)
+        return replace(analysed(read=[each.origin.path for each in found]), reached=reached)
 
     return analyses
 

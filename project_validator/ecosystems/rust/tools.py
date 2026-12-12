@@ -7,7 +7,7 @@ from collections.abc import Iterable, Iterator
 from pathlib import PurePosixPath
 
 from project_validator.ecosystems.rust import RUST_LANGUAGE, cargo_argv
-from project_validator.ecosystems.rust.lints import inherited_settings
+from project_validator.ecosystems.rust.lints import inherited_settings, package_reach
 from project_validator.facts import Command, Fact, Facts, Setting, resolved
 from project_validator.facts.analysis import analysed, analyzer
 from project_validator.facts.arguments import has_option, starts_with
@@ -15,6 +15,7 @@ from project_validator.facts.audit import audited, auditor
 from project_validator.facts.coverage import Granularity, coverage_tool, gated_by, measured, reported
 from project_validator.facts.expansion import Action
 from project_validator.facts.formatting import Enforcement, flagged, format_tool, formatted
+from project_validator.facts.scopes import Reached
 from project_validator.facts.security import scanned, scanner
 from project_validator.facts.settings import SettingsReader, matched_settings, settings, toml_settings
 from project_validator.facts.shell import split_words
@@ -308,9 +309,17 @@ def _read_lints(path: str, text: str) -> Iterator[Fact]:
     return toml_settings("clippy", path, text, "lints", "clippy")
 
 
+_CLIPPY_FILES = ("clippy.toml", ".clippy.toml")
+
+
+def _clippy_reach(path: str, facts: Facts) -> Reached | None:
+    """Manifest lints and crate attributes reach their own package; clippy.toml applies by its path."""
+    return None if PurePosixPath(path).name in _CLIPPY_FILES else package_reach(path, facts)
+
+
 CLIPPY_SETTINGS = SettingsReader(
     name="clippy",
-    files=("clippy.toml", ".clippy.toml", "Cargo.toml", "lib.rs", "main.rs"),
+    files=(*_CLIPPY_FILES, "Cargo.toml", "lib.rs", "main.rs"),
     read=_read_lints,
     read_project=lambda context: inherited_settings(context, "clippy", "clippy"),
 )
@@ -327,7 +336,7 @@ CLIPPY = analyzer(
     languages=RUST_LANGUAGE,
     how="cargo clippy",
     analyses=_clippy,
-    rules=defined_by(settings=("clippy",)),
+    rules=defined_by(settings=("clippy",), scope=_clippy_reach),
     reads=("clippy",),
 )
 

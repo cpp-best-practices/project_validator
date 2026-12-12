@@ -2927,6 +2927,7 @@
           "check"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -2961,6 +2962,7 @@
           "strict"
         ]
       },
+      "reached": null,
       "read": [
         "phpstan.neon.dist"
       ],
@@ -2996,6 +2998,7 @@
           "checks"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -3026,6 +3029,7 @@
           "scans"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -3056,6 +3060,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -3091,6 +3096,7 @@
           "path"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -3121,6 +3127,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -3149,6 +3156,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -3176,6 +3184,7 @@
           "check"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -3210,6 +3219,7 @@
           "strict"
         ]
       },
+      "reached": null,
       "read": [
         "phpstan.neon.dist"
       ],
@@ -3245,6 +3255,7 @@
           "checks"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -3275,6 +3286,7 @@
           "scans"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -3305,6 +3317,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -3340,6 +3353,7 @@
           "path"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -3370,6 +3384,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -3398,6 +3413,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -3425,6 +3441,7 @@
           "check"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -3459,6 +3476,7 @@
           "strict"
         ]
       },
+      "reached": null,
       "read": [
         "phpstan.neon.dist"
       ],
@@ -3494,6 +3512,7 @@
           "checks"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -3524,6 +3543,7 @@
           "scans"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -3554,6 +3574,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -3589,6 +3610,7 @@
           "path"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -3619,6 +3641,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -3647,6 +3670,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -3674,6 +3698,7 @@
           "check"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -3708,6 +3733,7 @@
           "strict"
         ]
       },
+      "reached": null,
       "read": [
         "phpstan.neon.dist"
       ],
@@ -3743,6 +3769,7 @@
           "checks"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -3773,6 +3800,7 @@
           "scans"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -3803,6 +3831,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -3838,6 +3867,7 @@
           "path"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -3868,6 +3898,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -3896,6 +3927,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -3923,6 +3955,7 @@
           "check"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -3957,6 +3990,7 @@
           "strict"
         ]
       },
+      "reached": null,
       "read": [
         "phpstan.neon.dist"
       ],
@@ -3992,6 +4026,7 @@
           "checks"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -4022,6 +4057,7 @@
           "scans"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -4052,6 +4088,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -4087,6 +4124,7 @@
           "path"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -4117,6 +4155,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -4145,6 +4184,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -4172,6 +4212,7 @@
           "check"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -4206,6 +4247,7 @@
           "strict"
         ]
       },
+      "reached": null,
       "read": [
         "phpstan.neon.dist"
       ],
@@ -4241,6 +4283,7 @@
           "checks"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -4271,6 +4314,7 @@
           "scans"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -4301,6 +4345,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -4336,6 +4381,7 @@
           "path"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -4366,6 +4412,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -4394,6 +4441,7 @@
           "runs"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -4457,6 +4505,7 @@
           "detected"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -4520,6 +4569,7 @@
           "detected"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
@@ -4552,6 +4602,7 @@
           "measures"
         ]
       },
+      "reached": null,
       "read": [],
       "scope": [
         "."
