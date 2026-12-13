@@ -61,8 +61,11 @@ def forget() -> None:
 
 def add_plugin_modules(modules: Iterable[ModuleType]) -> None:
     """Make the components that plugin `modules` define known."""
+    before = dict(_plugins)
     _plugins.update((module.__name__, module) for module in modules)
-    forget()
+    # Every run adds its plugins, most often none: the caches stay valid while the plugins are the same.
+    if _plugins != before:
+        forget()
 
 
 @contextmanager
@@ -77,17 +80,24 @@ def isolated_plugins() -> Iterator[None]:
         forget()
 
 
+def _values(modules: Iterable[ModuleType]) -> Iterator[object]:
+    """What `modules` define; a module may define a family of components as a tuple (one analyzer per NuGet
+    package)."""
+    for module in modules:
+        for value in vars(module).values():
+            yield from value if isinstance(value, tuple) else (value,)
+
+
+@cache
+def _built_in_values() -> tuple[object, ...]:
+    """What the built-in modules define: they never change, so they are read once, whatever `forget` clears."""
+    return tuple(_values(_built_in_modules()))
+
+
 @component_cache
 def known[T](kind: type[T]) -> tuple[T, ...]:
     """Every component of type `kind` that a built-in or plugin module defines."""
-    modules = (*_built_in_modules(), *_plugins.values())
-    # A module may define a family of components as a tuple (one analyzer per NuGet package).
-    found = (
-        item
-        for module in modules
-        for value in vars(module).values()
-        for item in (value if isinstance(value, tuple) else (value,))
-    )
+    found = (*_built_in_values(), *_values(_plugins.values()))
     # A component imported by several modules is found once; components need not be hashable.
     return tuple({id(value): value for value in found if isinstance(value, kind)}.values())
 
