@@ -129,16 +129,16 @@ class HelpTests(unittest.TestCase):
                     self.assertIn(str(action.metavar), text)
 
     def test_the_help_says_which_score_options_change_the_exit_code(self) -> None:
-        helps = {action.option_strings[0]: action.help for action in _parser()._actions if action.option_strings}
-        self.assertEqual(
-            helps["--score"],
+        text = _normalised(_parser().format_help())
+        for promise in (
             "also score the project's tooling: the share of the quality gates that apply to it that are in place "
-            "(100%%: all of them; extra credit above for complementary tools), and the next steps (the statuses and "
+            "(100%: all of them; extra credit above for complementary tools), and the next steps (the statuses and "
             "exit code do not change)",
-        )
-        for floor in ("--require", "--min-completeness"):
-            with self.subTest(option=floor):
-                self.assertTrue(str(helps[floor]).startswith("exit 3 unless "))
+            "exit 3 unless every slot of these checks is in place",
+            "exit 3 unless the score, the weighted share of the gates in place without extra credit, is at least",
+        ):
+            with self.subTest(promise=promise):
+                self.assertIn(_normalised(promise), text)
 
 
 class ListingFormatTests(unittest.TestCase):
