@@ -145,6 +145,9 @@ class MutationSetupTests(unittest.TestCase):
         # A run stopped by its budget still keeps the verdicts it reached.
         self.assertIn("always()", steps[saving]["if"])
         self.assertIn("always()", steps[save]["if"])
+        # Kept with the pull request's head: the merge commit checked out is gone from the next push's history.
+        self.assertEqual(steps[saving]["env"]["COMMIT"], "${{ github.event.pull_request.head.sha || github.sha }}")
+        self.assertIn('"$COMMIT"', steps[saving]["run"])
 
     def test_the_cached_verdicts_are_merged_after_the_copy_is_made_and_before_the_mutants_run(self) -> None:
         workflow = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))

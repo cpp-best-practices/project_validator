@@ -38,6 +38,13 @@ PYTHON_HINT = "consider running mutmut run, cosmic-ray exec or mutatest in CI"
 BARE_PYTHON_WITH_CI = {**fixture_files("bare_python"), **github_job("ubuntu-latest", "pytest")}
 
 
+# Kept between pushes, a pull request's results need its head commit: the merge commit CI checks out is replaced.
+KEEPING = (
+    "; to keep the results between pushes, record the pull request's head commit with them, not the merge commit CI "
+    "checks out, which each push replaces"
+)
+
+
 class MutationTestingTests(unittest.TestCase):
     def _run(self, files: dict[str, str], options: Options | None = None) -> Result:
         return run_as(self, mutation_testing, files, PYTHON, options=options)
@@ -49,7 +56,8 @@ class MutationTestingTests(unittest.TestCase):
     def test_the_well_configured_python_project_passes(self) -> None:
         expected = Result.passed(
             "mutmut (pyproject.toml) runs",
-            "consider running it on the pull request's changes only: mutmut run <module>.* for the changed modules",
+            "consider running it on the pull request's changes only: mutmut run <module>.* for the changed modules"
+            + KEEPING,
         )
         self.assertEqual(self._run(WELL_CONFIGURED_PYTHON), expected)
 
@@ -83,7 +91,7 @@ class MutationTestingTests(unittest.TestCase):
     def test_pit_wired_into_verify_passes_without_the_bonus(self) -> None:
         expected = Result.passed(
             "PIT (pom.xml) runs",
-            "consider running it on the pull request's changes only: pitest:scmMutationCoverage",
+            "consider running it on the pull request's changes only: pitest:scmMutationCoverage" + KEEPING,
         )
         self.assertEqual(run_as(self, mutation_testing, WELL_CONFIGURED_JVM, JVM), expected)
 

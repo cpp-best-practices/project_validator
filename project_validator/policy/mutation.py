@@ -10,13 +10,20 @@ from project_validator.policy import files as files_listed
 from project_validator.questions import Answer
 from project_validator.questions.tooling import ToolAnswer
 
+# Results kept between a pull request's runs are kept with its head commit: the merge commit CI checks out is
+# replaced by each push, so a later run cannot tell what changed since it.
+_KEEPING = (
+    "; to keep the results between pushes, record the pull request's head commit with them, not the merge commit CI "
+    "checks out, which each push replaces"
+)
+
 
 def _passed(answer: ToolAnswer) -> Result:
     ran = tools_ran(answer)
     if answer.providing(INCREMENTAL):
         return Result.passed(f"{ran}; on the pull request's changes only (bonus)")
     if ways := answer.how(INCREMENTAL):
-        return Result.passed(ran, f"consider running it on the pull request's changes only: {either(ways)}")
+        return Result.passed(ran, f"consider running it on the pull request's changes only: {either(ways)}{_KEEPING}")
     return Result.passed(ran)
 
 

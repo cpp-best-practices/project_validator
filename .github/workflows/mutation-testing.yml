@@ -122,9 +122,13 @@ jobs:
           # Fail on any survivor: kill it with a test, or skip an equivalent mutant with "# pragma: no mutate" and the reason.
           ! mutmut results | python tests/mutation_cache.py survivors patterns.txt | grep -v ': not checked$'
 
+      # Kept with the pull request's head commit: the merge commit checked out is replaced by the next push, so the
+      # next run could not diff against it and would test every mutant again.
       - name: Keep the verdicts for the next run
         if: always() && hashFiles('mutants/mutmut-stats.json') != ''
-        run: python tests/mutation_cache.py save mutation-cache
+        env:
+          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: python tests/mutation_cache.py save mutation-cache "$COMMIT"
 
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: always() && hashFiles('mutation-cache/mutmut-stats.json') != ''

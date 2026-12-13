@@ -215,6 +215,14 @@ class SurvivorsTests(unittest.TestCase):
 
 
 class CommandTests(unittest.TestCase):
+    def test_save_keeps_the_commit_it_is_given(self) -> None:
+        with _tree({"mutants/project_validator/a.py.meta": json.dumps(CACHED)}) as directory:
+            root = Path(directory)
+            (root / "mutants" / "mutmut-stats.json").write_text(json.dumps(STATS), encoding="utf-8")
+            command = [sys.executable, str(Path(__file__).parent / "mutation_cache.py"), "save", "cache", "abc"]
+            subprocess.run(command, cwd=root, check=True)  # noqa: S603 - this interpreter and a script of the repository
+            self.assertEqual((root / "cache" / "commit").read_text(encoding="utf-8"), "abc\n")
+
     def test_restore_resets_everything_when_the_cached_commit_is_not_in_the_history(self) -> None:
         with _tree({"mutants/project_validator/a.py.meta": json.dumps(FRESH)}) as directory:
             root = Path(directory)

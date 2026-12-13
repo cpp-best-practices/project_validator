@@ -192,9 +192,11 @@ def _restore_command(cache: Path) -> None:
 
 
 def main(argv: list[str]) -> int:
-    command, argument = argv
+    command, argument, *commit = argv
     if command == "save":
-        save(Path("mutants"), Path(argument), commit=(_git("rev-parse", "HEAD") or "").strip())
+        # The commit the verdicts were made at, given by the workflow: a pull request's head, not the merge commit
+        # checked out, which the next push replaces, so the next run could not diff against it.
+        save(Path("mutants"), Path(argument), commit=commit[0])
     elif command == "restore":
         _restore_command(Path(argument))
     else:
