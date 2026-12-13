@@ -128,6 +128,18 @@ class HelpTests(unittest.TestCase):
                 if action.metavar:
                     self.assertIn(str(action.metavar), text)
 
+    def test_the_help_says_which_score_options_change_the_exit_code(self) -> None:
+        helps = {action.option_strings[0]: action.help for action in _parser()._actions if action.option_strings}
+        self.assertEqual(
+            helps["--score"],
+            "also score the project's tooling: the share of the quality gates that apply to it that are in place "
+            "(100%%: all of them; extra credit above for complementary tools), and the next steps (the statuses and "
+            "exit code do not change)",
+        )
+        for floor in ("--require", "--min-completeness"):
+            with self.subTest(option=floor):
+                self.assertTrue(str(helps[floor]).startswith("exit 3 unless "))
+
 
 class ListingFormatTests(unittest.TestCase):
     def test_list_as_json_is_indented_by_two(self) -> None:
