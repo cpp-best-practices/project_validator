@@ -371,7 +371,7 @@
   "results": {
     "action-pinning": {
       "details": [],
-      "message": "all 6 actions are pinned to a commit",
+      "message": "all 7 actions and base images are pinned to a commit or digest",
       "status": "PASS"
     },
     "ci-build-types": {

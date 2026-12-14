@@ -12,8 +12,6 @@ from project_validator.ecosystems.model import Ecosystem
 
 DOCKERFILE = "Dockerfile"
 DOCKERFILE_ONLY = frozenset({DOCKERFILE})
-# The names Dockerfiles are recognised by, for readers of their contents.
-DOCKERFILE_NAMES = ("Dockerfile", "Containerfile", "Dockerfile.*", "*.Dockerfile", "*.dockerfile")
 
 DOCKER = Ecosystem(
     label="Docker",

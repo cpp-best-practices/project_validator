@@ -73,6 +73,13 @@ class Reused(Fact):
     reference: str
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class BaseImage(Fact):
+    """An image a Dockerfile builds from (`FROM ubuntu:24.04`), as written once its global `ARG`s are filled in."""
+
+    reference: str
+
+
 __all__ = [
     "AZURE_IMAGES",
     "AZURE_REPOSITORIES",
@@ -87,6 +94,7 @@ __all__ = [
     "GITLAB_IMAGES",
     "GITLAB_PROJECT_INCLUDES",
     "PRE_COMMIT_HOOKS",
+    "BaseImage",
     "Reused",
     "Updates",
     "UpdatesNothing",

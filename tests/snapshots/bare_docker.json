@@ -252,9 +252,12 @@
   },
   "results": {
     "action-pinning": {
-      "details": [],
-      "message": "no CI configuration with reusable steps",
-      "status": "SKIP"
+      "details": [
+        "Dockerfile: ubuntu (not pinned)",
+        "pin each base image to its digest, e.g. FROM ubuntu:24.04@sha256:<digest>; Dependabot's and Renovate's docker updates keep such pins up to date"
+      ],
+      "message": "1 of 1 base images are not pinned to a digest",
+      "status": "FAIL"
     },
     "ci-build-types": {
       "details": [],

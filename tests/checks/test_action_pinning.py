@@ -5,8 +5,21 @@ from collections.abc import Mapping
 
 from project_validator.checks.action_pinning import action_pinning
 from project_validator.core import Context, Options, Project, Result, Status
-from project_validator.policy.pinning import HINT
-from project_validator.questions.pinning import BRANCH, MADE_UP, SHORT, TAG, UNPINNED, pinning
+from project_validator.ecosystems.docker.tools import base_images
+from project_validator.facts.updates import BaseImage, Reused
+from project_validator.policy.pinning import HINT, IMAGE_HINT
+from project_validator.questions import Answer
+from project_validator.questions.pinning import (
+    BRANCH,
+    MADE_UP,
+    SHORT,
+    TAG,
+    UNPINNED,
+    image_pinning,
+    pinned_steps,
+    pinning,
+    pinning_answer,
+)
 from tests.support import CI_FILES, FIXTURES, GITHUB_WORKFLOW, make_context, temp_project
 
 COMMIT = "11d5960a326750d5838078e36cf38b85af677262"
@@ -73,7 +86,11 @@ class ActionPinningTests(unittest.TestCase):
         for files in ({}, {".gitlab-ci.yml": "test:\n  script: make\n"}, {CI_FILES["Jenkins"]: ""}):
             with self.subTest(files=list(files)):
                 self.assertEqual(
-                    _run(files), Result(status=Status.SKIP, message="no CI configuration with reusable steps")
+                    _run(files),
+                    Result(
+                        status=Status.SKIP,
+                        message="no CI configuration with reusable steps, and no Dockerfile base image",
+                    ),
                 )
 
     def test_passes_when_ci_uses_only_local_actions(self) -> None:
@@ -143,3 +160,111 @@ class ActionPinningTests(unittest.TestCase):
     def test_a_workflow_that_does_not_parse_is_left_to_data_wellformed(self) -> None:
         files = {GITHUB_WORKFLOW: "jobs: [\n", ".github/workflows/b.yml": _workflow(f"a/b@{COMMIT}")}
         self.assertEqual(_run(files), Result.passed("1 action is pinned to a commit"))
+
+
+DIGEST = "sha256:" + "ab" * 32
+
+
+class BaseImagePinningTests(unittest.TestCase):
+    """Dockerfiles' base images are pinned as actions are: digest PASS, tag WARN, no tag or `latest` FAIL (#689)."""
+
+    def _run(self, dockerfile: str, *references: str) -> Result:
+        return _run({GITHUB_WORKFLOW: _workflow(*references), ".devcontainer/Dockerfile": dockerfile})
+
+    def test_a_base_image_is_pinned_to_a_digest(self) -> None:
+        for image, how in (
+            (f"alpine:3.20@{DIGEST}", None),
+            (f"alpine@{DIGEST}", None),
+            ("alpine:3.20", TAG),
+            ("registry:5000/team/alpine:3.20", TAG),
+            ("alpine", UNPINNED),
+            ("alpine:latest", UNPINNED),
+            ("registry:5000/team/alpine", UNPINNED),
+        ):
+            with self.subTest(image=image):
+                self.assertEqual(image_pinning(image), how)
+
+    def test_each_level_as_for_actions(self) -> None:
+        self.assertEqual(self._run(f"FROM alpine:3.20@{DIGEST}\n"), Result.passed("1 base image is pinned to a digest"))
+        self.assertEqual(
+            self._run("FROM alpine:3.20\n"),
+            Result.warned(
+                "1 of 1 base images are pinned to a tag rather than a digest",
+                ".devcontainer/Dockerfile: alpine:3.20 (pinned to a tag)",
+                IMAGE_HINT,
+            ),
+        )
+        failed = self._run("FROM alpine\n", f"actions/checkout@{COMMIT}", "actions/cache@v4")
+        self.assertEqual(
+            failed,
+            Result.failed(
+                "2 of 3 actions and base images are not pinned to a commit or digest",
+                f"{GITHUB_WORKFLOW}: actions/cache@v4 (pinned to a tag)",
+                ".devcontainer/Dockerfile: alpine (not pinned)",
+                HINT,
+                IMAGE_HINT,
+            ),
+        )
+
+    def test_global_args_fill_in_the_image_and_stages_are_not_images(self) -> None:
+        dockerfile = (
+            'ARG VARIANT="focal"\nFROM ubuntu:${VARIANT} AS build\nFROM build AS test\nFROM scratch\n'
+            f"FROM ${{BASE}}@{DIGEST}\n"
+        )
+        result = self._run(dockerfile)
+        self.assertEqual(result.message, "1 of 2 base images are pinned to a tag rather than a digest")
+        self.assertIn(".devcontainer/Dockerfile: ubuntu:focal (pinned to a tag)", result.details)
+
+
+class BaseImagesTests(unittest.TestCase):
+    def test_each_from_s_image_as_written_and_filled_in(self) -> None:
+        dockerfile = (
+            'ARG VARIANT="XL"\nARG E=a=b\nFROM ubuntu:${VARIANT} AS one\nARG LATE=x\nFROM ${E}\nFROM img:${LATE}\n'
+            "FROM $MISSING\nFROM\nFROM one\nFROM scratch\n"
+        )
+        found = [(written, image, instruction.line) for written, image, instruction in base_images(dockerfile)]
+        self.assertEqual(
+            found,
+            [
+                ("ubuntu:${VARIANT}", "ubuntu:XL", 3),
+                ("${E}", "a=b", 5),
+                ("img:${LATE}", "img:${LATE}", 6),
+                ("$MISSING", "$MISSING", 7),
+            ],
+        )
+
+    def test_the_facts_say_where_each_image_is(self) -> None:
+        files = {".devcontainer/Dockerfile": "FROM alpine:3.20\nFROM ubuntu:${V}\n"}
+        with temp_project(files) as root:
+            facts = make_context(root).facts
+        images = [
+            (image.reference, image.origin.span.line if image.origin.span else 0) for image in facts.of(BaseImage)
+        ]
+        self.assertEqual(images, [("alpine:3.20", 1), ("ubuntu:${V}", 2)])
+        reused = [(found.reference, found.origin.span is not None) for found in facts.of(Reused)]
+        self.assertEqual(reused, [("alpine:3.20", True)])
+
+    def test_base_images_are_asked_without_reusable_steps_and_tags_stay_loose(self) -> None:
+        gitlab = {".gitlab-ci.yml": "test:\n  script: [make]\n"}
+        self.assertEqual(
+            _run({**gitlab, "Dockerfile": f"FROM alpine@{DIGEST}\n"}),
+            Result.passed("1 base image is pinned to a digest"),
+        )
+        with temp_project({**gitlab, "Dockerfile": "FROM alpine:3.20\n"}) as root:
+            answers = pinned_steps("Dockerfile", make_context(root).facts)
+        answer = answers.units[0]
+        self.assertEqual((answer.language, answer.answer, len(answer.references)), ("Dockerfile", Answer.NO, 1))
+        tagged = {GITHUB_WORKFLOW: _workflow(f"actions/checkout@{COMMIT}"), "Dockerfile": "FROM alpine:3.20\n"}
+        self.assertEqual(_run(tagged, allow_official_tags=True).status, Status.WARN)
+        with temp_project({GITHUB_WORKFLOW: _workflow(f"actions/checkout@{COMMIT}")}) as root:
+            self.assertEqual(pinned_steps("C++", make_context(root).facts).units[0].language, "C++")
+        with temp_project({**gitlab, "Dockerfile": f"FROM alpine@{DIGEST}\n"}) as root:
+            found = pinning_answer(make_context(root).facts)
+        self.assertEqual((found.language, found.answer), ("", Answer.YES))
+
+    def test_every_kind_is_named(self) -> None:
+        workflow = _workflow(f"actions/checkout@{COMMIT}", f"org/repo/.github/workflows/ci.yml@{COMMIT}")
+        result = _run({GITHUB_WORKFLOW: workflow, "Dockerfile": f"FROM alpine@{DIGEST}\n"})
+        self.assertEqual(
+            result.message, "all 3 actions, reusable workflows and base images are pinned to a commit or digest"
+        )

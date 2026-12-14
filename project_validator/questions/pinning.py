@@ -13,6 +13,7 @@ from project_validator import policy_tables
 from project_validator.ci import CiProvider
 from project_validator.components import known
 from project_validator.facts import CiConfiguration, Facts, Origin, StepReference
+from project_validator.facts.updates import BaseImage
 from project_validator.questions import Answer, LanguageAnswers, Question, answer_dict
 
 FULL_COMMIT = re.compile(r"[0-9a-f]{40}")
@@ -46,6 +47,14 @@ def pinning(reference: str) -> str | None:
     return TAG if VERSION_TAG.fullmatch(ref) else BRANCH
 
 
+def image_pinning(reference: str) -> str | None:
+    """How loosely a Dockerfile's base image is pinned: None to a digest, a tag, or not at all (no tag, `latest`)."""
+    if "@sha256:" in reference:
+        return None
+    _, _, tag = reference.rpartition("/")[2].partition(":")
+    return TAG if tag and tag != "latest" else UNPINNED
+
+
 def _repeats(sha: str) -> bool:
     """Whether `sha` repeats a pattern of at most `_LONGEST_PATTERN` characters (upstream #480: `0000…`, `0123…`).
 
@@ -62,8 +71,10 @@ class Reference:
     path: str
     reference: str
     how: str | None
-    official: bool
     origin: Origin
+    official: bool = False
+    # A Dockerfile's base image (pinned to a digest), not a CI step (pinned to a commit).
+    image: bool = False
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -95,14 +106,23 @@ def _has_reusable_steps(facts: Facts) -> bool:
 
 
 def pinning_answer(facts: Facts, language: str = "") -> PinningAnswer:
-    """What CI's reusable steps are pinned to."""
+    """What CI's reusable steps, and Dockerfiles' base images, are pinned to."""
+    images = _images(facts)
     if not _has_reusable_steps(facts):
-        return PinningAnswer(language=language, answer=Answer.IMPOSSIBLE)
+        # Nothing to pin unless a Dockerfile builds from an image.
+        answer = _answered(images) if images else Answer.IMPOSSIBLE
+        return PinningAnswer(language=language, answer=answer, references=images)
+    references = _steps(facts) + images
+    return PinningAnswer(language=language, answer=_answered(references), references=references)
+
+
+def _steps(facts: Facts) -> tuple[Reference, ...]:
+    """The reusable steps CI refers to, other than local ones."""
     # A local composite action's references are recorded per job using it; count them once.
     written: dict[tuple[str, str], Origin] = {}
     for fact in facts.of(StepReference):
         written.setdefault((fact.origin.path, fact.reference), fact.origin)
-    references = tuple(
+    return tuple(
         Reference(
             path=path,
             reference=reference,
@@ -113,8 +133,25 @@ def pinning_answer(facts: Facts, language: str = "") -> PinningAnswer:
         for (path, reference), origin in written.items()
         if not reference.startswith(LOCAL_PREFIXES)
     )
-    loose = any(reference.how for reference in references)
-    return PinningAnswer(language=language, answer=Answer.NO if loose else Answer.YES, references=references)
+
+
+def _images(facts: Facts) -> tuple[Reference, ...]:
+    """The images Dockerfiles build from."""
+    return tuple(
+        Reference(
+            path=image.origin.path,
+            reference=image.reference,
+            how=image_pinning(image.reference),
+            origin=image.origin,
+            image=True,
+        )
+        for image in facts.of(BaseImage)
+    )
+
+
+def _answered(references: tuple[Reference, ...]) -> Answer:
+    """No when one is loosely pinned, else yes."""
+    return Answer.NO if any(reference.how for reference in references) else Answer.YES
 
 
 def pinned_steps(language: str, facts: Facts) -> LanguageAnswers[PinningAnswer]:
@@ -136,6 +173,7 @@ __all__ = [
     "UNPINNED",
     "PinningAnswer",
     "Reference",
+    "image_pinning",
     "pinned_steps",
     "pinning",
     "pinning_answer",

@@ -47,16 +47,16 @@
       ]
     },
     {
-      "kind": "ConfigurationFile",
-      "origin": "Dockerfile",
-      "reader": "Dockerfile base images"
-    },
-    {
       "kind": "StrictMode",
       "lacks": "set -e (RUN on line 3)",
       "language": "Dockerfile",
       "origin": "Dockerfile",
       "rest_only": false
+    },
+    {
+      "kind": "BaseImage",
+      "origin": "Dockerfile:2:1",
+      "reference": "ubuntu"
     }
   ],
   "map": {

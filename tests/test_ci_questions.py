@@ -67,7 +67,8 @@ class PinningTests(unittest.TestCase):
             answer = pinning_answer(make_context(root).facts)
         self.assertEqual(answer.answer, Answer.IMPOSSIBLE)
         self.assertEqual(
-            judge_pinning(answer, allow_unknown=False), Result.skipped("no CI configuration with reusable steps")
+            judge_pinning(answer, allow_unknown=False),
+            Result.skipped("no CI configuration with reusable steps, and no Dockerfile base image"),
         )
 
 

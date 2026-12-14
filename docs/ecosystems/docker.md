@@ -37,6 +37,17 @@ The same tools: hadolint's security rules, checkov (`bridgecrewio/checkov-action
 `--exit-code` (the action's `exit-code`), here and in `static-analysis`, else counts as a SARIF upload
 ([checks](../checks.md)).
 
+## `action-pinning`
+
+Base images are pinned as actions are (#689): to a digest (`FROM ubuntu:24.04@sha256:…`) passes, a version tag
+warns, no tag or `latest` fails. Global `ARG` defaults are filled in (`FROM ubuntu:${VARIANT}`); earlier stages and
+`scratch` are not images.
+
+## `dependency-updates`
+
+Dependabot's `docker` (Renovate's `dockerfile`) covers each Dockerfile's directory, `.devcontainer/` too. An image
+built from a variable is not asked: no updater can move it.
+
 ## `dependency-audit`
 
 CI scans the built image: `trivy image` (or `aquasecurity/trivy-action`), `grype` (or `anchore/scan-action`), `docker
@@ -44,4 +55,4 @@ scout cves` (or `docker/scout-action`).
 
 ## Not judged
 
-`tests-run` (building or smoke-testing the image), `vcs-ignore` (`.dockerignore`), and digest-pinned base images (#24).
+`tests-run` (building or smoke-testing the image) and `vcs-ignore` (`.dockerignore`).
