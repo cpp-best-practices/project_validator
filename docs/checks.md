@@ -60,7 +60,7 @@ and units'.
 | `dependency-updates` | an updater (Dependabot, Renovate, ...) updates everything the project depends on that one can: each unit's dependencies, and the versioned actions, orbs, includes, hooks and container images CI and pre-commit reuse (`policy/dependency_updates.toml`). Warns naming what is not updated |
 | `status-badges` | the README shows a CI status badge and a quality badge (Codecov, Coveralls, SonarCloud, ...). Warns with only one kind; fails with no README or no badge |
 | `committed-artifacts` | no build output is committed (in a git checkout, only tracked files). Fails listing them |
-| `vcs-ignore` | an ignore file (`.gitignore`, `.hgignore`, ...) ignores each ecosystem's build outputs. Warns when it misses them; one with no patterns is none |
+| `vcs-ignore` | an ignore file (`.gitignore`, `.hgignore`, ...) ignores each ecosystem's build outputs. Warns when it misses them; one with no patterns is none. Fails a Dockerfile whose build context has no `.dockerignore` |
 
 ## How CI is read
 

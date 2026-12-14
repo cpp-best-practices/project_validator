@@ -203,6 +203,8 @@ def _source_names() -> tuple[tuple[str, str, Kind], ...]:
 def _by_name(path: str) -> tuple[str, str, Kind] | None:
     """The name pattern entry matching `path`, or None."""
     name = PurePosixPath(path).name
+    if any(fnmatchcase(name, pattern) for ecosystem in registered() for pattern in ecosystem.not_source_names):
+        return None
     return next((found for found in _source_names() if fnmatchcase(name, found[0])), None)
 
 

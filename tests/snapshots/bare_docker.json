@@ -483,9 +483,12 @@
       "status": "SKIP"
     },
     "vcs-ignore": {
-      "details": [],
-      "message": "not applicable to a project of no recognised language",
-      "status": "SKIP"
+      "details": [
+        "Dockerfile: no .dockerignore in .",
+        "add a .dockerignore to each build context, so that .git, secrets and build trees stay out of the image"
+      ],
+      "message": "1 of 1 Dockerfile(s) build in a context without a .dockerignore",
+      "status": "FAIL"
     },
     "warnings-as-errors": {
       "details": [

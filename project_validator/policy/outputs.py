@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from project_validator.core import Result
+from project_validator.policy.docker_ignore import docker_ignore_result
 from project_validator.questions import Answer
+from project_validator.questions.docker_ignore import DockerIgnoreAnswer
 from project_validator.questions.outputs import CommittedAnswer, IgnoreAnswer
 
 # How many committed outputs to list.
@@ -15,8 +17,13 @@ def _skipped(language: str) -> Result:
     return Result.skipped(f"no known build output of {language}")
 
 
-def judge_ignored(answer: IgnoreAnswer, *, allow_unknown: bool) -> Result:
-    """Pass when every ignore file ignores every build output; warn, with a hint, for each one not ignored."""
+def judge_ignored(answer: IgnoreAnswer | DockerIgnoreAnswer, *, allow_unknown: bool) -> Result:
+    """Pass when every ignore file ignores every build output; warn, with a hint, for each one not ignored.
+
+    Dockerfiles are judged on their build contexts' .dockerignore files."""
+    del allow_unknown  # ignore files and build contexts are read, never unknown
+    if isinstance(answer, DockerIgnoreAnswer):
+        return docker_ignore_result(answer)
     if answer.answer is Answer.IMPOSSIBLE:
         return _skipped(answer.language)
     missing = [output for output in answer.outputs if output.unignored()]

@@ -170,7 +170,7 @@
     },
     "vcs-ignore": {
       "aliases": [],
-      "description": "A .gitignore (or .hgignore, .bzrignore, ...) keeps build outputs (e.g. build/, __pycache__/, target/) out of version control"
+      "description": "A .gitignore (or .hgignore, .bzrignore, ...) keeps build outputs (e.g. build/, __pycache__/, target/) out of version control; a .dockerignore keeps them out of an image's build context"
     },
     "warnings-as-errors": {
       "aliases": [],
