@@ -27,11 +27,15 @@
         "security": [
           "hadolint",
           "trivy"
+        ],
+        "test": [
+          "container-structure-test",
+          "image build"
         ]
       },
       "group": "Tools",
       "subject": "CI",
-      "text": "analysis: hadolint, trivy; security: hadolint, trivy; audit: trivy"
+      "text": "analysis: hadolint, trivy; test: container-structure-test, image build; security: hadolint, trivy; audit: trivy"
     },
     {
       "data": {
@@ -289,7 +293,77 @@
         ]
       }
     ],
-    "tests": [],
+    "tests": [
+      {
+        "auxiliary": {},
+        "language": "Dockerfile",
+        "units": [
+          {
+            "advisory": {
+              "image build": "it only builds the image, and runs nothing in it"
+            },
+            "answer": "yes",
+            "defined": {
+              "container-structure-test": [
+                "Dockerfile"
+              ],
+              "dev container": [
+                "Dockerfile"
+              ],
+              "goss": [
+                "Dockerfile"
+              ],
+              "image build": [
+                "Dockerfile"
+              ]
+            },
+            "known": {
+              "container-structure-test": {
+                "can": {
+                  "runs": "container-structure-test test --image <image> --config <tests.yaml>"
+                },
+                "needs_definition": true,
+                "required": false
+              },
+              "dev container": {
+                "can": {
+                  "runs": "devcontainers/ci with runCmd (or devcontainer exec)"
+                },
+                "needs_definition": true,
+                "required": false
+              },
+              "goss": {
+                "can": {
+                  "runs": "dgoss run <image>"
+                },
+                "needs_definition": true,
+                "required": false
+              },
+              "image build": {
+                "can": {
+                  "runs": "docker build . (or docker/build-push-action)"
+                },
+                "needs_definition": true,
+                "required": false
+              }
+            },
+            "language": "Dockerfile",
+            "level": "runs",
+            "runs": {
+              "container-structure-test": {
+                "levels": [
+                  "runs"
+                ],
+                "read": []
+              }
+            },
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ]
+      }
+    ],
     "top-level-guard": [],
     "type-checking": [],
     "vcs-ignore": [],
@@ -356,7 +430,8 @@
               ".github/workflows/ci-lint.yml",
               ".github/workflows/ci.yml",
               ".github/workflows/copy-paste-detection.yml",
-              ".hadolint.yaml"
+              ".hadolint.yaml",
+              "structure-tests.yaml"
             ],
             "problems": [],
             "test_data": [],
@@ -435,7 +510,7 @@
     },
     "data-wellformed": {
       "details": [],
-      "message": "Data: 5 YAML files parse, and CI checks them with check-jsonschema; Docker: 1 Dockerfile file parses, and CI checks them with hadolint",
+      "message": "Data: 6 YAML files parse, and CI checks them with check-jsonschema; Docker: 1 Dockerfile file parses, and CI checks them with hadolint",
       "status": "PASS"
     },
     "dependency-audit": {
@@ -570,8 +645,8 @@
     },
     "tests-run": {
       "details": [],
-      "message": "not applicable to a project of no recognised language",
-      "status": "SKIP"
+      "message": "Dockerfiles: 1 file(s), run by container-structure-test",
+      "status": "PASS"
     },
     "top-level-guard": {
       "details": [],

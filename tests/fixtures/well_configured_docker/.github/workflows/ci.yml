@@ -18,3 +18,4 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - run: docker build -t shop:ci .
       - run: trivy image --exit-code 1 --severity HIGH,CRITICAL shop:ci
+      - run: container-structure-test test --image shop:ci --config structure-tests.yaml

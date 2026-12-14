@@ -60,6 +60,9 @@ will do.
 CI scans the built image: `trivy image` (or `aquasecurity/trivy-action`), `grype` (or `anchore/scan-action`), `docker
 scout cves` (or `docker/scout-action`).
 
-## Not judged
+## `tests-run`
 
-`tests-run` (building or smoke-testing the image).
+The image is built before merge (`docker build`, podman, buildah, `docker compose build`, `docker/build-push-action`,
+a dev container build), else FAIL; built but not run, WARN (#691). Running it passes: container-structure-test,
+goss (`dgoss run`), or a dev container's command (`devcontainers/ci` with `runCmd`, `devcontainer exec`).
+`docker build --check` lints; it builds nothing.

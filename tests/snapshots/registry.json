@@ -3402,6 +3402,19 @@
     },
     {
       "can": {
+        "test": {
+          "runs": "container-structure-test test --image <image> --config <tests.yaml>"
+        }
+      },
+      "languages": [
+        "Dockerfile"
+      ],
+      "name": "container-structure-test",
+      "reads": [],
+      "required": []
+    },
+    {
+      "can": {
         "mutation": {
           "runs": "cosmic-ray exec"
         }
@@ -3894,6 +3907,19 @@
         "Gradle",
         "detekt"
       ],
+      "required": []
+    },
+    {
+      "can": {
+        "test": {
+          "runs": "devcontainers/ci with runCmd (or devcontainer exec)"
+        }
+      },
+      "languages": [
+        "Dockerfile"
+      ],
+      "name": "dev container",
+      "reads": [],
       "required": []
     },
     {
@@ -4568,6 +4594,19 @@
     },
     {
       "can": {
+        "test": {
+          "runs": "dgoss run <image>"
+        }
+      },
+      "languages": [
+        "Dockerfile"
+      ],
+      "name": "goss",
+      "reads": [],
+      "required": []
+    },
+    {
+      "can": {
         "audit": {
           "runs": "govulncheck ./..."
         }
@@ -4777,6 +4816,19 @@
         "mdBook"
       ],
       "name": "htmltest",
+      "reads": [],
+      "required": []
+    },
+    {
+      "can": {
+        "test": {
+          "runs": "docker build . (or docker/build-push-action)"
+        }
+      },
+      "languages": [
+        "Dockerfile"
+      ],
+      "name": "image build",
       "reads": [],
       "required": []
     },
