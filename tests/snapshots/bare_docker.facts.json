@@ -6,7 +6,7 @@
       "kind": "SourceFile",
       "language": "Dockerfile",
       "license": "",
-      "lines": 3,
+      "lines": 4,
       "origin": "Dockerfile",
       "role": "product"
     },
@@ -50,6 +50,13 @@
       "kind": "ConfigurationFile",
       "origin": "Dockerfile",
       "reader": "Dockerfile base images"
+    },
+    {
+      "kind": "StrictMode",
+      "lacks": "set -e (RUN on line 3)",
+      "language": "Dockerfile",
+      "origin": "Dockerfile",
+      "rest_only": false
     }
   ],
   "map": {

@@ -12,6 +12,13 @@ template (`Dockerfile.template`, or `{{ if ... }}` blocks) is noted, not failed.
 `docker build --check`, or a build (`docker build`, `docker buildx build`, `podman build`, `buildah build`); a
 Dockerfile nothing in CI parses fails, as JSON and YAML do.
 
+## `compiler-warnings`
+
+Shell strict mode in every `RUN`, which runs `/bin/sh -c` (or the `SHELL` before it) and goes on after a failing
+command. Each `RUN` must stop on its first failure: `set -e`, a `SHELL` with `-e`, or one command or an `&&` chain;
+else FAIL. A pipe without `pipefail` is left to the linter CI runs (hadolint's DL4006; `static-analysis`). An
+exec-form `RUN ["…"]` and a `SHELL` that is not a POSIX shell (PowerShell) are not asked.
+
 ## `static-analysis`
 
 hadolint (or `hadolint/hadolint-action`; `.hadolint.yaml`), Docker's build checks (`docker build --check`, or

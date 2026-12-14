@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import unittest
+from dataclasses import replace
 
+from project_validator.checks.compiler_warnings import compiler_warnings
 from project_validator.checks.data_wellformed import data_wellformed
 from project_validator.checks.dependency_audit import dependency_audit
 from project_validator.checks.security_scanning import security_scanning
@@ -13,6 +15,7 @@ from project_validator.core import Result, Status
 from project_validator.ecosystems import claim_conflicts
 from project_validator.ecosystems.docker import DOCKER
 from project_validator.ecosystems.docker.dockerfile import DOCKERFILE_PARSER, Flag, Heredoc, Instruction, instructions
+from project_validator.ecosystems.docker.strict import lacking
 from project_validator.ecosystems.model import Ecosystem
 from project_validator.facts.tools import ABOVE_THRESHOLD
 from project_validator.facts.wellformed import ParseError
@@ -302,6 +305,72 @@ class DockerTests(LayoutTestCase, layout=LAYOUT):
         for files in (ci("trivy fs ."), github_action("aquasecurity/trivy-action@0.30.0", **{"scan-type": "k8s"})):
             with self.subTest(files=files):
                 self.assertEqual(self._run(dependency_audit, files).status, Status.FAIL)
+
+
+class StrictModeTests(unittest.TestCase):
+    def test_each_run_must_stop_on_its_first_failure(self) -> None:
+        """A pipe without pipefail is the linter's (hadolint's DL4006), not judged here."""
+        for body, lines in (
+            ("RUN a && b\n", []),
+            ("RUN a; b\n", [2]),
+            ("RUN a\nRUN b; c\n", [3]),
+            ("RUN set -eux; a; b\n", []),
+            ("RUN a | b\n", []),
+            ("RUN a | b; c\n", [2]),
+            ('SHELL ["/bin/bash", "-eo", "pipefail", "-c"]\nRUN a; b | c\n', []),
+            ('SHELL ["/bin/sh", "-e", "-c"]\nFROM alpine:3.20\nRUN a; b\n', [4]),
+            ('SHELL ["pwsh", "-Command"]\nRUN a; b\n', []),
+            ('SHELL ["/bin/bash", "-c"]\nRUN a; b\n', [3]),
+            ('SHELL ["/bin/sh", "-e", "-c"]\nRUN a; b\n', []),
+            ("SHELL []\nRUN a; b\n", []),
+            ('RUN ["a", "b"]\n', []),
+            ("RUN <<EOF\na\nb\nEOF\n", [2]),
+            ("RUN <<EOF\nset -e\na\nb\nEOF\n", []),
+            ("RUN python3 <<EOF\nx = 1\nprint(x)\nEOF\n", []),
+            ("RUN a 'unclosed\n", []),
+            ("SHELL /bin/bash -c\nRUN a; b\n", []),
+            ('RUN ["sh", "-c", "a"]\n', []),
+            ("RUN <<'EOF'\na\nb\nEOF\n", [2]),
+            ('RUN <<-"EOF"\n\ta\n\tb\n\tEOF\n', [2]),
+            ("RUN <<EOF a\nb\nc\nEOF\n", []),
+        ):
+            with self.subTest(body=body):
+                self.assertEqual(lacking(FROM + body), lines)
+        self.assertEqual(lacking("RUN a; b\nFROM alpine:3.20\n"), [])  # no shell before the first FROM
+
+
+class StrictModeCheckTests(LayoutTestCase, layout=LAYOUT):
+    def test_a_run_going_on_after_a_failure_fails(self) -> None:
+        self.assertEqual(
+            self._run(compiler_warnings, {"Dockerfile": FROM + "RUN a && b\nRUN c | d\n"}),
+            Result.passed("strict mode is on in all 1 Dockerfile(s)"),
+        )
+        failed = self._run(compiler_warnings, {"Dockerfile": FROM + "RUN a; b\nRUN c\nRUN d; e\n"})
+        self.assertEqual(
+            failed,
+            replace(
+                Result.failed(
+                    "strict mode is off in all 1 Dockerfile(s)",
+                    "Dockerfile: lacks set -e (RUN on lines 2, 4)",
+                    "start each RUN with set -e, or join its commands with &&",
+                ),
+                floor=0.0,
+            ),
+        )
+        self.assertIn(
+            "Dockerfile: lacks set -e (RUN on line 2)",
+            self._run(compiler_warnings, {"Dockerfile": FROM + "RUN a; b\n"}).details,
+        )
+
+    def test_a_dockerfile_in_a_configuration_folder_is_asked_and_a_vendored_one_is_not(self) -> None:
+        lax = FROM + "RUN a; b\n"
+        for files, status in (
+            ({".devcontainer/Dockerfile": lax}, Status.FAIL),
+            ({"vendor/lib/Dockerfile": lax}, Status.PASS),
+            ({"vendor/lib/Dockerfile": lax, "z/Dockerfile": lax}, Status.FAIL),
+        ):
+            with self.subTest(files=files):
+                self.assertEqual(self._run(compiler_warnings, files).status, status)
 
 
 class SourceNameTests(unittest.TestCase):

@@ -259,7 +259,7 @@ class StrictModeTests(unittest.TestCase):
         return next(place.result.status for place in result.places if place.ecosystem == "Shell")
 
     def test_a_script_in_a_product_hidden_folder_is_asked(self) -> None:
-        self.assertEqual(self._shell({".clusterfuzzlite/build.sh": "#!/bin/bash -eu\nmake\n"}), Status.FAIL)
+        self.assertEqual(self._shell({".clusterfuzzlite/build.sh": "#!/bin/bash -u\nmake\n"}), Status.FAIL)
         strict = {".clusterfuzzlite/build.sh": "#!/bin/bash\nset -euo pipefail\nmake\n"}
         self.assertEqual(self._shell(strict), Status.PASS)
 
@@ -271,6 +271,52 @@ class StrictModeTests(unittest.TestCase):
         with temp_project(scripts) as root:
             lacks = {found.origin.path: found.lacks for found in make_context(root).facts.of(StrictMode)}
         self.assertEqual(lacks, {"a.sh": "-e", "b.sh": "-o pipefail"})
+
+    def test_each_shell_script_suffix_is_read_and_a_skipped_file_does_not_stop_the_reading(self) -> None:
+        lax = "#!/bin/bash\nmake\n"
+        files = {
+            "README.md": "# x\n",
+            "a.bash": lax,
+            "b.zsh": "#!/bin/zsh\nmake\n",
+            "c.ksh": "#!/bin/ksh\nmake\n",
+            "d.SH": lax,
+            "run": lax,
+            "third_party/x.sh": lax,
+            "tool": "#!/usr/bin/env python3\n",
+            "x.ps1": "Set-StrictMode -Version Latest\n$ErrorActionPreference = 'Stop'\n",
+            "y.sh": "#!/bin/sh -eu\nmake\n",
+            "zz.sh": lax,
+        }
+        with temp_project(files) as root:
+            found = {fact.origin.path: fact.lacks for fact in make_context(root).facts.of(StrictMode)}
+        lax_ones = dict.fromkeys(("a.bash", "b.zsh", "c.ksh", "d.SH", "run", "zz.sh"), "-e -u -o pipefail")
+        self.assertEqual(found, {**lax_ones, "x.ps1": "", "y.sh": ""})
+
+    def test_only_a_script_that_stops_on_the_first_failure_has_the_core(self) -> None:
+        """The core rule (docs/rules.md section 2): `-e` is the core; `-u` and pipefail, the rest."""
+        files = {
+            "a.sh": "#!/bin/bash\nset -eu\n",
+            "b.sh": "#!/bin/sh\nset -e\n",
+            "c.sh": "#!/bin/bash\nset -u -o pipefail\n",
+            "d.sh": "#!/bin/sh\nset -eu\n",
+            "e.ps1": "$ErrorActionPreference = 'Stop'\n",
+            "f.ps1": "Set-StrictMode -Version Latest\n",
+        }
+        with temp_project(files) as root:
+            found = {fact.origin.path: (fact.lacks, fact.rest_only) for fact in make_context(root).facts.of(StrictMode)}
+        self.assertEqual(
+            found,
+            {
+                "a.sh": ("-o pipefail", True),
+                "b.sh": ("-u", True),
+                "c.sh": ("-e", False),
+                "d.sh": ("", False),
+                "e.ps1": ("Set-StrictMode -Version Latest", True),
+                "f.ps1": ("$ErrorActionPreference = 'Stop'", False),
+            },
+        )
+        self.assertEqual(self._shell({"a.sh": files["a.sh"]}), Status.WARN)
+        self.assertEqual(self._shell({"a.sh": files["a.sh"], "c.sh": files["c.sh"]}), Status.FAIL)
 
 
 class PiHoleTests(unittest.TestCase):

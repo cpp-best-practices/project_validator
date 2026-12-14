@@ -1334,19 +1334,22 @@
       "kind": "StrictMode",
       "lacks": "",
       "language": "Shell",
-      "origin": "bin/shop"
+      "origin": "bin/shop",
+      "rest_only": false
     },
     {
       "kind": "StrictMode",
       "lacks": "",
       "language": "Shell",
-      "origin": "src/shop.sh"
+      "origin": "src/shop.sh",
+      "rest_only": false
     },
     {
       "kind": "StrictMode",
       "lacks": "",
       "language": "PowerShell",
-      "origin": "tests/Shop.Tests.ps1"
+      "origin": "tests/Shop.Tests.ps1",
+      "rest_only": false
     },
     {
       "advisory": "",

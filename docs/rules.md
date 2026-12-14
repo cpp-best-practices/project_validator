@@ -441,8 +441,9 @@ Judged like any other code (2026-12-14):
 - `static-analysis`: hadolint, `docker build --check`, checkov, `trivy config`, KICS, reaching every Dockerfile.
   `warnings-as-errors`: the linter fails on any finding (hadolint's default; `--failure-threshold error` or
   `--no-fail` is weaker), as for shellcheck.
-- Shell strict mode for `RUN`, which runs `/bin/sh -c`: core, the commands stop on the first failure (`set -e`, or
-  one command or an `&&` chain); rest, `pipefail` (`SHELL ["/bin/bash", "-o", "pipefail", "-c"]`).
+- Shell strict mode for `RUN`, which runs `/bin/sh -c`: the commands stop on the first failure (`set -e`, or one
+  command or an `&&` chain), else FAIL. A pipe without `pipefail` is left to `static-analysis` (hadolint's DL4006),
+  which must fail on any finding; a project linting with another tool is not asked it.
 - Base images pinned as actions are: no tag or `:latest` FAIL, a version tag WARN, a digest PASS; and
   `dependency-updates` asks Dependabot's or Renovate's `docker` ecosystem to cover each Dockerfile's directory.
 - `.dockerignore` is a property, as `vcs-ignore` is: missing, FAIL.
@@ -616,3 +617,6 @@ None.
   (#679).
 - 2026-12-14: Dockerfiles are judged like other code: parsed and linted in CI, `RUN` strict mode, pinned and updated
   base images, `.dockerignore`, and built (core) and used (rest) before merge; no formatting check yet.
+- 2026-12-14 (B): `RUN` strict mode is the core only; pipefail is the linter's (DL4006), as no linter checks the core.
+  Shell scripts keep the rest (shellcheck checks neither), and the code now follows the core rule: `-e` present, rest
+  missing, WARN (#688).

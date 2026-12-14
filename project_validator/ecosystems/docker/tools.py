@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterator, Mapping
 
-from project_validator.ecosystems.docker import DOCKERFILE_ONLY
+from project_validator.ecosystems.docker import DOCKERFILE_NAMES, DOCKERFILE_ONLY
 from project_validator.ecosystems.docker.dockerfile import instructions
 from project_validator.facts import Command, Fact, Facts, Origin, resolved
 from project_validator.facts.analysis import analysed, analyzer
@@ -154,9 +154,6 @@ def _dockerfile_images(path: str, text: str) -> Iterator[Fact]:
             yield Reused(origin=origin, kind=DOCKERFILE_IMAGES, reference=image)
 
 
-# The names Dockerfiles are recognised by.
 DOCKERFILE_IMAGES_READER = SettingsReader(
-    name="Dockerfile base images",
-    files=("Dockerfile", "Containerfile", "Dockerfile.*", "*.Dockerfile", "*.dockerfile"),
-    read=_dockerfile_images,
+    name="Dockerfile base images", files=DOCKERFILE_NAMES, read=_dockerfile_images
 )

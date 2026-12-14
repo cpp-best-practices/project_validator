@@ -420,8 +420,8 @@
     },
     "compiler-warnings": {
       "details": [],
-      "message": "not applicable to a project of no recognised language",
-      "status": "SKIP"
+      "message": "strict mode is on in all 1 Dockerfile(s)",
+      "status": "PASS"
     },
     "copy-paste-detection": {
       "details": [],

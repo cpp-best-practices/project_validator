@@ -299,9 +299,12 @@
       "status": "SKIP"
     },
     "compiler-warnings": {
-      "details": [],
-      "message": "not applicable to a project of no recognised language",
-      "status": "SKIP"
+      "details": [
+        "Dockerfile: lacks set -e (RUN on line 3)",
+        "start each RUN with set -e, or join its commands with &&"
+      ],
+      "message": "strict mode is off in all 1 Dockerfile(s)",
+      "status": "FAIL"
     },
     "copy-paste-detection": {
       "details": [],

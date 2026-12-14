@@ -780,6 +780,13 @@
       "reader": "browser targets"
     },
     {
+      "kind": "StrictMode",
+      "lacks": "",
+      "language": "Dockerfile",
+      "origin": "Dockerfile",
+      "rest_only": false
+    },
+    {
       "advisory": "",
       "excluded": [],
       "heuristic": false,

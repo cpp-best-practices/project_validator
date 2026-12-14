@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from project_validator.ecosystems.docker import DOCKERFILE
 from project_validator.ecosystems.shell import SHELL_LANGUAGES
 from project_validator.ecosystems.shell.strict import StrictMode
 from project_validator.facts import Facts
@@ -13,8 +14,8 @@ from project_validator.facts.structure import Unit
 from project_validator.facts.tools import owner
 from project_validator.questions import LanguageAnswers, units_of
 
-# The languages whose `compiler-warnings` is strict mode.
-STRICT_MODE_LANGUAGES = SHELL_LANGUAGES
+# The languages whose `compiler-warnings` is strict mode: the shells' scripts, and Dockerfiles' `RUN`s.
+STRICT_MODE_LANGUAGES = SHELL_LANGUAGES | {DOCKERFILE}
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -24,13 +25,19 @@ class StrictModeAnswer:
     language: str
     unit: str
     scripts: tuple[tuple[str, str], ...]
+    # The scripts that lack only what is past the core of strict mode (see `StrictMode.rest_only`).
+    rest_only: frozenset[str] = frozenset()
 
     def as_dict(self) -> dict[str, object]:
-        return {"language": self.language, "unit": self.unit, "scripts": [list(found) for found in self.scripts]}
+        found: dict[str, object] = {"language": self.language, "unit": self.unit}
+        found["scripts"] = [list(script) for script in self.scripts]
+        if self.rest_only:
+            found["rest_only"] = sorted(self.rest_only)
+        return found
 
 
 def strict_mode_answers(language: str, facts: Facts) -> LanguageAnswers[StrictModeAnswer]:
-    units = tuple(unit.directory for unit in facts.of(Unit)) or (".",)
+    units = tuple(unit.directory for unit in facts.of(Unit))  # none: `owner` gives the root
     by_unit: dict[str, list[tuple[str, str]]] = {}
     for found in facts.of(StrictMode):
         if found.language == language:
@@ -40,8 +47,14 @@ def strict_mode_answers(language: str, facts: Facts) -> LanguageAnswers[StrictMo
     for found in facts.of(StrictMode):
         if found.language == language and (by := named.matching(found.origin.path, language)):
             auxiliary.setdefault(owner(found.origin.path, units), set()).add(by)
+    rest_only = frozenset(found.origin.path for found in facts.of(StrictMode) if found.rest_only)
     answers = tuple(
-        StrictModeAnswer(language=language, unit=unit, scripts=tuple(sorted(scripts)))
+        StrictModeAnswer(
+            language=language,
+            unit=unit,
+            scripts=tuple(sorted(scripts)),
+            rest_only=frozenset(path for path, _ in scripts) & rest_only,
+        )
         for unit, scripts in sorted(by_unit.items())
     )
     if units_of(language, facts):  # product code has the language: judge its units at full strength
