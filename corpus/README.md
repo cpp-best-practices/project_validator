@@ -1,7 +1,8 @@
 # The project corpus
 
 Real repositories, each pinned to a commit and validated as their authors wrote them: the regression suite beside the
-fixtures in `tests/fixtures`. Recordings are made when needed and compared, never committed.
+fixtures in `tests/fixtures`. Recordings are made when needed, never committed; only the reference projects'
+signed-off reports are kept.
 
 - `projects.toml` lists each project: `owner/repo`, the pinned commit, the ecosystems it stands for (a recording must
   detect each), notes, and the open issues about what the validator gets wrong on it.
@@ -26,8 +27,21 @@ names open issues against it. Checkouts are shallow clones in `$PROJECT_VALIDATO
 `~/.cache/project_validator/corpus` (`--cache DIR`), about 9 GB. `--jobs N` validates N projects at once (default 4);
 `--manifest FILE` reads another manifest.
 
-CI's `corpus` jobs record a pull request's head and base and put the diff in the job summary, for review. A job fails
-only when the head falls short on a project with no issue to account for it.
+CI's weekly `corpus` workflow records the whole corpus in 4 shards (also run on demand). A shard fails only when a
+project falls short with no issue to account for it.
+
+## Reference projects
+
+`reference.toml` lists the projects whose reports must be right before the release (#552). Once a project's report is
+signed off, its recording goes in `expected/`:
+
+```sh
+python -m corpus --manifest corpus/reference.toml record corpus/expected owner/repo
+```
+
+On each pull request, CI records them all with `--expected corpus/expected`: a crash, an ecosystem not detected, or
+any difference from a signed-off report fails the job. To accept a difference, commit the new file from the job's
+`reference-projects` artifact.
 
 ## Adding a project
 

@@ -28,11 +28,11 @@ CI runs the tests with pytest in a random order (`pip install --require-hashes -
 | `stryker` | `npm run mutate` |
 | `fuzzing` | `python tests/fuzz/fuzz_<parser>.py "$(mktemp -d)" tests/fuzz/corpus/<parser> -max_total_time=60`, and `npm run fuzz` |
 | `pages` | `python tests/build_site.py _site` (needs `Markdown`) |
-| `corpus` | `python -m corpus record out/head` then `python -m corpus diff out/base out/head` ([the corpus](corpus/README.md)) |
+| `reference projects` | `python -m corpus --manifest corpus/reference.toml record out --expected corpus/expected` ([the corpus](corpus/README.md)) |
 
-A pull request that changes only files a heavy job never reads skips it: the corpus, mutation testing and fuzzing
-skip prose and the documentation site's sources, the browsers prose alone (`tests/ci_changes.py`). When unsure, all
-run. The `required` job, the check to require, fails unless every job that had to run passed.
+A pull request that changes only files a heavy job never reads skips it: the reference projects, mutation testing and
+fuzzing skip prose and the documentation site's sources, the browsers prose alone (`tests/ci_changes.py`). When
+unsure, all run. The `required` job, the check to require, fails unless every job that had to run passed.
 
 mutmut copies the tree to `mutants/`; after a first run, `git -C mutants init && git -C mutants add -A` lets the tests
 that read git pass there. A test bounds the work it guards by counting it (`tests.support.calls`), never by timing it.

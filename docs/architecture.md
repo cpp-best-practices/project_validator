@@ -152,4 +152,4 @@ project. A component lives with the only language that uses it until a second ne
 
 - Snapshots (`tests/snapshots`) hold each fixture's results, answers and facts exactly.
 - Adding a language edits no shared list and changes no other fixture's results.
-- CI records the corpus for a pull request's head and base and shows the difference.
+- Each reference project's report matches the one signed off; CI sweeps the whole corpus weekly for crashes.

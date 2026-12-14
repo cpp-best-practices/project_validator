@@ -1,0 +1,41 @@
+name: corpus
+
+# The whole corpus (corpus/projects.toml), weekly and on demand, in shards (`--shard K/N`: a project's shard follows
+# from its name alone) that fit a job's time and disk: every parser over real projects. A crash, or a project not
+# detected as an ecosystem it stands for, fails the shard unless the manifest names an open issue about it.
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sweep:
+    name: corpus (${{ matrix.shard }}/4)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    env:
+      SHARD: ${{ matrix.shard }}/4
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-python-deps
+        with:
+          requirements: test
+
+      - name: Record what the validator says about the corpus projects
+        run: python -m corpus record "${RUNNER_TEMP}/recording" --cache "${RUNNER_TEMP}/corpus" --jobs 4 --shard "$SHARD"
+
+      - name: Upload the recording
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: corpus-recording-${{ matrix.shard }}
+          path: ${{ runner.temp }}/recording

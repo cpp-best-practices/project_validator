@@ -1,6 +1,7 @@
 """`python -m corpus record DIR`: fetch every project of the corpus, validate it, and write what the validator says to
 `DIR/<owner>--<repo>.json`; a crash, or an ecosystem a project stands for that is not detected, fails the run unless
-the manifest names open issues against the project.
+the manifest names open issues against the project. With `--expected SIGNED`, so does any difference from a project's
+signed-off report in SIGNED.
 `python -m corpus diff BASE HEAD`: what changed between two recordings, per project and per check. `fetch` fills the
 cache and stops.
 `python -m corpus review OUT`: the counts from the per-project review reports in OUT (see corpus/review/README.md)."""
@@ -26,6 +27,7 @@ from corpus import (
     review,
     shard,
     shortfalls,
+    unexpected,
     unexplained,
 )
 
@@ -52,6 +54,10 @@ def _parser() -> argparse.ArgumentParser:
         command.add_argument(
             "--shard", type=_shard, default=(1, 1), metavar="K/N", help="only shard K of N of the projects (CI's jobs)"
         )
+        if name == "record":
+            command.add_argument(
+                "--expected", type=Path, metavar="SIGNED", help="fail on any difference from a signed-off report here"
+            )
     diff = commands.add_parser("diff", help="what changed between two recordings")
     diff.add_argument("base", type=Path, metavar="BASE")
     diff.add_argument("head", type=Path, metavar="HEAD")
@@ -61,11 +67,11 @@ def _parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _record(selected: list[CorpusProject], cache: Path, jobs: int, directory: Path) -> int:
+def _record(selected: list[CorpusProject], cache: Path, jobs: int, directory: Path, expected: Path | None) -> int:
     """Validate `selected` (fetched first), write the recordings, and say what fell short; 1 when a shortfall has no
-    open issue to account for it."""
+    open issue to account for it, or a recording differs from its signed-off report in `expected`."""
     directory.mkdir(parents=True, exist_ok=True)
-    known, fatal = 0, 0
+    known, fatal, differ = 0, 0, 0
     with ProcessPoolExecutor(max_workers=jobs) as validating:
         for project, seen in validating.map(observed, selected, [cache] * len(selected)):
             project.recording(directory).write_text(seen, encoding="utf-8")
@@ -78,8 +84,13 @@ def _record(selected: list[CorpusProject], cache: Path, jobs: int, directory: Pa
                 print(f"{project.name}: {problem}{issues}", flush=True)
             fatal += len(unaccounted)
             known += len(problems) - len(unaccounted)
-    print(f"{len(selected)} projects recorded in {directory}; {known} known shortfall(s), {fatal} unexplained")
-    return 1 if fatal else 0
+            changes = unexpected(project, seen, expected) if expected else []
+            if changes:
+                differ += 1
+                print(f"{project.name}: differs from its signed-off report", *changes, sep="\n", flush=True)
+    signed = f"; {differ} differ from their signed-off reports" if expected else ""
+    print(f"{len(selected)} projects recorded in {directory}; {known} known shortfall(s), {fatal} unexplained{signed}")
+    return 1 if fatal or differ else 0
 
 
 def _statuses(recording: dict[str, object]) -> dict[str, str]:
@@ -136,7 +147,7 @@ def main(argv: list[str] | None = None) -> int:
     if arguments.command == "fetch":
         print(f"{len(selected)} projects in {cache}")
         return 0
-    return _record(selected, cache, arguments.jobs, arguments.directory)
+    return _record(selected, cache, arguments.jobs, arguments.directory, arguments.expected)
 
 
 if __name__ == "__main__":

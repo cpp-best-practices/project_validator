@@ -76,10 +76,11 @@ def _needs(skips: dict[str, str], *, detection: str = "success", **results: str)
 
 class VerdictTests(unittest.TestCase):
     def test_passed_jobs_pass(self) -> None:
-        self.assertEqual(ci_changes.failed(_needs({}, lint="success", corpus="success")), [])
+        self.assertEqual(ci_changes.failed(_needs({}, lint="success", **{"reference-projects": "success"})), [])
 
     def test_a_job_skipped_by_its_output_passes(self) -> None:
-        needs = _needs({"skip_code": "true", "skip_browsers": "false"}, corpus="skipped", fuzzing="skipped")
+        skips = {"skip_code": "true", "skip_browsers": "false"}
+        needs = _needs(skips, fuzzing="skipped", **{"reference-projects": "skipped"})
         self.assertEqual(ci_changes.failed(needs), [])
 
     def test_a_job_skipped_without_its_output_fails(self) -> None:
@@ -87,12 +88,12 @@ class VerdictTests(unittest.TestCase):
         self.assertEqual(ci_changes.failed(needs), ["browsers: skipped", "lint: skipped"])
 
     def test_a_failed_or_cancelled_job_fails(self) -> None:
-        needs = _needs({"skip_code": "true"}, corpus="failure", test="cancelled")
-        self.assertEqual(ci_changes.failed(needs), ["corpus: failure", "test: cancelled"])
+        needs = _needs({"skip_code": "true"}, test="cancelled", **{"reference-projects": "failure"})
+        self.assertEqual(ci_changes.failed(needs), ["test: cancelled", "reference-projects: failure"])
 
     def test_a_failed_detection_fails_and_skips_nothing(self) -> None:
-        needs = _needs({}, detection="failure", corpus="skipped")
-        self.assertEqual(ci_changes.failed(needs), ["changes: failure", "corpus: skipped"])
+        needs = _needs({}, detection="failure", **{"reference-projects": "skipped"})
+        self.assertEqual(ci_changes.failed(needs), ["changes: failure", "reference-projects: skipped"])
 
     def test_the_command_reads_the_needs_context(self) -> None:
         for needs, expected in (('{"lint": {"result": "success"}}', 0), ('{"lint": {"result": "failure"}}', 1)):

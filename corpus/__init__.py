@@ -1,9 +1,11 @@
 """The project corpus: real repositories, each pinned to a commit, validated as they are. The unit tests' fixtures are
 small and written to be judged; the corpus is the other half of the regression suite, the projects as their authors
-wrote them, one or more for every ecosystem profile. Nothing is recorded in the repository: `python -m corpus record`
-writes what the validator says about each project to a directory, and `python -m corpus diff` compares two such
-recordings, so CI runs the base branch and the pull request over the same checkouts and shows what changed, which
-also runs every parser over real inputs each time.
+wrote them, one or more for every ecosystem profile. `python -m corpus record` writes what the validator says about
+each project to a directory, and `python -m corpus diff` compares two such recordings. CI's weekly sweep runs every
+parser over them: a crash, or an ecosystem not detected, fails it.
+
+The reference projects (`reference.toml`, #552) are the ones whose reports must be right. A report signed off is kept
+in `expected/`; on each pull request `record --expected` fails on any difference from it.
 
 `projects.toml` names each project (its GitHub `owner/repo`), the commit it is pinned to, the ecosystems it stands for
 (a recording must detect each; `record` fails otherwise, unless the entry names open issues that account for it), and
@@ -15,6 +17,7 @@ into the cache (`$PROJECT_VALIDATOR_CORPUS`, else `~/.cache/project_validator/co
 
 from __future__ import annotations
 
+import difflib
 import json
 import os
 import re
@@ -33,6 +36,8 @@ from project_validator.runner import Report, run_checks
 
 ROOT = Path(__file__).parent
 MANIFEST = ROOT / "projects.toml"
+REFERENCE = ROOT / "reference.toml"
+EXPECTED = ROOT / "expected"
 CACHE_VARIABLE = "PROJECT_VALIDATOR_CORPUS"
 DEFAULT_CACHE = Path.home() / ".cache" / "project_validator" / "corpus"
 
@@ -209,3 +214,13 @@ def unexplained(project: CorpusProject, problems: list[str]) -> list[str]:
     """The shortfalls nothing accounts for: a project whose manifest entry names open issues is known to be judged
     wrongly (a crash, a profile that does not recognise it yet), so its shortfalls are reported, not fatal."""
     return [] if project.issues else problems
+
+
+def unexpected(project: CorpusProject, recorded: str, expected: Path) -> list[str]:
+    """How `recorded` differs from the project's signed-off report in `expected`, as a unified diff: nothing when it
+    matches, or when the project has none yet."""
+    signed = project.recording(expected)
+    if not signed.is_file():
+        return []
+    before = signed.read_text(encoding="utf-8").splitlines()
+    return list(difflib.unified_diff(before, recorded.splitlines(), "signed off", "now", lineterm=""))

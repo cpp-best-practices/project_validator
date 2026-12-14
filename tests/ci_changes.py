@@ -38,7 +38,12 @@ SITE = ("README.md", "docs/", "project_reports/README.md")
 # Each output, with the paths that leave its jobs alone.
 SKIPPABLE = {"skip_code": PROSE + SITE, "skip_browsers": PROSE}
 # The jobs of ci.yml each output skips.
-GATED = {"corpus": "skip_code", "mutation-testing": "skip_code", "fuzzing": "skip_code", "browsers": "skip_browsers"}
+GATED = {
+    "reference-projects": "skip_code",
+    "mutation-testing": "skip_code",
+    "fuzzing": "skip_code",
+    "browsers": "skip_browsers",
+}
 
 
 def _allowed(path: str, allowed: Iterable[str]) -> bool:

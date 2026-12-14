@@ -9,11 +9,12 @@ import io
 import json
 import re
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
-from corpus import CorpusProject, projects, shard, shortfalls, unexplained
+from corpus import EXPECTED, REFERENCE, CorpusProject, projects, render, shard, shortfalls, unexpected, unexplained
 from corpus.__main__ import main
 from project_validator.ecosystems import BUILT_IN
 from tests.support import temp_project
@@ -56,6 +57,27 @@ class CorpusManifestTests(unittest.TestCase):
 
     def test_the_manifest_is_what_the_runner_reads(self) -> None:
         self.assertEqual(projects(MANIFEST), self.projects)
+
+
+class ReferenceManifestTests(unittest.TestCase):
+    """The reference projects (#552): pinned, and a signed-off report only for a project listed."""
+
+    def setUp(self) -> None:
+        self.projects = projects(REFERENCE)
+
+    def test_every_project_is_pinned_once(self) -> None:
+        self.assertTrue(self.projects)
+        labels = {ecosystem.label for ecosystem in BUILT_IN}
+        for project in self.projects:
+            with self.subTest(project=project.name):
+                self.assertRegex(project.commit, COMMIT)
+                self.assertLessEqual(set(project.ecosystems), labels)
+        names = [project.name for project in self.projects]
+        self.assertEqual(len(set(names)), len(names))
+
+    def test_every_signed_off_report_is_a_listed_project_s(self) -> None:
+        signed = {path.name for path in EXPECTED.glob("*")} if EXPECTED.is_dir() else set()
+        self.assertLessEqual(signed, {project.recording(EXPECTED).name for project in self.projects})
 
 
 class ShardTests(unittest.TestCase):
@@ -126,6 +148,48 @@ class RecordingTests(unittest.TestCase):
         self.assertIn("o/new: extraction: crashes now", printed.getvalue())
         self.assertIn("2 of 3 projects differ", printed.getvalue())
         self.assertNotIn("o/same", printed.getvalue())
+
+
+class SignedOffTests(unittest.TestCase):
+    """`record --expected`: a recording must match the project's signed-off report, when it has one."""
+
+    def _record(self, signed: dict[str, str]) -> tuple[int, str]:
+        files = {
+            "manifest.toml": '[[project]]\nname = "o/r"\ncommit = "' + "0" * 40 + '"\necosystems = ["Rust"]\n',
+            **{f"signed/{name}": text for name, text in signed.items()},
+        }
+        printed = io.StringIO()
+        with (
+            temp_project(files) as root,
+            mock.patch("corpus.__main__.fetch"),
+            mock.patch("corpus.__main__.ProcessPoolExecutor", ThreadPoolExecutor),
+            mock.patch("corpus.__main__.observed", side_effect=lambda project, _: (project, render(RECORDED))),
+            redirect_stdout(printed),
+        ):
+            arguments = ["--manifest", str(root / "manifest.toml"), "record", str(root / "out"), "--cache", "unused"]
+            code = main([*arguments, "--expected", str(root / "signed")])
+        return code, printed.getvalue()
+
+    def test_a_recording_like_its_signed_off_report_passes(self) -> None:
+        code, printed = self._record({"o--r.json": render(RECORDED)})
+        self.assertEqual(code, 0)
+        self.assertIn("0 differ from their signed-off reports", printed)
+
+    def test_a_project_without_a_signed_off_report_passes(self) -> None:
+        self.assertEqual(self._record({})[0], 0)
+
+    def test_any_difference_fails_and_is_shown(self) -> None:
+        code, printed = self._record({"o--r.json": render({**RECORDED, "results": [{"check": "license"}]})})
+        self.assertEqual(code, 1)
+        self.assertIn("o/r: differs from its signed-off report\n--- signed off\n+++ now", printed)
+        self.assertIn('-  "results": [\n', printed)
+        self.assertIn("1 differ from their signed-off reports", printed)
+
+    def test_the_difference_is_a_unified_diff(self) -> None:
+        with temp_project({"o--r.json": "a\nb\n"}) as root:
+            self.assertEqual(unexpected(NO_ISSUES, "a\nb\n", root), [])
+            self.assertEqual(unexpected(NO_ISSUES, "a\nc\n", root)[2:], ["@@ -1,2 +1,2 @@", " a", "-b", "+c"])
+            self.assertEqual(unexpected(NO_ISSUES, "x", root / "none"), [])
 
 
 def _report(level: int, findings: list[dict[str, object]], gaming: list[dict[str, object]]) -> str:

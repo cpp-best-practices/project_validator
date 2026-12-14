@@ -85,13 +85,14 @@ class GithubConditionTests(unittest.TestCase):
         self.assertEqual(_run({GITHUB_WORKFLOW: json.dumps(workflow)}).status, Status.PASS)
 
     def test_our_heavy_jobs_skipped_by_change_detection_run_before_merge(self) -> None:
-        """Our ci.yml (#542): the corpus, the browsers, mutation testing and fuzzing, gated by its `changes` job."""
+        """Our ci.yml (#542): the reference projects, the browsers, mutation testing and fuzzing, gated by its `changes`
+        job."""
         github = ROOT / ".github"
         files = {path.relative_to(ROOT).as_posix(): path.read_text() for path in github.rglob("*.y*ml")}
         with temp_project({**PYTHON, **files}) as root:
             commands = make_context(root).facts.of(Command)
         prefix = f"{GITHUB_WORKFLOW}:"
-        for job in ("corpus[0]", "browsers", "mutation-testing → ", "fuzzing → "):
+        for job in ("reference-projects", "browsers", "mutation-testing → ", "fuzzing → "):
             with self.subTest(job=job):
                 found = [command for command in commands if command.job.startswith(prefix + job)]
                 self.assertTrue(found)

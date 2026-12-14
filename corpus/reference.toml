@@ -1,0 +1,62 @@
+# The reference projects (#552): each report must be right before the release. Same format as projects.toml.
+# A signed-off report is kept in expected/<owner>--<repo>.json; `record --expected` fails on any difference from it.
+
+[[project]]
+name = "cpp-best-practices/cmake_template"
+commit = "c1b9b34934afa5759249a25f0b9bc441a7bf5b16"
+ecosystems = ["C++", "CMake"]
+
+[[project]]
+name = "lefticus/cons_expr"
+commit = "fd39437dab8e7a5ddbfd47de4da47ee50b2821cd"
+ecosystems = ["C++", "CMake"]
+
+[[project]]
+name = "ChaiScript/ChaiScript"
+commit = "f635b51e3f8e95868210edfc66fdbd8e475710f5"
+ecosystems = ["C++", "CMake"]
+
+[[project]]
+name = "cpp-best-practices/travels"
+commit = "2007360fdfd1116dafc088f358a86c67ecd56760"
+ecosystems = ["C++", "CMake"]
+
+[[project]]
+name = "lefticus/tools"
+commit = "8f3702fb70bfee80ef28e48472dc62bdb4713b1f"
+ecosystems = ["C++", "CMake"]
+
+[[project]]
+name = "cpp-best-practices/project_validator"
+commit = "f6a32bd6569b0edb7df9e240d15ed88cd5d181ec"
+ecosystems = ["Python", "JavaScript"]
+
+[[project]]
+name = "cpp-best-practices/mutant_strain"
+commit = "19c705fe70da4e33b348c9d5b3e14102917112ed"
+ecosystems = ["C++", "CMake"]
+
+[[project]]
+name = "compiler-explorer/compiler-explorer"
+commit = "4e1fcbd586e9af9cda473bdc137dc5ac2dfc6254"
+ecosystems = ["TypeScript", "JavaScript"]
+
+[[project]]
+name = "mattgodbolt/jsbeeb"
+commit = "24b89d5f0ab212cb582fe6a26cf47b011a68c2a1"
+ecosystems = ["JavaScript"]
+
+[[project]]
+name = "mattgodbolt/seasocks"
+commit = "6e2e014483e1d23b299719b32929249228a77f4d"
+ecosystems = ["C++", "CMake"]
+
+[[project]]
+name = "NatLabRockies/OpenStudio"
+commit = "35da8c3349beb3120efcf6820212ea9883176dea"
+ecosystems = ["C++", "CMake", "Python", "Ruby"]
+
+[[project]]
+name = "NatLabRockies/EnergyPlus"
+commit = "9b9462324d2cfd69696f76e9c220872431b9901b"
+ecosystems = ["C++", "CMake", "Fortran", "Python"]
