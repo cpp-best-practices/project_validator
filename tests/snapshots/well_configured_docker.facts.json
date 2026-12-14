@@ -770,6 +770,11 @@
       "reader": "browser targets"
     },
     {
+      "kind": "DockerIgnore",
+      "origin": ".dockerignore",
+      "patterns": true
+    },
+    {
       "kind": "StrictMode",
       "lacks": "",
       "language": "Dockerfile",

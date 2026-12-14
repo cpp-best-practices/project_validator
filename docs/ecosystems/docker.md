@@ -48,6 +48,13 @@ warns, no tag or `latest` fails. Global `ARG` defaults are filled in (`FROM ubun
 Dependabot's `docker` (Renovate's `dockerfile`) covers each Dockerfile's directory, `.devcontainer/` too. An image
 built from a variable is not asked: no updater can move it.
 
+## `vcs-ignore`
+
+Each Dockerfile's build context holds a `.dockerignore` with a pattern, or BuildKit's `<Dockerfile>.dockerignore` sits
+beside it (#690); one without fails. The contexts are those CI builds it in (`docker build -f docker/Dockerfile .`)
+and a dev container's `build.context` (by default the Dockerfile's folder). Built nowhere seen, its folder or the root
+will do.
+
 ## `dependency-audit`
 
 CI scans the built image: `trivy image` (or `aquasecurity/trivy-action`), `grype` (or `anchore/scan-action`), `docker
@@ -55,4 +62,4 @@ scout cves` (or `docker/scout-action`).
 
 ## Not judged
 
-`tests-run` (building or smoke-testing the image) and `vcs-ignore` (`.dockerignore`).
+`tests-run` (building or smoke-testing the image).

@@ -585,8 +585,8 @@
     },
     "vcs-ignore": {
       "details": [],
-      "message": "not applicable to a project of no recognised language",
-      "status": "SKIP"
+      "message": "each of 1 Dockerfile(s) builds in a context with a .dockerignore",
+      "status": "PASS"
     },
     "warnings-as-errors": {
       "details": [],

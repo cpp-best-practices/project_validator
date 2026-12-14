@@ -7,7 +7,7 @@ import re
 from collections.abc import Callable, Iterator, Mapping
 
 from project_validator.core import Context
-from project_validator.ecosystems.docker import DOCKERFILE_ONLY
+from project_validator.ecosystems.docker import DOCKERFILE_ONLY, IMAGE_BUILDS
 from project_validator.ecosystems.docker.dockerfile import Instruction, instructions
 from project_validator.ecosystems.docker.files import dockerfiles
 from project_validator.facts import Command, Fact, Facts, Origin, resolved
@@ -68,12 +68,11 @@ HADOLINT = combined(
 )
 # Docker's build checks: `docker build --check` (`--call=check`) lints the Dockerfile without building it, and exits
 # non-zero on any finding.
-_BUILDS = (("docker", "build"), ("docker", "buildx", "build"), ("docker", "image", "build"))
 
 
 def _checks(command: Command) -> bool:
     argv = resolved(command)
-    return starts_with(argv, *_BUILDS) is not None and (
+    return starts_with(argv, *IMAGE_BUILDS[:3]) is not None and (
         has_option(argv, "--check") or "check" in option_values(argv, "--call")
     )
 

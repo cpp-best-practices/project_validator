@@ -12,7 +12,8 @@ from project_validator.ecosystems.rust import RUST
 from project_validator.facts import Facts
 from project_validator.plugins import discover
 from project_validator.policy.outputs import judge_committed, judge_ignored
-from project_validator.questions.outputs import committed_outputs, ignored_outputs
+from project_validator.questions import Answer
+from project_validator.questions.outputs import IgnoreAnswer, OutputIgnored, committed_outputs, ignored_outputs
 from tests.support import (
     NO_FILES,
     PROJECT_LAYOUTS,
@@ -38,7 +39,10 @@ class VcsIgnoreTests(unittest.TestCase):
         self.assertLessEqual(C_FAMILY | {"Python", "Rust"}, vcs_ignore.languages)
 
     def test_fails_without_an_ignore_file_in_every_layout(self) -> None:
-        result = run_in_every_layout(self, vcs_ignore, NO_FILES, PROJECT_LAYOUTS)
+        # A Dockerfile's build writes nothing into the tree: it is judged on its .dockerignore (test_docker.py).
+        layouts = tuple(layout for layout in PROJECT_LAYOUTS if layout.name != "Dockerfile")
+        self.assertLess(len(layouts), len(PROJECT_LAYOUTS))
+        result = run_in_every_layout(self, vcs_ignore, NO_FILES, layouts)
         expected = Result.failed(
             "no version control ignore file found (.gitignore, .hgignore, .bzrignore, .fossil-settings/ignore-glob); "
             "build outputs can be committed by accident",
@@ -61,6 +65,8 @@ class VcsIgnoreTests(unittest.TestCase):
                     "outputs can be committed by accident",
                 )
         self.assertEqual(_run_with(self, ".gitignore", "!keep.o\n").status, Status.WARN)
+        both = run_in_every_layout(self, vcs_ignore, {".gitignore": "# a\n", ".hgignore": "# b\n"})
+        self.assertTrue(both.message.startswith(".gitignore, .hgignore hold no patterns, only comments"), both.message)
 
     def test_an_ignore_file_of_any_version_control_system_is_enough(self) -> None:
         for ignore_file in (".gitignore", ".hgignore", ".bzrignore", ".fossil-settings/ignore-glob"):
@@ -262,6 +268,18 @@ class MixedLanguageVcsIgnoreTests(unittest.TestCase):
     def test_passes_when_every_language_is_ignored(self) -> None:
         result = run_as(self, vcs_ignore, {".gitignore": "build/\n__pycache__/\n"}, CXX, PYTHON)
         self.assertEqual(result.status, Status.PASS)
+
+
+class JudgeIgnoredTests(unittest.TestCase):
+    def test_each_output_not_ignored_is_named(self) -> None:
+        outputs = tuple(
+            OutputIgnored(name=name, hint=f"ignore {name}", entries=((".gitignore", None),)) for name in ("a/", "b/")
+        )
+        answer = IgnoreAnswer(language="Lang", answer=Answer.NO, outputs=outputs)
+        expected = Result.warned(
+            ".gitignore does not ignore a/; .gitignore does not ignore b/", "ignore a/", "ignore b/"
+        )
+        self.assertEqual(judge_ignored(answer, allow_unknown=False), expected)
 
 
 class NoKnownOutputTests(unittest.TestCase):

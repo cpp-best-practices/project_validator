@@ -10,8 +10,9 @@ from project_validator.checks.data_wellformed import data_wellformed
 from project_validator.checks.dependency_audit import dependency_audit
 from project_validator.checks.security_scanning import security_scanning
 from project_validator.checks.static_analysis import static_analysis
+from project_validator.checks.vcs_ignore import vcs_ignore
 from project_validator.checks.warnings_as_errors import warnings_as_errors
-from project_validator.core import Result, Status
+from project_validator.core import Detail, Result, Status
 from project_validator.ecosystems import claim_conflicts
 from project_validator.ecosystems.docker import DOCKER
 from project_validator.ecosystems.docker.dockerfile import DOCKERFILE_PARSER, Flag, Heredoc, Instruction, instructions
@@ -21,6 +22,8 @@ from project_validator.ecosystems.model import Ecosystem
 from project_validator.facts.tools import ABOVE_THRESHOLD
 from project_validator.facts.wellformed import ParseError
 from project_validator.parsing import Span
+from project_validator.policy.docker_ignore import HINT as DOCKER_IGNORE_HINT
+from project_validator.questions.docker_ignore import docker_ignore_answers
 from tests.support import (
     LayoutTestCase,
     ci,
@@ -393,3 +396,91 @@ class SourceNameTests(unittest.TestCase):
             claim_conflicts([DOCKER, other]), ["Other: source name Dockerfile is already claimed by Docker"]
         )
         self.assertEqual(claim_conflicts([DOCKER, Ecosystem(label="O", languages=frozenset({"O"}))]), [])
+
+
+class DockerIgnoreTests(unittest.TestCase):
+    """Each Dockerfile's build context has a `.dockerignore`, judged in `vcs-ignore` (#690)."""
+
+    def _docker(self, files: dict[str, str]) -> Result:
+        project = {".gitignore": "build/\n", **files}
+        with temp_project(project) as root:
+            result = vcs_ignore.run(make_context(root))
+        return next(place.result for place in result.places if place.ecosystem == "Docker")
+
+    def test_a_dockerfile_without_one_fails(self) -> None:
+        self.assertEqual(
+            self._docker({"Dockerfile": FROM}),
+            Result.failed(
+                "1 of 1 Dockerfile(s) build in a context without a .dockerignore",
+                "Dockerfile: no .dockerignore in .",
+                DOCKER_IGNORE_HINT,
+            ),
+        )
+        [where, _] = self._docker({"Dockerfile": FROM}).details
+        self.assertIsInstance(where, Detail)
+        self.assertEqual(getattr(where, "file", None), "Dockerfile")
+        self.assertEqual(self._docker({"Dockerfile": FROM, ".dockerignore": "# nothing\n\n"}).status, Status.FAIL)
+        self.assertEqual(
+            self._docker({"Dockerfile": FROM, ".dockerignore": ".git\n"}),
+            Result.passed("each of 1 Dockerfile(s) builds in a context with a .dockerignore"),
+        )
+
+    def test_a_docker_only_project_needs_no_version_control_ignore_file(self) -> None:
+        with temp_project({"Dockerfile": FROM, ".dockerignore": ".git\n"}) as root:
+            result = vcs_ignore.run(make_context(root))
+        self.assertEqual(result, Result.passed("each of 1 Dockerfile(s) builds in a context with a .dockerignore"))
+        with temp_project({"Dockerfile": FROM}) as root:
+            lacking = vcs_ignore.run(make_context(root))
+        self.assertEqual(lacking.message, "1 of 1 Dockerfile(s) build in a context without a .dockerignore")
+        with temp_project({"Dockerfile": FROM, ".dockerignore": ".git\n", "main.py": "print(1)\n"}) as root:
+            mixed = vcs_ignore.run(make_context(root))
+        self.assertTrue(mixed.message.startswith("no version control ignore file found"), mixed.message)
+
+    def test_without_a_known_build_its_directory_or_the_root_will_do(self) -> None:
+        for ignore in (".dockerignore", "docker/.dockerignore", "docker/Dockerfile.dockerignore"):
+            with self.subTest(ignore=ignore):
+                self.assertEqual(self._docker({"docker/Dockerfile": FROM, ignore: ".git\n"}).status, Status.PASS)
+        self.assertEqual(self._docker({"docker/Dockerfile": FROM, "other/.dockerignore": ".git\n"}).status, Status.FAIL)
+
+    def test_the_contexts_ci_builds_in_each_need_one(self) -> None:
+        for line, ignore, status in (
+            ("docker build -f docker/Dockerfile -t app .", "docker/.dockerignore", Status.FAIL),
+            ("docker build -f docker/Dockerfile -t app .", ".dockerignore", Status.PASS),
+            ("docker build --file=docker/Dockerfile --no-cache .", ".dockerignore", Status.PASS),
+            ("docker buildx build --build-arg X=1 --pull docker", ".dockerignore", Status.FAIL),
+            ("docker buildx build --build-arg X=1 --pull docker", "docker/.dockerignore", Status.PASS),
+            ("podman build ./docker", "docker/.dockerignore", Status.PASS),
+            ("docker build -f docker/Dockerfile .", "docker/Dockerfile.dockerignore", Status.PASS),
+            ("docker build --check", "docker/.dockerignore", Status.PASS),
+        ):
+            with self.subTest(line=line, ignore=ignore):
+                files = {"docker/Dockerfile": FROM, ignore: ".git\n", **ci(line)}
+                self.assertEqual(self._docker(files).status, status)
+        built = {
+            "docker/Dockerfile": FROM,
+            "docker/.dockerignore": ".git\n",
+            **ci("docker build -f docker/Dockerfile ."),
+        }
+        self.assertIn("docker/Dockerfile: no .dockerignore in .", self._docker(built).details)
+
+    def test_a_dev_container_s_context(self) -> None:
+        devcontainer = '{\n  // the image\n  "build": {"dockerfile": "Dockerfile", "context": ".."}\n}\n'
+        files = {".devcontainer/Dockerfile": FROM, ".devcontainer/devcontainer.json": devcontainer}
+        lacking = self._docker({**files, ".devcontainer/.dockerignore": ".git\n"})
+        self.assertIn(".devcontainer/Dockerfile: no .dockerignore in .", lacking.details)
+        self.assertEqual(self._docker({**files, ".dockerignore": ".git\n"}).status, Status.PASS)
+        default = {**files, ".devcontainer/devcontainer.json": '{"build": {"dockerfile": "Dockerfile"}}'}
+        self.assertEqual(self._docker({**default, ".devcontainer/.dockerignore": ".git\n"}).status, Status.PASS)
+        self.assertEqual(self._docker({**default, ".dockerignore": ".git\n"}).status, Status.FAIL)
+        image_only = {
+            ".devcontainer/devcontainer.json": '{"image": "ubuntu"}',
+            "Dockerfile": FROM,
+            ".dockerignore": "a\n",
+        }
+        self.assertEqual(self._docker(image_only).status, Status.PASS)
+
+    def test_test_and_vendored_dockerfiles_are_not_asked(self) -> None:
+        self.assertEqual(self._docker({"tests/fixtures/app/Dockerfile": FROM}), Result.skipped("no Dockerfile"))
+        with temp_project({".gitignore": "build/\n", "vendor/lib/Dockerfile": FROM, "app.Dockerfile": FROM}) as root:
+            found = docker_ignore_answers("Dockerfile", make_context(root).facts).units[0]
+        self.assertEqual(found.dockerfiles, (("app.Dockerfile", "."),))

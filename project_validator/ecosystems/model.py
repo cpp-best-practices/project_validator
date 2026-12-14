@@ -186,6 +186,8 @@ class Ecosystem:
     build_systems: tuple[BuildSystem, ...] = ()
     source_suffixes: Mapping[str, str] | None = None
     source_names: Mapping[str, str] | None = None
+    # Names a `source_names` pattern matches that are not sources (`Dockerfile.dockerignore`).
+    not_source_names: tuple[str, ...] = ()
     ambiguous_suffixes: Mapping[str, str | None] | None = None
     detect: Callable[[Project], frozenset[str]] | None = None
     locate: Callable[[Project], Iterable[tuple[str, str]]] | None = None

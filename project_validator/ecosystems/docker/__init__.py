@@ -12,6 +12,15 @@ from project_validator.ecosystems.model import Ecosystem
 
 DOCKERFILE = "Dockerfile"
 DOCKERFILE_ONLY = frozenset({DOCKERFILE})
+# Commands that build an image from a Dockerfile and a context.
+IMAGE_BUILDS = (
+    ("docker", "build"),
+    ("docker", "buildx", "build"),
+    ("docker", "image", "build"),
+    ("podman", "build"),
+    ("buildah", "build"),
+    ("buildah", "bud"),
+)
 
 DOCKER = Ecosystem(
     label="Docker",
@@ -20,6 +29,7 @@ DOCKER = Ecosystem(
     languages=DOCKERFILE_ONLY,
     source_suffixes={".Dockerfile": DOCKERFILE, ".dockerfile": DOCKERFILE},
     source_names={"Dockerfile": DOCKERFILE, "Containerfile": DOCKERFILE, "Dockerfile.*": DOCKERFILE},
+    not_source_names=("*.dockerignore",),
     ci_programs=(
         ("docker", "build"),
         ("docker", "buildx", "build"),
