@@ -58,6 +58,16 @@ class SkippedOrUnknownTests(unittest.TestCase):
         self.assertEqual(settled.status if settled else None, Status.ERROR)
         self.assertIsNone(self._settled(Answer.UNKNOWN, allow_unknown=True))
 
+    def test_unread_reusable_workflows_and_actions_are_checked_first(self) -> None:
+        check = "check the reusable workflows and actions CI uses, which may already do this"
+        for found, checked in (
+            ("reusable workflow org/repo/.github/workflows/ci.yml@v1 is not read", True),
+            ("action.yml is not read: org/action@v1", True),
+            ("ci.yml: not read", False),
+        ):
+            with self.subTest(found=found):
+                self.assertEqual(check in unknown("m", (found,)).details, checked)
+
     def test_yes_and_no_are_left_to_the_policy(self) -> None:
         self.assertIsNone(self._settled(Answer.YES))
         self.assertIsNone(self._settled(Answer.NO))
