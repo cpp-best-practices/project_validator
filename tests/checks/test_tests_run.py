@@ -12,7 +12,8 @@ from project_validator.ecosystems.rust import RUST
 from project_validator.facts import Command, Facts, Unknown
 from project_validator.facts.testing import RUNS, TEST
 from project_validator.policy.testing import judge_tests
-from project_validator.questions.tooling import tool_answer
+from project_validator.questions import Answer
+from project_validator.questions.tooling import ToolAnswer, tool_answer
 from tests.support import (
     BARE_PROJECT,
     CI_FILES,
@@ -592,3 +593,14 @@ class CrossLanguageTestsTests(unittest.TestCase):
                 result = self._result(found, ".", "C++")
                 self.assertEqual(result.status, Status.ERROR)
                 self.assertTrue(result.message.startswith("whether CI runs the tests is unknown"), result.message)
+
+
+class RunHintTests(unittest.TestCase):
+    def test_with_no_known_runner_the_hint_names_none(self) -> None:
+        answer = ToolAnswer(
+            aspect=TEST, language="Lang", level=RUNS, answer=Answer.NO, defined=(("runner", ("t.lang",)),)
+        )
+        self.assertEqual(
+            judge_tests(answer, allow_unknown=False),
+            Result.failed("tests: 1 file(s), but no CI configuration runs ", "run them in CI"),
+        )

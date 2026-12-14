@@ -200,7 +200,68 @@
         ]
       }
     ],
-    "tests": [],
+    "tests": [
+      {
+        "auxiliary": {},
+        "language": "Dockerfile",
+        "units": [
+          {
+            "advisory": {},
+            "answer": "no",
+            "defined": {
+              "container-structure-test": [
+                "Dockerfile"
+              ],
+              "dev container": [
+                "Dockerfile"
+              ],
+              "goss": [
+                "Dockerfile"
+              ],
+              "image build": [
+                "Dockerfile"
+              ]
+            },
+            "known": {
+              "container-structure-test": {
+                "can": {
+                  "runs": "container-structure-test test --image <image> --config <tests.yaml>"
+                },
+                "needs_definition": true,
+                "required": false
+              },
+              "dev container": {
+                "can": {
+                  "runs": "devcontainers/ci with runCmd (or devcontainer exec)"
+                },
+                "needs_definition": true,
+                "required": false
+              },
+              "goss": {
+                "can": {
+                  "runs": "dgoss run <image>"
+                },
+                "needs_definition": true,
+                "required": false
+              },
+              "image build": {
+                "can": {
+                  "runs": "docker build . (or docker/build-push-action)"
+                },
+                "needs_definition": true,
+                "required": false
+              }
+            },
+            "language": "Dockerfile",
+            "level": "runs",
+            "runs": {},
+            "unit": ".",
+            "unknown_definitions": [],
+            "unknowns": []
+          }
+        ]
+      }
+    ],
     "top-level-guard": [],
     "type-checking": [],
     "vcs-ignore": [],
@@ -468,9 +529,11 @@
       "status": "FAIL"
     },
     "tests-run": {
-      "details": [],
-      "message": "not applicable to a project of no recognised language",
-      "status": "SKIP"
+      "details": [
+        "run them in CI with docker build . (or docker/build-push-action), container-structure-test test --image <image> --config <tests.yaml>, dgoss run <image> or devcontainers/ci with runCmd (or devcontainer exec)"
+      ],
+      "message": "Dockerfiles: 1 file(s), but no CI configuration runs docker build . (or docker/build-push-action), container-structure-test test --image <image> --config <tests.yaml>, dgoss run <image> or devcontainers/ci with runCmd (or devcontainer exec)",
+      "status": "FAIL"
     },
     "top-level-guard": {
       "details": [],

@@ -5,6 +5,7 @@ from __future__ import annotations
 from project_validator.core import Result
 from project_validator.facts.roles import fixture_directory
 from project_validator.facts.testing import RUNS
+from project_validator.facts.tools import WEAKER
 from project_validator.policy import both, either, unknown
 from project_validator.policy import files as listed
 from project_validator.questions import Answer
@@ -50,7 +51,8 @@ def _add(answer: ToolAnswer) -> str:
 
 def _run(answer: ToolAnswer) -> str:
     """Hint to run the tests in CI with one of the language's runners."""
-    ways = answer.how(RUNS)
+    # A runner CI runs, but weaker than it should (an image only built), is not suggested again.
+    ways = answer.how(besides=(tool for tool, why in answer.advised() if why.startswith(WEAKER)))
     return f"run them in CI with {either(ways)}" if ways else "run them in CI"
 
 

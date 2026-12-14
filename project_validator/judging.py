@@ -257,6 +257,8 @@ def _advised(tool: str, why: str) -> str:
     """The detail for a run that cannot gate: local automation says where it runs, not that CI runs it."""
     if why.startswith(_LOCAL):
         return f"{tool} {why.removeprefix('it ')}"
+    if why.startswith(WEAKER):  # it can fail CI, only less than it should
+        return f"{tool} runs in CI, but {why.removeprefix('it ')}"
     return _ADVISED.format(tool=tool, why=why)
 
 

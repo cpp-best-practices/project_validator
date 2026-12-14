@@ -10,6 +10,7 @@ from project_validator.checks.data_wellformed import data_wellformed
 from project_validator.checks.dependency_audit import dependency_audit
 from project_validator.checks.security_scanning import security_scanning
 from project_validator.checks.static_analysis import static_analysis
+from project_validator.checks.tests_run import tests_run
 from project_validator.checks.vcs_ignore import vcs_ignore
 from project_validator.checks.warnings_as_errors import warnings_as_errors
 from project_validator.core import Detail, Result, Status
@@ -18,6 +19,7 @@ from project_validator.ecosystems.docker import DOCKER
 from project_validator.ecosystems.docker.dockerfile import DOCKERFILE_PARSER, Flag, Heredoc, Instruction, instructions
 from project_validator.ecosystems.docker.files import dockerfiles
 from project_validator.ecosystems.docker.strict import lacking
+from project_validator.ecosystems.docker.testing import DEVCONTAINERS_CI
 from project_validator.ecosystems.model import Ecosystem
 from project_validator.facts.tools import ABOVE_THRESHOLD
 from project_validator.facts.wellformed import ParseError
@@ -34,6 +36,10 @@ from tests.support import (
 )
 
 LAYOUT = "Dockerfile"
+_RUNS_IT = (
+    "container-structure-test test --image <image> --config <tests.yaml>, dgoss run <image> or devcontainers/ci with "
+    "runCmd (or devcontainer exec)"
+)
 FROM = "FROM alpine:3.20\n"
 DOCKERFILE = """\
 # syntax=docker/dockerfile:1
@@ -261,7 +267,7 @@ class DockerTests(LayoutTestCase, layout=LAYOUT):
             with self.subTest(files=files):
                 result = self._run(warnings_as_errors, files)
                 self.assertEqual(result.status, Status.WARN, result)
-                self.assertIn(ABOVE_THRESHOLD, " ".join((result.message, *result.details)))
+                self.assertIn(f"runs in CI, but {ABOVE_THRESHOLD.removeprefix('it ')}", result.details[-1])
         for files in (
             {},
             ci("hadolint --failure-threshold none Dockerfile"),
@@ -484,3 +490,72 @@ class DockerIgnoreTests(unittest.TestCase):
         with temp_project({".gitignore": "build/\n", "vendor/lib/Dockerfile": FROM, "app.Dockerfile": FROM}) as root:
             found = docker_ignore_answers("Dockerfile", make_context(root).facts).units[0]
         self.assertEqual(found.dockerfiles, (("app.Dockerfile", "."),))
+
+
+class ImageTestsTests(unittest.TestCase):
+    """`tests-run`: the image built before merge is the core, a test that runs it the rest (#691)."""
+
+    def _run(self, files: dict[str, str]) -> Result:
+        with temp_project({"Dockerfile": FROM, **files}) as root:
+            return tests_run.run(make_context(root))
+
+    def test_an_image_never_built_fails(self) -> None:
+        self.assertEqual(
+            self._run({}),
+            Result.failed(
+                "Dockerfiles: 1 file(s), but no CI configuration runs docker build . (or docker/build-push-action), "
+                f"{_RUNS_IT}",
+                f"run them in CI with docker build . (or docker/build-push-action), {_RUNS_IT}",
+            ),
+        )
+        for linted in ("docker build --check .", "docker buildx build --call check ."):
+            with self.subTest(linted=linted):
+                self.assertEqual(self._run(ci(linted)).status, Status.FAIL)
+
+    def test_an_image_only_built_warns(self) -> None:
+        built = (
+            ci("docker build -t app ."),
+            ci("podman build ."),
+            ci("docker compose build"),
+            github_action("docker/build-push-action@v6"),
+            github_action("devcontainers/ci@v0.3"),
+        )
+        for files in built:
+            with self.subTest(files=files):
+                self.assertEqual(
+                    self._run(files),
+                    Result.warned(
+                        "image build runs, but only builds the image, and runs nothing in it",
+                        f"run them in CI with {_RUNS_IT}",
+                        "image build runs in CI, but only builds the image, and runs nothing in it",
+                        held="weaker",
+                    ),
+                )
+
+    def test_an_image_a_test_runs_passes(self) -> None:
+        for files, by in (
+            (ci("container-structure-test test --image app --config t.yaml"), "container-structure-test"),
+            (ci("dgoss run app"), "goss"),
+            (ci("dcgoss run app"), "goss"),
+            (ci("devcontainer exec --workspace-folder . make test"), "dev container"),
+            (github_action("devcontainers/ci@v0.3", runCmd="make test"), "dev container"),
+        ):
+            with self.subTest(files=files):
+                self.assertEqual(self._run(files), Result.passed(f"Dockerfiles: 1 file(s), run by {by}"))
+
+    def test_a_test_s_own_dockerfile_and_a_vendored_one_are_not_asked(self) -> None:
+        for path in ("test/Dockerfile", "vendor/lib/Dockerfile"):
+            with (
+                self.subTest(path=path),
+                temp_project({path: FROM, "main.c": "int main(void) { return 0; }\n"}) as root,
+            ):
+                result = tests_run.run(make_context(root))
+            docker = [place.result.status for place in result.places if place.ecosystem == "Docker"]
+            self.assertIn(docker, ([Status.SKIP], []))
+
+    def test_devcontainers_ci_builds_and_runs_its_command(self) -> None:
+        self.assertEqual(
+            DEVCONTAINERS_CI.runs({"subFolder": "app", "runCmd": " make  test "}),
+            (("devcontainer", "build", "--workspace-folder", "app"), ("devcontainer", "exec", "--", "make", "test")),
+        )
+        self.assertEqual(DEVCONTAINERS_CI.runs({}), (("devcontainer", "build", "--workspace-folder", "."),))

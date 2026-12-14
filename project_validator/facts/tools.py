@@ -693,7 +693,9 @@ CODE_SCANNING = (
 )
 # A linter told to fail only on findings of a severity above the lowest (hadolint's `--failure-threshold warning`).
 ABOVE_THRESHOLD = "it fails only on findings at or above its failure threshold"
-WEAKER = (UNMAINTAINED, CORRECTS, NEW_FINDINGS_ONLY, CODE_SCANNING, ABOVE_THRESHOLD)
+# A test of an image that only builds it: the core of testing it, not the rest (docs/rules.md, Dockerfiles).
+BUILT_ONLY = "it only builds the image, and runs nothing in it"
+WEAKER = (UNMAINTAINED, CORRECTS, NEW_FINDINGS_ONLY, CODE_SCANNING, ABOVE_THRESHOLD, BUILT_ONLY)
 _WRITES = re.compile(r"(?:>>?|\btee\s+(?:-a\s+)?|\btouch\s+)\s*([^\s;&|<>]+)")
 
 
@@ -1341,6 +1343,7 @@ __all__ = [
     "ABOVE_THRESHOLD",
     "AFTER_MERGE",
     "ANCHORED",
+    "BUILT_ONLY",
     "BY_SETTINGS",
     "CODE_SCANNING",
     "CORRECTS",

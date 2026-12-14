@@ -26,7 +26,7 @@
       "kind": "SourceFile",
       "language": "YAML",
       "license": "",
-      "lines": 20,
+      "lines": 21,
       "origin": ".github/workflows/ci.yml",
       "role": "ci"
     },
@@ -58,6 +58,16 @@
       "license": "",
       "lines": 15,
       "origin": "Dockerfile",
+      "role": "product"
+    },
+    {
+      "ambiguous": false,
+      "generator": "",
+      "kind": "SourceFile",
+      "language": "YAML",
+      "license": "",
+      "lines": 5,
+      "origin": "structure-tests.yaml",
       "role": "product"
     },
     {
@@ -141,6 +151,16 @@
       "unread": null
     },
     {
+      "column": null,
+      "format": "YAML",
+      "kind": "DataFile",
+      "line": null,
+      "origin": "structure-tests.yaml",
+      "problem": null,
+      "role": "product",
+      "unread": null
+    },
+    {
       "kind": "RepositoryFiles",
       "origin": ".",
       "paths": [
@@ -154,7 +174,8 @@
         "LICENSE",
         "README.md",
         "SECURITY.md",
-        "site/index.html"
+        "site/index.html",
+        "structure-tests.yaml"
       ]
     },
     {
@@ -542,6 +563,30 @@
       "via": []
     },
     {
+      "advisory": "",
+      "argv": [
+        "container-structure-test",
+        "test",
+        "--image",
+        "shop:ci",
+        "--config",
+        "structure-tests.yaml"
+      ],
+      "condition": null,
+      "directory": null,
+      "env": {},
+      "excluded": [],
+      "fed": null,
+      "included": [],
+      "job": ".github/workflows/ci.yml:image",
+      "kind": "Command",
+      "line": "container-structure-test test --image shop:ci --config structure-tests.yaml",
+      "origin": ".github/workflows/ci.yml:21:9 (jobs.image.steps[3].run)",
+      "piped": [],
+      "requires": "",
+      "via": []
+    },
+    {
       "kind": "StepReference",
       "origin": ".github/workflows/ci.yml:6:9 (jobs.lint.steps[0].uses)",
       "reference": "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
@@ -858,6 +903,36 @@
       "via": []
     },
     {
+      "advisory": "it only builds the image, and runs nothing in it",
+      "excluded": [],
+      "heuristic": false,
+      "included": [],
+      "job": ".github/workflows/ci.yml:image",
+      "kind": "ToolRun",
+      "languages": [
+        "Dockerfile"
+      ],
+      "origin": ".github/workflows/ci.yml:19:9 (jobs.image.steps[1].run)",
+      "paths": [
+        "."
+      ],
+      "provides": {
+        "test": [
+          "runs"
+        ]
+      },
+      "reached": null,
+      "read": [],
+      "scope": [
+        "."
+      ],
+      "stops": [],
+      "tool": "image build",
+      "ungated": "",
+      "unread": "",
+      "via": []
+    },
+    {
       "advisory": "",
       "excluded": [],
       "heuristic": false,
@@ -881,6 +956,34 @@
       ],
       "stops": [],
       "tool": "trivy",
+      "ungated": "",
+      "unread": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "excluded": [],
+      "heuristic": false,
+      "included": [],
+      "job": ".github/workflows/ci.yml:image",
+      "kind": "ToolRun",
+      "languages": [
+        "Dockerfile"
+      ],
+      "origin": ".github/workflows/ci.yml:21:9 (jobs.image.steps[3].run)",
+      "paths": [],
+      "provides": {
+        "test": [
+          "runs"
+        ]
+      },
+      "reached": null,
+      "read": [],
+      "scope": [
+        "."
+      ],
+      "stops": [],
+      "tool": "container-structure-test",
       "ungated": "",
       "unread": "",
       "via": []
@@ -952,7 +1055,7 @@
     },
     "files": [
       {
-        "files": 5,
+        "files": 6,
         "language": "YAML",
         "places": [
           {
@@ -962,11 +1065,11 @@
           },
           {
             "directory": ".",
-            "files": 1,
+            "files": 2,
             "role": "product"
           }
         ],
-        "share": 0.8333
+        "share": 0.8571
       },
       {
         "files": 1,
@@ -978,7 +1081,7 @@
             "role": "product"
           }
         ],
-        "share": 0.1667
+        "share": 0.1429
       }
     ],
     "formats": [

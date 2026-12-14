@@ -28,6 +28,10 @@ class LocalAutomationTests(unittest.TestCase):
         self.assertEqual(result.status, Status.FAIL)
         self.assertIn("prettier runs only from the format:check script in package.json", result.message)
         self.assertIn("run that script in CI", " ".join(map(str, result.details)))
+        # The detail says where it runs, as the headline does.
+        self.assertIn(
+            "prettier runs only from the format:check script in package.json, which CI never runs", result.details
+        )
 
     def test_a_script_ci_runs_is_not_local(self) -> None:
         files = {**_FILES, **_package(), **github_job("ubuntu-latest", "npm ci", "npm run format:check")}
