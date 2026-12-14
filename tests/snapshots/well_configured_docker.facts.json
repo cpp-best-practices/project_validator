@@ -740,16 +740,6 @@
     },
     {
       "kind": "ConfigurationFile",
-      "origin": "Dockerfile",
-      "reader": "Dockerfile base images"
-    },
-    {
-      "kind": "Dockerfile images",
-      "origin": "Dockerfile:2:1",
-      "reference": "nginx:1.27-alpine@sha256:4ff102c5d78d254a6f0da062b3cf39eaf07f01eec0927fd21e219d0af8bc0591"
-    },
-    {
-      "kind": "ConfigurationFile",
       "origin": "LICENSE",
       "reader": "license files"
     },
@@ -785,6 +775,16 @@
       "language": "Dockerfile",
       "origin": "Dockerfile",
       "rest_only": false
+    },
+    {
+      "kind": "BaseImage",
+      "origin": "Dockerfile:2:1",
+      "reference": "nginx:1.27-alpine@sha256:4ff102c5d78d254a6f0da062b3cf39eaf07f01eec0927fd21e219d0af8bc0591"
+    },
+    {
+      "kind": "Dockerfile images",
+      "origin": "Dockerfile:2:1",
+      "reference": "nginx:1.27-alpine@sha256:4ff102c5d78d254a6f0da062b3cf39eaf07f01eec0927fd21e219d0af8bc0591"
     },
     {
       "advisory": "",

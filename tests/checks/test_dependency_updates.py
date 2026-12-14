@@ -352,6 +352,13 @@ class ImagesTests(unittest.TestCase):
         self.assertEqual(run({**files, **dependabot(("docker", "/"))}).status, Status.FAIL)
         self.assertEqual(run({"Dockerfile": "FROM scratch\nCOPY a /a\n"}).status, Status.SKIP)
 
+    def test_a_dockerfile_in_a_configuration_folder_is_asked_but_not_an_image_built_from_variables(self) -> None:
+        files = {".devcontainer/Dockerfile": "FROM ubuntu:24.04\n"}
+        self.assertEqual(run({**files, **dependabot(("docker", "/"))}).status, Status.FAIL)
+        self.assertEqual(run({**files, **dependabot(("docker", "/.devcontainer"))}).status, Status.PASS)
+        variant = {".devcontainer/Dockerfile": 'ARG VARIANT="focal"\nFROM ubuntu:${VARIANT}\n'}
+        self.assertEqual(run(variant).status, Status.SKIP)
+
     def test_compose_images(self) -> None:
         files = {"compose.yaml": "services:\n  db:\n    image: postgres:16\n  app:\n    build: .\n"}
         self.assertEqual(run(files).places[0].ecosystem, COMPOSE_IMAGES)

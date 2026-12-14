@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+import itertools
+import re
 from collections.abc import Callable, Iterator, Mapping
 
-from project_validator.ecosystems.docker import DOCKERFILE_NAMES, DOCKERFILE_ONLY
-from project_validator.ecosystems.docker.dockerfile import instructions
+from project_validator.core import Context
+from project_validator.ecosystems.docker import DOCKERFILE_ONLY
+from project_validator.ecosystems.docker.dockerfile import Instruction, instructions
+from project_validator.ecosystems.docker.files import dockerfiles
 from project_validator.facts import Command, Fact, Facts, Origin, resolved
 from project_validator.facts.analysis import analysed, analyzer
 from project_validator.facts.arguments import has_option, option_values, program, starts_with
@@ -14,7 +18,7 @@ from project_validator.facts.expansion import Action
 from project_validator.facts.security import scanned, scanner
 from project_validator.facts.settings import SettingsReader
 from project_validator.facts.tools import ABOVE_THRESHOLD, Run, combined, defined_by, starts, when
-from project_validator.facts.updates import DOCKERFILE_IMAGES, Reused, versioned_image
+from project_validator.facts.updates import DOCKERFILE_IMAGES, BaseImage, Reused, versioned_image
 from project_validator.tools.misconfiguration import misconfiguration_scanners
 
 # --- hadolint -------------------------------------------------------------------------------------------------------
@@ -139,21 +143,42 @@ BUILD_PUSH_ACTION = Action(
 # --- base images ----------------------------------------------------------------------------------------------------
 
 
-def _dockerfile_images(path: str, text: str) -> Iterator[Fact]:
-    """Each versioned base image in a `FROM`, except `scratch` and earlier stages."""
+def base_images(text: str) -> Iterator[tuple[str, str, Instruction]]:
+    """Each image a `FROM` builds from, as written and with its global `ARG`s' defaults filled in, except `scratch`
+    and earlier stages."""
+    found = list(instructions(text))
+    # Global `ARG`s come before the first `FROM`; later ones belong to their stage.
+    head = itertools.takewhile(lambda instruction: instruction.keyword != "FROM", found)
+    arguments = dict(_argument(instruction.arguments) for instruction in head if instruction.keyword == "ARG")
     stages: set[str] = set()
-    for instruction in instructions(text):
-        if instruction.keyword != "FROM":
+    for instruction in found:
+        if instruction.keyword != "FROM" or not (words := instruction.arguments.split()):
             continue
-        words = instruction.arguments.split()
         if len(words) >= 3 and words[-2].upper() == "AS":
             stages.add(words[-1].lower())
-        image = words[0] if words else ""
-        if image.lower() not in stages and image != "scratch" and versioned_image(image):
+        image = _ARGUMENT.sub(lambda name: arguments.get(name["name"], name[0]), words[0])
+        if image.lower() not in stages and image != "scratch":
+            yield words[0], image, instruction
+
+
+def _argument(arguments: str) -> tuple[str, str]:
+    """An `ARG`'s name and default (`VARIANT="focal"`), unquoted."""
+    name, _, default = arguments.strip().partition("=")
+    return name.strip(), default.strip().strip("'\"")
+
+
+# `$NAME` or `${NAME}`, filled in from a global `ARG`'s default.
+_ARGUMENT = re.compile(r"\$\{?(?P<name>\w+)\}?")
+
+
+def _dockerfile_images(context: Context) -> Iterator[Fact]:
+    """Each base image, and each versioned as written as `Reused`: an updater can't move `ubuntu:${VARIANT}`."""
+    for path in dockerfiles(context):
+        for written, image, instruction in base_images(context.project.read_text(path)):
             origin = Origin(path=path, span=instruction.span)
-            yield Reused(origin=origin, kind=DOCKERFILE_IMAGES, reference=image)
+            yield BaseImage(origin=origin, reference=image)
+            if versioned_image(written):
+                yield Reused(origin=origin, kind=DOCKERFILE_IMAGES, reference=written)
 
 
-DOCKERFILE_IMAGES_READER = SettingsReader(
-    name="Dockerfile base images", files=DOCKERFILE_NAMES, read=_dockerfile_images
-)
+DOCKERFILE_IMAGES_READER = SettingsReader(name="Dockerfile base images", files=(), read_project=_dockerfile_images)

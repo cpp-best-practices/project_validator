@@ -177,7 +177,7 @@
   "results": {
     "action-pinning": {
       "details": [],
-      "message": "no CI configuration with reusable steps",
+      "message": "no CI configuration with reusable steps, and no Dockerfile base image",
       "status": "SKIP"
     },
     "ci-build-types": {

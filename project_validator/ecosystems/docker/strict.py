@@ -10,14 +10,13 @@ from collections.abc import Iterator
 from project_validator.core import Context
 from project_validator.ecosystems.docker import DOCKERFILE
 from project_validator.ecosystems.docker.dockerfile import Instruction, instructions
+from project_validator.ecosystems.docker.files import dockerfiles
 from project_validator.ecosystems.shell.strict import StrictMode
 from project_validator.facts import Fact, Origin
 from project_validator.facts.exit_status import POSIX, Shell, masked, shell_of
 from project_validator.facts.manifests import read_json
-from project_validator.facts.roles import role
 from project_validator.facts.settings import SettingsReader
 from project_validator.facts.shell import ShellCommand, split_script
-from project_validator.facts.structure import CONFIGURATION_DIRECTORIES, PRODUCT_HIDDEN, source_languages
 
 _HEREDOC_ALONE = re.compile(r"<<-?(?P<quote>['\"]?)(?P<delimiter>\w+)(?P=quote)")
 # How `masked` says a command's failure is lost for want of each part of strict mode.
@@ -65,11 +64,8 @@ def _runs(lines: list[int]) -> str:
 
 def _read(context: Context) -> Iterator[Fact]:
     """Each Dockerfile, in configuration folders too (`.devcontainer/Dockerfile`), as the shells' scripts are read."""
-    project, language = context.project, source_languages()
-    for path in project.files(hidden=CONFIGURATION_DIRECTORIES | PRODUCT_HIDDEN):
-        if language(path) != DOCKERFILE or role(path) == "vendored":
-            continue
-        found = lacking(project.read_text(path))
+    for path in dockerfiles(context):
+        found = lacking(context.project.read_text(path))
         lacks = f"set -e ({_runs(found)})" if found else ""
         yield StrictMode(origin=Origin(path=path), language=DOCKERFILE, lacks=lacks)
 

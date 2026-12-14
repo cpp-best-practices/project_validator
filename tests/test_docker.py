@@ -15,6 +15,7 @@ from project_validator.core import Result, Status
 from project_validator.ecosystems import claim_conflicts
 from project_validator.ecosystems.docker import DOCKER
 from project_validator.ecosystems.docker.dockerfile import DOCKERFILE_PARSER, Flag, Heredoc, Instruction, instructions
+from project_validator.ecosystems.docker.files import dockerfiles
 from project_validator.ecosystems.docker.strict import lacking
 from project_validator.ecosystems.model import Ecosystem
 from project_validator.facts.tools import ABOVE_THRESHOLD
@@ -59,6 +60,18 @@ def _problem(text: str) -> tuple[str, int | None]:
 
 
 class RecognitionTests(unittest.TestCase):
+    def test_the_project_s_own_dockerfiles_are_listed(self) -> None:
+        files = {
+            "Dockerfile": FROM,
+            ".devcontainer/Dockerfile": FROM,
+            "third_party/lib/Dockerfile": FROM,
+            "compose.yaml": "services: {}\n",
+            "main.py": "",
+        }
+        with temp_project(files) as root:
+            found = sorted(dockerfiles(make_context(root)))
+        self.assertEqual(found, [".devcontainer/Dockerfile", "Dockerfile"])
+
     def test_dockerfiles_by_name_and_by_suffix_are_the_format(self) -> None:
         files = {
             "Dockerfile": FROM,
