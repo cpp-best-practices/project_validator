@@ -5,11 +5,11 @@ from __future__ import annotations
 
 import unittest
 
-from project_validator.breaches import breaches
+from project_validator.breaches import breached, breaches
 from project_validator.checks.compiler_warnings import compiler_warnings
 from project_validator.checks.mutation_testing import mutation_testing
 from project_validator.checks.static_analysis import static_analysis
-from project_validator.core import Status
+from project_validator.core import Result, Status
 from tests.support import github_job, make_context, run_check, temp_project
 
 PYTHON = {"pyproject.toml": "[project]\nname = 'app'\n"}
@@ -42,6 +42,26 @@ class PythonTests(unittest.TestCase):
         result = run_check(static_analysis, {**PYTHON, **RUFF, **files})
         self.assertIn("test_app.py:2: a ruff check suppression gives no reason", result.details)
         self.assertIn("app.py:1: a ruff check suppression gives no reason", result.details)
+
+    def test_the_summary_counts_each_fault_on_its_own(self) -> None:
+        """A suppression naming no rule and one giving no reason are different faults (#683)."""
+        for source, said in (
+            ("x = 1  # noqa\n", "1 suppression names no rule"),
+            ("x = 1  # noqa: E501\n", "1 suppression gives no reason"),
+            ("x = 1  # noqa\ny = 2  # noqa\n", "2 suppressions name no rule"),
+            ("x = 1  # noqa: E501\ny = 2  # noqa: E501\n", "2 suppressions give no reason"),
+            (
+                "x = 1  # noqa\ny = 2  # noqa\nz = 3  # noqa: E501\n",
+                "2 suppressions name no rule and 1 gives no reason",
+            ),
+            (
+                "x = 1  # noqa\ny = 2  # noqa: E501\nz = 3  # noqa: E501\n",
+                "1 suppression names no rule and 2 give no reason",
+            ),
+        ):
+            with self.subTest(source=source):
+                result = run_check(static_analysis, {**PYTHON, **RUFF, "app.py": source})
+                self.assertTrue(result.message.endswith(f", but {said}"), result.message)
 
     def test_it_counts_only_where_ci_runs_the_tool(self) -> None:
         files = {**PYTHON, **github_job("ubuntu-latest", "pylint app.py"), "app.py": "x = 1  # noqa\n"}
@@ -199,3 +219,42 @@ class DenoTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BreachedTests(unittest.TestCase):
+    """`breached`: a pass or warning with breaches fails, keeping its share; anything else is left as it is."""
+
+    def _breached(self, result: Result, lines: int, check: str = "static-analysis") -> Result:
+        source = "".join(f"x{index} = 1  # noqa\n" for index in range(lines))
+        with temp_project({**PYTHON, "app.py": source}) as root:
+            facts = make_context(root).facts
+        return breached(result, facts, "Python", ".", check, ("ruff check",))
+
+    def test_a_pass_or_warning_with_breaches_fails_keeping_its_share(self) -> None:
+        for given, floor in ((Result.passed("ruff runs"), 1.0), (Result.warned("ruff runs late"), 0.5)):
+            with self.subTest(given=given):
+                found = self._breached(given, 1)
+                self.assertEqual(
+                    (found.status, found.message, found.floor, found.details),
+                    (
+                        Status.FAIL,
+                        f"{given.message}, but 1 suppression names no rule",
+                        floor,
+                        ("app.py:1: a ruff check suppression names no rule",),
+                    ),
+                )
+
+    def test_five_are_named_and_the_rest_counted(self) -> None:
+        self.assertEqual(len(self._breached(Result.passed("ok"), 5).details), 5)
+        self.assertEqual(self._breached(Result.passed("ok"), 6).details[5:], ("and 1 more",))
+        self.assertEqual(self._breached(Result.passed("ok"), 7).details[5:], ("and 2 more",))
+
+    def test_a_failure_a_skip_or_no_check_is_left_alone(self) -> None:
+        for given, check in (
+            (Result.failed("ruff fails"), "static-analysis"),
+            (Result.skipped("no Python"), "static-analysis"),
+            (Result.passed("ok"), ""),
+        ):
+            with self.subTest(given=given, check=check):
+                self.assertEqual(self._breached(given, 1, check), given)
+        self.assertEqual(self._breached(Result.passed("ok"), 0), Result.passed("ok"))
