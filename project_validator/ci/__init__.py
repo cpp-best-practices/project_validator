@@ -32,10 +32,11 @@ from project_validator.facts import (
     collected,
     resolved,
 )
-from project_validator.facts.expansion import required, script_facts
+from project_validator.facts.expansion import action_repository, required, script_facts
+from project_validator.facts.formatting import FORMAT
 from project_validator.facts.jobs import Job, Toolchain
 from project_validator.facts.shell import CMD, POSIX
-from project_validator.facts.tools import Condition, Run, Tool, provided, when
+from project_validator.facts.tools import Condition, Run, Tool, known_tools, provided, when
 from project_validator.platforms import (
     COMPILING_ECOSYSTEMS,
     RUNNER_DEFAULT_COMPILERS,
@@ -296,17 +297,28 @@ def job_facts(facts: Facts, project: Project) -> Iterator[Job]:
     return (
         _within(_job(job, tuple(by_job.get(job.id, ())), project, pinned, compiled=compiled), within)
         for job in facts.of(CiJob)
-        if job.builds and not _builds_nothing(by_job.get(job.id, ()))
+        if job.builds and not _builds_nothing(by_job.get(job.id, ()), facts)
     )
 
 
-def _builds_nothing(facts: Iterable[Command | ActionStep]) -> bool:
-    """Whether a job runs no command and uses only placeholder or inert actions, so it neither builds nor tests
-    (upstream #489). Other GitHub actions may build (CodeQL's autobuild)."""
-    facts = tuple(facts)
-    if not facts or any(isinstance(fact, Command) for fact in facts):
-        return False
-    return all(_runs_none(fact.uses.partition("@")[0].lower()) for fact in facts if isinstance(fact, ActionStep))
+def _builds_nothing(steps: Iterable[Command | ActionStep], facts: Facts) -> bool:
+    """Whether a job neither builds nor tests: it uses only placeholder or inert actions (upstream #489), or actions
+    whose commands are read, and every command it runs only formats code (#682). Other GitHub actions may build
+    (CodeQL's autobuild)."""
+    steps = tuple(steps)
+    commands = [step for step in steps if isinstance(step, Command)]
+    read = {command.origin for command in commands if command.line.startswith("uses: ")}
+    actions = (step for step in steps if isinstance(step, ActionStep))
+    return (
+        bool(steps)
+        and all(_formats(command, facts) for command in commands)
+        and all(step.origin in read or _runs_none(action_repository(step.uses)) for step in actions)
+    )
+
+
+def _formats(command: Command, facts: Facts) -> bool:
+    """Whether `command` is a formatter's run, which builds nothing."""
+    return any(set(tool.can) == {FORMAT} and tool.claims(command, facts) is not None for tool in known_tools())
 
 
 def _runs_none(repository: str) -> bool:

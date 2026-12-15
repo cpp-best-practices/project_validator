@@ -76,7 +76,8 @@ program and subcommand (`facts/arguments.py`), never by searching a line for a f
   (`facts/roles.py`, `facts/auxiliary.py`).
 - **Inert and advisory runs.** A command that checks nothing is an `InertRun`; one whose failure cannot fail CI is
   advisory (`policy/inert_commands.toml`, `policy/placeholders.toml`). A job using only actions that run none of the
-  project's code (`policy/inert_actions.toml`) builds nothing; one using only an unread action is unknown.
+  project's code (`policy/inert_actions.toml`), or running only formatters besides, builds nothing; one using only an
+  unread action is unknown.
 - **Reach.** A run records the paths it is given and those its settings exclude, so a question can say what share of the
   product's lines it reaches (`questions/reach.py`). Auxiliary code and an outside generator's output
   (`SourceFile.generator`) are not counted; the project's own generator's output is.

@@ -191,6 +191,13 @@ actions = [
 ]
 
 [[groups]]
+does = "commit and push the files earlier steps changed (a formatter's fixes)"
+actions = [
+    "endbug/add-and-commit",
+    "stefanzweifel/git-auto-commit-action",
+]
+
+[[groups]]
 does = "notify a chat"
 actions = [
     "asyncapi/.github/.github/actions/slackify-markdown",
