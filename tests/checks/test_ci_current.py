@@ -99,10 +99,21 @@ class CiCurrentTests(unittest.TestCase):
         self.assertEqual(
             result,
             Result.warned(
-                "1 CI configuration looks unused: Travis CI",
+                "Travis CI is not shown to run here, so it can break unnoticed",
                 ".travis.yml: last modified 2018-10-20 (its file date), 7 years before GitHub Actions (2026-04-14)",
                 REMOVE_HINT,
             ),
+        )
+
+    def test_several_configurations_left_behind_are_named_together(self) -> None:
+        with temp_project({**WORKFLOW, **TRAVIS, **GITLAB}) as root:
+            _date(root / ".travis.yml", "2018-10-20T14:50:08Z")
+            _date(root / ".gitlab-ci.yml", "2019-10-20T14:50:08Z")
+            _date(root / ".github/workflows/ci.yml", "2026-04-14T17:49:00Z")
+            result = ci_current.run(make_context(root))
+        self.assertEqual(
+            (result.status, result.message),
+            (Status.WARN, "GitLab CI and Travis CI are not shown to run here, so they can break unnoticed"),
         )
 
     def test_file_dates_within_a_day_of_each_other_are_a_fresh_checkout_and_tell_nothing(self) -> None:
@@ -142,14 +153,14 @@ class CiCurrentTests(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which("git"), "git is not installed")
 class HistoryTests(unittest.TestCase):
-    def test_a_ci_configuration_left_years_behind_another_looks_unused(self) -> None:
+    def test_a_ci_configuration_left_years_behind_another_is_not_shown_to_run(self) -> None:
         result = _run_with_history(
             {**WORKFLOW, **TRAVIS}, [([".travis.yml"], "2018-10-20T14:50:08Z"), ([".github"], "2026-04-14T17:49:00Z")]
         )
         self.assertEqual(
             result,
             Result.warned(
-                "1 CI configuration looks unused: Travis CI",
+                "Travis CI is not shown to run here, so it can break unnoticed",
                 ".travis.yml: last changed 2018-10-20, 7 years before GitHub Actions (2026-04-14)",
                 REMOVE_HINT,
             ),
