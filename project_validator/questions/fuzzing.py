@@ -9,10 +9,13 @@ from dataclasses import dataclass, field
 from project_validator import policy_tables
 from project_validator.build_systems.cmake.conditions import LANGUAGE_NAMES
 from project_validator.build_systems.cmake.ctest import CTEST
+from project_validator.build_systems.cmake.settled import Build, job_definitions, settled_text
 from project_validator.facts import ActionStep, Command, Facts, Setting, resolved
 from project_validator.facts.arguments import option_values, starts_with
+from project_validator.facts.conditions import OTHER
 from project_validator.facts.expansion import Action
 from project_validator.facts.fuzzing import FUZZ, LIBFUZZER_OPTION, RUNS, property_kinds
+from project_validator.facts.jobs import Job
 from project_validator.facts.testing import TestFile
 from project_validator.facts.tools import known_tools, within
 from project_validator.questions import Answer, LanguageAnswers, Question, answer_dict, per_unit
@@ -87,7 +90,7 @@ _EXCLUDING = tuple(_CTEST["excluding"])
 
 
 def _fuzzes(words: tuple[str, ...]) -> bool:
-    """Whether a registered test's command words pass a libFuzzer option (`-max_total_time=10`), or an expression
+    """Whether a registered test's arguments pass a libFuzzer option (`-max_total_time=10`), or an expression
     naming one (`${max_total_time}`, not `${FUZZ_ARGS}`)."""
     return any(LIBFUZZER_OPTION.fullmatch(word) or _LIBFUZZER_EXPRESSION.search(word) for word in words)
 
@@ -132,19 +135,46 @@ def _ctest_fuzz_tests(facts: Facts, unit: str) -> Iterator[OtherRun]:
     if not commands:
         return
     for setting in facts.where(Setting, tool="CTest", key="test"):
-        words = setting.value if isinstance(setting.value, tuple) else ()
-        if (
-            words
-            and within(setting.origin.path, unit)
-            and _fuzzes(tuple(str(word) for word in words[1:]))
-            and any(_runs_test(command, str(words[0])) for command in commands)
-        ):
-            arguments = tuple(str(word) for word in words[2:])
+        # Not mutated: a string's characters are never a libFuzzer option.
+        words = tuple(map(str, setting.value)) if isinstance(setting.value, tuple) else ()  # pragma: no mutate
+        if not words or not within(setting.origin.path, unit) or not _fuzzes(words[2:]):
+            continue
+        if running := [command for command in commands if _runs_test(command, words[0])]:
+            arguments = tuple(_filled(word, running, facts) for word in words[2:])
             yield OtherRun(
                 name=f"CTest ({setting.origin.path}): {words[0]}",
                 time=fuzz_time(arguments),
                 given=tuple(word for word in arguments if not word.startswith("-") and "$" not in word),
             )
+
+
+# A CMake variable in a test's command (`-max_total_time=${FUZZ_RUNTIME}`).
+_VARIABLE = re.compile(r"\$\{(\w+)\}")
+
+
+def _filled(word: str, commands: list[Command], facts: Facts) -> str:
+    """`word` with each CMake variable filled in where the jobs running the test settle it alike (`${FUZZ_RUNTIME}`
+    is a cache variable's default, unless a job's configure sets it with `-D`). A job settling it to nothing is taken
+    not to build the test (its option is off there), as the test's own conditions are not read."""
+
+    def value(found: re.Match[str]) -> str:
+        settled = (
+            settled_text(found[1], build, job_definitions(command.job, facts), facts)
+            for command in commands
+            for build in _builds(command.job, facts)
+        )
+        values = {text for text in settled if text is not None}
+        return values.pop() if len(values) == 1 else found[0]
+
+    return _VARIABLE.sub(value, word)
+
+
+def _builds(job: str, facts: Facts) -> Iterator[Build]:
+    """The builds of CI job `job`: one per compiler (another, when none is known), on its OS; its build type is not
+    known."""
+    for found in facts.where(Job, job=job):
+        for compiler in found.compilers or (OTHER,):
+            yield Build(compiler=compiler, platform=found.os)
 
 
 def _other(facts: Facts, unit: str, language: str) -> tuple[OtherRun, ...]:

@@ -10,11 +10,13 @@ hold, as `facts.practices` takes it. Settings that disagree leave the value unse
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
+from project_validator.build_systems.cmake.build import cmake_configures
+from project_validator.build_systems.cmake.build import definitions as configure_definitions
 from project_validator.build_systems.cmake.conditions import constant
-from project_validator.facts import Facts
+from project_validator.facts import Command, Facts, resolved
 from project_validator.facts.build import BuildSetting
 from project_validator.facts.conditions import DIMENSIONS, NOT, OTHER
 
@@ -52,10 +54,31 @@ def defined(names: Mapping[str, str], facts: Facts) -> dict[str, str]:
 def settled(name: str, build: Build, definitions: Mapping[str, str], facts: Facts) -> bool | None:
     """Whether variable `name` is on in `build`, configured with `definitions` (by the build files' names); None
     when nothing settles it."""
-    return _value(name, build, definitions, facts, frozenset())
+    return _settle(name, build, definitions, facts, constant, frozenset())
 
 
-def _value(name: str, build: Build, definitions: Mapping[str, str], facts: Facts, seen: frozenset[str]) -> bool | None:
+def settled_text(name: str, build: Build, definitions: Mapping[str, str], facts: Facts) -> str | None:
+    """What variable `name` holds in `build` (`10` for `set(FUZZ_RUNTIME 10 CACHE STRING ...)`), as `settled`
+    settles it; None when nothing does."""
+    return _settle(name, build, definitions, facts, str, frozenset())
+
+
+def job_definitions(job: str, facts: Facts) -> dict[str, str]:
+    """The `-D` definitions CI job `job`'s CMake configure commands make, by the build files' names."""
+    configures = (
+        argv for command in facts.of(Command) if command.job == job and cmake_configures(argv := resolved(command))
+    )
+    return defined({name: value for argv in configures for name, value in configure_definitions(argv).items()}, facts)
+
+
+def _settle[T](
+    name: str,
+    build: Build,
+    definitions: Mapping[str, str],
+    facts: Facts,
+    read: Callable[[str], T | None],
+    seen: frozenset[str],
+) -> T | None:
     if name in seen:
         return None
     seen |= {name}
@@ -63,25 +86,30 @@ def _value(name: str, build: Build, definitions: Mapping[str, str], facts: Facts
         setting for setting in facts.of(BuildSetting) if setting.build_system == "CMake" and setting.name == name
     ]
     # A setting the build files make wins over a `-D`, which wins over a default (`option()`, a cache default).
-    if made := _values([setting for setting in settings if not setting.default], build, definitions, facts, seen):
+    if made := _values([setting for setting in settings if not setting.default], build, definitions, facts, read, seen):
         return _one(made)
     if name in definitions:
-        return constant(definitions[name])
-    return _one(_values([setting for setting in settings if setting.default], build, definitions, facts, seen))
+        return read(definitions[name])
+    return _one(_values([setting for setting in settings if setting.default], build, definitions, facts, read, seen))
 
 
-def _values(
-    settings: list[BuildSetting], build: Build, definitions: Mapping[str, str], facts: Facts, seen: frozenset[str]
-) -> set[bool | None]:
+def _values[T](
+    settings: list[BuildSetting],
+    build: Build,
+    definitions: Mapping[str, str],
+    facts: Facts,
+    read: Callable[[str], T | None],
+    seen: frozenset[str],
+) -> set[T | None]:
     """The values `settings` give where they apply in `build`."""
     return {
-        constant(setting.value)
+        read(setting.value)
         for setting in settings
         if _applies(setting, build) and _holds(setting, build, definitions, facts, seen)
     }
 
 
-def _one(values: set[bool | None]) -> bool | None:
+def _one[T](values: set[T | None]) -> T | None:
     """The value all agree on; None when they disagree or there is none."""
     return values.pop() if len(values) == 1 else None
 
@@ -106,10 +134,10 @@ def _holds(
     for switch in setting.applies.requires:
         name = switch.removeprefix(NOT)
         # A switch nothing settles holds, so its negation does not.
-        value = _value(name, build, definitions, facts, seen)
+        value = _settle(name, build, definitions, facts, constant, seen)
         if (True if value is None else value) is (switch != name):
             return False
     return True
 
 
-__all__ = ["Build", "defined", "settled"]
+__all__ = ["Build", "defined", "job_definitions", "settled", "settled_text"]

@@ -28,7 +28,7 @@ from project_validator.ecosystems.rust.fuzzing import (
     RUST_PROPERTY_TESTS,
 )
 from project_validator.ecosystems.swift import SWIFT_FUZZ_TARGETS, SWIFT_LIBFUZZER, SWIFT_PROPERTY_TESTS
-from project_validator.facts import Facts, Origin
+from project_validator.facts import Facts, Origin, Setting
 from project_validator.facts.fuzzing import (
     FUZZ,
     RUNS,
@@ -47,7 +47,7 @@ from project_validator.facts.tools import ToolRun
 from project_validator.policy.fuzzing import KEEP, judge_fuzzing
 from project_validator.questions import Answer
 from project_validator.questions.fuzz_corpus import NOT_SET, fuzz_time
-from project_validator.questions.fuzzing import FuzzAnswer, _other_runs, fuzzing
+from project_validator.questions.fuzzing import FuzzAnswer, _other, _other_runs, fuzzing
 from project_validator.questions.tooling import Ran, ToolAnswer
 from tests.support import (
     GITHUB_WORKFLOW,
@@ -255,6 +255,8 @@ class CFuzzingTests(unittest.TestCase):
             ("ctest -R fuzz -E fuzz_tester", False),
             ("ctest -R fuzz -R unit", False),
             ("ctest -R fuzz_tester -E unit", True),
+            ("ctest -R fuzz_tester_run", True),
+            ("ctest -E _run", False),
             ("ctest -R ${TESTS}", True),
             ("ctest -R '['", True),
             ("ctest -E unit && ctest -R fuzz", True),
@@ -291,6 +293,102 @@ MIXED_FILES = {
     "Cargo.toml": "[package]\nname='a'\n",
     **github_job("ubuntu-latest", "cmake -S . -B build && cmake --build build && ctest --test-dir build"),
 }
+
+
+def _fuzz_cmake(settings: str) -> str:
+    return (
+        f"project(x LANGUAGES CXX)\nenable_testing()\n{settings}"
+        "add_test(NAME fuzz_tester_run COMMAND fuzz_tester -max_total_time=${FUZZ_RUNTIME})\n"
+    )
+
+
+class CTestFuzzTimeTests(unittest.TestCase):
+    """A CMake variable in the test's command is filled in where the build settles it (#692)."""
+
+    def _time(self, settings: str, *jobs: str, runs_on: str = "ubuntu-latest") -> str:
+        workflow = {
+            "jobs": {
+                f"j{index}": {"runs-on": runs_on, "steps": [{"run": f"{configure}\nctest --test-dir build"}]}
+                for index, configure in enumerate(jobs)
+            }
+        }
+        files = {
+            "CMakeLists.txt": _fuzz_cmake(settings),
+            "fuzz.cpp": "",
+            ".github/workflows/ci.yml": json.dumps(workflow),
+        }
+        [run] = _other(project_facts(files), ".", "C++")
+        return run.time
+
+    def test_a_cache_variable_s_default_unless_ci_defines_it(self) -> None:
+        cache = 'set(FUZZ_RUNTIME 10 CACHE STRING "seconds")\n'
+        plain = "cmake -S . -B build"
+        self.assertEqual(self._time(cache, plain), "10 seconds")
+        self.assertEqual(self._time(cache, "cmake -S . -B build -DFUZZ_RUNTIME=30"), "30 seconds")
+        self.assertEqual(self._time(cache, plain, plain), "10 seconds")
+        self.assertEqual(
+            self._time("set(FUZZ_RUNTIME 5)\n" + cache, "cmake -S . -B build -DFUZZ_RUNTIME=30"), "5 seconds"
+        )
+
+    def test_the_value_the_job_s_os_and_compiler_settle(self) -> None:
+        by_os = (
+            'if(WIN32)\nset(FUZZ_RUNTIME 30 CACHE STRING "")\nelse()\nset(FUZZ_RUNTIME 10 CACHE STRING "")\nendif()\n'
+        )
+        self.assertEqual(self._time(by_os, "cmake -S . -B build"), "10 seconds")
+        self.assertEqual(self._time(by_os, "cmake -S . -B build", runs_on="windows-latest"), "30 seconds")
+        by_compiler = (
+            'if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")\nset(FUZZ_RUNTIME 20 CACHE STRING "")\n'
+            'else()\nset(FUZZ_RUNTIME 10 CACHE STRING "")\nendif()\n'
+        )
+        self.assertEqual(self._time(by_compiler, "CXX=clang++ cmake -S . -B build"), "20 seconds")
+        self.assertEqual(self._time(by_compiler, "CXX=g++ cmake -S . -B build"), "10 seconds")
+
+    def test_only_the_jobs_running_the_test_settle_it(self) -> None:
+        by_os = (
+            'if(WIN32)\nset(FUZZ_RUNTIME 30 CACHE STRING "")\nelse()\nset(FUZZ_RUNTIME 10 CACHE STRING "")\nendif()\n'
+        )
+        workflow = {
+            "jobs": {
+                "linux": {"runs-on": "ubuntu-latest", "steps": [{"run": "cmake -B build\nctest --test-dir build"}]},
+                "windows": {"runs-on": "windows-latest", "steps": [{"run": "cmake -B build"}]},
+            }
+        }
+        files = {"CMakeLists.txt": _fuzz_cmake(by_os), ".github/workflows/ci.yml": json.dumps(workflow)}
+        [run] = _other(project_facts(files), ".", "C++")
+        self.assertEqual(run.time, "10 seconds")
+
+    def test_the_paths_given_are_its_plain_arguments(self) -> None:
+        cmake = "add_test(NAME t COMMAND fuzz_tester -max_total_time=10 corpus ${OUT} -dict=d)\n"
+        files = {"CMakeLists.txt": cmake, **github_job("ubuntu-latest", "ctest --test-dir build")}
+        [run] = _other(project_facts(files), ".", "C++")
+        self.assertEqual(run.given, ("corpus",))
+
+    def test_a_test_outside_the_unit_is_not_its_run(self) -> None:
+        files = {
+            "lib/CMakeLists.txt": FUZZ_TESTER_REGISTRATION,
+            **github_job("ubuntu-latest", "ctest --test-dir build"),
+        }
+        facts = project_facts(files)
+        self.assertEqual(_other_runs(facts, "app", "C++"), ())
+        self.assertEqual(_other_runs(facts, "lib", "C++"), ("CTest (lib/CMakeLists.txt): fuzz_tester_run",))
+
+    def test_only_ctest_s_test_registrations_are_read(self) -> None:
+        files = {"CMakeLists.txt": "project(x CXX)\n", **github_job("ubuntu-latest", "ctest --test-dir build")}
+        words = ("fuzz_tester_run", "fuzz_tester", "-max_total_time=10")
+        origin = Origin(path="CMakeLists.txt")
+        for tool, key in (("Other", "test"), ("CTest", "other")):
+            with self.subTest(tool=tool, key=key):
+                facts = Facts([*project_facts(files), Setting(origin=origin, tool=tool, key=key, value=words)])
+                self.assertEqual(_other_runs(facts, ".", "C++"), ())
+        facts = Facts([*project_facts(files), Setting(origin=origin, tool="CTest", key="test", value=words)])
+        self.assertEqual(_other_runs(facts, ".", "C++"), ("CTest (CMakeLists.txt): fuzz_tester_run",))
+
+    def test_jobs_that_disagree_or_nothing_setting_it_leave_it_unresolved(self) -> None:
+        cache = 'set(FUZZ_RUNTIME 10 CACHE STRING "seconds")\n'
+        self.assertEqual(
+            self._time(cache, "cmake -S . -B build", "cmake -S . -B build -DFUZZ_RUNTIME=30"), "${FUZZ_RUNTIME} seconds"
+        )
+        self.assertEqual(self._time("", "cmake -S . -B build"), "${FUZZ_RUNTIME} seconds")
 
 
 class CTestLanguageTests(unittest.TestCase):
