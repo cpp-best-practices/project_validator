@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import unittest
+from dataclasses import replace
 
-from project_validator.build_systems.cmake.settled import Build, defined, settled
+from project_validator.build_systems.cmake.settled import Build, defined, settled, settled_text
 from project_validator.facts import Facts, Origin
 from project_validator.facts.build import Applies, BuildSetting
 
@@ -88,6 +89,41 @@ class SettledTests(unittest.TestCase):
         self.assertIsNone(settled("L", LINUX, {}, facts))
         cycle = Facts([_setting("P", "ON", requires=frozenset({"Q"})), _setting("Q", "ON", requires=frozenset({"P"}))])
         self.assertIs(settled("P", LINUX, {}, cycle), True)
+
+
+class SettledTextTests(unittest.TestCase):
+    def test_the_text_is_settled_as_a_switch_is(self) -> None:
+        facts = Facts(
+            [
+                _setting("T", "10", requires=frozenset({"FUZZ"})),
+                _setting("T", "20", default=False, platforms=frozenset({"windows"})),
+                _setting("FUZZ", "ON", default=False, platforms=frozenset({"linux"})),
+                _setting("U", "5", requires=frozenset({"NOT FUZZ"})),
+                replace(_setting("FUZZ", "ON"), build_system="Meson"),
+            ]
+        )
+        self.assertEqual(settled_text("T", LINUX, {}, facts), "10")
+        self.assertEqual(settled_text("T", LINUX, {"T": "30"}, facts), "30")
+        self.assertEqual(settled_text("T", WINDOWS, {"T": "30"}, facts), "20")
+        self.assertIsNone(settled_text("U", LINUX, {}, facts))
+        self.assertIsNone(settled_text("U", LINUX, {"FUZZ": "OFF"}, facts))
+        self.assertEqual(settled_text("U", WINDOWS, {"FUZZ": "OFF"}, facts), "5")
+        self.assertIsNone(settled_text("V", LINUX, {}, facts))
+
+    def test_a_set_text_s_switch_is_settled_by_the_definitions(self) -> None:
+        facts = Facts([_setting("W", "7", default=False, requires=frozenset({"M"}))])
+        self.assertEqual(settled_text("W", LINUX, {"M": "ON"}, facts), "7")
+        self.assertIsNone(settled_text("W", LINUX, {"M": "OFF"}, facts))
+
+    def test_a_text_whose_switches_refer_back_to_it_settles_nothing(self) -> None:
+        loop = Facts(
+            [
+                _setting("T", "10", requires=frozenset({"NOT B"})),
+                _setting("B", "ON", requires=frozenset({"C"})),
+                _setting("C", "ON", requires=frozenset({"T"})),
+            ]
+        )
+        self.assertIsNone(settled_text("T", LINUX, {}, loop))
 
 
 class DefinedTests(unittest.TestCase):

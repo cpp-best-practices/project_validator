@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import unittest
 
 from project_validator.build_configurations import UNNAMED, BuildConfiguration, build_type_kinds, named_sanitizers
@@ -9,7 +10,9 @@ from project_validator.build_systems.cmake.build import cmake_build_types
 from project_validator.build_systems.meson.build import meson_build_types
 from project_validator.ecosystems.rust import cargo_build_types
 from project_validator.facts.arguments import option_values
-from tests.support import ci_jobs, command, github_job
+from project_validator.facts.jobs import Job
+from project_validator.job_configurations import configurations
+from tests.support import ci_jobs, command, github_job, project_facts
 
 
 class CMakeBuildTypeTests(unittest.TestCase):
@@ -114,6 +117,30 @@ class JobConfigurationTests(unittest.TestCase):
 
     def test_no_build_type_means_no_configuration(self) -> None:
         self.assertEqual(self._configurations("clang++ -fsanitize=address main.cpp"), set())
+
+
+class OptionSanitizerTests(unittest.TestCase):
+    def test_an_option_s_default_adds_its_sanitizer_only_to_jobs_that_configure(self) -> None:
+        workflow = {
+            "jobs": {
+                "configures": {"runs-on": "ubuntu-latest", "steps": [{"run": "cmake -B b -DCMAKE_BUILD_TYPE=Debug"}]},
+                "only_tests": {"runs-on": "ubuntu-latest", "steps": [{"run": "ctest -C Debug"}]},
+            }
+        }
+        facts = project_facts(
+            {
+                "CMakeLists.txt": 'project(x CXX)\noption(ENABLE_SANITIZER_ADDRESS "" ON)\n',
+                ".github/workflows/ci.yml": json.dumps(workflow),
+            }
+        )
+        found = {job.job.rsplit(":", 1)[1]: configurations(job, facts) for job in facts.of(Job)}
+        self.assertEqual(
+            found,
+            {
+                "configures": {BuildConfiguration(build_type="debug", sanitizers=("address",))},
+                "only_tests": {BuildConfiguration(build_type="debug")},
+            },
+        )
 
 
 class NamedSanitizerTests(unittest.TestCase):
