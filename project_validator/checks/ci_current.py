@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import replace
 
 from project_validator.ci.defunct import Defunct
@@ -42,11 +43,17 @@ def ci_current(context: Context) -> Result:
         return replace(found_unknown, held="unproven")
     note = (*unsettled, *note)
     if found.defunct:
-        unused = list(found.defunct)
-        return Result.warned(
-            f"{_count(unused)} {_be(unused, 'looks', 'look')} unused: {_names(unused)}", *reasons, REMOVE_HINT
-        )
+        return _left_behind(found.defunct, reasons)
     return Result.passed("no CI configuration is known to be defunct", *note)
+
+
+def _left_behind(defunct: Iterable[Defunct], reasons: tuple[str, ...]) -> Result:
+    """Configurations only their history shows fell years behind the CI that runs: say that, not what the project
+    intends."""
+    names = [found.provider for found in defunct]
+    one = len(names) == 1
+    message = f"{both(names)} {'is' if one else 'are'} not shown to run here, so {'it' if one else 'they'} can"
+    return Result.warned(f"{message} break unnoticed", *reasons, REMOVE_HINT)
 
 
 def _count(defunct: list[Defunct]) -> str:
