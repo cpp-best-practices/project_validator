@@ -198,6 +198,9 @@ _EXPORT = re.compile(
 _ASSIGNMENT = re.compile(r"(?:^|[;&]\s*)\s*(?:export\s+)?(?P<name>[A-Za-z_]\w*)=(?P<value>[^\s;&|]*)", re.MULTILINE)
 
 
+# A value the shell computes when the step runs: a command substitution (`$(echo ... | sed ...)`, `` `date` ``).
+_COMPUTED = re.compile(r"\$\(|`")
+
 # A variable a script writes to $GITHUB_ENV.
 _WRITTEN = re.compile(r"""\b([A-Za-z_]\w*)=[^\n>]*>>\s*["']?\$\{?GITHUB_ENV\b""")
 
@@ -208,8 +211,10 @@ def _after(step: Mapping[str, object], context: _Combination, known: Known) -> K
     if isinstance(run := step.get("run"), str):
         script = context.substitute(run)
         exported = _exported(script)
+        computed = {name for name, value in exported.items() if _COMPUTED.search(value)}
         sometimes = set(_WRITTEN.findall(script))
-        known = replace(known, env={**known.env, **exported}, set_by_steps=known.set_by_steps | sometimes)
+        env = {name: value for name, value in {**known.env, **exported}.items() if name not in computed}
+        known = replace(known, env=env, set_by_steps=known.set_by_steps | sometimes)
     uses = str(step.get("uses", "")).lower()
     if uses and (not uses.startswith("actions/") or uses.startswith("actions/github-script")):
         known = replace(known, open_env=True)

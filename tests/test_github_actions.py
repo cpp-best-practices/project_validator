@@ -216,6 +216,34 @@ class ConditionalExportTests(unittest.TestCase):
         self.assertEqual(_exported(sometimes), {})
 
 
+class ComputedExportTests(unittest.TestCase):
+    """A value the shell computes when the step runs is not known, nor is any expression substituting it (#681)."""
+
+    def _argv(self, export: str) -> tuple[str, ...]:
+        steps = [
+            {"run": 'echo "NAME=old" >> $GITHUB_ENV'},
+            {"run": export},
+            {"run": "make ${{ env.NAME }}"},
+        ]
+        workflow = {"jobs": {"build": {"runs-on": "ubuntu-latest", "steps": steps}}}
+        with temp_project({GITHUB_WORKFLOW: json.dumps(workflow)}) as root:
+            facts = make_context(root).facts
+        [make] = [command.argv for command in facts.of(Command) if command.argv[:1] == ("make",)]
+        return make
+
+    def test_a_command_substitution_is_unknown(self) -> None:
+        for export in (
+            'NAME=$(echo ${{ github.repository }} | sed "s/-/_/g")\necho "NAME=$NAME" >> $GITHUB_ENV',
+            'echo "NAME=$(date +%s)" >> $GITHUB_ENV',
+            'echo "NAME=`date`" >> $GITHUB_ENV',
+        ):
+            with self.subTest(export=export):
+                self.assertEqual(self._argv(export), ("make", "${{ env.NAME }}"))
+
+    def test_a_literal_value_is_known(self) -> None:
+        self.assertEqual(self._argv('NAME=new\necho "NAME=$NAME" >> $GITHUB_ENV'), ("make", "new"))
+
+
 class AdvisoryStepTests(unittest.TestCase):
     """A step that cannot fail the job (`continue-on-error`) runs, but only advises: its commands say why."""
 
