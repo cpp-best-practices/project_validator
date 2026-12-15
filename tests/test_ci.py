@@ -4,9 +4,13 @@ import unittest
 from functools import partial
 from unittest import mock
 
-from project_validator import yaml_support
+from project_validator import ci, yaml_support
 from project_validator.ci import CiAnalysis, _matrix_text, find_ci_files
 from project_validator.core import Project
+from project_validator.facts import Command, Facts
+from project_validator.facts.formatting import FORMAT
+from project_validator.facts.jobs import Toolchain
+from project_validator.facts.tools import Run, Tool
 from project_validator.plugins import discover
 from tests.support import CI_FILES, PROJECT_LAYOUTS, ci_jobs, github_job, layout_project, make_context, temp_project
 
@@ -121,6 +125,61 @@ class BuildingJobsTests(unittest.TestCase):
             with self.subTest(step=step):
                 files = {".github/workflows/lock.yml": self.LOCK + step, "tmux.c": "int x;\n"}
                 self.assertEqual(len(ci_jobs(files)), 1)
+
+    # cmake_template's auto-clang-format job (#682): it formats the code and commits the changes.
+    FORMAT = (
+        "jobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n"
+        "      - uses: DoozyX/clang-format-lint-action@v0.20\n        with:\n          clangFormatVersion: 19\n"
+        "          inplace: True\n      - uses: EndBug/add-and-commit@v9\n"
+    )
+
+    def test_a_job_that_only_formats_the_code_is_no_build(self) -> None:
+        for workflow in (
+            self.FORMAT,
+            self.FORMAT.replace(
+                "      - uses: DoozyX", "      - run: clang-format --dry-run -Werror a.cpp\n      - uses: DoozyX"
+            ),
+        ):
+            with self.subTest(workflow=workflow):
+                files = {".github/workflows/format.yml": workflow, "a.cpp": "int x;\n"}
+                self.assertEqual(ci_jobs(files), ())
+
+    def test_a_formatting_job_that_runs_anything_else_may_build(self) -> None:
+        for step in ("      - run: make\n", "      - uses: someone/builds-it@v1\n", "      - run: clang-tidy a.cpp\n"):
+            with self.subTest(step=step):
+                files = {".github/workflows/format.yml": self.FORMAT + step, "a.cpp": "int x;\n"}
+                self.assertEqual(len(ci_jobs(files)), 1)
+
+    def test_a_formatter_is_known_by_its_claim_on_the_project_s_facts(self) -> None:
+        seen: list[object] = []
+
+        def claims(_command: Command, facts: Facts) -> Run | None:
+            seen.append(facts)
+            return None
+
+        formatter = Tool(name="f", languages=frozenset(), can={FORMAT: {}}, claims=claims)
+        files = {".github/workflows/format.yml": self.FORMAT, "a.cpp": "int x;\n"}
+        with mock.patch.object(ci, "known_tools", return_value=(formatter,)):
+            self.assertEqual(len(ci_jobs(files)), 1)  # clang-format is not this formatter's run
+        self.assertTrue(seen)
+        self.assertTrue(all(isinstance(facts, Facts) for facts in seen))
+
+
+class JobFactsTests(unittest.TestCase):
+    def test_a_toolchain_the_project_pins_is_the_job_s(self) -> None:
+        files = {
+            **github_job("ubuntu-latest", "cargo build"),
+            "Cargo.toml": "[package]\nname='a'\n",
+            "rust-toolchain.toml": '[toolchain]\nchannel = "1.80"\n',
+        }
+        [job] = ci_jobs(files)
+        self.assertEqual(job.toolchains, frozenset({Toolchain(language="Rust", version="1.80")}))
+
+    def test_the_runner_s_compiler_is_taken_only_in_a_project_that_compiles(self) -> None:
+        [python] = ci_jobs({**github_job("ubuntu-latest", "./run.sh"), "pyproject.toml": "[project]\nname='a'\n"})
+        self.assertEqual((python.compilers, python.default_compiler), (frozenset(), False))
+        [c] = ci_jobs({**github_job("ubuntu-latest", "./run.sh"), "a.c": "int x;\n"})
+        self.assertEqual((c.compilers, c.default_compiler), (frozenset({"gcc"}), True))
 
 
 WORKFLOW = {".github/workflows/ci.yml": "jobs:\n  a:\n    runs-on: ubuntu-latest\n    steps: []\n"}
