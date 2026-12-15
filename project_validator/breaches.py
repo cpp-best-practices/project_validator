@@ -7,7 +7,7 @@ runs the tool it silences (or one obeying its syntax); a compiler's wherever the
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, replace
 from functools import cache
 
@@ -47,11 +47,16 @@ def _runs(tool: str, ran: tuple[str, ...]) -> bool:
     return tool in policy.always or any(name in ran for name in (tool, *policy.honoured_by.get(tool, ())))
 
 
+# Why a suppression breaches its check: the first fault found (one naming no rule may give no reason too).
+_NO_RULE = "names no rule"
+_NO_REASON = "gives no reason"
+
+
 def _breach(found: Suppression, tool: str) -> str:
     """Why `found` breaches its check, or "" when it is an allowed exception."""
     if not found.rules and tool not in _policy().unnamed:
-        return "names no rule"
-    return "" if found.justified else "gives no reason"
+        return _NO_RULE
+    return "" if found.justified else _NO_REASON
 
 
 def _enforced(facts: Facts, suppressions: Suppressions) -> bool:
@@ -87,17 +92,34 @@ def breaches(facts: Facts, language: str, unit: str, check: str, ran: tuple[str,
 
 def breached(result: Result, facts: Facts, language: str, unit: str, check: str, ran: tuple[str, ...]) -> Result:
     """A pass or warning that fails for the suppressions in the unit that breach `check`, naming them."""
-    if result.status not in FILLS or result.status is Status.FAIL or not check:
+    if result.status not in FILLS or not check:  # a failure is not in FILLS
         return result
     found = tuple(breaches(facts, language, unit, check, ran))
     if not found:
         return result
     more = len(found) - _SHOWN
     said = (*found[:_SHOWN], *([f"and {more} more"] if more > 0 else ()))
-    message = (
-        f"{result.message}, but {len(found)} suppression{'s' if len(found) > 1 else ''} without a named rule or reason"
-    )
+    message = f"{result.message}, but {_faults(found)}"
     return replace(result.with_details(*said), status=Status.FAIL, message=message, floor=FILLS[result.status])
+
+
+def _faults(found: tuple[str, ...]) -> str:
+    """Each fault counted on its own: `11 suppressions name no rule and 1 gives no reason`."""
+    counts = [(count, why) for why in (_NO_RULE, _NO_REASON) if (count := sum(map(_ends(why), found)))]
+    said = [f"{count} {why if count == 1 else _plural(why)}" for count, why in counts]
+    first, _, rest = said[0].partition(" ")
+    said[0] = f"{first} suppression{'s' * (counts[0][0] > 1)} {rest}"
+    return " and ".join(said)
+
+
+def _ends(why: str) -> Callable[[str], bool]:
+    return lambda detail: detail.endswith(why)
+
+
+def _plural(why: str) -> str:
+    """`names no rule` said of several: `name no rule`."""
+    verb, _, rest = why.partition(" ")
+    return f"{verb.removesuffix('s')} {rest}"
 
 
 __all__ = ["breached", "breaches"]
