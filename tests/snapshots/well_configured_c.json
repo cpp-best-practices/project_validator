@@ -1624,7 +1624,7 @@
     },
     "ci-build-types": {
       "details": [],
-      "message": "all 5 OS/compiler combination(s) build Debug and Release; sanitizers run in Debug and Release builds",
+      "message": "all 5 OS/compiler combinations build Debug and Release; sanitizers run in Debug and Release builds",
       "status": "PASS"
     },
     "ci-current": {
@@ -1719,7 +1719,7 @@
         "corpus: committed seed corpus fuzz_test/corpus",
         "fuzzing time of CTest (fuzz_test/CMakeLists.txt): fuzz_tester_run: 10 seconds"
       ],
-      "message": "fuzz targets in 1 file(s), run by CTest (fuzz_test/CMakeLists.txt): fuzz_tester_run",
+      "message": "fuzz targets in 1 file, run by CTest (fuzz_test/CMakeLists.txt): fuzz_tester_run",
       "status": "PASS"
     },
     "hardening": {
@@ -1785,7 +1785,7 @@
         ".github/workflows/codeql-analysis.yml: analyze: linux / gcc (runner default)",
         ".github/workflows/copy-paste-detection.yml: cpd: linux / gcc (runner default)"
       ],
-      "message": "CI covers 3 OS(es) (linux, macos, windows), 3 compiler(s) (clang, gcc, msvc), 5 combination(s)",
+      "message": "CI covers 3 OSes (linux, macos, windows), 3 compilers (clang, gcc, msvc), 5 combinations",
       "status": "PASS"
     },
     "repository-hygiene": {
@@ -1815,7 +1815,7 @@
     },
     "schema-validation": {
       "details": [],
-      "message": "CI validates all 2 file(s) with a published schema",
+      "message": "CI validates all 2 files with a published schema",
       "status": "PASS"
     },
     "secret-scanning": {
@@ -1845,7 +1845,7 @@
     },
     "tests-run": {
       "details": [],
-      "message": "tests registered with CTest (enable_testing(), then add_test or a *_discover_tests call): 2 file(s), run by ctest",
+      "message": "tests registered with CTest (enable_testing(), then add_test or a *_discover_tests call): 2 files, run by ctest",
       "status": "PASS"
     },
     "top-level-guard": {

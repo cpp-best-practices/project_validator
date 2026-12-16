@@ -25,9 +25,15 @@ class SelectTests(unittest.TestCase):
         self.assertEqual(select([PASSING, WARNING], only=["warning"]), [WARNING])
         self.assertEqual(select([PASSING, WARNING], skip=["warning"]), [PASSING])
 
-    def test_unknown_names_are_rejected(self) -> None:
-        with self.assertRaisesRegex(SelectionError, "nope"):
+    def test_an_unknown_name_is_rejected(self) -> None:
+        with self.assertRaises(SelectionError) as raised:
             select([PASSING], only=["nope"])
+        self.assertEqual(str(raised.exception), "unknown check: nope")
+
+    def test_several_unknown_names_are_rejected_together(self) -> None:
+        with self.assertRaises(SelectionError) as raised:
+            select([PASSING], only=["nope"], skip=["never"])
+        self.assertEqual(str(raised.exception), "unknown checks: never, nope")
 
     def test_former_names_select_a_check(self) -> None:
         renamed = Check(name="new-name", description="", run=PASSING.run, aliases=("old-name",))

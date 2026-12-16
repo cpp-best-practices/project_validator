@@ -224,22 +224,22 @@ class RacketTests(unittest.TestCase):
                     f"{job.format('b', unnamed.format(version))}"
                 )
                 result = self._run(platform_matrix, {".github/workflows/ci.yml": workflow})
-                self.assertIn(f"1 Racket version(s) ({version})", result.message)
+                self.assertIn(f"1 Racket version ({version})", result.message)
 
     def test_the_platform_matrix_pairs_versions_with_variants(self) -> None:
         result = self._run(platform_matrix, {GITHUB_WORKFLOW: RACKET_MATRIX})
         # CS is the default variant from Racket 8.0 on: only BC is named.
-        self.assertIn("4 Racket version(s) (8.12, 8.12 BC, stable, stable BC)", result.message)
+        self.assertIn("4 Racket versions (8.12, 8.12 BC, stable, stable BC)", result.message)
         for files, version in (
             (ci("docker run racket/racket:8.14-full raco test ."), "8.14"),
             (ci("raco test ."), "default"),
         ):
             with self.subTest(files=files):
-                self.assertIn(f"1 Racket version(s) ({version})", self._run(platform_matrix, files).message)
+                self.assertIn(f"1 Racket version ({version})", self._run(platform_matrix, files).message)
         # Another action's `version` input names no Racket version.
         other = github_steps("uses: fortran-lang/setup-fortran@v1", "run: raco test .")
         other[GITHUB_WORKFLOW] = other[GITHUB_WORKFLOW].replace(
             '"uses": "fortran-lang/setup-fortran@v1"',
             '"uses": "fortran-lang/setup-fortran@v1", "with": {"version": "14"}',
         )
-        self.assertIn("1 Racket version(s) (default)", self._run(platform_matrix, other).message)
+        self.assertIn("1 Racket version (default)", self._run(platform_matrix, other).message)

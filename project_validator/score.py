@@ -36,6 +36,7 @@ from project_validator.judging import NOT_FOR_AUXILIARY
 from project_validator.policy import UNREAD, unread_action
 from project_validator.runner import Report
 from project_validator.strength import COVERED, TurnedOff
+from project_validator.words import every, share
 
 if TYPE_CHECKING:
     from project_validator.losses import Losses
@@ -346,15 +347,17 @@ class Score:
     def gates(self) -> int:
         return sum(1 for cell in self.cells if cell.fill)
 
+    def in_place(self) -> str:
+        """`41 of 47 gates in place`; `all 47 gates in place` once every slot is filled."""
+        cells = len(self.cells)
+        return f"{every(cells, 'gate') if self.complete else share(self.gates, cells, 'gate')} in place"
+
     def summary(self) -> str:
         """`87% · 41 of 47 gates in place`."""
-        head = f"{floor_percent(self.percent)}%"
+        said = f"{floor_percent(self.percent)}% · {self.in_place()}"
         if self.complete:
-            gates = f"all {len(self.cells)} gates in place"
-            return f"{head} · {gates}, +{_credit(self.extra)} extra credit" if self.extra else f"{head} · {gates}"
-        gates = f"{self.gates} of {len(self.cells)} gates in place"
-        held = f" (+{_credit(self.held)} extra credit held until every gate is in place)" if self.held else ""
-        return f"{head} · {gates}{held}"
+            return f"{said}, +{_credit(self.extra)} extra credit" if self.extra else said
+        return f"{said} (+{_credit(self.held)} extra credit held until every gate is in place)" if self.held else said
 
     def _tally(self, key: Callable[[Cell], str]) -> dict[str, tuple[float, float]]:
         """`key` of each slot -> (filled, slots)."""
@@ -650,7 +653,7 @@ def _not_in_place(found: Score, check: str) -> str | None:
     """`tests-run: 2 of 5 slots not in place`, or None when every slot (or no slot) passes."""
     slots = [cell for cell in found.cells if cell.check == check]
     if missing := sum(1 for cell in slots if not cell.passes):
-        return f"{check}: {missing} of {len(slots)} slots not in place"
+        return f"{check}: {share(missing, len(slots), 'slot')} not in place"
     return None
 
 

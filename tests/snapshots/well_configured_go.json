@@ -1302,7 +1302,7 @@
         "corpus: seed inputs in app_test.go",
         "fuzzing time of go test: 30s"
       ],
-      "message": "fuzz targets in 1 file(s), run by go test -fuzz",
+      "message": "fuzz targets in 1 file, run by go test -fuzz",
       "status": "PASS"
     },
     "hardening": {
@@ -1351,7 +1351,7 @@
         ".github/workflows/ci.yml: test (windows-latest, 1.22): windows / 1.22",
         ".github/workflows/ci.yml: test (windows-latest, 1.23): windows / 1.23"
       ],
-      "message": "CI covers 3 OS(es) (linux, macos, windows), 2 Go version(s) (1.22, 1.23), 6 combination(s)",
+      "message": "CI covers 3 OSes (linux, macos, windows), 2 Go versions (1.22, 1.23), 6 combinations",
       "status": "PASS"
     },
     "repository-hygiene": {
@@ -1381,7 +1381,7 @@
     },
     "schema-validation": {
       "details": [],
-      "message": "CI validates all 2 file(s) with a published schema",
+      "message": "CI validates all 2 files with a published schema",
       "status": "PASS"
     },
     "secret-scanning": {
@@ -1411,7 +1411,7 @@
     },
     "tests-run": {
       "details": [],
-      "message": "Test functions in *_test.go files: 1 file(s), run by go test",
+      "message": "Test functions in *_test.go files: 1 file, run by go test",
       "status": "PASS"
     },
     "top-level-guard": {

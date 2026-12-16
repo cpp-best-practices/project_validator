@@ -1133,7 +1133,7 @@
         ".github/workflows/ci.yml: test (windows-latest, 21): windows / 21",
         ".github/workflows/ci.yml: lint: linux / 21"
       ],
-      "message": "CI covers 3 OS(es) (linux, macos, windows), 2 JDK version(s) (17, 21), 6 combination(s)",
+      "message": "CI covers 3 OSes (linux, macos, windows), 2 JDK versions (17, 21), 6 combinations",
       "status": "PASS"
     },
     "repository-hygiene": {
@@ -1163,7 +1163,7 @@
     },
     "schema-validation": {
       "details": [],
-      "message": "CI validates all 2 file(s) with a published schema",
+      "message": "CI validates all 2 files with a published schema",
       "status": "PASS"
     },
     "secret-scanning": {
@@ -1193,7 +1193,7 @@
     },
     "tests-run": {
       "details": [],
-      "message": "deftest (clojure.test) or describe (speclj) under test/: 1 file(s), run by clojure.test",
+      "message": "deftest (clojure.test) or describe (speclj) under test/: 1 file, run by clojure.test",
       "status": "PASS"
     },
     "top-level-guard": {

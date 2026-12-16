@@ -78,7 +78,7 @@ class LatexTests(unittest.TestCase):
             with self.subTest(files=files):
                 self.assertEqual(
                     self._run(tests_run, files),
-                    Result.passed("documents (*.tex with a \\documentclass): 1 file(s), run by latexmk"),
+                    Result.passed("documents (*.tex with a \\documentclass): 1 file, run by latexmk"),
                 )
         for files in (
             github_action("xu-cheng/latex-action@v4"),

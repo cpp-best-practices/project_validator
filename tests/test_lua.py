@@ -152,9 +152,9 @@ class LuaTests(unittest.TestCase):
 
     def test_the_platform_matrix_counts_lua_versions_and_implementations(self) -> None:
         result = self._run(platform_matrix, {GITHUB_WORKFLOW: LUA_MATRIX})
-        self.assertIn("3 Lua version(s) (5.1, 5.4, luajit-2.1)", result.message)
+        self.assertIn("3 Lua versions (5.1, 5.4, luajit-2.1)", result.message)
         # StyLua needs no Lua interpreter, so a job running only it names no Lua version.
-        self.assertIn("0 Lua version(s)", self._run(platform_matrix, ci("stylua --check .")).message)
+        self.assertIn("0 Lua versions", self._run(platform_matrix, ci("stylua --check .")).message)
         self.assertIn("(default)", self._run(platform_matrix, ci("busted")).message)
 
     def test_a_neovim_plugin_runs_on_the_neovim_its_setup_names(self) -> None:
@@ -163,7 +163,7 @@ class LuaTests(unittest.TestCase):
         cases = (
             ({"neovim": True, "version": "v0.10.0"}, "(Neovim v0.10.0)"),
             ({"neovim": True}, "(Neovim stable)"),
-            ({"version": "v9.1.0"}, "0 Lua version(s)"),
+            ({"version": "v9.1.0"}, "0 Lua versions"),
         )
         for inputs, expected in cases:
             with self.subTest(inputs=inputs):

@@ -201,17 +201,17 @@ class JuliaTests(unittest.TestCase):
 
     def test_the_platform_matrix_counts_julia_versions(self) -> None:
         result = self._run(platform_matrix, {GITHUB_WORKFLOW: JULIA_MATRIX})
-        self.assertIn("3 Julia version(s) (1, lts, pre)", result.message)
+        self.assertIn("3 Julia versions (1, lts, pre)", result.message)
         for files, version in (
             (ci("docker run julia:1.10 julia -e 'using Pkg; Pkg.test()'"), "1.10"),
             (ci("juliaup add 1.11", PKG_TEST), "1.11"),
             (ci(PKG_TEST), "default"),
         ):
             with self.subTest(files=files):
-                self.assertIn(f"1 Julia version(s) ({version})", self._run(platform_matrix, files).message)
+                self.assertIn(f"1 Julia version ({version})", self._run(platform_matrix, files).message)
         # An input called `version` names a Julia version under setup-julia only.
         other = workflow_steps({"uses": "fortran-lang/setup-fortran@v1", "with": {"version": "14"}}, {"run": PKG_TEST})
-        self.assertIn("1 Julia version(s) (default)", self._run(platform_matrix, other).message)
+        self.assertIn("1 Julia version (default)", self._run(platform_matrix, other).message)
 
 
 class JllTests(unittest.TestCase):

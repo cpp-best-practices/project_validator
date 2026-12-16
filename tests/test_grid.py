@@ -77,8 +77,17 @@ class RenderGridTests(unittest.TestCase):
             '<details><summary>❌ <a id="check-coverage"></a><code>coverage</code></summary>\n\n'
             '- ❌ <a id="check-coverage--python--tools"></a>Python in tools: none\n'
             '- ✅ <a id="check-coverage--cpp--root"></a>C++: fine\n' + means("coverage") + "\n</details>\n\n"
-            f"<details><summary>✅ 1 checks pass</summary>\n\n{linked('code-formatting').replace(chr(0x2011), '-')}\n\n"
-            "</details>\n\n" + FOOTER,
+            "<details><summary>✅ 1 check passes</summary>\n\n"
+            f"{linked('code-formatting').replace(chr(0x2011), '-')}\n\n</details>\n\n" + FOOTER,
+        )
+
+    def test_several_passing_checks_are_counted_and_named(self) -> None:
+        failing = Report(check=universal("failing"), result=Result.failed("no"))
+        passing = [placed_report(universal(name)) for name in ("first", "second")]
+        names = f"{linked('first')}, {linked('second')}"
+        self.assertIn(
+            f"<details><summary>✅ 2 checks pass</summary>\n\n{names}\n\n</details>\n",
+            render_grid([failing, *passing]),
         )
 
     def test_one_unit_heads_columns_by_ecosystem_alone(self) -> None:
@@ -298,7 +307,7 @@ class MarkdownScoreTests(unittest.TestCase):
         from tests.test_score import PASS, place, report
 
         out = render_grid([], scored=score([report("tests-run", PASS, place(PASS))]))
-        self.assertIn("## Score\n\n**100%** · all 1 gates in place\n", out)
+        self.assertIn("## Score\n\n**100%** · 1 gate in place\n", out)
         self.assertNotIn("### Next steps", out)
         self.assertNotIn("### Where points are lost", out)
 

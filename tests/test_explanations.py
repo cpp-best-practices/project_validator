@@ -67,7 +67,7 @@ class ExplainOptionTests(unittest.TestCase):
     def test_an_unknown_check_is_a_usage_error(self) -> None:
         code, _, errors = run_cli("--explain", "nonsense")
         self.assertEqual(code, EXIT_USAGE)
-        self.assertIn("unknown check(s): nonsense", errors)
+        self.assertIn("unknown check: nonsense", errors)
 
 
 if __name__ == "__main__":

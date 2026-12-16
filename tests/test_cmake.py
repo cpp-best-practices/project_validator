@@ -1231,7 +1231,7 @@ class TestExecutableTests(unittest.TestCase):
         result = self._result(PYBIND11, "cmake -S . -B build", "cmake --build build")
         self.assertEqual(result.status, Status.FAIL, result.message)
         self.assertIn(
-            "test executables (add_executable of test sources) that a custom target or CI runs: 2 file(s)",
+            "test executables (add_executable of test sources) that a custom target or CI runs: 2 files",
             result.message,
         )
 

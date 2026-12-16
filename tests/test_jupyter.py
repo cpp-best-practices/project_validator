@@ -58,7 +58,7 @@ class JupyterTests(LayoutTestCase, layout=LAYOUT):
             with self.subTest(line=line):
                 self.assertEqual(
                     self._run(tests_run, ci(line)),
-                    Result.passed("notebooks (*.ipynb): 1 file(s), run by notebook execution"),
+                    Result.passed("notebooks (*.ipynb): 1 file, run by notebook execution"),
                 )
         # pytest without the plugin, or a conversion without executing, runs no notebook.
         for line in ("pytest tests", "jupyter nbconvert --to html notebooks/prices.ipynb"):

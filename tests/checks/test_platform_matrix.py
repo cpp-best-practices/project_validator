@@ -12,7 +12,9 @@ from project_validator.ecosystems.rust import RUST
 from project_validator.facts import Facts, Origin
 from project_validator.facts.axes import ToolchainAxis
 from project_validator.facts.jobs import Job
-from project_validator.questions.platforms import _placed
+from project_validator.policy.platforms import judge_matrix
+from project_validator.questions import Answer
+from project_validator.questions.platforms import PlatformAnswer, _placed
 from tests.support import (
     BARE_PROJECT,
     GITHUB_WORKFLOW,
@@ -39,9 +41,7 @@ class PlatformMatrixTests(unittest.TestCase):
     def test_passes_with_an_expanded_matrix(self) -> None:
         result = run_in_every_layout(self, platform_matrix, WELL_CONFIGURED)
         self.assertEqual(result.status, Status.PASS)
-        self.assertIn(
-            "3 OS(es) (linux, macos, windows), 3 compiler(s) (clang, gcc, msvc), 5 combination(s)", result.message
-        )
+        self.assertIn("3 OSes (linux, macos, windows), 3 compilers (clang, gcc, msvc), 5 combinations", result.message)
 
     def test_fails_with_a_single_platform_and_explains_why(self) -> None:
         files = {".github/workflows/ci.yml": "jobs:\n  a:\n    runs-on: ubuntu-latest\n    steps: []\n"}
@@ -68,7 +68,7 @@ class PythonPlatformMatrixTests(unittest.TestCase):
         self.assertEqual(result.status, Status.PASS)
         self.assertEqual(
             result.message,
-            "CI covers 3 OS(es) (linux, macos, windows), 2 Python version(s) (3.13, 3.14), 6 combination(s)",
+            "CI covers 3 OSes (linux, macos, windows), 2 Python versions (3.13, 3.14), 6 combinations",
         )
 
     def test_fails_with_a_single_python_version_and_explains_why(self) -> None:
@@ -84,14 +84,14 @@ class PythonPlatformMatrixTests(unittest.TestCase):
             f"test-{version}:\n  image: python:{version}\n  script: [pytest]\n" for version in ("3.12", "3.13")
         )
         result = self._run({".gitlab-ci.yml": pipeline})
-        self.assertIn("2 Python version(s) (3.12, 3.13)", result.message)
+        self.assertIn("2 Python versions (3.12, 3.13)", result.message)
         self.assertIn("at least 2 operating systems (found 1)", result.message)
 
     def test_jobs_that_never_run_python_are_not_python_s(self) -> None:
         """A job that runs no Python (a docs build) is not listed as a Python platform (upstream #227)."""
         result = self._run(github_job("ubuntu-latest", "make docs"))
         self.assertNotIn(f"{GITHUB_WORKFLOW}: build: linux / no Python version", result.details)
-        self.assertIn("0 OS(es) (none), 0 Python version(s) (none)", result.message)
+        self.assertIn("0 OSes (none), 0 Python versions (none)", result.message)
         # A job that runs Python but pins no version is listed, with the runner's Python.
         result = self._run(github_job("ubuntu-latest", "python -m pytest"))
         self.assertIn(f"{GITHUB_WORKFLOW}: build: linux / default", result.details)
@@ -115,7 +115,7 @@ class PythonPlatformMatrixTests(unittest.TestCase):
             },
         )
         result = self._run(files)
-        self.assertIn("1 OS(es) (linux)", result.message)
+        self.assertIn("1 OS (linux)", result.message)
         # The docs job runs no Python, so it is not listed.
         self.assertNotIn("set up no Python version", result.message)
         self.assertFalse([job for job in result.details if "docs" in job], result.details)
@@ -130,8 +130,8 @@ class PythonPlatformMatrixTests(unittest.TestCase):
             c={"runs-on": "macos-latest", "steps": steps},
         )
         result = self._run(files)
-        self.assertIn("1 OS(es) (macos)", result.message)
-        self.assertIn("2 job(s) run on runners of unknown OS", result.message)
+        self.assertIn("1 OS (macos)", result.message)
+        self.assertIn("2 jobs run on runners of unknown OS", result.message)
 
     def test_jobs_on_runners_of_unknown_os_without_a_toolchain_are_counted(self) -> None:
         """Jobs on runners of unknown OS that name no compiler are counted too (#227, ghostty)."""
@@ -142,7 +142,46 @@ class PythonPlatformMatrixTests(unittest.TestCase):
         workflow = {GITHUB_WORKFLOW: json.dumps({"on": "push", "jobs": jobs})}
         with temp_project({**WELL_CONFIGURED, **workflow}) as root:
             result = platform_matrix.run(make_context(root))
-        self.assertIn("2 job(s) run on runners of unknown OS", result.message)
+        self.assertIn("2 jobs run on runners of unknown OS", result.message)
+
+
+class MatrixPolicyTests(unittest.TestCase):
+    """What `judge_matrix` says of the platforms found: the count, what it leaves out and what is missing."""
+
+    def _judged(self, *platforms: tuple[str, str], unversioned: tuple[str, ...] = (), unplaced: int = 0) -> Result:
+        axis = ToolchainAxis(languages=frozenset({"X"}), noun="X version", of_job=lambda _: frozenset())
+        answer = PlatformAnswer(
+            language="X",
+            unit=".",
+            axis=axis,
+            answer=Answer.YES,
+            jobs=(),
+            platforms=tuple((platform, frozenset()) for platform in platforms),
+            notes=(),
+            unversioned=unversioned,
+            unplaced=unplaced,
+        )
+        return judge_matrix(answer, allow_unknown=False)
+
+    def test_what_the_count_leaves_out_is_said_after_it(self) -> None:
+        result = self._judged(
+            ("linux", "1"), ("linux", "2"), ("macos", "1"), unversioned=("windows", "freebsd", "linux"), unplaced=1
+        )
+        self.assertEqual(
+            result,
+            Result.passed(
+                "CI covers 2 OSes (linux, macos), 2 X versions (1, 2), 3 combinations; "
+                "jobs on windows, freebsd set up no X version; 1 job runs on runners of unknown OS"
+            ),
+        )
+
+    def test_each_shortfall_is_named(self) -> None:
+        result = self._judged(("linux", "1"))
+        self.assertEqual(
+            result.message,
+            "CI covers 1 OS (linux), 1 X version (1), 1 combination; expected at least 2 operating systems (found 1), "
+            "at least 2 X versions (found 1), at least 3 OS/X version combinations (found 1)",
+        )
 
 
 class RustPlatformMatrixTests(unittest.TestCase):
@@ -152,14 +191,14 @@ class RustPlatformMatrixTests(unittest.TestCase):
     def test_passes_with_several_operating_systems_and_toolchains(self) -> None:
         result = self._run(dict(WELL_CONFIGURED_RUST))
         self.assertEqual(result.status, Status.PASS)
-        self.assertIn("2 Rust toolchain(s) (nightly, stable), 6 combination(s)", result.message)
+        self.assertIn("2 Rust toolchains (nightly, stable), 6 combinations", result.message)
 
     def test_unstructured_providers_are_scanned_for_toolchains(self) -> None:
         for provider, path in UNSTRUCTURED_CI_FILES.items():
             with self.subTest(ci=provider):
                 result = self._run({path: "os: [linux, osx]\nscript:\n  - cargo +1.80 test\n  - cargo +nightly test\n"})
                 self.assertEqual(result.status, Status.PASS)
-                self.assertIn("2 Rust toolchain(s) (1.80, nightly), 4 combination(s)", result.message)
+                self.assertIn("2 Rust toolchains (1.80, nightly), 4 combinations", result.message)
 
     def test_fails_with_the_runner_default_toolchain_only(self) -> None:
         result = self._run(github_job("ubuntu-latest", "cargo test"))
@@ -196,19 +235,19 @@ class JobAttributionTests(unittest.TestCase):
         message = self._c_and_cxx_result(
             ("windows-latest", "cmake --build build"), ("macos-latest", "python -m pytest")
         )
-        self.assertIn("1 OS(es) (windows), 1 compiler(s) (msvc)", message)
+        self.assertIn("1 OS (windows), 1 compiler (msvc)", message)
 
     def test_a_job_that_builds_with_cmake_and_python_tools_is_a_c_and_cxx_build(self) -> None:
         message = self._c_and_cxx_result(("ubuntu-latest", "pip install gcovr && cmake --build build && gcovr"))
-        self.assertIn("1 compiler(s) (gcc)", message)
+        self.assertIn("1 compiler (gcc)", message)
 
     def test_a_job_that_names_a_compiler_is_a_c_and_cxx_build(self) -> None:
         message = self._c_and_cxx_result(("ubuntu-latest", "CXX=clang++ python build.py"))
-        self.assertIn("1 compiler(s) (clang)", message)
+        self.assertIn("1 compiler (clang)", message)
 
     def test_a_job_of_no_recognisable_ecosystem_is_a_c_and_cxx_build(self) -> None:
         message = self._c_and_cxx_result(("ubuntu-latest", "./build.sh"))
-        self.assertIn("1 compiler(s) (gcc)", message)
+        self.assertIn("1 compiler (gcc)", message)
 
     def test_the_project_map_lists_each_jobs_ecosystems(self) -> None:
         with temp_project(

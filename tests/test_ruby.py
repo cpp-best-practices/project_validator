@@ -74,7 +74,7 @@ class RakeTests(unittest.TestCase):
         self.assertEqual(
             run_as(self, TESTS_RUN, files, RUBY),
             Result.passed(
-                "spec/**/*_spec.rb or test/**/*_test.rb files: 1 file(s), run by rspec, rake test or rails test"
+                "spec/**/*_spec.rb or test/**/*_test.rb files: 1 file, run by rspec, rake test or rails test"
             ),
         )
         self.assertEqual(run_as(self, CODE_FORMATTING, files, RUBY), Result.passed("CI enforces the RuboCop style"))
@@ -391,7 +391,7 @@ class DependencyTests(unittest.TestCase):
                           ruby-version: ${{ matrix.ruby }}
                 """
         }
-        self.assertIn("2 Ruby version(s) (3.4, jruby-10.0)", run_as(self, PLATFORM_MATRIX, files, RUBY).message)
+        self.assertIn("2 Ruby versions (3.4, jruby-10.0)", run_as(self, PLATFORM_MATRIX, files, RUBY).message)
 
 
 class RubyTestRunnerClaimTests(unittest.TestCase):

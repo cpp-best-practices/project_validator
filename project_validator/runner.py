@@ -30,7 +30,7 @@ def select(available: Iterable[Check], only: Iterable[str] = (), skip: Iterable[
     available = list(available)
     only, skip = set(only), set(skip)
     if unknown := sorted((only | skip) - set().union(*map(_names_of, available))):
-        raise SelectionError(f"unknown check(s): {', '.join(unknown)}")
+        raise SelectionError(f"unknown {'check' if len(unknown) == 1 else 'checks'}: {', '.join(unknown)}")
     return [c for c in available if (not only or _names_of(c) & only) and not _names_of(c) & skip]
 
 

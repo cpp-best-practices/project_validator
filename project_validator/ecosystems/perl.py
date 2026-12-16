@@ -247,7 +247,7 @@ def _every_module(facts: Facts, _compiler: str | None) -> Iterator[Evidence]:
     """Every module read uses strict and warnings; one that does not fails them all."""
     paths, lax = _pragmas(facts)
     if paths and not lax:
-        yield Evidence(f"{len(paths)} module(s), every one")
+        yield Evidence("1 module" if len(paths) == 1 else f"{len(paths)} modules, every one")
 
 
 STRICT_AND_WARNINGS = Requirement(

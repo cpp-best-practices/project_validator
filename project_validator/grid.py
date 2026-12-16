@@ -22,7 +22,7 @@ from project_validator.runner import Report
 from project_validator.score import Score, floor_percent
 from project_validator.views.common import dedupe, judged_places, place_label, score_parts
 from project_validator.views.text import LOST_SLOTS, NEXT_STEPS
-from project_validator.words import folder
+from project_validator.words import counted, folder
 
 MARKS: Mapping[Status, str] = {
     Status.PASS: "✅",
@@ -219,7 +219,8 @@ def _passing(reports: Sequence[Report]) -> list[str]:
     if not passed:
         return []
     names = ", ".join(_check(report.check.name) for report in passed)
-    return [f"<details><summary>{MARKS[Status.PASS]} {len(passed)} checks pass</summary>", "", names, "", "</details>"]
+    said = f"{counted(len(passed), 'check')} {'passes' if len(passed) == 1 else 'pass'}"
+    return [f"<details><summary>{MARKS[Status.PASS]} {said}</summary>", "", names, "", "</details>"]
 
 
 def _findings_section(reports: Sequence[Report], git: Git) -> list[str]:

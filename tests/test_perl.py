@@ -15,7 +15,7 @@ from project_validator.checks.tests_run import tests_run
 from project_validator.checks.vcs_ignore import vcs_ignore
 from project_validator.checks.warnings_as_errors import warnings_as_errors
 from project_validator.core import Check, Result, Status
-from project_validator.ecosystems.perl import ACTIONS, PERL_ECOSYSTEM, PERL_MODULES, PROVE
+from project_validator.ecosystems.perl import ACTIONS, PERL_ECOSYSTEM, PERL_MODULES, PROVE, STRICT_AND_WARNINGS
 from project_validator.facts import Facts, Origin, Setting
 from tests.support import (
     FIXTURES,
@@ -143,6 +143,12 @@ class PerlTests(unittest.TestCase):
             with self.subTest(line=line):
                 self.assertEqual(self._run(code_formatting, ci(line)).status, Status.FAIL)
 
+    def test_the_modules_that_use_strict_and_warnings_are_counted(self) -> None:
+        for names, said in ((("Shop",), "1 module"), (("Shop", "Cart"), "2 modules, every one")):
+            with self.subTest(said=said), temp_project({f"lib/{name}.pm": STRICT for name in names}) as root:
+                found = STRICT_AND_WARNINGS.found(make_context(root).facts, None)
+                self.assertEqual([evidence.where for evidence in found], [said])
+
     def test_every_module_must_use_strict_and_warnings_and_perlcritic_must_run(self) -> None:
         passed = Result.passed(
             "strict Perl pragmas and lints are enabled: use strict and use warnings in every module, perlcritic"
@@ -228,14 +234,14 @@ class PerlTests(unittest.TestCase):
 
     def test_the_platform_matrix_counts_perl_versions(self) -> None:
         result = self._run(platform_matrix, {GITHUB_WORKFLOW: PERL_MATRIX})
-        self.assertIn("2 Perl version(s) (5.38, 5.40)", result.message)
+        self.assertIn("2 Perl versions (5.38, 5.40)", result.message)
         for line, version in (
             ("docker run perl:5.36 prove -l t", "5.36"),
             ("perlbrew install perl-5.38.2", "5.38.2"),
             ("prove -l t", "default"),
         ):
             with self.subTest(line=line):
-                self.assertIn(f"1 Perl version(s) ({version})", self._run(platform_matrix, ci(line)).message)
+                self.assertIn(f"1 Perl version ({version})", self._run(platform_matrix, ci(line)).message)
 
 
 class ModuleBuildActionTests(unittest.TestCase):

@@ -936,7 +936,7 @@
     },
     "schema-validation": {
       "details": [],
-      "message": "CI validates all 1 file(s) with a published schema",
+      "message": "CI validates 1 file with a published schema",
       "status": "PASS"
     },
     "secret-scanning": {
@@ -966,7 +966,7 @@
     },
     "tests-run": {
       "details": [],
-      "message": "documents (*.typ): 1 file(s), run by typst compile",
+      "message": "documents (*.typ): 1 file, run by typst compile",
       "status": "PASS"
     },
     "top-level-guard": {

@@ -332,5 +332,16 @@ class MonorepoLicenseTests(unittest.TestCase):
         with temp_project(files) as root:
             result = license_.run(make_context(root))
         self.assertEqual(result.status, Status.WARN)
-        self.assertIn("no license file at the root; 2 package license file(s) (MIT)", result.message)
-        self.assertIn("a/LICENSE", result.details)
+        self.assertEqual(result.message, "no license file at the root; 2 package license files (MIT)")
+        self.assertEqual(
+            result.details,
+            ("add a LICENSE at the root too, so that the repository says how it is licensed", "a/LICENSE", "b/LICENSE"),
+        )
+        for theirs, names in (
+            ((mit, APACHE), "Apache-2.0, MIT"),
+            (("Do as you like.\n",) * 2, "unrecognised licenses"),
+        ):
+            licensed = {**files, "a/LICENSE": theirs[0], "b/LICENSE": theirs[1]}
+            with self.subTest(names=names), temp_project(licensed) as root:
+                message = license_.run(make_context(root)).message
+                self.assertEqual(message, f"no license file at the root; 2 package license files ({names})")

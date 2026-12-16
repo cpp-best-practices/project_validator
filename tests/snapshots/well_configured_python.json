@@ -1413,7 +1413,7 @@
         "corpus: committed seed corpus tests/fuzz/corpus",
         "fuzzing time of python tests/fuzz/fuzz_app.py tests/fuzz/corpus: 30 seconds"
       ],
-      "message": "fuzz targets in 1 file(s), run by atheris",
+      "message": "fuzz targets in 1 file, run by atheris",
       "status": "PASS"
     },
     "hardening": {
@@ -1464,7 +1464,7 @@
         ".github/workflows/ci.yml: test (windows-latest, 3.13): windows / 3.13",
         ".github/workflows/ci.yml: test (windows-latest, 3.14): windows / 3.14"
       ],
-      "message": "CI covers 3 OS(es) (linux, macos, windows), 2 Python version(s) (3.13, 3.14), 6 combination(s)",
+      "message": "CI covers 3 OSes (linux, macos, windows), 2 Python versions (3.13, 3.14), 6 combinations",
       "status": "PASS"
     },
     "repository-hygiene": {
@@ -1494,7 +1494,7 @@
     },
     "schema-validation": {
       "details": [],
-      "message": "CI validates all 2 file(s) with a published schema",
+      "message": "CI validates all 2 files with a published schema",
       "status": "PASS"
     },
     "secret-scanning": {
@@ -1524,7 +1524,7 @@
     },
     "tests-run": {
       "details": [],
-      "message": "test_*.py, *_test.py or tests/*_tests.py files: 1 file(s), run by pytest",
+      "message": "test_*.py, *_test.py or tests/*_tests.py files: 1 file, run by pytest",
       "status": "PASS"
     },
     "top-level-guard": {

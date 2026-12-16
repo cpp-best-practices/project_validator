@@ -487,6 +487,14 @@ class SummaryTests(unittest.TestCase):
         reports = [*first_gates(), report("type-checking", FAIL, place(FAIL))]
         self.assertEqual(scored(reports).summary(), "88% · 6 of 7 gates in place")
 
+    def test_the_gates_in_place_are_counted_of_all_of_them(self) -> None:
+        """`1 gate`, not `1 of 1 gates`: the console and HTML views say it too."""
+        one, failing = report("tests-run", PASS, place(PASS)), report("tests-run", FAIL, place(FAIL))
+        said = [scored([found]).in_place() for found in (one, failing)]
+        self.assertEqual(said, ["1 gate in place", "0 of 1 gate in place"])
+        self.assertEqual(scored([*first_gates(), failing]).in_place(), "6 of 7 gates in place")
+        self.assertEqual(scored(first_gates()).in_place(), "all 6 gates in place")
+
     def test_past_100_the_summary_shows_the_extra_credit(self) -> None:
         reports = [*first_gates(), report("type-checking", PASS, place(PASS, "mypy", "pyright"))]
         expected = "102% · all 7 gates in place, +2 extra credit"
@@ -607,7 +615,7 @@ class GateTests(unittest.TestCase):
         )
         self.assertEqual(
             shortfalls(found, require=("coverage", "static-analysis")),
-            ["coverage: 1 of 1 slots not in place", "static-analysis: 2 of 5 slots not in place"],
+            ["coverage: 1 slot not in place", "static-analysis: 2 of 5 slots not in place"],
         )
 
     def test_a_required_check_with_no_slots_is_met(self) -> None:
@@ -620,7 +628,7 @@ class GateTests(unittest.TestCase):
         self.assertEqual(
             shortfalls(missing, min_completeness=89, require=("type-checking",)),
             [
-                "type-checking: 1 of 1 slots not in place",
+                "type-checking: 1 slot not in place",
                 "the score, 88.89% without extra credit, is below --min-completeness 89",
             ],
         )
@@ -645,7 +653,7 @@ class GateCliTests(unittest.TestCase):
         self.assertEqual(self._run(*only, "--min-completeness", "50", project)[0], EXIT_SUCCESS)
         code, errors = self._run(*only, "--require", "dependency-management", project)
         self.assertEqual(code, EXIT_FLOOR)
-        self.assertIn("score below its floor: dependency-management: 1 of 1 slots not in place", errors)
+        self.assertIn("score below its floor: dependency-management: 1 slot not in place", errors)
 
     def test_strict_fails_a_run_that_only_warns(self) -> None:
         project = str(FIXTURES / "bare_python")
@@ -678,7 +686,7 @@ class GateCliTests(unittest.TestCase):
         project = str(FIXTURES / "well_configured_python")
         code, errors = self._run("--require", "tests-run,no-such-check", project)
         self.assertEqual(code, EXIT_USAGE)
-        self.assertIn("unknown check(s): no-such-check", errors)
+        self.assertIn("unknown check: no-such-check", errors)
         code, errors = self._run("--only", "license", "--require", "tests-run,coverage", project)
         self.assertEqual(code, EXIT_USAGE)
         self.assertIn("--require names checks that do not run: coverage, tests-run", errors)

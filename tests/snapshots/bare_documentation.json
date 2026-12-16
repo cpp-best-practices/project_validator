@@ -496,7 +496,7 @@
         "mkdocs.yml: validate against https://json.schemastore.org/mkdocs-1.6.json",
         "validate them in CI, e.g. with check-jsonschema (or its pre-commit hooks)"
       ],
-      "message": "1 of 1 file(s) with a published schema are not validated in CI",
+      "message": "1 file with a published schema is not validated in CI",
       "status": "FAIL"
     },
     "secret-scanning": {
@@ -537,7 +537,7 @@
       "details": [
         "run them in CI with mkdocs build --strict"
       ],
-      "message": "the MkDocs site's configuration: 1 file(s), but no CI configuration runs mkdocs build --strict",
+      "message": "the MkDocs site's configuration: 1 file, but no CI configuration runs mkdocs build --strict",
       "status": "FAIL"
     },
     "top-level-guard": {

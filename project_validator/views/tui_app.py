@@ -32,6 +32,7 @@ from project_validator.views.tui import (
     unit_label,
     unit_page,
 )
+from project_validator.words import counted, thousands
 
 
 class NavTree(Tree[Any]):
@@ -149,12 +150,13 @@ class Validator(App[int]):
         self.call_from_thread(self._show, found)
 
     def _progress(self, event: Progress) -> None:
-        log = self.query_one("#loading", RichLog)
+        # Not mutated: `#loading` is the app's one RichLog, and the type only says so to the type checker.
+        log = self.query_one("#loading", RichLog)  # pragma: no mutate
         if event.kind == "stage" and event.done:
             name = STAGE_NAMES.get(event.name, event.name)
-            log.write(f"[green]✔[/] {markup(name)} [dim]{event.found:,} facts, {event.seconds:.2f} s[/]")
+            log.write(f"[green]✔[/] {markup(name)} [dim]{thousands(event.found, 'fact')}, {event.seconds:.2f} s[/]")
         elif event.kind == "check" and event.done and event.index == event.total:
-            log.write(f"[green]✔[/] Ran {event.total} checks")
+            log.write(f"[green]✔[/] Ran {counted(event.total, 'check')}")
 
     def _show(self, analysis: Analysis) -> None:
         self.analysis = analysis

@@ -847,7 +847,7 @@
       "details": [
         "run them in CI with typst compile main.typ or tt run (tytanic)"
       ],
-      "message": "documents (*.typ): 1 file(s), but no CI configuration runs typst compile <your .typ document> or tt run (tytanic)",
+      "message": "documents (*.typ): 1 file, but no CI configuration runs typst compile <your .typ document> or tt run (tytanic)",
       "status": "FAIL"
     },
     "top-level-guard": {

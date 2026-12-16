@@ -317,7 +317,7 @@
         "Dockerfile: ubuntu (not pinned)",
         "pin each base image to its digest, e.g. FROM ubuntu:24.04@sha256:<digest>; Dependabot's and Renovate's docker updates keep such pins up to date"
       ],
-      "message": "1 of 1 base images are not pinned to a digest",
+      "message": "1 base image is not pinned to a digest",
       "status": "FAIL"
     },
     "ci-build-types": {
@@ -367,7 +367,7 @@
         "Dockerfile: lacks set -e (RUN on line 3)",
         "start each RUN with set -e, or join its commands with &&"
       ],
-      "message": "strict mode is off in all 1 Dockerfile(s)",
+      "message": "strict mode is off in 1 Dockerfile",
       "status": "FAIL"
     },
     "copy-paste-detection": {
@@ -532,7 +532,7 @@
       "details": [
         "run them in CI with docker build . (or docker/build-push-action), container-structure-test test --image <image> --config <tests.yaml>, dgoss run <image> or devcontainers/ci with runCmd (or devcontainer exec)"
       ],
-      "message": "Dockerfiles: 1 file(s), but no CI configuration runs docker build . (or docker/build-push-action), container-structure-test test --image <image> --config <tests.yaml>, dgoss run <image> or devcontainers/ci with runCmd (or devcontainer exec)",
+      "message": "Dockerfiles: 1 file, but no CI configuration runs docker build . (or docker/build-push-action), container-structure-test test --image <image> --config <tests.yaml>, dgoss run <image> or devcontainers/ci with runCmd (or devcontainer exec)",
       "status": "FAIL"
     },
     "top-level-guard": {
@@ -550,7 +550,7 @@
         "Dockerfile: no .dockerignore in .",
         "add a .dockerignore to each build context, so that .git, secrets and build trees stay out of the image"
       ],
-      "message": "1 of 1 Dockerfile(s) build in a context without a .dockerignore",
+      "message": "1 Dockerfile builds in a context without a .dockerignore",
       "status": "FAIL"
     },
     "warnings-as-errors": {

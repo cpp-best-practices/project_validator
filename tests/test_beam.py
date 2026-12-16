@@ -243,7 +243,7 @@ class ElixirTests(unittest.TestCase):
     def test_the_platform_matrix_pairs_elixir_and_otp_versions(self) -> None:
         result = self._run(platform_matrix, {GITHUB_WORKFLOW: ELIXIR_OTP_MATRIX})
         self.assertIn(
-            "4 Erlang/OTP or Elixir version(s) (Elixir 1.17 / OTP 26, Elixir 1.17 / OTP 27, Elixir 1.18 / OTP 26, "
+            "4 Erlang/OTP or Elixir versions (Elixir 1.17 / OTP 26, Elixir 1.17 / OTP 27, Elixir 1.18 / OTP 26, "
             "Elixir 1.18 / OTP 27)",
             result.message,
         )
@@ -252,7 +252,7 @@ class ElixirTests(unittest.TestCase):
             "    steps:\n      - run: mix test\n"
         }
         self.assertIn(
-            "1 Erlang/OTP or Elixir version(s) (Elixir 1.18.3 / OTP 27)", self._run(platform_matrix, image).message
+            "1 Erlang/OTP or Elixir version (Elixir 1.18.3 / OTP 27)", self._run(platform_matrix, image).message
         )
 
 
@@ -345,9 +345,7 @@ class ErlangTests(unittest.TestCase):
                       - run: rebar3 ct
                 """
         }
-        self.assertIn(
-            "2 Erlang/OTP or Elixir version(s) (OTP 26.2, OTP 27.3)", self._run(platform_matrix, files).message
-        )
+        self.assertIn("2 Erlang/OTP or Elixir versions (OTP 26.2, OTP 27.3)", self._run(platform_matrix, files).message)
         image = {
             GITHUB_WORKFLOW: "jobs:\n  test:\n    runs-on: ubuntu-latest\n    container: erlang:27.3\n"
             "    steps:\n      - run: rebar3 ct\n"

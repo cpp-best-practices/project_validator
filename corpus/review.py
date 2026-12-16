@@ -11,6 +11,8 @@ from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
 
+from project_validator.words import counted, share
+
 Report = dict[str, Any]
 
 
@@ -38,7 +40,7 @@ def _findings(found: dict[str, Report]) -> list[str]:
     lines += [f"  {kind:16} {severity:7} {count}" for (kind, severity), count in sorted(kinds.items())]
     lines.append("\nBy kind and check, most projects first:")
     for key, items in sorted(by_check.items(), key=lambda item: -len({name for name, _ in item[1]})):
-        lines.append(f"\n## {key}: {len({name for name, _ in items})} project(s)")
+        lines.append(f"\n## {key}: {counted(len({name for name, _ in items}), 'project')}")
         lines += [f"  - {line}" for _, line in items]
     return lines
 
@@ -55,8 +57,9 @@ def _gaming(found: dict[str, Report]) -> list[str]:
     lines = ["\nGaming moves:"]
     if points:
         lines.append(
-            f"  {len(moves)} moves tried, {len(points)} measured and not caught: median +{statistics.median(points)},"
-            f" largest +{max(points)}; {worth} of {len(found)} projects have one worth 2 points or more"
+            f"  {counted(len(moves), 'move')} tried, {len(points)} measured and not caught: median"
+            f" +{statistics.median(points)}, largest +{max(points)};"
+            f" {share(worth, len(found), 'project')} {'has' if worth == 1 else 'have'} one worth 2 points or more"
         )
     lines += [
         f"  {name}: {move.get('points')} pts, caught={move.get('caught')}: {str(move.get('move'))[:160]}"
@@ -87,4 +90,4 @@ def _verdicts(found: dict[str, Report]) -> list[str]:
 def summary(directory: Path) -> str:
     """The counts for the reports under `directory`, as text."""
     found = reports(directory)
-    return "\n".join([f"{len(found)} reports\n", *_findings(found), *_gaming(found), *_verdicts(found)])
+    return "\n".join([f"{counted(len(found), 'report')}\n", *_findings(found), *_gaming(found), *_verdicts(found)])

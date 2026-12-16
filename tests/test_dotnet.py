@@ -150,9 +150,9 @@ class TestAndCoverageTests(unittest.TestCase):
             run_in_layout(self, CSHARP, TESTS_RUN, files),
             Result.passed(
                 "src/App: [Fact], [Test] or [TestMethod] methods in a test project "
-                "(one referencing the test SDK or a test framework): 1 file(s) in tests/App.Tests, run by dotnet test; "
+                "(one referencing the test SDK or a test framework): 1 file in tests/App.Tests, run by dotnet test; "
                 "tests/App.Tests: [Fact], [Test] or [TestMethod] methods in a test project "
-                "(one referencing the test SDK or a test framework): 1 file(s), run by dotnet test"
+                "(one referencing the test SDK or a test framework): 1 file, run by dotnet test"
             ),
         )
         no_sdk = {"tests/AddTests.cs": "[Fact] void Adds() { assert true; }"}
@@ -290,4 +290,4 @@ class DependencyTests(unittest.TestCase):
                           dotnet-version: 9.0.x
                 """
         }
-        self.assertIn("2 .NET SDK version(s) (10.0, 9.0.x)", run_as(self, PLATFORM_MATRIX, files, DOTNET).message)
+        self.assertIn("2 .NET SDK versions (10.0, 9.0.x)", run_as(self, PLATFORM_MATRIX, files, DOTNET).message)

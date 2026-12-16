@@ -144,7 +144,7 @@ class FortranTests(unittest.TestCase):
         matrix = {"toolchain": [{"compiler": "gcc"}, {"compiler": "intel"}], "os": ["ubuntu-latest", "windows-latest"]}
         files = github_job("${{ matrix.os }}", "fpm test", matrix=matrix)
         result = self._run(platform_matrix, files)
-        self.assertIn("2 compiler(s) (gcc, intel)", result.message)
+        self.assertIn("2 compilers (gcc, intel)", result.message)
 
     def test_tools(self) -> None:
         self.assertEqual(self._run(code_formatting, ci("fprettify --diff -r src app")).status, Status.PASS)

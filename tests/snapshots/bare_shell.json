@@ -1315,7 +1315,7 @@
         "src/Shop.ps1: lacks Set-StrictMode -Version Latest, $ErrorActionPreference = 'Stop'",
         "start each script with Set-StrictMode and $ErrorActionPreference = 'Stop'"
       ],
-      "message": "strict mode is off in all 1 script(s)",
+      "message": "strict mode is off in 1 script",
       "status": "FAIL"
     },
     "copy-paste-detection": {

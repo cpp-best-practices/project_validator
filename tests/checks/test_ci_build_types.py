@@ -112,7 +112,7 @@ class CiBuildTypesTests(unittest.TestCase):
         self.assertEqual(
             result,
             Result.passed(
-                "all 2 OS/compiler combination(s) build Debug and Release; ASan and UBSan each run in Debug and "
+                "all 2 OS/compiler combinations build Debug and Release; ASan and UBSan each run in Debug and "
                 "Release builds",
                 "windows / clang could also build with ASan, UBSan, as CI does elsewhere",
             ),
@@ -123,14 +123,27 @@ class CiBuildTypesTests(unittest.TestCase):
         self.assertEqual(result.status, Status.PASS, result.details)
         self.assertEqual(
             result.message,
-            "all 5 OS/compiler combination(s) build Debug and Release; sanitizers run in Debug and Release builds",
+            "all 5 OS/compiler combinations build Debug and Release; sanitizers run in Debug and Release builds",
         )
 
     def test_fails_when_build_type_is_never_specified(self) -> None:
         result = self._run(_workflow({"os": ["ubuntu-latest"]}, "cmake -S . -B build"))
         self.assertEqual(result.status, Status.FAIL)
-        self.assertIn("1 of 1 OS/compiler combination(s)", result.message)
+        self.assertEqual(result.message, "1 OS/compiler combination does not build Debug and Release")
         self.assertIn("linux / gcc: no build type specified", result.details)
+
+    def test_counts_the_combinations_that_do_not_build_both(self) -> None:
+        matrix = {"os": ["ubuntu-latest", "macos-latest", "windows-latest"]}
+        types = "${{ matrix.os == 'ubuntu-latest' && '-DCMAKE_BUILD_TYPE=Debug' || '' }}"
+        one_type = _workflow(matrix, f"cmake -S . -B build {types}")
+        self.assertEqual(self._run(one_type).message, "3 of 3 OS/compiler combinations do not build Debug and Release")
+        both = {
+            "runs-on": "ubuntu-latest",
+            "strategy": {"matrix": {"build_type": ["Debug", "Release"]}},
+            "steps": [{"run": "cmake -S . -B build -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}"}],
+        }
+        result = self._run({**one_type, ".github/workflows/both.yml": json.dumps({"jobs": {"both": both}})})
+        self.assertEqual(result.message, "2 of 3 OS/compiler combinations do not build Debug and Release")
 
     def test_fails_when_only_one_kind_is_built(self) -> None:
         matrix = {"os": ["ubuntu-latest"], "sanitize": ["ON", "OFF"]}
@@ -143,7 +156,7 @@ class CiBuildTypesTests(unittest.TestCase):
     def test_no_sanitizer_is_left_to_the_sanitizers_check(self) -> None:
         matrix = {"os": ["ubuntu-latest"], "build_type": ["Debug", "Release"]}
         result = self._run(_workflow(matrix, "cmake -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}"))
-        self.assertEqual(result, Result.passed("all 1 OS/compiler combination(s) build Debug and Release"))
+        self.assertEqual(result, Result.passed("1 OS/compiler combination builds Debug and Release"))
 
     def test_warns_when_a_sanitizer_runs_in_one_build_type_only(self) -> None:
         matrix = {
@@ -157,7 +170,7 @@ class CiBuildTypesTests(unittest.TestCase):
         self.assertEqual(
             result,
             Result.warned(
-                "all 1 OS/compiler combination(s) build Debug and Release, but ASan runs only in Debug builds",
+                "1 OS/compiler combination builds Debug and Release, but ASan runs only in Debug builds",
                 "run each sanitizer in a Debug and in a Release build: optimization changes which bugs it can see",
                 held="rest",
             ),
@@ -169,7 +182,7 @@ class CiBuildTypesTests(unittest.TestCase):
         result = self._run({**_workflow(matrix, f'{_CONFIGURE} -DCMAKE_CXX_FLAGS="{flags}"'), **_HEURISTIC})
         self.assertEqual(
             result.message,
-            "all 1 OS/compiler combination(s) build Debug and Release, but ASan runs only in Debug builds; UBSan runs "
+            "1 OS/compiler combination builds Debug and Release, but ASan runs only in Debug builds; UBSan runs "
             "only in Debug builds",
         )
         self.assertEqual(result.details[0], _HEURISTIC_NOTE)
@@ -184,7 +197,7 @@ class CiBuildTypesTests(unittest.TestCase):
         configure = "cmake -DCMAKE_CXX_COMPILER=${{ matrix.compiler }} -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}"
         result = self._run(_workflow(matrix, configure))
         self.assertEqual(result.status, Status.FAIL)
-        self.assertIn("1 of 2 OS/compiler combination(s)", result.message)
+        self.assertIn("1 of 2 OS/compiler combinations", result.message)
         self.assertEqual(result.details, ("linux / clang: missing Debug", each_combination("compiler")))
 
     def test_sanitizers_come_from_the_build_files_options_where_ci_builds(self) -> None:
@@ -201,7 +214,7 @@ class CiBuildTypesTests(unittest.TestCase):
         self.assertEqual(
             result,
             Result.passed(
-                "all 2 OS/compiler combination(s) build Debug and Release; ASan runs in Debug and Release builds",
+                "all 2 OS/compiler combinations build Debug and Release; ASan runs in Debug and Release builds",
                 "windows / clang could also build with ASan, as CI does elsewhere",
             ),
         )
@@ -277,7 +290,7 @@ class CiBuildTypesTests(unittest.TestCase):
         }
         files = {**_workflow(matrix, _MAINTAINER, _EXPORT), "CMakeLists.txt": _OPTIONS, "main.cpp": "int main() {}\n"}
         result = run_as(self, ci_build_types, files, CXX)
-        self.assertEqual(result, Result.passed("all 1 OS/compiler combination(s) build Debug and Release"))
+        self.assertEqual(result, Result.passed("1 OS/compiler combination builds Debug and Release"))
 
 
 class RustCiBuildTypesTests(unittest.TestCase):
@@ -289,7 +302,7 @@ class RustCiBuildTypesTests(unittest.TestCase):
         self.assertEqual(
             result,
             Result.passed(
-                "all 6 OS/Rust toolchain combination(s) build Debug and Release; ASan runs in Debug and Release builds"
+                "all 6 OS/Rust toolchain combinations build Debug and Release; ASan runs in Debug and Release builds"
             ),
         )
 

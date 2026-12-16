@@ -230,7 +230,8 @@ def _facts(entry: Entry | None, result: Mapping[str, object], report: bool) -> s
         f"{version}"
     )
     if unknowns := result.get("unknowns"):
-        facts.append(f"{e(unknowns)} check(s) judged by what could be read (--allow-unknown): validator gaps to fix")
+        checks = "check" if unknowns == 1 else "checks"
+        facts.append(f"{e(unknowns)} {checks} judged by what could be read (--allow-unknown): validator gaps to fix")
     if report:
         facts.append(f'<a href="{e(_report_path(name))}"><strong>the full report →</strong></a>')
     return "".join(f"<li>{fact}</li>" for fact in facts)

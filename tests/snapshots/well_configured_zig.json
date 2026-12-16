@@ -945,7 +945,7 @@
     },
     "ci-build-types": {
       "details": [],
-      "message": "all 6 OS/Zig version combination(s) build Debug and Release; UBSan runs in Debug and Release builds",
+      "message": "all 6 OS/Zig version combinations build Debug and Release; UBSan runs in Debug and Release builds",
       "status": "PASS"
     },
     "ci-current": {
@@ -1040,7 +1040,7 @@
         "corpus: corpus .zig-cache restored by actions/cache",
         "fuzzing time of zig build test: not set"
       ],
-      "message": "fuzz targets in 1 file(s), run by zig build fuzz",
+      "message": "fuzz targets in 1 file, run by zig build fuzz",
       "status": "PASS"
     },
     "hardening": {
@@ -1109,7 +1109,7 @@
         ".github/workflows/ci.yml: fuzz: linux / 0.14.1",
         ".github/workflows/ci.yml: coverage: linux / 0.14.1"
       ],
-      "message": "CI covers 3 OS(es) (linux, macos, windows), 2 Zig version(s) (0.13.0, 0.14.1), 6 combination(s)",
+      "message": "CI covers 3 OSes (linux, macos, windows), 2 Zig versions (0.13.0, 0.14.1), 6 combinations",
       "status": "PASS"
     },
     "repository-hygiene": {
@@ -1139,7 +1139,7 @@
     },
     "schema-validation": {
       "details": [],
-      "message": "CI validates all 2 file(s) with a published schema",
+      "message": "CI validates all 2 files with a published schema",
       "status": "PASS"
     },
     "secret-scanning": {
@@ -1169,7 +1169,7 @@
     },
     "tests-run": {
       "details": [],
-      "message": "test blocks in .zig files and run steps with checks in build.zig: 1 file(s), run by zig build test",
+      "message": "test blocks in .zig files and run steps with checks in build.zig: 1 file, run by zig build test",
       "status": "PASS"
     },
     "top-level-guard": {

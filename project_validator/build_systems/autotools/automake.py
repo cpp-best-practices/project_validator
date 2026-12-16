@@ -19,6 +19,7 @@ from project_validator.build_systems.make_syntax import ASSIGNMENT
 from project_validator.facts import Origin
 from project_validator.facts.conditions import ALWAYS, Condition, both, negated, requiring
 from project_validator.parsing import Problem, Span, continued
+from project_validator.words import counted
 
 _IF = re.compile(r"^if\s+(?P<negated>!?)\s*(?P<name>\w+)\s*$")
 _ELSE = re.compile(r"^else(?:\s+.*)?$")
@@ -65,7 +66,9 @@ def read(path: str, text: str, configure: Configure) -> Automake:
             _line(found, _uncommented(" ".join(piece.strip() for piece in pieces)), Span(index + 1), conditions)
         index = after
     if conditions:
-        found.problems.append(Problem(f"{len(conditions)} conditional(s) never closed with endif", Span(len(lines))))
+        found.problems.append(
+            Problem(f"{counted(len(conditions), 'conditional')} never closed with endif", Span(len(lines)))
+        )
     return found
 
 

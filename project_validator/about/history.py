@@ -12,6 +12,7 @@ from datetime import date
 from project_validator.about.detail import Detail, in_product
 from project_validator.facts import Facts
 from project_validator.facts.history import YEAR, History, PackageVersion, Tag, top_manifests
+from project_validator.words import counted
 
 # A tag that names a version: `v1.2.0`, `1.2`, `release-3.1.4`.
 _VERSION_TAG = re.compile(r"(?:[a-z]+[-_/]?)?v?(?P<version>\d+(?:\.\d+)+)", re.IGNORECASE)
@@ -80,8 +81,8 @@ def _releases(facts: Facts, history: History) -> Detail | None:
         count, gap = _cadence(tags, history.last)
         words.append(f"latest tag {latest.name}, of {latest.date}")
         words.append(
-            f"{count} version tags in the year before the last commit"
-            + (f", a median of {gap} days apart" if gap is not None else "")
+            f"{counted(count, 'version tag')} in the year before the last commit"
+            + (f", a median of {counted(gap, 'day')} apart" if gap is not None else "")
         )
     elif not history.shallow:
         words.append("no version tags")

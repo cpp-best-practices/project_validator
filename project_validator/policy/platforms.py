@@ -7,7 +7,7 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable
 
-from project_validator import policy_tables
+from project_validator import policy_tables, words
 from project_validator.build_configurations import (
     BUILD_TYPES,
     SANITIZER_NAMES,
@@ -24,7 +24,8 @@ _MINIMUMS = policy_tables.load("platforms")
 MINIMUM_OPERATING_SYSTEMS: int = _MINIMUMS["operating_systems"]
 MINIMUM_COMPILERS: int = _MINIMUMS["toolchains"]
 MINIMUM_COMBINATIONS: int = _MINIMUMS["combinations"]
-REQUIREMENT = "build Debug and Release"
+DEBUG_AND_RELEASE = "Debug and Release"
+REQUIREMENT = f"build {DEBUG_AND_RELEASE}"
 NO_CI = "no CI configuration found"
 
 
@@ -84,7 +85,8 @@ def _uncounted(answer: PlatformAnswer, operating_systems: set[str]) -> str:
     if answer.axis.operating_systems and (idle := [os for os in answer.unversioned if os not in operating_systems]):
         clauses.append(f"jobs on {', '.join(idle)} set up no {answer.axis.noun}")
     if answer.unplaced:
-        clauses.append(f"{answer.unplaced} job(s) run on runners of unknown OS")
+        run = "runs" if answer.unplaced == 1 else "run"
+        clauses.append(f"{words.counted(answer.unplaced, 'job')} {run} on runners of unknown OS")
     return "".join(f"; {clause}" for clause in clauses)
 
 
@@ -99,11 +101,11 @@ def judge_matrix(answer: PlatformAnswer, *, allow_unknown: bool) -> Result:
     counted = _counted(platform for platform, _ in answer.platforms)
     operating_systems = {os for os, _ in counted}
     toolchains = {toolchain for _, toolchain in counted}
-    noun = answer.axis.noun
-    found = f"{len(toolchains)} {noun}(s) ({', '.join(sorted(toolchains)) or 'none'})"
+    axis = answer.axis
+    found = f"{words.counted(len(toolchains), axis.noun)} ({', '.join(sorted(toolchains)) or 'none'})"
     summary = (
-        f"{len(operating_systems)} OS(es) ({', '.join(sorted(operating_systems)) or 'none'}), {found}, "
-        f"{len(counted)} combination(s)"
+        f"{words.counted(len(operating_systems), 'OS', 'OSes')} ({', '.join(sorted(operating_systems)) or 'none'}), "
+        f"{found}, {words.counted(len(counted), 'combination')}"
         if answer.axis.operating_systems
         else f"{found}, whatever the OS"
     )
@@ -168,7 +170,7 @@ def judge_build_types(answer: PlatformAnswer, *, allow_unknown: bool) -> Result:
     del allow_unknown
     if answer.answer is Answer.NO:
         return Result.failed(NO_CI, _add_ci("builds Debug and Release"))
-    combinations = f"OS/{answer.axis.noun} combination(s)"
+    combination, total = f"OS/{answer.axis.noun} combination", len(answer.platforms)
     each = f"{REQUIREMENT} on each OS and {answer.axis.noun} CI runs on"
     if not answer.platforms:
         message = f"no OS/{answer.axis.noun} combination found in what CI runs"
@@ -181,9 +183,11 @@ def judge_build_types(answer: PlatformAnswer, *, allow_unknown: bool) -> Result:
         found for platform, configurations in answer.platforms if (found := _shortfall(platform, configurations))
     ]
     if shortfalls:
-        message = f"{len(shortfalls)} of {len(answer.platforms)} {combinations} do not {REQUIREMENT}"
+        do = "does" if len(shortfalls) == 1 else "do"
+        message = f"{words.share(len(shortfalls), total, combination)} {do} not {REQUIREMENT}"
         return Result.failed(message, *notes, *shortfalls, each)
-    return _built(f"all {len(answer.platforms)} {combinations} {REQUIREMENT}", sanitized, notes)
+    build = "builds" if total == 1 else "build"
+    return _built(f"{words.every(total, combination)} {build} {DEBUG_AND_RELEASE}", sanitized, notes)
 
 
 def _built(built: str, sanitized: dict[str, set[str]], notes: tuple[str, ...]) -> Result:

@@ -1090,7 +1090,7 @@
         ".github/workflows/ci.yml: test (windows-latest, snapshot): windows / snapshot",
         ".github/workflows/ci.yml: lint: linux / 30.1"
       ],
-      "message": "CI covers 3 OS(es) (linux, macos, windows), 3 Emacs version(s) (29.4, 30.1, snapshot), 9 combination(s)",
+      "message": "CI covers 3 OSes (linux, macos, windows), 3 Emacs versions (29.4, 30.1, snapshot), 9 combinations",
       "status": "PASS"
     },
     "repository-hygiene": {
@@ -1120,7 +1120,7 @@
     },
     "schema-validation": {
       "details": [],
-      "message": "CI validates all 2 file(s) with a published schema",
+      "message": "CI validates all 2 files with a published schema",
       "status": "PASS"
     },
     "secret-scanning": {
@@ -1150,7 +1150,7 @@
     },
     "tests-run": {
       "details": [],
-      "message": "ERT (ert-deftest) or Buttercup tests in test/*.el: 1 file(s), run by ERT",
+      "message": "ERT (ert-deftest) or Buttercup tests in test/*.el: 1 file, run by ERT",
       "status": "PASS"
     },
     "top-level-guard": {

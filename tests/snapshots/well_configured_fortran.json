@@ -1162,7 +1162,7 @@
     },
     "ci-build-types": {
       "details": [],
-      "message": "all 5 OS/compiler combination(s) build Debug and Release; ASan and UBSan each run in Debug and Release builds",
+      "message": "all 5 OS/compiler combinations build Debug and Release; ASan and UBSan each run in Debug and Release builds",
       "status": "PASS"
     },
     "ci-current": {
@@ -1320,7 +1320,7 @@
         ".github/workflows/ci.yml: ifx (windows-latest, release, -fsanitize=address): windows / intel",
         ".github/workflows/copy-paste-detection.yml: copy-paste-detection: linux / gcc (runner default)"
       ],
-      "message": "CI covers 3 OS(es) (linux, macos, windows), 2 compiler(s) (gcc, intel), 5 combination(s)",
+      "message": "CI covers 3 OSes (linux, macos, windows), 2 compilers (gcc, intel), 5 combinations",
       "status": "PASS"
     },
     "repository-hygiene": {
@@ -1350,7 +1350,7 @@
     },
     "schema-validation": {
       "details": [],
-      "message": "CI validates all 2 file(s) with a published schema",
+      "message": "CI validates all 2 files with a published schema",
       "status": "PASS"
     },
     "secret-scanning": {
@@ -1380,7 +1380,7 @@
     },
     "tests-run": {
       "details": [],
-      "message": "Fortran test programs in test/: 1 file(s), run by fpm test",
+      "message": "Fortran test programs in test/: 1 file, run by fpm test",
       "status": "PASS"
     },
     "top-level-guard": {

@@ -71,7 +71,7 @@ def score_lines(scored: Score, *, steps: int = NEXT_STEPS) -> list[str]:
     for heading, rows in score_parts(scored)[1:]:
         lines.append(f"By {heading}:")
         lines.extend(
-            f"  - {name}: {floor_percent(percent)}% ({filled:g} of {slots:g} slots)"
+            f"  - {name}: {floor_percent(percent)}% ({filled:g} of {slots:g} {'slot' if slots == 1 else 'slots'})"
             for name, percent, filled, slots in rows
         )
     if losses := scored.losses():

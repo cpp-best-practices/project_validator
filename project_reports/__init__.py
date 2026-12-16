@@ -67,7 +67,9 @@ class ManifestError(ValueError):
 def _entry(listed: dict[str, object], *, lenient: bool = False) -> Entry:
     unknown = sorted(set(listed) - _FIELDS)
     if unknown:
-        raise ManifestError(f"{listed.get('name', '?')}: unknown field(s) {', '.join(unknown)}")
+        raise ManifestError(
+            f"{listed.get('name', '?')}: unknown {'field' if len(unknown) == 1 else 'fields'} {', '.join(unknown)}"
+        )
     try:
         return Entry(
             name=str(listed["name"]),

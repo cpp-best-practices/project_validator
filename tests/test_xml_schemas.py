@@ -113,7 +113,7 @@ class XsltTests(unittest.TestCase):
         for line in ("xspec.sh -t tests/total.xspec", "xspec -t tests/total.xspec", "xspec.bat -t tests/total.xspec"):
             with self.subTest(line=line):
                 result = run_in_layout(self, "XSLT stylesheet", tests_run, {**XSPEC, **ci(line)})
-                self.assertEqual(result, Result.passed("XSpec suites (*.xspec): 1 file(s), run by XSpec"))
+                self.assertEqual(result, Result.passed("XSpec suites (*.xspec): 1 file, run by XSpec"))
         self.assertEqual(
             run_in_layout(self, "XSLT stylesheet", tests_run, {**XSPEC, **ci("prettier --check .")}).status,
             Status.FAIL,

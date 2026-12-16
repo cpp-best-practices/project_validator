@@ -420,7 +420,7 @@ class DependencyAndOutputTests(unittest.TestCase):
                 """
         }
         result = run_as(self, PLATFORM_MATRIX, files, JVM)
-        self.assertIn("2 JDK version(s) (17, 21)", result.message)
+        self.assertIn("2 JDK versions (17, 21)", result.message)
 
     def test_the_test_jdk_a_build_property_chooses_is_the_jobs(self) -> None:
         """The JDK a build property names for the tests (`-Pmockito.test.java`, `-Ptest.java.version`,
@@ -443,7 +443,7 @@ class DependencyAndOutputTests(unittest.TestCase):
                         """
                 }
                 result = run_as(self, PLATFORM_MATRIX, files, JVM)
-                self.assertIn("3 JDK version(s) (11, 17, 21)", result.message)
+                self.assertIn("3 JDK versions (11, 17, 21)", result.message)
                 self.assertIn(".github/workflows/ci.yml: java (11): linux / 11", result.details)
 
 

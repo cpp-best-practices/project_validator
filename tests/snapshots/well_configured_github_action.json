@@ -436,7 +436,7 @@
     },
     "schema-validation": {
       "details": [],
-      "message": "CI validates all 1 file(s) with a published schema",
+      "message": "CI validates 1 file with a published schema",
       "status": "PASS"
     },
     "secret-scanning": {
@@ -466,7 +466,7 @@
     },
     "tests-run": {
       "details": [],
-      "message": "workflows that use the action itself (uses: ./): 1 file(s), run by the action's own workflow",
+      "message": "workflows that use the action itself (uses: ./): 1 file, run by the action's own workflow",
       "status": "PASS"
     },
     "top-level-guard": {

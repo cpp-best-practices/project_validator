@@ -30,6 +30,7 @@ from corpus import (
     unexpected,
     unexplained,
 )
+from project_validator.words import counted, share
 
 
 def _shard(text: str) -> tuple[int, int]:
@@ -88,8 +89,10 @@ def _record(selected: list[CorpusProject], cache: Path, jobs: int, directory: Pa
             if changes:
                 differ += 1
                 print(f"{project.name}: differs from its signed-off report", *changes, sep="\n", flush=True)
-    signed = f"; {differ} differ from their signed-off reports" if expected else ""
-    print(f"{len(selected)} projects recorded in {directory}; {known} known shortfall(s), {fatal} unexplained{signed}")
+    differs = "differs from its signed-off report" if differ == 1 else "differ from their signed-off reports"
+    signed = f"; {differ} {differs}" if expected else ""
+    recorded = f"{counted(len(selected), 'project')} recorded in {directory}"
+    print(f"{recorded}; {counted(known, 'known shortfall')}, {fatal} unexplained{signed}")
     return 1 if fatal or differ else 0
 
 
@@ -126,7 +129,7 @@ def _diff(base: Path, head: Path, *, full: bool) -> int:
         if full:
             print("\n".join(difflib.unified_diff(before.splitlines(), after.splitlines(), "base", "head", lineterm="")))
     print(
-        f"{changed_projects} of {len(names)} projects differ"
+        f"{share(changed_projects, len(names), 'project')} {'differs' if changed_projects == 1 else 'differ'}"
         + (f"; status changes: {dict(status_changes)}" if status_changes else "")
     )
     return 0
@@ -145,7 +148,7 @@ def main(argv: list[str] | None = None) -> int:
     with ThreadPoolExecutor(max_workers=8) as fetching:
         list(fetching.map(lambda project: fetch(project, cache), selected))
     if arguments.command == "fetch":
-        print(f"{len(selected)} projects in {cache}")
+        print(f"{counted(len(selected), 'project')} in {cache}")
         return 0
     return _record(selected, cache, arguments.jobs, arguments.directory, arguments.expected)
 

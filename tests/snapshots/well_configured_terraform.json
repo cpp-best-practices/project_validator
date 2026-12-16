@@ -1132,7 +1132,7 @@
         ".github/workflows/ci.yml: validate (windows-latest, 1.10.3): windows / 1.10.3",
         ".github/workflows/ci.yml: lint: linux / no Terraform version"
       ],
-      "message": "CI covers 3 OS(es) (linux, macos, windows), 2 Terraform version(s) (1.10.3, 1.9.8), 6 combination(s)",
+      "message": "CI covers 3 OSes (linux, macos, windows), 2 Terraform versions (1.10.3, 1.9.8), 6 combinations",
       "status": "PASS"
     },
     "repository-hygiene": {
@@ -1162,7 +1162,7 @@
     },
     "schema-validation": {
       "details": [],
-      "message": "CI validates all 1 file(s) with a published schema",
+      "message": "CI validates 1 file with a published schema",
       "status": "PASS"
     },
     "secret-scanning": {
@@ -1192,7 +1192,7 @@
     },
     "tests-run": {
       "details": [],
-      "message": "Terraform test files (*.tftest.hcl, *.tofutest.hcl): 1 file(s), run by terraform test",
+      "message": "Terraform test files (*.tftest.hcl, *.tofutest.hcl): 1 file, run by terraform test",
       "status": "PASS"
     },
     "top-level-guard": {

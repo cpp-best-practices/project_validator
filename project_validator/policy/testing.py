@@ -4,12 +4,12 @@ from __future__ import annotations
 
 from project_validator.core import Result
 from project_validator.facts.roles import fixture_directory
-from project_validator.facts.testing import RUNS
 from project_validator.facts.tools import WEAKER
 from project_validator.policy import both, either, unknown
 from project_validator.policy import files as listed
 from project_validator.questions import Answer
 from project_validator.questions.tooling import ToolAnswer
+from project_validator.words import counted
 
 
 def _suggested_kinds(answer: ToolAnswer) -> list[str]:
@@ -58,12 +58,12 @@ def _run(answer: ToolAnswer) -> str:
 
 def _found(answer: ToolAnswer, files: tuple[str, ...], *, allow_unknown: bool) -> Result:
     through = f" through {', '.join(answer.through)}" if answer.through else ""
-    found = f"{_kinds(answer) or 'tests'}{through}: {len(files)} file(s){_lent(answer)}"
+    found = f"{_kinds(answer) or 'tests'}{through}: {counted(len(files), 'file')}{_lent(answer)}"
     if answer.answer is Answer.YES:
         return Result.passed(f"{found}, run by {both(answer.providing())}")
     if answer.answer is Answer.UNKNOWN and not allow_unknown:
         return unknown("whether CI runs the tests", answer.unknowns, _run(answer))
-    return Result.failed(f"{found}, but no CI configuration runs {either(answer.how(RUNS))}", _run(answer))
+    return Result.failed(f"{found}, but no CI configuration runs {either(answer.how())}", _run(answer))
 
 
 def _lent(answer: ToolAnswer) -> str:

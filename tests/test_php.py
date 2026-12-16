@@ -99,8 +99,7 @@ class TestAndCoverageTests(unittest.TestCase):
         self.assertEqual(
             result,
             Result.passed(
-                "*Test.php files with PHPUnit test cases or Pest tests: 1 file(s), "
-                "run by phpunit, pest or composer test"
+                "*Test.php files with PHPUnit test cases or Pest tests: 1 file, run by phpunit, pest or composer test"
             ),
         )
         self.assertEqual(
@@ -314,7 +313,7 @@ class OutputTests(unittest.TestCase):
                           php-version: "8.3"
                 """
         }
-        self.assertIn("2 PHP version(s) (8.3, 8.4)", run_as(self, PLATFORM_MATRIX, files, PHP).message)
+        self.assertIn("2 PHP versions (8.3, 8.4)", run_as(self, PLATFORM_MATRIX, files, PHP).message)
 
 
 SCRIPTS: dict[str, str | list[str]] = {

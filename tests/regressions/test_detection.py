@@ -279,7 +279,7 @@ class TestUnitRunTests(unittest.TestCase):
         self.assertIn("serde: no static analyzer runs", run_check(static_analysis, files).message)
         # serde owns no tests of its own: the message says whose they are (#230).
         self.assertIn(
-            "serde: #[test] functions: 1 file(s) in test_suite, run by cargo test", run_check(tests_run, files).message
+            "serde: #[test] functions: 1 file in test_suite, run by cargo test", run_check(tests_run, files).message
         )
 
 

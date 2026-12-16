@@ -181,7 +181,7 @@ class FuzzTestingTests(unittest.TestCase):
             with self.subTest(name):
                 result = _in_layout(self, CMAKE_CXX, fuzz_testing, {**FUZZ_TARGET, **ci})
                 self.assertEqual(result.status, status, result)
-                self.assertIn("fuzz targets in 1 file(s), run by", result.message)
+                self.assertIn("fuzz targets in 1 file, run by", result.message)
 
 
 class StaticAnalysisTests(unittest.TestCase):

@@ -8,6 +8,7 @@ from __future__ import annotations
 from project_validator.core import Detail, Result
 from project_validator.questions import Answer
 from project_validator.questions.pinning import BRANCH, MADE_UP, TAG, UNPINNED, PinningAnswer, Reference
+from project_validator.words import every, share
 
 HINT = (
     "pin each action to the full commit of its release, e.g. actions/checkout@<40-character SHA> # v4.2.2; "
@@ -27,19 +28,17 @@ def judge_pinning(answer: PinningAnswer, *, allow_unknown: bool, allow_official_
         return Result.skipped("no CI configuration with reusable steps, and no Dockerfile base image")
     loose = [found for found in answer.loose() if not (allow_official_tags and found.how == TAG and found.official)]
     listed = [Detail.at(f"{found.path}: {found.reference} ({found.how})", found.origin) for found in loose]
-    count, steps, pin = len(answer.references), _steps(answer.references), _pin(answer.references)
+    # The kinds without their last `s`: one reference is of one kind, and the plural of several adds the `s` back.
+    count, kind, pin = len(answer.references), _steps(answer.references)[:-1], _pin(answer.references)
     hints = _hints(loose)
+    some = f"{share(len(loose), count, kind)} {'is' if len(loose) == 1 else 'are'}"
     if any(found.how in (UNPINNED, BRANCH, MADE_UP) for found in loose):
-        return Result.failed(f"{len(loose)} of {count} {steps} are not pinned to a {pin}", *listed, *hints)
+        return Result.failed(f"{some} not pinned to a {pin}", *listed, *hints)
     if loose:
-        return Result.warned(
-            f"{len(loose)} of {count} {steps} are pinned to a tag rather than a {pin}", *listed, *hints
-        )
+        return Result.warned(f"{some} pinned to a tag rather than a {pin}", *listed, *hints)
     if not count:
         return Result.passed("CI uses no actions from other repositories")
-    return Result.passed(
-        f"1 {steps[:-1]} is pinned to a {pin}" if count == 1 else f"all {count} {steps} are pinned to a {pin}"
-    )
+    return Result.passed(f"{every(count, kind)} {'is' if count == 1 else 'are'} pinned to a {pin}")
 
 
 def _steps(references: tuple[Reference, ...]) -> str:

@@ -1392,7 +1392,7 @@
         "corpus: committed seed corpus fuzz/corpus",
         "fuzzing time of libfuzzer-dotnet: 30 seconds"
       ],
-      "message": "fuzz targets in 1 file(s), run by SharpFuzz",
+      "message": "fuzz targets in 1 file, run by SharpFuzz",
       "status": "PASS"
     },
     "hardening": {
@@ -1441,7 +1441,7 @@
         ".github/workflows/ci.yml: test (windows-latest, 9.0.x): windows / 9.0.x",
         ".github/workflows/ci.yml: test (windows-latest, 10.0.x): windows / 10.0.x"
       ],
-      "message": "CI covers 3 OS(es) (linux, macos, windows), 2 .NET SDK version(s) (10.0.x, 9.0.x), 6 combination(s)",
+      "message": "CI covers 3 OSes (linux, macos, windows), 2 .NET SDK versions (10.0.x, 9.0.x), 6 combinations",
       "status": "PASS"
     },
     "repository-hygiene": {
@@ -1471,7 +1471,7 @@
     },
     "schema-validation": {
       "details": [],
-      "message": "CI validates all 2 file(s) with a published schema",
+      "message": "CI validates all 2 files with a published schema",
       "status": "PASS"
     },
     "secret-scanning": {
@@ -1501,7 +1501,7 @@
     },
     "tests-run": {
       "details": [],
-      "message": "[Fact], [Test] or [TestMethod] methods in a test project (one referencing the test SDK or a test framework): 1 file(s), run by dotnet test",
+      "message": "[Fact], [Test] or [TestMethod] methods in a test project (one referencing the test SDK or a test framework): 1 file, run by dotnet test",
       "status": "PASS"
     },
     "top-level-guard": {

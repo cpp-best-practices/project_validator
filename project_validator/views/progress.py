@@ -8,6 +8,7 @@ from typing import Any, Self, TextIO
 
 from project_validator.core import Progress
 from project_validator.views.console import ACCENT, available
+from project_validator.words import thousands
 
 STAGE_NAMES = {
     "the project's structure": "Finding the sources, build files and units",
@@ -52,8 +53,7 @@ class ProgressView:
         elif event.kind == "stage":
             self._console.print(
                 f"[green]✔[/] {STAGE_NAMES.get(event.name, event.name)}"
-                f" [dim]{event.found:,} facts, {event.seconds:.2f} s[/]",
-                highlight=False,
+                f" [dim]{thousands(event.found, 'fact')}, {event.seconds:.2f} s[/]"
             )
         elif event.kind == "check" and not event.done:
             self._status.update(f"[bold]Running the checks[/] [dim]{event.index}/{event.total}[/] {event.name}")

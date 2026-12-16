@@ -293,7 +293,7 @@ class ScalaTests(unittest.TestCase):
     def test_the_platform_matrix_pairs_jdks_with_the_scala_versions_switched_to(self) -> None:
         result = self._run(platform_matrix, {GITHUB_WORKFLOW: JDK_SCALA_MATRIX})
         self.assertIn(
-            "4 JDK or Scala version(s) (JDK 17 / Scala 2.13.16, JDK 17 / Scala 3.3.5, JDK 21 / Scala 2.13.16, "
+            "4 JDK or Scala versions (JDK 17 / Scala 2.13.16, JDK 17 / Scala 3.3.5, JDK 21 / Scala 2.13.16, "
             "JDK 21 / Scala 3.3.5)",
             result.message,
         )
@@ -302,7 +302,7 @@ class ScalaTests(unittest.TestCase):
             '"uses": "coursier/setup-action@v1"',
             '"uses": "coursier/setup-action@v1", "with": {"jvm": "temurin:21", "apps": "sbt"}',
         )
-        self.assertIn("1 JDK or Scala version(s) (JDK 21)", self._run(platform_matrix, coursier).message)
+        self.assertIn("1 JDK or Scala version (JDK 21)", self._run(platform_matrix, coursier).message)
         scala_only = ci("scala-cli --scala 3.3.5 test .")
         self.assertIn("(Scala 3.3.5)", self._run(platform_matrix, scala_only).message)
         self.assertIn("(default)", self._run(platform_matrix, ci("sbt test")).message)
@@ -314,7 +314,7 @@ class ScalaTests(unittest.TestCase):
             '"uses": "actions/setup-java@v4"', '"uses": "actions/setup-java@v4", "with": {"java-version": "21"}'
         )
         result = self._run(platform_matrix, {**cross, **jdk})
-        self.assertIn("2 JDK or Scala version(s) (JDK 21 / Scala 2.13.16, JDK 21 / Scala 3.3.5)", result.message)
+        self.assertIn("2 JDK or Scala versions (JDK 21 / Scala 2.13.16, JDK 21 / Scala 3.3.5)", result.message)
         # Only the `+` prefix cross-builds.
         self.assertIn("(default)", self._run(platform_matrix, {**cross, **ci("sbt test")}).message)
         self.assertIn(

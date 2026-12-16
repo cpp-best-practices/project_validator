@@ -56,7 +56,7 @@ def _instances[T](modules: Iterable[ModuleType], kind: type[T]) -> list[T]:
 
 def _reject_duplicates(kind: str, names: list[str]) -> None:
     if duplicates := sorted({name for name in names if names.count(name) > 1}):
-        raise PluginError(f"duplicate {kind}(s): {', '.join(duplicates)}")
+        raise PluginError(f"duplicate {kind if len(duplicates) == 1 else f'{kind}s'}: {', '.join(duplicates)}")
 
 
 def _register_all(ecosystems: list[Ecosystem]) -> None:

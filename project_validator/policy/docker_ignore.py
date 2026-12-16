@@ -6,6 +6,7 @@ from __future__ import annotations
 from project_validator.core import Detail, Result
 from project_validator.questions import Answer
 from project_validator.questions.docker_ignore import DockerIgnoreAnswer
+from project_validator.words import share
 
 HINT = "add a .dockerignore to each build context, so that .git, secrets and build trees stay out of the image"
 
@@ -17,9 +18,11 @@ def docker_ignore_result(answer: DockerIgnoreAnswer) -> Result:
     count = len(answer.dockerfiles)
     lacking = [(path, contexts) for path, contexts in answer.dockerfiles if contexts]
     if not lacking:
-        return Result.passed(f"each of {count} Dockerfile(s) builds in a context with a .dockerignore")
+        each = "1 Dockerfile" if count == 1 else f"each of {count} Dockerfiles"
+        return Result.passed(f"{each} builds in a context with a .dockerignore")
+    build = "builds" if len(lacking) == 1 else "build"
     return Result.failed(
-        f"{len(lacking)} of {count} Dockerfile(s) build in a context without a .dockerignore",
+        f"{share(len(lacking), count, 'Dockerfile')} {build} in a context without a .dockerignore",
         *(Detail(f"{path}: no .dockerignore in {contexts}", file=path) for path, contexts in lacking),
         HINT,
     )

@@ -9,6 +9,7 @@ from collections.abc import Iterable, Iterator, Mapping
 from project_validator.about.detail import Detail, and_more, in_product, own_code
 from project_validator.facts import Facts
 from project_validator.facts.licenses import DeclaredLicense, LicenseFile, VendoredLicenseFile
+from project_validator.words import share
 
 
 def _said(by_path: Mapping[str, str], verb: str, verbs: str) -> list[str]:
@@ -40,7 +41,7 @@ def _project(facts: Facts) -> Detail | None:
     if headers:
         carried = sum(headers.values())
         words.append(
-            f"{carried} of {len(sources)} source files {'carries' if carried == 1 else 'carry'} an SPDX header"
+            f"{share(carried, len(sources), 'source file')} {'carries' if carried == 1 else 'carry'} an SPDX header"
         )
     if not words:
         return None

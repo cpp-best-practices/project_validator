@@ -603,7 +603,7 @@
     },
     "schema-validation": {
       "details": [],
-      "message": "CI validates all 3 file(s) with a published schema",
+      "message": "CI validates all 3 files with a published schema",
       "status": "PASS"
     },
     "secret-scanning": {
@@ -633,7 +633,7 @@
     },
     "tests-run": {
       "details": [],
-      "message": "the MkDocs site's configuration: 1 file(s), run by MkDocs build",
+      "message": "the MkDocs site's configuration: 1 file, run by MkDocs build",
       "status": "PASS"
     },
     "top-level-guard": {

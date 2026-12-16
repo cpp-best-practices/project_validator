@@ -219,7 +219,7 @@ class PlatformTests(unittest.TestCase):
         result = run_as(self, platform_matrix, workflow("postgres:16", "postgres:17"), SQL_ECOSYSTEM)
         self.assertEqual(result.status, Status.PASS, result.message)
         self.assertIn(
-            "CI covers 2 database engine version(s) (PostgreSQL 16, PostgreSQL 17), whatever the OS", result.message
+            "CI covers 2 database engine versions (PostgreSQL 16, PostgreSQL 17), whatever the OS", result.message
         )
         result = run_as(self, platform_matrix, workflow("postgres:16", "mysql:8.4"), SQL_ECOSYSTEM)
         self.assertEqual(result.status, Status.PASS)

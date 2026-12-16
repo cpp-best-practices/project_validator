@@ -199,7 +199,7 @@ class GoTests(unittest.TestCase):
                 """
         }
         result = self._run(platform_matrix, files)
-        self.assertIn("2 Go version(s) (1.22, 1.23)", result.message)
+        self.assertIn("2 Go versions (1.22, 1.23)", result.message)
 
 
 class GosecExclusionTests(unittest.TestCase):

@@ -151,7 +151,7 @@ class ActionPinningTests(unittest.TestCase):
     def test_fails_when_an_action_is_pinned_to_a_made_up_commit(self) -> None:
         result = _run({GITHUB_WORKFLOW: _workflow(f"actions/checkout@{'0' * 40}", f"o/r@{COMMIT}")})
         self.assertEqual(result.status, Status.FAIL)
-        self.assertEqual(result.message, "1 of 2 actions are not pinned to a commit")
+        self.assertEqual(result.message, "1 of 2 actions is not pinned to a commit")
         self.assertIn(
             f"{GITHUB_WORKFLOW}: actions/checkout@{'0' * 40} (pinned to a made-up commit: its SHA repeats a pattern)",
             result.details,
@@ -189,7 +189,7 @@ class BaseImagePinningTests(unittest.TestCase):
         self.assertEqual(
             self._run("FROM alpine:3.20\n"),
             Result.warned(
-                "1 of 1 base images are pinned to a tag rather than a digest",
+                "1 base image is pinned to a tag rather than a digest",
                 ".devcontainer/Dockerfile: alpine:3.20 (pinned to a tag)",
                 IMAGE_HINT,
             ),
@@ -212,7 +212,7 @@ class BaseImagePinningTests(unittest.TestCase):
             f"FROM ${{BASE}}@{DIGEST}\n"
         )
         result = self._run(dockerfile)
-        self.assertEqual(result.message, "1 of 2 base images are pinned to a tag rather than a digest")
+        self.assertEqual(result.message, "1 of 2 base images is pinned to a tag rather than a digest")
         self.assertIn(".devcontainer/Dockerfile: ubuntu:focal (pinned to a tag)", result.details)
 
 

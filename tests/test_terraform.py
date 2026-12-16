@@ -151,7 +151,7 @@ class TerraformTests(unittest.TestCase):
         files = {GITHUB_WORKFLOW: json.dumps({"jobs": {"validate": job}})}
         result = self._run(platform_matrix, files)
         self.assertEqual(result.status, Status.PASS)
-        self.assertIn("2 Terraform version(s) (1.10.3, 1.9.8)", result.message)
+        self.assertIn("2 Terraform versions (1.10.3, 1.9.8)", result.message)
 
     def test_opentofu_and_the_images_name_versions_too(self) -> None:
         job = github_steps("uses: opentofu/setup-opentofu@v1", "run: tofu validate")

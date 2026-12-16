@@ -55,7 +55,7 @@ class TopLevelGuardTests(unittest.TestCase):
         result = run_in_layout(self, "CMake C++", tests_run, files)
         self.assertEqual(result.status, Status.FAIL)
         self.assertIn("tests registered with CTest", result.message)
-        self.assertIn("1 file(s), but no CI configuration runs", result.message)
+        self.assertIn("1 file, but no CI configuration runs", result.message)
 
     def test_meson_is_subproject(self) -> None:
         build = "project('app', 'cpp')\nif not meson.is_subproject()\n  test('t', executable('t', 't.cpp'))\nendif\n"

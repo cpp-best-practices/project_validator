@@ -998,7 +998,7 @@
         ".github/workflows/ci.yml: test (ubuntu-latest, 8.12, BC): linux / 8.12 BC",
         ".github/workflows/ci.yml: coverage: linux / stable"
       ],
-      "message": "CI covers 3 OS(es) (linux, macos, windows), 3 Racket version(s) (8.12, 8.12 BC, stable), 7 combination(s)",
+      "message": "CI covers 3 OSes (linux, macos, windows), 3 Racket versions (8.12, 8.12 BC, stable), 7 combinations",
       "status": "PASS"
     },
     "repository-hygiene": {
@@ -1028,7 +1028,7 @@
     },
     "schema-validation": {
       "details": [],
-      "message": "CI validates all 2 file(s) with a published schema",
+      "message": "CI validates all 2 files with a published schema",
       "status": "PASS"
     },
     "secret-scanning": {
@@ -1061,7 +1061,7 @@
     },
     "tests-run": {
       "details": [],
-      "message": "rackunit tests (module+ test) in .rkt files: 1 file(s), run by raco test",
+      "message": "rackunit tests (module+ test) in .rkt files: 1 file, run by raco test",
       "status": "PASS"
     },
     "top-level-guard": {

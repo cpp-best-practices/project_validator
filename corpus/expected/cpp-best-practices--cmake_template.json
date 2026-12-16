@@ -788,7 +788,7 @@
         }
       ],
       "id": "check-ci-build-types",
-      "message": "all 6 OS/compiler combination(s) build Debug and Release; ASan and UBSan each run in Debug and Release builds",
+      "message": "all 6 OS/compiler combinations build Debug and Release; ASan and UBSan each run in Debug and Release builds",
       "status": "PASS"
     },
     {
@@ -893,7 +893,7 @@
       "check": "compiler-warnings",
       "details": [],
       "id": "check-compiler-warnings",
-      "message": "C++: strict compiler warning flags are enabled: -Wall -Wextra -Wpedantic -Wshadow -Wconversion for clang and gcc; /W4 /permissive- for msvc; Docker: strict mode is on in all 1 Dockerfile(s)",
+      "message": "C++: strict compiler warning flags are enabled: -Wall -Wextra -Wpedantic -Wshadow -Wconversion for clang and gcc; /W4 /permissive- for msvc; Docker: strict mode is on in 1 Dockerfile",
       "status": "PASS"
     },
     {
@@ -1053,7 +1053,7 @@
         }
       ],
       "id": "check-fuzz-testing",
-      "message": "fuzz targets in 1 file(s), run by CTest (fuzz_test/CMakeLists.txt): fuzz_tester_run, but the corpus starts empty on each run",
+      "message": "fuzz targets in 1 file, run by CTest (fuzz_test/CMakeLists.txt): fuzz_tester_run, but the corpus starts empty on each run",
       "status": "WARN"
     },
     {
@@ -1272,7 +1272,7 @@
         }
       ],
       "id": "check-platform-matrix",
-      "message": "CI covers 3 OS(es) (linux, macos, windows), 3 compiler(s) (clang, gcc, msvc), 6 combination(s)",
+      "message": "CI covers 3 OSes (linux, macos, windows), 3 compilers (clang, gcc, msvc), 6 combinations",
       "status": "PASS"
     },
     {
@@ -1340,7 +1340,7 @@
         }
       ],
       "id": "check-schema-validation",
-      "message": "4 of 5 file(s) with a published schema are not validated in CI",
+      "message": "4 of 5 files with a published schema are not validated in CI",
       "status": "FAIL"
     },
     {
@@ -1457,7 +1457,7 @@
         }
       ],
       "id": "check-tests-run",
-      "message": "C++: tests registered with CTest (enable_testing(), then add_test or a *_discover_tests call): 2 file(s), run by ctest; Docker: Dockerfiles: 1 file(s), but no CI configuration runs docker build . (or docker/build-push-action), container-structure-test test --image <image> --config <tests.yaml>, dgoss run <image> or devcontainers/ci with runCmd (or devcontainer exec)",
+      "message": "C++: tests registered with CTest (enable_testing(), then add_test or a *_discover_tests call): 2 files, run by ctest; Docker: Dockerfiles: 1 file, but no CI configuration runs docker build . (or docker/build-push-action), container-structure-test test --image <image> --config <tests.yaml>, dgoss run <image> or devcontainers/ci with runCmd (or devcontainer exec)",
       "status": "FAIL"
     },
     {
@@ -1478,7 +1478,7 @@
       "check": "vcs-ignore",
       "details": [],
       "id": "check-vcs-ignore",
-      "message": "C++: .gitignore ignores build/; Docker: each of 1 Dockerfile(s) builds in a context with a .dockerignore",
+      "message": "C++: .gitignore ignores build/; Docker: 1 Dockerfile builds in a context with a .dockerignore",
       "status": "PASS"
     },
     {

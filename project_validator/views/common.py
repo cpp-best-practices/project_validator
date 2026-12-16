@@ -24,7 +24,7 @@ from project_validator.questions import runs_of
 from project_validator.questions.reach import PATHED, FolderReach, folders
 from project_validator.runner import Report
 from project_validator.score import Score, where
-from project_validator.words import counted, folder
+from project_validator.words import counted, folder, thousands
 
 # How each status is shown, in words and as a symbol, worst first.
 STATUS_ORDER = (Status.ERROR, Status.FAIL, Status.WARN, Status.PASS, Status.SKIP)
@@ -127,7 +127,7 @@ def summary(reports: Sequence[Report]) -> str:
     """`49 checks: 30 passed, 8 warned, 3 failed, 8 skipped`."""
     found = counts(reports)
     outcomes = ", ".join(f"{found[status]} {OUTCOMES[status]}" for status in OUTCOMES if found[status])
-    return f"{len(reports)} checks: {outcomes}" if reports else "no checks were run"
+    return f"{counted(len(reports), 'check')}: {outcomes}" if reports else "no checks were run"
 
 
 # What the text views say after the summary: how to read on (upstream #549).
@@ -210,7 +210,7 @@ def _about_label(group: str, subject: str) -> str:
 def reading(analysis: Analysis) -> str:
     """`1,500 facts`, plus how many git-ignored paths were left out and how many places were read in part; no timings,
     so two runs of one commit print the same (#613)."""
-    found = [f"{len(analysis.facts.all):,} facts"]
+    found = [thousands(len(analysis.facts.all), "fact")]
     if count := len(analysis.ignored):
         found.append(f"{counted(count, 'path')} git ignores left out")
     if count := len(partly_read(analysis)):

@@ -387,6 +387,10 @@ def _history(files: Mapping[str, str], tags: Mapping[str, int] = {}) -> dict[str
     return {detail.group: detail for detail in found if detail.group in ("History", "Releases")}
 
 
+def _said(detail: Detail) -> tuple[str, Mapping[str, object]]:
+    return detail.subject, detail.data
+
+
 class HistoryTest(unittest.TestCase):
     def test_the_history_shows_its_age_its_last_year_and_its_authors(self) -> None:
         found = _history({"app.py": ""})["History"]
@@ -436,8 +440,22 @@ class HistoryTest(unittest.TestCase):
 
     def test_releases_show_the_latest_tag_and_how_often_they_come(self) -> None:
         found = _history({"app.py": ""}, {"v1.0.0": 1, "v1.1.0": 3, "v1.2.0": 4})["Releases"]
-        self.assertTrue(found.text.startswith("latest tag v1.2.0, of 2026-11-01; 3 version tags in the year before"))
-        self.assertEqual("v1.2.0", found.data["latest"])
+        self.assertEqual(
+            "latest tag v1.2.0, of 2026-11-01; 3 version tags in the year before the last commit, a median of 136 days "
+            "apart",
+            found.text,
+        )
+        self.assertEqual(("the repository", {"latest": "v1.2.0", "date": "2026-11-01", "tags": 3}), _said(found))
+
+    def test_one_version_tag_has_no_time_between_tags(self) -> None:
+        found = _history({"app.py": ""}, {"v1.2.0": 4})["Releases"]
+        self.assertEqual(
+            "latest tag v1.2.0, of 2026-11-01; 1 version tag in the year before the last commit", found.text
+        )
+
+    def test_a_history_without_version_tags_says_so(self) -> None:
+        found = _history({"app.py": ""}, {"nightly": 4})["Releases"]
+        self.assertEqual(("no version tags", {"latest": None, "date": None, "tags": 0}), (found.text, found.data))
 
     def test_the_manifests_version_is_set_beside_the_latest_tags(self) -> None:
         cargo = '[package]\nname = "app"\nversion = "1.3.0"\n'

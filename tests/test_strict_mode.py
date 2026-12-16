@@ -23,16 +23,16 @@ def _judged(language: str, *scripts: tuple[str, str], rest_only: frozenset[str] 
 class JudgeStrictModeTests(unittest.TestCase):
     def test_every_script_strict_passes(self) -> None:
         self.assertEqual(
-            _judged(SHELL, ("a.sh", ""), ("b.sh", "")), Result.passed("strict mode is on in all 2 script(s)")
+            _judged(SHELL, ("a.sh", ""), ("b.sh", "")), Result.passed("strict mode is on in all 2 scripts")
         )
 
     def test_the_share_without_it_fails_and_is_kept(self) -> None:
         result = _judged(SHELL, ("a.sh", "-e"), ("b.sh", ""))
         self.assertEqual(
             (result.status, result.message, result.details, result.floor),
-            (Status.FAIL, "strict mode is off in 1 of 2 script(s)", ("a.sh: lacks -e", _SHELL_HINT), 0.5),
+            (Status.FAIL, "strict mode is off in 1 of 2 scripts", ("a.sh: lacks -e", _SHELL_HINT), 0.5),
         )
-        self.assertEqual(_judged(SHELL, ("a.sh", "-e")).message, "strict mode is off in all 1 script(s)")
+        self.assertEqual(_judged(SHELL, ("a.sh", "-e")).message, "strict mode is off in 1 script")
         self.assertEqual(
             _judged(POWERSHELL, ("a.ps1", "Set-StrictMode -Version Latest")).details[-1],
             "start each script with Set-StrictMode and $ErrorActionPreference = 'Stop'",
@@ -50,7 +50,7 @@ class JudgeStrictModeTests(unittest.TestCase):
         self.assertEqual(
             _judged(SHELL, ("a.sh", "-u -o pipefail"), ("b.sh", ""), rest_only=frozenset({"a.sh"})),
             Result.warned(
-                "all 2 script(s) stop on the first failure, but 1 lack the rest of strict mode",
+                "all 2 scripts stop on the first failure, but 1 lacks the rest of strict mode",
                 "a.sh: lacks -u -o pipefail",
                 _SHELL_HINT,
                 held="rest",
@@ -61,10 +61,21 @@ class JudgeStrictModeTests(unittest.TestCase):
             (mixed.status, mixed.message, mixed.details, mixed.floor),
             (
                 Status.FAIL,
-                "strict mode is off in 1 of 3 script(s)",
+                "strict mode is off in 1 of 3 scripts",
                 ("a.sh: lacks -e", "b.sh: lacks -o pipefail", _SHELL_HINT),
                 2 / 3,
             ),
+        )
+
+    def test_the_warning_counts_one_script_and_several(self) -> None:
+        rest = frozenset({"a.sh", "b.sh"})
+        self.assertEqual(
+            _judged(SHELL, ("a.sh", "-u"), rest_only=rest).message,
+            "1 script stops on the first failure, but lacks the rest of strict mode",
+        )
+        self.assertEqual(
+            _judged(SHELL, ("a.sh", "-u"), ("b.sh", "-u"), ("c.sh", ""), rest_only=rest).message,
+            "all 3 scripts stop on the first failure, but 2 lack the rest of strict mode",
         )
 
     def test_the_answer_lists_its_scripts(self) -> None:

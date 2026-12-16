@@ -602,7 +602,7 @@
     },
     "schema-validation": {
       "details": [],
-      "message": "CI validates the documents against their schemas with spectral, redocly; Published schemas: CI validates all 1 file(s) with a published schema",
+      "message": "CI validates the documents against their schemas with spectral, redocly; Published schemas: CI validates 1 file with a published schema",
       "status": "PASS"
     },
     "secret-scanning": {

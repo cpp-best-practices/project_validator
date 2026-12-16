@@ -1121,7 +1121,7 @@
         ".github/workflows/ci.yml: coverage: linux / default",
         ".github/workflows/ci.yml: lint: linux / default"
       ],
-      "message": "CI covers 3 OS(es) (linux, macos, windows), 3 R version(s) (devel, oldrel-1, release), 5 combination(s)",
+      "message": "CI covers 3 OSes (linux, macos, windows), 3 R versions (devel, oldrel-1, release), 5 combinations",
       "status": "PASS"
     },
     "repository-hygiene": {
@@ -1151,7 +1151,7 @@
     },
     "schema-validation": {
       "details": [],
-      "message": "CI validates all 2 file(s) with a published schema",
+      "message": "CI validates all 2 files with a published schema",
       "status": "PASS"
     },
     "secret-scanning": {
@@ -1181,7 +1181,7 @@
     },
     "tests-run": {
       "details": [],
-      "message": "testthat (tests/testthat/test-*.R) or tinytest (inst/tinytest/test_*.R) files and test scripts (tests/*.R): 2 file(s), run by R CMD check",
+      "message": "testthat (tests/testthat/test-*.R) or tinytest (inst/tinytest/test_*.R) files and test scripts (tests/*.R): 2 files, run by R CMD check",
       "status": "PASS"
     },
     "top-level-guard": {

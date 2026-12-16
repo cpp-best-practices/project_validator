@@ -160,7 +160,7 @@ class FuzzingActionTests(unittest.TestCase):
                 self.assertEqual(project_facts(files).of(Unknown), ())
                 # Allowing unknowns: whether OSS-Fuzz keeps CIFuzz's corpus is outside the repository (#557).
                 result = run_as(self, fuzz_testing, files, PYTHON, options=Options(allow_unknown=True))
-                self.assertTrue(result.message.startswith("fuzz targets in 1 file(s), run by"), result)
+                self.assertTrue(result.message.startswith("fuzz targets in 1 file, run by"), result)
 
 
 if __name__ == "__main__":

@@ -48,7 +48,7 @@ from project_validator.views.common import (
 )
 from project_validator.views.console import STYLES
 from project_validator.views.progress import STAGE_NAMES
-from project_validator.words import folder, plain
+from project_validator.words import folder, plain, thousands
 
 if TYPE_CHECKING:
     from textual.app import App
@@ -115,7 +115,7 @@ def detected(analysis: Analysis) -> str:
     lines += _about(analysis)
     lines += ["", "[bold]How it was read[/]"]
     lines += [
-        f"  {markup(STAGE_NAMES.get(stage.name, stage.name))}: {stage.found:,} facts, {stage.seconds:.2f} s"
+        f"  {markup(STAGE_NAMES.get(stage.name, stage.name))}: {thousands(stage.found, 'fact')}, {stage.seconds:.2f} s"
         for stage in analysis.stages
     ]
     return "\n".join(lines)

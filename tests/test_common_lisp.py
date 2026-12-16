@@ -120,7 +120,7 @@ class CommonLispTests(unittest.TestCase):
 
     def test_the_platform_matrix_counts_implementations(self) -> None:
         result = self._run(platform_matrix, {GITHUB_WORKFLOW: LISP_MATRIX})
-        self.assertIn("2 Lisp implementation(s) (ccl-bin, sbcl-bin)", result.message)
+        self.assertIn("2 Lisp implementations (ccl-bin, sbcl-bin)", result.message)
         for line, implementation in (
             ("ros install ecl && ros run --eval '(asdf:test-system :shop)'", "ecl"),
             ("ros use ccl-bin/1.12.2", "ccl-bin/1.12.2"),
@@ -128,6 +128,4 @@ class CommonLispTests(unittest.TestCase):
             (TEST_SYSTEM, "default"),
         ):
             with self.subTest(line=line):
-                self.assertIn(
-                    f"1 Lisp implementation(s) ({implementation})", self._run(platform_matrix, ci(line)).message
-                )
+                self.assertIn(f"1 Lisp implementation ({implementation})", self._run(platform_matrix, ci(line)).message)

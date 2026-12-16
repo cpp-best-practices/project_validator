@@ -6,6 +6,7 @@ from dataclasses import replace
 
 from project_validator.core import Detail, Result, Status
 from project_validator.questions.license import LicenseAnswer
+from project_validator.words import counted
 
 HINT = "add a LICENSE file with the text of a license (see https://choosealicense.com)"
 
@@ -92,7 +93,7 @@ def _judged(answer: LicenseAnswer) -> Result:
     if not answer.files and answer.packages:
         names = ", ".join(sorted(answer.packages_licenses())) or "unrecognised licenses"
         return Result.warned(
-            f"no license file at the root; {len(answer.packages)} package license file(s) ({names})",
+            f"no license file at the root; {counted(len(answer.packages), 'package license file')} ({names})",
             "add a LICENSE at the root too, so that the repository says how it is licensed",
             *(Detail.whole(path) for path, _ in answer.packages),
         )

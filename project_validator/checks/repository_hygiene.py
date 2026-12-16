@@ -13,6 +13,7 @@ from project_validator.core import Context, Detail, Result, repository_check, re
 from project_validator.ecosystems import registered
 from project_validator.facts.roles import role
 from project_validator.facts.structure import SourceFile
+from project_validator.words import counted
 
 # Unicode bidirectional controls, which reorder how source reads (CVE-2021-42574).
 _BIDI = re.compile("[\u202a-\u202e\u2066-\u2069]")
@@ -118,5 +119,5 @@ def repository_hygiene(context: Context) -> Result:
     listed = [*product, *tests]
     details = [*listed[:LISTED], *((f"and {len(listed) - LISTED} more",) if len(listed) > LISTED else ()), HINT]
     if product:
-        return Result.failed(f"{len(product)} defect(s) in the repository's files", *details)
-    return Result.warned(f"{len(tests)} defect(s), in test code only (fixtures kept on purpose?)", *details)
+        return Result.failed(f"{counted(len(product), 'defect')} in the repository's files", *details)
+    return Result.warned(f"{counted(len(tests), 'defect')}, in test code only (fixtures kept on purpose?)", *details)

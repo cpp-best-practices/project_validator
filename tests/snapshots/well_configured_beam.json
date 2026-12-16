@@ -1959,7 +1959,7 @@
         ".github/workflows/ci.yml: test (windows-latest, 1.18, 27): windows / Elixir 1.18 / OTP 27",
         ".github/workflows/ci.yml: erlang: linux / Elixir 1.18 / OTP 27"
       ],
-      "message": "CI covers 2 OS(es) (linux, windows), 2 Erlang/OTP or Elixir version(s) (Elixir 1.17 / OTP 27, Elixir 1.18 / OTP 27), 4 combination(s)",
+      "message": "CI covers 2 OSes (linux, windows), 2 Erlang/OTP or Elixir versions (Elixir 1.17 / OTP 27, Elixir 1.18 / OTP 27), 4 combinations",
       "status": "PASS"
     },
     "repository-hygiene": {
@@ -1989,7 +1989,7 @@
     },
     "schema-validation": {
       "details": [],
-      "message": "CI validates all 2 file(s) with a published schema",
+      "message": "CI validates all 2 files with a published schema",
       "status": "PASS"
     },
     "secret-scanning": {
@@ -2019,7 +2019,7 @@
     },
     "tests-run": {
       "details": [],
-      "message": "ExUnit tests (test/**/*_test.exs), EUnit tests (*_test() functions) and Common Test suites (*_SUITE.erl): 1 file(s), run by mix test",
+      "message": "ExUnit tests (test/**/*_test.exs), EUnit tests (*_test() functions) and Common Test suites (*_SUITE.erl): 1 file, run by mix test",
       "status": "PASS"
     },
     "top-level-guard": {

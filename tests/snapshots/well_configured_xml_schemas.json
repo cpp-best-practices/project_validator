@@ -612,7 +612,7 @@
     },
     "schema-validation": {
       "details": [],
-      "message": "CI validates the documents against their schemas with xmllint; Published schemas: CI validates all 1 file(s) with a published schema",
+      "message": "CI validates the documents against their schemas with xmllint; Published schemas: CI validates 1 file with a published schema",
       "status": "PASS"
     },
     "secret-scanning": {
@@ -642,7 +642,7 @@
     },
     "tests-run": {
       "details": [],
-      "message": "XSpec suites (*.xspec): 1 file(s), run by XSpec",
+      "message": "XSpec suites (*.xspec): 1 file, run by XSpec",
       "status": "PASS"
     },
     "top-level-guard": {

@@ -9,6 +9,7 @@ from project_validator.core import Context, Placed, Result
 from project_validator.facts.roles import role
 from project_validator.facts.structure import CONFIGURATION_DIRECTORIES
 from project_validator.questions.published import Entry, commands, entries, entry_for, validated
+from project_validator.words import every, share
 
 
 def published(context: Context) -> Placed | None:
@@ -29,7 +30,7 @@ def published(context: Context) -> Placed | None:
         return Placed(
             ecosystem="Published schemas",
             unit=".",
-            result=Result.passed(f"CI validates all {count} file(s) with a published schema"),
+            result=Result.passed(f"CI validates {every(count, 'file')} with a published schema"),
         )
     return Placed(ecosystem="Published schemas", unit=".", result=_unvalidated(missing, count))
 
@@ -39,7 +40,8 @@ def _unvalidated(missing: list[tuple[str, Entry]], count: int) -> Result:
     # A file left unvalidated fails, as code no run reaches does; the slot keeps the validated share (ground-truth
     # rule, 2026-12-08).
     result = Result.failed(
-        f"{len(missing)} of {count} file(s) with a published schema are not validated in CI",
+        f"{share(len(missing), count, 'file')} with a published schema {'is' if len(missing) == 1 else 'are'} not "
+        "validated in CI",
         *(_validate(path, entry) for path, entry in missing),
         "validate them in CI, e.g. with check-jsonschema (or its pre-commit hooks)",
     )

@@ -1882,7 +1882,7 @@
     },
     "ci-build-types": {
       "details": [],
-      "message": "all 6 OS/Rust toolchain combination(s) build Debug and Release; ASan runs in Debug and Release builds",
+      "message": "all 6 OS/Rust toolchain combinations build Debug and Release; ASan runs in Debug and Release builds",
       "status": "PASS"
     },
     "ci-current": {
@@ -1978,7 +1978,7 @@
         "corpus: committed seed corpus fuzz/corpus",
         "fuzzing time of cargo fuzz run parse: 30 seconds"
       ],
-      "message": "fuzz targets in 1 file(s), run by cargo-fuzz",
+      "message": "fuzz targets in 1 file, run by cargo-fuzz",
       "status": "PASS"
     },
     "hardening": {
@@ -2033,7 +2033,7 @@
         ".github/workflows/ci.yml: test (windows-latest, nightly, ): windows / nightly",
         ".github/workflows/ci.yml: test (windows-latest, nightly, -Zsanitizer=address): windows / nightly"
       ],
-      "message": "CI covers 3 OS(es) (linux, macos, windows), 2 Rust toolchain(s) (nightly, stable), 6 combination(s)",
+      "message": "CI covers 3 OSes (linux, macos, windows), 2 Rust toolchains (nightly, stable), 6 combinations",
       "status": "PASS"
     },
     "repository-hygiene": {
@@ -2063,7 +2063,7 @@
     },
     "schema-validation": {
       "details": [],
-      "message": "CI validates all 3 file(s) with a published schema",
+      "message": "CI validates all 3 files with a published schema",
       "status": "PASS"
     },
     "secret-scanning": {
@@ -2093,7 +2093,7 @@
     },
     "tests-run": {
       "details": [],
-      "message": "#[test] functions: 1 file(s), run by cargo test",
+      "message": "#[test] functions: 1 file, run by cargo test",
       "status": "PASS"
     },
     "top-level-guard": {

@@ -795,7 +795,7 @@
     },
     "schema-validation": {
       "details": [],
-      "message": "JSON Schema: CI validates the documents against their schemas with check-jsonschema, ajv; XML schemas: CI validates the documents against their schemas with xmllint; Published schemas: CI validates all 1 file(s) with a published schema",
+      "message": "JSON Schema: CI validates the documents against their schemas with check-jsonschema, ajv; XML schemas: CI validates the documents against their schemas with xmllint; Published schemas: CI validates 1 file with a published schema",
       "status": "PASS"
     },
     "secret-scanning": {

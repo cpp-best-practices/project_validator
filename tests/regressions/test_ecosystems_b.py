@@ -107,7 +107,7 @@ class LuaAndLatexTests(unittest.TestCase):
         files = _matrix(matrix, setup, {"run": NVIM_PLENARY})
         files[GITHUB_WORKFLOW] = files[GITHUB_WORKFLOW].replace(f'"runs-on": "{CI}"', '"runs-on": "${{ matrix.os }}"')
         result = _run(platform_matrix, "Lua sources", {**PLENARY_SPEC, **files})
-        self.assertIn("2 OS(es) (linux, macos)", result.message)
+        self.assertIn("2 OSes (linux, macos)", result.message)
         for version in ("nightly", "stable"):
             with self.subTest(version=version):
                 self.assertIn(version, result.message)
@@ -271,14 +271,14 @@ class ScalaTests(unittest.TestCase):
         setup = _action(SETUP_JAVA, **{"java-version": "${{ matrix.java }}"})
         result = _run(platform_matrix, SBT, _matrix(matrix, setup, {"run": "sbt '++ ${{ matrix.scala }}' test"}))
         self.assertIn("JDK 8 / Scala 2.12", result.message)
-        self.assertIn("6 combination(s)", result.message)
+        self.assertIn("6 combinations", result.message)
 
     def test_a_jdk_version_from_a_fallback_expression_is_read(self) -> None:
         """`java-version: ${{ matrix.java || '17' }}` over `java: ['17', '21']` names JDK 17 and JDK 21
         (scalameta/scalafmt)."""
         setup = _action(SETUP_JAVA, **{"java-version": "${{ matrix.java || '17' }}"})
         result = _run(platform_matrix, SBT, _matrix({"java": ["17", "21"]}, setup, {"run": "sbt test"}))
-        self.assertIn("2 JDK or Scala version(s) (JDK 17, JDK 21)", result.message)
+        self.assertIn("2 JDK or Scala versions (JDK 17, JDK 21)", result.message)
 
 
 SHELL = "Shell scripts"
@@ -524,7 +524,7 @@ class OCamlTests(unittest.TestCase):
             {"run": "opam exec -- dune build"},
         )
         result = _run(platform_matrix, DUNE, _matrix({"ocamlv": ["4.14.4", "5.5.0"]}, *steps))
-        self.assertIn("2 OCaml version(s) (4.14.4, 5.5.0)", result.message)
+        self.assertIn("2 OCaml versions (4.14.4, 5.5.0)", result.message)
 
     def test_setup_ocamls_lint_fmt_action_is_the_format_check(self) -> None:
         """`uses: ocaml/setup-ocaml/lint-fmt@v3` runs `dune build @fmt` and fails on unformatted files: with an
@@ -598,7 +598,7 @@ class RustTests(unittest.TestCase):
         runner's default (nushell/nushell, astral-sh/ruff)."""
         pinned = {"rust-toolchain.toml": '[toolchain]\nchannel = "1.80"\n'}
         result = _run(platform_matrix, RUST, {**pinned, **github_job(CI, "cargo test")})
-        self.assertIn("1 Rust toolchain(s) (1.80)", result.message)
+        self.assertIn("1 Rust toolchain (1.80)", result.message)
 
 
 ZIG = "Zig build"
@@ -641,7 +641,7 @@ class ZigTests(unittest.TestCase):
         is 0.14.0, not "default" (Hejsil/zig-clap, zls, libxev, ghostty)."""
         files = {**MANIFEST, **github_steps("uses: mlugg/setup-zig@v2", "run: zig build test")}
         result = _run(platform_matrix, ZIG, files)
-        self.assertIn("1 Zig version(s) (0.14.0)", result.message)
+        self.assertIn("1 Zig version (0.14.0)", result.message)
 
     def test_zig_build_fuzz_and_test_fuzz_run_the_fuzzers(self) -> None:
         """`zig build fuzz` (a fuzz step in build.zig) and `zig build test --fuzz` (std.testing.fuzz) run the

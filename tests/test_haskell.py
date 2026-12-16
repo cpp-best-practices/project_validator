@@ -281,10 +281,10 @@ class HaskellTests(unittest.TestCase):
     def test_ghc_versions(self) -> None:
         matrix = {"ghc": ["9.8", "9.10"], "os": ["ubuntu-latest", "macos-latest"]}
         files = github_job("${{ matrix.os }}", "cabal test", matrix=matrix)
-        self.assertIn("2 GHC version(s) (9.10, 9.8)", self._run(platform_matrix, files).message)
+        self.assertIn("2 GHC versions (9.10, 9.8)", self._run(platform_matrix, files).message)
         nested = {"versions": [{"ghc": "9.6"}, {"ghc": "9.12"}], "os": ["ubuntu-latest", "windows-latest"]}
         files = github_job("${{ matrix.os }}", "ghcup install ghc --set ${{ matrix.versions.ghc }}", matrix=nested)
-        self.assertIn("2 GHC version(s) (9.12, 9.6)", self._run(platform_matrix, files).message)
+        self.assertIn("2 GHC versions (9.12, 9.6)", self._run(platform_matrix, files).message)
 
     def test_stackage_snapshots_are_toolchains_of_their_own(self) -> None:
         files = github_job("${{ matrix.os }}", "stack test --resolver lts-22.0", matrix={"os": ["ubuntu-latest"]})

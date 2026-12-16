@@ -30,7 +30,7 @@ class TypstTests(unittest.TestCase):
         for line in ("typst compile main.typ", "typst c main.typ main.pdf"):
             with self.subTest(line=line):
                 self.assertEqual(
-                    self._run(tests_run, ci(line)), Result.passed("documents (*.typ): 1 file(s), run by typst compile")
+                    self._run(tests_run, ci(line)), Result.passed("documents (*.typ): 1 file, run by typst compile")
                 )
         self.assertEqual(self._run(tests_run, ci("typst watch main.typ")).status, Status.FAIL)
         for line, tool in (("typstyle --check main.typ", "typstyle"), ("typstfmt --check main.typ", "typstfmt")):

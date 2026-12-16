@@ -210,7 +210,7 @@ class DartTests(unittest.TestCase):
 
     def test_the_platform_matrix_counts_dart_or_flutter_sdks(self) -> None:
         result = self._run(platform_matrix, {GITHUB_WORKFLOW: DART_SDK_MATRIX})
-        self.assertIn("2 Dart or Flutter SDK version(s) (Dart 3.5, Dart stable)", result.message)
+        self.assertIn("2 Dart or Flutter SDK versions (Dart 3.5, Dart stable)", result.message)
         flutter = github_steps("uses: subosito/flutter-action@v2", "run: flutter test")
         flutter[GITHUB_WORKFLOW] = flutter[GITHUB_WORKFLOW].replace(
             '"uses": "subosito/flutter-action@v2"',
@@ -219,9 +219,9 @@ class DartTests(unittest.TestCase):
         self.assertIn("(Flutter 3.24.0)", self._run(platform_matrix, flutter).message)
         # The channel names the SDK when no version is given; with both, the version alone counts.
         for inputs, expected in (
-            ('{"channel": "stable"}', "1 Dart or Flutter SDK version(s) (Flutter stable)"),
-            ('{"flutter-version": "3.24.0", "channel": "stable"}', "1 Dart or Flutter SDK version(s) (Flutter 3.24.0)"),
-            ("{}", "1 Dart or Flutter SDK version(s) (Flutter stable)"),
+            ('{"channel": "stable"}', "1 Dart or Flutter SDK version (Flutter stable)"),
+            ('{"flutter-version": "3.24.0", "channel": "stable"}', "1 Dart or Flutter SDK version (Flutter 3.24.0)"),
+            ("{}", "1 Dart or Flutter SDK version (Flutter stable)"),
         ):
             with self.subTest(inputs=inputs):
                 step = github_steps("uses: subosito/flutter-action@v2", "run: flutter test")

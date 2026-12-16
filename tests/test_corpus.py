@@ -238,7 +238,7 @@ class SignedOffTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("o/r: differs from its signed-off report\n--- signed off\n+++ now", printed)
         self.assertIn('-  "results": [\n', printed)
-        self.assertIn("1 differ from their signed-off reports", printed)
+        self.assertIn("1 differs from its signed-off report", printed)
 
     def test_the_difference_is_a_unified_diff(self) -> None:
         with temp_project({"o--r.json": "a\nb\n"}) as root:
@@ -286,9 +286,9 @@ class ReviewSummaryTests(unittest.TestCase):
         printed, _ = self.summarised(files)
         self.assertIn("2 reports", printed)
         self.assertIn("gaming-hole      high    2", printed)
-        self.assertIn("## gaming-hole / coverage: 2 project(s)", printed)
+        self.assertIn("## gaming-hole / coverage: 2 projects", printed)
         self.assertIn("o/b: [high] a threshold of 0", printed)
-        self.assertIn("## wrong-result / (none): 1 project(s)", printed)
+        self.assertIn("## wrong-result / (none): 1 project", printed)
         self.assertIn("Levels: {0: 1, 1: 1}", printed)
         self.assertIn("Meaningful: {'real': 2, 'busywork': 2}", printed)
 
@@ -307,7 +307,7 @@ class ReviewSummaryTests(unittest.TestCase):
         printed, warned = self.summarised(files)
         self.assertIn(
             "5 moves tried, 3 measured and not caught: median +1.0, largest +7.5;"
-            " 1 of 2 projects have one worth 2 points or more",
+            " 1 of 2 projects has one worth 2 points or more",
             printed,
         )
         self.assertIn("o/a: 7.5 pts, caught=no: --version", printed)

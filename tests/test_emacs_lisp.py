@@ -173,16 +173,16 @@ class EmacsLispTests(unittest.TestCase):
 
     def test_the_platform_matrix_counts_emacs_versions(self) -> None:
         result = self._run(platform_matrix, {GITHUB_WORKFLOW: EMACS_MATRIX})
-        self.assertIn("2 Emacs version(s) (29.4, snapshot)", result.message)
+        self.assertIn("2 Emacs versions (29.4, snapshot)", result.message)
         for files, version in (
             (ci("docker run silex/emacs:30.1 eask test ert"), "30.1"),
             (ci("eask test ert test/*.el"), "default"),
         ):
             with self.subTest(files=files):
-                self.assertIn(f"1 Emacs version(s) ({version})", self._run(platform_matrix, files).message)
+                self.assertIn(f"1 Emacs version ({version})", self._run(platform_matrix, files).message)
         other = github_steps("uses: fortran-lang/setup-fortran@v1", "run: eask test ert")
         other[GITHUB_WORKFLOW] = other[GITHUB_WORKFLOW].replace(
             '"uses": "fortran-lang/setup-fortran@v1"',
             '"uses": "fortran-lang/setup-fortran@v1", "with": {"version": "14"}',
         )
-        self.assertIn("1 Emacs version(s) (default)", self._run(platform_matrix, other).message)
+        self.assertIn("1 Emacs version (default)", self._run(platform_matrix, other).message)

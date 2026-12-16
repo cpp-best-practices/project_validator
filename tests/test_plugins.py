@@ -59,12 +59,16 @@ class DiscoverTests(unittest.TestCase):
         self.assertIn("readme", [c.name for c in plugins.checks])
         self.assertIn("Example CI", [p.name for p in plugins.providers])
 
-    def test_rejects_duplicate_check_names(self) -> None:
-        with (
-            temp_project({"a.py": PLUGIN, "b.py": PLUGIN}) as directory,
-            self.assertRaisesRegex(PluginError, "duplicate check name"),
-        ):
+    def test_rejects_a_duplicate_check_name(self) -> None:
+        with temp_project({"a.py": PLUGIN, "b.py": PLUGIN}) as directory, self.assertRaises(PluginError) as raised:
             discover([directory])
+        self.assertEqual(str(raised.exception), "duplicate check name: readme")
+
+    def test_rejects_several_duplicate_check_names_together(self) -> None:
+        two = PLUGIN + PLUGIN.split("\n\n\n")[-1].replace("readme", "another")
+        with temp_project({"a.py": two, "b.py": two}) as directory, self.assertRaises(PluginError) as raised:
+            discover([directory])
+        self.assertEqual(str(raised.exception), "duplicate check names: another, readme")
 
     def test_reports_broken_plugins(self) -> None:
         with (

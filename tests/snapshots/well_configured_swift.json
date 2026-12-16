@@ -1249,7 +1249,7 @@
     },
     "ci-build-types": {
       "details": [],
-      "message": "all 6 OS/Swift toolchain combination(s) build Debug and Release; ASan runs in Debug and Release builds",
+      "message": "all 6 OS/Swift toolchain combinations build Debug and Release; ASan runs in Debug and Release builds",
       "status": "PASS"
     },
     "ci-current": {
@@ -1346,7 +1346,7 @@
         "corpus: committed seed corpus Fuzz/corpus",
         "fuzzing time of .build/debug/AppFuzz Fuzz/corpus: 30 seconds"
       ],
-      "message": "fuzz targets in 1 file(s), run by libFuzzer",
+      "message": "fuzz targets in 1 file, run by libFuzzer",
       "status": "PASS"
     },
     "hardening": {
@@ -1402,7 +1402,7 @@
         ".github/workflows/ci.yml: test (windows-latest, 6.1, --sanitize=address): windows / 6.1",
         ".github/workflows/ci.yml: fuzz: linux / 6.1"
       ],
-      "message": "CI covers 3 OS(es) (linux, macos, windows), 2 Swift toolchain(s) (6.0, 6.1), 6 combination(s)",
+      "message": "CI covers 3 OSes (linux, macos, windows), 2 Swift toolchains (6.0, 6.1), 6 combinations",
       "status": "PASS"
     },
     "repository-hygiene": {
@@ -1432,7 +1432,7 @@
     },
     "schema-validation": {
       "details": [],
-      "message": "CI validates all 2 file(s) with a published schema",
+      "message": "CI validates all 2 files with a published schema",
       "status": "PASS"
     },
     "secret-scanning": {
@@ -1462,7 +1462,7 @@
     },
     "tests-run": {
       "details": [],
-      "message": "XCTestCase classes or Swift Testing @Test functions: 1 file(s), run by swift test or xcodebuild test",
+      "message": "XCTestCase classes or Swift Testing @Test functions: 1 file, run by swift test or xcodebuild test",
       "status": "PASS"
     },
     "top-level-guard": {

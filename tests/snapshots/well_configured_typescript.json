@@ -1427,7 +1427,7 @@
         "corpus: committed seed corpus fuzz/corpus",
         "fuzzing time of jazzer fuzz/add.fuzz.ts fuzz/corpus: 30 seconds"
       ],
-      "message": "fuzz targets in 1 file(s), run by Jazzer.js",
+      "message": "fuzz targets in 1 file, run by Jazzer.js",
       "status": "PASS"
     },
     "hardening": {
@@ -1476,7 +1476,7 @@
         ".github/workflows/ci.yml: test (windows-latest, 22): windows / 22",
         ".github/workflows/ci.yml: test (windows-latest, 24): windows / 24"
       ],
-      "message": "CI covers 3 OS(es) (linux, macos, windows), 2 runtime version(s) (22, 24), 6 combination(s)",
+      "message": "CI covers 3 OSes (linux, macos, windows), 2 runtime versions (22, 24), 6 combinations",
       "status": "PASS"
     },
     "repository-hygiene": {
@@ -1506,7 +1506,7 @@
     },
     "schema-validation": {
       "details": [],
-      "message": "CI validates all 4 file(s) with a published schema",
+      "message": "CI validates all 4 files with a published schema",
       "status": "PASS"
     },
     "secret-scanning": {
@@ -1536,7 +1536,7 @@
     },
     "tests-run": {
       "details": [],
-      "message": "*.test.*, *.spec.*, __tests__/ or test/ files: 1 file(s), run by a JavaScript test runner",
+      "message": "*.test.*, *.spec.*, __tests__/ or test/ files: 1 file, run by a JavaScript test runner",
       "status": "PASS"
     },
     "top-level-guard": {

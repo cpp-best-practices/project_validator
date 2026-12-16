@@ -1360,7 +1360,7 @@
         ".github/workflows/ci.yml: test (windows-latest, 3.3): windows / 3.3",
         ".github/workflows/ci.yml: test (windows-latest, 3.4): windows / 3.4"
       ],
-      "message": "CI covers 3 OS(es) (linux, macos, windows), 2 Ruby version(s) (3.3, 3.4), 6 combination(s)",
+      "message": "CI covers 3 OSes (linux, macos, windows), 2 Ruby versions (3.3, 3.4), 6 combinations",
       "status": "PASS"
     },
     "repository-hygiene": {
@@ -1390,7 +1390,7 @@
     },
     "schema-validation": {
       "details": [],
-      "message": "CI validates all 2 file(s) with a published schema",
+      "message": "CI validates all 2 files with a published schema",
       "status": "PASS"
     },
     "secret-scanning": {
@@ -1420,7 +1420,7 @@
     },
     "tests-run": {
       "details": [],
-      "message": "spec/**/*_spec.rb or test/**/*_test.rb files: 1 file(s), run by rspec, rake test or rails test",
+      "message": "spec/**/*_spec.rb or test/**/*_test.rb files: 1 file, run by rspec, rake test or rails test",
       "status": "PASS"
     },
     "top-level-guard": {

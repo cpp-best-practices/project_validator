@@ -222,5 +222,5 @@ class ClojureTests(unittest.TestCase):
 
     def test_the_platform_matrix_counts_jdk_versions(self) -> None:
         result = self._run(platform_matrix, {GITHUB_WORKFLOW: JDK_MATRIX})
-        self.assertIn("2 JDK version(s) (17, 21)", result.message)
-        self.assertIn("1 JDK version(s) (default)", self._run(platform_matrix, ci("lein test")).message)
+        self.assertIn("2 JDK versions (17, 21)", result.message)
+        self.assertIn("1 JDK version (default)", self._run(platform_matrix, ci("lein test")).message)

@@ -1059,7 +1059,7 @@
         ".github/workflows/ci.yml: test (windows-latest, 5.2): windows / 5.2",
         ".github/workflows/ci.yml: lint: linux / 5.2"
       ],
-      "message": "CI covers 3 OS(es) (linux, macos, windows), 2 OCaml version(s) (4.14, 5.2), 6 combination(s)",
+      "message": "CI covers 3 OSes (linux, macos, windows), 2 OCaml versions (4.14, 5.2), 6 combinations",
       "status": "PASS"
     },
     "repository-hygiene": {
@@ -1089,7 +1089,7 @@
     },
     "schema-validation": {
       "details": [],
-      "message": "CI validates all 2 file(s) with a published schema",
+      "message": "CI validates all 2 files with a published schema",
       "status": "PASS"
     },
     "secret-scanning": {
@@ -1119,7 +1119,7 @@
     },
     "tests-run": {
       "details": [],
-      "message": "test stanzas, inline_tests, cram tests or runtest rules in dune files: 1 file(s), run by dune test",
+      "message": "test stanzas, inline_tests, cram tests or runtest rules in dune files: 1 file, run by dune test",
       "status": "PASS"
     },
     "top-level-guard": {

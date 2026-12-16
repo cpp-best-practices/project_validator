@@ -68,7 +68,7 @@ from project_validator.views.common import (
     unrecognised,
 )
 from project_validator.views.theme import STYLESHEET, THEME_SCRIPT, asset
-from project_validator.words import CODE, folder
+from project_validator.words import CODE, counted, folder
 
 UNIT_HEADERS = ("Directory", "Role", "Built with", "Languages and formats")
 JOB_HEADERS = ("Job", "OS", "Compilers", "Toolchains", "Builds", "Configurations")
@@ -131,7 +131,7 @@ def _status_chips(analysis: Analysis) -> str:
 
 def _score_chips(scored: Score) -> str:
     chips = [
-        f'<span class="chip">{scored.gates} of {len(scored.cells)} gates in place</span>',
+        f'<span class="chip">{scored.in_place()}</span>',
     ]
     if scored.extra:
         chips.append(f'<span class="chip">+{credit(scored.extra)} extra credit</span>')
@@ -463,7 +463,7 @@ def _jobs(rows: Iterable[Sequence[str]], count: int) -> str:
     if count <= JOBS_SHOWN:
         return shown
     rest = table(JOB_HEADERS, rows[JOBS_SHOWN:], "More CI jobs")
-    return f'{shown}<details><summary class="muted">{count - JOBS_SHOWN} more jobs</summary>{rest}</details>'
+    return f'{shown}<details><summary class="muted">{counted(count - JOBS_SHOWN, "more job")}</summary>{rest}</details>'
 
 
 DETAILS_SHOWN = 2  # a place's details shown before the rest are folded away

@@ -109,7 +109,7 @@ class ParseTests(unittest.TestCase):
             '[[project]]\nname = "o/r"\nlanguage = "Go"\nkind = "tool"\n': "o/r: missing consent",
             '[[project]]\nname = "o/r"\nlanguage = "Go"\nconsent = "seed"\n': "o/r: missing kind",
             '[[project]]\nname = "o/r"\nlanguage = "Go"\nkind = "tool"\nconsent = "seed"\nbranches = "x"\n': (
-                "unknown field(s) branches"
+                "unknown field branches"
             ),
             '[[project]]\nname = "o/r"\nlanguage = "Go"\nkind = "tool"\nconsent = "seed"\nexclude = "x"\n': (
                 "expected a list"
@@ -662,7 +662,7 @@ class SiteTests(unittest.TestCase):
             "a seed, awaiting a maintainer's confirmation",
             f'commit <a href="https://github.com/o/first/commit/{"b" * 40}"><code>bbbbbbbbbbbb</code></a>',
             f"score version {SCORE_VERSION}",
-            "2 check(s) judged by what could be read",
+            "2 checks judged by what could be read",
             '<span class="chip">3 of 4 gates in place</span>',
             "<svg ",
             '<td><code>fuzz-testing</code> <a class="aside" href="',

@@ -224,7 +224,7 @@ class OCamlTests(unittest.TestCase):
 
     def test_the_platform_matrix_counts_compiler_versions(self) -> None:
         result = self._run(platform_matrix, {GITHUB_WORKFLOW: OCAML_MATRIX})
-        self.assertIn("2 OCaml version(s) (4.14.x, 5.2)", result.message)
+        self.assertIn("2 OCaml versions (4.14.x, 5.2)", result.message)
         for line, version in (
             ("docker run ocaml/opam:debian-12-ocaml-5.1 dune build", "5.1"),
             ("opam switch create . ocaml-base-compiler.5.2.0", "5.2.0"),
@@ -232,10 +232,10 @@ class OCamlTests(unittest.TestCase):
             ("opam exec -- dune build", "default"),
         ):
             with self.subTest(line=line):
-                self.assertIn(f"1 OCaml version(s) ({version})", self._run(platform_matrix, ci(line)).message)
+                self.assertIn(f"1 OCaml version ({version})", self._run(platform_matrix, ci(line)).message)
         steps = github_steps("uses: ocaml/setup-ocaml@v3", "run: dune build")
         steps[GITHUB_WORKFLOW] = steps[GITHUB_WORKFLOW].replace(
             '"uses": "ocaml/setup-ocaml@v3"',
             '"uses": "ocaml/setup-ocaml@v3", "with": {"ocaml-compiler": "ocaml-variants.5.3.0+options"}',
         )
-        self.assertIn("1 OCaml version(s) (5.3.0)", self._run(platform_matrix, steps).message)
+        self.assertIn("1 OCaml version (5.3.0)", self._run(platform_matrix, steps).message)

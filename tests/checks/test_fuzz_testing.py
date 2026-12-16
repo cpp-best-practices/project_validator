@@ -47,7 +47,7 @@ class FuzzTestingTests(unittest.TestCase):
         self.assertEqual(
             result,
             Result.passed(
-                "fuzz targets in 1 file(s), run by atheris",
+                "fuzz targets in 1 file, run by atheris",
                 "corpus: committed seed corpus tests/fuzz/corpus",
                 "fuzzing time of python tests/fuzz/fuzz_app.py tests/fuzz/corpus: 30 seconds",
             ),
@@ -58,7 +58,7 @@ class FuzzTestingTests(unittest.TestCase):
         self.assertEqual(
             result,
             Result.passed(
-                "fuzz targets in 1 file(s), run by CTest (fuzz_test/CMakeLists.txt): fuzz_tester_run",
+                "fuzz targets in 1 file, run by CTest (fuzz_test/CMakeLists.txt): fuzz_tester_run",
                 "corpus: committed seed corpus fuzz_test/corpus",
                 "fuzzing time of CTest (fuzz_test/CMakeLists.txt): fuzz_tester_run: 10 seconds",
             ),
@@ -69,7 +69,7 @@ class FuzzTestingTests(unittest.TestCase):
         self.assertEqual(
             result,
             Result.passed(
-                "fuzz targets in 1 file(s), run by cargo-fuzz",
+                "fuzz targets in 1 file, run by cargo-fuzz",
                 "corpus: committed seed corpus fuzz/corpus",
                 "fuzzing time of cargo fuzz run parse: 30 seconds",
             ),
@@ -80,7 +80,7 @@ class FuzzTestingTests(unittest.TestCase):
         self.assertEqual(
             result,
             Result.passed(
-                "fuzz targets in 1 file(s), run by go test -fuzz",
+                "fuzz targets in 1 file, run by go test -fuzz",
                 "corpus: seed inputs in app_test.go",
                 "fuzzing time of go test: 30s",
             ),
@@ -91,7 +91,7 @@ class FuzzTestingTests(unittest.TestCase):
         self.assertEqual(
             result,
             Result.passed(
-                "fuzz targets in 1 file(s), run by Jazzer",
+                "fuzz targets in 1 file, run by Jazzer",
                 "corpus: committed seed corpus src/test/resources/com/example/AppFuzzTestInputs",
                 "fuzzing time of mvn: not set",
             ),
@@ -102,7 +102,7 @@ class FuzzTestingTests(unittest.TestCase):
         self.assertEqual(
             result,
             Result.passed(
-                "fuzz targets in 1 file(s), run by Jazzer.js",
+                "fuzz targets in 1 file, run by Jazzer.js",
                 "corpus: committed seed corpus fuzz/corpus",
                 "fuzzing time of jazzer fuzz/add.fuzz.js fuzz/corpus: 30 seconds",
             ),
@@ -113,7 +113,7 @@ class FuzzTestingTests(unittest.TestCase):
         self.assertEqual(
             result,
             Result.passed(
-                "fuzz targets in 1 file(s), run by SharpFuzz",
+                "fuzz targets in 1 file, run by SharpFuzz",
                 "corpus: committed seed corpus fuzz/corpus",
                 "fuzzing time of libfuzzer-dotnet: 30 seconds",
             ),
@@ -124,7 +124,7 @@ class FuzzTestingTests(unittest.TestCase):
         self.assertEqual(
             result,
             Result.passed(
-                "fuzz targets in 1 file(s), run by libFuzzer",
+                "fuzz targets in 1 file, run by libFuzzer",
                 "corpus: committed seed corpus Fuzz/corpus",
                 "fuzzing time of .build/debug/AppFuzz Fuzz/corpus: 30 seconds",
             ),
@@ -166,7 +166,7 @@ class FuzzTestingTests(unittest.TestCase):
         self.assertEqual(
             run_as(self, fuzz_testing, files, PYTHON),
             Result.failed(
-                "fuzz targets in 1 file(s), but no CI configuration runs python <fuzz target>.py",
+                "fuzz targets in 1 file, but no CI configuration runs python <fuzz target>.py",
                 "run python <fuzz target>.py in CI",
             ),
         )
@@ -180,7 +180,7 @@ class FuzzTestingTests(unittest.TestCase):
             (result.status, result.message),
             (
                 Status.WARN,
-                f"fuzz targets in 1 file(s), run by ClusterFuzzLite ({GITHUB_WORKFLOW}), but the corpus starts empty "
+                f"fuzz targets in 1 file, run by ClusterFuzzLite ({GITHUB_WORKFLOW}), but the corpus starts empty "
                 "on each run",
             ),
         )
@@ -191,7 +191,7 @@ class FuzzTestingTests(unittest.TestCase):
         result = run_as(self, fuzz_testing, files, PYTHON)
         self.assertEqual(
             (result.status, result.message),
-            (Status.PASS, f"fuzz targets in 1 file(s), run by atheris and ClusterFuzzLite ({GITHUB_WORKFLOW})"),
+            (Status.PASS, f"fuzz targets in 1 file, run by atheris and ClusterFuzzLite ({GITHUB_WORKFLOW})"),
         )
 
     def test_a_fuzzer_running_without_recognised_targets_warns(self) -> None:

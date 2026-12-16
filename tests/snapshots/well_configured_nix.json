@@ -1062,7 +1062,7 @@
         ".github/workflows/ci.yml: build (macos-latest, aarch64-darwin): macos / aarch64-darwin",
         ".github/workflows/ci.yml: lint: linux / x86_64-linux (runner default)"
       ],
-      "message": "CI covers 2 OS(es) (linux, macos), 3 system(s) (aarch64-darwin, aarch64-linux, x86_64-linux), 3 combination(s)",
+      "message": "CI covers 2 OSes (linux, macos), 3 systems (aarch64-darwin, aarch64-linux, x86_64-linux), 3 combinations",
       "status": "PASS"
     },
     "repository-hygiene": {
@@ -1092,7 +1092,7 @@
     },
     "schema-validation": {
       "details": [],
-      "message": "CI validates all 1 file(s) with a published schema",
+      "message": "CI validates 1 file with a published schema",
       "status": "PASS"
     },
     "secret-scanning": {
@@ -1122,7 +1122,7 @@
     },
     "tests-run": {
       "details": [],
-      "message": "flake checks (a checks output in flake.nix): 1 file(s), run by nix flake check",
+      "message": "flake checks (a checks output in flake.nix): 1 file, run by nix flake check",
       "status": "PASS"
     },
     "top-level-guard": {

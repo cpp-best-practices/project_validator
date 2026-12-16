@@ -184,8 +184,8 @@ class NixTests(unittest.TestCase):
     def test_the_platform_matrix_counts_the_systems_built(self) -> None:
         result = self._run(platform_matrix, {GITHUB_WORKFLOW: NIX_MATRIX})
         self.assertEqual(result.status, Status.PASS)
-        self.assertIn("3 system(s) (aarch64-darwin, aarch64-linux, x86_64-linux)", result.message)
+        self.assertIn("3 systems (aarch64-darwin, aarch64-linux, x86_64-linux)", result.message)
         runner = self._run(platform_matrix, github_job("macos-latest", "nix build"))
-        self.assertIn("1 system(s) (aarch64-darwin)", runner.message)
+        self.assertIn("1 system (aarch64-darwin)", runner.message)
         self.assertIn("(runner default)", " ".join(runner.details))
-        self.assertIn("0 system(s)", self._run(platform_matrix, github_job("windows-latest", "nix build")).message)
+        self.assertIn("0 systems", self._run(platform_matrix, github_job("windows-latest", "nix build")).message)

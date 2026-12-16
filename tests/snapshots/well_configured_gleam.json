@@ -942,7 +942,7 @@
     },
     "schema-validation": {
       "details": [],
-      "message": "CI validates all 1 file(s) with a published schema",
+      "message": "CI validates 1 file with a published schema",
       "status": "PASS"
     },
     "secret-scanning": {
@@ -972,7 +972,7 @@
     },
     "tests-run": {
       "details": [],
-      "message": "test modules under test/ (gleeunit): 1 file(s), run by gleam test",
+      "message": "test modules under test/ (gleeunit): 1 file, run by gleam test",
       "status": "PASS"
     },
     "top-level-guard": {

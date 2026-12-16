@@ -1348,7 +1348,7 @@
         "corpus: committed seed corpus src/test/resources/com/example/AppFuzzTestInputs",
         "fuzzing time of mvn: not set"
       ],
-      "message": "fuzz targets in 1 file(s), run by Jazzer",
+      "message": "fuzz targets in 1 file, run by Jazzer",
       "status": "PASS"
     },
     "hardening": {
@@ -1399,7 +1399,7 @@
         ".github/workflows/ci.yml: test (windows-latest, 21): windows / 21",
         ".github/workflows/ci.yml: test (windows-latest, 25): windows / 25"
       ],
-      "message": "CI covers 3 OS(es) (linux, macos, windows), 2 JDK version(s) (21, 25), 6 combination(s)",
+      "message": "CI covers 3 OSes (linux, macos, windows), 2 JDK versions (21, 25), 6 combinations",
       "status": "PASS"
     },
     "repository-hygiene": {
@@ -1429,7 +1429,7 @@
     },
     "schema-validation": {
       "details": [],
-      "message": "CI validates all 2 file(s) with a published schema",
+      "message": "CI validates all 2 files with a published schema",
       "status": "PASS"
     },
     "secret-scanning": {
@@ -1459,7 +1459,7 @@
     },
     "tests-run": {
       "details": [],
-      "message": "@Test methods, JUnit 3 TestCase classes, Kotest specs or Spock specifications under src/test (or another test source set): 1 file(s), run by mvn test or gradle test",
+      "message": "@Test methods, JUnit 3 TestCase classes, Kotest specs or Spock specifications under src/test (or another test source set): 1 file, run by mvn test or gradle test",
       "status": "PASS"
     },
     "top-level-guard": {

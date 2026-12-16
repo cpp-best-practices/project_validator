@@ -119,7 +119,7 @@ class BrowserMatrixTests(unittest.TestCase):
         files = {**PAGE, "playwright.config.mjs": PLAYWRIGHT, **_workflow("npx playwright test")}
         result = _matrix(files)
         self.assertEqual(result.status, Status.PASS, result.message)
-        self.assertIn("CI covers 3 browser engine(s) (Chromium, Firefox, WebKit), whatever the OS", result.message)
+        self.assertIn("CI covers 3 browser engines (Chromium, Firefox, WebKit), whatever the OS", result.message)
 
     def test_one_engine_is_not_enough(self) -> None:
         result = _matrix({**PAGE, **_workflow("npx playwright test")})  # no configuration: Chromium alone
@@ -129,9 +129,9 @@ class BrowserMatrixTests(unittest.TestCase):
     def test_the_projects_a_run_picks(self) -> None:
         files = {**PAGE, "playwright.config.mjs": PLAYWRIGHT}
         picked = _matrix({**files, **_workflow("npx playwright test --project=chromium --project second")})
-        self.assertIn("2 browser engine(s) (Chromium, Firefox)", picked.message)
+        self.assertIn("2 browser engines (Chromium, Firefox)", picked.message)
         one = _matrix({**files, **_workflow("npx playwright test --project=apple")})
-        self.assertIn("1 browser engine(s) (WebKit)", one.message)
+        self.assertIn("1 browser engine (WebKit)", one.message)
 
     def test_the_runners_browser_options(self) -> None:
         for command, expected in (
@@ -154,12 +154,12 @@ class BrowserMatrixTests(unittest.TestCase):
         result = _matrix({**PAGE, "karma.conf.js": karma, **_workflow("npx karma start")})
         self.assertIn("(Chromium, Firefox), whatever the OS", result.message)
         bare = _matrix({**PAGE, "karma.conf.js": "module.exports = () => {};\n", **_workflow("npx karma start")})
-        self.assertIn("0 browser engine(s) (none)", bare.message)  # no browser it names: none counted
+        self.assertIn("0 browser engines (none)", bare.message)  # no browser it names: none counted
 
     def test_a_project_of_no_known_engine_counts_none(self) -> None:
         config = "export default { projects: [{ name: 'smoke', use: {} }, { name: 'firefox' }] };\n"
         result = _matrix({**PAGE, "playwright.config.ts": config, **_workflow("npx playwright test")})
-        self.assertIn("1 browser engine(s) (Firefox)", result.message)
+        self.assertIn("1 browser engine (Firefox)", result.message)
 
     def test_a_job_alone_does_not_tell_its_engines(self) -> None:
         """They are read with the project's facts: its commands and the runners' configurations."""
@@ -168,7 +168,7 @@ class BrowserMatrixTests(unittest.TestCase):
 
     def test_code_that_runs_in_node_is_judged_by_its_runtime_versions(self) -> None:
         files = {"package.json": '{"name": "a", "main": "index.js"}', "index.js": "1;\n", **_workflow("npm test")}
-        self.assertIn("runtime version(s)", _matrix(files).message)
+        self.assertIn("runtime version", _matrix(files).message)
 
 
 if __name__ == "__main__":

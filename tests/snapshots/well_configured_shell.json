@@ -1628,7 +1628,7 @@
     },
     "compiler-warnings": {
       "details": [],
-      "message": "PowerShell: strict mode is on in all 1 script(s); Shell: strict mode is on in all 2 script(s)",
+      "message": "PowerShell: strict mode is on in 1 script; Shell: strict mode is on in all 2 scripts",
       "status": "PASS"
     },
     "copy-paste-detection": {
@@ -1747,7 +1747,7 @@
     },
     "schema-validation": {
       "details": [],
-      "message": "CI validates all 2 file(s) with a published schema",
+      "message": "CI validates all 2 files with a published schema",
       "status": "PASS"
     },
     "secret-scanning": {
@@ -1777,7 +1777,7 @@
     },
     "tests-run": {
       "details": [],
-      "message": "PowerShell: Pester tests (*.Tests.ps1): 1 file(s), run by Pester; Shell: bats tests (*.bats): 1 file(s), run by bats",
+      "message": "PowerShell: Pester tests (*.Tests.ps1): 1 file, run by Pester; Shell: bats tests (*.bats): 1 file, run by bats",
       "status": "PASS"
     },
     "top-level-guard": {

@@ -226,37 +226,37 @@ VERSION_COUNTS: dict[str, tuple[dict[str, str], dict[str, object], str]] = {
     "devguide: 3 and 3.x are one CPython": (
         PYTHON_PROJECT,
         _versioned_jobs("actions/setup-python@v5", "python-version", "python -m pytest", "3", "3.x"),
-        "1 Python version(s)",
+        "1 Python version",
     ),
     "flask: an unpinned job adds no Python version": (
         PYTHON_PROJECT,
         _versioned_jobs("actions/setup-python@v5", "python-version", "python -m pytest", "3.12", None),
-        "1 Python version(s)",
+        "1 Python version",
     ),
     "flask: 3.14t is the free-threaded build, not 3.14": (
         PYTHON_PROJECT,
         _versioned_jobs("actions/setup-python@v5", "python-version", "python -m pytest", "3.14", "3.14t"),
-        "2 Python version(s) (3.14, 3.14t)",
+        "2 Python versions (3.14, 3.14t)",
     ),
     "golangci-lint: 1.27 and 1.27.0 are one Go": (
         {"go.mod": "module x\n\ngo 1.27\n", "x.go": "package x\n"},
         _versioned_jobs("actions/setup-go@v5", "go-version", "go test ./...", "1.27", "1.27.0"),
-        "1 Go version(s)",
+        "1 Go version",
     ),
     "caddy: ~1.27 and ~1.27.0 are one Go": (
         {"go.mod": "module x\n\ngo 1.27\n", "x.go": "package x\n"},
         _versioned_jobs("actions/setup-go@v5", "go-version", "go test ./...", "~1.27", "~1.27.0"),
-        "1 Go version(s)",
+        "1 Go version",
     ),
     "Penlight: a job choosing no Lua adds no Lua version": (
         {"x-dev-1.rockspec": "", "src/x.lua": ""},
         _versioned_jobs("leafo/gh-actions-lua@v11", "luaVersion", "busted", "5.4", None),
-        "1 Lua version(s)",
+        "1 Lua version",
     ),
     "metals: a job naming no JDK adds no JDK version": (
         {"pom.xml": "<project/>", "src/main/java/A.java": ""},
         _versioned_jobs(SETUP_JAVA, "java-version", "mvn test", "17", None),
-        "1 JDK version(s)",
+        "1 JDK version",
     ),
 }
 
@@ -387,7 +387,7 @@ class WrapperActionTests(unittest.TestCase):
             context = make_context(root)
             self.assertEqual({job.os for job in context.facts.of(CiJob)}, {"linux", "freebsd"})
             result = platform_matrix.run(context)
-        self.assertIn("2 OS(es) (freebsd, linux)", result.message)
+        self.assertIn("2 OSes (freebsd, linux)", result.message)
         # A job naming no compiler builds with the system's own: clang on FreeBSD.
         unnamed = {**files, **_workflow({"bsd": _job(_setup("vmactions/freebsd-vm@v1", {"run": build.format("c++")}))})}
         with temp_project(unnamed) as root:

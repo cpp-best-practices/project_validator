@@ -188,7 +188,8 @@ def _restore_command(cache: Path) -> None:
     if reset is None:
         print(f"Restored the verdicts of {commit or 'no commit'}: testing every mutant again")
     else:
-        print(f"Restored the verdicts of {commit}: the tests of {reset} function(s) changed")
+        functions = "function" if reset == 1 else "functions"
+        print(f"Restored the verdicts of {commit}: the tests of {reset} {functions} changed")
 
 
 def main(argv: list[str]) -> int:

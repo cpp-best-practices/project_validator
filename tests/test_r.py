@@ -197,14 +197,14 @@ class RTests(unittest.TestCase):
 
     def test_the_platform_matrix_counts_r_versions(self) -> None:
         result = self._run(platform_matrix, {GITHUB_WORKFLOW: R_MATRIX})
-        self.assertIn("3 R version(s) (devel, oldrel-1, release)", result.message)
+        self.assertIn("3 R versions (devel, oldrel-1, release)", result.message)
         for line, version in (
             ("docker run rocker/r-ver:4.4.1 Rscript -e 'covr::codecov()'", "4.4.1"),
             ("Rscript -e 'covr::codecov()'", "default"),
         ):
             with self.subTest(line=line):
-                self.assertIn(f"1 R version(s) ({version})", self._run(platform_matrix, ci(line)).message)
-        self.assertIn("0 R version(s)", self._run(platform_matrix, github_steps("run: npm test")).message)
+                self.assertIn(f"1 R version ({version})", self._run(platform_matrix, ci(line)).message)
+        self.assertIn("0 R versions", self._run(platform_matrix, github_steps("run: npm test")).message)
 
 
 class NativeCodeTests(unittest.TestCase):

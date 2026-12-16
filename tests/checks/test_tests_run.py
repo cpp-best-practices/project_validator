@@ -60,7 +60,7 @@ class CtestRunsTests(unittest.TestCase):
         self.assertIn("ctest-runs", tests_run.aliases)
 
     def test_passes_when_tests_are_registered_and_run_in_ci(self) -> None:
-        self.assertEqual(self._run(WELL_CONFIGURED), Result.passed(f"{CTEST_TESTS}: 2 file(s), run by ctest"))
+        self.assertEqual(self._run(WELL_CONFIGURED), Result.passed(f"{CTEST_TESTS}: 2 files, run by ctest"))
 
     def test_a_project_without_a_build_system_has_no_registered_tests(self) -> None:
         layouts = tuple(layout for layout in NON_CMAKE_C_FAMILY_LAYOUTS if not layout.build_systems)
@@ -104,7 +104,7 @@ class CtestRunsTests(unittest.TestCase):
         result = self._run({**cmake, **github_job("ubuntu-latest", "cmake --build build")})
         self.assertEqual(
             result,
-            Result.failed(f"{CTEST_TESTS}: 1 file(s), {NOT_RUN_C}", RUN_C),
+            Result.failed(f"{CTEST_TESTS}: 1 file, {NOT_RUN_C}", RUN_C),
         )
 
     def test_passes_when_any_ci_provider_runs_ctest(self) -> None:
@@ -134,7 +134,7 @@ class MesonTestsTests(unittest.TestCase):
         meson = "tests registered with Meson's test() in meson.build"
         self.assertEqual(
             result,
-            Result.failed(f"{meson}: 1 file(s), {NOT_RUN_C}", RUN_C),
+            Result.failed(f"{meson}: 1 file, {NOT_RUN_C}", RUN_C),
         )
 
     def test_passes_when_ci_runs_meson_test(self) -> None:
@@ -154,10 +154,10 @@ class PythonTestsRunTests(unittest.TestCase):
             for runner, name in (("python -m pytest", "pytest"), ("python -m unittest discover", "unittest")):
                 with self.subTest(ci=provider, runner=runner):
                     result = self._run({**tests, **ci_running(provider, runner)})
-                    assert_in_ci(self, provider, result, Result.passed(f"{PYTHON_TESTS}: 2 file(s), run by {name}"))
+                    assert_in_ci(self, provider, result, Result.passed(f"{PYTHON_TESTS}: 2 files, run by {name}"))
             with self.subTest(ci=provider, runner="nox"):
                 result = self._run({**tests, **ci_running(provider, "nox -s tests")})
-                assert_in_ci(self, provider, result, Result.passed(f"{PYTHON_TESTS}: 2 file(s), run by nox"))
+                assert_in_ci(self, provider, result, Result.passed(f"{PYTHON_TESTS}: 2 files, run by nox"))
 
     def test_coverage_run_runs_the_module_it_names(self) -> None:
         tests = {"tests/test_app.py": ""}
@@ -182,18 +182,16 @@ class PythonTestsRunTests(unittest.TestCase):
         for runner in ("python tests.py", "python3 -W error tests.py", "python -m unittest"):
             with self.subTest(runner=runner):
                 result = self._run({"tests.py": case, **github_job("x", runner)})
-                self.assertEqual(result, Result.passed(f"{UNITTEST_CASES}: 1 file(s), run by unittest"))
+                self.assertEqual(result, Result.passed(f"{UNITTEST_CASES}: 1 file, run by unittest"))
         self.assertEqual(
             self._run({"tests.py": case, **github_job("x", "python tests/helpers.py")}),
             Result.failed(
-                f"{UNITTEST_CASES}: 1 file(s), but no CI configuration runs pytest, unittest or nox", RUN_PYTHON
+                f"{UNITTEST_CASES}: 1 file, but no CI configuration runs pytest, unittest or nox", RUN_PYTHON
             ),
         )
         self.assertEqual(self._run({"app.py": "class App(Base):\n    pass\n"}).status, Status.FAIL)
         both = {"tests/test_app.py": case, "tests/base.py": case, **github_job("x", "pytest")}
-        self.assertEqual(
-            self._run(both), Result.passed(f"{PYTHON_TESTS} and {UNITTEST_CASES}: 2 file(s), run by pytest")
-        )
+        self.assertEqual(self._run(both), Result.passed(f"{PYTHON_TESTS} and {UNITTEST_CASES}: 2 files, run by pytest"))
 
     def test_fails_without_tests(self) -> None:
         result = self._run({"tests/helpers.py": "", "tests/conftest.py": "", **github_job("x", "pytest")})
@@ -205,9 +203,7 @@ class PythonTestsRunTests(unittest.TestCase):
         result = self._run({"tests/test_app.py": "", **github_job("x", "python -m build")})
         self.assertEqual(
             result,
-            Result.failed(
-                f"{PYTHON_TESTS}: 1 file(s), but no CI configuration runs pytest, unittest or nox", RUN_PYTHON
-            ),
+            Result.failed(f"{PYTHON_TESTS}: 1 file, but no CI configuration runs pytest, unittest or nox", RUN_PYTHON),
         )
 
     def test_unread_ci_makes_whether_tests_run_unknown(self) -> None:
@@ -218,6 +214,7 @@ class PythonTestsRunTests(unittest.TestCase):
                 self.assertEqual(
                     result.message, "whether CI runs the tests is unknown: some of what it runs could not be read"
                 )
+                self.assertIn(RUN_PYTHON, result.details)
 
 
 class RustTestsRunTests(unittest.TestCase):
@@ -233,7 +230,7 @@ class RustTestsRunTests(unittest.TestCase):
             for runner in ("cargo test", "cargo +nightly nextest run", "cargo llvm-cov --branch"):
                 with self.subTest(ci=provider, runner=runner):
                     result = self._run({**sources, **ci_running(provider, runner)})
-                    expected = Result.passed("#[test] functions: 2 file(s), run by cargo test")
+                    expected = Result.passed("#[test] functions: 2 files, run by cargo test")
                     assert_in_ci(self, provider, result, expected)
 
     def test_fails_without_tests(self) -> None:
@@ -244,7 +241,7 @@ class RustTestsRunTests(unittest.TestCase):
     def test_fails_when_ci_never_runs_the_tests(self) -> None:
         result = self._run({"src/lib.rs": "#[test]\nfn unit() { assert!(true); }\n", **github_job("x", "cargo build")})
         failed = Result.failed(
-            "#[test] functions: 1 file(s), but no CI configuration runs cargo test", "run them in CI with cargo test"
+            "#[test] functions: 1 file, but no CI configuration runs cargo test", "run them in CI with cargo test"
         )
         self.assertEqual(result, failed)
 
@@ -261,7 +258,7 @@ class RustTestsRunTests(unittest.TestCase):
                 **github_job("x", "wasm-pack test --node"),
             }
         )
-        self.assertEqual(result, Result.passed("#[test] functions: 1 file(s), run by cargo test"))
+        self.assertEqual(result, Result.passed("#[test] functions: 1 file, run by cargo test"))
 
     def test_maturins_action_builds_a_wheel_and_runs_no_tests(self) -> None:
         """PyO3/maturin-action runs `maturin build`, so it hides no tests (ast-grep, #482)."""
@@ -329,7 +326,7 @@ class MixedLanguageTestsRunTests(unittest.TestCase):
         self.assertEqual(
             result,
             Result.failed(
-                f"C++: {CTEST_TESTS}: 2 file(s), run by ctest; "
+                f"C++: {CTEST_TESTS}: 2 files, run by ctest; "
                 "Python: no tests found (test_*.py, *_test.py or tests/*_tests.py files)",
                 f"Python: add tests ({PYTHON_TESTS}), and {RUN_PYTHON}",
             ),
@@ -428,10 +425,10 @@ class FixtureTestFilesTests(unittest.TestCase):
         """The example's test suite is a fixture; its package's own suite still counts."""
         ci = github_job("x", "cabal test all", "cd summoner-cli/examples/full && cabal build all")
         places = _places({**SUMMONER, **ci})
-        self.assertEqual(places["summoner-cli"], Result.passed(f"{CABAL_TESTS}: 1 file(s), run by cabal test"))
+        self.assertEqual(places["summoner-cli"], Result.passed(f"{CABAL_TESTS}: 1 file, run by cabal test"))
         self.assertEqual(
             places["summoner-cli/examples/full"],
-            Result.passed(f"{CABAL_TESTS}: 1 file(s), run by cabal test", f"{FIXTURES_FOUND}{EXAMPLE_SUITE}"),
+            Result.passed(f"{CABAL_TESTS}: 1 file, run by cabal test", f"{FIXTURES_FOUND}{EXAMPLE_SUITE}"),
         )
 
     def test_an_example_with_only_fixtures_is_skipped(self) -> None:
@@ -553,13 +550,13 @@ class CrossLanguageTestsTests(unittest.TestCase):
 
     def test_a_pyo3_crate_is_tested_by_the_python_tests_that_import_its_module(self) -> None:
         result = self._result(AST_GREP_PYO3, "crates/pyo3", "Rust")
-        self.assertEqual(result, Result.passed(f"{PYTHON_TESTS} through ast_grep_py: 1 file(s), run by pytest"))
+        self.assertEqual(result, Result.passed(f"{PYTHON_TESTS} through ast_grep_py: 1 file, run by pytest"))
 
     def test_a_crate_without_a_library_name_builds_the_module_its_package_names(self) -> None:
         """Cargo names a library after its package, `-` as `_`."""
         manifest = AST_GREP_PYO3["crates/pyo3/Cargo.toml"].replace('name = "ast_grep_py"\n', "")
         result = self._result({**AST_GREP_PYO3, "crates/pyo3/Cargo.toml": manifest}, "crates/pyo3", "Rust")
-        self.assertEqual(result, Result.passed(f"{PYTHON_TESTS} through ast_grep_py: 1 file(s), run by pytest"))
+        self.assertEqual(result, Result.passed(f"{PYTHON_TESTS} through ast_grep_py: 1 file, run by pytest"))
 
     def test_python_tests_that_do_not_import_the_module_test_nothing_of_it(self) -> None:
         files = {
@@ -570,7 +567,17 @@ class CrossLanguageTestsTests(unittest.TestCase):
 
     def test_a_pybind11_module_is_tested_by_the_python_tests_that_import_it(self) -> None:
         result = self._result(PYBIND11_EXAMPLE, ".", "C++")
-        self.assertEqual(result, Result.passed(f"{PYTHON_TESTS} through example: 1 file(s), run by pytest"))
+        self.assertEqual(result, Result.passed(f"{PYTHON_TESTS} through example: 1 file, run by pytest"))
+
+    def test_each_module_the_tests_import_is_named(self) -> None:
+        files = {
+            **PYBIND11_EXAMPLE,
+            "CMakeLists.txt": PYBIND11_EXAMPLE["CMakeLists.txt"] + "pybind11_add_module(other src/other.cpp)\n",
+            "src/other.cpp": PYBIND11_EXAMPLE["src/example.cpp"].replace("example", "other"),
+            "tests/test_example.py": "import example\nimport other\n\n\ndef test_both():\n    assert example, other\n",
+        }
+        result = self._result(files, ".", "C++")
+        self.assertEqual(result, Result.passed(f"{PYTHON_TESTS} through example, other: 1 file, run by pytest"))
 
     def test_a_module_whose_name_is_not_read_passes_on_the_host_s_tests(self) -> None:
         """Code the Python build compiles passes when the Python tests run, whatever the module's name."""
@@ -602,5 +609,5 @@ class RunHintTests(unittest.TestCase):
         )
         self.assertEqual(
             judge_tests(answer, allow_unknown=False),
-            Result.failed("tests: 1 file(s), but no CI configuration runs ", "run them in CI"),
+            Result.failed("tests: 1 file, but no CI configuration runs ", "run them in CI"),
         )

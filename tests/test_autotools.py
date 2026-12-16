@@ -16,6 +16,7 @@ from project_validator.facts import Command, PartlyRead, Unknown, conditions
 from project_validator.facts.build import Applies, CompilerOption
 from project_validator.facts.conditions import ALWAYS, DIMENSIONS, both, negated, only, requiring
 from project_validator.facts.structure import Unit
+from project_validator.parsing import Span
 from project_validator.runner import run_check
 from project_validator.tools.toolchains import GCC_LIKE
 from tests.support import github_job, make_context, temp_project
@@ -356,7 +357,31 @@ class AutotoolsTests(unittest.TestCase):
         self.assertEqual(options[("-Wall", "src/Makefile.am")], debug)
         self.assertEqual(options[("-Wshadow", "lib/Makefile.am")], Applies(languages=C))
         notes = [(fact.subject, fact.reason) for fact in found if isinstance(fact, PartlyRead)]
-        self.assertIn(("the file src/Makefile.am", "1 conditional(s) never closed with endif"), notes)
+        self.assertIn(("the file src/Makefile.am", "1 conditional never closed with endif"), notes)
+
+    def test_an_unclosed_conditional_is_noted_at_the_file_s_last_line(self) -> None:
+        found = _facts({"Makefile.am": "AM_CFLAGS = -Wall\nif DEBUG\nAM_CFLAGS += -g\n", "a.c": ""})
+        notes = [(fact.reason, fact.origin.span) for fact in found if isinstance(fact, PartlyRead)]
+        self.assertEqual(notes, [("1 conditional never closed with endif", Span(3))])
+
+    def test_an_option_is_placed_at_its_line_and_a_continued_one_where_its_line_starts(self) -> None:
+        text = "# the flags\nAM_CFLAGS = -Wall \\\n    -Wextra\nAM_CFLAGS += -Wshadow\n"
+        found = _facts({"Makefile.am": text, "a.c": ""})
+        lines = [(fact.option, fact.origin.span) for fact in found if isinstance(fact, CompilerOption)]
+        self.assertEqual(lines, [("-Wall", Span(2)), ("-Wextra", Span(2)), ("-Wshadow", Span(4))])
+
+    def test_a_recipe_s_lines_are_not_read(self) -> None:
+        text = "AM_CFLAGS = -Wall\ncheck-local:\n\tAM_CFLAGS = -Wrecipe\n"
+        self.assertEqual([option for option, *_ in _options(_facts({"Makefile.am": text, "a.c": ""}))], ["-Wall"])
+
+    def test_a_substituted_variable_starts_with_what_configure_gives_it(self) -> None:
+        files = {
+            "configure.ac": "AC_PROG_CC\nAX_APPEND_FLAG([-Wconversion], [WARN_CFLAGS])\nAC_SUBST([WARN_CFLAGS])\n",
+            "Makefile.am": "WARN_CFLAGS += -Wextra\nAM_CFLAGS = $(WARN_CFLAGS)\n",
+            "a.c": "",
+        }
+        options = [(option, path) for option, path, *_ in _options(_facts(files))]
+        self.assertEqual(options, [("-Wconversion", "configure.ac"), ("-Wextra", "Makefile.am")])
 
     def test_a_variable_set_only_where_it_is_not_used_adds_nothing(self) -> None:
         """`DEBUG_CFLAGS` is set only `if DEBUG`, and used only `if !DEBUG`: there it expands to nothing."""

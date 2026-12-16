@@ -494,7 +494,7 @@
     },
     "schema-validation": {
       "details": [],
-      "message": "CI validates all 1 file(s) with a published schema",
+      "message": "CI validates 1 file with a published schema",
       "status": "PASS"
     },
     "secret-scanning": {
@@ -524,7 +524,7 @@
     },
     "tests-run": {
       "details": [],
-      "message": "molecule scenarios (molecule/*/molecule.yml): 1 file(s), run by molecule",
+      "message": "molecule scenarios (molecule/*/molecule.yml): 1 file, run by molecule",
       "status": "PASS"
     },
     "top-level-guard": {

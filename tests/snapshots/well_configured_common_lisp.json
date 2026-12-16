@@ -1041,7 +1041,7 @@
         ".github/workflows/ci.yml: test (windows-latest, ccl-bin): windows / ccl-bin",
         ".github/workflows/ci.yml: lint: linux / sbcl-bin"
       ],
-      "message": "CI covers 3 OS(es) (linux, macos, windows), 2 Lisp implementation(s) (ccl-bin, sbcl-bin), 6 combination(s)",
+      "message": "CI covers 3 OSes (linux, macos, windows), 2 Lisp implementations (ccl-bin, sbcl-bin), 6 combinations",
       "status": "PASS"
     },
     "repository-hygiene": {
@@ -1071,7 +1071,7 @@
     },
     "schema-validation": {
       "details": [],
-      "message": "CI validates all 2 file(s) with a published schema",
+      "message": "CI validates all 2 files with a published schema",
       "status": "PASS"
     },
     "secret-scanning": {
@@ -1101,7 +1101,7 @@
     },
     "tests-run": {
       "details": [],
-      "message": "FiveAM, Parachute, Rove, Prove or RT tests (tests/*.lisp): 1 file(s), run by asdf:test-system",
+      "message": "FiveAM, Parachute, Rove, Prove or RT tests (tests/*.lisp): 1 file, run by asdf:test-system",
       "status": "PASS"
     },
     "top-level-guard": {

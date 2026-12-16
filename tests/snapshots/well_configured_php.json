@@ -1411,7 +1411,7 @@
         ".github/workflows/ci.yml: test (windows-latest, 8.3): windows / 8.3",
         ".github/workflows/ci.yml: test (windows-latest, 8.4): windows / 8.4"
       ],
-      "message": "CI covers 3 OS(es) (linux, macos, windows), 2 PHP version(s) (8.3, 8.4), 6 combination(s)",
+      "message": "CI covers 3 OSes (linux, macos, windows), 2 PHP versions (8.3, 8.4), 6 combinations",
       "status": "PASS"
     },
     "repository-hygiene": {
@@ -1441,7 +1441,7 @@
     },
     "schema-validation": {
       "details": [],
-      "message": "CI validates all 2 file(s) with a published schema",
+      "message": "CI validates all 2 files with a published schema",
       "status": "PASS"
     },
     "secret-scanning": {
@@ -1471,7 +1471,7 @@
     },
     "tests-run": {
       "details": [],
-      "message": "*Test.php files with PHPUnit test cases or Pest tests: 1 file(s), run by phpunit, pest or composer test",
+      "message": "*Test.php files with PHPUnit test cases or Pest tests: 1 file, run by phpunit, pest or composer test",
       "status": "PASS"
     },
     "top-level-guard": {

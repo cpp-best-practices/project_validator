@@ -400,7 +400,7 @@ class CTestLanguageTests(unittest.TestCase):
         self.assertEqual(
             results["C++"],
             Result.warned(
-                "fuzz targets in 1 file(s), run by CTest (CMakeLists.txt): fuzz_tester_run, but the corpus starts "
+                "fuzz targets in 1 file, run by CTest (CMakeLists.txt): fuzz_tester_run, but the corpus starts "
                 "empty on each run",
                 KEEP,
                 "fuzzing time of CTest (CMakeLists.txt): fuzz_tester_run: 10 seconds",
@@ -410,7 +410,7 @@ class CTestLanguageTests(unittest.TestCase):
         self.assertEqual(
             results["Rust"],
             Result.failed(
-                "fuzz targets in 1 file(s), but no CI configuration runs cargo fuzz run <target> -- -max_total_time=60",
+                "fuzz targets in 1 file, but no CI configuration runs cargo fuzz run <target> -- -max_total_time=60",
                 "run cargo fuzz run <target> -- -max_total_time=60 in CI",
             ),
         )
@@ -587,7 +587,7 @@ class MixedProjectFuzzingTests(unittest.TestCase):
     def assert_runs(self, files: dict[str, str], line: str, runs: str, never: str) -> None:
         files = {**files, **github_job("ubuntu-latest", line)}
         found = _verdicts(files, runs, never)
-        self.assertTrue(found[runs].startswith("fuzz targets in 1 file(s), run by "), found[runs])
+        self.assertTrue(found[runs].startswith("fuzz targets in 1 file, run by "), found[runs])
         self.assertIn("no CI configuration runs", found[never])
 
     def test_jazzer_js_is_not_a_jvm_jazzer_run(self) -> None:
@@ -634,7 +634,7 @@ class MixedProjectFuzzingTests(unittest.TestCase):
         }
         files = {**files, **github_job("ubuntu-latest", ".build/debug/AFuzz -max_total_time=30")}
         found = _verdicts(files, "Swift", "C++")
-        self.assertTrue(found["Swift"].startswith("fuzz targets in 1 file(s), run by "), found["Swift"])
+        self.assertTrue(found["Swift"].startswith("fuzz targets in 1 file, run by "), found["Swift"])
         self.assertIn("no CI configuration runs", found["C++"])
 
     def test_a_launched_command_is_not_a_native_libfuzzer_run(self) -> None:
@@ -679,7 +679,7 @@ class FuzzCorpusTests(unittest.TestCase):
         self.assertEqual(
             result,
             Result.warned(
-                "fuzz targets in 1 file(s), run by libFuzzer, but the corpus starts empty on each run",
+                "fuzz targets in 1 file, run by libFuzzer, but the corpus starts empty on each run",
                 KEEP,
                 "fuzzing time of ./build/fuzz corpus: 60 seconds",
                 held="rest",
@@ -691,7 +691,7 @@ class FuzzCorpusTests(unittest.TestCase):
         self.assertEqual(
             result,
             Result.passed(
-                "fuzz targets in 1 file(s), run by libFuzzer",
+                "fuzz targets in 1 file, run by libFuzzer",
                 "corpus: committed seed corpus corpus",
                 "fuzzing time of ./build/fuzz corpus: 60 seconds",
             ),

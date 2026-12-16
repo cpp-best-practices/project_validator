@@ -1200,7 +1200,7 @@
         "pyproject.toml: run validate-pyproject (the validate-pyproject hook)",
         "validate them in CI, e.g. with check-jsonschema (or its pre-commit hooks)"
       ],
-      "message": "1 of 1 file(s) with a published schema are not validated in CI",
+      "message": "1 file with a published schema is not validated in CI",
       "status": "FAIL"
     },
     "secret-scanning": {

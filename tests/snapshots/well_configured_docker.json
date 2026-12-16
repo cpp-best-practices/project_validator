@@ -495,7 +495,7 @@
     },
     "compiler-warnings": {
       "details": [],
-      "message": "strict mode is on in all 1 Dockerfile(s)",
+      "message": "strict mode is on in 1 Dockerfile",
       "status": "PASS"
     },
     "copy-paste-detection": {
@@ -615,7 +615,7 @@
     },
     "schema-validation": {
       "details": [],
-      "message": "CI validates all 1 file(s) with a published schema",
+      "message": "CI validates 1 file with a published schema",
       "status": "PASS"
     },
     "secret-scanning": {
@@ -645,7 +645,7 @@
     },
     "tests-run": {
       "details": [],
-      "message": "Dockerfiles: 1 file(s), run by container-structure-test",
+      "message": "Dockerfiles: 1 file, run by container-structure-test",
       "status": "PASS"
     },
     "top-level-guard": {
@@ -660,7 +660,7 @@
     },
     "vcs-ignore": {
       "details": [],
-      "message": "each of 1 Dockerfile(s) builds in a context with a .dockerignore",
+      "message": "1 Dockerfile builds in a context with a .dockerignore",
       "status": "PASS"
     },
     "warnings-as-errors": {

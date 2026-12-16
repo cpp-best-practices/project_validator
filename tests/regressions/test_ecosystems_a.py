@@ -404,7 +404,7 @@ class TerraformTests(unittest.TestCase):
     def test_terraform_min_max_versions_are_two_versions(self) -> None:
         """terraform-min-max's `minVersion` and `maxVersion` outputs are two Terraform versions (terraform-aws-vpc)."""
         result = run_in_layout(self, TERRAFORM, PLATFORM_MATRIX, _workflow(MIN_MAX_WORKFLOW))
-        self.assertIn("2 Terraform version(s) (latest required_version, oldest required_version)", result.message)
+        self.assertIn("2 Terraform versions (latest required_version, oldest required_version)", result.message)
 
 
 # --- Typst (#263) ----------------------------------------------------------------------------------------------------

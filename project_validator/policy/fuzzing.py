@@ -8,6 +8,7 @@ from project_validator.facts.fuzzing import RUNS
 from project_validator.policy import both, either, files, unknown
 from project_validator.questions import Answer
 from project_validator.questions.fuzzing import FuzzAnswer
+from project_validator.words import counted
 
 
 def _no_targets(answer: FuzzAnswer) -> Result:
@@ -35,13 +36,14 @@ def judge_fuzzing(answer: FuzzAnswer, *, allow_unknown: bool) -> Result:
         return unknown("whether there are fuzz targets", tools.unknown_definitions)
     if not targets:
         return _no_targets(answer)
-    found = f"fuzz targets in {len(targets)} file(s)"
+    found = f"fuzz targets in {counted(len(targets), 'file')}"
     if answer.answer is Answer.YES:
         return _rest(answer, f"{found}, run by {both((*tools.providing(), *answer.other_runs))}", allow_unknown)
-    run = f"run {either(tools.how(RUNS))} in CI"
+    fuzzers = either(tools.how())
+    run = f"run {fuzzers} in CI"
     if answer.answer is Answer.UNKNOWN and not allow_unknown:
         return unknown("whether CI runs the fuzz targets", tools.unknowns, run)
-    return Result.failed(f"{found}, but no CI configuration runs {either(tools.how(RUNS))}", run)
+    return Result.failed(f"{found}, but no CI configuration runs {fuzzers}", run)
 
 
 KEEP = (

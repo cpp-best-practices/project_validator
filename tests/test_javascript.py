@@ -120,7 +120,7 @@ class JavaScriptTests(unittest.TestCase):
                 self.assertEqual(
                     result,
                     Result.passed(
-                        "*.test.*, *.spec.*, __tests__/ or test/ files: 1 file(s), run by a JavaScript test runner"
+                        "*.test.*, *.spec.*, __tests__/ or test/ files: 1 file, run by a JavaScript test runner"
                     ),
                 )
         for path in ("src/latest.js", "test.md", "app.test.py"):
@@ -420,7 +420,7 @@ class OutputTests(unittest.TestCase):
                 """
         }
         result = self._run(platform_matrix, files)
-        self.assertIn("3 runtime version(s) (2.5.0, 22, lts/*)", result.message)
+        self.assertIn("3 runtime versions (2.5.0, 22, lts/*)", result.message)
 
     def test_an_actions_self_test_runs_the_node_its_definition_names(self) -> None:
         """An action's self-test (`uses: ./`) runs the Node its action.yml's `runs.using` names (upstream #227)."""
@@ -439,7 +439,7 @@ class OutputTests(unittest.TestCase):
                 """,
         }
         result = self._run(platform_matrix, files)
-        self.assertIn("3 OS(es) (linux, macos, windows), 1 runtime version(s) (24)", result.message)
+        self.assertIn("3 OSes (linux, macos, windows), 1 runtime version (24)", result.message)
         # A long composite action is read in linear time, not by trying every way to split its lines.
         steps = "".join(f"    - run: echo {number}\n      shell: bash\n" for number in range(40))
         long_composite = f"using: composite\n  steps:\n{steps}"

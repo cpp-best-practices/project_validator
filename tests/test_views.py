@@ -19,9 +19,11 @@ from typing import Any, ClassVar
 from unittest import mock
 
 from project_validator.addresses import check_id
-from project_validator.analysis import Analysis, Git, analyse
+from project_validator.analysis import Analysis, Git, Stage, analyse
 from project_validator.cli import EXIT_FAILURE, EXIT_USAGE
 from project_validator.core import Check, ExtractionError, Placed, Progress, Result, Status
+from project_validator.facts import Origin
+from project_validator.facts.jobs import Job
 from project_validator.plugins import discover
 from project_validator.runner import Report
 from project_validator.score import Score, score
@@ -32,7 +34,8 @@ from project_validator.views.progress import ProgressView
 from tests.support import FIXTURES, json_output, make_context, requires_rich, temp_project
 from tests.test_cli import run_cli
 from tests.test_navigation import GIT
-from tests.test_score import FAIL, each_kind_of_step, project_wide, scored
+from tests.test_score import FAIL, PASS, each_kind_of_step, place, project_wide, scored
+from tests.test_score import report as gate
 
 requires_textual = unittest.skipUnless(tui.available(), "textual is not installed")
 
@@ -58,9 +61,42 @@ def _units_score(**units: Status) -> Score:
     return score([tests_run, Report(check=dataclasses.replace(TESTS_RUN, name="ci-present"), result=Result.passed(""))])
 
 
+def _one_slot_score() -> Score:
+    """The score of a gate of weight one in C++ in two units, failing in `app`: each unit has one slot."""
+    places = tuple(
+        Placed(ecosystem="C++", unit=unit, result=Result(status=status, message=""))
+        for unit, status in (("app", Status.FAIL), ("lib", Status.PASS))
+    )
+    gate = dataclasses.replace(TESTS_RUN, name="gate")
+    return score([Report(check=gate, result=Result(status=Status.FAIL, message="", places=places))])
+
+
 def _units_analysis() -> Analysis:
     """The analysis of MIXED, scored as if its C++ were in two units: lib, which passes its tests, and app."""
     return dataclasses.replace(_analysis(), score=_units_score(lib=Status.PASS, app=Status.FAIL))
+
+
+def _detected_analysis() -> Analysis:
+    """MIXED with a unit of its own (web), a tool CI runs on some of the code, CI jobs of two toolchains, of none and of
+    no known OS, and stages that found one fact and 1,500: every part of what the views say was detected."""
+    build = [
+        {"uses": "actions/setup-python@v5", "with": {"python-version": "3.13"}},
+        {"run": "CXX=clang++ cmake -B b && cmake --build b"},
+        {"run": "clang-format --dry-run --Werror src/main.cpp"},
+    ]
+    jobs = {
+        "build": {"runs-on": "ubuntu-latest", "steps": build},
+        "docs": {"runs-on": "self-hosted", "steps": [{"run": "make docs"}]},
+    }
+    workflow = {".github/workflows/ci.yml": json.dumps({"on": "push", "jobs": jobs})}
+    found = _analysis({**MIXED, "web/package.json": '{"name": "web"}', "web/index.js": "", **workflow})
+    structure = found.structure or unittest.TestCase().fail("not read")
+    made_up = Job(origin=Origin(path="ci"), job="made up", name="made up", os="", compilers=frozenset())
+    return dataclasses.replace(
+        found,
+        stages=(Stage(name="one", seconds=0.5, found=1), Stage(name="the CI jobs", seconds=0.5, found=1500)),
+        structure=dataclasses.replace(structure, ci_jobs=(*structure.ci_jobs, made_up)),
+    )
 
 
 def _named_analysis() -> Analysis:
@@ -160,6 +196,14 @@ class CommonTests(unittest.TestCase):
         left_out = dataclasses.replace(_analysis(), ignored=("generated/", "debug.log"))
         self.assertRegex(common.reading(left_out), r"\d facts; 2 paths git ignores left out$")
 
+    def test_the_facts_read_are_counted(self) -> None:
+        from project_validator.facts import Facts, Origin, PartlyRead
+
+        noted = PartlyRead(origin=Origin(path="ci.sh"), subject="a command", reason="No closing quotation")
+        said = [common.reading(dataclasses.replace(_analysis(), facts=Facts((noted,) * n))) for n in (1, 1000)]
+        self.assertEqual(said[0], "1 fact; 1 place read only in part")
+        self.assertTrue(said[1].startswith("1,000 facts; "), said[1])
+
     def test_what_was_read_only_in_part_is_said_and_listed(self) -> None:
         """A script the parser follows only in part is noted where the report says what was read, not judged."""
         from project_validator.facts import Facts, Origin, PartlyRead
@@ -177,6 +221,21 @@ class CommonTests(unittest.TestCase):
 
         found = RoleSummary(role="test", directories=("tests",), files=1, languages=("C++",), auxiliary=True)
         self.assertEqual(common.role_judgement(found), "judged as auxiliary code (--auxiliary)")
+
+
+class SummaryTests(unittest.TestCase):
+    """The line that sums the results up: how many checks, and how many of each outcome."""
+
+    def _summary(self, *results: Result) -> str:
+        return common.summary([Report(check=TESTS_RUN, result=result) for result in results])
+
+    def test_the_checks_are_counted_by_outcome(self) -> None:
+        found = self._summary(Result.passed(""), Result.skipped(""), Result.failed(""), Result.passed(""))
+        self.assertEqual(found, "4 checks: 2 passed, 1 failed, 1 skipped")
+        self.assertEqual(self._summary(Result.warned("")), "1 check: 1 warned")
+
+    def test_no_checks_is_said(self) -> None:
+        self.assertEqual(self._summary(), "no checks were run")
 
 
 class LanguageViewTests(unittest.TestCase):
@@ -279,6 +338,30 @@ class TextTests(unittest.TestCase):
         self.assertIn("--only <check> -v", lines[index + 1])
         self.assertIn("--explain <check>", lines[index + 1])
 
+    def test_the_score_lines_say_the_score_its_parts_its_losses_and_the_next_steps(self) -> None:
+        self.assertEqual(
+            text.score_lines(_one_slot_score()),
+            [
+                "Score: 50% · 1 of 2 gates in place",
+                "By unit:",
+                "  - app: 0% (0 of 1 slot)",
+                "  - lib: 100% (1 of 1 slot)",
+                "Where points are lost:",
+                "  - Gates that fail: 50 points in 1 slot; put the gate in place in CI (each is a next step)",
+                "      - gate (C++ in app): 50 points",
+                "Next steps:",
+                "  - gate (C++ in app): +50 points",
+            ],
+        )
+
+    def test_a_cause_names_three_of_its_slots_and_counts_the_rest(self) -> None:
+        def lost(gates: int) -> list[str]:
+            lines = text.score_lines(scored([project_wide(f"gate-{n}", FAIL) for n in range(gates)]))
+            return lines[lines.index("Where points are lost:") + 2 : lines.index("Next steps:")]
+
+        self.assertEqual(lost(3), [f"      - gate-{n}: 33 points" for n in range(3)])
+        self.assertEqual(lost(5), [*(f"      - gate-{n}: 20 points" for n in range(3)), "      - and 2 more"])
+
     def test_the_score_is_appended_when_asked(self) -> None:
         analysis = _analysis()
         self.assertNotIn("Score:", text.render(analysis))
@@ -311,6 +394,96 @@ class TextTests(unittest.TestCase):
 
 
 # The next steps of `each_kind_of_step`, in colour at 60 columns, each line's trailing spaces left out.
+def _rule(title: str, width: int, colour: str = "36") -> str:
+    """The rule that heads a section of the console report: its title in bold, then a line to the width."""
+    return f"\x1b[1m{title}\x1b[0m \x1b[{colour}m{'─' * (width - len(title) - 1)}\x1b[0m"
+
+
+def _header(*cells: str) -> str:
+    """The header row of a table in the console report: each cell in bold, padded to its column."""
+    return "\x1b[1m \x1b[0m \x1b[1m \x1b[0m".join(f"\x1b[1m{cell}\x1b[0m" for cell in cells)
+
+
+def _named(name: str, rest: str) -> str:
+    """A row of such a table that starts with a language's name, in the accent colour."""
+    return f"\x1b[1;36m{name:<18}\x1b[0m   {rest}"
+
+
+# What the console report says was detected in `_detected_analysis`, 100 columns wide, before the code by role.
+DETECTED_IN_COLOUR = (
+    _rule("What was detected", 100),
+    _header("Language or format", "Recognised by                        "),
+    "─" * 58,
+    _named("C++", "build file CMakeLists.txt, .cpp files"),
+    _named("JavaScript", ".js files"),
+    _named("Data", ".json files, .yml files"),
+    _named("Python", ".py files"),
+    _named("CMake", "CMakeLists.txt files"),
+    _header("Language or format", "Files        ", "Where                     "),
+    "─" * 63,
+    _named("C++", "2 files (29%)   src/ (1), tests/ (1, test)"),
+    _named("CMake", "1 file (14%)    the root (1)"),
+    _named("JSON", "1 file (14%)    web/ (1)"),
+    _named("JavaScript", "1 file (14%)    web/ (1)"),
+    _named("Python", "1 file (14%)    scripts/ (1, tooling)"),
+    _named("YAML", "1 file (14%)    .github/workflows/ (1, ci)"),
+    _header("Language or format", "What the tools reach        "),
+    "─" * 49,
+    _named("C++", "src/ (0 lines): clang-format"),
+    _header("Unit        ", "Role   ", "Built with", "Languages and formats   "),
+    "─" * 62,
+    ". (the root)   product   CMake        C++, CMake, Python, YAML",
+    "web            product   npm          JSON, JavaScript",
+)
+
+# The TUI's page of the same, before what is shown of the project but not judged.
+DETECTED_PAGE = """\
+[bold]Languages and formats[/]
+  [cyan]C++[/]: build file CMakeLists.txt, .cpp files
+  [cyan]JavaScript[/]: .js files
+  [cyan]Data[/]: .json files, .yml files
+  [cyan]Python[/]: .py files
+  [cyan]CMake[/]: CMakeLists.txt files
+
+[bold]Where the files are[/]
+  [cyan]C++[/]: 2 files (29%) in src/ (1), tests/ (1, test)
+  [cyan]CMake[/]: 1 file (14%) in the root (1)
+  [cyan]JSON[/]: 1 file (14%) in web/ (1)
+  [cyan]JavaScript[/]: 1 file (14%) in web/ (1)
+  [cyan]Python[/]: 1 file (14%) in scripts/ (1, tooling)
+  [cyan]YAML[/]: 1 file (14%) in .github/workflows/ (1, ci)
+
+[bold]What the tools reach[/]
+  [cyan]C++[/]: src/ (0 lines): clang-format
+
+[bold]Units[/]
+  [cyan].[/] (product): built with CMake; C++, CMake, Python, YAML
+  [cyan]web[/] (product): built with npm; JSON, JavaScript
+
+[bold]Code by role[/]
+  the product: src/, web/ (2 files, C++, JavaScript)
+    [dim]judged as the product[/]
+  tests: tests/ (1 file, C++)
+    [dim]judged as the product; --auxiliary test would judge it as auxiliary[/]
+  tooling: scripts/ (1 file, Python)
+    [dim]judged as the product; --auxiliary tooling would judge it as auxiliary[/]
+  vendored code: third_party/ (1 file, C)
+    [dim]other projects' code: never judged[/]
+
+[bold]CI[/]: GitHub Actions: 3 jobs in 1 file
+  .github/workflows/ci.yml: build [dim]linux / Python 3.13, clang[/]
+  .github/workflows/ci.yml: docs [dim]unknown / -[/]
+  made up [dim]- / -[/]"""
+HOW_IT_WAS_READ = """\
+
+
+[bold]How it was read[/]
+  one: 1 fact, 0.50 s
+  Working out what each CI job builds, and on what: 1,500 facts, 0.50 s"""
+
+# A bar of the console report in colour: rich draws it, by the terminal's colours and characters.
+BAR = re.compile(r"(?:\x1b\[[0-9;]*m[━╸╺ -]+\x1b\[0m)+")
+
 STEPS_IN_COLOUR = (
     "",
     "\x1b[1mNext steps\x1b[0m",
@@ -408,8 +581,17 @@ class ConsoleTests(unittest.TestCase):
         self.assertNotIn("more", self._steps(scored([project_wide(f"gate-{n}", FAIL) for n in range(8)])))
 
     def test_code_named_apart_is_listed_with_the_score(self) -> None:
-        output = self._render(_named_analysis())
-        self.assertLess(output.index("Code named apart"), output.index("auxiliary: tools (a generator)"))
+        score_lines = self._section(self._lines(_named_analysis(), width=100), "Score")
+        self.assertEqual(
+            score_lines[score_lines.index("") :],
+            [
+                "",
+                "\x1b[1mCode named apart\x1b[0m"
+                "\x1b[2m  what decided which code was judged; it costs no points itself\x1b[0m",
+                "  auxiliary: tools (a generator)",
+                "",
+            ],
+        )
 
     def test_the_header_says_how_to_see_one_check_and_what_it_means(self) -> None:
         output = self._render(_analysis())
@@ -439,12 +621,104 @@ class ConsoleTests(unittest.TestCase):
         self.assertRegex(output, r"lib +\S+ +100% +2 of 2 slots")
         self.assertNotIn("By unit", self._render(_analysis()))
 
+    def _lines(self, analysis: Analysis, *, colour: bool = True, verbose: bool = False, width: int = 80) -> list[str]:
+        """The console report's lines as a terminal of sixteen colours shows them, or one of none."""
+        stream = io.StringIO()
+        with mock.patch.dict("os.environ", {"TERM": "xterm", "COLORTERM": "", "NO_COLOR": "" if colour else "1"}):
+            console_view.render(analysis, stream, verbose=verbose, width=width)
+        return [line.rstrip() for line in stream.getvalue().split("\n")]
+
+    def _section(self, lines: list[str], title: str) -> list[str]:
+        """The lines from the rule titled `title` to the report's end."""
+        return lines[next(index for index, line in enumerate(lines) if line.startswith(f"\x1b[1m{title}\x1b[0m")) :]
+
+    def test_what_was_detected_is_shown_in_tables(self) -> None:
+        detected = self._section(self._lines(_detected_analysis(), width=100), "What was detected")
+        self.assertEqual(tuple(detected[: len(DETECTED_IN_COLOUR)]), DETECTED_IN_COLOUR)
+
+    def test_verbose_says_what_each_stage_found(self) -> None:
+        dim = ["\x1b[2m    one: 1 fact\x1b[0m", "\x1b[2m    the CI jobs: 1,500 facts\x1b[0m"]
+        verbose = self._section(self._lines(_detected_analysis(), verbose=True), "What was detected")
+        read = next(index for index, line in enumerate(verbose) if line.startswith("\x1b[1mRead"))
+        self.assertEqual(verbose[read + 1 : read + 4], [*dim, ""])
+        self.assertNotIn(dim[0], self._lines(_detected_analysis()))
+
+    def _skipping(self, *checks: str) -> Analysis:
+        """An analysis whose only results are that `checks` do not apply."""
+        reports = tuple(
+            Report(check=dataclasses.replace(TESTS_RUN, name=name), result=Result.skipped(f"no {name}"))
+            for name in checks
+        )
+        return dataclasses.replace(self.bare, reports=reports, score=None)
+
     def test_the_skipped_checks_are_counted_unless_verbose(self) -> None:
-        analysis = _analysis()
-        self.assertIn("checks do not apply here", self._render(analysis))
-        verbose = self._render(analysis, verbose=True)
-        self.assertIn("Not applicable", verbose)
-        self.assertIn("the project's structure:", verbose)
+        for checks, said in (
+            (("fuzz-testing",), "1 check does not apply here: fuzz-testing"),
+            (("fuzz-testing", "type-checking"), "2 checks do not apply here: fuzz-testing, type-checking"),
+        ):
+            with self.subTest(said=said):
+                counted = [f"\x1b[2m{said} (--verbose says why)\x1b[0m", "", ""]
+                self.assertEqual(self._lines(self._skipping(*checks))[-4:], ["", *counted])
+
+    def test_verbose_says_why_each_skipped_check_does_not_apply(self) -> None:
+        lines = self._lines(self._skipping("fuzz-testing", "type-checking"), verbose=True)
+        self.assertEqual(
+            self._section(lines, "Not applicable"),
+            [
+                _rule("Not applicable", 80, "90"),
+                "\x1b[2m  - SKIP fuzz-testing: no fuzz-testing\x1b[0m",
+                "\x1b[2m  - SKIP type-checking: no type-checking\x1b[0m",
+                "",
+                "",
+            ],
+        )
+        self.assertEqual([line for line in self._lines(self.bare, verbose=True) if "Not applicable" in line], [])
+
+    def _score(self, found: Score, *, colour: bool = True) -> list[str]:
+        """The score's own lines: the rule, the score and each part's bar, the bars of a report in colour cut."""
+        section = self._section(self._lines(dataclasses.replace(self.bare, score=found), colour=colour), "Score")
+        return [BAR.sub("<bar>", line) for line in section[: section.index("")]]
+
+    def test_the_score_is_shown_with_a_bar_for_it_and_for_each_part(self) -> None:
+        self.assertEqual(
+            self._score(_one_slot_score(), colour=False),
+            [
+                f"\x1b[1mScore\x1b[0m {'─' * 74}",
+                "\x1b[1m50%\x1b[0m  ███████████████░░░░░░░░░░░░░░░  \x1b[2m1 of 2 gates in place\x1b[0m",
+                "\x1b[2m50% · 1 of 2 gates in place\x1b[0m",
+                "\x1b[1mBy language\x1b[0m",
+                "C++    ██████████░░░░░░░░░░    50%    \x1b[2m1 of 2 slots\x1b[0m",
+                "\x1b[1mBy unit\x1b[0m",
+                "app    ░░░░░░░░░░░░░░░░░░░░    0%      \x1b[2m0 of 1 slot\x1b[0m",
+                "lib    ████████████████████    \x1b[1m100%\x1b[0m    \x1b[2m1 of 1 slot\x1b[0m",
+            ],
+        )
+
+    def test_the_score_and_its_parts_are_coloured_by_how_much_is_in_place(self) -> None:
+        self.assertEqual(
+            self._score(_one_slot_score()),
+            [
+                _rule("Score", 80),
+                "\x1b[1;33m50%\x1b[0m  <bar>  \x1b[2m1 of 2 gates in place\x1b[0m",
+                "\x1b[2m50% · 1 of 2 gates in place\x1b[0m",
+                "\x1b[1mBy language\x1b[0m",
+                "\x1b[36mC++\x1b[0m    <bar>    \x1b[33m50%\x1b[0m    \x1b[2m1 of 2 slots\x1b[0m",
+                "\x1b[1mBy unit\x1b[0m",
+                "\x1b[36mapp\x1b[0m    <bar>    \x1b[31m0%  \x1b[0m    \x1b[2m0 of 1 slot\x1b[0m",
+                "\x1b[36mlib\x1b[0m    <bar>    \x1b[1;32m100%\x1b[0m    \x1b[2m1 of 1 slot\x1b[0m",
+            ],
+        )
+
+    def test_a_score_of_one_part_has_no_heading_and_says_its_extra_credit(self) -> None:
+        extra = scored(gate("static-analysis", PASS, place(PASS, "clang-tidy", "cppcheck")))
+        self.assertEqual(
+            self._score(extra, colour=False)[1:],
+            [
+                "\x1b[1m125%\x1b[0m  ██████████████████████████████  \x1b[2m1 gate in place, +25 extra credit\x1b[0m",
+                "\x1b[2m125% · 1 gate in place, +25 extra credit\x1b[0m",
+                "C++    ████████████████████    \x1b[1m100%\x1b[0m    \x1b[2m2 of 2 slots\x1b[0m",
+            ],
+        )
 
     def test_a_result_of_several_places_has_a_line_for_each(self) -> None:
         output = self._render(_analysis())
@@ -460,8 +734,12 @@ class ConsoleTests(unittest.TestCase):
         with temp_project(MIXED) as root:
             context = make_context(root)
             context._extracted = ExtractionError("the CI configuration", ValueError("broken"))
-            output = self._render(analyse(context, discover().checks))
-        self.assertIn("could not be read", output)
+            lines = self._lines(analyse(context, discover().checks), width=120)
+        why = "the facts could not be extracted: the CI configuration raised ValueError: broken"
+        self.assertEqual(
+            self._section(lines, "What was detected")[:2],
+            [_rule("What was detected", 120), f"\x1b[1;31mThe project could not be read: {why}\x1b[0m"],
+        )
 
     def test_the_score_is_coloured_by_how_much_is_in_place(self) -> None:
         styles = [console_view.score_style(percent) for percent in (100, 80, 60, 10)]
@@ -613,9 +891,41 @@ class HtmlTests(unittest.TestCase):
         self.assertIn(f"https://github.com/o/r/commit/{'a' * 40}", document)
         self.assertIn(f"https://github.com/o/r/blob/{'a' * 40}/src/main.cpp", document)
 
+    def _ci_jobs(self, jobs: int) -> str:
+        """What the CI card of a project with so many jobs holds after its heading, each table's rows counted."""
+        job = {"runs-on": "ubuntu-latest", "steps": [{"run": "make"}]}
+        workflow = {".github/workflows/ci.yml": json.dumps({"jobs": {f"job{n}": job for n in range(jobs)}})}
+        document = html.render(_analysis({**MIXED, **(workflow if jobs else {})}))
+        card = document.split('<h3>CI <span class="muted" style="font-weight:400">', 1)[1].split("</span></h3>", 1)[1]
+        held = card.split('</div><div class="card" style="margin-top:1rem" id="about">', 1)[0]
+        return re.sub(r"<thead>.*?</tbody>", lambda found: f"[{found[0].count('<tr>') - 1} rows]", held)
+
     def test_many_ci_jobs_are_folded(self) -> None:
-        document = html.render(_analysis(fixture="well_configured_cpp"))
-        self.assertIn("more jobs</summary>", document)
+        shown = '<div class="table-wrap"><table><caption class="sr-only">CI jobs</caption>[8 rows]</table></div>'
+        more = '<div class="table-wrap"><table><caption class="sr-only">More CI jobs</caption>[{} rows]</table></div>'
+        self.assertEqual(self._ci_jobs(0), "")
+        self.assertEqual(self._ci_jobs(8), shown)
+        for rest, said in ((1, "1 more job"), (2, "2 more jobs")):
+            with self.subTest(rest=rest):
+                folded = f'<details><summary class="muted">{said}</summary>{more.format(rest)}</details>'
+                self.assertEqual(self._ci_jobs(8 + rest), shown + folded)
+
+    def test_the_score_card_says_the_gates_in_place_and_the_extra_credit(self) -> None:
+        def chips(found: Score) -> list[str]:
+            return re.findall(r'(?:<span class="chip">[^<]*</span>)+', self._document(found))
+
+        static_analysis = gate("static-analysis", PASS, place(PASS, "clang-tidy", "cppcheck"))
+        self.assertEqual(
+            chips(scored(static_analysis)),
+            ['<span class="chip">1 gate in place</span><span class="chip">+25 extra credit</span>'],
+        )
+        self.assertEqual(
+            chips(scored(static_analysis, gate("coverage", FAIL, place(FAIL)))),
+            [
+                '<span class="chip">1 of 2 gates in place</span>'
+                '<span class="chip">+12 extra credit held until 100%</span>'
+            ],
+        )
 
     def test_every_matrix_cell_says_its_result_in_words(self) -> None:
         """A cell is a symbol and a colour; a screen reader reads its label (upstream #467)."""
@@ -666,6 +976,42 @@ class ProgressViewTests(unittest.TestCase):
         output = re.sub(r"\x1b\[[0-9;?]*[a-zA-Z]", "", stream.getvalue())
         self.assertIn("Working out what each CI job builds, and on what 12 facts, 0.25 s", output)
 
+    # Two stages begun and done, one of a name the view words itself; then a check begun and done, and the next begun.
+    EVENTS = (
+        Progress(kind="stage", name="the CI jobs", done=False),
+        Progress(kind="stage", name="a new stage", done=False),
+        Progress(kind="stage", name="a new stage", done=True, seconds=0.25, found=1),
+        Progress(kind="stage", name="the CI jobs", done=True, seconds=0.25, found=1500),
+        Progress(kind="check", name="coverage", done=False, index=3, total=40),
+        Progress(kind="check", name="coverage", done=True, index=3, total=40),
+        Progress(kind="check", name="license", done=False, index=4, total=40),
+    )
+
+    @requires_rich
+    def test_the_status_says_what_is_under_way_and_a_finished_stage_what_it_found(self) -> None:
+        stream = io.StringIO()
+        with (
+            mock.patch.dict("os.environ", {"TERM": "xterm", "NO_COLOR": ""}),
+            mock.patch("rich.status.Status") as status,
+            ProgressView(stream) as view,
+        ):
+            for event in self.EVENTS:
+                view(event)
+        self.assertEqual(
+            [call.args for call in status.return_value.update.call_args_list],
+            [
+                ("[bold]Working out what each CI job builds, and on what[/]…",),
+                ("[bold]a new stage[/]…",),
+                ("[bold]Running the checks[/] [dim]3/40[/] coverage",),
+                ("[bold]Running the checks[/] [dim]4/40[/] license",),
+            ],
+        )
+        self.assertEqual(
+            stream.getvalue(),
+            "\x1b[32m✔\x1b[0m a new stage \x1b[2m1 fact, 0.25 s\x1b[0m\n"
+            "\x1b[32m✔\x1b[0m Working out what each CI job builds, and on what \x1b[2m1,500 facts, 0.25 s\x1b[0m\n",
+        )
+
     def test_without_rich_it_shows_nothing(self) -> None:
         stream = io.StringIO()
         with mock.patch("project_validator.views.progress.available", return_value=False), ProgressView(stream) as view:
@@ -682,6 +1028,11 @@ class TuiPageTests(unittest.TestCase):
         report = next(report for report in analysis.reports if report.check.name == "static-analysis")
         self.assertIn("static-analysis", tui.report_page(report))
         self.assertIn("Static analysers find", tui.report_page(report))
+
+    def test_what_was_detected_lists_the_languages_files_units_roles_and_ci_then_how_it_was_read(self) -> None:
+        detected, about, rest = tui.detected(_detected_analysis()).partition("\n\n[bold]About the project[/]")
+        self.assertEqual((detected, bool(about)), (DETECTED_PAGE, True))
+        self.assertTrue(rest.endswith(HOW_IT_WAS_READ), rest[-200:])
 
     def test_several_units_are_scored_each(self) -> None:
         overview = tui.overview(_units_analysis())
@@ -775,6 +1126,37 @@ async def _drive_tui() -> list[str]:
             seen.append(str(app.query_one("#pane").render()))
         await pilot.press("q")
         return seen
+
+
+async def _loading_log() -> list[str]:
+    """Run the TUI on an analysis that reports stages starting and done (of one fact and of more), then checks starting
+    and done (the only one of a run, and the first and the last of 40): the loading log's lines after its first."""
+    events = (
+        Progress(kind="stage", name="one", done=False),
+        Progress(kind="stage", name="one", done=True, seconds=0.25, found=1),
+        Progress(kind="stage", name="the CI jobs", done=True, seconds=0.25, found=1500),
+        Progress(kind="check", name="only", done=True, index=1, total=1),
+        Progress(kind="check", name="first", done=True, index=1, total=40),
+        Progress(kind="check", name="last", done=False, index=40, total=40),
+        Progress(kind="check", name="last", done=True, index=40, total=40),
+    )
+    found = _analysis(MIXED)
+
+    def reported(*_: object, progress: Any) -> Analysis:
+        for event in events:
+            progress(event)
+        return found
+
+    with temp_project(MIXED) as root, mock.patch("project_validator.views.tui_app.analyse", reported):
+        app = tui.build_app(make_context(root), discover().checks)
+        async with app.run_test() as pilot:
+            for _ in range(100):
+                await pilot.pause(0.05)
+                if app.analysis is not None:  # type: ignore[attr-defined]
+                    break
+            logged = [line.text.rstrip() for line in app.query_one("#loading").lines]  # type: ignore[attr-defined]
+            await pilot.press("q")
+    return logged[1:]
 
 
 async def _help_screen() -> tuple[str, str, str]:
@@ -881,6 +1263,17 @@ class TuiAppTests(unittest.TestCase):
                 self.assertIn(tui.KEY_NAMES.get(key, key), text)
         for found in ("up", "down", "enter"):
             self.assertIn(tui.KEY_NAMES[found], text)
+
+    def test_the_loading_log_counts_the_facts_and_the_checks(self) -> None:
+        self.assertEqual(
+            asyncio.run(_loading_log()),
+            [
+                "✔ one 1 fact, 0.25 s",
+                "✔ Working out what each CI job builds, and on what 1,500 facts, 0.25 s",
+                "✔ Ran 1 check",
+                "✔ Ran 40 checks",
+            ],
+        )
 
     def test_it_reads_the_project_then_browses_it(self) -> None:
         title, facts, detected, kind, steps, report, language, unit = asyncio.run(_drive_tui())

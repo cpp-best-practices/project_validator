@@ -619,7 +619,7 @@
     },
     "schema-validation": {
       "details": [],
-      "message": "CI validates the documents against their schemas with kubeconform; Published schemas: CI validates all 1 file(s) with a published schema",
+      "message": "CI validates the documents against their schemas with kubeconform; Published schemas: CI validates 1 file with a published schema",
       "status": "PASS"
     },
     "secret-scanning": {
@@ -649,7 +649,7 @@
     },
     "tests-run": {
       "details": [],
-      "message": "helm-unittest tests (tests/*_test.yaml or unittests/) and Helm test hooks (templates/tests/*.yaml): 2 file(s), run by helm-unittest and helm test",
+      "message": "helm-unittest tests (tests/*_test.yaml or unittests/) and Helm test hooks (templates/tests/*.yaml): 2 files, run by helm-unittest and helm test",
       "status": "PASS"
     },
     "top-level-guard": {

@@ -174,18 +174,18 @@ class ZigTests(unittest.TestCase):
 
     def test_the_platform_matrix_counts_zig_versions(self) -> None:
         result = self._run(platform_matrix, {GITHUB_WORKFLOW: ZIG_MATRIX})
-        self.assertIn("2 Zig version(s) (0.13.0, 0.14.1)", result.message)
+        self.assertIn("2 Zig versions (0.13.0, 0.14.1)", result.message)
         for files, version in (
             (github_steps("uses: korandoru/setup-zig@v1", "run: zig build test"), "default"),
             (ci("zigup fetch 0.15.0-dev.351+64ef45eb0", "zig build test"), "0.15.0-dev.351+64ef45eb0"),
             (ci("zig build test"), "default"),
         ):
             with self.subTest(files=files):
-                self.assertIn(f"1 Zig version(s) ({version})", self._run(platform_matrix, files).message)
+                self.assertIn(f"1 Zig version ({version})", self._run(platform_matrix, files).message)
         # Another action's `version` input names no Zig version.
         other = github_steps("uses: fortran-lang/setup-fortran@v1", "run: zig build test")
         other[GITHUB_WORKFLOW] = other[GITHUB_WORKFLOW].replace(
             '"uses": "fortran-lang/setup-fortran@v1"',
             '"uses": "fortran-lang/setup-fortran@v1", "with": {"version": "14"}',
         )
-        self.assertIn("1 Zig version(s) (default)", self._run(platform_matrix, other).message)
+        self.assertIn("1 Zig version (default)", self._run(platform_matrix, other).message)

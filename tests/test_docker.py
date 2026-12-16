@@ -365,14 +365,14 @@ class StrictModeCheckTests(LayoutTestCase, layout=LAYOUT):
     def test_a_run_going_on_after_a_failure_fails(self) -> None:
         self.assertEqual(
             self._run(compiler_warnings, {"Dockerfile": FROM + "RUN a && b\nRUN c | d\n"}),
-            Result.passed("strict mode is on in all 1 Dockerfile(s)"),
+            Result.passed("strict mode is on in 1 Dockerfile"),
         )
         failed = self._run(compiler_warnings, {"Dockerfile": FROM + "RUN a; b\nRUN c\nRUN d; e\n"})
         self.assertEqual(
             failed,
             replace(
                 Result.failed(
-                    "strict mode is off in all 1 Dockerfile(s)",
+                    "strict mode is off in 1 Dockerfile",
                     "Dockerfile: lacks set -e (RUN on lines 2, 4)",
                     "start each RUN with set -e, or join its commands with &&",
                 ),
@@ -417,7 +417,7 @@ class DockerIgnoreTests(unittest.TestCase):
         self.assertEqual(
             self._docker({"Dockerfile": FROM}),
             Result.failed(
-                "1 of 1 Dockerfile(s) build in a context without a .dockerignore",
+                "1 Dockerfile builds in a context without a .dockerignore",
                 "Dockerfile: no .dockerignore in .",
                 DOCKER_IGNORE_HINT,
             ),
@@ -428,16 +428,27 @@ class DockerIgnoreTests(unittest.TestCase):
         self.assertEqual(self._docker({"Dockerfile": FROM, ".dockerignore": "# nothing\n\n"}).status, Status.FAIL)
         self.assertEqual(
             self._docker({"Dockerfile": FROM, ".dockerignore": ".git\n"}),
-            Result.passed("each of 1 Dockerfile(s) builds in a context with a .dockerignore"),
+            Result.passed("1 Dockerfile builds in a context with a .dockerignore"),
+        )
+
+    def test_several_dockerfiles_are_counted(self) -> None:
+        three = {f"{directory}/Dockerfile": FROM for directory in ("a", "b", "c")}
+        self.assertEqual(
+            self._docker({**three, ".dockerignore": ".git\n"}).message,
+            "each of 3 Dockerfiles builds in a context with a .dockerignore",
+        )
+        self.assertEqual(
+            self._docker({**three, "c/.dockerignore": ".git\n"}).message,
+            "2 of 3 Dockerfiles build in a context without a .dockerignore",
         )
 
     def test_a_docker_only_project_needs_no_version_control_ignore_file(self) -> None:
         with temp_project({"Dockerfile": FROM, ".dockerignore": ".git\n"}) as root:
             result = vcs_ignore.run(make_context(root))
-        self.assertEqual(result, Result.passed("each of 1 Dockerfile(s) builds in a context with a .dockerignore"))
+        self.assertEqual(result, Result.passed("1 Dockerfile builds in a context with a .dockerignore"))
         with temp_project({"Dockerfile": FROM}) as root:
             lacking = vcs_ignore.run(make_context(root))
-        self.assertEqual(lacking.message, "1 of 1 Dockerfile(s) build in a context without a .dockerignore")
+        self.assertEqual(lacking.message, "1 Dockerfile builds in a context without a .dockerignore")
         with temp_project({"Dockerfile": FROM, ".dockerignore": ".git\n", "main.py": "print(1)\n"}) as root:
             mixed = vcs_ignore.run(make_context(root))
         self.assertTrue(mixed.message.startswith("no version control ignore file found"), mixed.message)
@@ -503,7 +514,7 @@ class ImageTestsTests(unittest.TestCase):
         self.assertEqual(
             self._run({}),
             Result.failed(
-                "Dockerfiles: 1 file(s), but no CI configuration runs docker build . (or docker/build-push-action), "
+                "Dockerfiles: 1 file, but no CI configuration runs docker build . (or docker/build-push-action), "
                 f"{_RUNS_IT}",
                 f"run them in CI with docker build . (or docker/build-push-action), {_RUNS_IT}",
             ),
@@ -541,7 +552,7 @@ class ImageTestsTests(unittest.TestCase):
             (github_action("devcontainers/ci@v0.3", runCmd="make test"), "dev container"),
         ):
             with self.subTest(files=files):
-                self.assertEqual(self._run(files), Result.passed(f"Dockerfiles: 1 file(s), run by {by}"))
+                self.assertEqual(self._run(files), Result.passed(f"Dockerfiles: 1 file, run by {by}"))
 
     def test_a_test_s_own_dockerfile_and_a_vendored_one_are_not_asked(self) -> None:
         for path in ("test/Dockerfile", "vendor/lib/Dockerfile"):

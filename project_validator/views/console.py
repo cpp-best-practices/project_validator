@@ -42,7 +42,7 @@ from project_validator.views.common import (
     units,
     unrecognised,
 )
-from project_validator.words import plain
+from project_validator.words import counted, plain, thousands
 
 
 class ConsoleError(Exception):
@@ -72,6 +72,7 @@ DETAILS_SHOWN = 3  # details shown per result before they are cut, unless verbos
 NEXT_STEPS = 8
 LOST_SLOTS = 3  # how many of a cause's slots the report names, unless --verbose
 ACCENT = "cyan"
+BOLD, DIM = "bold", "dim"
 
 
 def available() -> bool:
@@ -125,12 +126,14 @@ class _Renderer:
         self.print(self.rich["panel"].Panel(group, title=title, title_align="left", border_style=ACCENT))
 
     def _score_line(self, scored: Score) -> Any:
-        table = self.rich["table"].Table.grid(padding=(0, 2))
-        line = self.text.assemble((f"{floor_percent(scored.percent)}%", score_style(scored.percent) + " bold"))
-        gates = f"{scored.gates} of {len(scored.cells)} gates in place"
+        # Not mutated: rich pads no edge of a grid, so the padding above and below its one row never shows.
+        above_and_below = 0  # pragma: no mutate
+        table = self.rich["table"].Table.grid(padding=(above_and_below, 2))
+        line = self.text.assemble((f"{floor_percent(scored.percent)}%", f"{BOLD} {score_style(scored.percent)}"))
+        gates = scored.in_place()
         if scored.extra:
             gates += f", +{credit(scored.extra)} extra credit"
-        table.add_row(line, self.bar(scored.percent), self.text(gates, style="dim"))
+        table.add_row(line, self.bar(scored.percent), self.text(gates, style=DIM))
         return table
 
     def table(self, *columns: str) -> Any:
@@ -142,7 +145,8 @@ class _Renderer:
     def detected(self, analysis: Analysis) -> None:
         self.print(self.rich["rule"].Rule("[bold]What was detected", align="left", style=ACCENT))
         if analysis.structure is None:
-            self.print(self.text(f"The project could not be read: {analysis.error}", style="bold red"))
+            failed = f"{BOLD} {STYLES[Status.FAIL]}"
+            self.print(self.text(f"The project could not be read: {analysis.error}", style=failed))
             return
         languages = self.table("Language or format", "Recognised by")
         for label, signals in ecosystems(analysis):
@@ -164,7 +168,7 @@ class _Renderer:
         self.print(self.facts(analysis))
         if self.verbose:
             for stage in analysis.stages:
-                self.print(self.text(f"    {stage.name}: {stage.found:,} facts", style="dim"))
+                self.print(self.text(f"    {stage.name}: {thousands(stage.found, 'fact')}", style=DIM))
         self.print()
 
     def about(self, analysis: Analysis) -> None:
@@ -247,40 +251,39 @@ class _Renderer:
         if not found:
             return
         if self.verbose:
-            self.print(self.rich["rule"].Rule("[bold]Not applicable", align="left", style="bright_black"))
+            self.print(self.rich["rule"].Rule("[bold]Not applicable", align="left", style=STYLES[Status.SKIP]))
             for report in found:
-                self.print(
-                    self.text(
-                        f"  {SYMBOLS[Status.SKIP]} {Status.SKIP} {report.check.name}: {report.result.message}", "dim"
-                    )
-                )
+                said = f"  {SYMBOLS[Status.SKIP]} {Status.SKIP} {report.check.name}: {report.result.message}"
+                self.print(self.text(said, DIM))
         else:
             names = ", ".join(report.check.name for report in found)
-            self.print(self.text(f"{len(found)} checks do not apply here: {names} (--verbose says why)", "dim"))
+            do = "does" if len(found) == 1 else "do"
+            said = f"{counted(len(found), 'check')} {do} not apply here: {names} (--verbose says why)"
+            self.print(self.text(said, DIM))
         self.print()
 
     def score(self, scored: Score) -> None:
         self.print(self.rich["rule"].Rule("[bold]Score", align="left", style=ACCENT))
         self.print(self._score_line(scored))
-        self.print(self.text(scored.summary(), style="dim"))
+        self.print(self.text(scored.summary(), style=DIM))
         parts = score_parts(scored)
         for heading, rows in parts:
             if len(parts) > 1:
-                self.print(self.text(f"By {heading}", style="bold"))
-            breakdown = self.rich["table"].Table(box=None, show_header=False, pad_edge=False, padding=(0, 2))
+                self.print(self.text(f"By {heading}", style=BOLD))
+            breakdown = self.rich["table"].Table.grid(padding=(0, 4))
             for name, percent, filled, slots in rows:
                 breakdown.add_row(
                     self.text(name, style=ACCENT),
                     self.bar(percent, 20),
                     self.text(f"{floor_percent(percent)}%", style=score_style(percent)),
-                    self.text(f"{filled:g} of {slots:g} slots", style="dim"),
+                    self.text(f"{filled:g} of {slots:g} {'slot' if slots == 1 else 'slots'}", style=DIM),
                 )
             self.print(breakdown)
         if scored.losses():
             self.losses(scored)
         if named := named_entries(scored.scope):
             self.print()
-            self.print(self.text.assemble((NAMED_TITLE, "bold"), (f"  {NAMED_NOTE}", "dim")))
+            self.print(self.text.assemble((NAMED_TITLE, BOLD), (f"  {NAMED_NOTE}", DIM)))
             for entry in named:
                 self.print(self.text(f"  {entry}"))
         if scored.next_steps:

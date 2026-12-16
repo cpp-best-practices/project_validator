@@ -8,9 +8,29 @@ import re
 CODE = re.compile(r"`([^`\n]+)`")
 
 
+def _named(count: int, noun: str, plural: str | None) -> str:
+    return noun if count == 1 else plural or f"{noun}s"
+
+
 def counted(count: int, noun: str, plural: str | None = None) -> str:
     """`1 file`, `3 files`: a count and its noun, singular only for one."""
-    return f"{count} {noun if count == 1 else plural or f'{noun}s'}"
+    return f"{count} {_named(count, noun, plural)}"
+
+
+def thousands(count: int, noun: str, plural: str | None = None) -> str:
+    """`1 fact`, `1,500 facts`: `counted`, with the thousands of a large count grouped."""
+    return f"{count:,} {_named(count, noun, plural)}"
+
+
+def every(count: int, noun: str, plural: str | None = None) -> str:
+    """`1 file`, `all 3 files`: the whole of what was counted; `all` is said only of two or more."""
+    said = counted(count, noun, plural)
+    return said if count == 1 else f"all {said}"
+
+
+def share(part: int, whole: int, noun: str, plural: str | None = None) -> str:
+    """`2 of 3 files`: a part of what was counted; one of one is just `1 file`."""
+    return counted(1, noun) if part == whole == 1 else f"{part} of {counted(whole, noun, plural)}"
 
 
 def folder(directory: str, *, slash: bool = True) -> str:
@@ -25,4 +45,4 @@ def plain(text: str) -> str:
     return CODE.sub(r"\1", text)
 
 
-__all__ = ["CODE", "counted", "folder", "plain"]
+__all__ = ["CODE", "counted", "every", "folder", "plain", "share", "thousands"]

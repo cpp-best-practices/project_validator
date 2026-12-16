@@ -93,7 +93,7 @@ class ToolTests(unittest.TestCase):
         self.assertEqual(
             result,
             Result.passed(
-                "XCTestCase classes or Swift Testing @Test functions: 1 file(s), run by swift test or xcodebuild test"
+                "XCTestCase classes or Swift Testing @Test functions: 1 file, run by swift test or xcodebuild test"
             ),
         )
         xcode = {
@@ -249,7 +249,7 @@ class DependencyAndOutputTests(unittest.TestCase):
                       - run: swift test
                 """
         }
-        self.assertIn("2 Swift toolchain(s) (16.4, 6.1)", run_as(self, PLATFORM_MATRIX, files, SWIFT).message)
+        self.assertIn("2 Swift toolchains (16.4, 6.1)", run_as(self, PLATFORM_MATRIX, files, SWIFT).message)
 
     def test_compnerds_setup_swift_names_the_windows_toolchain(self) -> None:
         """compnerd/gha-setup-swift's version: `swift-version`, else `tag`, else `branch` (upstream #207)."""
@@ -273,7 +273,7 @@ class DependencyAndOutputTests(unittest.TestCase):
                       - run: swift test
                 """
         }
-        self.assertIn("3 Swift toolchain(s) (6.1, 6.2, 6.3.1)", run_as(self, PLATFORM_MATRIX, files, SWIFT).message)
+        self.assertIn("3 Swift toolchains (6.1, 6.2, 6.3.1)", run_as(self, PLATFORM_MATRIX, files, SWIFT).message)
 
 
 class SwiftLintClaimTests(unittest.TestCase):

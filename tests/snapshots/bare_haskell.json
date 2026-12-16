@@ -1003,7 +1003,7 @@
       "details": [
         "run them in CI with cabal test (or stack test) or shelltest tests"
       ],
-      "message": "test-suite sections in .cabal files (or tests: in package.yaml): 1 file(s), but no CI configuration runs cabal test (or stack test) or shelltest tests",
+      "message": "test-suite sections in .cabal files (or tests: in package.yaml): 1 file, but no CI configuration runs cabal test (or stack test) or shelltest tests",
       "status": "FAIL"
     },
     "top-level-guard": {

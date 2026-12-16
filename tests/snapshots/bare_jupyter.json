@@ -423,7 +423,7 @@
       "details": [
         "run them in CI with pytest --nbmake notebooks (or --nbval, jupyter nbconvert --execute, papermill)"
       ],
-      "message": "notebooks (*.ipynb): 1 file(s), but no CI configuration runs pytest --nbmake notebooks (or --nbval, jupyter nbconvert --execute, papermill)",
+      "message": "notebooks (*.ipynb): 1 file, but no CI configuration runs pytest --nbmake notebooks (or --nbval, jupyter nbconvert --execute, papermill)",
       "status": "FAIL"
     },
     "top-level-guard": {

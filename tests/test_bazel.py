@@ -92,7 +92,7 @@ class BuildTypeTests(unittest.TestCase):
         with temp_project({**CXX, ".github/workflows/ci.yml": workflow}) as root:
             result = ci_build_types.run(make_context(root))
         # Debug and Release are built; no sanitizer runs, which is for `sanitizers` to judge.
-        self.assertEqual(result, Result.passed("all 1 OS/compiler combination(s) build Debug and Release"))
+        self.assertEqual(result, Result.passed("1 OS/compiler combination builds Debug and Release"))
 
 
 class TestRunTests(unittest.TestCase):
@@ -105,7 +105,7 @@ class TestRunTests(unittest.TestCase):
             with self.subTest(line=line):
                 self.assertEqual(
                     self._run({**CXX, **github_job("ubuntu-latest", line)}),
-                    Result.passed(f"{BAZEL_TESTS}: 1 file(s), run by bazel test"),
+                    Result.passed(f"{BAZEL_TESTS}: 1 file, run by bazel test"),
                 )
 
     def test_building_runs_no_test(self) -> None:

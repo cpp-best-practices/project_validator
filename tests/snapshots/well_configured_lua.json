@@ -1223,7 +1223,7 @@
         ".github/workflows/ci.yml: test (windows-latest, luajit-2.1): windows / luajit-2.1",
         ".github/workflows/ci.yml: lint: linux / no Lua version"
       ],
-      "message": "CI covers 3 OS(es) (linux, macos, windows), 3 Lua version(s) (5.1, 5.4, luajit-2.1), 9 combination(s)",
+      "message": "CI covers 3 OSes (linux, macos, windows), 3 Lua versions (5.1, 5.4, luajit-2.1), 9 combinations",
       "status": "PASS"
     },
     "repository-hygiene": {
@@ -1253,7 +1253,7 @@
     },
     "schema-validation": {
       "details": [],
-      "message": "CI validates all 2 file(s) with a published schema",
+      "message": "CI validates all 2 files with a published schema",
       "status": "PASS"
     },
     "secret-scanning": {
@@ -1283,7 +1283,7 @@
     },
     "tests-run": {
       "details": [],
-      "message": "busted specs (spec/**/*_spec.lua): 1 file(s), run by busted",
+      "message": "busted specs (spec/**/*_spec.lua): 1 file, run by busted",
       "status": "PASS"
     },
     "top-level-guard": {
