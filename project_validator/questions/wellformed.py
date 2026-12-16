@@ -8,8 +8,9 @@ from dataclasses import dataclass, replace
 from pathlib import PurePosixPath
 
 from project_validator import policy_tables
+from project_validator.ci.github_actions import GITHUB_ACTIONS, action_files, local_action
 from project_validator.core import Detail
-from project_validator.facts import NOTHING, CiJob, Command, ConfigurationFile, Facts, resolved
+from project_validator.facts import NOTHING, ActionStep, CiJob, Command, ConfigurationFile, Facts, resolved
 from project_validator.facts.arguments import program
 from project_validator.facts.structure import Unit
 from project_validator.facts.tools import ToolRun, owner
@@ -107,7 +108,7 @@ def checked_by(format_: str, facts: Facts) -> tuple[str, ...]:
 def _read_by(paths: Iterable[str], facts: Facts) -> dict[str, str]:
     known, ran = entries(), commands(facts)
     # A CI configuration that does not parse runs nothing, so its CI reads it on every run (ci-lint judges it).
-    ci = {job.origin.path: job.provider for job in facts.of(CiJob)}
+    ci = {job.origin.path: job.provider for job in facts.of(CiJob)} | _local_actions(facts)
     found = {path: ci[path] for path in paths if path in ci}
     # A tool CI runs reads the settings files it is configured by, and the build tool its build file.
     running = {run.tool for run in facts.of(ToolRun) if not run.advisory}
@@ -120,6 +121,17 @@ def _read_by(paths: Iterable[str], facts: Facts) -> dict[str, str]:
         elif by := _build_tool(path, ran):
             found[path] = by
     return found
+
+
+def _local_actions(facts: Facts) -> dict[str, str]:
+    """The metadata of each local action, which GitHub Actions reads each time a step that can fail a change uses it
+    (#708)."""
+    return {
+        path: GITHUB_ACTIONS.name
+        for step in facts.of(ActionStep)
+        if not step.advisory and (directory := local_action(step.uses)) is not None
+        for path in action_files(directory)
+    }
 
 
 def _build_tool(path: str, ran: Iterable[tuple[str, ...]]) -> str:

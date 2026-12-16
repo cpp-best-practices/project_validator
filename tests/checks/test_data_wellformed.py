@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import tomllib
 import unittest
 from collections.abc import Mapping
@@ -12,10 +13,17 @@ from project_validator.checks.data_wellformed import data_wellformed
 from project_validator.core import Options, Project, Result, Status
 from project_validator.ecosystems.file_formats import FILE_FORMATS
 from project_validator.runner import run_check
-from tests.support import FIXTURES, github_job, make_context, temp_project
+from tests.support import FIXTURES, GITHUB_WORKFLOW, github_job, github_steps, make_context, temp_project
 
 # A project without data files has no format for the check to judge.
 NOTHING_TO_JUDGE = Result.skipped("no recognised ecosystem in the project")
+# A workflow that runs only on a schedule, so no step can fail a change, using a local action.
+GITHUB_WORKFLOW_ON_SCHEDULE_USING_THE_ACTION = json.dumps(
+    {
+        "on": {"schedule": [{"cron": "0 0 * * 0"}]},
+        "jobs": {"build": {"runs-on": "ubuntu-latest", "steps": [{"uses": "./.github/actions/setup"}]}},
+    }
+)
 # A CI job parsing every built-in format.
 CHECKED = github_job("ubuntu-latest", "check-json .", "check-yaml .", "check-toml .", "check-xml .")
 
@@ -184,6 +192,21 @@ class DataWellformedTests(unittest.TestCase):
         result = _run({".github/workflows/ci.yml": "on: [push\n", ".cache/a.json": "{"})
         self.assertEqual((result.status, result.message), (Status.FAIL, "1 YAML file does not parse"))
         self.assertEqual(_run({".cache/a.json": "{", "deep/.hidden/b.json": "{"}), NOTHING_TO_JUDGE)
+
+    def test_a_local_action_a_step_uses_is_read_by_github_actions(self) -> None:
+        """GitHub Actions parses a local action's action.yml each time a step that can fail a change uses it (#708,
+        cmake_template's .github/actions/setup_cache)."""
+        action = {".github/actions/setup/action.yml": "runs:\n  using: composite\n  steps: []\n"}
+        for uses in ("./.github/actions/setup", "./.github/actions/setup/"):
+            with self.subTest(uses=uses):
+                used = _run({**action, **github_steps(f"uses: {uses}")})
+                self.assertEqual(
+                    (used.status, used.message),
+                    (Status.PASS, "2 YAML files parse, and CI reads them with GitHub Actions"),
+                )
+        scheduled = {GITHUB_WORKFLOW: GITHUB_WORKFLOW_ON_SCHEDULE_USING_THE_ACTION}
+        self.assertEqual(_run({**action, **scheduled}).status, Status.FAIL)
+        self.assertEqual(_run({**action, **github_steps("run: make")}).status, Status.FAIL)
 
     def test_excluded_and_vendored_directories_are_not_parsed(self) -> None:
         self.assertEqual(_run({"tests/fixtures/broken.json": "{"}, exclude="tests/fixtures"), NOTHING_TO_JUDGE)

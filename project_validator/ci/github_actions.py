@@ -604,16 +604,14 @@ class _Combination:
     def _action_directory(self, uses: str, at: str) -> str | None:
         """Where the action `uses` names from file `at` is: the project's own (`./`, or beside a remote file in its
         repository), or another repository's when the cache holds it and no known action models it."""
-        if (directory := _local_action(uses)) is not None:
-            return remote.beside(at, directory).rstrip("/") if remote.is_remote(at) else directory
+        if (directory := local_action(uses)) is not None:
+            return remote.beside(at, directory) if remote.is_remote(at) else directory
         if known_action(uses) or (found := _remote_path(uses)) is None:
             return None
         return found if self._action(found) is not None else None
 
     def _action(self, directory: str) -> tuple[str, Mapping[str, object]] | None:
-        for name in ("action.yml", "action.yaml"):
-            # `uses: ./` is the repository's own action, at its root.
-            path = f"{directory}/{name}" if directory else name
+        for path in action_files(directory):
             if self.load is not None and isinstance(document := self.load(path), Mapping):
                 return path, document
         return None
@@ -624,10 +622,15 @@ _MATRIX_VALUE = re.compile(r"\$\{\{\s*matrix\.([\w.-]+)\s*\}\}")
 _INPUTS = Syntax(re.compile(r"\$\{\{\s*inputs\.(?P<name>[\w-]+)\s*\}\}"))
 
 
-def _local_action(uses: str) -> str | None:
+def local_action(uses: str) -> str | None:
     """The directory of an action in the same repository (`./.github/actions/build`), else None."""
     path = _local(uses)
-    return None if path is None else path.rstrip("/")
+    return None if path is None else path.removesuffix("/")
+
+
+def action_files(directory: str) -> tuple[str, ...]:
+    """Where the metadata of the action in `directory` may be; `uses: ./` is the repository's own, at its root."""
+    return tuple(f"{directory}/{name}" if directory else name for name in ("action.yml", "action.yaml"))
 
 
 def _input_defaults(inputs: object) -> dict[str, str]:

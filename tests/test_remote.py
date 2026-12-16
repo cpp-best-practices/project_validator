@@ -77,15 +77,21 @@ class RemoteReadingTests(unittest.TestCase):
         self.assertEqual(get.call_count, 2)
 
     def test_a_cached_composite_action_s_commands_are_read(self) -> None:
-        action = {"runs": {"using": "composite", "steps": [{"run": "ruff check .", "shell": "bash"}]}}
+        """With those of the actions in its own repository it uses."""
+        own = {"uses": "./.github/actions/types"}
+        action = {"runs": {"using": "composite", "steps": [{"run": "ruff check .", "shell": "bash"}, own]}}
+        types = {"runs": {"using": "composite", "steps": [{"run": "mypy .", "shell": "bash"}]}}
         step = {
             "on": {"pull_request": {}},
             "jobs": {"lint": {"runs-on": "ubuntu-latest", "steps": [{"uses": f"org/lint@{_SHA}"}]}},
         }
-        cached = {remote.reference("org/lint", "action.yml", _SHA): json.dumps(action)}
+        cached = {
+            remote.reference("org/lint", "action.yml", _SHA): json.dumps(action),
+            remote.reference("org/lint", ".github/actions/types/action.yml", _SHA): json.dumps(types),
+        }
         with _Cache(cached), temp_project({GITHUB_WORKFLOW: json.dumps(step)}) as root:
             lines = [command.line for command in make_context(root).facts.of(Command)]
-        self.assertIn("ruff check .", lines)
+        self.assertEqual(lines, ["ruff check .", "mypy ."])
 
     def test_a_matrix_from_the_caller_s_inputs_is_expanded(self) -> None:
         """tox: `include: ${{ fromJSON(inputs.include) }}` with the caller passing literal JSON."""

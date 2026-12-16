@@ -504,6 +504,7 @@ class LocalActionTests(unittest.TestCase):
         commands, unknowns = self._facts({"uses": "./.github/actions/build", "with": {"tasks": "check"}}, files)
         self.assertEqual(commands, [("./gradlew", "check", "--scan=false"), ("echo", "lint")])
         self.assertEqual(unknowns, [])
+        self.assertEqual(self._facts({"uses": "./.github/actions/nested/"}, files), ([("echo", "lint")], []))
         with temp_project(
             {
                 **files,
