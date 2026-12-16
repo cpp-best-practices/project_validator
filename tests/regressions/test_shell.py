@@ -15,7 +15,7 @@ from project_validator.checks.hardening import hardening
 from project_validator.checks.tests_run import tests_run
 from project_validator.checks.warnings_as_errors import warnings_as_errors
 from project_validator.core import Status
-from project_validator.facts import Command, Facts, Unknown, resolved
+from project_validator.facts import Command, Facts, PartlyRead, Unknown, resolved
 from tests.support import GITHUB_WORKFLOW, github_job, github_steps, make_context, run_in_layout, temp_project
 
 CI = "ubuntu-latest"
@@ -77,6 +77,12 @@ class HeredocTests(unittest.TestCase):
             "redirected": github_job(CI, "cat > f << 'EOF'\nSome prose with it's apostrophe.\nEOF\ncmake -B build"),
             "in a substitution": github_job(CI, "X=$(cat <<'EOF'\nit's \"unbalanced\nEOF\n)\ncmake -B build"),
             "cat - in a substitution": github_job(CI, "x=$(cat - <<EOF\n(foo bar)\nEOF\n)\ncmake -B build"),
+            # cmake_template's template-janitor.yml (#680): the delimiter line opens a parenthesis.
+            "a parenthesis in the delimiter": github_job(
+                CI,
+                "echo D=\"$(cat <<'do;not(include}this'\n${{ github.event.repository.description }}\n"
+                'do;not(include}this\n)" >> $GITHUB_ENV\ncmake -B build',
+            ),
             "followed script": _script_run(
                 "tools/lint", "#!/usr/bin/env bash\ncat <<EOF\nit's fine\nEOF\ncmake -B build\n"
             ),
@@ -85,6 +91,7 @@ class HeredocTests(unittest.TestCase):
             with self.subTest(case=name):
                 facts = _facts_of(files)
                 self.assertFalse(facts.of(Unknown), facts.of(Unknown))
+                self.assertFalse(facts.of(PartlyRead), facts.of(PartlyRead))
                 self.assertIn(("cmake", "-B", "build"), _argvs(facts))
                 self.assertFalse({("foo", "bar"), ("EOF",), ("Some", "prose")} & set(_argvs(facts)), _argvs(facts))
 

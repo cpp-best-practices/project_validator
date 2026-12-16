@@ -23,6 +23,7 @@ from project_validator.facts.shell_syntax import (
     Substitution,
     Test,
     Verbatim,
+    _closing,
     _Parser,
     _WordReader,
     parse,
@@ -30,6 +31,34 @@ from project_validator.facts.shell_syntax import (
 from project_validator.limits import SHELL_COMPOUNDS, SHELL_NESTING, SHELL_QUOTING
 from project_validator.parsing import Span
 from tests.support import calls
+
+# Substitutions that end at their last character: what may come before it does not end them.
+_ENDING_LAST = (
+    "$(echo X)",
+    "$(echo \\))",
+    "$(echo 'x\\')",  # a backslash is literal in single quotes
+    "$(echo $'\\n' 'x\\')",  # but escapes in $'...'
+    "$(echo $'')",
+    "$(a (b) c)",
+    "$((1 + 2))",
+    "$(cat <<EOF\nEOF\n)",
+    "$(cat <<F\n)\nF\n)",
+    "$(cat << EOF\n)\nEOF\n)",
+    "$(cat <<-\tEOF\n\t)\n\tEOF\n)",
+    "$(cat <<\\EOF\n)\nEOF\n)",
+    '$(cat <<E"O"F\n)\nEOF\n)',
+    "$(cat <<XEOF\n)\nXEOF\n)",
+    "$(cat <<''\n)\n\n)",
+)
+# Where others end (None: not before the end of the text).
+_ENDS = {
+    "$(cat <<EOF )\nbody\nEOF\n)": 13,  # the body starts on the next line
+    "$(echo $((1 << 2))\necho )\n2\n)": 25,  # a shift by a number opens no here-document
+    "$(cat <<'EOF\n)": None,  # an unclosed quote opens none either
+    "$(cat <<": None,
+    "$(cat <<EOF": None,
+    "$(cat <<\\": None,
+}
 
 
 def _items(script: Script) -> list[Item]:
@@ -42,6 +71,15 @@ def _command(text: str) -> object:
     [pipeline] = item.list.pipelines
     [command] = pipeline.commands
     return command.command if isinstance(command, Compounded) else command
+
+
+def _simple(item: Item) -> Simple:
+    """The only simple command of `item`."""
+    [pipeline] = item.list.pipelines
+    [command] = pipeline.commands
+    if not isinstance(command, Simple):
+        raise AssertionError(f"not a simple command: {command}")
+    return command
 
 
 def _argv(command: object) -> tuple[str, ...]:
@@ -152,6 +190,55 @@ class WordTests(unittest.TestCase):
         substitutions = [part for word in command.words for part in word.substitutions()]
         self.assertEqual([part.written for part in substitutions], ["$(git rev-parse HEAD)", "`date`", "<(curl x)"])
         self.assertTrue(all(isinstance(part, Substitution) and part.script.items for part in substitutions))
+
+    def test_a_here_document_in_a_substitution_is_read_as_one(self) -> None:
+        """Its body is data, even with a quote or a parenthesis the substitution would otherwise end at (#680,
+        cmake_template's template-janitor.yml)."""
+        cases = {
+            "an unbalanced quote": ("$(cat <<'EOF'\nit's \"unbalanced (\nEOF\n)", "it's \"unbalanced (\n"),
+            "a parenthesis in the delimiter": ("$(cat <<'a(b'\nbody\na(b\n)", "body\n"),
+            "indented with <<-": ("$(cat <<-EOF\n\tx)\n\tEOF\n)", "\tx)\n"),
+        }
+        for name, (substitution, body) in cases.items():
+            with self.subTest(case=name):
+                script = parse(f'X="{substitution}"\necho done')
+                self.assertEqual(script.errors, ())
+                [first, second] = _items(script)
+                [assignment] = _simple(first).assignments
+                [part] = assignment.value.substitutions()
+                self.assertEqual(part.written, substitution)
+                [inner] = _items(part.script)
+                [redirection] = _simple(inner).redirections
+                self.assertEqual(redirection.body, body)
+                self.assertEqual(_argv(_simple(second)), ("echo", "done"))
+
+    def test_a_here_document_never_closed_runs_to_the_end(self) -> None:
+        for script, body in (("cat <<EOF\nbody\n", "body\n"), ("cat <<EOF\nbody", "body")):
+            with self.subTest(script=script):
+                [item] = _items(parse(script))
+                [redirection] = _simple(item).redirections
+                self.assertEqual(redirection.body, body)
+
+    def test_a_here_string_or_a_shift_opens_no_here_document(self) -> None:
+        """`<<<` and `<<` in arithmetic take no body: the lines after them are still read."""
+        for script in ("X=$(tr a b <<<'x'\necho y\n)", "X=$((a << b\n+ 1))", "X=$(tr a b <<< x\necho y\n)"):
+            with self.subTest(script=script):
+                parsed = parse(script)
+                self.assertEqual(parsed.errors, ())
+                [item] = _items(parsed)
+                [assignment] = _simple(item).assignments
+                [_, part] = assignment.value.parts
+                self.assertIsInstance(part, Substitution | Verbatim)
+                self.assertEqual(getattr(part, "written", None), script.removeprefix("X="))
+
+    def test_a_substitution_ends_at_its_own_closing_parenthesis(self) -> None:
+        """Not at one quoted, escaped, nested or in a here-document body, however the delimiter is written."""
+        for text, end in {**{text: len(text) for text in _ENDING_LAST}, **_ENDS}.items():
+            with self.subTest(text=text):
+                self.assertEqual(_closing(text, 0, len(text), "\\"), end)
+        before = "x\nEOF\n"
+        text = f"{before}$(cat <<EOF\nbody\nEOF\n)"
+        self.assertEqual(_closing(text, len(before), len(text), "\\"), len(text))
 
     def test_arithmetic_and_opaque_text_are_kept_as_written(self) -> None:
         script = parse("echo $((1 + 2)) ${{ a == 'b' }}", opaque=re.compile(r"\$\{\{.*?\}\}"))

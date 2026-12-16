@@ -318,6 +318,11 @@ _OPERATORS = sorted(
     {"&&", "||", ";;&", ";;", ";&", "|&", ";", "&", "|", "(", ")", *REDIRECTIONS}, key=len, reverse=True
 )
 _HEREDOC_DELIMITER = re.compile(r"[A-Za-z_][\w.-]*")
+# A here-document's delimiter word after `<<` or `<<-`: quoted, escaped and plain characters, up to a blank or operator.
+_DELIMITER_WORD = re.compile(r"""-?[ \t]*(?P<word>(?:'[^']*'|"[^"]*"|\\.|[^ \t\n;&|()<>'"\\])+)(?=[ \t\n;&|()<>]|\Z)""")
+# One quoting in a delimiter word, by what it holds.
+_QUOTING = re.compile(r"""'([^']*)'|"([^"]*)"|\\(.)""")
+_DEPTH = {"(": 1, ")": -1}
 _ASSIGNMENT = re.compile(r"[A-Za-z_]\w*\+?=")
 
 
@@ -356,11 +361,60 @@ class _Source:
         return kind(message, *self.position(offset), offset=offset)
 
 
-def _closing(text: str, start: int, end: int, escape: str = "\\") -> int | None:
+def _delimiter_ok(value: str, quoted: bool) -> bool:
+    """Whether a word after `<<` delimits a here-document: any quoted word, else a name (not `(( x << 1 ))`)."""
+    return quoted or _HEREDOC_DELIMITER.fullmatch(value) is not None
+
+
+def _here_document(text: str, start: int, end: int, delimiter: str) -> tuple[int, int]:
+    """Where the here-document body at `start` ends, and the offset after its delimiter line (`end`, `end` when it
+    is never closed)."""
+    line = rf"(?P<line>[^\S\n]*{re.escape(delimiter)}[^\S\n]*(?:\n|\Z))"
+    # Not mutated: reading past `end` changes nothing. `_closing` stops at `end`, and a substitution it delimits
+    # holds the delimiter lines of its here-documents.
+    body = re.compile(rf"(?:.*\n)*?{line}").match(text, start, end)  # pragma: no mutate
+    return (body.start("line"), body.end()) if body else (end, end)
+
+
+def _delimiter(text: str, index: int, end: int) -> tuple[str, int] | None:
+    """The here-document delimiter after the `<<` or `<<-` ending at `index`, quotes removed, and the offset after
+    it; None when none follows."""
+    # Not mutated: a word read past `end` is only read by `_closing`, which stops at `end` all the same.
+    found = _DELIMITER_WORD.match(text, index, end)  # pragma: no mutate
+    if found is None:
+        return None
+    written = found["word"]
+    delimiter = _QUOTING.sub(lambda quoting: "".join(quoting.groups("")), written)
+    return (delimiter, found.end()) if _delimiter_ok(delimiter, delimiter != written) else None
+
+
+def _heredoc_step(text: str, index: int, end: int, delimiters: list[str] | None) -> int | None:
+    """The offset after a here-string, or after a here-document's delimiter (added to `delimiters`), or after the
+    bodies due when a line ends at `index`; None when none of them is at `index`, or in arithmetic (`delimiters`
+    None)."""
+    if delimiters is None:
+        return None
+    if text.startswith("<<<", index):
+        return index + 3
+    if text.startswith("<<", index) and (found := _delimiter(text, index + 2, end)) is not None:
+        delimiters.append(found[0])
+        return found[1]
+    if text[index] != "\n" or not delimiters:
+        return None
+    after = index + 1
+    for delimiter in delimiters:
+        after = _here_document(text, after, end, delimiter)[1]
+    delimiters.clear()
+    return after
+
+
+def _closing(text: str, start: int, end: int, escape: str) -> int | None:
     """The offset after the parenthesis closing the one at `start + 1`, or None before `end`; quoted or escaped
-    parentheses do not count."""
-    depth, quote, index = 0, "", start + 1
-    ansi = False  # in `$'…'`, where a backslash escapes
+    parentheses, and those in here-document bodies, do not count."""
+    # Inside the parenthesis at `start + 1`; `ansi`: in `$'…'`, where a backslash escapes.
+    depth, quote, index, ansi = 1, "", start + 2, False
+    # Here-documents opened on the current line; none in arithmetic, where `<<` is a shift (`$((a << b))`).
+    delimiters: list[str] | None = None if text.startswith("((", start + 1) else []
     while index < end:
         character = text[index]
         if character == escape and (quote != "'" or ansi):
@@ -374,8 +428,11 @@ def _closing(text: str, start: int, end: int, escape: str = "\\") -> int | None:
                 quote, ansi = "", False
         elif character in "'\"":
             quote = character
-        elif character in "()":
-            depth += 1 if character == "(" else -1
+        elif (after := _heredoc_step(text, index, end, delimiters)) is not None:
+            index = after
+            continue
+        elif character in _DEPTH:
+            depth += _DEPTH[character]
             if depth == 0:
                 return index + 1
         index += 1
@@ -482,16 +539,8 @@ class _Lexer:
         while self.heredocs:
             delimiter, token = self.heredocs.pop(0)
             body_start = self.position
-            while self.position < self.end:
-                newline = self.text.find("\n", self.position, self.end)
-                line_end = self.end if newline < 0 else newline
-                line = self.text[self.position : line_end]
-                self.position = line_end + 1 if newline >= 0 else self.end
-                if line.strip() == delimiter:
-                    self.bodies[token.start] = self.text[body_start : line_end - len(line)]
-                    break
-            else:
-                self.bodies[token.start] = self.text[body_start : self.end]
+            body_end, self.position = _here_document(self.text, body_start, self.end, delimiter)
+            self.bodies[token.start] = self.text[body_start:body_end]
 
 
 class _WordReader:
@@ -744,8 +793,8 @@ class _WordReader:
         )
 
     def quoted_delimiter_ok(self, word: Word) -> bool:
-        """Whether a word after `<<` is a here-document delimiter (a name, quoted or not)."""
-        return _HEREDOC_DELIMITER.fullmatch(word.value) is not None
+        """Whether a word after `<<` is a here-document delimiter."""
+        return _delimiter_ok(word.value, word.quoted)
 
 
 # --- parsing the tokens
