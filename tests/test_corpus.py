@@ -1,6 +1,7 @@
 """The project corpus (`corpus/`) is consistent: projects pinned, every profile represented, issues numbered.
 
-These tests read only the manifest and run the recording tools on a hand-made recording; nothing is fetched.
+These tests read only the manifest and run the recording tools on a hand-made recording; nothing is fetched from the
+network: a fetch is tested against a local repository.
 """
 
 from __future__ import annotations
@@ -14,10 +15,21 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
-from corpus import EXPECTED, REFERENCE, CorpusProject, projects, render, shard, shortfalls, unexpected, unexplained
+from corpus import (
+    EXPECTED,
+    REFERENCE,
+    CorpusProject,
+    fetch,
+    projects,
+    render,
+    shard,
+    shortfalls,
+    unexpected,
+    unexplained,
+)
 from corpus.__main__ import main
 from project_validator.ecosystems import BUILT_IN
-from tests.support import temp_project
+from tests.support import commit_all, git_at, temp_project
 
 COMMIT = re.compile(r"^[0-9a-f]{40}$")
 MANIFEST = Path(__file__).parent.parent / "corpus" / "projects.toml"
@@ -78,6 +90,49 @@ class ReferenceManifestTests(unittest.TestCase):
     def test_every_signed_off_report_is_a_listed_project_s(self) -> None:
         signed = {path.name for path in EXPECTED.glob("*")} if EXPECTED.is_dir() else set()
         self.assertLessEqual(signed, {project.recording(EXPECTED).name for project in self.projects})
+
+    def test_they_are_fetched_with_history_and_the_corpus_is_not(self) -> None:
+        """Without history `ci-current` can't tell a CI configuration was left behind (#710)."""
+        self.assertTrue(all(project.history for project in self.projects))
+        self.assertFalse(any(project.history for project in projects(MANIFEST)))
+
+
+class FetchTests(unittest.TestCase):
+    """A checkout is fetched at its commit: with history (commits, trees and tags, no old file contents), or the
+    one commit."""
+
+    def setUp(self) -> None:
+        self.origin = Path(self.enterContext(temp_project({"a.txt": "1\n"})))
+        git_at(self.origin, "init", "-q")
+        git_at(self.origin, "config", "uploadpack.allowFilter", "true")
+        for number in (1, 2):
+            (self.origin / "a.txt").write_text(f"{number}\n")
+            commit_all(self.origin)
+            git_at(self.origin, "tag", f"v{number}")
+        self.commit = git_at(self.origin, "rev-parse", "HEAD")
+        self.cache = Path(self.enterContext(temp_project({})))
+        url = mock.patch.object(CorpusProject, "url", new=mock.PropertyMock(return_value=self.origin.as_uri()))
+        self.enterContext(url)
+
+    def fetched(self, *, history: bool) -> Path:
+        project = CorpusProject(name="o/r", commit=self.commit, ecosystems=(), history=history)
+        return fetch(project, self.cache)
+
+    def test_with_history_every_commit_and_tag_is_there_but_old_contents_are_not(self) -> None:
+        checkout = self.fetched(history=True)
+        self.assertEqual(git_at(checkout, "tag"), "v1\nv2")
+        self.assertEqual(git_at(checkout, "rev-list", "--count", "HEAD"), "2")
+        self.assertEqual(git_at(checkout, "rev-parse", "--is-shallow-repository"), "false")
+        self.assertEqual(git_at(checkout, "config", "remote.origin.partialclonefilter"), "blob:none")
+        self.assertEqual((checkout / "a.txt").read_text(), "2\n")
+
+    def test_without_history_only_the_commit_is_there(self) -> None:
+        checkout = self.fetched(history=False)
+        self.assertEqual(git_at(checkout, "rev-list", "--count", "HEAD"), "1")
+        self.assertEqual((checkout / "a.txt").read_text(), "2\n")
+
+    def test_the_two_kinds_are_kept_apart(self) -> None:
+        self.assertNotEqual(self.fetched(history=True), self.fetched(history=False))
 
 
 class ShardTests(unittest.TestCase):

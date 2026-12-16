@@ -1,5 +1,7 @@
 # The reference projects (#552): each report must be right before the release. Same format as projects.toml.
 # A signed-off report is kept in expected/<owner>--<repo>.json; `record --expected` fails on any difference from it.
+# Fetched with history, as a clone has it: without it `ci-current` can't tell a CI configuration was left behind (#710).
+history = true
 
 [[project]]
 name = "cpp-best-practices/cmake_template"

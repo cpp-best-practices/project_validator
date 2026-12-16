@@ -11,8 +11,9 @@ in `expected/`; on each pull request `record --expected` fails on any difference
 (a recording must detect each; `record` fails otherwise, unless the entry names open issues that account for it), and
 the open issues about what the validator gets wrong on it. A recording holds, per project, the project map, the
 results judged with `--allow-unknown` (without the per-place copies, a monorepo has hundreds), and what strict judging
-adds: each check's status and the distinct reasons something could not be read. A checkout is fetched shallowly, once,
-into the cache (`$PROJECT_VALIDATOR_CORPUS`, else `~/.cache/project_validator/corpus`).
+adds: each check's status and the distinct reasons something could not be read. A checkout is fetched once into the
+cache (`$PROJECT_VALIDATOR_CORPUS`, else `~/.cache/project_validator/corpus`): shallowly, or with its history when the
+manifest says `history = true`.
 """
 
 from __future__ import annotations
@@ -46,13 +47,14 @@ DEFAULT_CACHE = Path.home() / ".cache" / "project_validator" / "corpus"
 class CorpusProject:
     """A repository of the corpus: `name` is its GitHub `owner/repo`, `commit` the full SHA it is pinned to,
     `ecosystems` the profiles it stands for (labels, as the support matrix names them), `issues` the upstream issues
-    about what the validator gets wrong on it."""
+    about what the validator gets wrong on it; `history` whether it is fetched with its commit history."""
 
     name: str
     commit: str
     ecosystems: tuple[str, ...]
     notes: str = ""
     issues: tuple[int, ...] = ()
+    history: bool = False
 
     @property
     def url(self) -> str:
@@ -63,7 +65,8 @@ class CorpusProject:
         return self.name.replace("/", "--")
 
     def checkout(self, cache: Path) -> Path:
-        return cache / self.slug
+        """Where it is checked out: a checkout with history apart from a shallow one."""
+        return cache / "history" / self.slug if self.history else cache / self.slug
 
     def recording(self, directory: Path) -> Path:
         return directory / f"{self.slug}.json"
@@ -80,6 +83,7 @@ def projects(manifest: Path = MANIFEST) -> list[CorpusProject]:
             ecosystems=tuple(entry["ecosystems"]),
             notes=entry.get("notes", ""),
             issues=tuple(entry.get("issues", ())),
+            history=listed.get("history", False),
         )
         for entry in listed["project"]
     ]
@@ -122,9 +126,10 @@ def _head(directory: Path) -> str | None:
 
 
 def fetch(project: CorpusProject, cache: Path) -> Path:
-    """The project's checkout at its commit, fetched shallowly (the one commit, no history) when the cache does not
-    hold it yet. A git checkout, not an archive: an archive leaves out what `.gitattributes` export-ignores, often the
-    CI configuration itself."""
+    """The project's checkout at its commit, fetched when the cache does not hold it yet: with its history (commits,
+    trees and tags, as a clone has them; old file contents are not needed), or shallowly (the one commit). A git
+    checkout, not an archive: an archive leaves out what `.gitattributes` export-ignores, often the CI configuration
+    itself."""
     directory = project.checkout(cache)
     if _head(directory) == project.commit:
         return directory
@@ -133,7 +138,13 @@ def fetch(project: CorpusProject, cache: Path) -> Path:
         _git(directory, "init", "--quiet")
         _git(directory, "remote", "add", "origin", project.url)
     for step in (
-        ("fetch", "--quiet", "--depth", "1", "origin", project.commit),
+        (
+            "fetch",
+            "--quiet",
+            *(("--filter=blob:none", "--tags") if project.history else ("--depth", "1")),
+            "origin",
+            project.commit,
+        ),
         ("-c", "advice.detachedHead=false", "checkout", "--quiet", "--force", project.commit),
     ):
         done = _git(directory, *step)

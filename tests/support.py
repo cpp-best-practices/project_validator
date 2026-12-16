@@ -571,9 +571,10 @@ def dotnet_projects(
     return files
 
 
-def git_at(root: Path, *arguments: str) -> None:
-    """Run git at `root`, quietly; a failure raises."""
-    subprocess.run(["git", "-C", str(root), *arguments], check=True, capture_output=True)  # noqa: S603, S607 - tests
+def git_at(root: Path, *arguments: str) -> str:
+    """Run git at `root`, quietly, and return what it prints, stripped; a failure raises."""
+    done = subprocess.run(["git", "-C", str(root), *arguments], check=True, capture_output=True, text=True)  # noqa: S603, S607 - tests
+    return done.stdout.strip()
 
 
 def commit_all(root: Path) -> None:
