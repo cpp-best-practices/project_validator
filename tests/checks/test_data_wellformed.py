@@ -208,6 +208,13 @@ class DataWellformedTests(unittest.TestCase):
         self.assertEqual(_run({**action, **scheduled}).status, Status.FAIL)
         self.assertEqual(_run({**action, **github_steps("run: make")}).status, Status.FAIL)
 
+    def test_the_repository_s_own_action_is_read_at_its_root(self) -> None:
+        """`uses: ./` is the action whose action.yml is at the repository's root."""
+        used = _run({"action.yml": "runs:\n  using: composite\n  steps: []\n", **github_steps("uses: ./")})
+        self.assertEqual(
+            (used.status, used.message), (Status.PASS, "2 YAML files parse, and CI reads them with GitHub Actions")
+        )
+
     def test_excluded_and_vendored_directories_are_not_parsed(self) -> None:
         self.assertEqual(_run({"tests/fixtures/broken.json": "{"}, exclude="tests/fixtures"), NOTHING_TO_JUDGE)
         self.assertEqual(_run({"vendor/lib/a.json": "{"}), NOTHING_TO_JUDGE)
