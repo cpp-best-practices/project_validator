@@ -1,0 +1,1551 @@
+{
+  "commit": "c1b9b34934afa5759249a25f0b9bc441a7bf5b16",
+  "map": {
+    "build_systems": [
+      "CMake"
+    ],
+    "ci": {
+      "defunct": [
+        "GitLab CI (.gitlab-ci.yml)"
+      ],
+      "files": [
+        ".github/workflows/auto-clang-format.yml",
+        ".github/workflows/ci.yml",
+        ".github/workflows/codeql-analysis.yml",
+        ".github/workflows/template-janitor.yml",
+        ".github/workflows/wasm.yml"
+      ],
+      "jobs": [
+        {
+          "compilers": [
+            "clang"
+          ],
+          "configurations": [
+            "Release"
+          ],
+          "ecosystems": [
+            "C++",
+            "CMake"
+          ],
+          "name": ".github/workflows/ci.yml: ubuntu-latest llvm-19.1.1 Release",
+          "os": "linux",
+          "toolchains": []
+        },
+        {
+          "compilers": [
+            "clang"
+          ],
+          "configurations": [
+            "Release + ASan, UBSan"
+          ],
+          "ecosystems": [
+            "C++",
+            "CMake"
+          ],
+          "name": ".github/workflows/ci.yml: ubuntu-latest llvm-19.1.1 Release",
+          "os": "linux",
+          "toolchains": []
+        },
+        {
+          "compilers": [
+            "clang"
+          ],
+          "configurations": [
+            "Debug"
+          ],
+          "ecosystems": [
+            "C++",
+            "CMake"
+          ],
+          "name": ".github/workflows/ci.yml: ubuntu-latest llvm-19.1.1 Debug",
+          "os": "linux",
+          "toolchains": []
+        },
+        {
+          "compilers": [
+            "clang"
+          ],
+          "configurations": [
+            "Debug + ASan, UBSan"
+          ],
+          "ecosystems": [
+            "C++",
+            "CMake"
+          ],
+          "name": ".github/workflows/ci.yml: ubuntu-latest llvm-19.1.1 Debug",
+          "os": "linux",
+          "toolchains": []
+        },
+        {
+          "compilers": [
+            "gcc"
+          ],
+          "configurations": [
+            "Release"
+          ],
+          "ecosystems": [
+            "C++",
+            "CMake"
+          ],
+          "name": ".github/workflows/ci.yml: ubuntu-latest gcc-14 Release",
+          "os": "linux",
+          "toolchains": []
+        },
+        {
+          "compilers": [
+            "gcc"
+          ],
+          "configurations": [
+            "Release + ASan, UBSan"
+          ],
+          "ecosystems": [
+            "C++",
+            "CMake"
+          ],
+          "name": ".github/workflows/ci.yml: ubuntu-latest gcc-14 Release",
+          "os": "linux",
+          "toolchains": []
+        },
+        {
+          "compilers": [
+            "gcc"
+          ],
+          "configurations": [
+            "Debug"
+          ],
+          "ecosystems": [
+            "C++",
+            "CMake"
+          ],
+          "name": ".github/workflows/ci.yml: ubuntu-latest gcc-14 Debug",
+          "os": "linux",
+          "toolchains": []
+        },
+        {
+          "compilers": [
+            "gcc"
+          ],
+          "configurations": [
+            "Debug + ASan, UBSan"
+          ],
+          "ecosystems": [
+            "C++",
+            "CMake"
+          ],
+          "name": ".github/workflows/ci.yml: ubuntu-latest gcc-14 Debug",
+          "os": "linux",
+          "toolchains": []
+        },
+        {
+          "compilers": [
+            "clang"
+          ],
+          "configurations": [
+            "Release"
+          ],
+          "ecosystems": [
+            "C++",
+            "CMake"
+          ],
+          "name": ".github/workflows/ci.yml: macos-latest llvm-19.1.1 Release",
+          "os": "macos",
+          "toolchains": []
+        },
+        {
+          "compilers": [
+            "clang"
+          ],
+          "configurations": [
+            "Release + ASan, UBSan"
+          ],
+          "ecosystems": [
+            "C++",
+            "CMake"
+          ],
+          "name": ".github/workflows/ci.yml: macos-latest llvm-19.1.1 Release",
+          "os": "macos",
+          "toolchains": []
+        },
+        {
+          "compilers": [
+            "clang"
+          ],
+          "configurations": [
+            "Debug"
+          ],
+          "ecosystems": [
+            "C++",
+            "CMake"
+          ],
+          "name": ".github/workflows/ci.yml: macos-latest llvm-19.1.1 Debug",
+          "os": "macos",
+          "toolchains": []
+        },
+        {
+          "compilers": [
+            "clang"
+          ],
+          "configurations": [
+            "Debug + ASan, UBSan"
+          ],
+          "ecosystems": [
+            "C++",
+            "CMake"
+          ],
+          "name": ".github/workflows/ci.yml: macos-latest llvm-19.1.1 Debug",
+          "os": "macos",
+          "toolchains": []
+        },
+        {
+          "compilers": [
+            "gcc"
+          ],
+          "configurations": [
+            "Release"
+          ],
+          "ecosystems": [
+            "C++",
+            "CMake"
+          ],
+          "name": ".github/workflows/ci.yml: macos-latest gcc-14 Release",
+          "os": "macos",
+          "toolchains": []
+        },
+        {
+          "compilers": [
+            "gcc"
+          ],
+          "configurations": [
+            "Release + ASan, UBSan"
+          ],
+          "ecosystems": [
+            "C++",
+            "CMake"
+          ],
+          "name": ".github/workflows/ci.yml: macos-latest gcc-14 Release",
+          "os": "macos",
+          "toolchains": []
+        },
+        {
+          "compilers": [
+            "gcc"
+          ],
+          "configurations": [
+            "Debug"
+          ],
+          "ecosystems": [
+            "C++",
+            "CMake"
+          ],
+          "name": ".github/workflows/ci.yml: macos-latest gcc-14 Debug",
+          "os": "macos",
+          "toolchains": []
+        },
+        {
+          "compilers": [
+            "gcc"
+          ],
+          "configurations": [
+            "Debug + ASan, UBSan"
+          ],
+          "ecosystems": [
+            "C++",
+            "CMake"
+          ],
+          "name": ".github/workflows/ci.yml: macos-latest gcc-14 Debug",
+          "os": "macos",
+          "toolchains": []
+        },
+        {
+          "compilers": [
+            "clang"
+          ],
+          "configurations": [
+            "Release"
+          ],
+          "ecosystems": [
+            "C++",
+            "CMake"
+          ],
+          "name": ".github/workflows/ci.yml: windows-latest llvm-19.1.1 Release",
+          "os": "windows",
+          "toolchains": []
+        },
+        {
+          "compilers": [
+            "clang"
+          ],
+          "configurations": [
+            "Release"
+          ],
+          "ecosystems": [
+            "C++",
+            "CMake"
+          ],
+          "name": ".github/workflows/ci.yml: windows-latest llvm-19.1.1 Release",
+          "os": "windows",
+          "toolchains": []
+        },
+        {
+          "compilers": [
+            "clang"
+          ],
+          "configurations": [
+            "Debug"
+          ],
+          "ecosystems": [
+            "C++",
+            "CMake"
+          ],
+          "name": ".github/workflows/ci.yml: windows-latest llvm-19.1.1 Debug",
+          "os": "windows",
+          "toolchains": []
+        },
+        {
+          "compilers": [
+            "clang"
+          ],
+          "configurations": [
+            "Debug"
+          ],
+          "ecosystems": [
+            "C++",
+            "CMake"
+          ],
+          "name": ".github/workflows/ci.yml: windows-latest llvm-19.1.1 Debug",
+          "os": "windows",
+          "toolchains": []
+        },
+        {
+          "compilers": [
+            "gcc"
+          ],
+          "configurations": [
+            "Debug"
+          ],
+          "ecosystems": [
+            "C++",
+            "CMake"
+          ],
+          "name": ".github/workflows/ci.yml: ubuntu-latest gcc-14 Debug",
+          "os": "linux",
+          "toolchains": []
+        },
+        {
+          "compilers": [
+            "msvc"
+          ],
+          "configurations": [
+            "Debug"
+          ],
+          "ecosystems": [
+            "C++",
+            "CMake"
+          ],
+          "name": ".github/workflows/ci.yml: windows-latest msvc Debug",
+          "os": "windows",
+          "toolchains": []
+        },
+        {
+          "compilers": [
+            "msvc"
+          ],
+          "configurations": [
+            "Release"
+          ],
+          "ecosystems": [
+            "C++",
+            "CMake"
+          ],
+          "name": ".github/workflows/ci.yml: windows-latest msvc Release",
+          "os": "windows",
+          "toolchains": []
+        },
+        {
+          "compilers": [
+            "msvc"
+          ],
+          "configurations": [
+            "Debug + ASan"
+          ],
+          "ecosystems": [
+            "C++",
+            "CMake"
+          ],
+          "name": ".github/workflows/ci.yml: windows-latest msvc Debug",
+          "os": "windows",
+          "toolchains": []
+        },
+        {
+          "compilers": [
+            "msvc"
+          ],
+          "configurations": [
+            "Release + ASan"
+          ],
+          "ecosystems": [
+            "C++",
+            "CMake"
+          ],
+          "name": ".github/workflows/ci.yml: windows-latest msvc Release",
+          "os": "windows",
+          "toolchains": []
+        },
+        {
+          "compilers": [
+            "msvc"
+          ],
+          "configurations": [
+            "Release"
+          ],
+          "ecosystems": [
+            "C++",
+            "CMake"
+          ],
+          "name": ".github/workflows/ci.yml: windows-latest msvc Release",
+          "os": "windows",
+          "toolchains": []
+        },
+        {
+          "compilers": [
+            "gcc"
+          ],
+          "configurations": [
+            "Debug"
+          ],
+          "ecosystems": [
+            "C++",
+            "CMake"
+          ],
+          "name": ".github/workflows/codeql-analysis.yml: Analyze (cpp, gcc-14, Ninja Multi-Config, Debug, true)",
+          "os": "linux",
+          "toolchains": []
+        },
+        {
+          "compilers": [
+            "gcc"
+          ],
+          "configurations": [
+            "Debug"
+          ],
+          "ecosystems": [
+            "C++",
+            "CMake"
+          ],
+          "name": ".github/workflows/template-janitor.yml: Cleanup after create (gcc-14, Unix Makefiles, Debug, false)",
+          "os": "linux",
+          "toolchains": []
+        },
+        {
+          "compilers": [
+            "gcc"
+          ],
+          "configurations": [
+            "Debug"
+          ],
+          "ecosystems": [
+            "C++",
+            "CMake"
+          ],
+          "name": ".github/workflows/template-janitor.yml: Renames template when a new name is detected (gcc-11, Unix Makefiles, Debug, true)",
+          "os": "linux",
+          "toolchains": []
+        },
+        {
+          "compilers": [
+            "clang"
+          ],
+          "configurations": [
+            "Release"
+          ],
+          "ecosystems": [
+            "C++",
+            "CMake"
+          ],
+          "name": ".github/workflows/wasm.yml: build-and-deploy",
+          "os": "linux",
+          "toolchains": []
+        }
+      ],
+      "providers": [
+        "GitHub Actions"
+      ]
+    },
+    "ecosystems": {
+      "C++": [
+        "build file CMakeLists.txt",
+        ".cpp files",
+        ".hpp files"
+      ],
+      "CMake": [
+        ".cmake files",
+        "CMakeLists.txt files"
+      ],
+      "Data": [
+        ".json files",
+        ".yaml files",
+        ".yml files"
+      ],
+      "Docker": [
+        "Dockerfile files"
+      ]
+    },
+    "files": [
+      {
+        "files": 30,
+        "language": "CMake",
+        "places": [
+          {
+            "directory": "cmake",
+            "files": 18,
+            "role": "product"
+          },
+          {
+            "directory": "test",
+            "files": 4,
+            "role": "test"
+          },
+          {
+            "directory": ".",
+            "files": 3,
+            "role": "product"
+          },
+          {
+            "directory": "src",
+            "files": 3,
+            "role": "product"
+          },
+          {
+            "directory": "configured_files",
+            "files": 1,
+            "role": "product"
+          },
+          {
+            "directory": "fuzz_test",
+            "files": 1,
+            "role": "test"
+          }
+        ],
+        "share": 0.6
+      },
+      {
+        "files": 10,
+        "language": "YAML",
+        "places": [
+          {
+            "directory": ".github",
+            "files": 8,
+            "role": "ci"
+          },
+          {
+            "directory": ".",
+            "files": 2,
+            "role": "product"
+          }
+        ],
+        "share": 0.2
+      },
+      {
+        "files": 7,
+        "language": "C++",
+        "places": [
+          {
+            "directory": "src",
+            "files": 2,
+            "role": "product"
+          },
+          {
+            "directory": "test",
+            "files": 2,
+            "role": "test"
+          },
+          {
+            "directory": "cmake",
+            "files": 1,
+            "role": "product"
+          },
+          {
+            "directory": "fuzz_test",
+            "files": 1,
+            "role": "test"
+          },
+          {
+            "directory": "include/myproject",
+            "files": 1,
+            "role": "product"
+          }
+        ],
+        "share": 0.14
+      },
+      {
+        "files": 2,
+        "language": "JSON",
+        "places": [
+          {
+            "directory": ".",
+            "files": 1,
+            "role": "product"
+          },
+          {
+            "directory": ".devcontainer",
+            "files": 1,
+            "role": "ci"
+          }
+        ],
+        "share": 0.04
+      },
+      {
+        "files": 1,
+        "language": "Dockerfile",
+        "places": [
+          {
+            "directory": ".devcontainer",
+            "files": 1,
+            "role": "ci"
+          }
+        ],
+        "share": 0.02
+      }
+    ],
+    "formats": [
+      "CMake",
+      "Dockerfile",
+      "JSON",
+      "YAML"
+    ],
+    "languages": [
+      "C++"
+    ],
+    "units": [
+      {
+        "build_systems": [
+          "CMake"
+        ],
+        "directory": ".",
+        "formats": [
+          "CMake",
+          "Dockerfile",
+          "JSON",
+          "YAML"
+        ],
+        "languages": [
+          "C++"
+        ],
+        "role": "product"
+      }
+    ],
+    "unrecognised_suffixes": [],
+    "vendored": [
+      "web/coi-serviceworker.min.js"
+    ]
+  },
+  "results": [
+    {
+      "check": "action-pinning",
+      "details": [
+        {
+          "file": ".github/workflows/auto-clang-format.yml",
+          "line": 9,
+          "text": ".github/workflows/auto-clang-format.yml: actions/checkout@v7 (pinned to a tag)"
+        },
+        {
+          "file": ".github/workflows/auto-clang-format.yml",
+          "line": 10,
+          "text": ".github/workflows/auto-clang-format.yml: DoozyX/clang-format-lint-action@v0.20 (pinned to a tag)"
+        },
+        {
+          "file": ".github/workflows/auto-clang-format.yml",
+          "line": 17,
+          "text": ".github/workflows/auto-clang-format.yml: EndBug/add-and-commit@v11 (pinned to a tag)"
+        },
+        {
+          "file": ".github/actions/setup_cache/action.yml",
+          "line": 23,
+          "text": ".github/actions/setup_cache/action.yml: actions/cache@v3 (pinned to a tag)"
+        },
+        {
+          "file": ".github/workflows/ci.yml",
+          "line": 124,
+          "text": ".github/workflows/ci.yml: actions/github-script@v9 (pinned to a tag)"
+        },
+        {
+          "file": ".github/workflows/ci.yml",
+          "line": 129,
+          "text": ".github/workflows/ci.yml: actions/checkout@v7 (pinned to a tag)"
+        },
+        {
+          "file": ".github/workflows/ci.yml",
+          "line": 140,
+          "text": ".github/workflows/ci.yml: cardinalby/export-env-action@v2 (pinned to a tag)"
+        },
+        {
+          "file": ".github/workflows/ci.yml",
+          "line": 146,
+          "text": ".github/workflows/ci.yml: aminya/setup-cpp@v1 (pinned to a tag)"
+        },
+        {
+          "file": ".github/workflows/ci.yml",
+          "line": 194,
+          "text": ".github/workflows/ci.yml: softprops/action-gh-release@v3 (pinned to a tag)"
+        },
+        {
+          "file": ".github/workflows/ci.yml",
+          "line": 202,
+          "text": ".github/workflows/ci.yml: codecov/codecov-action@v7 (pinned to a tag)"
+        },
+        {
+          "file": ".github/workflows/codeql-analysis.yml",
+          "line": 51,
+          "text": ".github/workflows/codeql-analysis.yml: actions/checkout@v7 (pinned to a tag)"
+        },
+        {
+          "file": ".github/workflows/codeql-analysis.yml",
+          "line": 62,
+          "text": ".github/workflows/codeql-analysis.yml: cardinalby/export-env-action@v2 (pinned to a tag)"
+        },
+        {
+          "file": ".github/workflows/codeql-analysis.yml",
+          "line": 68,
+          "text": ".github/workflows/codeql-analysis.yml: aminya/setup-cpp@v1 (pinned to a tag)"
+        },
+        {
+          "file": ".github/workflows/codeql-analysis.yml",
+          "line": 92,
+          "text": ".github/workflows/codeql-analysis.yml: github/codeql-action/init@v4.37.4 (pinned to a tag)"
+        },
+        {
+          "file": ".github/workflows/codeql-analysis.yml",
+          "line": 107,
+          "text": ".github/workflows/codeql-analysis.yml: github/codeql-action/analyze@v4.37.4 (pinned to a tag)"
+        },
+        {
+          "file": ".github/workflows/template-janitor.yml",
+          "line": 37,
+          "text": ".github/workflows/template-janitor.yml: actions/checkout@v7 (pinned to a tag)"
+        },
+        {
+          "file": ".github/workflows/template-janitor.yml",
+          "line": 53,
+          "text": ".github/workflows/template-janitor.yml: octokit/request-action@v2.x (pinned to a branch)"
+        },
+        {
+          "file": ".github/workflows/template-janitor.yml",
+          "line": 136,
+          "text": ".github/workflows/template-janitor.yml: aminya/setup-cpp@v1 (pinned to a tag)"
+        },
+        {
+          "file": ".github/workflows/template-janitor.yml",
+          "line": 152,
+          "text": ".github/workflows/template-janitor.yml: cardinalby/export-env-action@v2 (pinned to a tag)"
+        },
+        {
+          "file": ".github/workflows/template-janitor.yml",
+          "line": 164,
+          "text": ".github/workflows/template-janitor.yml: EndBug/add-and-commit@v11 (pinned to a tag)"
+        },
+        {
+          "file": ".github/workflows/wasm.yml",
+          "line": 18,
+          "text": ".github/workflows/wasm.yml: actions/checkout@v7 (pinned to a tag)"
+        },
+        {
+          "file": ".github/workflows/wasm.yml",
+          "line": 21,
+          "text": ".github/workflows/wasm.yml: mymindstorm/setup-emsdk@v16 (pinned to a tag)"
+        },
+        {
+          "file": ".github/workflows/wasm.yml",
+          "line": 54,
+          "text": ".github/workflows/wasm.yml: peaceiris/actions-gh-pages@v4 (pinned to a tag)"
+        },
+        {
+          "file": ".devcontainer/Dockerfile",
+          "line": 3,
+          "text": ".devcontainer/Dockerfile: ubuntu:focal (pinned to a tag)"
+        },
+        {
+          "file": null,
+          "line": null,
+          "text": "pin each action to the full commit of its release, e.g. actions/checkout@<40-character SHA> # v4.2.2; Dependabot and Renovate keep such pins up to date"
+        },
+        {
+          "file": null,
+          "line": null,
+          "text": "pin each base image to its digest, e.g. FROM ubuntu:24.04@sha256:<digest>; Dependabot's and Renovate's docker updates keep such pins up to date"
+        }
+      ],
+      "id": "check-action-pinning",
+      "message": "24 of 24 actions and base images are not pinned to a commit or digest",
+      "status": "FAIL"
+    },
+    {
+      "check": "ci-build-types",
+      "details": [
+        {
+          "file": null,
+          "line": null,
+          "text": "windows / clang could also build with ASan, UBSan, as CI does elsewhere"
+        }
+      ],
+      "id": "check-ci-build-types",
+      "message": "all 6 OS/compiler combination(s) build Debug and Release; ASan and UBSan each run in Debug and Release builds",
+      "status": "PASS"
+    },
+    {
+      "check": "ci-current",
+      "details": [
+        {
+          "file": ".gitlab-ci.yml",
+          "line": null,
+          "text": ".gitlab-ci.yml: last changed 2022-04-14, 4 years before GitHub Actions (2026-11-22)"
+        },
+        {
+          "file": null,
+          "line": null,
+          "text": "remove a CI configuration the project no longer runs, or bring it back to life: one that does not run misleads its readers about what is tested"
+        }
+      ],
+      "id": "check-ci-current",
+      "message": "GitLab CI is not shown to run here, so it can break unnoticed",
+      "status": "WARN"
+    },
+    {
+      "check": "ci-lint",
+      "details": [
+        {
+          "file": null,
+          "line": null,
+          "text": "GitHub Actions: run actionlint (rhysd/actionlint) or zizmor (zizmorcore/zizmor-action) in CI"
+        }
+      ],
+      "id": "check-ci-lint",
+      "message": "CI does not lint its GitHub Actions configuration",
+      "status": "FAIL"
+    },
+    {
+      "check": "ci-present",
+      "details": [
+        {
+          "file": ".github/workflows/auto-clang-format.yml",
+          "line": null,
+          "text": ".github/workflows/auto-clang-format.yml"
+        },
+        {
+          "file": ".github/workflows/ci.yml",
+          "line": null,
+          "text": ".github/workflows/ci.yml"
+        },
+        {
+          "file": ".github/workflows/codeql-analysis.yml",
+          "line": null,
+          "text": ".github/workflows/codeql-analysis.yml"
+        },
+        {
+          "file": ".github/workflows/template-janitor.yml",
+          "line": null,
+          "text": ".github/workflows/template-janitor.yml"
+        },
+        {
+          "file": ".github/workflows/wasm.yml",
+          "line": null,
+          "text": ".github/workflows/wasm.yml"
+        }
+      ],
+      "id": "check-ci-present",
+      "message": "CI configuration found for GitHub Actions",
+      "status": "PASS"
+    },
+    {
+      "check": "code-formatting",
+      "details": [
+        {
+          "file": null,
+          "line": null,
+          "text": "CMake: consider a CI job that runs gersemi --check . (or cmake-format --check CMakeLists.txt)"
+        }
+      ],
+      "id": "check-code-formatting",
+      "message": "CMake: .cmake-format.yaml is defined but CI does not run gersemi or cmake-format; C++: .clang-format is defined and CI runs clang-format",
+      "status": "FAIL"
+    },
+    {
+      "check": "committed-artifacts",
+      "details": [],
+      "id": "check-committed-artifacts",
+      "message": "no build outputs are committed",
+      "status": "PASS"
+    },
+    {
+      "check": "compile-commands",
+      "details": [],
+      "id": "check-compile-commands",
+      "message": "compile_commands.json is exported with set(CMAKE_EXPORT_COMPILE_COMMANDS ON)",
+      "status": "PASS"
+    },
+    {
+      "check": "compiler-extensions",
+      "details": [],
+      "id": "check-compiler-extensions",
+      "message": "C++ compiler extensions are disabled with set(CMAKE_CXX_EXTENSIONS OFF)",
+      "status": "PASS"
+    },
+    {
+      "check": "compiler-warnings",
+      "details": [],
+      "id": "check-compiler-warnings",
+      "message": "C++: strict compiler warning flags are enabled: -Wall -Wextra -Wpedantic -Wshadow -Wconversion for clang and gcc; /W4 /permissive- for msvc; Docker: strict mode is on in all 1 Dockerfile(s)",
+      "status": "PASS"
+    },
+    {
+      "check": "copy-paste-detection",
+      "details": [
+        {
+          "file": null,
+          "line": null,
+          "text": "consider running in CI: PMD CPD (pmd cpd --dir .), jscpd (npx jscpd --threshold 0 .), Duplo, Simian or CCFinderX"
+        }
+      ],
+      "id": "check-copy-paste-detection",
+      "message": "no copy-paste detection found in what CI runs",
+      "status": "FAIL"
+    },
+    {
+      "check": "coverage",
+      "details": [
+        {
+          "file": null,
+          "line": null,
+          "text": "fail CI when branch coverage falls below a threshold (gcovr --fail-under-branch, coverage.py fail_under, a Codecov status target)"
+        }
+      ],
+      "id": "check-coverage",
+      "message": "branch coverage is reported with gcovr, but no threshold fails CI when it falls",
+      "status": "FAIL"
+    },
+    {
+      "check": "data-wellformed",
+      "details": [
+        {
+          "file": ".devcontainer/devcontainer.json",
+          "line": null,
+          "text": "Data: JSON: .devcontainer/devcontainer.json"
+        },
+        {
+          "file": "CMakePresets.json",
+          "line": null,
+          "text": "Data: JSON: CMakePresets.json"
+        },
+        {
+          "file": null,
+          "line": null,
+          "text": "Data: JSON: check them in CI: the check-json pre-commit hook, check-jsonschema or prettier --check"
+        },
+        {
+          "file": ".cmake-format.yaml",
+          "line": null,
+          "text": "Data: YAML: .cmake-format.yaml"
+        },
+        {
+          "file": ".github/FUNDING.yml",
+          "line": null,
+          "text": "Data: YAML: .github/FUNDING.yml"
+        },
+        {
+          "file": ".github/dependabot.yml",
+          "line": null,
+          "text": "Data: YAML: .github/dependabot.yml"
+        },
+        {
+          "file": ".gitlab-ci.yml",
+          "line": null,
+          "text": "Data: YAML: .gitlab-ci.yml"
+        },
+        {
+          "file": null,
+          "line": null,
+          "text": "Data: YAML: check them in CI: the check-yaml pre-commit hook, yamllint or check-jsonschema"
+        },
+        {
+          "file": ".devcontainer/Dockerfile",
+          "line": null,
+          "text": "Docker: .devcontainer/Dockerfile"
+        },
+        {
+          "file": null,
+          "line": null,
+          "text": "Docker: check them in CI: hadolint, docker build --check, or build the image"
+        }
+      ],
+      "id": "check-data-wellformed",
+      "message": "Data: JSON: 2 JSON files parse today, but nothing in CI checks them; YAML: 4 YAML files parse today, but nothing in CI checks them (6 more are read by GitHub Actions); Docker: 1 Dockerfile file parses today, but nothing in CI checks it",
+      "status": "FAIL"
+    },
+    {
+      "check": "dependency-audit",
+      "details": [
+        {
+          "file": null,
+          "line": null,
+          "text": "consider running in CI: trivy image <image> (or aquasecurity/trivy-action, which scans an image unless told otherwise), grype <image> (or anchore/scan-action) or docker scout cves <image> (or docker/scout-action)"
+        }
+      ],
+      "id": "check-dependency-audit",
+      "message": "no dependency vulnerability audit found in what CI runs",
+      "status": "FAIL"
+    },
+    {
+      "check": "dependency-management",
+      "details": [],
+      "id": "check-dependency-management",
+      "message": "dependencies are declared in Dependencies.cmake, cmake/Doxygen.cmake, cmake/PackageProject.cmake (CPM, FetchContent)",
+      "status": "PASS"
+    },
+    {
+      "check": "dependency-updates",
+      "details": [
+        {
+          "file": null,
+          "line": null,
+          "text": "add an entry for `github-actions` in `/.github/actions/setup_cache` to the Dependabot configuration"
+        },
+        {
+          "file": ".github/dependabot.yml",
+          "line": null,
+          "text": ".github/dependabot.yml"
+        }
+      ],
+      "id": "check-dependency-updates",
+      "message": "the references in .github/actions/setup_cache/action.yml are not updated",
+      "status": "FAIL"
+    },
+    {
+      "check": "file-soundness",
+      "details": [],
+      "id": "check-file-soundness",
+      "message": "the project holds no binary or asset files (images, PDFs, fonts, media, archives)",
+      "status": "SKIP"
+    },
+    {
+      "check": "function-limits",
+      "details": [
+        {
+          "file": null,
+          "line": null,
+          "text": "set readability-function-size with a LineThreshold or StatementThreshold in .clang-tidy"
+        }
+      ],
+      "id": "check-function-limits",
+      "message": "CI runs clang-tidy, but its readability-function-size rule is off or has no limit; set readability-function-size with a LineThreshold or StatementThreshold in .clang-tidy",
+      "status": "FAIL"
+    },
+    {
+      "check": "fuzz-testing",
+      "details": [
+        {
+          "file": null,
+          "line": null,
+          "text": "commit a seed corpus the runs are given, restore the corpus between runs (actions/cache), or fuzz continuously (ClusterFuzzLite batch mode, OSS-Fuzz)"
+        },
+        {
+          "file": null,
+          "line": null,
+          "text": "fuzzing time of CTest (fuzz_test/CMakeLists.txt): fuzz_tester_run: 10 seconds"
+        }
+      ],
+      "id": "check-fuzz-testing",
+      "message": "fuzz targets in 1 file(s), run by CTest (fuzz_test/CMakeLists.txt): fuzz_tester_run, but the corpus starts empty on each run",
+      "status": "WARN"
+    },
+    {
+      "check": "hardening",
+      "details": [],
+      "id": "check-hardening",
+      "message": "hardening options are enabled: _FORTIFY_SOURCE, -fstack-protector-strong, -fcf-protection, -fstack-clash-protection, _GLIBCXX_ASSERTIONS or _LIBCPP_HARDENING_MODE for clang and gcc; /sdl, /guard:cf, /DYNAMICBASE, /CETCOMPAT for msvc",
+      "status": "PASS"
+    },
+    {
+      "check": "large-files",
+      "details": [],
+      "id": "check-large-files",
+      "message": "no committed file is larger than 5 MiB",
+      "status": "PASS"
+    },
+    {
+      "check": "license",
+      "details": [
+        {
+          "file": "LICENSE",
+          "line": null,
+          "text": "LICENSE"
+        }
+      ],
+      "id": "check-license",
+      "message": "the project is licensed under Unlicense",
+      "status": "PASS"
+    },
+    {
+      "check": "link-check",
+      "details": [],
+      "id": "check-link-check",
+      "message": "not applicable to C++",
+      "status": "SKIP"
+    },
+    {
+      "check": "migration-safety",
+      "details": [],
+      "id": "check-migration-safety",
+      "message": "not applicable to C++",
+      "status": "SKIP"
+    },
+    {
+      "check": "mutation-testing",
+      "details": [
+        {
+          "file": null,
+          "line": null,
+          "text": "consider running mull-runner or dextool mutate in CI"
+        }
+      ],
+      "id": "check-mutation-testing",
+      "message": "no mutation testing runs",
+      "status": "FAIL"
+    },
+    {
+      "check": "out-of-source-build",
+      "details": [],
+      "id": "check-out-of-source-build",
+      "message": "in-source builds are prevented by a check that the source and binary directories differ",
+      "status": "PASS"
+    },
+    {
+      "check": "platform-matrix",
+      "details": [
+        {
+          "file": ".github/workflows/ci.yml",
+          "line": 18,
+          "text": ".github/workflows/ci.yml: ubuntu-latest llvm-19.1.1 Release: linux / clang"
+        },
+        {
+          "file": ".github/workflows/ci.yml",
+          "line": 18,
+          "text": ".github/workflows/ci.yml: ubuntu-latest llvm-19.1.1 Release: linux / clang"
+        },
+        {
+          "file": ".github/workflows/ci.yml",
+          "line": 18,
+          "text": ".github/workflows/ci.yml: ubuntu-latest llvm-19.1.1 Debug: linux / clang"
+        },
+        {
+          "file": ".github/workflows/ci.yml",
+          "line": 18,
+          "text": ".github/workflows/ci.yml: ubuntu-latest llvm-19.1.1 Debug: linux / clang"
+        },
+        {
+          "file": ".github/workflows/ci.yml",
+          "line": 18,
+          "text": ".github/workflows/ci.yml: ubuntu-latest gcc-14 Release: linux / gcc"
+        },
+        {
+          "file": ".github/workflows/ci.yml",
+          "line": 18,
+          "text": ".github/workflows/ci.yml: ubuntu-latest gcc-14 Release: linux / gcc"
+        },
+        {
+          "file": ".github/workflows/ci.yml",
+          "line": 18,
+          "text": ".github/workflows/ci.yml: ubuntu-latest gcc-14 Debug: linux / gcc"
+        },
+        {
+          "file": ".github/workflows/ci.yml",
+          "line": 18,
+          "text": ".github/workflows/ci.yml: ubuntu-latest gcc-14 Debug: linux / gcc"
+        },
+        {
+          "file": ".github/workflows/ci.yml",
+          "line": 18,
+          "text": ".github/workflows/ci.yml: macos-latest llvm-19.1.1 Release: macos / clang"
+        },
+        {
+          "file": ".github/workflows/ci.yml",
+          "line": 18,
+          "text": ".github/workflows/ci.yml: macos-latest llvm-19.1.1 Release: macos / clang"
+        },
+        {
+          "file": ".github/workflows/ci.yml",
+          "line": 18,
+          "text": ".github/workflows/ci.yml: macos-latest llvm-19.1.1 Debug: macos / clang"
+        },
+        {
+          "file": ".github/workflows/ci.yml",
+          "line": 18,
+          "text": ".github/workflows/ci.yml: macos-latest llvm-19.1.1 Debug: macos / clang"
+        },
+        {
+          "file": ".github/workflows/ci.yml",
+          "line": 18,
+          "text": ".github/workflows/ci.yml: macos-latest gcc-14 Release: macos / gcc"
+        },
+        {
+          "file": ".github/workflows/ci.yml",
+          "line": 18,
+          "text": ".github/workflows/ci.yml: macos-latest gcc-14 Release: macos / gcc"
+        },
+        {
+          "file": ".github/workflows/ci.yml",
+          "line": 18,
+          "text": ".github/workflows/ci.yml: macos-latest gcc-14 Debug: macos / gcc"
+        },
+        {
+          "file": ".github/workflows/ci.yml",
+          "line": 18,
+          "text": ".github/workflows/ci.yml: macos-latest gcc-14 Debug: macos / gcc"
+        },
+        {
+          "file": ".github/workflows/ci.yml",
+          "line": 18,
+          "text": ".github/workflows/ci.yml: windows-latest llvm-19.1.1 Release: windows / clang"
+        },
+        {
+          "file": ".github/workflows/ci.yml",
+          "line": 18,
+          "text": ".github/workflows/ci.yml: windows-latest llvm-19.1.1 Release: windows / clang"
+        },
+        {
+          "file": ".github/workflows/ci.yml",
+          "line": 18,
+          "text": ".github/workflows/ci.yml: windows-latest llvm-19.1.1 Debug: windows / clang"
+        },
+        {
+          "file": ".github/workflows/ci.yml",
+          "line": 18,
+          "text": ".github/workflows/ci.yml: windows-latest llvm-19.1.1 Debug: windows / clang"
+        },
+        {
+          "file": ".github/workflows/ci.yml",
+          "line": 18,
+          "text": ".github/workflows/ci.yml: ubuntu-latest gcc-14 Debug: linux / gcc"
+        },
+        {
+          "file": ".github/workflows/ci.yml",
+          "line": 18,
+          "text": ".github/workflows/ci.yml: windows-latest msvc Debug: windows / msvc"
+        },
+        {
+          "file": ".github/workflows/ci.yml",
+          "line": 18,
+          "text": ".github/workflows/ci.yml: windows-latest msvc Release: windows / msvc"
+        },
+        {
+          "file": ".github/workflows/ci.yml",
+          "line": 18,
+          "text": ".github/workflows/ci.yml: windows-latest msvc Debug: windows / msvc"
+        },
+        {
+          "file": ".github/workflows/ci.yml",
+          "line": 18,
+          "text": ".github/workflows/ci.yml: windows-latest msvc Release: windows / msvc"
+        },
+        {
+          "file": ".github/workflows/ci.yml",
+          "line": 18,
+          "text": ".github/workflows/ci.yml: windows-latest msvc Release: windows / msvc"
+        },
+        {
+          "file": ".github/workflows/codeql-analysis.yml",
+          "line": 25,
+          "text": ".github/workflows/codeql-analysis.yml: Analyze (cpp, gcc-14, Ninja Multi-Config, Debug, true): linux / gcc"
+        },
+        {
+          "file": ".github/workflows/template-janitor.yml",
+          "line": 22,
+          "text": ".github/workflows/template-janitor.yml: Cleanup after create (gcc-14, Unix Makefiles, Debug, false): linux / gcc"
+        },
+        {
+          "file": ".github/workflows/template-janitor.yml",
+          "line": 178,
+          "text": ".github/workflows/template-janitor.yml: Renames template when a new name is detected (gcc-11, Unix Makefiles, Debug, true): linux / gcc"
+        },
+        {
+          "file": ".github/workflows/wasm.yml",
+          "line": 15,
+          "text": ".github/workflows/wasm.yml: build-and-deploy: linux / clang"
+        }
+      ],
+      "id": "check-platform-matrix",
+      "message": "CI covers 3 OS(es) (linux, macos, windows), 3 compiler(s) (clang, gcc, msvc), 6 combination(s)",
+      "status": "PASS"
+    },
+    {
+      "check": "repository-hygiene",
+      "details": [],
+      "id": "check-repository-hygiene",
+      "message": "no conflict markers, control characters, unportable paths or broken links",
+      "status": "PASS"
+    },
+    {
+      "check": "sanitizers",
+      "details": [],
+      "id": "check-sanitizers",
+      "message": "sanitizers are enabled: AddressSanitizer, UndefinedBehaviorSanitizer",
+      "status": "PASS"
+    },
+    {
+      "check": "schema-compatibility",
+      "details": [],
+      "id": "check-schema-compatibility",
+      "message": "not applicable to C++",
+      "status": "SKIP"
+    },
+    {
+      "check": "schema-declared",
+      "details": [],
+      "id": "check-schema-declared",
+      "message": "not applicable to C++",
+      "status": "SKIP"
+    },
+    {
+      "check": "schema-examples",
+      "details": [],
+      "id": "check-schema-examples",
+      "message": "not applicable to C++",
+      "status": "SKIP"
+    },
+    {
+      "check": "schema-validation",
+      "details": [
+        {
+          "file": null,
+          "line": null,
+          "text": ".devcontainer/devcontainer.json: validate against https://raw.githubusercontent.com/devcontainers/spec/main/schemas/devContainer.schema.json"
+        },
+        {
+          "file": null,
+          "line": null,
+          "text": ".github/FUNDING.yml: validate against https://json.schemastore.org/github-funding.json"
+        },
+        {
+          "file": null,
+          "line": null,
+          "text": ".github/dependabot.yml: check-jsonschema --builtin-schema vendor.dependabot .github/dependabot.yml"
+        },
+        {
+          "file": null,
+          "line": null,
+          "text": "CMakePresets.json: validate against https://cmake.org/cmake/help/latest/_downloads/3e2d73bff478d88a7de0de736ba5e361/schema.json"
+        },
+        {
+          "file": null,
+          "line": null,
+          "text": "validate them in CI, e.g. with check-jsonschema (or its pre-commit hooks)"
+        }
+      ],
+      "id": "check-schema-validation",
+      "message": "4 of 5 file(s) with a published schema are not validated in CI",
+      "status": "FAIL"
+    },
+    {
+      "check": "secret-scanning",
+      "details": [
+        {
+          "file": null,
+          "line": null,
+          "text": "consider running gitleaks, TruffleHog (trufflesecurity/trufflehog) or detect-secrets in CI or as a pre-commit hook; GitHub's secret scanning and push protection are repository settings, which cannot be seen from here"
+        }
+      ],
+      "id": "check-secret-scanning",
+      "message": "no secret scanning found in what CI runs",
+      "status": "FAIL"
+    },
+    {
+      "check": "security-policy",
+      "details": [
+        {
+          "file": null,
+          "line": null,
+          "text": "add a SECURITY.md that says how to report a vulnerability privately: an email address, or GitHub's private vulnerability reporting (Settings > Code security, then link to /security/advisories/new)"
+        }
+      ],
+      "id": "check-security-policy",
+      "message": "no security policy",
+      "status": "FAIL"
+    },
+    {
+      "check": "security-scanning",
+      "details": [
+        {
+          "file": null,
+          "line": null,
+          "text": "C++: consider running in CI: semgrep ci"
+        },
+        {
+          "file": null,
+          "line": null,
+          "text": "C++: CodeQL runs in CI, but fails only GitHub's code-scanning check, on new alerts above the threshold the repository's settings choose"
+        },
+        {
+          "file": null,
+          "line": null,
+          "text": "Docker: consider running in CI: hadolint Dockerfile (its security rules: a non-root USER, pinned versions), checkov -d ., trivy config --exit-code 1 . or kics scan -p ."
+        }
+      ],
+      "id": "check-security-scanning",
+      "message": "C++: CodeQL runs, but fails only GitHub's code-scanning check, on new alerts above the threshold the repository's settings choose; Docker: no code security scanning found in what CI runs",
+      "status": "FAIL"
+    },
+    {
+      "check": "static-analysis",
+      "details": [
+        {
+          "file": null,
+          "line": null,
+          "text": "CMake: consider running cmake-lint CMakeLists.txt or cmakelint CMakeLists.txt in CI"
+        },
+        {
+          "file": null,
+          "line": null,
+          "text": "C++: src/ftxui_sample/main.cpp:159: a clang-tidy suppression names no rule"
+        },
+        {
+          "file": null,
+          "line": null,
+          "text": "C++: src/ftxui_sample/main.cpp:161: a clang-tidy suppression names no rule"
+        },
+        {
+          "file": null,
+          "line": null,
+          "text": "C++: src/ftxui_sample/main.cpp:163: a clang-tidy suppression names no rule"
+        },
+        {
+          "file": null,
+          "line": null,
+          "text": "C++: src/ftxui_sample/main.cpp:190: a clang-tidy suppression names no rule"
+        },
+        {
+          "file": null,
+          "line": null,
+          "text": "C++: src/ftxui_sample/main.cpp:234: a clang-tidy suppression names no rule"
+        },
+        {
+          "file": null,
+          "line": null,
+          "text": "C++: and 7 more"
+        },
+        {
+          "file": null,
+          "line": null,
+          "text": "Docker: consider running hadolint Dockerfile (or hadolint/hadolint-action), docker build --check ., checkov -d ., trivy config --exit-code 1 . or kics scan -p . in CI"
+        }
+      ],
+      "id": "check-static-analysis",
+      "message": "CMake: cmake-lint is configured (.cmake-format.yaml) but does not run; C++: clang-tidy (.clang-tidy) and cppcheck run, but 11 suppressions name no rule and 1 gives no reason; Docker: no static analyzer runs",
+      "status": "FAIL"
+    },
+    {
+      "check": "status-badges",
+      "details": [],
+      "id": "check-status-badges",
+      "message": "README.md shows CI (GitHub Actions) and quality (Codecov) badges",
+      "status": "PASS"
+    },
+    {
+      "check": "tests-run",
+      "details": [
+        {
+          "file": null,
+          "line": null,
+          "text": "Docker: run them in CI with docker build . (or docker/build-push-action), container-structure-test test --image <image> --config <tests.yaml>, dgoss run <image> or devcontainers/ci with runCmd (or devcontainer exec)"
+        }
+      ],
+      "id": "check-tests-run",
+      "message": "C++: tests registered with CTest (enable_testing(), then add_test or a *_discover_tests call): 2 file(s), run by ctest; Docker: Dockerfiles: 1 file(s), but no CI configuration runs docker build . (or docker/build-push-action), container-structure-test test --image <image> --config <tests.yaml>, dgoss run <image> or devcontainers/ci with runCmd (or devcontainer exec)",
+      "status": "FAIL"
+    },
+    {
+      "check": "top-level-guard",
+      "details": [],
+      "id": "check-top-level-guard",
+      "message": "developer-only settings are guarded by PROJECT_IS_TOP_LEVEL",
+      "status": "PASS"
+    },
+    {
+      "check": "type-checking",
+      "details": [],
+      "id": "check-type-checking",
+      "message": "not applicable to C++",
+      "status": "SKIP"
+    },
+    {
+      "check": "vcs-ignore",
+      "details": [],
+      "id": "check-vcs-ignore",
+      "message": "C++: .gitignore ignores build/; Docker: each of 1 Dockerfile(s) builds in a context with a .dockerignore",
+      "status": "PASS"
+    },
+    {
+      "check": "warnings-as-errors",
+      "details": [
+        {
+          "file": null,
+          "line": null,
+          "text": "CMake: configure with cmake -Werror=dev (or a preset's \"errors\": {\"dev\": true}), so CMake's warnings fail CI"
+        },
+        {
+          "file": null,
+          "line": null,
+          "text": "Docker: run hadolint (it fails on any finding) or docker build --check on the Dockerfiles in CI"
+        }
+      ],
+      "id": "check-warnings-as-errors",
+      "message": "CMake: warnings are not treated as errors in CI configuration and CMakePresets.json; C++: warnings are treated as errors with -Werror, /WX; Docker: warnings are not treated as errors in CI configuration",
+      "status": "FAIL"
+    }
+  ],
+  "strict": {
+    "not_read": [],
+    "statuses": {
+      "action-pinning": "FAIL",
+      "ci-build-types": "PASS",
+      "ci-current": "WARN",
+      "ci-lint": "FAIL",
+      "ci-present": "PASS",
+      "code-formatting": "FAIL",
+      "committed-artifacts": "PASS",
+      "compile-commands": "PASS",
+      "compiler-extensions": "PASS",
+      "compiler-warnings": "PASS",
+      "copy-paste-detection": "FAIL",
+      "coverage": "FAIL",
+      "data-wellformed": "FAIL",
+      "dependency-audit": "FAIL",
+      "dependency-management": "PASS",
+      "dependency-updates": "FAIL",
+      "file-soundness": "SKIP",
+      "function-limits": "FAIL",
+      "fuzz-testing": "WARN",
+      "hardening": "PASS",
+      "large-files": "PASS",
+      "license": "PASS",
+      "link-check": "SKIP",
+      "migration-safety": "SKIP",
+      "mutation-testing": "FAIL",
+      "out-of-source-build": "PASS",
+      "platform-matrix": "PASS",
+      "repository-hygiene": "PASS",
+      "sanitizers": "PASS",
+      "schema-compatibility": "SKIP",
+      "schema-declared": "SKIP",
+      "schema-examples": "SKIP",
+      "schema-validation": "FAIL",
+      "secret-scanning": "FAIL",
+      "security-policy": "FAIL",
+      "security-scanning": "FAIL",
+      "static-analysis": "FAIL",
+      "status-badges": "PASS",
+      "tests-run": "FAIL",
+      "top-level-guard": "PASS",
+      "type-checking": "SKIP",
+      "vcs-ignore": "PASS",
+      "warnings-as-errors": "FAIL"
+    }
+  }
+}
