@@ -88,8 +88,9 @@ not stand in for ASan.
 ThreadSanitizer (`-fsanitize=thread`, `ENABLE_SANITIZER_THREAD`, `b_sanitize=thread`) counts wherever found, and is
 asked too in a unit whose build files show threads: CMake `find_package(Threads)`, `Threads::Threads`,
 `${CMAKE_THREAD_LIBS_INIT}` or `pthread` linked; `-pthread` or `-lpthread` in options; Meson `dependency('threads')`;
-Bazel `copts` or `linkopts` with them (the list is `policy/threads.toml`). There, ASan and UBSan without TSan warn,
-suggesting a separate TSan job: TSan cannot share a build with ASan.
+Bazel `copts` or `linkopts` with them (the list is `policy/threads.toml`). A marker under a condition counts only where
+a toolchain it allows can run TSan (`policy/sanitizer_support.toml`): not one in `if(EMSCRIPTEN)` or `if(MSVC)`.
+There, ASan and UBSan without TSan warn, suggesting a separate TSan job: TSan cannot share a build with ASan.
 
 ## `compiler-warnings`
 

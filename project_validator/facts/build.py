@@ -143,11 +143,12 @@ class BuildSetting(Fact):
 class BuildUse(Fact):
     """Something a build file uses by name, for markers in policy tables (`policy/threads.toml`): a CMake `package`
     (`find_package`), linked `library` or `variable` (`${CMAKE_THREAD_LIBS_INIT}`), a Meson `dependency`, or a Bazel
-    rule's `copts` or `linkopts` word."""
+    rule's `copts` or `linkopts` word; in the builds it `applies` to."""
 
     build_system: str
     kind: str
     name: str
+    applies: Applies = Applies()
 
 
 def implied_options(

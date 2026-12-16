@@ -15,7 +15,7 @@ from project_validator.build_systems.cmake.values import Item
 from project_validator.checks.tests_run import tests_run
 from project_validator.core import Result, Status
 from project_validator.facts import Command, Fact, Origin, PartlyRead, Setting, Unknown, conditions
-from project_validator.facts.build import Applies, BuildSetting, BuildTarget, CompilerOption
+from project_validator.facts.build import Applies, BuildSetting, BuildTarget, BuildUse, CompilerOption
 from project_validator.facts.conditions import DIMENSIONS, either, requiring
 from project_validator.facts.dependencies import Declared
 from project_validator.limits import CMAKE_NESTING
@@ -506,6 +506,11 @@ PROPERTY_OPTIONS = [
 
 
 class CommandTests(unittest.TestCase):
+    def test_a_use_is_cmake_s_in_the_builds_its_condition_allows(self) -> None:
+        found = _listed("if(WIN32 OR APPLE)", "  find_package(Threads)", "endif()")
+        uses = [(use.build_system, use.kind, use.name, use.applies) for use in found if isinstance(use, BuildUse)]
+        self.assertEqual(uses, [("CMake", "package", "Threads", Applies(platforms=frozenset({"macos", "windows"})))])
+
     def test_options_definitions_and_link_options(self) -> None:
         found = _listed(
             "add_compile_definitions(_FORTIFY_SOURCE=2 -DNDEBUG)",

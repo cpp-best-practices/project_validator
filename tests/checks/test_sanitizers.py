@@ -8,12 +8,15 @@ import json
 import unittest
 from typing import ClassVar
 
-from project_validator.c_family.sanitizers import TSAN_HINT
+from project_validator.c_family.sanitizers import TSAN_HINT, threaded
 from project_validator.checks.sanitizers import sanitizers
 from project_validator.core import Result, Status
 from project_validator.ecosystems import C_FAMILY
 from project_validator.ecosystems.go import GO
 from project_validator.ecosystems.rust import RUST
+from project_validator.facts import Facts, Origin
+from project_validator.facts.build import BuildUse
+from project_validator.facts.structure import Unit
 from tests.support import (
     BARE_PROJECT,
     WELL_CONFIGURED,
@@ -192,6 +195,39 @@ class ThreadSanitizerTests(unittest.TestCase):
                 self.assertEqual(_cmake(self, ASAN_UBSAN + threads), NO_TSAN)
         ci = github_job("ubuntu-latest", "cmake -B tsan -Dmyproject_ENABLE_SANITIZER_THREAD=ON")
         self.assertEqual(_cmake(self, ASAN_UBSAN + "find_package(Threads)\n", ci), ALL_THREE)
+
+    def test_a_marker_counts_for_the_unit_its_build_file_is_in(self) -> None:
+        """Only a kind `policy/threads.toml` lists is a marker."""
+
+        def use(path: str, kind: str) -> BuildUse:
+            return BuildUse(origin=Origin(path=path), build_system="CMake", kind=kind, name="Threads")
+
+        units = (
+            Unit(origin=Origin(path=path), build_systems=("CMake",), languages=frozenset()) for path in (".", "lib")
+        )
+        facts = Facts((*units, use("lib/CMakeLists.txt", "package"), use("CMakeLists.txt", "target")))
+        self.assertEqual([threaded(facts, ("C++", unit)) for unit in (".", "lib")], [False, True])
+
+    def test_threads_only_where_no_toolchain_runs_it_do_not_ask_for_it(self) -> None:
+        """A thread marker asks for TSan only where its condition allows a toolchain that can run it (#709,
+        cmake_template's `-pthread` in `if(EMSCRIPTEN)`)."""
+        for condition, expected in (
+            ("EMSCRIPTEN", BOTH),
+            ("MSVC", BOTH),
+            ("WIN32", BOTH),
+            ("APPLE", NO_TSAN),
+            ("NOT EMSCRIPTEN", NO_TSAN),
+        ):
+            for threads in ("add_compile_options(-pthread)\n", "find_package(Threads)\n"):
+                with self.subTest(condition=condition, threads=threads):
+                    self.assertEqual(_cmake(self, f"{ASAN_UBSAN}if({condition})\n{threads}endif()\n"), expected)
+
+    def test_a_meson_threads_dependency_only_for_emscripten_does_not_ask_for_it(self) -> None:
+        build = (
+            "project('app', 'cpp', default_options: ['b_sanitize=address,undefined'])\n"
+            "if host_machine.system() == 'emscripten'\n  t = dependency('threads')\nendif\n"
+        )
+        self.assertEqual(run_in_layout(self, "Meson C++", sanitizers, {"meson.build": build}), BOTH)
 
     def test_threads_with_no_sanitizer_name_all_three(self) -> None:
         result = _cmake(self, "find_package(Threads)\n")

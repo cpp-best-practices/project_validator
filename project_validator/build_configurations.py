@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+
+from project_validator import policy_tables
 
 # The kinds of build type: unoptimized and optimized.
 BUILD_TYPES = ("debug", "release")
@@ -14,6 +16,13 @@ BUILD_TYPE_KINDS = {"debug": "debug", "release": "release", "relwithdebinfo": "r
 SANITIZER_NAMES = {"address": "ASan", "undefined": "UBSan", "thread": "TSan", "memory": "MSan", "leak": "LSan"}
 # A sanitizer switched on without saying which (`-DENABLE_SANITIZERS=ON`).
 UNNAMED = "sanitizers"
+_SUPPORT: Mapping[str, Mapping[str, list[str]]] = policy_tables.load("sanitizer_support")
+
+
+def supported_sanitizers(compiler: str, os: str) -> frozenset[str]:
+    """The sanitizers `compiler` can run on `os`, by their `-fsanitize=` names (`policy/sanitizer_support.toml`)."""
+    return frozenset(_SUPPORT.get(compiler, {}).get(os, ()))
+
 
 _NAMES = "|".join(SANITIZER_NAMES)
 _OFF = {"off", "false", "no", "none", "0", ""}

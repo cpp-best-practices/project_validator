@@ -18,12 +18,13 @@ from dataclasses import replace
 from pathlib import PurePosixPath
 
 from project_validator import policy_tables
+from project_validator.build_configurations import supported_sanitizers
 from project_validator.build_systems.cmake.conditions import TRUE_CONSTANT, constant
 from project_validator.build_systems.cmake.settled import Build, settled
 from project_validator.ecosystems.model import C_FAMILY
 from project_validator.facts import ActionStep, CiJob, Command, Facts, resolved
 from project_validator.facts.arguments import program
-from project_validator.facts.build import BuildSetting, BuildUse, CompilerOption
+from project_validator.facts.build import Applies, BuildSetting, BuildUse, CompilerOption
 from project_validator.facts.flags import flag_requirement
 from project_validator.facts.practices import (
     Evidence,
@@ -185,12 +186,22 @@ def _threaded_units(facts: Facts) -> frozenset[str]:
     from project_validator.facts.structure import Unit  # structure imports the ecosystems, which import this
 
     markers = policy_tables.load("threads")
-    paths = (
-        *(use.origin.path for use in facts.of(BuildUse) if use.name in markers.get(use.kind, ())),
-        *(option.origin.path for option in facts.of(CompilerOption) if option.option in markers["options"]),
+    found: tuple[BuildUse | CompilerOption, ...] = (
+        *(use for use in facts.of(BuildUse) if use.name in markers.get(use.kind, ())),
+        *(option for option in facts.of(CompilerOption) if option.option in markers["options"]),
     )
-    units = tuple(unit.directory for unit in facts.of(Unit)) or (".",)
+    paths = (marker.origin.path for marker in found if _tsan_runs(marker.applies))
+    units = tuple(unit.directory for unit in facts.of(Unit))
     return frozenset(owner(str(PurePosixPath(path).parent), units) for path in paths)
+
+
+def _tsan_runs(applies: Applies) -> bool:
+    """Whether a build `applies` allows has a toolchain that can run ThreadSanitizer (#709)."""
+    return any(
+        "thread" in supported_sanitizers(compiler, platform)
+        for compiler in applies.allowed("compilers")
+        for platform in applies.allowed("platforms")
+    )
 
 
 def _also(flag: Flag) -> tuple[Found, ...]:

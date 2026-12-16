@@ -24,7 +24,7 @@ from project_validator.build_systems.meson.values import (
 )
 from project_validator.facts import Command, Fact, Setting
 from project_validator.facts import Unknown as UnknownFact
-from project_validator.facts.build import Applies, BuildSetting, BuildTarget, CompilerOption
+from project_validator.facts.build import Applies, BuildSetting, BuildTarget, BuildUse, CompilerOption
 from project_validator.facts.conditions import ALWAYS, DIMENSIONS, NEVER, both, negated, only, requiring
 from tests.support import github_job, make_context, temp_project
 
@@ -241,6 +241,13 @@ class ValueTests(unittest.TestCase):
 
 
 class EvaluationTests(unittest.TestCase):
+    def test_a_dependency_is_meson_s_use_in_the_builds_its_condition_allows(self) -> None:
+        found = _facts(
+            "project('app', 'cpp')", "if host_machine.system() == 'linux'", "  dependency('threads')", "endif"
+        )
+        uses = [(use.build_system, use.name, use.origin.at, use.applies) for use in found if isinstance(use, BuildUse)]
+        self.assertEqual(uses, [("Meson", "threads", ("dependency",), Applies(platforms=frozenset({"linux"})))])
+
     def test_branches_by_compiler_platform_and_build_type(self) -> None:
         found = _facts(
             "project('app', 'cpp', default_options: ['cpp_std=c++20', 'werror=true', 'not a pair'])",

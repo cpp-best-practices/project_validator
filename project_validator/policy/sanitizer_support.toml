@@ -1,5 +1,6 @@
 # The sanitizers each compiler can run on each OS (docs/rules.md, Sanitizers): a combination that runs none of a
-# sanitizer CI runs elsewhere, though its compiler supports it, gets a note. Names: address, undefined, thread,
+# sanitizer CI runs elsewhere, though its compiler supports it, gets a note; a thread marker asks for TSan only where
+# a toolchain it applies to can run it. Names: address, undefined, thread,
 # memory, leak. A compiler or OS not listed supports none (MinGW gcc, AVR, bare metal).
 [clang]
 linux = ["address", "undefined", "thread", "memory", "leak"]

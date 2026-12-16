@@ -99,8 +99,10 @@ class Collector:
             )
 
     def dependency(self, frame: Frame, name: str) -> None:
-        self.facts.append(
-            BuildUse(origin=frame.origin("dependency"), build_system=BUILD_SYSTEM, kind="dependency", name=name)
+        origin = frame.origin("dependency")
+        self.facts += (
+            BuildUse(origin=origin, build_system=BUILD_SYSTEM, kind="dependency", name=name, applies=applies)
+            for applies in disjuncts(frame.condition)
         )
 
     def test(self, frame: Frame) -> None:

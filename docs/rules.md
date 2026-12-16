@@ -99,12 +99,13 @@ and reviewed by the maintainer. Cores agreed so far:
   Python `-X dev`; Kotlin none. Python code is reached by a CI run of it (a test runner or the script itself), as
   compiling reaches compiled code; code nothing runs is missed. Each tool counts under its own check: clippy is
   `static-analysis`, `EnforceCodeStyleInBuild` is `code-formatting`, warnings made errors are `warnings-as-errors`.
-- **`sanitizers`:** any one run before merge (ASan, Valgrind, UBSan, TSan, MSan, Go `-race`, Miri). Rest: the rest
-  of the language's standard set. C and C++: a memory checker (ASan or Valgrind) plus UBSan; any one alone, TSan or
-  MSan included, is WARN. C, C++ and Objective-C units whose build files show threads (`Threads::Threads`, `-pthread`,
-  Meson's `dependency('threads')`) also need TSan in the rest (#660). Go: `-race` (plus ASan where there is cgo
-  code). Rust: Miri; `-Zsanitizer=address` alone is WARN; TSan, nightly only, is a "You could also use" note where
-  the crate depends on a threading or async runtime or has `unsafe` code. Other languages: in the core table.
+- **`sanitizers`:** any one run before merge (ASan, Valgrind, UBSan, TSan, MSan, Go `-race`, Miri). Rest: the rest of
+  the language's standard set. C and C++: a memory checker (ASan or Valgrind) plus UBSan; any one alone, TSan or MSan
+  included, is WARN. C, C++ and Objective-C units whose build files show threads (`Threads::Threads`, `-pthread`,
+  Meson's `dependency('threads')`) where a toolchain that can run TSan builds them also need TSan in the rest (#660,
+  #709). Go: `-race` (plus ASan where there is cgo code). Rust: Miri; `-Zsanitizer=address` alone is WARN; TSan, nightly
+  only, is a "You could also use" note where the crate depends on a threading or async runtime or has `unsafe` code.
+  Other languages: in the core table.
 - **`fuzz-testing`:** CI runs the fuzz targets. Rest: a kept corpus, either committed seeds the run is given (or reads
   itself: `fuzz/corpus/<target>`, Go's `testdata/fuzz/` and `f.Add`) or a corpus restored between runs, or continuous
   fuzzing (ClusterFuzzLite batch mode or corpus storage; OSS-Fuzz, an outside service shown by its badge). Without the
@@ -620,3 +621,4 @@ None.
 - 2026-12-14 (B): `RUN` strict mode is the core only; pipefail is the linter's (DL4006), as no linter checks the core.
   Shell scripts keep the rest (shellcheck checks neither), and the code now follows the core rule: `-e` present, rest
   missing, WARN (#688).
+- 2026-12-16: A thread marker asks for TSan only where its condition allows a toolchain that can run it (#709).

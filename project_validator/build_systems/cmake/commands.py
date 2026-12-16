@@ -357,7 +357,11 @@ class Collector:
 
     def uses(self, frame: Frame, invocation: Invocation, kind: str, names: Iterable[str]) -> None:
         origin = frame.origin(invocation)
-        self.facts += (BuildUse(origin=origin, build_system=BUILD_SYSTEM, kind=kind, name=name) for name in names)
+        self.facts += (
+            BuildUse(origin=origin, build_system=BUILD_SYSTEM, kind=kind, name=name, applies=applies)
+            for name in names
+            for applies in disjuncts(frame.condition)
+        )
 
     def ctest(self, frame: Frame, invocation: Invocation, key: str, value: object) -> None:
         self.facts.append(Setting(origin=frame.origin(invocation), tool="CTest", key=key, value=value))

@@ -5,10 +5,16 @@ Release on each platform, and each sanitizer CI runs, runs in an unoptimized and
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable
 
 from project_validator import policy_tables
-from project_validator.build_configurations import BUILD_TYPES, SANITIZER_NAMES, UNNAMED, BuildConfiguration
+from project_validator.build_configurations import (
+    BUILD_TYPES,
+    SANITIZER_NAMES,
+    UNNAMED,
+    BuildConfiguration,
+    supported_sanitizers,
+)
 from project_validator.core import Result
 from project_validator.platforms import DEFAULT_VERSION
 from project_validator.questions import Answer
@@ -19,7 +25,6 @@ MINIMUM_OPERATING_SYSTEMS: int = _MINIMUMS["operating_systems"]
 MINIMUM_COMPILERS: int = _MINIMUMS["toolchains"]
 MINIMUM_COMBINATIONS: int = _MINIMUMS["combinations"]
 REQUIREMENT = "build Debug and Release"
-_SUPPORT: Mapping[str, Mapping[str, list[str]]] = policy_tables.load("sanitizer_support")
 NO_CI = "no CI configuration found"
 
 
@@ -148,7 +153,7 @@ def _could_also(answer: PlatformAnswer, sanitized: dict[str, set[str]]) -> list[
     notes = []
     for (os, compiler), configurations in answer.platforms:
         runs = {sanitizer for configuration in configurations for sanitizer in configuration.sanitizers}
-        supported = set(_SUPPORT.get(compiler, {}).get(os, ()))
+        supported = supported_sanitizers(compiler, os)
         if could := sorted((supported & sanitized.keys()) - runs):
             notes.append(
                 f"{os} / {compiler} could also build with {', '.join(map(_shown, could))}, as CI does elsewhere"
