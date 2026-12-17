@@ -423,8 +423,9 @@ lost (#558). Switched off for product code, it is one like any other.
 ### Sanitizers
 
 - Valgrind's memcheck before merge finds memory errors as ASan does. It is recognised as `valgrind`,
-  `ctest -T memcheck`, `meson test --wrapper valgrind`, or CTest's `MEMORYCHECK_COMMAND` found as valgrind in the
-  build, behind an option like a sanitizer flag.
+  `ctest -T memcheck` or a dashboard that runs that step (`ctest -D ExperimentalMemCheck`),
+  `meson test --wrapper valgrind`, or CTest's `MEMORYCHECK_COMMAND` found as valgrind in the build, behind an option
+  like a sanitizer flag.
 - A memory checker alone (ASan, Valgrind) or UBSan alone: WARN, naming what is missing ("found valgrind memcheck",
   UBSan missing). Both: PASS.
 - Fuzzers run under sanitizers before merge (CIFuzz, ClusterFuzzLite) are judged like any sanitizer run. Reach is

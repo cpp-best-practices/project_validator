@@ -23,7 +23,7 @@ from project_validator.build_systems.cmake.conditions import TRUE_CONSTANT, cons
 from project_validator.build_systems.cmake.settled import Build, settled
 from project_validator.ecosystems.model import C_FAMILY
 from project_validator.facts import ActionStep, CiJob, Command, Facts, resolved
-from project_validator.facts.arguments import program
+from project_validator.facts.arguments import option_values, program
 from project_validator.facts.build import Applies, BuildSetting, BuildUse, CompilerOption
 from project_validator.facts.flags import flag_requirement
 from project_validator.facts.practices import (
@@ -123,8 +123,13 @@ def _images(flag: Flag) -> Found:
 _VALGRIND_TOOL = re.compile(r"--tool=(\S+)")
 
 
+# CTest's dashboards that run the memory check step, as `-T memcheck` does (CMake's cmCTest.cxx; upstream #732).
+_MEMCHECK_DASHBOARD = re.compile(r"(?:Experimental|Nightly|Continuous)(?:MemCheck|Purify)|(?:Nightly)?MemoryCheck")
+
+
 def _memcheck(argv: tuple[str, ...]) -> bool:
-    """Whether a command runs memcheck: `valgrind …`, `ctest -T memcheck`, `meson test --wrapper valgrind`."""
+    """Whether a command runs memcheck: `valgrind …`, `ctest -T memcheck` or `-D <Model>MemCheck`,
+    `meson test --wrapper valgrind`."""
     name = program(argv)
     line = " ".join(argv)
     tools = _VALGRIND_TOOL.findall(line)
@@ -133,7 +138,8 @@ def _memcheck(argv: tuple[str, ...]) -> bool:
     if name == "valgrind":
         return True
     if name == "ctest":
-        return any(word.lower() == "memcheck" for word in argv[1:]) or "-DMemCheck" in line
+        dashboards = option_values(argv, "-D", "--dashboard")
+        return any(word.lower() == "memcheck" for word in argv) or any(map(_MEMCHECK_DASHBOARD.fullmatch, dashboards))
     if name == "meson":
         return bool(re.search(r"--(?:wrapper|wrap)[= ]\S*valgrind", line))
     return False

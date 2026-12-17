@@ -349,6 +349,32 @@ class ValgrindTests(unittest.TestCase):
                     ),
                 )
 
+    def test_ctest_s_dashboard_names_for_the_memory_check_count_as_its_action_does(self) -> None:
+        """seasocks runs `ctest -D ExperimentalMemCheck` (upstream #732): `<Model>MemCheck`, its alias `<Model>Purify`,
+        `MemoryCheck` and `NightlyMemoryCheck` run the step `-T memcheck` runs."""
+        for dashboard in (
+            "-D ExperimentalMemCheck -j2",
+            "-DNightlyMemCheck",
+            "--dashboard ContinuousMemCheck",
+            "--dashboard=ExperimentalPurify",
+            "-D MemoryCheck",
+            "-D NightlyMemoryCheck",
+        ):
+            with self.subTest(dashboard=dashboard):
+                found = _cmake(self, "", github_job("ubuntu-latest", f"ctest {dashboard}"))
+                self.assertEqual((found.status, found.details[0]), (Status.WARN, "found valgrind memcheck"))
+
+    def test_other_dashboards_and_script_variables_check_no_memory(self) -> None:
+        # `-D <name>=<value>` defines a variable for a CTest script; the other dashboards build, test or submit.
+        for words in (
+            "-D ExperimentalTest",
+            "-D Experimental",
+            "-DMEMCHECK=ExperimentalMemCheck",
+            "-D NightlyMemCheckX",
+        ):
+            with self.subTest(words=words):
+                self.assertEqual(_cmake(self, "", github_job("ubuntu-latest", f"ctest {words}")), NONE)
+
     def test_ctest_s_memory_checker_found_as_valgrind_behind_an_option_counts(self) -> None:
         """cJSON: `if(ENABLE_VALGRIND)` finds valgrind as CTest's MEMORYCHECK_COMMAND and runs the tests under it."""
         build = (
