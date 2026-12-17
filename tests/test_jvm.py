@@ -214,12 +214,15 @@ class WarningTests(unittest.TestCase):
 
 class SecurityTests(unittest.TestCase):
     def test_dependency_check_runs_bound_or_as_a_task(self) -> None:
-        bound = {**_pom(_plugin("dependency-check-maven", "aggregate")), **ci(MAVEN_VERIFY)}
-        for files in (bound, ci("./gradlew dependencyCheckAnalyze"), ci("dependency-check.sh --scan .")):
+        guava = "<dependency><artifactId>guava</artifactId></dependency>"
+        bound = {**_pom(_plugin("dependency-check-maven", "aggregate"), guava), **ci(MAVEN_VERIFY)}
+        declared = _pom(dependencies=guava)
+        task, script = ci("./gradlew dependencyCheckAnalyze"), ci("dependency-check.sh --scan .")
+        for files in (bound, {**declared, **task}, {**declared, **script}):
             with self.subTest(files=files):
                 self.assertEqual(run_as(self, DEPENDENCY_AUDIT, files, JVM).status, Status.PASS)
         # The Gradle plugin adds no task to check.
-        applied = {**_gradle('plugins { id("org.owasp.dependencycheck") }\n'), **ci(GRADLE_CHECK)}
+        applied = {**declared, **_gradle('plugins { id("org.owasp.dependencycheck") }\n'), **ci(GRADLE_CHECK)}
         self.assertEqual(run_as(self, DEPENDENCY_AUDIT, applied, JVM).status, Status.FAIL)
 
     def test_security_lints_are_find_security_bugs_or_pmd_security_rules(self) -> None:

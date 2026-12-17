@@ -10,5 +10,6 @@ LAYOUTS = (
         files={"package.json": '{"main": "index.js"}\n', "index.js": ""},
         languages=frozenset({"JavaScript"}),
         build_systems=frozenset({"npm"}),
+        skipped=frozenset({"dependency-audit"}),
     ),
 )

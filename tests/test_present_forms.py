@@ -55,7 +55,7 @@ class RemoteWorkflowsTests(unittest.TestCase):
         # bubbletea: the top next steps asked to add gofmt, go vet, golangci-lint and govulncheck. Each unread workflow
         # is now one next step, asking to fetch it (upstream #586).
         files = {
-            "go.mod": "module example.com/tea\n",
+            "go.mod": "module example.com/tea\n\nrequire example.com/lib v1.0.0\n",
             "tea.go": "package tea\n",
             ".github/workflows/build.yml": BUBBLETEA_CI,
         }

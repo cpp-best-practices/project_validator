@@ -40,8 +40,8 @@ apply. Dates and history are in the decision log at the end.
     analyze` without an upload. `semgrep ci` is a gate.
 - **PASS:** in effect on all of it and the bar met.
 - **SKIP:** not asked: no section on the language's ecosystem page, no named tool supports the dialect, or nothing
-  to judge (`dependency-updates` with nothing to update). A SKIP names what it saw when there is something worth
-  a look (docs-site code no test reaches: its files and lines).
+  to judge (`dependency-updates` with nothing to update, `dependency-audit` with no dependency declared). A SKIP
+  names what it saw when there is something worth a look (docs-site code no test reaches: its files and lines).
 - **UNKNOWN:** whether it is in effect depends on something not in the repository (an outside workflow may run
   nothing). Say what.
 
@@ -649,3 +649,6 @@ None.
   to compile every file below its directory, so a dependency built from source hid every warning flag (#726).
 - 2026-12-17: `unittests/` and `e2e/` are test directories: the corpus has them in 9 projects, tests each time.
   `unittest/` and `gtest/` are not: they name the framework as often (its toolchain, a bundled copy) (#720).
+- 2026-12-17: `dependency-audit` is skipped for a language whose unit declares no dependency for a package manager
+  the validator knows, and what a manager installs (`vendor/`, the gems, `node_modules/`) is to be ignored only
+  where its manifest is. One script with no manifest failed the first and warned the second (#722).

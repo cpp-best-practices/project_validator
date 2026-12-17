@@ -5,7 +5,7 @@ import unittest
 from collections.abc import Mapping
 
 from project_validator.checks.dependency_audit import dependency_audit
-from project_validator.core import Result, Status
+from project_validator.core import Options, Result, Status
 from project_validator.ecosystems import C_FAMILY, Ecosystem
 from project_validator.ecosystems.go import GO
 from project_validator.ecosystems.python import PYTHON
@@ -13,6 +13,7 @@ from project_validator.ecosystems.rust import RUST
 from project_validator.facts import Facts
 from project_validator.facts.audit import AUDIT, RUNS
 from project_validator.policy.audit import judge_audit
+from project_validator.questions.audit import audit_answer
 from project_validator.questions.tooling import tool_answer
 from tests.support import (
     CI_FILES,
@@ -25,6 +26,12 @@ from tests.support import (
 )
 
 ECOSYSTEMS = (PYTHON, RUST, GO)
+# A dependency declared in each: a project declaring none has none to audit (upstream #722).
+DECLARED = {
+    PYTHON: {"requirements.txt": "requests==2.32.3\n"},
+    RUST: {"Cargo.toml": '[package]\nname = "app"\nversion = "0.1.0"\n\n[dependencies]\nserde = "1"\n'},
+    GO: {"go.mod": "module example.com/app\n\ngo 1.22\n\nrequire golang.org/x/text v0.14.0\n"},
+}
 
 
 def _steps(*steps: Mapping[str, object]) -> dict[str, str]:
@@ -32,8 +39,8 @@ def _steps(*steps: Mapping[str, object]) -> dict[str, str]:
 
 
 class DependencyAuditTests(unittest.TestCase):
-    def _run(self, ecosystem: Ecosystem, files: dict[str, str]) -> Result:
-        return run_as(self, dependency_audit, files, ecosystem)
+    def _run(self, ecosystem: Ecosystem, files: dict[str, str], options: Options | None = None) -> Result:
+        return run_as(self, dependency_audit, {**DECLARED[ecosystem], **files}, ecosystem, options=options)
 
     def test_declares_the_languages_it_judges(self) -> None:
         # Profiles and plugins add languages, so only stable ones are pinned.
@@ -101,6 +108,8 @@ class DependencyAuditTests(unittest.TestCase):
                 result = self._run(GO, ci_running(provider, "govulncheck ./..."))
                 if provider in OUTSIDE_TRIGGER:
                     self.assertEqual(result.status, Status.ERROR, result)
+                    allowed = self._run(GO, ci_running(provider, "govulncheck ./..."), Options(allow_unknown=True))
+                    self.assertEqual(allowed.status, Status.FAIL, allowed)
                 else:
                     self.assertEqual(result, Result.passed("CI audits the dependencies with govulncheck"))
 
@@ -127,5 +136,7 @@ class DependencyAuditTests(unittest.TestCase):
 
 class AnswerTests(unittest.TestCase):
     def test_a_language_no_known_auditor_handles_is_skipped(self) -> None:
-        answer = tool_answer(AUDIT, RUNS, "Lang", Facts(()), ())
-        self.assertEqual(judge_audit(answer, allow_unknown=False).status, Status.SKIP)
+        answer = audit_answer(tool_answer(AUDIT, RUNS, "Lang", Facts(()), ()), Facts(()))
+        self.assertEqual(
+            judge_audit(answer, allow_unknown=False), Result.skipped("no known tool audits the dependencies of Lang")
+        )

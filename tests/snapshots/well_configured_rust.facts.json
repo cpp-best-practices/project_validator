@@ -22,7 +22,7 @@
       "kind": "SourceFile",
       "language": "YAML",
       "license": "",
-      "lines": 8,
+      "lines": 14,
       "origin": ".github/dependabot.yml",
       "role": "ci"
     },
@@ -82,7 +82,7 @@
       "kind": "SourceFile",
       "language": "TOML",
       "license": "",
-      "lines": 12,
+      "lines": 15,
       "origin": "Cargo.toml",
       "role": "product"
     },
@@ -269,6 +269,7 @@
         ".github/workflows/copy-paste-detection.yml",
         ".github/workflows/function-limits.yml",
         ".gitignore",
+        "Cargo.lock",
         "Cargo.toml",
         "LICENSE",
         "README.md",
@@ -4432,6 +4433,20 @@
       "updater": "Dependabot"
     },
     {
+      "cooldown": "yes",
+      "directories": [
+        "."
+      ],
+      "ecosystem": "cargo",
+      "enabled": true,
+      "kind": "Updates",
+      "off": [],
+      "on": [],
+      "only": null,
+      "origin": ".github/dependabot.yml:9:5 (updates[1])",
+      "updater": "Dependabot"
+    },
+    {
       "kind": "ConfigurationFile",
       "origin": ".gitignore",
       "reader": ".gitignore entries"
@@ -4442,6 +4457,16 @@
       "pattern": "/target",
       "syntax": "glob",
       "written": "/target"
+    },
+    {
+      "kind": "ConfigurationFile",
+      "origin": "Cargo.lock",
+      "reader": "Cargo lockfile"
+    },
+    {
+      "kind": "Locked",
+      "manager": "Cargo",
+      "origin": "Cargo.lock"
     },
     {
       "kind": "ConfigurationFile",
@@ -4470,6 +4495,15 @@
       "kind": "ConfigurationFile",
       "origin": "Cargo.toml",
       "reader": "Cargo dependencies"
+    },
+    {
+      "development": [],
+      "direct": [
+        "serde"
+      ],
+      "kind": "Declared",
+      "manager": "Cargo",
+      "origin": "Cargo.toml"
     },
     {
       "kind": "ConfigurationFile",

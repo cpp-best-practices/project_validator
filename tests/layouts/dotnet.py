@@ -10,6 +10,7 @@ LAYOUTS = (
         files={"src/App/App.csproj": "<Project/>\n", "src/App/Program.cs": ""},
         languages=frozenset({"C#"}),
         build_systems=frozenset({"MSBuild"}),
+        skipped=frozenset({"dependency-audit"}),
     ),
     ProjectLayout(
         name="MSBuild F#",
@@ -17,6 +18,6 @@ LAYOUTS = (
         languages=frozenset({"F#"}),
         build_systems=frozenset({"MSBuild"}),
         # No known tool limits the length of F# functions.
-        skipped=frozenset({"function-limits"}),
+        skipped=frozenset({"dependency-audit", "function-limits"}),
     ),
 )

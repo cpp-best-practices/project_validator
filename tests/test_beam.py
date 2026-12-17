@@ -221,7 +221,7 @@ class ElixirTests(unittest.TestCase):
         for command in ("mix deps.audit", "mix hex.audit"):
             with self.subTest(command=command):
                 self.assertEqual(self._run(dependency_audit, {**TOOL_DEPS, **ci(command)}).status, Status.PASS)
-        self.assertEqual(self._run(dependency_audit, ci("mix deps.get")).status, Status.FAIL)
+        self.assertEqual(self._run(dependency_audit, {**MIX_DEPS, **ci("mix deps.get")}).status, Status.FAIL)
 
     def test_mix_dependencies_are_locked_by_mix_lock(self) -> None:
         result = self._run(dependency_management, MIX_DEPS)

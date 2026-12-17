@@ -1112,6 +1112,8 @@ NODE_MODULES = BuildOutput(
     globs=ignored_at_top_level("node_modules"),
     paths=directories("node_modules"),
     hint="consider ignoring node_modules/ (and coverage/ and dist/)",
+    # A package manager installs it: with no package.json or Deno configuration there is none (#722).
+    build_systems=frozenset({NPM.name, DENO.name}),
     # Not dist/: a JavaScript GitHub Action must commit its bundle.
     artifacts=("node_modules/", "/coverage/", "*.tsbuildinfo"),
 )

@@ -10,11 +10,13 @@ LAYOUTS = (
         files={"package.json": '{"main": "dist/index.js"}\n', "tsconfig.json": "{}\n", "src/index.ts": ""},
         languages=frozenset({"TypeScript"}),
         build_systems=frozenset({"npm"}),
+        skipped=frozenset({"dependency-audit"}),
     ),
     ProjectLayout(
         name="Deno TypeScript",
         files={"deno.json": "{}\n", "main.ts": ""},
         languages=frozenset({"TypeScript"}),
         build_systems=frozenset({"Deno"}),
+        skipped=frozenset({"dependency-audit"}),
     ),
 )

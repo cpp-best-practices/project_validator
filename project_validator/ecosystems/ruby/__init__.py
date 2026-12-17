@@ -122,6 +122,8 @@ BUNDLE = BuildOutput(
     globs=ignored_at_top_level(r"\.bundle|vendor/bundle"),
     paths=directories(".bundle", "vendor/bundle"),
     hint="consider ignoring .bundle/ and vendor/bundle/ (and coverage/, pkg/ and *.gem)",
+    # Bundler installs them: with no Gemfile or gemspec there are none (#722).
+    build_systems=frozenset({BUNDLER.name}),
     # A committed vendor/bundle/ is reported by dependency-management, as any committed vendor/ is.
     artifacts=(".bundle/", "/coverage/", "/pkg/", "*.gem"),
 )

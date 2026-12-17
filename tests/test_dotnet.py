@@ -74,7 +74,8 @@ Task("Package")
 Task("Ci").IsDependentOn("Package").IsDependentOn("TestAll");
 RunTarget(target);
 """
-PACKAGES = _props(items='<ItemGroup><PackageReference Include="Newtonsoft.Json" Version="13.0.3" /></ItemGroup>')
+REFERENCE = '<ItemGroup><PackageReference Include="Newtonsoft.Json" Version="13.0.3" /></ItemGroup>'
+PACKAGES = _props(items=REFERENCE)
 
 
 class RecognitionTests(unittest.TestCase):
@@ -211,13 +212,13 @@ class TestAndCoverageTests(unittest.TestCase):
 class SecurityAndAnalysisTests(unittest.TestCase):
     def test_nuget_audit_of_every_package_or_a_vulnerable_listing(self) -> None:
         for files in (
-            {**_props("NuGetAuditMode=all"), **ci("dotnet restore")},
-            ci("dotnet list package --vulnerable --include-transitive"),
-            ci("dotnet package list --vulnerable"),
+            {**_props("NuGetAuditMode=all", items=REFERENCE), **ci("dotnet restore")},
+            {**PACKAGES, **ci("dotnet list package --vulnerable --include-transitive")},
+            {**PACKAGES, **ci("dotnet package list --vulnerable")},
         ):
             with self.subTest(files=files):
                 self.assertEqual(run_as(self, DEPENDENCY_AUDIT, files, DOTNET).status, Status.PASS)
-        direct_only = {**_props("NuGetAuditMode=direct"), **ci("dotnet restore")}
+        direct_only = {**_props("NuGetAuditMode=direct", items=REFERENCE), **ci("dotnet restore")}
         self.assertEqual(run_as(self, DEPENDENCY_AUDIT, direct_only, DOTNET).status, Status.FAIL)
 
     def test_security_analyzers_or_security_code_scan(self) -> None:

@@ -56,9 +56,10 @@ class DependencyManagementTests(unittest.TestCase):
         cases = {
             "well_configured_cpp": _declared("cmake/Dependencies.cmake", "FetchContent"),
             "well_configured_python": _declared("pyproject.toml", "Python packages", "uv.lock"),
-            # The fuzz crate is a unit of its own, not judged for the product's dependencies (upstream #188).
-            "well_configured_rust": NO_DEPENDENCIES,
-            "well_configured_go": NO_DEPENDENCIES,
+            # The fuzz crate is a unit of its own, not judged for the product's dependencies (upstream #188): its
+            # fuzz/Cargo.toml is not named. A library need not commit its lock file.
+            "well_configured_rust": _declared("Cargo.toml", "Cargo"),
+            "well_configured_go": _declared("go.mod", "Go modules", "go.sum"),
         }
         for fixture, expected in cases.items():
             with self.subTest(fixture):

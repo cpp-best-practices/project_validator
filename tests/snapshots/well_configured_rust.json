@@ -31,6 +31,23 @@
     },
     {
       "data": {
+        "declared": [
+          "Cargo.toml"
+        ],
+        "development": [],
+        "direct": [
+          "serde"
+        ],
+        "locked": [
+          "Cargo.lock"
+        ]
+      },
+      "group": "Dependencies",
+      "subject": "Cargo",
+      "text": "1 direct dependency, declared in Cargo.toml; locked by Cargo.lock"
+    },
+    {
+      "data": {
         "declared": {
           "Cargo.toml": "MIT"
         },
@@ -704,7 +721,12 @@
         "units": [
           {
             "answer": "yes",
-            "declared": [],
+            "declared": [
+              {
+                "manager": "Cargo",
+                "manifest": "Cargo.toml"
+              }
+            ],
             "language": "Rust",
             "lock_required": false,
             "locked": [],
@@ -722,6 +744,7 @@
             "language": "Rust",
             "lock_required": true,
             "locked": [
+              "Cargo.lock",
               "fuzz/Cargo.lock"
             ],
             "unit": "fuzz",
@@ -737,20 +760,35 @@
         "units": [
           {
             "answer": "yes",
-            "declared": [],
-            "found": [],
-            "language": "Rust",
-            "unit": ".",
-            "unknowns": []
-          },
-          {
-            "answer": "no",
             "declared": [
               "Cargo"
             ],
             "found": [
               {
-                "by": [],
+                "by": [
+                  "Dependabot (cargo)"
+                ],
+                "directory": ".",
+                "paths": [
+                  "Cargo.toml"
+                ],
+                "subject": "Cargo"
+              }
+            ],
+            "language": "Rust",
+            "unit": ".",
+            "unknowns": []
+          },
+          {
+            "answer": "yes",
+            "declared": [
+              "Cargo"
+            ],
+            "found": [
+              {
+                "by": [
+                  "Dependabot (cargo)"
+                ],
                 "directory": "fuzz",
                 "paths": [
                   "fuzz/Cargo.toml"
@@ -1953,14 +1991,15 @@
     },
     "dependency-management": {
       "details": [],
-      "message": "no dependencies are declared",
+      "message": "dependencies are declared in Cargo.toml (Cargo)",
       "status": "PASS"
     },
     "dependency-updates": {
       "details": [
-        ".github/dependabot.yml"
+        "packages: .github/dependabot.yml",
+        "GitHub Actions: .github/dependabot.yml"
       ],
-      "message": "the references are updated by Dependabot (github-actions)",
+      "message": "packages: the dependencies are updated by Dependabot (cargo); GitHub Actions: the references are updated by Dependabot (github-actions)",
       "status": "PASS"
     },
     "file-soundness": {

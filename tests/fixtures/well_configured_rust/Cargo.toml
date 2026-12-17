@@ -2,6 +2,9 @@
 name = 'app'
 license = 'MIT'
 
+[dependencies]
+serde = '1'
+
 [lints.clippy]
 pedantic = { level = 'warn', priority = -1 }
 

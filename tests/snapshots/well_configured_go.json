@@ -36,6 +36,23 @@
     },
     {
       "data": {
+        "declared": [
+          "go.mod"
+        ],
+        "development": [],
+        "direct": [
+          "example.com/lib"
+        ],
+        "locked": [
+          "go.sum"
+        ]
+      },
+      "group": "Dependencies",
+      "subject": "Go modules",
+      "text": "1 direct dependency, declared in go.mod; locked by go.sum"
+    },
+    {
+      "data": {
         "declared": {},
         "files": {
           "LICENSE": [
@@ -470,10 +487,17 @@
         "units": [
           {
             "answer": "yes",
-            "declared": [],
+            "declared": [
+              {
+                "manager": "Go modules",
+                "manifest": "go.mod"
+              }
+            ],
             "language": "Go",
-            "lock_required": false,
-            "locked": [],
+            "lock_required": true,
+            "locked": [
+              "go.sum"
+            ],
             "unit": ".",
             "unknowns": []
           }
@@ -487,8 +511,21 @@
         "units": [
           {
             "answer": "yes",
-            "declared": [],
-            "found": [],
+            "declared": [
+              "Go modules"
+            ],
+            "found": [
+              {
+                "by": [
+                  "Dependabot (gomod)"
+                ],
+                "directory": ".",
+                "paths": [
+                  "go.mod"
+                ],
+                "subject": "Go modules"
+              }
+            ],
             "language": "Go",
             "unit": ".",
             "unknowns": []
@@ -1277,14 +1314,15 @@
     },
     "dependency-management": {
       "details": [],
-      "message": "no dependencies are declared",
+      "message": "dependencies are declared in go.mod (Go modules) and locked in go.sum",
       "status": "PASS"
     },
     "dependency-updates": {
       "details": [
-        ".github/dependabot.yml"
+        "packages: .github/dependabot.yml",
+        "GitHub Actions: .github/dependabot.yml"
       ],
-      "message": "the references are updated by Dependabot (github-actions)",
+      "message": "packages: the dependencies are updated by Dependabot (gomod); GitHub Actions: the references are updated by Dependabot (github-actions)",
       "status": "PASS"
     },
     "file-soundness": {

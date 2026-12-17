@@ -20,7 +20,8 @@ class ProjectLayout:
     languages: frozenset[str]
     build_systems: frozenset[str]
     formats: frozenset[str] = frozenset()
-    # Checks that apply to the layout's languages but its profile cannot judge, reported as SKIP.
+    # Checks that apply to the layout's languages and are reported as SKIP here: ones its profile cannot judge, and
+    # the dependency audit where its files declare no dependency (upstream #722).
     skipped: frozenset[str] = frozenset()
     # The profile module the layout belongs to (it names the fixtures); set when layouts are collected.
     profile: str = ""

@@ -169,6 +169,8 @@ VENDOR = BuildOutput(
     globs=ignored_at_top_level("vendor"),
     paths=directories("vendor"),
     hint="consider ignoring /vendor/ (and .phpunit.cache/ or .phpunit.result.cache)",
+    # Composer installs it: with no composer.json there is none (#722).
+    build_systems=frozenset({COMPOSER.name}),
     artifacts=("/vendor/", ".phpunit.cache/", ".phpunit.result.cache"),
 )
 

@@ -19,6 +19,7 @@ LAYOUTS = (
         files={"CMakeLists.txt": "", "pyproject.toml": "", "src/module.cpp": "", "python/app/__init__.py": ""},
         languages=CXX | {"Python"},
         build_systems=frozenset({"CMake", "Python packaging"}),
+        skipped=frozenset({"dependency-audit"}),
     ),
     ProjectLayout(
         name="Meson C++",

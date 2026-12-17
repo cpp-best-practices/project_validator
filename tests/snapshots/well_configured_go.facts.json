@@ -9,12 +9,20 @@
       "origin": "go.mod"
     },
     {
+      "build_system": "Go modules",
+      "kind": "BuildFile",
+      "languages": [
+        "Go"
+      ],
+      "origin": "go.sum"
+    },
+    {
       "ambiguous": false,
       "generator": "",
       "kind": "SourceFile",
       "language": "YAML",
       "license": "",
-      "lines": 8,
+      "lines": 14,
       "origin": ".github/dependabot.yml",
       "role": "ci"
     },
@@ -240,7 +248,8 @@
         "app_test.go",
         "cmd/app/main.go",
         "codecov.yml",
-        "go.mod"
+        "go.mod",
+        "go.sum"
       ]
     },
     {
@@ -3499,6 +3508,20 @@
       "updater": "Dependabot"
     },
     {
+      "cooldown": "yes",
+      "directories": [
+        "."
+      ],
+      "ecosystem": "gomod",
+      "enabled": true,
+      "kind": "Updates",
+      "off": [],
+      "on": [],
+      "only": null,
+      "origin": ".github/dependabot.yml:9:5 (updates[1])",
+      "updater": "Dependabot"
+    },
+    {
       "kind": "ConfigurationFile",
       "origin": ".gitignore",
       "reader": ".gitignore entries"
@@ -3608,6 +3631,15 @@
       "reader": "Go module requirements"
     },
     {
+      "development": [],
+      "direct": [
+        "example.com/lib"
+      ],
+      "kind": "Declared",
+      "manager": "Go modules",
+      "origin": "go.mod"
+    },
+    {
       "kind": "ConfigurationFile",
       "origin": "go.mod",
       "reader": "go.mod go"
@@ -3618,6 +3650,16 @@
       "origin": "go.mod",
       "pinned": false,
       "version": "1.23"
+    },
+    {
+      "kind": "ConfigurationFile",
+      "origin": "go.sum",
+      "reader": "Go modules lockfile"
+    },
+    {
+      "kind": "Locked",
+      "manager": "Go modules",
+      "origin": "go.sum"
     },
     {
       "heuristic": false,
@@ -6195,6 +6237,7 @@
       ],
       "Go": [
         "build file go.mod",
+        "build file go.sum",
         ".go files"
       ]
     },

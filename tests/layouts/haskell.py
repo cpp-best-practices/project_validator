@@ -13,6 +13,7 @@ LAYOUTS = (
         files={"app.cabal": _PACKAGE, "src/App.hs": "module App where\n"},
         languages=HASKELL,
         build_systems=frozenset({"Cabal"}),
+        skipped=frozenset({"dependency-audit"}),
     ),
     ProjectLayout(
         name="Stack project",
@@ -25,5 +26,6 @@ LAYOUTS = (
         files={"package.yaml": "name: app\nlibrary:\n  source-dirs: src\n", "src/App.hs": "module App where\n"},
         languages=HASKELL,
         build_systems=frozenset({"hpack"}),
+        skipped=frozenset({"dependency-audit"}),
     ),
 )

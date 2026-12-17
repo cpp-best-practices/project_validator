@@ -13,6 +13,7 @@ LAYOUTS = (
         },
         languages=frozenset({"Elixir"}),
         build_systems=frozenset({"Mix"}),
+        skipped=frozenset({"dependency-audit"}),
     ),
     ProjectLayout(
         name="rebar3 Erlang",

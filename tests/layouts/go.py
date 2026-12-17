@@ -10,5 +10,6 @@ LAYOUTS = (
         files={"go.mod": "module example.com/app\n", "main.go": "package main\n"},
         languages=frozenset({"Go"}),
         build_systems=frozenset({"Go modules"}),
+        skipped=frozenset({"dependency-audit"}),
     ),
 )

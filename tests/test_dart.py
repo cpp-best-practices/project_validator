@@ -190,8 +190,8 @@ class DartTests(unittest.TestCase):
     def test_osv_scanner_and_trivy_read_the_lockfile_but_snyk_does_not(self) -> None:
         for command in ("osv-scanner -r .", "trivy fs ."):
             with self.subTest(command=command):
-                self.assertEqual(self._run(dependency_audit, ci(command)).status, Status.PASS)
-        self.assertEqual(self._run(dependency_audit, ci("snyk test")).status, Status.FAIL)
+                self.assertEqual(self._run(dependency_audit, {**PACKAGE, **ci(command)}).status, Status.PASS)
+        self.assertEqual(self._run(dependency_audit, {**PACKAGE, **ci("snyk test")}).status, Status.FAIL)
 
     def test_an_application_commits_its_lockfile_and_a_package_leaves_it_out(self) -> None:
         result = self._run(dependency_management, APPLICATION)

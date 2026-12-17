@@ -257,10 +257,11 @@ class JavaScriptTests(unittest.TestCase):
                 self.assertEqual(self._run(compiler_warnings, ci(command)), linted)
 
     def test_package_manager_audits_count_but_not_signature_checks(self) -> None:
+        declared = _package(dependencies={"left-pad": "1.3.0"})
         for command in ("npm audit --omit=dev", "pnpm audit", "yarn npm audit", "bun audit", "osv-scanner ."):
             with self.subTest(command=command):
-                self.assertEqual(self._run(dependency_audit, ci(command)).status, Status.PASS)
-        self.assertEqual(self._run(dependency_audit, ci("npm audit signatures")).status, Status.FAIL)
+                self.assertEqual(self._run(dependency_audit, {**declared, **ci(command)}).status, Status.PASS)
+        self.assertEqual(self._run(dependency_audit, {**declared, **ci("npm audit signatures")}).status, Status.FAIL)
 
 
 class FunctionLimitTests(unittest.TestCase):

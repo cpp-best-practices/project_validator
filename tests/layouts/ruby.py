@@ -10,5 +10,6 @@ LAYOUTS = (
         files={"Gemfile": "", "lib/app.rb": ""},
         languages=frozenset({"Ruby"}),
         build_systems=frozenset({"Bundler"}),
+        skipped=frozenset({"dependency-audit"}),
     ),
 )
