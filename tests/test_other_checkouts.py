@@ -1,4 +1,5 @@
-"""What a GitHub job runs where another repository is checked out: outside the project (upstream #742)."""
+"""What a GitHub job runs where another repository is checked out: outside the project (upstream #742). A job that
+checks out only other repositories is no platform the project is built on (upstream #746)."""
 
 from __future__ import annotations
 
@@ -7,9 +8,10 @@ import unittest
 from collections.abc import Mapping
 
 from project_validator.checks.static_analysis import static_analysis
+from project_validator.ci.github_actions import workflow_facts
 from project_validator.core import Status
 from project_validator.facts import Command, Unknown
-from tests.support import make_context, run_check, temp_project
+from tests.support import ci_jobs, make_context, run_check, temp_project
 
 OWN = {"uses": "actions/checkout@v4"}
 ORIGIN = {".git/config": '[remote "origin"]\n\turl = https://github.com/Octo/app.git\n'}
@@ -81,6 +83,23 @@ class FolderTests(unittest.TestCase):
         outside = {("cd", "infra"): "/infra", ("make", "ce"): "/infra", ("ruff", "check", "."): "/infra/tools"}
         self.assertEqual(ran, {**outside, ("make", "lint"): None})
 
+    def test_the_folder_is_the_same_however_its_path_is_written(self) -> None:
+        for written in ("./infra", "infra/", " infra "):
+            with self.subTest(written=written):
+                ran, _ = _ran(_workflow(OWN, _other(path=written), "cd infra && ruff check ."))
+                self.assertEqual(ran[("ruff", "check", ".")], "/infra")
+
+    def test_the_folder_s_name_is_kept_whole(self) -> None:
+        ran, _ = _ran(_workflow(OWN, _other(path="UNIX/"), "cd UNIX && ruff check ."))
+        self.assertEqual(ran[("ruff", "check", ".")], "/UNIX")
+
+    def test_a_workflow_read_without_its_project_takes_a_named_repository_as_another(self) -> None:
+        path = ".github/workflows/ci.yml"
+        found = workflow_facts(path, json.loads(_workflow(_other(), "make ce")[path]))
+        self.assertEqual(
+            [(fact.argv, fact.directory) for fact in found if isinstance(fact, Command)], [(("make", "ce"), "/")]
+        )
+
     def test_a_tool_there_checks_none_of_the_project(self) -> None:
         steps = _workflow(OWN, _other(path="infra"), "cd infra && ruff check .")
         result = run_check(static_analysis, {**PROJECT, **steps})
@@ -110,6 +129,61 @@ class FolderTests(unittest.TestCase):
         self.assertEqual(found, ("/", None, None))
         self.assertIn(("ruff", "check", "."), ran)
         self.assertEqual(unknown, [])
+
+
+class OwnFolderTests(unittest.TestCase):
+    """What a job runs where it checked the project out to a folder is read as at the project's root."""
+
+    def _ran(self, *steps: str | Mapping[str, object]) -> dict[tuple[str, ...], str | None]:
+        project = {"uses": "actions/checkout@v4", "with": {"path": "source"}}
+        return _ran(_workflow(project, *steps))[0]
+
+    def test_a_folder_below_it_is_the_project_s(self) -> None:
+        self.assertEqual(self._ran("cd source/tools && ruff check .")[("ruff", "check", ".")], "tools")
+
+    def test_an_option_a_variable_and_an_absolute_path_are_kept_as_written(self) -> None:
+        ran = self._ran('cd source/tools && cc -Iinclude/ "$OUT/" /usr/lib/ x.c')
+        self.assertEqual(ran[("cc", "-Iinclude/", "$OUT/", "/usr/lib/", "x.c")], "tools")
+
+    def test_a_path_outside_it_is_kept_as_written(self) -> None:
+        there = {"run": "./run.sh ../source/ci/test.sh", "working-directory": "build"}
+        self.assertEqual(self._ran(there)[("./run.sh", "../ci/test.sh")], "build")
+
+    def test_the_folder_written_with_a_trailing_slash_is_it(self) -> None:
+        self.assertIn(("a.sh",), self._ran({"run": "./a.sh", "working-directory": "source/"}))
+
+
+class PlatformTests(unittest.TestCase):
+    """A job has none of the project's sources when every checkout it makes is of another repository."""
+
+    def _platforms(self, *steps: str | Mapping[str, object]) -> int:
+        return len(ci_jobs({**ORIGIN, "hello.c": "int x;\n", **_workflow(*steps)}))
+
+    def test_a_job_that_checks_out_only_other_repositories_is_no_platform(self) -> None:
+        cases: dict[str, tuple[str | Mapping[str, object], ...]] = {
+            "compiler-explorer: the other repository's own make": (_other(), "make ce", "bin/ce check"),
+            "two other repositories": (_other(), _other("octo/tools", path="tools"), "make ce"),
+            "to a folder": (_other(path="infra"), "make -C infra ce"),
+        }
+        for name, steps in cases.items():
+            with self.subTest(name):
+                self.assertEqual(self._platforms(*steps), 0)
+
+    def test_a_job_that_may_have_the_project_is_one(self) -> None:
+        elsewhere = {"uses": "actions/checkout@v4", "with": {"path": "${{ env.SOURCES }}"}}
+        cases: dict[str, tuple[str | Mapping[str, object], ...]] = {
+            "no checkout: it may test what another job built": ("make",),
+            "its own": (OWN, "make"),
+            "its own beside another": (_other(path="infra"), OWN, "make"),
+            "its own to a folder an expression names": (_other(), elsewhere, "make"),
+            "its own by name, in other letter case": (_other("octo/APP"), "make"),
+            "its own by expression": (_other("${{ github.repository }}"), "make"),
+            "a repository an expression names": (_other("${{ inputs.repository }}"), "make"),
+            "a blank name": (_other(" "), "make"),
+        }
+        for name, steps in cases.items():
+            with self.subTest(name):
+                self.assertEqual(self._platforms(*steps), 1)
 
 
 if __name__ == "__main__":

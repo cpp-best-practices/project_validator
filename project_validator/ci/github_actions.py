@@ -440,24 +440,9 @@ class _Combination:
         yield from replace(context, working_directory=self.optional(directory)).job_facts(job, known)
 
     def job_facts(self, job: Mapping[str, object], known: Known) -> Iterator[Fact]:
-        container = job.get("container")
         steps = job.get("steps")
         steps = steps if isinstance(steps, list) else []
-        yield CiJob(
-            origin=self.origin,
-            id=self.identity,
-            provider=GITHUB_ACTIONS.name,
-            name=_job_label(str(job.get("name", self.origin.at[-1])), self.combination, self.substitute)
-            + ("" if self.matrix_known else " (matrix computed by an expression)"),
-            os=_virtual_machine(steps) or known.os,
-            arch=runner_architecture(" ".join(re.findall(r"[\w.-]+", _runs_on(job, self.combination, self.inputs)))),
-            matrix={
-                key: value if isinstance(value, str) else json.dumps(value) for key, value in self.combination.items()
-            },
-            image=self.optional(container.get("image") if isinstance(container, Mapping) else container),
-            services=self._services(job.get("services")),
-            env=self.substituted(known.env),
-        )
+        yield self._job(job, steps, known)
         rechecked = _rechecked(steps)
         moved, others = _checked_out_to(steps), _others(steps, self.load)
         for number, step in enumerate(steps):
@@ -469,6 +454,25 @@ class _Combination:
                 )
                 yield from (_placed(fact, moved, others[number]) for fact in found)
                 known = _after(step, here, known)
+
+    def _job(self, job: Mapping[str, object], steps: list[object], known: Known) -> CiJob:
+        container = job.get("container")
+        return CiJob(
+            origin=self.origin,
+            id=self.identity,
+            provider=GITHUB_ACTIONS.name,
+            name=_job_label(str(job.get("name", self.origin.at[1])), self.combination, self.substitute)
+            + ("" if self.matrix_known else " (matrix computed by an expression)"),
+            os=_virtual_machine(steps) or known.os,
+            arch=runner_architecture(" ".join(re.findall(r"[\w.-]+", _runs_on(job, self.combination, self.inputs)))),
+            matrix={
+                key: value if isinstance(value, str) else json.dumps(value) for key, value in self.combination.items()
+            },
+            image=self.optional(container.get("image") if isinstance(container, Mapping) else container),
+            services=self._services(job.get("services")),
+            env=self.substituted(known.env),
+            builds=not _has_only_others(steps, self.load),
+        )
 
     def step_facts(
         self, origin: Origin, step: Mapping[str, object], known: Known, via: tuple[Origin, ...] = ()
@@ -868,16 +872,23 @@ def relabelled(project: Project, facts: Iterable[Fact]) -> Iterator[Fact]:
             yield fact
 
 
-def _checkouts(steps: list[object]) -> Iterator[tuple[int, str, str]]:
-    """Each `actions/checkout` step of a job that says where it checks out to: its number, the `repository:` it names
-    ("" for the job's own) and the folder ("" for the workspace root)."""
+def _checkout_inputs(steps: list[object]) -> Iterator[tuple[int, str, str]]:
+    """Each `actions/checkout` step of a job: its number, the `repository:` it names ("" for the job's own) and its
+    `path:` as written."""
     for number, step in enumerate(steps):
-        if isinstance(step, Mapping) and str(step.get("uses", "")).startswith("actions/checkout@"):
+        if isinstance(step, Mapping) and str(step.get("uses")).startswith("actions/checkout@"):
             given = step.get("with")
             inputs = given if isinstance(given, Mapping) else {}
-            path = str(inputs.get("path", "")).strip().strip("/").removeprefix("./")
-            if "${{" not in path:
-                yield number, str(inputs.get("repository", "")).strip(), path
+            yield number, str(inputs.get("repository", "")).strip(), str(inputs.get("path", ""))
+
+
+def _checkouts(steps: list[object]) -> Iterator[tuple[int, str, str]]:
+    """Each `actions/checkout` step of a job that says where it checks out to: its number, the `repository:` it names
+    and the folder ("" for the workspace root)."""
+    for number, repository, written in _checkout_inputs(steps):
+        path = written.strip().strip("/").removeprefix("./")
+        if "${{" not in path:
+            yield number, repository, path
 
 
 def _checked_out_to(steps: list[object]) -> tuple[str, ...]:
@@ -886,11 +897,24 @@ def _checked_out_to(steps: list[object]) -> tuple[str, ...]:
     return tuple(path for _, repository, path in _checkouts(steps) if path and repository in own)
 
 
+def _another(load: Load | None) -> Callable[[str], bool]:
+    """Whether a checkout's `repository:` names, in full, a repository that is not the project's. One an expression
+    names may be the project's (a pull request's head)."""
+    own = str(load(REPOSITORY) if load is not None else None).lower()
+    return lambda repository: bool(repository) and "${{" not in repository and repository.lower() != own
+
+
+def _has_only_others(steps: list[object], load: Load | None) -> bool:
+    """Whether every `actions/checkout` of a job names another repository (#746): the job has none of the project's
+    sources, so it builds none of it. A job that checks nothing out may test what another job built."""
+    named = [repository for _, repository, _ in _checkout_inputs(steps)]
+    return bool(named) and all(map(_another(load), named))
+
+
 def _others(steps: list[object], load: Load | None) -> list[tuple[str, ...]]:
     """For each step of a job, the folders that hold another repository when it runs ("" is the workspace root):
-    where the last `actions/checkout` before it put a `repository:` named in full that is not the project's. One an
-    expression names may be the project's (a pull request's head)."""
-    own = load(REPOSITORY) if load is not None else None
+    where the last `actions/checkout` before it put one (see `_another`)."""
+    another = _another(load)
     placed = {number: (repository, path) for number, repository, path in _checkouts(steps)}
     held: dict[str, bool] = {}
     found = []
@@ -898,7 +922,7 @@ def _others(steps: list[object], load: Load | None) -> list[tuple[str, ...]]:
         found.append(tuple(folder for folder, other in held.items() if other))
         if number in placed:
             repository, path = placed[number]
-            held[path] = bool(repository) and "${{" not in repository and repository.lower() != str(own).lower()
+            held[path] = another(repository)
     return found
 
 

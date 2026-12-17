@@ -506,6 +506,8 @@ Judged like any other code (2026-12-14):
 - A command a GitHub job runs where another repository is checked out runs outside the project, as `cd /tmp && …`
   does: the workspace root after `actions/checkout` with a `repository:` named in full that is not the project's
   and no `path:`, else its `path:` folder. A repository an expression names may be the project's (#742).
+- A GitHub job whose every `actions/checkout` names another repository has none of the project's sources: it is no
+  platform the project is built on. A job that checks nothing out may test what another job built (#746).
 - A setting behind an environment guard (Ruby `if ENV["COVERAGE"]`) counts only where the command's environment meets
   it, read like the shell tests above, with the variables each CI provider documents in every job (`CI=true`);
   unsettled is UNKNOWN. Cargo's `[workspace.lints]` counts only in crates that set `lints.workspace = true` (#589).
