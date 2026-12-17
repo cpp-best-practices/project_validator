@@ -140,6 +140,8 @@ def _pushes(job: str, facts: Facts) -> Iterator[tuple[bool, str]]:
     for step, name in steps:
         if name in _COMMITS["separate_pull_requests"]:
             yield False, f"{step.uses} opens a separate pull request"
+        elif name in _COMMITS["landing_actions"]:
+            yield True, ""
         elif (entry := _COMMITS["actions"].get(name)) is not None:
             yield _pushed(step.uses, step.advisory, lands=not stranded or _picks_branch(step, entry))
     pushed = any(name in _COMMITS["push_actions"] for _, name in steps)

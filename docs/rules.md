@@ -402,11 +402,11 @@ lost (#558). Switched off for product code, it is one like any other.
 - Otherwise the fixes are thrown away: a formatter is report-only (FAIL); a linter is WARN, failing only on what it
   can't fix (core without the rest).
 - A commit step lands a formatter's fixes on a pull request where it or the checkout's `ref:` names the branch, or the
-  action pushes to the pull request's branch by itself (`policy/fix_commits.toml`); a push to any branch runs the job
-  on the change's own branch. Elsewhere the checkout is of no branch and the push fails: the fix counts by that
-  failure, and the result says it does not land. Thrown away: a push that cannot work and cannot fail the job, a
-  commit never pushed, a separate pull request. What the files do not show (token permissions, branch protection, a
-  fork) is not judged.
+  action pushes to the pull request's branch by itself (`policy/fix_commits.toml`); a push to any branch runs the job on
+  the change's own branch. `autofix-ci/action` lands them through its app, whatever is checked out. Elsewhere the
+  checkout is of no branch and the push fails: the fix counts by that failure, and the result says it does not land.
+  Thrown away: a push that cannot work and cannot fail the job, a commit never pushed, a separate pull request. What the
+  files do not show (token permissions, branch protection, a fork) is not judged.
 
 ### Shell
 

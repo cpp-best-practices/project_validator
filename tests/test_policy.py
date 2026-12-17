@@ -328,10 +328,11 @@ class FixCommitsTableTests(unittest.TestCase):
 
     def test_an_action_is_in_one_list(self) -> None:
         table = policy_tables.load("fix_commits")
-        listed = [*table["actions"], *table["push_actions"], *table["separate_pull_requests"]]
+        lists = ("landing_actions", "push_actions", "separate_pull_requests")
+        listed = [*table["actions"], *(name for key in lists for name in table[key])]
         self.assertEqual(len(listed), len(set(listed)))
         self.assertEqual(listed, [name.lower() for name in listed])
-        for key in ("push_actions", "separate_pull_requests"):
+        for key in lists:
             with self.subTest(key=key):
                 self.assertTrue(table[key])
                 self.assertEqual(table[key], sorted(set(table[key])))

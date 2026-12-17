@@ -116,6 +116,12 @@ class LandedFixTests(unittest.TestCase):
         step = {"uses": ADD_AND_COMMIT.format("v9")}
         self.assertEqual(self._run(_fixed(["pull_request_target"], step)).details, ())
 
+    def test_autofix_ci_lands_the_fix(self) -> None:
+        # Its app commits the fixes to the pull request, whatever is checked out (upstream #731).
+        for uses in ("autofix-ci/action@v1", f"autofix-ci/action@{PINNED}"):
+            with self.subTest(uses=uses):
+                self.assertEqual(self._run(_fixed(PULL_REQUEST, {"uses": uses})), PASSED)
+
     def test_a_commit_pushed_by_a_push_action_counts(self) -> None:
         steps: tuple[Step, ...] = ({"run": "git commit -am Format"}, {"uses": "ad-m/github-push-action@master"})
         self.assertEqual(self._run(_fixed(PULL_REQUEST, *steps)), PASSED)
