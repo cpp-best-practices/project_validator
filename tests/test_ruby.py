@@ -228,6 +228,11 @@ class SettingTests(unittest.TestCase):
         missing = run_as(self, COMPILER_WARNINGS, ci("bundle exec rubocop"), RUBY)
         self.assertEqual(missing.message, "missing Ruby warning settings: Ruby warnings")
 
+    def test_a_method_length_turned_off_in_the_examples_is_not_named_for_the_product(self) -> None:
+        files = {"examples/.rubocop.yml": "Metrics/MethodLength:\n  Enabled: false\n", "examples/demo.rb": "puts 2\n"}
+        result = run_as(self, FUNCTION_LIMITS, {**files, **ci("bundle exec rubocop")}, RUBY)
+        self.assertNotIn("examples/.rubocop.yml turns", " ".join(result.details))
+
     def test_a_disabled_method_length_names_the_setting_and_asks_for_a_limit(self) -> None:
         """Metrics/MethodLength turned off still fails, and the fix is to turn it back on with a limit, not to add
         lizard (upstream #596)."""

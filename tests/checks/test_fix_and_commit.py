@@ -5,14 +5,26 @@ from __future__ import annotations
 import json
 import unittest
 from collections.abc import Mapping
+from typing import ClassVar
 
 from project_validator.checks.code_formatting import code_formatting
 from project_validator.core import Result, Status
 from project_validator.ecosystems.ruby import RUBY
-from project_validator.facts import CiTriggers
-from project_validator.facts.tools import ToolRun
+from project_validator.facts import CiTriggers, Facts
+from project_validator.facts.formatting import formatted
+from project_validator.facts.tools import Run, ToolRun
 from project_validator.questions.formatting import formatting
-from tests.support import GITHUB_WORKFLOW, make_context, run_as, run_in_every_layout, temp_project
+from tests.support import (
+    GITHUB_WORKFLOW,
+    ci_running,
+    command,
+    github_job,
+    make_context,
+    run_as,
+    run_check,
+    run_in_every_layout,
+    temp_project,
+)
 
 type Step = Mapping[str, object]
 
@@ -225,6 +237,29 @@ class UnlandedFixTests(unittest.TestCase):
         files = _job(PULL_REQUEST, CHECKOUT, check, {"uses": ADD_AND_COMMIT.format("v9")})
         self.assertEqual(self._run(files), PASSED)
 
+    def test_only_the_job_s_own_steps_keep_its_fixes(self) -> None:
+        # Another job's commit step, pushed commit or failing diff says nothing of this job's fixes.
+        others: tuple[Step, ...] = (
+            {"uses": ADD_AND_COMMIT.format("v9")},
+            {"run": "git commit -am Format && git push origin HEAD:fixes"},
+            {"run": "git diff --exit-code"},
+        )
+        for step in others:
+            with self.subTest(step=step):
+                files = self._with_job(_fixed(PULL_REQUEST), step)
+                self.assertEqual(self._run(files), Result.failed(REWRITES, HINT))
+
+    def test_a_step_that_fails_on_another_step_s_output_enforces_nothing_where_no_diff_is_shown(self) -> None:
+        failing = {"run": "exit 1", "if": "${{ steps.tests.outputs.failed }}"}
+        self.assertEqual(self._run(_fixed(PULL_REQUEST, failing)), Result.failed(REWRITES, HINT))
+
+    def test_a_called_workflow_runs_on_its_caller_s_events(self) -> None:
+        uses = ADD_AND_COMMIT.format("v9")
+        called = _fixed({"workflow_call": {}}, {"uses": uses})
+        caller = {"on": PULL_REQUEST, "jobs": {"call": {"uses": "./.github/workflows/format.yml"}}}
+        files = {**called, GITHUB_WORKFLOW: json.dumps(caller), ".github/workflows/format.yml": called[GITHUB_WORKFLOW]}
+        self.assertEqual(self._run(files), _counted(uses))
+
     def _with_job(self, files: dict[str, str], *steps: Step) -> dict[str, str]:
         """`files` with a second job, run after the first, that checks out and runs `steps`."""
         workflow = json.loads(files[GITHUB_WORKFLOW])
@@ -300,6 +335,119 @@ class TriggerTests(unittest.TestCase):
             with self.subTest(on=on):
                 self.assertFalse(self._any_branch(on))
 
+    def test_the_fact_says_where_the_triggers_are_and_whose(self) -> None:
+        with temp_project(_job(MERGED, CHECKOUT)) as root:
+            [triggers] = make_context(root).facts.of(CiTriggers)
+        found = (triggers.origin.path, triggers.origin.at, triggers.provider, triggers.events)
+        self.assertEqual(found, (GITHUB_WORKFLOW, ("on",), "GitHub Actions", ("push",)))
+
+    def test_a_workflow_written_in_yaml_reads_the_same(self) -> None:
+        # YAML 1.1 reads a bare `on` as true.
+        jobs = "jobs:\n  format:\n    runs-on: ubuntu-latest\n    steps:\n      - run: make\n"
+        for on, any_branch in (("on:\n  push:\n    branches: [main]\n", False), ("on:\n  push:\n", True)):
+            with self.subTest(on=on), temp_project({GITHUB_WORKFLOW: on + jobs}) as root:
+                [triggers] = make_context(root).facts.of(CiTriggers)
+                self.assertEqual(triggers.any_branch, any_branch)
+
+
+class LateRewriteTests(unittest.TestCase):
+    """A formatter that only rewrites files enforces nothing, after merge as before it (upstream #730)."""
+
+    REWRITES = Result.failed(REWRITES, HINT)
+    SCHEDULED: object = {"schedule": [{"cron": "0 3 * * 1"}]}
+
+    def _run(self, files: dict[str, str]) -> Result:
+        return run_in_every_layout(self, code_formatting, files)
+
+    def test_a_rewrite_after_merge_fails_as_one_before_merge_does(self) -> None:
+        for on in (PULL_REQUEST, MERGED, self.SCHEDULED):
+            with self.subTest(on=on):
+                self.assertEqual(self._run(_fixed(on)), self.REWRITES)
+
+    def test_it_does_so_whatever_the_sources_hold(self) -> None:
+        # With lines to count, it was said to reach none of the code.
+        files = {**_fixed(MERGED), "src/main.cpp": "int main() { return 0; }\n"}
+        self.assertEqual(run_check(code_formatting, files), self.REWRITES)
+
+    def test_a_rewrite_that_cannot_fail_the_job_fails_as_a_rewrite(self) -> None:
+        files = _job(PULL_REQUEST, CHECKOUT, {**FIX, "continue-on-error": True})
+        self.assertEqual(self._run(files), self.REWRITES)
+
+    def test_a_check_after_merge_adds_nothing_to_one_that_gates(self) -> None:
+        # With no formatting defined the gating check fails; the late run of the same tool does not turn that into
+        # a warning.
+        check = {"run": "clang-format --dry-run -Werror src/*.cpp"}
+        files = {
+            **_job(PULL_REQUEST, CHECKOUT, check),
+            ".github/workflows/late.yml": _job(MERGED, check)[GITHUB_WORKFLOW],
+        }
+        del files[".clang-format"]
+        expected = Result.failed("no clang-format configuration found; formatting is not defined", HINT)
+        self.assertEqual(self._run(files), expected)
+
+    def test_a_rewrite_only_developers_run_is_no_rewrite_of_cis(self) -> None:
+        local = {"Makefile": "format:\n\tclang-format -i src/*.cpp\n", "src/main.cpp": "int main() { return 0; }\n"}
+        files = {**_job(PULL_REQUEST, CHECKOUT), **local}
+        message = "clang-format runs only from make format (Makefile), which CI never runs"
+        self.assertEqual(run_check(code_formatting, files).message, message)
+
+    def test_a_check_only_developers_run_is_no_news_where_ci_rewrites(self) -> None:
+        local = {"Makefile": "format:\n\tclang-format --dry-run -Werror src/*.cpp\n", **SeveralToolsTests.SOURCES}
+        self.assertEqual(run_check(code_formatting, {**_fixed(PULL_REQUEST), **local}), Result.failed(REWRITES, HINT))
+
+    def test_a_check_after_merge_still_warns_beside_a_rewrite(self) -> None:
+        check = {"run": "clang-format --dry-run -Werror src/*.cpp"}
+        late = _fixed(MERGED, check)
+        # Also where the rewrite runs before merge, in a workflow of its own.
+        early = {**_job(MERGED, CHECKOUT, check), ".github/workflows/fix.yml": _fixed(PULL_REQUEST)[GITHUB_WORKFLOW]}
+        for files in (late, early):
+            with self.subTest(files=files):
+                result = self._run(files)
+                self.assertEqual((result.status, result.message), (Status.WARN, LATE))
+
+
+class FormattedRunTests(unittest.TestCase):
+    """What a formatter's run carries besides its level: the settings it read, and whether it was guessed."""
+
+    COMMAND = command("clang-format --dry-run -Werror src/main.cpp")
+
+    def _carried(self, run: Run | None) -> tuple[tuple[str, ...], bool]:
+        self.assertIsNotNone(run)
+        return (run.read, run.heuristic) if run else ((), False)
+
+    def test_a_run_reads_what_it_is_given_and_is_no_guess_unless_said(self) -> None:
+        run = formatted(self.COMMAND, Facts(), checks=True, read=(".clang-format",))
+        self.assertEqual(self._carried(run), ((".clang-format",), False))
+
+    def test_a_guessed_run_says_so(self) -> None:
+        run = formatted(self.COMMAND, Facts(), checks=True, heuristic=True)
+        self.assertEqual(self._carried(run), ((), True))
+
+
+class SeveralToolsTests(unittest.TestCase):
+    """What the result says where several formatters run, or none can be read."""
+
+    SOURCES: ClassVar[dict[str, str]] = {
+        "src/main.cpp": "int main() { return 0; }\n",
+        ".clang-format": "Language: Cpp\n",
+    }
+
+    def test_each_tool_that_enforces_is_named(self) -> None:
+        steps = ("clang-format --dry-run -Werror src/main.cpp", "astyle src/main.cpp", "git diff --exit-code")
+        files = {**self.SOURCES, ".astylerc": "--style=google\n", **github_job("x", *steps)}
+        expected = Result.passed(".clang-format, .astylerc is defined and CI runs clang-format, astyle")
+        self.assertEqual(run_check(code_formatting, files), expected)
+
+    def test_each_tool_that_only_rewrites_is_named(self) -> None:
+        files = {**self.SOURCES, **github_job("x", "clang-format -i src/main.cpp", "astyle src/main.cpp")}
+        message = "CI runs clang-format, astyle but only to rewrite files; nothing fails when they are not formatted"
+        self.assertEqual(run_check(code_formatting, files), Result.failed(message, HINT))
+
+    def test_an_unknown_answer_says_what_to_run(self) -> None:
+        result = run_check(code_formatting, {**self.SOURCES, **ci_running("Jenkins", "echo lint")})
+        self.assertEqual(result.status, Status.ERROR)
+        self.assertIn(HINT, result.details)
+
 
 class FormatAnswerTests(unittest.TestCase):
     def _answer(self, files: dict[str, str]) -> dict[str, object]:
@@ -314,6 +462,21 @@ class FormatAnswerTests(unittest.TestCase):
 
     def test_the_answer_says_nothing_of_fixes_that_land(self) -> None:
         self.assertNotIn("unlanded", self._answer(_fixed(PULL_REQUEST, {"uses": ADD_AND_COMMIT.format("v7")})))
+
+    def test_the_answer_about_auxiliary_code_reads_that_code_s_runs(self) -> None:
+        """Runs in code named auxiliary are left out of the product's answer, not of its own."""
+        uses = ADD_AND_COMMIT.format("v9")
+        sources = {"src/main.cpp": "int main() { return 0; }\n", "scripts/gen.py": "print(1)\n"}
+        fixed = _job(PULL_REQUEST, CHECKOUT, {"run": "black scripts"}, {"uses": uses})
+        late = _job(MERGED, CHECKOUT, {"run": "black --check scripts"})
+        with temp_project({**sources, **fixed}) as root:
+            [answer] = formatting("Python", make_context(root, auxiliary=("python",)).facts).units
+        self.assertEqual((answer.unlanded, answer.reach), ((("black", PUSH_FAILS.format(uses)),), None))
+        with temp_project({**sources, **late}) as root:
+            [answer] = formatting("Python", make_context(root, auxiliary=("python",)).facts).units
+        self.assertEqual(answer.advisory, (("black", "it runs only after merge (on: push)"),))
+        # Before merge nothing reaches the scripts; the run after merge reaches them all.
+        self.assertEqual((answer.reach and answer.reach.share, answer.late_reach), (0.0, None))
 
 
 if __name__ == "__main__":

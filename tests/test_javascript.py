@@ -23,6 +23,8 @@ from project_validator.checks.warnings_as_errors import warnings_as_errors
 from project_validator.core import Check, Result, Status
 from project_validator.ecosystems.javascript import JAVASCRIPT_ECOSYSTEM, JS_PACKAGE_MANAGER, NODE_MODULES
 from project_validator.facts import Command, Unknown
+from project_validator.facts.local import LOCAL
+from project_validator.facts.tools import ToolRun
 from tests.support import (
     GITHUB_WORKFLOW,
     checked_with_steps,
@@ -487,6 +489,12 @@ class ScriptExpansionTests(unittest.TestCase):
         for step in ("npm test", "npm t", "npm run test", "yarn test"):
             with self.subTest(step=step):
                 self.assertEqual(self._expanded(step), expected)
+
+    def test_a_tool_s_run_keeps_the_commands_that_led_to_it(self) -> None:
+        with temp_project({**PACKAGES, **github_job("ubuntu-latest", "npm run lint")}) as root:
+            facts = make_context(root).facts
+        [step] = (command.origin for command in facts.of(Command) if not command.via)
+        self.assertEqual({run.via for run in facts.of(ToolRun) if run.job != LOCAL}, {(step,)})
 
     def test_pnpm_and_bun_run_only_the_script(self) -> None:
         for step in ("pnpm test", "pnpm run test", "bun run test"):

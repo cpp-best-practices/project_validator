@@ -4,20 +4,21 @@ from __future__ import annotations
 
 import unittest
 from collections.abc import Callable, Mapping
+from dataclasses import replace
 from types import MappingProxyType
 
 from project_validator.checks.static_analysis import static_analysis
 from project_validator.core import Check, Options, Placed, Result, Status
 from project_validator.ecosystems.cpp import CXX
 from project_validator.ecosystems.python import PYTHON
-from project_validator.facts import Facts
+from project_validator.facts import Facts, Origin, Unknown
 from project_validator.facts.coverage import Granularity
-from project_validator.facts.tools import handling
+from project_validator.facts.tools import Tool, handling
 from project_validator.judging import answered_check, by_ecosystem, combined, judged
 from project_validator.policy import skipped_or_unknown, unknown
 from project_validator.questions import Answer, LanguageAnswers
 from project_validator.questions.coverage import CoverageAnswer, GranularityAnswer
-from project_validator.questions.tooling import Ran, ToolAnswer, aspect_answers
+from project_validator.questions.tooling import KnownTool, Ran, ToolAnswer, aspect_answers, extended, tool_answer
 from tests.support import make_context, temp_project
 
 
@@ -181,6 +182,49 @@ def _answer(language: str, unit: str, *tools: str) -> ToolAnswer:
         answer=Answer.YES,
         runs=tuple(Ran(name=tool, levels=frozenset({"check"})) for tool in tools),
     )
+
+
+class ToolAnswerTests(unittest.TestCase):
+    def test_settings_not_read_for_one_language_hide_nothing_of_another(self) -> None:
+        tool = Tool(name="lint", languages=frozenset({"A", "B"}), can={"audit": {}}, claims=lambda command, facts: None)
+        settings = Unknown(
+            origin=Origin(path="lint.toml"),
+            subject="the lint settings",
+            reason="no TOML",
+            hides="settings",
+            tools=("lint",),
+            languages=frozenset({"A"}),
+        )
+        step = Unknown(origin=Origin(path="ci.yml"), subject="a step", reason="not read")
+        unread = ("the lint settings: no TOML (lint.toml)", "a step: not read (ci.yml)")
+        asked = ToolAnswer(
+            aspect="audit", language="A", level="x", answer=Answer.UNKNOWN, known=(KnownTool(name="lint", can={}),)
+        )
+        answers = [tool_answer("audit", "x", language, Facts([settings, step]), [tool]) for language in "AB"]
+        expected = [
+            replace(asked, unknowns=unread, unknown_definitions=unread[:1]),
+            replace(asked, language="B", unknowns=unread[1:]),
+        ]
+        self.assertEqual(answers, expected)
+
+
+class ExtendedAnswersTests(unittest.TestCase):
+    """A question that adds to a tool answer (`extended`) keeps what was asked and extends each unit's answer."""
+
+    def test_each_unit_s_answer_is_extended_with_the_facts_asked_about(self) -> None:
+        facts = Facts()
+        asked = ToolAnswer(aspect="format", language="C++", unit="lib", level="check", answer=Answer.NO)
+        found = LanguageAnswers(language="C++", units=(asked,), auxiliary={"lib": ("scripts",)})
+        nothing = LanguageAnswers[ToolAnswer](language="", units=())
+
+        def answers(language: str, given: Facts) -> LanguageAnswers[ToolAnswer]:
+            return found if language == "C++" and given is facts else nothing
+
+        def extend(answer: ToolAnswer, given: Facts) -> ToolAnswer:
+            return replace(answer, level="extended" if given is facts else "")
+
+        expected = replace(found, units=(replace(asked, level="extended"),))
+        self.assertEqual(extended(answers, extend)("C++", facts), expected)
 
 
 class PlacesTests(unittest.TestCase):

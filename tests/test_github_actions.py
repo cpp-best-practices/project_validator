@@ -304,9 +304,26 @@ class AdvisoryStepTests(unittest.TestCase):
             ({"push": {"branches": ["main"]}, "workflow_dispatch": None}, merged),
             ({"push": {"branches": "release/*"}}, merged),
             ({"push": {"branches": ["feature/*"]}}, ""),
+            (
+                ["workflow_dispatch", "repository_dispatch"],
+                "it runs only by hand (on: workflow_dispatch, repository_dispatch)",
+            ),
+            (
+                {"push": {"branches": ["main"]}, "schedule": [{"cron": "0 0 * * *"}]},
+                "it runs only after merge (on: push, schedule)",
+            ),
         ):
             with self.subTest(on=on):
                 self.assertEqual(self._triggered(on), [advisory])
+
+    def test_a_workflow_another_runs_or_calls_is_not_late_by_its_own_events(self) -> None:
+        for on in (
+            {"workflow_run": {"workflows": ["CI"]}},
+            ["schedule", "workflow_run"],
+            ["workflow_call", "schedule"],
+        ):
+            with self.subTest(on=on):
+                self.assertEqual(self._triggered(on), [""])
 
     def test_an_unknown_continue_on_error_is_advisory_and_unknown(self) -> None:
         workflow = {
@@ -393,6 +410,24 @@ class CalledAndOwnRunsTests(unittest.TestCase):
                 self.assertIn(called, [job for job, _ in self._jobs(own, {})])
         # A called workflow without `on` never runs on its own.
         self.assertIn(called, [job for job, _ in self._jobs(None, {}, triggered=False)])
+
+    def test_a_called_workflow_gates_no_more_than_its_caller(self) -> None:
+        """Called only from a workflow run after merge, its jobs run after merge."""
+        called = ".github/workflows/release.yml:ci → .github/workflows/ci.yml:test"
+        self.assertEqual(self._jobs(None, {}), [(called, "it runs only after merge (on: push)")])
+
+
+class UnreadWhereNothingGatesTests(unittest.TestCase):
+    def test_what_is_not_read_of_a_workflow_that_cannot_gate_hides_no_gate(self) -> None:
+        """A reusable workflow that is not read hides jobs, unless its caller runs only after merge (upstream #587)."""
+        job = {"uses": "octo/shared/.github/workflows/build.yml@v1"}
+        for on, hidden in (("pull_request", ["jobs"]), ({"schedule": [{"cron": "0 3 * * 1"}]}, [])):
+            with (
+                self.subTest(on=on),
+                temp_project({GITHUB_WORKFLOW: json.dumps({"on": on, "jobs": {"b": job}})}) as root,
+            ):
+                unknowns = make_context(root).facts.of(Unknown)
+                self.assertEqual([unknown.hides for unknown in unknowns if unknown.subject == "job b"], hidden)
 
 
 class ContainerImageInputTests(unittest.TestCase):

@@ -16,6 +16,9 @@ from project_validator.core import Check, Result, Status
 from project_validator.ecosystems import is_build_tree
 from project_validator.ecosystems.racket import RACKET_ECOSYSTEM
 from project_validator.facts.structure import Unit
+from project_validator.facts.testing import RUNS, TEST
+from project_validator.facts.tools import known_tools
+from project_validator.questions.tooling import tool_answer
 from tests.support import (
     GITHUB_WORKFLOW,
     ci,
@@ -67,6 +70,23 @@ class TestPackageTests(unittest.TestCase):
         ):
             with self.subTest(info=info):
                 self.assertEqual(self._roles(info)["foo-test"], "test")
+
+    def test_a_package_whose_tests_are_all_in_a_test_unit_is_lent_them(self) -> None:
+        files = {
+            "foo-lib/info.rkt": '#lang info\n(define collection "foo")\n',
+            "foo-lib/foo.rkt": "#lang racket/base\n",
+            "foo-test/info.rkt": '#lang info\n(define collection "tests")\n',
+            "foo-test/foo.rkt": "#lang racket/base\n(module+ test)\n",
+        }
+        with temp_project(files) as root:
+            facts = make_context(root).facts
+        lent = {
+            unit: tool_answer(TEST, RUNS, "Racket", facts, known_tools(), unit).lent_by
+            for unit in ("foo-lib", "foo-test")
+        }
+        self.assertEqual(lent, {"foo-lib": ("foo-test",), "foo-test": ()})
+        # Asked of no unit, the answer is the root's.
+        self.assertEqual(tool_answer(TEST, RUNS, "Racket", facts, known_tools()).unit, ".")
 
     def test_a_library_for_testing_is_the_product(self) -> None:
         """A -test package that is a library (rackunit-style helpers) is judged by its info, not its name."""

@@ -12,7 +12,7 @@ from project_validator.ecosystems.rust import RUST
 from project_validator.facts import Facts
 from project_validator.facts.analysis import ANALYSIS, CHECKS, TYPE_CHECK, Strictness
 from project_validator.policy.analysis import judge_analysis, judge_type_checking
-from project_validator.questions.tooling import tool_answer
+from project_validator.questions.tooling import aspect_answers, tool_answer
 from tests.support import (
     BARE_PROJECT,
     GITHUB_WORKFLOW,
@@ -23,8 +23,10 @@ from tests.support import (
     checked_with_steps,
     dotnet_projects,
     github_job,
+    make_context,
     run_as,
     run_in_every_layout,
+    temp_project,
 )
 
 C_HINT = (
@@ -114,6 +116,18 @@ class CAndCxxTests(unittest.TestCase):
                 project = {**files, "CMakeLists.txt": cmake.format(targets)}
                 result = checked_with_steps(static_analysis, project, "cmake -S . -B build")
                 self.assertIn(f"C++: {message}", result.message)
+
+    def test_an_analyzer_on_only_some_example_targets_is_named_for_the_examples(self) -> None:
+        cmake = (
+            "cmake_minimum_required(VERSION 3.20)\nproject(e CXX)\nadd_library(one one.cpp)\n"
+            "add_executable(two two.cpp)\nset_target_properties(one PROPERTIES CXX_CLANG_TIDY clang-tidy)\n"
+        )
+        sources = {"src/core.c": "int f(void) { return 1; }\n", "examples/one.cpp": "", "examples/two.cpp": ""}
+        configures = github_job("ubuntu-latest", "cd examples && cmake -S . -B build")
+        with temp_project({"examples/CMakeLists.txt": cmake, **sources, **CLANG_TIDY_CONFIG, **configures}) as root:
+            facts = make_context(root, auxiliary=("example",)).facts
+        [answer] = aspect_answers(ANALYSIS, CHECKS)("C++", facts).units
+        self.assertEqual((answer.unit, answer.auxiliary, answer.unapplied), ("examples", ("example",), ("clang-tidy",)))
 
 
 class DotnetTests(unittest.TestCase):

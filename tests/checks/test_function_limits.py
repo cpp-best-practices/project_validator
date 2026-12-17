@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import unittest
 
 from project_validator.checks.function_limits import function_limits
@@ -15,6 +16,7 @@ from project_validator.questions.tooling import tool_answer
 from tests.support import (
     BARE_PROJECT,
     CI_FILES,
+    GITHUB_WORKFLOW,
     OUTSIDE_TRIGGER,
     UNSTRUCTURED_CI_FILES,
     WELL_CONFIGURED,
@@ -24,6 +26,7 @@ from tests.support import (
     ci_running,
     github_job,
     run_as,
+    run_check,
     run_in_every_layout,
 )
 
@@ -100,6 +103,37 @@ class FunctionLimitsTests(unittest.TestCase):
                         "set a --length limit",
                     ),
                 )
+
+    def test_after_merge_too_a_run_without_a_limit_limits_nothing(self) -> None:
+        """A run that sets no limit is no late limit (upstream #730): only one that sets a limit warns as late."""
+        messages = {
+            "lizard src": "CI runs lizard, but without a function length limit; set a --length limit",
+            "lizard -L 60 src": "lizard runs only after merge",
+        }
+        for command, message in messages.items():
+            with self.subTest(command=command):
+                job = {"runs-on": "x", "steps": [{"run": command}]}
+                late = {"on": {"push": {"branches": ["main"]}}, "jobs": {"lint": job}}
+                self.assertEqual(self._run({GITHUB_WORKFLOW: json.dumps(late)}).message, message)
+
+    def test_a_run_only_developers_make_is_no_run_of_cis(self) -> None:
+        # Without a limit too, it is said to run outside CI, not to run in CI without one (upstream #730).
+        for recipe in ("lizard src", "lizard -L 60 src"):
+            with self.subTest(recipe=recipe):
+                files = {"app.py": "print(1)\n", "Makefile": f"lint:\n\t{recipe}\n", **github_job("x", "echo built")}
+                self.assertEqual(
+                    run_check(function_limits, files).message,
+                    "lizard runs only from make lint (Makefile), which CI never runs",
+                )
+
+    def test_a_run_developers_make_is_no_news_where_ci_runs_the_tool(self) -> None:
+        # With a limit CI's run lacks too: CI runs the tool, so it is not said to run only outside it.
+        for recipe in ("lizard src", "lizard -L 60 src"):
+            with self.subTest(recipe=recipe):
+                files = {"app.py": "print(1)\n", "Makefile": f"lint:\n\t{recipe}\n", **github_job("x", "lizard src")}
+                result = run_check(function_limits, files)
+                message = "CI runs lizard, but without a function length limit; set a --length limit"
+                self.assertEqual((result.message, result.details), (message, ("set a --length limit",)))
 
     def test_what_ci_configuration_that_is_not_parsed_hides_is_an_error(self) -> None:
         for provider in UNSTRUCTURED_CI_FILES:

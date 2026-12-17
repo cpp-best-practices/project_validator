@@ -48,6 +48,16 @@ class CombinedTests(unittest.TestCase):
         self.assertEqual(_claimed(_tool("a", _QUALIFIED), _tool("b", _QUALIFIED)), _QUALIFIED)
         self.assertEqual(_claimed(_tool("a", _QUALIFIED), _tool("b", Run(provides={}))), Run(provides={}))
 
+    def test_why_fixes_do_not_land_is_the_formatting_aspect_s_alone(self) -> None:
+        # Only a formatter's fixes land, so the aspect that lints says nothing of them (upstream #728).
+        unlanded = Run(provides={}, unlanded="no branch to push to")
+        for tools in (
+            (_tool("a", unlanded), _tool("b", Run(provides={}))),
+            (_tool("a", Run(provides={})), _tool("b", unlanded)),
+        ):
+            with self.subTest(tools=[tool.name for tool in tools]):
+                self.assertEqual(_claimed(*tools), unlanded)
+
 
 class HadolintActionTests(unittest.TestCase):
     def test_the_inputs_become_hadolint_s_options(self) -> None:

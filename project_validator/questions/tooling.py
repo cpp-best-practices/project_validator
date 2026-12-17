@@ -7,18 +7,19 @@ Coverage, whose levels rank differently, has its own answer (`project_validator.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, fields, replace
 from pathlib import PurePosixPath
 from typing import Any
 
 from project_validator.facts import Facts
 from project_validator.facts.auxiliary import selectors
+from project_validator.facts.local import LOCAL
 from project_validator.facts.roles import role
 from project_validator.facts.scopes import Place, applied
 from project_validator.facts.structure import Unit, tests_unit
 from project_validator.facts.testing import TEST
-from project_validator.facts.tools import AFTER_MERGE, WEAKER, Tool, known_tools, owner, unscoped, within
+from project_validator.facts.tools import AFTER_MERGE, WEAKER, Tool, ToolRun, known_tools, owner, unscoped, within
 from project_validator.questions import (
     Answer,
     LanguageAnswers,
@@ -194,22 +195,47 @@ def _owner(path: str, facts: Facts) -> str:
     return owner(path, [found.directory for found in facts.of(Unit)] or ["."])
 
 
-def _runs(aspect: str, language: str, unit: str, facts: Facts, auxiliary: tuple[str, ...]) -> tuple[Ran, ...]:
+def _ungating(
+    asked: tuple[str, str], language: str, unit: str, facts: Facts, auxiliary: tuple[str, ...]
+) -> Iterator[tuple[ToolRun, bool]]:
+    """The runs of the `asked` aspect that cannot fail the pipeline, each with whether CI makes it at another level
+    than asked. One it does (a rewrite after merge) is a run at its own level, late or not (upstream #730); one only
+    developers make is no run of CI's."""
+    aspect, level = asked
+    for run in runs_of(aspect, language, unit, facts, auxiliary=auxiliary, advisory=True):
+        yield run, run.job != LOCAL and level not in run.provides[aspect]
+
+
+def _runs(
+    asked: tuple[str, str], language: str, unit: str, facts: Facts, auxiliary: tuple[str, ...]
+) -> tuple[Ran, ...]:
+    """The tools CI runs for the `asked` aspect: the runs that can fail the pipeline, and those that provide another
+    level than asked whether they can or not."""
+    aspect, _ = asked
+    lesser = (run for run, lesser in _ungating(asked, language, unit, facts, auxiliary) if lesser)
     levels: dict[str, set[str]] = {}
     read: dict[str, dict[str, None]] = {}
-    for run in runs_of(aspect, language, unit, facts, auxiliary=auxiliary):
+    for run in (*runs_of(aspect, language, unit, facts, auxiliary=auxiliary), *lesser):
         levels.setdefault(run.tool, set()).update(run.provides[aspect])
         read.setdefault(run.tool, {}).update(dict.fromkeys(run.read))
     return tuple(Ran(name=name, levels=frozenset(found), read=tuple(read[name])) for name, found in levels.items())
 
 
 def _advisory(
-    aspect: str, language: str, unit: str, facts: Facts, auxiliary: tuple[str, ...], ran: Iterable[Ran]
+    asked: tuple[str, str], language: str, unit: str, facts: Facts, auxiliary: tuple[str, ...], ran: Iterable[Ran]
 ) -> tuple[tuple[str, str], ...]:
-    """Tools whose runs cannot fail the pipeline and that no gating run provides, with why."""
-    gating = {found.name for found in ran}
-    found = runs_of(aspect, language, unit, facts, auxiliary=auxiliary, advisory=True)
-    return tuple(dict.fromkeys((run.tool, run.advisory) for run in found if run.tool not in gating))
+    """Tools whose runs cannot fail the pipeline and are no runs at a level of their own (see `_ungating`), each with
+    why: those no run provides the asked level with and, of the runs only developers make, those CI does not run."""
+    _, level = asked
+    ran = tuple(ran)
+    running = {found.name for found in ran}
+    providing = {found.name for found in ran if level in found.levels}
+    found = (run for run, lesser in _ungating(asked, language, unit, facts, auxiliary) if not lesser)
+    return tuple(
+        dict.fromkeys(
+            (run.tool, run.advisory) for run in found if run.tool not in (running if run.job == LOCAL else providing)
+        )
+    )
 
 
 def _known(tool: Tool, aspect: str) -> KnownTool:
@@ -307,7 +333,7 @@ def tool_answer(
         return answer
     return replace(
         answer,
-        runs=(runs := _runs(aspect, language, unit, facts, auxiliary)),
+        runs=(runs := _runs((aspect, level), language, unit, facts, auxiliary)),
         answer=_verdict(level, runs, unknowns := unknowns_for(known, facts, language=language)),
         reach=_reach(aspect, level, language, unit, facts, auxiliary),
         late_reach=_reach(aspect, level, language, unit, facts, auxiliary, late=True),
@@ -317,7 +343,7 @@ def tool_answer(
         known=tuple(_known(tool, aspect) for tool in known),
         unknowns=unknowns,
         unknown_definitions=unknowns_for(known, facts, hiding=("settings",), language=language),
-        advisory=_advisory(aspect, language, unit, facts, auxiliary, runs),
+        advisory=_advisory((aspect, level), language, unit, facts, auxiliary, runs),
         inert=inert_runs(known, language, facts, (found.name for found in runs)),
         unapplied=unapplied(aspect, language, unit, facts, auxiliary=auxiliary),
     )
