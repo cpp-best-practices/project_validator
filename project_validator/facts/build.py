@@ -114,7 +114,8 @@ class CompilerOption(Fact):
 @dataclass(frozen=True, slots=True, kw_only=True)
 class BuildTarget(Fact):
     """Something a build compiles on its own (a CMake or Meson target), by `name`, defined in `directory`, with its
-    `sources`; with none known, it compiles the files below `directory` no deeper target of the build holds.
+    `sources`. One that lists none of the project's files compiles those below `directory` no deeper target of the
+    build holds, unless its sources are `settled`: then it compiles no file of the project (a dependency's sources).
 
     `requires`: the switches it is defined under, one set for each way to it: it is built where any set holds.
     `unread`: the entries of its sources that name no file (a variable nothing read sets, a generator expression):
@@ -129,6 +130,11 @@ class BuildTarget(Fact):
     requires: tuple[frozenset[str], ...] = (frozenset(),)
     unread: tuple[str, ...] | None = None
     roots: tuple[str, ...] = ()
+
+    @property
+    def settled(self) -> bool:
+        """Whether `sources` are all it compiles: it lists some, and each entry was read as a file."""
+        return bool(self.sources) and self.unread == ()
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

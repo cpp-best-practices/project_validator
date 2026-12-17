@@ -87,15 +87,17 @@ def _places(targets: list[BuildTarget], facts: Facts) -> dict[Place, frozenset[s
 
 
 def _compiled(targets: list[BuildTarget], own: Mapping[str, object]) -> Iterator[tuple[str, str]]:
-    """Each target with each of the `own` files it compiles: its sources, or with none known the files below it."""
+    """Each target with each of the `own` files it compiles: its sources. One listing none of them compiles the
+    files below it, or nothing of the project when its sources are settled (a dependency's, the build directory's)."""
     unknown: dict[str, list[str]] = {}
     for target in targets:
         known = [path for path in target.sources if path in own]
         yield from ((target.name, path) for path in known)
-        if not known:
+        if not known and not target.settled:
             unknown.setdefault(target.directory, []).append(target.name)
     directories = tuple(unknown)
-    for path in own if unknown else ():
+    # Not mutated: a shortcut. With no such target the loop yields nothing, so `or True` here would change nothing.
+    for path in own if unknown else ():  # pragma: no mutate
         yield from ((name, path) for name in unknown.get(owner(str(PurePosixPath(path).parent), directories), ()))
 
 

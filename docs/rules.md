@@ -218,7 +218,9 @@ Bars that are not flags:
     reach the targets defined at or below it afterwards; `target_compile_options` PRIVATE that target; PUBLIC and
     INTERFACE travel along `target_link_libraries` (one hop over a PRIVATE link, onward over PUBLIC or INTERFACE);
     aliases resolve; conditions are kept. A target belongs where its sources are, or with sources not read, to the
-    files below its directory. Only targets the build files define count (not a function nothing calls).
+    files below its directory. One whose sources are all read and none a file of the project's own (a fetched
+    dependency's, the build directory's, vendored code) compiles none of it: a setting need not reach it. Only
+    targets the build files define count (not a function nothing calls).
   - Meson: `add_project_arguments` the whole project, a target's `c_args`/`cpp_args` that target,
     `declare_dependency(compile_args:)` the targets using it through `dependencies:`.
   - Cargo: `[lints]` its own package, `[workspace.lints]` only members with `lints.workspace = true`, Cargo
@@ -643,3 +645,5 @@ None.
   suppression in the run; the line above alone was too strict for `// why`, `#ifdef`, `#pragma push`, `disable` (#711).
 - 2026-12-17: A source list not read leaves the files it may compile UNKNOWN, not unsaid; an entry with a literal file
   name is read (#717).
+- 2026-12-17: A target listing only files that are not the project's own compiles none of the project; it was taken
+  to compile every file below its directory, so a dependency built from source hid every warning flag (#726).

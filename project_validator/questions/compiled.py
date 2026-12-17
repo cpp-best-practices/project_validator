@@ -42,7 +42,7 @@ def uncompiled(language: str, unit: str, facts: Facts) -> Uncompiled | None:
     lost = sum(found.values())
     if not lost:  # files with no lines hold nothing to compile
         return None
-    unread = tuple(_unread(target) for target in targets if target.unread or not target.sources)
+    unread = tuple(_unread(target) for target in targets if not target.settled)
     return Uncompiled(files=tuple(found), compiled=1 - lost / sum(source.lines for source in sources), unread=unread)
 
 
