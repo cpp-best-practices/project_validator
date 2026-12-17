@@ -11,7 +11,7 @@ from typing import Any
 
 from project_validator import policy_tables
 from project_validator.core import Context
-from project_validator.facts import ActionStep, CiTriggers, Command, Facts, Origin, resolved
+from project_validator.facts import ActionStep, CiTriggers, Command, Facts, Origin, Unknown, resolved
 from project_validator.facts.arguments import starts_with
 from project_validator.facts.expansion import Action, CommandExpander, Expansion, Script, action_repository
 from project_validator.facts.security import scanned, scanner
@@ -106,11 +106,25 @@ DEVSKIM_LANGUAGES = frozenset(
 )
 
 
+# CodeQL's `init` action, whose `languages` input names what its job analyses.
+_INIT: str = policy_tables.load("codeql_languages")["init"]
+
+
+def _names(languages: str) -> list[str]:
+    """The names a `languages` input gives, split as the action splits them."""
+    return [name for word in languages.split(",") if (name := word.strip())]
+
+
 def _named_languages(job: str, facts: Facts) -> list[str]:
-    """The names the `languages` input of `job`'s CodeQL `init` step gives, split as the action splits them."""
-    init = policy_tables.load("codeql_languages")["init"]
-    steps = (step for step in facts.where(ActionStep, job=job) if action_repository(step.uses) == init)
-    return [name for step in steps for word in step.inputs.get("languages", "").split(",") if (name := word.strip())]
+    """The names the `languages` input of `job`'s CodeQL `init` step gives."""
+    steps = (step for step in facts.where(ActionStep, job=job) if action_repository(step.uses) == _INIT)
+    return [name for step in steps for name in _names(step.inputs.get("languages", ""))]
+
+
+def _analysed(names: Iterable[str]) -> frozenset[str]:
+    """The languages the `names` of a `languages` input stand for (policy/codeql_languages.toml)."""
+    known: Mapping[str, list[str]] = policy_tables.load("codeql_languages")["names"]
+    return frozenset(language for name in names for language in known.get(name.lower(), ()))
 
 
 def _codeql_scans(command: Command, facts: Facts) -> Run | None:
@@ -119,8 +133,7 @@ def _codeql_scans(command: Command, facts: Facts) -> Run | None:
     run = scans_reported(starts(("codeql", "database", "analyze")))(command, facts)
     if run is None or not (names := _named_languages(command.job, facts)):
         return run
-    known: Mapping[str, list[str]] = policy_tables.load("codeql_languages")["names"]
-    read = frozenset(language for name in names for language in known.get(name.lower(), ()))
+    read = _analysed(names)
     listed = f"`languages: {', '.join(names)}`"
     if any("${{" in name for name in names):
         why = f"which languages it analyses is not known: its init step names {listed}"
@@ -168,36 +181,59 @@ def multi_language_scanners(languages: frozenset[str]) -> tuple[Tool, ...]:
 
 DEVSKIM_ACTION = Action(name="microsoft/DevSkim-Action", runs=lambda _inputs: (("devskim", "analyze"),))
 CODEQL_ACTION = Action(name="github/codeql-action/analyze", runs=lambda _inputs: (("codeql", "database", "analyze"),))
-# CodeQL's autobuild: a placeholder command the expander below reads as the build it would pick (docs/rules.md).
+# CodeQL's autobuild: a placeholder command, followed by the names its job's `init` step gives `languages`, that the
+# expander below reads as the builds it would pick (docs/rules.md).
 _AUTOBUILD = "codeql-autobuild"
-CODEQL_AUTOBUILD_ACTION = Action(name="github/codeql-action/autobuild", runs=lambda _inputs: ((_AUTOBUILD,),))
+CODEQL_AUTOBUILD_ACTION = Action(
+    name="github/codeql-action/autobuild",
+    runs=lambda inputs: ((_AUTOBUILD, *_names(inputs.get(f"languages@{_INIT}", ""))),),
+    after=_INIT,
+)
 
 
 @cache
-def _autobuild_families() -> tuple[tuple[str, tuple[tuple[str, str, str], ...]], ...]:
-    """Each language family's builds, in order: (file or "", glob or "", command)."""
+def _autobuild_families() -> tuple[tuple[frozenset[str], tuple[tuple[str, str, str], ...]], ...]:
+    """Each language family's languages, and its builds in order: (file or "", glob or "", command)."""
     return tuple(
         (
-            family["language"],
+            frozenset(family["language"].split("/")),
             tuple((build.get("file", ""), build.get("glob", ""), build["run"]) for build in family["builds"]),
         )
         for family in policy_tables.load("codeql_autobuild")["families"]
     )
 
 
+def _project_languages(context: Context) -> frozenset[str]:
+    """The languages of the project's files, which CodeQL analyses when its `init` step names none."""
+    from project_validator.facts.structure import source_languages  # structure reads the profiles
+
+    language = source_languages()
+    return frozenset(found for path in context.project.files() if (found := language(path)) is not None)
+
+
+def _picked(builds: Iterable[tuple[str, str, str]], context: Context, root: tuple[str, ...]) -> str | None:
+    """The first of a language family's `builds` that is at the project's root, as the command that runs it."""
+    for file, glob, run in builds:
+        if (file and context.project.exists(file)) or (glob and any(fnmatchcase(path, glob) for path in root)):
+            return run
+    return None
+
+
 def _autobuild(command: Command, context: Context) -> Iterable[Expansion] | None:
-    """The build CodeQL's autobuild picks for each compiled language family with a build at the root; none for a
-    project of interpreted languages."""
-    if command.argv != (_AUTOBUILD,):
+    """The build CodeQL's autobuild picks for each compiled language family its job analyses that has a build at the
+    root: the languages its `init` step names (the words after the placeholder), else the project's (upstream #747).
+    None for interpreted languages."""
+    if command.argv[:1] != (_AUTOBUILD,):
         return None
-    root = tuple(path for path in context.project.files() if "/" not in path)
-    runs: dict[str, None] = {}
-    for _, builds in _autobuild_families():
-        for file, glob, run in builds:
-            if (file and context.project.exists(file)) or (glob and any(fnmatchcase(path, glob) for path in root)):
-                runs[run] = None
-                break
+    names = command.argv[1:]
     origin = Origin(path=command.origin.path, at=command.origin.at)
+    if any("${{" in name for name in names):
+        why = f"which languages it builds is not known: its init step names `languages: {', '.join(names)}`"
+        return (Unknown(origin=origin, subject="CodeQL's autobuild", reason=why),)
+    analysed = _analysed(names) if names else _project_languages(context)
+    root = tuple(path for path in context.project.files() if "/" not in path)
+    picked = (_picked(builds, context, root) for languages, builds in _autobuild_families() if languages & analysed)
+    runs = dict.fromkeys(run for run in picked if run is not None)
     return tuple(Script(text=run, origin=origin, directory=command.directory, inline=True) for run in runs)
 
 

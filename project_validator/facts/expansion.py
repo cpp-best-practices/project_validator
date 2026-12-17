@@ -164,13 +164,16 @@ class Action:
     """A reusable CI step that runs known commands, which `runs` derives from the step's inputs (see `Selected`).
 
     `name` is the repository (`psf/black`) or Docker image, matched ignoring case and version. With `environment`,
-    `runs` also gets the step's variables as `$NAME` and its `uses:` as `@uses` (super-linter). `advisory` says why
-    the commands cannot fail the pipeline, when the inputs make them only report."""
+    `runs` also gets the step's variables as `$NAME` and its `uses:` as `@uses` (super-linter). With `after`, the name
+    of another action, it also gets the inputs of the job's last earlier step of that action, each as `<input>@<after>`
+    (CodeQL's autobuild builds the languages its `init` step names). `advisory` says why the commands cannot fail the
+    pipeline, when the inputs make them only report."""
 
     name: str
     runs: Callable[[Mapping[str, str]], Iterable[tuple[str, ...] | Selected]]
     environment: bool = False
     advisory: Callable[[Mapping[str, str]], str] | None = None
+    after: str = ""
 
 
 ENVIRONMENT_INPUT = "$"
@@ -187,12 +190,15 @@ def action_repository(uses: str) -> str:
     return found
 
 
-def action_commands(step: ActionStep, actions: Iterable[Action]) -> Iterator[Command | Unknown]:
-    """The commands the `step` runs per the matching actions, in its `working-directory`; a `cd` moves the rest."""
+def action_commands(
+    step: ActionStep, actions: Iterable[Action], earlier: Iterable[ActionStep] = ()
+) -> Iterator[Command | Unknown]:
+    """The commands the `step` runs per the matching actions, in its `working-directory`; a `cd` moves the rest.
+    `earlier` are its job's steps before it."""
     repository = action_repository(step.uses)
     for action in actions:
         if action.name.lower() == repository:
-            inputs = step.inputs
+            inputs = {**_inputs_before(action.after, earlier), **step.inputs}
             if action.environment:
                 variables = {f"{ENVIRONMENT_INPUT}{name}": value for name, value in step.env.items()}
                 inputs = {**inputs, **variables, USES_INPUT: step.uses}
@@ -202,9 +208,18 @@ def action_commands(step: ActionStep, actions: Iterable[Action]) -> Iterator[Com
             except (ShellSyntaxError, UnreadableInput) as error:
                 split = isinstance(error, ShellSyntaxError)
                 reason = f"its inputs do not split into words: {error}" if split else str(error)
-                yield Unknown(origin=step.origin, subject=f"the action {step.uses}", reason=reason, hides="commands")
+                yield Unknown(origin=step.origin, subject=f"the action {step.uses}", reason=reason)
                 continue
             yield from _step_commands(step, runs, advisory)
+
+
+def _inputs_before(action: str, earlier: Iterable[ActionStep]) -> dict[str, str]:
+    """The inputs of the last of the `earlier` steps that uses `action`, each as `<input>@<action>`."""
+    found: Mapping[str, str] = {}
+    for step in earlier:
+        if action_repository(step.uses) == action:
+            found = step.inputs
+    return {f"{name}@{action}": value for name, value in found.items()}
 
 
 def _step_commands(step: ActionStep, runs: Iterable[tuple[str, ...] | Selected], advisory: str) -> Iterator[Command]:
@@ -739,6 +754,7 @@ def _expanded(
     platforms: dict[str, Condition] = {}
     working: set[str] = set()  # the jobs that run a command
     unread: list[ActionStep] = []  # the steps whose action the validator does not know
+    earlier: dict[str, list[ActionStep]] = {}  # each job's action steps so far
     for fact in facts:
         yield fact
         if isinstance(fact, CiJob):
@@ -749,7 +765,7 @@ def _expanded(
         elif isinstance(fact, ActionStep):
             # A step that cannot fail the pipeline hides no gate (upstream #587).
             unread += [fact] if not _read_action(fact) and not fact.advisory else []
-            for found in _action_step_commands(fact, actions, unread):
+            for found in _action_step_commands(fact, actions, unread, earlier.setdefault(fact.job, [])):
                 yield found
                 if isinstance(found, Command):
                     working.add(fact.job)
@@ -759,10 +775,13 @@ def _expanded(
     yield from (_unread_action(step) for step in unread if step.job not in working)
 
 
-def _action_step_commands(step: ActionStep, actions: tuple[Action, ...], unread: list[ActionStep]) -> tuple[Fact, ...]:
+def _action_step_commands(
+    step: ActionStep, actions: tuple[Action, ...], unread: list[ActionStep], earlier: list[ActionStep]
+) -> tuple[Fact, ...]:
     """What an action step runs: its action's or script's commands, else those its inputs give an unread action (which
-    is then dropped from `unread`)."""
-    found: tuple[Fact, ...] = tuple(action_commands(step, actions)) or tuple(_script_commands(step))
+    is then dropped from `unread`). The step joins its job's `earlier` ones."""
+    found: tuple[Fact, ...] = tuple(action_commands(step, actions, earlier)) or tuple(_script_commands(step))
+    earlier.append(step)
     if not found and unread and unread[-1] is step:
         found = tuple(_input_commands(step))
         if found:

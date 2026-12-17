@@ -4,18 +4,24 @@ unknown for an unread action tells the project what to do (upstream #478)."""
 from __future__ import annotations
 
 import unittest
+from dataclasses import replace
 
 from project_validator.checks.fuzz_testing import fuzz_testing
 from project_validator.core import Options
 from project_validator.ecosystems.python import PYTHON
-from project_validator.facts import Command, Unknown
+from project_validator.facts import ActionStep, Command, Origin, Unknown
+from project_validator.facts.expansion import expanded, known_actions, known_expanders
 from tests.support import (
+    GITHUB_WORKFLOW,
     WELL_CONFIGURED_PYTHON,
     argvs,
     github_action,
     github_steps,
+    make_context,
     project_facts,
     run_as,
+    temp_project,
+    workflow_steps,
 )
 
 CIFUZZ = "google/oss-fuzz/infra/cifuzz/actions"
@@ -44,6 +50,43 @@ class UnreadActionHintTests(unittest.TestCase):
         self.assertTrue(unknown.reason.startswith("its action.yml is not read"), unknown.reason)
         self.assertLess(len(unknown.reason), 100)
         self.assertNotIn("(", unknown.reason)
+
+
+def _script(text: str) -> dict[str, object]:
+    """A step that runs `text` with actions/github-script."""
+    return {"uses": "actions/github-script@v7", "with": {"script": text}}
+
+
+class JobsOfActionsTests(unittest.TestCase):
+    """An unread action is said of a job that runs no command (upstream #273)."""
+
+    def test_every_unread_action_of_a_job_that_runs_nothing_is_said(self) -> None:
+        steps = ("uses: some-org/lint-action@v1", "uses: other-org/check-action@v2", "uses: actions/checkout@v4")
+        subjects = [unknown.subject for unknown in project_facts(github_steps(*steps)).of(Unknown)]
+        self.assertEqual(subjects, ["the action some-org/lint-action@v1", "the action other-org/check-action@v2"])
+
+    def test_none_is_said_of_a_job_whose_action_runs_a_command(self) -> None:
+        steps = workflow_steps({"uses": "some-org/lint-action@v1"}, _script("await exec.exec('make', ['check'])"))
+        facts = project_facts({**steps, "Makefile": "check:\n\ttrue\n"})
+        self.assertIn(("make", "check"), argvs(facts))
+        self.assertEqual(facts.of(Unknown), ())
+
+    def test_what_an_action_s_command_runs_is_read_for_the_os_its_job_runs_on(self) -> None:
+        makefile = "check:\nifeq ($(OS),Windows_NT)\n\tbuild.bat\nelse\n\t./build.sh\nendif\n"
+        steps = workflow_steps(_script("await exec.exec('make', ['check'])"))
+        self.assertEqual(argvs(project_facts({**steps, "Makefile": makefile})), [("make", "check"), ("./build.sh",)])
+
+    def test_what_an_action_s_command_runs_is_read_for_any_os_where_its_job_is_not_known(self) -> None:
+        """A step with no job before it, as none is extracted: asked of the expansion itself."""
+        step = ActionStep(origin=Origin(path=GITHUB_WORKFLOW), job="build", uses="actions/github-script@v7")
+        step = replace(step, inputs={"script": "await exec.exec('make', ['check'])"})
+        with temp_project({"Makefile": "check:\n\ttrue\n"}) as root:
+            found = list(expanded([step], make_context(root), known_expanders(), known_actions()))
+        self.assertEqual([fact.argv for fact in found if isinstance(fact, Command)], [("make", "check"), ("true",)])
+
+    def test_what_an_action_s_command_leaves_unknown_is_of_its_job(self) -> None:
+        [unknown] = project_facts(workflow_steps(_script("await exec.exec('sh', ['./run.sh'])"))).of(Unknown)
+        self.assertEqual((unknown.subject, unknown.job), ("the script run.sh", f"{GITHUB_WORKFLOW}:build"))
 
 
 class GithubScriptTests(unittest.TestCase):
