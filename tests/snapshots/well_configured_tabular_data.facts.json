@@ -194,6 +194,7 @@
       "provider": "GitHub Actions"
     },
     {
+      "any_branch": true,
       "events": [
         "push",
         "pull_request"
@@ -383,6 +384,7 @@
       "reference": "rhysd/actionlint@914e7df21a07ef503a81201c76d2b11c789d3fca"
     },
     {
+      "any_branch": true,
       "events": [
         "push",
         "pull_request"
@@ -702,6 +704,7 @@
       "stops": [],
       "tool": "frictionless",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:10:9 (jobs.validate.steps[2].run)"

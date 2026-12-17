@@ -68,7 +68,8 @@ class GitDiffEnforcementTests(unittest.TestCase):
         cases = {
             "git diff --exit-code": True,
             "git diff --quiet": True,
-            "git commit -am 'format'": True,
+            # A commit is judged with its push (tests/checks/test_fix_and_commit.py).
+            "git commit -am 'format'": None,
             "git diff": False,
             "git diff --stat": False,
             "git status --porcelain": False,

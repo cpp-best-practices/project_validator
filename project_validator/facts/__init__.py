@@ -62,6 +62,9 @@ class CiTriggers(Fact):
 
     provider: str
     events: tuple[str, ...]
+    # Whether a push to any branch is among them, not only one to the default or release branches or of tags: the
+    # run then has the change's own branch checked out (upstream #728).
+    any_branch: bool = False
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

@@ -223,6 +223,7 @@
       "provider": "GitHub Actions"
     },
     {
+      "any_branch": true,
       "events": [
         "push",
         "pull_request"
@@ -2980,6 +2981,7 @@
       "reference": "actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065"
     },
     {
+      "any_branch": true,
       "events": [
         "push",
         "pull_request"
@@ -3572,6 +3574,7 @@
       "stops": [],
       "tool": "bandit",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3600,6 +3603,7 @@
       "stops": [],
       "tool": "pip-audit",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3628,6 +3632,7 @@
       "stops": [],
       "tool": "ruff format",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3656,6 +3661,7 @@
       "stops": [],
       "tool": "ruff check",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3687,6 +3693,7 @@
       "stops": [],
       "tool": "mypy",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3718,6 +3725,7 @@
       "stops": [],
       "tool": "lizard",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3749,6 +3757,7 @@
       "stops": [],
       "tool": "coverage.py",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)"
@@ -3779,6 +3788,7 @@
       "stops": [],
       "tool": "pytest",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)",
@@ -3817,6 +3827,7 @@
       "stops": [],
       "tool": "coverage.py",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)"
@@ -3847,6 +3858,7 @@
       "stops": [],
       "tool": "mutmut",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3877,6 +3889,7 @@
       "stops": [],
       "tool": "atheris",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3905,6 +3918,7 @@
       "stops": [],
       "tool": "bandit",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3933,6 +3947,7 @@
       "stops": [],
       "tool": "pip-audit",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3961,6 +3976,7 @@
       "stops": [],
       "tool": "ruff format",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3989,6 +4005,7 @@
       "stops": [],
       "tool": "ruff check",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4020,6 +4037,7 @@
       "stops": [],
       "tool": "mypy",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4051,6 +4069,7 @@
       "stops": [],
       "tool": "lizard",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4082,6 +4101,7 @@
       "stops": [],
       "tool": "coverage.py",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)"
@@ -4112,6 +4132,7 @@
       "stops": [],
       "tool": "pytest",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)",
@@ -4150,6 +4171,7 @@
       "stops": [],
       "tool": "coverage.py",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)"
@@ -4180,6 +4202,7 @@
       "stops": [],
       "tool": "mutmut",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4210,6 +4233,7 @@
       "stops": [],
       "tool": "atheris",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4238,6 +4262,7 @@
       "stops": [],
       "tool": "bandit",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4266,6 +4291,7 @@
       "stops": [],
       "tool": "pip-audit",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4294,6 +4320,7 @@
       "stops": [],
       "tool": "ruff format",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4322,6 +4349,7 @@
       "stops": [],
       "tool": "ruff check",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4353,6 +4381,7 @@
       "stops": [],
       "tool": "mypy",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4384,6 +4413,7 @@
       "stops": [],
       "tool": "lizard",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4415,6 +4445,7 @@
       "stops": [],
       "tool": "coverage.py",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)"
@@ -4445,6 +4476,7 @@
       "stops": [],
       "tool": "pytest",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)",
@@ -4483,6 +4515,7 @@
       "stops": [],
       "tool": "coverage.py",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)"
@@ -4513,6 +4546,7 @@
       "stops": [],
       "tool": "mutmut",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4543,6 +4577,7 @@
       "stops": [],
       "tool": "atheris",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4571,6 +4606,7 @@
       "stops": [],
       "tool": "bandit",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4599,6 +4635,7 @@
       "stops": [],
       "tool": "pip-audit",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4627,6 +4664,7 @@
       "stops": [],
       "tool": "ruff format",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4655,6 +4693,7 @@
       "stops": [],
       "tool": "ruff check",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4686,6 +4725,7 @@
       "stops": [],
       "tool": "mypy",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4717,6 +4757,7 @@
       "stops": [],
       "tool": "lizard",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4748,6 +4789,7 @@
       "stops": [],
       "tool": "coverage.py",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)"
@@ -4778,6 +4820,7 @@
       "stops": [],
       "tool": "pytest",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)",
@@ -4816,6 +4859,7 @@
       "stops": [],
       "tool": "coverage.py",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)"
@@ -4846,6 +4890,7 @@
       "stops": [],
       "tool": "mutmut",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4876,6 +4921,7 @@
       "stops": [],
       "tool": "atheris",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4904,6 +4950,7 @@
       "stops": [],
       "tool": "bandit",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4932,6 +4979,7 @@
       "stops": [],
       "tool": "pip-audit",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4960,6 +5008,7 @@
       "stops": [],
       "tool": "ruff format",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4988,6 +5037,7 @@
       "stops": [],
       "tool": "ruff check",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -5019,6 +5069,7 @@
       "stops": [],
       "tool": "mypy",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -5050,6 +5101,7 @@
       "stops": [],
       "tool": "lizard",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -5081,6 +5133,7 @@
       "stops": [],
       "tool": "coverage.py",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)"
@@ -5111,6 +5164,7 @@
       "stops": [],
       "tool": "pytest",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)",
@@ -5149,6 +5203,7 @@
       "stops": [],
       "tool": "coverage.py",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)"
@@ -5179,6 +5234,7 @@
       "stops": [],
       "tool": "mutmut",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -5209,6 +5265,7 @@
       "stops": [],
       "tool": "atheris",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -5237,6 +5294,7 @@
       "stops": [],
       "tool": "bandit",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -5265,6 +5323,7 @@
       "stops": [],
       "tool": "pip-audit",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -5293,6 +5352,7 @@
       "stops": [],
       "tool": "ruff format",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -5321,6 +5381,7 @@
       "stops": [],
       "tool": "ruff check",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -5352,6 +5413,7 @@
       "stops": [],
       "tool": "mypy",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -5383,6 +5445,7 @@
       "stops": [],
       "tool": "lizard",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -5414,6 +5477,7 @@
       "stops": [],
       "tool": "coverage.py",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)"
@@ -5444,6 +5508,7 @@
       "stops": [],
       "tool": "pytest",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)",
@@ -5482,6 +5547,7 @@
       "stops": [],
       "tool": "coverage.py",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)"
@@ -5512,6 +5578,7 @@
       "stops": [],
       "tool": "mutmut",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -5542,6 +5609,7 @@
       "stops": [],
       "tool": "atheris",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -5570,6 +5638,7 @@
       "stops": [],
       "tool": "CodeQL",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -5634,6 +5703,7 @@
       "stops": [],
       "tool": "jscpd",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -5698,6 +5768,7 @@
       "stops": [],
       "tool": "jscpd",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/copy-paste-detection.yml:6:9 (jobs.copy-paste-detection.steps[1].run)"

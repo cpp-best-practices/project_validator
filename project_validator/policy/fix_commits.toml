@@ -1,0 +1,21 @@
+# Steps that commit a job's fixes back to the repository (docs/rules.md, "Fix mode"; upstream #728). A fix counts when
+# it lands in the change or its failure fails the job.
+#
+# On a pull request the default checkout is of no branch. A commit step then lands the fix only where it, or the
+# checkout's `ref:`, names a branch, or where the action pushes to the pull request's branch by itself; elsewhere its
+# push fails. Read from each action's `action.yml` and entry script, tag by tag.
+
+# Actions that push the commits a `git commit` step made. Where to is not judged.
+push_actions = ["ad-m/github-push-action"]
+# Actions that put the fixes in a pull request of their own: the change stays as it was.
+separate_pull_requests = ["peter-evans/create-pull-request"]
+
+# Per commit action: `branch_inputs`, the inputs that name the branch to push to; `picks_branch`, the major versions
+# (`from`, and `before` where it ends) that push to the pull request's branch when no input names one.
+[actions."endbug/add-and-commit"]
+branch_inputs = ["branch", "new_branch", "ref"]
+picks_branch = { from = 4, before = 8 }
+
+[actions."stefanzweifel/git-auto-commit-action"]
+branch_inputs = ["branch"]
+picks_branch = { from = 4 }

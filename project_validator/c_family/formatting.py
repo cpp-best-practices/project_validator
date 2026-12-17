@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 
 from project_validator.ecosystems.model import C_FAMILY
 from project_validator.facts import Command, Facts, resolved
@@ -41,11 +42,24 @@ CLANG_FORMAT = format_tool(
 )
 
 
+_CHECKS = (("clang-format", "--dry-run", "-Werror"),)
+
+
 def _checks_formatting(_inputs: object) -> tuple[tuple[str, ...], ...]:
-    return (("clang-format", "--dry-run", "-Werror"),)
+    return _CHECKS
 
 
-CLANG_FORMAT_LINT_ACTION = Action(name="DoozyX/clang-format-lint-action", runs=_checks_formatting)
+# What `strtobool`, which the lint action's script reads `inplace` with, takes as true.
+_TRUE = frozenset({"1", "on", "t", "true", "y", "yes"})
+
+
+def _lints_formatting(inputs: Mapping[str, str]) -> tuple[tuple[str, ...], ...]:
+    """With `inplace` the action rewrites the files (`clang-format -i`) and fails on none (upstream #728)."""
+    rewrites = "inplace" in inputs and inputs["inplace"].lower() in _TRUE
+    return (("clang-format", "-i"),) if rewrites else _CHECKS
+
+
+CLANG_FORMAT_LINT_ACTION = Action(name="DoozyX/clang-format-lint-action", runs=_lints_formatting)
 CLANG_FORMAT_ACTION = Action(name="jidicula/clang-format-action", runs=_checks_formatting)
 
 

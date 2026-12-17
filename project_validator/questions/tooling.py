@@ -8,8 +8,9 @@ Coverage, whose levels rank differently, has its own answer (`project_validator.
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, fields, replace
 from pathlib import PurePosixPath
+from typing import Any
 
 from project_validator.facts import Facts
 from project_validator.facts.auxiliary import selectors
@@ -362,4 +363,33 @@ def aspect_answers(aspect: str, level: str) -> Callable[[str, Facts], LanguageTo
     return answer
 
 
-__all__ = ["KnownTool", "LanguageToolAnswers", "Ran", "ToolAnswer", "aspect_answers", "lending_units", "tool_answer"]
+def extended[A: ToolAnswer](
+    answers: Callable[[str, Facts], LanguageToolAnswers], extend: Callable[[ToolAnswer, Facts], A]
+) -> Callable[[str, Facts], LanguageAnswers[A]]:
+    """`answers` with each unit's answer made the question's own by `extend`: a tool answer with what the question
+    adds (see `with_fields`)."""
+
+    def answer(language: str, facts: Facts) -> LanguageAnswers[A]:
+        found = answers(language, facts)
+        units = tuple(extend(unit, facts) for unit in found.units)
+        return LanguageAnswers(language=found.language, units=units, auxiliary=found.auxiliary)
+
+    return answer
+
+
+def with_fields[A: ToolAnswer](kind: type[A], asked: ToolAnswer, **added: Any) -> A:
+    """`asked` as a `kind`, a tool answer with the fields `added`."""
+    return kind(**{field.name: getattr(asked, field.name) for field in fields(asked)}, **added)
+
+
+__all__ = [
+    "KnownTool",
+    "LanguageToolAnswers",
+    "Ran",
+    "ToolAnswer",
+    "aspect_answers",
+    "extended",
+    "lending_units",
+    "tool_answer",
+    "with_fields",
+]

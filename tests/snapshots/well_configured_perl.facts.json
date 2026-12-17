@@ -238,6 +238,7 @@
       "provider": "GitHub Actions"
     },
     {
+      "any_branch": true,
       "events": [
         "push",
         "pull_request"
@@ -475,6 +476,7 @@
       "reference": "rhysd/actionlint@914e7df21a07ef503a81201c76d2b11c789d3fca"
     },
     {
+      "any_branch": true,
       "events": [
         "push",
         "pull_request"
@@ -1747,6 +1749,7 @@
       "stops": [],
       "tool": "prove",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -1780,6 +1783,7 @@
       "stops": [],
       "tool": "Devel::Cover",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -1808,6 +1812,7 @@
       "stops": [],
       "tool": "prove",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -1841,6 +1846,7 @@
       "stops": [],
       "tool": "Devel::Cover",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -1869,6 +1875,7 @@
       "stops": [],
       "tool": "prove",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -1902,6 +1909,7 @@
       "stops": [],
       "tool": "Devel::Cover",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -1930,6 +1938,7 @@
       "stops": [],
       "tool": "prove",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -1963,6 +1972,7 @@
       "stops": [],
       "tool": "Devel::Cover",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -1991,6 +2001,7 @@
       "stops": [],
       "tool": "prove",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -2024,6 +2035,7 @@
       "stops": [],
       "tool": "Devel::Cover",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -2052,6 +2064,7 @@
       "stops": [],
       "tool": "prove",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -2085,6 +2098,7 @@
       "stops": [],
       "tool": "Devel::Cover",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -2116,6 +2130,7 @@
       "stops": [],
       "tool": "perlcritic",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -2147,6 +2162,7 @@
       "stops": [],
       "tool": "perltidy",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -2177,6 +2193,7 @@
       "stops": [],
       "tool": "cpan-audit",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -2241,6 +2258,7 @@
       "stops": [],
       "tool": "jscpd",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -2305,6 +2323,7 @@
       "stops": [],
       "tool": "jscpd",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/copy-paste-detection.yml:6:9 (jobs.copy-paste-detection.steps[1].run)"
@@ -2338,6 +2357,7 @@
       "stops": [],
       "tool": "lizard",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     }

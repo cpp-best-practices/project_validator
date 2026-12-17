@@ -284,6 +284,7 @@
       "provider": "GitHub Actions"
     },
     {
+      "any_branch": true,
       "events": [
         "push",
         "pull_request"
@@ -473,6 +474,7 @@
       "reference": "rhysd/actionlint@914e7df21a07ef503a81201c76d2b11c789d3fca"
     },
     {
+      "any_branch": true,
       "events": [
         "push",
         "pull_request"
@@ -986,6 +988,7 @@
       "stops": [],
       "tool": "helm lint",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -1014,6 +1017,7 @@
       "stops": [],
       "tool": "kubeconform",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -1044,6 +1048,7 @@
       "stops": [],
       "tool": "helm-unittest",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -1077,6 +1082,7 @@
       "stops": [],
       "tool": "kube-linter",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -1107,6 +1113,7 @@
       "stops": [],
       "tool": "helm test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     }

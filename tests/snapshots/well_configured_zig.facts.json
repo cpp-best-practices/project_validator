@@ -250,6 +250,7 @@
       "provider": "GitHub Actions"
     },
     {
+      "any_branch": true,
       "events": [
         "push",
         "pull_request"
@@ -487,6 +488,7 @@
       "reference": "rhysd/actionlint@914e7df21a07ef503a81201c76d2b11c789d3fca"
     },
     {
+      "any_branch": true,
       "events": [
         "push",
         "pull_request"
@@ -4537,6 +4539,7 @@
       "stops": [],
       "tool": "zig fmt",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4567,6 +4570,7 @@
       "stops": [],
       "tool": "zig build test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4597,6 +4601,7 @@
       "stops": [],
       "tool": "zig fmt",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4627,6 +4632,7 @@
       "stops": [],
       "tool": "zig build test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4657,6 +4663,7 @@
       "stops": [],
       "tool": "zig fmt",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4687,6 +4694,7 @@
       "stops": [],
       "tool": "zig build test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4717,6 +4725,7 @@
       "stops": [],
       "tool": "zig fmt",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4747,6 +4756,7 @@
       "stops": [],
       "tool": "zig build test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4777,6 +4787,7 @@
       "stops": [],
       "tool": "zig fmt",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4807,6 +4818,7 @@
       "stops": [],
       "tool": "zig build test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4837,6 +4849,7 @@
       "stops": [],
       "tool": "zig fmt",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4867,6 +4880,7 @@
       "stops": [],
       "tool": "zig build test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4897,6 +4911,7 @@
       "stops": [],
       "tool": "zig fmt",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4927,6 +4942,7 @@
       "stops": [],
       "tool": "zig build test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4957,6 +4973,7 @@
       "stops": [],
       "tool": "zig fmt",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4987,6 +5004,7 @@
       "stops": [],
       "tool": "zig build test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -5017,6 +5035,7 @@
       "stops": [],
       "tool": "zig fmt",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -5047,6 +5066,7 @@
       "stops": [],
       "tool": "zig build test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -5077,6 +5097,7 @@
       "stops": [],
       "tool": "zig fmt",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -5107,6 +5128,7 @@
       "stops": [],
       "tool": "zig build test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -5137,6 +5159,7 @@
       "stops": [],
       "tool": "zig fmt",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -5167,6 +5190,7 @@
       "stops": [],
       "tool": "zig build test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -5197,6 +5221,7 @@
       "stops": [],
       "tool": "zig fmt",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -5227,6 +5252,7 @@
       "stops": [],
       "tool": "zig build test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -5257,6 +5283,7 @@
       "stops": [],
       "tool": "zig fmt",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -5287,6 +5314,7 @@
       "stops": [],
       "tool": "zig build test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -5317,6 +5345,7 @@
       "stops": [],
       "tool": "zig fmt",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -5347,6 +5376,7 @@
       "stops": [],
       "tool": "zig build test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -5377,6 +5407,7 @@
       "stops": [],
       "tool": "zig fmt",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -5407,6 +5438,7 @@
       "stops": [],
       "tool": "zig build test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -5437,6 +5469,7 @@
       "stops": [],
       "tool": "zig fmt",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -5467,6 +5500,7 @@
       "stops": [],
       "tool": "zig build test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -5497,6 +5531,7 @@
       "stops": [],
       "tool": "zig fmt",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -5527,6 +5562,7 @@
       "stops": [],
       "tool": "zig build test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -5557,6 +5593,7 @@
       "stops": [],
       "tool": "zig fmt",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -5587,6 +5624,7 @@
       "stops": [],
       "tool": "zig build test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -5617,6 +5655,7 @@
       "stops": [],
       "tool": "zig fmt",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -5647,6 +5686,7 @@
       "stops": [],
       "tool": "zig build test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -5677,6 +5717,7 @@
       "stops": [],
       "tool": "zig fmt",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -5707,6 +5748,7 @@
       "stops": [],
       "tool": "zig build test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -5737,6 +5779,7 @@
       "stops": [],
       "tool": "zig fmt",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -5767,6 +5810,7 @@
       "stops": [],
       "tool": "zig build test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -5797,6 +5841,7 @@
       "stops": [],
       "tool": "zig fmt",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -5827,6 +5872,7 @@
       "stops": [],
       "tool": "zig build test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -5857,6 +5903,7 @@
       "stops": [],
       "tool": "zig fmt",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -5887,6 +5934,7 @@
       "stops": [],
       "tool": "zig build test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -5917,6 +5965,7 @@
       "stops": [],
       "tool": "zig fmt",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -5947,6 +5996,7 @@
       "stops": [],
       "tool": "zig build test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -5975,6 +6025,7 @@
       "stops": [],
       "tool": "zig build test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:31:9 (jobs.fuzz.steps[3].run)"
@@ -6005,6 +6056,7 @@
       "stops": [],
       "tool": "zig build fuzz",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:31:9 (jobs.fuzz.steps[3].run)"
@@ -6037,6 +6089,7 @@
       "stops": [],
       "tool": "zig build test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -6068,6 +6121,7 @@
       "stops": [],
       "tool": "kcov",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -6099,6 +6153,7 @@
       "stops": [],
       "tool": "lizard",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     }

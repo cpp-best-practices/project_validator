@@ -16,6 +16,7 @@ from project_validator.facts.formatting import FORMAT, Enforcement
 from project_validator.facts.tools import ToolRun
 from project_validator.policy.formatting import judge_formatting
 from project_validator.questions import Answer
+from project_validator.questions.formatting import format_answer
 from project_validator.questions.tooling import tool_answer
 from tests.support import (
     BARE_PROJECT,
@@ -389,7 +390,7 @@ class MixedLanguageCodeFormattingTests(unittest.TestCase):
 
 class AnswerTests(unittest.TestCase):
     def test_a_language_no_known_tool_formats_is_skipped(self) -> None:
-        answer = tool_answer(FORMAT, Enforcement.CHECK, "Lang", Facts(()), ())
+        answer = format_answer(tool_answer(FORMAT, Enforcement.CHECK, "Lang", Facts(()), ()), Facts(()))
         self.assertEqual(answer.answer, Answer.IMPOSSIBLE)
         self.assertEqual(
             judge_formatting(answer, allow_unknown=False),

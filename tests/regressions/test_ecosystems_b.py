@@ -413,7 +413,7 @@ TREEFMT = {
     '[formatter.deadnix]\ncommand = "deadnix"\noptions = [ "--edit" ]\nincludes = [ "*.nix" ]\n'
 }
 # home-manager's update-maintainers.yml: a bot formats one generated file and commits it when it changed.
-BOT_COMMIT = "if git diff --quiet all-maintainers.nix; then echo same; else git commit -am x; fi"
+BOT_COMMIT = "if git diff --quiet all-maintainers.nix; then echo same; else git commit -am x && git push; fi"
 DEVENV_HOOKS = {
     "devenv.nix": "{ pkgs, ... }:\n{\n  git-hooks = {\n    package = pkgs.prek;\n    hooks.rustfmt.enable = true;\n"
     "  };\n}\n"
@@ -431,8 +431,8 @@ class NixTests(unittest.TestCase):
                 self.assertEqual(result.status, Status.PASS, result)
 
     def test_a_job_that_commits_the_formatting_back_enforces_it(self) -> None:
-        """Committing the formatted files back after `nix fmt` enforces formatting (upstream #285, home-manager); only
-        showing the diff does not."""
+        """Committing the formatted files back after `nix fmt`, and pushing them, enforces formatting (upstream #285,
+        home-manager; #728); only showing the diff does not."""
         maintainers = {"all-maintainers.nix": "{ }\n"}  # the file it formats is there (upstream #476)
         result = _run(code_formatting, NIX, {**maintainers, **github_job(CI, "nix fmt", BOT_COMMIT)})
         self.assertEqual(result.status, Status.PASS, result)

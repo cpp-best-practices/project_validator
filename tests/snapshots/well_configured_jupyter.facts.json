@@ -178,6 +178,7 @@
       "provider": "GitHub Actions"
     },
     {
+      "any_branch": true,
       "events": [
         "push",
         "pull_request"
@@ -367,6 +368,7 @@
       "reference": "rhysd/actionlint@914e7df21a07ef503a81201c76d2b11c789d3fca"
     },
     {
+      "any_branch": true,
       "events": [
         "push",
         "pull_request"
@@ -753,6 +755,7 @@
       "stops": [],
       "tool": "ruff format",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -783,6 +786,7 @@
       "stops": [],
       "tool": "ruff check",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -813,6 +817,7 @@
       "stops": [],
       "tool": "notebook execution",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     }

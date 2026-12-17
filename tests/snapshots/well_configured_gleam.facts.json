@@ -190,6 +190,7 @@
       "provider": "GitHub Actions"
     },
     {
+      "any_branch": true,
       "events": [
         "push",
         "pull_request"
@@ -379,6 +380,7 @@
       "reference": "rhysd/actionlint@914e7df21a07ef503a81201c76d2b11c789d3fca"
     },
     {
+      "any_branch": true,
       "events": [
         "push",
         "pull_request"
@@ -700,6 +702,7 @@
       "stops": [],
       "tool": "gleam format",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -730,6 +733,7 @@
       "stops": [],
       "tool": "gleam test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     }

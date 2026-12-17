@@ -192,6 +192,7 @@
       "provider": "GitHub Actions"
     },
     {
+      "any_branch": true,
       "events": [
         "push",
         "pull_request"
@@ -381,6 +382,7 @@
       "reference": "rhysd/actionlint@914e7df21a07ef503a81201c76d2b11c789d3fca"
     },
     {
+      "any_branch": true,
       "events": [
         "push",
         "pull_request"
@@ -800,6 +802,7 @@
       "stops": [],
       "tool": "spectral",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -834,6 +837,7 @@
       "stops": [],
       "tool": "redocly",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:10:9 (jobs.lint.steps[2].run)"
@@ -864,6 +868,7 @@
       "stops": [],
       "tool": "oasdiff",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     }

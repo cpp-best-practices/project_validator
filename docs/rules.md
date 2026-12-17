@@ -401,6 +401,12 @@ lost (#558). Switched off for product code, it is one like any other.
   the bar.
 - Otherwise the fixes are thrown away: a formatter is report-only (FAIL); a linter is WARN, failing only on what it
   can't fix (core without the rest).
+- A commit step lands a formatter's fixes on a pull request where it or the checkout's `ref:` names the branch, or the
+  action pushes to the pull request's branch by itself (`policy/fix_commits.toml`); a push to any branch runs the job
+  on the change's own branch. Elsewhere the checkout is of no branch and the push fails: the fix counts by that
+  failure, and the result says it does not land. Thrown away: a push that cannot work and cannot fail the job, a
+  commit never pushed, a separate pull request. What the files do not show (token permissions, branch protection, a
+  fork) is not judged.
 
 ### Shell
 
@@ -660,3 +666,7 @@ None.
 - 2026-12-17: decent_ci is a known CI: its files at the root (`.decent_ci.yaml`, `.decent_ci-<OS>.yaml`) are
   recognised, not read, and it needs evidence that it runs, as every CI set up outside the repository does. The
   plan adds no new CI service; the maintainer allowed this one, because projects in use build with it (#719).
+- 2026-12-17: A fix-and-commit job is judged by the fix-mode rule as written, with no new rule: the fix counts where
+  the files show it lands in the change, or where the commit step's push cannot work and so fails the job; the result
+  then says the fixes do not land. `DoozyX/clang-format-lint-action` with `inplace` rewrites the files and checks
+  nothing (#728).

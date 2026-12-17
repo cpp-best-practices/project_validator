@@ -60,6 +60,9 @@ class Run:
     unsettled: str = ""
     # The build targets it runs on, when build settings run it (CMake's `CMAKE_CXX_CLANG_TIDY`); None: all.
     reached: Reached | None = None
+    # Why the fixes it makes do not land in the change, where a step of its job is there to commit them (see
+    # `project_validator.facts.formatting.changes_kept`).
+    unlanded: str = ""
 
 
 type Claim = Callable[[Command, Facts], Run | None]
@@ -209,6 +212,8 @@ class ToolRun(Fact):
     stops: tuple[str, ...] = ()
     # See `Run.reached`.
     reached: Reached | None = None
+    # See `Run.unlanded`.
+    unlanded: str = ""
 
     def reaches(self, path: str) -> bool:
         """Whether the run reaches project file `path`, given the paths its command names and its settings."""
@@ -636,6 +641,7 @@ def combined(*tools: Tool) -> Tool:
             inert=agreed("inert"),
             ungated=agreed("ungated"),
             unsettled=agreed("unsettled"),
+            unlanded=next((run.unlanded for run in runs if run.unlanded), ""),  # only a formatter's fixes land
         )
 
     return Tool(
@@ -1290,7 +1296,6 @@ def _tool_run(tool: Tool, command: Command, run: Run, sources: _Sources, scoped:
     """The run of `tool` that `command` is: what it provides, where, and what it reaches there."""
     named = sources.named(command, tool.languages)
     scoped = scoped.at(_settings_directory(tool.name, command))
-    excluded, included = scoped.excluded, scoped.included
     return ToolRun(
         origin=command.origin,
         job=command.job,
@@ -1304,17 +1309,18 @@ def _tool_run(tool: Tool, command: Command, run: Run, sources: _Sources, scoped:
         else _scope(command),
         read=run.read,
         via=command.via,
-        heuristic=run.heuristic or (command.directory or "").startswith("$"),
+        heuristic=run.heuristic or (command.directory is not None and command.directory.startswith("$")),
         advisory=_advisory(command, run),
         ungated=run.ungated,
         # What the run itself says it reaches (vitest's typecheck.include, all_critic_ok's lib/) beats its arguments.
         paths=run.paths or named.paths,
         stops=sources.stops(command),
         unread=named.unread,
-        excluded=(*excluded, *command.excluded, *((".", pattern, ANCHORED) for pattern in named.excluded)),
+        excluded=(*scoped.excluded, *command.excluded, *((".", pattern, ANCHORED) for pattern in named.excluded)),
         # Files its caller passes (a pre-commit hook's `files:`) override its own settings, as tools do.
-        included=command.included or included,
+        included=command.included or scoped.included,
         reached=run.reached,
+        unlanded=run.unlanded,
     )
 
 

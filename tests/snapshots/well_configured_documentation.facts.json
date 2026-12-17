@@ -209,6 +209,7 @@
       "provider": "GitHub Actions"
     },
     {
+      "any_branch": true,
       "events": [
         "push",
         "pull_request"
@@ -398,6 +399,7 @@
       "reference": "rhysd/actionlint@914e7df21a07ef503a81201c76d2b11c789d3fca"
     },
     {
+      "any_branch": true,
       "events": [
         "push",
         "pull_request",
@@ -927,6 +929,7 @@
       "stops": [],
       "tool": "MkDocs build",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -962,6 +965,7 @@
       "stops": [],
       "tool": "markdownlint",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -997,6 +1001,7 @@
       "stops": [],
       "tool": "vale",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -1032,6 +1037,7 @@
       "stops": [],
       "tool": "lychee",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     }

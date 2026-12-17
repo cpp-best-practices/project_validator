@@ -388,6 +388,7 @@
       "provider": "GitHub Actions"
     },
     {
+      "any_branch": true,
       "events": [
         "push",
         "pull_request"
@@ -577,6 +578,7 @@
       "reference": "rhysd/actionlint@914e7df21a07ef503a81201c76d2b11c789d3fca"
     },
     {
+      "any_branch": true,
       "events": [
         "push",
         "pull_request"
@@ -1291,6 +1293,7 @@
       "stops": [],
       "tool": "check-jsonschema",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci-lint.yml:10:9 (jobs.ci-lint.steps[4].run)"
@@ -1321,6 +1324,7 @@
       "stops": [],
       "tool": "check-jsonschema",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:8:9 (jobs.validate.steps[2].run)"
@@ -1356,6 +1360,7 @@
       "stops": [],
       "tool": "ajv",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:9:9 (jobs.validate.steps[3].run)"
@@ -1391,6 +1396,7 @@
       "stops": [],
       "tool": "ajv",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:10:9 (jobs.validate.steps[4].run)"
@@ -1421,6 +1427,7 @@
       "stops": [],
       "tool": "json-schema-diff (Rust)",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -1449,6 +1456,7 @@
       "stops": [],
       "tool": "xmllint",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -1482,6 +1490,7 @@
       "stops": [],
       "tool": "xmllint",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -1514,6 +1523,7 @@
       "stops": [],
       "tool": "prettier",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:17:9 (jobs.validate.steps[11].run)"
@@ -1549,6 +1559,7 @@
       "stops": [],
       "tool": "prettier",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:17:9 (jobs.validate.steps[11].run)"

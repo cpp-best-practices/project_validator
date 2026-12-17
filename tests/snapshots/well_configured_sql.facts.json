@@ -294,6 +294,7 @@
       "provider": "GitHub Actions"
     },
     {
+      "any_branch": true,
       "events": [
         "push",
         "pull_request"
@@ -1353,6 +1354,7 @@
       "stops": [],
       "tool": "sqlfluff",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -1386,6 +1388,7 @@
       "stops": [],
       "tool": "squawk",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:24:9 (jobs.test.steps[5].run)"
@@ -1416,6 +1419,7 @@
       "stops": [],
       "tool": "dbt parse",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -1446,6 +1450,7 @@
       "stops": [],
       "tool": "dbt test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -1481,6 +1486,7 @@
       "stops": [],
       "tool": "sqlfluff",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -1514,6 +1520,7 @@
       "stops": [],
       "tool": "squawk",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:24:9 (jobs.test.steps[5].run)"
@@ -1544,6 +1551,7 @@
       "stops": [],
       "tool": "dbt parse",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -1574,6 +1582,7 @@
       "stops": [],
       "tool": "dbt test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -1638,6 +1647,7 @@
       "stops": [],
       "tool": "jscpd",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -1702,6 +1712,7 @@
       "stops": [],
       "tool": "jscpd",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/copy-paste-detection.yml:6:9 (jobs.copy-paste-detection.steps[1].run)"

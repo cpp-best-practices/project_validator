@@ -163,6 +163,7 @@
       "provider": "GitHub Actions"
     },
     {
+      "any_branch": true,
       "events": [
         "push",
         "pull_request"
@@ -352,6 +353,7 @@
       "reference": "rhysd/actionlint@914e7df21a07ef503a81201c76d2b11c789d3fca"
     },
     {
+      "any_branch": true,
       "events": [
         "push",
         "pull_request"
@@ -918,6 +920,7 @@
       "stops": [],
       "tool": "zizmor",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci-lint.yml:7:9 (jobs.ci-lint.steps[1].run)"
@@ -948,6 +951,7 @@
       "stops": [],
       "tool": "actionlint",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -976,6 +980,7 @@
       "stops": [],
       "tool": "the action's own workflow",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -1004,6 +1009,7 @@
       "stops": [],
       "tool": "the action's own workflow",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -1032,6 +1038,7 @@
       "stops": [],
       "tool": "the action's own workflow",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     }

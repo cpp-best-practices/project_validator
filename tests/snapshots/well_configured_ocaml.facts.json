@@ -225,6 +225,7 @@
       "provider": "GitHub Actions"
     },
     {
+      "any_branch": true,
       "events": [
         "push",
         "pull_request"
@@ -462,6 +463,7 @@
       "reference": "rhysd/actionlint@914e7df21a07ef503a81201c76d2b11c789d3fca"
     },
     {
+      "any_branch": true,
       "events": [
         "push",
         "pull_request"
@@ -2358,6 +2360,7 @@
       "stops": [],
       "tool": "dune test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:16:9 (jobs.test.steps[4].run)"
@@ -2389,6 +2392,7 @@
       "stops": [],
       "tool": "bisect_ppx",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:16:9 (jobs.test.steps[4].run)"
@@ -2420,6 +2424,7 @@
       "stops": [],
       "tool": "bisect_ppx",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:17:9 (jobs.test.steps[5].run)"
@@ -2450,6 +2455,7 @@
       "stops": [],
       "tool": "dune test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:16:9 (jobs.test.steps[4].run)"
@@ -2481,6 +2487,7 @@
       "stops": [],
       "tool": "bisect_ppx",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:16:9 (jobs.test.steps[4].run)"
@@ -2512,6 +2519,7 @@
       "stops": [],
       "tool": "bisect_ppx",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:17:9 (jobs.test.steps[5].run)"
@@ -2542,6 +2550,7 @@
       "stops": [],
       "tool": "dune test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:16:9 (jobs.test.steps[4].run)"
@@ -2573,6 +2582,7 @@
       "stops": [],
       "tool": "bisect_ppx",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:16:9 (jobs.test.steps[4].run)"
@@ -2604,6 +2614,7 @@
       "stops": [],
       "tool": "bisect_ppx",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:17:9 (jobs.test.steps[5].run)"
@@ -2634,6 +2645,7 @@
       "stops": [],
       "tool": "dune test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:16:9 (jobs.test.steps[4].run)"
@@ -2665,6 +2677,7 @@
       "stops": [],
       "tool": "bisect_ppx",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:16:9 (jobs.test.steps[4].run)"
@@ -2696,6 +2709,7 @@
       "stops": [],
       "tool": "bisect_ppx",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:17:9 (jobs.test.steps[5].run)"
@@ -2726,6 +2740,7 @@
       "stops": [],
       "tool": "dune test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:16:9 (jobs.test.steps[4].run)"
@@ -2757,6 +2772,7 @@
       "stops": [],
       "tool": "bisect_ppx",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:16:9 (jobs.test.steps[4].run)"
@@ -2788,6 +2804,7 @@
       "stops": [],
       "tool": "bisect_ppx",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:17:9 (jobs.test.steps[5].run)"
@@ -2818,6 +2835,7 @@
       "stops": [],
       "tool": "dune test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:16:9 (jobs.test.steps[4].run)"
@@ -2849,6 +2867,7 @@
       "stops": [],
       "tool": "bisect_ppx",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:16:9 (jobs.test.steps[4].run)"
@@ -2880,6 +2899,7 @@
       "stops": [],
       "tool": "bisect_ppx",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:17:9 (jobs.test.steps[5].run)"
@@ -2910,6 +2930,7 @@
       "stops": [],
       "tool": "ocamlformat",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:27:9 (jobs.lint.steps[3].run)"
@@ -2942,6 +2963,7 @@
       "stops": [],
       "tool": "semgrep",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:28:9 (jobs.lint.steps[4].run)"
@@ -3008,6 +3030,7 @@
       "stops": [],
       "tool": "jscpd",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3072,6 +3095,7 @@
       "stops": [],
       "tool": "jscpd",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/copy-paste-detection.yml:6:9 (jobs.copy-paste-detection.steps[1].run)"

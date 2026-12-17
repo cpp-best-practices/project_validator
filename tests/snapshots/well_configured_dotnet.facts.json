@@ -359,6 +359,7 @@
       "provider": "GitHub Actions"
     },
     {
+      "any_branch": true,
       "events": [
         "push",
         "pull_request"
@@ -2917,6 +2918,7 @@
       "stops": [],
       "tool": "NuGet audit of every package",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -2945,6 +2947,7 @@
       "stops": [],
       "tool": "dotnet format",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -2982,6 +2985,7 @@
       "stops": [],
       "tool": "Roslynator",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3013,6 +3017,7 @@
       "stops": [],
       "tool": "NuGet audit of every package",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3044,6 +3049,7 @@
       "stops": [],
       "tool": ".NET security analyzers",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3073,6 +3079,7 @@
       "stops": [],
       "tool": "dotnet test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3103,6 +3110,7 @@
       "stops": [],
       "tool": "coverlet",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3134,6 +3142,7 @@
       "stops": [],
       "tool": "NuGet audit of every package",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3164,6 +3173,7 @@
       "stops": [],
       "tool": "Stryker.NET",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3193,6 +3203,7 @@
       "stops": [],
       "tool": "SharpFuzz",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3224,6 +3235,7 @@
       "stops": [],
       "tool": "NuGet audit of every package",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3252,6 +3264,7 @@
       "stops": [],
       "tool": "dotnet format",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3289,6 +3302,7 @@
       "stops": [],
       "tool": "Roslynator",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3320,6 +3334,7 @@
       "stops": [],
       "tool": "NuGet audit of every package",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3351,6 +3366,7 @@
       "stops": [],
       "tool": ".NET security analyzers",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3380,6 +3396,7 @@
       "stops": [],
       "tool": "dotnet test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3410,6 +3427,7 @@
       "stops": [],
       "tool": "coverlet",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3441,6 +3459,7 @@
       "stops": [],
       "tool": "NuGet audit of every package",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3471,6 +3490,7 @@
       "stops": [],
       "tool": "Stryker.NET",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3500,6 +3520,7 @@
       "stops": [],
       "tool": "SharpFuzz",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3531,6 +3552,7 @@
       "stops": [],
       "tool": "NuGet audit of every package",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3559,6 +3581,7 @@
       "stops": [],
       "tool": "dotnet format",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3596,6 +3619,7 @@
       "stops": [],
       "tool": "Roslynator",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3627,6 +3651,7 @@
       "stops": [],
       "tool": "NuGet audit of every package",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3658,6 +3683,7 @@
       "stops": [],
       "tool": ".NET security analyzers",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3687,6 +3713,7 @@
       "stops": [],
       "tool": "dotnet test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3717,6 +3744,7 @@
       "stops": [],
       "tool": "coverlet",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3748,6 +3776,7 @@
       "stops": [],
       "tool": "NuGet audit of every package",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3778,6 +3807,7 @@
       "stops": [],
       "tool": "Stryker.NET",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3807,6 +3837,7 @@
       "stops": [],
       "tool": "SharpFuzz",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3838,6 +3869,7 @@
       "stops": [],
       "tool": "NuGet audit of every package",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3866,6 +3898,7 @@
       "stops": [],
       "tool": "dotnet format",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3903,6 +3936,7 @@
       "stops": [],
       "tool": "Roslynator",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3934,6 +3968,7 @@
       "stops": [],
       "tool": "NuGet audit of every package",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3965,6 +4000,7 @@
       "stops": [],
       "tool": ".NET security analyzers",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3994,6 +4030,7 @@
       "stops": [],
       "tool": "dotnet test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4024,6 +4061,7 @@
       "stops": [],
       "tool": "coverlet",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4055,6 +4093,7 @@
       "stops": [],
       "tool": "NuGet audit of every package",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4085,6 +4124,7 @@
       "stops": [],
       "tool": "Stryker.NET",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4114,6 +4154,7 @@
       "stops": [],
       "tool": "SharpFuzz",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4145,6 +4186,7 @@
       "stops": [],
       "tool": "NuGet audit of every package",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4173,6 +4215,7 @@
       "stops": [],
       "tool": "dotnet format",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4210,6 +4253,7 @@
       "stops": [],
       "tool": "Roslynator",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4241,6 +4285,7 @@
       "stops": [],
       "tool": "NuGet audit of every package",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4272,6 +4317,7 @@
       "stops": [],
       "tool": ".NET security analyzers",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4301,6 +4347,7 @@
       "stops": [],
       "tool": "dotnet test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4331,6 +4378,7 @@
       "stops": [],
       "tool": "coverlet",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4362,6 +4410,7 @@
       "stops": [],
       "tool": "NuGet audit of every package",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4392,6 +4441,7 @@
       "stops": [],
       "tool": "Stryker.NET",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4421,6 +4471,7 @@
       "stops": [],
       "tool": "SharpFuzz",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4452,6 +4503,7 @@
       "stops": [],
       "tool": "NuGet audit of every package",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4480,6 +4532,7 @@
       "stops": [],
       "tool": "dotnet format",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4517,6 +4570,7 @@
       "stops": [],
       "tool": "Roslynator",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4548,6 +4602,7 @@
       "stops": [],
       "tool": "NuGet audit of every package",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4579,6 +4634,7 @@
       "stops": [],
       "tool": ".NET security analyzers",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4608,6 +4664,7 @@
       "stops": [],
       "tool": "dotnet test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4638,6 +4695,7 @@
       "stops": [],
       "tool": "coverlet",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4669,6 +4727,7 @@
       "stops": [],
       "tool": "NuGet audit of every package",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4699,6 +4758,7 @@
       "stops": [],
       "tool": "Stryker.NET",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4728,6 +4788,7 @@
       "stops": [],
       "tool": "SharpFuzz",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4792,6 +4853,7 @@
       "stops": [],
       "tool": "jscpd",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4856,6 +4918,7 @@
       "stops": [],
       "tool": "jscpd",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/copy-paste-detection.yml:6:9 (jobs.copy-paste-detection.steps[1].run)"
@@ -4889,6 +4952,7 @@
       "stops": [],
       "tool": "lizard",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     }

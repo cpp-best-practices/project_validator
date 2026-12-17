@@ -713,14 +713,20 @@ def _branches_merged(push: object) -> bool:
     return bool(names) and all(_MERGED_BRANCH.match(str(name).strip()) for name in names)
 
 
+def _any_branch_pushed(document: Mapping[object, object]) -> bool:
+    """Whether a push to any branch runs the workflow, not only one to the default or release branches or of tags."""
+    triggers = document.get("on", document.get(True))
+    pushed = triggers.get("push") if isinstance(triggers, Mapping) else None
+    return "push" in _triggers(document) and not _branches_merged(pushed)
+
+
 def timing(document: Mapping[object, object]) -> str:
     """Why a workflow's steps run only after merge or by hand (`AFTER_MERGE`, `BY_HAND` with the events); "" when it
     runs before merge (a pull request, merge queue, push to any branch) or on another workflow (`workflow_run`)."""
-    triggers = document.get("on", document.get(True))
     names = _triggers(document)
     if not names or set(names) & _BEFORE_MERGE_EVENTS or "workflow_run" in names or "workflow_call" in names:
         return ""
-    if "push" in names and not _branches_merged(triggers.get("push") if isinstance(triggers, Mapping) else None):
+    if _any_branch_pushed(document):
         return ""
     if set(names) <= _BY_HAND_EVENTS:
         return f"{BY_HAND} (on: {', '.join(names)})"
@@ -942,6 +948,17 @@ def _local(uses: object) -> str | None:
     return None
 
 
+def _trigger_facts(path: str, document: Mapping[object, object]) -> Iterator[CiTriggers]:
+    """The events the workflow runs on, when it names any."""
+    if events := _triggers(document):
+        yield CiTriggers(
+            origin=Origin(path=path, at=("on",)),
+            provider=GITHUB_ACTIONS.name,
+            events=tuple(events),
+            any_branch=_any_branch_pushed(document),
+        )
+
+
 def workflow_facts(
     path: str,
     document: object,
@@ -960,9 +977,10 @@ def workflow_facts(
         return
     if not caller and _only_called(document):
         return  # its jobs run where another workflow calls it
-    if not caller and (events := _triggers(document)):
-        yield CiTriggers(origin=Origin(path=path, at=("on",)), provider=GITHUB_ACTIONS.name, events=tuple(events))
-    advisory = inherited or ("" if caller else _cannot_gate(document))
+    if not caller:
+        yield from _trigger_facts(path, document)
+    # A called workflow has no reason of its own: it names `workflow_call`, which each of the reasons rules out.
+    advisory = inherited or _cannot_gate(document)
     for job_id, job in jobs.items():
         if not isinstance(job, Mapping):
             continue

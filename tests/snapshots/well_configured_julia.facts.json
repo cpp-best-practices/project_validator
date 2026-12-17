@@ -232,6 +232,7 @@
       "provider": "GitHub Actions"
     },
     {
+      "any_branch": true,
       "events": [
         "push",
         "pull_request"
@@ -469,6 +470,7 @@
       "reference": "rhysd/actionlint@914e7df21a07ef503a81201c76d2b11c789d3fca"
     },
     {
+      "any_branch": true,
       "events": [
         "push",
         "pull_request"
@@ -2447,6 +2449,7 @@
       "stops": [],
       "tool": "Pkg.test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -2475,6 +2478,7 @@
       "stops": [],
       "tool": "julia --code-coverage",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -2505,6 +2509,7 @@
       "stops": [],
       "tool": "JET.jl",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -2533,6 +2538,7 @@
       "stops": [],
       "tool": "julia --code-coverage",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -2561,6 +2567,7 @@
       "stops": [],
       "tool": "Pkg.test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -2589,6 +2596,7 @@
       "stops": [],
       "tool": "julia --code-coverage",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -2619,6 +2627,7 @@
       "stops": [],
       "tool": "JET.jl",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -2647,6 +2656,7 @@
       "stops": [],
       "tool": "julia --code-coverage",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -2675,6 +2685,7 @@
       "stops": [],
       "tool": "Pkg.test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -2703,6 +2714,7 @@
       "stops": [],
       "tool": "julia --code-coverage",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -2733,6 +2745,7 @@
       "stops": [],
       "tool": "JET.jl",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -2761,6 +2774,7 @@
       "stops": [],
       "tool": "julia --code-coverage",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -2789,6 +2803,7 @@
       "stops": [],
       "tool": "Pkg.test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -2817,6 +2832,7 @@
       "stops": [],
       "tool": "julia --code-coverage",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -2847,6 +2863,7 @@
       "stops": [],
       "tool": "JET.jl",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -2875,6 +2892,7 @@
       "stops": [],
       "tool": "julia --code-coverage",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -2903,6 +2921,7 @@
       "stops": [],
       "tool": "Pkg.test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -2931,6 +2950,7 @@
       "stops": [],
       "tool": "julia --code-coverage",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -2961,6 +2981,7 @@
       "stops": [],
       "tool": "JET.jl",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -2989,6 +3010,7 @@
       "stops": [],
       "tool": "julia --code-coverage",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3017,6 +3039,7 @@
       "stops": [],
       "tool": "Pkg.test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3045,6 +3068,7 @@
       "stops": [],
       "tool": "julia --code-coverage",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3075,6 +3099,7 @@
       "stops": [],
       "tool": "JET.jl",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3103,6 +3128,7 @@
       "stops": [],
       "tool": "julia --code-coverage",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3131,6 +3157,7 @@
       "stops": [],
       "tool": "Pkg.test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3159,6 +3186,7 @@
       "stops": [],
       "tool": "julia --code-coverage",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3189,6 +3217,7 @@
       "stops": [],
       "tool": "JET.jl",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3217,6 +3246,7 @@
       "stops": [],
       "tool": "julia --code-coverage",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3245,6 +3275,7 @@
       "stops": [],
       "tool": "Pkg.test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3273,6 +3304,7 @@
       "stops": [],
       "tool": "julia --code-coverage",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3303,6 +3335,7 @@
       "stops": [],
       "tool": "JET.jl",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3331,6 +3364,7 @@
       "stops": [],
       "tool": "julia --code-coverage",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3359,6 +3393,7 @@
       "stops": [],
       "tool": "Pkg.test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3387,6 +3422,7 @@
       "stops": [],
       "tool": "julia --code-coverage",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3417,6 +3453,7 @@
       "stops": [],
       "tool": "JET.jl",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3445,6 +3482,7 @@
       "stops": [],
       "tool": "julia --code-coverage",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3473,6 +3511,7 @@
       "stops": [],
       "tool": "JuliaFormatter",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3503,6 +3542,7 @@
       "stops": [],
       "tool": "semgrep",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:31:9 (jobs.format.steps[3].run)"
@@ -3569,6 +3609,7 @@
       "stops": [],
       "tool": "jscpd",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3633,6 +3674,7 @@
       "stops": [],
       "tool": "jscpd",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/copy-paste-detection.yml:6:9 (jobs.copy-paste-detection.steps[1].run)"

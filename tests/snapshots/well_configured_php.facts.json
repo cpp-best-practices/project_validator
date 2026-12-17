@@ -253,6 +253,7 @@
       "provider": "GitHub Actions"
     },
     {
+      "any_branch": true,
       "events": [
         "push",
         "pull_request"
@@ -2935,6 +2936,7 @@
       "stops": [],
       "tool": "PHP-CS-Fixer",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:15:9 (jobs.test.steps[3].run)",
@@ -2972,6 +2974,7 @@
       "stops": [],
       "tool": "PHPStan",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:15:9 (jobs.test.steps[3].run)",
@@ -3006,6 +3009,7 @@
       "stops": [],
       "tool": "Psalm",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:15:9 (jobs.test.steps[3].run)",
@@ -3037,6 +3041,7 @@
       "stops": [],
       "tool": "Psalm taint analysis",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:15:9 (jobs.test.steps[3].run)",
@@ -3068,6 +3073,7 @@
       "stops": [],
       "tool": "phpunit, pest or composer test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:15:9 (jobs.test.steps[3].run)",
@@ -3104,6 +3110,7 @@
       "stops": [],
       "tool": "PHPUnit",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:15:9 (jobs.test.steps[3].run)",
@@ -3135,6 +3142,7 @@
       "stops": [],
       "tool": "composer audit",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3164,6 +3172,7 @@
       "stops": [],
       "tool": "Infection",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3192,6 +3201,7 @@
       "stops": [],
       "tool": "PHP-CS-Fixer",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:15:9 (jobs.test.steps[3].run)",
@@ -3229,6 +3239,7 @@
       "stops": [],
       "tool": "PHPStan",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:15:9 (jobs.test.steps[3].run)",
@@ -3263,6 +3274,7 @@
       "stops": [],
       "tool": "Psalm",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:15:9 (jobs.test.steps[3].run)",
@@ -3294,6 +3306,7 @@
       "stops": [],
       "tool": "Psalm taint analysis",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:15:9 (jobs.test.steps[3].run)",
@@ -3325,6 +3338,7 @@
       "stops": [],
       "tool": "phpunit, pest or composer test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:15:9 (jobs.test.steps[3].run)",
@@ -3361,6 +3375,7 @@
       "stops": [],
       "tool": "PHPUnit",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:15:9 (jobs.test.steps[3].run)",
@@ -3392,6 +3407,7 @@
       "stops": [],
       "tool": "composer audit",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3421,6 +3437,7 @@
       "stops": [],
       "tool": "Infection",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3449,6 +3466,7 @@
       "stops": [],
       "tool": "PHP-CS-Fixer",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:15:9 (jobs.test.steps[3].run)",
@@ -3486,6 +3504,7 @@
       "stops": [],
       "tool": "PHPStan",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:15:9 (jobs.test.steps[3].run)",
@@ -3520,6 +3539,7 @@
       "stops": [],
       "tool": "Psalm",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:15:9 (jobs.test.steps[3].run)",
@@ -3551,6 +3571,7 @@
       "stops": [],
       "tool": "Psalm taint analysis",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:15:9 (jobs.test.steps[3].run)",
@@ -3582,6 +3603,7 @@
       "stops": [],
       "tool": "phpunit, pest or composer test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:15:9 (jobs.test.steps[3].run)",
@@ -3618,6 +3640,7 @@
       "stops": [],
       "tool": "PHPUnit",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:15:9 (jobs.test.steps[3].run)",
@@ -3649,6 +3672,7 @@
       "stops": [],
       "tool": "composer audit",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3678,6 +3702,7 @@
       "stops": [],
       "tool": "Infection",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3706,6 +3731,7 @@
       "stops": [],
       "tool": "PHP-CS-Fixer",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:15:9 (jobs.test.steps[3].run)",
@@ -3743,6 +3769,7 @@
       "stops": [],
       "tool": "PHPStan",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:15:9 (jobs.test.steps[3].run)",
@@ -3777,6 +3804,7 @@
       "stops": [],
       "tool": "Psalm",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:15:9 (jobs.test.steps[3].run)",
@@ -3808,6 +3836,7 @@
       "stops": [],
       "tool": "Psalm taint analysis",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:15:9 (jobs.test.steps[3].run)",
@@ -3839,6 +3868,7 @@
       "stops": [],
       "tool": "phpunit, pest or composer test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:15:9 (jobs.test.steps[3].run)",
@@ -3875,6 +3905,7 @@
       "stops": [],
       "tool": "PHPUnit",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:15:9 (jobs.test.steps[3].run)",
@@ -3906,6 +3937,7 @@
       "stops": [],
       "tool": "composer audit",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3935,6 +3967,7 @@
       "stops": [],
       "tool": "Infection",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3963,6 +3996,7 @@
       "stops": [],
       "tool": "PHP-CS-Fixer",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:15:9 (jobs.test.steps[3].run)",
@@ -4000,6 +4034,7 @@
       "stops": [],
       "tool": "PHPStan",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:15:9 (jobs.test.steps[3].run)",
@@ -4034,6 +4069,7 @@
       "stops": [],
       "tool": "Psalm",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:15:9 (jobs.test.steps[3].run)",
@@ -4065,6 +4101,7 @@
       "stops": [],
       "tool": "Psalm taint analysis",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:15:9 (jobs.test.steps[3].run)",
@@ -4096,6 +4133,7 @@
       "stops": [],
       "tool": "phpunit, pest or composer test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:15:9 (jobs.test.steps[3].run)",
@@ -4132,6 +4170,7 @@
       "stops": [],
       "tool": "PHPUnit",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:15:9 (jobs.test.steps[3].run)",
@@ -4163,6 +4202,7 @@
       "stops": [],
       "tool": "composer audit",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4192,6 +4232,7 @@
       "stops": [],
       "tool": "Infection",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4220,6 +4261,7 @@
       "stops": [],
       "tool": "PHP-CS-Fixer",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:15:9 (jobs.test.steps[3].run)",
@@ -4257,6 +4299,7 @@
       "stops": [],
       "tool": "PHPStan",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:15:9 (jobs.test.steps[3].run)",
@@ -4291,6 +4334,7 @@
       "stops": [],
       "tool": "Psalm",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:15:9 (jobs.test.steps[3].run)",
@@ -4322,6 +4366,7 @@
       "stops": [],
       "tool": "Psalm taint analysis",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:15:9 (jobs.test.steps[3].run)",
@@ -4353,6 +4398,7 @@
       "stops": [],
       "tool": "phpunit, pest or composer test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:15:9 (jobs.test.steps[3].run)",
@@ -4389,6 +4435,7 @@
       "stops": [],
       "tool": "PHPUnit",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:15:9 (jobs.test.steps[3].run)",
@@ -4420,6 +4467,7 @@
       "stops": [],
       "tool": "composer audit",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4449,6 +4497,7 @@
       "stops": [],
       "tool": "Infection",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4513,6 +4562,7 @@
       "stops": [],
       "tool": "jscpd",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4577,6 +4627,7 @@
       "stops": [],
       "tool": "jscpd",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/copy-paste-detection.yml:6:9 (jobs.copy-paste-detection.steps[1].run)"
@@ -4610,6 +4661,7 @@
       "stops": [],
       "tool": "lizard",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     }

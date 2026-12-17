@@ -309,6 +309,34 @@ class InertCommandsTableTests(unittest.TestCase):
         self.assertFalse(set(listed) & {build[0] for build in table["builds"]})
 
 
+class FixCommitsTableTests(unittest.TestCase):
+    """Steps that commit a job's fixes (upstream #728): action names as `action_repository` gives them."""
+
+    def test_each_commit_action_names_its_branch_inputs_and_the_versions_that_pick_the_branch(self) -> None:
+        actions = policy_tables.load("fix_commits")["actions"]
+        self.assertEqual(list(actions), sorted(actions))
+        for name, entry in actions.items():
+            with self.subTest(action=name):
+                self.assertEqual(name, name.lower())
+                self.assertEqual(sorted(entry), ["branch_inputs", "picks_branch"])
+                self.assertTrue(entry["branch_inputs"])
+                self.assertEqual(entry["branch_inputs"], sorted(set(entry["branch_inputs"])))
+                picks = entry["picks_branch"]
+                self.assertLessEqual(set(picks), {"from", "before"})
+                self.assertLess(0, picks["from"])
+                self.assertLess(picks["from"], picks.get("before", picks["from"] + 1))
+
+    def test_an_action_is_in_one_list(self) -> None:
+        table = policy_tables.load("fix_commits")
+        listed = [*table["actions"], *table["push_actions"], *table["separate_pull_requests"]]
+        self.assertEqual(len(listed), len(set(listed)))
+        self.assertEqual(listed, [name.lower() for name in listed])
+        for key in ("push_actions", "separate_pull_requests"):
+            with self.subTest(key=key):
+                self.assertTrue(table[key])
+                self.assertEqual(table[key], sorted(set(table[key])))
+
+
 class RetiredCiTableTests(unittest.TestCase):
     def test_each_provider_names_what_it_no_longer_runs_and_why(self) -> None:
         """Retired CI features (upstream #488): sets of lower-case values, each with the finding's reason."""

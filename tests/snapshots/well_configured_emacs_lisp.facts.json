@@ -190,6 +190,7 @@
       "provider": "GitHub Actions"
     },
     {
+      "any_branch": true,
       "events": [
         "push",
         "pull_request"
@@ -427,6 +428,7 @@
       "reference": "rhysd/actionlint@914e7df21a07ef503a81201c76d2b11c789d3fca"
     },
     {
+      "any_branch": true,
       "events": [
         "push",
         "pull_request"
@@ -2367,6 +2369,7 @@
       "stops": [],
       "tool": "ERT",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -2401,6 +2404,7 @@
       "stops": [],
       "tool": "undercover.el",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -2432,6 +2436,7 @@
       "stops": [],
       "tool": "ERT",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -2466,6 +2471,7 @@
       "stops": [],
       "tool": "undercover.el",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -2497,6 +2503,7 @@
       "stops": [],
       "tool": "ERT",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -2531,6 +2538,7 @@
       "stops": [],
       "tool": "undercover.el",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -2562,6 +2570,7 @@
       "stops": [],
       "tool": "ERT",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -2596,6 +2605,7 @@
       "stops": [],
       "tool": "undercover.el",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -2627,6 +2637,7 @@
       "stops": [],
       "tool": "ERT",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -2661,6 +2672,7 @@
       "stops": [],
       "tool": "undercover.el",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -2692,6 +2704,7 @@
       "stops": [],
       "tool": "ERT",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -2726,6 +2739,7 @@
       "stops": [],
       "tool": "undercover.el",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -2757,6 +2771,7 @@
       "stops": [],
       "tool": "ERT",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -2791,6 +2806,7 @@
       "stops": [],
       "tool": "undercover.el",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -2822,6 +2838,7 @@
       "stops": [],
       "tool": "ERT",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -2856,6 +2873,7 @@
       "stops": [],
       "tool": "undercover.el",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -2887,6 +2905,7 @@
       "stops": [],
       "tool": "ERT",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -2921,6 +2940,7 @@
       "stops": [],
       "tool": "undercover.el",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -2949,6 +2969,7 @@
       "stops": [],
       "tool": "package-lint",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -2977,6 +2998,7 @@
       "stops": [],
       "tool": "checkdoc",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3041,6 +3063,7 @@
       "stops": [],
       "tool": "jscpd",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3105,6 +3128,7 @@
       "stops": [],
       "tool": "jscpd",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/copy-paste-detection.yml:6:9 (jobs.copy-paste-detection.steps[1].run)"

@@ -862,6 +862,16 @@
           "file": null,
           "line": null,
           "text": "CMake: consider a CI job that runs gersemi --check . (or cmake-format --check CMakeLists.txt)"
+        },
+        {
+          "file": null,
+          "line": null,
+          "text": "C++: clang-format's fixes do not land in the change: on a pull request EndBug/add-and-commit@v11 has no branch to push to, so its failed push is what fails the job"
+        },
+        {
+          "file": null,
+          "line": null,
+          "text": "C++: to land them, check out the pull request's branch (actions/checkout with `ref: ${{ github.head_ref }}`)"
         }
       ],
       "id": "check-code-formatting",

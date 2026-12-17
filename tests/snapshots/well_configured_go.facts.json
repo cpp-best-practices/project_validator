@@ -288,6 +288,7 @@
       "provider": "GitHub Actions"
     },
     {
+      "any_branch": true,
       "events": [
         "push",
         "pull_request"
@@ -3024,6 +3025,7 @@
       "reference": "codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f"
     },
     {
+      "any_branch": true,
       "events": [
         "push",
         "pull_request"
@@ -3696,6 +3698,7 @@
       "stops": [],
       "tool": "gofmt",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3726,6 +3729,7 @@
       "stops": [],
       "tool": "go vet",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3756,6 +3760,7 @@
       "stops": [],
       "tool": "staticcheck",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:15:9 (jobs.test.steps[4].run)"
@@ -3791,6 +3796,7 @@
       "stops": [],
       "tool": "go test -cover",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3821,6 +3827,7 @@
       "stops": [],
       "tool": "go test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -3851,6 +3858,7 @@
       "stops": [],
       "tool": "govulncheck",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:18:9 (jobs.test.steps[7].run)"
@@ -3883,6 +3891,7 @@
       "stops": [],
       "tool": "gosec",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:19:9 (jobs.test.steps[8].run)"
@@ -3915,6 +3924,7 @@
       "stops": [],
       "tool": "golangci-lint",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)"
@@ -3947,6 +3957,7 @@
       "stops": [],
       "tool": "golangci-lint's funlen",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)"
@@ -3978,6 +3989,7 @@
       "stops": [],
       "tool": "gremlins",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)"
@@ -4010,6 +4022,7 @@
       "stops": [],
       "tool": "go test -fuzz",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4040,6 +4053,7 @@
       "stops": [],
       "tool": "go test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4070,6 +4084,7 @@
       "stops": [],
       "tool": "gofmt",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4100,6 +4115,7 @@
       "stops": [],
       "tool": "go vet",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4130,6 +4146,7 @@
       "stops": [],
       "tool": "staticcheck",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:15:9 (jobs.test.steps[4].run)"
@@ -4165,6 +4182,7 @@
       "stops": [],
       "tool": "go test -cover",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4195,6 +4213,7 @@
       "stops": [],
       "tool": "go test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4225,6 +4244,7 @@
       "stops": [],
       "tool": "govulncheck",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:18:9 (jobs.test.steps[7].run)"
@@ -4257,6 +4277,7 @@
       "stops": [],
       "tool": "gosec",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:19:9 (jobs.test.steps[8].run)"
@@ -4289,6 +4310,7 @@
       "stops": [],
       "tool": "golangci-lint",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)"
@@ -4321,6 +4343,7 @@
       "stops": [],
       "tool": "golangci-lint's funlen",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)"
@@ -4352,6 +4375,7 @@
       "stops": [],
       "tool": "gremlins",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)"
@@ -4384,6 +4408,7 @@
       "stops": [],
       "tool": "go test -fuzz",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4414,6 +4439,7 @@
       "stops": [],
       "tool": "go test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4444,6 +4470,7 @@
       "stops": [],
       "tool": "gofmt",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4474,6 +4501,7 @@
       "stops": [],
       "tool": "go vet",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4504,6 +4532,7 @@
       "stops": [],
       "tool": "staticcheck",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:15:9 (jobs.test.steps[4].run)"
@@ -4539,6 +4568,7 @@
       "stops": [],
       "tool": "go test -cover",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4569,6 +4599,7 @@
       "stops": [],
       "tool": "go test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4599,6 +4630,7 @@
       "stops": [],
       "tool": "govulncheck",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:18:9 (jobs.test.steps[7].run)"
@@ -4631,6 +4663,7 @@
       "stops": [],
       "tool": "gosec",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:19:9 (jobs.test.steps[8].run)"
@@ -4663,6 +4696,7 @@
       "stops": [],
       "tool": "golangci-lint",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)"
@@ -4695,6 +4729,7 @@
       "stops": [],
       "tool": "golangci-lint's funlen",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)"
@@ -4726,6 +4761,7 @@
       "stops": [],
       "tool": "gremlins",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)"
@@ -4758,6 +4794,7 @@
       "stops": [],
       "tool": "go test -fuzz",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4788,6 +4825,7 @@
       "stops": [],
       "tool": "go test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4818,6 +4856,7 @@
       "stops": [],
       "tool": "gofmt",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4848,6 +4887,7 @@
       "stops": [],
       "tool": "go vet",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4878,6 +4918,7 @@
       "stops": [],
       "tool": "staticcheck",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:15:9 (jobs.test.steps[4].run)"
@@ -4913,6 +4954,7 @@
       "stops": [],
       "tool": "go test -cover",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4943,6 +4985,7 @@
       "stops": [],
       "tool": "go test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -4973,6 +5016,7 @@
       "stops": [],
       "tool": "govulncheck",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:18:9 (jobs.test.steps[7].run)"
@@ -5005,6 +5049,7 @@
       "stops": [],
       "tool": "gosec",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:19:9 (jobs.test.steps[8].run)"
@@ -5037,6 +5082,7 @@
       "stops": [],
       "tool": "golangci-lint",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)"
@@ -5069,6 +5115,7 @@
       "stops": [],
       "tool": "golangci-lint's funlen",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)"
@@ -5100,6 +5147,7 @@
       "stops": [],
       "tool": "gremlins",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)"
@@ -5132,6 +5180,7 @@
       "stops": [],
       "tool": "go test -fuzz",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -5162,6 +5211,7 @@
       "stops": [],
       "tool": "go test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -5192,6 +5242,7 @@
       "stops": [],
       "tool": "gofmt",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -5222,6 +5273,7 @@
       "stops": [],
       "tool": "go vet",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -5252,6 +5304,7 @@
       "stops": [],
       "tool": "staticcheck",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:15:9 (jobs.test.steps[4].run)"
@@ -5287,6 +5340,7 @@
       "stops": [],
       "tool": "go test -cover",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -5317,6 +5371,7 @@
       "stops": [],
       "tool": "go test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -5347,6 +5402,7 @@
       "stops": [],
       "tool": "govulncheck",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:18:9 (jobs.test.steps[7].run)"
@@ -5379,6 +5435,7 @@
       "stops": [],
       "tool": "gosec",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:19:9 (jobs.test.steps[8].run)"
@@ -5411,6 +5468,7 @@
       "stops": [],
       "tool": "golangci-lint",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)"
@@ -5443,6 +5501,7 @@
       "stops": [],
       "tool": "golangci-lint's funlen",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)"
@@ -5474,6 +5533,7 @@
       "stops": [],
       "tool": "gremlins",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)"
@@ -5506,6 +5566,7 @@
       "stops": [],
       "tool": "go test -fuzz",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -5536,6 +5597,7 @@
       "stops": [],
       "tool": "go test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -5566,6 +5628,7 @@
       "stops": [],
       "tool": "gofmt",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -5596,6 +5659,7 @@
       "stops": [],
       "tool": "go vet",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -5626,6 +5690,7 @@
       "stops": [],
       "tool": "staticcheck",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:15:9 (jobs.test.steps[4].run)"
@@ -5661,6 +5726,7 @@
       "stops": [],
       "tool": "go test -cover",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -5691,6 +5757,7 @@
       "stops": [],
       "tool": "go test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -5721,6 +5788,7 @@
       "stops": [],
       "tool": "govulncheck",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:18:9 (jobs.test.steps[7].run)"
@@ -5753,6 +5821,7 @@
       "stops": [],
       "tool": "gosec",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:19:9 (jobs.test.steps[8].run)"
@@ -5785,6 +5854,7 @@
       "stops": [],
       "tool": "golangci-lint",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)"
@@ -5817,6 +5887,7 @@
       "stops": [],
       "tool": "golangci-lint's funlen",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)"
@@ -5848,6 +5919,7 @@
       "stops": [],
       "tool": "gremlins",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/ci.yml:21:9 (jobs.test.steps[10].run)"
@@ -5880,6 +5952,7 @@
       "stops": [],
       "tool": "go test -fuzz",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -5910,6 +5983,7 @@
       "stops": [],
       "tool": "go test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -5938,6 +6012,7 @@
       "stops": [],
       "tool": "CodeQL",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -6002,6 +6077,7 @@
       "stops": [],
       "tool": "jscpd",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -6066,6 +6142,7 @@
       "stops": [],
       "tool": "jscpd",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": [
         ".github/workflows/copy-paste-detection.yml:6:9 (jobs.copy-paste-detection.steps[1].run)"
@@ -6099,6 +6176,7 @@
       "stops": [],
       "tool": "lizard",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     }

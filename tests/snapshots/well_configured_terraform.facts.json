@@ -202,6 +202,7 @@
       "provider": "GitHub Actions"
     },
     {
+      "any_branch": true,
       "events": [
         "push",
         "pull_request"
@@ -1690,6 +1691,7 @@
       "stops": [],
       "tool": "terraform fmt",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -1718,6 +1720,7 @@
       "stops": [],
       "tool": "terraform validate",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -1746,6 +1749,7 @@
       "stops": [],
       "tool": "terraform test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -1774,6 +1778,7 @@
       "stops": [],
       "tool": "terraform fmt",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -1802,6 +1807,7 @@
       "stops": [],
       "tool": "terraform validate",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -1830,6 +1836,7 @@
       "stops": [],
       "tool": "terraform test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -1858,6 +1865,7 @@
       "stops": [],
       "tool": "terraform fmt",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -1886,6 +1894,7 @@
       "stops": [],
       "tool": "terraform validate",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -1914,6 +1923,7 @@
       "stops": [],
       "tool": "terraform test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -1942,6 +1952,7 @@
       "stops": [],
       "tool": "terraform fmt",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -1970,6 +1981,7 @@
       "stops": [],
       "tool": "terraform validate",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -1998,6 +2010,7 @@
       "stops": [],
       "tool": "terraform test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -2026,6 +2039,7 @@
       "stops": [],
       "tool": "terraform fmt",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -2054,6 +2068,7 @@
       "stops": [],
       "tool": "terraform validate",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -2082,6 +2097,7 @@
       "stops": [],
       "tool": "terraform test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -2110,6 +2126,7 @@
       "stops": [],
       "tool": "terraform fmt",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -2138,6 +2155,7 @@
       "stops": [],
       "tool": "terraform validate",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -2166,6 +2184,7 @@
       "stops": [],
       "tool": "terraform test",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -2194,6 +2213,7 @@
       "stops": [],
       "tool": "tflint",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -2222,6 +2242,7 @@
       "stops": [],
       "tool": "tflint",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     },
@@ -2255,6 +2276,7 @@
       "stops": [],
       "tool": "checkov",
       "ungated": "",
+      "unlanded": "",
       "unread": "",
       "via": []
     }
