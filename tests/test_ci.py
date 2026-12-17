@@ -150,6 +150,34 @@ class BuildingJobsTests(unittest.TestCase):
                 files = {".github/workflows/format.yml": self.FORMAT + step, "a.cpp": "int x;\n"}
                 self.assertEqual(len(ci_jobs(files)), 1)
 
+    # ChaiScript's publishing job (#724): it downloads what another job built and publishes it.
+    PUBLISH = (
+        "jobs:\n  publish:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/download-artifact@v4\n"
+        "        with:\n          name: web\n          path: artifacts\n      - run: |\n"
+        "          find artifacts -type f -name 'app.js' -exec cp {} . \\;\n"
+        "          gh release delete latest -y 2>/dev/null || true\n          gh release create latest app.js\n"
+        "          echo published\n"
+    )
+
+    def test_a_job_that_only_handles_files_and_publishes_is_no_build(self) -> None:
+        files = {".github/workflows/publish.yml": self.PUBLISH, "a.cpp": "int x;\n"}
+        self.assertEqual(ci_jobs(files), ())
+
+    def test_a_job_that_only_prints_is_left_to_the_placeholder_rule(self) -> None:
+        files = {**github_job("ubuntu-latest", "echo built || true"), "a.cpp": "int x;\n"}
+        self.assertEqual(len(ci_jobs(files)), 1)
+
+    def test_a_publishing_job_that_runs_anything_else_may_build(self) -> None:
+        for step in (
+            "      - run: make\n",
+            "      - run: ./publish.sh\n",
+            "      - run: find . -name '*.cpp' -exec g++ -c {} \\;\n",
+            "      - uses: someone/builds-it@v1\n",
+        ):
+            with self.subTest(step=step):
+                files = {".github/workflows/publish.yml": self.PUBLISH + step, "a.cpp": "int x;\n"}
+                self.assertEqual(len(ci_jobs(files)), 1)
+
     def test_a_formatter_is_known_by_its_claim_on_the_project_s_facts(self) -> None:
         seen: list[object] = []
 

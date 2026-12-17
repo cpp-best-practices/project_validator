@@ -270,6 +270,9 @@ Bars that are not flags:
   for every change it could affect (#542).
 - A background command can fail CI only when its `$!` is recorded and later named by a `wait` whose status is
   checked (`if ! wait "$pid"`, `wait "$pid" ||`, or under `set -e`; go-github's per-module loops).
+- A job that builds nothing is no platform the project is built on (`platform-matrix`, `ci-build-types`): it only
+  uses actions that run none of the project, formats code, or handles files and publishes what another job built
+  (`find`, `cp`, `gh release`; `policy/inert_commands.toml`).
 
 ## 6. Outside the repository
 
@@ -652,3 +655,5 @@ None.
 - 2026-12-17: `dependency-audit` is skipped for a language whose unit declares no dependency for a package manager
   the validator knows, and what a manager installs (`vendor/`, the gems, `node_modules/`) is to be ignored only
   where its manifest is. One script with no manifest failed the first and warned the second (#722).
+- 2026-12-17: A job that only handles files and publishes what another job built is no build platform; it was
+  counted as a C++ build with the runner's default compiler (#724).

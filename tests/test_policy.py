@@ -292,6 +292,23 @@ class CommandLinesTableTests(unittest.TestCase):
                 self.assertTrue(all(option.startswith("-") for option in entry["options"]))
 
 
+class InertCommandsTableTests(unittest.TestCase):
+    PROGRAM_LISTS = ("programs_that_do_nothing", "programs_that_only_fail", "programs_that_build_nothing")
+
+    def test_each_program_list_is_sorted_and_without_repeats(self) -> None:
+        table = policy_tables.load("inert_commands")
+        for key in self.PROGRAM_LISTS:
+            with self.subTest(key=key):
+                self.assertTrue(table[key])
+                self.assertEqual(table[key], sorted(set(table[key])))
+
+    def test_a_program_is_in_one_list_and_is_no_build(self) -> None:
+        table = policy_tables.load("inert_commands")
+        listed = [program for key in self.PROGRAM_LISTS for program in table[key]]
+        self.assertEqual(len(listed), len(set(listed)))
+        self.assertFalse(set(listed) & {build[0] for build in table["builds"]})
+
+
 class RetiredCiTableTests(unittest.TestCase):
     def test_each_provider_names_what_it_no_longer_runs_and_why(self) -> None:
         """Retired CI features (upstream #488): sets of lower-case values, each with the finding's reason."""
