@@ -340,9 +340,14 @@ A suppression is an allowed exception only when it:
    `prettier-ignore`, `#[rustfmt::skip]`) and needs no reason; an `off` never turned back on is file-wide, allowed
    only with a reason.
 2. **gives a reason:** non-empty text beyond the markers, in the tool's own syntax (ESLint `-- reason`,
-   Rust `reason = "..."`) or a comment on the same line or the line above (doc comments too), in every language. For
-   configuration (ruff `per-file-ignores`, ESLint `overrides`, a `.clang-tidy` in a subfolder): a comment beside the
-   entry. A file format with no comments (JSON) is judged on rule 1 alone.
+   Rust `reason = "..."`) or a comment on the same line or the line above (doc comments too), in every language. The
+   line above counts only as a comment of the file's own language (`policy/comments.toml`): `#pragma GCC diagnostic
+   push` in C++ and `#[inline]` in Rust are none (#711). A suppression that is a directive, attribute or annotation
+   may stand in an unbroken run of such lines (C and C++: `#pragma` and the conditionals `#if` to `#else`; Rust
+   attributes; Java annotations): the comment above the run gives the reason of each suppression in it. Any other
+   line ends the run: a blank one, `#include`, `#define`, `#endif`, code. For configuration (ruff
+   `per-file-ignores`, ESLint `overrides`, a `.clang-tidy` in a subfolder): a comment beside the entry. A file format
+   with no comments (JSON) is judged on rule 1 alone.
 
 Anything else is a breach of the silenced tool's check (clippy, `noqa`, `NOLINT`, `eslint-disable`:
 `static-analysis`; a rustc lint, `#pragma warning`: `compiler-warnings`; `@ts-ignore`, `type: ignore`:
@@ -622,3 +627,5 @@ None.
   Shell scripts keep the rest (shellcheck checks neither), and the code now follows the core rule: `-e` present, rest
   missing, WARN (#688).
 - 2026-12-16: A thread marker asks for TSan only where its condition allows a toolchain that can run it (#709).
+- 2026-12-17: A comment above an unbroken run of directives, attributes or annotations gives the reason of each
+  suppression in the run; the line above alone was too strict for `// why`, `#ifdef`, `#pragma push`, `disable` (#711).

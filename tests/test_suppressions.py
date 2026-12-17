@@ -3,9 +3,11 @@ a comment says why) and in-code suppressions, counted per file and tool."""
 
 from __future__ import annotations
 
+import re
 import unittest
 from collections.abc import Mapping
 
+from project_validator import policy_tables
 from project_validator.facts.suppressions import (
     BLANKET,
     FILE,
@@ -13,10 +15,13 @@ from project_validator.facts.suppressions import (
     KEY,
     STYLISTIC,
     Disabled,
+    Marker,
     Suppressions,
     diagnostics,
+    known_markers,
+    suppression_facts,
 )
-from tests.support import github_job, project_facts
+from tests.support import github_job, make_context, project_facts, temp_project
 
 
 def _disabled(files: Mapping[str, str]) -> list[tuple[str, str, str, str, bool]]:
@@ -253,6 +258,13 @@ class DisabledTests(unittest.TestCase):
         )
 
 
+def _marked(source: str, marker: Marker) -> list[Suppressions]:
+    """What `marker`, of a tool no profile knows, finds in a Lua file."""
+    with temp_project({"app.lua": source}) as root:
+        context = make_context(root)
+        return list(suppression_facts(context.project, context.facts, [marker]))
+
+
 class SuppressionTests(unittest.TestCase):
     def test_inline_suppressions_are_counted_per_file_and_tool_with_those_that_say_why(self) -> None:
         files = {
@@ -332,12 +344,199 @@ class SuppressionTests(unittest.TestCase):
                 self.assertEqual({diagnostics(tool).kind(rule) for rule in key}, {KEY})
                 self.assertEqual({diagnostics(tool).kind(rule) for rule in lint}, {STYLISTIC})
 
+    def test_an_attribute_s_own_reason_is_none_of_its_rules(self) -> None:
+        files = {
+            "src/lib.rs": '#[allow(clippy::unwrap_used, reason = "checked above")]\nfn f() {}\n',
+            "Cargo.toml": '[package]\nname = "a"\n',
+        }
+        found = [each for fact in project_facts(files).of(Suppressions) for each in fact.found]
+        self.assertEqual([(each.rules, each.reason) for each in found], [(("unwrap_used",), "checked above")])
+
+    def test_a_suppression_names_the_tool_it_silences(self) -> None:
+        """Rust's `#[allow]` silences clippy's lints, and rustc's when it names none of clippy's."""
+        files = {
+            "src/lib.rs": "#[allow(clippy::unwrap_used)]\nfn f() {}\n#[allow(dead_code)]\nfn g() {}\n",
+            "Cargo.toml": '[package]\nname = "a"\n',
+        }
+        found = [each for fact in project_facts(files).of(Suppressions) for each in fact.found]
+        self.assertEqual([(each.line, each.tool) for each in found], [(1, "clippy"), (3, "rustc")])
+
+    def test_a_marker_of_whole_files_only_finds_no_line(self) -> None:
+        marker = Marker(tool="luacheck", languages=frozenset({"Lua"}), blanket=re.compile(r"luacheck:\s*ignore"))
+        found = _marked("-- luacheck: ignore\nx = 1\n", marker)
+        self.assertEqual([(fact.tool, fact.found, fact.blanket) for fact in found], [("luacheck", (), True)])
+
     def test_only_the_products_code_counts(self) -> None:
         self.assertEqual(_suppressions({"app.py": "", "tests/test_app.py": "import os  # noqa: F401\n"}), {})
 
     def test_a_file_turned_off_whole(self) -> None:
         found = _suppressions({"app.py": "# mypy: ignore-errors\nx = 1\n", "index.ts": "/* eslint-disable */\n"})
         self.assertEqual(found[("app.py", "mypy")], (0, 0, True))
+
+
+class ReasonAboveTests(unittest.TestCase):
+    """#711: the line above a suppression gives its reason only when it is a comment in the file's own language."""
+
+    def _reasons(self, files: Mapping[str, str]) -> list[tuple[int, str]]:
+        found = project_facts(files).of(Suppressions)
+        return sorted({(each.line, each.reason) for fact in found for each in fact.found})
+
+    def test_a_directive_above_a_pragma_is_no_comment(self) -> None:
+        source = (
+            "#pragma GCC diagnostic push\n"
+            '#pragma GCC diagnostic ignored "-Wnull-dereference"\n'
+            "// GCC cannot see the check below.\n"
+            '#pragma GCC diagnostic ignored "-Wconversion"\n'
+            "/* The value fits. */\n"
+            '#pragma GCC diagnostic ignored "-Wsign-compare"\n'
+            "#include <vector>\n"
+            "#pragma warning(disable : 4244)\n"
+        )
+        self.assertEqual(
+            self._reasons({"lib.cpp": source}),
+            [(2, ""), (4, "GCC cannot see the check below."), (6, "The value fits."), (8, "")],
+        )
+
+    def test_an_attribute_above_an_attribute_is_no_comment(self) -> None:
+        source = (
+            "#[inline]\n#[allow(clippy::unwrap_used)]\nfn f() {}\n"
+            "// Checked by the caller.\n#[allow(clippy::unwrap_used)]\nfn g() {}\n"
+        )
+        files = {"Cargo.toml": '[package]\nname = "a"\n', "src/lib.rs": source}
+        self.assertEqual(self._reasons(files), [(2, ""), (5, "Checked by the caller.")])
+
+    def test_a_comment_above_a_run_of_directives_gives_each_pragma_s_reason(self) -> None:
+        """The run a pragma stands in may hold other pragmas and the conditionals around them, indented or not."""
+        source = (
+            "// MSVC has a broken warning for unreachable code in this block\n"
+            "#ifdef _MSC_VER\n"
+            "  #pragma warning(push)\n"
+            "  #pragma warning(disable : 4702)\n"
+            "#pragma warning(disable : 4127)\n"
+            "#endif\n"
+        )
+        reason = "MSVC has a broken warning for unreachable code in this block"
+        self.assertEqual(self._reasons({"lib.cpp": source}), [(4, reason), (5, reason)])
+
+    def test_each_directive_of_a_run_may_stand_between(self) -> None:
+        for between in (
+            "#pragma GCC diagnostic push",
+            "# pragma once",
+            "#if defined(__GNUC__)",
+            "#ifdef __GNUC__",
+            "#ifndef _MSC_VER",
+            "#elif defined(__clang__)",
+            "#elifdef __clang__",
+            "#elifndef _MSC_VER",
+            "#else",
+        ):
+            with self.subTest(between=between):
+                source = f'// The value fits.\n{between}\n#pragma GCC diagnostic ignored "-Wconversion"\n'
+                self.assertEqual(self._reasons({"lib.c": source}), [(3, "The value fits.")])
+
+    def test_any_other_line_ends_the_run(self) -> None:
+        others = (
+            "",
+            "#include <vector>",
+            "#define FITS 1",
+            "#undef FITS",
+            "#endif",
+            "int fits; // no #ifdef",
+            "#pragmatic",
+        )
+        for between in others:
+            with self.subTest(between=between):
+                source = (
+                    f"// The value fits.\n{between}\n#pragma GCC diagnostic push\n"
+                    '#pragma GCC diagnostic ignored "-Wconversion"\n'
+                )
+                self.assertEqual(self._reasons({"lib.cpp": source}), [(4, "")])
+
+    def test_a_run_from_the_top_of_the_file_has_no_comment_above(self) -> None:
+        source = "#pragma warning(push)\n#pragma warning(disable : 4702)\nint x;\n// The last line.\n"
+        self.assertEqual(self._reasons({"lib.cpp": source}), [(2, "")])
+
+    def test_only_a_suppression_that_is_of_the_run_looks_above_it(self) -> None:
+        """A marker in a comment on a line of code takes its reason from that line or the one above, as before."""
+        source = "// Windows only.\n#ifdef _WIN32\nint x = (int)y; // NOLINT(google-readability-casting)\n#endif\n"
+        self.assertEqual(self._reasons({"lib.cpp": source}), [(3, "")])
+
+    def test_a_comment_above_a_run_of_attributes_gives_the_reason(self) -> None:
+        source = (
+            "// The bindings are generated.\n#![no_std]\n#![allow(non_snake_case)]\n"
+            "// Checked by the caller.\n#[inline]\n#[allow(clippy::unwrap_used)]\nfn f() {}\n"
+            "mod m {\n    // The table is generated.\n    #[rustfmt::skip]\n    #[allow(dead_code)]\n    fn g() {}\n}\n"
+        )
+        files = {"Cargo.toml": '[package]\nname = "a"\n', "src/lib.rs": source}
+        self.assertEqual(
+            self._reasons(files),
+            [(3, "The bindings are generated."), (6, "Checked by the caller."), (11, "The table is generated.")],
+        )
+
+    def test_a_comment_above_a_run_of_annotations_gives_the_reason(self) -> None:
+        source = (
+            "class A {\n    // The old API returns a raw type.\n    @Override\n"
+            '    @SuppressWarnings("unchecked")\n    public void f() {}\n'
+            '    int n;\n    @Override\n    @SuppressWarnings("rawtypes")\n    public void g() {}\n}\n'
+        )
+        self.assertEqual(self._reasons({"A.java": source}), [(4, "The old API returns a raw type."), (8, "")])
+
+    def test_a_language_s_run_is_its_own(self) -> None:
+        """Python lists no run: a marker in a comment beside a decorator is no annotation, as Java's would be."""
+        source = "# The plugin registers itself.\n@register\n@legacy  # noqa: F821\ndef f(): ...\n"
+        self.assertEqual(self._reasons({"app.py": source}), [(3, "")])
+
+    def test_a_hash_starts_a_comment_in_php_but_not_an_attribute(self) -> None:
+        source = (
+            "<?php\n#[Pure]\n// @phpstan-ignore-next-line\nf();\n"
+            "# The stub lacks this.\n// @phpstan-ignore-next-line\ng();\n"
+        )
+        self.assertEqual(self._reasons({"app.php": source}), [(3, ""), (6, "The stub lacks this.")])
+
+    def test_each_language_s_own_comments_give_the_reason(self) -> None:
+        for path, source, reason in (
+            (
+                "Lib.fs",
+                "(* The mutant is equivalent. *)\n// Stryker disable all\nlet x = 1\n",
+                "The mutant is equivalent.",
+            ),
+            (
+                "Lib.fs",
+                "// The mutant is equivalent.\n// Stryker disable all\nlet x = 1\n",
+                "The mutant is equivalent.",
+            ),
+            (
+                "app.rb",
+                "# The DSL needs this name.\nx = 1 # rubocop:disable Naming/MethodName\n",
+                "The DSL needs this name.",
+            ),
+            (
+                "app.py",
+                "# The import registers the plugin.\nimport plugin  # noqa: F401\n",
+                "The import registers the plugin.",
+            ),
+            (
+                "main.go",
+                "/* The error is logged by the caller. */\nf() //nolint:errcheck\n",
+                "The error is logged by the caller.",
+            ),
+        ):
+            with self.subTest(path=path, source=source):
+                self.assertEqual(self._reasons({path: source}), [(2, reason)])
+
+    def test_every_language_with_a_suppression_syntax_lists_its_comments(self) -> None:
+        listed = [language for entry in policy_tables.load("comments")["comments"] for language in entry["languages"]]
+        self.assertEqual(
+            sorted(listed), sorted({language for marker in known_markers() for language in marker.languages})
+        )
+
+    def test_a_language_that_lists_none_gets_no_reason_from_the_line_above(self) -> None:
+        """A plugin's marker for a language the table does not know: the suppression's own text may still say why."""
+        ignore = re.compile(r"luacheck:\s*ignore(?P<codes>)(?P<reason>[^\n]*)")
+        marker = Marker(tool="luacheck", languages=frozenset({"Lua"}), pattern=ignore)
+        source = "-- The global is the API.\nx = 1 -- luacheck: ignore\ny = 2 -- luacheck: ignore, set by the host\n"
+        found = [each for fact in _marked(source, marker) for each in fact.found]
+        self.assertEqual([(each.line, each.reason) for each in found], [(2, ""), (3, ", set by the host")])
 
 
 class UnsafeRustTests(unittest.TestCase):

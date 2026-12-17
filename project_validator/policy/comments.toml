@@ -1,0 +1,43 @@
+# How each language writes a comment (upstream #711). A comment on the line above an inline suppression gives its reason
+# (docs/rules.md section 7); a line that is one only in another language (`#pragma` in C, `#[inline]` in Rust) gives
+# none. Each `line` is a regular expression for what starts a comment that runs to the line's end, each `block` a pair
+# of them for what opens and closes one. Every language with an inline suppression syntax is listed, and no other.
+#
+# `runs`: a suppression that is a directive, attribute or annotation may stand in an unbroken run of such lines, and the
+# comment above the run gives the reason of each (`// why`, `#ifdef _MSC_VER`, `#pragma warning(push)`, `#pragma
+# warning(disable : 4702)`). Each of `starts` is a regular expression for what starts a line of the run; any other
+# line, a blank one too, ends it.
+
+[[comments]]
+languages = ["C", "C#", "C++", "Go", "Java", "JavaScript", "Objective-C", "Objective-C++", "Rust", "TypeScript"]
+line = ['//']
+block = [['/\*+', '\*/']]
+
+[[comments]]
+languages = ["F#"]
+line = ['//']
+block = [['\(\*+', '\*\)']]
+
+# `#[` opens an attribute.
+[[comments]]
+languages = ["PHP"]
+line = ['//', '#(?!\[)']
+block = [['/\*+', '\*/']]
+
+[[comments]]
+languages = ["Python", "Ruby"]
+line = ['#']
+block = []
+
+# `#include`, `#define` and `#endif` end a run.
+[[runs]]
+languages = ["C", "C++", "Objective-C", "Objective-C++"]
+starts = ['#\s*(?:pragma|if|ifdef|ifndef|elif|elifdef|elifndef|else)\b']
+
+[[runs]]
+languages = ["Java"]
+starts = ['@\w']
+
+[[runs]]
+languages = ["Rust"]
+starts = ['#!?\[']

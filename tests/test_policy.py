@@ -305,6 +305,34 @@ class RetiredCiTableTests(unittest.TestCase):
                 self.assertTrue(travis[f"{key}_why"])
 
 
+class CommentsTableTests(unittest.TestCase):
+    def test_each_entry_lists_its_languages_and_the_patterns_of_their_comments(self) -> None:
+        """#711: sorted languages, and regular expressions for what starts a line comment and bounds a block one."""
+        for entry in policy_tables.load("comments")["comments"]:
+            with self.subTest(languages=entry["languages"]):
+                self.assertEqual(sorted(entry), ["block", "languages", "line"])
+                self.assertEqual(entry["languages"], sorted(set(entry["languages"])))
+                self.assertTrue(entry["line"])
+                for pattern in (*entry["line"], *(bound for pair in entry["block"] for bound in pair)):
+                    re.compile(pattern)
+                self.assertEqual({len(pair) for pair in entry["block"]} - {2}, set())
+
+    def test_each_run_lists_its_languages_and_what_starts_its_lines(self) -> None:
+        """#711: what may stand between a reason's comment and its suppression, for languages whose comments are
+        listed, each once."""
+        table = policy_tables.load("comments")
+        commented = {language for entry in table["comments"] for language in entry["languages"]}
+        listed = [language for entry in table["runs"] for language in entry["languages"]]
+        self.assertEqual(sorted(listed), sorted(set(listed) & commented))
+        for entry in table["runs"]:
+            with self.subTest(languages=entry["languages"]):
+                self.assertEqual(sorted(entry), ["languages", "starts"])
+                self.assertEqual(entry["languages"], sorted(set(entry["languages"])))
+                self.assertTrue(entry["starts"])
+                for pattern in entry["starts"]:
+                    re.compile(pattern)
+
+
 class TemplatesTableTests(unittest.TestCase):
     def test_the_words_and_openers_are_sorted_and_without_repeats(self) -> None:
         """Template markers (upstream #473): name words are lower case; openers match at line start, so no spaces."""

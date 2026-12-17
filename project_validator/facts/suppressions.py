@@ -14,6 +14,7 @@ from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from fnmatch import fnmatchcase
 from functools import cache
+from itertools import dropwhile
 
 from project_validator import policy_tables
 from project_validator.components import known
@@ -249,16 +250,43 @@ def compiler_disabled(commands: Iterable[Command]) -> Iterator[Disabled]:
 
 # A reason in the suppression's own syntax, inside its codes (Rust `reason = "..."`).
 _OWN_REASON = re.compile(r'\breason\s*=\s*"(?P<text>[^"]*)"')
-# A one-line block comment (`/* why */`).
-_BLOCK_COMMENT = re.compile(r"/\*+\s*(?P<text>.*?)\s*\*/$")
 
 
-def _reason_above(lines: list[str], number: int) -> str:
-    """The reason a comment on the line above line `number` (1-based) gives, or "" (docs/rules.md section 7)."""
-    if number < 2:
+@cache
+def _comments(language: str | None) -> tuple[re.Pattern[str], ...]:
+    """What matches a line that is one comment in `language`, its text in `text` (policy/comments.toml): nothing in a
+    language the table lacks."""
+    patterns: list[str] = []
+    for entry in policy_tables.load("comments")["comments"]:
+        if language in entry["languages"]:
+            patterns += [rf"(?:{start})\s*(?P<text>.*)$" for start in entry["line"]]
+            patterns += [rf"(?:{opens})\s*(?P<text>.*?)\s*(?:{closes})$" for opens, closes in entry["block"]]
+    return tuple(re.compile(pattern) for pattern in patterns)
+
+
+@cache
+def _run(language: str | None) -> tuple[re.Pattern[str], ...]:
+    """What matches a line of a run in `language` (policy/comments.toml `runs`): a directive, attribute or annotation
+    that may stand between one that is a suppression and the comment giving its reason."""
+    runs = policy_tables.load("comments")["runs"]
+    return tuple(re.compile(start) for entry in runs if language in entry["languages"] for start in entry["starts"])
+
+
+def _in_run(line: str, language: str | None) -> bool:
+    return any(pattern.match(line.strip()) for pattern in _run(language))
+
+
+def _reason_above(lines: list[str], number: int, language: str | None) -> str:
+    """The reason a comment above line `number` (1-based) gives, or "" (docs/rules.md section 7): a comment in
+    `language`, so neither C's `#pragma` nor Rust's `#[inline]`, on the line above, or above the unbroken run of such
+    lines that line `number` is one of."""
+    above: Iterator[str] = reversed(lines[: number - 1])
+    if _in_run(lines[number - 1], language):
+        above = dropwhile(lambda line: _in_run(line, language), above)
+    nearest = next(above, None)
+    if nearest is None:
         return ""
-    above = lines[number - 2].strip()
-    found = _COMMENT.match(above) or _BLOCK_COMMENT.match(above)
+    found = next(filter(None, (pattern.match(nearest.strip()) for pattern in _comments(language))), None)
     return found["text"].strip() if found is not None and _REASON.search(found["text"]) else ""
 
 
@@ -267,8 +295,8 @@ def _given(*reasons: str) -> str:
     return next((reason.strip() for reason in reasons if _REASON.search(reason)), "")
 
 
-def _found(text: str, marker: Marker) -> tuple[tuple[Suppression, ...], bool]:
-    """Each `marker` suppression in `text`, and whether one covers the whole file."""
+def _found(text: str, marker: Marker, language: str | None) -> tuple[tuple[Suppression, ...], bool]:
+    """Each `marker` suppression in `text`, a file in `language`, and whether one covers the whole file."""
     blanket = marker.blanket is not None and marker.blanket.search(text) is not None
     if marker.find is not None:
         return tuple(marker.find(text)), blanket
@@ -284,8 +312,8 @@ def _found(text: str, marker: Marker) -> tuple[tuple[Suppression, ...], bool]:
         if marker.unprefixed and named and not any(code.startswith(marker.prefix) for code in named):
             tool = marker.unprefixed
         kind = KEY if finding_bugs(marker.tool, rules) else STYLISTIC
-        line = text.count("\n", 0, match.start()) + 1
-        reason = _given(match["reason"] or "", own["text"] if own else "", _reason_above(lines, line))
+        line = text[: match.start()].count("\n") + 1
+        reason = _given(match["reason"] or "", own["text"] if own else "", _reason_above(lines, line, language))
         found.append(Suppression(rules=rules, justified=bool(reason), kind=kind, line=line, tool=tool, reason=reason))
     return tuple(found), blanket
 
@@ -301,7 +329,7 @@ def suppression_facts(project: Project, facts: Facts, markers: Iterable[Marker])
             continue
         text = project.read_text(source.path)
         for marker in matching:
-            found, blanket = _found(text, marker)
+            found, blanket = _found(text, marker, source.language)
             if found or blanket:
                 yield Suppressions(origin=Origin(path=source.path), tool=marker.tool, found=found, blanket=blanket)
 
