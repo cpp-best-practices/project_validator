@@ -308,6 +308,12 @@ class InertCommandsTableTests(unittest.TestCase):
         self.assertEqual(len(listed), len(set(listed)))
         self.assertFalse(set(listed) & {build[0] for build in table["builds"]})
 
+    def test_what_builds_nothing_is_what_some_tool_can_do(self) -> None:
+        listed = policy_tables.load("inert_commands")["capabilities_that_build_nothing"]
+        self.assertEqual(listed, sorted(set(listed)))
+        discover()
+        self.assertLessEqual(set(listed), {capability for tool in known_tools() for capability in tool.can})
+
 
 class FixCommitsTableTests(unittest.TestCase):
     """Steps that commit a job's fixes (upstream #728): action names as `action_repository` gives them."""

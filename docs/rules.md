@@ -271,8 +271,8 @@ Bars that are not flags:
 - A background command can fail CI only when its `$!` is recorded and later named by a `wait` whose status is
   checked (`if ! wait "$pid"`, `wait "$pid" ||`, or under `set -e`; go-github's per-module loops).
 - A job that builds nothing is no platform the project is built on (`platform-matrix`, `ci-build-types`): it only
-  uses actions that run none of the project, formats code, or handles files and publishes what another job built
-  (`find`, `cp`, `gh release`; `policy/inert_commands.toml`).
+  uses actions that run none of the project, formats code, lints the CI configuration (#745), or handles files and
+  publishes what another job built (`find`, `cp`, `gh release`; `policy/inert_commands.toml`).
 
 ## 6. Outside the repository
 

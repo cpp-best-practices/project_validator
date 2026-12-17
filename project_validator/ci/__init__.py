@@ -33,7 +33,6 @@ from project_validator.facts import (
     resolved,
 )
 from project_validator.facts.expansion import action_repository, required, script_facts
-from project_validator.facts.formatting import FORMAT
 from project_validator.facts.jobs import Job, Toolchain
 from project_validator.facts.shell import CMD, POSIX
 from project_validator.facts.tools import Condition, Run, Tool, known_tools, provided, when
@@ -60,6 +59,8 @@ _PLACEHOLDER_ACTIONS = frozenset(policy_tables.load("placeholders")["ci"]["actio
 # Programs that build nothing, each as the first word of a command (policy/inert_commands.toml).
 _HANDLE_FILES = frozenset((name,) for name in policy_tables.load("inert_commands")["programs_that_build_nothing"])
 _DO_NOTHING = frozenset((name,) for name in policy_tables.load("inert_commands")["programs_that_do_nothing"])
+# What a tool can do that builds nothing (the same file).
+_BUILD_NOTHING = frozenset(policy_tables.load("inert_commands")["capabilities_that_build_nothing"])
 
 
 # The aspect of the tools that lint CI configuration; each provides it at the providers it lints.
@@ -307,7 +308,8 @@ def job_facts(facts: Facts, project: Project) -> Iterator[Job]:
 
 def _builds_nothing(steps: Iterable[Command | ActionStep], facts: Facts) -> bool:
     """Whether a job neither builds nor tests: it uses only placeholder or inert actions (upstream #489), or actions
-    whose commands are read, and every command it runs only formats code (#682), handles files or publishes (#724).
+    whose commands are read, and every command it runs only formats code (#682), lints the CI configuration (#745),
+    handles files or publishes (#724).
     Other GitHub actions may build (CodeQL's autobuild)."""
     steps = tuple(steps)
     commands = [step for step in steps if isinstance(step, Command)]
@@ -316,7 +318,7 @@ def _builds_nothing(steps: Iterable[Command | ActionStep], facts: Facts) -> bool
     idle = _idle_programs(commands)
     return (
         bool(steps)
-        and all(command.words[:1] in idle or _formats(command, facts) for command in commands)
+        and all(command.words[:1] in idle or _only_reads(command, facts) for command in commands)
         and all(step.origin in read or _runs_none(action_repository(step.uses)) for step in actions)
     )
 
@@ -329,9 +331,9 @@ def _idle_programs(commands: Iterable[Command]) -> frozenset[tuple[str, ...]]:
     return _HANDLE_FILES | _DO_NOTHING if handling else frozenset()
 
 
-def _formats(command: Command, facts: Facts) -> bool:
-    """Whether `command` is a formatter's run, which builds nothing."""
-    return any(set(tool.can) == {FORMAT} and tool.claims(command, facts) is not None for tool in known_tools())
+def _only_reads(command: Command, facts: Facts) -> bool:
+    """Whether `command` is the run of a tool that builds nothing: a formatter's, or a CI configuration linter's."""
+    return any(not set(tool.can) - _BUILD_NOTHING and tool.claims(command, facts) is not None for tool in known_tools())
 
 
 def _runs_none(repository: str) -> bool:

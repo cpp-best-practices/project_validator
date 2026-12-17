@@ -150,6 +150,24 @@ class BuildingJobsTests(unittest.TestCase):
                 files = {".github/workflows/format.yml": self.FORMAT + step, "a.cpp": "int x;\n"}
                 self.assertEqual(len(ci_jobs(files)), 1)
 
+    # compiler-explorer's lint-actions job (#745): it lints the workflows and builds none of the project.
+    LINT = (
+        "jobs:\n  actionlint:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n"
+        "      - uses: docker://rhysd/actionlint:1.7.12\n"
+    )
+
+    def test_a_job_that_only_lints_the_ci_configuration_is_no_build(self) -> None:
+        for workflow in (self.LINT, self.LINT + "      - run: zizmor .github\n      - run: clang-format -i a.cpp\n"):
+            with self.subTest(workflow=workflow):
+                files = {".github/workflows/lint.yml": workflow, "a.cpp": "int x;\n"}
+                self.assertEqual(ci_jobs(files), ())
+
+    def test_a_job_that_lints_the_ci_configuration_and_runs_anything_else_may_build(self) -> None:
+        for step in ("      - run: make\n", "      - run: clang-tidy a.cpp\n"):
+            with self.subTest(step=step):
+                files = {".github/workflows/lint.yml": self.LINT + step, "a.cpp": "int x;\n"}
+                self.assertEqual(len(ci_jobs(files)), 1)
+
     # ChaiScript's publishing job (#724): it downloads what another job built and publishes it.
     PUBLISH = (
         "jobs:\n  publish:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/download-artifact@v4\n"

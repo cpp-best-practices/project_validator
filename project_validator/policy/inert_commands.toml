@@ -11,6 +11,9 @@ programs_that_only_fail = ["false"]
 # Programs that handle files or publish what another job built: a job that runs only these, formatters and, beside
 # them, programs that do nothing builds nothing, so it is no platform the project is built on (upstream #724).
 programs_that_build_nothing = ["cat", "cp", "find", "gh", "ls", "mkdir", "mv", "rm"]
+# What a tool can do that builds nothing: a job whose tools can do nothing else (they format code, or lint the CI
+# configuration) is no platform either (upstream #682, #745).
+capabilities_that_build_nothing = ["ci-lint", "format"]
 
 # Builds, for `test_run_paths` (upstream #476): a build writes outputs without naming them (`make` writing `./test`), so
 # after one in the same job any path may exist, except a project source or build file (`dotnet test missing.csproj`),
