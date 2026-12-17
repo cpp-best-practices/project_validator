@@ -657,3 +657,6 @@ None.
   where its manifest is. One script with no manifest failed the first and warned the second (#722).
 - 2026-12-17: A job that only handles files and publishes what another job built is no build platform; it was
   counted as a C++ build with the runner's default compiler (#724).
+- 2026-12-17: decent_ci is a known CI: its files at the root (`.decent_ci.yaml`, `.decent_ci-<OS>.yaml`) are
+  recognised, not read, and it needs evidence that it runs, as every CI set up outside the repository does. The
+  plan adds no new CI service; the maintainer allowed this one, because projects in use build with it (#719).

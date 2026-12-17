@@ -66,8 +66,8 @@ and units'.
 
 CI configuration is parsed: GitHub Actions (with matrices), GitLab CI (local includes, `extends:`, `!reference`), Travis
 CI, CircleCI (with the orbs in `policy/circleci_orbs.toml`), Azure Pipelines, AppVeyor, Google Cloud Build, sourcehut
-builds and Read the Docs. Jenkins, Buildkite, Drone, Cirrus CI, Bitbucket Pipelines and Woodpecker are scanned
-heuristically.
+builds and Read the Docs. Jenkins, Buildkite, decent_ci, Drone, Cirrus CI, Bitbucket Pipelines and Woodpecker are
+scanned heuristically.
 
 A job is judged by what it runs: its commands, the commands those run in turn (scripts, make targets, package scripts,
 tox environments, launchers such as `npx` and `uv run`), its image, environment and actions. A step whose `if:` is false

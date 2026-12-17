@@ -79,6 +79,8 @@ def ci_linter(name: str, provider: str, how: str, runs: Condition) -> Tool:
 class CiProvider:
     name: str
     files: tuple[str, ...] = ()
+    # The names of its files at the root, where they vary (decent_ci's `.decent_ci-<OS>.yaml`).
+    root_names: re.Pattern[str] | None = None
     directories: tuple[str, ...] = ()
     suffixes: tuple[str, ...] = (".yml", ".yaml")
     # How to add a linter of its configuration (its linters are `ci_linter` tools).
@@ -108,6 +110,8 @@ class CiProvider:
 
     def config_files(self, project: Project) -> list[str]:
         found = [path for path in self.files if project.exists(path)]
+        if (names := self.root_names) is not None:
+            found.extend(path for path in project.files() if names.fullmatch(path))
         for directory in self.directories:
             found.extend(project.files_in(directory, self.suffixes))
         if not found:

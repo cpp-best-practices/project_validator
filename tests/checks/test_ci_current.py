@@ -555,6 +555,65 @@ class EvidenceTests(unittest.TestCase):
             self.assertIn("appveyor.yml", [found.path for found in context.live_ci_files])
 
 
+class DecentCiTests(unittest.TestCase):
+    """decent_ci (upstream #719): a self-hosted CI known by its files at the root, set up outside the repository."""
+
+    CONFIGURATION = "compilers:\n  - name: gcc\n    version: 4.8\n"
+    SETUP = "decent_ci builds a repository only on a machine set up for it outside the repository"
+
+    def test_each_of_its_file_names_needs_evidence_that_it_runs(self) -> None:
+        # Its own names (lib/configuration.rb): the shared file, then one per OS, OS release or distribution.
+        for path in (
+            ".decent_ci.yaml",
+            ".decent_ci-Linux.yaml",
+            ".decent_ci-MacOS.yaml",
+            ".decent_ci-Windows-10.yaml",
+            ".decent_ci-Linux-Ubuntu.yaml",
+        ):
+            with self.subTest(path=path):
+                result = _run({**WORKFLOW, path: self.CONFIGURATION})
+                self.assertEqual(result.status, Status.ERROR)
+                self.assertEqual(
+                    result.message, "whether decent_ci runs is unknown: nothing in the repository shows it"
+                )
+                self.assertIn(
+                    f"{path}: no README badge or history shows that decent_ci runs it: {self.SETUP}", result.details
+                )
+
+    def test_a_file_it_does_not_read_is_none_of_its_configuration(self) -> None:
+        for path in (
+            "ci/.decent_ci.yaml",
+            ".decent_ci.yml",
+            ".decent_ci_notes.yaml",
+            "decent_ci.yaml",
+            ".decent_ci.yaml.bak",
+            ".decent_ci-Linux-Ubuntu-22.yaml",
+        ):
+            with self.subTest(path=path):
+                result = _run({**WORKFLOW, path: self.CONFIGURATION})
+                self.assertEqual(result, Result.passed("no CI configuration is known to be defunct"))
+
+    def test_its_files_left_years_behind_another_ci_are_not_shown_to_run(self) -> None:
+        # ChaiScript: four files last changed between 2014 and 2016, beside workflows of 2026.
+        files = {**WORKFLOW, ".decent_ci.yaml": self.CONFIGURATION, ".decent_ci-Linux.yaml": self.CONFIGURATION}
+        result = _run_with_history(
+            files,
+            [
+                ([".decent_ci.yaml"], "2014-08-02T10:00:00Z"),
+                ([".decent_ci-Linux.yaml"], "2016-03-05T10:00:00Z"),
+                ([".github"], "2026-04-14T17:49:00Z"),
+            ],
+        )
+        self.assertEqual(
+            result,
+            Result.warned(
+                "decent_ci is not shown to run here, so it can break unnoticed",
+                ".decent_ci-Linux.yaml: last changed 2016-03-05, 10 years before GitHub Actions (2026-04-14)",
+                REMOVE_HINT,
+            ),
+        )
+
+
 class DefunctPlatformTests(unittest.TestCase):
     def test_a_macos_job_only_a_defunct_travis_configuration_has_is_no_macos(self) -> None:
         """Regression: platform-matrix credited woo's defunct osx job as macOS."""
