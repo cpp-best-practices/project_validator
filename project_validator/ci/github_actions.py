@@ -28,6 +28,7 @@ from project_validator.facts import (
 from project_validator.facts.exit_status import ERREXIT, STRICT, Shell, shell_of
 from project_validator.facts.expansion import (
     ELSEWHERE,
+    OUTSIDE,
     Action,
     advised,
     known_action,
@@ -458,7 +459,7 @@ class _Combination:
             env=self.substituted(known.env),
         )
         rechecked = _rechecked(steps)
-        moved = _checked_out_to(steps)
+        moved, others = _checked_out_to(steps), _others(steps, self.load)
         for number, step in enumerate(steps):
             if isinstance(step, Mapping):
                 # Earlier $GITHUB_ENV writes are in its environment and expressions.
@@ -466,7 +467,7 @@ class _Combination:
                 found = here.step_facts(
                     Origin(path=self.origin.path, at=(*self.origin.at, "steps", number)), step, known
                 )
-                yield from (_at_root(fact, moved) for fact in found) if moved else found
+                yield from (_placed(fact, moved, others[number]) for fact in found)
                 known = _after(step, here, known)
 
     def step_facts(
@@ -867,18 +868,38 @@ def relabelled(project: Project, facts: Iterable[Fact]) -> Iterator[Fact]:
             yield fact
 
 
-def _checked_out_to(steps: list[object]) -> tuple[str, ...]:
-    """The folders a job checks its own repository out to (`actions/checkout` with `path:` and no other repository)."""
-    found = []
-    for step in steps:
+def _checkouts(steps: list[object]) -> Iterator[tuple[int, str, str]]:
+    """Each `actions/checkout` step of a job that says where it checks out to: its number, the `repository:` it names
+    ("" for the job's own) and the folder ("" for the workspace root)."""
+    for number, step in enumerate(steps):
         if isinstance(step, Mapping) and str(step.get("uses", "")).startswith("actions/checkout@"):
             given = step.get("with")
             inputs = given if isinstance(given, Mapping) else {}
-            repository = str(inputs.get("repository", "")).strip()
             path = str(inputs.get("path", "")).strip().strip("/").removeprefix("./")
-            if path and "${{" not in path and repository in ("", "${{ github.repository }}"):
-                found.append(path)
-    return tuple(found)
+            if "${{" not in path:
+                yield number, str(inputs.get("repository", "")).strip(), path
+
+
+def _checked_out_to(steps: list[object]) -> tuple[str, ...]:
+    """The folders a job checks its own repository out to (`actions/checkout` with `path:` and no other repository)."""
+    own = ("", "${{ github.repository }}")
+    return tuple(path for _, repository, path in _checkouts(steps) if path and repository in own)
+
+
+def _others(steps: list[object], load: Load | None) -> list[tuple[str, ...]]:
+    """For each step of a job, the folders that hold another repository when it runs ("" is the workspace root):
+    where the last `actions/checkout` before it put a `repository:` named in full that is not the project's. One an
+    expression names may be the project's (a pull request's head)."""
+    own = load(REPOSITORY) if load is not None else None
+    placed = {number: (repository, path) for number, repository, path in _checkouts(steps)}
+    held: dict[str, bool] = {}
+    found = []
+    for number in range(len(steps)):
+        found.append(tuple(folder for folder, other in held.items() if other))
+        if number in placed:
+            repository, path = placed[number]
+            held[path] = bool(repository) and "${{" not in repository and repository.lower() != str(own).lower()
+    return found
 
 
 def _rooted_action(uses: str, moved: tuple[str, ...]) -> str:
@@ -889,11 +910,25 @@ def _rooted_action(uses: str, moved: tuple[str, ...]) -> str:
     return uses
 
 
-def _at_root(fact: Fact, moved: tuple[str, ...]) -> Fact:
-    """A command of a job that checked the repository out to a folder, with that folder's paths as the repository's
-    (`source/ci/build.sh` is `ci/build.sh`)."""
+def _placed(fact: Fact, moved: tuple[str, ...], others: tuple[str, ...]) -> Fact:
+    """A fact of a step, a command where the job's checkouts put it: at the project's root where it runs in, or names,
+    a folder the project is checked out to (`moved`, see `_at_root`); outside the project where it runs in a folder
+    of `others` (upstream #742). A folder a variable names is left as written."""
     if not isinstance(fact, Command):
         return fact
+    rooted = _at_root(fact, moved) if moved else fact
+    here = fact.directory or "."
+    named = (rooted.argv, rooted.directory or ".") != (fact.argv, here)
+    taken = "" in others and not named and not here.startswith("$")
+    # The root's own `/` is the start of an absolute path alone, which is outside already.
+    if taken or any(f"{posixpath.normpath(here)}/".startswith(f"{folder}/") for folder in others):
+        return replace(fact, directory=posixpath.normpath(posixpath.join(OUTSIDE, here)))
+    return rooted
+
+
+def _at_root(fact: Command, moved: tuple[str, ...]) -> Command:
+    """A command of a job that checked the repository out to a folder, with that folder's paths as the repository's
+    (`source/ci/build.sh` is `ci/build.sh`)."""
 
     def rooted(word: str) -> str:
         for folder in moved:
@@ -908,7 +943,7 @@ def _at_root(fact: Fact, moved: tuple[str, ...]) -> Fact:
 
     def relative(word: str) -> str:
         """A relative path landing in the folder from elsewhere (`../source/ci/test.sh` from `build`)."""
-        if "/" not in word or word.startswith(("-", "$", "/")) or fact.directory is None:
+        if "/" not in word or word.startswith(("-", "$")) or fact.directory is None:
             return rooted(word)
         landed = posixpath.normpath(posixpath.join(fact.directory, word))
         moved_to = rooted(landed)
