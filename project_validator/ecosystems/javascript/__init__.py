@@ -25,6 +25,7 @@ from project_validator.ecosystems.model import (
     VERSION_FILE_CONTENTS,
     BuildSystem,
     Ecosystem,
+    setting_pattern,
     subcommands,
     toolchain_patterns,
 )
@@ -1179,11 +1180,11 @@ def _pnpm_runtime(inputs: Mapping[str, str]) -> str | None:
 
 
 RUNTIME_VERSIONS = (
-    re.compile(rf"\bnode-version\W+{_VERSION}|lts/[\w*-]+|latest|current|node)"),
+    re.compile(setting_pattern("node-version", rf"{_VERSION}|lts/[\w*-]+|latest|current|node)")),
     re.compile(r"\bnode:(\d+(?:\.\d+)*)"),
-    re.compile(rf"\bdeno-version\W+v?{_VERSION}|canary|lts|rc)"),
+    re.compile(setting_pattern("deno-version", rf"v?{_VERSION}|canary|lts|rc)")),
     re.compile(r"\bdenoland/deno:(?:\w+-)?(\d+(?:\.\d+)*)"),
-    re.compile(rf"\bbun-version\W+{_VERSION}|latest|canary)"),
+    re.compile(setting_pattern("bun-version", rf"{_VERSION}|latest|canary)")),
     re.compile(r"\boven/bun:(\d+(?:\.\d+)*)"),
 )
 

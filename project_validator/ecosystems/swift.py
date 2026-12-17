@@ -14,7 +14,7 @@ from project_validator.build_configurations import build_type_kinds
 from project_validator.build_systems.bazel.build import BAZEL
 from project_validator.build_systems.model import standalone_package
 from project_validator.core import Detail
-from project_validator.ecosystems.model import BuildSystem, Ecosystem, subcommands, toolchain_patterns
+from project_validator.ecosystems.model import BuildSystem, Ecosystem, setting_pattern, subcommands, toolchain_patterns
 from project_validator.facts import Command, Fact, Facts, Setting, Unknown, resolved
 from project_validator.facts.analysis import analysed, analyzer
 from project_validator.facts.arguments import has_option, option_values, starts_with
@@ -530,7 +530,10 @@ SWIFT = Ecosystem(
         SWIFT_LANGUAGE,
         inputs=("swift-version",),
         images=("swift",),
-        more=(r"\bxcode-version\W+(\d+(?:\.\d+)*|latest(?:-stable)?)", r"\bXcode_(\d+(?:\.\d+)*)\.app\b"),
+        more=(
+            setting_pattern("xcode-version", r"(\d+(?:\.\d+)*|latest(?:-stable)?)"),
+            r"\bXcode_(\d+(?:\.\d+)*)\.app\b",
+        ),
         programs=(*subcommands("swift", "build", "test", "run", "package"), "xcodebuild"),
         setup=("swift",),
         steps=(("compnerd/gha-setup-swift", _setup_swift),),

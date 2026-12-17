@@ -1,13 +1,18 @@
 from __future__ import annotations
 
+import json
+import re
 import unittest
+from dataclasses import replace
 from functools import partial
+from typing import Any
 from unittest import mock
 
 from project_validator import ci, yaml_support
 from project_validator.ci import CiAnalysis, _matrix_text, find_ci_files
 from project_validator.core import Project
-from project_validator.facts import Command, Facts
+from project_validator.ecosystems.model import setting_pattern, toolchain_patterns
+from project_validator.facts import CiJob, Command, Facts, Origin
 from project_validator.facts.formatting import FORMAT
 from project_validator.facts.jobs import Toolchain
 from project_validator.facts.tools import Run, Tool
@@ -221,11 +226,174 @@ class JobFactsTests(unittest.TestCase):
         [job] = ci_jobs(files)
         self.assertEqual(job.toolchains, frozenset({Toolchain(language="Rust", version="1.80")}))
 
+    def test_a_file_s_name_is_no_setting_that_gives_a_version(self) -> None:
+        """compiler-explorer's find-node (#748): `.node-version` ends one command and `$1` starts the next."""
+        projects = {
+            ".node-version": {"package.json": "{}"},
+            ".python-version": {"pyproject.toml": "[project]\nname='a'\n"},
+            ".java-version": {"pom.xml": "<project/>\n"},
+            ".xcode-version": {"Package.swift": "// swift-tools-version:5.9\n"},
+        }
+        for name, project in projects.items():
+            for script in (f'MIN="$(sed q "$ROOT/{name}")"\n"$1" --version', f'test "$(cat {name})" = 3'):
+                with self.subTest(script=script):
+                    [job] = ci_jobs({**github_job("ubuntu-latest", script), **project})
+                    self.assertEqual(job.toolchains, frozenset())
+
+    def test_a_setting_gives_its_version_on_its_own_line(self) -> None:
+        for setting in ("node-version", "python-version", "java-version", "xcode-version"):
+            with self.subTest(setting=setting):
+                others = (f"echo {setting}\n3 --version", f"tool --my{setting} 3", f"tool --{setting}s 3")
+                for line in (*others, f"tool --{setting}3"):
+                    [other] = ci_jobs(github_job("ubuntu-latest", line))
+                    self.assertEqual(other.toolchains, frozenset(), line)
+                [beside] = ci_jobs(github_job("ubuntu-latest", f"tool --{setting} 3"))
+                self.assertEqual({toolchain.version for toolchain in beside.toolchains}, {"3"})
+
+    def test_toolchain_patterns_keep_what_they_are_given(self) -> None:
+        """Asked of patterns made here: each ecosystem makes its own once, when it is loaded."""
+        label, pin = (re.compile("arm"), "arm64"), ("widget-toolchain", re.compile(r"channel = (\S+)"))
+        step = ("widget/setup", lambda inputs: inputs.get("version"))
+        patterns = toolchain_patterns(
+            "Widget",
+            programs=("widget", ("widget", "run")),
+            directories=("~/.widget",),
+            labelled=[label],
+            steps=[step],
+            pinned_by=[pin],
+        )
+        kept = (patterns.language, patterns.programs, patterns.directories)
+        self.assertEqual(kept, ("Widget", (("widget",), ("widget", "run")), ("~/.widget",)))
+        self.assertEqual((patterns.labelled, patterns.steps, patterns.pinned_by), ((label,), (step,), (pin,)))
+
+    def test_a_setting_s_pattern_as_it_is_made(self) -> None:
+        """Asked of patterns made here: each ecosystem makes its own once, when it is loaded. A setup input also
+        takes no ref (`@3`) or range (`>=3`) for a version."""
+        setting = re.compile(setting_pattern("widget-version", r"(\d+)"))
+        [by_input] = toolchain_patterns("Widget", version=r"(\d+)", inputs=("widget-version",)).versions
+        texts = {
+            "widget-version: 3": ("3", "3"),
+            "--widget-version=3": ("3", "3"),
+            "widget-version@3": ("3", None),
+            "widget-version >=3": ("3", None),
+            "widget-version\n3": (None, None),
+            ".widget-version 3": (None, None),
+            "mywidget-version 3": (None, None),
+            "widget-version3": (None, None),
+        }
+        for text, versions in texts.items():
+            with self.subTest(text=text):
+                found = (setting.search(text), by_input.search(text))
+                self.assertEqual(tuple(match.group(1) if match else None for match in found), versions)
+
+    def test_a_range_or_a_ref_after_a_setup_input_is_no_version(self) -> None:
+        for line in ("tool --python-version '>=3'", "tool x/python-version@3", "tool python-version/3"):
+            with self.subTest(line=line):
+                [job] = ci_jobs(github_job("ubuntu-latest", line))
+                self.assertEqual(job.toolchains, frozenset())
+
     def test_the_runner_s_compiler_is_taken_only_in_a_project_that_compiles(self) -> None:
         [python] = ci_jobs({**github_job("ubuntu-latest", "./run.sh"), "pyproject.toml": "[project]\nname='a'\n"})
         self.assertEqual((python.compilers, python.default_compiler), (frozenset(), False))
         [c] = ci_jobs({**github_job("ubuntu-latest", "./run.sh"), "a.c": "int x;\n"})
         self.assertEqual((c.compilers, c.default_compiler), (frozenset({"gcc"}), True))
+
+
+# A workflow whose jobs say each thing a job fact holds.
+JOBS = {
+    "build": {
+        "name": "Build ${{ matrix.compiler }}",
+        "runs-on": "${{ matrix.os }}",
+        "strategy": {
+            "matrix": {"os": ["ubuntu-24.04-arm"], "compiler": ["gcc"], "jobs": [4], "flags": [{"lto": True}]}
+        },
+        "container": {"image": "ghcr.io/acme/build:${{ matrix.compiler }}"},
+        "services": {"db": {"image": "postgres:16"}, "cache": "redis:7", "ports": {"ports": ["1:1"]}},
+        "env": {"CC": "${{ matrix.compiler }}", "LEVEL": "${{ env.MODE }}-${{ matrix.jobs }}"},
+        "steps": [{"uses": "actions/checkout@v4"}, {"run": "make"}],
+    },
+    "image": {"runs-on": "macos-14", "container": "alpine:3", "steps": [{"run": "make"}]},
+    "computed": {
+        "runs-on": "ubuntu-latest",
+        "strategy": {"matrix": "${{ fromJSON(needs.plan.outputs.matrix) }}"},
+        "steps": [{"run": "make"}],
+    },
+    "vm": {"runs-on": "ubuntu-latest", "steps": [{"uses": "vmactions/freebsd-vm@v1", "with": {"run": "make"}}]},
+    "others": {
+        "runs-on": "ubuntu-latest",
+        "steps": [{"uses": "actions/checkout@v4", "with": {"repository": "octo/infra"}}, {"run": "make"}],
+    },
+    "labels": {
+        "runs-on": ["self-hosted", "linux", "ARM64"],
+        "strategy": {"matrix": {"compiler": ["clang"]}},
+        "steps": [{"run": "make"}],
+    },
+    "call": {"uses": "./.github/workflows/called.yml", "with": {"runner": "ubuntu-24.04-arm"}},
+}
+CALLED = {
+    "on": {"workflow_call": {"inputs": {"runner": {"type": "string"}}}},
+    "jobs": {"inner": {"runs-on": "${{ inputs.runner }}", "steps": [{"run": "make"}]}},
+}
+
+
+class GitHubJobFactTests(unittest.TestCase):
+    """The job fact of a GitHub Actions job, field by field."""
+
+    def _jobs(self) -> dict[str, CiJob]:
+        workflow = {"on": "push", "env": {"MODE": "ci"}, "jobs": JOBS}
+        files = {".github/workflows/ci.yml": json.dumps(workflow), ".github/workflows/called.yml": json.dumps(CALLED)}
+        with temp_project({**files, "a.c": "int x;\n"}) as root:
+            found = make_context(root).facts.of(CiJob)
+        # Where in the file a job is written is not asked here.
+        return {job.id.rpartition(":")[2]: replace(job, origin=replace(job.origin, span=None)) for job in found}
+
+    def _expected(self, key: str, **fields: object) -> CiJob:
+        """The fact of the job `key` of an x64 Linux runner, but for `fields`."""
+        path = ".github/workflows/ci.yml"
+        given: dict[str, Any] = {"name": key, "os": "linux", "arch": "x64", "env": {"MODE": "ci"}, **fields}
+        return CiJob(origin=Origin(path=path, at=("jobs", key)), id=f"{path}:{key}", provider="GitHub Actions", **given)
+
+    def test_a_job_s_matrix_container_services_and_environment(self) -> None:
+        expected = self._expected(
+            "build",
+            name="Build gcc",
+            arch="arm64",
+            matrix={"os": "ubuntu-24.04-arm", "compiler": "gcc", "jobs": "4", "flags": '{"lto": true}'},
+            image="ghcr.io/acme/build:gcc",
+            services=("postgres:16", "redis:7"),
+            env={"MODE": "ci", "CC": "gcc", "LEVEL": "ci-4"},
+        )
+        self.assertEqual(self._jobs()["build"], expected)
+
+    def test_a_container_named_alone_is_the_image(self) -> None:
+        self.assertEqual(self._jobs()["image"], self._expected("image", arch="arm64", image="alpine:3"))
+
+    def test_a_matrix_an_expression_computes_is_said_in_the_name(self) -> None:
+        expected = self._expected("computed", name="computed (matrix computed by an expression)")
+        self.assertEqual(self._jobs()["computed"], expected)
+
+    def test_a_virtual_machine_step_gives_the_os(self) -> None:
+        self.assertEqual(self._jobs()["vm"], self._expected("vm", os="freebsd"))
+
+    def test_a_matrix_job_with_no_expression_in_its_name_is_named_with_its_values(self) -> None:
+        expected = self._expected("labels", name="labels (clang)", arch="arm64", matrix={"compiler": "clang"})
+        self.assertEqual(self._jobs()["labels"], expected)
+
+    def test_a_called_workflow_s_job_runs_where_its_inputs_say(self) -> None:
+        path, called = ".github/workflows/ci.yml", ".github/workflows/called.yml"
+        expected = CiJob(
+            origin=Origin(path=called, at=("jobs", "inner")),
+            id=f"{path}:call → {called}:inner",
+            provider="GitHub Actions",
+            name="inner",
+            os="linux",
+            arch="arm64",
+        )
+        self.assertEqual(self._jobs()["inner"], expected)
+
+    def test_a_job_with_only_other_repositories_builds_nothing(self) -> None:
+        self.assertEqual(self._jobs()["others"], self._expected("others", builds=False))
+        self.assertIs(self._jobs()["build"].builds, True)
 
 
 WORKFLOW = {".github/workflows/ci.yml": "jobs:\n  a:\n    runs-on: ubuntu-latest\n    steps: []\n"}

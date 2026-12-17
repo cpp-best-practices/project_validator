@@ -114,6 +114,12 @@ def input_named(name: str) -> Callable[[Mapping[str, str]], str | None]:
     return lambda inputs: inputs.get(name) or None
 
 
+def setting_pattern(name: str, value: str, between: str = r"[^\w\n]") -> str:
+    """A regex for the setting `name` giving `value` on its line (`node-version: 22`, `--node-version=22`). A file's
+    name (`.node-version`) is no setting, and what the next line starts with is no value of it (upstream #748)."""
+    return rf"(?<![\w.]){re.escape(name)}{between}+{value}"
+
+
 def toolchain_patterns(
     language: str,
     *,
@@ -131,7 +137,7 @@ def toolchain_patterns(
     pinned_by: Iterable[tuple[str, re.Pattern[str]]] = (),
 ) -> ToolchainPatterns:
     """ToolchainPatterns for `language`; `version` (one group) is matched in setup `inputs` and `images` tags."""
-    by_input = (rf"\b{re.escape(name)}[^\w@/<>]+{version}" for name in inputs)  # not a ref (`@17d8`) or range
+    by_input = (setting_pattern(name, version, r"[^\w@/<>\n]") for name in inputs)  # not a ref (`@17d8`) or range
     by_image = (rf"\b{re.escape(image)}:{image_version or version}" for image in images)
     return ToolchainPatterns(
         language=language,

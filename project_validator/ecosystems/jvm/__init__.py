@@ -12,7 +12,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 from project_validator.core import Context
-from project_validator.ecosystems.model import BuildSystem, Ecosystem, input_named, toolchain_patterns
+from project_validator.ecosystems.model import BuildSystem, Ecosystem, input_named, setting_pattern, toolchain_patterns
 from project_validator.facts import Command, Facts, Origin, Setting, resolved
 from project_validator.facts.arguments import option_values, positional, program
 from project_validator.facts.axes import versions_axis
@@ -326,7 +326,7 @@ _JDK = r"(\d+(?:\.\d+)*)"
 
 
 JDK_VERSIONS = (
-    re.compile(rf"\bjava-version\W+{_JDK}"),
+    re.compile(setting_pattern("java-version", _JDK)),
     # coursier/setup-action's `jvm` input: `jvm: 21`, `jvm: temurin:21`.
     re.compile(rf"\bjvm:\s*(?:[\w-]+:)?{_JDK}\b"),
     re.compile(rf"\b(?:eclipse-temurin|openjdk|amazoncorretto|sapmachine|azul/zulu-openjdk\w*):{_JDK}"),
