@@ -18,9 +18,10 @@ from project_validator.facts.structure import SourceFile
 from project_validator.facts.tools import InertRun, ToolRun
 from project_validator.judging import labelled
 from project_validator.views import html, text, tui
-from tests.support import GITHUB_WORKFLOW, github_job, make_context, temp_project
+from tests.support import GITHUB_WORKFLOW, PUSH_TO_MAIN, github_job, make_context, temp_project
 
 LINES = "x = 1\n"
+LATE_COVERAGE = "pytest-cov runs only after merge"
 PYTHON = {
     "pyproject.toml": "[project]\nname = 'app'\n",
     "app/__init__.py": LINES * 30,
@@ -35,6 +36,10 @@ def _run(
 ) -> Result:
     with temp_project({**(files or PYTHON), **github_job("ubuntu-latest", *steps)}) as root:
         return check.run(make_context(root, Options(allow_unknown=allow_unknown)))
+
+
+def _workflow(*steps: str, on: object = None) -> str:
+    return github_job("ubuntu-latest", *steps, on=on)[GITHUB_WORKFLOW]
 
 
 def _paths(line: str, tool: str = "ruff check", files: dict[str, str] | None = None) -> tuple[str, ...]:
@@ -296,7 +301,33 @@ class ExcludeTests(unittest.TestCase):
             "pytest tests --cov --cov-branch --cov-fail-under=90",
         ):
             with self.subTest(line=line):  # the tests a run selects are not what it measures
-                self.assertNotEqual(_run(line, files=PYTHON, check=coverage).status, Status.FAIL)
+                self.assertEqual(_run(line, files=PYTHON, check=coverage).status, Status.PASS)
+
+    def test_what_coverage_after_merge_measures_counts_as_late(self) -> None:
+        """What only a threshold after merge measures warns; what no run measures fails (upstream #739)."""
+
+        def run(before: str, late: str) -> Result:
+            """Coverage gated before merge on what `before` measures (if anything) and after it on `late`."""
+            gate = "--cov-branch --cov-fail-under=90"
+            files = {**PYTHON, ".github/workflows/main.yml": _workflow(f"pytest {late} {gate}", on=PUSH_TO_MAIN)}
+            with temp_project(
+                {**files, GITHUB_WORKFLOW: _workflow(f"pytest {before} {gate}")} if before else files
+            ) as root:
+                return coverage.run(make_context(root))
+
+        partly = run("", "--cov=app")
+        self.assertEqual((partly.status, partly.message), (Status.FAIL, f"{LATE_COVERAGE}, but not on all the code"))
+        self.assertAlmostEqual(partly.floor, 0.5 * 30 / 60)
+        rest = run("--cov=app --cov=plugins", "--cov=scripts")
+        message = "branch coverage is gated with pytest-cov, but only after merge on scripts/"
+        self.assertEqual((rest.status, rest.message, rest.share), (Status.WARN, message, 1.0))
+        self.assertIn("only runs after merge reach scripts/ (20 lines, 33% of the Python lines)", rest.details)
+        some = run("--cov=app", "--cov=scripts")
+        self.assertEqual(some.status, Status.FAIL)
+        self.assertAlmostEqual(some.floor, 30 / 60 + 0.5 * 20 / 60)
+        self.assertIn("no run reaches plugins/ (10 lines, 17% of the Python lines)", some.details)
+        # The tests a run selects are not what it measures, after merge either.
+        self.assertEqual(run("", "tests --cov").message, LATE_COVERAGE)
 
     def test_tsc_reads_only_the_nearest_tsconfig(self) -> None:
         """pmndrs/zustand: examples/starter's own tsconfig does not widen a root run of the root tsconfig."""

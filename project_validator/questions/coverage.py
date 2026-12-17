@@ -8,7 +8,7 @@ from dataclasses import dataclass, replace
 from project_validator.facts import ActionStep, Command, Facts, resolved
 from project_validator.facts.arguments import program
 from project_validator.facts.coverage import COVERAGE, Granularity, Rung, level, rung_of
-from project_validator.facts.tools import Tool, ToolRun, known_tools
+from project_validator.facts.tools import AFTER_MERGE, Tool, ToolRun, known_tools
 from project_validator.questions import (
     Answer,
     LanguageAnswers,
@@ -54,12 +54,19 @@ class CoverageAnswer:
     inert: tuple[tuple[str, str], ...] = ()
     # What the runs measure of the unit's product code, when not all of it (`--source=pkg`; rules section 4).
     reach: Reach | None = None
+    # Tools whose threshold is only in runs after merge, with why (`AdvisedTools`, upstream #739).
+    advisory: tuple[tuple[str, str], ...] = ()
+    # What the runs measure with those thresholds after merge added (as `ToolAnswer.late_reach`).
+    late_reach: Reach | None = None
 
     def __getitem__(self, granularity: Granularity) -> GranularityAnswer:
         return self.granularities[granularity]
 
     def inert_tools(self) -> tuple[tuple[str, str], ...]:
         return self.inert
+
+    def advised(self) -> tuple[tuple[str, str], ...]:
+        return self.advisory
 
     def possible(self) -> tuple[Granularity, ...]:
         """The granularities a known tool can measure for the language, coarsest first."""
@@ -86,6 +93,7 @@ class CoverageAnswer:
             unknowns=list(self.unknowns),
             **({"ungated": [list(found) for found in self.ungated]} if self.ungated else {}),
             **({"inert": [list(found) for found in self.inert]} if self.inert else {}),
+            **({"advisory": dict(self.advisory)} if self.advisory else {}),
         )
 
 
@@ -146,6 +154,17 @@ def _with_uploads(runs: tuple[ToolRun, ...], facts: Facts) -> tuple[ToolRun, ...
     return tuple(_uploaded(run, rung) if run.job in jobs else run for run in runs)
 
 
+def _after_merge(language: str, unit: str, facts: Facts, auxiliary: tuple[str, ...]) -> tuple[ToolRun, ...]:
+    """The runs made only after merge, as `_with_uploads` reads them."""
+    advised = runs_of(COVERAGE, language, unit, facts, auxiliary=auxiliary, advisory=True)
+    return _with_uploads(tuple(run for run in advised if run.advisory.startswith(AFTER_MERGE)), facts)
+
+
+def _gates(run: ToolRun) -> bool:
+    """Whether a threshold of the run gates some granularity."""
+    return any(level(granularity, Rung.GATED) in run.provides[COVERAGE] for granularity in Granularity)
+
+
 def _measured(run: ToolRun) -> ToolRun:
     """`run` as what it measures: the paths a command names are the tests it runs, not the code it measures; only
     its settings and options (`--source`, `omit`) narrow that."""
@@ -158,6 +177,11 @@ def coverage_answer(
     """What coverage CI reports for `language` in `unit` (or its `auxiliary` code), and what known `tools` could."""
     known = tuple(tool for tool in tools if measures_coverage(tool) and language in tool.languages)
     runs = _with_uploads(runs_of(COVERAGE, language, unit, facts, auxiliary=auxiliary), facts)
+    # A threshold only after merge is late (rules section 5). A run after merge with no threshold would not count
+    # before merge either: it is a run like any other (upstream #730).
+    after = _after_merge(language, unit, facts, auxiliary)
+    late = tuple(run for run in after if _gates(run))
+    runs = (*runs, *(run for run in after if run not in late))
     unknowns = unknowns_for(known, facts, language=language)
     return CoverageAnswer(
         language=language,
@@ -166,7 +190,9 @@ def coverage_answer(
         unknowns=unknowns,
         ungated=tuple(dict.fromkeys((run.tool, run.ungated) for run in runs if run.ungated)),
         inert=inert_runs(known, language, facts, (run.tool for run in runs)),
-        reach=reach(language, unit, facts, map(_measured, runs)) if runs else None,
+        reach=reach(language, unit, facts, map(_measured, runs)),
+        advisory=tuple(dict.fromkeys((run.tool, run.advisory) for run in late)),
+        late_reach=reach(language, unit, facts, map(_measured, (*runs, *late))),
     )
 
 

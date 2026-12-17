@@ -5,6 +5,7 @@ from __future__ import annotations
 import unittest
 from collections.abc import Iterator
 from contextlib import contextmanager
+from dataclasses import replace
 from typing import cast
 from unittest import mock
 
@@ -15,7 +16,7 @@ from project_validator.ecosystems import isolated_registry, register
 from project_validator.facts import Command, Facts, Origin, Unknown, tools
 from project_validator.facts.coverage import COVERAGE, Granularity, Rung, coverage_tool, measured, reported, rung_of
 from project_validator.facts.structure import Unit
-from project_validator.facts.tools import Run, Tool, ToolRun
+from project_validator.facts.tools import InertRun, Run, Tool, ToolRun
 from project_validator.policy.coverage import judge_coverage, required_coverage
 from project_validator.questions import FORMATS, LANGUAGES, Answer, answer_dict, known_questions, units_of, unknowns_for
 from project_validator.questions.answers import answers
@@ -138,7 +139,43 @@ class CoverageAnswerTests(unittest.TestCase):
         unread = Unknown(origin=ORIGIN, subject="the jobs", reason="a matrix computed by an expression")
         answer = coverage_answer("Lang", Facts((unread, _measured("cov", BRANCH))), TOOLS)
         self.assertEqual((answer[BRANCH].answer, answer[PATH].answer), (Answer.YES, Answer.UNKNOWN))
-        self.assertEqual(answer.unknowns, ("the jobs: a matrix computed by an expression (ci.yml:jobs.test)",))
+        unknowns = ["the jobs: a matrix computed by an expression (ci.yml:jobs.test)"]
+        self.assertEqual((list(answer.unknowns), answer.as_dict()["unknowns"]), (unknowns, unknowns))
+
+    def test_a_threshold_only_after_merge_is_advised_and_a_run_without_one_is_a_run(self) -> None:
+        """A run after merge that gates nothing would not count before merge either (upstream #739)."""
+        late = "it runs only after merge (on: push)"
+        runs = (
+            replace(_run("gate", reported(BRANCH, gated=(LINE,))), advisory=late),
+            replace(_run("gate", reported(LINE, gated=(LINE,))), advisory=late),
+            replace(_run("report", reported(BRANCH)), advisory=late),
+            replace(_run("failing", reported(BRANCH, gated=(BRANCH,))), advisory="continue-on-error"),
+        )
+        answer = coverage_answer("Lang", Facts(runs), TOOLS)
+        self.assertEqual(answer.advised(), (("gate", late),))
+        self.assertEqual((answer[BRANCH].rung, answer[BRANCH].tools), (Rung.REPORTED, ("report",)))
+        self.assertEqual(answer[LINE].answer, Answer.NO)
+        self.assertEqual(answer.as_dict()["advisory"], {"gate": late})
+
+    def test_what_was_not_read_for_another_language_makes_no_unknown(self) -> None:
+        other = Unknown(origin=ORIGIN, subject="the settings", reason="not read", languages=frozenset({"Other"}))
+        answer = coverage_answer("Lang", Facts((other,)), TOOLS)
+        self.assertEqual((answer[BRANCH].answer, answer.unknowns), (Answer.NO, ()))
+
+    def test_a_tool_named_only_where_it_checks_nothing_is_said_unless_it_measures_elsewhere(self) -> None:
+        inert = InertRun(origin=ORIGIN, job="test", tool="cov", languages=frozenset({"Lang"}), reason="--version")
+        alone = coverage_answer("Lang", Facts((inert,)), TOOLS)
+        self.assertEqual(
+            (alone.inert_tools(), alone.as_dict()["inert"]), ((("cov", "--version"),), [["cov", "--version"]])
+        )
+        self.assertEqual(coverage_answer("Lang", Facts((inert, _measured("cov", LINE))), TOOLS).inert_tools(), ())
+
+    def test_a_threshold_that_gates_nothing_is_said(self) -> None:
+        low = replace(_run("cov", reported(BRANCH)), ungated="a floor of 0")
+        answer = coverage_answer("Lang", Facts((low,)), TOOLS)
+        self.assertEqual(
+            (answer.ungated, answer.as_dict()["ungated"]), ((("cov", "a floor of 0"),), [["cov", "a floor of 0"]])
+        )
 
     def test_answers_are_json_ready(self) -> None:
         found = coverage_answer("Lang", Facts((_measured("cov", BRANCH),)), TOOLS).as_dict()
@@ -154,6 +191,7 @@ class CoverageAnswerTests(unittest.TestCase):
             },
         )
         self.assertEqual(found["language"], "Lang")
+        self.assertFalse({"advisory", "inert", "ungated"} & set(found))
 
 
 class CoveragePolicyTests(unittest.TestCase):

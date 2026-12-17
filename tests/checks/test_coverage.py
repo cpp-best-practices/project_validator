@@ -9,10 +9,13 @@ from project_validator.ecosystems.cpp import CXX
 from project_validator.ecosystems.python import PYTHON
 from project_validator.ecosystems.rust import RUST
 from project_validator.facts import Command
+from project_validator.facts.coverage import Granularity
+from project_validator.questions.coverage import language_coverage
 from tests.support import (
     CI_FILES,
     GITHUB_WORKFLOW,
     OUTSIDE_TRIGGER,
+    PUSH_TO_MAIN,
     UNSTRUCTURED_CI_FILES,
     WELL_CONFIGURED,
     WELL_CONFIGURED_PYTHON,
@@ -34,6 +37,7 @@ GATE_HINT = (
     "fail CI when branch coverage falls below a threshold (gcovr --fail-under-branch, coverage.py fail_under, "
     "a Codecov status target)"
 )
+LATE = "pytest-cov runs only after merge"
 CODECOV_TARGET = {"codecov.yml": "coverage:\n  status:\n    project:\n      default:\n        target: 90%\n"}
 C_PATH_HINT = (
     "consider adding path coverage (e.g. lcov --mcdc-coverage, gcov --conditions, llvm-cov show -show-mcdc, "
@@ -422,6 +426,58 @@ class RustCoverageTests(unittest.TestCase):
                 "grcov --branch",
             ),
         )
+
+
+def _after_merge(*steps: str) -> str:
+    """A GitHub workflow run only after merge, whose one job runs `steps`."""
+    return github_job("ubuntu-latest", *steps, on=PUSH_TO_MAIN)[GITHUB_WORKFLOW]
+
+
+class AfterMergeTests(unittest.TestCase):
+    """Coverage measured only after merge is seen (upstream #739)."""
+
+    MEASURED = "pytest --cov=app --cov-branch"
+    GATED = f"{MEASURED} --cov-fail-under=80"
+
+    def _run(self, files: dict[str, str]) -> Result:
+        return run_as(self, coverage, files, PYTHON)
+
+    def test_a_threshold_only_after_merge_warns(self) -> None:
+        result = self._run({GITHUB_WORKFLOW: _after_merge(self.GATED)})
+        self.assertEqual((result.status, result.message, result.held), (Status.WARN, LATE, "after-merge"))
+        self.assertIn("pytest-cov runs in CI but cannot fail it (it runs only after merge (on: push))", result.details)
+
+    def test_a_threshold_only_after_merge_warns_beside_a_report_before_it(self) -> None:
+        files = {**github_job("ubuntu-latest", self.MEASURED), ".github/workflows/main.yml": _after_merge(self.GATED)}
+        result = self._run(files)
+        self.assertEqual((result.status, result.message), (Status.WARN, LATE))
+
+    def test_a_run_that_gates_nothing_is_judged_after_merge_as_before_it(self) -> None:
+        """A report with no threshold fails before merge, so it is no late gate (upstream #730)."""
+        for command in (self.MEASURED, f"{self.MEASURED} --cov-fail-under=0", "pytest --cov=app"):
+            with self.subTest(command=command):
+                before = self._run(github_job("ubuntu-latest", command))
+                self.assertEqual(before.status, Status.FAIL)
+                self.assertEqual(self._run({GITHUB_WORKFLOW: _after_merge(command)}), before)
+
+    def test_a_coverage_service_s_target_only_after_merge_warns(self) -> None:
+        files = {**CODECOV_TARGET, GITHUB_WORKFLOW: _after_merge(self.MEASURED, "codecov")}
+        self.assertEqual(self._run(files).message, LATE)
+
+    def test_the_answer_about_auxiliary_code_reads_that_code_s_runs(self) -> None:
+        sources = {"src/main.cpp": "int main() { return 0; }\n", "scripts/gen.py": "print(1)\n"}
+        gated = "pytest --cov=scripts --cov-branch --cov-fail-under=80"
+        for workflow, found in (
+            (_after_merge(gated), ((), (("pytest-cov", "it runs only after merge (on: push)"),))),
+            (github_job("ubuntu-latest", gated)[GITHUB_WORKFLOW], (("pytest-cov",), ())),
+        ):
+            with self.subTest(workflow=workflow), temp_project({**sources, GITHUB_WORKFLOW: workflow}) as root:
+                [answer] = language_coverage("Python", make_context(root, auxiliary=("python",)).facts).units
+                self.assertEqual((answer[Granularity.BRANCH].gated, answer.advised()), found)
+
+    def test_a_threshold_before_merge_passes_whatever_runs_after_it(self) -> None:
+        files = {**github_job("ubuntu-latest", self.GATED), ".github/workflows/main.yml": _after_merge(self.GATED)}
+        self.assertEqual(self._run(files), Result.passed("branch coverage is gated with pytest-cov"))
 
 
 class MixedLanguageCoverageTests(unittest.TestCase):

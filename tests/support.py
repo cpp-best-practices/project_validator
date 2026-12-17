@@ -370,11 +370,18 @@ def checks_named(*names: str) -> tuple[Check, ...]:
     return tuple(found[name] for name in names)
 
 
-def github_job(runs_on: str, *steps: str, matrix: Mapping[str, object] | None = None) -> dict[str, str]:
+# The triggers of a workflow that runs only after merge.
+PUSH_TO_MAIN = {"push": {"branches": ["main"]}}
+
+
+def github_job(
+    runs_on: str, *steps: str, matrix: Mapping[str, object] | None = None, on: object = None
+) -> dict[str, str]:
+    """A GitHub workflow whose one job runs `steps`, triggered by `on` if given."""
     job: dict[str, object] = {"runs-on": runs_on, "steps": [{"run": step} for step in steps]}
     if matrix is not None:
         job["strategy"] = {"matrix": matrix}
-    return {GITHUB_WORKFLOW: json.dumps({"jobs": {"build": job}})}
+    return {GITHUB_WORKFLOW: json.dumps({**({} if on is None else {"on": on}), "jobs": {"build": job}})}
 
 
 def ci(*steps: str) -> dict[str, str]:
