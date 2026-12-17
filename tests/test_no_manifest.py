@@ -50,7 +50,9 @@ class NoManifestTests(unittest.TestCase):
         declared = {**SCRIPTS, "composer.json": MANIFESTS["composer.json"]}
         for files, said_so in ((SCRIPTS, True), (declared, None)):
             with self.subTest(said_so=said_so), temp_project(files) as root:
-                [answer] = dependency_audit_answers("PHP", make_context(root).facts).units
+                found = dependency_audit_answers("PHP", make_context(root).facts)
+                [answer] = found.units
+                self.assertEqual((found.language, answer.language), ("PHP", "PHP"))
                 self.assertEqual(answer.as_dict().get("none_declared"), said_so)
 
     def test_a_language_no_tool_audits_keeps_that_reason(self) -> None:
