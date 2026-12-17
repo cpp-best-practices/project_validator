@@ -296,13 +296,24 @@ class RetiredCiTableTests(unittest.TestCase):
     def test_each_provider_names_what_it_no_longer_runs_and_why(self) -> None:
         """Retired CI features (upstream #488): sets of lower-case values, each with the finding's reason."""
         table = policy_tables.load("retired_ci")
-        self.assertEqual(sorted(table), ["travis"])
+        self.assertEqual(sorted(table), ["shut_down", "travis"])
         travis = table["travis"]
         self.assertEqual(sorted(travis), ["dist", "dist_why", "os", "os_why", "unproven"])
         for key in ("dist", "os"):
             with self.subTest(key=key):
                 self.assertEqual(travis[key], sorted({value.lower() for value in travis[key]}))
                 self.assertTrue(travis[f"{key}_why"])
+
+    def test_each_service_that_shut_down_says_when_and_what_it_left(self) -> None:
+        """#716: a name, when it shut down, its files, its badges, and the provider a live host still reads, if any."""
+        providers = {provider.name for provider in discover().providers}
+        for service in policy_tables.load("retired_ci")["shut_down"]:
+            with self.subTest(service=service["name"]):
+                self.assertEqual(sorted({*service, "provider"}), ["badge", "files", "name", "provider", "when"])
+                self.assertRegex(service["when"], r"^shut down in [A-Z][a-z]+ \d{4}$")
+                self.assertTrue(re.compile(service["badge"]).search(f"https://{service['name'].lower()}/o/r"))
+                if "provider" in service:
+                    self.assertIn(service["provider"], providers)
 
 
 class CommentsTableTests(unittest.TestCase):

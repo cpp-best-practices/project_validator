@@ -109,3 +109,18 @@ class CiPresentTests(unittest.TestCase):
             result,
             Result.failed("only defunct CI configuration found: Travis CI (.travis.yml); see ci-current", ADD_CI),
         )
+
+    def test_a_shut_down_service_s_file_is_named_with_the_defunct_ci_and_its_badge_alone_is_not(self) -> None:
+        """#716: LGTM.com left a file in one project and only a badge in the other."""
+        travis = {".travis.yml": "language: cpp\n"}
+        org, lgtm = "![b](https://travis-ci.org/o/r.svg)\n", "![a](https://lgtm.com/projects/g/o/r/alerts/)\n"
+        for files, defunct in (
+            (
+                {**travis, "README.md": org, ".lgtm.yml": "queries: []\n"},
+                "Travis CI (.travis.yml); LGTM.com (.lgtm.yml)",
+            ),
+            ({**travis, "README.md": org + lgtm}, "Travis CI (.travis.yml)"),
+        ):
+            with self.subTest(defunct=defunct), temp_project(files) as root:
+                message = ci_present.run(make_context(root)).message
+                self.assertEqual(message, f"only defunct CI configuration found: {defunct}; see ci-current")

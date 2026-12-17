@@ -13,3 +13,20 @@ os_why = "Travis CI stopped running macOS jobs on March 31st, 2025"
 # Why a Travis CI configuration counts as running only with evidence (a travis-ci.com badge, or history keeping it
 # current beside another provider); without evidence, whether it runs is unknown.
 unproven = "travis-ci.org shut down in June 2021, and travis-ci.com builds open-source projects only on credits"
+
+# Services that shut down (upstream #716): nothing reads their configuration `files` (at the repository's root) any
+# more, and a README `badge` of theirs (a regular expression) shows nothing, so either is defunct. `provider` names the
+# CI provider whose configuration a live host still reads: it is defunct only when the README shows this service's
+# badge and none of the provider's own.
+[[shut_down]]
+name = "LGTM.com"
+when = "shut down in December 2022"
+files = [".lgtm.yml", "lgtm.yml"]
+badge = '(?<![\w.-])lgtm\.com/|img\.shields\.io/lgtm/'
+
+[[shut_down]]
+name = "travis-ci.org"
+when = "shut down in June 2021"
+files = []
+badge = '(?<![\w.-])(?:api\.)?travis-ci\.org/'
+provider = "Travis CI"

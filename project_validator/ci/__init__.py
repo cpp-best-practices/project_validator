@@ -82,9 +82,6 @@ class CiProvider:
     lint_hint: str = ""
     # The provider's README status badges.
     badges: tuple[Pattern, ...] = ()
-    # Badges of a shut-down host, each named for what became of it: shown without any of `badges`, the configuration
-    # is defunct (`ci.defunct`).
-    retired_badges: tuple[Pattern, ...] = ()
     # What a configuration asks for that the provider retired, as `key: value` and why; any makes it defunct.
     retired: Callable[[object], tuple[str, ...]] | None = None
     # Why the provider's configurations run only where evidence shows it (free builds ended); else unknown

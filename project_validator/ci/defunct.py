@@ -3,8 +3,9 @@
 A dead configuration misleads readers about what is tested, so it counts against the project (`checks.ci_current`).
 Evidence:
 
-- **certain:** the README's badges for the provider come only from a shut-down host (travis-ci.org), or the
-  configuration asks for something the provider no longer runs (`CiProvider.retired`; upstream #488);
+- **certain:** a file or README badge of a service that shut down (`policy/retired_ci.toml`: LGTM.com,
+  travis-ci.org; a provider a live host still reads, Travis CI, only when the README shows no badge of its own), or
+  the configuration asks for something the provider no longer runs (`CiProvider.retired`; upstream #488);
 - **history:** it last changed more than `STALE_AFTER` before another provider's. A lone provider is never judged
   by age. Without git history, file modification times stand in, unless they are all within `FRESH` of each other
   (a fresh checkout).
@@ -19,7 +20,7 @@ from __future__ import annotations
 
 import re
 import time
-from collections.abc import Iterable, Iterator, Sequence
+from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 
 from project_validator import policy_tables, yaml_support
@@ -35,12 +36,41 @@ FRESH = 24 * 60 * 60
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Defunct:
-    """A provider whose configuration (`paths`) is defunct, and why: `certain` reasons, and what its `history` shows."""
+    """A provider whose configuration (`paths`) is defunct, and why: `certain` reasons, and what its `history` shows.
+    A service that shut down may leave only a README badge, and no `paths`."""
 
     provider: str
     paths: tuple[str, ...]
     certain: tuple[str, ...] = ()
     history: tuple[str, ...] = ()
+
+    def where(self) -> str:
+        """`Travis CI (.travis.yml)`."""
+        return f"{self.provider} ({', '.join(self.paths)})"
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ShutDown:
+    """A service that shut down, and `when`: nothing reads its `files`, and its `badge` shows nothing. `provider` is
+    the CI provider whose configuration a live host still reads, if any."""
+
+    name: str
+    when: str
+    files: tuple[str, ...]
+    badge: re.Pattern[str]
+    provider: str = ""
+
+
+SHUT_DOWN = tuple(
+    ShutDown(
+        name=entry["name"],
+        when=entry["when"],
+        files=tuple(entry["files"]),
+        badge=re.compile(entry["badge"], re.IGNORECASE),
+        provider=entry.get("provider", ""),
+    )
+    for entry in policy_tables.load("retired_ci")["shut_down"]
+)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -50,7 +80,6 @@ class Unsettled:
 
     provider: str
     reason: str
-    paths: tuple[str, ...] = ()
 
 
 _SETUP = policy_tables.load("ci_setup")
@@ -73,6 +102,11 @@ class CiCurrency:
     undated: bool
     unsettled: tuple[Unsettled, ...] = ()
 
+    @property
+    def configurations(self) -> tuple[Defunct, ...]:
+        """The defunct that hold configuration files: a badge alone is none."""
+        return tuple(found for found in self.defunct if found.paths)
+
 
 def ci_currency(project: Project, ci_files: Sequence[CiFile], readmes: Sequence[str]) -> CiCurrency:
     """Which providers of `ci_files` are defunct, from the badges `readmes` show and the history of the files."""
@@ -80,23 +114,40 @@ def ci_currency(project: Project, ci_files: Sequence[CiFile], readmes: Sequence[
     paths = {name: tuple(f.path for f in ci_files if f.provider.name == name) for name in providers}
     known, dated = _dates(project, paths)
     found, unsettled = [], []
-    texts = [project.read_text(readme) for readme in readmes]
+    shown = {readme: project.read_text(readme) for readme in readmes}
+    texts = tuple(shown.values())
     for name, provider in providers.items():
-        certain = (*_badge_reasons(provider, paths[name][0], readmes, texts), *_retired(project, provider, paths[name]))
+        certain = (*_badge_reasons(provider, paths[name][0], shown), *_retired(project, provider, paths[name]))
         history = _left_behind(name, paths[name][0], known, dated)
         if certain or history:
             found.append(Defunct(provider=name, paths=paths[name], certain=certain, history=history))
         elif (why := _needs_evidence(provider)) and not _shown_live(provider, texts, name in known and len(known) > 1):
             reason = f"{paths[name][0]}: no README badge or history shows that {name} runs it: {why}"
-            unsettled.append(Unsettled(provider=name, reason=reason, paths=paths[name]))
+            unsettled.append(Unsettled(provider=name, reason=reason))
+    found += _shut_down(project, shown, providers.values())
     return CiCurrency(defunct=tuple(found), undated=len(providers) > 1 and not known, unsettled=tuple(unsettled))
 
 
-def _badge_reasons(provider: CiProvider, path: str, readmes: Sequence[str], texts: Sequence[str]) -> Iterator[str]:
-    """Each README badge of `provider` from a shut-down host, as a reason its configuration is defunct."""
-    for readme, text in zip(readmes, texts, strict=True):
-        if retired := _retired_badge(provider, text):
-            yield Detail(f"{path}: {readme}'s {provider.name} badge is of {retired}", file=path)
+def _shut_down(project: Project, shown: Mapping[str, str], providers: Collection[CiProvider]) -> Iterator[Defunct]:
+    """Each service that shut down whose file the project keeps or whose badge a README (`shown`: its text by path)
+    shows; no badge that is already the reason one of `providers` has a defunct configuration."""
+    for service in SHUT_DOWN:
+        paths = tuple(path for path in service.files if project.exists(path))
+        kept = [Detail(f"{path}: {service.name} {service.when}", file=path) for path in paths]
+        badges = [
+            Detail(f"{readme}: a badge of {service.name}, which {service.when}", file=readme)
+            for readme, text in shown.items()
+            if service.badge.search(text) and not any(_only_badge(service, provider, text) for provider in providers)
+        ]
+        if kept or badges:
+            yield Defunct(provider=service.name, paths=paths, certain=(*kept, *badges))
+
+
+def _only_badge(service: ShutDown, provider: CiProvider, text: str) -> bool:
+    """Whether a README's `text` shows a badge of `service`, for `provider`'s configuration, and none of the
+    provider's own: nothing reads that configuration then."""
+    own = any(badge.regex.search(text) for badge in provider.badges)
+    return service.provider == provider.name and service.badge.search(text) is not None and not own
 
 
 def _retired(project: Project, provider: CiProvider, paths: Iterable[str]) -> Iterator[str]:
@@ -123,11 +174,15 @@ def _shown_live(provider: CiProvider, texts: Iterable[str], dated: bool) -> bool
     )
 
 
-def _retired_badge(provider: CiProvider, readme: str) -> str | None:
-    """What became of the badge host, when the README shows no badge of `provider` from a live host."""
-    if any(badge.regex.search(readme) for badge in provider.badges):
-        return None
-    return next((retired.name for retired in provider.retired_badges if retired.regex.search(readme)), None)
+def _badge_reasons(provider: CiProvider, path: str, shown: Mapping[str, str]) -> Iterator[str]:
+    """Each README (`shown`: its text by path) whose only badge of `provider` is of a service that shut down, as a
+    reason the provider's configuration is defunct."""
+    for readme, text in shown.items():
+        for service in SHUT_DOWN:
+            if _only_badge(service, provider, text):
+                yield Detail(
+                    f"{path}: {readme}'s {provider.name} badge is of {service.name}, which {service.when}", file=path
+                )
 
 
 def _dates(project: Project, paths: dict[str, tuple[str, ...]]) -> tuple[dict[str, int], bool]:
@@ -168,4 +223,4 @@ def _day(seconds: int) -> str:
     return time.strftime("%Y-%m-%d", time.gmtime(seconds))
 
 
-__all__ = ["FRESH", "STALE_AFTER", "CiCurrency", "Defunct", "Unsettled", "ci_currency"]
+__all__ = ["FRESH", "SHUT_DOWN", "STALE_AFTER", "CiCurrency", "Defunct", "ShutDown", "Unsettled", "ci_currency"]

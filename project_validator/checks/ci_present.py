@@ -58,7 +58,7 @@ def _no_live_ci(context: Context) -> Result:
         searched = ", ".join(provider.name for provider in context.providers if provider.files or provider.directories)
         return Result.failed(f"no CI configuration found (looked for {searched})", ADD_CI)
     # A CI that no longer runs is no CI; ci-current says why each is defunct.
-    defunct = "; ".join(f"{found.provider} ({', '.join(found.paths)})" for found in context.ci_currency.defunct)
+    defunct = "; ".join(found.where() for found in context.ci_currency.configurations)
     return Result.failed(f"only defunct CI configuration found: {defunct}; see ci-current", ADD_CI)
 
 

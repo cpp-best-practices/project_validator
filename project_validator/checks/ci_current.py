@@ -2,17 +2,19 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from dataclasses import replace
 
 from project_validator.ci.defunct import Defunct
 from project_validator.core import Context, Result, repository_check
 from project_validator.policy import both, unknown
+from project_validator.words import counted
 
 REMOVE_HINT = (
     "remove a CI configuration the project no longer runs, or bring it back to life: "
     "one that does not run misleads its readers about what is tested"
 )
+BADGE_HINT = "remove a badge of a service that shut down: it shows nothing of the project"
 HISTORY_NOTE = (
     "neither the git history nor the file dates (alike in a fresh or shallow clone) tell when each CI configuration "
     "last changed, so their ages are not compared"
@@ -25,15 +27,13 @@ HISTORY_NOTE = (
     ci_only=True,
 )
 def ci_current(context: Context) -> Result:
-    if not context.ci_files:
-        return Result.skipped("no CI configuration")
     found = context.ci_currency
+    if not context.ci_files and not found.defunct:
+        return Result.skipped("no CI configuration")
     note = (HISTORY_NOTE,) if found.undated else ()
     reasons = tuple(reason for defunct in found.defunct for reason in (*defunct.certain, *defunct.history))
     if certain := [defunct for defunct in found.defunct if defunct.certain]:
-        return Result.failed(
-            f"{_count(certain)} {_be(certain, 'is', 'are')} defunct: {_names(certain)}", *reasons, REMOVE_HINT, *note
-        )
+        return Result.failed("; ".join(_said(certain)), *reasons, *_hints(certain), *note)
     unsettled = tuple(found.reason for found in found.unsettled)
     if unsettled and not context.options.allow_unknown:
         names = [found.provider for found in context.ci_currency.unsettled]
@@ -56,13 +56,21 @@ def _left_behind(defunct: Iterable[Defunct], reasons: tuple[str, ...]) -> Result
     return Result.warned(f"{message} break unnoticed", *reasons, REMOVE_HINT)
 
 
-def _count(defunct: list[Defunct]) -> str:
-    return f"{len(defunct)} CI configuration{'' if len(defunct) == 1 else 's'}"
+def _said(certain: list[Defunct]) -> Iterator[str]:
+    """What is certainly defunct: the configurations, then the badges of services that left no file."""
+    configurations = [found.provider for found in certain if found.paths]
+    badges = [found.provider for found in certain if not found.paths]
+    if configurations:
+        be = "is" if len(configurations) == 1 else "are"
+        yield f"{counted(len(configurations), 'CI configuration')} {be} defunct: {', '.join(configurations)}"
+    if badges:
+        of = "is of a service" if len(badges) == 1 else "are of services"
+        yield f"{counted(len(badges), 'README badge')} {of} that shut down: {', '.join(badges)}"
 
 
-def _be(defunct: list[Defunct], one: str, more: str) -> str:
-    return one if len(defunct) == 1 else more
-
-
-def _names(defunct: list[Defunct]) -> str:
-    return ", ".join(found.provider for found in defunct)
+def _hints(certain: list[Defunct]) -> Iterator[str]:
+    """What to do about each kind of `certain`."""
+    if any(found.paths for found in certain):
+        yield REMOVE_HINT
+    if not all(found.paths for found in certain):
+        yield BADGE_HINT

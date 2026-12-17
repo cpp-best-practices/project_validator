@@ -8,10 +8,10 @@ from datetime import datetime
 from pathlib import Path
 
 from project_validator.analysis import analyse
-from project_validator.checks.ci_current import HISTORY_NOTE, REMOVE_HINT, ci_current
+from project_validator.checks.ci_current import BADGE_HINT, HISTORY_NOTE, REMOVE_HINT, ci_current
 from project_validator.checks.platform_matrix import platform_matrix
 from project_validator.checks.static_analysis import static_analysis
-from project_validator.core import Options, Result, Status
+from project_validator.core import Detail, Options, Result, Status
 from project_validator.facts import CiConfiguration, CiJob, Command
 from project_validator.plugins import discover
 from project_validator.views import text
@@ -147,8 +147,115 @@ class CiCurrentTests(unittest.TestCase):
         self.assertEqual(result.message, "1 CI configuration is defunct: Travis CI")
 
     def test_a_travis_ci_com_badge_shows_the_project_moved(self) -> None:
-        result = _run({**WORKFLOW, **TRAVIS, "README.md": f"# app\n{ORG_BADGE}{COM_BADGE}"})
+        result = _run({**WORKFLOW, **TRAVIS, "README.md": f"# app\n{COM_BADGE}"})
         self.assertEqual(result, Result.passed("no CI configuration is known to be defunct", HISTORY_NOTE))
+
+
+LGTM = {".lgtm.yml": "extraction:\n  cpp:\n    index:\n      build_command: make\n"}
+LGTM_BADGE = "[![Alerts](https://img.shields.io/lgtm/alerts/g/o/r.svg)](https://lgtm.com/projects/g/o/r/alerts/)\n"
+LGTM_FILE = ".lgtm.yml: LGTM.com shut down in December 2022"
+LGTM_SHOWN = "README.md: a badge of LGTM.com, which shut down in December 2022"
+
+
+class ShutDownServiceTests(unittest.TestCase):
+    """#716: a configuration file or README badge of a service that shut down is defunct, whatever else runs."""
+
+    def test_a_configuration_file_of_one_is_defunct(self) -> None:
+        self.assertEqual(
+            _run({**WORKFLOW, **LGTM}),
+            Result.failed("1 CI configuration is defunct: LGTM.com", LGTM_FILE, REMOVE_HINT),
+        )
+
+    def test_its_other_file_name_and_its_badge_are_named(self) -> None:
+        files = {**WORKFLOW, "lgtm.yml": LGTM[".lgtm.yml"], "README.md": f"# app\n{LGTM_BADGE}"}
+        self.assertEqual(
+            _run(files),
+            Result.failed(
+                "1 CI configuration is defunct: LGTM.com",
+                "lgtm.yml: LGTM.com shut down in December 2022",
+                LGTM_SHOWN,
+                REMOVE_HINT,
+            ),
+        )
+
+    def test_a_badge_alone_is_defunct(self) -> None:
+        for badge in (LGTM_BADGE, "![Grade](https://img.shields.io/lgtm/grade/cpp/g/o/r.svg)\n"):
+            with self.subTest(badge=badge):
+                self.assertEqual(
+                    _run({**WORKFLOW, "README.md": f"# app\n{badge}"}),
+                    Result.failed("1 README badge is of a service that shut down: LGTM.com", LGTM_SHOWN, BADGE_HINT),
+                )
+
+    def test_it_fails_without_any_ci_too(self) -> None:
+        self.assertEqual(_run(LGTM).status, Status.FAIL)
+        self.assertEqual(_run({"README.md": LGTM_BADGE}).status, Status.FAIL)
+
+    def test_a_travis_ci_org_badge_beside_a_live_one_leaves_the_configuration_live(self) -> None:
+        """The travis-ci.com badge shows the project moved; the other badge still shows nothing."""
+        result = _run({**WORKFLOW, **TRAVIS, "README.md": f"# app\n{ORG_BADGE}{COM_BADGE}"})
+        self.assertEqual(
+            result,
+            Result.failed(
+                "1 README badge is of a service that shut down: travis-ci.org",
+                "README.md: a badge of travis-ci.org, which shut down in June 2021",
+                BADGE_HINT,
+                HISTORY_NOTE,
+            ),
+        )
+
+    def test_a_travis_ci_org_badge_with_no_travis_configuration_is_a_dead_badge(self) -> None:
+        result = _run({**WORKFLOW, "README.md": f"# app\n{ORG_BADGE}"})
+        self.assertEqual(result.message, "1 README badge is of a service that shut down: travis-ci.org")
+
+    def test_a_defunct_configuration_and_a_dead_badge_are_both_said(self) -> None:
+        result = _run({**WORKFLOW, **LGTM, "README.md": f"# app\n{ORG_BADGE}"})
+        self.assertEqual(
+            result,
+            Result.failed(
+                "1 CI configuration is defunct: LGTM.com; 1 README badge is of a service that shut down: travis-ci.org",
+                LGTM_FILE,
+                "README.md: a badge of travis-ci.org, which shut down in June 2021",
+                REMOVE_HINT,
+                BADGE_HINT,
+            ),
+        )
+
+    def test_several_of_each_are_counted(self) -> None:
+        both_badges = f"# app\n{ORG_BADGE}{LGTM_BADGE}"
+        for files, said in (
+            (
+                {**WORKFLOW, **TRAVIS, **LGTM, "README.md": f"# app\n{ORG_BADGE}"},
+                "2 CI configurations are defunct: Travis CI, LGTM.com",
+            ),
+            (
+                {**WORKFLOW, "README.md": both_badges},
+                "2 README badges are of services that shut down: LGTM.com, travis-ci.org",
+            ),
+        ):
+            with self.subTest(said=said):
+                self.assertEqual(_run(files).message, said)
+
+    def test_each_reason_is_about_the_file_or_the_readme_it_names(self) -> None:
+        files = {**WORKFLOW, **TRAVIS, **LGTM, "README.md": f"# app\n{ORG_BADGE}{LGTM_BADGE}"}
+        details = [detail for detail in _run(files).details if isinstance(detail, Detail)]
+        self.assertEqual(
+            [(str(detail), detail.file) for detail in details],
+            [
+                (
+                    ".travis.yml: README.md's Travis CI badge is of travis-ci.org, which shut down in June 2021",
+                    ".travis.yml",
+                ),
+                (LGTM_FILE, ".lgtm.yml"),
+                (LGTM_SHOWN, "README.md"),
+            ],
+        )
+
+    def test_a_file_of_that_name_below_the_root_is_not_the_service_s(self) -> None:
+        self.assertEqual(_run({**WORKFLOW, "docs/.lgtm.yml": LGTM[".lgtm.yml"]}).status, Status.PASS)
+
+    def test_the_map_lists_the_file_as_defunct_ci_and_no_badge(self) -> None:
+        with temp_project({**WORKFLOW, **LGTM, "README.md": f"# app\n{ORG_BADGE}"}) as root:
+            self.assertEqual(make_context(root).structure.ci_defunct, ("LGTM.com (.lgtm.yml)",))
 
 
 @unittest.skipUnless(shutil.which("git"), "git is not installed")
@@ -351,6 +458,18 @@ class UnsettledTests(unittest.TestCase):
 
     def test_a_lone_travis_configuration_is_unknown_too(self) -> None:
         self.assertEqual(_run(TRAVIS).status, Status.ERROR)
+
+    def test_history_settles_it_only_beside_another_configuration_s(self) -> None:
+        """A file is kept current beside another's when both have a history: one committed alone shows nothing."""
+        when = "2024-05-01T12:00:00Z"
+        alone = _run_with_history({**WORKFLOW, **TRAVIS}, [([".travis.yml"], when)])
+        self.assertEqual(alone.status, Status.ERROR)
+        self.assertIn(UNSETTLED, alone.details)
+        others = _run_with_history({**WORKFLOW, **GITLAB, **TRAVIS}, [([".github", ".gitlab-ci.yml"], when)])
+        self.assertEqual(others.status, Status.ERROR)
+        self.assertIn(UNSETTLED, others.details)
+        beside = _run_with_history({**WORKFLOW, **TRAVIS}, [([".github", ".travis.yml"], when)])
+        self.assertEqual(beside, Result.passed("no CI configuration is known to be defunct"))
 
     def test_allow_unknown_takes_it_as_live_and_says_so(self) -> None:
         self.assertEqual(

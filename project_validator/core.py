@@ -540,7 +540,7 @@ class Context:
     def structure(self) -> ProjectStructure:
         from project_validator.project_map import map_project
 
-        return map_project(self.facts, self.live_ci_files, self.ci_analysis, self.ci_currency.defunct)
+        return map_project(self.facts, self.live_ci_files, self.ci_analysis, self.ci_currency.configurations)
 
     @cached_property
     def tracked_files(self) -> tuple[str, ...]:

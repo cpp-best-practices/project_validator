@@ -250,6 +250,6 @@ def map_project(
         ci_files=tuple(ci_file.path for ci_file in ci_files),
         # With the sanitizers the build files' options turn on, as the checks judge them.
         ci_jobs=tuple(replace(job, configurations=configurations(job, facts)) for job in analysis.jobs),
-        ci_defunct=tuple(f"{found.provider} ({', '.join(found.paths)})" for found in defunct),
+        ci_defunct=tuple(found.where() for found in defunct),
         files=language_files(facts.of(SourceFile), languages | formats_),
     )
