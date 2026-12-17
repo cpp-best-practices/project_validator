@@ -357,6 +357,65 @@ lint:
         self.assertIn(("echo", "$(A)", "x"), expanded)
         self.assertIn(("echo", "$(if $(D),$(D),now)"), expanded)
 
+    def test_makes_eval_in_a_recipe_gives_the_shell_nothing_to_run(self) -> None:
+        """`$(eval …)` is make's own function, not the shell's `eval` (upstream #743, compiler-explorer)."""
+        makefile = (
+            "NPM := npm-not-found\n"
+            "all:\n"
+            "\t@$(eval NPM := $(shell dirname $(shell cat .node-bin))/npm)\n"
+            "\t@${eval PATH = $(dir $(NPM)):$(PATH)} echo a $(eval\tA := {)b$(eval B := 2)$(eval )\n"
+            "\t$(NPM) ci\n"
+        )
+        facts = project_facts({"Makefile": makefile, **github_job("x", "make")})
+        self.assertEqual(_expanded(facts), [("echo", "a", "b"), ("npm-not-found", "ci")])
+        self.assertEqual(list(facts.of(Unknown)), [])
+
+    def test_what_only_looks_like_makes_eval_is_left_as_written(self) -> None:
+        """A variable whose name starts with it, the shell's own `eval` (`$$(eval …)`), and a call never closed."""
+        cases = {
+            "$(evaluate) now": ([], ["the recipe '$(evaluate) now'"]),
+            "$$(eval echo ok)": ([("$(eval echo ok)",)], []),
+            "echo a $(eval A := $(shell date)": ([("echo", "a", "$(eval", "A", ":=", "$(shell date)")], []),
+        }
+        for recipe, expected in cases.items():
+            with self.subTest(recipe=recipe):
+                facts = project_facts({"Makefile": f"all:\n\t{recipe}\n", **github_job("x", "make")})
+                self.assertEqual((_expanded(facts), [fact.subject for fact in facts.of(Unknown)]), expected)
+
+    def test_a_program_s_first_letter_is_no_prefix(self) -> None:
+        files = {"Makefile": "all:\n\t@Xvfb :99\n", **github_job("x", "make")}
+        self.assertEqual(_expanded(project_facts(files)), [("Xvfb", ":99")])
+
+    def test_only_the_program_s_own_name_makes_a_recipe_unknown(self) -> None:
+        """A variable in the directory the program is in, or in an argument, hides nothing."""
+        recipes = {
+            "bin/$(ARCH)/tool out/$(NAME) now": [],
+            "  $(TOOLS)/bin/$(ARCH)/tool": [],
+            "bin/$(TOOL) --check": ["the recipe 'bin/$(TOOL) --check'"],
+            "$(TOOL)": ["the recipe '$(TOOL)'"],
+        }
+        for recipe, unknown in recipes.items():
+            with self.subTest(recipe=recipe):
+                facts = project_facts({"Makefile": f"all:\n\t{recipe}\n", **github_job("x", "make")})
+                self.assertEqual([fact.subject for fact in facts.of(Unknown)], unknown)
+                self.assertEqual(_expanded(facts), [] if unknown else [tuple(recipe.split())])
+
+    def test_a_prerequisite_runs_where_make_does(self) -> None:
+        files = {
+            "docs/Makefile": "lint: words\n\tvale .\nwords:\n\tvale sync\n",
+            **github_job("x", "make -C docs lint"),
+        }
+        found = [(command.argv, command.directory) for command in project_facts(files).of(Command) if command.via]
+        self.assertEqual(found, [(("vale", "sync"), "docs"), (("vale", "."), "docs")])
+
+    def test_a_prerequisite_reached_through_a_branch_runs_only_what_holds_there(self) -> None:
+        makefile = (
+            "all:\nifeq ($(OS),Windows_NT)\nall: package\nendif\npackage: tool\n\tcpack\n"
+            "tool:\nifeq ($(OS),Windows_NT)\n\ttool.exe\nelse\n\t./tool\nendif\n"
+        )
+        files = {"Makefile": makefile, **github_job("self-hosted", "make")}
+        self.assertEqual(_expanded(project_facts(files)), [("tool.exe",), ("cpack",)])
+
     def test_a_recipe_whose_program_is_unknown_is_reported_once_whatever_its_arguments(self) -> None:
         makefile = "ifdef DEBUG\nFLAGS = -g\nelse\nFLAGS = -O2\nendif\nall:\n\t$(TOOL) $(FLAGS)\n"
         facts = project_facts({"Makefile": makefile, **GITLAB_MAKE})

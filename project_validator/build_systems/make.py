@@ -272,7 +272,7 @@ _IGNORED = "make ignores its failure (-)"
 
 def _recipe_line(line: str) -> str:
     """A recipe line as written, with its prefixes (`@`, `-`, `+`), read later."""
-    return _RECURSIVE_MAKE.sub("make", line.lstrip("\t "))
+    return _RECURSIVE_MAKE.sub("make", line)
 
 
 class _Evaluation:
@@ -552,13 +552,42 @@ def _only(expansion: Script | Unknown, when: Condition) -> Expansion:
     return expansion if when == ALWAYS else Only(expansion, when)
 
 
+# make's own `eval` function: it defines what its argument says, and expands to nothing.
+_EVAL = re.compile(r"\$(?P<open>[({])eval\s")
+
+
+def _closing(text: str, start: int, opener: str) -> int | None:
+    """Where the bracket closes that `opener` opened just before `start`, nested ones skipped; None if it never
+    does."""
+    closer = {"(": ")", "{": "}"}[opener]
+    depth = 1
+    for position in range(start, len(text)):
+        depth += (text[position] == opener) - (text[position] == closer)
+        if depth == 0:
+            return position
+    return None
+
+
+def _without_eval(text: str) -> str:
+    """`text` without its `$(eval …)` calls, which give the shell nothing to run (upstream #743); what they assign
+    is state of the running make, not followed. A call never closed stays as written."""
+    while (found := _EVAL.search(text)) and (end := _closing(text, found.end(), found["open"])) is not None:
+        text = text[: found.start()] + text[end + 1 :]
+    return text
+
+
+# The name of the program a recipe line starts with, without the directory it is in.
+_PROGRAM = re.compile(r"\s*(?:\S*/)?(\S*)")
+
+
 def _recipe(expanded: str, origin: Origin, directory: str | None = None) -> Script | Unknown:
     """An expanded recipe line: its shell script, or unknown if its program is still a variable. A variable only in
     the program's directory (`$(HOME)/go/bin/x`, upstream #486) still names it."""
+    expanded = _without_eval(expanded)
     unprefixed = expanded.lstrip("@-+ ")
     text = unprefixed.replace(_ESCAPED_DOLLAR, "$")
     ignored = _IGNORED if "-" in expanded[: len(expanded) - len(unprefixed)] else ""
-    name = (text.split(maxsplit=1) or [""])[0].rsplit("/", 1)[-1]
+    name = _PROGRAM.findall(text)[0]
     if (program := _REFERENCE.parse(name).leading) is not None:
         return Unknown(
             origin=origin,

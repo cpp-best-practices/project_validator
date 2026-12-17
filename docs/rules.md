@@ -501,6 +501,8 @@ Judged like any other code (2026-12-14):
   branch possible (lazygit's coverage branch).
 - A Make target with no rule that names a checked-in file (redis `make commands.def` via `.DEFAULT:`) is
   regeneration: no unknown. `.DEFAULT:` recipes are not interpreted. (For now.)
+- make's `$(eval …)` in a recipe gives the shell nothing to run. What it assigns is state of the running make and is
+  not followed: a later reference keeps the value the makefile gives outside recipes (#743).
 - A command a GitHub job runs where another repository is checked out runs outside the project, as `cd /tmp && …`
   does: the workspace root after `actions/checkout` with a `repository:` named in full that is not the project's
   and no `path:`, else its `path:` folder. A repository an expression names may be the project's (#742).
