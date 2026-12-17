@@ -8,6 +8,7 @@ from collections.abc import Iterator
 from project_validator.about.detail import Detail
 from project_validator.facts import CiJob, CiTriggers, Facts
 from project_validator.facts.jobs import Job
+from project_validator.facts.local import LOCAL
 from project_validator.facts.pins import normal, pins
 from project_validator.facts.tools import ToolRun
 from project_validator.words import counted
@@ -44,11 +45,12 @@ def _versioned(tool: str, pinned: dict[str, set[str]]) -> str:
 
 
 def tools(facts: Facts) -> Iterator[Detail]:
-    """The tools CI runs, by aspect: `format: ruff format; analysis: ruff check; test: pytest`."""
+    """The tools CI runs, by aspect: `format: ruff format; analysis: ruff check; test: pytest`. What only local
+    automation runs (a Make target no CI command makes) is no tool of CI's (upstream #737)."""
     by_aspect: dict[str, set[str]] = {}
     pinned = pins(facts)
     for run in facts.of(ToolRun):
-        for aspect in run.provides:
+        for aspect in run.provides if run.job != LOCAL else ():
             by_aspect.setdefault(aspect, set()).add(_versioned(run.tool, pinned))
     if not by_aspect:
         return

@@ -497,6 +497,12 @@ class ToolsTest(unittest.TestCase):
         found = _group(files, "Tools")["CI"]
         self.assertEqual("format: ruff format; analysis: ruff check; test: pytest", found.text)
 
+    def test_what_only_developers_run_is_no_tool_of_cis(self) -> None:
+        # A Make target no CI command makes (upstream #737).
+        files = {"app.py": "", "Makefile": "lint:\n\truff check .\n", **_workflow(["push"], {"run": "pytest"})}
+        self.assertEqual("test: pytest", _group(files, "Tools")["CI"].text)
+        self.assertNotIn("CI", _group({"app.py": "", "Makefile": "lint:\n\truff check .\n"}, "Tools"))
+
 
 class InlineCommentsTest(unittest.TestCase):
     """Suppression comments per CI tool; those for non-bug lint rules cost nothing, so they are shown here."""
