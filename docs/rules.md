@@ -647,3 +647,5 @@ None.
   name is read (#717).
 - 2026-12-17: A target listing only files that are not the project's own compiles none of the project; it was taken
   to compile every file below its directory, so a dependency built from source hid every warning flag (#726).
+- 2026-12-17: `unittests/` and `e2e/` are test directories: the corpus has them in 9 projects, tests each time.
+  `unittest/` and `gtest/` are not: they name the framework as often (its toolchain, a bundled copy) (#720).

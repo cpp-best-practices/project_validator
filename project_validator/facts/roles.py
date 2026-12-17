@@ -24,11 +24,15 @@ VENDOR_DIRECTORIES = (
 # The role of code below a directory with one of these names (see `role`).
 _ROLES = {
     **dict.fromkeys(VENDOR_DIRECTORIES, "vendored"),
-    # `t` and `xt` are Perl's test directories; `tst` is a common abbreviation (EnergyPlus).
+    # `t` and `xt` are Perl's test directories; `tst` is a common abbreviation (EnergyPlus). `unittests` and `e2e` hold
+    # tests wherever the corpus has them (#720); `unittest` and `gtest` name the framework as often (its toolchain,
+    # a bundled copy), and tell nothing.
     **dict.fromkeys(
         (
             "test",
             "tests",
+            "unittests",
+            "e2e",
             "tst",
             "testing",
             "testdata",
@@ -110,6 +114,8 @@ _TESTS_BELOW_SOURCE_ROOTS = frozenset(
     {
         "test",
         "tests",
+        "unittests",
+        "e2e",
         "testdata",
         "test-data",
         "test_data",

@@ -260,6 +260,23 @@ class StructureTests(unittest.TestCase):
         # A library for testing is the product.
         self.assertEqual(role("packages/bloc_test", directory=True), "product")
 
+    def test_unit_test_and_end_to_end_directories_hold_tests(self) -> None:
+        """`unittests/` and `e2e/` hold tests wherever the corpus has them (#720), below a source root too. `unittest`
+        and `gtest` name the framework as often as tests written with it, and tell nothing."""
+        for path, expected in (
+            ("unittests/boxed_cast_test.cpp", "test"),
+            ("charts/alertmanager/unittests/ingress_test.yaml", "test"),
+            ("e2e/login.spec.ts", "test"),
+            ("packages/bloc_tools/e2e/pubspec.yaml", "test"),
+            ("src/unittests/parser.cpp", "test"),
+            ("internal/testutils/xds/e2e/server.go", "test"),
+            ("toolchains/unittest/BUILD", "product"),
+            ("gtest/src/gtest-all.cc", "product"),
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(role(path), expected)
+        self.assertEqual(role("e2e", directory=True), "test")
+
     def test_maintainer_scripts_and_editor_integrations_are_tooling(self) -> None:
         """Top-level maintainer script directories (`ci/`, `eng/`) and editor integrations are tooling (#182)."""
         for path in (
