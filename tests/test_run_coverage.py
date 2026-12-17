@@ -15,10 +15,10 @@ from project_validator.checks.tests_run import tests_run
 from project_validator.checks.type_checking import type_checking
 from project_validator.core import Check, Options, Result, Status
 from project_validator.facts.structure import SourceFile
-from project_validator.facts.tools import ToolRun
+from project_validator.facts.tools import InertRun, ToolRun
 from project_validator.judging import labelled
 from project_validator.views import html, text, tui
-from tests.support import github_job, make_context, temp_project
+from tests.support import GITHUB_WORKFLOW, github_job, make_context, temp_project
 
 LINES = "x = 1\n"
 PYTHON = {
@@ -154,6 +154,17 @@ class FileListTests(unittest.TestCase):
     def test_a_listed_file_list_reaches_what_it_lists(self) -> None:
         self.assertEqual(_run("find app -name '*.py' | xargs ruff check").share, 0.5)
         self.assertEqual(_run("git ls-files '*.py' | xargs ruff check").share, 1.0)
+
+
+class InertRunTests(unittest.TestCase):
+    def test_an_inert_run_is_placed_at_its_command_in_its_job(self) -> None:
+        for step in ("ruff check nothing/", "ruff check --version"):
+            with self.subTest(step=step):
+                with temp_project({**PYTHON, **github_job("ubuntu-latest", "echo hi", step)}) as root:
+                    [inert] = make_context(root).facts.of(InertRun)
+                at = ("jobs", "build", "steps", 1, "run")
+                placed = (inert.job, inert.origin.path, inert.origin.at)
+                self.assertEqual(placed, (f"{GITHUB_WORKFLOW}:build", GITHUB_WORKFLOW, at))
 
 
 class ShareTests(unittest.TestCase):

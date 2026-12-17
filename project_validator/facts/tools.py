@@ -37,6 +37,17 @@ def unscoped(_path: str, _facts: Facts) -> Reached | None:
     return None
 
 
+@dataclass(frozen=True, slots=True)
+class Only:
+    """The only languages a run analyses, as the run names them (CodeQL's `languages`; upstream #733)."""
+
+    languages: frozenset[str]
+    # What names them.
+    why: str
+    # Whether the tool's other languages are unknown (a name the files do not settle), not left out.
+    unknown: bool = False
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Run:
     """What one run of a tool provides (aspect -> levels), and the settings files it read to decide."""
@@ -63,6 +74,8 @@ class Run:
     # Why the fixes it makes do not land in the change, where a step of its job is there to commit them (see
     # `project_validator.facts.formatting.changes_kept`).
     unlanded: str = ""
+    # The only languages it analyses, where the run names them; None: all the tool reads.
+    only: Only | None = None
 
 
 type Claim = Callable[[Command, Facts], Run | None]
@@ -1241,11 +1254,27 @@ def _measured_by(
 def _judged(
     tool: Tool, command: Command, run: Run, inert: str, sources: _Sources, scoped: _Scope
 ) -> tuple[ToolRun | InertRun | Unknown, ...]:
-    """`_judged_run`, with what it leaves unsettled (#589) unknown beside it."""
+    """`_judged_run` for the languages the run analyses, with its other languages and what it leaves unsettled
+    (#589) beside it."""
     from project_validator.facts.local import LOCAL
 
-    found = _judged_run(tool, command, run, inert, sources, scoped)
+    languages, rest = _analysed(tool, command, run)
+    named = replace(tool, languages=languages)
+    found = (*rest, *(_judged_run(named, command, run, inert, sources, scoped) if languages else ()))
     return (*found, _unsettled(tool, command, run.unsettled)) if run.unsettled and command.job != LOCAL else found
+
+
+def _analysed(tool: Tool, command: Command, run: Run) -> tuple[frozenset[str], tuple[InertRun | Unknown, ...]]:
+    """The languages of `tool` that `run` says it analyses (see `Run.only`; all, when it names none), and what the
+    others are: left out (an inert run) or not known."""
+    if (only := run.only) is None or not (missed := tool.languages - only.languages):
+        return tool.languages, ()
+    rest: InertRun | Unknown = InertRun(
+        origin=command.origin, job=command.job, tool=tool.name, languages=missed, reason=only.why
+    )
+    if only.unknown:
+        rest = replace(_unsettled(tool, command, only.why), languages=missed)
+    return tool.languages - missed, (rest,)
 
 
 def _judged_run(
@@ -1266,7 +1295,7 @@ def _judged_run(
     options = _excluded_by_options(tool.name, command)
     # Paths its options include replace those its settings include, as a command line overrides a settings file.
     if options.included:
-        scoped = replace(scoped, included=options.included, single_included=())
+        scoped = replace(scoped, included=options.included)
     found = _tool_run(tool, command, run, sources, replace(scoped, excluded=(*scoped.excluded, *options.excluded)))
     selected = _selected_by(command)
     said = (*scoped.said, *options.said, *selected)
@@ -1364,6 +1393,7 @@ __all__ = [
     "Definition",
     "InertRun",
     "Levels",
+    "Only",
     "Run",
     "Scope",
     "Scoping",

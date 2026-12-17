@@ -296,7 +296,9 @@ behaviour can't be known, given commands as inputs):
 - Never trusted by name or owner; GitHub's own actions are listed by name, with what their documentation says they run,
   like any other (`policy/inert_actions.toml`). CodeQL's `autobuild` runs nothing for interpreted languages and, for
   compiled ones, the build system its documented order picks (a build script, autotools, CMake, make; `dotnet build`;
-  Gradle, Maven; `go build`): read as that command. None matching is unknown, in that language. A `github-script`
+  Gradle, Maven; `go build`): read as that command. None matching is unknown, in that language. CodeQL analyses the
+  languages its `init` step names (`languages`; `policy/codeql_languages.toml`), and those it detects when it names
+  none; a name the files do not settle leaves its other languages unknown. A `github-script`
   call starting a literal program with literal arguments is that command (gating only if the call throws on failure);
   a computed one is unknown. `--fetch` fetches what
   CI names into a cache (pinned refs once; tags and branches again each `--fetch`); judging reads only the cache.
@@ -671,3 +673,5 @@ None.
   the files show it lands in the change, or where the commit step's push cannot work and so fails the job; the result
   then says the fixes do not land. `DoozyX/clang-format-lint-action` with `inplace` rewrites the files and checks
   nothing (#728).
+- 2026-12-17: CodeQL counts for the languages its `init` step names, not for every language it can read: seasocks
+  names `cpp, actions`, and its JavaScript and Python were said to be scanned (#733).

@@ -37,7 +37,7 @@ from project_validator.score import (
 )
 from project_validator.strength import BELOW, COVERED, DENSITY, JUSTIFIED_DENSITY, MOST_DENSITY, WEIGHTS
 from project_validator.test_idioms import listed
-from project_validator.tools import licenses
+from project_validator.tools import licenses, scanners
 from tests.support import temp_project
 
 _DOCS = Path(__file__).resolve().parents[1] / "docs" / "score.md"
@@ -336,6 +336,27 @@ class FixCommitsTableTests(unittest.TestCase):
             with self.subTest(key=key):
                 self.assertTrue(table[key])
                 self.assertEqual(table[key], sorted(set(table[key])))
+
+
+class CodeqlLanguagesTableTests(unittest.TestCase):
+    """CodeQL's names for the languages it analyses (upstream #733), as its action looks them up: lowercased."""
+
+    def test_each_name_gives_languages_codeql_reads(self) -> None:
+        table = policy_tables.load("codeql_languages")
+        names = table["names"]
+        self.assertEqual(table["init"], table["init"].lower())
+        self.assertEqual(list(names), sorted(names))
+        for name, languages in names.items():
+            with self.subTest(name=name):
+                self.assertEqual(name, name.lower())
+                self.assertEqual(languages, sorted(set(languages)))
+                self.assertLessEqual(set(languages), scanners.CODEQL_LANGUAGES)
+
+    def test_every_language_codeql_reads_has_a_name(self) -> None:
+        names = policy_tables.load("codeql_languages")["names"]
+        self.assertEqual({language for found in names.values() for language in found}, scanners.CODEQL_LANGUAGES)
+        # `actions` analyses workflow files, no language of a profile.
+        self.assertEqual(names["actions"], [])
 
 
 class RetiredCiTableTests(unittest.TestCase):

@@ -1,0 +1,25 @@
+# The languages each name in CodeQL's `languages` input analyses (upstream #733), for the `init` step of
+# github/codeql-action. Source: the action's src/languages/builtin.json (its languages and their aliases). `actions`
+# analyses workflow files: no language here. The action lowercases a name before it looks it up.
+init = "github/codeql-action/init"
+
+[names]
+actions = []
+c = ["C", "C++"]
+"c#" = ["C#"]
+"c++" = ["C", "C++"]
+"c-c++" = ["C", "C++"]
+c-cpp = ["C", "C++"]
+cpp = ["C", "C++"]
+csharp = ["C#"]
+go = ["Go"]
+java = ["Java", "Kotlin"]
+java-kotlin = ["Java", "Kotlin"]
+javascript = ["JavaScript", "TypeScript"]
+javascript-typescript = ["JavaScript", "TypeScript"]
+kotlin = ["Java", "Kotlin"]
+python = ["Python"]
+ruby = ["Ruby"]
+rust = ["Rust"]
+swift = ["Swift"]
+typescript = ["JavaScript", "TypeScript"]

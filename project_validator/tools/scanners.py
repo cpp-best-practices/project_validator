@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable, Iterable, Mapping
+from dataclasses import replace
 from fnmatch import fnmatchcase
 from functools import cache
 from typing import Any
@@ -12,10 +13,10 @@ from project_validator import policy_tables
 from project_validator.core import Context
 from project_validator.facts import ActionStep, CiTriggers, Command, Facts, Origin, resolved
 from project_validator.facts.arguments import starts_with
-from project_validator.facts.expansion import Action, CommandExpander, Expansion, Script
+from project_validator.facts.expansion import Action, CommandExpander, Expansion, Script, action_repository
 from project_validator.facts.security import scanned, scanner
 from project_validator.facts.shell import split_words
-from project_validator.facts.tools import CODE_SCANNING, Claim, Condition, Run, Tool, any_of, starts, with_option
+from project_validator.facts.tools import CODE_SCANNING, Claim, Condition, Only, Run, Tool, any_of, starts, with_option
 
 # The marker command a GitLab template include runs as (see `project_validator.ci.gitlab`).
 GITLAB_TEMPLATE = "gitlab-template"
@@ -105,13 +106,30 @@ DEVSKIM_LANGUAGES = frozenset(
 )
 
 
+def _named_languages(job: str, facts: Facts) -> list[str]:
+    """The names the `languages` input of `job`'s CodeQL `init` step gives, split as the action splits them."""
+    init = policy_tables.load("codeql_languages")["init"]
+    steps = (step for step in facts.where(ActionStep, job=job) if action_repository(step.uses) == init)
+    return [name for step in steps for word in step.inputs.get("languages", "").split(",") if (name := word.strip())]
+
+
+def _codeql_scans(command: Command, facts: Facts) -> Run | None:
+    """A CodeQL analysis, of the languages its job's `init` step names (policy/codeql_languages.toml; upstream
+    #733); with none named the action detects them. A name the files do not settle leaves the others unknown."""
+    run = scans_reported(starts(("codeql", "database", "analyze")))(command, facts)
+    if run is None or not (names := _named_languages(command.job, facts)):
+        return run
+    known: Mapping[str, list[str]] = policy_tables.load("codeql_languages")["names"]
+    read = frozenset(language for name in names for language in known.get(name.lower(), ()))
+    listed = f"`languages: {', '.join(names)}`"
+    if any("${{" in name for name in names):
+        why = f"which languages it analyses is not known: its init step names {listed}"
+        return replace(run, only=Only(read, why, unknown=True))
+    return replace(run, only=Only(read, f"its init step names only {listed}"))
+
+
 def _codeql(read: frozenset[str]) -> Tool:
-    return scanner(
-        name="CodeQL",
-        languages=read,
-        how="",
-        scans=scans_reported(starts(("codeql", "database", "analyze"))),
-    )
+    return scanner(name="CodeQL", languages=read, how="", scans=_codeql_scans)
 
 
 def _gitlab(read: frozenset[str]) -> Tool:

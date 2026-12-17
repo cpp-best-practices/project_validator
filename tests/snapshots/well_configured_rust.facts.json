@@ -3719,7 +3719,7 @@
       "condition": null,
       "env": {},
       "inputs": {
-        "languages": "python"
+        "languages": "rust"
       },
       "job": ".github/workflows/codeql.yml:analyze",
       "kind": "ActionStep",
