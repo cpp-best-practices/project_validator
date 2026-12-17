@@ -62,6 +62,7 @@ from project_validator.facts.settings import (
     settings,
     unreadable,
 )
+from project_validator.facts.shell import quoted
 from project_validator.facts.testing import TestFiles, test_runner, tested, tests_of
 from project_validator.facts.tools import (
     Claim,
@@ -202,26 +203,43 @@ class _ScriptRun:
     name: str
     directory: str | None
     # Named with `run` (or npm `test`), so it must exist; otherwise pnpm, yarn and bun may run a binary.
-    explicit: bool
+    explicit: bool = False
+    # The arguments the package manager gives the script (see `_given`).
+    arguments: tuple[str, ...] = ()
 
 
 # Options that select workspace packages.
 _SELECTION_OPTIONS = frozenset({"--filter", "-F", "--workspace", "-w"})
+_VALUE_OPTIONS = _DIRECTORY_OPTIONS | _SELECTION_OPTIONS
+
+
+def _given(argv: tuple[str, ...], named: int) -> tuple[str, ...]:
+    """The arguments `argv` gives the script its positional word `named` names (upstream #736): yarn, pnpm and bun
+    pass every word after the name; npm passes the positional ones and all that follows `--`, and takes the options
+    before it as its own."""
+    name = next(at for at, _ in enumerate(argv) if len(positional(argv[: at + 1], _VALUE_OPTIONS)[0]) == named)
+    after = argv[name + 1 :]
+    if argv[0] != "npm":
+        return after
+    cut = after.index("--") if "--" in after else len(after)
+    return (*positional(argv[:1] + after[:cut], _VALUE_OPTIONS)[0], *after[cut + 1 :])
 
 
 def _script_named(argv: tuple[str, ...]) -> _ScriptRun | None:
-    words, options = positional(argv, _DIRECTORY_OPTIONS | _SELECTION_OPTIONS)
+    words, options = positional(argv, _VALUE_OPTIONS)
     if not words:
         return None
-    directory = next((value for name, value in options.items() if value and name in _DIRECTORY_OPTIONS), None)
+    directory = next((value for name, value in options.items() if name in _DIRECTORY_OPTIONS), None)
     program, first = argv[0], words[0]
     if first in _NPM_RUN:
-        return _ScriptRun(words[1], directory, explicit=True) if len(words) > 1 else None
+        return _ScriptRun(words[1], directory, explicit=True, arguments=_given(argv, 2)) if len(words) > 1 else None
+    if program == "npm" and first not in _NPM_SCRIPT_COMMANDS:
+        return None
     if program == "npm":
-        return (
-            _ScriptRun(_NPM_SCRIPT_COMMANDS[first], directory, explicit=True) if first in _NPM_SCRIPT_COMMANDS else None
-        )
-    return None if first in _OWN_COMMANDS[program] else _ScriptRun(first, directory, explicit=False)
+        return _ScriptRun(_NPM_SCRIPT_COMMANDS[first], directory, explicit=True, arguments=_given(argv, 1))
+    if first in _OWN_COMMANDS[program]:
+        return None
+    return _ScriptRun(first, directory, arguments=_given(argv, 1))
 
 
 def workspace_members(context: Context, directory: str | None) -> list[str]:
@@ -279,8 +297,13 @@ def _scripts_in(context: Context, path: str) -> dict[str, str] | Unreadable:
     return listed if isinstance(listed, Unreadable) else _json_strings(listed)
 
 
-def _in_workspaces(command: Command, context: Context, name: str) -> list[Expansion]:
-    """Script `name` in each selected workspace package that has it."""
+def _with(script: str, arguments: tuple[str, ...]) -> str:
+    """The script's text with the `arguments` it is given: a package manager adds them, quoted, to its end."""
+    return " ".join((script, *map(quoted, arguments)))
+
+
+def _in_workspaces(command: Command, context: Context, name: str, arguments: tuple[str, ...] = ()) -> list[Expansion]:
+    """Script `name` in each selected workspace package that has it, given `arguments`."""
     found: list[Expansion] = []
     for member in _selected(command, context, workspace_members(context, command.directory)):
         path = joined(member, PACKAGE_JSON)
@@ -289,18 +312,28 @@ def _in_workspaces(command: Command, context: Context, name: str) -> list[Expans
             continue
         for script in _matching(command.argv[0], name, scripts):
             origin = Origin(path=path, at=("scripts", script))
-            found.append(Script(text=scripts[script], origin=origin, directory=member, shell=POSIX))
+            found.append(Script(text=_with(scripts[script], arguments), origin=origin, directory=member, shell=POSIX))
     return found
 
 
+def _scripts_run(scripts: Mapping[str, str], path: str, run: _ScriptRun, names: Mapping[str, bool]) -> Iterator[Script]:
+    """The scripts of `names` that `path` defines, each run with `sh -c`. `names` says which one is given the
+    arguments: a `pre` or `post` script gets none."""
+    for name, given in names.items():
+        if name in scripts:
+            origin = Origin(path=path, at=("scripts", name))
+            text = _with(scripts[name], run.arguments if given else ())
+            yield Script(text=text, origin=origin, directory=run.directory, shell=POSIX)
+
+
 def _package_scripts(command: Command, context: Context) -> Iterator[Expansion] | None:
-    """The package.json scripts a package manager command runs, with npm's and yarn's pre and post scripts, and in
-    workspace packages with `-r`, `--filter` or `--workspaces`."""
+    """The package.json scripts a package manager command runs, with the arguments it gives them, with npm's and
+    yarn's pre and post scripts, and in workspace packages with `-r`, `--filter` or `--workspaces`."""
     if not command.argv or command.argv[0] not in ("npm", *_OWN_COMMANDS) or not (run := _script_named(command.argv)):
         return None
     try:
         if any(word.partition("=")[0] in _WORKSPACE_FLAGS for word in command.argv[1:]):
-            return iter(_in_workspaces(command, context, run.name))
+            return iter(_in_workspaces(command, context, run.name, run.arguments))
         path = joined(run.directory or command.directory, PACKAGE_JSON)
         if isinstance(scripts := _scripts_in(context, path), Unreadable):
             return iter((scripts.unknown(path, f"the script {run.name}"),))
@@ -311,12 +344,8 @@ def _package_scripts(command: Command, context: Context) -> Iterator[Expansion] 
     if not matching:
         return _no_script(command, run, path, context.project.exists(path))
     prefixes = ("pre", "", "post") if command.argv[0] in ("npm", "yarn") else ("",)
-    names = [f"{prefix}{script}" for script in matching for prefix in prefixes]
-    return (
-        # A package manager runs a script with `sh -c`.
-        Script(text=scripts[name], origin=Origin(path=path, at=("scripts", name)), directory=run.directory, shell=POSIX)
-        for name in names
-        if name in scripts
+    return _scripts_run(
+        scripts, path, run, {f"{prefix}{script}": not prefix for script in matching for prefix in prefixes}
     )
 
 
