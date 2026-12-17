@@ -249,13 +249,19 @@ class Facts:
     def __init__(self, found: Iterable[Fact] = ()) -> None:
         self.all = tuple(found)
         self._kinds: dict[type[Fact], tuple[Fact, ...]] = {}
-        self._shared: dict[str, object] = {}
+        self._shared: dict[object, object] = {}
 
-    def shared[T](self, key: str, compute: Callable[[], T]) -> T:
+    def shared[T](self, key: object, compute: Callable[[], T]) -> T:
         """`compute()`, cached under `key`."""
         if key not in self._shared:
             self._shared[key] = compute()
-        return cast(T, self._shared[key])
+        found = self._shared[key]
+        # Not mutated: `cast` returns `found` whatever type it is given; only the type checker reads the type.
+        return cast(T, found)  # pragma: no mutate
+
+    def once[T](self, compute: Callable[[Facts], T]) -> T:
+        """`compute(self)`, computed once: what holds for the facts as a whole needs no key."""
+        return self.shared(compute, lambda: compute(self))
 
     def __iter__(self) -> Iterator[Fact]:
         return iter(self.all)

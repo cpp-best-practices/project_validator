@@ -16,7 +16,7 @@ from project_validator.build_systems.autotools import automake, configure
 from project_validator.build_systems.cmake import evaluation as cmake_evaluation
 from project_validator.build_systems.cmake import values as cmake_values
 from project_validator.build_systems.meson import evaluation as meson_evaluation
-from project_validator.ecosystems import file_formats
+from project_validator.ecosystems import build_systems, file_formats
 from project_validator.facts import conditions, expansion, shell_values, wellformed
 from project_validator.facts.suppressions import BLANKET, FILE, GLOBAL, KEY, STYLISTIC, known_disablers, known_markers
 from project_validator.facts.tools import known_tools
@@ -342,6 +342,24 @@ class CommentsTableTests(unittest.TestCase):
                 self.assertTrue(entry["starts"])
                 for pattern in entry["starts"]:
                     re.compile(pattern)
+
+
+class CompiledSourcesTableTests(unittest.TestCase):
+    def test_the_suffixes_and_checks_are_sorted_and_without_repeats(self) -> None:
+        """#717: lower-case suffixes with their dot, and the names of checks that exist."""
+        table = policy_tables.load("compiled_sources")
+        self.assertEqual(sorted(table), ["checks", "not_native", "suffixes"])
+        self.assertEqual(table["suffixes"], sorted({suffix.lower() for suffix in table["suffixes"]}))
+        self.assertEqual({suffix[:1] for suffix in table["suffixes"]}, {"."})
+        self.assertEqual(table["checks"], sorted(set(table["checks"])))
+        self.assertLessEqual(set(table["checks"]), {check.name for check in discover().checks})
+
+    def test_the_build_systems_that_compile_no_c_are_ones_that_name_no_language(self) -> None:
+        """#717: only a build system whose files name no language needs saying that it compiles no C or C++."""
+        table = policy_tables.load("compiled_sources")
+        unnamed = {system.name for system in build_systems() if not system.languages}
+        self.assertEqual(table["not_native"], sorted(set(table["not_native"])))
+        self.assertLessEqual(set(table["not_native"]), unnamed)
 
 
 class TemplatesTableTests(unittest.TestCase):

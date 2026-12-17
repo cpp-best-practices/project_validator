@@ -23,6 +23,7 @@ from project_validator import ci
 from project_validator.core import ExtractionError, Progress
 from project_validator.facts import (
     Facts,
+    compiled,
     declaration,
     expansion,
     history,
@@ -125,7 +126,8 @@ def _configured(context: Context, found: Facts) -> Facts:
 
     def read() -> Facts:
         configured = found + settings.settings_facts(context, readers, found)
-        return configured + testing.native_module_tests(context.project, configured, binders)
+        configured = configured + testing.native_module_tests(context.project, configured, binders)
+        return configured + compiled.unlisted_facts(context.project, configured)
 
     return _stage(context, "the settings", read, before=found)
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import posixpath
 import re
 from pathlib import Path
 
@@ -10,7 +11,7 @@ from project_validator.build_systems.cmake.conditions import LANGUAGE_NAMES
 from project_validator.build_systems.cmake.syntax import CMakeSyntaxError, Invocation, Kind, invocations
 from project_validator.build_systems.model import C_AND_CXX, BuildSystem
 from project_validator.facts import Command, resolved
-from project_validator.facts.arguments import has_option, option_values, program
+from project_validator.facts.arguments import has_option, option_values, positional, program
 from project_validator.facts.dependencies import Lock, PackageManager
 
 _BUILD_TYPE_DEFINITION = re.compile(r"^(?:-D\s*)?CMAKE_BUILD_TYPE(?::\w+)?=(.*)$")
@@ -63,6 +64,21 @@ def cmake_configures(argv: tuple[str, ...]) -> bool:
     """Whether a cmake command configures a build tree, and so reads the CMake files."""
     excluded = ("--build", "--install", "-E", "-P", "--open", "--help", "--version")
     return program(argv) == "cmake" and not has_option(argv, *excluded)
+
+
+# The options of a cmake configure whose value may be the next word.
+_WITH_VALUE = frozenset(
+    {"-A", "-B", "-C", "-D", "-G", "-S", "-T", "-U", "--install-prefix", "--log-level", "--preset", "--toolchain"}
+)
+
+
+def configured_directories(command: Command) -> frozenset[str]:
+    """The source directories a cmake configure command may configure, from the project's root: those `-S` names,
+    else its positional words (one may be an option's value), else the directory it runs in."""
+    argv = resolved(command)
+    words, _options = positional(argv, _WITH_VALUE)
+    sources = option_values(argv, "-S") or words or ["."]
+    return frozenset(posixpath.normpath(posixpath.join(command.directory or ".", source)) for source in sources)
 
 
 def is_cmake_build_tree(directory: Path) -> bool:

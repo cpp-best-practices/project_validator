@@ -114,12 +114,21 @@ class CompilerOption(Fact):
 @dataclass(frozen=True, slots=True, kw_only=True)
 class BuildTarget(Fact):
     """Something a build compiles on its own (a CMake or Meson target), by `name`, defined in `directory`, with its
-    `sources`; with none known, it compiles the files below `directory` no deeper target of the build holds."""
+    `sources`; with none known, it compiles the files below `directory` no deeper target of the build holds.
+
+    `requires`: the switches it is defined under, one set for each way to it: it is built where any set holds.
+    `unread`: the entries of its sources that name no file (a variable nothing read sets, a generator expression):
+    any file may stand behind one. With none, and some `sources`, they are all it compiles; None when its reader
+    does not say. `roots`: the folders of the top-level CMakeLists.txt files that define it: a configure of one
+    builds it."""
 
     build_system: str
     name: str
     directory: str
     sources: tuple[str, ...] = ()
+    requires: tuple[frozenset[str], ...] = (frozenset(),)
+    unread: tuple[str, ...] | None = None
+    roots: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

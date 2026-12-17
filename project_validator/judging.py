@@ -19,10 +19,11 @@ from project_validator.facts.auxiliary import auxiliary_label
 from project_validator.facts.roles import AUXILIARY_UNITS
 from project_validator.facts.structure import SourceFile, Unit, host_built
 from project_validator.facts.tools import AFTER_MERGE, ON_LABEL, WEAKER, by_settings, handling
-from project_validator.policy import Judge, unknown
+from project_validator.policy import UNREAD, Judge, unknown
 from project_validator.questions import AdvisedTools, InertTools, LanguageAnswers, RanTools, UnitAnswer
+from project_validator.questions.compiled import uncompiled
 from project_validator.questions.reach import Reach
-from project_validator.words import folder
+from project_validator.words import counted, folder
 
 
 def labelled(results: Mapping[str, Result]) -> Result:
@@ -387,12 +388,50 @@ def _results[A: UnitAnswer](found: _Found[A], context: Context, judge: Judge[A],
             answer,
             allow_unknown=allow_unknown,
         )
+        judged = result.status
         result = breached(result, context.facts, answer.language, answer.unit, check, _tools_ran(answer))
+        result = _compiled(result, judged, answer, context, check)
         if (role := roles.get(answer.unit)) and not named:
             result = _warned(result, _AUXILIARY_UNIT.format(unit=answer.unit, role=role))
         # Auxiliary code failures are warnings; the label says why (upstream #549).
         results[(answer.language, answer.unit)] = _warned(result) if named else result
     return results
+
+
+_FILES_SHOWN = 5
+_COMPILE = "compile each in a CI build, or remove it"
+_LIST = "list each target's sources by name, or compile each file in a CI build"
+
+
+def _compiled(result: Result, judged: Status, answer: UnitAnswer, context: Context, check: str) -> Result:
+    """A check of what the build compiles (`policy/compiled_sources.toml`) that was `judged` a pass or warning,
+    failed for the product files no CI build compiles (#717), beside any suppression that failed it already; the
+    slot keeps the share of the lines a build may compile. Where a target's sources were not all read, whether they
+    are compiled is unknown: an error, unless unknowns are allowed."""
+    if judged not in FILLS or check not in policy_tables.load("compiled_sources")["checks"]:
+        return result
+    found = uncompiled(answer.language, answer.unit, context.facts)
+    if found is None or (found.unread and context.options.allow_unknown):
+        return result
+    more = len(found.files) - _FILES_SHOWN
+    said = (*found.files[:_FILES_SHOWN], *([f"and {more} more"] if more > 0 else ()))
+    joined = " and" if result.status is Status.FAIL else ", but"
+    files = counted(len(found.files), "file")
+    if found.unread:
+        return _not_known(result, f"{joined} whether a CI build compiles {files}", found.unread, said)
+    message = f"{result.message}{joined} no CI build compiles {files}"
+    failed = replace(result, status=Status.FAIL, message=message, floor=FILLS[judged] * found.compiled)
+    return failed.with_details(*said, _COMPILE)
+
+
+def _not_known(result: Result, question: str, targets: tuple[str, ...], said: tuple[str, ...]) -> Result:
+    """The error for files a target whose sources were not read may compile; a result that failed already stays
+    failed, and says it too."""
+    unread = [f"the sources of {target}" for target in targets]
+    if result.status is Status.FAIL:
+        failed = replace(result, message=f"{result.message}{question} is not known")
+        return failed.with_details(*(f"{UNREAD}{each}" for each in unread), *said, _LIST)
+    return unknown(f"{result.message}{question}", unread, *said, _LIST, because="a target's sources are not read")
 
 
 def _merged(results: Mapping[_Place, Result], auxiliary: _Auxiliary) -> tuple[dict[_Place, Result], _Auxiliary]:

@@ -282,6 +282,12 @@ class AuxiliaryUnitTests(unittest.TestCase):
         self.assertFalse(any("auxiliary code" in detail for detail in result.details), result)
         self.assertFalse(any("benches is benchmark code" in detail for detail in result.details), result)
 
+    def test_a_template_units_failure_beside_a_passing_product_warns_saying_why(self) -> None:
+        template = {"template/Cargo.toml": "[package]\nname = 'new'\nversion = '0.1.0'\n", "template/src/lib.rs": ""}
+        result = self._result({**PRODUCT, **template})
+        self.assertEqual(result.status, Status.WARN, result)
+        self.assertIn("Rust: a warning, not a failure: template is template code, not the product's", result.details)
+
     def test_a_benchmark_unit_alone_is_judged_as_it_is(self) -> None:
         result = self._result(BENCHMARK)
         self.assertEqual(result.status, Status.FAIL, result)

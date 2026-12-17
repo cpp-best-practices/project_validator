@@ -110,13 +110,26 @@ class CustomTarget:
 
 @dataclass(slots=True)
 class _Target:
-    """A target: where and when (in evaluation order) it is defined, its sources, and whether it compiles any."""
+    """A target: where and when (in evaluation order) it is defined, its sources, and whether it compiles any; the
+    switches each definition of it is under, the top-level folders it is defined from, and the source entries that
+    name no file."""
 
     origin: Origin
     directory: str
     order: int
     compiles: bool
     sources: list[str] = field(default_factory=list)
+    requires: list[frozenset[str]] = field(default_factory=list)
+    roots: list[str] = field(default_factory=list)
+    unread: list[str] = field(default_factory=list)
+
+    def add(self, frame: Frame, words: Iterable[Value]) -> None:
+        """More sources, as `words` name them. One whose file name a reference or generator expression holds
+        (`${MORE}`) may be any file; `${DIR}/more.cpp` can only be a file called `more.cpp`."""
+        words = tuple(words)
+        self.sources.extend(path for path, _test in _sources(frame, words))
+        named = (text for word in words for text in elements(word.text))
+        self.unread.extend(text for text in named if "$" in posixpath.basename(text))
 
 
 @dataclass(frozen=True, slots=True)
@@ -242,12 +255,15 @@ class Collector:
             self.placed.setdefault(cast("CompilerOption | BuildSetting", fact), []).append(placed)
 
     def define(
-        self, frame: Frame, invocation: Invocation, name: str, sources: Iterable[str], *, compiles: bool
+        self, frame: Frame, invocation: Invocation, name: str, words: Iterable[Value], *, compiles: bool
     ) -> None:
-        """A target that `add_library()` or `add_executable()` defines, with sources."""
+        """A target that `add_library()` or `add_executable()` defines, with the sources `words` name."""
         if _named(name) and _really_evaluated(frame):
-            target = _Target(frame.origin(invocation), frame.directory, self.order, compiles)
-            self.built.setdefault(name, target).sources.extend(sources)
+            new = _Target(frame.origin(invocation), frame.directory, self.order, compiles)
+            target = self.built.setdefault(name, new)
+            target.add(frame, words)
+            target.requires += (applies.requires for applies in disjuncts(frame.condition))
+            target.roots += (item.text for item in frame.scope.get("CMAKE_SOURCE_DIR") or ())
 
     def scoped(self) -> Iterator[Fact]:
         """The facts, each option and setting with the targets it reaches, and the targets that compile; as they are
@@ -258,7 +274,7 @@ class Collector:
             return
         links = self._links(targets)
         for fact in self.facts:
-            if isinstance(fact, CompilerOption | BuildSetting) and fact in self.placed:
+            if isinstance(fact, CompilerOption | BuildSetting):  # each is placed where it is added
                 reached = (self._reach(fact.target, placed, targets, links) for placed in self.placed[fact])
                 yield replace(fact, reaches=frozenset().union(*reached))
             else:
@@ -270,6 +286,9 @@ class Collector:
                 name=name,
                 directory=target.directory,
                 sources=tuple(dict.fromkeys(target.sources)),
+                requires=tuple(dict.fromkeys(target.requires)),
+                unread=tuple(dict.fromkeys(target.unread)),
+                roots=tuple(dict.fromkeys(target.roots)),
             )
 
     def _links(self, targets: Mapping[str, _Target]) -> Links:
@@ -726,7 +745,7 @@ def _add_executable(collector: Collector, frame: Frame, invocation: Invocation, 
     _origin, sources = collector.executables.setdefault(words[0].text, (frame.origin(invocation), []))
     found = list(_sources(frame, words[1:]))
     sources += found
-    collector.define(frame, invocation, words[0].text, (path for path, _test in found), compiles=True)
+    collector.define(frame, invocation, words[0].text, words[1:], compiles=True)
 
 
 def _not_built(collector: Collector, words: list[Value]) -> bool:
@@ -742,17 +761,19 @@ def _add_library(collector: Collector, frame: Frame, invocation: Invocation, wor
     if not words or _not_built(collector, words):
         return
     rest = [word for word in words[1:] if word.text not in _LIBRARY_KEYWORDS]
-    interface = words[1:2] != [] and words[1].text == "INTERFACE"
-    sources = (path for path, _test in _sources(frame, rest))
-    collector.define(frame, invocation, words[0].text, sources, compiles=not interface)
+    interface = [word.text for word in words[1:2]] == ["INTERFACE"]
+    collector.define(frame, invocation, words[0].text, rest, compiles=not interface)
 
 
 def _target_sources(collector: Collector, frame: Frame, _invocation: Invocation, words: list[Value]) -> None:
     """`target_sources(name PRIVATE sources...)`: more sources of a target."""
-    if words and words[0].text in collector.executables:
-        collector.executables[words[0].text][1].extend(_sources(frame, words[1:]))
-    if words and (target := collector.built.get(words[0].text)) is not None:
-        target.sources.extend(path for path, _test in _sources(frame, words[1:]))
+    if not words:
+        return
+    named, *listed = words
+    if named.text in collector.executables:
+        collector.executables[named.text][1].extend(_sources(frame, listed))
+    if (target := collector.built.get(named.text)) is not None:
+        target.add(frame, listed)
 
 
 def _python_module(collector: Collector, frame: Frame, invocation: Invocation, words: list[Value]) -> None:
@@ -761,8 +782,7 @@ def _python_module(collector: Collector, frame: Frame, invocation: Invocation, w
     name = words[0].text if words else ""
     module = name if name and "${" not in name else None
     collector.facts.append(NativeModule(origin=frame.origin(invocation), language="C++", host="Python", module=module))
-    sources = (path for path, _test in _sources(frame, (word for word in words[1:] if not word.text.isupper())))
-    collector.define(frame, invocation, name, sources, compiles=True)
+    collector.define(frame, invocation, name, (word for word in words[1:] if not word.text.isupper()), compiles=True)
 
 
 def _execute_process(collector: Collector, frame: Frame, invocation: Invocation, words: list[Value]) -> None:

@@ -1,0 +1,10 @@
+# The suffixes of the source files a C or C++ build compiles on their own (#717). The other files of those languages
+# (headers, templates, `.inc`) are compiled where they are included.
+suffixes = [".c", ".c++", ".cc", ".cpp", ".cppm", ".cxx", ".ixx", ".m", ".mm"]
+
+# The build systems that compile no C or C++, though their build files name no language: one beside CMake still
+# leaves CMake the only build of such a file.
+not_native = ["Pkg", "npm"]
+
+# The checks a product file no CI build compiles fails: nothing they ask for is applied to it.
+checks = ["compiler-warnings", "warnings-as-errors"]

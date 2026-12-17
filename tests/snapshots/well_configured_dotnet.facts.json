@@ -2613,7 +2613,12 @@
       "kind": "BuildTarget",
       "name": "fuzz/App.Fuzz/App.Fuzz.csproj",
       "origin": "fuzz/App.Fuzz/App.Fuzz.csproj",
-      "sources": []
+      "requires": [
+        []
+      ],
+      "roots": [],
+      "sources": [],
+      "unread": null
     },
     {
       "kind": "ConfigurationFile",
@@ -2696,7 +2701,12 @@
       "kind": "BuildTarget",
       "name": "src/App/App.csproj",
       "origin": "src/App/App.csproj",
-      "sources": []
+      "requires": [
+        []
+      ],
+      "roots": [],
+      "sources": [],
+      "unread": null
     },
     {
       "kind": "ConfigurationFile",
@@ -2801,7 +2811,12 @@
       "kind": "BuildTarget",
       "name": "tests/App.Tests/App.Tests.csproj",
       "origin": "tests/App.Tests/App.Tests.csproj",
-      "sources": []
+      "requires": [
+        []
+      ],
+      "roots": [],
+      "sources": [],
+      "unread": null
     },
     {
       "kind": "ConfigurationFile",

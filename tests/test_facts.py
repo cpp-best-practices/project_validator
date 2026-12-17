@@ -417,6 +417,23 @@ def _option(applies: Applies) -> CompilerOption:
     return CompilerOption(origin=Origin(path="CMakeLists.txt"), build_system="CMake", option="-Wall", applies=applies)
 
 
+class OnceTests(unittest.TestCase):
+    def test_what_is_computed_over_the_facts_is_computed_once_each_under_its_own_function(self) -> None:
+        facts = Facts()
+        given: list[Facts] = []
+
+        def count(found: Facts) -> int:
+            given.append(found)
+            return len(given)
+
+        def name(_found: Facts) -> str:
+            return "another"
+
+        self.assertEqual((facts.once(count), facts.once(count), facts.once(name)), (1, 1, "another"))
+        self.assertIs(given[0], facts)
+        self.assertEqual(Facts().once(count), 2)
+
+
 class SerialisationTests(unittest.TestCase):
     def test_a_fact_is_its_kind_and_fields(self) -> None:
         command = Command(

@@ -50,6 +50,11 @@ class AnalysisTests(unittest.TestCase):
         self.assertGreater(stages["the project's structure"].found, 0)
         self.assertTrue(all(stage.seconds >= 0 for stage in stages.values()))
 
+    def test_the_settings_stage_counts_only_what_it_adds(self) -> None:
+        stages = {stage.name: stage for stage in _analysis({"src/a.cpp": "int a;\n"}).stages}
+        self.assertEqual(stages["the settings"].found, 0)
+        self.assertGreater(stages["the project's structure"].found, 0)
+
     def test_the_code_in_each_detected_role_is_summarised(self) -> None:
         roles = {summary.role: summary for summary in _analysis(MIXED).roles}
         self.assertEqual(set(roles), {"product", "test", "example", "tooling", "vendored"})

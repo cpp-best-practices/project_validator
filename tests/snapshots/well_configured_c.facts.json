@@ -5851,9 +5851,16 @@
       "kind": "BuildTarget",
       "name": "tests",
       "origin": "test/CMakeLists.txt:1:1 (add_executable)",
+      "requires": [
+        []
+      ],
+      "roots": [
+        "."
+      ],
       "sources": [
         "test/tests.c"
-      ]
+      ],
+      "unread": []
     },
     {
       "build_system": "CMake",
@@ -5861,9 +5868,16 @@
       "kind": "BuildTarget",
       "name": "fuzz_tester",
       "origin": "fuzz_test/CMakeLists.txt:1:1 (add_executable)",
+      "requires": [
+        []
+      ],
+      "roots": [
+        "."
+      ],
       "sources": [
         "fuzz_test/fuzz_tester.c"
-      ]
+      ],
+      "unread": []
     },
     {
       "advisory": "",

@@ -4495,7 +4495,12 @@
       "kind": "BuildTarget",
       "name": "Cargo.toml",
       "origin": "Cargo.toml",
-      "sources": []
+      "requires": [
+        []
+      ],
+      "roots": [],
+      "sources": [],
+      "unread": null
     },
     {
       "kind": "ConfigurationFile",
@@ -4656,7 +4661,12 @@
       "kind": "BuildTarget",
       "name": "fuzz/Cargo.toml",
       "origin": "fuzz/Cargo.toml",
-      "sources": []
+      "requires": [
+        []
+      ],
+      "roots": [],
+      "sources": [],
+      "unread": null
     },
     {
       "kind": "ConfigurationFile",

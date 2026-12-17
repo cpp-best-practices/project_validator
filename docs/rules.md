@@ -199,6 +199,18 @@ Bars that are not flags:
   lines and share. Example: rich's `mypy -p rich` misses `examples/`, `benchmarks/`, `tools/`.
   Code only an untargeted platform compiles (build tags, platform guards in build files) is missed unless a CI
   job builds or analyses it for that platform.
+- **Compiled in CI:** a product source file no CI build compiles fails `compiler-warnings` and
+  `warnings-as-errors`, named with why: no target lists it, or every target listing it is behind an option no CI
+  configure turns on, or in a CMake project of its own (an `examples/CMakeLists.txt` the root never adds) that no
+  CI job configures (#717). The slot keeps the share of the lines a build may compile. Headers and templates are
+  compiled where they are included. It is said only where the build files settle it: CMake alone may build the
+  language (`policy/compiled_sources.toml` names the build systems that compile no C or C++), no build file names
+  the file and no source includes it. A switch nothing settles, a job whose compiler is not known, a project CI
+  does not configure and a configure of a folder that is no CMake project as read hold nothing against a target.
+  - A target's source entry that names no file (a glob's variable, a variable nothing read sets, a generator
+    expression) may be any file: with one in the build, whether such a file is compiled is UNKNOWN, naming the
+    files and the targets (an error unless `--allow-unknown`); with no file to name, nothing is unknown. An entry
+    whose file name is literal (`${dep_SOURCE_DIR}/dep.cpp`) can only be a file of that name.
 - **A setting counts where the build applies it:** a practice setting (warnings, pedantic, warnings as errors,
   hardening, sanitizers and like compiler or lint settings) counts for the code it reaches through the build's own
   scoping; a unit is covered when every target compiling its code there gets it.
@@ -213,9 +225,9 @@ Bars that are not flags:
     configuration (`.cargo/config`) everything below. MSBuild: `Directory.Build.props` the projects below, a project
     file itself.
   - Bazel: `.bazelrc` everything. Other ecosystems keep code reach (above).
-  - Known limits: code no read target compiles keeps every setting of its build; Bazel `copts`, Autotools and Make
-    flags count build-wide; a `.props` file a project imports is not read; a CMake function past its call limit sets
-    nothing for the later targets.
+  - Known limits: code no read target compiles keeps every setting of its build, unless the rule above names it;
+    Bazel `copts`, Autotools and Make flags count build-wide; a `.props` file a project imports is not read; a
+    CMake function past its call limit sets nothing for the later targets.
 - **Declarations** (`.d.ts`, `.pyi`) hold nothing that executes: `coverage` and `sanitizers` SKIP them, naming
   their files and lines. Type tests (tsd, `lab -Y`, Vitest typecheck, `*.test-d.ts`, mypy `stubtest`) count as
   their tests: `tests-run` asks a unit and language holding only declarations for them; beside tested code they
@@ -629,3 +641,5 @@ None.
 - 2026-12-16: A thread marker asks for TSan only where its condition allows a toolchain that can run it (#709).
 - 2026-12-17: A comment above an unbroken run of directives, attributes or annotations gives the reason of each
   suppression in the run; the line above alone was too strict for `// why`, `#ifdef`, `#pragma push`, `disable` (#711).
+- 2026-12-17: A source list not read leaves the files it may compile UNKNOWN, not unsaid; an entry with a literal file
+  name is read (#717).

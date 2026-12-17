@@ -18,6 +18,7 @@ from project_validator.facts import Command, Fact, Origin, PartlyRead, Setting, 
 from project_validator.facts.build import Applies, BuildSetting, BuildTarget, BuildUse, CompilerOption
 from project_validator.facts.conditions import DIMENSIONS, either, requiring
 from project_validator.facts.dependencies import Declared
+from project_validator.facts.testing import NativeModule
 from project_validator.limits import CMAKE_NESTING
 from project_validator.runner import run_check
 from tests.support import github_job, make_context, temp_project
@@ -680,6 +681,119 @@ TEMPLATE = {
         "target_link_libraries(tests PRIVATE myproject::myproject_warnings sample_library)",
     ),
 }
+
+
+class BuiltTargetTests(unittest.TestCase):
+    """#717: a target keeps the switches it is defined under, and whether its sources are all it compiles."""
+
+    def _targets(self, found: tuple[Fact, ...]) -> dict[str, BuildTarget]:
+        return {fact.name: fact for fact in found if isinstance(fact, BuildTarget)}
+
+    def test_a_target_keeps_the_switches_it_is_defined_under(self) -> None:
+        found = self._targets(
+            _facts(
+                {
+                    "CMakeLists.txt": _lines(
+                        "add_library(demo src/demo.cpp)",
+                        'option(DEMO_BUILD_EXAMPLES "Build the examples" OFF)',
+                        "if(DEMO_BUILD_EXAMPLES)",
+                        "  add_subdirectory(examples)",
+                        "else()",
+                        "  add_executable(plain plain.cpp)",
+                        "endif()",
+                    ),
+                    "examples/CMakeLists.txt": "add_executable(used used.cpp)\n",
+                }
+            )
+        )
+        self.assertEqual(
+            {name: target.requires for name, target in found.items()},
+            {
+                "demo": (frozenset(),),
+                "used": (frozenset({"DEMO_BUILD_EXAMPLES"}),),
+                "plain": (frozenset({"NOT DEMO_BUILD_EXAMPLES"}),),
+            },
+        )
+
+    def test_a_target_keeps_the_projects_that_define_it(self) -> None:
+        """`roots`: the folders of the top-level CMakeLists.txt files evaluation reaches it from."""
+        found = self._targets(
+            _facts(
+                {
+                    "CMakeLists.txt": _lines(
+                        "add_library(demo d.cpp)", "add_subdirectory(shared)", "add_subdirectory(src)"
+                    ),
+                    "src/CMakeLists.txt": "add_library(inner inner.cpp)\n",
+                    "shared/CMakeLists.txt": "add_library(shared shared.cpp)\n",
+                    "examples/CMakeLists.txt": "add_executable(used used.cpp)\nadd_subdirectory(../shared shared)\n",
+                }
+            )
+        )
+        self.assertEqual(
+            {name: target.roots for name, target in found.items()},
+            {"demo": (".",), "inner": (".",), "shared": (".", "examples"), "used": ("examples",)},
+        )
+
+    def test_a_platform_guard_is_no_switch(self) -> None:
+        found = self._targets(
+            _listed("if(WIN32)", "  add_library(x win.cpp)", "elseif(APPLE)", "  add_library(x mac.cpp)", "endif()")
+        )
+        self.assertEqual(found["x"].requires, (frozenset(),))
+
+    def test_a_target_defined_on_both_sides_of_a_switch_needs_either(self) -> None:
+        found = self._targets(
+            _listed("if(FAST)", "  add_library(x fast.cpp)", "else()", "  add_library(x slow.cpp)", "endif()")
+        )
+        self.assertEqual(found["x"].requires, (frozenset({"FAST"}), frozenset({"NOT FAST"})))
+        self.assertEqual(found["x"].sources, ("fast.cpp", "slow.cpp"))
+        self.assertEqual(found["x"].roots, (".",))
+
+    # A target, how it is defined, and those of its source entries that name no file.
+    ENTRIES = (
+        ("globbed", "file(GLOB SOURCES src/*.cpp)\nadd_library(globbed ${SOURCES})", ("${SOURCES}",)),
+        ("partly", "add_library(partly a.cpp ${MORE} ${MORE})", ("${MORE}",)),
+        ("generated", "add_library(generated b.cpp $<TARGET_OBJECTS:objects>)", ("$<TARGET_OBJECTS:objects>",)),
+        ("listed", "set(LISTED c.cpp d.cpp)\nadd_library(listed ${LISTED})", ()),
+        ("tool", "add_executable(tool WIN32 e.cpp)", ()),
+        ("later", "add_library(later f.cpp)\ntarget_sources(later PRIVATE ${EXTRA} h.cpp)", ("${EXTRA}",)),
+        ("added", "add_library(added)\ntarget_sources(added PRIVATE g.cpp)", ()),
+        ("empty", "add_library(empty)", ()),
+        ("fetched", "add_library(fetched ${dep_SOURCE_DIR}/dep.cpp ${CMAKE_CURRENT_BINARY_DIR}/made.cpp)", ()),
+        ("numbered", "add_library(numbered src/part_${NUMBER}.cpp)", ("src/part_${NUMBER}.cpp",)),
+    )
+
+    def test_a_target_says_which_of_its_source_entries_name_no_file(self) -> None:
+        """An entry whose file name is literal can only be a file of that name, wherever a variable puts it."""
+        found = self._targets(_listed(*(definition for _name, definition, _unread in self.ENTRIES)))
+        unread = {name: target.unread for name, target in found.items()}
+        self.assertEqual(unread, {name: entries for name, _definition, entries in self.ENTRIES})
+        self.assertEqual(found["listed"].sources, ("c.cpp", "d.cpp"))
+        self.assertEqual(found["empty"].sources, ())
+
+    def test_a_source_listed_twice_is_one_source(self) -> None:
+        found = self._targets(_listed("add_library(x a.cpp b.cpp)", "target_sources(x PRIVATE a.cpp c.cpp)"))
+        self.assertEqual(found["x"].sources, ("a.cpp", "b.cpp", "c.cpp"))
+
+    def test_an_interface_library_compiles_nothing_whatever_it_lists(self) -> None:
+        found = self._targets(
+            _listed("add_library(headers INTERFACE include/h.hpp)", "add_library(plain)", "add_library(real r.cpp)")
+        )
+        self.assertEqual(sorted(found), ["plain", "real"])
+
+    def test_a_python_module_is_a_target_of_its_sources(self) -> None:
+        found = _listed(
+            "pybind11_add_module(fast MODULE fast.cpp more.cpp)",
+            "nanobind_add_module(quick quick.cpp NB_STATIC other.cpp)",
+            "pybind11_add_module(${UNSET_NAME} unnamed.cpp)",
+            "pybind11_add_module()",
+        )
+        targets = self._targets(found)
+        self.assertEqual(
+            {name: target.sources for name, target in targets.items()},
+            {"fast": ("fast.cpp", "more.cpp"), "quick": ("quick.cpp", "other.cpp")},
+        )
+        modules = [fact.module for fact in found if isinstance(fact, NativeModule)]
+        self.assertEqual(modules, ["fast", "quick", None, None])
 
 
 class ScopeTests(unittest.TestCase):

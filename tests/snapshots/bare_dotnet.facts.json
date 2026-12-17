@@ -97,7 +97,12 @@
       "kind": "BuildTarget",
       "name": "src/App/App.csproj",
       "origin": "src/App/App.csproj",
-      "sources": []
+      "requires": [
+        []
+      ],
+      "roots": [],
+      "sources": [],
+      "unread": null
     },
     {
       "kind": "ConfigurationFile",

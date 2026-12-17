@@ -10,7 +10,7 @@ hold, as `facts.practices` takes it. Settings that disagree leave the value unse
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 
 from project_validator.build_systems.cmake.build import cmake_configures
@@ -109,6 +109,16 @@ def _values[T](
     }
 
 
+def may_hold(requires: Iterable[str], build: Build, definitions: Mapping[str, str], facts: Facts) -> bool:
+    """Whether the switches `requires` may all hold in `build`: none is settled the other way."""
+    for switch in requires:
+        name = switch.removeprefix(NOT)
+        value = settled(name, build, definitions, facts)
+        if value is not None and value is (switch != name):
+            return False
+    return True
+
+
 def _one[T](values: set[T | None]) -> T | None:
     """The value all agree on; None when they disagree or there is none."""
     return values.pop() if len(values) == 1 else None
@@ -140,4 +150,4 @@ def _holds(
     return True
 
 
-__all__ = ["Build", "defined", "job_definitions", "settled", "settled_text"]
+__all__ = ["Build", "defined", "job_definitions", "may_hold", "settled", "settled_text"]

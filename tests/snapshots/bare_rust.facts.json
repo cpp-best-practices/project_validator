@@ -139,7 +139,12 @@
       "kind": "BuildTarget",
       "name": "Cargo.toml",
       "origin": "Cargo.toml",
-      "sources": []
+      "requires": [
+        []
+      ],
+      "roots": [],
+      "sources": [],
+      "unread": null
     },
     {
       "kind": "ConfigurationFile",
