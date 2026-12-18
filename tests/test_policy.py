@@ -389,6 +389,24 @@ class RetiredCiTableTests(unittest.TestCase):
                     self.assertIn(service["provider"], providers)
 
 
+class RunnerEnvironmentTableTests(unittest.TestCase):
+    def test_each_provider_gives_text_values_and_names_by_known_os(self) -> None:
+        """What a provider's jobs always hold (#589), and what they hold by the runner's OS (upstream #766)."""
+        providers = {provider.name for provider in discover().providers}
+        for name, table in policy_tables.load("runner_environment")["providers"].items():
+            with self.subTest(provider=name):
+                self.assertIn(name, providers)
+                self.assertLessEqual(set(table), {"values", "by_os"})
+                self.assertTrue(all(isinstance(value, str) and value for value in table["values"].values()))
+                for by_os in table.get("by_os", {}).values():
+                    self.assertLessEqual(set(by_os), set(conditions.DIMENSIONS["platforms"]))
+                    self.assertTrue(all(isinstance(value, str) and value for value in by_os.values()))
+
+    def test_github_names_the_three_hosted_systems(self) -> None:
+        github = policy_tables.load("runner_environment")["providers"]["GitHub Actions"]
+        self.assertEqual(github["by_os"], {"RUNNER_OS": {"linux": "Linux", "windows": "Windows", "macos": "macOS"}})
+
+
 class CommentsTableTests(unittest.TestCase):
     def test_each_entry_lists_its_languages_and_the_patterns_of_their_comments(self) -> None:
         """#711: sorted languages, and regular expressions for what starts a line comment and bounds a block one."""

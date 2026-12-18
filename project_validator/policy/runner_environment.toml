@@ -16,6 +16,8 @@ names = [
 # https://docs.github.com/en/actions/reference/workflows-and-actions/variables
 [providers."GitHub Actions"]
 values = { CI = "true", GITHUB_ACTIONS = "true" }
+# What a variable holds on a runner of each OS (also the `runner.os` context), so a test on it settles (upstream #766).
+by_os = { RUNNER_OS = { linux = "Linux", windows = "Windows", macos = "macOS" } }
 
 # https://docs.gitlab.com/ci/variables/predefined_variables/
 [providers."GitLab CI"]

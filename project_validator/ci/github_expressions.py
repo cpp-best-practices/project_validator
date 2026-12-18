@@ -18,6 +18,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from functools import reduce
 
+from project_validator import policy_tables
 from project_validator.ci.github_expression_syntax import (
     Call,
     Comparison,
@@ -39,7 +40,9 @@ _SOME_TRUTHY, _SOME_FALSY = object(), object()
 _UNSEEN = (_UNKNOWN, _SOME_TRUTHY, _SOME_FALSY)
 type Maybe = Value | object  # a Value, _UNKNOWN, _SOME_TRUTHY or _SOME_FALSY
 
-_RUNNER_OS = {"linux": "Linux", "windows": "Windows", "macos": "macOS"}
+_RUNNER_OS: Mapping[str, str] = policy_tables.load("runner_environment")["providers"]["GitHub Actions"]["by_os"][
+    "RUNNER_OS"
+]
 # The expression inside each `${{ }}` of a value a caller passed.
 _PASSED = re.compile(r"\$\{\{(.*?)\}\}")
 _STATUS = {"success": True, "always": True, "failure": False, "cancelled": False}

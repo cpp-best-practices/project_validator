@@ -9,7 +9,8 @@ import unittest
 from project_validator.checks.coverage import coverage
 from project_validator.core import Status
 from project_validator.facts import Command
-from tests.support import GITHUB_WORKFLOW, facts_with_steps, make_context, temp_project
+from project_validator.facts.expansion import runner_values
+from tests.support import GITHUB_WORKFLOW, ci_jobs, facts_with_steps, make_context, temp_project
 
 _GO = {
     "go.mod": "module example.com/a\n\ngo 1.22\n",
@@ -19,15 +20,26 @@ _GO = {
 _COVER = "go test -cover ./..."
 
 
-def _judged(script: str, env: dict[str, str] | None = None, *, container: bool = False) -> tuple[Status, str]:
+def _judged(
+    script: str,
+    env: dict[str, str] | None = None,
+    *,
+    container: bool = False,
+    runs_on: object = "ubuntu-latest",
+    step_shell: str | None = None,
+    files: dict[str, str] | None = None,
+) -> tuple[Status, str]:
     """What `coverage` says of the Go code. The message tells the two test commands apart: without a threshold both
     fail."""
-    job: dict[str, object] = {"runs-on": "ubuntu-latest", "steps": [{"run": script}]}
+    job: dict[str, object] = {
+        "runs-on": runs_on,
+        "steps": [{"run": script, **({"shell": step_shell} if step_shell else {})}],
+    }
     if env:
         job["env"] = env
     if container:
         job["container"] = "golang:1.22"
-    with temp_project({**_GO, GITHUB_WORKFLOW: json.dumps({"jobs": {"build": job}})}) as root:
+    with temp_project({**_GO, **(files or {}), GITHUB_WORKFLOW: json.dumps({"jobs": {"build": job}})}) as root:
         result = coverage.run(make_context(root))
     return next((place.result.status, place.result.message) for place in result.places if place.ecosystem == "Go")
 
@@ -77,6 +89,101 @@ class SettledTests(unittest.TestCase):
         self.assertEqual(_judged("go test ./..."), _judged(lazygit))
         earlier = "MODE=plain\n" + _branch('[ "$MODE" = cover ]')
         self.assertEqual(_judged("go test ./..."), _judged(earlier))
+
+
+_PLAIN = "go test ./..."
+
+
+class RunnerOsTests(unittest.TestCase):
+    """`RUNNER_OS` holds the name of the OS the job's runner settles (upstream #766: OpenStudio's jobs name a compiler
+    in another OS's branch)."""
+
+    def test_a_test_on_the_runner_s_os_settles_by_the_job_s_runner(self) -> None:
+        cover, plain = _judged(_COVER), _judged(_PLAIN)
+        for runs_on, name, other in (
+            ("ubuntu-24.04", "Linux", "macOS"),
+            ("macos-15", "macOS", "Windows"),
+            (["self-hosted", "linux"], "Linux", "macOS"),
+        ):
+            with self.subTest(runs_on=runs_on):
+                self.assertEqual(cover, _judged(_branch(f'[ "$RUNNER_OS" == "{name}" ]'), runs_on=runs_on))
+                self.assertEqual(plain, _judged(_branch(f'[ "$RUNNER_OS" == "{other}" ]'), runs_on=runs_on))
+                self.assertEqual(plain, _judged(_branch(f'[[ "$RUNNER_OS" != "{name}" ]]'), runs_on=runs_on))
+
+    def test_windows_settles_it_too(self) -> None:
+        script = _branch('[ "$RUNNER_OS" == "Windows" ]')
+        self.assertEqual(_judged(_COVER), _judged(script, runs_on="windows-2022", step_shell="bash"))
+        self.assertEqual(_judged(_PLAIN), _judged(script, runs_on="ubuntu-24.04", step_shell="bash"))
+
+    def test_a_script_the_step_runs_reads_it_the_same(self) -> None:
+        files = {"ci/test.sh": "#!/bin/bash\nset -e\n" + _branch('[ "$RUNNER_OS" == "macOS" ]') + "\n"}
+        self.assertEqual(_judged(_COVER), _judged("./ci/test.sh", runs_on="macos-15", files=files))
+        self.assertEqual(_judged(_PLAIN), _judged("./ci/test.sh", runs_on="ubuntu-24.04", files=files))
+
+    def test_a_script_a_script_runs_reads_it_too(self) -> None:
+        files = {
+            "ci/all.sh": "#!/bin/bash\nset -e\n./ci/test.sh\n",
+            "ci/test.sh": "#!/bin/bash\nset -e\n" + _branch('[ "$RUNNER_OS" == "macOS" ]') + "\n",
+        }
+        self.assertEqual(_judged(_COVER), _judged("./ci/all.sh", runs_on="macos-15", files=files))
+        self.assertEqual(_judged(_PLAIN), _judged("./ci/all.sh", runs_on="ubuntu-24.04", files=files))
+
+    def test_a_runner_whose_os_is_not_known_settles_nothing(self) -> None:
+        script = _branch('[ "$RUNNER_OS" == "macOS" ]', then=_PLAIN, otherwise=_COVER)
+        other = _branch('[ "$RUNNER_OS" == "macOS" ]')
+        for runs_on in ("${{ inputs.runner }}", "self-hosted", ["self-hosted", "gpu"]):
+            with self.subTest(runs_on=runs_on):
+                self.assertEqual(_judged(_COVER), _judged(script, runs_on=runs_on))
+                self.assertEqual(_judged(_COVER), _judged(other, runs_on=runs_on))
+
+    def test_the_job_s_own_value_comes_first(self) -> None:
+        script = _branch('[ "$RUNNER_OS" == "macOS" ]')
+        self.assertEqual(_judged(_COVER), _judged(script, {"RUNNER_OS": "macOS"}, runs_on="ubuntu-24.04"))
+
+    def test_a_script_that_sets_it_keeps_its_own_value(self) -> None:
+        found = facts_with_steps(_GO, "RUNNER_OS=Plan9\n" + _branch('[ "$RUNNER_OS" == "Plan9" ]'))
+        tests = [command for command in found.all if isinstance(command, Command) and command.argv[:1] == ("go",)]
+        self.assertEqual(
+            [(command.argv, dict(command.env)) for command in tests],
+            [(("go", "test", "-cover", "./..."), {"RUNNER_OS": "Plan9"})],
+        )
+
+    def test_the_name_is_the_provider_s_for_the_job_s_os(self) -> None:
+        self.assertEqual(runner_values("GitHub Actions", "linux"), {"RUNNER_OS": "Linux"})
+        self.assertEqual(runner_values("GitHub Actions", "macos"), {"RUNNER_OS": "macOS"})
+        self.assertEqual(runner_values("GitHub Actions", "windows"), {"RUNNER_OS": "Windows"})
+        self.assertEqual(runner_values("GitHub Actions", "unknown"), {})
+        self.assertEqual(runner_values("GitLab CI", "linux"), {})
+        self.assertEqual(runner_values("No such CI", "linux"), {})
+
+    def test_each_os_of_a_matrix_gets_its_own_branch(self) -> None:
+        """The issue's shape: the compiler one OS's branch names is that OS's alone."""
+        step = (
+            'if [ "$RUNNER_OS" == "macOS" ]; then\n  export CC=clang\nelif [ "$RUNNER_OS" == "Windows" ]; then\n'
+            "  MSVC_DIR=$(vswhere -latest -property installationPath)\nfi\ncmake -B build && cmake --build build"
+        )
+        job = {
+            "runs-on": "${{ matrix.os }}",
+            "strategy": {"matrix": {"os": ["ubuntu-24.04", "macos-15", "windows-2022"]}},
+            "defaults": {"run": {"shell": "bash"}},
+            "steps": [{"uses": "actions/checkout@v4"}, {"run": step}],
+        }
+        cmake = "cmake_minimum_required(VERSION 3.20)\nproject(app C)\nadd_executable(app main.c)\n"
+        files = {"CMakeLists.txt": cmake, "main.c": "int main(void) { return 0; }\n"}
+        jobs = ci_jobs({**files, GITHUB_WORKFLOW: json.dumps({"on": "pull_request", "jobs": {"build": job}})})
+        self.assertEqual(
+            {job.os: (sorted(job.compilers), job.default_compiler) for job in jobs},
+            {"linux": (["gcc"], True), "macos": (["clang"], False), "windows": (["msvc"], True)},
+        )
+
+    def test_the_commands_environment_is_what_the_job_and_script_set(self) -> None:
+        """The runner's value settles tests; it is no variable the job sets."""
+        found = facts_with_steps(_GO, "MODE=fast\n" + _branch('[ "$RUNNER_OS" == "Linux" ]'))
+        tests = [command for command in found.all if isinstance(command, Command) and command.argv[:1] == ("go",)]
+        self.assertEqual(
+            [(command.argv, dict(command.env)) for command in tests],
+            [(("go", "test", "-cover", "./..."), {"MODE": "fast"})],
+        )
 
 
 class EitherBranchTests(unittest.TestCase):

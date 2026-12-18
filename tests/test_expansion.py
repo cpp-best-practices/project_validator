@@ -8,10 +8,17 @@ from typing import ClassVar
 
 from project_validator.build_systems.make import Makefile, parse_makefile
 from project_validator.ecosystems.python.tox import braces
-from project_validator.facts import Command, Facts, Origin, Unknown, as_dict, resolved
+from project_validator.facts import ActionStep, Command, Facts, Origin, Unknown, as_dict, resolved
 from project_validator.facts.arguments import positional
 from project_validator.facts.conditions import ALWAYS
-from project_validator.facts.expansion import CommandExpander, known_expanders
+from project_validator.facts.expansion import (
+    OUTSIDE,
+    CommandExpander,
+    expanded,
+    known_actions,
+    known_expanders,
+    script_facts,
+)
 from project_validator.facts.tools import ToolRun
 from project_validator.parsing import Span
 from tests.support import GITHUB_WORKFLOW, github_job, github_steps, make_context, project_facts, temp_project
@@ -53,6 +60,22 @@ class EngineTests(unittest.TestCase):
         )
         self.assertEqual(str(formatting.origin), "Makefile:6:1 (format)")
         self.assertEqual(formatting.job, f"{GITHUB_WORKFLOW}:build")
+
+    def test_a_command_or_step_of_no_known_job_is_expanded_as_on_any_runner(self) -> None:
+        """Nothing is known of its platform or of what its runner sets (upstream #766)."""
+        origin = Origin(path="ci.yml")
+        command = Command(origin=origin, job="ci.yml:build", argv=("make", "lint"), line="make lint")
+        script = "await exec.exec('make', ['lint'])"
+        step = ActionStep(origin=origin, job="ci.yml:build", uses="actions/github-script@v7", inputs={"script": script})
+        with temp_project({"Makefile": "lint:\n\truff check .\n"}) as root:
+            context = make_context(root)
+            for fact in (command, step):
+                with self.subTest(fact=type(fact).__name__):
+                    found = expanded([fact], context, known_expanders(), known_actions())
+                    self.assertEqual(
+                        [made.argv for made in found if isinstance(made, Command)][-2:],
+                        [("make", "lint"), ("ruff", "check", ".")],
+                    )
 
     def test_an_unread_action_s_command_line_inputs_run_if_it_fails_on_them(self) -> None:
         """lerna: parallel-bash-commands' `cmd1: npx nx format:check` (upstream #587)."""
@@ -163,6 +186,74 @@ class EngineTests(unittest.TestCase):
 
 # A GitLab job running make: the project's settings may set variables its environment does not show.
 GITLAB_MAKE = {".gitlab-ci.yml": "build:\n  script:\n    - make\n"}
+
+
+class CustomShellTests(unittest.TestCase):
+    def test_a_custom_shell_step_keeps_its_condition_folder_and_caller(self) -> None:
+        """`shell: Rscript {0}` runs the script as one command, as a step of the workflow or of a local action."""
+        step = {
+            "if": "github.event_name == 'push'",
+            "shell": "Rscript {0}",
+            "working-directory": "sub",
+            "run": "lintr::lint_dir()",
+        }
+        steps = [{"uses": "actions/checkout@v4"}, step, {"uses": "./.github/actions/lint"}]
+        workflow = {"on": "pull_request", "jobs": {"r": {"runs-on": "ubuntu-latest", "steps": steps}}}
+        action = json.dumps({"runs": {"using": "composite", "steps": [step]}})
+        facts = project_facts({GITHUB_WORKFLOW: json.dumps(workflow), ".github/actions/lint/action.yml": action})
+        found = [(command.condition, command.directory, len(command.via)) for command in facts.of(Command)]
+        self.assertEqual(found, [("github.event_name == 'push'", "sub", 0), ("github.event_name == 'push'", "sub", 1)])
+
+
+class StepTests(unittest.TestCase):
+    def test_a_step_keeps_its_condition_expressions_and_advisory(self) -> None:
+        """An action step's `if:`, a `${{ }}` expression as written, and a custom shell's `continue-on-error`."""
+        steps = [
+            {"if": "github.event_name == 'push'", "uses": "actions/setup-python@v5"},
+            {"run": "ruff check ${{ inputs.dir || 'src' }}"},
+            {"shell": "Rscript {0}", "continue-on-error": True, "run": "lintr::lint_dir()"},
+        ]
+        workflow = {"on": "pull_request", "jobs": {"r": {"runs-on": "ubuntu-latest", "steps": steps}}}
+        facts = project_facts({GITHUB_WORKFLOW: json.dumps(workflow)})
+        self.assertEqual([step.condition for step in facts.of(ActionStep)], ["github.event_name == 'push'"])
+        found = [(command.argv, command.advisory) for command in facts.of(Command)]
+        expected = [
+            (("ruff", "check", "${{ inputs.dir || 'src' }}"), ""),
+            (("Rscript", "lintr::lint_dir()"), "continue-on-error"),
+        ]
+        self.assertEqual(found, expected)
+
+
+class ConditionTests(unittest.TestCase):
+    def test_what_a_command_runs_keeps_its_condition(self) -> None:
+        """A make target, a script, a package script and a launched tool, all under a step's `if:`."""
+        step = {"if": "github.event_name == 'push'", "run": "make lint\n./ci/lint.sh\nnpm run lint\nuv run mypy ."}
+        workflow = {"on": "pull_request", "jobs": {"r": {"runs-on": "ubuntu-latest", "steps": [step]}}}
+        files = {
+            GITHUB_WORKFLOW: json.dumps(workflow),
+            "Makefile": "lint:\n\truff check .\n",
+            "ci/lint.sh": "#!/bin/sh\nruff format --check .\n",
+            "package.json": json.dumps({"name": "a", "scripts": {"lint": "eslint ."}}),
+        }
+        found = [(command.argv[0], command.condition, command.requires) for command in project_facts(files).of(Command)]
+        expected = ["make", "ruff", "./ci/lint.sh", "ruff", "npm", "eslint", "uv", "mypy"]
+        self.assertEqual(found, [(argv, "github.event_name == 'push'", "") for argv in expected])
+
+
+class ScriptValuesTests(unittest.TestCase):
+    """What a script's variables hold is read in POSIX shells only, and outside a container unless told so."""
+
+    def test_a_powershell_script_s_variables_are_not_read_as_a_posix_shell_s(self) -> None:
+        workflow = {
+            "on": "push",
+            "jobs": {"a": {"runs-on": "ubuntu-latest", "steps": [{"run": "FOO=ctest\n$FOO -V", "shell": "pwsh"}]}},
+        }
+        facts = project_facts({GITHUB_WORKFLOW: json.dumps(workflow)})
+        self.assertEqual([resolved(command) for command in facts.of(Command)], [("$FOO", "-V")])
+
+    def test_a_script_runs_outside_a_container_unless_told_so(self) -> None:
+        facts = script_facts("cd /opt/x && ctest", job="j", origin=Origin(path="ci.sh"))
+        self.assertEqual([command.directory for command in facts if isinstance(command, Command)], [OUTSIDE, OUTSIDE])
 
 
 class MakeTests(unittest.TestCase):

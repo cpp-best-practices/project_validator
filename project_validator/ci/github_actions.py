@@ -34,6 +34,7 @@ from project_validator.facts.expansion import (
     known_action,
     known_actions,
     required,
+    runner_values,
     script_facts,
 )
 from project_validator.facts.manifests import nested
@@ -513,19 +514,15 @@ class _Combination:
             # The repository's own action is at its root, "". Another repository's is read when cached and not modelled.
             if (directory := self._action_directory(uses, origin.path)) is not None:
                 yield from self.composite_facts(origin, directory, inputs, known, (*via, origin))
-        if isinstance(run := step.get("run"), str):
-            yield from self.run_facts(origin, step, self.substitute(run), known, condition, via)
+        if isinstance(step.get("run"), str):
+            yield from self.run_facts(origin, step, known, condition, via)
 
     def run_facts(
-        self,
-        origin: Origin,
-        step: Mapping[str, object],
-        script: str,
-        known: Known,
-        condition: str | None,
-        via: tuple[Origin, ...],
+        self, origin: Origin, step: Mapping[str, object], known: Known, condition: str | None, via: tuple[Origin, ...]
     ) -> Iterator[Fact]:
-        """The commands of a step's script, split by its shell, or one custom-shell command given the script."""
+        """The commands of a step's script, split by its shell, or one custom-shell command given the script. The
+        runner's OS settles the script's tests on it (see `runner_values`)."""
+        script = self.substitute(str(step["run"]))
         at, env = Origin(path=origin.path, at=(*origin.at, "run")), {**known.env, **self.substituted(step.get("env"))}
         directory = self.optional(step.get("working-directory")) or self.working_directory
         yield from _computed_directory(at, directory)
@@ -544,6 +541,7 @@ class _Combination:
             dialect=self.dialect(step, known),
             shell=self.exit_shell(step, known),
             contained=self.contained,
+            runner=runner_values(GITHUB_ACTIONS.name, known.os),
         )
         yield from advised(commands, self.advisory)
 

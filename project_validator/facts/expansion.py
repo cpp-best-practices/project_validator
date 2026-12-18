@@ -259,11 +259,12 @@ def script_facts(
     followed: bool = False,
     arguments: tuple[str, ...] | None = None,
     contained: bool = False,
+    runner: Mapping[str, str] = NOTHING,
 ) -> Iterator[Fact]:
     """The commands of a shell script a job runs (see `split_script`, `Script.whole`, `masked`); `contained` when the
-    job runs in a container, whose image may set any variable."""
+    job runs in a container, whose image may set any variable; `runner` is what its runner sets (`runner_values`)."""
     seen = _seen_assigned(script, whole or not via, dialect=dialect)
-    values = values_at(script, env, opaque=opaque, arguments=arguments) if dialect is POSIX else {}
+    values = _values(script, {**runner, **env}, dialect, opaque, arguments)  # pragma: no mutate (opaque: see `_values`)
     command = partial(Command, job=job, condition=condition, via=via)
     job_env = _JobEnv(job, env, contained or CONTAINER in env, assigned(script))
     yield from _unread(split := list(_split_once(script, opaque, dialect)), origin)
@@ -271,7 +272,27 @@ def script_facts(
         reached = None if found.nested or found.span is None else values.get(found.span)
         where = replace(origin, span=found.span) if whole else origin
         made = replace(_split(command, found, where, reached), directory=here, advisory=advisory)
-        yield from _variants(made, env, found, reached, seen)
+        yield from _variants(made, env, found, _set_here(reached, runner.keys() - job_env.written), seen)
+
+
+def _values(
+    script: str,
+    given: Mapping[str, str],
+    dialect: Dialect,
+    opaque: re.Pattern[str] | None,
+    arguments: tuple[str, ...] | None,
+) -> Mapping[Span, Mapping[str, Values]]:
+    """What the variables of a POSIX shell script hold at each command (`values_at`); nothing for other dialects. The
+    values read opaque text (`${{`) as unknown with or without `opaque`."""
+    if dialect is not POSIX:
+        return {}
+    return values_at(script, given, opaque=opaque, arguments=arguments)  # pragma: no mutate (opaque: see above)
+
+
+def _set_here(reached: Mapping[str, Values] | None, hidden: Iterable[str]) -> Mapping[str, Values] | None:
+    """The values `reached` where a command runs, without the `hidden` ones: what only the job's runner sets settles
+    the script's tests as the job's `env` does, and is no part of a command's environment."""
+    return reached and {name: value for name, value in reached.items() if name not in hidden}
 
 
 @dataclass(frozen=True, slots=True)
@@ -497,6 +518,13 @@ _DEFAULTED = re.compile(r"^\$\{([A-Za-z_]\w*):?-([^}$`]*)\}")
 _RUNNER = policy_tables.load("runner_environment")
 
 
+def runner_values(provider: str, os: str) -> dict[str, str]:
+    """What `provider`'s runner of `os` sets a variable to that names its OS (`RUNNER_OS`, upstream #766): none when
+    the job's OS is not known."""
+    by_os = _RUNNER["providers"].get(provider, {}).get("by_os", {})
+    return {name: values[os] for name, values in by_os.items() if os in values}
+
+
 def _from_runner(name: str) -> bool:
     """Whether a GitHub-hosted runner sets `name` in every job (`policy/runner_environment.toml`)."""
     return name in _RUNNER["names"] or name.startswith(tuple(_RUNNER["prefixes"]))
@@ -622,7 +650,10 @@ def required(facts: Iterable[Fact], requires: str) -> Iterator[Fact]:
 
 
 def _children(
-    command: Command, expansion: Script | Invocation | Launched | Unknown, requires: str = ""
+    command: Command,
+    expansion: Script | Invocation | Launched | Unknown,
+    requires: str,
+    runner: Mapping[str, str],
 ) -> Iterator[Fact]:
     via = (*command.via, command.origin)
     if isinstance(expansion, Unknown):
@@ -645,10 +676,12 @@ def _children(
             included=selected[1],
         )
     else:
-        yield from _script_children(command, expansion, via, requires)
+        yield from _script_children(command, expansion, via, requires, runner)
 
 
-def _script_children(command: Command, script: Script, via: tuple[Origin, ...], requires: str) -> Iterator[Fact]:
+def _script_children(
+    command: Command, script: Script, via: tuple[Origin, ...], requires: str, runner: Mapping[str, str]
+) -> Iterator[Fact]:
     commands = script_facts(
         script.text,
         job=command.job,
@@ -662,6 +695,7 @@ def _script_children(command: Command, script: Script, via: tuple[Origin, ...], 
         shell=script.shell,
         dialect=script.dialect,
         arguments=script.arguments,
+        runner=runner,
     )
     excluded, included = _selected(command, script)
     commands = (
@@ -692,12 +726,13 @@ def expand_command(
     context: Context,
     expanders: Iterable[CommandExpander],
     where: Condition = ALWAYS,
+    runner: Mapping[str, str] = NOTHING,
     required: str | None = None,
 ) -> Iterator[Fact]:
     """What `command` runs in the builds `where` names, depth first, through every expander that recognises it.
 
     Each result requires `required` plus what its builds require (a makefile conditional). Outside the project, only
-    `anywhere` expanders apply."""
+    `anywhere` expanders apply. `runner` is what the job's runner sets (see `runner_values`)."""
     here = inside(context, command.directory)
     required = command.requires if required is None else required
     expanders = tuple(expanders)
@@ -709,10 +744,10 @@ def expand_command(
             yield Unknown(origin=command.origin, subject=f"the command {command.line!r}", reason=reason)
             continue
         for expansion, held in _followed(command, expansions, where):
-            for child in _children(command, expansion, _joined(required, requirements(held))):
+            for child in _children(command, expansion, _joined(required, requirements(held)), runner):
                 yield child
                 if isinstance(child, Command):
-                    yield from expand_command(child, context, expanders, held, required)
+                    yield from expand_command(child, context, expanders, held, runner, required)
 
 
 def _followed(
@@ -740,6 +775,10 @@ def _platform(job: CiJob) -> Condition:
     return only("platforms", [job.os]) if job.os in DIMENSIONS["platforms"] else ALWAYS
 
 
+# Where a command of no known job runs: on any platform, with nothing known of its runner.
+_ANY_RUNNER: tuple[Condition, Mapping[str, str]] = (ALWAYS, NOTHING)
+
+
 def expanded(
     facts: Iterable[Fact], context: Context, expanders: Iterable[CommandExpander], actions: Iterable[Action] = ()
 ) -> Iterator[Fact]:
@@ -751,17 +790,17 @@ def expanded(
 def _expanded(
     facts: Iterable[Fact], context: Context, expanders: tuple[CommandExpander, ...], actions: tuple[Action, ...]
 ) -> Iterator[Fact]:
-    platforms: dict[str, Condition] = {}
+    runners: dict[str, tuple[Condition, Mapping[str, str]]] = {}  # each job's platform, and what its runner sets
     working: set[str] = set()  # the jobs that run a command
     unread: list[ActionStep] = []  # the steps whose action the validator does not know
     earlier: dict[str, list[ActionStep]] = {}  # each job's action steps so far
     for fact in facts:
         yield fact
         if isinstance(fact, CiJob):
-            platforms[fact.id] = _platform(fact)
+            runners[fact.id] = (_platform(fact), runner_values(fact.provider, fact.os))
         elif isinstance(fact, Command):
             working.add(fact.job)
-            yield from _of_job(expand_command(fact, context, expanders, platforms.get(fact.job, ALWAYS)), fact.job)
+            yield from _of_job(expand_command(fact, context, expanders, *runners.get(fact.job, _ANY_RUNNER)), fact.job)
         elif isinstance(fact, ActionStep):
             # A step that cannot fail the pipeline hides no gate (upstream #587).
             unread += [fact] if not _read_action(fact) and not fact.advisory else []
@@ -770,7 +809,7 @@ def _expanded(
                 if isinstance(found, Command):
                     working.add(fact.job)
                     yield from _of_job(
-                        expand_command(found, context, expanders, platforms.get(fact.job, ALWAYS)), fact.job
+                        expand_command(found, context, expanders, *runners.get(fact.job, _ANY_RUNNER)), fact.job
                     )
     yield from (_unread_action(step) for step in unread if step.job not in working)
 
@@ -986,6 +1025,7 @@ __all__ = [
     "known_expanders",
     "launcher",
     "required",
+    "runner_values",
     "script_facts",
     "variable",
 ]
