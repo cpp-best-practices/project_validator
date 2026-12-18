@@ -136,6 +136,70 @@ class BesideARealRunTests(unittest.TestCase):
         self.assertIn(self._inert("eslint"), [detail.removeprefix("JavaScript: ") for detail in details], details)
 
 
+CXX = {"src/a.cpp": "int main() { return 0; }\n", ".clang-tidy": 'Checks: "bugprone-*"\n'}
+
+
+class ClangTidyPrintsTests(unittest.TestCase):
+    """clang-tidy's options that print its checks or its configuration analyse no file (upstream #782: EnergyPlus
+    lists its checks in a set-up step)."""
+
+    ANALYZERS = ("clang-tidy", "cppcheck")
+    RUST: Mapping[str, str] = {
+        "Cargo.toml": "[package]\nname = 'app'\nversion = '0.1.0'\n",
+        "src/lib.rs": "pub fn a() {}\n",
+    }
+
+    def _read(
+        self, run: str, files: Mapping[str, str] = CXX, tools: tuple[str, ...] = ANALYZERS
+    ) -> tuple[list[str], set[tuple[str, str]]]:
+        """Which of `tools` `run` runs, and which it names without checking code, each with why."""
+        with temp_project({**files, **_workflow(run)}) as root:
+            facts = make_context(root).facts
+        ran = [found.tool for found in facts.of(ToolRun) if found.tool in tools]
+        return ran, {(found.tool, found.reason) for found in facts.of(InertRun) if found.tool in tools}
+
+    def test_an_option_that_only_prints_is_no_run(self) -> None:
+        for option, why in (
+            ("list-checks", "it only lists its checks"),
+            ("dump-config", "it only prints its configuration"),
+            ("explain-config", "it only explains its configuration"),
+            ("verify-config", "it only checks its configuration"),
+        ):
+            for dashes in ("--", "-"):
+                with self.subTest(option=option, dashes=dashes):
+                    read = self._read(f"clang-tidy {dashes}{option} -checks='-*,bugprone-*'")
+                    self.assertEqual(read, ([], {("clang-tidy", why)}))
+
+    def test_a_tool_named_with_its_version_is_the_tool(self) -> None:
+        for name in ("clang-tidy-22", "/usr/lib/llvm-19/bin/clang-tidy-19", "C:/LLVM/bin/clang-tidy-19.exe"):
+            with self.subTest(name=name):
+                self.assertEqual(
+                    self._read(f"{name} --list-checks"), ([], {("clang-tidy", "it only lists its checks")})
+                )
+
+    def test_a_run_on_a_file_is_a_run_under_either_name(self) -> None:
+        for name in ("clang-tidy", "clang-tidy-22"):
+            with self.subTest(name=name):
+                self.assertEqual(self._read(f"{name} src/a.cpp"), (["clang-tidy"], set()))
+
+    def test_a_subcommand_s_option_stays_its_own(self) -> None:
+        """`cargo mutants --list` only lists; `cargo test --list` is another command."""
+        tools = ("cargo-mutants", "cargo test")
+        listed = self._read("cargo mutants --list", self.RUST, tools)
+        self.assertEqual(listed, ([], {("cargo-mutants", "it only lists the mutants")}))
+        self.assertEqual(self._read("cargo test --list", self.RUST, tools), (["cargo test"], set()))
+
+    def test_the_option_is_another_program_s_own(self) -> None:
+        """Only clang-tidy reads `--list-checks` so: the table names the program."""
+        self.assertEqual(self._read("cppcheck --list-checks src"), (["cppcheck"], set()))
+
+    def test_the_finding_says_clang_tidy_checks_nothing(self) -> None:
+        with temp_project({**CXX, **_workflow("clang-tidy-22 --list-checks -checks='-*,bugprone-*'")}) as root:
+            result = static_analysis.run(make_context(root))
+        self.assertEqual(result.status, Status.FAIL, result)
+        self.assertIn("clang-tidy runs in CI but checks nothing (it only lists its checks)", result.details, result)
+
+
 class PathsThatHoldNothingTests(unittest.TestCase):
     """A checker given only paths holding none of its languages' files checks nothing (upstream #476)."""
 

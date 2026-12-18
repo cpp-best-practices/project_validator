@@ -46,6 +46,19 @@ program = ["cargo", "mutants"]
 program = ["pytest"]
 options = { "--collect-only" = "it only lists the tests", "--co" = "it only lists the tests" }
 
+# clang-tidy prints its checks or its configuration and analyses no file (upstream #782).
+[[programs]]
+program = ["clang-tidy"]
+[programs.options]
+"--list-checks" = "it only lists its checks"
+"-list-checks" = "it only lists its checks"
+"--dump-config" = "it only prints its configuration"
+"-dump-config" = "it only prints its configuration"
+"--explain-config" = "it only explains its configuration"
+"-explain-config" = "it only explains its configuration"
+"--verify-config" = "it only checks its configuration"
+"-verify-config" = "it only checks its configuration"
+
 # A baseline accepts every finding it records, so writing one does not run the gate (upstream #477).
 [[programs]]
 program = ["phpstan"]

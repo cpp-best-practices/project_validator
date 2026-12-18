@@ -388,6 +388,10 @@ def runs_nothing(command: Command) -> bool:
     return program(resolved(command)) in {*table["programs_that_do_nothing"], *table["programs_that_only_fail"]}
 
 
+# A program installed under its version (`clang-tidy-22`) is the program.
+_VERSION_SUFFIX = re.compile(r"-\d+$")
+
+
 def _inert(command: Command) -> str:
     """Why `command` checks no code, else "": an option before `--` only prints information or a plan.
 
@@ -397,10 +401,12 @@ def _inert(command: Command) -> str:
     before = words[: words.index("--")] if "--" in words else words
     every, programs = _inert_options()
     found = dict(every)
+    argv = resolved(command)
+    named = (_VERSION_SUFFIX.sub("", program(argv)), *argv[1:])
     for program_, options in programs:
-        if starts_with(resolved(command), program_) is not None:
+        if starts_with(named, program_) is not None:
             found.update(options)
-    return next((found[word] for word in before if word in found), "") or _every_rule_off(resolved(command))
+    return next((found[word] for word in before if word in found), "") or _every_rule_off(argv)
 
 
 def _every_rule_off(argv: tuple[str, ...]) -> str:
