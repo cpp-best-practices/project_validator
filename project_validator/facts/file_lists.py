@@ -1,20 +1,23 @@
 """The files `git ls-files` or `find` list for another command, via xargs, `-exec` or `$(...)` (upstream #333).
 
 A listing becomes globs plus exclusions (`-not -path`). One that cannot be followed (`find -newer`) says why, so its
-reach is unknown rather than all or none.
+reach is unknown rather than all or none. One that lists an unread part of known paths (`git diff --name-only -- src`,
+a listing through `grep`) says why and keeps the paths: no file outside them is reached (upstream #787).
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import PurePosixPath
 
+from project_validator.facts.arguments import program
 from project_validator.facts.shell import ShellCommand, split_script
 
 
 @dataclass(frozen=True, slots=True)
 class Listed:
-    """What a listing command lists: matched globs (none: everything), excluded patterns, or why it is `unread`."""
+    """What a listing command lists: matched globs (none: everything), excluded patterns, or why it is `unread`:
+    then it lists some of the files they leave, which ones is not known."""
 
     paths: tuple[str, ...] = ()
     excluded: tuple[str, ...] = ()
@@ -36,14 +39,25 @@ _FIND_PATHS = frozenset({"-path", "-wholename", "-ipath"})
 _ORDERING = frozenset({"sort", "uniq"})
 
 
+# Commands that only drop piped lines: what one lets through is part of what it is given.
+_NARROWING = frozenset({"grep", "egrep", "fgrep"})
+# Stands between a listing's words and those of the first command that narrows it (see `source`).
+_PIPE = "|"
+
+
 def source(piped: tuple[tuple[str, ...], ...]) -> tuple[str, ...]:
     """The command a pipeline's output comes from, skipping ordering commands (`find …` in `find … | sort`); `()` if
-    none or compound."""
+    none or compound. Commands that only drop lines (`find … | grep -v x`) are skipped too, and the first of them
+    follows the command's words after a `|`."""
+    narrowing: tuple[str, ...] = ()
     for before in reversed(piped):
-        if before[:1] and before[0] in _ORDERING:
+        if before and before[0] in _ORDERING:
             continue
-        return before
-    return ()
+        if program(before) in _NARROWING:
+            narrowing = before
+            continue
+        return (*before, _PIPE, *narrowing) if narrowing else before
+    return narrowing
 
 
 def _unread(argv: tuple[str, ...]) -> Listed:
@@ -121,12 +135,34 @@ def _excluded(patterns: list[str], directory: str) -> tuple[str, ...]:
     return tuple(dict.fromkeys(found))
 
 
-def listed(argv: tuple[str, ...], directory: str = ".") -> Listed:
-    """What `argv` run in `directory` lists; only `git ls-files` and `find` are followed."""
+def _changed(argv: tuple[str, ...], directory: str) -> Listed:
+    """`git diff --name-only`: some of the files under the paths it names, any file if it names none.
+
+    Its paths are the words after `--`. Without it, they are the words from the first that ends in `/`, which no
+    revision does; before one, a word may be a revision.
+    """
+    words = argv[2:]
+    if "--" in words:
+        paths = list(words[words.index("--") + 1 :])
+    else:
+        first = next((at for at, word in enumerate(words) if word.endswith("/")), len(words))
+        paths = [word for word in words[first:] if not word.startswith("-")]
+    paths = [_joined(directory, path) for path in paths]
+    return replace(_unread(argv), paths=tuple(paths) if "." not in paths else ())
+
+
+def listed(argv: tuple[str, ...], directory: str) -> Listed:
+    """What `argv` run in `directory` lists; only `git ls-files`, `find` and `git diff --name-only` are followed. Of
+    a listing a command narrows (see `source`), the files left are not known."""
+    if _PIPE in argv:
+        found = listed(argv[: argv.index(_PIPE)], directory)
+        return replace(found, unread=found.unread or _unread(argv[argv.index(_PIPE) + 1 :]).unread)
     if argv[:2] == ("git", "ls-files"):
         return _ls_files(argv, directory)
     if argv[:1] == ("find",):
         return _find(argv, directory)
+    if argv[:2] == ("git", "diff") and "--name-only" in argv:
+        return _changed(argv, directory)
     return _unread(argv) if argv else Listed(unread="no files")
 
 

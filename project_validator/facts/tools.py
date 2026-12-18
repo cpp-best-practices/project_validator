@@ -838,11 +838,13 @@ def _listing(valued: bool, word: str, directory: str) -> tuple[Listed, ...]:
 
 
 def _with_listings(found: list[str], listings: list[Listed]) -> Listed:
-    """The paths `found` plus what `listings` give: unknown if one is, all of its scope if one lists every file."""
+    """The paths `found` plus what `listings` give: unknown if one is, all of its scope if one lists every file. An
+    unknown part of what a listing lists is unknown within its paths (upstream #787)."""
     excluded: list[str] = []
     for listing in listings:
         if listing.unread:
-            return Listed(unread=listing.unread)
+            bound = tuple(dict.fromkeys((*found, *listing.paths))) if listing.paths else ()
+            return Listed(paths=bound, excluded=(*excluded, *listing.excluded), unread=listing.unread)
         if not listing.paths:
             return Listed(excluded=listing.excluded)
         found = [*found, *listing.paths]

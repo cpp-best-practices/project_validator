@@ -528,6 +528,10 @@ Judged like any other code (2026-12-14):
   `include` and `exclude` alone decide what the run reaches, each inherited through local `extends` where the file
   does not set it (an empty list sets it), a later base before an earlier one. A base's patterns are relative to the
   base; those under `${configDir}`, to the project file read. Other project files in the folder are not read (#755).
+- A run given its files by a listing (`git ls-files`, `find`; through `xargs`, `-exec` or `$(...)`) reaches what
+  the listing names. `git diff --name-only` lists some of the files under its paths (the words after `--`, else
+  those from the first that ends in `/`), and a `grep` lets through some of a listing: which files is UNKNOWN, and
+  no file outside the listing's paths is reached (#787).
 - A setting behind an environment guard (Ruby `if ENV["COVERAGE"]`) counts only where the command's environment meets
   it, read like the shell tests above, with the variables each CI provider documents in every job (`CI=true`);
   unsettled is UNKNOWN. Cargo's `[workspace.lints]` counts only in crates that set `lints.workspace = true` (#589).

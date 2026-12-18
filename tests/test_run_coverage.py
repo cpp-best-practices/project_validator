@@ -14,6 +14,7 @@ from project_validator.checks.static_analysis import static_analysis
 from project_validator.checks.tests_run import tests_run
 from project_validator.checks.type_checking import type_checking
 from project_validator.core import Check, Options, Result, Status
+from project_validator.facts.file_lists import Listed, substituted
 from project_validator.facts.structure import SourceFile
 from project_validator.facts.tools import InertRun, ToolRun
 from project_validator.judging import labelled
@@ -77,8 +78,25 @@ class PathTests(unittest.TestCase):
                 self.assertEqual(run.paths, expected)
 
 
+_BOUNDED = """not read: what ruff check reaches: its files are the files `{lists}` lists
+whether a run reaches app/ is not known (30 lines, 50% of the Python lines)
+whether a run reaches plugins/ is not known (10 lines, 17% of the Python lines)
+no run reaches scripts/ (20 lines, 33% of the Python lines)
+pass --allow-unknown to judge only what could be read"""
+
+
+def _bounded(line: str) -> list[str]:
+    """What is said of a run whose files are an unread part of a listing."""
+    return [str(detail) for detail in _run(line).details]
+
+
 class FileListTests(unittest.TestCase):
     """Files listed by `find` or `git ls-files` (via xargs, `-exec` or substitution) are what a run reaches (#333)."""
+
+    def test_a_substitution_of_only_ordering_commands_lists_no_files(self) -> None:
+        for word in ("$(sort list.txt)", "$(sort list.txt | uniq)"):
+            with self.subTest(word=word):
+                self.assertEqual(substituted(word, "."), Listed(unread="no files"))
 
     def test_a_listing_command_names_the_paths_it_lists(self) -> None:
         for line, expected in (
@@ -121,6 +139,96 @@ class FileListTests(unittest.TestCase):
         ):
             with self.subTest(line=line):
                 self.assertEqual(_run(line).status, Status.ERROR)
+
+    def test_the_changed_files_of_some_folders_reach_nothing_outside_them(self) -> None:
+        """Upstream #787: `git diff --name-only … <paths>` lists at most the files under the paths. Which of them is
+        not known; no file outside them is reached."""
+        for line, lists in (
+            (
+                "git diff -z --diff-filter=AM --name-only HEAD^ HEAD app/ plugins/ | xargs -0 ruff check",
+                "git diff -z --diff-filter=AM --name-only HEAD^ HEAD app/ plugins/",
+            ),
+            (
+                "git diff --name-only origin/main -- app plugins | xargs ruff check",
+                "git diff --name-only origin/main -- app plugins",
+            ),
+            (
+                "ruff check $(git diff --name-only HEAD~1 -- app plugins)",
+                "git diff --name-only HEAD~1 -- app plugins",
+            ),
+        ):
+            with self.subTest(line=line):
+                self.assertEqual(_paths(line), ("app", "plugins"))
+                self.assertEqual(_bounded(line), _BOUNDED.format(lists=lists).splitlines())
+
+    def test_changed_files_with_no_path_of_the_project_may_be_any(self) -> None:
+        for line in (
+            "git diff --name-only HEAD^ HEAD | xargs ruff check",
+            "git diff --name-only main app | xargs ruff check",  # `app` may be a revision
+            "git diff HEAD^ HEAD app/ | xargs ruff check",  # no list of names
+            "git log --name-only HEAD^ HEAD app/ | xargs ruff check",
+        ):
+            with self.subTest(line=line):
+                said = [str(detail) for detail in _run(line).details]
+                self.assertIn("whether a run reaches scripts/ is not known (20 lines, 33% of the Python lines)", said)
+
+    def test_the_paths_of_a_list_of_changed_files_bound_it(self) -> None:
+        # A path after `--` that is not there still bounds the list: it lists nothing.
+        self.assertEqual(_paths("git diff --name-only HEAD -- gone | xargs ruff check"), ("gone",))
+        # Without `--`, the words from the first that ends in `/` are paths.
+        self.assertEqual(_paths("git diff --name-only HEAD app/ -z plugins | xargs -0 ruff check"), ("app", "plugins"))
+        self.assertEqual(_paths("git diff app/ --name-only | xargs ruff check"), ("app",))
+        self.assertEqual(_paths("git diff --name-only HEAD -- app app/ | xargs ruff check"), ("app",))
+        # The paths the run names itself are within its bound, and what an earlier listing leaves out is outside it.
+        self.assertEqual(_paths("ruff check scripts $(git diff --name-only HEAD -- app)"), ("scripts", "app"))
+        files = {**PYTHON, "app/made/x.py": LINES * 10}
+        earlier = "ruff check $(find app -name '*.py' -not -path 'app/made/*') $(git diff --name-only HEAD -- plugins)"
+        said = [str(detail) for detail in _run(earlier, files=files).details]
+        self.assertIn("no run reaches app/made/ (10 lines, 14% of the Python lines)", said)
+        # A list of any file bounds nothing, whatever the run names beside it.
+        for line in (
+            "git diff --name-only HEAD -- . | xargs ruff check",
+            "ruff check app $(git diff --name-only HEAD)",
+        ):
+            with self.subTest(line=line):
+                self.assertEqual(_paths(line), ())
+                self.assertIn("whether a run reaches scripts/ is not known", "\n".join(_bounded(line)))
+        # A pathspec is taken from where the command runs.
+        self.assertEqual(_paths("cd plugins && git diff --name-only HEAD -- . | xargs ruff check"), ("plugins",))
+
+    def test_a_grep_after_a_listing_keeps_what_the_listing_bounds(self) -> None:
+        """Upstream #787: `grep` only drops lines of the list, so which files are left is not known, and none
+        outside the list is reached."""
+        for line, lists in (
+            ("git ls-files app plugins | grep -v extra | xargs ruff check", "grep -v extra"),
+            ("find app plugins -name '*.py' | /bin/grep -E x | sort | xargs ruff check", "/bin/grep -E x"),
+            ("ruff check $(find app plugins -type f | egrep -v x | fgrep y)", "egrep -v x"),
+            (
+                "git diff --name-only HEAD^ HEAD app/ plugins/ | grep -z -E '[.]py$' | xargs -0 ruff check",
+                "git diff --name-only HEAD^ HEAD app/ plugins/",
+            ),
+        ):
+            with self.subTest(line=line):
+                self.assertEqual(_bounded(line), _BOUNDED.format(lists=lists).splitlines())
+        # What the listing leaves out stays out.
+        left_out = _bounded("find . -name '*.py' -not -path './plugins/*' | grep -v x | xargs ruff check")
+        self.assertIn("no run reaches plugins/ (10 lines, 17% of the Python lines)", left_out)
+        self.assertIn("whether a run reaches scripts/ is not known (20 lines, 33% of the Python lines)", left_out)
+
+    def test_a_grep_after_what_bounds_nothing_lists_what_is_not_known(self) -> None:
+        # A listing of every file bounds nothing, and a grep of no listing lists what is not known.
+        for line, lists in (
+            ("git ls-files | grep -v x | xargs ruff check", "grep -v x"),
+            ("cat files.txt | grep -v x | xargs ruff check", "cat files.txt"),
+            ("grep -rl x app | sort | xargs ruff check", "grep -rl x app"),
+        ):
+            with self.subTest(line=line):
+                self.assertEqual(_paths(line), ())
+                said = _bounded(line)
+                self.assertEqual(said[0], _BOUNDED.format(lists=lists).splitlines()[0])
+                self.assertIn("whether a run reaches scripts/ is not known", "\n".join(said))
+        # The listing is taken from where the command runs.
+        self.assertEqual(_paths("cd plugins && find . -type f | grep -v x | xargs ruff check"), ("plugins",))
 
     def test_a_variable_after_an_option_is_its_value_not_a_file_list(self) -> None:
         self.assertEqual(_paths("ruff check --config $CONFIG app"), ("app",))
