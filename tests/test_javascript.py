@@ -25,6 +25,7 @@ from project_validator.ecosystems.javascript import JAVASCRIPT_ECOSYSTEM, JS_PAC
 from project_validator.facts import Command, Unknown
 from tests.support import (
     GITHUB_WORKFLOW,
+    checked_with_steps,
     ci,
     github_job,
     make_context,
@@ -197,6 +198,19 @@ class JavaScriptTests(unittest.TestCase):
         )
         script = {**_package(scripts={"c8": "echo nothing"}), **ci("yarn c8")}
         self.assertEqual(self._run(coverage, script).status, Status.FAIL)
+
+    def test_linter_running_in_another_unit_is_not_reported_as_idle(self) -> None:
+        files = {
+            "package.json": '{"name":"example"}',
+            "lib/app.js": "export const x = 1;",
+            "gen/package.json": '{"name":"gen"}',
+            "gen/make.js": "export const y = 1;",
+            "eslint.config.js": "export default [];",
+        }
+        result = checked_with_steps(compiler_warnings, files, "npx eslint lib")
+        self.assertIs(result.status, Status.FAIL)
+        self.assertIn("gen: eslint is found but reaches none of the JavaScript files in gen", result.details)
+        self.assertNotIn("gen: eslint is configured (eslint.config.js) but does not run", result.details)
 
     def test_one_linter_is_enough(self) -> None:
         # oxlint is one too (#248).
