@@ -179,6 +179,7 @@
               "answer": "no",
               "gated": [],
               "gates": {
+                "Jest": "Jest coverageThreshold.global.branches",
                 "Vitest": "Vitest coverage.thresholds.branches",
                 "c8": "c8 --check-coverage --branches",
                 "nyc": "nyc --check-coverage --branches"
@@ -201,6 +202,7 @@
               "answer": "no",
               "gated": [],
               "gates": {
+                "Jest": "Jest coverageThreshold.global.lines",
                 "Vitest": "Vitest coverage.thresholds.lines",
                 "c8": "c8 --check-coverage --lines",
                 "lab": "lab -t",

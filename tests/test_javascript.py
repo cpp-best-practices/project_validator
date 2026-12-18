@@ -41,6 +41,7 @@ UNGATED = ", but no threshold fails CI when it falls"
 _THRESHOLDS = {
     "c8": "c8 --check-coverage --branches",
     "nyc": "nyc --check-coverage --branches",
+    "Jest": "Jest coverageThreshold.global.branches",
     "Vitest": "Vitest coverage.thresholds.branches",
 }
 
@@ -192,6 +193,49 @@ class JavaScriptTests(unittest.TestCase):
         ):
             with self.subTest(files=files):
                 self.assertEqual(self._run(coverage, files).status, Status.FAIL)
+
+    def test_a_jest_coverage_threshold_gates_what_its_global_numbers_name(self) -> None:
+        """Jest fails under `coverageThreshold` (upstream #796): a positive number is the least percentage, a
+        negative one the most uncovered items."""
+        after_a_path = (
+            "{\n    './src/': { branches: 50 },\n    global: {\n      lines: 80,\n      branches: -10,\n    },\n  }"
+        )
+        gated = {
+            "jest.config.js": "module.exports = { coverageThreshold: { global: { branches: 90 } } };\n",
+            "jest.config.ts": f"export default {{\n  coverageThreshold: {after_a_path},\n}};\n",
+            "jest.config.json": '{"coverageThreshold": {"global": {"branches": 90}}}\n',
+        }
+        passed = Result.passed("branch coverage is gated with Jest")
+        for path, text in gated.items():
+            with self.subTest(path=path):
+                self.assertEqual(self._run(coverage, {path: text} | ci("npx jest --coverage")), passed)
+        packaged = _package(jest={"collectCoverage": True, "coverageThreshold": {"global": {"branches": 90}}})
+        self.assertEqual(self._run(coverage, packaged | ci("npx jest")), passed)
+        # Lines alone: enforced, but not branch coverage.
+        lines = {"jest.config.js": "module.exports = { coverageThreshold: { global: { lines: 80 } } };\n"}
+        self.assertEqual(self._run(coverage, lines | ci("npx jest --coverage")).status, Status.WARN)
+
+    def test_a_jest_threshold_of_zero_or_for_some_files_alone_gates_nothing(self) -> None:
+        ungated = Result.failed(f"branch coverage is reported with Jest{UNGATED}", _gate_hint("Jest"))
+        for_a_path = "module.exports = { coverageThreshold: { './src/': { branches: 90 } } };\n"
+        self.assertEqual(self._run(coverage, {"jest.config.js": for_a_path} | ci("npx jest --coverage")), ungated)
+        other = "module.exports = { coverageThreshold: {}, thresholds: { global: { branches: 90 } } };\n"
+        self.assertEqual(self._run(coverage, {"jest.config.js": other} | ci("npx jest --coverage")), ungated)
+        for zero in ("0", "0.0", "0 "):
+            with self.subTest(zero=zero):
+                config = (
+                    f"module.exports = {{ coverageThreshold: {{ global: {{ branches: {zero}, lines: {zero}}} }} }};\n"
+                )
+                result = self._run(coverage, {"jest.config.js": config} | ci("npx jest --coverage"))
+                why = "Jest's threshold fails no run (coverage.thresholds of 0 or off in jest.config.js)"
+                self.assertEqual(
+                    result,
+                    Result.failed(
+                        f"branch coverage is reported with Jest{UNGATED}",
+                        _gate_hint("Jest"),
+                        f"{why}: in place but not enforced",
+                    ),
+                )
 
     def test_c8_and_nyc_gate_on_the_thresholds_check_coverage_is_given(self) -> None:
         gated = {

@@ -129,6 +129,11 @@ FLOORS = (
         "coverage.thresholds",
     ),
     (JS, ("npx c8 --check-coverage --lines 0 --branches 0 npm test",), "--lines=0, --branches=0"),
+    (
+        {**JS, "jest.config.js": "module.exports = { coverageThreshold: { global: { lines: 0, branches: 0 } } };\n"},
+        ("npx jest --coverage",),
+        "coverage.thresholds",
+    ),
 )
 
 

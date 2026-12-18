@@ -1206,7 +1206,9 @@
       "can": {
         "coverage": {
           "branch": "jest --coverage",
-          "line": "jest --coverage"
+          "branch gated": "Jest coverageThreshold.global.branches",
+          "line": "jest --coverage",
+          "line gated": "Jest coverageThreshold.global.lines"
         }
       },
       "languages": [

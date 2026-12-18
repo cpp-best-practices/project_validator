@@ -732,11 +732,30 @@ def _runner_settings(
     return read
 
 
+# Jest fails under `coverageThreshold` (upstream #796): a `global` number is the least percentage or, when
+# negative, the most uncovered items; 0 gates nothing. A glob's or a path's thresholds gate only its files: not counted.
+_JEST_GLOBAL = r"\bcoverageThreshold[\"']?\s*:\s*\{(?:[^{}]|\{[^{}]*\})*?\bglobal[\"']?\s*:\s*\{[^}]*\b"
+_JEST_THRESHOLDS = {
+    **{
+        f"coverage.thresholds.{name}": (re.compile(rf"{_JEST_GLOBAL}{name}[\"']?\s*:(?!\s*{_ZERO})"), True)
+        for name in ("branches", "lines")
+    },
+    _THRESHOLDS_OFF: (
+        re.compile(rf"{_JEST_GLOBAL}(?:branches|lines|statements|functions)[\"']?\s*:\s*{_ZERO}"),
+        True,
+    ),
+}
+_JEST_RUNNER_SETTINGS = _runner_settings("Jest", "collectCoverage", _JEST_COLLECTS)
+
+
+def _read_jest(path: str, text: str) -> Iterator[Fact]:
+    """Jest's settings, and what its `coverageThreshold` gates under the keys of Vitest's thresholds."""
+    yield from _JEST_RUNNER_SETTINGS(path, text)
+    yield from matched_settings("Jest", path, text, _JEST_THRESHOLDS)
+
+
 JEST_SETTINGS = SettingsReader(
-    name="Jest",
-    files=(*JEST_CONFIG_FILES, PACKAGE_JSON),
-    read=_runner_settings("Jest", "collectCoverage", _JEST_COLLECTS),
-    named_by=_named_config("jest"),
+    name="Jest", files=(*JEST_CONFIG_FILES, PACKAGE_JSON), read=_read_jest, named_by=_named_config("jest")
 )
 VITEST_SETTINGS = SettingsReader(
     name="Vitest",
@@ -914,11 +933,16 @@ NYC = coverage_tool(
     measures=_instrumenter("nyc"),
     gates={Granularity.LINE: "nyc --check-coverage --lines", Granularity.BRANCH: "nyc --check-coverage --branches"},
 )
-JEST = _reports_branches(
-    "Jest",
-    "jest --coverage",
-    _test_runner("jest", "Jest", ("--coverage", "--collectCoverage"), JEST_CONFIG_FILES, "collectCoverage"),
+JEST = coverage_tool(
+    name="Jest",
+    languages=JS_LANGUAGES,
+    can=dict.fromkeys(BOTH, "jest --coverage"),
+    measures=_test_runner("jest", "Jest", ("--coverage", "--collectCoverage"), JEST_CONFIG_FILES, "collectCoverage"),
     reads=("Jest",),
+    gates={
+        Granularity.LINE: "Jest coverageThreshold.global.lines",
+        Granularity.BRANCH: "Jest coverageThreshold.global.branches",
+    },
 )
 VITEST = coverage_tool(
     name="Vitest",
