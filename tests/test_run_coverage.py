@@ -391,6 +391,23 @@ class ExcludeTests(unittest.TestCase):
             with self.subTest(line=line):  # the tests a run selects are not what it measures
                 self.assertEqual(_run(line, files=PYTHON, check=coverage).status, Status.PASS)
 
+    def test_only_a_run_with_a_threshold_gates_the_code_it_measures(self) -> None:
+        """A second job that measures everything with no threshold changes nothing (upstream #740)."""
+        gated, plain = "pytest --cov=app --cov-branch --cov-fail-under=80", "pytest --cov --cov-branch"
+
+        def run(workflows: dict[str, str]) -> Result:
+            with temp_project({**PYTHON, **workflows, ".github/workflows/all.yml": _workflow(plain)}) as root:
+                return coverage.run(make_context(root))
+
+        before = run({GITHUB_WORKFLOW: _workflow(gated)})
+        message = "branch coverage is gated with pytest-cov, but not on all the code"
+        self.assertEqual((before.status, before.message, before.share), (Status.FAIL, message, 30 / 60))
+        self.assertIn("no run reaches scripts/ (20 lines, 33% of the Python lines)", before.details)
+        # A threshold only after merge gates what its own run measures, too.
+        late = run({".github/workflows/main.yml": _workflow(gated, on=PUSH_TO_MAIN)})
+        self.assertEqual((late.status, late.message), (Status.FAIL, f"{LATE_COVERAGE}, but not on all the code"))
+        self.assertAlmostEqual(late.floor, 0.5 * 30 / 60)
+
     def test_a_source_on_the_command_line_replaces_the_settings_one(self) -> None:
         files = {**PYTHON, ".coveragerc": "[run]\nbranch = true\nsource = app\n"}
         line = "pytest --cov=plugins --cov-branch --cov-fail-under=90"

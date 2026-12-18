@@ -202,6 +202,8 @@ Bars that are not flags:
   product code is FAIL, whether a whole unit or one folder, with no size threshold. Name each missed folder with its
   lines and share: the highest folder no run reaches any of, and a missed file beside reached ones by itself
   (#750). Example: rich's `mypy -p rich` misses `examples/`, `benchmarks/`, `tools/`.
+  Only runs that enforce the gate count: a formatter run that only rewrites, or a coverage run with no threshold,
+  reaches no code (#740).
   Code only an untargeted platform compiles (build tags, platform guards in build files) is missed unless a CI
   job builds or analyses it for that platform.
 - **Compiled in CI:** a product source file no CI build compiles fails `compiler-warnings` and

@@ -54,7 +54,8 @@ class CoverageAnswer:
     ungated: tuple[tuple[str, str], ...] = ()
     # Coverage tools named only in commands that check no code, with why (`InertTools`, upstream #575).
     inert: tuple[tuple[str, str], ...] = ()
-    # What the runs measure of the unit's product code, when not all of it (`--source=pkg`; rules section 4).
+    # What the runs with a threshold measure of the unit's product code, when not all of it (`--source=pkg`; rules
+    # section 4).
     reach: Reach | None = None
     # Tools whose threshold is only in runs after merge, with why (`AdvisedTools`, upstream #739).
     advisory: tuple[tuple[str, str], ...] = ()
@@ -188,6 +189,8 @@ def coverage_answer(
     after = _after_merge(language, unit, facts, auxiliary)
     late = tuple(run for run in after if _gates(run))
     runs = (*runs, *(run for run in after if run not in late))
+    # Only a run with a threshold gates the code it measures (upstream #740).
+    gating = tuple(run for run in runs if _gates(run))
     unknowns = unknowns_for(known, facts, language=language)
     return CoverageAnswer(
         language=language,
@@ -196,9 +199,9 @@ def coverage_answer(
         unknowns=unknowns,
         ungated=tuple(dict.fromkeys((run.tool, run.ungated) for run in runs if run.ungated)),
         inert=inert_runs(known, language, facts, (run.tool for run in (*runs, *late))),
-        reach=reach(language, unit, facts, map(_measured, runs)),
+        reach=reach(language, unit, facts, map(_measured, gating)),
         advisory=tuple(dict.fromkeys((run.tool, run.advisory) for run in late)),
-        late_reach=reach(language, unit, facts, map(_measured, (*runs, *late))),
+        late_reach=reach(language, unit, facts, map(_measured, (*gating, *late))),
     )
 
 
