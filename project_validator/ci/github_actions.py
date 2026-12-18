@@ -25,7 +25,7 @@ from project_validator.facts import (
     Origin,
     Unknown,
 )
-from project_validator.facts.exit_status import ERREXIT, STRICT, Shell, shell_of
+from project_validator.facts.exit_status import ERREXIT, STRICT, Shell, only_fails, shell_of
 from project_validator.facts.expansion import (
     ELSEWHERE,
     OUTSIDE,
@@ -303,9 +303,8 @@ def _from_inputs(matrix: object, inputs: Mapping[str, str]) -> object:
     return value(matrix)
 
 
-# A step that fails the job when an earlier one failed: `if: steps.<id>.outcome == 'failure'`, `run: exit 1`.
-_FAILED_OUTCOME = re.compile(r"\bsteps\.([\w-]+)\.outcome\s*==\s*'failure'")
-_FAILS = re.compile(r"\s*(?:exit\s+[1-9]\d*|false)\s*")
+# A step's outcome as a condition names it: `if: steps.<id>.outcome == 'failure'`.
+_OUTCOME = re.compile(r"\bsteps\.([\w-]+)\.outcome\b")
 
 
 # vmactions' virtual machines (`vmactions/freebsd-vm`), in which the job's commands run.
@@ -322,15 +321,21 @@ def _virtual_machine(steps: list[object]) -> str | None:
     return None
 
 
-def _rechecked(steps: list[object]) -> frozenset[str]:
-    """The ids of steps whose failure a later step fails the job on: their `continue-on-error` only defers it."""
-    return frozenset(
-        found[1]
+def _rechecked(steps: list[object], known: Known) -> frozenset[str]:
+    """The ids of steps whose failure a later step fails the job on: their `continue-on-error` only defers it. That
+    step can only fail (`exit 1`, after what it prints), and its `if:` holds, or may hold, when the step alone failed
+    (`steps.a.outcome == 'failure' || steps.b.outcome == 'failure'`; upstream #783)."""
+    failing = (
+        step
         for step in steps
-        if isinstance(step, Mapping)
-        and isinstance(step.get("run"), str)
-        and _FAILS.fullmatch(str(step["run"]))
-        and (found := _FAILED_OUTCOME.search(str(step.get("if", ""))))
+        if isinstance(step, Mapping) and isinstance(run := step.get("run"), str) and only_fails(run)
+    )
+    return frozenset(
+        name
+        for step in failing
+        if isinstance(condition := step.get("if"), str)
+        for name in _OUTCOME.findall(condition)
+        if evaluate(condition, replace(known, failed=name)) is not False
     )
 
 
@@ -444,7 +449,7 @@ class _Combination:
         steps = job.get("steps")
         steps = steps if isinstance(steps, list) else []
         yield self._job(job, steps, known)
-        rechecked = _rechecked(steps)
+        rechecked = _rechecked(steps, known)
         moved, others = _checked_out_to(steps), _others(steps, self.load)
         for number, step in enumerate(steps):
             if isinstance(step, Mapping):

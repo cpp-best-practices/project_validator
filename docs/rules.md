@@ -20,7 +20,9 @@ apply. Dates and history are in the decision log at the end.
 - **FAIL:** some product code has nothing in effect, or lacks the check's core (section 2). Nothing in effect means:
   - absent, or switched off;
   - configured but never run by CI, or run only by hand (section 5);
-  - run so it can't fail: `|| true`, `continue-on-error`, a pipe without `pipefail`, a report-only mode;
+  - run so it can't fail: `|| true`, `continue-on-error`, a pipe without `pipefail`, a report-only mode. A step
+    that continues on error can still fail the job: a later step that only fails (`exit 1`, after what it prints)
+    runs `if:` that step alone failed (`steps.a.outcome == 'failure' || steps.b.outcome == 'failure'`, #783);
   - not reaching the code: a missed unit, folder or file (section 4), or a setting the build does not apply to it
     (a setting counts where the build applies it).
 - **WARN:** in effect on all of it, but weaker than the bar:

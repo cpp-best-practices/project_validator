@@ -63,6 +63,8 @@ class Known:
     # in which case a variable missing from `env` is not known to be unset.
     set_by_steps: frozenset[str] = frozenset()
     open_env: bool = False
+    # The step supposed to have failed alone, to ask what a condition does then (`steps.<id>.outcome`).
+    failed: str = ""
 
 
 def _text(value: Maybe) -> str:
@@ -153,6 +155,8 @@ class _Evaluator:
             return ""
         if head == "inputs" and rest in self.known.inputs and not self.inside:
             return self.written(self.known.inputs[rest])
+        if head == "steps" and self.known.failed:
+            return _supposed(rest, self.known.failed)
         self.unseen.add(head)
         return _UNKNOWN
 
@@ -172,6 +176,14 @@ class _Evaluator:
 
 
 type _Combine = Callable[[str, Maybe, Maybe], Maybe]
+
+
+def _supposed(field: str, failed: str) -> Maybe:
+    """What `steps.<field>` holds when the step `failed` alone failed: a step's outcome; other fields are unknown."""
+    step, _, asked = field.partition(".")
+    if asked != "outcome":
+        return _UNKNOWN
+    return "failure" if step == failed else "success"  # pragma: no mutate (strings compare without case)
 
 
 def _lookup(values: Mapping[str, object], dotted: str) -> Maybe:

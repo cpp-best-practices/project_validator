@@ -55,6 +55,25 @@ class EvaluateTests(unittest.TestCase):
             with self.subTest(condition=condition):
                 self.assertEqual(evaluate(condition, KNOWN), expected)
 
+    def test_a_step_supposed_to_have_failed_alone_settles_the_outcomes(self) -> None:
+        """Upstream #783: what a condition does when one step failed and the others did not."""
+        supposed = Known(os="linux", matrix={}, env={}, failed="lint")
+        for condition, expected in (
+            ("steps.lint.outcome == 'failure'", True),
+            ("steps.lint.outcome != 'success'", True),
+            ("steps.build.outcome == 'failure'", False),
+            ("steps.build.outcome == 'success'", True),
+            ("steps.lint-fix.outcome == 'failure'", False),
+            ("steps.lint.conclusion == 'failure'", None),  # only the outcome is supposed
+            ("needs.lint.outcome == 'failure'", None),  # and only a step's
+            ("steps.lint.outputs.outcome == 'failure'", None),  # an output named so
+            ("steps.lint.outcome == 'failure' && steps.lint.outputs.count != '0'", None),
+            ("failure() && steps.lint.outcome == 'failure'", False),
+        ):
+            with self.subTest(condition=condition):
+                self.assertEqual(evaluate(condition, supposed), expected)
+        self.assertIsNone(evaluate("steps.lint.outcome == 'failure'", KNOWN))
+
     def test_an_unknown_runner_os_is_unknown(self) -> None:
         self.assertIsNone(evaluate("runner.os == 'Linux'", Known(os="unknown", matrix={}, env={})))
 
