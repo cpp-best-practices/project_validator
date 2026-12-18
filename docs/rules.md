@@ -511,6 +511,8 @@ Judged like any other code (2026-12-14):
 
 - A variable assigned a program lookup (`$(which X)`, `$(command -v X)`, `$(type -P X)`) stands for X. No other
   command substitution is read.
+- A command in a command substitution (`echo "$($X -N)"`) takes the variables' values where it runs, as any other
+  command does (#800).
 - Shell tests `[ -n/-z "$X" ]`, `[[ ]]`, `test`, and `=`/`==`/`!=` against literals are evaluated when X is known
   unset (a GitHub job never sets it) or holds a literal; only the branch they settle runs, its command
   substitutions included (#776). Other tests leave either branch possible (lazygit's coverage branch).

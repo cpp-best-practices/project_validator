@@ -251,6 +251,11 @@ class ScriptValuesTests(unittest.TestCase):
         facts = project_facts({GITHUB_WORKFLOW: json.dumps(workflow)})
         self.assertEqual([resolved(command) for command in facts.of(Command)], [("$FOO", "-V")])
 
+    def test_a_command_in_a_substitution_takes_the_values_where_it_runs(self) -> None:
+        facts = project_facts(github_job("ubuntu-latest", 'X=ctest\nif true; then\n  echo "$($X -N)"\nfi'))
+        found = [resolved(command) for command in facts.of(Command) if command.argv[0] != "actions/checkout"]
+        self.assertIn(("ctest", "-N"), found)
+
     def test_a_script_runs_outside_a_container_unless_told_so(self) -> None:
         facts = script_facts("cd /opt/x && ctest", job="j", origin=Origin(path="ci.sh"))
         self.assertEqual([command.directory for command in facts if isinstance(command, Command)], [OUTSIDE, OUTSIDE])

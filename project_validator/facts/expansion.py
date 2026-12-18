@@ -269,7 +269,7 @@ def script_facts(
     job_env = _JobEnv(job, env, contained or CONTAINER in env, assigned(script))
     yield from _unread(split := list(_split_once(script, opaque, dialect)), origin)
     for found, advisory, here in _with_directories(_judged(split, shell, followed), directory, values, job_env):
-        reached = None if found.nested or found.span is None else values.get(found.span)
+        reached = values.get(found.span) if found.span else None
         where = replace(origin, span=found.span) if whole else origin
         made = replace(_split(command, found, where, reached), directory=here, advisory=advisory)
         yield from _variants(made, env, found, _set_here(reached, runner.keys() - job_env.written), seen)
