@@ -9,10 +9,13 @@ import unittest
 from project_validator.checks.coverage import coverage
 from project_validator.checks.tests_run import tests_run
 from project_validator.core import Result, Status
-from project_validator.facts.tools import InertRun, ToolRun
+from project_validator.facts.coverage import COVERAGE
+from project_validator.facts.testing import TEST
+from project_validator.facts.tools import InertRun, Run, Tool, ToolRun, tool_runs
 from tests.support import checked_with_steps, facts_with_steps
 
 _POM = "<project><modelVersion>4.0.0</modelVersion><artifactId>shop</artifactId></project>\n"
+_NO_MATCH = "no test's name matches -k no_such_test"
 JAVA = {
     "pom.xml": _POM,
     "src/main/java/shop/Shop.java": "package shop; class Shop {}\n",
@@ -141,6 +144,14 @@ class TestsThatSelectNothingTests(unittest.TestCase):
         self.assertEqual(runs, set())
         self.assertIn(("PHPUnit", "no test's name matches --filter NoSuchTest"), inert)
         self.assertNotEqual(checked_with_steps(coverage, PHP, line).status, Status.PASS)
+
+    def test_a_run_of_tests_and_their_coverage_in_one_is_inert_too(self) -> None:
+        """No tool here gives both in one run; one made for the test does."""
+        both = Run(provides={TEST: frozenset({"runs"}), COVERAGE: frozenset({"line"})})
+        tool = Tool(name="both", languages=frozenset({"Python"}), can={}, claims=lambda command, facts: both)
+        facts = facts_with_steps(PYTHON, "pytest -k no_such_test")
+        found = [run for run in tool_runs(facts, [tool]) if run.origin.path.startswith(".github")]
+        self.assertEqual([(type(run), getattr(run, "reason", "")) for run in found], [(InertRun, _NO_MATCH)])
 
     def test_a_filter_through_a_launcher_selects_for_the_coverage_run_too(self) -> None:
         runs, inert = _runs(PYTHON, "coverage run --branch -m pytest -k no_such_test")

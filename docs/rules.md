@@ -509,6 +509,10 @@ Judged like any other code (2026-12-14):
   and no `path:`, else its `path:` folder. A repository an expression names may be the project's (#742).
 - A GitHub job whose every `actions/checkout` names another repository has none of the project's sources: it is no
   platform the project is built on. A job that checks nothing out may test what another job built (#746).
+- A `tsc` run reads one project file: the one `-p` or `-b` names, else the nearest `tsconfig.json`. Its `files`,
+  `include` and `exclude` alone decide what the run reaches, each inherited through local `extends` where the file
+  does not set it (an empty list sets it), a later base before an earlier one. A base's patterns are relative to the
+  base; those under `${configDir}`, to the project file read. Other project files in the folder are not read (#755).
 - A setting behind an environment guard (Ruby `if ENV["COVERAGE"]`) counts only where the command's environment meets
   it, read like the shell tests above, with the variables each CI provider documents in every job (`CI=true`);
   unsettled is UNKNOWN. Cargo's `[workspace.lints]` counts only in crates that set `lints.workspace = true` (#589).

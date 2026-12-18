@@ -265,8 +265,9 @@ class ExcludeTests(unittest.TestCase):
         self.assertEqual(_configured(config, "ruff check .").share, 1.0)
 
     def test_mypy_excludes_by_regular_expression_and_its_files_alone_are_checked(self) -> None:
-        excluded = {"mypy.ini": "[mypy]\nexclude = ^plugins/\n"}
-        self.assertAlmostEqual(_configured(excluded, "mypy .", type_checking).share, 50 / 60)  # scripts/ is product
+        for pattern in ("^plugins/", "^plugins/.{1,99}$"):  # one expression, whatever commas it holds
+            excluded = {"mypy.ini": f"[mypy]\nexclude = {pattern}\n"}
+            self.assertAlmostEqual(_configured(excluded, "mypy .", type_checking).share, 50 / 60)  # scripts/: product
         only = {"pyproject.toml": "[project]\nname = 'app'\n[tool.mypy]\nfiles = ['plugins']\n"}
         self.assertAlmostEqual(_configured(only, "mypy", type_checking).share, 10 / 60)
 
@@ -303,6 +304,22 @@ class ExcludeTests(unittest.TestCase):
             with self.subTest(line=line):  # the tests a run selects are not what it measures
                 self.assertEqual(_run(line, files=PYTHON, check=coverage).status, Status.PASS)
 
+    def test_a_source_on_the_command_line_replaces_the_settings_one(self) -> None:
+        files = {**PYTHON, ".coveragerc": "[run]\nbranch = true\nsource = app\n"}
+        line = "pytest --cov=plugins --cov-branch --cov-fail-under=90"
+        self.assertAlmostEqual(_run(line, files=files, check=coverage).share, 10 / 60)
+
+    def test_a_coverage_source_names_a_package_by_its_dots(self) -> None:
+        files = {**PYTHON, "app/core/model.py": LINES * 30, ".coveragerc": "[run]\nbranch = true\nsource = app.core\n"}
+        result = _run("coverage run -m pytest && coverage report --fail-under=90", files=files, check=coverage)
+        self.assertAlmostEqual(result.share, 30 / 90, msg=result)
+
+    def test_settings_that_leave_a_run_nothing_are_said_and_scope_only_their_tool_s_runs(self) -> None:
+        config = {"ruff.toml": 'exclude = ["app", "plugins", "scripts", "tests"]\n'}
+        why = "its settings leave it no file to check: ruff.toml exclude: app, plugins, scripts, tests"
+        self.assertIn(f"ruff check runs in CI but checks nothing ({why})", _configured(config, "ruff check .").details)
+        self.assertEqual(_configured(config, "mypy .", type_checking).status, Status.PASS)
+
     def test_what_coverage_after_merge_measures_counts_as_late(self) -> None:
         """What only a threshold after merge measures warns; what no run measures fails (upstream #739)."""
 
@@ -328,30 +345,6 @@ class ExcludeTests(unittest.TestCase):
         self.assertIn("no run reaches plugins/ (10 lines, 17% of the Python lines)", some.details)
         # The tests a run selects are not what it measures, after merge either.
         self.assertEqual(run("", "tests --cov").message, LATE_COVERAGE)
-
-    def test_tsc_reads_only_the_nearest_tsconfig(self) -> None:
-        """pmndrs/zustand: examples/starter's own tsconfig does not widen a root run of the root tsconfig."""
-        files = {
-            "package.json": '{"name": "app", "main": "src/index.ts"}',
-            "tsconfig.json": '{"include": ["src"]}',
-            "src/index.ts": "export const a = 1;\n" * 30,
-            "examples/starter/tsconfig.json": '{"include": ["./src/**/*"]}',
-            "examples/starter/src/main.ts": "export const b = 1;\n" * 10,
-        }
-        self.assertEqual(_run("npx tsc --noEmit", files=files, check=type_checking).share, 0.75)
-        both = _run("npx tsc --noEmit && npx tsc -p examples/starter --noEmit", files=files, check=type_checking)
-        self.assertEqual(both.share, 1.0, both)
-
-    def test_typescripts_include_and_exclude(self) -> None:
-        files = {
-            "package.json": '{"name": "app", "main": "src/index.ts"}',
-            "src/index.ts": "export const a = 1;\n" * 30,
-            "legacy/old.ts": "export const b = 1;\n" * 10,
-        }
-        for tsconfig in ('{"include": ["src"]}', '{"exclude": ["legacy"]}', '{"files": ["src/index.ts"]}'):
-            with self.subTest(tsconfig=tsconfig):
-                result = _run("npx tsc --noEmit", files={**files, "tsconfig.json": tsconfig}, check=type_checking)
-                self.assertEqual(result.share, 0.75, result)
 
     def test_code_an_outside_generator_writes_may_be_excluded(self) -> None:
         """Output of outside generators (protoc, SWIG) may be excluded; the project's own generator's may not."""

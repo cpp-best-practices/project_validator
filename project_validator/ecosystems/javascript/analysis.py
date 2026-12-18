@@ -36,20 +36,13 @@ from project_validator.tools.scanners import multi_language_scanners
 ESLINT_FILES = file_reader("eslint", ESLINT_CONFIG_FILES)
 OXLINT_FILES = file_reader("oxlint", (".oxlintrc.json",))
 TSCONFIG_FILES = ("tsconfig.json", "jsconfig.json")
+# The folder of the project file a run reads, in a pattern of that file or of one it extends.
+_CONFIG_DIR = "${configDir}"
 # A JSON Schema with this name (SchemaStore's) is not configuration.
 TYPESCRIPT_SETTINGS = SettingsReader(
     name="TypeScript",
     files=(*TSCONFIG_FILES, "tsconfig.*.json"),
     read=lambda path, text: () if is_json_schema(text) else json_settings("TypeScript", path, text, comments=True),
-)
-TYPESCRIPT_SCOPE = Scoping(
-    tools=("tsc",),
-    settings="TypeScript",
-    excludes=("exclude",),
-    includes=("include", "files"),
-    how=ANCHORED,
-    single=True,
-    config_options=("-p", "--project"),
 )
 DENO_SETTINGS = SettingsReader(
     name="Deno", files=DENO_CONFIG_FILES, read=lambda path, text: json_settings("Deno", path, text, comments=True)
@@ -172,22 +165,69 @@ def _tsconfig(command: Command) -> str:
     return path if path.endswith(".json") else joined(path, "tsconfig.json")
 
 
-def _strict_settings(path: str, facts: Facts, chain: Chain | None = None) -> list[Setting]:
-    """The settings that make tsc strict in `path` and the local configurations it extends.
+def _extended(path: str, facts: Facts, chain: Chain | None = None) -> list[str]:
+    """`path`, then the local configurations it extends, each followed by its own: a later base before an earlier
+    one, which it overrides.
 
     A base past the limit, or a cycle, is not read, and nothing reports it yet.
     """
     chain = chain or Chain.start(path)
-    own = facts.settings("TypeScript", paths=[path])
-    found = [setting for setting in own if _strict(setting)]
-    for setting in own:
+    found = [path]
+    for setting in facts.settings("TypeScript", paths=[path]):
         bases = _bases(setting.value) if setting.key == "extends" else ()
-        for base in (str(base) for base in bases if str(base).startswith(".")):
+        for base in reversed([str(base) for base in bases if str(base).startswith(".")]):
             extended = posixpath.normpath(joined(str(PurePosixPath(path).parent), base))
             reached = follow(chain, extended if extended.endswith(".json") else f"{extended}.json", TSCONFIG_EXTENDS)
             if isinstance(reached, Chain):
-                found += _strict_settings(reached.paths[-1], facts, reached)
+                found += _extended(reached.paths[-1], facts, reached)
     return found
+
+
+def _strict_settings(path: str, facts: Facts) -> list[Setting]:
+    """The settings that make tsc strict in `path` and the local configurations it extends."""
+    return [
+        found
+        for file in _extended(path, facts)
+        for found in facts.settings("TypeScript", paths=[file])
+        if _strict(found)
+    ]
+
+
+def _placed(setting: Setting, project: str) -> list[tuple[str, Setting]]:
+    """`setting` with the folder its patterns are relative to: its file's, but the folder of `project`, the project
+    file a run reads, for those rooted at `${configDir}`, whichever file sets them."""
+    base = str(PurePosixPath(setting.path).parent)
+    patterns = [str(pattern) for pattern in _bases(setting.value)]
+    rooted = tuple(found[len(_CONFIG_DIR) :].lstrip("/") or "." for found in patterns if found.startswith(_CONFIG_DIR))
+    if not rooted:
+        return [(base, setting)]
+    rest = tuple(found for found in patterns if not found.startswith(_CONFIG_DIR))
+    return [(str(PurePosixPath(project).parent), replace(setting, value=rooted)), (base, replace(setting, value=rest))]
+
+
+def _project_settings(command: Command, facts: Facts) -> list[tuple[str, Setting]]:
+    """What the project file a tsc run reads sets, with what it inherits: each key as the first file sets it, of that
+    file and then the ones it extends (`_extended`), with the folder its patterns are relative to. The file is the one
+    the run names, else the nearest `tsconfig.json` that sets anything, at or above the folder it names or runs in."""
+    path = PurePosixPath(_tsconfig(command))
+    above = (parent / path.name for parent in (path.parent, *path.parent.parents) if path.name == "tsconfig.json")
+    project = next((str(found) for found in above if facts.settings("TypeScript", paths=[str(found)])), str(path))
+    found: dict[str, list[tuple[str, Setting]]] = {}
+    for file in _extended(project, facts):
+        for setting in facts.settings("TypeScript", paths=[file]):
+            found.setdefault(setting.key, _placed(setting, project))
+    return [placed for settings in found.values() for placed in settings]
+
+
+# A run reads one project file: its `files`, `include` and `exclude`, each inherited where it does not set it.
+TYPESCRIPT_SCOPE = Scoping(
+    tools=("tsc",),
+    settings="TypeScript",
+    excludes=("exclude",),
+    includes=("include", "files"),
+    how=ANCHORED,
+    read=_project_settings,
+)
 
 
 def _lab_with(command: Command, *options: str) -> bool:
