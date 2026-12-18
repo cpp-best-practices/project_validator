@@ -707,19 +707,31 @@ _MERGED_BRANCH = re.compile(
 )
 
 
+# What makes an entry of a branch filter a pattern (GitHub's filter syntax). An entry with none names one branch.
+_BRANCH_PATTERN = re.compile(r"[*?+\[]")
+
+
+def _one_branch(name: str) -> bool:
+    """Whether a branch filter's entry takes no work branches: a default or release branch, or one branch by name."""
+    return bool(_MERGED_BRANCH.match(name)) or not _BRANCH_PATTERN.search(name)
+
+
 def _branches_merged(push: object) -> bool:
-    """Whether a `push` trigger runs only on the default or release branches, or only on tags."""
+    """Whether a `push` trigger runs only on named branches (the default or release branches, or one written
+    without a pattern: a change on any other branch never runs it, upstream #765), or only on tags."""
     if not isinstance(push, Mapping):
         return False
     branches = push.get("branches")
     if branches is None:
         return "tags" in push and "branches-ignore" not in push
-    names = [branches] if isinstance(branches, str) else branches if isinstance(branches, list) else []
-    return bool(names) and all(_MERGED_BRANCH.match(str(name).strip()) for name in names)
+    listed = [branches] if isinstance(branches, str) else branches if isinstance(branches, list) else []
+    # An entry that takes branches away (`!name`) adds none.
+    names = [name for name in (str(entry).strip() for entry in listed) if not name.startswith("!")]
+    return bool(names) and all(map(_one_branch, names))
 
 
 def _any_branch_pushed(document: Mapping[object, object]) -> bool:
-    """Whether a push to any branch runs the workflow, not only one to the default or release branches or of tags."""
+    """Whether a push to any branch runs the workflow, not only one to named branches or of tags."""
     triggers = document.get("on", document.get(True))
     pushed = triggers.get("push") if isinstance(triggers, Mapping) else None
     return "push" in _triggers(document) and not _branches_merged(pushed)

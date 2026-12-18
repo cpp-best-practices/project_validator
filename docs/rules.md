@@ -265,7 +265,8 @@ Bars that are not flags:
 - **`pull_request_target`** counts only when the job checks out the pull request's code: `actions/checkout` with
   `ref:` the head sha, head ref or merge ref, or the same `git fetch`. Otherwise it cannot fail the change: no gate
   credit, and its unknowns hide nothing.
-- **After merge only is WARN:** a schedule; a push limited to the default or release branches; a tag-only run.
+- **After merge only is WARN:** a schedule; a push limited to named branches (the default or release branches, or
+  any written without a pattern: `[master, develop, clang-format]`, #765); a tag-only run.
 - **By hand only is FAIL:** `workflow_dispatch` only; pre-commit's `manual` stage.
 - A schedule counts fully for `fuzz-testing`, `mutation-testing`, `dependency-audit`, `link-check`.
 - A trigger expression that can't be settled: only "before merge" is UNKNOWN.

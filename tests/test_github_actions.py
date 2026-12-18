@@ -316,6 +316,40 @@ class AdvisoryStepTests(unittest.TestCase):
             with self.subTest(on=on):
                 self.assertEqual(self._triggered(on), [advisory])
 
+    def test_a_push_limited_to_named_branches_runs_after_merge(self) -> None:
+        """A name written without a pattern is one branch: a change on any other never runs the workflow (upstream
+        #765: OpenStudio's `[master, develop, clang-format]`). A pattern beyond the default and release branches
+        takes work branches."""
+        merged = "it runs only after merge (on: push)"
+        for branches, advisory in (
+            (["master", "develop", "clang-format"], merged),
+            (["bump_deps"], merged),
+            ("ci-test", merged),
+            (["main", "release/**", "v1.*", "staging"], merged),
+            (["main", "feature/**"], ""),
+            (["**"], ""),
+            (["*"], ""),
+            (["fix-?"], ""),
+            (["fix+"], ""),
+            (["topic-[ab]"], ""),
+            (["**", "!gh-pages"], ""),
+            # An entry that takes branches away adds none.
+            (["release/**", "!release/**-alpha"], merged),
+            ([" release/* ", " !release/*-rc"], merged),
+        ):
+            with self.subTest(branches=branches):
+                self.assertEqual(self._triggered({"push": {"branches": branches}}), [advisory])
+
+    def test_a_push_of_tags_alone_runs_after_merge(self) -> None:
+        """With branches-ignore, other branches run it too. Branches written as neither a name nor a list name none."""
+        for push, advisory in (
+            ({"tags": ["v*"]}, "it runs only after merge (on: push)"),
+            ({"tags": ["v*"], "branches-ignore": ["x"]}, ""),
+            ({"branches": {"main": None}}, ""),
+        ):
+            with self.subTest(push=push):
+                self.assertEqual(self._triggered({"push": push}), [advisory])
+
     def test_a_workflow_another_runs_or_calls_is_not_late_by_its_own_events(self) -> None:
         for on in (
             {"workflow_run": {"workflows": ["CI"]}},
