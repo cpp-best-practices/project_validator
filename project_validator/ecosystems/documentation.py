@@ -22,6 +22,7 @@ from project_validator.facts.expansion import Action
 from project_validator.facts.links import link_checker, links_checked
 from project_validator.facts.outputs import BuildOutput, directories, ignored_at_top_level
 from project_validator.facts.practices import Practice, PracticeName, Requirement, Wording, always, requirement_reader
+from project_validator.facts.roles import role
 from project_validator.facts.settings import SettingsReader, file_reader, matched_settings
 from project_validator.facts.shell import split_words
 from project_validator.facts.testing import TestFile, TestFiles, test_runner, tested, tests_of
@@ -83,7 +84,7 @@ def _jekyll_site(project: Project, path: str, files: list[str]) -> bool:
     """Whether the _config.yml at `path` configures a Jekyll site (see `_JEKYLL_SETTINGS`)."""
     base = str(PurePosixPath(path).parent)
     prefix = "" if base == "." else f"{base}/"
-    site = [other[len(prefix) :] for other in files if other.startswith(prefix)]
+    site = [other[len(prefix) :] for other in files if other.startswith(prefix) and role(other) != "vendored"]
     in_site = any(other.startswith(name) for other in site for name in _JEKYLL_DIRECTORIES)
     if not in_site and _JEKYLL_SETTINGS.search(project.read_head(path)) is None:
         return False
@@ -114,7 +115,7 @@ def _sites(project: Project, files: list[str]) -> list[tuple[str, str]]:
         (path, generator)
         for generator, pattern in _CONFIGURATION.items()
         for path in files
-        if pattern.search(path) and _configures(project, generator, path, files)
+        if pattern.search(path) and role(path) != "vendored" and _configures(project, generator, path, files)
     ]
 
 
@@ -125,7 +126,7 @@ def _plain_docs(files: list[str], sites: list[tuple[str, str]]) -> Iterator[tupl
         if any(site in (".", directory) or site.startswith(f"{directory}/") for site in rendered):
             continue
         markdown = (path for path in files if path.startswith(f"{directory}/") and path.endswith(_MARKDOWN))
-        if (found := next(markdown, None)) is not None:
+        if (found := next((path for path in markdown if role(path) != "vendored"), None)) is not None:
             yield found, MARKDOWN_DOCS
 
 

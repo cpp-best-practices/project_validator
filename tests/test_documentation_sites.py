@@ -12,7 +12,7 @@ from project_validator.checks.type_checking import type_checking
 from project_validator.checks.vcs_ignore import vcs_ignore
 from project_validator.checks.warnings_as_errors import warnings_as_errors
 from project_validator.core import Check, Result, Status
-from project_validator.ecosystems.documentation import DOCUMENTATION, GENERATORS
+from project_validator.ecosystems.documentation import DOCUMENTATION, GENERATORS, PROSE
 from tests.layouts.documentation import BOOK, MKDOCS, PAGES
 from tests.support import ci, github_action, make_context, run_in_layout, temp_project, uses
 
@@ -63,6 +63,24 @@ class RecognitionTests(unittest.TestCase):
             with self.subTest(files=files), temp_project(files) as root:
                 self.assertFalse(make_context(root).structure.formats & GENERATORS)
         self.assertEqual((DOCUMENTATION.kind, DOCUMENTATION.toolchain), ("format", None))
+
+    def test_vendored_files_are_not_the_projects_documentation(self) -> None:
+        vendored = {f"third_party/library/{path}": text for path, text in JEKYLL.items()}
+        cases: tuple[tuple[dict[str, str], set[str]], ...] = (
+            ({"src/app.cpp": "", **vendored}, set()),
+            ({"third_party/library/mkdocs.yml": MKDOCS}, set()),
+            ({**vendored, "docs/mkdocs.yml": MKDOCS}, {"MkDocs"}),
+            ({"_config.yml": "theme: minima", "third_party/library/page.md": "---\ntitle: Page\n---"}, set()),
+            ({"docs/third_party/library/README.md": "# Library"}, set()),
+        )
+        for files, expected in cases:
+            with self.subTest(files=files), temp_project(files) as root:
+                self.assertEqual(make_context(root).structure.formats & PROSE, expected)
+
+    def test_a_site_in_docs_does_not_hide_plain_docs_in_a_sibling_directory(self) -> None:
+        files = {"docs/mkdocs.yml": MKDOCS, "doc/guide.md": "# Guide"}
+        with temp_project(files) as root:
+            self.assertEqual(make_context(root).structure.formats & PROSE, {"MkDocs", "Markdown documentation"})
 
     def test_a_jekyll_site_needs_a_page_besides_its_configuration(self) -> None:
         """A theme-only _config.yml with no page is no site (flutter_expandable_table).
