@@ -510,7 +510,7 @@
     },
     "data-wellformed": {
       "details": [],
-      "message": "Data: 6 YAML files parse, and CI checks them with check-jsonschema; Docker: 1 Dockerfile file parses, and CI checks them with hadolint",
+      "message": "Data: 6 YAML files parse, and CI checks them with check-jsonschema; Docker: 1 Dockerfile file parses, and CI checks it with hadolint",
       "status": "PASS"
     },
     "dependency-audit": {

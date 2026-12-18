@@ -983,7 +983,7 @@
         {
           "file": null,
           "line": null,
-          "text": "Docker: check them in CI: hadolint, docker build --check, or build the image"
+          "text": "Docker: check it in CI: hadolint, docker build --check, or build the image"
         }
       ],
       "id": "check-data-wellformed",

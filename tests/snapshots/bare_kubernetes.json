@@ -393,7 +393,7 @@
     "data-wellformed": {
       "details": [
         "k8s/deployment.yaml",
-        "check them in CI: the check-yaml pre-commit hook, yamllint or check-jsonschema"
+        "check it in CI: the check-yaml pre-commit hook, yamllint or check-jsonschema"
       ],
       "message": "1 YAML file parses today, but nothing in CI checks it",
       "status": "FAIL"

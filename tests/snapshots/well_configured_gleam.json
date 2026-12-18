@@ -838,7 +838,7 @@
     },
     "data-wellformed": {
       "details": [],
-      "message": "TOML: 1 TOML file parses, and CI reads them with gleam; YAML: 4 YAML files parse, and CI checks them with check-jsonschema",
+      "message": "TOML: 1 TOML file parses, and CI reads it with gleam; YAML: 4 YAML files parse, and CI checks them with check-jsonschema",
       "status": "PASS"
     },
     "dependency-audit": {

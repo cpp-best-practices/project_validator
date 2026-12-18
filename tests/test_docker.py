@@ -206,12 +206,12 @@ class DockerTests(LayoutTestCase, layout=LAYOUT):
         unchecked = self._run(data_wellformed, {})
         self.assertEqual(unchecked.status, Status.FAIL)
         self.assertEqual(unchecked.message, "1 Dockerfile file parses today, but nothing in CI checks it")
-        self.assertIn("check them in CI: hadolint, docker build --check, or build the image", unchecked.details)
+        self.assertIn("check it in CI: hadolint, docker build --check, or build the image", unchecked.details)
         for line, by in (
-            ("hadolint Dockerfile", "checks them with hadolint"),
-            ("docker build .", "reads them with docker"),
-            ("docker buildx build -t app .", "reads them with docker"),
-            ("podman build .", "reads them with podman"),
+            ("hadolint Dockerfile", "checks it with hadolint"),
+            ("docker build .", "reads it with docker"),
+            ("docker buildx build -t app .", "reads it with docker"),
+            ("podman build .", "reads it with podman"),
         ):
             with self.subTest(line=line):
                 self.assertIn(

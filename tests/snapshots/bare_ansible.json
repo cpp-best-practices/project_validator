@@ -282,7 +282,7 @@
     "data-wellformed": {
       "details": [
         "playbooks/site.yml",
-        "check them in CI: the check-yaml pre-commit hook, yamllint or check-jsonschema"
+        "check it in CI: the check-yaml pre-commit hook, yamllint or check-jsonschema"
       ],
       "message": "1 YAML file parses today, but nothing in CI checks it",
       "status": "FAIL"

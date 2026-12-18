@@ -1075,7 +1075,7 @@
     "data-wellformed": {
       "details": [
         "Data: pyproject.toml",
-        "Data: check them in CI: the check-toml pre-commit hook or taplo check",
+        "Data: check it in CI: the check-toml pre-commit hook or taplo check",
         "File formats: dist/bare-0.1.tar.gz: empty, not a gzip stream",
         "File formats: fix dist/bare-0.1.tar.gz so that it parses"
       ],

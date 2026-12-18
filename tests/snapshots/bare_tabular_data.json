@@ -259,7 +259,7 @@
     "data-wellformed": {
       "details": [
         "Data: datapackage.json",
-        "Data: check them in CI: the check-json pre-commit hook, check-jsonschema or prettier --check"
+        "Data: check it in CI: the check-json pre-commit hook, check-jsonschema or prettier --check"
       ],
       "message": "Data: 1 JSON file parses today, but nothing in CI checks it; File formats: 1 CSV file parses",
       "status": "FAIL"

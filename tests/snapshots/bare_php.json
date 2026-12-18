@@ -1001,7 +1001,7 @@
     "data-wellformed": {
       "details": [
         "composer.json",
-        "check them in CI: the check-json pre-commit hook, check-jsonschema or prettier --check"
+        "check it in CI: the check-json pre-commit hook, check-jsonschema or prettier --check"
       ],
       "message": "1 JSON file parses today, but nothing in CI checks it",
       "status": "FAIL"

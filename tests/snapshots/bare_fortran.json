@@ -904,7 +904,7 @@
     "data-wellformed": {
       "details": [
         "fpm.toml",
-        "check them in CI: the check-toml pre-commit hook or taplo check"
+        "check it in CI: the check-toml pre-commit hook or taplo check"
       ],
       "message": "1 TOML file parses today, but nothing in CI checks it",
       "status": "FAIL"

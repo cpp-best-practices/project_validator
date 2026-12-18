@@ -875,7 +875,7 @@
     "data-wellformed": {
       "details": [
         "JSON: target/manifest.json",
-        "JSON: check them in CI: the check-json pre-commit hook, check-jsonschema or prettier --check",
+        "JSON: check it in CI: the check-json pre-commit hook, check-jsonschema or prettier --check",
         "YAML: dbt_project.yml",
         "YAML: packages.yml",
         "YAML: check them in CI: the check-yaml pre-commit hook, yamllint or check-jsonschema"

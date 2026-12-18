@@ -325,7 +325,7 @@
     },
     "data-wellformed": {
       "details": [],
-      "message": "Data: JSON: 1 JSON file parses, and CI checks them with check-jsonschema; YAML: 4 YAML files parse, and CI checks them with check-jsonschema; File formats: 1 CSV file parses",
+      "message": "Data: JSON: 1 JSON file parses, and CI checks it with check-jsonschema; YAML: 4 YAML files parse, and CI checks them with check-jsonschema; File formats: 1 CSV file parses",
       "status": "PASS"
     },
     "dependency-audit": {

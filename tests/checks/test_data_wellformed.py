@@ -12,6 +12,8 @@ from unittest import mock
 from project_validator.checks.data_wellformed import data_wellformed
 from project_validator.core import Options, Project, Result, Status
 from project_validator.ecosystems.file_formats import FILE_FORMATS
+from project_validator.policy.wellformed import judge_wellformed
+from project_validator.questions.wellformed import WellformedAnswer
 from project_validator.runner import run_check
 from tests.support import FIXTURES, GITHUB_WORKFLOW, github_job, github_steps, make_context, temp_project
 
@@ -69,8 +71,8 @@ class DataWellformedTests(unittest.TestCase):
         files = {"a.json": "{}", "b.toml": "x = 1", "c.yml": "a: 1", "d.yaml": "", "e.xml": "<a/>", "f.xsd": "<s/>"}
         self.assertEqual(
             _run({**files, **CHECKED}).message,
-            "JSON: 1 JSON file parses, and CI checks them with check-json; "
-            "TOML: 1 TOML file parses, and CI checks them with check-toml; "
+            "JSON: 1 JSON file parses, and CI checks it with check-json; "
+            "TOML: 1 TOML file parses, and CI checks it with check-toml; "
             "XML: 2 XML files parse, and CI checks them with check-xml; "
             "YAML: 3 YAML files parse, and CI checks them with check-yaml",
         )
@@ -92,7 +94,7 @@ class DataWellformedTests(unittest.TestCase):
             result.details,
             (
                 "the root: Cargo.toml",
-                "the root: check them in CI: the check-toml pre-commit hook or taplo check",
+                "the root: check it in CI: the check-toml pre-commit hook or taplo check",
                 "crates/a: crates/a/Cargo.toml:1:9: Expected ']' at the end of a table declaration",
                 "crates/a: fix crates/a/Cargo.toml so that it parses",
             ),
@@ -106,8 +108,8 @@ class DataWellformedTests(unittest.TestCase):
         self.assertEqual(only_tests.status, Status.PASS)
         self.assertEqual(
             only_tests.message,
-            "JSON: 1 JSON file parses, and CI checks them with check-json; "
-            "YAML: 1 YAML file parses, and CI checks them with check-yaml",
+            "JSON: 1 JSON file parses, and CI checks it with check-json; "
+            "YAML: 1 YAML file parses, and CI checks it with check-yaml",
         )
         self.assertEqual(len(only_tests.details), 2)
         self.assertTrue(only_tests.details[0].startswith("JSON: test data, not judged: tests/data/bad.json:1:2: "))
@@ -228,6 +230,56 @@ class DataWellformedTests(unittest.TestCase):
             result = data_wellformed.run(make_context(root, auxiliary=("docs",)))
         self.assertEqual(result.status, Status.WARN)
         self.assertIn("(auxiliary: docs)", result.message)
+
+
+def _judged(*parsed: str, checked_by: tuple[str, ...] = (), read_by: Mapping[str, str] | None = None) -> Result:
+    """The judgement of TOML files that parse, with what CI checks them with or reads each with."""
+    answer = WellformedAnswer(language="TOML", parsed=parsed, unread={}, checked_by=checked_by, read_by=read_by or {})
+    return judge_wellformed(answer, allow_unknown=False)
+
+
+class WordingTests(unittest.TestCase):
+    """One file is "it", several are "them" (upstream #752)."""
+
+    HINT = "in CI: the check-toml pre-commit hook or taplo check"
+
+    def test_files_ci_checks_or_reads(self) -> None:
+        self.assertEqual(
+            [
+                _judged("a.toml", checked_by=("taplo",)).message,
+                _judged("a.toml", "b.toml", checked_by=("taplo", "check-toml")).message,
+                _judged("a.toml", read_by={"a.toml": "pytest"}).message,
+                _judged("a.toml", "b.toml", read_by={"a.toml": "pytest", "b.toml": "cargo"}).message,
+            ],
+            [
+                "1 TOML file parses, and CI checks it with taplo",
+                "2 TOML files parse, and CI checks them with taplo, check-toml",
+                "1 TOML file parses, and CI reads it with pytest",
+                "2 TOML files parse, and CI reads them with cargo, pytest",
+            ],
+        )
+
+    def test_one_file_nothing_checks_beside_several_that_are_read(self) -> None:
+        result = _judged("a.toml", "b.toml", "c.toml", read_by={"a.toml": "pytest", "c.toml": "cargo"})
+        said = "1 TOML file parses today, but nothing in CI checks it (2 more are read by cargo, pytest)"
+        self.assertEqual((result.status, result.message), (Status.FAIL, said))
+        self.assertEqual(result.details, ("b.toml", f"check it {self.HINT}"))
+        self.assertAlmostEqual(result.floor, 2 / 3)
+
+    def test_several_files_nothing_checks_beside_one_that_is_read(self) -> None:
+        result = _judged("a.toml", "b.toml", "c.toml", read_by={"a.toml": "pytest"})
+        said = "2 TOML files parse today, but nothing in CI checks them (1 more is read by pytest)"
+        self.assertEqual(result.message, said)
+        self.assertEqual(result.details, ("b.toml", "c.toml", f"check them {self.HINT}"))
+        self.assertAlmostEqual(result.floor, 1 / 3)
+
+    def test_the_first_five_are_listed_and_the_rest_counted(self) -> None:
+        names = tuple(f"{letter}.toml" for letter in "abcdefg")
+        result = _judged(*names)
+        self.assertEqual(result.message, "7 TOML files parse today, but nothing in CI checks them")
+        self.assertEqual(result.details, (*names[:5], "and 2 more", f"check them {self.HINT}"))
+        self.assertEqual(_judged(*names[:5]).details, (*names[:5], f"check them {self.HINT}"))
+        self.assertEqual(result.floor, 0.0)
 
 
 class DeepJsonTests(unittest.TestCase):

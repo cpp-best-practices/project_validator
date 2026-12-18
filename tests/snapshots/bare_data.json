@@ -187,9 +187,9 @@
     "data-wellformed": {
       "details": [
         "JSON: data.json",
-        "JSON: check them in CI: the check-json pre-commit hook, check-jsonschema or prettier --check",
+        "JSON: check it in CI: the check-json pre-commit hook, check-jsonschema or prettier --check",
         "TOML: settings.toml",
-        "TOML: check them in CI: the check-toml pre-commit hook or taplo check",
+        "TOML: check it in CI: the check-toml pre-commit hook or taplo check",
         "YAML: config.yaml:2:1: expected ',' or ']', but got '<stream end>'",
         "YAML: fix config.yaml so that it parses"
       ],

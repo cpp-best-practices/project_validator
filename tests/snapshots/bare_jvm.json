@@ -1003,7 +1003,7 @@
     "data-wellformed": {
       "details": [
         "pom.xml",
-        "check them in CI: the check-xml pre-commit hook or xmllint --noout"
+        "check it in CI: the check-xml pre-commit hook or xmllint --noout"
       ],
       "message": "1 XML file parses today, but nothing in CI checks it",
       "status": "FAIL"
