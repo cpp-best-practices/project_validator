@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping
+from dataclasses import replace
 from pathlib import PurePosixPath
 
 from project_validator.core import Project
@@ -197,6 +198,9 @@ def _leftovers(name: str, *suffixes: str) -> BuildOutput:
     )
 
 
-AUXILIARY = _leftovers("the compiler's auxiliary files", "aux", "log", "out", "toc")
-LATEXMK_RECORDS = _leftovers("latexmk's records", "fls", "fdb_latexmk")
-SYNCTEX = _leftovers("SyncTeX data", "synctex.gz")
+# What a compiler is run on. It names what it leaves after it (`main.aux`): a file with such a suffix and no such
+# document is something else (a program's `sample.out`; upstream #785).
+_COMPILED = (".tex", ".dtx", ".ltx")
+AUXILIARY = replace(_leftovers("the compiler's auxiliary files", "aux", "log", "out", "toc"), named_after=_COMPILED)
+LATEXMK_RECORDS = replace(_leftovers("latexmk's records", "fls", "fdb_latexmk"), named_after=_COMPILED)
+SYNCTEX = replace(_leftovers("SyncTeX data", "synctex.gz"), named_after=_COMPILED)

@@ -88,6 +88,9 @@ class BuildOutput:
     contained_by: frozenset[str] = frozenset()
     not_by: frozenset[str] = frozenset()
     separate_build: tuple[str, ...] = ()
+    # Suffixes of the sources a file output is named after (`main.aux` after `main.tex`): a file with the output's
+    # suffix and no such source is something else (upstream #785).
+    named_after: tuple[str, ...] = ()
 
     def ignored_by(self, entry: IgnoreEntry, units: Iterable[str] = (".",), sources: Iterable[str] = ()) -> bool:
         """Whether `entry` ignores the output: matching `globs`, or ignoring it in one of `units` or, for a file output
@@ -138,6 +141,15 @@ class BuildOutput:
         if parts[-1] in self.not_artifacts:
             return None
         return path if any(fnmatchcase(parts[-1], glob) for glob in files) else None
+
+    def has_its_source(self, artifact: str, names: frozenset[str]) -> bool:
+        """Whether one of the files `names` is a source the file `artifact` is named after, where it has to be
+        (`named_after`)."""
+        if not self.named_after:
+            return True
+        name = PurePosixPath(artifact).name
+        stems = [name.removesuffix(glob.removeprefix("*")) for glob in self.artifacts if fnmatchcase(name, glob)]
+        return any(stem + suffix in names for stem in stems for suffix in self.named_after)
 
 
 def ignored_at_top_level(names: str) -> re.Pattern[str]:

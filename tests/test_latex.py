@@ -5,12 +5,14 @@ from __future__ import annotations
 import unittest
 
 from project_validator.checks.code_formatting import code_formatting
+from project_validator.checks.committed_artifacts import committed_artifacts
 from project_validator.checks.compiler_warnings import compiler_warnings
 from project_validator.checks.static_analysis import static_analysis
 from project_validator.checks.tests_run import tests_run
 from project_validator.checks.vcs_ignore import vcs_ignore
 from project_validator.core import Check, Result, Status
 from project_validator.ecosystems.latex import LATEX_ECOSYSTEM
+from project_validator.facts.outputs import directory_output
 from tests.layouts.latex import DOCUMENT
 from tests.support import ci, github_action, make_context, run_as, temp_project, uses
 
@@ -107,6 +109,37 @@ class LatexTests(unittest.TestCase):
             self._run(code_formatting, styled).message, "latexindent.yaml is defined and CI runs latexindent"
         )
         self.assertEqual(self._run(code_formatting, ci("latexindent -w main.tex")).status, Status.FAIL)
+
+    def test_what_compiling_leaves_is_named_after_a_document(self) -> None:
+        """Upstream #785: EnergyPlus's `basementexample.out` is a Fortran program's sample output, not hyperref's."""
+        chapter = {"chapters/intro.tex": "\\section{Intro}\n"}
+        package = {"shop.dtx": "% \\iffalse meta-comment\n"}
+        for files, committed in (
+            ({"main.aux": "a\n"}, ["main.aux"]),
+            ({"main.out": "o\n", "main.toc": "t\n"}, ["main.out", "main.toc"]),
+            ({"main.fls": "f\n", "main.fdb_latexmk": "r\n"}, ["main.fdb_latexmk", "main.fls"]),
+            ({"out/main.synctex.gz": "s\n"}, ["out/main.synctex.gz"]),  # written elsewhere, still the document's
+            ({**chapter, "chapters/intro.aux": "a\n"}, ["chapters/intro.aux"]),
+            ({**package, "shop.toc": "t\n"}, ["shop.toc"]),
+            ({"letter.ltx": DOCUMENT, "letter.aux": "a\n"}, ["letter.aux"]),
+            ({"results.fls": "f\n", "results.fdb_latexmk": "r\n"}, []),
+            ({"trace.synctex.gz": "s\n"}, []),
+            ({"src/Basement/basementexample.out": "o\n"}, []),
+            ({"main.tex.out": "o\n"}, []),
+            ({"notes.out.tex": "\\section{Notes}\n", "notes.out": "o\n"}, []),  # that one writes `notes.out.out`
+            ({"amain.out": "o\n", "mai.out": "o\n", ".out": "o\n"}, []),
+            ({"main.txt": "t\n", "results.aux": "a\n"}, []),
+            ({"Main.aux": "a\n"}, []),  # a document `main` writes `main.aux`
+            ({"sample.out": "o\n", "main.aux": "a\n"}, ["main.aux"]),
+        ):
+            with self.subTest(files=sorted(files)):
+                result = self._run(committed_artifacts, files)
+                self.assertEqual(result.status, Status.FAIL if committed else Status.PASS)
+                self.assertEqual(sorted(detail for detail in result.details if detail in files), committed)
+
+    def test_an_output_named_after_no_source_needs_none(self) -> None:
+        build = directory_output("build", languages=LATEX)
+        self.assertIs(build.has_its_source("build/", frozenset()), True)
 
     def test_what_compiling_leaves_is_ignored(self) -> None:
         ignored = {".gitignore": "*.aux\n*.log\n*.fls\n*.fdb_latexmk\n*.synctex.gz\n"}
