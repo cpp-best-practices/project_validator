@@ -117,6 +117,20 @@ def _gcc_build_of_python(_facts: Facts, compiler: str | None) -> tuple[Evidence,
     return (Evidence("the gcc build", languages=frozenset({"Python"})),) if compiler == "gcc" else ()
 
 
+def _gcc_build_behind_an_option(facts: Facts, compiler: str | None) -> tuple[Evidence, ...]:
+    found = bool(facts.all) and compiler == "gcc"
+    return (Evidence("the gcc build", requires=frozenset({"GUARDED"})),) if found else ()
+
+
+def _of_gcc(requirement: Requirement) -> Practice:
+    """PRACTICE asking only `requirement`, and only of gcc, its one compiler."""
+    return replace(
+        PRACTICE,
+        compilers=lambda _facts: ("gcc",),
+        requirements=lambda _facts, compiler: (requirement,) if compiler == "gcc" else (),
+    )
+
+
 def _saying(said: tuple[str | None, ...]) -> Callable[[Facts, str | None], tuple[Evidence, ...]]:
     """What finds a requirement in one file for each of `said`, which is what that file shows of it."""
     return lambda _facts, _compiler: tuple(Evidence(f"file {number}", shown=shown) for number, shown in enumerate(said))
@@ -266,6 +280,27 @@ class HandMadePracticeTests(unittest.TestCase):
         self.assertEqual(_ask(practice, files, "lint --strict .", *codeql), _answer(practice, compiled=(ONE_FOUND,)))
         for_c = _ask(practice, files, "lint --strict .", *codeql, language="C")
         self.assertEqual((for_c.answer, len(for_c.unknowns)) if for_c else None, (Answer.UNKNOWN, 1))
+
+    def test_ci_that_is_not_read_hides_only_what_ci_could_meet(self) -> None:
+        """decent_ci is recognised and not read (upstream #778): what only the build files meet stays known."""
+        unread = {**PYTHON, ".decent_ci.yaml": "compilers:\n  - name: gcc\n"}
+        by_files = Requirement(name="guard", found=_saying(()))
+        cases = {
+            "the build files alone": (by_files, 0),
+            "a setting behind a build option": (Requirement(name="guard", found=_gcc_build_behind_an_option), 1),
+            "a command": (STRICTLY, 1),
+            "a tool's run": (Requirement(name="mypy", tools=("mypy",)), 1),
+        }
+        for name, (requirement, unknowns) in cases.items():
+            with self.subTest(name):
+                found = _ask(_of_gcc(requirement), unread, "true")
+                self.assertEqual(len(found.unknowns) if found else None, unknowns)
+        # Settings it reads that do not parse are still unknown.
+        reading = replace(PRACTICE, reads=("mypy",), requirements=always(by_files))
+        found = _ask(reading, {**unread, "mypy.ini": "[mypy\n"}, "true")
+        self.assertEqual(
+            [unknown.partition(":")[0] for unknown in found.unknowns] if found else None, ["the mypy settings"]
+        )
 
     def test_a_requirement_not_asked_in_a_unit_hides_nothing_there(self) -> None:
         """mypy's settings do not parse: unknown where its requirement is asked, and only there."""

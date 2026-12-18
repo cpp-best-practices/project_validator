@@ -319,6 +319,17 @@ def unsettled(requirement: Requirement, facts: Facts) -> tuple[str, ...]:
     return tuple(dict.fromkeys(f"{fact.line}: {fact.requires}" for fact in matched if isinstance(fact, Command)))
 
 
+def decided_in_ci(requirement: Requirement, facts: Facts, compiler: str | None) -> bool:
+    """Whether what CI runs can decide `requirement`: a command or a tool's run can meet it, or a setting found for it
+    is behind a build option, which a configure turns on. Else only the files decide it, and an unread job or
+    command hides nothing of it (upstream #778)."""
+    return (
+        requirement.runs is not None
+        or bool(requirement.tools)
+        or any(evidence.requires for evidence in requirement.found(facts, compiler))
+    )
+
+
 def not_enforced(command: Command) -> str:
     """Why what `command` meets is not enforced: it can't fail CI (see `advisory_of`), or a later flag undoes an
     earlier one (see `undone`); else ""."""
@@ -555,6 +566,7 @@ __all__ = [
     "always",
     "ci_texts",
     "command_text",
+    "decided_in_ci",
     "handled",
     "known_practices",
     "met",

@@ -12,6 +12,7 @@ from project_validator.facts.practices import (
     Practice,
     PracticeName,
     advised,
+    decided_in_ci,
     met,
     notes,
     practices_of,
@@ -233,18 +234,24 @@ def practice_answer(name: str, language: str, facts: Facts, unit: str | None = N
 def _unknowns(
     practice: Practice, facts: Facts, compilers: Sequence[str | None], at: Place | None, language: str, *, met_: bool
 ) -> tuple[str, ...]:
-    """Why the practice's answer is not known: unread settings, and unless met, commands whose running is unsettled.
-    Requirements not asked at `at` hide nothing: they could not make it missing."""
+    """Why the practice's answer is not known: unread settings, unread jobs and commands where what CI runs could
+    meet a requirement (`decided_in_ci`), and unless met, commands whose running is unsettled. Requirements not asked
+    at `at` hide nothing: they could not make it missing."""
     asked = tuple(
-        found for compiler in compilers for found in practice.requirements(facts, compiler) if found.asked(facts, at)
+        (found, compiler)
+        for compiler in compilers
+        for found in practice.requirements(facts, compiler)
+        if found.asked(facts, at)
     )
     # Unread settings of the tools its requirements name count too (a linter run under an unsettled requirement).
-    named = tuple(tool for found in asked for tool in found.tools)
-    unknowns = unknowns_for((), facts, reads=(*practice.reads, *named), language=language)
+    named = tuple(tool for found, _compiler in asked for tool in found.tools)
+    by_ci = any(decided_in_ci(found, facts, compiler) for found, compiler in asked)
+    hiding = ("jobs", "commands", "settings") if by_ci else ("settings",)
+    unknowns = unknowns_for((), facts, hiding=hiding, reads=(*practice.reads, *named), language=language)
     if met_:
         return unknowns
     # Met only by commands whose running the checkout does not settle.
-    found_unsettled = (why for found in asked for why in unsettled(found, facts))
+    found_unsettled = (why for found, _compiler in asked for why in unsettled(found, facts))
     return (*unknowns, *dict.fromkeys(found_unsettled))
 
 

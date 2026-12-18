@@ -41,6 +41,19 @@ class BuildLayoutTests(unittest.TestCase):
             with self.subTest(check=selected.name):
                 self.assertEqual(run_in_layout(self, "CMake C++", selected, BARE_PROJECT).status, Status.FAIL)
 
+    def test_ci_that_is_not_read_leaves_what_only_the_build_files_meet_known(self) -> None:
+        """Nothing CI runs prevents an in-source build or guards the tests, but a configure can export the compile
+        commands (upstream #778). decent_ci is recognised and not read."""
+        files = {**BARE_PROJECT, ".decent_ci.yaml": "compilers:\n  - name: gcc\n"}
+        expected = (
+            (out_of_source_build, Status.FAIL),
+            (top_level_guard, Status.FAIL),
+            (compile_commands, Status.ERROR),
+        )
+        for selected, status in expected:
+            with self.subTest(check=selected.name):
+                self.assertEqual(run_in_layout(self, "CMake C++", selected, files).status, status)
+
     def test_a_project_without_build_files_is_not_judged(self) -> None:
         for selected in (out_of_source_build, compile_commands, top_level_guard):
             with temp_project({"include/lib.hpp": "", "README.md": ""}) as root:

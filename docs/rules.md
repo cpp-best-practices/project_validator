@@ -293,6 +293,9 @@ or service state.
 - **By timing:** by hand, `continue-on-error`, or `pull_request_target` without the pull request's code hides
   nothing (FAIL either way). A schedule or tag-only run hides nothing where a pre-merge gate already passes; where
   the check would otherwise FAIL it hides the after-merge WARN; it hides fully the checks a schedule counts for.
+- **By what meets it:** an unread job or command hides a practice only where a command, a tool's run or a build
+  option could meet one of its requirements. What only the build files meet (`out-of-source-build`,
+  `top-level-guard`) it does not hide (#778).
 
 **Outside workflows and actions** (a reusable workflow from another repository, a shared library, an action whose
 behaviour can't be known, given commands as inputs):
