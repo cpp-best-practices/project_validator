@@ -11,9 +11,11 @@ from project_validator.facts.exit_status import ERREXIT
 from project_validator.facts.expansion import script_facts
 from project_validator.text import pattern
 
+# A project may keep one pipeline per branch or task, each named after `.`, `_` or `-` (upstream #764).
 JENKINS = CiProvider(
     name="Jenkins",
     files=("Jenkinsfile",),
+    root_names=re.compile(r"Jenkinsfile[._-][\w.-]+"),
     badges=(pattern("Jenkins", r"/buildStatus/icon\b|/job/\S+/badge/icon\b|img\.shields\.io/jenkins/build"),),
     configured_elsewhere=True,
 )

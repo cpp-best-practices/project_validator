@@ -41,6 +41,26 @@ class FindCiFilesTests(unittest.TestCase):
             ],
         )
 
+    def test_a_jenkinsfile_named_with_a_suffix_is_jenkins_configuration(self) -> None:
+        """One pipeline per branch or task, each named after `.`, `_` or `-` (upstream #764: OpenStudio)."""
+        named = (
+            "Jenkinsfile_develop_code_coverage",
+            "Jenkinsfile.release",
+            "Jenkinsfile-nightly",
+            "Jenkinsfile.ci.groovy",
+        )
+        others = (
+            "Jenkinsfiles",
+            "Jenkinsfile_",
+            "MyJenkinsfile_a",
+            "ci/Jenkinsfile_a",
+            "jenkinsfile_a",
+            "Jenkinsfile a",
+        )
+        with temp_project(dict.fromkeys((*named, *others), "")) as root:
+            found = find_ci_files(Project(root), discover().providers)
+        self.assertEqual(sorted((f.provider.name, f.path) for f in found), sorted(("Jenkins", path) for path in named))
+
     def test_finds_every_provider_in_every_layout(self) -> None:
         for layout in PROJECT_LAYOUTS:
             for provider, path in CI_FILES.items():

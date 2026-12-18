@@ -80,7 +80,7 @@ def ci_linter(name: str, provider: str, how: str, runs: Condition) -> Tool:
 class CiProvider:
     name: str
     files: tuple[str, ...] = ()
-    # The names of its files at the root, where they vary (decent_ci's `.decent_ci-<OS>.yaml`).
+    # The names of its files at the root, where they vary (decent_ci's `.decent_ci-<OS>.yaml`, `Jenkinsfile.<name>`).
     root_names: re.Pattern[str] | None = None
     directories: tuple[str, ...] = ()
     suffixes: tuple[str, ...] = (".yml", ".yaml")
