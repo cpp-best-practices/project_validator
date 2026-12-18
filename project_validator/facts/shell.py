@@ -386,14 +386,17 @@ class _Level:
     def nested_on(
         self, line: int, chosen: Callable[[Word], bool] = lambda _word: True
     ) -> Iterator[ShellCommand | Unsplittable]:
-        """The commands of the `chosen` substitutions on a line, in order, marked `nested`."""
+        """The commands of the `chosen` substitutions on a line, in order, marked `nested`. Each runs under the tests
+        of the command it is part of (upstream #776)."""
         words = sorted(
             (word for word in self.substitutions if self.line(word.start) == line and chosen(word)),
             key=lambda w: w.start,
         )
         for word in words:
+            guards = next((found.guards for found in self.found if _within(word, found.command)), ())
             for substitution in word.substitutions():
-                yield from map(_nested, _derived(self.text, substitution.script, self.dialect))
+                for inner in _derived(self.text, substitution.script, self.dialect):
+                    yield _nested(inner, guards)
 
     def commands_of(self, found: _Found, line: str) -> list[ShellCommand | Unsplittable]:
         """The command `found` is; for an assignment alone, its substitutions' commands, the last taking the
@@ -510,8 +513,9 @@ def _outside(commands: list[Simple]) -> Callable[[Word], bool]:
     return lambda word: not any(_within(word, command) for command in commands)
 
 
-def _nested(found: ShellCommand | Unsplittable) -> ShellCommand | Unsplittable:
-    return replace(found, nested=True) if isinstance(found, ShellCommand) else found
+def _nested(found: ShellCommand | Unsplittable, guards: tuple[Guard, ...]) -> ShellCommand | Unsplittable:
+    """`found` as a substitution's command, under the `guards` of the command the substitution is part of."""
+    return replace(found, nested=True, guards=guards + found.guards) if isinstance(found, ShellCommand) else found
 
 
 def _derived(text: str, script: Script, dialect: Dialect) -> Iterator[ShellCommand | Unsplittable]:

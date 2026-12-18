@@ -10,6 +10,8 @@ from project_validator.checks.coverage import coverage
 from project_validator.core import Status
 from project_validator.facts import Command
 from project_validator.facts.expansion import runner_values
+from project_validator.facts.jobs import Job
+from project_validator.facts.shell import ShellCommand, split_script
 from tests.support import GITHUB_WORKFLOW, ci_jobs, facts_with_steps, make_context, temp_project
 
 _GO = {
@@ -91,6 +93,92 @@ class SettledTests(unittest.TestCase):
         self.assertEqual(_judged("go test ./..."), _judged(earlier))
 
 
+def _matrix_jobs(step: str) -> tuple[Job, ...]:
+    """The jobs of a C project whose bash `step` runs on a matrix of Linux, macOS and Windows runners."""
+    job = {
+        "runs-on": "${{ matrix.os }}",
+        "strategy": {"matrix": {"os": ["ubuntu-24.04", "macos-15", "windows-2022"]}},
+        "defaults": {"run": {"shell": "bash"}},
+        "steps": [{"uses": "actions/checkout@v4"}, {"run": step}],
+    }
+    cmake = "cmake_minimum_required(VERSION 3.20)\nproject(app C)\nadd_executable(app main.c)\n"
+    files = {"CMakeLists.txt": cmake, "main.c": "int main(void) { return 0; }\n"}
+    return ci_jobs({**files, GITHUB_WORKFLOW: json.dumps({"on": "pull_request", "jobs": {"build": job}})})
+
+
+def _ran(script: str) -> list[str]:
+    """The commands a job's step `script` runs, each as written, without its tests."""
+    found = facts_with_steps(_GO, script)
+    return [" ".join(command.argv) for command in found.of(Command) if command.argv[0] != "["]
+
+
+class SubstitutionTests(unittest.TestCase):
+    """A substitution's commands run where the command they are part of runs (upstream #776: EnergyPlus and OpenStudio
+    name each OS's compiler in `COMPILER="clang-$(clang -dumpversion | cut -d'.' -f 1)"`)."""
+
+    def test_one_in_a_branch_the_test_rules_out_is_not_read(self) -> None:
+        for body in (
+            "X=$(vswhere -latest)",
+            'X="msvc-$(vswhere -latest)"',
+            'echo "$(vswhere -latest)"',
+            'X="clang-$(clang -dumpversion | cut -d. -f1)"',
+            "X=$(clang -dumpversion) Y=$(cut -d. -f1)",
+            "brew install ccache\n  X=$(vswhere -latest)\n  brew update",
+        ):
+            with self.subTest(body=body):
+                self.assertEqual(_ran(f'if [ -n "$NEVER_SET" ]; then\n  {body}\nfi\necho end'), ["echo end"])
+
+    def test_one_in_the_branch_that_runs_is_read(self) -> None:
+        script = (
+            'if [ -z "$NEVER_SET" ]; then\n  X="clang-$(clang -dumpversion | cut -d. -f1)"\nelse\n  Y=$(vswhere)\nfi'
+        )
+        self.assertEqual(_ran(script), ["clang -dumpversion", "cut -d. -f1"])
+
+    def test_one_in_a_branch_nothing_settles_is_read(self) -> None:
+        script = 'if [ -f a ]; then\n  X=$(vswhere -latest)\nelse\n  echo "$(clang -dumpversion)"\nfi'
+        self.assertEqual(_ran(script), ["vswhere -latest", "clang -dumpversion", "echo $(clang -dumpversion)"])
+
+    def test_one_inside_another_follows_the_outer_command(self) -> None:
+        script = 'if [ -n "$NEVER_SET" ]; then\n  X=$(dirname "$(which clang)")\nfi\nY=$(dirname "$(which gcc)")'
+        self.assertEqual(_ran(script), ["which gcc", "dirname $(which gcc)"])
+
+    def test_its_commands_are_a_substitution_s_under_the_outer_command_s_test(self) -> None:
+        script = 'if [ -n "$A" ]; then\n  X="clang-$(clang -dumpversion | cut -d. -f1)"\n  echo "$(uname -s)"\nfi'
+        found = [command for command in split_script(script) if isinstance(command, ShellCommand)]
+        self.assertEqual(
+            [(command.argv[0], command.nested, [guard[:2] for guard in command.guards]) for command in found[1:]],
+            [
+                ("clang", True, [(("-n", "$A"), True)]),
+                # The last command of a lone assignment stands in for it.
+                ("cut", False, [(("-n", "$A"), True)]),
+                ("uname", True, [(("-n", "$A"), True)]),
+                ("echo", False, [(("-n", "$A"), True)]),
+            ],
+        )
+
+    def test_one_that_is_part_of_no_command_is_read(self) -> None:
+        """A loop's list and a `case` word are no command's: nothing is known to rule them out."""
+        self.assertEqual(_ran("for f in $(ls src); do\n  echo $f\ndone"), ["ls src", "echo $f"])
+        self.assertEqual(_ran('case "$(uname -s)" in\n  Linux) echo linux ;;\nesac'), ["uname -s", "echo linux"])
+
+    def test_a_branch_inside_one_keeps_its_own_test(self) -> None:
+        script = 'X=$(if [ -n "$NEVER_SET" ]; then clang -dumpversion; else gcc -dumpversion; fi)'
+        self.assertEqual(_ran(script), ["gcc -dumpversion"])
+
+    def test_each_os_names_its_compiler_in_a_substitution(self) -> None:
+        """The setup action of both projects."""
+        step = (
+            'if [ "$RUNNER_OS" == "Linux" ]; then\n  COMPILER="gcc-$(gcc -dumpversion)"\n'
+            'elif [ "$RUNNER_OS" == "Windows" ]; then\n  COMPILER="msvc-$(vswhere -latest -property x)"\n'
+            'elif [ "$RUNNER_OS" == "macOS" ]; then\n  COMPILER="clang-$(clang -dumpversion | cut -d. -f 1)"\nfi\n'
+            "cmake -B build && cmake --build build"
+        )
+        jobs = _matrix_jobs(step)
+        self.assertEqual(
+            {job.os: sorted(job.compilers) for job in jobs}, {"linux": ["gcc"], "macos": ["clang"], "windows": ["msvc"]}
+        )
+
+
 _PLAIN = "go test ./..."
 
 
@@ -162,15 +250,7 @@ class RunnerOsTests(unittest.TestCase):
             'if [ "$RUNNER_OS" == "macOS" ]; then\n  export CC=clang\nelif [ "$RUNNER_OS" == "Windows" ]; then\n'
             "  MSVC_DIR=$(vswhere -latest -property installationPath)\nfi\ncmake -B build && cmake --build build"
         )
-        job = {
-            "runs-on": "${{ matrix.os }}",
-            "strategy": {"matrix": {"os": ["ubuntu-24.04", "macos-15", "windows-2022"]}},
-            "defaults": {"run": {"shell": "bash"}},
-            "steps": [{"uses": "actions/checkout@v4"}, {"run": step}],
-        }
-        cmake = "cmake_minimum_required(VERSION 3.20)\nproject(app C)\nadd_executable(app main.c)\n"
-        files = {"CMakeLists.txt": cmake, "main.c": "int main(void) { return 0; }\n"}
-        jobs = ci_jobs({**files, GITHUB_WORKFLOW: json.dumps({"on": "pull_request", "jobs": {"build": job}})})
+        jobs = _matrix_jobs(step)
         self.assertEqual(
             {job.os: (sorted(job.compilers), job.default_compiler) for job in jobs},
             {"linux": (["gcc"], True), "macos": (["clang"], False), "windows": (["msvc"], True)},

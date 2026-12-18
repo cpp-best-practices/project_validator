@@ -504,9 +504,10 @@ Judged like any other code (2026-12-14):
 - A variable assigned a program lookup (`$(which X)`, `$(command -v X)`, `$(type -P X)`) stands for X. No other
   command substitution is read.
 - Shell tests `[ -n/-z "$X" ]`, `[[ ]]`, `test`, and `=`/`==`/`!=` against literals are evaluated when X is known
-  unset (a GitHub job never sets it) or holds a literal; only the branch they settle runs. Other tests leave either
-  branch possible (lazygit's coverage branch). `RUNNER_OS` holds the name of the OS the job's runner settles
-  (`Linux`, `Windows`, `macOS`), in the step's script and in the scripts it runs (#766).
+  unset (a GitHub job never sets it) or holds a literal; only the branch they settle runs, its command
+  substitutions included (#776). Other tests leave either branch possible (lazygit's coverage branch).
+  `RUNNER_OS` holds the name of the OS the job's runner settles (`Linux`, `Windows`, `macOS`), in the step's script
+  and in the scripts it runs (#766).
 - A Make target with no rule that names a checked-in file (redis `make commands.def` via `.DEFAULT:`) is
   regeneration: no unknown. `.DEFAULT:` recipes are not interpreted. (For now.)
 - make's `$(eval …)` in a recipe gives the shell nothing to run. What it assigns is state of the running make and is
