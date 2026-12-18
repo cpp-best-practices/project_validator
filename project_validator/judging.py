@@ -191,7 +191,8 @@ def auxiliary_unit_roles(facts: Facts) -> dict[str, str]:
     return {unit.directory: unit.role for unit in units if unit.role in AUXILIARY_UNITS}
 
 
-def not_enforced(result: Result, answer: object, check: str = "") -> Result:
+# `check` is only compared with the checks a schedule counts for: no other name changes what it does.
+def not_enforced(result: Result, answer: object, check: str = "") -> Result:  # pragma: no mutate
     """Add to a non-passing result the tools CI runs that cannot fail it, and those that check nothing.
 
     Advisory tools (`continue-on-error`, `allow_failure`) turn a failure into a warning: half the gate (upstream
@@ -206,7 +207,22 @@ def not_enforced(result: Result, answer: object, check: str = "") -> Result:
     details = tuple(reworded(_advised(tool, why), why) for tool, why in advised)
     if result.status is not Status.FAIL:
         return result.with_details(*details)
-    return _failed_advised(result, advised, details, check)
+    return _out_of_reach(_failed_advised(result, advised, details, check), answer, advised)
+
+
+def _out_of_reach(result: Result, answer: object, advised: tuple[tuple[str, str], ...]) -> Result:
+    """A failure for runs that cannot fail CI names the code they do not reach as well, as one for runs that can
+    (upstream #760). Runs that reach none of it are said to run on none of it."""
+    found = getattr(answer, "advisory_reach", None)
+    if result.status is not Status.FAIL or not isinstance(found, Reach) or not found.missed:
+        return result
+    if found.share <= 0:
+        tools = ", ".join(dict.fromkeys(tool for tool, _ in advised))
+        result = replace(result, message=f"{tools} runs, but on none of this code")
+    reach_it = f"make its runs reach {', '.join(place for place, _ in found.missed)} too"
+    # A tool answer, the one kind with a reach, has a language: the default is never taken.
+    language = getattr(answer, "language", "")  # pragma: no mutate
+    return result.with_details(*_said(found.missed, (), found.lines, language), reach_it)
 
 
 def _with_inert(result: Result, inert: tuple[tuple[str, str], ...]) -> Result:

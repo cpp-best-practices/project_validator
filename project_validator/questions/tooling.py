@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, fields, replace
 from pathlib import PurePosixPath
-from typing import Any
+from typing import Any, TypedDict
 
 from project_validator.facts import Facts
 from project_validator.facts.auxiliary import selectors
@@ -80,6 +80,8 @@ class ToolAnswer:
     unknown_definitions: tuple[str, ...] = ()
     # Tools CI runs only where they cannot fail the pipeline, with why.
     advisory: tuple[tuple[str, str], ...] = ()
+    # How much of the unit's product code those tools' runs reach, when not all (upstream #760).
+    advisory_reach: Reach | None = None
     # Tools CI names only in commands that check no code, with why.
     inert: tuple[tuple[str, str], ...] = ()
     # Tools build settings run here, but not on every target compiling the language's files (see `scopes`).
@@ -247,6 +249,22 @@ def _advisory(
     )
 
 
+def _advised_reach(
+    asked: tuple[str, str],
+    language: str,
+    unit: str,
+    facts: Facts,
+    auxiliary: tuple[str, ...],
+    named: tuple[tuple[str, str], ...],
+) -> Reach | None:
+    """How much of the unit's code the runs `named` as unable to fail the pipeline (see `_advisory`) reach, for
+    aspects run on given paths: such a run is named for the code it reaches (upstream #760)."""
+    if asked[0] not in PATHED or not named:
+        return None
+    found = (run for run, lesser in _ungating(asked, language, unit, facts, auxiliary) if not lesser)
+    return reach(language, unit, facts, (run for run in found if (run.tool, run.advisory) in named))
+
+
 def _really_run(
     aspect: str, language: str, unit: str, facts: Facts, auxiliary: tuple[str, ...], ran: Iterable[Ran]
 ) -> set[str]:
@@ -353,18 +371,33 @@ def tool_answer(
         answer,
         runs=(runs := _runs((aspect, level), language, unit, facts, auxiliary)),
         answer=_verdict(level, runs, unknowns := unknowns_for(known, facts, language=language)),
-        reach=_reach(aspect, level, language, unit, facts, auxiliary),
-        late_reach=_reach(aspect, level, language, unit, facts, auxiliary, late=True),
+        **_reaches(aspect, level, language, unit, facts, auxiliary),
         defined=(defined := _defined(aspect, known, facts, (language, unit), auxiliary)),
         lent_by=lending_units(defined, facts, unit),
         placeholders=_placeholders(aspect, known, facts, unit, auxiliary),
         known=tuple(_known(tool, aspect) for tool in known),
         unknowns=unknowns,
         unknown_definitions=unknowns_for(known, facts, hiding=("settings",), language=language),
-        advisory=_advisory((aspect, level), language, unit, facts, auxiliary, runs),
+        advisory=(advisory := _advisory((aspect, level), language, unit, facts, auxiliary, runs)),
+        advisory_reach=_advised_reach((aspect, level), language, unit, facts, auxiliary, advisory),
         inert=inert_runs(known, language, facts, _really_run(aspect, language, unit, facts, auxiliary, runs)),
         unapplied=unapplied(aspect, language, unit, facts, auxiliary=auxiliary),
     )
+
+
+class _Reaches(TypedDict):
+    """An answer's fields for how much of the unit's code its providing runs reach."""
+
+    reach: Reach | None
+    late_reach: Reach | None
+
+
+def _reaches(aspect: str, level: str, language: str, unit: str, facts: Facts, auxiliary: tuple[str, ...]) -> _Reaches:
+    """What the runs providing `level` reach, and what they reach with the runs only after merge (see `_reach`)."""
+    return {
+        "reach": _reach(aspect, level, language, unit, facts, auxiliary),
+        "late_reach": _reach(aspect, level, language, unit, facts, auxiliary, late=True),
+    }
 
 
 def _reach(

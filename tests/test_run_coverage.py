@@ -5,6 +5,7 @@ A gate whose runs reach only part of the product's code is filled by that share 
 
 from __future__ import annotations
 
+import json
 import unittest
 
 from project_validator.analysis import Analysis, analyse
@@ -14,10 +15,12 @@ from project_validator.checks.static_analysis import static_analysis
 from project_validator.checks.tests_run import tests_run
 from project_validator.checks.type_checking import type_checking
 from project_validator.core import Check, Options, Result, Status
+from project_validator.facts.analysis import ANALYSIS
 from project_validator.facts.file_lists import Listed, substituted
 from project_validator.facts.structure import SourceFile
-from project_validator.facts.tools import InertRun, ToolRun
+from project_validator.facts.tools import InertRun, ToolRun, known_tools
 from project_validator.judging import labelled
+from project_validator.questions.tooling import tool_answer
 from project_validator.views import html, text, tui
 from tests.support import GITHUB_WORKFLOW, PUSH_TO_MAIN, github_job, make_context, temp_project
 
@@ -88,6 +91,19 @@ pass --allow-unknown to judge only what could be read"""
 def _bounded(line: str) -> list[str]:
     """What is said of a run whose files are an unread part of a listing."""
     return [str(detail) for detail in _run(line).details]
+
+
+class AuxiliaryReachTests(unittest.TestCase):
+    def test_a_run_in_the_auxiliary_folder_reaches_its_code(self) -> None:
+        """`ruff check .` in scripts/, named auxiliary: it reaches all of that code, before merge or after."""
+        files = {"CMakeLists.txt": "project(app CXX)\n", "src/main.cpp": "", "scripts/release.py": "import sys\n"}
+        step = {"run": "ruff check .", "working-directory": "scripts"}
+        for on, field in (("pull_request", "reach"), ({"push": {"branches": ["main"]}}, "late_reach")):
+            workflow = {"on": on, "jobs": {"lint": {"runs-on": "ubuntu-latest", "steps": [step]}}}
+            with self.subTest(on=on), temp_project({**files, GITHUB_WORKFLOW: json.dumps(workflow)}) as root:
+                facts = make_context(root, auxiliary=("tooling",)).facts
+                answer = tool_answer(ANALYSIS, "checks", "Python", facts, known_tools(), auxiliary=("tooling",))
+                self.assertIsNone(getattr(answer, field))
 
 
 class FileListTests(unittest.TestCase):
@@ -437,6 +453,101 @@ class MissedPlaceTests(unittest.TestCase):
         self.assertIn("no run reaches plugins/made/ (40 lines, 40% of the Python lines)", said)
         self.assertIn("only runs after merge reach plugins/ (10 lines, 10% of the Python lines)", said)
         self.assertIn("make its runs reach plugins/made/ too", said)
+
+
+_CANNOT_FAIL = (
+    "consider running pylint or flake8 in CI",
+    "ruff check runs in CI but cannot fail it (|| true)",
+    "remove `|| true` so that its failure fails CI",
+)
+
+
+class AdvisoryReachTests(unittest.TestCase):
+    """A run that cannot fail CI is named for the code it reaches; the rest is out of reach (upstream #760)."""
+
+    def test_code_a_run_that_cannot_fail_ci_misses_is_named(self) -> None:
+        result = _run("ruff check app || true")
+        self.assertEqual((result.status, result.message), (Status.FAIL, "ruff check cannot fail CI (|| true)"))
+        missed = (
+            "no run reaches plugins/ (10 lines, 17% of the Python lines)",
+            "no run reaches scripts/ (20 lines, 33% of the Python lines)",
+            "make its runs reach plugins/, scripts/ too",
+        )
+        self.assertEqual(tuple(map(str, result.details)), (*_CANNOT_FAIL, *missed))
+        self.assertEqual((result.share, result.floor), (1.0, 0.0))
+
+    def test_a_run_that_reaches_all_the_code_says_nothing_of_reach(self) -> None:
+        for line in ("ruff check . || true", "ruff check app plugins scripts || true"):
+            with self.subTest(line=line):
+                self.assertEqual(tuple(map(str, _run(line).details)), _CANNOT_FAIL)
+
+    def test_a_run_that_reaches_none_of_a_language_s_code_is_said_to_run_on_none_of_it(self) -> None:
+        """compiler-explorer's shape: biome is given `lib`, which holds no JavaScript."""
+        files = {
+            "package.json": '{"name": "app", "devDependencies": {"@biomejs/biome": "2"}}',
+            "biome.json": "{}",
+            "lib/app.ts": "export const a = 1;\n" * 10,
+            "tools/build.js": "const b = 1;\n" * 10,
+        }
+        result = _run("npx biome check lib || true", files=files)
+        message = "JavaScript: biome runs, but on none of this code; TypeScript: biome cannot fail CI (|| true)"
+        self.assertEqual((result.status, result.message), (Status.FAIL, message))
+        said = [str(detail) for detail in result.details]
+        self.assertIn("JavaScript: no run reaches tools/ (10 lines, 100% of the JavaScript lines)", said)
+        self.assertIn("JavaScript: make its runs reach tools/ too", said)
+        self.assertIn("JavaScript: remove `|| true` so that its failure fails CI", said)
+        self.assertEqual([line for line in said if "reach" in line and line.startswith("TypeScript")], [])
+
+    def test_each_tool_is_named_once(self) -> None:
+        files = {
+            "package.json": '{"name": "app", "devDependencies": {"@biomejs/biome": "2", "eslint": "9"}}',
+            "biome.json": "{}",
+            "eslint.config.js": "export default [];\n",
+            "lib/app.ts": "export const a = 1;\n" * 10,
+            "tools/build.js": "const b = 1;\n" * 10,
+        }
+        for lines, tools in (
+            (("npx biome check lib || true", "npx eslint lib || true"), "biome, eslint"),
+            (("npx biome check lib || true", "npx biome check lib || echo failed"), "biome"),
+        ):
+            with self.subTest(lines=lines):
+                message = _run(*lines, files=files).message
+                self.assertTrue(message.startswith(f"JavaScript: {tools} runs, but on none of this code;"), message)
+
+    def test_code_whose_reach_is_not_known_is_not_said_to_be_missed(self) -> None:
+        self.assertEqual(tuple(map(str, _run("ruff check $FILES || true").details)), _CANNOT_FAIL)
+
+    def test_a_run_only_after_merge_names_what_it_misses_once(self) -> None:
+        late = {".github/workflows/main.yml": _workflow("ruff check app", on=PUSH_TO_MAIN)}
+        result = _run(files={**PYTHON, **late})
+        said = [str(detail) for detail in result.details]
+        self.assertEqual(result.message, "ruff check runs only after merge, but not on all the code")
+        self.assertEqual(said.count("no run reaches plugins/ (10 lines, 17% of the Python lines)"), 1, said)
+
+    def test_only_the_runs_that_are_named_count(self) -> None:
+        """A run that cannot fail CI beside one of the same tool that can is not named: it tells nothing of reach."""
+        result = _run("ruff check app", "ruff check scripts || true")
+        self.assertEqual(result.message, "ruff check runs, but not on all the code")
+        self.assertEqual(
+            [str(detail) for detail in result.details][-1], "make its runs reach plugins/, scripts/ too", result
+        )
+
+    def test_a_run_only_developers_make_of_a_tool_ci_runs_is_not_counted(self) -> None:
+        """ruff format runs in CI, only to rewrite: its pre-commit hook is not named, and reaches nothing here."""
+        hook = (
+            "repos:\n  - repo: https://github.com/astral-sh/ruff-pre-commit\n    rev: v0.6.0\n    hooks:\n"
+            "      - id: ruff-format\n        args: [--check]\n        files: ^plugins/\n"
+        )
+        files = {**PYTHON, ".pre-commit-config.yaml": hook}
+        result = _run("ruff format app", "black --check scripts || true", files=files, check=code_formatting)
+        self.assertEqual(result.message, "black cannot fail CI (|| true)")
+        self.assertEqual([str(detail) for detail in result.details][-1], "make its runs reach app/, plugins/ too")
+
+    def test_a_check_of_no_paths_says_nothing_of_reach(self) -> None:
+        """What a test run names is what it runs, not the code it checks."""
+        result = _run("pytest tests || true", check=tests_run)
+        self.assertEqual(result.message, "pytest cannot fail CI (|| true)")
+        self.assertEqual([detail for detail in map(str, result.details) if "reach" in detail], [], result)
 
 
 def _configured(config: dict[str, str], line: str, check: Check = static_analysis) -> Result:
