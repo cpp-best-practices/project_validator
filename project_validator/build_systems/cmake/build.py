@@ -10,7 +10,7 @@ from project_validator.build_configurations import build_type_kinds
 from project_validator.build_systems.cmake.conditions import LANGUAGE_NAMES
 from project_validator.build_systems.cmake.syntax import CMakeSyntaxError, Invocation, Kind, invocations
 from project_validator.build_systems.model import C_AND_CXX, BuildSystem
-from project_validator.facts import Command, resolved
+from project_validator.facts import Command, Facts, resolved
 from project_validator.facts.arguments import has_option, option_values, positional, program
 from project_validator.facts.dependencies import Lock, PackageManager
 
@@ -64,6 +64,49 @@ def cmake_configures(argv: tuple[str, ...]) -> bool:
     """Whether a cmake command configures a build tree, and so reads the CMake files."""
     excluded = ("--build", "--install", "-E", "-P", "--open", "--help", "--version")
     return program(argv) == "cmake" and not has_option(argv, *excluded)
+
+
+def _from_root(command: Command, path: str) -> str:
+    """`path` from where `command` runs, relative to the project's root."""
+    return posixpath.normpath(posixpath.join(command.directory or ".", path))
+
+
+def cmake_build_tree(command: Command) -> str | None:
+    """The build tree a cmake configure command makes (`-B build`, else where it runs), from the project's root;
+    None for other commands."""
+    argv = resolved(command)
+    if not cmake_configures(argv):
+        return None
+    builds = option_values(argv, "-B")
+    return _from_root(command, builds[-1] if builds else ".")
+
+
+_MAKE_PROGRAMS = frozenset({"make", "gmake", "mingw32-make"})
+_TEST_OPTIONS = frozenset({"-C", "--directory", "-f", "--file", "-j", "--jobs"})
+
+
+def test_target_tree(command: Command) -> str | None:
+    """The build tree whose `test` target `make test` or `ninja test` runs, from the project's root; None for other
+    commands."""
+    argv = resolved(command)
+    name = program(argv)
+    if name not in _MAKE_PROGRAMS and name != "ninja":
+        return None
+    words, _options = positional(argv, _TEST_OPTIONS)
+    if "test" not in words:
+        return None
+    directories = option_values(argv, "-C", "--directory")
+    return _from_root(command, directories[-1] if directories else ".")
+
+
+def in_cmake_build_tree(command: Command, facts: Facts) -> bool:
+    """Whether `command` runs the `test` target in a build tree its job configures with CMake."""
+    tree = test_target_tree(command)
+    if tree is None:
+        return False
+    return any(
+        cmake_build_tree(configured) == tree for configured in facts.of(Command) if configured.job == command.job
+    )
 
 
 # The options of a cmake configure whose value may be the next word.

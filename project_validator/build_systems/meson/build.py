@@ -2,14 +2,15 @@
 
 from __future__ import annotations
 
+from project_validator.build_systems.cmake.build import in_cmake_build_tree
 from project_validator.build_systems.meson import declared_languages
 from project_validator.build_systems.meson.evaluation import LANGUAGES
 from project_validator.build_systems.model import BuildSystem
-from project_validator.facts import Command, Setting, resolved
-from project_validator.facts.arguments import option_values
+from project_validator.facts import Command, Facts, Setting, resolved
+from project_validator.facts.arguments import has_option, option_values, starts_with
 from project_validator.facts.dependencies import Lock, PackageManager, manifest_reader
 from project_validator.facts.testing import test_runner, tested
-from project_validator.facts.tools import Definition, all_of, any_of, starts, when, with_option
+from project_validator.facts.tools import Definition, Run
 
 BUILD_FILE = "meson.build"
 
@@ -27,8 +28,14 @@ def meson_declared_languages(_path: str, text: str) -> frozenset[str]:
 # --- tests
 
 
-# `meson test`, or ninja's `test` target in a Meson build directory.
-_meson_test = when(any_of(starts(("meson", "test")), all_of(starts(("ninja",)), with_option("test"))), tested)
+# `meson test`, or ninja's `test` target in a Meson build directory (a CMake build tree's is CTest's).
+def _meson_test(command: Command, facts: Facts) -> Run | None:
+    argv = resolved(command)
+    if starts_with(argv, ("meson", "test")) is not None:
+        return tested()
+    if starts_with(argv, ("ninja",)) is None or not has_option(argv, "test"):
+        return None
+    return None if in_cmake_build_tree(command, facts) else tested()
 
 
 MESON_TESTS = test_runner(
