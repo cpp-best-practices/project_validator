@@ -19,7 +19,7 @@ from project_validator.facts.practices import (
     practices_of,
     unsettled,
 )
-from project_validator.facts.tools import InertRun, known_tools
+from project_validator.facts.tools import InertRun, ToolRun, known_tools
 from project_validator.questions import (
     EVERY_KIND,
     Answer,
@@ -172,7 +172,8 @@ def _short_of(answer: PracticeAnswer, facts: Facts, texts: Texts) -> PracticeAns
     absent = {name for compiled in answer.compiled for name in compiled.missing}
     advisory = () if practice.forbids else _advisory(answer, facts, absent)
     inert = _inert(practice, facts, absent)
-    idle = tuple((tool, files) for tool, files in idle if tool not in dict(inert))
+    running = {run.tool for run in facts.of(ToolRun)} | dict(inert).keys()
+    idle = tuple((tool, files) for tool, files in idle if tool not in running)
     return replace(
         answer, parts_found=found, parts_missing=missing, lacking=lacking, idle=idle, advisory=advisory, inert=inert
     )
