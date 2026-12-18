@@ -268,6 +268,8 @@ COVERAGE_PY = coverage_tool(
     can={Granularity.LINE: "coverage run", Granularity.BRANCH: "coverage run --branch"},
     measures=_coverage_py,
     reads=("coverage.py",),
+    # One blended figure gates both.
+    gates=dict.fromkeys((Granularity.LINE, Granularity.BRANCH), "coverage.py fail_under"),
 )
 PYTEST_COV = coverage_tool(
     name="pytest-cov",
@@ -275,6 +277,7 @@ PYTEST_COV = coverage_tool(
     can={Granularity.LINE: "pytest --cov", Granularity.BRANCH: "pytest --cov --cov-branch"},
     measures=_pytest_cov,
     reads=("pytest", "coverage.py"),
+    gates=dict.fromkeys((Granularity.LINE, Granularity.BRANCH), "pytest --cov-fail-under"),
 )
 
 _PYTHON = re.compile(r"python(?:\d+(?:\.\d+)?)?|pypy\d*|py")

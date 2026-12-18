@@ -254,8 +254,7 @@ class HaskellTests(unittest.TestCase):
                     self._run(coverage, ci(command)),
                     Result.failed(
                         "branch coverage is reported with HPC, but no threshold fails CI when it falls",
-                        "fail CI when branch coverage falls below a threshold (gcovr --fail-under-branch, "
-                        "coverage.py fail_under, a Codecov status target)",
+                        "fail CI when branch coverage falls below a threshold (a Codecov status target)",
                     ),
                 )
         self.assertEqual(self._run(coverage, ci("cabal test")).status, Status.FAIL)

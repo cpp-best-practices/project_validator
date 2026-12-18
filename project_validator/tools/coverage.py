@@ -179,6 +179,7 @@ GCOVR = coverage_tool(
     can={LINE: "gcovr", BRANCH: "gcovr --xml"},
     measures=_gcovr,
     reads=("gcovr",),
+    gates={LINE: "gcovr --fail-under-line", BRANCH: "gcovr --fail-under-branch"},
 )
 LCOV = coverage_tool(
     name="lcov",
@@ -186,6 +187,7 @@ LCOV = coverage_tool(
     can={LINE: "lcov", BRANCH: "lcov --rc branch_coverage=1", PATH: "lcov --mcdc-coverage"},
     measures=_lcov,
     reads=("lcov",),
+    gates={LINE: "lcov --fail-under-lines", BRANCH: "lcov --fail-under-branches"},
 )
 GCOV = coverage_tool(
     name="gcov",

@@ -178,6 +178,7 @@
             "branch": {
               "answer": "no",
               "gated": [],
+              "gates": {},
               "known": [
                 "phpunit --path-coverage"
               ],
@@ -189,6 +190,7 @@
             "line": {
               "answer": "no",
               "gated": [],
+              "gates": {},
               "known": [
                 "phpunit --coverage-clover"
               ],
@@ -199,6 +201,7 @@
             "path": {
               "answer": "no",
               "gated": [],
+              "gates": {},
               "known": [
                 "phpunit --path-coverage"
               ],
@@ -209,6 +212,7 @@
             "region": {
               "answer": "impossible",
               "gated": [],
+              "gates": {},
               "known": [],
               "reported": [],
               "rung": null,
@@ -217,6 +221,7 @@
             "statement": {
               "answer": "impossible",
               "gated": [],
+              "gates": {},
               "known": [],
               "reported": [],
               "rung": null,

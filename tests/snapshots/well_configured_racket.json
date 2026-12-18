@@ -244,6 +244,7 @@
             "branch": {
               "answer": "impossible",
               "gated": [],
+              "gates": {},
               "known": [],
               "reported": [],
               "rung": null,
@@ -253,6 +254,7 @@
             "line": {
               "answer": "impossible",
               "gated": [],
+              "gates": {},
               "known": [],
               "reported": [],
               "rung": null,
@@ -261,6 +263,7 @@
             "path": {
               "answer": "impossible",
               "gated": [],
+              "gates": {},
               "known": [],
               "reported": [],
               "rung": null,
@@ -269,6 +272,7 @@
             "region": {
               "answer": "impossible",
               "gated": [],
+              "gates": {},
               "known": [],
               "reported": [],
               "rung": null,
@@ -279,6 +283,7 @@
               "gated": [
                 "raco cover"
               ],
+              "gates": {},
               "known": [
                 "raco cover . (expression coverage; -f codecov or coveralls to upload)"
               ],

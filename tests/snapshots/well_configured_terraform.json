@@ -262,6 +262,7 @@
             "branch": {
               "answer": "impossible",
               "gated": [],
+              "gates": {},
               "known": [],
               "reported": [],
               "rung": null,
@@ -271,6 +272,7 @@
             "line": {
               "answer": "impossible",
               "gated": [],
+              "gates": {},
               "known": [],
               "reported": [],
               "rung": null,
@@ -279,6 +281,7 @@
             "path": {
               "answer": "impossible",
               "gated": [],
+              "gates": {},
               "known": [],
               "reported": [],
               "rung": null,
@@ -287,6 +290,7 @@
             "region": {
               "answer": "impossible",
               "gated": [],
+              "gates": {},
               "known": [],
               "reported": [],
               "rung": null,
@@ -295,6 +299,7 @@
             "statement": {
               "answer": "impossible",
               "gated": [],
+              "gates": {},
               "known": [],
               "reported": [],
               "rung": null,

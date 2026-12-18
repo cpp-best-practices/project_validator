@@ -127,8 +127,7 @@ class ClojureTests(unittest.TestCase):
     def test_cloverage_counts_forms_but_without_a_threshold_fails(self) -> None:
         ungated = Result.failed(
             "statement coverage is reported with cloverage, but no threshold fails CI when it falls",
-            "fail CI when statement coverage falls below a threshold (gcovr --fail-under-branch, "
-            "coverage.py fail_under, a Codecov status target)",
+            "fail CI when statement coverage falls below a threshold (a Codecov status target)",
         )
         for line in (
             "lein cloverage --codecov",

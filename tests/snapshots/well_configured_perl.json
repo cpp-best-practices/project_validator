@@ -302,6 +302,7 @@
               "gated": [
                 "Devel::Cover"
               ],
+              "gates": {},
               "known": [
                 "cover -test"
               ],
@@ -317,6 +318,7 @@
             "line": {
               "answer": "impossible",
               "gated": [],
+              "gates": {},
               "known": [],
               "reported": [],
               "rung": null,
@@ -327,6 +329,7 @@
               "gated": [
                 "Devel::Cover"
               ],
+              "gates": {},
               "known": [
                 "cover -test (condition coverage)"
               ],
@@ -341,6 +344,7 @@
             "region": {
               "answer": "impossible",
               "gated": [],
+              "gates": {},
               "known": [],
               "reported": [],
               "rung": null,
@@ -351,6 +355,7 @@
               "gated": [
                 "Devel::Cover"
               ],
+              "gates": {},
               "known": [
                 "cover -test"
               ],

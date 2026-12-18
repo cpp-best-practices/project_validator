@@ -350,6 +350,7 @@
             "branch": {
               "answer": "impossible",
               "gated": [],
+              "gates": {},
               "known": [],
               "reported": [],
               "rung": null,
@@ -361,6 +362,7 @@
               "gated": [
                 "go test -cover"
               ],
+              "gates": {},
               "known": [
                 "go test -cover"
               ],
@@ -375,6 +377,7 @@
             "path": {
               "answer": "impossible",
               "gated": [],
+              "gates": {},
               "known": [],
               "reported": [],
               "rung": null,
@@ -383,6 +386,7 @@
             "region": {
               "answer": "impossible",
               "gated": [],
+              "gates": {},
               "known": [],
               "reported": [],
               "rung": null,
@@ -393,6 +397,7 @@
               "gated": [
                 "go test -cover"
               ],
+              "gates": {},
               "known": [
                 "go test -cover"
               ],

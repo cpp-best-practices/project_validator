@@ -33,10 +33,13 @@ ALLOW_UNKNOWN = Options(allow_unknown=True)
 
 
 REPORT_HINT = "consider reporting branch coverage where it can be seen (a report CI publishes, a coverage service)"
-GATE_HINT = (
-    "fail CI when branch coverage falls below a threshold (gcovr --fail-under-branch, coverage.py fail_under, "
-    "a Codecov status target)"
-)
+
+
+def _gate_hint(threshold: str) -> str:
+    """The hint naming the threshold of the tool that measures (upstream #741)."""
+    return f"fail CI when branch coverage falls below a threshold ({threshold}, a Codecov status target)"
+
+
 LATE = "pytest-cov runs only after merge"
 CODECOV_TARGET = {"codecov.yml": "coverage:\n  status:\n    project:\n      default:\n        target: 90%\n"}
 C_PATH_HINT = (
@@ -97,10 +100,11 @@ class CoverageTests(unittest.TestCase):
     def test_measured_reported_and_gated_are_told_apart(self) -> None:
         """Measured (counters collected) < reported (numbers shown) < gated (CI fails under a threshold) (#170).
         Only gated passes: measured or reported alone is report-only (upstream #453)."""
+        lcov = _gate_hint("lcov --fail-under-branches")
         ungated = {
-            "lcov --rc branch_coverage=1 --capture -o cov.info": ("measured with lcov", (REPORT_HINT, GATE_HINT)),
-            "genhtml --branch-coverage cov.info": ("reported with lcov", (GATE_HINT,)),
-            "gcovr --xml x": ("reported with gcovr", (GATE_HINT,)),
+            "lcov --rc branch_coverage=1 --capture -o cov.info": ("measured with lcov", (REPORT_HINT, lcov)),
+            "genhtml --branch-coverage cov.info": ("reported with lcov", (lcov,)),
+            "gcovr --xml x": ("reported with gcovr", (_gate_hint("gcovr --fail-under-branch"),)),
         }
         for line, (reached, hints) in ungated.items():
             with self.subTest(line=line):
@@ -263,7 +267,8 @@ class PythonCoverageTests(unittest.TestCase):
         """`coverage run` measures; `coverage report`/`xml`/`json`/`html` reports; `fail_under` gates."""
         run = "coverage run --branch -m pytest"
         reported = Result.failed(
-            "branch coverage is reported with coverage.py, but no threshold fails CI when it falls", GATE_HINT
+            "branch coverage is reported with coverage.py, but no threshold fails CI when it falls",
+            _gate_hint("coverage.py fail_under"),
         )
         for report in ("coverage report", "coverage xml -o cov.xml"):
             with self.subTest(report=report):
@@ -286,7 +291,8 @@ class PythonCoverageTests(unittest.TestCase):
     def test_pytest_cov_branch_passes_with_a_threshold(self) -> None:
         result = self._run(github_job("ubuntu-latest", "pytest --cov=app --cov-branch"))
         expected = Result.failed(
-            "branch coverage is reported with pytest-cov, but no threshold fails CI when it falls", GATE_HINT
+            "branch coverage is reported with pytest-cov, but no threshold fails CI when it falls",
+            _gate_hint("pytest --cov-fail-under"),
         )
         self.assertEqual(result, expected)
         gated = self._run(github_job("ubuntu-latest", "pytest --cov=app --cov-branch --cov-fail-under=95"))

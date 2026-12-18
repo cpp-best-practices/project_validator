@@ -925,7 +925,7 @@
         {
           "file": null,
           "line": null,
-          "text": "fail CI when branch coverage falls below a threshold (gcovr --fail-under-branch, coverage.py fail_under, a Codecov status target)"
+          "text": "fail CI when branch coverage falls below a threshold (gcovr --fail-under-branch, a Codecov status target)"
         }
       ],
       "id": "check-coverage",

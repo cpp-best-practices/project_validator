@@ -25,7 +25,8 @@ from project_validator.tools.coverage_services import CODECOV, CODECOV_TARGET, U
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class GranularityAnswer:
-    """One granularity's answer: tools that measure, report and gate it, the highest `rung`, and the `known` ways."""
+    """One granularity's answer: tools that measure, report and gate it, the highest `rung`, the `known` ways to
+    measure it and the ways to gate it (`gates`: tool, how)."""
 
     answer: Answer
     rung: Rung | None = None
@@ -33,6 +34,7 @@ class GranularityAnswer:
     reported: tuple[str, ...] = ()
     gated: tuple[str, ...] = ()
     known: tuple[str, ...] = ()
+    gates: tuple[tuple[str, str], ...] = ()
 
     def at(self, rung: Rung) -> tuple[str, ...]:
         """The tools that take the granularity to `rung`."""
@@ -87,6 +89,7 @@ class CoverageAnswer:
                     "reported": list(found.reported),
                     "gated": list(found.gated),
                     "known": list(found.known),
+                    "gates": dict(found.gates),
                 }
                 for granularity, found in self.granularities.items()
             },
@@ -111,6 +114,8 @@ def _answer(
     able = tuple(dict.fromkeys(tool.can[COVERAGE][name] for tool in known if name in tool.can[COVERAGE]))
     if not able:
         return GranularityAnswer(answer=Answer.IMPOSSIBLE)
+    gated = level(granularity, Rung.GATED)
+    gates = tuple((tool.name, tool.can[COVERAGE][gated]) for tool in known if gated in tool.can[COVERAGE])
     at = {
         rung: tuple(dict.fromkeys(run.tool for run in runs if level(granularity, rung) in run.provides[COVERAGE]))
         for rung in Rung
@@ -126,8 +131,9 @@ def _answer(
             reported=at[Rung.REPORTED],
             gated=at[Rung.GATED],
             known=able,
+            gates=gates,
         )
-    return GranularityAnswer(answer=Answer.UNKNOWN if unread else Answer.NO, known=able)
+    return GranularityAnswer(answer=Answer.UNKNOWN if unread else Answer.NO, known=able, gates=gates)
 
 
 def _uploading_jobs(facts: Facts) -> frozenset[str]:

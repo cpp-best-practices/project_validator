@@ -197,6 +197,7 @@
             "branch": {
               "answer": "no",
               "gated": [],
+              "gates": {},
               "known": [
                 "dotnet test --collect \"XPlat Code Coverage\"",
                 "dotnet-coverage collect"
@@ -209,6 +210,7 @@
             "line": {
               "answer": "no",
               "gated": [],
+              "gates": {},
               "known": [
                 "dotnet test --collect \"XPlat Code Coverage\"",
                 "dotnet-coverage collect"
@@ -220,6 +222,7 @@
             "path": {
               "answer": "impossible",
               "gated": [],
+              "gates": {},
               "known": [],
               "reported": [],
               "rung": null,
@@ -228,6 +231,7 @@
             "region": {
               "answer": "impossible",
               "gated": [],
+              "gates": {},
               "known": [],
               "reported": [],
               "rung": null,
@@ -236,6 +240,7 @@
             "statement": {
               "answer": "impossible",
               "gated": [],
+              "gates": {},
               "known": [],
               "reported": [],
               "rung": null,

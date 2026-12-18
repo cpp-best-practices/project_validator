@@ -104,6 +104,7 @@ CARGO_LLVM_COV = coverage_tool(
         PATH: "cargo llvm-cov --mcdc",
     },
     measures=_cargo_llvm_cov,
+    gates={LINE: "cargo llvm-cov --fail-under-lines", REGION: "cargo llvm-cov --fail-under-regions"},
 )
 
 

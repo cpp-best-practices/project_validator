@@ -188,8 +188,7 @@ class RacketTests(unittest.TestCase):
                     result,
                     Result.failed(
                         "statement coverage is reported with raco cover, but no threshold fails CI when it falls",
-                        "fail CI when statement coverage falls below a threshold (gcovr --fail-under-branch, "
-                        "coverage.py fail_under, a Codecov status target)",
+                        "fail CI when statement coverage falls below a threshold (a Codecov status target)",
                     ),
                 )
         self.assertEqual(self._run(coverage, ci("raco test .")).status, Status.FAIL)

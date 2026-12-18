@@ -37,10 +37,7 @@ SCALATEST = {
     "src/test/scala/ShopSpec.scala": "import org.scalatest.flatspec.AnyFlatSpec\n\nclass ShopSpec extends AnyFlatSpec\n"
 }
 UNGATED = ", but no threshold fails CI when it falls"
-GATE_HINT = (
-    "fail CI when branch coverage falls below a threshold (gcovr --fail-under-branch, coverage.py fail_under, "
-    "a Codecov status target)"
-)
+GATE_HINT = "fail CI when branch coverage falls below a threshold (a Codecov status target)"
 STRICT_BUILD = {"build.sbt": 'scalacOptions ++= Seq("-deprecation", "-feature", "-Xlint", "-Werror")\n'}
 JDK_SCALA_MATRIX = """\
     jobs:

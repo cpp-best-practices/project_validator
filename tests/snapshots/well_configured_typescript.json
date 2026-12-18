@@ -336,6 +336,11 @@
               "gated": [
                 "Vitest"
               ],
+              "gates": {
+                "Vitest": "Vitest coverage.thresholds.branches",
+                "c8": "c8 --check-coverage --branches",
+                "nyc": "nyc --check-coverage --branches"
+              },
               "known": [
                 "c8",
                 "lab -t 100",
@@ -359,6 +364,12 @@
               "gated": [
                 "Vitest"
               ],
+              "gates": {
+                "Vitest": "Vitest coverage.thresholds.lines",
+                "c8": "c8 --check-coverage --lines",
+                "lab": "lab -t",
+                "nyc": "nyc --check-coverage --lines"
+              },
               "known": [
                 "c8",
                 "lab -t 100",
@@ -380,6 +391,7 @@
             "path": {
               "answer": "impossible",
               "gated": [],
+              "gates": {},
               "known": [],
               "reported": [],
               "rung": null,
@@ -388,6 +400,7 @@
             "region": {
               "answer": "impossible",
               "gated": [],
+              "gates": {},
               "known": [],
               "reported": [],
               "rung": null,
@@ -396,6 +409,7 @@
             "statement": {
               "answer": "impossible",
               "gated": [],
+              "gates": {},
               "known": [],
               "reported": [],
               "rung": null,

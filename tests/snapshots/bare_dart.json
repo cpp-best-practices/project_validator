@@ -175,6 +175,7 @@
             "branch": {
               "answer": "no",
               "gated": [],
+              "gates": {},
               "known": [
                 "dart test --coverage=coverage --branch-coverage (or flutter test --coverage --branch-coverage)"
               ],
@@ -186,6 +187,7 @@
             "line": {
               "answer": "no",
               "gated": [],
+              "gates": {},
               "known": [
                 "dart test --coverage=coverage (or flutter test --coverage)"
               ],
@@ -196,6 +198,7 @@
             "path": {
               "answer": "impossible",
               "gated": [],
+              "gates": {},
               "known": [],
               "reported": [],
               "rung": null,
@@ -204,6 +207,7 @@
             "region": {
               "answer": "impossible",
               "gated": [],
+              "gates": {},
               "known": [],
               "reported": [],
               "rung": null,
@@ -212,6 +216,7 @@
             "statement": {
               "answer": "impossible",
               "gated": [],
+              "gates": {},
               "known": [],
               "reported": [],
               "rung": null,

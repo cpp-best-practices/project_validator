@@ -880,8 +880,14 @@ def _reports_branches(name: str, how: str, measures: Claim, reads: tuple[str, ..
     )
 
 
-# Istanbul and V8 coverage both measure branches.
-C8 = _reports_branches("c8", "c8", _instrumenter("c8"))
+# Istanbul and V8 coverage both measure branches. `--check-coverage` fails c8 and nyc under a threshold.
+C8 = coverage_tool(
+    name="c8",
+    languages=JS_LANGUAGES,
+    can=dict.fromkeys(BOTH, "c8"),
+    measures=_instrumenter("c8"),
+    gates={Granularity.LINE: "c8 --check-coverage --lines", Granularity.BRANCH: "c8 --check-coverage --branches"},
+)
 
 
 def _lab(command: Command, _: Facts) -> Run | None:
@@ -894,19 +900,38 @@ def _lab(command: Command, _: Facts) -> Run | None:
     return reported(*BOTH) if has_option(argv, "-c", "--coverage") else None
 
 
-LAB = _reports_branches("lab", "lab -t 100", _lab)
-NYC = _reports_branches("nyc", "nyc", _instrumenter("nyc"))
+LAB = coverage_tool(
+    name="lab",
+    languages=JS_LANGUAGES,
+    can=dict.fromkeys(BOTH, "lab -t 100"),
+    measures=_lab,
+    gates={Granularity.LINE: "lab -t"},
+)
+NYC = coverage_tool(
+    name="nyc",
+    languages=JS_LANGUAGES,
+    can=dict.fromkeys(BOTH, "nyc"),
+    measures=_instrumenter("nyc"),
+    gates={Granularity.LINE: "nyc --check-coverage --lines", Granularity.BRANCH: "nyc --check-coverage --branches"},
+)
 JEST = _reports_branches(
     "Jest",
     "jest --coverage",
     _test_runner("jest", "Jest", ("--coverage", "--collectCoverage"), JEST_CONFIG_FILES, "collectCoverage"),
     reads=("Jest",),
 )
-VITEST = _reports_branches(
-    "Vitest",
-    "vitest --coverage",
-    _test_runner("vitest", "Vitest", ("--coverage", "--coverage.enabled"), VITEST_CONFIG_FILES, "coverage.enabled"),
+VITEST = coverage_tool(
+    name="Vitest",
+    languages=JS_LANGUAGES,
+    can=dict.fromkeys(BOTH, "vitest --coverage"),
+    measures=_test_runner(
+        "vitest", "Vitest", ("--coverage", "--coverage.enabled"), VITEST_CONFIG_FILES, "coverage.enabled"
+    ),
     reads=("Vitest",),
+    gates={
+        Granularity.LINE: "Vitest coverage.thresholds.lines",
+        Granularity.BRANCH: "Vitest coverage.thresholds.branches",
+    },
 )
 DENO_TEST = _reports_branches("deno test", "deno test --coverage", _deno)
 NODE_TEST = _reports_branches("node --test", "node --test --experimental-test-coverage", _node)

@@ -323,6 +323,7 @@
               "gated": [
                 "HPC"
               ],
+              "gates": {},
               "known": [
                 "cabal test --enable-coverage"
               ],
@@ -338,6 +339,7 @@
             "line": {
               "answer": "impossible",
               "gated": [],
+              "gates": {},
               "known": [],
               "reported": [],
               "rung": null,
@@ -346,6 +348,7 @@
             "path": {
               "answer": "impossible",
               "gated": [],
+              "gates": {},
               "known": [],
               "reported": [],
               "rung": null,
@@ -356,6 +359,7 @@
               "gated": [
                 "HPC"
               ],
+              "gates": {},
               "known": [
                 "cabal test --enable-coverage"
               ],
@@ -370,6 +374,7 @@
             "statement": {
               "answer": "impossible",
               "gated": [],
+              "gates": {},
               "known": [],
               "reported": [],
               "rung": null,

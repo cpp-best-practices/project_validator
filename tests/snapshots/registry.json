@@ -2280,7 +2280,9 @@
       "can": {
         "coverage": {
           "branch": "vitest --coverage",
-          "line": "vitest --coverage"
+          "branch gated": "Vitest coverage.thresholds.branches",
+          "line": "vitest --coverage",
+          "line gated": "Vitest coverage.thresholds.lines"
         }
       },
       "languages": [
@@ -2897,7 +2899,9 @@
       "can": {
         "coverage": {
           "branch": "c8",
-          "line": "c8"
+          "branch gated": "c8 --check-coverage --branches",
+          "line": "c8",
+          "line gated": "c8 --check-coverage --lines"
         }
       },
       "languages": [
@@ -2993,8 +2997,10 @@
         "coverage": {
           "branch": "cargo llvm-cov --branch",
           "line": "cargo llvm-cov",
+          "line gated": "cargo llvm-cov --fail-under-lines",
           "path": "cargo llvm-cov --mcdc",
-          "region": "cargo llvm-cov"
+          "region": "cargo llvm-cov",
+          "region gated": "cargo llvm-cov --fail-under-regions"
         }
       },
       "languages": [
@@ -3430,7 +3436,9 @@
       "can": {
         "coverage": {
           "branch": "coverage run --branch",
-          "line": "coverage run"
+          "branch gated": "coverage.py fail_under",
+          "line": "coverage run",
+          "line gated": "coverage.py fail_under"
         }
       },
       "languages": [
@@ -4313,7 +4321,9 @@
       "can": {
         "coverage": {
           "branch": "gcovr --xml",
-          "line": "gcovr"
+          "branch gated": "gcovr --fail-under-branch",
+          "line": "gcovr",
+          "line gated": "gcovr --fail-under-line"
         }
       },
       "languages": [
@@ -5138,7 +5148,8 @@
       "can": {
         "coverage": {
           "branch": "lab -t 100",
-          "line": "lab -t 100"
+          "line": "lab -t 100",
+          "line gated": "lab -t"
         }
       },
       "languages": [
@@ -5193,7 +5204,9 @@
       "can": {
         "coverage": {
           "branch": "lcov --rc branch_coverage=1",
+          "branch gated": "lcov --fail-under-branches",
           "line": "lcov",
+          "line gated": "lcov --fail-under-lines",
           "path": "lcov --mcdc-coverage"
         }
       },
@@ -6074,7 +6087,9 @@
       "can": {
         "coverage": {
           "branch": "nyc",
-          "line": "nyc"
+          "branch gated": "nyc --check-coverage --branches",
+          "line": "nyc",
+          "line gated": "nyc --check-coverage --lines"
         }
       },
       "languages": [
@@ -6664,7 +6679,9 @@
       "can": {
         "coverage": {
           "branch": "pytest --cov --cov-branch",
-          "line": "pytest --cov"
+          "branch gated": "pytest --cov-fail-under",
+          "line": "pytest --cov",
+          "line gated": "pytest --cov-fail-under"
         }
       },
       "languages": [

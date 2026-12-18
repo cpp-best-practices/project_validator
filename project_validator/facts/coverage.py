@@ -42,15 +42,13 @@ def coverage_tool(
     can: Mapping[Granularity, str],
     measures: Claim,
     reads: tuple[str, ...] = (),
+    gates: Mapping[Granularity, str] | None = None,
 ) -> Tool:
-    """A coverage tool: `can` maps each granularity to how to ask for it."""
-    return Tool(
-        name=name,
-        languages=languages,
-        can={COVERAGE: {str(granularity): how for granularity, how in can.items()}},
-        claims=measures,
-        reads=reads,
-    )
+    """A coverage tool: `can` maps each granularity to how to ask for it, `gates` to how to give it a threshold that
+    fails the run (its gated level)."""
+    levels = {str(granularity): how for granularity, how in can.items()}
+    gated = {level(granularity, Rung.GATED): how for granularity, how in (gates or {}).items()}
+    return Tool(name=name, languages=languages, can={COVERAGE: levels | gated}, claims=measures, reads=reads)
 
 
 class Rung(enum.StrEnum):

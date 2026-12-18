@@ -33,10 +33,7 @@ SUITE = {"test/shop_SUITE.erl": "-module(shop_SUITE).\n-export([all/0]).\n\nall(
 MIX_DEPS = {"mix.exs": 'defmodule Shop.MixProject do\n  use Mix.Project\n  defp deps, do: [{:jason, "~> 1.4"}]\nend\n'}
 # The packages providing the tools' Mix tasks: a task from a package mix.exs doesn't list is absent (upstream #476).
 UNGATED = ", but no threshold fails CI when it falls"
-LINE_GATE = (
-    "fail CI when line coverage falls below a threshold (gcovr --fail-under-branch, coverage.py fail_under, "
-    "a Codecov status target)"
-)
+LINE_GATE = "fail CI when line coverage falls below a threshold (a Codecov status target)"
 TOOL_DEPS = {
     "mix.exs": "defmodule Shop.MixProject do\n  use Mix.Project\n  defp deps, do: ["
     '{:credo, "~> 1.7"}, {:sobelow, "~> 0.13"}, {:mix_audit, "~> 2.1"}, {:excoveralls, "~> 0.18"}]\nend\n'

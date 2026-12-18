@@ -37,10 +37,19 @@ from tests.support import (
 )
 
 UNGATED = ", but no threshold fails CI when it falls"
-_GATE_HINT = (
-    "fail CI when branch coverage falls below a threshold (gcovr --fail-under-branch, coverage.py fail_under, "
-    "a Codecov status target)"
-)
+# How the JavaScript tools gate branch coverage (upstream #741): the tool that measures here, else each of them.
+_THRESHOLDS = {
+    "c8": "c8 --check-coverage --branches",
+    "nyc": "nyc --check-coverage --branches",
+    "Vitest": "Vitest coverage.thresholds.branches",
+}
+
+
+def _gate_hint(tool: str) -> str:
+    ways = _THRESHOLDS.get(tool) or ", ".join(_THRESHOLDS.values())
+    return f"fail CI when branch coverage falls below a threshold ({ways}, a Codecov status target)"
+
+
 _REPORT_HINT = "consider reporting branch coverage where it can be seen (a report CI publishes, a coverage service)"
 _JEST_COVERAGE = {"jest.config.js": "export default { collectCoverage: true };\n"}
 _VITEST_COVERAGE = {"vitest.config.ts": "test: { coverage: { provider: 'v8', enabled: true } }\n"}
@@ -165,9 +174,11 @@ class JavaScriptTests(unittest.TestCase):
         for tool, files in cases:
             with self.subTest(tool=tool):
                 expected = (
-                    Result.failed(f"branch coverage is measured with deno test{UNGATED}", _REPORT_HINT, _GATE_HINT)
+                    Result.failed(
+                        f"branch coverage is measured with deno test{UNGATED}", _REPORT_HINT, _gate_hint(tool)
+                    )
                     if tool == "deno test"
-                    else Result.failed(f"branch coverage is reported with {tool}{UNGATED}", _GATE_HINT)
+                    else Result.failed(f"branch coverage is reported with {tool}{UNGATED}", _gate_hint(tool))
                 )
                 self.assertEqual(self._run(coverage, files), expected)
 
@@ -198,7 +209,7 @@ class JavaScriptTests(unittest.TestCase):
         """`yarn c8 yarn test` runs the c8 binary when there is no c8 script, then the test script (upstream #188)."""
         files = {**_package(scripts={"test": "node --test"}), **ci("yarn c8 yarn test")}
         self.assertEqual(
-            self._run(coverage, files), Result.failed(f"branch coverage is reported with c8{UNGATED}", _GATE_HINT)
+            self._run(coverage, files), Result.failed(f"branch coverage is reported with c8{UNGATED}", _gate_hint("c8"))
         )
         script = {**_package(scripts={"c8": "echo nothing"}), **ci("yarn c8")}
         self.assertEqual(self._run(coverage, script).status, Status.FAIL)

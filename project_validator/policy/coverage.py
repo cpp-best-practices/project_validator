@@ -52,14 +52,20 @@ def _reached(granularity: Granularity, found: GranularityAnswer) -> str:
     return f"{granularity} coverage is {rung} with {', '.join(found.at(rung))}"
 
 
+def _thresholds(found: GranularityAnswer) -> str:
+    """How to gate: the thresholds of the tools that measure it here, else of every tool known for the language; a
+    Codecov status target gates any (upstream #741)."""
+    here = tuple(how for tool, how in found.gates if tool in found.tools)
+    return ", ".join((*(here or (how for _tool, how in found.gates)), "a Codecov status target"))
+
+
 def _next_rungs(granularity: Granularity, found: GranularityAnswer) -> tuple[str, ...]:
     """Hints for the rungs not yet reached: report, then gate."""
     rung = found.rung or Rung.MEASURED
     hints = {
         Rung.REPORTED: f"consider reporting {granularity} coverage where it can be seen (a report CI publishes, "
         "a coverage service)",
-        Rung.GATED: f"fail CI when {granularity} coverage falls below a threshold (gcovr --fail-under-branch, "
-        "coverage.py fail_under, a Codecov status target)",
+        Rung.GATED: f"fail CI when {granularity} coverage falls below a threshold ({_thresholds(found)})",
     }
     return tuple(hint for next_rung, hint in hints.items() if next_rung.rank > rung.rank)
 

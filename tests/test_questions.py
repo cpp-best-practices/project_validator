@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import unittest
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import replace
 from typing import cast
@@ -49,12 +49,15 @@ def _never(_: Command, __: Facts) -> Run | None:
     return None
 
 
-def _tool(name: str, languages: set[str], *granularities: Granularity) -> Tool:
+def _tool(
+    name: str, languages: set[str], *granularities: Granularity, gates: Mapping[Granularity, str] | None = None
+) -> Tool:
     return coverage_tool(
         name=name,
         languages=frozenset(languages),
         can={granularity: f"{name} --{granularity}" for granularity in granularities},
         measures=_never,
+        gates=gates,
     )
 
 
@@ -70,10 +73,7 @@ def _run(tool: str, run: Run, scope: tuple[str, ...] = (".",)) -> ToolRun:
 
 LINE, STATEMENT, BRANCH, PATH = Granularity.LINE, Granularity.STATEMENT, Granularity.BRANCH, Granularity.PATH
 REPORT_HINT = "consider reporting branch coverage where it can be seen (a report CI publishes, a coverage service)"
-GATE_HINT = (
-    "fail CI when branch coverage falls below a threshold (gcovr --fail-under-branch, coverage.py fail_under, "
-    "a Codecov status target)"
-)
+GATE_HINT = "fail CI when branch coverage falls below a threshold (a Codecov status target)"
 UNGATED = ", but no threshold fails CI when it falls"
 TOOLS = (_tool("cov", {"Lang"}, LINE, BRANCH), _tool("paths", {"Lang"}, PATH), _tool("other", {"Other"}, BRANCH))
 
@@ -188,10 +188,34 @@ class CoverageAnswerTests(unittest.TestCase):
                 "reported": [],
                 "gated": [],
                 "known": ["cov --branch"],
+                "gates": {},
             },
         )
         self.assertEqual(found["language"], "Lang")
         self.assertFalse({"advisory", "inert", "ungated"} & set(found))
+        gating = (_tool("cov", {"Lang"}, BRANCH, gates={BRANCH: "cov --min"}),)
+        self.assertEqual(
+            cast("dict[str, object]", coverage_answer("Lang", Facts(), gating).as_dict()["branch"])["gates"],
+            {"cov": "cov --min"},
+        )
+
+
+class CoverageToolTests(unittest.TestCase):
+    def test_it_says_how_to_measure_and_how_to_gate_each_granularity(self) -> None:
+        tool = coverage_tool(
+            name="cov",
+            languages=frozenset({"Lang"}),
+            can={LINE: "cov", BRANCH: "cov -b"},
+            measures=_never,
+            reads=("cov settings",),
+            gates={BRANCH: "cov --min"},
+        )
+        levels = {"line": "cov", "branch": "cov -b", "branch gated": "cov --min"}
+        expected = Tool(
+            name="cov", languages=frozenset({"Lang"}), can={COVERAGE: levels}, claims=_never, reads=("cov settings",)
+        )
+        self.assertEqual(tool, expected)
+        self.assertEqual(_tool("cov", {"Lang"}, LINE).can, {COVERAGE: {"line": "cov --line"}})
 
 
 class CoveragePolicyTests(unittest.TestCase):
@@ -224,6 +248,48 @@ class CoveragePolicyTests(unittest.TestCase):
             judge_coverage(coverage_answer("Lang", mixed, TOOLS), allow_unknown=False).message,
             "branch coverage is gated with gate",
         )
+
+    def test_the_threshold_hint_names_how_the_tools_of_the_language_gate(self) -> None:
+        """Upstream #741: the tools that measure it here, else every known one; a Codecov status target always."""
+        tools = (
+            _tool("cov", {"Lang"}, LINE, BRANCH, gates={LINE: "cov --min-lines", BRANCH: "cov --min-branches"}),
+            _tool("gate", {"Lang"}, BRANCH, gates={BRANCH: "gate --min"}),
+            _tool("plain", {"Lang"}, BRANCH),
+            _tool("other", {"Other"}, BRANCH, gates={BRANCH: "other --min"}),
+        )
+        cases = {
+            ("cov",): "cov --min-branches, ",
+            ("plain",): "cov --min-branches, gate --min, ",
+            ("plain", "gate"): "gate --min, ",
+        }
+        for ran, ways in cases.items():
+            with self.subTest(ran=ran):
+                facts = Facts(tuple(_run(tool, reported(BRANCH)) for tool in ran))
+                expected = Result.failed(
+                    f"branch coverage is reported with {', '.join(ran)}{UNGATED}",
+                    f"fail CI when branch coverage falls below a threshold ({ways}a Codecov status target)",
+                )
+                self.assertEqual(judge_coverage(coverage_answer("Lang", facts, tools), allow_unknown=False), expected)
+        lines = (_tool("cov", {"Lang"}, LINE, gates={LINE: "cov --min-lines"}),)
+        judged = judge_coverage(
+            coverage_answer("Lang", Facts((_run("cov", reported(LINE)),)), lines), allow_unknown=False
+        )
+        hint = "fail CI when line coverage falls below a threshold (cov --min-lines, a Codecov status target)"
+        self.assertEqual(judged, Result.failed(f"line coverage is reported with cov{UNGATED}", hint))
+
+    def test_an_answer_holds_the_ways_to_gate_each_granularity(self) -> None:
+        tools = (
+            _tool("cov", {"Lang"}, LINE, BRANCH, gates={LINE: "cov --min-lines", BRANCH: "cov --min-branches"}),
+            _tool("gate", {"Lang"}, BRANCH, gates={BRANCH: "gate --min"}),
+            _tool("other", {"Other"}, BRANCH, gates={BRANCH: "other --min"}),
+        )
+        both = (("cov", "cov --min-branches"), ("gate", "gate --min"))
+        for facts in (Facts(), Facts((_run("gate", reported(BRANCH)),))):
+            with self.subTest(runs=len(facts.all)):
+                answer = coverage_answer("Lang", facts, tools)
+                self.assertEqual(answer[BRANCH].gates, both)
+                self.assertEqual(answer[LINE].gates, (("cov", "cov --min-lines"),))
+                self.assertEqual(answer[PATH].gates, ())
 
     def test_the_path_coverage_bonus_says_its_rung(self) -> None:
         cases = (

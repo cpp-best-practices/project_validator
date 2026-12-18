@@ -334,6 +334,7 @@
               "gated": [
                 "PHPUnit"
               ],
+              "gates": {},
               "known": [
                 "phpunit --path-coverage"
               ],
@@ -351,6 +352,7 @@
               "gated": [
                 "PHPUnit"
               ],
+              "gates": {},
               "known": [
                 "phpunit --coverage-clover"
               ],
@@ -367,6 +369,7 @@
               "gated": [
                 "PHPUnit"
               ],
+              "gates": {},
               "known": [
                 "phpunit --path-coverage"
               ],
@@ -381,6 +384,7 @@
             "region": {
               "answer": "impossible",
               "gated": [],
+              "gates": {},
               "known": [],
               "reported": [],
               "rung": null,
@@ -389,6 +393,7 @@
             "statement": {
               "answer": "impossible",
               "gated": [],
+              "gates": {},
               "known": [],
               "reported": [],
               "rung": null,

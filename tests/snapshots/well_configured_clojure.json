@@ -293,6 +293,7 @@
             "branch": {
               "answer": "impossible",
               "gated": [],
+              "gates": {},
               "known": [],
               "reported": [],
               "rung": null,
@@ -302,6 +303,7 @@
             "line": {
               "answer": "impossible",
               "gated": [],
+              "gates": {},
               "known": [],
               "reported": [],
               "rung": null,
@@ -310,6 +312,7 @@
             "path": {
               "answer": "impossible",
               "gated": [],
+              "gates": {},
               "known": [],
               "reported": [],
               "rung": null,
@@ -318,6 +321,7 @@
             "region": {
               "answer": "impossible",
               "gated": [],
+              "gates": {},
               "known": [],
               "reported": [],
               "rung": null,
@@ -328,6 +332,7 @@
               "gated": [
                 "cloverage"
               ],
+              "gates": {},
               "known": [
                 "lein cloverage (or clojure -M:coverage, an alias running cloverage): form coverage"
               ],

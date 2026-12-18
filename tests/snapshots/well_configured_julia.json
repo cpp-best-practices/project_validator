@@ -315,6 +315,7 @@
             "branch": {
               "answer": "impossible",
               "gated": [],
+              "gates": {},
               "known": [],
               "reported": [],
               "rung": null,
@@ -326,6 +327,7 @@
               "gated": [
                 "julia --code-coverage"
               ],
+              "gates": {},
               "known": [
                 "julia --code-coverage (julia-actions/julia-runtest, then julia-processcoverage)"
               ],
@@ -340,6 +342,7 @@
             "path": {
               "answer": "impossible",
               "gated": [],
+              "gates": {},
               "known": [],
               "reported": [],
               "rung": null,
@@ -348,6 +351,7 @@
             "region": {
               "answer": "impossible",
               "gated": [],
+              "gates": {},
               "known": [],
               "reported": [],
               "rung": null,
@@ -356,6 +360,7 @@
             "statement": {
               "answer": "impossible",
               "gated": [],
+              "gates": {},
               "known": [],
               "reported": [],
               "rung": null,

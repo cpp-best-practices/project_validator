@@ -180,6 +180,7 @@
             "branch": {
               "answer": "no",
               "gated": [],
+              "gates": {},
               "known": [
                 "cargo llvm-cov --branch",
                 "cargo tarpaulin --branch",
@@ -193,6 +194,9 @@
             "line": {
               "answer": "no",
               "gated": [],
+              "gates": {
+                "cargo-llvm-cov": "cargo llvm-cov --fail-under-lines"
+              },
               "known": [
                 "cargo llvm-cov",
                 "cargo tarpaulin",
@@ -205,6 +209,7 @@
             "path": {
               "answer": "no",
               "gated": [],
+              "gates": {},
               "known": [
                 "cargo llvm-cov --mcdc",
                 "RUSTFLAGS=-Zcoverage-options=mcdc"
@@ -216,6 +221,9 @@
             "region": {
               "answer": "no",
               "gated": [],
+              "gates": {
+                "cargo-llvm-cov": "cargo llvm-cov --fail-under-regions"
+              },
               "known": [
                 "cargo llvm-cov"
               ],
@@ -226,6 +234,7 @@
             "statement": {
               "answer": "impossible",
               "gated": [],
+              "gates": {},
               "known": [],
               "reported": [],
               "rung": null,

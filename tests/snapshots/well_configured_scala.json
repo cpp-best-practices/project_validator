@@ -313,6 +313,7 @@
               "gated": [
                 "scoverage"
               ],
+              "gates": {},
               "known": [
                 "sbt coverage test coverageReport (or mill __.scoverage.xmlReport)",
                 "sbt jacoco"
@@ -329,6 +330,7 @@
             "line": {
               "answer": "no",
               "gated": [],
+              "gates": {},
               "known": [
                 "sbt jacoco"
               ],
@@ -339,6 +341,7 @@
             "path": {
               "answer": "impossible",
               "gated": [],
+              "gates": {},
               "known": [],
               "reported": [],
               "rung": null,
@@ -347,6 +350,7 @@
             "region": {
               "answer": "impossible",
               "gated": [],
+              "gates": {},
               "known": [],
               "reported": [],
               "rung": null,
@@ -357,6 +361,7 @@
               "gated": [
                 "scoverage"
               ],
+              "gates": {},
               "known": [
                 "sbt coverage test coverageReport (or mill __.scoverage.xmlReport)"
               ],

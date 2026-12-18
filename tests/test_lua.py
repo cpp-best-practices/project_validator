@@ -21,8 +21,7 @@ from tests.support import GITHUB_WORKFLOW, ci, github_steps, make_context, run_a
 SPEC = {"spec/shop_spec.lua": 'describe("shop", function()\n  it("adds", function() end)\nend)\n'}
 LUACOV_UNGATED = Result.failed(
     "line coverage is reported with luacov, but no threshold fails CI when it falls",
-    "fail CI when line coverage falls below a threshold (gcovr --fail-under-branch, coverage.py fail_under, "
-    "a Codecov status target)",
+    "fail CI when line coverage falls below a threshold (a Codecov status target)",
 )
 PLENARY_SPEC = {"tests/shop_spec.lua": 'describe("shop", function()\n  it("adds", function() end)\nend)\n'}
 LUA_MATRIX = """\

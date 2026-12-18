@@ -283,6 +283,7 @@
               "gated": [
                 "sb-cover"
               ],
+              "gates": {},
               "known": [
                 "(require :sb-cover) before the tests, with (sb-cover:report \"coverage/\") after"
               ],
@@ -298,6 +299,7 @@
             "line": {
               "answer": "impossible",
               "gated": [],
+              "gates": {},
               "known": [],
               "reported": [],
               "rung": null,
@@ -306,6 +308,7 @@
             "path": {
               "answer": "impossible",
               "gated": [],
+              "gates": {},
               "known": [],
               "reported": [],
               "rung": null,
@@ -314,6 +317,7 @@
             "region": {
               "answer": "impossible",
               "gated": [],
+              "gates": {},
               "known": [],
               "reported": [],
               "rung": null,
@@ -322,6 +326,7 @@
             "statement": {
               "answer": "impossible",
               "gated": [],
+              "gates": {},
               "known": [],
               "reported": [],
               "rung": null,

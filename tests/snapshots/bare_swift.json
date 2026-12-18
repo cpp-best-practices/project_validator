@@ -175,6 +175,7 @@
             "branch": {
               "answer": "impossible",
               "gated": [],
+              "gates": {},
               "known": [],
               "reported": [],
               "rung": null,
@@ -184,6 +185,7 @@
             "line": {
               "answer": "no",
               "gated": [],
+              "gates": {},
               "known": [
                 "swift test --enable-code-coverage",
                 "xcodebuild test -enableCodeCoverage YES"
@@ -195,6 +197,7 @@
             "path": {
               "answer": "impossible",
               "gated": [],
+              "gates": {},
               "known": [],
               "reported": [],
               "rung": null,
@@ -203,6 +206,7 @@
             "region": {
               "answer": "no",
               "gated": [],
+              "gates": {},
               "known": [
                 "swift test --enable-code-coverage",
                 "xcodebuild test -enableCodeCoverage YES"
@@ -214,6 +218,7 @@
             "statement": {
               "answer": "impossible",
               "gated": [],
+              "gates": {},
               "known": [],
               "reported": [],
               "rung": null,

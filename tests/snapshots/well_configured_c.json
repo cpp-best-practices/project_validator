@@ -432,6 +432,10 @@
               "gated": [
                 "gcovr"
               ],
+              "gates": {
+                "gcovr": "gcovr --fail-under-branch",
+                "lcov": "lcov --fail-under-branches"
+              },
               "known": [
                 "gcovr --xml",
                 "lcov --rc branch_coverage=1",
@@ -450,6 +454,10 @@
             "line": {
               "answer": "yes",
               "gated": [],
+              "gates": {
+                "gcovr": "gcovr --fail-under-line",
+                "lcov": "lcov --fail-under-lines"
+              },
               "known": [
                 "gcovr",
                 "lcov",
@@ -468,6 +476,7 @@
             "path": {
               "answer": "yes",
               "gated": [],
+              "gates": {},
               "known": [
                 "lcov --mcdc-coverage",
                 "gcov --conditions",
@@ -485,6 +494,7 @@
             "region": {
               "answer": "no",
               "gated": [],
+              "gates": {},
               "known": [
                 "llvm-cov report"
               ],
@@ -495,6 +505,7 @@
             "statement": {
               "answer": "impossible",
               "gated": [],
+              "gates": {},
               "known": [],
               "reported": [],
               "rung": null,

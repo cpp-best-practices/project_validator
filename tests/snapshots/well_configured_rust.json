@@ -407,6 +407,7 @@
               "gated": [
                 "cargo-llvm-cov"
               ],
+              "gates": {},
               "known": [
                 "cargo llvm-cov --branch",
                 "cargo tarpaulin --branch",
@@ -426,6 +427,9 @@
               "gated": [
                 "cargo-llvm-cov"
               ],
+              "gates": {
+                "cargo-llvm-cov": "cargo llvm-cov --fail-under-lines"
+              },
               "known": [
                 "cargo llvm-cov",
                 "cargo tarpaulin",
@@ -444,6 +448,7 @@
               "gated": [
                 "cargo-llvm-cov"
               ],
+              "gates": {},
               "known": [
                 "cargo llvm-cov --mcdc",
                 "RUSTFLAGS=-Zcoverage-options=mcdc"
@@ -461,6 +466,9 @@
               "gated": [
                 "cargo-llvm-cov"
               ],
+              "gates": {
+                "cargo-llvm-cov": "cargo llvm-cov --fail-under-regions"
+              },
               "known": [
                 "cargo llvm-cov"
               ],
@@ -475,6 +483,7 @@
             "statement": {
               "answer": "impossible",
               "gated": [],
+              "gates": {},
               "known": [],
               "reported": [],
               "rung": null,
@@ -489,6 +498,7 @@
               "gated": [
                 "cargo-llvm-cov"
               ],
+              "gates": {},
               "known": [
                 "cargo llvm-cov --branch",
                 "cargo tarpaulin --branch",
@@ -508,6 +518,9 @@
               "gated": [
                 "cargo-llvm-cov"
               ],
+              "gates": {
+                "cargo-llvm-cov": "cargo llvm-cov --fail-under-lines"
+              },
               "known": [
                 "cargo llvm-cov",
                 "cargo tarpaulin",
@@ -526,6 +539,7 @@
               "gated": [
                 "cargo-llvm-cov"
               ],
+              "gates": {},
               "known": [
                 "cargo llvm-cov --mcdc",
                 "RUSTFLAGS=-Zcoverage-options=mcdc"
@@ -543,6 +557,9 @@
               "gated": [
                 "cargo-llvm-cov"
               ],
+              "gates": {
+                "cargo-llvm-cov": "cargo llvm-cov --fail-under-regions"
+              },
               "known": [
                 "cargo llvm-cov"
               ],
@@ -557,6 +574,7 @@
             "statement": {
               "answer": "impossible",
               "gated": [],
+              "gates": {},
               "known": [],
               "reported": [],
               "rung": null,

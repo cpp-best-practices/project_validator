@@ -336,6 +336,10 @@
               "gated": [
                 "coverage.py"
               ],
+              "gates": {
+                "coverage.py": "coverage.py fail_under",
+                "pytest-cov": "pytest --cov-fail-under"
+              },
               "known": [
                 "coverage run --branch",
                 "pytest --cov --cov-branch"
@@ -354,6 +358,10 @@
               "gated": [
                 "coverage.py"
               ],
+              "gates": {
+                "coverage.py": "coverage.py fail_under",
+                "pytest-cov": "pytest --cov-fail-under"
+              },
               "known": [
                 "coverage run",
                 "pytest --cov"
@@ -369,6 +377,7 @@
             "path": {
               "answer": "impossible",
               "gated": [],
+              "gates": {},
               "known": [],
               "reported": [],
               "rung": null,
@@ -377,6 +386,7 @@
             "region": {
               "answer": "impossible",
               "gated": [],
+              "gates": {},
               "known": [],
               "reported": [],
               "rung": null,
@@ -385,6 +395,7 @@
             "statement": {
               "answer": "impossible",
               "gated": [],
+              "gates": {},
               "known": [],
               "reported": [],
               "rung": null,
