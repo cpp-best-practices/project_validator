@@ -249,6 +249,21 @@ class JavaScriptTests(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertEqual(self._run(compiler_warnings, {"biome.json": "{}", **ci(command)}), missing)
 
+    def test_a_linter_that_cannot_fail_ci_is_named_whichever_it_is(self) -> None:
+        """eslint is suggested only when no linter runs at all (upstream #795)."""
+        hint = "run eslint (or biome lint, deno lint or oxlint) in CI"
+        advice = "remove `|| true` so that its failure fails CI"
+        for command, linter in (
+            ("npx eslint .", "eslint"),
+            ("npx biome lint .", "biome lint"),
+            ("npx oxlint .", "oxlint"),
+            ("deno lint", "deno lint"),
+        ):
+            with self.subTest(command=command):
+                result = self._run(compiler_warnings, ci(f"{command} || true"))
+                named = f"{linter} runs in CI but cannot fail it (|| true)"
+                self.assertEqual(result, Result.failed(f"{linter} cannot fail CI (|| true)", hint, named, advice))
+
     def test_a_lint_warning_must_fail_ci(self) -> None:
         passing = ("eslint --max-warnings=0 .", "biome lint --error-on-warnings", "biome ci", "deno lint")
         for command in (*passing, "oxlint --deny-warnings ."):

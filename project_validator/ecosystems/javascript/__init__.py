@@ -53,7 +53,16 @@ from project_validator.facts.history import package_version_reader
 from project_validator.facts.licenses import declared_license_reader
 from project_validator.facts.manifests import Unreadable, load_json, nested, read_json
 from project_validator.facts.outputs import BuildOutput, directories, ignored_at_top_level
-from project_validator.facts.practices import Practice, PracticeName, Requirement, Wording, always, met, required
+from project_validator.facts.practices import (
+    Practice,
+    PracticeName,
+    Requirement,
+    Wording,
+    advised,
+    always,
+    met,
+    required,
+)
 from project_validator.facts.settings import (
     Read,
     SettingsReader,
@@ -946,8 +955,8 @@ LINTERS = (
 
 
 def _linters_required(facts: Facts, _compiler: str | None) -> tuple[Requirement, ...]:
-    """One linter is enough: the ones that run, or eslint when none does. A run counts by what it analyses: biome's
-    formatter is no linter (upstream #762)."""
+    """One linter is enough: the ones that run, else those CI runs where they cannot fail it (upstream #795), else
+    eslint. A run counts by what it analyses: biome's formatter is no linter (upstream #762)."""
     linters = tuple(
         # No settings file is read for these requirements: `in_files` and `strict` change nothing here.
         required(linter, in_files=False, tools=(tool,), reached_by=(tool,), aspect=ANALYSIS)  # pragma: no mutate
@@ -955,7 +964,7 @@ def _linters_required(facts: Facts, _compiler: str | None) -> tuple[Requirement,
         for linter, tool in zip(LINTERS, _LINTER_TOOLS, strict=True)  # pragma: no mutate
     )
     running = tuple(linter for linter in linters if met(WARNINGS, linter, facts, None))
-    return running or linters[:1]
+    return running or tuple(linter for linter in linters if advised(linter, facts)) or linters[:1]
 
 
 # The tool for each of LINTERS.
