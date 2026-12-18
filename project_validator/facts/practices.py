@@ -99,6 +99,9 @@ class Requirement:
     found: Found = _nothing
     # Tools whose runs meet it, however CI runs them (directly, via a Rake task or an action).
     tools: tuple[str, ...] = ()
+    # What a run of `tools` must provide (`ToolRun.provides`) to meet it; empty: any run. biome's formatter and its
+    # linter share a name (upstream #762).
+    aspect: str = ""
     # Commands holding none of these texts are not searched with `runs`.
     hints: tuple[str, ...] = ()
     # Where it is missing (the modules that lack it), named when not met (upstream #248).
@@ -132,14 +135,16 @@ def required(
     cancelled: Callable[[Setting, Facts], str] = _kept,
     noted: Callable[[Setting, Facts], str] = _kept,
     reached_by: tuple[str, ...] = (),
+    aspect: str = "",
 ) -> Requirement:
     """A requirement a named pattern matches in CI commands and, if `in_files`, settings files, or a run of `tools`
-    meets (see `Requirement` for `cancelled`, `noted` and `reached_by`)."""
+    meets (see `Requirement` for `cancelled`, `noted`, `reached_by` and `aspect`)."""
     return Requirement(
         name=pattern.name,
         runs=pattern.regex,
         pattern=None if in_files else _NEVER,
         tools=tools,
+        aspect=aspect,
         cancelled=cancelled,
         noted=noted,
         reached_by=reached_by,
@@ -373,11 +378,13 @@ def _ci_commands(requirement: Requirement, facts: Facts, texts: Texts, at: Place
 
 
 def _ci_runs(requirement: Requirement, facts: Facts, at: Place | None) -> tuple[Evidence, ...]:
-    """The tool runs meeting `requirement`: gating, in full, and reaching `at` if given."""
+    """The tool runs meeting `requirement`: providing what it asks of them, gating, in full, and reaching `at` if
+    given."""
     return tuple(
         Evidence(f"CI ({run.origin.path})")
         for run in facts.of(ToolRun)
         if run.tool in requirement.tools
+        and (not requirement.aspect or requirement.aspect in run.provides)
         and not run.advisory
         and not _partly(requirement, run, facts)
         and (at is None or run_reaches(run, at, facts))

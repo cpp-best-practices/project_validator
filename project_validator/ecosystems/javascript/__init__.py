@@ -31,6 +31,7 @@ from project_validator.ecosystems.model import (
 )
 from project_validator.evidence import json_value
 from project_validator.facts import Command, Fact, Facts, Origin, Unknown, resolved
+from project_validator.facts.analysis import ANALYSIS
 from project_validator.facts.arguments import has_option, option_values, positional, program, starts_with
 from project_validator.facts.audit import audited, auditor
 from project_validator.facts.axes import versions_axis
@@ -945,10 +946,13 @@ LINTERS = (
 
 
 def _linters_required(facts: Facts, _compiler: str | None) -> tuple[Requirement, ...]:
-    """One linter is enough: the ones that run, or eslint when none does."""
+    """One linter is enough: the ones that run, or eslint when none does. A run counts by what it analyses: biome's
+    formatter is no linter (upstream #762)."""
     linters = tuple(
-        required(linter, in_files=False, tools=(tool,), reached_by=(tool,))
-        for linter, tool in zip(LINTERS, _LINTER_TOOLS, strict=True)
+        # No settings file is read for these requirements: `in_files` and `strict` change nothing here.
+        required(linter, in_files=False, tools=(tool,), reached_by=(tool,), aspect=ANALYSIS)  # pragma: no mutate
+        # The two tuples have the same length, so `strict` changes nothing.
+        for linter, tool in zip(LINTERS, _LINTER_TOOLS, strict=True)  # pragma: no mutate
     )
     running = tuple(linter for linter in linters if met(WARNINGS, linter, facts, None))
     return running or linters[:1]

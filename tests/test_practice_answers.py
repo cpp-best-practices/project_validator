@@ -10,6 +10,7 @@ from typing import Any
 from unittest import mock
 
 from project_validator.facts import Facts
+from project_validator.facts.analysis import ANALYSIS
 from project_validator.facts.practices import Evidence, Practice, PracticeName, Requirement, Wording, always, required
 from project_validator.questions import Answer
 from project_validator.questions import practices as asked
@@ -127,6 +128,34 @@ class HandMadePracticeTests(unittest.TestCase):
     def test_one_ci_meets(self) -> None:
         found = _ask(PRACTICE, PYTHON, "lint --strict --pedantic .")
         self.assertEqual(found, _answer(answer=Answer.YES, compiled=(BOTH_FOUND,)))
+
+    def test_a_requirement_holds_what_it_is_made_with(self) -> None:
+        """`required` runs at import for the tables, so it is asked here (upstream #762)."""
+        strict = pattern("--strict", r"--strict\b")
+        self.assertEqual(required(strict), Requirement(name="--strict", runs=strict.regex))
+
+        def cancelled(_setting: object, _facts: object) -> str:
+            return "cancelled"
+
+        def noted(_setting: object, _facts: object) -> str:
+            return "noted"
+
+        made = required(strict, in_files=False, cancelled=cancelled, noted=noted, aspect=ANALYSIS)
+        self.assertEqual((made.cancelled, made.noted, made.aspect), (cancelled, noted, ANALYSIS))
+        self.assertIsNotNone(made.in_files)
+        self.assertIsNone(made.in_files.search("lint --strict"))  # type: ignore[union-attr]
+
+    def test_a_tool_s_run_meets_only_a_requirement_for_what_it_provides(self) -> None:
+        """biome's formatter and its linter share a name (upstream #762)."""
+        linted = Requirement(name="biome lint", tools=("biome",), aspect=ANALYSIS)
+        practice = replace(PRACTICE, requirements=always(linted))
+        files = {**PYTHON, "app.js": "export const a = 1;\n"}
+        found = Compiled(compiler=None, found=(("biome lint", (CI,)),), missing=())
+        self.assertEqual(
+            _ask(practice, files, "npx biome lint ."), _answer(practice, answer=Answer.YES, compiled=(found,))
+        )
+        missing = Compiled(compiler=None, found=(), missing=("biome lint",))
+        self.assertEqual(_ask(practice, files, "npx biome format ."), _answer(practice, compiled=(missing,)))
 
     def test_one_that_does_not_apply_is_skipped(self) -> None:
         skipped = replace(PRACTICE, skipped=lambda facts: "nothing to check" if facts.all else None)

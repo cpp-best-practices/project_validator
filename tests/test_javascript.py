@@ -241,6 +241,14 @@ class JavaScriptTests(unittest.TestCase):
             ),
         )
 
+    def test_a_biome_run_that_only_formats_is_no_linter(self) -> None:
+        """biome's formatter and its linter share a name (upstream #762)."""
+        hint = "run eslint (or biome lint, deno lint or oxlint) in CI"
+        missing = Result.failed("no JavaScript linters found; enable at least eslint", hint)
+        for command in ("npx biome format .", "npx biome format --write ."):
+            with self.subTest(command=command):
+                self.assertEqual(self._run(compiler_warnings, {"biome.json": "{}", **ci(command)}), missing)
+
     def test_a_lint_warning_must_fail_ci(self) -> None:
         passing = ("eslint --max-warnings=0 .", "biome lint --error-on-warnings", "biome ci", "deno lint")
         for command in (*passing, "oxlint --deny-warnings ."):
