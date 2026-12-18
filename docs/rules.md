@@ -478,7 +478,9 @@ Judged like any other code (2026-12-14):
   command or an `&&` chain), else FAIL. A pipe without `pipefail` is left to `static-analysis` (hadolint's DL4006),
   which must fail on any finding; a project linting with another tool is not asked it.
 - Base images pinned as actions are: no tag or `:latest` FAIL, a version tag WARN, a digest PASS; and
-  `dependency-updates` asks Dependabot's or Renovate's `docker` ecosystem to cover each Dockerfile's directory.
+  `dependency-updates` asks Dependabot's or Renovate's `docker` ecosystem to cover each Dockerfile's directory. A
+  global `ARG`'s default fills the image in; a tag or name only a build argument gives (an `ARG` with no default)
+  is FAIL, written as it stands (#753).
 - `.dockerignore` is a property, as `vcs-ignore` is: missing, FAIL.
 - `tests-run`: core, CI builds the image before merge; rest, something uses it (container-structure-test, goss, or
   the project's build and tests inside it, `devcontainers/ci`). Built only, WARN.

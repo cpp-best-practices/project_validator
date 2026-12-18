@@ -29,6 +29,9 @@ BRANCH = "pinned to a branch"
 TAG = "pinned to a tag"
 SHORT = "pinned to an abbreviated commit"
 MADE_UP = "pinned to a made-up commit: its SHA repeats a pattern"
+# A base image whose tag, or name, is given only when the image is built (`FROM node:${VERSION}`).
+ARGUMENT_TAG = "its tag is a build argument"
+ARGUMENT = "a build argument names it"
 
 
 def pinning(reference: str) -> str | None:
@@ -48,10 +51,13 @@ def pinning(reference: str) -> str | None:
 
 
 def image_pinning(reference: str) -> str | None:
-    """How loosely a Dockerfile's base image is pinned: None to a digest, a tag, or not at all (no tag, `latest`)."""
+    """How loosely a Dockerfile's base image is pinned: None to a digest, a tag, or not at all (no tag, `latest`, or
+    one that a build argument gives)."""
     if "@sha256:" in reference:
         return None
     _, _, tag = reference.rpartition("/")[2].partition(":")
+    if "$" in reference:
+        return ARGUMENT_TAG if "$" in tag else ARGUMENT
     return TAG if tag and tag != "latest" else UNPINNED
 
 
@@ -165,6 +171,8 @@ PINNING_QUESTION = Question(
 )
 
 __all__ = [
+    "ARGUMENT",
+    "ARGUMENT_TAG",
     "BRANCH",
     "MADE_UP",
     "PINNING_QUESTION",

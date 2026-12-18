@@ -10,6 +10,8 @@ from project_validator.facts.updates import BaseImage, Reused
 from project_validator.policy.pinning import HINT, IMAGE_HINT
 from project_validator.questions import Answer
 from project_validator.questions.pinning import (
+    ARGUMENT,
+    ARGUMENT_TAG,
     BRANCH,
     MADE_UP,
     SHORT,
@@ -180,6 +182,11 @@ class BaseImagePinningTests(unittest.TestCase):
             ("alpine", UNPINNED),
             ("alpine:latest", UNPINNED),
             ("registry:5000/team/alpine", UNPINNED),
+            ("node:${NODE_MAJOR_VERSION}", ARGUMENT_TAG),
+            ("registry:5000/team/node:$V", ARGUMENT_TAG),
+            ("${BASE}", ARGUMENT),
+            ("registry/${NAME}:3.20", ARGUMENT),
+            (f"${{BASE}}:$V@{DIGEST}", None),
         ):
             with self.subTest(image=image):
                 self.assertEqual(image_pinning(image), how)
@@ -206,6 +213,19 @@ class BaseImagePinningTests(unittest.TestCase):
             ),
         )
 
+    def test_a_tag_only_a_build_argument_gives_is_no_pin(self) -> None:
+        """compiler-explorer's devcontainer: `ARG NODE_MAJOR_VERSION` has no default (upstream #753)."""
+        image = "mcr.microsoft.com/devcontainers/javascript-node:${NODE_MAJOR_VERSION}"
+        expected = Result.failed(
+            "1 base image is not pinned to a digest",
+            f".devcontainer/Dockerfile: {image} (its tag is a build argument)",
+            IMAGE_HINT,
+        )
+        self.assertEqual(self._run(f"ARG NODE_MAJOR_VERSION\n\nFROM {image}\n"), expected)
+        named = self._run("ARG BASE=\nFROM $BASE\n")
+        self.assertEqual(named.details[0], ".devcontainer/Dockerfile: $BASE (a build argument names it)")
+        self.assertEqual(named.status, Status.FAIL)
+
     def test_global_args_fill_in_the_image_and_stages_are_not_images(self) -> None:
         dockerfile = (
             'ARG VARIANT="focal"\nFROM ubuntu:${VARIANT} AS build\nFROM build AS test\nFROM scratch\n'
@@ -219,17 +239,21 @@ class BaseImagePinningTests(unittest.TestCase):
 class BaseImagesTests(unittest.TestCase):
     def test_each_from_s_image_as_written_and_filled_in(self) -> None:
         dockerfile = (
-            'ARG VARIANT="XL"\nARG E=a=b\nFROM ubuntu:${VARIANT} AS one\nARG LATE=x\nFROM ${E}\nFROM img:${LATE}\n'
-            "FROM $MISSING\nFROM\nFROM one\nFROM scratch\n"
+            'ARG VARIANT="XL"\nARG E=a=b\nARG GIVEN\nARG EMPTY=""\n'
+            "FROM ubuntu:${VARIANT} AS one\nARG LATE=x\nFROM ${E}\nFROM img:${LATE}\n"
+            "FROM $MISSING\nFROM\nFROM one\nFROM scratch\nFROM node:${GIVEN}\nFROM $EMPTY\n"
         )
         found = [(written, image, instruction.line) for written, image, instruction in base_images(dockerfile)]
         self.assertEqual(
             found,
             [
-                ("ubuntu:${VARIANT}", "ubuntu:XL", 3),
-                ("${E}", "a=b", 5),
-                ("img:${LATE}", "img:${LATE}", 6),
-                ("$MISSING", "$MISSING", 7),
+                ("ubuntu:${VARIANT}", "ubuntu:XL", 5),
+                ("${E}", "a=b", 7),
+                ("img:${LATE}", "img:${LATE}", 8),
+                ("$MISSING", "$MISSING", 9),
+                # An argument with no default is given when the image is built: it fills nothing in.
+                ("node:${GIVEN}", "node:${GIVEN}", 13),
+                ("$EMPTY", "$EMPTY", 14),
             ],
         )
 

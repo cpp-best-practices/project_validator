@@ -7,7 +7,16 @@ from __future__ import annotations
 
 from project_validator.core import Detail, Result
 from project_validator.questions import Answer
-from project_validator.questions.pinning import BRANCH, MADE_UP, TAG, UNPINNED, PinningAnswer, Reference
+from project_validator.questions.pinning import (
+    ARGUMENT,
+    ARGUMENT_TAG,
+    BRANCH,
+    MADE_UP,
+    TAG,
+    UNPINNED,
+    PinningAnswer,
+    Reference,
+)
 from project_validator.words import every, share
 
 HINT = (
@@ -21,8 +30,8 @@ IMAGE_HINT = (
 
 
 def judge_pinning(answer: PinningAnswer, *, allow_unknown: bool, allow_official_tags: bool = False) -> Result:
-    """Unpinned, branch or made-up pins fail; tags warn; all commits (digests, for base images) pass. Never unknown:
-    references are read as written."""
+    """Unpinned, branch or made-up pins and what a build argument gives fail; tags warn; all commits (digests, for
+    base images) pass. Never unknown: references are read as written."""
     del allow_unknown
     if answer.answer is Answer.IMPOSSIBLE:
         return Result.skipped("no CI configuration with reusable steps, and no Dockerfile base image")
@@ -32,7 +41,7 @@ def judge_pinning(answer: PinningAnswer, *, allow_unknown: bool, allow_official_
     count, kind, pin = len(answer.references), _steps(answer.references)[:-1], _pin(answer.references)
     hints = _hints(loose)
     some = f"{share(len(loose), count, kind)} {'is' if len(loose) == 1 else 'are'}"
-    if any(found.how in (UNPINNED, BRANCH, MADE_UP) for found in loose):
+    if any(found.how in (UNPINNED, BRANCH, MADE_UP, ARGUMENT_TAG, ARGUMENT) for found in loose):
         return Result.failed(f"{some} not pinned to a {pin}", *listed, *hints)
     if loose:
         return Result.warned(f"{some} pinned to a tag rather than a {pin}", *listed, *hints)

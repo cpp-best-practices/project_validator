@@ -144,11 +144,12 @@ BUILD_PUSH_ACTION = Action(
 
 def base_images(text: str) -> Iterator[tuple[str, str, Instruction]]:
     """Each image a `FROM` builds from, as written and with its global `ARG`s' defaults filled in, except `scratch`
-    and earlier stages."""
+    and earlier stages. An `ARG` with no default is given when the image is built: it fills nothing in."""
     found = list(instructions(text))
     # Global `ARG`s come before the first `FROM`; later ones belong to their stage.
     head = itertools.takewhile(lambda instruction: instruction.keyword != "FROM", found)
-    arguments = dict(_argument(instruction.arguments) for instruction in head if instruction.keyword == "ARG")
+    defaults = (_argument(instruction.arguments) for instruction in head if instruction.keyword == "ARG")
+    arguments = {name: default for name, default in defaults if default}
     stages: set[str] = set()
     for instruction in found:
         if instruction.keyword != "FROM" or not (words := instruction.arguments.split()):
