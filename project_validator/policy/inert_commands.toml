@@ -287,6 +287,10 @@ NoWarn = "nullable"
 [msbuild_categories_off]
 ".NET security analyzers" = "Security"
 
+[[programs]]
+program = ["clang-tidy"]
+options = { "--list-checks" = "it only lists the checks", "-list-checks" = "it only lists the checks", "--dump-config" = "it only dumps the config", "-dump-config" = "it only dumps the config", "--explain-config" = "it only explains the config", "-explain-config" = "it only explains the config", "--verify-config" = "it only verifies the config", "-verify-config" = "it only verifies the config" }
+
 # Options that take a value, by program (upstream #574). After any other option of a listed program, the next word is
 # a path (`shellcheck -x /dev/null`). For unlisted programs, a word after any option may be its value, so is no path.
 [valued_options]
