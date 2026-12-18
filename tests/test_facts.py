@@ -380,6 +380,13 @@ class GitLabFactTests(unittest.TestCase):
         self.assertEqual(python.argv, ("python", "print(1)"))
 
 
+class RepositoryFactTests(unittest.TestCase):
+    def test_file_index_describes_the_project_root_not_a_source_file(self) -> None:
+        files = {"src/main.py": "", "README.md": ""}
+        [index] = project_facts(files).of(RepositoryFiles)
+        self.assertEqual(index, RepositoryFiles(origin=Origin(path="."), paths=frozenset(files)))
+
+
 class OtherProviderFactTests(unittest.TestCase):
     def test_unparsed_configuration_is_a_heuristic_job_with_unknown_commands(self) -> None:
         facts = project_facts({".drone.yml": "script: ctest -C Debug\n"})

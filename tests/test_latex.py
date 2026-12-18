@@ -10,7 +10,7 @@ from project_validator.checks.static_analysis import static_analysis
 from project_validator.checks.tests_run import tests_run
 from project_validator.checks.vcs_ignore import vcs_ignore
 from project_validator.core import Check, Result, Status
-from project_validator.ecosystems.latex import LATEX_ECOSYSTEM
+from project_validator.ecosystems.latex import LATEX_ECOSYSTEM, _leftovers
 from tests.layouts.latex import DOCUMENT
 from tests.support import ci, github_action, make_context, run_as, temp_project, uses
 
@@ -72,6 +72,17 @@ class L3buildLuaTests(unittest.TestCase):
 class LatexTests(unittest.TestCase):
     def _run(self, selected: Check, files: dict[str, str]) -> Result:
         return run_as(self, selected, files, LATEX_ECOSYSTEM)
+
+    def test_auxiliary_output_profile_ignores_logs_without_treating_them_as_committed_outputs(self) -> None:
+        output = _leftovers("auxiliary files", "aux", "log", source_suffix=".tex")
+        self.assertEqual((output.languages, output.name, output.source_suffix), (LATEX, "auxiliary files", ".tex"))
+        self.assertEqual(output.paths, ("main.aux", "main.log"))
+        self.assertEqual(output.hint, "consider ignoring *.aux, *.log")
+        for pattern in ("*.aux", "**/*.log"):
+            self.assertIsNotNone(output.globs.fullmatch(pattern))
+        self.assertEqual(output.artifact("build/paper.aux"), "build/paper.aux")
+        self.assertIsNone(output.artifact("build/paper.log"))
+        self.assertEqual(_leftovers("latexmk records", "fls").source_suffix, "")
 
     def test_the_documents_compile(self) -> None:
         for files in (ci("latexmk -pdf main.tex"), ci("xelatex main.tex"), ci("tectonic -X build")):

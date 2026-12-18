@@ -38,11 +38,16 @@ def repository_facts(project: Project, outputs: Iterable[BuildOutput]) -> Iterat
     tracked_set = set(tracked)
     yield from (Untracked(origin=Origin(path=path)) for path in project.files() if path not in tracked_set)
     outputs = tuple(outputs)
+    suffixes = tuple({output.source_suffix for output in outputs if output.source_suffix})
+    source_names = {
+        PurePosixPath(path).name for path in tracked if path.endswith(suffixes) and role(path) != "vendored"
+    }
     found = dict.fromkeys(
         CommittedOutput(origin=Origin(path=artifact), output=output.name, languages=output.languages)
         for path in tracked
         for output in outputs
         if (artifact := output.artifact(path))
+        if not output.source_suffix or PurePosixPath(path).with_suffix(output.source_suffix).name in source_names
     )
     judge = _Judge(project, tracked)
     yield from (fact for fact in found if judge.output(fact))

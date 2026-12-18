@@ -72,6 +72,7 @@ class BuildOutput:
 
     A glob entry ignores it when `globs` matches it whole; a regex when it matches one of `paths`. `artifacts`
     recognise it among tracked files, except names in `not_artifacts` (Go's `go.mod` is not a Fortran module).
+    With `source_suffix`, a matching file must share its basename (before the last suffix) with a source of that suffix.
     `contained_by` build systems write it inside their own output (Maven: target/). A project built only with
     `not_by` build systems does not write it (upstream #484). A unit with a `source/` directory (Sphinx's separate
     layout) has its output at `separate_build` beside it.
@@ -88,6 +89,7 @@ class BuildOutput:
     contained_by: frozenset[str] = frozenset()
     not_by: frozenset[str] = frozenset()
     separate_build: tuple[str, ...] = ()
+    source_suffix: str = ""
 
     def ignored_by(self, entry: IgnoreEntry, units: Iterable[str] = (".",), sources: Iterable[str] = ()) -> bool:
         """Whether `entry` ignores the output: matching `globs`, or ignoring it in one of `units` or, for a file output

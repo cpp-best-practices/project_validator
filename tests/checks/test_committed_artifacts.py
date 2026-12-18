@@ -13,6 +13,7 @@ from project_validator.ecosystems.go import BUILD_OUTPUTS
 from project_validator.ecosystems.python import BYTECODE
 from project_validator.ecosystems.rust import TARGET_DIRECTORY
 from project_validator.policy.outputs import COMMITTED_HINT as HINT
+from tests.layouts.latex import DOCUMENT
 from tests.support import FIXTURES, make_context, temp_project
 from tests.test_project import git
 
@@ -54,6 +55,19 @@ class ArtifactTests(unittest.TestCase):
 class CommittedArtifactsTests(unittest.TestCase):
     def test_declares_the_languages_it_judges(self) -> None:
         self.assertLessEqual(C_FAMILY | {"Python", "Rust", "Go"}, committed_artifacts.languages)
+
+    def test_latex_auxiliary_files_take_the_document_name_even_in_a_separate_output_folder(self) -> None:
+        suffixes = ("aux", "out", "toc")
+        real = tuple(f"build/paper.v2.{suffix}" for suffix in suffixes)
+        samples = tuple(f"src/example.{suffix}" for suffix in suffixes)
+        files = {
+            "manual/paper.v2.tex": DOCUMENT,
+            "vendor/manual/example.tex": DOCUMENT,
+            **dict.fromkeys((*real, *samples), ""),
+        }
+        result = _run(files, tracked=tuple(files))
+        self.assertEqual(result.message, "3 build outputs are committed")
+        self.assertEqual(result.details, (*real, HINT))
 
     def test_passes_with_the_well_configured_fixtures(self) -> None:
         for fixture in (

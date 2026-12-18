@@ -185,7 +185,7 @@ LATEXINDENT = format_tool(
 # --- What compiling leaves ------------------------------------------------------------------------------------------
 
 
-def _leftovers(name: str, *suffixes: str) -> BuildOutput:
+def _leftovers(name: str, *suffixes: str, source_suffix: str = "") -> BuildOutput:
     globs = "|".join(rf"\*\.{re.escape(suffix)}" for suffix in suffixes)
     return BuildOutput(
         languages=LATEX_ONLY,
@@ -194,9 +194,10 @@ def _leftovers(name: str, *suffixes: str) -> BuildOutput:
         paths=tuple(f"main.{suffix}" for suffix in suffixes),
         hint=f"consider ignoring {', '.join(f'*.{suffix}' for suffix in suffixes)}",
         artifacts=tuple(f"*.{suffix}" for suffix in suffixes if suffix != "log"),
+        source_suffix=source_suffix,
     )
 
 
-AUXILIARY = _leftovers("the compiler's auxiliary files", "aux", "log", "out", "toc")
+AUXILIARY = _leftovers("the compiler's auxiliary files", "aux", "log", "out", "toc", source_suffix=".tex")
 LATEXMK_RECORDS = _leftovers("latexmk's records", "fls", "fdb_latexmk")
 SYNCTEX = _leftovers("SyncTeX data", "synctex.gz")
