@@ -131,7 +131,9 @@ Bars that are not flags:
 - **`dependency-updates`:** FAIL: no updater, switched off (`open-pull-requests-limit: 0`, `"enabled": false`, an
   ignore matching all), or something that can be updated isn't (name it). WARN: no cooldown (Dependabot `cooldown`,
   Renovate `minimumReleaseAge`; any length). PASS: everything covered, with a cooldown.
-- **`data-wellformed`:** a file that doesn't parse, or that nothing in CI parses: FAIL. CI parsing all: PASS.
+- **`data-wellformed`:** a file that doesn't parse, or that nothing in CI parses: FAIL. CI parsing all: PASS. A
+  formatter's run (`prettier --check`, `biome check`) parses the files it reaches, by its settings and arguments,
+  as for code; where what it reaches is not known, the files nothing else parses are UNKNOWN (#749).
 - **`schema-validation`:** any file with a published schema not validated in CI: FAIL.
 
 ## 3. Product, auxiliary, test data

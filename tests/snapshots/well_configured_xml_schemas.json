@@ -421,8 +421,7 @@
           {
             "answer": "yes",
             "checked_by": [
-              "check-jsonschema",
-              "prettier"
+              "check-jsonschema"
             ],
             "language": "YAML",
             "parsed": [
@@ -508,7 +507,7 @@
     },
     "data-wellformed": {
       "details": [],
-      "message": "XML: 4 XML files parse, and CI checks them with xmllint; YAML: 4 YAML files parse, and CI checks them with check-jsonschema, prettier",
+      "message": "XML: 4 XML files parse, and CI checks them with xmllint; YAML: 4 YAML files parse, and CI checks them with check-jsonschema",
       "status": "PASS"
     },
     "dependency-audit": {

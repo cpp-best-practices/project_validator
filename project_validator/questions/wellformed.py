@@ -3,20 +3,40 @@ suite's data and files too large to read are reported apart."""
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable, Iterator, Mapping
 from dataclasses import dataclass, replace
 from pathlib import PurePosixPath
 
 from project_validator import policy_tables
 from project_validator.ci.github_actions import GITHUB_ACTIONS, action_files, local_action
 from project_validator.core import Detail
-from project_validator.facts import NOTHING, ActionStep, CiJob, Command, ConfigurationFile, Facts, resolved
+from project_validator.facts import (
+    NOTHING,
+    ActionStep,
+    CiJob,
+    Command,
+    ConfigurationFile,
+    Facts,
+    Origin,
+    Unknown,
+    resolved,
+)
 from project_validator.facts.arguments import program
 from project_validator.facts.structure import Unit
-from project_validator.facts.tools import ToolRun, owner
+from project_validator.facts.tools import InertRun, Tool, ToolRun, known_tools, owner, tool_runs
 from project_validator.facts.wellformed import DataFile
-from project_validator.questions import FORMATS, Answer, LanguageAnswers, Question, answer_dict, per_unit
+from project_validator.questions import (
+    FORMATS,
+    Answer,
+    LanguageAnswers,
+    Question,
+    answer_dict,
+    per_unit,
+    unknowns_for,
+    unread,
+)
 from project_validator.questions.published import commands, entries, entry_for, validated
+from project_validator.questions.reach import unknown_reach
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -35,11 +55,14 @@ class WellformedAnswer:
     # Test data files that parsed; not judged.
     test_data: tuple[str, ...] = ()
     unread: Mapping[str, str]
-    # The CI commands or pre-commit hooks that parse this format (rule 12: a parse today is a snapshot, not a gate).
+    # The CI commands or pre-commit hooks that parse every judged file of this format (rule 12: a parse today is a
+    # snapshot, not a gate).
     checked_by: tuple[str, ...] = ()
     # Parsed files a program CI runs must read, which refuses them when invalid: path -> program (cargo for
-    # Cargo.toml).
+    # Cargo.toml; a formatter whose runs reach only some of the files, for those).
     read_by: Mapping[str, str] = NOTHING
+    # Why what a formatter CI runs reaches is not known: it may check the files nothing else does.
+    unknowns: tuple[str, ...] = ()
 
     @property
     def answer(self) -> Answer:
@@ -90,19 +113,78 @@ _WITH_WORD = {"prettier": ("--check", "-c", "--list-different"), "biome": ("chec
 _PRETTIER_FORMATS = frozenset({"JSON", "YAML"})
 
 
-def checked_by(format_: str, facts: Facts) -> tuple[str, ...]:
-    """The programs or hooks CI runs that parse `format_` files."""
+def _checking_formatter(command: Command) -> str:
+    """The formatter `command` runs so that it parses data files (`_WITH_WORD`) and can fail CI on them, else ""."""
+    name = program(argv := resolved(command))
+    checks = not command.advisory and name in _WITH_WORD and set(argv[1:]) & set(_WITH_WORD[name])
+    return name if checks else ""
+
+
+def _formatters() -> tuple[Tool, ...]:
+    """The formatters that parse data files (`_WITH_WORD`), as tools of the formats they parse."""
+    return tuple(replace(tool, languages=_PRETTIER_FORMATS) for tool in known_tools() if tool.name in _WITH_WORD)
+
+
+def _formatter_runs(facts: Facts) -> Mapping[Origin, tuple[ToolRun | Unknown, ...]]:
+    """What each command that runs a formatter is as a run on data files: which of them it reaches is its settings'
+    and arguments' to say, as for code (upstream #749). A run that reaches none is left out."""
+    found: dict[Origin, list[ToolRun | Unknown]] = {}
+    for run in tool_runs(facts, _formatters()):
+        if not isinstance(run, InertRun):
+            found.setdefault(run.origin, []).append(run)
+    return {origin: tuple(runs) for origin, runs in found.items()}
+
+
+type _Runs = Mapping[str, list[ToolRun | Unknown]]
+
+
+def checked_by(
+    format_: str, paths: Collection[str], unit: str | None, facts: Facts
+) -> tuple[dict[str, set[str]], tuple[str, ...]]:
+    """The programs or hooks CI runs that parse `format_` files, each with those of `paths` (files of `unit`; None:
+    of the project) it checks, and why what a formatter reaches is not known. A parser checks them all, a formatter
+    those its runs reach."""
     names = set(_PARSERS.get(format_, ()))
-    found: dict[str, None] = {}
+    found: dict[str, set[str]] = {}
+    runs: dict[str, list[ToolRun | Unknown]] = {}
     for command in facts.of(Command):
-        if command.advisory:
-            continue
-        argv = resolved(command)
-        name = program(argv)
-        prettier = format_ in _PRETTIER_FORMATS and name in _WITH_WORD and set(argv[1:]) & set(_WITH_WORD[name])
-        if name in names or prettier:
-            found[name] = None
-    return tuple(found)
+        name = program(resolved(command))
+        if name in names and not command.advisory:
+            found[name] = set(paths)
+        elif format_ in _PRETTIER_FORMATS and _checking_formatter(command):
+            covering = tuple(_covering(command, unit, facts))
+            runs.setdefault(name, []).extend(covering)
+            found[name] = found.get(name, set()) | _reached(covering, paths)
+    return found, _unknown(runs, set(paths).difference(*found.values()), facts)
+
+
+def _covering(command: Command, unit: str | None, facts: Facts) -> Iterator[ToolRun | Unknown]:
+    """What `command` is as a formatter's run on data files, where it counts for `unit` (None: anywhere): as for
+    code, a run counts for the units it covers."""
+    units = [found.directory for found in facts.of(Unit)]
+    for run in facts.once(_formatter_runs).get(command.origin, ()):
+        if unit is None or isinstance(run, Unknown) or run.covers(unit, units):
+            yield run
+
+
+def _reached(runs: Iterable[ToolRun | Unknown], paths: Collection[str]) -> set[str]:
+    """Those of `paths` that the runs whose files are known reach."""
+    known = [run for run in runs if isinstance(run, ToolRun) and not run.unread]
+    return {path for path in paths if any(run.reaches(path) for run in known)}
+
+
+def _unknown(runs: _Runs, left: set[str], facts: Facts) -> tuple[str, ...]:
+    """Why what the formatters' `runs` reach of the files `left` unchecked is not known: a run the checkout does not
+    settle, settings that could not be read, or a run of unknown files that could reach one."""
+    made = [run for found in runs.values() for run in found]
+    unsettled = (unread(run) for run in made if isinstance(run, Unknown))
+    settings = unknowns_for((tool for tool in _formatters() if tool.name in runs), facts, hiding=("settings",))
+    guessed = (
+        unknown_reach(run)
+        for run in made
+        if isinstance(run, ToolRun) and run.unread and any(run.reaches(path) for path in left)
+    )
+    return tuple(dict.fromkeys((*unsettled, *settings, *guessed)))
 
 
 def _read_by(paths: Iterable[str], facts: Facts) -> dict[str, str]:
@@ -112,6 +194,8 @@ def _read_by(paths: Iterable[str], facts: Facts) -> dict[str, str]:
     found = {path: ci[path] for path in paths if path in ci}
     # A tool CI runs reads the settings files it is configured by, and the build tool its build file.
     running = {run.tool for run in facts.of(ToolRun) if not run.advisory}
+    # A formatter CI runs on data files alone is no run on code, and reads its settings all the same.
+    running |= {name for command in facts.of(Command) if (name := _checking_formatter(command))}
     settings = {found.path: found.reader for found in facts.of(ConfigurationFile) if found.reader in running}
     for path in paths:
         if (entry := entry_for(path, known)) is not None and (by := validated(path, entry, ran)):
@@ -156,22 +240,36 @@ def _test_data(files: Iterable[DataFile]) -> tuple[str, ...]:
     return tuple(file.path for file in files if file.role == "test" and file.unread is None)
 
 
+def _checks(
+    format_: str, judged: Collection[str], parsed: Collection[str], unit: str | None, facts: Facts
+) -> tuple[tuple[str, ...], dict[str, str], tuple[str, ...]]:
+    """What checks the `judged` files (see `checked_by`): what checks every one of them, which checks the format
+    here; for what checks only some, those of the `parsed` files it reads; and why a formatter's reach is not known."""
+    checks, unknowns = checked_by(format_, judged, unit, facts)
+    whole = tuple(name for name, reached in checks.items() if len(reached) == len(judged))
+    some = {path: name for name, reached in checks.items() if name not in whole for path in reached if path in parsed}
+    return whole, some, unknowns
+
+
 def wellformed_answer(format_: str, facts: Facts, unit: str | None = None) -> WellformedAnswer:
     """How the files of `format_` in `unit` (the whole project when None) parse."""
     files = _data_files(facts, format_, unit)
     read_by = _read_by([file.path for file in files if file.unread is None and file.problem is None], facts)
     files = _relabelled(files, read_by)
     judged = [file for file in files if file.role != "test" and file.unread is None]
+    parsed = tuple(file.path for file in judged if file.problem is None)
+    whole, some, unknowns = _checks(format_, [file.path for file in judged], parsed, unit, facts)
     return WellformedAnswer(
         language=format_,
         unit=unit or ".",
-        read_by=read_by,
-        parsed=tuple(file.path for file in judged if file.problem is None),
+        read_by={**some, **read_by},
+        parsed=parsed,
         problems=_problems(judged),
         test_problems=_problems(file for file in files if file.role == "test"),
         test_data=_test_data(files),
         unread={file.path: file.unread for file in files if file.unread is not None},
-        checked_by=checked_by(format_, facts),
+        checked_by=whole,
+        unknowns=unknowns,
     )
 
 

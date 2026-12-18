@@ -92,7 +92,7 @@ def reach(language: str, unit: str, facts: Facts, runs: Iterable[ToolRun]) -> Re
             continue
         guessed = [run for run in runs if run.unread and run.reaches(source.path)]
         how[source.path] = _UNREAD if guessed else _MISSED
-        reasons.update(dict.fromkeys(f"what {run.tool} reaches: its files are {run.unread}" for run in guessed))
+        reasons.update(dict.fromkeys(map(unknown_reach, guessed)))
     found = _by_place(files, how, unit)
     lost = sum(found[_MISSED].values())
     if not lost and not found[_UNREAD]:
@@ -104,6 +104,11 @@ def reach(language: str, unit: str, facts: Facts, runs: Iterable[ToolRun]) -> Re
         unread=tuple(sorted(found[_UNREAD].items())),
         reasons=tuple(reasons),
     )
+
+
+def unknown_reach(run: ToolRun) -> str:
+    """Why what a run of unknown files reaches is not known."""
+    return f"what {run.tool} reaches: its files are {run.unread}"
 
 
 def _by_place(files: list[SourceFile], how: Mapping[str, str], unit: str) -> dict[str, dict[str, int]]:

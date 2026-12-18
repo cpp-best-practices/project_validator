@@ -6,6 +6,7 @@ import json
 import tomllib
 import unittest
 from collections.abc import Mapping
+from dataclasses import replace
 from pathlib import PurePosixPath
 from unittest import mock
 
@@ -13,7 +14,7 @@ from project_validator.checks.data_wellformed import data_wellformed
 from project_validator.core import Options, Project, Result, Status
 from project_validator.ecosystems.file_formats import FILE_FORMATS
 from project_validator.policy.wellformed import judge_wellformed
-from project_validator.questions.wellformed import WellformedAnswer
+from project_validator.questions.wellformed import WellformedAnswer, wellformed_answer
 from project_validator.runner import run_check
 from tests.support import FIXTURES, GITHUB_WORKFLOW, github_job, github_steps, make_context, temp_project
 
@@ -273,6 +274,27 @@ class WordingTests(unittest.TestCase):
         self.assertEqual(result.details, ("b.toml", "c.toml", f"check them {self.HINT}"))
         self.assertAlmostEqual(result.floor, 1 / 3)
 
+    def test_each_file_nothing_checks_is_a_detail_about_it(self) -> None:
+        details = _judged("a.toml", "b.toml").details
+        self.assertEqual([getattr(detail, "file", None) for detail in details], ["a.toml", "b.toml", None])
+
+    def test_broken_test_data_is_noted_beside_a_pass(self) -> None:
+        """Whatever checks or reads the judged files, and where nothing is asked to."""
+        problem = "tests/bad.toml:1:1: no value"
+        read = WellformedAnswer(
+            language="TOML", parsed=("a.toml",), unread={}, test_problems=(problem,), read_by={"a.toml": "cargo"}
+        )
+        answers = {
+            "1 TOML file parses, and CI reads it with cargo": read,
+            "1 TOML file parses, and CI checks it with taplo": replace(read, checked_by=("taplo",)),
+            "1 INI file parses": replace(read, language="INI", read_by={}),
+        }
+        for message, answer in answers.items():
+            with self.subTest(message=message):
+                result = judge_wellformed(answer, allow_unknown=False)
+                self.assertEqual((result.status, result.message), (Status.PASS, message))
+                self.assertEqual(result.details, (f"test data, not judged: {problem}",))
+
     def test_the_first_five_are_listed_and_the_rest_counted(self) -> None:
         names = tuple(f"{letter}.toml" for letter in "abcdefg")
         result = _judged(*names)
@@ -280,6 +302,160 @@ class WordingTests(unittest.TestCase):
         self.assertEqual(result.details, (*names[:5], "and 2 more", f"check them {self.HINT}"))
         self.assertEqual(_judged(*names[:5]).details, (*names[:5], f"check them {self.HINT}"))
         self.assertEqual(result.floor, 0.0)
+
+
+_DATA = {"lib/data.json": "{}", "etc/config.json": "{}"}
+FORMATS = ("JSON", "YAML")
+_NOTHING = "2 JSON files parse today, but nothing in CI checks them"
+_CHECKED = "2 JSON files parse, and CI checks them with prettier"
+
+
+def _json(
+    files: Mapping[str, str], *steps: str, unit: str | None = None, allow_unknown: bool = False, format_: str = "JSON"
+) -> Result:
+    """The judgement of the JSON files (or `format_`'s; of `unit`) of a project whose CI runs `steps`."""
+    with temp_project({**files, **github_job("ubuntu-latest", *steps)}) as root:
+        answer = wellformed_answer(format_, make_context(root).facts, unit)
+    return judge_wellformed(answer, allow_unknown=allow_unknown)
+
+
+class AnswerTests(unittest.TestCase):
+    def _answer(self, files: Mapping[str, str], *steps: str, unit: str | None = None) -> WellformedAnswer:
+        with temp_project({**files, **github_job("ubuntu-latest", *steps)}) as root:
+            return wellformed_answer("JSON", make_context(root).facts, unit)
+
+    def test_it_is_of_the_unit_asked_or_of_the_project(self) -> None:
+        self.assertEqual((self._answer(_DATA).unit, self._answer(_DATA, unit="lib").unit), (".", "lib"))
+
+    def test_a_settings_file_that_does_not_parse_is_read_by_no_tool(self) -> None:
+        files = {"package.json": '{"name": "a"}', "a.ts": "let a = 1;\n", ".eslintrc.json": "{", "tsconfig.json": "{}"}
+        answer = self._answer(files, "npx eslint .", "npx tsc --noEmit")
+        self.assertEqual((dict(answer.read_by), len(answer.problems)), ({"tsconfig.json": "tsc"}, 1))
+
+
+class FormatterReachTests(unittest.TestCase):
+    """A formatter's run checks the data files it reaches, by its settings and arguments, as for code (upstream
+    #749)."""
+
+    def test_a_formatter_that_reaches_every_file_checks_them(self) -> None:
+        for step in ("prettier --check .", "prettier . -c", "biome ci", "biome lint ."):
+            with self.subTest(step=step):
+                tool = step.split()[0]
+                self.assertEqual(_json(_DATA, step).message, f"2 JSON files parse, and CI checks them with {tool}")
+
+    def test_a_formatter_checks_the_files_its_settings_include(self) -> None:
+        settings = {"biome.json": json.dumps({"files": {"includes": ["lib/**"]}})}
+        result = _json({**_DATA, **settings}, "biome check .")
+        # Its settings file it reads on every run.
+        said = "1 JSON file parses today, but nothing in CI checks it (2 more are read by biome)"
+        self.assertEqual((result.status, result.message), (Status.FAIL, said))
+        self.assertEqual(result.details[0], "etc/config.json")
+
+    def test_a_formatter_checks_the_paths_its_command_names(self) -> None:
+        result = _json(_DATA, "prettier lib --check")
+        said = "1 JSON file parses today, but nothing in CI checks it (1 more is read by prettier)"
+        self.assertEqual((result.status, result.message), (Status.FAIL, said))
+        self.assertEqual(result.details[0], "etc/config.json")
+        # Two runs that reach every file between them check them all.
+        self.assertEqual(_json(_DATA, "prettier lib --check", "prettier etc --check").message, _CHECKED)
+
+    def test_checkers_are_named_in_the_order_ci_runs_them(self) -> None:
+        for steps, named in (
+            (("prettier --check .", "check-json ."), "prettier, check-json"),
+            (("check-json .", "prettier --check ."), "check-json, prettier"),
+        ):
+            with self.subTest(steps=steps):
+                self.assertEqual(_json(_DATA, *steps).message, f"2 JSON files parse, and CI checks them with {named}")
+
+    def test_each_format_is_asked_of_the_runs_on_its_own_files(self) -> None:
+        """A run that names no JSON file is no run on JSON, and one on YAML all the same."""
+        files = {"lib/data.json": "{}", "etc/a.yaml": "a: 1\n", **github_job("ubuntu-latest", "prettier etc -c")}
+        with temp_project(files) as root:
+            facts = make_context(root).facts
+            said = [judge_wellformed(wellformed_answer(name, facts), allow_unknown=False).message for name in FORMATS]
+        self.assertEqual(
+            said,
+            [
+                "1 JSON file parses today, but nothing in CI checks it",
+                "2 YAML files parse, and CI reads them with GitHub Actions, prettier",
+            ],
+        )
+
+    def test_a_formatter_is_asked_only_of_the_formats_it_parses(self) -> None:
+        result = _json({"a.toml": "a = 1\n"}, "prettier --check .", format_="TOML")
+        self.assertEqual(result.message, "1 TOML file parses today, but nothing in CI checks it")
+
+    def test_a_formatter_whose_run_reaches_no_file_checks_none(self) -> None:
+        for files, step in (
+            ({".prettierignore": "*.json\n"}, "prettier --check ."),  # its settings leave them all out
+            ({"docs/x.md": "x\n"}, "prettier docs --check"),  # none of them is among its paths
+            ({}, "prettier --check . || true"),  # it cannot fail CI
+            ({}, "check-json . || true"),  # nor can this parser
+            ({}, "prettier --write ."),  # it only rewrites
+        ):
+            with self.subTest(step=step):
+                self.assertEqual(_json({**_DATA, **files}, step).message, _NOTHING)
+
+    def test_a_run_in_another_unit_checks_only_that_unit_s_files(self) -> None:
+        files = {**_DATA, "web/package.json": '{"name": "web"}', "web/index.js": "export const a = 1;\n"}
+        for step, tool in (("cd web && npx prettier --check .", "prettier"), ("cd web && npx biome ci", "biome")):
+            with self.subTest(step=step):
+                self.assertEqual(_json(files, step, unit=".").message, _NOTHING)
+                said = f"1 JSON file parses, and CI checks it with {tool}"
+                self.assertEqual(_json(files, step, unit="web").message, said)
+
+    def test_a_broken_file_a_formatter_reaches_names_it(self) -> None:
+        gate = "CI seems to check them with prettier, yet this got through: it is not in effect"
+        self.assertIn(gate, _json({**_DATA, "lib/bad.json": "{"}, "prettier --check .").details)
+        self.assertNotIn(gate, _json({**_DATA, "lib/bad.json": "{"}, "prettier etc --check").details)
+
+
+class FormatterUnknownTests(unittest.TestCase):
+    """Where what a formatter's run reaches is not known, whether CI checks the files it may reach is unknown."""
+
+    UNKNOWN = "whether CI checks 2 JSON files is unknown: some of what it runs could not be read"
+
+    def test_files_only_a_run_of_unknown_files_could_reach(self) -> None:
+        files = {**_DATA, "tests/data/bad.json": "{"}
+        result = _json(files, "prettier $FILES --check")
+        self.assertEqual((result.status, result.message), (Status.ERROR, self.UNKNOWN))
+        self.assertEqual(result.details[0], "not read: what prettier reaches: its files are `$FILES`")
+        self.assertTrue(result.details[1].startswith("test data, not judged: tests/data/bad.json:1:2: "))
+        allowed = _json(files, "prettier $FILES --check", allow_unknown=True)
+        self.assertEqual((allowed.status, allowed.message), (Status.FAIL, _NOTHING))
+
+    def test_a_run_of_unknown_files_is_asked_only_of_the_files_left_that_it_could_reach(self) -> None:
+        unknown = "prettier $FILES --check"
+        self.assertEqual(_json(_DATA, unknown, "prettier --check .").message, _CHECKED)
+        # Its settings keep it from `etc/`: the one file left there is not its to check.
+        ignored = {**_DATA, ".prettierignore": "etc/\n"}
+        said = "1 JSON file parses today, but nothing in CI checks it (1 more is read by prettier)"
+        self.assertEqual(_json(ignored, unknown, "prettier lib --check").message, said)
+        # One of the two files left is enough.
+        self.assertEqual(_json(ignored, unknown).message, self.UNKNOWN)
+
+    def test_a_run_the_checkout_does_not_settle(self) -> None:
+        steps = [{"run": "prettier --check .", "if": "secrets.TOKEN != ''"}]
+        workflow = {GITHUB_WORKFLOW: json.dumps({"jobs": {"lint": {"runs-on": "ubuntu-latest", "steps": steps}}})}
+        with temp_project({**_DATA, **workflow}) as root:
+            facts = make_context(root).facts
+            for unit in (None, "."):
+                with self.subTest(unit=unit):
+                    result = judge_wellformed(wellformed_answer("JSON", facts, unit), allow_unknown=False)
+                    self.assertEqual((result.status, result.message), (Status.ERROR, self.UNKNOWN))
+                    self.assertIn("runs only if", result.details[0])
+
+    def test_settings_of_a_formatter_ci_runs_that_could_not_be_read(self) -> None:
+        files = {"a.yaml": "a: 1\n", "lib/b.yaml": "b: 1\n", "package.json": "{"}
+        result = _json(files, "prettier lib --check", format_="YAML")
+        said = "whether CI checks 1 YAML file is unknown: some of what it runs could not be read"
+        self.assertEqual((result.status, result.message), (Status.ERROR, said))
+        self.assertTrue(result.details[0].startswith("not read: the prettier settings: "), result.details)
+        # Settings of a formatter CI does not run hide nothing.
+        idle = _json(files, "true", format_="YAML")
+        self.assertEqual(
+            idle.message, "2 YAML files parse today, but nothing in CI checks them (1 more is read by GitHub Actions)"
+        )
 
 
 class DeepJsonTests(unittest.TestCase):

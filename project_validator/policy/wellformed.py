@@ -9,7 +9,7 @@ from collections.abc import Iterator, Mapping
 from dataclasses import replace
 
 from project_validator.core import Detail, Result, reworded
-from project_validator.policy import files
+from project_validator.policy import files, unknown
 from project_validator.questions.wellformed import WellformedAnswer
 
 
@@ -35,7 +35,8 @@ def _unread(unread: Mapping[str, str], format_: str) -> Iterator[str]:
 
 
 def judge_wellformed(answer: WellformedAnswer, *, allow_unknown: bool) -> Result:
-    """Every judged file must parse; never unknown, since the files are read here."""
+    """Every judged file must parse, which is never unknown, since the files are read here. Whether CI checks them
+    is, where what a formatter reaches is not known: an error unless `allow_unknown`."""
     noted = (
         *(reworded(f"test data, not judged: {problem}", problem) for problem in answer.test_problems),
         *_unread(answer.unread, answer.language),
@@ -54,6 +55,8 @@ def judge_wellformed(answer: WellformedAnswer, *, allow_unknown: bool) -> Result
     unchecked = [path for path in answer.parsed if path not in answer.read_by]
     if not unchecked:
         return Result.passed(f"{parsed}, and CI reads {_them(count)} with {', '.join(readers)}", *noted)
+    if answer.unknowns and not allow_unknown:
+        return unknown(f"whether CI checks {_files(len(unchecked), answer.language)}", answer.unknowns, *noted)
     return _unchecked(answer, unchecked, readers, noted)
 
 
