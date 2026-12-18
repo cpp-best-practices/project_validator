@@ -297,9 +297,9 @@ behaviour can't be known, given commands as inputs):
   like any other (`policy/inert_actions.toml`). CodeQL's `autobuild` runs nothing for interpreted languages and, for
   the compiled ones its job analyses (#747), the build system its documented order picks (a build script, autotools,
   CMake, make; `dotnet build`; Gradle, Maven; `go build`): read as that command. None matching is unknown, in that
-  language. CodeQL analyses the languages its `init` step names (`languages`; `policy/codeql_languages.toml`), and
-  those it detects when it names none; a name the files do not settle leaves its other languages unknown, and what
-  `autobuild` builds. A `github-script`
+  language (#754). CodeQL analyses the languages its `init` step names (`languages`;
+  `policy/codeql_languages.toml`), and those it detects when it names none; a name the files do not settle leaves
+  its other languages unknown, and what `autobuild` builds. A `github-script`
   call starting a literal program with literal arguments is that command (gating only if the call throws on failure);
   a computed one is unknown. `--fetch` fetches what
   CI names into a cache (pinned refs once; tags and branches again each `--fetch`); judging reads only the cache.

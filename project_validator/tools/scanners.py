@@ -7,6 +7,7 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import replace
 from fnmatch import fnmatchcase
 from functools import cache
+from pathlib import PurePosixPath
 from typing import Any
 
 from project_validator import policy_tables
@@ -211,30 +212,40 @@ def _project_languages(context: Context) -> frozenset[str]:
     return frozenset(found for path in context.project.files() if (found := language(path)) is not None)
 
 
-def _picked(builds: Iterable[tuple[str, str, str]], context: Context, root: tuple[str, ...]) -> str | None:
-    """The first of a language family's `builds` that is at the project's root, as the command that runs it."""
+def _built(
+    languages: frozenset[str], builds: Iterable[tuple[str, str, str]], command: Command, context: Context
+) -> Script | Unknown:
+    """The first of a language family's `builds` that is where the step runs (the root, or its `working-directory`),
+    as the command that runs it; with none there, an unknown in `languages`, those of the family the job analyses
+    (upstream #754)."""
+    origin = Origin(path=command.origin.path, at=command.origin.at)
+    folder = PurePosixPath(command.directory or ".")
+    here = [path.name for path in map(PurePosixPath, context.project.files()) if path.parent == folder]
     for file, glob, run in builds:
-        if (file and context.project.exists(file)) or (glob and any(fnmatchcase(path, glob) for path in root)):
-            return run
-    return None
+        if any(fnmatchcase(name, file or glob) for name in here):
+            return Script(text=run, origin=origin, inline=True)  # it runs where the step does
+    where = f"in {folder}/" if command.directory else "at the root"
+    looked_for = ", ".join(file or glob for file, glob, _ in builds)
+    why = f"what it builds is not known: none of the builds CodeQL looks for is {where} ({looked_for})"
+    return Unknown(origin=origin, subject="CodeQL's autobuild", reason=why, languages=languages)
 
 
 def _autobuild(command: Command, context: Context) -> Iterable[Expansion] | None:
-    """The build CodeQL's autobuild picks for each compiled language family its job analyses that has a build at the
-    root: the languages its `init` step names (the words after the placeholder), else the project's (upstream #747).
-    None for interpreted languages."""
+    """The build CodeQL's autobuild picks for each compiled language family its job analyses (`_built`): the
+    languages its `init` step names (the words after the placeholder), else the project's (upstream #747). None for
+    interpreted languages."""
     if command.argv[:1] != (_AUTOBUILD,):
         return None
     names = command.argv[1:]
-    origin = Origin(path=command.origin.path, at=command.origin.at)
     if any("${{" in name for name in names):
+        origin = Origin(path=command.origin.path, at=command.origin.at)
         why = f"which languages it builds is not known: its init step names `languages: {', '.join(names)}`"
         return (Unknown(origin=origin, subject="CodeQL's autobuild", reason=why),)
     analysed = _analysed(names) if names else _project_languages(context)
-    root = tuple(path for path in context.project.files() if "/" not in path)
-    picked = (_picked(builds, context, root) for languages, builds in _autobuild_families() if languages & analysed)
-    runs = dict.fromkeys(run for run in picked if run is not None)
-    return tuple(Script(text=run, origin=origin, directory=command.directory, inline=True) for run in runs)
+    families = ((languages & analysed, builds) for languages, builds in _autobuild_families())
+    return tuple(
+        dict.fromkeys(_built(languages, builds, command, context) for languages, builds in families if languages)
+    )
 
 
 CODEQL_AUTOBUILD = CommandExpander(name="CodeQL autobuild", expand=_autobuild)
