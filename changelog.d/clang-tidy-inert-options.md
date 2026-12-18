@@ -1,0 +1,1 @@
+- **Clang-tidy inspection options:** `clang-tidy` (including versioned and `run-clang-tidy` variants) with `--list-checks`, `--dump-config`, `--explain-config`, or `--verify-config` (single or double dash) counts as running in CI but checking nothing rather than passing static analysis.

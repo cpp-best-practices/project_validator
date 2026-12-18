@@ -397,10 +397,17 @@ def _inert(command: Command) -> str:
     before = words[: words.index("--")] if "--" in words else words
     every, programs = _inert_options()
     found = dict(every)
+    resolved_cmd = resolved(command)
     for program_, options in programs:
-        if starts_with(resolved(command), program_) is not None:
+        if starts_with(resolved_cmd, program_) is not None:
             found.update(options)
-    return next((found[word] for word in before if word in found), "") or _every_rule_off(resolved(command))
+        # Match versioned/runner clang-tidy names (clang-tidy, clang-tidy-22, clang-tidy.py,
+        # run-clang-tidy, run-clang-tidy-22, run-clang-tidy.py) and normalize to "clang-tidy"
+        if program_ == ("clang-tidy",) and re.fullmatch(
+            r"(?:run-)?clang-tidy(?:-\d+)?(?:\.py)?", program(resolved_cmd)
+        ):
+            found.update(options)
+    return next((found[word] for word in before if word in found), "") or _every_rule_off(resolved_cmd)
 
 
 def _every_rule_off(argv: tuple[str, ...]) -> str:

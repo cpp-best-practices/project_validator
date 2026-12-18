@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import unittest
 from collections.abc import Mapping
+from typing import ClassVar
 
 from project_validator.checks.copy_paste_detection import copy_paste_detection
 from project_validator.checks.coverage import coverage
@@ -55,6 +56,74 @@ class InertRunTests(unittest.TestCase):
             result = static_analysis.run(make_context(root))
         self.assertEqual(result.status, Status.FAIL, result)
         self.assertIn("ruff check runs in CI but checks nothing (it only prints its version)", result.details, result)
+
+
+class ClangTidyInertRunsTests(unittest.TestCase):
+    """A clang-tidy command that only prints or verifies its checks/config checks nothing (upstream #782)."""
+
+    _CONFIG: ClassVar[dict[str, str]] = {".clang-tidy": "Checks: 'bugprone-*'\n", "src/main.cpp": "int main() {}\n"}
+
+    def _inert(self, line: str) -> tuple[tuple[str, str], ...]:
+        with temp_project({**self._CONFIG, **_workflow(line)}) as root:
+            facts = make_context(root).facts
+        self.assertEqual(facts.of(ToolRun), ())
+        return tuple((run.tool, run.reason) for run in facts.of(InertRun))
+
+    def test_an_option_that_only_lists_or_dumps_or_verifies_is_inert(self) -> None:
+        for option, reason in (
+            ("--list-checks", "it only lists the checks"),
+            ("-list-checks", "it only lists the checks"),
+            ("--dump-config", "it only dumps the config"),
+            ("-dump-config", "it only dumps the config"),
+            ("--explain-config", "it only explains the config"),
+            ("-explain-config", "it only explains the config"),
+            ("--verify-config", "it only verifies the config"),
+            ("-verify-config", "it only verifies the config"),
+        ):
+            with self.subTest(option=option):
+                self.assertIn(("clang-tidy", reason), self._inert(f"clang-tidy {option}"))
+
+    def test_a_versioned_or_runner_name_that_only_lists_is_inert(self) -> None:
+        for line in (
+            "clang-tidy --list-checks",
+            "clang-tidy-22 --list-checks",
+            "clang-tidy-18 --list-checks",
+            "clang-tidy.py --list-checks",
+            "run-clang-tidy --list-checks",
+            "run-clang-tidy-22 --list-checks",
+            "run-clang-tidy.py --list-checks",
+            "run-clang-tidy-19.py --list-checks",
+            "clang-tidy-18 --list-checks -checks='-*,energyplus-*'",
+        ):
+            with self.subTest(line=line):
+                # The tool name is normalized to "clang-tidy" by the checker; what matters is the inert classification
+                self.assertIn(("clang-tidy", "it only lists the checks"), self._inert(line))
+
+    def test_the_finding_says_clang_tidy_runs_but_checks_nothing(self) -> None:
+        for line in ("clang-tidy --list-checks", "clang-tidy-22 --load=${TIDY_MODULE} --list-checks"):
+            with self.subTest(line=line), temp_project({**self._CONFIG, **_workflow(line)}) as root:
+                result = static_analysis.run(make_context(root))
+            self.assertEqual(result.status, Status.FAIL, result)
+            # details is a tuple; check the inert-finding string is present as a substring of any detail
+            self.assertTrue(
+                any("runs in CI but checks nothing (it only lists the checks)" in detail for detail in result.details),
+                msg=f"details={result.details}, line={line}",
+            )
+
+    def test_a_normal_clang_tidy_analysis_still_runs(self) -> None:
+        for line in (
+            "clang-tidy src/main.cpp",
+            "run-clang-tidy -p build",
+            "clang-tidy-22 src/main.cpp",
+            "clang-tidy --load=${TIDY_MODULE} src/main.cpp",
+            "clang-tidy -- --list-checks",
+        ):
+            with self.subTest(line=line), temp_project({**self._CONFIG, **_workflow(line)}) as root:
+                context = make_context(root)
+                self.assertNotEqual(context.facts.of(ToolRun), (), line)
+                self.assertIn("clang-tidy", {run.tool for run in context.facts.of(ToolRun)}, line)
+                self.assertNotIn("clang-tidy", {run.tool for run in context.facts.of(InertRun)}, line)
+                self.assertEqual(static_analysis.run(context).status, Status.PASS, line)
 
 
 class PathsThatHoldNothingTests(unittest.TestCase):
