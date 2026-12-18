@@ -22,6 +22,7 @@ from project_validator.facts.expansion import Action
 from project_validator.facts.links import link_checker, links_checked
 from project_validator.facts.outputs import BuildOutput, directories, ignored_at_top_level
 from project_validator.facts.practices import Practice, PracticeName, Requirement, Wording, always, requirement_reader
+from project_validator.facts.roles import role
 from project_validator.facts.settings import SettingsReader, file_reader, matched_settings
 from project_validator.facts.shell import split_words
 from project_validator.facts.testing import TestFile, TestFiles, test_runner, tested, tests_of
@@ -130,8 +131,9 @@ def _plain_docs(files: list[str], sites: list[tuple[str, str]]) -> Iterator[tupl
 
 
 def site_configurations(project: Project) -> Iterator[tuple[str, str]]:
-    """(path, generator) of each site's configuration file, then of plain Markdown documentation."""
-    files = project.files(hidden=_HIDDEN)
+    """(path, generator) of each site's configuration file, then of plain Markdown documentation. A site in vendored
+    code is another project's (upstream #788)."""
+    files = [path for path in project.files(hidden=_HIDDEN) if role(path) != "vendored"]
     sites = _sites(project, files)
     yield from sites
     yield from _plain_docs(files, sites)

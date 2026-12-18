@@ -64,6 +64,23 @@ class RecognitionTests(unittest.TestCase):
                 self.assertFalse(make_context(root).structure.formats & GENERATORS)
         self.assertEqual((DOCUMENTATION.kind, DOCUMENTATION.toolchain), ("format", None))
 
+    def test_a_site_of_vendored_code_is_not_the_project_s(self) -> None:
+        """Upstream #788: EnergyPlus vendors googletest with its Jekyll site, and was asked to build it strictly."""
+        code = {"src/a.cpp": "int main() { return 0; }\n"}
+        for prefix in ("third_party/gtest/docs/", "vendor/lib/"):
+            for site, generator in ((JEKYLL, "Jekyll"), (SPHINX, "Sphinx"), (HUGO, "Hugo")):
+                vendored = {f"{prefix}{path}": text for path, text in site.items()}
+                with self.subTest(prefix=prefix, generator=generator), temp_project({**code, **vendored}) as root:
+                    context = make_context(root)
+                    self.assertFalse(context.structure.formats & GENERATORS)
+                    places = [place.ecosystem for place in warnings_as_errors.run(context).places]
+                    self.assertNotIn(DOCUMENTATION.label, places)
+
+    def test_the_project_s_own_site_beside_vendored_code_is_found(self) -> None:
+        files = {**JEKYLL, "third_party/gtest/g.cc": "int g() { return 0; }\n"}
+        with temp_project(files) as root:
+            self.assertIn("Jekyll", make_context(root).structure.formats)
+
     def test_a_jekyll_site_needs_a_page_besides_its_configuration(self) -> None:
         """A theme-only _config.yml with no page is no site (flutter_expandable_table).
 
