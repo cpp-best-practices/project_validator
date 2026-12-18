@@ -77,6 +77,36 @@ class CAndCxxSanitizersTests(unittest.TestCase):
         self.assertEqual(_cmake(self, build, github_job("ubuntu-latest", "cmake -B b -DENABLE_SANITIZERS=ON")), BOTH)
         self.assertEqual(_cmake(self, build.replace('"" OFF', '"" ON')), BOTH)
 
+    def test_what_is_behind_an_option_no_ci_build_sets_is_named(self) -> None:
+        """OpenStudio (upstream #772): the result names what is there, and the definition that would build it."""
+        build = (
+            'option(ENABLE_ASAN "" OFF)\noption(SKIP_UBSAN "" ON)\n'
+            "if(ENABLE_ASAN)\n  add_compile_options(-fsanitize=address)\n  add_link_options(-fsanitize=address)\n"
+            "endif()\nif(NOT SKIP_UBSAN)\n  add_compile_options(-fsanitize=undefined)\nendif()\n"
+        )
+        unset = "which no CI build is configured with"
+        asan = f"AddressSanitizer is set in CMakeLists.txt only with -DENABLE_ASAN=ON, {unset}"
+        ubsan = f"UndefinedBehaviorSanitizer is set in CMakeLists.txt only with -DSKIP_UBSAN=OFF, {unset}"
+        self.assertEqual(_cmake(self, build), NONE.with_details(asan, ubsan))
+        partly = _cmake(self, build, github_job("ubuntu-latest", "cmake -B b -DENABLE_ASAN=ON"))
+        missing = "UndefinedBehaviorSanitizer"
+        expected = Result.warned(
+            f"missing sanitizers: {missing}", "found AddressSanitizer", f"enable {missing}", ubsan, held="rest"
+        )
+        self.assertEqual(partly, expected)
+        both = github_job("ubuntu-latest", "cmake -B b -DENABLE_ASAN=ON -DSKIP_UBSAN=OFF")
+        self.assertEqual(_cmake(self, build, both), BOTH)
+        # Behind two options: both definitions are given.
+        nested = (
+            'option(SANITIZE "" OFF)\noption(ASAN "" OFF)\nif(SANITIZE)\n  if(ASAN)\n'
+            "    add_compile_options(-fsanitize=address,undefined)\n  endif()\nendif()\n"
+        )
+        details = tuple(
+            f"{name} is set in CMakeLists.txt only with -DASAN=ON -DSANITIZE=ON, {unset}"
+            for name in ("AddressSanitizer", "UndefinedBehaviorSanitizer")
+        )
+        self.assertEqual(_cmake(self, nested), NONE.with_details(*details))
+
     def test_one_sanitizer_warns_naming_the_other(self) -> None:
         self.assertEqual(
             _cmake(self, "add_compile_options(-fsanitize=address)\n"),

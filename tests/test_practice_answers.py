@@ -9,9 +9,11 @@ from dataclasses import replace
 from typing import Any
 from unittest import mock
 
+from project_validator.core import Result, Status
 from project_validator.facts import Facts
 from project_validator.facts.analysis import ANALYSIS
 from project_validator.facts.practices import Evidence, Practice, PracticeName, Requirement, Wording, always, required
+from project_validator.policy.practices import judge_any_one
 from project_validator.questions import Answer
 from project_validator.questions import practices as asked
 from project_validator.questions.practices import Compiled, PracticeAnswer, practice_answer, practice_answers
@@ -122,6 +124,16 @@ def _gcc_build_behind_an_option(facts: Facts, compiler: str | None) -> tuple[Evi
     return (Evidence("the gcc build", requires=frozenset({"GUARDED"})),) if found else ()
 
 
+def _behind(*switches: str) -> Callable[[Facts, str | None], tuple[Evidence, ...]]:
+    """What finds a requirement twice in the build, and once in a preset, each time behind `switches`."""
+    requires = frozenset(switches)
+    return lambda _facts, _compiler: (
+        Evidence("the build", requires=requires),
+        Evidence("the build", requires=requires),
+        Evidence("a preset", requires=requires),
+    )
+
+
 def _of_gcc(requirement: Requirement) -> Practice:
     """PRACTICE asking only `requirement`, and only of gcc, its one compiler."""
     return replace(
@@ -142,6 +154,29 @@ class HandMadePracticeTests(unittest.TestCase):
     def test_one_ci_meets(self) -> None:
         found = _ask(PRACTICE, PYTHON, "lint --strict --pedantic .")
         self.assertEqual(found, _answer(answer=Answer.YES, compiled=(BOTH_FOUND,)))
+
+    def test_an_any_one_practice_says_what_it_misses(self) -> None:
+        """judge_any_one's own sentences, for a practice that words none of them (upstream #772 changed it)."""
+        unread = _answer(answer=Answer.UNKNOWN, unknowns=("the mypy settings: no",), compiled=(ONE_FOUND,))
+        self.assertEqual(
+            judge_any_one(unread, allow_unknown=False),
+            Result(
+                status=Status.ERROR,
+                message="whether warnings are treated as errors is unknown: some of what it runs could not be read",
+                details=(
+                    "not read: the mypy settings: no",
+                    "enable --pedantic",
+                    "pass --allow-unknown to judge only what could be read",
+                ),
+            ),
+        )
+        partly = _answer(compiled=(ONE_FOUND,), parts_found=("a", "b"), parts_missing=("c",))
+        self.assertEqual(
+            judge_any_one(partly, allow_unknown=False),
+            Result.warned(
+                "warnings are only partly treated as errors: a and b are set, not c", "enable --pedantic", held="rest"
+            ),
+        )
 
     def test_a_requirement_holds_what_it_is_made_with(self) -> None:
         """`required` runs at import for the tables, so it is asked here (upstream #762)."""
@@ -301,6 +336,31 @@ class HandMadePracticeTests(unittest.TestCase):
         self.assertEqual(
             [unknown.partition(":")[0] for unknown in found.unknowns] if found else None, ["the mypy settings"]
         )
+
+    def test_a_setting_behind_options_no_ci_build_sets_is_named_with_what_would_build_it(self) -> None:
+        """Upstream #772: an option counts by what a CI configure sets, else by its default; other switches hold."""
+        options = 'project(x NONE)\noption(GUARDED "" OFF)\noption(PLAIN "" ON)\noption(KEPT "" ON)\n'
+        files = {**PYTHON, "CMakeLists.txt": options}
+        guard = Requirement(name="guard", found=_behind("GUARDED", "NOT PLAIN", "KEPT", "NOT GUARDED_BY_NO_OPTION"))
+        practice = replace(PRACTICE, requirements=always(guard, STRICTLY))
+        definitions = ("-DGUARDED=ON", "-DPLAIN=OFF")
+        expected = (("guard", "the build", definitions), ("guard", "a preset", definitions))
+        found = _ask(practice, files, "true")
+        self.assertEqual((found.answer, found.switched_off) if found else None, (Answer.NO, expected))
+        # One of the two set: the other still keeps it out of the build.
+        half = _ask(practice, files, "cmake -B b -DGUARDED=ON")
+        partly = (("guard", "the build", ("-DPLAIN=OFF",)), ("guard", "a preset", ("-DPLAIN=OFF",)))
+        self.assertEqual(half.switched_off if half else None, partly)
+        # Both set: found, with the other requirement still missing.
+        met = _ask(practice, files, "cmake -B b -DGUARDED=ON -DPLAIN=OFF")
+        self.assertEqual((met.answer, met.switched_off) if met else None, (Answer.NO, ()))
+        self.assertEqual([name for name, _where in met.compiled[0].found] if met else None, ["guard"])
+        # Each compiler is asked, by what is found for it.
+        for_gcc = _ask(_of_gcc(Requirement(name="guard", found=_gcc_build_behind_an_option)), files, "true")
+        self.assertEqual(for_gcc.switched_off if for_gcc else None, (("guard", "the gcc build", ("-DGUARDED=ON",)),))
+        # A practice that forbids settings is told nothing of settings out of the build, here where CI runs one.
+        forbidding = _ask(replace(practice, forbids=True), files, "lint --strict")
+        self.assertEqual((forbidding.answer, forbidding.switched_off) if forbidding else None, (Answer.NO, ()))
 
     def test_a_requirement_not_asked_in_a_unit_hides_nothing_there(self) -> None:
         """mypy's settings do not parse: unknown where its requirement is asked, and only there."""

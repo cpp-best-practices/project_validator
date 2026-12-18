@@ -16,6 +16,7 @@ from project_validator.facts.practices import (
     met,
     notes,
     practices_of,
+    switched_off,
     unsettled,
 )
 from project_validator.facts.tools import InertRun, ToolRun, known_tools
@@ -69,6 +70,9 @@ class PracticeAnswer:
     notes: tuple[str, ...] = ()
     # When not met in a unit: requirements met elsewhere whose runs do not reach this unit's files of the language.
     unreached: tuple[str, ...] = ()
+    # When not met: missing requirements found behind build options no CI build sets: the requirement, where, and the
+    # definitions that would build it (upstream #772).
+    switched_off: tuple[tuple[str, str, tuple[str, ...]], ...] = ()
 
     def advised(self) -> tuple[tuple[str, str], ...]:
         """What meets the practice only where CI can't fail, each with why (upstream #479)."""
@@ -172,8 +176,28 @@ def _short_of(answer: PracticeAnswer, facts: Facts, at: Place | None) -> Practic
     running = {run.tool for run in facts.of(ToolRun)} | dict(inert).keys()
     idle = tuple((tool, files) for tool, files in idle if tool not in running)
     return replace(
-        answer, parts_found=found, parts_missing=missing, lacking=lacking, idle=idle, advisory=advisory, inert=inert
+        answer,
+        parts_found=found,
+        parts_missing=missing,
+        lacking=lacking,
+        idle=idle,
+        advisory=advisory,
+        inert=inert,
+        switched_off=() if practice.forbids else _switched_off(answer, facts),
     )
+
+
+def _switched_off(answer: PracticeAnswer, facts: Facts) -> tuple[tuple[str, str, tuple[str, ...]], ...]:
+    """The requirements missing for a compiler that are found for it behind build options no CI build sets, each
+    place with the definitions that would build it."""
+    found = (
+        (requirement.name, where, definitions)
+        for compiled in answer.compiled
+        for requirement in answer.practice.requirements(facts, compiled.compiler)
+        if requirement.name in compiled.missing
+        for where, definitions in switched_off(requirement, facts, compiled.compiler)
+    )
+    return tuple(dict.fromkeys(found))
 
 
 def _advisory(answer: PracticeAnswer, facts: Facts, absent: set[str], at: Place | None) -> tuple[tuple[str, str], ...]:

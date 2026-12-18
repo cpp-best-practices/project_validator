@@ -531,6 +531,9 @@ Judged like any other code (2026-12-14):
 - A setting behind an environment guard (Ruby `if ENV["COVERAGE"]`) counts only where the command's environment meets
   it, read like the shell tests above, with the variables each CI provider documents in every job (`CI=true`);
   unsettled is UNKNOWN. Cargo's `[workspace.lints]` counts only in crates that set `lints.workspace = true` (#589).
+- A setting behind a CMake `option()` counts where a CI configure sets the option so, else by the option's default
+  (#588). Where it holds in no CI build the setting is absent, and the result names it, where it is and the
+  definition that would build it (`-DENABLE_ADDRESS_SANITIZER=ON`) (#772).
 
 ## Open questions
 

@@ -402,20 +402,37 @@ def _ci_runs(requirement: Requirement, facts: Facts, at: Place | None) -> tuple[
     )
 
 
-def _switched_on(evidence: Evidence, facts: Facts) -> bool:
-    """Whether the build options `evidence` is behind hold in some CI build: an `option()` holds where a CI configure
-    sets it on, or by its default where none sets it (docs/rules.md: a gate is a run before merge). Switches that are
-    not options stay as before."""
-    options = facts.shared("cmake options", lambda: _cmake_options(facts))
-    configured = facts.shared("ci cmake definitions", lambda: _ci_definitions(facts))
-    for switch in evidence.requires:
+def _unset(evidence: Evidence, facts: Facts) -> tuple[str, ...]:
+    """The CMake definitions that would put `evidence` in a CI build: one for each build option it is behind that
+    holds in none. An `option()` holds where a CI configure sets it so, or by its default where none sets it
+    (docs/rules.md: a gate is a run before merge). Switches that are not options stay as before."""
+    # The keys only name what is kept for the next evidence: another key changes nothing found.
+    options = facts.shared("cmake options", lambda: _cmake_options(facts))  # pragma: no mutate
+    # As above: the key changes nothing found.
+    configured = facts.shared("ci cmake definitions", lambda: _ci_definitions(facts))  # pragma: no mutate
+    unset = []
+    for switch in sorted(evidence.requires):
         name = switch.removeprefix(NOT)
         if name not in options:
             continue
         values = configured.get(name) or {options[name]}
         if not any(value is not (switch != name) for value in values):
-            return False
-    return True
+            unset.append(f"-D{name}={'ON' if switch == name else 'OFF'}")
+    return tuple(unset)
+
+
+def _switched_on(evidence: Evidence, facts: Facts) -> bool:
+    """Whether the build options `evidence` is behind hold in some CI build (see `_unset`)."""
+    return not _unset(evidence, facts)
+
+
+def switched_off(
+    requirement: Requirement, facts: Facts, compiler: str | None
+) -> tuple[tuple[str, tuple[str, ...]], ...]:
+    """Where a setting found for `requirement` is in no CI build, each place with the definitions that would build
+    it (see `_unset`; upstream #772)."""
+    found = ((evidence.where, _unset(evidence, facts)) for evidence in requirement.found(facts, compiler))
+    return tuple(dict.fromkeys(place for place in found if place[1]))
 
 
 def _cmake_options(facts: Facts) -> dict[str, bool]:
@@ -575,5 +592,6 @@ __all__ = [
     "practices_of",
     "required",
     "requirement_reader",
+    "switched_off",
     "unsettled",
 ]

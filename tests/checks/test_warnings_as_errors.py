@@ -57,6 +57,18 @@ class WarningsAsErrorsTests(unittest.TestCase):
         result = self._run({"CMakeLists.txt": "add_compile_options(-Werror)\nadd_compile_options(-w)\n"})
         self.assertEqual(result.status, Status.FAIL)
 
+    def test_werror_behind_an_option_no_ci_build_sets_is_named(self) -> None:
+        """Upstream #772: the result says what is there and the definition that would build it."""
+        behind = {"CMakeLists.txt": 'option(WERROR "" OFF)\nif(WERROR)\n  add_compile_options(-Werror)\nendif()\n'}
+        result = self._run(behind)
+        self.assertEqual((result.status, result.message), (Status.FAIL, SEARCHED))
+        self.assertEqual(
+            result.details[1:],
+            ("-Werror is set in CMakeLists.txt only with -DWERROR=ON, which no CI build is configured with",),
+        )
+        built = self._run({**behind, **github_job("ubuntu-latest", "cmake -B b -DWERROR=ON")})
+        self.assertEqual(built, Result.passed("warnings are treated as errors with -Werror"))
+
     def test_passes_with_werror_in_an_optional_configuration(self) -> None:
         result = self._run(WELL_CONFIGURED)
         self.assertEqual(result.status, Status.PASS)

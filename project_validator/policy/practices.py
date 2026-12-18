@@ -41,10 +41,20 @@ def _missing(compiled: Compiled) -> tuple[str, ...]:
 
 
 def _why(answer: PracticeAnswer) -> tuple[str, ...]:
-    """What meets a requirement elsewhere but does not reach here, where each requirement is missing, and each tool
-    that would meet one that is configured but not run."""
+    """What meets a requirement elsewhere but does not reach here, where each requirement is missing, each tool
+    that would meet one that is configured but not run, and what is set behind build options no CI build sets."""
     lacking = (_lacked(name, places) for name, places in answer.lacking)
-    return (*_unreached(answer), *lacking, *(configured_idle(tool, paths) for tool, paths in answer.idle))
+    idle = (configured_idle(tool, paths) for tool, paths in answer.idle)
+    return (*_unreached(answer), *lacking, *idle, *_switched_off(answer))
+
+
+def _switched_off(answer: PracticeAnswer) -> tuple[str, ...]:
+    """`-Werror is set in CMakeLists.txt only with -DWERROR=ON, which no CI build is configured with` (upstream
+    #772)."""
+    return tuple(
+        f"{name} is set in {where} only with {' '.join(definitions)}, which no CI build is configured with"
+        for name, where, definitions in answer.switched_off
+    )
 
 
 def _unreached(answer: PracticeAnswer) -> tuple[str, ...]:
@@ -135,7 +145,8 @@ def judge_any_one(answer: PracticeAnswer, *, allow_unknown: bool) -> Result:
         verb = "is" if len(answer.parts_found) == 1 else "are"
         message = f"warnings are only partly treated as errors: {found} {verb} set, not {missing}"
         return Result.warned(message, hint, held="rest")
-    return missed(words.failed or f"warnings are not treated as errors in {words.searched}", *_unreached(answer), hint)
+    failed = words.failed or f"warnings are not treated as errors in {words.searched}"
+    return missed(failed, *_unreached(answer), hint, *_switched_off(answer))
 
 
 judge_hardening = judge_settings
