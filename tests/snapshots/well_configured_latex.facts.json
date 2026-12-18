@@ -730,6 +730,7 @@
       "languages": [
         "LaTeX"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:7:9 (jobs.build.steps[1])",
       "paths": [
         "main.tex"
@@ -761,6 +762,7 @@
       "languages": [
         "LaTeX"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:7:9 (jobs.build.steps[1])",
       "paths": [
         "main.tex"
@@ -792,6 +794,7 @@
       "languages": [
         "LaTeX"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:7:9 (jobs.build.steps[1])",
       "paths": [
         "main.tex"
@@ -857,6 +860,7 @@
         "Swift",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/copy-paste-detection.yml:6:9 (jobs.copy-paste-detection.steps[1].run)",
       "paths": [
         "."
@@ -922,6 +926,7 @@
         "Swift",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/copy-paste-detection.yml:6:9 (jobs.copy-paste-detection.steps[1].run)",
       "paths": [
         "."

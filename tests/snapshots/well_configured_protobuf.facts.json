@@ -731,6 +731,7 @@
       "languages": [
         "Protobuf"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:7:9 (jobs.buf.steps[1])",
       "paths": [],
       "provides": {
@@ -760,6 +761,7 @@
       "languages": [
         "Protobuf"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:7:9 (jobs.buf.steps[1])",
       "paths": [],
       "provides": {
@@ -789,6 +791,7 @@
       "languages": [
         "Protobuf"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:7:9 (jobs.buf.steps[1])",
       "paths": [],
       "provides": {
@@ -818,6 +821,7 @@
       "languages": [
         "Protobuf"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:7:9 (jobs.buf.steps[1])",
       "paths": [],
       "provides": {

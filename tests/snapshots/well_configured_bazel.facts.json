@@ -658,6 +658,7 @@
       "languages": [
         "Bazel"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:8:9 (jobs.lint.steps[2].run)",
       "paths": [
         "."

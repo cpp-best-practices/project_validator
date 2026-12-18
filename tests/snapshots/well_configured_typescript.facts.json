@@ -3451,6 +3451,7 @@
         "JavaScript",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": "package.json:scripts.format:check",
       "paths": [
         "."
@@ -3485,6 +3486,7 @@
         "JavaScript",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": "package.json:scripts.lint",
       "paths": [
         "."
@@ -3519,6 +3521,7 @@
         "JavaScript",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": "package.json:scripts.lint",
       "paths": [
         "."
@@ -3556,6 +3559,7 @@
         "JavaScript",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": "package.json:scripts.lint",
       "paths": [
         "."
@@ -3595,6 +3599,7 @@
       "languages": [
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": "package.json:scripts.typecheck",
       "paths": [],
       "provides": {
@@ -3630,6 +3635,7 @@
         "JavaScript",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": "package.json:scripts.test",
       "paths": [],
       "provides": {
@@ -3662,6 +3668,7 @@
         "JavaScript",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": "package.json:scripts.test",
       "paths": [],
       "provides": {
@@ -3697,6 +3704,7 @@
         "JavaScript",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:18:9 (jobs.test.steps[7].run)",
       "paths": [],
       "provides": {
@@ -3727,6 +3735,7 @@
         "JavaScript",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:19:9 (jobs.test.steps[8].run)",
       "paths": [],
       "provides": {
@@ -3760,6 +3769,7 @@
         "JavaScript",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)",
       "paths": [
         "fuzz/add.fuzz.ts"
@@ -3794,6 +3804,7 @@
         "JavaScript",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": "package.json:scripts.format:check",
       "paths": [
         "."
@@ -3828,6 +3839,7 @@
         "JavaScript",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": "package.json:scripts.lint",
       "paths": [
         "."
@@ -3862,6 +3874,7 @@
         "JavaScript",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": "package.json:scripts.lint",
       "paths": [
         "."
@@ -3899,6 +3912,7 @@
         "JavaScript",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": "package.json:scripts.lint",
       "paths": [
         "."
@@ -3938,6 +3952,7 @@
       "languages": [
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": "package.json:scripts.typecheck",
       "paths": [],
       "provides": {
@@ -3973,6 +3988,7 @@
         "JavaScript",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": "package.json:scripts.test",
       "paths": [],
       "provides": {
@@ -4005,6 +4021,7 @@
         "JavaScript",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": "package.json:scripts.test",
       "paths": [],
       "provides": {
@@ -4040,6 +4057,7 @@
         "JavaScript",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:18:9 (jobs.test.steps[7].run)",
       "paths": [],
       "provides": {
@@ -4070,6 +4088,7 @@
         "JavaScript",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:19:9 (jobs.test.steps[8].run)",
       "paths": [],
       "provides": {
@@ -4103,6 +4122,7 @@
         "JavaScript",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)",
       "paths": [
         "fuzz/add.fuzz.ts"
@@ -4137,6 +4157,7 @@
         "JavaScript",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": "package.json:scripts.format:check",
       "paths": [
         "."
@@ -4171,6 +4192,7 @@
         "JavaScript",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": "package.json:scripts.lint",
       "paths": [
         "."
@@ -4205,6 +4227,7 @@
         "JavaScript",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": "package.json:scripts.lint",
       "paths": [
         "."
@@ -4242,6 +4265,7 @@
         "JavaScript",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": "package.json:scripts.lint",
       "paths": [
         "."
@@ -4281,6 +4305,7 @@
       "languages": [
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": "package.json:scripts.typecheck",
       "paths": [],
       "provides": {
@@ -4316,6 +4341,7 @@
         "JavaScript",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": "package.json:scripts.test",
       "paths": [],
       "provides": {
@@ -4348,6 +4374,7 @@
         "JavaScript",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": "package.json:scripts.test",
       "paths": [],
       "provides": {
@@ -4383,6 +4410,7 @@
         "JavaScript",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:18:9 (jobs.test.steps[7].run)",
       "paths": [],
       "provides": {
@@ -4413,6 +4441,7 @@
         "JavaScript",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:19:9 (jobs.test.steps[8].run)",
       "paths": [],
       "provides": {
@@ -4446,6 +4475,7 @@
         "JavaScript",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)",
       "paths": [
         "fuzz/add.fuzz.ts"
@@ -4480,6 +4510,7 @@
         "JavaScript",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": "package.json:scripts.format:check",
       "paths": [
         "."
@@ -4514,6 +4545,7 @@
         "JavaScript",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": "package.json:scripts.lint",
       "paths": [
         "."
@@ -4548,6 +4580,7 @@
         "JavaScript",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": "package.json:scripts.lint",
       "paths": [
         "."
@@ -4585,6 +4618,7 @@
         "JavaScript",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": "package.json:scripts.lint",
       "paths": [
         "."
@@ -4624,6 +4658,7 @@
       "languages": [
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": "package.json:scripts.typecheck",
       "paths": [],
       "provides": {
@@ -4659,6 +4694,7 @@
         "JavaScript",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": "package.json:scripts.test",
       "paths": [],
       "provides": {
@@ -4691,6 +4727,7 @@
         "JavaScript",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": "package.json:scripts.test",
       "paths": [],
       "provides": {
@@ -4726,6 +4763,7 @@
         "JavaScript",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:18:9 (jobs.test.steps[7].run)",
       "paths": [],
       "provides": {
@@ -4756,6 +4794,7 @@
         "JavaScript",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:19:9 (jobs.test.steps[8].run)",
       "paths": [],
       "provides": {
@@ -4789,6 +4828,7 @@
         "JavaScript",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)",
       "paths": [
         "fuzz/add.fuzz.ts"
@@ -4823,6 +4863,7 @@
         "JavaScript",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": "package.json:scripts.format:check",
       "paths": [
         "."
@@ -4857,6 +4898,7 @@
         "JavaScript",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": "package.json:scripts.lint",
       "paths": [
         "."
@@ -4891,6 +4933,7 @@
         "JavaScript",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": "package.json:scripts.lint",
       "paths": [
         "."
@@ -4928,6 +4971,7 @@
         "JavaScript",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": "package.json:scripts.lint",
       "paths": [
         "."
@@ -4967,6 +5011,7 @@
       "languages": [
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": "package.json:scripts.typecheck",
       "paths": [],
       "provides": {
@@ -5002,6 +5047,7 @@
         "JavaScript",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": "package.json:scripts.test",
       "paths": [],
       "provides": {
@@ -5034,6 +5080,7 @@
         "JavaScript",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": "package.json:scripts.test",
       "paths": [],
       "provides": {
@@ -5069,6 +5116,7 @@
         "JavaScript",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:18:9 (jobs.test.steps[7].run)",
       "paths": [],
       "provides": {
@@ -5099,6 +5147,7 @@
         "JavaScript",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:19:9 (jobs.test.steps[8].run)",
       "paths": [],
       "provides": {
@@ -5132,6 +5181,7 @@
         "JavaScript",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)",
       "paths": [
         "fuzz/add.fuzz.ts"
@@ -5166,6 +5216,7 @@
         "JavaScript",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": "package.json:scripts.format:check",
       "paths": [
         "."
@@ -5200,6 +5251,7 @@
         "JavaScript",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": "package.json:scripts.lint",
       "paths": [
         "."
@@ -5234,6 +5286,7 @@
         "JavaScript",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": "package.json:scripts.lint",
       "paths": [
         "."
@@ -5271,6 +5324,7 @@
         "JavaScript",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": "package.json:scripts.lint",
       "paths": [
         "."
@@ -5310,6 +5364,7 @@
       "languages": [
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": "package.json:scripts.typecheck",
       "paths": [],
       "provides": {
@@ -5345,6 +5400,7 @@
         "JavaScript",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": "package.json:scripts.test",
       "paths": [],
       "provides": {
@@ -5377,6 +5433,7 @@
         "JavaScript",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": "package.json:scripts.test",
       "paths": [],
       "provides": {
@@ -5412,6 +5469,7 @@
         "JavaScript",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:18:9 (jobs.test.steps[7].run)",
       "paths": [],
       "provides": {
@@ -5442,6 +5500,7 @@
         "JavaScript",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:19:9 (jobs.test.steps[8].run)",
       "paths": [],
       "provides": {
@@ -5475,6 +5534,7 @@
         "JavaScript",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:20:9 (jobs.test.steps[9].run)",
       "paths": [
         "fuzz/add.fuzz.ts"
@@ -5542,6 +5602,7 @@
         "Swift",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/copy-paste-detection.yml:6:9 (jobs.copy-paste-detection.steps[1].run)",
       "paths": [
         "."
@@ -5607,6 +5668,7 @@
         "Swift",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/copy-paste-detection.yml:6:9 (jobs.copy-paste-detection.steps[1].run)",
       "paths": [
         "."
@@ -5641,6 +5703,7 @@
         "JavaScript",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/function-limits.yml:7:9 (jobs.function-limits.steps[2].run)",
       "paths": [
         "."

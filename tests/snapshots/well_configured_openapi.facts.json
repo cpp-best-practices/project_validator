@@ -781,6 +781,7 @@
         "AsyncAPI",
         "OpenAPI"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:7:9 (jobs.lint.steps[1])",
       "paths": [],
       "provides": {
@@ -816,6 +817,7 @@
       "languages": [
         "OpenAPI"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:10:9 (jobs.lint.steps[2].run)",
       "paths": [],
       "provides": {
@@ -853,6 +855,7 @@
       "languages": [
         "OpenAPI"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:17:9 (jobs.breaking.steps[1])",
       "paths": [],
       "provides": {

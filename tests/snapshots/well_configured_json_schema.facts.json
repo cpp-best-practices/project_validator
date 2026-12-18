@@ -974,6 +974,7 @@
       "languages": [
         "JSON Schema"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci-lint.yml:10:9 (jobs.ci-lint.steps[4].run)",
       "paths": [],
       "provides": {
@@ -1005,6 +1006,7 @@
       "languages": [
         "JSON Schema"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:7:9 (jobs.validate.steps[1].run)",
       "paths": [],
       "provides": {
@@ -1036,6 +1038,7 @@
       "languages": [
         "JSON Schema"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:8:9 (jobs.validate.steps[2].run)",
       "paths": [
         "examples/valid/*.json"
@@ -1072,6 +1075,7 @@
       "languages": [
         "JSON Schema"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:9:9 (jobs.validate.steps[3].run)",
       "paths": [
         "examples/invalid/*.json"
@@ -1108,6 +1112,7 @@
       "languages": [
         "JSON Schema"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:12:9 (jobs.validate.steps[6].run)",
       "paths": [],
       "provides": {
@@ -1137,6 +1142,7 @@
       "languages": [
         "JSON Schema"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:13:9 (jobs.validate.steps[7].run)",
       "paths": [
         "."

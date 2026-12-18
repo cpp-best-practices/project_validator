@@ -1674,6 +1674,7 @@
       "languages": [
         "Racket"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:21:9 (jobs.test.steps[3].run)",
       "paths": [],
       "provides": {
@@ -1703,6 +1704,7 @@
       "languages": [
         "Racket"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:21:9 (jobs.test.steps[3].run)",
       "paths": [],
       "provides": {
@@ -1732,6 +1734,7 @@
       "languages": [
         "Racket"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:21:9 (jobs.test.steps[3].run)",
       "paths": [],
       "provides": {
@@ -1761,6 +1764,7 @@
       "languages": [
         "Racket"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:21:9 (jobs.test.steps[3].run)",
       "paths": [],
       "provides": {
@@ -1790,6 +1794,7 @@
       "languages": [
         "Racket"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:21:9 (jobs.test.steps[3].run)",
       "paths": [],
       "provides": {
@@ -1819,6 +1824,7 @@
       "languages": [
         "Racket"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:21:9 (jobs.test.steps[3].run)",
       "paths": [],
       "provides": {
@@ -1848,6 +1854,7 @@
       "languages": [
         "Racket"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:21:9 (jobs.test.steps[3].run)",
       "paths": [],
       "provides": {
@@ -1877,6 +1884,7 @@
       "languages": [
         "Racket"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:31:9 (jobs.coverage.steps[3].run)",
       "paths": [
         "."
@@ -1908,6 +1916,7 @@
       "languages": [
         "Racket"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:31:9 (jobs.coverage.steps[3].run)",
       "paths": [
         "."
@@ -1940,6 +1949,7 @@
       "languages": [
         "Racket"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:32:9 (jobs.coverage.steps[4].run)",
       "paths": [],
       "provides": {
@@ -1969,6 +1979,7 @@
       "languages": [
         "Racket"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:34:9 (jobs.coverage.steps[6].run)",
       "paths": [
         "."

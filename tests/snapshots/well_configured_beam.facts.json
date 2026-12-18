@@ -2051,6 +2051,7 @@
       "languages": [
         "Elixir"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:17:9 (jobs.test.steps[3].run)",
       "paths": [],
       "provides": {
@@ -2080,6 +2081,7 @@
       "languages": [
         "Elixir"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:19:9 (jobs.test.steps[5].run)",
       "paths": [],
       "provides": {
@@ -2110,6 +2112,7 @@
         "Elixir",
         "Erlang"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:20:9 (jobs.test.steps[6].run)",
       "paths": [],
       "provides": {
@@ -2142,6 +2145,7 @@
       "languages": [
         "Elixir"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:21:9 (jobs.test.steps[7].run)",
       "paths": [],
       "provides": {
@@ -2171,6 +2175,7 @@
       "languages": [
         "Elixir"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:22:9 (jobs.test.steps[8].run)",
       "paths": [],
       "provides": {
@@ -2201,6 +2206,7 @@
         "Elixir",
         "Erlang"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:23:9 (jobs.test.steps[9].run)",
       "paths": [],
       "provides": {
@@ -2231,6 +2237,7 @@
         "Elixir",
         "Erlang"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:23:9 (jobs.test.steps[9].run)",
       "paths": [],
       "provides": {
@@ -2261,6 +2268,7 @@
       "languages": [
         "Elixir"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:17:9 (jobs.test.steps[3].run)",
       "paths": [],
       "provides": {
@@ -2290,6 +2298,7 @@
       "languages": [
         "Elixir"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:19:9 (jobs.test.steps[5].run)",
       "paths": [],
       "provides": {
@@ -2320,6 +2329,7 @@
         "Elixir",
         "Erlang"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:20:9 (jobs.test.steps[6].run)",
       "paths": [],
       "provides": {
@@ -2352,6 +2362,7 @@
       "languages": [
         "Elixir"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:21:9 (jobs.test.steps[7].run)",
       "paths": [],
       "provides": {
@@ -2381,6 +2392,7 @@
       "languages": [
         "Elixir"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:22:9 (jobs.test.steps[8].run)",
       "paths": [],
       "provides": {
@@ -2411,6 +2423,7 @@
         "Elixir",
         "Erlang"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:23:9 (jobs.test.steps[9].run)",
       "paths": [],
       "provides": {
@@ -2441,6 +2454,7 @@
         "Elixir",
         "Erlang"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:23:9 (jobs.test.steps[9].run)",
       "paths": [],
       "provides": {
@@ -2471,6 +2485,7 @@
       "languages": [
         "Elixir"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:17:9 (jobs.test.steps[3].run)",
       "paths": [],
       "provides": {
@@ -2500,6 +2515,7 @@
       "languages": [
         "Elixir"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:19:9 (jobs.test.steps[5].run)",
       "paths": [],
       "provides": {
@@ -2530,6 +2546,7 @@
         "Elixir",
         "Erlang"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:20:9 (jobs.test.steps[6].run)",
       "paths": [],
       "provides": {
@@ -2562,6 +2579,7 @@
       "languages": [
         "Elixir"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:21:9 (jobs.test.steps[7].run)",
       "paths": [],
       "provides": {
@@ -2591,6 +2609,7 @@
       "languages": [
         "Elixir"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:22:9 (jobs.test.steps[8].run)",
       "paths": [],
       "provides": {
@@ -2621,6 +2640,7 @@
         "Elixir",
         "Erlang"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:23:9 (jobs.test.steps[9].run)",
       "paths": [],
       "provides": {
@@ -2651,6 +2671,7 @@
         "Elixir",
         "Erlang"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:23:9 (jobs.test.steps[9].run)",
       "paths": [],
       "provides": {
@@ -2681,6 +2702,7 @@
       "languages": [
         "Elixir"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:17:9 (jobs.test.steps[3].run)",
       "paths": [],
       "provides": {
@@ -2710,6 +2732,7 @@
       "languages": [
         "Elixir"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:19:9 (jobs.test.steps[5].run)",
       "paths": [],
       "provides": {
@@ -2740,6 +2763,7 @@
         "Elixir",
         "Erlang"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:20:9 (jobs.test.steps[6].run)",
       "paths": [],
       "provides": {
@@ -2772,6 +2796,7 @@
       "languages": [
         "Elixir"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:21:9 (jobs.test.steps[7].run)",
       "paths": [],
       "provides": {
@@ -2801,6 +2826,7 @@
       "languages": [
         "Elixir"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:22:9 (jobs.test.steps[8].run)",
       "paths": [],
       "provides": {
@@ -2831,6 +2857,7 @@
         "Elixir",
         "Erlang"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:23:9 (jobs.test.steps[9].run)",
       "paths": [],
       "provides": {
@@ -2861,6 +2888,7 @@
         "Elixir",
         "Erlang"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:23:9 (jobs.test.steps[9].run)",
       "paths": [],
       "provides": {
@@ -2891,6 +2919,7 @@
       "languages": [
         "Erlang"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:34:9 (jobs.erlang.steps[3].run)",
       "paths": [
         "src/**/*.erl"
@@ -2922,6 +2951,7 @@
       "languages": [
         "Erlang"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:35:9 (jobs.erlang.steps[4].run)",
       "paths": [],
       "provides": {
@@ -2951,6 +2981,7 @@
       "languages": [
         "Erlang"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:36:9 (jobs.erlang.steps[5].run)",
       "paths": [
         "src"
@@ -3019,6 +3050,7 @@
         "Swift",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/copy-paste-detection.yml:6:9 (jobs.copy-paste-detection.steps[1].run)",
       "paths": [
         "."
@@ -3084,6 +3116,7 @@
         "Swift",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/copy-paste-detection.yml:6:9 (jobs.copy-paste-detection.steps[1].run)",
       "paths": [
         "."

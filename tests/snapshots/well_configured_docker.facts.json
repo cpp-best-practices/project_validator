@@ -848,6 +848,7 @@
       "languages": [
         "Dockerfile"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:7:9 (jobs.lint.steps[1])",
       "paths": [
         "Dockerfile"
@@ -882,6 +883,7 @@
       "languages": [
         "Dockerfile"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:10:9 (jobs.lint.steps[2])",
       "paths": [
         "."
@@ -916,6 +918,7 @@
       "languages": [
         "Dockerfile"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:19:9 (jobs.image.steps[1].run)",
       "paths": [
         "."
@@ -947,6 +950,7 @@
       "languages": [
         "Dockerfile"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:20:9 (jobs.image.steps[2].run)",
       "paths": [],
       "provides": {
@@ -976,6 +980,7 @@
       "languages": [
         "Dockerfile"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:21:9 (jobs.image.steps[3].run)",
       "paths": [],
       "provides": {

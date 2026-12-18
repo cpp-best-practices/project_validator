@@ -658,6 +658,7 @@
       "languages": [
         "Typst"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:9:9 (jobs.build.steps[3].run)",
       "paths": [
         "main.typ"
@@ -689,6 +690,7 @@
       "languages": [
         "Typst"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:10:9 (jobs.build.steps[4].run)",
       "paths": [
         "main.typ"

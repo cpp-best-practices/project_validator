@@ -54,6 +54,8 @@ class Ran:
     name: str
     levels: frozenset[str]
     read: tuple[str, ...] = ()
+    # Whether one of its runs names the rules it runs (see `Run.names_rules`).
+    names_rules: bool = False
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -131,8 +133,10 @@ class ToolAnswer:
         return tuple(dict.fromkeys(found))
 
     def undefined(self) -> tuple[str, ...]:
-        """The tools CI runs at the answer's level that need a definition the project lacks."""
-        needing = {tool.name for tool in self.known if tool.needs_definition} - {name for name, _ in self.defined}
+        """The tools CI runs at the answer's level that need a definition the project lacks: no file defines their
+        rules, and no run of theirs names them."""
+        given = {name for name, _ in self.defined} | {ran.name for ran in self.runs if ran.names_rules}
+        needing = {tool.name for tool in self.known if tool.needs_definition} - given
         return tuple(name for name in self.providing() if name in needing)
 
     def required_idle(self) -> tuple[str, ...]:
@@ -215,10 +219,15 @@ def _runs(
     lesser = (run for run, lesser in _ungating(asked, language, unit, facts, auxiliary) if lesser)
     levels: dict[str, set[str]] = {}
     read: dict[str, dict[str, None]] = {}
-    for run in (*runs_of(aspect, language, unit, facts, auxiliary=auxiliary), *lesser):
+    ran = (*runs_of(aspect, language, unit, facts, auxiliary=auxiliary), *lesser)
+    for run in ran:
         levels.setdefault(run.tool, set()).update(run.provides[aspect])
         read.setdefault(run.tool, {}).update(dict.fromkeys(run.read))
-    return tuple(Ran(name=name, levels=frozenset(found), read=tuple(read[name])) for name, found in levels.items())
+    naming = {run.tool for run in ran if run.names_rules}
+    return tuple(
+        Ran(name=name, levels=frozenset(found), read=tuple(read[name]), names_rules=name in naming)
+        for name, found in levels.items()
+    )
 
 
 def _advisory(

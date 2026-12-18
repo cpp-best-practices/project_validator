@@ -1676,6 +1676,7 @@
       "languages": [
         "Terraform"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:13:9 (jobs.validate.steps[2].run)",
       "paths": [],
       "provides": {
@@ -1705,6 +1706,7 @@
       "languages": [
         "Terraform"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:15:9 (jobs.validate.steps[4].run)",
       "paths": [],
       "provides": {
@@ -1734,6 +1736,7 @@
       "languages": [
         "Terraform"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.validate.steps[5].run)",
       "paths": [],
       "provides": {
@@ -1763,6 +1766,7 @@
       "languages": [
         "Terraform"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:13:9 (jobs.validate.steps[2].run)",
       "paths": [],
       "provides": {
@@ -1792,6 +1796,7 @@
       "languages": [
         "Terraform"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:15:9 (jobs.validate.steps[4].run)",
       "paths": [],
       "provides": {
@@ -1821,6 +1826,7 @@
       "languages": [
         "Terraform"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.validate.steps[5].run)",
       "paths": [],
       "provides": {
@@ -1850,6 +1856,7 @@
       "languages": [
         "Terraform"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:13:9 (jobs.validate.steps[2].run)",
       "paths": [],
       "provides": {
@@ -1879,6 +1886,7 @@
       "languages": [
         "Terraform"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:15:9 (jobs.validate.steps[4].run)",
       "paths": [],
       "provides": {
@@ -1908,6 +1916,7 @@
       "languages": [
         "Terraform"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.validate.steps[5].run)",
       "paths": [],
       "provides": {
@@ -1937,6 +1946,7 @@
       "languages": [
         "Terraform"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:13:9 (jobs.validate.steps[2].run)",
       "paths": [],
       "provides": {
@@ -1966,6 +1976,7 @@
       "languages": [
         "Terraform"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:15:9 (jobs.validate.steps[4].run)",
       "paths": [],
       "provides": {
@@ -1995,6 +2006,7 @@
       "languages": [
         "Terraform"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.validate.steps[5].run)",
       "paths": [],
       "provides": {
@@ -2024,6 +2036,7 @@
       "languages": [
         "Terraform"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:13:9 (jobs.validate.steps[2].run)",
       "paths": [],
       "provides": {
@@ -2053,6 +2066,7 @@
       "languages": [
         "Terraform"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:15:9 (jobs.validate.steps[4].run)",
       "paths": [],
       "provides": {
@@ -2082,6 +2096,7 @@
       "languages": [
         "Terraform"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.validate.steps[5].run)",
       "paths": [],
       "provides": {
@@ -2111,6 +2126,7 @@
       "languages": [
         "Terraform"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:13:9 (jobs.validate.steps[2].run)",
       "paths": [],
       "provides": {
@@ -2140,6 +2156,7 @@
       "languages": [
         "Terraform"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:15:9 (jobs.validate.steps[4].run)",
       "paths": [],
       "provides": {
@@ -2169,6 +2186,7 @@
       "languages": [
         "Terraform"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.validate.steps[5].run)",
       "paths": [],
       "provides": {
@@ -2198,6 +2216,7 @@
       "languages": [
         "Terraform"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:22:9 (jobs.lint.steps[2].run)",
       "paths": [],
       "provides": {
@@ -2227,6 +2246,7 @@
       "languages": [
         "Terraform"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:23:9 (jobs.lint.steps[3].run)",
       "paths": [],
       "provides": {
@@ -2256,6 +2276,7 @@
       "languages": [
         "Terraform"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:24:9 (jobs.lint.steps[4])",
       "paths": [
         "."

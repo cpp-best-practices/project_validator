@@ -2345,6 +2345,7 @@
       "languages": [
         "OCaml"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[4].run)",
       "paths": [],
       "provides": {
@@ -2376,6 +2377,7 @@
       "languages": [
         "OCaml"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[4].run)",
       "paths": [],
       "provides": {
@@ -2408,6 +2410,7 @@
       "languages": [
         "OCaml"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:17:9 (jobs.test.steps[5].run)",
       "paths": [],
       "provides": {
@@ -2440,6 +2443,7 @@
       "languages": [
         "OCaml"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[4].run)",
       "paths": [],
       "provides": {
@@ -2471,6 +2475,7 @@
       "languages": [
         "OCaml"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[4].run)",
       "paths": [],
       "provides": {
@@ -2503,6 +2508,7 @@
       "languages": [
         "OCaml"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:17:9 (jobs.test.steps[5].run)",
       "paths": [],
       "provides": {
@@ -2535,6 +2541,7 @@
       "languages": [
         "OCaml"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[4].run)",
       "paths": [],
       "provides": {
@@ -2566,6 +2573,7 @@
       "languages": [
         "OCaml"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[4].run)",
       "paths": [],
       "provides": {
@@ -2598,6 +2606,7 @@
       "languages": [
         "OCaml"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:17:9 (jobs.test.steps[5].run)",
       "paths": [],
       "provides": {
@@ -2630,6 +2639,7 @@
       "languages": [
         "OCaml"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[4].run)",
       "paths": [],
       "provides": {
@@ -2661,6 +2671,7 @@
       "languages": [
         "OCaml"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[4].run)",
       "paths": [],
       "provides": {
@@ -2693,6 +2704,7 @@
       "languages": [
         "OCaml"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:17:9 (jobs.test.steps[5].run)",
       "paths": [],
       "provides": {
@@ -2725,6 +2737,7 @@
       "languages": [
         "OCaml"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[4].run)",
       "paths": [],
       "provides": {
@@ -2756,6 +2769,7 @@
       "languages": [
         "OCaml"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[4].run)",
       "paths": [],
       "provides": {
@@ -2788,6 +2802,7 @@
       "languages": [
         "OCaml"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:17:9 (jobs.test.steps[5].run)",
       "paths": [],
       "provides": {
@@ -2820,6 +2835,7 @@
       "languages": [
         "OCaml"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[4].run)",
       "paths": [],
       "provides": {
@@ -2851,6 +2867,7 @@
       "languages": [
         "OCaml"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[4].run)",
       "paths": [],
       "provides": {
@@ -2883,6 +2900,7 @@
       "languages": [
         "OCaml"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:17:9 (jobs.test.steps[5].run)",
       "paths": [],
       "provides": {
@@ -2915,6 +2933,7 @@
       "languages": [
         "OCaml"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:27:9 (jobs.lint.steps[3].run)",
       "paths": [],
       "provides": {
@@ -2946,6 +2965,7 @@
       "languages": [
         "OCaml"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:28:9 (jobs.lint.steps[4].run)",
       "paths": [
         "."
@@ -3013,6 +3033,7 @@
         "Swift",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/copy-paste-detection.yml:6:9 (jobs.copy-paste-detection.steps[1].run)",
       "paths": [
         "."
@@ -3078,6 +3099,7 @@
         "Swift",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/copy-paste-detection.yml:6:9 (jobs.copy-paste-detection.steps[1].run)",
       "paths": [
         "."

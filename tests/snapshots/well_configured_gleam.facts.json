@@ -684,6 +684,7 @@
       "languages": [
         "Gleam"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:11:9 (jobs.test.steps[2].run)",
       "paths": [
         "src",
@@ -716,6 +717,7 @@
       "languages": [
         "Gleam"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:12:9 (jobs.test.steps[3].run)",
       "paths": [
         "test"

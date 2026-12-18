@@ -689,6 +689,7 @@
       "languages": [
         "Data Package"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:10:9 (jobs.validate.steps[2].run)",
       "paths": [],
       "provides": {

@@ -76,6 +76,9 @@ class Run:
     unlanded: str = ""
     # The only languages it analyses, where the run names them; None: all the tool reads.
     only: Only | None = None
+    # Whether its command names the rules it runs (`clang-tidy -checks=…`): the tool then needs no defining file
+    # (upstream #780).
+    names_rules: bool = False
 
 
 type Claim = Callable[[Command, Facts], Run | None]
@@ -227,6 +230,8 @@ class ToolRun(Fact):
     reached: Reached | None = None
     # See `Run.unlanded`.
     unlanded: str = ""
+    # See `Run.names_rules`.
+    names_rules: bool = False
 
     def reaches(self, path: str) -> bool:
         """Whether the run reaches project file `path`, given the paths its command names and its settings."""
@@ -1384,6 +1389,7 @@ def _tool_run(tool: Tool, command: Command, run: Run, sources: _Sources, scoped:
         included=command.included or scoped.included,
         reached=run.reached,
         unlanded=run.unlanded,
+        names_rules=run.names_rules,
     )
 
 

@@ -945,6 +945,7 @@
       "languages": [
         "XML Schema"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:8:9 (jobs.validate.steps[2].run)",
       "paths": [],
       "provides": {
@@ -974,6 +975,7 @@
       "languages": [
         "XML Schema"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:9:9 (jobs.validate.steps[3].run)",
       "paths": [
         "examples/valid/*.xml"
@@ -1009,6 +1011,7 @@
         "XML Schema",
         "XSLT"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:10:9 (jobs.validate.steps[4].run)",
       "paths": [
         "schema",
@@ -1045,6 +1048,7 @@
       "languages": [
         "XSLT"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.xspec.steps[2].run)",
       "paths": [],
       "provides": {

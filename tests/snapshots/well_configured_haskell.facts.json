@@ -2284,6 +2284,7 @@
       "languages": [
         "Haskell"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:14:9 (jobs.test.steps[2].run)",
       "paths": [
         "test"
@@ -2315,6 +2316,7 @@
       "languages": [
         "Haskell"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:14:9 (jobs.test.steps[2].run)",
       "paths": [
         "test"
@@ -2349,6 +2351,7 @@
       "languages": [
         "Haskell"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:15:9 (jobs.test.steps[3].run)",
       "paths": [],
       "provides": {
@@ -2381,6 +2384,7 @@
       "languages": [
         "Haskell"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[4].run)",
       "paths": [],
       "provides": {
@@ -2410,6 +2414,7 @@
       "languages": [
         "Haskell"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:14:9 (jobs.test.steps[2].run)",
       "paths": [
         "test"
@@ -2441,42 +2446,11 @@
       "languages": [
         "Haskell"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:14:9 (jobs.test.steps[2].run)",
       "paths": [
         "test"
       ],
-      "provides": {
-        "coverage": [
-          "branch reported",
-          "branch",
-          "region reported",
-          "region"
-        ]
-      },
-      "reached": null,
-      "read": [],
-      "scope": [
-        "."
-      ],
-      "stops": [],
-      "tool": "HPC",
-      "ungated": "",
-      "unlanded": "",
-      "unread": "",
-      "via": []
-    },
-    {
-      "advisory": "",
-      "excluded": [],
-      "heuristic": false,
-      "included": [],
-      "job": ".github/workflows/ci.yml:test[1]",
-      "kind": "ToolRun",
-      "languages": [
-        "Haskell"
-      ],
-      "origin": ".github/workflows/ci.yml:15:9 (jobs.test.steps[3].run)",
-      "paths": [],
       "provides": {
         "coverage": [
           "branch reported",
@@ -2507,6 +2481,40 @@
       "languages": [
         "Haskell"
       ],
+      "names_rules": false,
+      "origin": ".github/workflows/ci.yml:15:9 (jobs.test.steps[3].run)",
+      "paths": [],
+      "provides": {
+        "coverage": [
+          "branch reported",
+          "branch",
+          "region reported",
+          "region"
+        ]
+      },
+      "reached": null,
+      "read": [],
+      "scope": [
+        "."
+      ],
+      "stops": [],
+      "tool": "HPC",
+      "ungated": "",
+      "unlanded": "",
+      "unread": "",
+      "via": []
+    },
+    {
+      "advisory": "",
+      "excluded": [],
+      "heuristic": false,
+      "included": [],
+      "job": ".github/workflows/ci.yml:test[1]",
+      "kind": "ToolRun",
+      "languages": [
+        "Haskell"
+      ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[4].run)",
       "paths": [],
       "provides": {
@@ -2536,6 +2544,7 @@
       "languages": [
         "Haskell"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:14:9 (jobs.test.steps[2].run)",
       "paths": [
         "test"
@@ -2567,6 +2576,7 @@
       "languages": [
         "Haskell"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:14:9 (jobs.test.steps[2].run)",
       "paths": [
         "test"
@@ -2601,6 +2611,7 @@
       "languages": [
         "Haskell"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:15:9 (jobs.test.steps[3].run)",
       "paths": [],
       "provides": {
@@ -2633,6 +2644,7 @@
       "languages": [
         "Haskell"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[4].run)",
       "paths": [],
       "provides": {
@@ -2662,6 +2674,7 @@
       "languages": [
         "Haskell"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:14:9 (jobs.test.steps[2].run)",
       "paths": [
         "test"
@@ -2693,6 +2706,7 @@
       "languages": [
         "Haskell"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:14:9 (jobs.test.steps[2].run)",
       "paths": [
         "test"
@@ -2727,6 +2741,7 @@
       "languages": [
         "Haskell"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:15:9 (jobs.test.steps[3].run)",
       "paths": [],
       "provides": {
@@ -2759,6 +2774,7 @@
       "languages": [
         "Haskell"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[4].run)",
       "paths": [],
       "provides": {
@@ -2788,6 +2804,7 @@
       "languages": [
         "Haskell"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:14:9 (jobs.test.steps[2].run)",
       "paths": [
         "test"
@@ -2819,6 +2836,7 @@
       "languages": [
         "Haskell"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:14:9 (jobs.test.steps[2].run)",
       "paths": [
         "test"
@@ -2853,6 +2871,7 @@
       "languages": [
         "Haskell"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:15:9 (jobs.test.steps[3].run)",
       "paths": [],
       "provides": {
@@ -2885,6 +2904,7 @@
       "languages": [
         "Haskell"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[4].run)",
       "paths": [],
       "provides": {
@@ -2914,6 +2934,7 @@
       "languages": [
         "Haskell"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:14:9 (jobs.test.steps[2].run)",
       "paths": [
         "test"
@@ -2945,6 +2966,7 @@
       "languages": [
         "Haskell"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:14:9 (jobs.test.steps[2].run)",
       "paths": [
         "test"
@@ -2979,6 +3001,7 @@
       "languages": [
         "Haskell"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:15:9 (jobs.test.steps[3].run)",
       "paths": [],
       "provides": {
@@ -3011,6 +3034,7 @@
       "languages": [
         "Haskell"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[4].run)",
       "paths": [],
       "provides": {
@@ -3040,6 +3064,7 @@
       "languages": [
         "Haskell"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:22:9 (jobs.lint.steps[1])",
       "paths": [],
       "provides": {
@@ -3069,6 +3094,7 @@
       "languages": [
         "Haskell"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:24:9 (jobs.lint.steps[3])",
       "paths": [
         "src",
@@ -3136,6 +3162,7 @@
         "Swift",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/copy-paste-detection.yml:6:9 (jobs.copy-paste-detection.steps[1].run)",
       "paths": [
         "."
@@ -3201,6 +3228,7 @@
         "Swift",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/copy-paste-detection.yml:6:9 (jobs.copy-paste-detection.steps[1].run)",
       "paths": [
         "."

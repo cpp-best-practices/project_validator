@@ -903,6 +903,7 @@
       "languages": [
         "GitHub Action"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci-lint.yml:7:9 (jobs.ci-lint.steps[1].run)",
       "paths": [
         ".github"
@@ -936,6 +937,7 @@
       "languages": [
         "GitHub Action"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci-lint.yml:8:9 (jobs.ci-lint.steps[2])",
       "paths": [],
       "provides": {
@@ -965,6 +967,7 @@
       "languages": [
         "GitHub Action"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:10:9 (jobs.test.steps[1])",
       "paths": [],
       "provides": {
@@ -994,6 +997,7 @@
       "languages": [
         "GitHub Action"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:10:9 (jobs.test.steps[1])",
       "paths": [],
       "provides": {
@@ -1023,6 +1027,7 @@
       "languages": [
         "GitHub Action"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:10:9 (jobs.test.steps[1])",
       "paths": [],
       "provides": {

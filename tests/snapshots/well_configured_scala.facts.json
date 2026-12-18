@@ -2074,6 +2074,7 @@
       "languages": [
         "Scala"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[3].run)",
       "paths": [],
       "provides": {
@@ -2103,6 +2104,7 @@
       "languages": [
         "Scala"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:17:9 (jobs.test.steps[4].run)",
       "paths": [],
       "provides": {
@@ -2132,6 +2134,7 @@
       "languages": [
         "Scala"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:18:9 (jobs.test.steps[5].run)",
       "paths": [],
       "provides": {
@@ -2161,6 +2164,7 @@
       "languages": [
         "Scala"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:18:9 (jobs.test.steps[5].run)",
       "paths": [],
       "provides": {
@@ -2193,6 +2197,7 @@
       "languages": [
         "Scala"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:19:9 (jobs.test.steps[6].run)",
       "paths": [],
       "provides": {
@@ -2222,6 +2227,7 @@
       "languages": [
         "Scala"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[3].run)",
       "paths": [],
       "provides": {
@@ -2251,6 +2257,7 @@
       "languages": [
         "Scala"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:17:9 (jobs.test.steps[4].run)",
       "paths": [],
       "provides": {
@@ -2280,6 +2287,7 @@
       "languages": [
         "Scala"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:18:9 (jobs.test.steps[5].run)",
       "paths": [],
       "provides": {
@@ -2309,6 +2317,7 @@
       "languages": [
         "Scala"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:18:9 (jobs.test.steps[5].run)",
       "paths": [],
       "provides": {
@@ -2341,6 +2350,7 @@
       "languages": [
         "Scala"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:19:9 (jobs.test.steps[6].run)",
       "paths": [],
       "provides": {
@@ -2370,6 +2380,7 @@
       "languages": [
         "Scala"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[3].run)",
       "paths": [],
       "provides": {
@@ -2399,6 +2410,7 @@
       "languages": [
         "Scala"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:17:9 (jobs.test.steps[4].run)",
       "paths": [],
       "provides": {
@@ -2428,6 +2440,7 @@
       "languages": [
         "Scala"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:18:9 (jobs.test.steps[5].run)",
       "paths": [],
       "provides": {
@@ -2457,6 +2470,7 @@
       "languages": [
         "Scala"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:18:9 (jobs.test.steps[5].run)",
       "paths": [],
       "provides": {
@@ -2489,6 +2503,7 @@
       "languages": [
         "Scala"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:19:9 (jobs.test.steps[6].run)",
       "paths": [],
       "provides": {
@@ -2518,6 +2533,7 @@
       "languages": [
         "Scala"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[3].run)",
       "paths": [],
       "provides": {
@@ -2547,6 +2563,7 @@
       "languages": [
         "Scala"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:17:9 (jobs.test.steps[4].run)",
       "paths": [],
       "provides": {
@@ -2576,6 +2593,7 @@
       "languages": [
         "Scala"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:18:9 (jobs.test.steps[5].run)",
       "paths": [],
       "provides": {
@@ -2605,6 +2623,7 @@
       "languages": [
         "Scala"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:18:9 (jobs.test.steps[5].run)",
       "paths": [],
       "provides": {
@@ -2637,6 +2656,7 @@
       "languages": [
         "Scala"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:19:9 (jobs.test.steps[6].run)",
       "paths": [],
       "provides": {
@@ -2666,6 +2686,7 @@
       "languages": [
         "Scala"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[3].run)",
       "paths": [],
       "provides": {
@@ -2695,6 +2716,7 @@
       "languages": [
         "Scala"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:17:9 (jobs.test.steps[4].run)",
       "paths": [],
       "provides": {
@@ -2724,6 +2746,7 @@
       "languages": [
         "Scala"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:18:9 (jobs.test.steps[5].run)",
       "paths": [],
       "provides": {
@@ -2753,6 +2776,7 @@
       "languages": [
         "Scala"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:18:9 (jobs.test.steps[5].run)",
       "paths": [],
       "provides": {
@@ -2785,6 +2809,7 @@
       "languages": [
         "Scala"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:19:9 (jobs.test.steps[6].run)",
       "paths": [],
       "provides": {
@@ -2814,6 +2839,7 @@
       "languages": [
         "Scala"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[3].run)",
       "paths": [],
       "provides": {
@@ -2843,6 +2869,7 @@
       "languages": [
         "Scala"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:17:9 (jobs.test.steps[4].run)",
       "paths": [],
       "provides": {
@@ -2872,6 +2899,7 @@
       "languages": [
         "Scala"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:18:9 (jobs.test.steps[5].run)",
       "paths": [],
       "provides": {
@@ -2901,6 +2929,7 @@
       "languages": [
         "Scala"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:18:9 (jobs.test.steps[5].run)",
       "paths": [],
       "provides": {
@@ -2933,6 +2962,7 @@
       "languages": [
         "Scala"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:19:9 (jobs.test.steps[6].run)",
       "paths": [],
       "provides": {
@@ -2962,6 +2992,7 @@
       "languages": [
         "Scala"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:25:9 (jobs.scan.steps[1].run)",
       "paths": [
         "."
@@ -3029,6 +3060,7 @@
         "Swift",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/copy-paste-detection.yml:6:9 (jobs.copy-paste-detection.steps[1].run)",
       "paths": [
         "."
@@ -3094,6 +3126,7 @@
         "Swift",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/copy-paste-detection.yml:6:9 (jobs.copy-paste-detection.steps[1].run)",
       "paths": [
         "."
@@ -3127,6 +3160,7 @@
       "languages": [
         "Scala"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/function-limits.yml:7:9 (jobs.function-limits.steps[2].run)",
       "paths": [
         "."

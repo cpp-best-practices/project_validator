@@ -4522,6 +4522,7 @@
       "languages": [
         "Zig"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[2].run)",
       "paths": [
         "."
@@ -4553,6 +4554,7 @@
       "languages": [
         "Zig"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:18:9 (jobs.test.steps[4].run)",
       "paths": [
         "src/shop.zig"
@@ -4584,6 +4586,7 @@
       "languages": [
         "Zig"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[2].run)",
       "paths": [
         "."
@@ -4615,6 +4618,7 @@
       "languages": [
         "Zig"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:18:9 (jobs.test.steps[4].run)",
       "paths": [
         "src/shop.zig"
@@ -4646,6 +4650,7 @@
       "languages": [
         "Zig"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[2].run)",
       "paths": [
         "."
@@ -4677,6 +4682,7 @@
       "languages": [
         "Zig"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:18:9 (jobs.test.steps[4].run)",
       "paths": [
         "src/shop.zig"
@@ -4708,6 +4714,7 @@
       "languages": [
         "Zig"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[2].run)",
       "paths": [
         "."
@@ -4739,6 +4746,7 @@
       "languages": [
         "Zig"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:18:9 (jobs.test.steps[4].run)",
       "paths": [
         "src/shop.zig"
@@ -4770,6 +4778,7 @@
       "languages": [
         "Zig"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[2].run)",
       "paths": [
         "."
@@ -4801,6 +4810,7 @@
       "languages": [
         "Zig"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:18:9 (jobs.test.steps[4].run)",
       "paths": [
         "src/shop.zig"
@@ -4832,6 +4842,7 @@
       "languages": [
         "Zig"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[2].run)",
       "paths": [
         "."
@@ -4863,6 +4874,7 @@
       "languages": [
         "Zig"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:18:9 (jobs.test.steps[4].run)",
       "paths": [
         "src/shop.zig"
@@ -4894,6 +4906,7 @@
       "languages": [
         "Zig"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[2].run)",
       "paths": [
         "."
@@ -4925,6 +4938,7 @@
       "languages": [
         "Zig"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:18:9 (jobs.test.steps[4].run)",
       "paths": [
         "src/shop.zig"
@@ -4956,6 +4970,7 @@
       "languages": [
         "Zig"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[2].run)",
       "paths": [
         "."
@@ -4987,6 +5002,7 @@
       "languages": [
         "Zig"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:18:9 (jobs.test.steps[4].run)",
       "paths": [
         "src/shop.zig"
@@ -5018,6 +5034,7 @@
       "languages": [
         "Zig"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[2].run)",
       "paths": [
         "."
@@ -5049,6 +5066,7 @@
       "languages": [
         "Zig"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:18:9 (jobs.test.steps[4].run)",
       "paths": [
         "src/shop.zig"
@@ -5080,6 +5098,7 @@
       "languages": [
         "Zig"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[2].run)",
       "paths": [
         "."
@@ -5111,6 +5130,7 @@
       "languages": [
         "Zig"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:18:9 (jobs.test.steps[4].run)",
       "paths": [
         "src/shop.zig"
@@ -5142,6 +5162,7 @@
       "languages": [
         "Zig"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[2].run)",
       "paths": [
         "."
@@ -5173,6 +5194,7 @@
       "languages": [
         "Zig"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:18:9 (jobs.test.steps[4].run)",
       "paths": [
         "src/shop.zig"
@@ -5204,6 +5226,7 @@
       "languages": [
         "Zig"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[2].run)",
       "paths": [
         "."
@@ -5235,6 +5258,7 @@
       "languages": [
         "Zig"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:18:9 (jobs.test.steps[4].run)",
       "paths": [
         "src/shop.zig"
@@ -5266,6 +5290,7 @@
       "languages": [
         "Zig"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[2].run)",
       "paths": [
         "."
@@ -5297,6 +5322,7 @@
       "languages": [
         "Zig"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:18:9 (jobs.test.steps[4].run)",
       "paths": [
         "src/shop.zig"
@@ -5328,6 +5354,7 @@
       "languages": [
         "Zig"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[2].run)",
       "paths": [
         "."
@@ -5359,6 +5386,7 @@
       "languages": [
         "Zig"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:18:9 (jobs.test.steps[4].run)",
       "paths": [
         "src/shop.zig"
@@ -5390,6 +5418,7 @@
       "languages": [
         "Zig"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[2].run)",
       "paths": [
         "."
@@ -5421,6 +5450,7 @@
       "languages": [
         "Zig"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:18:9 (jobs.test.steps[4].run)",
       "paths": [
         "src/shop.zig"
@@ -5452,6 +5482,7 @@
       "languages": [
         "Zig"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[2].run)",
       "paths": [
         "."
@@ -5483,6 +5514,7 @@
       "languages": [
         "Zig"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:18:9 (jobs.test.steps[4].run)",
       "paths": [
         "src/shop.zig"
@@ -5514,6 +5546,7 @@
       "languages": [
         "Zig"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[2].run)",
       "paths": [
         "."
@@ -5545,6 +5578,7 @@
       "languages": [
         "Zig"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:18:9 (jobs.test.steps[4].run)",
       "paths": [
         "src/shop.zig"
@@ -5576,6 +5610,7 @@
       "languages": [
         "Zig"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[2].run)",
       "paths": [
         "."
@@ -5607,6 +5642,7 @@
       "languages": [
         "Zig"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:18:9 (jobs.test.steps[4].run)",
       "paths": [
         "src/shop.zig"
@@ -5638,6 +5674,7 @@
       "languages": [
         "Zig"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[2].run)",
       "paths": [
         "."
@@ -5669,6 +5706,7 @@
       "languages": [
         "Zig"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:18:9 (jobs.test.steps[4].run)",
       "paths": [
         "src/shop.zig"
@@ -5700,6 +5738,7 @@
       "languages": [
         "Zig"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[2].run)",
       "paths": [
         "."
@@ -5731,6 +5770,7 @@
       "languages": [
         "Zig"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:18:9 (jobs.test.steps[4].run)",
       "paths": [
         "src/shop.zig"
@@ -5762,6 +5802,7 @@
       "languages": [
         "Zig"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[2].run)",
       "paths": [
         "."
@@ -5793,6 +5834,7 @@
       "languages": [
         "Zig"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:18:9 (jobs.test.steps[4].run)",
       "paths": [
         "src/shop.zig"
@@ -5824,6 +5866,7 @@
       "languages": [
         "Zig"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[2].run)",
       "paths": [
         "."
@@ -5855,6 +5898,7 @@
       "languages": [
         "Zig"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:18:9 (jobs.test.steps[4].run)",
       "paths": [
         "src/shop.zig"
@@ -5886,6 +5930,7 @@
       "languages": [
         "Zig"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[2].run)",
       "paths": [
         "."
@@ -5917,6 +5962,7 @@
       "languages": [
         "Zig"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:18:9 (jobs.test.steps[4].run)",
       "paths": [
         "src/shop.zig"
@@ -5948,6 +5994,7 @@
       "languages": [
         "Zig"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[2].run)",
       "paths": [
         "."
@@ -5979,6 +6026,7 @@
       "languages": [
         "Zig"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:18:9 (jobs.test.steps[4].run)",
       "paths": [
         "src/shop.zig"
@@ -6010,6 +6058,7 @@
       "languages": [
         "Zig"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:31:9 (jobs.fuzz.steps[3].run)",
       "paths": [],
       "provides": {
@@ -6041,6 +6090,7 @@
       "languages": [
         "Zig"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:31:9 (jobs.fuzz.steps[3].run)",
       "paths": [],
       "provides": {
@@ -6072,6 +6122,7 @@
       "languages": [
         "Zig"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:40:9 (jobs.coverage.steps[3].run)",
       "paths": [
         "src/shop.zig"
@@ -6103,6 +6154,7 @@
       "languages": [
         "Zig"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:40:9 (jobs.coverage.steps[3].run)",
       "paths": [
         "src/shop.zig"
@@ -6135,6 +6187,7 @@
       "languages": [
         "Zig"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/function-limits.yml:7:9 (jobs.function-limits.steps[2].run)",
       "paths": [
         "."

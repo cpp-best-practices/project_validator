@@ -1730,6 +1730,7 @@
       "languages": [
         "Clojure"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:18:9 (jobs.test.steps[3].run)",
       "paths": [],
       "provides": {
@@ -1759,6 +1760,7 @@
       "languages": [
         "Clojure"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:19:9 (jobs.test.steps[4].run)",
       "paths": [],
       "provides": {
@@ -1788,6 +1790,7 @@
       "languages": [
         "Clojure"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:19:9 (jobs.test.steps[4].run)",
       "paths": [],
       "provides": {
@@ -1818,6 +1821,7 @@
       "languages": [
         "Clojure"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:18:9 (jobs.test.steps[3].run)",
       "paths": [],
       "provides": {
@@ -1847,6 +1851,7 @@
       "languages": [
         "Clojure"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:19:9 (jobs.test.steps[4].run)",
       "paths": [],
       "provides": {
@@ -1876,6 +1881,7 @@
       "languages": [
         "Clojure"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:19:9 (jobs.test.steps[4].run)",
       "paths": [],
       "provides": {
@@ -1906,6 +1912,7 @@
       "languages": [
         "Clojure"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:18:9 (jobs.test.steps[3].run)",
       "paths": [],
       "provides": {
@@ -1935,6 +1942,7 @@
       "languages": [
         "Clojure"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:19:9 (jobs.test.steps[4].run)",
       "paths": [],
       "provides": {
@@ -1964,6 +1972,7 @@
       "languages": [
         "Clojure"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:19:9 (jobs.test.steps[4].run)",
       "paths": [],
       "provides": {
@@ -1994,6 +2003,7 @@
       "languages": [
         "Clojure"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:18:9 (jobs.test.steps[3].run)",
       "paths": [],
       "provides": {
@@ -2023,6 +2033,7 @@
       "languages": [
         "Clojure"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:19:9 (jobs.test.steps[4].run)",
       "paths": [],
       "provides": {
@@ -2052,6 +2063,7 @@
       "languages": [
         "Clojure"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:19:9 (jobs.test.steps[4].run)",
       "paths": [],
       "provides": {
@@ -2082,6 +2094,7 @@
       "languages": [
         "Clojure"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:18:9 (jobs.test.steps[3].run)",
       "paths": [],
       "provides": {
@@ -2111,6 +2124,7 @@
       "languages": [
         "Clojure"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:19:9 (jobs.test.steps[4].run)",
       "paths": [],
       "provides": {
@@ -2140,6 +2154,7 @@
       "languages": [
         "Clojure"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:19:9 (jobs.test.steps[4].run)",
       "paths": [],
       "provides": {
@@ -2170,6 +2185,7 @@
       "languages": [
         "Clojure"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:18:9 (jobs.test.steps[3].run)",
       "paths": [],
       "provides": {
@@ -2199,6 +2215,7 @@
       "languages": [
         "Clojure"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:19:9 (jobs.test.steps[4].run)",
       "paths": [],
       "provides": {
@@ -2228,6 +2245,7 @@
       "languages": [
         "Clojure"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:19:9 (jobs.test.steps[4].run)",
       "paths": [],
       "provides": {
@@ -2258,6 +2276,7 @@
       "languages": [
         "Clojure"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:34:9 (jobs.lint.steps[3].run)",
       "paths": [
         "src",
@@ -2290,6 +2309,7 @@
       "languages": [
         "Clojure"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:35:9 (jobs.lint.steps[4].run)",
       "paths": [],
       "provides": {
@@ -2319,6 +2339,7 @@
       "languages": [
         "Clojure"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:36:9 (jobs.lint.steps[5].run)",
       "paths": [],
       "provides": {
@@ -2348,6 +2369,7 @@
       "languages": [
         "Clojure"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:37:9 (jobs.lint.steps[6].run)",
       "paths": [
         "."
@@ -2415,6 +2437,7 @@
         "Swift",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/copy-paste-detection.yml:6:9 (jobs.copy-paste-detection.steps[1].run)",
       "paths": [
         "."
@@ -2480,6 +2503,7 @@
         "Swift",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/copy-paste-detection.yml:6:9 (jobs.copy-paste-detection.steps[1].run)",
       "paths": [
         "."

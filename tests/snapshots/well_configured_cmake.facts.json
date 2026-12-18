@@ -684,6 +684,7 @@
       "languages": [
         "CMake"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:8:9 (jobs.lint.steps[2].run)",
       "paths": [
         "."
@@ -715,6 +716,7 @@
       "languages": [
         "CMake"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:9:9 (jobs.lint.steps[3].run)",
       "paths": [
         "CMakeLists.txt",

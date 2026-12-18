@@ -5581,6 +5581,7 @@
       "languages": [
         "Fortran"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "paths": [
         "."
@@ -5614,6 +5615,7 @@
       "languages": [
         "Fortran"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:18:9 (jobs.gfortran.steps[5].run)",
       "paths": [],
       "provides": {
@@ -5643,6 +5645,7 @@
       "languages": [
         "Fortran"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:22:9 (jobs.gfortran.steps[9].run)",
       "paths": [
         "test"
@@ -5678,6 +5681,7 @@
         "Objective-C",
         "Objective-C++"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
       "paths": [],
       "provides": {
@@ -5713,6 +5717,7 @@
       "languages": [
         "Fortran"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "paths": [
         "."
@@ -5746,6 +5751,7 @@
       "languages": [
         "Fortran"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:18:9 (jobs.gfortran.steps[5].run)",
       "paths": [],
       "provides": {
@@ -5775,6 +5781,7 @@
       "languages": [
         "Fortran"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:22:9 (jobs.gfortran.steps[9].run)",
       "paths": [
         "test"
@@ -5810,6 +5817,7 @@
         "Objective-C",
         "Objective-C++"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
       "paths": [],
       "provides": {
@@ -5845,6 +5853,7 @@
       "languages": [
         "Fortran"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "paths": [
         "."
@@ -5878,6 +5887,7 @@
       "languages": [
         "Fortran"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:18:9 (jobs.gfortran.steps[5].run)",
       "paths": [],
       "provides": {
@@ -5907,6 +5917,7 @@
       "languages": [
         "Fortran"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:22:9 (jobs.gfortran.steps[9].run)",
       "paths": [
         "test"
@@ -5942,6 +5953,7 @@
         "Objective-C",
         "Objective-C++"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
       "paths": [],
       "provides": {
@@ -5977,6 +5989,7 @@
       "languages": [
         "Fortran"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "paths": [
         "."
@@ -6010,6 +6023,7 @@
       "languages": [
         "Fortran"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:18:9 (jobs.gfortran.steps[5].run)",
       "paths": [],
       "provides": {
@@ -6039,6 +6053,7 @@
       "languages": [
         "Fortran"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:22:9 (jobs.gfortran.steps[9].run)",
       "paths": [
         "test"
@@ -6074,6 +6089,7 @@
         "Objective-C",
         "Objective-C++"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
       "paths": [],
       "provides": {
@@ -6109,6 +6125,7 @@
       "languages": [
         "Fortran"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "paths": [
         "."
@@ -6142,6 +6159,7 @@
       "languages": [
         "Fortran"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:18:9 (jobs.gfortran.steps[5].run)",
       "paths": [],
       "provides": {
@@ -6171,6 +6189,7 @@
       "languages": [
         "Fortran"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:22:9 (jobs.gfortran.steps[9].run)",
       "paths": [
         "test"
@@ -6206,6 +6225,7 @@
         "Objective-C",
         "Objective-C++"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
       "paths": [],
       "provides": {
@@ -6241,6 +6261,7 @@
       "languages": [
         "Fortran"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "paths": [
         "."
@@ -6274,6 +6295,7 @@
       "languages": [
         "Fortran"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:18:9 (jobs.gfortran.steps[5].run)",
       "paths": [],
       "provides": {
@@ -6303,6 +6325,7 @@
       "languages": [
         "Fortran"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:22:9 (jobs.gfortran.steps[9].run)",
       "paths": [
         "test"
@@ -6338,6 +6361,7 @@
         "Objective-C",
         "Objective-C++"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
       "paths": [],
       "provides": {
@@ -6373,6 +6397,7 @@
       "languages": [
         "Fortran"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "paths": [
         "."
@@ -6406,6 +6431,7 @@
       "languages": [
         "Fortran"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:18:9 (jobs.gfortran.steps[5].run)",
       "paths": [],
       "provides": {
@@ -6435,6 +6461,7 @@
       "languages": [
         "Fortran"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:22:9 (jobs.gfortran.steps[9].run)",
       "paths": [
         "test"
@@ -6470,6 +6497,7 @@
         "Objective-C",
         "Objective-C++"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
       "paths": [],
       "provides": {
@@ -6505,6 +6533,7 @@
       "languages": [
         "Fortran"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "paths": [
         "."
@@ -6538,6 +6567,7 @@
       "languages": [
         "Fortran"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:18:9 (jobs.gfortran.steps[5].run)",
       "paths": [],
       "provides": {
@@ -6567,6 +6597,7 @@
       "languages": [
         "Fortran"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:22:9 (jobs.gfortran.steps[9].run)",
       "paths": [
         "test"
@@ -6602,6 +6633,7 @@
         "Objective-C",
         "Objective-C++"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
       "paths": [],
       "provides": {
@@ -6637,6 +6669,7 @@
       "languages": [
         "Fortran"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "paths": [
         "."
@@ -6670,6 +6703,7 @@
       "languages": [
         "Fortran"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:18:9 (jobs.gfortran.steps[5].run)",
       "paths": [],
       "provides": {
@@ -6699,6 +6733,7 @@
       "languages": [
         "Fortran"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:22:9 (jobs.gfortran.steps[9].run)",
       "paths": [
         "test"
@@ -6734,6 +6769,7 @@
         "Objective-C",
         "Objective-C++"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
       "paths": [],
       "provides": {
@@ -6769,6 +6805,7 @@
       "languages": [
         "Fortran"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "paths": [
         "."
@@ -6802,6 +6839,7 @@
       "languages": [
         "Fortran"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:18:9 (jobs.gfortran.steps[5].run)",
       "paths": [],
       "provides": {
@@ -6831,6 +6869,7 @@
       "languages": [
         "Fortran"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:22:9 (jobs.gfortran.steps[9].run)",
       "paths": [
         "test"
@@ -6866,6 +6905,7 @@
         "Objective-C",
         "Objective-C++"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
       "paths": [],
       "provides": {
@@ -6901,6 +6941,7 @@
       "languages": [
         "Fortran"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "paths": [
         "."
@@ -6934,6 +6975,7 @@
       "languages": [
         "Fortran"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:18:9 (jobs.gfortran.steps[5].run)",
       "paths": [],
       "provides": {
@@ -6963,6 +7005,7 @@
       "languages": [
         "Fortran"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:22:9 (jobs.gfortran.steps[9].run)",
       "paths": [
         "test"
@@ -6998,6 +7041,7 @@
         "Objective-C",
         "Objective-C++"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
       "paths": [],
       "provides": {
@@ -7033,6 +7077,7 @@
       "languages": [
         "Fortran"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.gfortran.steps[3].run)",
       "paths": [
         "."
@@ -7066,6 +7111,7 @@
       "languages": [
         "Fortran"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:18:9 (jobs.gfortran.steps[5].run)",
       "paths": [],
       "provides": {
@@ -7095,6 +7141,7 @@
       "languages": [
         "Fortran"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:22:9 (jobs.gfortran.steps[9].run)",
       "paths": [
         "test"
@@ -7130,6 +7177,7 @@
         "Objective-C",
         "Objective-C++"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:23:9 (jobs.gfortran.steps[10].run)",
       "paths": [],
       "provides": {
@@ -7165,6 +7213,7 @@
       "languages": [
         "Fortran"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:38:9 (jobs.ifx.steps[3].run)",
       "paths": [
         "test"
@@ -7196,6 +7245,7 @@
       "languages": [
         "Fortran"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:38:9 (jobs.ifx.steps[3].run)",
       "paths": [
         "test"
@@ -7227,6 +7277,7 @@
       "languages": [
         "Fortran"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:38:9 (jobs.ifx.steps[3].run)",
       "paths": [
         "test"
@@ -7258,6 +7309,7 @@
       "languages": [
         "Fortran"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:38:9 (jobs.ifx.steps[3].run)",
       "paths": [
         "test"
@@ -7289,6 +7341,7 @@
       "languages": [
         "Fortran"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:38:9 (jobs.ifx.steps[3].run)",
       "paths": [
         "test"
@@ -7320,6 +7373,7 @@
       "languages": [
         "Fortran"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:38:9 (jobs.ifx.steps[3].run)",
       "paths": [
         "test"
@@ -7351,6 +7405,7 @@
       "languages": [
         "Fortran"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:38:9 (jobs.ifx.steps[3].run)",
       "paths": [
         "test"
@@ -7382,6 +7437,7 @@
       "languages": [
         "Fortran"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:38:9 (jobs.ifx.steps[3].run)",
       "paths": [
         "test"
@@ -7447,6 +7503,7 @@
         "Swift",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/copy-paste-detection.yml:6:9 (jobs.copy-paste-detection.steps[1].run)",
       "paths": [
         "."
@@ -7512,6 +7569,7 @@
         "Swift",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/copy-paste-detection.yml:6:9 (jobs.copy-paste-detection.steps[1].run)",
       "paths": [
         "."
@@ -7545,6 +7603,7 @@
       "languages": [
         "Fortran"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/function-limits.yml:7:9 (jobs.function-limits.steps[2].run)",
       "paths": [
         "."

@@ -738,6 +738,7 @@
       "languages": [
         "Jupyter"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:11:9 (jobs.notebooks.steps[3].run)",
       "paths": [
         "notebooks"
@@ -769,6 +770,7 @@
       "languages": [
         "Jupyter"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:12:9 (jobs.notebooks.steps[4].run)",
       "paths": [
         "notebooks"
@@ -800,6 +802,7 @@
       "languages": [
         "Jupyter"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:13:9 (jobs.notebooks.steps[5].run)",
       "paths": [
         "notebooks"

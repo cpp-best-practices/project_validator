@@ -914,6 +914,7 @@
       "languages": [
         "MkDocs"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:15:9 (jobs.build.steps[3].run)",
       "paths": [],
       "provides": {
@@ -950,6 +951,7 @@
         "VitePress",
         "mdBook"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:20:9 (jobs.prose.steps[1])",
       "paths": [],
       "provides": {
@@ -986,6 +988,7 @@
         "VitePress",
         "mdBook"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:23:9 (jobs.prose.steps[2])",
       "paths": [],
       "provides": {
@@ -1022,6 +1025,7 @@
         "VitePress",
         "mdBook"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:30:9 (jobs.links.steps[1])",
       "paths": [],
       "provides": {

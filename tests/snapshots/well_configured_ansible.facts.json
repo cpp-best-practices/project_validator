@@ -953,6 +953,7 @@
       "languages": [
         "Ansible"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:7:9 (jobs.lint.steps[1].run)",
       "paths": [],
       "provides": {
@@ -987,6 +988,7 @@
       "languages": [
         "Ansible"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:8:9 (jobs.lint.steps[2].run)",
       "paths": [
         "."
@@ -1023,6 +1025,7 @@
       "languages": [
         "Ansible"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:14:9 (jobs.test.steps[2].run)",
       "paths": [],
       "provides": {

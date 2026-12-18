@@ -13,7 +13,7 @@ from project_validator.build_systems.cmake.build import cmake_configures
 from project_validator.ecosystems.model import C_AND_CXX, C_FAMILY
 from project_validator.facts import Command, Facts, resolved
 from project_validator.facts.analysis import analysed, analyzer
-from project_validator.facts.arguments import program
+from project_validator.facts.arguments import option_values, program
 from project_validator.facts.build import BuildSetting
 from project_validator.facts.expansion import Action
 from project_validator.facts.scopes import Reached, joined
@@ -52,11 +52,30 @@ def _analyzer(programs: re.Pattern[str], variable: str) -> Claim:
     return analyses
 
 
+_CLANG_TIDY_RUN = _analyzer(re.compile(r"(?:run-)?clang-tidy(?:-\d+)?(?:\.py)?"), "CLANG_TIDY")
+# clang-tidy's options that name the checks to run, or the configuration that names them.
+_NAMES_CHECKS = ("-checks", "--checks", "-config", "--config", "-config-file", "--config-file")
+
+
+def _clang_tidy(command: Command, facts: Facts) -> Run | None:
+    """A clang-tidy run. It names its rules when its command line gives its checks or its configuration, to
+    clang-tidy itself or in the build's `CMAKE_<LANG>_CLANG_TIDY` (a `;`-separated command line; upstream #780)."""
+    run = _CLANG_TIDY_RUN(command, facts)
+    if run is None:
+        return None
+    argv = resolved(command)
+    given = list(argv[: argv.index("--")] if "--" in argv else argv)
+    if cmake_configures(argv):
+        given += [setting.value for setting in _analyzer_settings(facts, "CLANG_TIDY")]
+    words = tuple(word for found in given for word in found.split(";"))
+    return replace(run, names_rules=any(option_values(words, *_NAMES_CHECKS)))
+
+
 CLANG_TIDY = analyzer(
     name="clang-tidy",
     languages=C_FAMILY,
     how="clang-tidy (CMAKE_CXX_CLANG_TIDY, checks chosen in a .clang-tidy)",
-    analyses=_analyzer(re.compile(r"(?:run-)?clang-tidy(?:-\d+)?(?:\.py)?"), "CLANG_TIDY"),
+    analyses=_clang_tidy,
     rules=defined_by(files=("clang-tidy",), default=False),
     reads=("CMake",),
 )

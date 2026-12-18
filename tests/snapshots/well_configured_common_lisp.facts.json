@@ -1595,6 +1595,7 @@
       "languages": [
         "Common Lisp"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[2])",
       "paths": [],
       "provides": {
@@ -1624,6 +1625,7 @@
       "languages": [
         "Common Lisp"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[2])",
       "paths": [],
       "provides": {
@@ -1654,6 +1656,7 @@
       "languages": [
         "Common Lisp"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[2])",
       "paths": [],
       "provides": {
@@ -1683,6 +1686,7 @@
       "languages": [
         "Common Lisp"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[2])",
       "paths": [],
       "provides": {
@@ -1713,6 +1717,7 @@
       "languages": [
         "Common Lisp"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[2])",
       "paths": [],
       "provides": {
@@ -1742,6 +1747,7 @@
       "languages": [
         "Common Lisp"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[2])",
       "paths": [],
       "provides": {
@@ -1772,6 +1778,7 @@
       "languages": [
         "Common Lisp"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[2])",
       "paths": [],
       "provides": {
@@ -1801,6 +1808,7 @@
       "languages": [
         "Common Lisp"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[2])",
       "paths": [],
       "provides": {
@@ -1831,6 +1839,7 @@
       "languages": [
         "Common Lisp"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[2])",
       "paths": [],
       "provides": {
@@ -1860,6 +1869,7 @@
       "languages": [
         "Common Lisp"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[2])",
       "paths": [],
       "provides": {
@@ -1890,6 +1900,7 @@
       "languages": [
         "Common Lisp"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[2])",
       "paths": [],
       "provides": {
@@ -1919,6 +1930,7 @@
       "languages": [
         "Common Lisp"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:16:9 (jobs.test.steps[2])",
       "paths": [],
       "provides": {
@@ -1949,6 +1961,7 @@
       "languages": [
         "Common Lisp"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/ci.yml:32:9 (jobs.lint.steps[3].run)",
       "paths": [],
       "provides": {
@@ -2014,6 +2027,7 @@
         "Swift",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/copy-paste-detection.yml:6:9 (jobs.copy-paste-detection.steps[1].run)",
       "paths": [
         "."
@@ -2079,6 +2093,7 @@
         "Swift",
         "TypeScript"
       ],
+      "names_rules": false,
       "origin": ".github/workflows/copy-paste-detection.yml:6:9 (jobs.copy-paste-detection.steps[1].run)",
       "paths": [
         "."
