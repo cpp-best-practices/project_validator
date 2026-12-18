@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from dataclasses import replace
+from pathlib import PurePosixPath
 
 from project_validator import policy_tables
 from project_validator.breaches import breached
@@ -283,7 +284,7 @@ _INERT = "{tool} runs in CI but checks nothing ({why})"
 _SETTLED = "CI runs {tools}, but its settings leave it nothing to check"
 
 
-def _reached(result: Result, answer: object, *, allow_unknown: bool) -> Result:
+def _reached(result: Result, answer: UnitAnswer, *, allow_unknown: bool) -> Result:
     """A pass or warning whose tools reach only part of the code fills by that share and names missed folders
     (upstream #333). Unknown reach is an error unless `allow_unknown`, which counts it as reached."""
     gated, late = getattr(answer, "reach", None), getattr(answer, "late_reach", None)
@@ -293,17 +294,27 @@ def _reached(result: Result, answer: object, *, allow_unknown: bool) -> Result:
         return result
     # The strongest tool wins, per file: code only runs after merge reach warns; code no run reaches fails.
     found = late if hasattr(answer, "late_reach") else gated  # None: the runs after merge reach the rest
-    late_only = tuple(item for item in gated.missed if found is None or item[0] not in dict(found.missed))
-    language = getattr(answer, "language", "")
+    language = answer.language
     missed = () if found is None else found.missed
+    late_only = _only_late(gated.missed, missed)
     said = _said(missed, late_only, gated.lines, language)
     unread = tuple(_lines(_UNREAD, place, lines, gated.lines, language) for place, lines in gated.unread)
     if unread and not allow_unknown:
         return unknown(f"what its runs reach of the {language} code", gated.reasons, *unread, *said)
     result = replace(result.with_details(*said, *unread), share=gated.share)
-    if not missed:
+    if found is None or not missed:
         return _late_only(result, late_only)
-    return _unreached(result, missed, gated.share, 1.0 if found is None else found.share)
+    return _unreached(result, missed, gated.share, found.share)
+
+
+def _only_late(gated: tuple[tuple[str, int], ...], missed: tuple[tuple[str, int], ...]) -> tuple[tuple[str, int], ...]:
+    """The places the gating runs miss that runs after merge reach, each with its lines less those no run reaches in
+    it (`missed`): a place is named by what its runs miss, so the two name the same code differently."""
+    rest = (
+        (place, lines - sum(lost for inside, lost in missed if PurePosixPath(inside).is_relative_to(place)))
+        for place, lines in gated
+    )
+    return tuple((place, lines) for place, lines in rest if lines)
 
 
 def _late_only(result: Result, late_only: tuple[tuple[str, int], ...]) -> Result:

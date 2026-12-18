@@ -167,6 +167,14 @@ class ExtendedTests(unittest.TestCase):
         }
         self.assertEqual(_unreached(mixed, "npx tsc -p lib"), {"app.ts", "static/"})
 
+    def test_a_name_under_configdir_is_kept_whole(self) -> None:
+        files = {
+            "tsconfig.base.json": f'{{"include": ["{ROOTED}/Xml.ts"]}}',
+            "lib/tsconfig.json": '{"extends": "../tsconfig.base.json"}',
+            "lib/Xml.ts": "export const x = 1;\n" * 30,
+        }
+        self.assertEqual(_unreached(files, "npx tsc -p lib"), {"app.ts", "static/", "lib/a.ts"})
+
     def test_a_base_outside_the_project_or_in_a_package_is_not_read(self) -> None:
         for extends in ("@tsconfig/node22/tsconfig.json", "../tsconfig.backend.json"):
             with self.subTest(extends=extends):

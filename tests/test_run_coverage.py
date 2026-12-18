@@ -244,6 +244,93 @@ class ShareTests(unittest.TestCase):
         self.assertEqual(_run("ruff check app plugins scripts", files=files).share, 1.0)
 
 
+def _missed(exclude: str, files: dict[str, str], line: str = "ruff check .") -> list[str]:
+    """What is said of `line` run in CI on a 30-line app/ and `files`, with `exclude` ruff's `extend-exclude`."""
+    config = f"[project]\nname = 'app'\n[tool.ruff]\nextend-exclude = {exclude}\n"
+    result = _run(line, files={"pyproject.toml": config, "app/__init__.py": LINES * 30, **files})
+    return [str(detail) for detail in result.details]
+
+
+class MissedPlaceTests(unittest.TestCase):
+    """Missed code is named by the highest folder no run reaches any of; a file beside reached ones, by itself
+    (upstream #750)."""
+
+    def test_the_folder_named_is_the_one_that_holds_the_missed_code(self) -> None:
+        """compiler-explorer: biome leaves out `lib/asm-docs/generated/`, not `lib/`."""
+        files = {"app/deep/x.py": LINES * 5, "app/made/big.py": LINES * 50, "app/made/deep/more.py": LINES * 5}
+        said = ["no run reaches app/made/ (55 lines, 61% of the Python lines)", "make its runs reach app/made/ too"]
+        self.assertEqual(_missed('["app/made"]', files), said)
+
+    def test_each_missed_folder_of_a_folder_partly_reached_is_named(self) -> None:
+        files = {"app/a/x.py": LINES * 6, "app/b/y.py": LINES * 4}
+        said = [
+            "no run reaches app/a/ (6 lines, 15% of the Python lines)",
+            "no run reaches app/b/ (4 lines, 10% of the Python lines)",
+            "make its runs reach app/a/, app/b/ too",
+        ]
+        self.assertEqual(_missed('["app/a", "app/b"]', files), said)
+
+    def test_a_file_beside_reached_ones_is_named_itself(self) -> None:
+        files = {"app/deep/x.py": LINES * 5, "app/deep/y.py": LINES * 5, "top.py": LINES * 10}
+        said = [
+            "no run reaches app/deep/x.py (5 lines, 10% of the Python lines)",
+            "no run reaches top.py (10 lines, 20% of the Python lines)",
+            "make its runs reach app/deep/x.py, top.py too",
+        ]
+        self.assertEqual(_missed('["app/deep/x.py", "top.py"]', files), said)
+
+    def test_a_folder_wholly_missed_is_named_not_the_folders_in_it(self) -> None:
+        files = {"plugins/a/x.py": LINES * 5, "plugins/b/deep/y.py": LINES * 5}
+        said = ["no run reaches plugins/ (10 lines, 25% of the Python lines)", "make its runs reach plugins/ too"]
+        self.assertEqual(_missed('["plugins"]', files), said)
+
+    def test_a_unit_no_run_reaches_is_named_by_its_top_folders_and_files(self) -> None:
+        files = {"plugins/a/x.py": LINES * 10, "top.py": LINES * 10, "tests/test_app.py": LINES}
+        said = [
+            "no run reaches app/ (30 lines, 60% of the Python lines)",
+            "no run reaches plugins/ (10 lines, 20% of the Python lines)",
+            "no run reaches top.py (10 lines, 20% of the Python lines)",
+            "make its runs reach app/, plugins/, top.py too",
+        ]
+        self.assertEqual(_missed("[]", files, "ruff check tests"), said)
+
+    def test_a_place_in_another_unit_is_named_from_the_root(self) -> None:
+        cli = {"tools/cli/pyproject.toml": "[project]\nname = 'cli'\n", "tools/cli/cli/main.py": LINES * 10}
+        said = [
+            "tools/cli: no run reaches tools/cli/cli/made/ (10 lines, 50% of the Python lines)",
+            "tools/cli: make its runs reach tools/cli/cli/made/ too",
+        ]
+        self.assertEqual(_missed('["made"]', {**cli, "tools/cli/cli/made/x.py": LINES * 10}), said)
+
+    def test_code_of_unknown_reach_is_named_apart_from_missed_code(self) -> None:
+        """mypy's settings exclude app/made/, whatever files it is given: the rest of app/ is not known."""
+        files = {
+            "app/__init__.py": LINES * 30,
+            "app/made/x.py": LINES * 10,
+            "mypy.ini": "[mypy]\nexclude = ^app/made/\n",
+        }
+        project = {"pyproject.toml": PYTHON["pyproject.toml"], **files}
+        result = _run("mypy $FILES", files=project, check=type_checking)
+        said = [str(detail) for detail in result.details]
+        unread = "whether a run reaches app/__init__.py is not known (30 lines, 75% of the Python lines)"
+        self.assertIn(unread, said)
+        self.assertIn("no run reaches app/made/ (10 lines, 25% of the Python lines)", said)
+        unknown = "what its runs reach of the Python code is unknown: some of what it runs could not be read"
+        self.assertEqual((result.status, result.message), (Status.ERROR, unknown))
+        # Allowed, the unknown counts as reached, and is still said.
+        allowed = _run("mypy $FILES", files=project, check=type_checking, allow_unknown=True)
+        self.assertIn(unread, [str(detail) for detail in allowed.details])
+
+    def test_what_only_runs_after_merge_reach_of_a_folder_is_counted_without_what_no_run_reaches(self) -> None:
+        files = {**PYTHON, "plugins/made/x.py": LINES * 40}
+        late = {".github/workflows/main.yml": _workflow("ruff check app scripts plugins/extra.py", on=PUSH_TO_MAIN)}
+        result = _run("ruff check app scripts", files={**files, **late})
+        said = [str(detail) for detail in result.details]
+        self.assertIn("no run reaches plugins/made/ (40 lines, 40% of the Python lines)", said)
+        self.assertIn("only runs after merge reach plugins/ (10 lines, 10% of the Python lines)", said)
+        self.assertIn("make its runs reach plugins/made/ too", said)
+
+
 def _configured(config: dict[str, str], line: str, check: Check = static_analysis) -> Result:
     """`line` run in CI on PYTHON, with the tools' `config` files."""
     return _run(line, files={**PYTHON, **config}, check=check)

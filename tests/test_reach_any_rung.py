@@ -10,22 +10,30 @@ from project_validator.judging import _reached
 from project_validator.questions.reach import Reach
 
 
+class _OfUnit:
+    """What makes a stand-in a unit's answer."""
+
+    language = "Python"
+    unit = "."
+
+    def as_dict(self) -> dict[str, object]:
+        return {}
+
+
 @dataclass(frozen=True)
-class _Answer:
+class _Answer(_OfUnit):
     reach: Reach
-    language: str = "Python"
 
 
 _MISSED = _Answer(Reach(share=0.75, lines=100, missed=(("tools", 25),)))
 
 
 @dataclass(frozen=True)
-class _LateAnswer:
+class _LateAnswer(_OfUnit):
     """With what the runs after merge add (`ToolAnswer.late_reach`); None: they reach the rest."""
 
     reach: Reach | None
     late_reach: Reach | None
-    language: str = "Python"
 
 
 class ReachAnyRungTests(unittest.TestCase):
@@ -60,6 +68,25 @@ class StrongestToolTests(unittest.TestCase):
         self.assertEqual(result.status, Status.FAIL)
         self.assertAlmostEqual(result.floor, 0.75 + 0.5 * 0.15)
         self.assertIn("no run reaches bench (10 lines, 10% of the Python lines)", result.details)
+
+    def test_a_place_only_runs_after_merge_reach_is_counted_without_what_no_run_reaches_in_it(self) -> None:
+        """A place is named by what its runs miss, so the runs after merge may leave a part of one (upstream #750)."""
+        gated = (("app.py", 5), ("lib/", 30), ("tools/a.py", 4), ("tools/a.pyx", 6))
+        late = Reach(share=0.79, lines=100, missed=(("lib/made/", 10), ("lib/old.py", 5), ("tools/a.pyx", 6)))
+        answer = _LateAnswer(reach=Reach(share=0.55, lines=100, missed=gated), late_reach=late)
+        result = _reached(Result.passed("ruff check runs"), answer, allow_unknown=False)
+        self.assertEqual(
+            result.details,
+            (
+                "no run reaches lib/made/ (10 lines, 10% of the Python lines)",
+                "no run reaches lib/old.py (5 lines, 5% of the Python lines)",
+                "no run reaches tools/a.pyx (6 lines, 6% of the Python lines)",
+                "only runs after merge reach app.py (5 lines, 5% of the Python lines)",
+                "only runs after merge reach lib/ (15 lines, 15% of the Python lines)",
+                "only runs after merge reach tools/a.py (4 lines, 4% of the Python lines)",
+                "make its runs reach lib/made/, lib/old.py, tools/a.pyx too",
+            ),
+        )
 
     def test_runs_only_after_merge_on_all_the_code_warn(self) -> None:
         answer = _LateAnswer(reach=Reach(share=0.0, lines=100, missed=(("src", 100),)), late_reach=None)

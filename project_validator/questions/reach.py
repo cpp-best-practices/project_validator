@@ -7,7 +7,7 @@ only runs with unknown files (`ruff check $CHANGED_FILES`) could reach has unkno
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from fnmatch import fnmatchcase
 from pathlib import PurePosixPath
@@ -75,33 +75,56 @@ def product_files(language: str, unit: str, facts: Facts) -> list[SourceFile]:
     ]
 
 
+# How runs reach a file: by a run whose files are known, only by one whose files are not, or by none.
+_REACHED, _UNREAD, _MISSED = "reached", "unread", "missed"
+
+
 def reach(language: str, unit: str, facts: Facts, runs: Iterable[ToolRun]) -> Reach | None:
     """What `runs` reach of `language`'s product code in `unit`; None when they reach all of it (or it has no lines)."""
     runs = tuple(runs)
     known = [run for run in runs if not run.unread]
     files = product_files(language, unit, facts)
     total = sum(source.lines for source in files)
-    missed: dict[str, int] = {}
-    unread: dict[str, int] = {}
+    how = {source.path: _REACHED for source in files}
     reasons: dict[str, None] = {}
     for source in files:
         if any(run.reaches(source.path) for run in known):
             continue
         guessed = [run for run in runs if run.unread and run.reaches(source.path)]
-        place = _place(source.path, unit)
-        found = unread if guessed else missed
-        found[place] = found.get(place, 0) + source.lines
+        how[source.path] = _UNREAD if guessed else _MISSED
         reasons.update(dict.fromkeys(f"what {run.tool} reaches: its files are {run.unread}" for run in guessed))
-    lost = sum(missed.values())
-    if not lost and not unread:
+    found = _by_place(files, how, unit)
+    lost = sum(found[_MISSED].values())
+    if not lost and not found[_UNREAD]:
         return None
     return Reach(
         share=(total - lost) / total,
         lines=total,
-        missed=tuple(sorted(missed.items())),
-        unread=tuple(sorted(unread.items())),
+        missed=tuple(sorted(found[_MISSED].items())),
+        unread=tuple(sorted(found[_UNREAD].items())),
         reasons=tuple(reasons),
     )
+
+
+def _by_place(files: list[SourceFile], how: Mapping[str, str], unit: str) -> dict[str, dict[str, int]]:
+    """The lines of `files` by `how` runs reach them, then by place: the highest folder below the unit whose files
+    are all reached that way, else the file itself (upstream #750: a folder runs reach part of is not named)."""
+    within: dict[str, set[str]] = {}
+    for source in files:
+        for folder in _above(source.path, unit):
+            within.setdefault(folder, set()).add(how[source.path])
+    found: dict[str, dict[str, int]] = {_REACHED: {}, _UNREAD: {}, _MISSED: {}}
+    for source in files:
+        same = {how[source.path]}
+        place = next((f"{folder}/" for folder in _above(source.path, unit) if within[folder] == same), source.path)
+        found[how[source.path]][place] = found[how[source.path]].get(place, 0) + source.lines
+    return found
+
+
+def _above(path: str, unit: str) -> list[str]:
+    """The folders holding `path` below its unit, the highest first."""
+    folders = PurePosixPath(path).relative_to(unit).parents
+    return [str(PurePosixPath(unit) / folder) for folder in reversed(folders[:-1])]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

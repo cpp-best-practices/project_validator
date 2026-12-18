@@ -196,7 +196,8 @@ Bars that are not flags:
   compiler flags, ...) and content checks (strict mode, function limits, schemas) alike.
 - **Reach:** a tool-based check (formatting, analysis, type checking, warnings, coverage) whose tools miss any
   product code is FAIL, whether a whole unit or one folder, with no size threshold. Name each missed folder with its
-  lines and share. Example: rich's `mypy -p rich` misses `examples/`, `benchmarks/`, `tools/`.
+  lines and share: the highest folder no run reaches any of, and a missed file beside reached ones by itself
+  (#750). Example: rich's `mypy -p rich` misses `examples/`, `benchmarks/`, `tools/`.
   Code only an untargeted platform compiles (build tags, platform guards in build files) is missed unless a CI
   job builds or analyses it for that platform.
 - **Compiled in CI:** a product source file no CI build compiles fails `compiler-warnings` and
