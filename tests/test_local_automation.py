@@ -3,12 +3,17 @@
 from __future__ import annotations
 
 import json
+import re
 import unittest
 
 from project_validator.checks.code_formatting import code_formatting
+from project_validator.checks.compiler_warnings import compiler_warnings
 from project_validator.checks.link_check import link_check
-from project_validator.core import Status
+from project_validator.checks.static_analysis import static_analysis
+from project_validator.core import Check, Result, Status
 from project_validator.facts.local import LocalRun
+from project_validator.facts.practices import Requirement, advised
+from project_validator.facts.tools import InertRun
 from project_validator.runner import run_check
 from tests.support import github_job, make_context, temp_project
 
@@ -93,5 +98,93 @@ class LocalAutomationTests(unittest.TestCase):
         self.assertIn("remove `|| true`", " ".join(map(str, result.details)))
 
 
+_BIOME = {"biome.json": json.dumps({"files": {"includes": ["lib/**"]}})}
+_CODE = {"lib/app.ts": "export const a = 1;\n", "tools/build.js": "const a = 1;\n"}
+_LINTS = {"lint": "biome check . --write", "lint-check": "biome check . --error-on-warnings"}
+_LINTED = {"package.json": json.dumps({"scripts": _LINTS}), **_BIOME, **_CODE}
+_LINTED_IN_CI = {**_LINTED, **github_job("ubuntu-latest", "npm run lint-check")}
+_LEFT_OUT = "its settings leave it no file of JavaScript to check: biome.json include: lib/**"
+_HINT = "run eslint (or biome lint, deno lint or oxlint) in CI"
+_ONLY_LOCAL = "runs only from the lint script in package.json, which CI never runs"
+
+
+def _judged(check: Check, files: dict[str, str]) -> Result:
+    with temp_project(files) as root:
+        return run_check(check, make_context(root))
+
+
+class LocalRunsThatCheckNothingTests(unittest.TestCase):
+    """A local script's run is named only for the code it would check, and never as a run of CI's (upstream #751)."""
+
+    def test_a_script_is_not_named_for_code_its_tool_s_settings_leave_out(self) -> None:
+        result = _judged(compiler_warnings, _LINTED_IN_CI)
+        self.assertEqual(
+            result.message,
+            "JavaScript: CI runs biome, but its settings leave it nothing to check; "
+            "TypeScript: strict JavaScript linters are enabled: biome lint",
+        )
+        self.assertEqual(
+            result.details,
+            (
+                f"JavaScript: {_HINT}",
+                "JavaScript: biome lint is found but reaches none of the JavaScript files here",
+                f"JavaScript: biome runs in CI but checks nothing ({_LEFT_OUT})",
+            ),
+        )
+
+    def test_a_unit_of_another_language_is_not_told_of_the_language_left_out(self) -> None:
+        unit = {"gen/package.json": json.dumps({"name": "gen"}), "gen/make.ts": "export const b = 2;\n"}
+        result = _judged(compiler_warnings, {**_LINTED_IN_CI, **unit})
+        self.assertEqual(
+            [detail for detail in result.details if detail.startswith("TypeScript")],
+            [
+                f"TypeScript: gen: {_HINT}",
+                "TypeScript: gen: biome lint is found but reaches none of the TypeScript files in gen",
+            ],
+        )
+
+    def test_a_script_that_would_check_code_ci_s_run_does_not_reach_is_named(self) -> None:
+        package = {"package.json": json.dumps({"scripts": {"lint": "biome check ."}})}
+        result = _judged(compiler_warnings, {**package, **_CODE, **github_job("ubuntu-latest", "npx biome check lib")})
+        self.assertEqual(
+            result.details,
+            (
+                f"JavaScript: {_HINT}",
+                "JavaScript: biome lint is found but reaches none of the JavaScript files here",
+                f"JavaScript: biome lint {_ONLY_LOCAL}",
+                "JavaScript: run that script in CI",
+            ),
+        )
+
+    def test_a_script_ci_never_runs_is_no_run_of_ci_s(self) -> None:
+        files = {**_LINTED, **github_job("ubuntu-latest", "npm test")}
+        with temp_project(files) as root:
+            context = make_context(root)
+            result = run_check(static_analysis, context)
+            self.assertEqual(context.facts.of(InertRun), ())
+        configured = "biome is configured (biome.json) but does not run"
+        self.assertEqual(result.message, f"JavaScript: {configured}; TypeScript: biome {_ONLY_LOCAL}")
+        self.assertNotIn("checks nothing", " ".join(result.details))
+
+
 if __name__ == "__main__":
     unittest.main()
+
+
+class AdvisedTests(unittest.TestCase):
+    """Why a requirement is met but not enforced, asked of a requirement made here."""
+
+    STRICT = Requirement(name="strict", runs=re.compile(r"\blint\b"), hints=("--strict",))
+
+    def _advised(self, step: str) -> str:
+        with temp_project({"app.py": "x = 1\n", **github_job("ubuntu-latest", step)}) as root:
+            return advised(self.STRICT, make_context(root).facts)
+
+    def test_a_command_that_cannot_fail_says_why(self) -> None:
+        self.assertEqual(self._advised("lint --strict . || true"), "|| true")
+
+    def test_a_command_holding_none_of_the_hints_is_not_searched(self) -> None:
+        self.assertEqual(self._advised("lint . || true"), "")
+
+    def test_what_nothing_weakens_has_no_reason(self) -> None:
+        self.assertEqual(self._advised("lint --strict ."), "")

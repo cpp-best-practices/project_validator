@@ -1,0 +1,256 @@
+"""A practice's answers for a language: one for each unit with the language's own code, else one for the project."""
+
+from __future__ import annotations
+
+import json
+import unittest
+from collections.abc import Callable, Mapping
+from dataclasses import replace
+from typing import Any
+from unittest import mock
+
+from project_validator.facts import Facts
+from project_validator.facts.practices import Evidence, Practice, PracticeName, Requirement, Wording, always, required
+from project_validator.questions import Answer
+from project_validator.questions import practices as asked
+from project_validator.questions.practices import Compiled, PracticeAnswer, practice_answer, practice_answers
+from project_validator.text import pattern
+from tests.support import make_context, temp_project
+
+MAIN = "int main() { return 0; }\n"
+CMAKE = "cmake_minimum_required(VERSION 3.21)\nproject({name} CXX)\nadd_executable({name} main.cpp)\n"
+STRICT = "add_compile_options(-Wall -Wextra -Wpedantic -Wshadow -Wconversion -Werror)\n"
+PYTHON = {"pyproject.toml": "[project]\nname = 'app'\nversion = '1'\n", "app.py": "x = 1\n"}
+# Two units with C++; the root has none of its own.
+TWO_UNITS = {
+    "app/CMakeLists.txt": CMAKE.format(name="app"),
+    "app/main.cpp": MAIN,
+    "lib/CMakeLists.txt": CMAKE.format(name="lib") + STRICT,
+    "lib/main.cpp": MAIN,
+}
+
+
+def _facts(files: Mapping[str, str]) -> Facts:
+    with temp_project(files) as root:
+        return make_context(root).facts
+
+
+class PracticeAnswersTests(unittest.TestCase):
+    def test_each_unit_with_the_language_s_code_has_its_answer(self) -> None:
+        facts = _facts(TWO_UNITS)
+        for name in (PracticeName.WARNINGS, PracticeName.WARNINGS_AS_ERRORS):
+            with self.subTest(name=name):
+                found = practice_answers(name)("C++", facts)
+                self.assertEqual(found.language, "C++")
+                self.assertEqual([answer.unit for answer in found.units], ["app", "lib"])
+                expected = tuple(practice_answer(name, "C++", facts, unit) for unit in ("app", "lib"))
+                self.assertEqual(found.units, expected)
+                self.assertEqual(dict(found.auxiliary), {})
+                # The project as a whole is another answer: the units are asked one by one.
+                whole = practice_answer(name, "C++", facts)
+                self.assertIsNotNone(whole)
+                self.assertNotIn(whole, found.units)
+
+    def test_a_language_only_in_auxiliary_code_has_one_answer_for_the_project(self) -> None:
+        facts = _facts({**PYTHON, "tests/data/demo.cpp": MAIN})
+        found = practice_answers(PracticeName.WARNINGS)("C++", facts)
+        self.assertEqual(found.language, "C++")
+        self.assertEqual(found.units, (practice_answer(PracticeName.WARNINGS, "C++", facts),))
+        self.assertEqual([answer.unit for answer in found.units], ["."])
+        self.assertEqual(dict(found.auxiliary), {".": ("only in test code",)})
+
+    def test_a_language_the_practice_asks_nothing_of_has_no_answer(self) -> None:
+        facts = _facts(TWO_UNITS)
+        found = practice_answers(PracticeName.WARNINGS)("CMake", facts)
+        self.assertEqual((found.language, found.units, dict(found.auxiliary)), ("CMake", (), {}))
+
+
+# A practice made here: two settings a lint run is given; mypy's runs meet the second too.
+STRICTLY = required(pattern("--strict", r"--strict\b"), in_files=False)
+PEDANTIC = required(pattern("--pedantic", r"--pedantic\b"), in_files=False, tools=("mypy",))
+PRACTICE = Practice(
+    name="strictness",
+    languages=frozenset({"Python", "Shell"}),
+    requirements=always(STRICTLY, PEDANTIC),
+    words=Wording(kind="strict settings"),
+)
+CI = "CI (.github/workflows/ci.yml)"
+ONE_FOUND = Compiled(compiler=None, found=(("--strict", (CI,)),), missing=("--pedantic",))
+BOTH_FOUND = Compiled(compiler=None, found=(("--strict", (CI,)), ("--pedantic", (CI,))), missing=())
+MYPY_SETTINGS = {"mypy.ini": "[mypy]\nstrict = True\n"}
+TWO_PYTHON_UNITS = {
+    "app/pyproject.toml": PYTHON["pyproject.toml"],
+    "app/app.py": "x = 1\n",
+    "lib/pyproject.toml": "[project]\nname = 'lib'\nversion = '1'\n",
+    "lib/lib.py": "y = 2\n",
+}
+
+
+def _ask(
+    practice: Practice,
+    files: Mapping[str, str],
+    *steps: str | Mapping[str, object],
+    unit: str | None = None,
+    language: str = "Python",
+) -> PracticeAnswer | None:
+    """The answer for `practice` in a project whose one CI job runs `steps`."""
+    parsed = [{"run": step} if isinstance(step, str) else step for step in steps]
+    workflow = {"on": "push", "jobs": {"build": {"runs-on": "ubuntu-latest", "steps": parsed}}}
+    with temp_project({**files, ".github/workflows/ci.yml": json.dumps(workflow)}) as root:
+        facts = make_context(root).facts
+        with mock.patch.object(asked, "practices_of", return_value=(practice,)):
+            return practice_answer(practice.name, language, facts, unit)
+
+
+def _answer(practice: Practice = PRACTICE, **fields: object) -> PracticeAnswer:
+    """The answer for Python in the whole project that `fields` say, of `practice`."""
+    given: dict[str, Any] = {"language": "Python", "unit": ".", "answer": Answer.NO, "compiled": (), **fields}
+    return PracticeAnswer(practice=practice, **given)
+
+
+def _gcc_build(_facts: Facts, compiler: str | None) -> tuple[Evidence, ...]:
+    return (Evidence("the gcc build"),) if compiler == "gcc" else ()
+
+
+def _gcc_build_of_python(_facts: Facts, compiler: str | None) -> tuple[Evidence, ...]:
+    return (Evidence("the gcc build", languages=frozenset({"Python"})),) if compiler == "gcc" else ()
+
+
+def _saying(said: tuple[str | None, ...]) -> Callable[[Facts, str | None], tuple[Evidence, ...]]:
+    """What finds a requirement in one file for each of `said`, which is what that file shows of it."""
+    return lambda _facts, _compiler: tuple(Evidence(f"file {number}", shown=shown) for number, shown in enumerate(said))
+
+
+class HandMadePracticeTests(unittest.TestCase):
+    """A practice's answer, asked of practices made here."""
+
+    def test_one_ci_meets(self) -> None:
+        found = _ask(PRACTICE, PYTHON, "lint --strict --pedantic .")
+        self.assertEqual(found, _answer(answer=Answer.YES, compiled=(BOTH_FOUND,)))
+
+    def test_one_that_does_not_apply_is_skipped(self) -> None:
+        skipped = replace(PRACTICE, skipped=lambda facts: "nothing to check" if facts.all else None)
+        expected = _answer(skipped, answer=Answer.IMPOSSIBLE, skipped="nothing to check")
+        self.assertEqual(_ask(skipped, PYTHON, "lint --strict ."), expected)
+
+    def test_what_one_not_met_falls_short_of(self) -> None:
+        """A requirement met only where CI cannot fail, and a tool that would meet it, configured but never run."""
+        found = _ask(PRACTICE, {**PYTHON, **MYPY_SETTINGS}, "lint --strict .", "lint --pedantic . || true")
+        expected = _answer(
+            compiled=(ONE_FOUND,), idle=(("mypy", ("mypy.ini",)),), advisory=(("--pedantic", "|| true"),)
+        )
+        self.assertEqual(found, expected)
+
+    def test_one_that_forbids_settings_names_neither(self) -> None:
+        forbidding = replace(PRACTICE, forbids=True)
+        found = _ask(forbidding, {**PYTHON, **MYPY_SETTINGS}, "lint --strict .", "lint --pedantic . || true")
+        self.assertEqual(found, _answer(forbidding, compiled=(ONE_FOUND,)))
+
+    def test_each_compiler_is_asked_its_own_requirements(self) -> None:
+        """What the project holds decides them too."""
+        by_compiler = {"gcc": (STRICTLY, Requirement(name="built", found=_gcc_build)), "msvc": (PEDANTIC,)}
+        practice = replace(
+            PRACTICE,
+            compilers=lambda _facts: ("gcc", "msvc"),
+            requirements=lambda facts, compiler: by_compiler.get(compiler or "", ()) if facts.all else (),
+        )
+        compiled = (
+            Compiled(compiler="gcc", found=(("--strict", (CI,)), ("built", ("the gcc build",))), missing=()),
+            Compiled(compiler="msvc", found=(), missing=("--pedantic",)),
+        )
+        found = _ask(practice, PYTHON, "lint --strict .", "lint --pedantic . || true")
+        self.assertEqual(found, _answer(practice, compiled=compiled, advisory=(("--pedantic", "|| true"),)))
+
+    def test_what_is_found_is_shown_when_all_of_it_says_what(self) -> None:
+        found = (("standard", ("file 0", "file 1")),)
+        cases: dict[tuple[str | None, ...], tuple[tuple[str, str], ...]] = {
+            ("c11", "c17"): (("standard", "c11"),),
+            ("c11", None): (),
+        }
+        for said, shown in cases.items():
+            with self.subTest(said=said):
+                standard = Requirement(name="standard", found=_saying(said))
+                practice = replace(PRACTICE, requirements=always(standard))
+                compiled = Compiled(compiler=None, found=found, missing=(), shown=shown)
+                expected = _answer(practice, answer=Answer.YES, compiled=(compiled,))
+                self.assertEqual(_ask(practice, PYTHON, "true"), expected)
+
+    def test_a_unit_is_asked_what_reaches_it(self) -> None:
+        """mypy runs on one unit: the other names what meets the requirement elsewhere; the project has it."""
+        answers = {
+            None: _answer(answer=Answer.YES, compiled=(BOTH_FOUND,)),
+            "app": _answer(unit="app", answer=Answer.YES, compiled=(BOTH_FOUND,)),
+            "lib": _answer(unit="lib", compiled=(ONE_FOUND,), unreached=("--pedantic",)),
+        }
+        for unit, expected in answers.items():
+            with self.subTest(unit=unit):
+                self.assertEqual(_ask(PRACTICE, TWO_PYTHON_UNITS, "lint --strict .", "mypy app", unit=unit), expected)
+
+    def test_the_parts_of_a_requirement_found_are_named_beside_those_missing(self) -> None:
+        practice = replace(PRACTICE, requirements=always(PEDANTIC), parts=(STRICTLY, PEDANTIC))
+        missing = Compiled(compiler=None, found=(), missing=("--pedantic",))
+        expected = _answer(practice, compiled=(missing,), parts_found=("--strict",), parts_missing=("--pedantic",))
+        self.assertEqual(_ask(practice, PYTHON, "lint --strict ."), expected)
+
+    def test_a_run_that_cannot_fail_is_named_only_where_it_reaches(self) -> None:
+        for unit, advisory in {"app": (("--pedantic", "|| true"),), "lib": ()}.items():
+            with self.subTest(unit=unit):
+                found = _ask(PRACTICE, TWO_PYTHON_UNITS, "lint --strict .", "mypy app || true", unit=unit)
+                self.assertEqual(found, _answer(unit=unit, compiled=(ONE_FOUND,), advisory=advisory))
+
+    def test_what_is_found_for_another_language_does_not_count(self) -> None:
+        """Asked in a unit, it is met elsewhere: for the compiler that has it."""
+        built = Requirement(name="built", found=_gcc_build_of_python)
+        practice = replace(
+            PRACTICE,
+            compilers=lambda _facts: ("gcc", "msvc"),
+            requirements=lambda facts, compiler: (built,) if compiler and facts.all else (),
+        )
+        files = {**PYTHON, "run.sh": "#!/bin/sh\necho hi\n"}
+        met = Compiled(compiler="gcc", found=(("built", ("the gcc build",)),), missing=())
+        missing = (
+            Compiled(compiler="gcc", found=(), missing=("built",)),
+            Compiled(compiler="msvc", found=(), missing=("built",)),
+        )
+        self.assertEqual(_ask(practice, files, "true"), _answer(practice, compiled=(met, missing[1])))
+        for_shell = _answer(practice, language="Shell", compiled=missing)
+        self.assertEqual(_ask(practice, files, "true", language="Shell"), for_shell)
+        in_unit = _ask(practice, files, "true", language="Shell", unit=".")
+        self.assertEqual(in_unit, replace(for_shell, unreached=("built",)))
+
+    def test_a_run_that_may_not_happen_makes_only_one_not_met_unknown(self) -> None:
+        maybe = {"run": "lint --pedantic .", "if": "vars.V"}
+        met = _ask(PRACTICE, PYTHON, "lint --strict --pedantic .", maybe)
+        self.assertEqual(met, _answer(answer=Answer.YES, compiled=(BOTH_FOUND,)))
+        unknown = _answer(answer=Answer.UNKNOWN, compiled=(ONE_FOUND,), unknowns=("lint --pedantic .: vars.V",))
+        self.assertEqual(_ask(PRACTICE, PYTHON, "lint --strict .", maybe), unknown)
+
+    def test_what_hides_another_language_s_commands_is_not_its_unknown(self) -> None:
+        """CodeQL's autobuild finds no build for the C file: unknown for C, not for Python."""
+        codeql = (
+            {"uses": "github/codeql-action/init@v3", "with": {"languages": "c-cpp"}},
+            {"uses": "github/codeql-action/autobuild@v3"},
+            {"uses": "github/codeql-action/analyze@v3"},
+        )
+        practice = replace(PRACTICE, languages=frozenset({"Python", "C"}))
+        files = {**PYTHON, "a.c": "int x;\n"}
+        self.assertEqual(_ask(practice, files, "lint --strict .", *codeql), _answer(practice, compiled=(ONE_FOUND,)))
+        for_c = _ask(practice, files, "lint --strict .", *codeql, language="C")
+        self.assertEqual((for_c.answer, len(for_c.unknowns)) if for_c else None, (Answer.UNKNOWN, 1))
+
+    def test_a_requirement_not_asked_in_a_unit_hides_nothing_there(self) -> None:
+        """mypy's settings do not parse: unknown where its requirement is asked, and only there."""
+        in_app = replace(PEDANTIC, asked=lambda facts, at: bool(facts.all) and (at is None or at[1] == "app"))
+        practice = replace(PRACTICE, requirements=always(STRICTLY, in_app))
+        files = {**TWO_PYTHON_UNITS, "mypy.ini": "[mypy\n"}
+        only_strict = Compiled(compiler=None, found=(("--strict", (CI,)),), missing=())
+        expected = _answer(practice, unit="lib", answer=Answer.YES, compiled=(only_strict,))
+        self.assertEqual(_ask(practice, files, "lint --strict .", unit="lib"), expected)
+        in_app_answer = _ask(practice, files, "lint --strict .", unit="app")
+        self.assertEqual(
+            (in_app_answer.answer, len(in_app_answer.unknowns)) if in_app_answer else None, (Answer.UNKNOWN, 1)
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()

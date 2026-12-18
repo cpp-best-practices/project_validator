@@ -12,6 +12,7 @@ import enum
 import re
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass, field, replace
+from itertools import chain
 from pathlib import PurePosixPath
 
 from project_validator import policy_tables
@@ -490,9 +491,11 @@ def notes(practice: Practice, requirement: Requirement, facts: Facts) -> tuple[s
     return tuple(dict.fromkeys(f"{requirement.name}: {why}" for why in found))
 
 
-def advised(requirement: Requirement, facts: Facts, reads: tuple[str, ...] = ()) -> str:
+def advised(requirement: Requirement, facts: Facts, reads: tuple[str, ...] = (), at: Place | None = None) -> str:
     """Why a requirement is met only where CI can't fail (`|| true`, see `advisory_of`), only in cancelled settings
-    (see `Requirement.cancelled`), or only by runs that fail on new findings; else ""."""
+    (see `Requirement.cancelled`), or only by runs that fail on new findings; else "". A tool's run counts at `at`
+    (None: anywhere) only if it reaches it: a local script is not named for code it would not check (upstream #751).
+    """
     if requirement.runs is not None:
         matched = advisory_texts(facts).matching(requirement.runs, requirement.hints)
         if found := next((fact for fact in matched if isinstance(fact, Command)), None):
@@ -503,9 +506,11 @@ def advised(requirement: Requirement, facts: Facts, reads: tuple[str, ...] = ())
     runs = (
         run.advisory or _partly(requirement, run, facts)
         for run in facts.of(ToolRun)
-        if run.tool in requirement.tools and (run.advisory or _partly(requirement, run, facts))
+        if run.tool in requirement.tools
+        and (run.advisory or _partly(requirement, run, facts))
+        and (at is None or run_reaches(run, at, facts))
     )
-    return next(cancelled, "") or next(runs, "")
+    return next(chain(cancelled, runs), "")
 
 
 def _partly(requirement: Requirement, run: ToolRun, facts: Facts) -> str:

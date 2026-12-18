@@ -1287,7 +1287,10 @@ def _judged(
     languages, rest = _analysed(tool, command, run)
     named = replace(tool, languages=languages)
     found = (*rest, *(_judged_run(named, command, run, inert, sources, scoped) if languages else ()))
-    return (*found, _unsettled(tool, command, run.unsettled)) if run.unsettled and command.job != LOCAL else found
+    if command.job == LOCAL:
+        # What local automation runs hides nothing, and what it checks nothing of is no run of CI's (upstream #751).
+        return tuple(one for one in found if not isinstance(one, InertRun))
+    return (*found, _unsettled(tool, command, run.unsettled)) if run.unsettled else found
 
 
 def _analysed(tool: Tool, command: Command, run: Run) -> tuple[frozenset[str], tuple[InertRun | Unknown, ...]]:

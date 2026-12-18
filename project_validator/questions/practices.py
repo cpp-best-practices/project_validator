@@ -11,9 +11,7 @@ from project_validator.facts.practices import (
     Place,
     Practice,
     PracticeName,
-    Texts,
     advised,
-    ci_texts,
     met,
     notes,
     practices_of,
@@ -101,14 +99,12 @@ class PracticeAnswer:
         )
 
 
-def _compiled(
-    practice: Practice, facts: Facts, compiler: str | None, texts: Texts, language: str, at: Place | None = None
-) -> Compiled:
+def _compiled(practice: Practice, facts: Facts, compiler: str | None, language: str, at: Place | None) -> Compiled:
     found: list[tuple[str, tuple[str, ...]]] = []
     missing: list[str] = []
     shown: list[tuple[str, str]] = []
     for requirement in practice.requirements(facts, compiler):
-        found_for = met(practice, requirement, facts, compiler, texts, at)
+        found_for = met(practice, requirement, facts, compiler, at=at)
         if evidence := tuple(where for where in found_for if not where.languages or language in where.languages):
             found.append((requirement.name, tuple(str(where) for where in evidence)))
             # Shown as found only when all of it says the same kind of thing (valgrind alone, not beside an ASan flag).
@@ -162,16 +158,16 @@ def _lacking(
     return tuple(lacking.items()), tuple(idle.items())
 
 
-def _short_of(answer: PracticeAnswer, facts: Facts, texts: Texts) -> PracticeAnswer:
-    """A practice not met, with what it falls short of: parts found and missing, and (unless it forbids settings)
-    where requirements are missing and which tools are configured but idle."""
+def _short_of(answer: PracticeAnswer, facts: Facts, at: Place | None) -> PracticeAnswer:
+    """A practice not met (at `at`; None: anywhere), with what it falls short of: parts found and missing, and (unless
+    it forbids settings) where requirements are missing and which tools are configured but idle."""
     practice = answer.practice
-    found = tuple(part.name for part in practice.parts if met(practice, part, facts, None, texts))
+    found = tuple(part.name for part in practice.parts if met(practice, part, facts, None))
     missing = tuple(part.name for part in practice.parts if found and part.name not in found)
     lacking, idle = ((), ()) if practice.forbids else _lacking(practice, facts, answer.compiled)
     absent = {name for compiled in answer.compiled for name in compiled.missing}
-    advisory = () if practice.forbids else _advisory(answer, facts, absent)
-    inert = _inert(practice, facts, absent)
+    advisory = () if practice.forbids else _advisory(answer, facts, absent, at)
+    inert = _inert(practice, facts, absent, answer.language)
     running = {run.tool for run in facts.of(ToolRun)} | dict(inert).keys()
     idle = tuple((tool, files) for tool, files in idle if tool not in running)
     return replace(
@@ -179,8 +175,9 @@ def _short_of(answer: PracticeAnswer, facts: Facts, texts: Texts) -> PracticeAns
     )
 
 
-def _advisory(answer: PracticeAnswer, facts: Facts, absent: set[str]) -> tuple[tuple[str, str], ...]:
-    """The `absent` requirements met only where CI can't fail or another setting cancels them, each with why."""
+def _advisory(answer: PracticeAnswer, facts: Facts, absent: set[str], at: Place | None) -> tuple[tuple[str, str], ...]:
+    """The `absent` requirements met (at `at`) only where CI can't fail or another setting cancels them, each with
+    why."""
     practice = answer.practice
     requirements = (
         requirement for compiled in answer.compiled for requirement in practice.requirements(facts, compiled.compiler)
@@ -189,15 +186,17 @@ def _advisory(answer: PracticeAnswer, facts: Facts, absent: set[str]) -> tuple[t
         dict.fromkeys(
             (found.name, why)
             for found in requirements
-            if found.name in absent and (why := advised(found, facts, practice.reads))
+            if found.name in absent and (why := advised(found, facts, practice.reads, at))
         )
     )
 
 
-def _inert(practice: Practice, facts: Facts, absent: set[str]) -> tuple[tuple[str, str], ...]:
-    """Tools that would meet an `absent` requirement but whose runs check nothing (`InertRun`), each with why."""
+def _inert(practice: Practice, facts: Facts, absent: set[str], language: str) -> tuple[tuple[str, str], ...]:
+    """Tools that would meet an `absent` requirement but whose runs check nothing of `language` (`InertRun`), each
+    with why."""
     tools = {tool for found in practice.requirements(facts, None) if found.name in absent for tool in found.tools}
-    return tuple(dict.fromkeys((run.tool, run.reason) for run in facts.of(InertRun) if run.tool in tools))
+    runs = (run for run in facts.of(InertRun) if run.tool in tools and language in run.languages)
+    return tuple(dict.fromkeys((run.tool, run.reason) for run in runs))
 
 
 def practice_answer(name: str, language: str, facts: Facts, unit: str | None = None) -> PracticeAnswer | None:
@@ -213,8 +212,7 @@ def practice_answer(name: str, language: str, facts: Facts, unit: str | None = N
         )
     at = None if unit is None else (language, unit)
     compilers = practice.compilers(facts) if practice.compilers else (None,)
-    texts = ci_texts(facts)
-    compiled = tuple(_compiled(practice, facts, compiler, texts, language, at) for compiler in compilers)
+    compiled = tuple(_compiled(practice, facts, compiler, language, at) for compiler in compilers)
     met_ = _met(practice, compiled)
     unknowns = _unknowns(practice, facts, compilers, at, language, met_=met_)
     found = PracticeAnswer(
@@ -228,8 +226,8 @@ def practice_answer(name: str, language: str, facts: Facts, unit: str | None = N
     )
     if met_:
         return found
-    unreached = () if at is None else _met_elsewhere(practice, facts, compilers, compiled, texts)
-    return _short_of(replace(found, unreached=unreached), facts, texts)
+    unreached = () if at is None else _met_elsewhere(practice, facts, compiled)
+    return _short_of(replace(found, unreached=unreached), facts, at)
 
 
 def _unknowns(
@@ -257,20 +255,14 @@ def _notes(practice: Practice, facts: Facts) -> tuple[str, ...]:
     )
 
 
-def _met_elsewhere(
-    practice: Practice,
-    facts: Facts,
-    compilers: Sequence[str | None],
-    compiled: tuple[Compiled, ...],
-    texts: Texts,
-) -> tuple[str, ...]:
+def _met_elsewhere(practice: Practice, facts: Facts, compiled: tuple[Compiled, ...]) -> tuple[str, ...]:
     """Requirements missing in this unit for a compiler, yet met for that same compiler somewhere: what meets them
     misses this unit."""
     elsewhere = (
         requirement.name
-        for compiler, compiled_for in zip(compilers, compiled, strict=True)
-        for requirement in practice.requirements(facts, compiler)
-        if requirement.name in compiled_for.missing and met(practice, requirement, facts, compiler, texts)
+        for compiled_for in compiled
+        for requirement in practice.requirements(facts, compiled_for.compiler)
+        if requirement.name in compiled_for.missing and met(practice, requirement, facts, compiled_for.compiler)
     )
     return tuple(dict.fromkeys(elsewhere))
 
