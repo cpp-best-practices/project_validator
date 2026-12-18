@@ -189,7 +189,7 @@ def coverage_answer(
         granularities={granularity: _answer(granularity, runs, known, bool(unknowns)) for granularity in Granularity},
         unknowns=unknowns,
         ungated=tuple(dict.fromkeys((run.tool, run.ungated) for run in runs if run.ungated)),
-        inert=inert_runs(known, language, facts, (run.tool for run in runs)),
+        inert=inert_runs(known, language, facts, (run.tool for run in (*runs, *late))),
         reach=reach(language, unit, facts, map(_measured, runs)),
         advisory=tuple(dict.fromkeys((run.tool, run.advisory) for run in late)),
         late_reach=reach(language, unit, facts, map(_measured, (*runs, *late))),

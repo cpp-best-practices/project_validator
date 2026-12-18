@@ -12,16 +12,19 @@ from project_validator.checks.static_analysis import static_analysis
 from project_validator.checks.tests_run import tests_run
 from project_validator.core import Check, Result, Status
 from project_validator.facts import Facts, Unknown
+from project_validator.facts.analysis import ANALYSIS, CHECKS
 from project_validator.facts.repository import RepositoryFiles
 from project_validator.facts.tools import InertRun, ToolRun, known_tools, tool_runs
+from project_validator.questions.tooling import ToolAnswer, aspect_answers
 from tests.support import GITHUB_WORKFLOW, make_context, said, temp_project
 
 PYTHON = {"pyproject.toml": "[project]\nname = 'app'\n", "src/app.py": "x = 1\n"}
 
 
-def _workflow(*runs: str) -> dict[str, str]:
+def _workflow(*runs: str, on: object = None) -> dict[str, str]:
     steps: list[Mapping[str, object]] = [{"run": run} for run in runs]
-    return {GITHUB_WORKFLOW: json.dumps({"jobs": {"check": {"runs-on": "ubuntu-latest", "steps": steps}}})}
+    triggers = {} if on is None else {"on": on}
+    return {GITHUB_WORKFLOW: json.dumps({**triggers, "jobs": {"check": {"runs-on": "ubuntu-latest", "steps": steps}}})}
 
 
 class InertRunTests(unittest.TestCase):
@@ -55,6 +58,82 @@ class InertRunTests(unittest.TestCase):
             result = static_analysis.run(make_context(root))
         self.assertEqual(result.status, Status.FAIL, result)
         self.assertIn("ruff check runs in CI but checks nothing (it only prints its version)", result.details, result)
+
+
+class BesideARealRunTests(unittest.TestCase):
+    """A tool CI really runs is not said to check nothing for its version print: the line about the run that cannot
+    fail CI says what is the matter (upstream #769: OpenStudio prints cppcheck's version, then runs it after merge)."""
+
+    MERGED: Mapping[str, object] = {"push": {"branches": ["main"]}}
+    LATE = "it runs only after merge (on: push)"
+    TESTS: Mapping[str, str] = {"tests/test_app.py": "def test_a():\n    pass\n"}
+
+    def _details(self, check: Check, on: object, *runs: str) -> tuple[str, ...]:
+        with temp_project({**PYTHON, **self.TESTS, **_workflow(*runs, on=on)}) as root:
+            return check.run(make_context(root)).details
+
+    def _inert(self, tool: str) -> str:
+        return f"{tool} runs in CI but checks nothing (it only prints its version)"
+
+    def test_a_run_that_cannot_fail_ci_stands_alone(self) -> None:
+        for on, run, why in (
+            ("pull_request", "ruff check . || true", "|| true"),
+            (self.MERGED, "ruff check .", self.LATE),
+        ):
+            with self.subTest(run=run, on=on):
+                details = self._details(static_analysis, on, "ruff check --version", run)
+                self.assertIn(f"ruff check runs in CI but cannot fail it ({why})", details)
+                self.assertNotIn(self._inert("ruff check"), details)
+
+    def _answer(
+        self, language: str, files: Mapping[str, str], *runs: str, auxiliary: tuple[str, ...] = ()
+    ) -> ToolAnswer:
+        with temp_project({**files, **_workflow(*runs, on="pull_request")}) as root:
+            [answer] = aspect_answers(ANALYSIS, CHECKS)(language, make_context(root, auxiliary=auxiliary).facts).units
+        return answer
+
+    def test_a_run_that_can_fail_ci_is_no_version_print_either(self) -> None:
+        answer = self._answer("Python", PYTHON, "ruff check --version", "ruff check src")
+        self.assertEqual(([ran.name for ran in answer.runs], answer.inert), (["ruff check"], ()))
+
+    def test_a_run_in_the_auxiliary_code_asked_about_counts_for_it(self) -> None:
+        files = {**PYTHON, "examples/demo.sh": "#!/bin/sh\necho hi\n"}
+        runs = ("shellcheck --version", "cd examples && shellcheck demo.sh || true")
+        answer = self._answer("Shell", files, *runs, auxiliary=("example",))
+        self.assertEqual(
+            (answer.auxiliary, answer.advisory, answer.inert), (("example",), (("shellcheck", "|| true"),), ())
+        )
+
+    def test_another_tool_s_run_leaves_the_version_print_said(self) -> None:
+        details = self._details(static_analysis, "pull_request", "ruff check --version", "pylint src || true")
+        self.assertIn(self._inert("ruff check"), details)
+        self.assertIn("pylint runs in CI but cannot fail it (|| true)", details)
+
+    def test_coverage_measured_only_after_merge_stands_alone(self) -> None:
+        late = "pytest --cov --cov-branch --cov-fail-under=90"
+        details = self._details(coverage, self.MERGED, "pytest --cov --cov-branch --version", late)
+        self.assertIn(f"pytest-cov runs in CI but cannot fail it ({self.LATE})", details)
+        self.assertNotIn(self._inert("pytest-cov"), details)
+
+    def test_coverage_measured_with_no_threshold_stands_alone(self) -> None:
+        runs = ("pytest --cov --cov-branch --version", "pytest --cov --cov-branch")
+        with temp_project({**PYTHON, **self.TESTS, **_workflow(*runs, on=self.MERGED)}) as root:
+            result = coverage.run(make_context(root))
+        self.assertIn("no threshold fails CI when it falls", result.message)
+        self.assertNotIn(self._inert("pytest-cov"), result.details)
+
+    def test_a_run_only_developers_make_leaves_the_version_print_said(self) -> None:
+        """CI still only prints the version: the script's run is no run of CI's."""
+        files = {
+            **PYTHON,
+            "package.json": json.dumps({"name": "app", "version": "1.0.0", "scripts": {"lint": "eslint ."}}),
+            "src/app.js": "export const a = 1;\n",
+            "eslint.config.js": "export default [];\n",
+            **_workflow("npx eslint --version", on="pull_request"),
+        }
+        with temp_project(files) as root:
+            details = static_analysis.run(make_context(root)).details
+        self.assertIn(self._inert("eslint"), [detail.removeprefix("JavaScript: ") for detail in details], details)
 
 
 class PathsThatHoldNothingTests(unittest.TestCase):

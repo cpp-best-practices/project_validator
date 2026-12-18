@@ -238,6 +238,15 @@ def _advisory(
     )
 
 
+def _really_run(
+    aspect: str, language: str, unit: str, facts: Facts, auxiliary: tuple[str, ...], ran: Iterable[Ran]
+) -> set[str]:
+    """The tools CI runs on the code for `aspect`, whether the run can fail it or not: none of them checks nothing
+    for a version print beside (upstream #769). A run only developers make is no run of CI's."""
+    advised = runs_of(aspect, language, unit, facts, auxiliary=auxiliary, advisory=True)
+    return {*(found.name for found in ran), *(run.tool for run in advised if run.job != LOCAL)}
+
+
 def _known(tool: Tool, aspect: str) -> KnownTool:
     definition = tool.definitions.get(aspect)
     return KnownTool(
@@ -344,7 +353,7 @@ def tool_answer(
         unknowns=unknowns,
         unknown_definitions=unknowns_for(known, facts, hiding=("settings",), language=language),
         advisory=_advisory((aspect, level), language, unit, facts, auxiliary, runs),
-        inert=inert_runs(known, language, facts, (found.name for found in runs)),
+        inert=inert_runs(known, language, facts, _really_run(aspect, language, unit, facts, auxiliary, runs)),
         unapplied=unapplied(aspect, language, unit, facts, auxiliary=auxiliary),
     )
 
