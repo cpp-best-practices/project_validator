@@ -115,6 +115,40 @@ class CtestRunsTests(unittest.TestCase):
                     status = Status.ERROR if provider in OUTSIDE_TRIGGER else Status.PASS
                     self.assertEqual(self._run({**cmake, **ci_running(provider, command)}).status, status)
 
+    def test_make_and_ninja_test_in_a_cmake_build_tree_run_ctest(self) -> None:
+        cmake = {"CMakeLists.txt": "enable_testing()\nadd_test(NAME t COMMAND t)\n"}
+        for command in ("cd build && make test", "make -C build test", "cd build && ninja test", "ninja -C build test"):
+            with self.subTest(command=command):
+                files = {
+                    **cmake,
+                    **github_job("ubuntu-latest", "cmake -S . -B build", "cmake --build build", command),
+                }
+                self.assertEqual(self._run(files), Result.passed(f"{CTEST_TESTS}: 1 file, run by ctest"))
+
+    def test_make_test_of_a_build_tree_configured_in_place_runs_ctest(self) -> None:
+        cmake = {"CMakeLists.txt": "enable_testing()\nadd_test(NAME t COMMAND t)\n"}
+        files = {**cmake, **github_job("ubuntu-latest", "cd build && cmake ..", "make -C build test")}
+        self.assertEqual(self._run(files), Result.passed(f"{CTEST_TESTS}: 1 file, run by ctest"))
+
+    def test_make_test_without_a_configured_cmake_build_tree_is_not_ctest(self) -> None:
+        cmake = {"CMakeLists.txt": "enable_testing()\nadd_test(NAME t COMMAND t)\n"}
+        for command in ("cd build && make test", "make -C build test"):
+            with self.subTest(command=command):
+                files = {**cmake, **github_job("ubuntu-latest", command)}
+                self.assertEqual(self._run(files), Result.failed(f"{CTEST_TESTS}: 1 file, {NOT_RUN_C}", RUN_C))
+
+    def test_make_test_without_cmake_runs_the_makefile_not_ctest(self) -> None:
+        files = {
+            "Makefile": "test:\n\t./a_test\n",
+            "a.c": "int main(void) { return 0; }\n",
+            **github_job("ubuntu-latest", "make test"),
+        }
+        result = run_in_layout(self, "Header-only C++", tests_run, files)
+        self.assertEqual(
+            result,
+            Result.passed("test goals of a makefile (make test, make check) that run tests: 1 file, run by make test"),
+        )
+
 
 class MesonTestsTests(unittest.TestCase):
     def _run(self, files: dict[str, str]) -> Result:
@@ -138,10 +172,11 @@ class MesonTestsTests(unittest.TestCase):
         )
 
     def test_passes_when_ci_runs_meson_test(self) -> None:
-        for command in ("meson test -C build", "ninja -C build test"):
+        meson = "tests registered with Meson's test() in meson.build"
+        for command in ("meson test -C build", "ninja test", "ninja -C build test", "cd build && ninja test"):
             with self.subTest(command=command):
                 files = {"tests/meson.build": "test('unit', exe)\n", **github_job("ubuntu-latest", command)}
-                self.assertEqual(self._run(files).status, Status.PASS)
+                self.assertEqual(self._run(files), Result.passed(f"{meson}: 1 file, run by meson test"))
 
 
 class PythonTestsRunTests(unittest.TestCase):

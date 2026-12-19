@@ -7,7 +7,7 @@ from collections.abc import Iterator
 from pathlib import PurePosixPath
 
 from project_validator import policy_tables
-from project_validator.build_systems.cmake.build import cmake_configures
+from project_validator.build_systems.cmake.build import cmake_configures, in_cmake_build_tree
 from project_validator.build_systems.cmake.commands import target_of
 from project_validator.build_systems.cmake.conditions import LANGUAGE_NAMES
 from project_validator.facts import Command, Facts, Setting, resolved
@@ -35,13 +35,14 @@ def _placeholders(facts: Facts) -> Iterator[tuple[str, str]]:
         yield found.path, f"{found.origin}: the tests {executable} runs all have empty bodies ({', '.join(sources)})"
 
 
-def _ctest(command: Command, _facts: Facts) -> Run | None:
-    """ctest, `cmake --build … --target test` (or RUN_TESTS), and `cmake --workflow`."""
+def _ctest(command: Command, facts: Facts) -> Run | None:
+    """ctest, `cmake --build … --target test` (or RUN_TESTS), `cmake --workflow`, and `make test` or `ninja test` in
+    a build tree its job configures with CMake."""
     argv = resolved(command)
     if starts_with(argv, ("ctest",)):
         return tested()
     if not starts_with(argv, ("cmake",)):
-        return None
+        return tested() if in_cmake_build_tree(command, facts) else None
     if "--workflow" in argv:
         return tested()
     targets = [] if cmake_configures(argv) else option_values(argv, "--target", "-t")
