@@ -727,3 +727,14 @@ None.
   code (#934).
 - 2026-12-19: In place is PASS or SKIP; `--strict` and `--require` judge by status; `--skip` and `--only` are
   recorded like `--exclude` (#935).
+- 2026-12-19: Five general rules settle the open questions; each section's cases are instances (#917 and 22 more):
+  - a run whose exit status cannot fail the job is on the can't-fail rung (`|| true`, `wait … || true`, valgrind or
+    cppcheck without `--error-exitcode`);
+  - a condition (CMake `option()`, Automake `if`, preset, environment guard, shell test) counts by what CI sets, else
+    its default; neither read, the unknown rule decides;
+  - the project's code is wherever the job checks the change out (a `git fetch` or `git checkout` of it included) or
+    builds it, not a fixed path;
+  - a job, run or tool counts by what it is known to do: a job is a platform when it builds or tests, a run reaches
+    the paths it names, anything not read falls to the unknown rule;
+  - a result names each item once, with every language it concerns, and names its language whenever the project has
+    more than one.
