@@ -1270,36 +1270,34 @@ def tool_runs(facts: Facts, tools: Iterable[Tool]) -> Iterator[ToolRun | InertRu
                 why = inert or (nothing.reason if nothing and set(run.provides) <= nothing.aspects else "")
                 read = _read_alone(tool.name, command, facts)
                 scoped = scopes(tool.name).at(_settings_directory(tool.name, command), read)
-                for found in _judged(tool, command, run, why, sources, scoped):
-                    yield _measured_by(found, command, measured)
+                runs = measured.setdefault((command.job, tool.name), [])
+                yield from _judged(tool, command, run, why, sources, scoped, runs)
 
 
-def _measured_by(
-    found: ToolRun | InertRun | Unknown, command: Command, measured: dict[tuple[str, str], list[ToolRun]]
-) -> ToolRun | InertRun | Unknown:
-    """A report of what earlier runs of the tool in the job measured (`coverage report`) reaches what they did."""
-    if not isinstance(found, ToolRun):
-        return found
-    argv = resolved(command)
-    runs = measured.setdefault((command.job, found.tool), [])
-    if argv[1:2] and argv[1] in _REPORTS_MEASURED.get(program(argv), ()):
-        if runs and not found.included and all(run.included for run in runs):
-            return replace(found, included=tuple(dict.fromkeys(item for run in runs for item in run.included)))
-        return found
-    runs.append(found)
-    return found
+def _measured_by(runs: list[ToolRun]) -> _Patterns:
+    """The sources measured by earlier runs in the job. A run with no restriction includes everything."""
+    if any(not run.included for run in runs):
+        return ()
+    return tuple(dict.fromkeys(item for run in runs for item in run.included))
 
 
 def _judged(
-    tool: Tool, command: Command, run: Run, inert: str, sources: _Sources, scoped: _Scope
+    tool: Tool, command: Command, run: Run, inert: str, sources: _Sources, scoped: _Scope, measured: list[ToolRun]
 ) -> tuple[ToolRun | InertRun | Unknown, ...]:
     """`_judged_run` for the languages the run analyses, with its other languages and what it leaves unsettled
     (#589) beside it."""
     from project_validator.facts.local import LOCAL
 
+    argv = resolved(command)
+    report = len(argv) > 1 and argv[1] in _REPORTS_MEASURED.get(program(argv), ())
+    if report and measured:
+        # Use what was measured before judging whether the settings leave the report any files.
+        scoped = replace(scoped, included=_measured_by(measured))
     languages, rest = _analysed(tool, command, run)
     named = replace(tool, languages=languages)
     found = (*rest, *(_judged_run(named, command, run, inert, sources, scoped) if languages else ()))
+    if not report:
+        measured.extend(one for one in found if isinstance(one, ToolRun))
     if command.job == LOCAL:
         # What local automation runs hides nothing, and what it checks nothing of is no run of CI's (upstream #751).
         return tuple(one for one in found if not isinstance(one, InertRun))

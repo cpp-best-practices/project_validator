@@ -632,6 +632,37 @@ class ExcludeTests(unittest.TestCase):
         line = "pytest --cov=plugins --cov-branch --cov-fail-under=90"
         self.assertAlmostEqual(_run(line, files=files, check=coverage).share, 10 / 60)
 
+    def test_a_coverage_report_gates_the_source_measured_on_the_command_line(self) -> None:
+        line = "coverage run --source=plugins -m pytest && coverage report --fail-under=90"
+        for source in ("app", "absent"):
+            with self.subTest(source=source):
+                files = {**PYTHON, ".coveragerc": f"[run]\nbranch = true\nsource = {source}\n"}
+                result = _run(line, files=files, check=coverage)
+                self.assertEqual(result.message, "branch coverage is gated with coverage.py, but not on all the code")
+                self.assertAlmostEqual(result.share, 10 / 60)
+
+    def test_coverage_reports_follow_only_earlier_measurements_in_their_job(self) -> None:
+        files = {
+            **PYTHON,
+            ".coveragerc": "[run]\nsource = app\n",
+            GITHUB_WORKFLOW: _workflow("coverage run --source=scripts -m pytest"),
+            ".github/workflows/reports.yml": _workflow(
+                "coverage report",
+                "coverage run --source=plugins -m pytest",
+                "coverage json",
+                "coverage run --append --source=scripts -m pytest",
+                "coverage xml",
+            ),
+        }
+        with temp_project(files) as root:
+            runs = make_context(root).facts.where(ToolRun, tool="coverage.py")
+            reports = [run for run in runs if "line reported" in run.provides["coverage"]]
+        app, plugins, scripts = "app/__init__.py", "plugins/extra.py", "scripts/release.py"
+        self.assertEqual(
+            [[path for path in (app, plugins, scripts) if report.reaches(path)] for report in reports],
+            [[app], [plugins], [plugins, scripts]],
+        )
+
     def test_a_coverage_source_names_a_package_by_its_dots(self) -> None:
         files = {**PYTHON, "app/core/model.py": LINES * 30, ".coveragerc": "[run]\nbranch = true\nsource = app.core\n"}
         result = _run("coverage run -m pytest && coverage report --fail-under=90", files=files, check=coverage)
