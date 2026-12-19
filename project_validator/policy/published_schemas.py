@@ -8,7 +8,7 @@ from dataclasses import replace
 from project_validator.core import Context, Placed, Result
 from project_validator.facts.roles import role
 from project_validator.facts.structure import CONFIGURATION_DIRECTORIES
-from project_validator.questions.published import Entry, commands, entries, entry_for, validated
+from project_validator.questions.published import Entry, commands, entries, entry_for, project_files, validated
 from project_validator.words import every, share
 
 
@@ -24,7 +24,8 @@ def published(context: Context) -> Placed | None:
     if not files:
         return None
     ran = commands(context.facts)
-    missing = [(path, entry) for path, entry in files if not validated(path, entry, ran)]
+    read = project_files(context.facts)
+    missing = [(path, entry) for path, entry in files if not validated(path, entry, ran, read)]
     count = len(files)
     if not missing:
         return Placed(

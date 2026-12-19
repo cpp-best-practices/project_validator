@@ -332,6 +332,22 @@ class AnswerTests(unittest.TestCase):
         answer = self._answer(files, "npx eslint .", "npx tsc --noEmit")
         self.assertEqual((dict(answer.read_by), len(answer.problems)), ({"tsconfig.json": "tsc"}, 1))
 
+    def test_the_project_file_a_tsc_run_reads_is_read_whatever_its_name(self) -> None:
+        """`tsc -p` names the project file it reads, and no other is read by it (upstream #946, #755)."""
+        files = {"tsconfig.json": "{}", "tsconfig.worker.json": "{}", "app/tsconfig.json": "{}", "a.ts": ""}
+        for step, read in (
+            ("npx tsc -p tsconfig.worker.json", {"tsconfig.worker.json": "tsc"}),
+            ("npx tsc --project app", {"app/tsconfig.json": "tsc"}),
+            ("npx vue-tsc -b tsconfig.worker.json", {"tsconfig.worker.json": "vue-tsc"}),
+            ("npx tsc --noEmit", {"tsconfig.json": "tsc"}),
+        ):
+            with self.subTest(step=step):
+                self.assertEqual(dict(self._answer(files, step).read_by), read)
+        only = _run(
+            {"tsconfig.worker.json": "{}", "a.ts": "", **github_job("ubuntu-latest", "tsc -p tsconfig.worker.json")}
+        )
+        self.assertTrue(only.message.startswith("JSON: 1 JSON file parses, and CI reads it with tsc"), only.message)
+
 
 class FormatterReachTests(unittest.TestCase):
     """A formatter's run checks the data files it reaches, by its settings and arguments, as for code (upstream

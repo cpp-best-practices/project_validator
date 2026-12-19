@@ -50,6 +50,17 @@ class PublishedSchemaTests(unittest.TestCase):
     def test_check_jsonschema_naming_the_file_validates_it(self) -> None:
         self.assertEqual(_status({**DEPENDABOT, **github_job("ubuntu-latest", VALIDATE_DEPENDABOT)})[0], Status.PASS)
 
+    def test_a_tsc_run_validates_only_the_project_file_it_reads(self) -> None:
+        """`tsc -p` names the project file it reads; tsconfig.json is then left for CI to validate (upstream #946)."""
+        files = {"tsconfig.json": "{}", "tsconfig.worker.json": "{}", "a.ts": ""}
+        for steps, expected in (
+            (("npx tsc -p tsconfig.worker.json",), Status.FAIL),
+            (("npx tsc -p tsconfig.worker.json", "check-jsonschema tsconfig.json"), Status.PASS),
+            (("npx tsc -p tsconfig.json",), Status.PASS),
+        ):
+            with self.subTest(steps=steps):
+                self.assertEqual(_status({**files, **github_job("ubuntu-latest", *steps)})[0], expected)
+
     def test_a_glob_matching_the_file_validates_it(self) -> None:
         line = "check-jsonschema --builtin-schema vendor.github-issue-forms .github/ISSUE_TEMPLATE/*.yml"
         status, message = _status({**FORM, **github_job("ubuntu-latest", line)})

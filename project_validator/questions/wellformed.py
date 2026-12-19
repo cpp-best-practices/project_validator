@@ -35,7 +35,7 @@ from project_validator.questions import (
     unknowns_for,
     unread,
 )
-from project_validator.questions.published import commands, entries, entry_for, validated
+from project_validator.questions.published import commands, entries, entry_for, project_files, validated
 from project_validator.questions.reach import unknown_reach
 
 
@@ -197,9 +197,12 @@ def _read_by(paths: Iterable[str], facts: Facts) -> dict[str, str]:
     # A formatter CI runs on data files alone is no run on code, and reads its settings all the same.
     running |= {name for command in facts.of(Command) if (name := _checking_formatter(command))}
     settings = {found.path: found.reader for found in facts.of(ConfigurationFile) if found.reader in running}
+    projects = project_files(facts)
     for path in paths:
-        if (entry := entry_for(path, known)) is not None and (by := validated(path, entry, ran)):
+        if (entry := entry_for(path, known)) is not None and (by := validated(path, entry, ran, projects)):
             found[path] = by
+        elif path in projects:  # a project file read by its run, under a name no entry lists (#946)
+            found[path] = projects[path]
         elif path in settings:
             found[path] = settings[path]
         elif by := _build_tool(path, ran):
