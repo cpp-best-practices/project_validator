@@ -72,6 +72,24 @@ class TreeTests(unittest.TestCase):
         self.assertEqual((assignments[5].override, assignments[6].export), (True, True))
         self.assertEqual(assignments[7].value, "a b")
 
+    def test_assignment_comments_follow_make_quoting(self) -> None:
+        cases = (
+            ("-O2\t# add -Werror later", "-O2"),
+            ("-lm#-fsanitize=address", "-lm"),
+            (r"a\#b #tail", "a#b"),
+            (r"a\\#tail", "a\\"),
+            (r"a\\\#b#tail", r"a\#b"),
+            ("$(subst #,x,a#b)#tail", "$(subst #,x,a#b)"),
+            ("${subst #,x,${X#Y}}#tail", "${subst #,x,${X#Y}}"),
+            ("$(open#literal", "$(open#literal"),
+            ("$#literal#tail", "$#literal"),
+            ("$$(var#tail", "$$(var"),
+            ("#tail", ""),
+        )
+        for value, expected in cases:
+            with self.subTest(value=value):
+                self.assertEqual(_tree(f"X = {value}\n"), [("=", "X", "=", expected)])
+
     def test_a_define_holds_its_lines_as_the_value_not_as_rules(self) -> None:
         """A `define` body is a variable's value: its `name:` lines are no rules, its `X = y` no assignments."""
         text = "define RECIPE =\nlint:\n\tclang-format x\nY = z\nendef\nall:\n"

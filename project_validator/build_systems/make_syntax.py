@@ -20,6 +20,7 @@ from project_validator.parsing import ParseError, Span, continued
 ASSIGNMENT = re.compile(
     r"^(?P<modifiers>(?:(?:override|export)\s+)*)(?P<name>[A-Za-z_][\w.-]*)\s*(?P<how>\?=|::?=|\+=|!=|=)\s*(?P<value>.*)$"
 )
+_ASSIGNMENT_MARK = re.compile(r"\\+#|[#$]")
 _DEFINE = re.compile(
     r"^(?P<modifiers>(?:(?:override|export)\s+)*)define\s+(?P<name>[A-Za-z_][\w.-]*)\s*(?P<how>\?=|::?=|\+=|=)?\s*$"
 )
@@ -136,6 +137,44 @@ class _Open:
         return self.body if self.otherwise is None else self.otherwise
 
 
+def _reference_end(value: str, start: int) -> int:
+    opener = value[start]
+    closer = ")" if opener == "(" else "}"
+    depth = 1
+    for index in range(start + 1, len(value)):
+        char = value[index]
+        if char == opener:
+            depth += 1
+        elif char == closer:
+            depth -= 1
+            if depth == 0:
+                return index + 1
+    return len(value)
+
+
+def _assignment_value(value: str) -> str:
+    """An unquoted # starts a comment; Make references and backslashes can quote it."""
+    parts: list[str] = []
+    start = cursor = 0
+    while (match := _ASSIGNMENT_MARK.search(value, cursor)) is not None:
+        mark = match[0]
+        cursor = match.end()
+        if mark == "$":
+            if value[cursor : cursor + 1] in ("(", "{"):
+                cursor = _reference_end(value, cursor)
+            else:
+                cursor += 1
+            continue
+        backslashes = len(mark) - 1
+        parts.extend((value[start : match.start()], "\\" * (backslashes // 2)))
+        if backslashes % 2 == 0:
+            return "".join(parts).strip()
+        parts.append("#")
+        start = cursor
+    parts.append(value[start:])
+    return "".join(parts).strip()
+
+
 class _Parser:
     def __init__(self, text: str) -> None:
         self.lines = text.splitlines()
@@ -178,7 +217,7 @@ class _Parser:
         if (found := _DEFINE.match(stripped)) is not None:
             self.add(self.define(found, span))
         elif (found := ASSIGNMENT.match(line)) is not None:
-            value = found["value"].split(" #", 1)[0].strip()
+            value = _assignment_value(found["value"])
             self.add(Assignment(found["name"], found["how"], value, span, *_modifiers(found["modifiers"])))
         elif (found := _INCLUDE.match(line)) is not None:
             self.add(Include(found["files"].split(" #", 1)[0].strip(), found["optional"] is not None, span))
