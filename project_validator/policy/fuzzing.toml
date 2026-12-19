@@ -17,7 +17,7 @@ excluding = ["-E", "--exclude-regex", "-LE", "--label-exclude"]
 [arguments]
 libFuzzer = ["*"]
 "AFL++" = ["afl-fuzz"]
-atheris = ["python", "python3", "coverage"]
+atheris = ["*"]  # The atheris run check already selects Python interpreters and coverage run.
 Jazzer = ["jazzer"]
 "Jazzer.js" = ["jazzer"]
 cargo-fuzz = ["cargo"]

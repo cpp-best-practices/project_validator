@@ -42,16 +42,20 @@ class FuzzTestingTests(unittest.TestCase):
         self.assertIn("Python", fuzz_testing.languages)
         self.assertNotIn("PHP", fuzz_testing.languages)
 
-    def test_the_well_configured_python_project_passes(self) -> None:
-        result = run_as(self, fuzz_testing, WELL_CONFIGURED_PYTHON, PYTHON)
-        self.assertEqual(
-            result,
-            Result.passed(
-                "fuzz targets in 1 file, run by atheris",
-                "corpus: committed seed corpus tests/fuzz/corpus",
-                "fuzzing time of python tests/fuzz/fuzz_app.py tests/fuzz/corpus: 30 seconds",
-            ),
-        )
+    def test_atheris_reads_the_corpus_with_each_interpreter(self) -> None:
+        workflow = WELL_CONFIGURED_PYTHON[GITHUB_WORKFLOW]
+        for runner in ("python", "python3", "python3.13", "pypy3", "py", "coverage run"):
+            with self.subTest(runner=runner):
+                changed = workflow.replace(f"python {TARGET}", f"{runner} {TARGET}")
+                files = {**WELL_CONFIGURED_PYTHON, GITHUB_WORKFLOW: changed}
+                self.assertEqual(
+                    run_as(self, fuzz_testing, files, PYTHON),
+                    Result.passed(
+                        "fuzz targets in 1 file, run by atheris",
+                        "corpus: committed seed corpus tests/fuzz/corpus",
+                        f"fuzzing time of {runner} {TARGET} tests/fuzz/corpus: 30 seconds",
+                    ),
+                )
 
     def test_the_well_configured_cxx_project_passes_through_ctest(self) -> None:
         result = run_as(self, fuzz_testing, fixture_files("well_configured_cpp"), CXX)
