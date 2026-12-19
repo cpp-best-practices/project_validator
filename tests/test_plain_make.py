@@ -136,6 +136,15 @@ class OptionTests(unittest.TestCase):
         expected = {("-O2", C, False), ("-Wshadow", C, False), ("-DNDEBUG", both, False), linked}
         self.assertEqual(options, expected)
 
+    def test_flags_in_assignment_comments_are_not_reported(self) -> None:
+        makefile = "CFLAGS = -O2\t# add -Werror later\nLDFLAGS = -lm#-fsanitize=address\napp: app.o\n"
+        options = _options(_facts({"Makefile": makefile, "app.c": ""}))
+        self.assertIn(("-O2", None), options)
+        self.assertIn(("-lm", None), options)
+        self.assertNotIn(("-Werror", None), options)
+        self.assertNotIn(("-fsanitize=address", None), options)
+        self.assertNotIn(("-lm#-fsanitize=address", None), options)
+
     def test_a_target_s_own_flags_are_set_on_it(self) -> None:
         makefile = "CFLAGS = -O3\nifdef CI\nusan: CFLAGS = $(CFLAGS) -fsanitize=undefined\nendif\n"
         makefile += "build: OBJ := -x\napp: app.o\n"
