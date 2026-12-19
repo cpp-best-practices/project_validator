@@ -220,11 +220,14 @@ class CompareCliTests(unittest.TestCase):
             for arguments, said in (
                 (("--compare", missing), "missing.json cannot be read as JSON"),
                 (("--no-regression",), "--no-regression needs --compare"),
+                (("--compare", before, "--auxiliary", "tooling"), "the two runs judged different code"),
+                (("--compare", before, "--no-regression", "--exclude", "docs"), "the two runs judged different code"),
                 (("--facts", "--compare", before), "--compare and --no-regression need the analysis, not --facts"),
             ):
                 with self.subTest(arguments=arguments):
-                    code, _, errors = self._run(*arguments, self.BARE)
+                    code, output, errors = self._run(*arguments, self.BARE)
                     self.assertEqual(code, EXIT_USAGE)
+                    self.assertEqual(output, "")
                     self.assertIn(said, errors)
 
 

@@ -540,7 +540,10 @@ def _judge(
 ) -> int:
     """Print the analysis and comparison; the exit code covers the checks, score floors and `--no-regression`: a
     missed floor exits 3 even when a check also fails, so a CI gate on the floor can tell it apart."""
-    compared = None if before is None or analysis.score is None else compare(before, analysis.score)
+    try:
+        compared = None if before is None or analysis.score is None else compare(before, analysis.score)
+    except ComparisonError as error:
+        return _usage_error(parser, str(error))
     _print_analysis(analysis, arguments, compared)
     if (cause := analysis.error) is not None:
         return _extraction_failed(parser, cause)
