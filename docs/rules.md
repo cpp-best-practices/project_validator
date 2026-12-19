@@ -712,3 +712,18 @@ None.
   nothing (#728).
 - 2026-12-17: CodeQL counts for the languages its `init` step names, not for every language it can read: seasocks
   names `cpp, actions`, and its JavaScript and Python were said to be scanned (#733).
+- 2026-12-19: One model for status and score: each line's value is the product of its causes (when it runs, core
+  and rest, tool) times the tool's strength; the status is the worst line, the score the mean. The flat WARN credit
+  and the strength cliff go. The rules above change as each part lands: #929-#939.
+- 2026-12-19: UNKNOWN replaces ERROR and ranks below FAIL: a defect the repository shows is FAIL whatever is unknown;
+  an unknown that could add a gate lifts an absence FAIL or a rest WARN; one that could weaken what was found lowers
+  PASS or WARN (#929).
+- 2026-12-19: Every WARN and FAIL cause is a row of one cause table; a tool below `covered` strength is turned down,
+  a WARN (#931).
+- 2026-12-19: A suppression counts once: breaching, its file's lines fill nothing; allowed, it lowers strength. A
+  FAIL keeps the lines where every requirement holds at once (#932).
+- 2026-12-19: Findings fill by their own items; status-badges becomes a note with no status (#933).
+- 2026-12-19: Auxiliary code's FAIL is a FAIL at half weight; a recorded tier selection limits the exit to product
+  code (#934).
+- 2026-12-19: In place is PASS or SKIP; `--strict` and `--require` judge by status; `--skip` and `--only` are
+  recorded like `--exclude` (#935).
