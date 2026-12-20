@@ -11,7 +11,7 @@ from collections.abc import Callable
 
 from project_validator.build_systems import cmake
 from project_validator.ecosystems.javascript.analysis import _strict_settings
-from project_validator.facts import Command, Fact, Facts, Unknown
+from project_validator.facts import Command, Fact, Facts, PartlyRead, Unknown
 from project_validator.facts.build import CompilerOption
 from project_validator.limits import (
     AZURE_TEMPLATES,
@@ -227,16 +227,20 @@ class CmakeLimitTests(LimitTestCase):
     def _evaluated(files: Files) -> tuple[Fact, ...]:
         return cmake._evaluated(files).facts
 
+    @staticmethod
+    def _notes(found: tuple[Fact, ...]) -> list[str]:
+        return [fact.reason for fact in found if isinstance(fact, PartlyRead)]
+
     def test_functions_call_each_other_at_most_the_limit_deep(self) -> None:
         found = self._evaluated(self._calls(CMAKE_NESTING.most))
         self.assertIn("-deep", [fact.option for fact in found if isinstance(fact, CompilerOption)])
-        self.assertEqual(_reasons(found), [])
+        self.assertEqual(self._notes(found), [])
 
     def test_calls_past_the_limit_say_so(self) -> None:
         for levels in (CMAKE_NESTING.most + 1, CMAKE_NESTING.most + 2):
             with self.subTest(levels=levels):
                 self.assertEqual(
-                    _reasons(self._evaluated(self._calls(levels))),
+                    self._notes(self._evaluated(self._calls(levels))),
                     ["calls, includes or subdirectories nest more than 24 levels deep"],
                 )
 

@@ -54,7 +54,7 @@ from project_validator.facts.conditions import (
     step,
 )
 from project_validator.limits import CMAKE_NESTING
-from project_validator.parsing import Problem
+from project_validator.parsing import Problem, Span
 
 # Loop item and total command limits (nesting depth is `CMAKE_NESTING`).
 _LIMITS = policy_tables.load("limits")["cmake"]
@@ -177,7 +177,7 @@ class Evaluation:
     descriptions: dict[str, str] = field(default_factory=dict)
     reached: set[str] = field(default_factory=set)
     problems: dict[str, Problem] = field(default_factory=dict)
-    # Files read only in part: the first command whose conditions grew too complex.
+    # Files read only in part: the first command whose conditions grew too complex, or where a limit was hit.
     notes: dict[str, Problem] = field(default_factory=dict)
     # The command being evaluated, to locate an over-complex condition (see `conditions.bounded`).
     at: tuple[str, int] = (LISTS_FILE, 0)
@@ -189,12 +189,17 @@ class Evaluation:
             try:
                 self._parsed[path] = parse(self.read(path))
             except CMakeSyntaxError as error:
-                self.problems[path] = Problem(str(error), error.span)
+                self.notes[path] = Problem(str(error), error.span)
                 self._parsed[path] = None
             except RecursionError:
-                self.problems[path] = Problem("nested too deeply to read")
+                self.notes[path] = Problem("nested too deeply to read")
                 self._parsed[path] = None
         return self._parsed[path]
+
+    def _limit(self, reason: str) -> None:
+        path, line = self.at
+        span = Span(line) if line else None
+        self.notes.setdefault(path, Problem(reason, span))
 
     def evaluate(self) -> None:
         """Every top-level CMakeLists.txt, then the files, functions and macros none of them reaches."""
@@ -202,9 +207,9 @@ class Evaluation:
             with bounded(self._where):
                 self._evaluate_all()
         except _TooMuch:
-            self.problems["CMakeLists.txt"] = Problem(f"evaluation stopped after {MOST_COMMANDS} commands")
+            self._limit(f"evaluation stopped after {MOST_COMMANDS} commands")
         except RecursionError:
-            self.problems["CMakeLists.txt"] = Problem("nested too deeply to read")
+            self._limit("nested too deeply to read")
 
     def script(self, path: str, defines: Mapping[str, str]) -> None:
         """Run `path` as `cmake -D name=value... -P path` does."""
@@ -217,7 +222,9 @@ class Evaluation:
             with bounded(self._where):
                 self._file(path, frame)
         except _TooMuch:
-            self.problems[path] = Problem(f"evaluation stopped after {MOST_COMMANDS} commands")
+            self._limit(f"evaluation stopped after {MOST_COMMANDS} commands")
+        except RecursionError:
+            self._limit("nested too deeply to read")
 
     def _evaluate_all(self) -> None:
         lists = sorted((path for path in self.files if PurePosixPath(path).name == LISTS_FILE), key=_depth)
@@ -263,11 +270,12 @@ class Evaluation:
 
     def run(self, nodes: Iterable[Node], frame: Frame) -> None:
         for node in nodes:
+            invocation = node.opening if isinstance(node, Block) else node
+            self.at = (frame.path, invocation.line)
             self._commands += 1
             if self._commands > MOST_COMMANDS:
                 raise _TooMuch
-            invocation = node.opening if isinstance(node, Block) else node
-            self.at, approximated = (frame.path, invocation.line), approximations()
+            approximated = approximations()
             step()
             if isinstance(node, Block):
                 self._block(node, frame)
@@ -388,7 +396,7 @@ class Evaluation:
     def _call(self, definition: Definition, words: list[Value], frame: Frame, invocation: Invocation) -> None:
         arguments = tuple(word.text for word in words)
         if not CMAKE_NESTING.allows(len(frame.stack)):
-            self.problems.setdefault(frame.path, Problem(CMAKE_NESTING.reason, invocation.span))
+            self.notes.setdefault(frame.path, Problem(CMAKE_NESTING.reason, invocation.span))
         if arguments in definition.seen or definition.name in frame.stack or not CMAKE_NESTING.allows(len(frame.stack)):
             definition.calls = max(definition.calls, 1)
             return
@@ -503,7 +511,7 @@ class Evaluation:
         if not words or (path := self._module(frame, words[0].text)) is None or path in frame.stack:
             return
         if not CMAKE_NESTING.allows(len(frame.stack)):
-            self.problems.setdefault(frame.path, Problem(CMAKE_NESTING.reason, invocation.span))
+            self.notes.setdefault(frame.path, Problem(CMAKE_NESTING.reason, invocation.span))
             return
         if path in self.reached and self._guarded(path):
             return
@@ -531,7 +539,7 @@ class Evaluation:
         if not words:
             return
         if not CMAKE_NESTING.allows(len(frame.stack)):
-            self.problems.setdefault(frame.path, Problem(CMAKE_NESTING.reason, invocation.span))
+            self.notes.setdefault(frame.path, Problem(CMAKE_NESTING.reason, invocation.span))
             return
         path = _within(self.files, frame.directory, f"{words[0].text}/{LISTS_FILE}")
         if path is not None and path not in frame.stack:

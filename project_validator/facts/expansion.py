@@ -124,11 +124,11 @@ class Launched:
 class Only:
     """An expansion that holds only in the builds `when` names (a recipe in a makefile conditional)."""
 
-    expansion: Script | Invocation | Unknown
+    expansion: Script | Invocation | Unknown | PartlyRead
     when: Condition
 
 
-type Expansion = Script | Invocation | Launched | Unknown | Only
+type Expansion = Script | Invocation | Launched | Unknown | PartlyRead | Only
 type Expand = Callable[[Command, Context], Iterable[Expansion] | None]
 
 
@@ -651,12 +651,12 @@ def required(facts: Iterable[Fact], requires: str) -> Iterator[Fact]:
 
 def _children(
     command: Command,
-    expansion: Script | Invocation | Launched | Unknown,
+    expansion: Script | Invocation | Launched | Unknown | PartlyRead,
     requires: str,
     runner: Mapping[str, str],
 ) -> Iterator[Fact]:
     via = (*command.via, command.origin)
-    if isinstance(expansion, Unknown):
+    if isinstance(expansion, (Unknown, PartlyRead)):
         yield expansion
     elif isinstance(expansion, (Invocation, Launched)):
         found = expansion if isinstance(expansion, Invocation) else command
@@ -752,7 +752,7 @@ def expand_command(
 
 def _followed(
     command: Command, expansions: list[Expansion], where: Condition
-) -> Iterator[tuple[Script | Invocation | Launched | Unknown, Condition]]:
+) -> Iterator[tuple[Script | Invocation | Launched | Unknown | PartlyRead, Condition]]:
     """The expansions to follow, each with its builds.
 
     None if a definition would run itself again. Skips expansions holding in no build of `where`, and launched commands

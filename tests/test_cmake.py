@@ -149,7 +149,7 @@ class BranchTests(unittest.TestCase):
         )
         self.assertEqual(_options(found), [("-g", None, _requiring("KEEP_GOING")), ("-fPIC", None, ANY)])
 
-    def test_deep_nesting_is_unknown_not_a_crash(self) -> None:
+    def test_deep_nesting_is_noted_not_a_crash(self) -> None:
         for text in (
             "if(A)\n" * 5000 + "endif()\n" * 5000,
             "foreach(i 1)\n" * 5000 + "endforeach()\n" * 5000,
@@ -157,7 +157,8 @@ class BranchTests(unittest.TestCase):
         ):
             with self.subTest(text=text[:20]):
                 found = _facts({"CMakeLists.txt": "project(x)\n" + text})
-                self.assertTrue(any(isinstance(fact, Unknown) for fact in found))
+                notes = [fact for fact in found if isinstance(fact, PartlyRead)]
+                self.assertTrue(any(note.reason == "nested too deeply to read" for note in notes), notes)
 
     def test_a_deeply_nested_generator_expression_is_kept_as_written(self) -> None:
         expression = "$<$<BOOL:1>:" * 2000 + "-W" + ">" * 2000
@@ -456,12 +457,12 @@ class FileTests(unittest.TestCase):
             _options(_facts(files)), [("-top", None, ANY), ("-example", None, ANY), ("-unused", None, unused)]
         )
 
-    def test_a_file_nested_past_the_limit_is_unknown_where_it_goes_past(self) -> None:
+    def test_a_file_nested_past_the_limit_is_noted_where_it_goes_past(self) -> None:
         files = {"CMakeLists.txt": _lines("project(x)", "include(a.cmake)"), "a.cmake": _lines("  include(b.cmake)")}
         files["b.cmake"] = "add_compile_options(-b)\n"
         with mock.patch.object(evaluation, "CMAKE_NESTING", replace(CMAKE_NESTING, most=1)):
-            unknowns = [str(fact.origin) for fact in _facts(files) if isinstance(fact, Unknown)]
-        self.assertEqual(unknowns, ["a.cmake:1:3"])
+            notes = [(fact.subject, str(fact.origin)) for fact in _facts(files) if isinstance(fact, PartlyRead)]
+        self.assertEqual(notes, [("the CMake file a.cmake", "a.cmake:1:3")])
 
     def test_includes_that_would_never_end(self) -> None:
         files = {
@@ -470,19 +471,21 @@ class FileTests(unittest.TestCase):
         }
         self.assertEqual(_options(_facts(files)), [("-a", None, ANY)])
 
-    def test_what_cannot_be_evaluated_is_unknown(self) -> None:
-        unknowns = [
+    def test_what_cannot_be_evaluated_is_noted(self) -> None:
+        notes = [
             (fact.subject, fact.reason, str(fact.origin))
             for fact in _listed("set(A 1)", "if(A)")
-            if isinstance(fact, Unknown)
+            if isinstance(fact, PartlyRead)
         ]
         reason = "line 2: if() is never closed with endif()"
-        self.assertEqual(unknowns, [("the CMake file CMakeLists.txt", reason, "CMakeLists.txt:2")])
+        self.assertEqual(notes, [("the CMake file CMakeLists.txt", reason, "CMakeLists.txt:2")])
         with mock.patch.object(evaluation, "MOST_COMMANDS", 3):
-            [unknown] = (fact for fact in _listed(*["set(A 1)"] * 5) if isinstance(fact, Unknown))
+            found = _listed("add_compile_options(-kept)", *["set(A 1)"] * 5)
+            notes = [(fact.subject, fact.reason) for fact in found if isinstance(fact, PartlyRead)]
             # At the limit, every command is evaluated (upstream #303).
-            self.assertEqual([fact for fact in _listed(*["set(A 1)"] * 3) if isinstance(fact, Unknown)], [])
-        self.assertEqual(unknown.reason, "evaluation stopped after 3 commands")
+            self.assertEqual([fact for fact in _listed(*["set(A 1)"] * 3) if isinstance(fact, PartlyRead)], [])
+            self.assertEqual([option for option, _, _ in _options(found)], ["-kept"])
+        self.assertEqual(notes, [("the CMake file CMakeLists.txt", "evaluation stopped after 3 commands")])
 
 
 PROPERTIES = (
@@ -1007,7 +1010,7 @@ class CustomTargetTests(unittest.TestCase):
                 facts = make_context(root).facts
                 self.assertEqual([fact.argv for fact in facts.of(Command) if fact.via], expected)
 
-    def test_a_cmake_script_that_cannot_be_evaluated_is_unknown(self) -> None:
+    def test_a_cmake_script_that_cannot_be_evaluated_is_noted(self) -> None:
         scripts = {
             "if(A)\n": "line 1: if() is never closed with endif()",
             "set(A 1)\n" * 5: "evaluation stopped after 3",
@@ -1019,10 +1022,31 @@ class CustomTargetTests(unittest.TestCase):
                 temp_project(files) as root,
                 mock.patch.object(evaluation, "MOST_COMMANDS", 3),
             ):
-                unknowns = [
-                    fact for fact in make_context(root).facts.of(Unknown) if fact.subject.startswith("the CMake script")
+                notes = [
+                    fact
+                    for fact in make_context(root).facts.of(PartlyRead)
+                    if fact.subject.startswith("the CMake script")
                 ]
-            self.assertTrue(unknowns and unknowns[0].reason.startswith(reason), unknowns)
+            self.assertTrue(notes and notes[0].reason.startswith(reason), notes)
+
+    def test_a_deeply_nested_cmake_script_is_noted_not_a_crash(self) -> None:
+        script = "if(A)\n" * 400 + "endif()\n" * 400
+        files = {"run.cmake": script, **github_job("test", "cmake -P run.cmake")}
+        with temp_project(files) as root:
+            notes = [
+                fact for fact in make_context(root).facts.of(PartlyRead) if fact.subject.startswith("the CMake script")
+            ]
+        self.assertEqual([note.reason for note in notes], ["nested too deeply to read"])
+
+    def test_a_cmake_script_keeps_commands_before_its_limit(self) -> None:
+        script = "execute_process(COMMAND kept)\n" + "set(A 1)\n" * 5
+        files = {"run.cmake": script, **github_job("test", "cmake -P run.cmake")}
+        with (
+            temp_project(files) as root,
+            mock.patch.object(evaluation, "MOST_COMMANDS", 3),
+        ):
+            facts = make_context(root).facts
+        self.assertEqual([fact.argv for fact in facts.of(Command) if fact.via], [("kept",)])
 
     def test_a_build_without_targets_builds_every_all_target(self) -> None:
         expected = [(("echo", "built"), None, "CMakeLists.txt:5:1 (add_custom_target)")]

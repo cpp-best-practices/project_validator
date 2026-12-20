@@ -66,7 +66,7 @@ def _evaluated(files: Mapping[str, str], source: Callable[[str], str | None] = l
 
 
 def _read_in_part(evaluation: Evaluation) -> Iterator[Fact]:
-    """What the evaluation could not follow: an unreadable file is unknown; one with too complex conditions is noted."""
+    """What the evaluation could not follow in full: notes, with the data it did read kept."""
     for path, problem in evaluation.problems.items():
         yield Unknown(
             origin=Origin(path=path, span=problem.span),
@@ -191,8 +191,13 @@ def _scripts_run(command: Command, context: Context) -> list[Expansion] | None:
         Unknown(origin=Origin(path=at, span=problem.span), subject=f"the CMake script {at}", reason=problem.reason)
         for at, problem in evaluation.problems.items()
     ]
+    notes: list[Expansion] = [
+        PartlyRead(origin=Origin(path=at, span=note.span), subject=f"the CMake script {at}", reason=note.reason)
+        for at, note in evaluation.notes.items()
+    ]
     return [
         *problems,
+        *notes,
         *(Script(text=command_line(argv), origin=origin) for argv, origin in collector.processes),
     ] or None
 
