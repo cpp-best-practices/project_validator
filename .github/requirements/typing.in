@@ -6,7 +6,7 @@ pathspec==1.1.1
 rich==15.0.0
 textual==8.2.8
 types-Markdown==3.11.4.20261128
-Markdown==3.11.3
+Markdown==3.11.4
 # tests/conftest.py is a pytest plugin.
 pytest==9.2.0
 # tests/test_output_schemas.py validates against the JSON outputs' schemas.
